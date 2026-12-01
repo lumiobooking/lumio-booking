@@ -162,7 +162,15 @@ export class InvoicesService {
     // rt255: priced exactly as the Usage screen prices it (salon's own rate, else the
     // platform default). Reading only the AI Hotline line's per-SMS rate billed 0 for
     // every salon without a Hotline line, while the screen showed the overage.
-    const usage = this.billing ? await this.billing.smsAndMinutesOverageForMonth(tenantId, monthStart).catch(() => null) : null;
+    // rt260: a salon Lumio does not bill (internal, agency-covered) never gets a usage bill.
+    const exempt = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { billingExempt: true } as never }).catch(() => null) as { billingExempt?: boolean } | null;
+    if (exempt?.billingExempt) return null;
+    // rt260: the bill is the Usage screen's own sum or nothing. It used to fall back to an
+    // older count (texts, not parts; the Hotline line's rates) when that read failed — a
+    // different number from the one the salon was shown. Now the read failing means no
+    // invoice today; the daily sweep tries again on days 1–3.
+    if (!this.billing) throw new Error('billing service unavailable');
+    const usage = await this.billing.smsAndMinutesOverageForMonth(tenantId, monthStart);
     const u = await this.voice.usageForMonth(tenantId, monthStart);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: { select: { currency: true, maxSmsPerMonth: true } } } });
     const cur = usage?.currency ?? tenant?.plan?.currency ?? 'USD';

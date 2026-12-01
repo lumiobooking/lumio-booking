@@ -686,13 +686,41 @@ export class ClientFormsService {
     const doneKinds = new Set((done as Row[]).map((d) => d.kind));
     const kinds = this.kindsOf(l, s);
     const brand = this.settings?.brandingFrom?.(tenant.branding) as Row | undefined;
+    // rt258: a returning client starts from what they answered last time (same salon, same
+    // client record, same form) and only checks, changes and signs — never types it all again.
+    const previous = await this.previousAnswers(tenantId, l, kinds).catch(() => ({}));
     return {
       salon: { name: tenant.name, logoUrl: brand?.logoUrl || null },
       lang: this.langOf(l.lang, tenant.market),
       prefill,
+      previous,
       forms: this.resolvedAll(s, kinds).map((f) => ({ ...f, done: doneKinds.has(f.kind) })),
       allDone: kinds.every((k) => doneKinds.has(k)),
     };
+  }
+
+  /**
+   * rt258 — the client's latest signed answers per form kind, for a link of a known client.
+   * The client is the link's own record, or the one its ticket / booking is linked to —
+   * never a guess by phone (a family can share one number). Only this salon's entries.
+   */
+  async previousAnswers(tenantId: string, l: Row, kinds: string[]): Promise<Record<string, { answers: Record<string, unknown>; at: string }>> {
+    let customerId: string | null = l.customerId ?? null;
+    if (!customerId && l.walkInId) customerId = (await this.db.walkIn.findFirst({ where: { id: l.walkInId, tenantId }, select: { customerId: true } }).catch(() => null))?.customerId ?? null;
+    if (!customerId && l.appointmentId) customerId = (await this.db.appointment.findFirst({ where: { id: l.appointmentId, tenantId }, select: { customerId: true } }).catch(() => null))?.customerId ?? null;
+    if (!customerId || !kinds.length) return {};
+    const rows: Row[] = await this.db.clientFormEntry.findMany({
+      where: { tenantId, customerId, kind: { in: kinds }, signerRole: 'client' },
+      orderBy: { createdAt: 'desc' },
+      select: { kind: true, answers: true, createdAt: true },
+      take: 50,
+    });
+    const out: Record<string, { answers: Record<string, unknown>; at: string }> = {};
+    for (const r of rows) {
+      if (out[r.kind] || !r.answers || typeof r.answers !== 'object' || Array.isArray(r.answers)) continue;
+      out[r.kind] = { answers: r.answers as Record<string, unknown>, at: new Date(r.createdAt).toISOString() };
+    }
+    return out;
   }
 
   async publicSubmit(token: string, dto: { kind?: string; answers?: unknown; signatureData?: unknown; signedName?: string; lang?: string }, meta: { ip?: string | null; userAgent?: string | null }) {

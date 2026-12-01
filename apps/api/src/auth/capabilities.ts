@@ -40,8 +40,8 @@ export type Capability =
   | 'forms'             // read every client's signed forms, send / print them
   | 'forms.edit'        // change the salon's forms and when they are asked
   // rt200: the "Tư vấn tin nhắn" role — customer messages and nothing else.
-  // A role preset only, never ticked per person (the Inbox needs no cap for
-  // the desk roles), so it is left out of STAFF_GRANTABLE.
+  // rt258: also ticked per person ("Xem tin nhắn"), so the owner can hand the
+  // Inbox to a technician or anyone else without changing their role.
   | 'inbox';
 
 export const ALL_CAPS: Capability[] = [
@@ -55,10 +55,12 @@ export const ALL_CAPS: Capability[] = [
 // Owner-only areas no staff account is ever handed, whatever its role or the
 // owner's per-person picks: the subscription, the connected accounts and the
 // salon's settings belong to the person who signs for the salon.
-export const OWNER_ONLY: Capability[] = ['integrations', 'billing', 'settings'];
+// rt258: and deleting for good — a booking or a client record — is the owner's alone
+// (the server also refuses every staff DELETE; see auth/guards/roles.guard.ts).
+export const OWNER_ONLY: Capability[] = ['integrations', 'billing', 'settings', 'bookings.delete', 'customers.delete'];
 
 /** Everything a staff account CAN be given. */
-export const STAFF_GRANTABLE: Capability[] = ALL_CAPS.filter((c) => !OWNER_ONLY.includes(c) && c !== 'inbox');
+export const STAFF_GRANTABLE: Capability[] = ALL_CAPS.filter((c) => !OWNER_ONLY.includes(c));
 
 const MANAGER_CAPS: Capability[] = [...STAFF_GRANTABLE];
 

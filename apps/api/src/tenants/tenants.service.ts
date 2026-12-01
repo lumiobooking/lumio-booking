@@ -43,7 +43,7 @@ const TENANT_PUBLIC_SELECT = {
   accessUntil: true,
   accountGroupId: true,
   featureOverrides: true,
-  plan: { select: { name: true, posEnabled: true, onlinePaymentEnabled: true, multiLocationEnabled: true, whiteLabelEnabled: true } },
+  plan: { select: { name: true, maxStaff: true, posEnabled: true, onlinePaymentEnabled: true, multiLocationEnabled: true, whiteLabelEnabled: true } },
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.TenantSelect;
@@ -585,20 +585,30 @@ export class TenantsService {
    * null (or omitted) removes the override so the salon follows its plan again.
    * This is how a Starter salon can be granted, say, POS as a one-off add-on.
    */
-  async setFeatureOverrides(id: string, overrides: Record<string, boolean | null>, actor: AuthenticatedUser) {
+  async setFeatureOverrides(id: string, overrides: Record<string, boolean | number | null>, actor: AuthenticatedUser) {
     const KEYS = ['posEnabled', 'onlinePaymentEnabled', 'multiLocationEnabled', 'whiteLabelEnabled'];
     const tenant = await this.prisma.tenant.findFirst({ where: { id, deletedAt: null }, select: { id: true, featureOverrides: true } });
     if (!tenant) throw new NotFoundException('Tenant not found');
     const raw = tenant.featureOverrides;
-    const current: Record<string, boolean> =
-      raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, boolean>) } : {};
+    const current: Record<string, boolean | number> =
+      raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, boolean | number>) } : {};
     for (const k of KEYS) {
       if (!overrides || !(k in overrides)) continue;
       const v = overrides[k];
       if (v === true || v === false) current[k] = v;
       else delete current[k]; // null → follow the plan
     }
-    for (const k of Object.keys(current)) if (!KEYS.includes(k)) delete current[k];
+    // rt258: a staff limit for THIS salon, over its plan's. 0 = unlimited; null = follow the plan.
+    if (overrides && 'maxStaff' in overrides) {
+      const v = overrides.maxStaff;
+      if (v === null || v === undefined || (v as unknown) === '') delete current.maxStaff;
+      else {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 0 || n > 10000) throw new BadRequestException('maxStaff must be a whole number from 0 (unlimited) to 10000');
+        current.maxStaff = n;
+      }
+    }
+    for (const k of Object.keys(current)) if (!KEYS.includes(k) && k !== 'maxStaff') delete current[k];
     await this.prisma.tenant.update({ where: { id }, data: { featureOverrides: current as Prisma.InputJsonValue } });
     await this.audit.log({ tenantId: id, userId: actor.userId, action: 'tenant.feature_overrides_updated', resourceType: 'tenant', resourceId: id, metadata: current as Prisma.InputJsonValue });
     return { id, featureOverrides: current };

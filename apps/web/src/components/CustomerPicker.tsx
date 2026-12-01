@@ -153,6 +153,8 @@ export function CustomerPicker({ token, vi, value, onChange, allowAnonymous = fa
             {h.favoriteStaff && <span>{L('thợ quen', 'usual tech')} <b style={{ color: 'var(--ccbd5e1)', fontWeight: 600 }}>{h.favoriteStaff.name}</b></span>}
             {h.upcomingAt && <span style={{ color: 'var(--ink-warn)' }}>⏳ {L('đã có lịch', 'already booked')} {relDay(h.upcomingAt, vi)}</span>}
           </div>
+          {/* rt258: every visit, one tap away — how many times, what was done, by whom. */}
+          <VisitHistory token={token} customerId={row.id} visits={h.visits} vi={vi} />
           {(h.last?.services.length || row.notes) ? (
             <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {h.last?.services.length ? <>{L('Lần trước', 'Last time')}: <b style={{ color: 'var(--ccbd5e1)', fontWeight: 600 }}>{h.last.services.map((s) => s.name).join(' + ')}</b>{h.last.staff ? ` · ${h.last.staff.name}` : ''}</> : null}
@@ -261,6 +263,70 @@ export function CustomerPicker({ token, vi, value, onChange, allowAnonymous = fa
 }
 
 /** "hôm nay", "hôm qua", "3 ngày trước", "2 tuần trước", else the date. */
+interface VisitsView {
+  visits: number; noShows: number; upcoming: number;
+  pastSystem: { visits: number; lastVisitAt: string | null };
+  rows: { kind: 'booking' | 'walkin'; at: string; status: string; upcoming: boolean; services: string[]; staff: string | null }[];
+}
+
+/** rt258 — the client's whole visit history, opened from the picked card. This salon's only (the API scopes). */
+export function VisitHistory({ token, customerId, visits, vi }: { token: string; customerId: string; visits: number; vi: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<VisitsView | null>(null);
+  const [err, setErr] = useState(false);
+  const L = (a: string, b: string) => (vi ? a : b);
+  useEffect(() => { setOpen(false); setData(null); setErr(false); }, [customerId]);
+  useEffect(() => {
+    if (!open || data) return;
+    apiFetch<VisitsView>(`/customers/${encodeURIComponent(customerId)}/visits`, { token, quiet: true })
+      .then(setData).catch(() => setErr(true));
+  }, [open, data, customerId, token]);
+  const fmt = (iso: string) => new Date(iso).toLocaleDateString(vi ? 'vi-VN' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const statusLabel = (r: VisitsView['rows'][number]) =>
+    r.upcoming ? L('sắp tới', 'upcoming')
+      : r.status === 'NO_SHOW' ? L('không đến', 'no-show')
+        : r.kind === 'walkin' ? L('walk-in', 'walk-in') : L('đặt lịch', 'booked');
+  return (
+    <div style={{ marginTop: 6 }}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        style={{ background: 'none', border: 'none', padding: '4px 0', color: 'var(--ink-link)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+        {open ? '▾' : '▸'} {visits > 0 ? L(`Lịch sử ${visits} lần đến — đã làm gì`, `History · ${visits} visits — what was done`) : L('Xem lịch sử', 'See history')}
+      </button>
+      {open && (
+        <div style={{ marginTop: 4, border: '1px solid var(--c334155)', borderRadius: 10, overflow: 'hidden' }}>
+          {err && <div style={{ padding: 10, fontSize: 13, color: 'var(--cf87171)' }}>{L('Không tải được lịch sử.', 'Could not load the history.')}</div>}
+          {!err && !data && <div style={{ padding: 10, fontSize: 13, color: 'var(--c94a3b8)' }}>…</div>}
+          {data && (
+            <>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', padding: '8px 10px', background: 'var(--c0f172a)', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+                <span>{L('Đã đến', 'Visits')} <b style={{ color: 'var(--ce2e8f0)' }}>{data.visits}</b></span>
+                {data.noShows > 0 && <span>{L('Không đến', 'No-shows')} <b style={{ color: 'var(--ink-warn)' }}>{data.noShows}</b></span>}
+                {data.upcoming > 0 && <span>{L('Lịch sắp tới', 'Upcoming')} <b style={{ color: 'var(--ce2e8f0)' }}>{data.upcoming}</b></span>}
+                {data.pastSystem.visits > 0 && <span>{L('Hệ thống cũ', 'Old system')} <b style={{ color: 'var(--ce2e8f0)' }}>{data.pastSystem.visits}</b> {L('lần', 'visits')}</span>}
+              </div>
+              {data.rows.length === 0
+                ? <div style={{ padding: 10, fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Chưa có lần đến nào trong Lumio.', 'No visits in Lumio yet.')}</div>
+                : (
+                  <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+                    {data.rows.map((r, i) => (
+                      <div key={i} style={{ display: 'grid', gridTemplateColumns: '92px minmax(0, 1fr)', gap: 8, padding: '7px 10px', borderTop: i ? '1px solid var(--c1f2937)' : 'none', fontSize: 13 }}>
+                        <span style={{ color: 'var(--c94a3b8)' }}>{fmt(r.at)}</span>
+                        <span style={{ minWidth: 0, color: r.status === 'NO_SHOW' ? 'var(--ink-warn)' : 'var(--ce2e8f0)' }}>
+                          {r.services.length ? r.services.join(' + ') : L('(không ghi dịch vụ)', '(no service recorded)')}
+                          <span style={{ color: 'var(--c94a3b8)' }}>{r.staff ? ` · ${r.staff}` : ''} · {statusLabel(r)}</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function relDay(iso: string, vi: boolean): string {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return '';

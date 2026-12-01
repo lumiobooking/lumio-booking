@@ -22,6 +22,8 @@ export interface SignCtx {
   salon: { name: string; logoUrl: string | null };
   lang: FormLang;
   prefill: { name?: string; phone?: string; email?: string; birthDate?: string };
+  /** rt258: what this client answered last time, per form kind (returning clients). */
+  previous?: Record<string, { answers: Record<string, unknown>; at: string }>;
   forms: (TemplatePair & { done: boolean })[];
   allDone: boolean;
 }
@@ -76,6 +78,14 @@ export function SignFlow({ token, embedded, onFinished, onSaved, finishedExtra, 
   const initial = useMemo<Answers>(() => {
     if (!current || !ctx) return {};
     const a: Answers = {};
+    // rt258: last visit's answers first (the client only checks and signs), then the
+    // record's own name / phone on top. Agreements ('ack') are ticked again every time.
+    const prev = ctx.previous?.[current.kind]?.answers ?? {};
+    for (const f of current[lang].fields) {
+      if (f.type === 'ack' || f.type === 'section' || f.type === 'note') continue;
+      const p = (prev as Record<string, unknown>)[f.id];
+      if (p !== undefined && p !== null && p !== '') a[f.id] = p as Answers[string];
+    }
     for (const f of current[lang].fields) {
       const v = f.prefill ? ctx.prefill[f.prefill] : undefined;
       if (v) a[f.id] = v;
@@ -141,6 +151,13 @@ export function SignFlow({ token, embedded, onFinished, onSaved, finishedExtra, 
         </div>
       )}
       <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 6px', color: INK }}>{tpl.title}</h1>
+      {ctx.previous?.[current!.kind] && (
+        <div role="status" style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#312e81', borderRadius: 12, padding: '10px 12px', margin: '0 0 12px', fontSize: 14.5, lineHeight: 1.45 }}>
+          {vi
+            ? `Đã điền sẵn theo lần trước (${new Date(ctx.previous[current!.kind].at).toLocaleDateString('vi-VN')}). Bạn chỉ cần xem lại, sửa nếu có thay đổi và ký.`
+            : `Filled in from your last visit (${new Date(ctx.previous[current!.kind].at).toLocaleDateString('en-US')}). Just check, change anything that's different, and sign.`}
+        </div>
+      )}
       {tpl.intro && <p style={{ fontSize: 15, color: SUB, lineHeight: 1.5, margin: '0 0 14px' }}>{tpl.intro}</p>}
       <SignForm key={`${current!.kind}:${lang}`} tpl={tpl} initial={initial} palette={PAPER} vi={vi}
         defaultName={ctx.prefill.name ?? ''} nameLabel={vi ? 'Họ tên người ký' : 'Your name'}

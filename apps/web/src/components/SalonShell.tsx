@@ -293,7 +293,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   const can = (href: string) => {
     if (!canSee(href, isSupport, hiddenHrefs)) return false;
     // rt200: "Tư vấn tin nhắn" — the Inbox and nothing else (uncapped screens included).
-    if (!isSupport && user?.role === 'STAFF' && user?.staffRole === 'CHAT' && !CHAT_ONLY_HREFS.has(href)) return false;
+    if (!isSupport && user?.role === 'STAFF' && (user?.staffRole === 'CHAT' || (caps.length > 0 && caps.every((c) => c === 'inbox'))) && !CHAT_ONLY_HREFS.has(href)) return false;
     if (TEAM_ONLY.has(href) && !(isSupport || user?.role === 'SUPER_ADMIN')) return false;
     const c = HREF_CAP[href];
     // Client forms open with either: the desk (customers) sees signed / missing,

@@ -284,9 +284,24 @@ function Inner() {
                 <input style={{ ...ui.input, flex: '2 1 150px', minWidth: 120 }} value={it.name}
                   onChange={(e) => setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, name: e.target.value } : x)))}
                   onBlur={(e) => patch(it.id, { name: e.target.value })} />
-                <input style={{ ...ui.input, width: 170 }} value={it.category ?? ''} placeholder={t('mn.category')} list="mn-cats" title={it.category ?? ''}
-                  onChange={(e) => setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, category: e.target.value } : x)))}
-                  onBlur={(e) => patch(it.id, { category: e.target.value })} />
+                {/* rt258: a picker that saves on the spot. The typed box moved the dish to
+                    another group on every keystroke, the box was rebuilt and its blur (the
+                    save) never ran, so after F5 the dish was back where it was. */}
+                <select style={{ ...ui.input, width: 170 }} value={it.category ?? ''} title={it.category ?? ''} aria-label={t('mn.category')}
+                  onChange={(e) => {
+                    let next = e.target.value;
+                    if (next === '__new') {
+                      const typed = window.prompt(vi ? 'Tên danh mục mới' : 'New category name', '');
+                      if (!typed || !typed.trim()) return;
+                      next = typed.trim();
+                    }
+                    setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, category: next || null } : x)));
+                    void patch(it.id, { category: next });
+                  }}>
+                  <option value="">{vi ? '— Khác (chưa có danh mục)' : '— Other (no category)'}</option>
+                  {Array.from(new Set([...catData.categories.map((c) => c.name), ...(it.category ? [it.category] : [])])).map((c) => <option key={c} value={c}>{c}</option>)}
+                  <option value="__new">{vi ? '+ Danh mục mới…' : '+ New category…'}</option>
+                </select>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                   <span style={{ color: 'var(--c94a3b8)' }}>{sym}</span>
                   <input style={{ ...ui.input, width: pageCurrency === 'VND' ? 100 : 78 }} type="number" min={0} step={priceInputStep(pageCurrency)} value={fromMinorUnits(it.priceCents, pageCurrency)}

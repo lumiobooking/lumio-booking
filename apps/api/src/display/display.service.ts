@@ -92,7 +92,7 @@ export class DisplayService {
         orderBy: { createdAt: 'asc' },
       }).catch(() => []),
     ]);
-    const b = (tenant?.branding ?? {}) as { logoUrl?: string; accentColor?: string; checkinQr?: string };
+    const b = (tenant?.branding ?? {}) as { logoUrl?: string; accentColor?: string; checkinQr?: string; welcomeImageUrl?: string };
     // Priced for TODAY in the salon's own timezone — the same rule as the
     // booking page and as the ticket selfCheckIn writes, see checkin-pricing.
     const day = await this.salonDay(tenantId, tenant?.timezone);
@@ -103,6 +103,8 @@ export class DisplayService {
     return {
       salonName: tenant?.name ?? '',
       logoUrl: b.logoUrl ?? null,
+      // rt258: the salon's welcome picture, as the banner of the check-in welcome screen.
+      welcomeImageUrl: typeof b.welcomeImageUrl === 'string' && b.welcomeImageUrl.trim() ? b.welcomeImageUrl.trim() : null,
       accentColor: b.accentColor ?? '#6366f1',
       ...panel,
       services: priced,

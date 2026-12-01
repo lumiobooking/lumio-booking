@@ -120,7 +120,7 @@ export class TenantsController {
   setFeatureOverrides(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-    @Body() dto: { overrides?: Record<string, boolean | null> },
+    @Body() dto: { overrides?: Record<string, boolean | number | null> },
   ) {
     return this.tenantsService.setFeatureOverrides(id, dto?.overrides ?? {}, user);
   }

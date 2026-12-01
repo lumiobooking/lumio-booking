@@ -91,6 +91,8 @@ interface Service {
 interface Menu {
   salonName: string;
   logoUrl: string | null;
+  /** rt258: the salon's welcome picture (Settings › welcome screen image), the welcome banner. */
+  welcomeImageUrl?: string | null;
   accentColor: string;
   services: Service[];
   addons?: KAddon[];
@@ -264,6 +266,20 @@ export default function CheckInKiosk() {
     }
   }, []);
   useEffect(() => { if (token) loadMenu(token); }, [token, loadMenu]);
+  // rt258: a tablet stays on for days. The salon changed its logo / banner / prices and the
+  // kiosk kept showing the old ones until someone reloaded it. Read them again every
+  // 3 minutes and whenever the screen wakes — only between customers (welcome screen).
+  useEffect(() => {
+    if (!token || step !== 'welcome') return;
+    // Quiet: a failed refresh keeps the menu it has (never unpairs the tablet).
+    const again = () => {
+      if (document.visibilityState !== 'visible') return;
+      apiFetch<Menu>(`/display/checkin-menu/${token}`, { quiet: true }).then((m) => { if (m) setMenu(m); }).catch(() => undefined);
+    };
+    const id = window.setInterval(again, 180_000);
+    document.addEventListener('visibilitychange', again);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', again); };
+  }, [token, step]);
 
   const reset = useCallback(() => {
     setForm({ firstName: '', lastName: '' }); setNameField('first'); setNativeNow(false);
@@ -630,7 +646,9 @@ export default function CheckInKiosk() {
       <main className="ck-page" style={{ ...screen, ...accentVar(accent), padding: 0, display: 'block' }}>
         <style>{baseCss + layoutCss}</style>
         <div className="ck-welcome">
-          <button type="button" className="ck-wel-go" style={{ background: accent }}
+          <button type="button" className="ck-wel-go" style={menu.welcomeImageUrl
+            ? { backgroundColor: accent, backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.30), rgba(0,0,0,0.62)), url("${menu.welcomeImageUrl.replace(/"/g, '%22')}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
+            : { background: accent }}
             onClick={() => { if (held.current) { held.current = false; return; } enterKiosk(); setStep('phone'); }}>
             <span aria-hidden className="ck-deco1" />
             <span aria-hidden className="ck-deco2" />

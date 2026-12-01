@@ -300,6 +300,55 @@ export class CustomersService {
   }
 
   /**
+   * rt258 — every visit of ONE client of this salon, newest first: date, what was
+   * done, who did it, how it ended. Bookings (not cancelled) and finished walk-ins,
+   * plus the count carried over from the salon's old system. Tenant-scoped: a
+   * client of another salon reads as not found.
+   */
+  async visits(user: AuthenticatedUser, id: string) {
+    type WalkRow = { id: string; doneAt: Date | null; createdAt: Date; items: unknown; service: { id: string; name: string } | null; assignedStaff: { firstName: string; lastName: string | null } | null };
+    const tenantId = this.tenantId(user);
+    const c = await this.prisma.customer.findFirst({ where: { id, tenantId }, select: { id: true } });
+    if (!c) throw new NotFoundException('Customer not found');
+    const [appts, walkIns, rec] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: { tenantId, customerId: id, status: { not: 'CANCELLED' } },
+        select: { id: true, startTime: true, status: true, addons: true, service: { select: { id: true, name: true } }, assignedStaff: { select: { firstName: true, lastName: true } } },
+        orderBy: { startTime: 'desc' },
+        take: 300,
+      }).catch(() => []),
+      (this.prisma as unknown as { walkIn: { findMany: (a: unknown) => Promise<WalkRow[]> } }).walkIn.findMany({
+        where: { tenantId, customerId: id, status: 'DONE' },
+        select: { id: true, doneAt: true, createdAt: true, items: true, service: { select: { id: true, name: true } }, assignedStaff: { select: { firstName: true, lastName: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 300,
+      }).catch((): WalkRow[] => []),
+      this.prisma.customer.findFirst({ where: { id, tenantId }, select: { importedVisits: true, lastVisitAt: true } as never }).catch(() => null) as Promise<{ importedVisits?: number; lastVisitAt?: Date | null } | null>,
+    ]);
+    const nameOf = (s: { firstName: string; lastName: string | null } | null) => (s ? `${s.firstName}${s.lastName ? ` ${s.lastName}` : ''}` : null);
+    const now = Date.now();
+    const rows = [
+      ...appts.map((a) => ({
+        kind: 'booking' as const, at: a.startTime, status: String(a.status),
+        upcoming: a.startTime.getTime() > now && String(a.status) !== 'NO_SHOW',
+        services: appointmentServices(a).map((x) => x.name), staff: nameOf(a.assignedStaff),
+      })),
+      ...walkIns.map((w) => ({
+        kind: 'walkin' as const, at: w.doneAt ?? w.createdAt, status: 'DONE', upcoming: false,
+        services: walkInServices(w).map((x) => x.name), staff: nameOf(w.assignedStaff),
+      })),
+    ].sort((a, b) => b.at.getTime() - a.at.getTime());
+    const came = rows.filter((r) => !r.upcoming && r.status !== 'NO_SHOW');
+    return {
+      visits: came.length,
+      noShows: rows.filter((r) => r.status === 'NO_SHOW').length,
+      upcoming: rows.filter((r) => r.upcoming).length,
+      pastSystem: { visits: rec?.importedVisits ?? 0, lastVisitAt: rec?.lastVisitAt ?? null },
+      rows: rows.map((r) => ({ ...r, at: r.at.toISOString() })),
+    };
+  }
+
+  /**
    * The booking form's customer search: the same matches as `search`, each
    * with the facts that make a returning customer one tap — visits, last
    * visit (services + technician), favourite technician, top services,

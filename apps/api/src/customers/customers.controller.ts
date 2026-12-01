@@ -119,6 +119,12 @@ export class CustomersController {
     return this.customers.adjustPoints(user, id, dto);
   }
 
+  /** rt258: every visit of one client (date, services, technician, outcome), newest first. */
+  @Get(':id/visits')
+  visits(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.customers.visits(user, id);
+  }
+
   @Get(':id')
   getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.customers.getById(user, id);

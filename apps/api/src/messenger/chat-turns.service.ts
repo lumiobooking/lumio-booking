@@ -115,6 +115,8 @@ export function canOpenInbox(role: string, staffRole: string | null | undefined,
   // rt208: the owner ticked this person by name in the Chia turn list — they
   // answer customers, whatever their role. Their technicians' app shows the Inbox.
   if (listed) return true;
+  // rt258: the owner ticked "Xem tin nhắn" for this person — any role, technicians included.
+  if (Array.isArray(permissions) && permissions.map(String).includes('inbox')) return true;
   if (['CHAT', 'RECEPTIONIST', 'MANAGER'].includes(String(staffRole ?? ''))) return true;
   return Array.isArray(permissions) && permissions.length > 0 && String(staffRole ?? '') !== 'TECHNICIAN';
 }

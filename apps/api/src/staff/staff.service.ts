@@ -259,17 +259,20 @@ export class StaffService {
    * salon already above it keeps everyone, it just cannot add more.
    */
   private async assertStaffRoom(tenantId: string) {
-    type Room = { billingExempt?: boolean; plan?: { name: string; maxStaff: number | null } | null } | null;
+    type Room = { billingExempt?: boolean; featureOverrides?: unknown; plan?: { name: string; maxStaff: number | null } | null } | null;
     // Never block adding staff on a lookup failure.
     const t: Room = await Promise.resolve()
-      .then(() => this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { billingExempt: true, plan: { select: { name: true, maxStaff: true } } } }))
+      .then(() => this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { billingExempt: true, featureOverrides: true, plan: { select: { name: true, maxStaff: true } } } }))
       .then((x) => x as Room)
       .catch(() => null);
-    const max = t?.plan?.maxStaff ?? null;
+    // rt258: Super Admin can set this salon's own limit (featureOverrides.maxStaff; 0 = unlimited).
+    const ov = t?.featureOverrides && typeof t.featureOverrides === 'object' ? (t.featureOverrides as Record<string, unknown>).maxStaff : undefined;
+    const custom = typeof ov === 'number' && Number.isInteger(ov) && ov >= 0 ? ov : null;
+    const max = custom !== null ? custom : (t?.plan?.maxStaff ?? null);
     if (!max || max <= 0 || t?.billingExempt) return;
     const active = await this.prisma.staffMember.count({ where: { tenantId, isActive: true } });
     if (active >= max) {
-      throw new BadRequestException(`Gói ${t?.plan?.name ?? ''} cho tối đa ${max} nhân viên đang hoạt động (đang có ${active}). Nâng gói hoặc tắt một nhân viên cũ để thêm người mới. · Your plan allows ${max} active staff.`);
+      throw new BadRequestException(`${custom !== null ? 'Tiệm' : `Gói ${t?.plan?.name ?? ''}`} cho tối đa ${max} nhân viên đang hoạt động (đang có ${active}). Nâng gói hoặc tắt một nhân viên cũ để thêm người mới. · Your plan allows ${max} active staff.`);
     }
   }
 

@@ -39,8 +39,8 @@ interface Tenant {
   users?: { email: string }[]; // first SALON_ADMIN — the login email
   billingExempt?: boolean;
   accessUntil?: string | null;
-  featureOverrides?: Record<string, boolean>;
-  plan?: { name: string; posEnabled: boolean; onlinePaymentEnabled: boolean; multiLocationEnabled: boolean; whiteLabelEnabled: boolean } | null;
+  featureOverrides?: Record<string, boolean | number>;
+  plan?: { name: string; maxStaff?: number | null; posEnabled: boolean; onlinePaymentEnabled: boolean; multiLocationEnabled: boolean; whiteLabelEnabled: boolean } | null;
   voiceLine?: { lumioNumber: string | null; enabled: boolean } | null; // AI hotline number
 }
 
@@ -447,6 +447,11 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
     const at = (k: string): 'default' | 'on' | 'off' => (o[k] === true ? 'on' : o[k] === false ? 'off' : 'default');
     return { posEnabled: at('posEnabled'), onlinePaymentEnabled: at('onlinePaymentEnabled'), multiLocationEnabled: at('multiLocationEnabled'), whiteLabelEnabled: at('whiteLabelEnabled') };
   });
+  // rt258: this salon's own staff limit ('' = follow the plan, 0 = unlimited).
+  const [staffMax, setStaffMax] = useState<string>(() => {
+    const v = (tenant.featureOverrides as Record<string, unknown> | undefined)?.maxStaff;
+    return typeof v === 'number' ? String(v) : '';
+  });
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -505,8 +510,9 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
   async function saveOverrides() {
     setBusy(true); setErr(null); setMsg(null);
     try {
-      const overrides: Record<string, boolean | null> = {};
+      const overrides: Record<string, boolean | number | null> = {};
       for (const k of Object.keys(ovr)) overrides[k] = ovr[k] === 'default' ? null : ovr[k] === 'on';
+      overrides.maxStaff = staffMax.trim() === '' ? null : Number(staffMax);
       await apiFetch(`/tenants/${tenant.id}/feature-overrides`, { method: 'POST', token, body: { overrides } });
       setMsg('✓ Feature overrides saved. The salon sees the change on next load.');
       onSaved();
@@ -725,6 +731,12 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
               </div>
             );
           })}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+          <label htmlFor="staff-max" style={{ minWidth: 190, fontSize: 13.5, color: 'var(--ce2e8f0)' }}>Số nhân viên tối đa · Staff limit</label>
+          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', minWidth: 66 }}>plan: {tenant.plan ? (tenant.plan.maxStaff ? tenant.plan.maxStaff : '∞') : '∞'}</span>
+          <input id="staff-max" type="number" min={0} step={1} value={staffMax} onChange={(e) => setStaffMax(e.target.value)} placeholder="Theo gói" style={{ ...inp, width: 110 }} />
+          <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>Trống = theo gói · 0 = không giới hạn</span>
         </div>
         <div style={{ marginTop: 10 }}><button onClick={saveOverrides} disabled={busy} style={primaryBtn}>Save feature overrides</button></div>
       </div>

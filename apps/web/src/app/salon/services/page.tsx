@@ -1450,7 +1450,7 @@ function CategoryManager({ token, categories, onChanged, defaultOpen }: { token:
     if (!name.trim()) return;
     setError(null);
     try {
-      await apiFetch('/services/categories', { method: 'POST', token, body: { name: name.trim(), sortOrder: categories.length } });
+      await apiFetch('/services/categories', { method: 'POST', token, body: { name: name.trim(), sortOrder: (Math.max(0, ...categories.map((x) => x.sortOrder ?? 0)) + 10) } });
       setName('');
       onChanged();
     } catch (err) { setError(err instanceof Error ? err.message : 'Create failed'); }
@@ -1461,8 +1461,16 @@ function CategoryManager({ token, categories, onChanged, defaultOpen }: { token:
     try { await apiFetch(`/services/categories/${c.id}`, { method: 'PATCH', token, body: { name: next.trim() } }); onChanged(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Rename failed'); }
   }
+  // rt258: "đưa danh mục lên/xuống rồi F5 lại như cũ". It added ±1 to one row's
+  // number: two categories with the same number (or 0 → -1 clamped to 0) never
+  // changed places. Now the two swap and the WHOLE order is saved at once.
   async function move(c: Category, dir: -1 | 1) {
-    try { await apiFetch(`/services/categories/${c.id}`, { method: 'PATCH', token, body: { sortOrder: Math.max(0, c.sortOrder + dir) } }); onChanged(); }
+    const ids = categories.map((x) => x.id);
+    const i = ids.indexOf(c.id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    try { await apiFetch('/services/categories/reorder', { method: 'PATCH', token, body: { ids } }); onChanged(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Reorder failed'); }
   }
   async function remove(c: Category) {

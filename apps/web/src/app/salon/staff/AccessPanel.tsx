@@ -26,7 +26,7 @@ type Cap = string;
 
 /** Fallback when the catalogue cannot be read — mirrors api/src/auth/capabilities.ts. */
 const FALLBACK_PRESETS: Record<Role, Cap[]> = {
-  MANAGER: ['dashboard', 'pos', 'orders', 'calendar', 'bookings', 'walkins', 'waitlist', 'customers', 'services', 'products', 'staff', 'payroll', 'reviews', 'marketing', 'inventory', 'reports', 'payments', 'notifications', 'pos.discount', 'pos.void', 'bookings.delete', 'customers.delete', 'forms', 'forms.edit'],
+  MANAGER: ['dashboard', 'pos', 'orders', 'calendar', 'bookings', 'walkins', 'waitlist', 'customers', 'services', 'products', 'staff', 'payroll', 'reviews', 'marketing', 'inventory', 'reports', 'payments', 'notifications', 'pos.discount', 'pos.void', 'forms', 'forms.edit', 'inbox'],
   RECEPTIONIST: ['pos', 'orders', 'calendar', 'bookings', 'walkins', 'waitlist', 'customers', 'pos.discount'],
   TECHNICIAN: [],
   WAITER: ['pos'],
@@ -46,6 +46,7 @@ export const ACCESS_GROUPS: { id: string; vi: string; en: string; items: { cap: 
       { cap: 'customers', vi: 'Khách hàng', en: 'Customers', hintVi: 'Hồ sơ, lịch sử, ghi chú', hintEn: 'Profiles, history, notes' },
       { cap: 'forms', vi: 'Form ký của khách', en: 'Client forms', hintVi: 'Xem nội dung form đã ký của mọi khách, gửi link ký, in. Tắt: lễ tân chỉ thấy đã ký / chưa ký, thợ chỉ thấy khách của mình', hintEn: "Read every client's signed forms, send signing links, print. Off: the desk sees signed / missing only, a tech their own clients" },
       { cap: 'forms.edit', vi: 'Sửa mẫu form ký', en: 'Edit the forms', hintVi: 'Thêm, sửa mẫu form và khi nào hỏi khách ký', hintEn: 'Add or change forms and when clients are asked' },
+      { cap: 'inbox', vi: 'Xem tin nhắn khách (Hộp thư)', en: 'Customer messages (Inbox)', hintVi: 'Đọc và trả lời tin nhắn Facebook / Instagram / web của tiệm. Thợ được bật sẽ thấy mục Tin nhắn trong app thợ', hintEn: "Read and answer the salon's Facebook / Instagram / web messages. A technician given this sees an Inbox tab in the tech app" },
       { cap: 'pos', vi: 'Tính tiền & thẻ quà tặng', en: 'Checkout & gift cards', hintVi: 'Thu tiền, tip, thẻ quà', hintEn: 'Take payment, tips, gift cards' },
       { cap: 'orders', vi: 'Hoá đơn', en: 'Orders', hintVi: 'Xem, in lại hoá đơn', hintEn: 'View and reprint receipts' },
     ],
@@ -56,9 +57,7 @@ export const ACCESS_GROUPS: { id: string; vi: string; en: string; items: { cap: 
     id: 'actions', vi: 'Thao tác nhạy cảm tại quầy', en: 'Sensitive counter actions',
     items: [
       { cap: 'pos.discount', vi: 'Giảm giá tay khi tính tiền', en: 'Type a discount at checkout', hintVi: 'Mã khuyến mãi, điểm thưởng vẫn dùng được', hintEn: 'Promo codes and points still work' },
-      { cap: 'pos.void', vi: 'Huỷ / xoá hoá đơn đã thu', en: 'Void or delete a paid ticket', hintVi: 'Trả tiền lại cho khách', hintEn: 'Moves money back' },
-      { cap: 'bookings.delete', vi: 'Xoá hẳn lịch hẹn', en: 'Delete a booking for good', hintVi: 'Huỷ lịch thì luôn được', hintEn: 'Cancelling is always allowed' },
-      { cap: 'customers.delete', vi: 'Xoá khách hàng', en: 'Delete a client', hintVi: 'Mất cả lịch sử của khách', hintEn: 'Erases their history' },
+      { cap: 'pos.void', vi: 'Huỷ (void) hoá đơn đã thu', en: 'Void a paid ticket', hintVi: 'Trả tiền lại cho khách', hintEn: 'Moves money back' },
     ],
   },
   {

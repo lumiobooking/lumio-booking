@@ -10,7 +10,8 @@ import { createEmailProvider, createSmsProvider } from './providers/notification
 import { ESmsProvider } from './providers/esms.provider';
 import { senderForRecipient, twilioSenderFor, vnEsmsFor, platformEsmsFromEnv, type TwilioSender } from './providers/sms-routing';
 import { toE164 } from '../common/phone';
-import { toGsm7 } from './sms-text';
+import { toGsm7, smsSegments } from './sms-text';
+import { trialSmsHold } from './trial-sms-cap';
 import { HOLD_LOOKBACK_MS, twilioOutcome, undeliveredError, undeliveredHold } from './sms-delivery';
 import { blockedDestination, phoneTail, spendHold, spendLimits } from './sms-spend-guard';
 import { readEsmsCallback } from './providers/esms-callback';
@@ -428,6 +429,20 @@ export class NotificationsService {
       if (plain && plain !== input.body) input = { ...input, body: plain };
     }
 
+    // rt262: a salon on trial stops at its plan's monthly SMS parts (Lumio pays for these texts).
+    if (platformTwilio && sender.kind !== 'refuse') {
+      const why = await this.trialHoldFor(input.tenantId, input.body);
+      if (why) {
+        return this.prisma.notification.create({
+          data: {
+            id: rowId, tenantId: input.tenantId, channel: input.channel, recipient: input.recipient,
+            subject: input.subject ?? null, body: input.body, status: NotificationStatus.FAILED,
+            provider: 'sms-guard', error: why, relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null, sentAt: null,
+          },
+        });
+      }
+    }
+
     // rt239: spam / SMS-pumping guard on the platform account (sms-spend-guard.ts):
     // only countries Lumio serves, and daily / hourly caps. Held texts cost nothing.
     if (platformTwilio && sender.kind !== 'refuse') {
@@ -710,6 +725,37 @@ export class NotificationsService {
    * Counts only texts really sent on the platform account (provider 'twilio').
    * Never throws: a database hiccup must not stop a booking confirmation.
    */
+  /** rt262: parts sent this UTC month per salon, re-read at most once a minute and counted up as texts go. */
+  private readonly trialParts = new Map<string, { month: string; at: number; parts: number }>();
+
+  /** rt262: the trial-cap hold for this text, or null. Never throws (a failed read lets the text go). */
+  private async trialHoldFor(tenantId: string, body: string): Promise<string | null> {
+    try {
+      const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { subscriptionStatus: true, billingExempt: true, plan: { select: { maxSmsPerMonth: true } } } as never }) as { subscriptionStatus?: string; billingExempt?: boolean; plan?: { maxSmsPerMonth: number | null } | null } | null;
+      if (!t || String(t.subscriptionStatus) !== 'TRIALING' || t.billingExempt) return null;
+      const now = new Date();
+      const month = now.toISOString().slice(0, 7);
+      let c = this.trialParts.get(tenantId);
+      if (!c || c.month !== month || Date.now() - c.at > 60_000) {
+        const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+        const rows = await this.prisma.notification.findMany({
+          where: { tenantId, channel: NotificationChannel.SMS, status: NotificationStatus.SENT, createdAt: { gte: since } },
+          select: { body: true }, take: 20000,
+        });
+        c = { month, at: Date.now(), parts: rows.reduce((n, r) => n + Math.max(1, smsSegments(r.body ?? '').segments), 0) };
+        this.trialParts.set(tenantId, c);
+        if (this.trialParts.size > 5000) this.trialParts.clear();
+      }
+      const parts = Math.max(1, smsSegments(body).segments);
+      const why = trialSmsHold({ status: t.subscriptionStatus, exempt: t.billingExempt, included: t.plan?.maxSmsPerMonth ?? null, usedParts: c.parts, parts });
+      if (why) { this.warnSpend(tenantId, why, ''); return why; }
+      c.parts += parts; // counted now; a failed send is corrected on the next re-read
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
   private async spendGuardFor(tenantId: string, recipient: string, toNumber: string | null): Promise<string | null> {
     const limits = spendLimits(process.env);
     const blocked = blockedDestination(toNumber, limits.allowedDial);

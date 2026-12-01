@@ -27,6 +27,8 @@ interface Summary {
     /** rt257: cost of the minutes over once prices start (this month not charged). */
     wouldBeCents?: number;
     monthlyListCents?: number;
+    /** rt261: "YYYY-MM" this salon's AI Hotline is free until. */
+    freeUntil?: string | null;
   };
   /** `wording` tells the screen WHICH sentence to print — see api billing/usage-rates.ts. */
   sms: {
@@ -35,6 +37,8 @@ interface Summary {
     /** rt257 */
     wouldBeCents?: number;
     byKind?: { kind: string; texts: number; parts: number; unicode: number }[];
+    /** rt262: on trial — texts stop at the allowance, never billed. */
+    trialCap?: boolean;
   };
   /** The AI chatbot, once the salon is on a chat plan. Absent on an older server. */
   chat?: {
@@ -326,7 +330,11 @@ export function UsageCostsPanel() {
             [t('inPlan'), `${smsIncLabel === t('unlimited') ? smsIncLabel : n(sum.sms.included)} ${t('parts')}`],
             ...(sum.sms.included > 0 ? [[t('overBy'), sum.sms.overage > 0 ? `${n(sum.sms.overage)} ${t('parts')} × ${smsRate}` : '0'] as [string, string]] : []),
           ]}
-          hint={t('partHint')}
+          hint={sum.sms.trialCap
+            ? (g === 'vi'
+              ? `Đang dùng thử: dùng hết ${n(sum.sms.included)} phần SMS thì hệ thống tạm ngừng gửi SMS tới hết tháng — không tính tiền vượt. Nâng cấp gói để gửi tiếp. ${t('partHint')}`
+              : `On trial: once the ${n(sum.sms.included)} SMS parts are used, texts pause until next month — never billed. Upgrade to keep sending. ${t('partHint')}`)
+            : t('partHint')}
           foot={sum.sms.failed ? `${n(sum.sms.failed)} ${t('failedLine')}` : undefined}
         >
           {!!sum.sms.byKind?.length && sum.sms.used > 0 && (
@@ -361,7 +369,7 @@ export function UsageCostsPanel() {
             title={t('aiMin')}
             amount={money(sum.hotline.overageCents, cur)}
             over={sum.hotline.overageMinutes}
-            notYet={!!startDate}
+            notYet={!!startDate || !!sum.hotline.freeUntil}
             wouldBe={money(sum.hotline.wouldBeCents ?? 0, cur)}
             t={t}
             lines={[
@@ -369,6 +377,9 @@ export function UsageCostsPanel() {
               [t('inPlan'), `${minIncLabel === t('unlimited') ? minIncLabel : n(sum.hotline.includedMinutes)} ${t('minutes')}`],
               ...(sum.hotline.includedMinutes > 0 ? [[t('overBy'), sum.hotline.overageMinutes > 0 ? `${n(sum.hotline.overageMinutes)} ${t('minutes')} × ${minRate}` : '0'] as [string, string]] : []),
             ]}
+            hint={sum.hotline.freeUntil ? (g === 'vi'
+              ? `AI Hotline miễn phí tới hết tháng trước ${sum.hotline.freeUntil}. Từ ${sum.hotline.freeUntil}: ${money(sum.hotline.monthlyListCents ?? 0, cur)}/tháng${sum.hotline.includedMinutes > 0 ? `, gồm ${n(sum.hotline.includedMinutes)} phút` : ''}, phút vượt ${minRate}.`
+              : `AI Hotline is free until ${sum.hotline.freeUntil}. From then: ${money(sum.hotline.monthlyListCents ?? 0, cur)}/month${sum.hotline.includedMinutes > 0 ? ` with ${n(sum.hotline.includedMinutes)} minutes` : ''}, extra minutes ${minRate}.`) : undefined}
           />
         ) : (
           <div style={{ ...rowWrap, color: 'var(--c64748b)', fontSize: 13.5 }} className="muted">{t('hotOff')}</div>

@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, NotFoundException, Injectable, Logger } from '@nestjs/common';
 import { BillingInterval, NotificationChannel, NotificationStatus, SubscriptionStatus, TenantStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -38,6 +38,8 @@ export interface SignupInput {
   provider: 'stripe' | 'paypal';
   timezone?: string;
 }
+
+export const HOTLINE_FROM_KEY = 'hotline_billing_from';
 
 @Injectable()
 export class BillingService {
@@ -200,7 +202,7 @@ export class BillingService {
     const [tenant, line, u, , chatPlanRow, chatReplies] = await Promise.all([
       this.prisma.tenant.findUnique({
         where: { id: tenantId },
-        select: { market: true, plan: { select: { name: true, currency: true, priceMonthlyCents: true, priceCents: true, maxSmsPerMonth: true } } },
+        select: { market: true, subscriptionStatus: true, billingExempt: true, plan: { select: { name: true, currency: true, priceMonthlyCents: true, priceCents: true, maxSmsPerMonth: true } } },
       }),
       this.prisma.voiceLine.findUnique({ where: { tenantId }, select: { enabled: true, monthlyCents: true } }),
       this.voice.usage(user),
@@ -234,14 +236,19 @@ export class BillingService {
     // ---- AI Hotline (voice) ----
     const hotlineEnabled = !!line?.enabled;
     const hotlineMonthlyListCents = hotlineEnabled ? (line?.monthlyCents ?? 0) : 0;
-    const hotlineMonthlyCents = notYet ? 0 : hotlineMonthlyListCents;
+    // rt261: the salon's own free-until month for the AI Hotline (same rule as the invoice).
+    const hotlineFrom = await this.hotlineBillingFrom(tenantId);
+    const hotlineFree = !!hotlineFrom && usageStart.toISOString().slice(0, 7) < hotlineFrom;
+    // rt262: a salon on trial is stopped at its allowance and never billed for usage (as the invoice).
+    const onTrial = String((tenant as { subscriptionStatus?: string } | null)?.subscriptionStatus ?? '') === 'TRIALING' && !(tenant as { billingExempt?: boolean } | null)?.billingExempt;
+    const hotlineMonthlyCents = notYet || hotlineFree || onTrial ? 0 : hotlineMonthlyListCents;
     const minIncluded = u.includedMinutes > 0 ? u.includedMinutes : this.planIncludedMinutes(plan?.name, hotlineEnabled);
     const minUsed = u.aiMinutes;
     // rt255: the salon's own per-minute price, else the platform default (as for SMS).
     const minLine = usageLine('minutes', minUsed, minIncluded, resolveRate(u.overageCentsPerMin > 0 ? u.overageCentsPerMin : null, rates.minuteCents));
     const minOver = minLine.over; // 0 when no included bucket is set (bundled/unlimited)
     const minRate = minLine.rate.centsPerUnit;
-    const minOverageCents = notYet ? 0 : minLine.overageCents;
+    const minOverageCents = notYet || hotlineFree || onTrial ? 0 : minLine.overageCents;
 
     // ---- SMS (reconciled with the plan allowance) ----
     // A per-tenant override (VoiceLine.includedSms) wins; otherwise the plan's monthly SMS.
@@ -269,10 +276,10 @@ export class BillingService {
 
     // ---- Totals ----
     const fixedCents = baseCents + hotlineMonthlyCents + chatMonthlyCents;
-    const smsOverageCents = notYet ? 0 : smsLine.overageCents;
+    const smsOverageCents = notYet || onTrial ? 0 : smsLine.overageCents;
     // Same rule as the month-end invoice (chatOverageForMonth): only the platform price waits.
     const chatGated = notYet && chatLine.rate.source === 'platform';
-    const chatOverageCents = chatGated ? 0 : chatLine.overageCents;
+    const chatOverageCents = chatGated || onTrial ? 0 : chatLine.overageCents;
     const overageCents = minOverageCents + smsOverageCents + chatOverageCents;
     const grandTotalCents = fixedCents + overageCents;
 
@@ -306,7 +313,9 @@ export class BillingService {
         overageCents: minOverageCents,
         aiCalls: u.aiCalls,
         /** rt257: what the minutes over would cost once prices start (this month is not charged). */
-        wouldBeCents: notYet ? minLine.overageCents : undefined,
+        wouldBeCents: notYet || hotlineFree ? minLine.overageCents : undefined,
+        /** rt261: "YYYY-MM" the Hotline is free until for this salon (null = billed normally). */
+        freeUntil: hotlineFree ? hotlineFrom : null,
         /** rt257: the add-on fee that starts with the prices. */
         monthlyListCents: hotlineMonthlyListCents,
       },
@@ -324,6 +333,8 @@ export class BillingService {
         wouldBeCents: notYet ? smsLine.overageCents : undefined,
         /** rt257: which texts cost how many parts. */
         byKind: u.smsByKind ?? [],
+        /** rt262: on trial — texts stop at the allowance instead of being billed. */
+        trialCap: onTrial,
         /** Texts the carrier refused or the provider could not send — not billed. */
         failed: smsFailed,
       },
@@ -384,12 +395,99 @@ export class BillingService {
     const live = !!line?.enabled;
     const minIncluded = u.includedMinutes > 0 ? u.includedMinutes : this.planIncludedMinutes(tenant?.plan?.name, live);
     const min = usageLine('minutes', u.aiMinutes, minIncluded, resolveRate(u.overageCentsPerMin > 0 && priced ? u.overageCentsPerMin : null, rates.minuteCents));
+    // rt261: a salon whose AI Hotline is free until a stated month pays neither minutes nor the add-on before it.
+    const hotlineFree = await this.hotlineFreeIn(tenantId, monthStart);
     return {
       currency: tenant?.plan?.currency ?? 'USD',
       sms: { included: sms.included, used: sms.used, messages: u.smsSent, over: sms.over, centsPer: sms.rate.centsPerUnit, overageCents: sms.overageCents, source: sms.rate.source },
-      minutes: { included: min.included, used: min.used, over: min.over, centsPer: min.rate.centsPerUnit, overageCents: min.overageCents, source: min.rate.source },
-      hotlineMonthlyCents: live && priced ? Math.max(0, line?.monthlyCents ?? 0) : 0,
+      minutes: { included: min.included, used: min.used, over: min.over, centsPer: min.rate.centsPerUnit, overageCents: hotlineFree ? 0 : min.overageCents, source: min.rate.source },
+      hotlineMonthlyCents: live && priced && !hotlineFree ? Math.max(0, line?.monthlyCents ?? 0) : 0,
     };
+  }
+
+  /** rt261: "YYYY-MM" this salon's AI Hotline starts being billed from (Super Admin; null = no grace). */
+  async hotlineBillingFrom(tenantId: string): Promise<string | null> {
+    let row: { value: unknown } | null = null;
+    try { row = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: HOTLINE_FROM_KEY } } }); } catch { row = null; }
+    const v = typeof row?.value === 'string' ? row.value : (row?.value as { from?: string } | null)?.from;
+    return typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : null;
+  }
+
+  private async hotlineFreeIn(tenantId: string, monthStart: Date): Promise<boolean> {
+    const from = await this.hotlineBillingFrom(tenantId);
+    return !!from && monthStart.toISOString().slice(0, 7) < from;
+  }
+
+  /** rt261 — Super Admin: this salon's AI Hotline is free until `from` ("YYYY-MM"); null clears it. */
+  async setHotlineBillingFrom(actorId: string | null, tenantId: string, from: unknown) {
+    const t = await this.prisma.tenant.findFirst({ where: { id: tenantId, deletedAt: null }, select: { id: true } });
+    if (!t) throw new NotFoundException('Tenant not found');
+    if (from === null || from === '' || from === undefined) {
+      await this.prisma.setting.deleteMany({ where: { tenantId, key: HOTLINE_FROM_KEY } });
+    } else {
+      if (typeof from !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(from.trim())) throw new BadRequestException('from must be YYYY-MM');
+      await this.prisma.setting.upsert({
+        where: { tenantId_key: { tenantId, key: HOTLINE_FROM_KEY } },
+        create: { tenantId, key: HOTLINE_FROM_KEY, value: { from: from.trim() } as never },
+        update: { value: { from: from.trim() } as never },
+      });
+    }
+    await this.audit.log({ tenantId, userId: actorId, action: 'billing.hotline_billing_from', resourceType: 'tenant', resourceId: tenantId, metadata: { from: from ?? null } as never });
+    return { tenantId, from: await this.hotlineBillingFrom(tenantId) };
+  }
+
+  /**
+   * rt261 — Super Admin: every salon's fees for one month, line by line — what
+   * the month-end invoice will carry (or carried). Uses the SAME functions the
+   * invoice uses, so this table, the salon's own screen and the bill agree.
+   * Platform staff only; each row is computed for its own tenant id.
+   */
+  async usageFeesReport(monthRaw?: string) {
+    const now = new Date();
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(monthRaw ?? '')) ? String(monthRaw) : now.toISOString().slice(0, 7);
+    const [y, m] = month.split('-').map(Number);
+    const monthStart = new Date(Date.UTC(y, m - 1, 1));
+    const tenants = await this.prisma.tenant.findMany({
+      where: { deletedAt: null },
+      select: { id: true, name: true, slug: true, market: true, billingExempt: true, subscriptionStatus: true, plan: { select: { name: true, priceMonthlyCents: true, priceCents: true, currency: true } } },
+      orderBy: { name: 'asc' },
+    }) as unknown as { id: string; name: string; slug: string; market: string | null; billingExempt: boolean; subscriptionStatus: string; plan: { name: string; priceMonthlyCents: number | null; priceCents: number | null; currency: string } | null }[];
+    const gated = await this.ratesGated(monthStart);
+    const rows: Record<string, unknown>[] = [];
+    for (let i = 0; i < tenants.length; i += 10) {
+      const batch = tenants.slice(i, i + 10);
+      rows.push(...await Promise.all(batch.map(async (t) => {
+        const [u, chat, hFrom, inv, sub] = await Promise.all([
+          this.smsAndMinutesOverageForMonth(t.id, monthStart).catch(() => null),
+          this.chatOverageForMonth(t.id, monthStart).catch(() => null),
+          this.hotlineBillingFrom(t.id),
+          this.prisma.invoice.findFirst({ where: { tenantId: t.id, type: 'OVERAGE' as never, periodStart: monthStart }, select: { number: true, status: true, totalCents: true } }).catch(() => null),
+          this.prisma.subscription.findFirst({ where: { tenantId: t.id, status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING, SubscriptionStatus.PAST_DUE] } }, orderBy: { createdAt: 'desc' }, select: { provider: true } }).catch(() => null),
+        ]);
+        const card = await this.card.current(t.id).catch(() => null);
+        const chatCents = chat && u && chat.currency.toUpperCase() === u.currency.toUpperCase() ? chat.overageCents : 0;
+        // rt262: a trial salon is stopped at its allowance and never billed for usage (as the invoice).
+        const trial = t.subscriptionStatus === 'TRIALING';
+        const usageCents = u && !trial ? u.sms.overageCents + u.minutes.overageCents + chatCents + u.hotlineMonthlyCents : 0;
+        const planCents = t.plan ? (t.plan.priceMonthlyCents || t.plan.priceCents || 0) : 0;
+        const note = t.billingExempt ? 'exempt' : !u ? 'error' : gated ? 'not_yet' : t.subscriptionStatus === 'TRIALING' ? 'trial' : null;
+        return {
+          tenantId: t.id, name: t.name, slug: t.slug, market: t.market ?? 'US',
+          plan: t.plan?.name ?? null, planCents: t.billingExempt ? 0 : planCents, currency: u?.currency ?? t.plan?.currency ?? 'USD',
+          status: t.subscriptionStatus, exempt: !!t.billingExempt,
+          sms: u ? { texts: u.sms.messages, parts: u.sms.used, included: u.sms.included, over: u.sms.over, centsPer: u.sms.centsPer, cents: u.sms.overageCents } : null,
+          hotline: u ? { minutes: u.minutes.used, included: u.minutes.included, over: u.minutes.over, centsPer: u.minutes.centsPer, cents: u.minutes.overageCents, addOnCents: u.hotlineMonthlyCents, freeUntil: hFrom } : null,
+          chat: chat ? { replies: chat.used, included: chat.included, over: chat.over, centsPer: chat.centsPer, cents: chatCents, planActive: chat.tierId !== null } : null,
+          usageCents: t.billingExempt ? 0 : usageCents,
+          totalCents: t.billingExempt || trial ? 0 : planCents + usageCents,
+          pays: card ? 'card' : sub?.provider ? String(sub.provider).toLowerCase() : 'none',
+          invoice: inv ? { number: inv.number, status: String(inv.status), totalCents: inv.totalCents } : null,
+          note,
+        };
+      })));
+    }
+    const sum = (k: 'usageCents' | 'totalCents') => rows.reduce((n, r) => n + (Number(r[k]) || 0), 0);
+    return { month, gatedUntil: gated ? (await this.platform.get('usage_rates_from').catch(() => null)) : null, rows, totals: { usageCents: sum('usageCents'), totalCents: sum('totalCents') } };
   }
 
   /** rt256: true when the month is before the month prices apply from. */

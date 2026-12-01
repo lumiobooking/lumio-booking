@@ -163,8 +163,10 @@ export class InvoicesService {
     // platform default). Reading only the AI Hotline line's per-SMS rate billed 0 for
     // every salon without a Hotline line, while the screen showed the overage.
     // rt260: a salon Lumio does not bill (internal, agency-covered) never gets a usage bill.
-    const exempt = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { billingExempt: true } as never }).catch(() => null) as { billingExempt?: boolean } | null;
+    const exempt = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { billingExempt: true, subscriptionStatus: true } as never }).catch(() => null) as { billingExempt?: boolean; subscriptionStatus?: string } | null;
     if (exempt?.billingExempt) return null;
+    // rt262: a salon on trial is stopped at its allowance, never billed for going over.
+    if (String(exempt?.subscriptionStatus ?? '') === 'TRIALING') return null;
     // rt260: the bill is the Usage screen's own sum or nothing. It used to fall back to an
     // older count (texts, not parts; the Hotline line's rates) when that read failed — a
     // different number from the one the salon was shown. Now the read failing means no

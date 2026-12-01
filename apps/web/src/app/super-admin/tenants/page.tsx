@@ -247,6 +247,9 @@ export default function TenantsPage() {
           <a href="/super-admin/invoices" style={{ ...ghostBtn, textDecoration: 'none', display: 'inline-block' }}>
             Invoices
           </a>
+          <a href="/super-admin/usage-fees" style={{ ...ghostBtn, textDecoration: 'none', display: 'inline-block' }}>
+            💵 Phí từng tiệm
+          </a>
           <a href="/super-admin/support-accounts" style={{ ...ghostBtn, textDecoration: 'none', display: 'inline-block' }}>
             🛠 Support staff
           </a>
@@ -469,10 +472,20 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
     if (usage) setLim({ monthlyCents: usage.monthlyCents, includedMinutes: usage.includedMinutes, includedSms: usage.includedSms, overageCentsPerMin: usage.overageCentsPerMin, overageCentsPerSms: usage.overageCentsPerSms, hardCap: usage.hardCap });
   }, [usage]);
 
+  // rt261: the month this salon's AI Hotline starts being billed ('' = no grace).
+  const [hotFrom, setHotFrom] = useState('');
+  useEffect(() => {
+    apiFetch<{ from: string | null }>(`/billing/admin/hotline-from/${tenant.id}`, { token, quiet: true })
+      .then((r) => setHotFrom(r.from ?? ''))
+      .catch(() => undefined);
+  }, [tenant.id, token]);
+
   async function saveLimits() {
     setBusy(true); setErr(null); setMsg(null);
     try {
       await apiFetch('/admin/voice/limits', { method: 'POST', token, body: { tenantId: tenant.id, ...lim } });
+      // rt261: the salon's Hotline free-until month (same save button).
+      await apiFetch('/billing/admin/hotline-from', { method: 'POST', token, body: { tenantId: tenant.id, from: hotFrom || null } });
       setMsg('✓ AI plan limits saved.');
       onSaved();
     } catch (e) { setErr(e instanceof Error ? e.message : 'Could not save limits'); } finally { setBusy(false); }
@@ -782,6 +795,12 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
           <input type="checkbox" checked={lim.hardCap} onChange={(e) => setLim({ ...lim, hardCap: e.target.checked })} />
           <span><strong>Hard cap</strong> — block new AI calls once over included minutes</span>
         </label>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap', margin: '0 0 10px' }}>
+          <label style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>Hotline miễn phí tới (tính tiền từ tháng)
+            <input type="month" value={hotFrom} onChange={(e) => setHotFrom(e.target.value)} style={{ ...inp, marginTop: 4, width: 170 }} />
+          </label>
+          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', maxWidth: 320 }}>Trước tháng này: không tính phí add-on và phút vượt. Để trống = tính bình thường.</span>
+        </div>
         <button onClick={saveLimits} disabled={busy} style={primaryBtn}>Save plan limits</button>
       </div>
 

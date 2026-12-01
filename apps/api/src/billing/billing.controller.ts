@@ -124,6 +124,26 @@ export class BillingController {
     return this.billing.saveUsageRates(user.userId ?? null, dto ?? {});
   }
 
+  /** rt261 — Super Admin: every salon's fees for a month (?month=YYYY-MM), as the invoice will bill them. */
+  @Roles(UserRole.SUPER_ADMIN)
+  @Get('billing/admin/usage-fees')
+  usageFees(@Query('month') month?: string) {
+    return this.billing.usageFeesReport(month);
+  }
+
+  @Roles(UserRole.SUPER_ADMIN)
+  @Get('billing/admin/hotline-from/:tenantId')
+  async getHotlineFrom(@Param('tenantId') tenantId: string) {
+    return { tenantId, from: await this.billing.hotlineBillingFrom(tenantId) };
+  }
+
+  /** rt261 — Super Admin: a salon's AI Hotline is free until a month ("YYYY-MM"; null clears). */
+  @Roles(UserRole.SUPER_ADMIN)
+  @Post('billing/admin/hotline-from')
+  hotlineFrom(@CurrentUser() user: AuthenticatedUser, @Body() dto: { tenantId?: string; from?: string | null }) {
+    return this.billing.setHotlineBillingFrom(user.userId ?? null, String(dto?.tenantId ?? ''), dto?.from ?? null);
+  }
+
   /** Super Admin: live-test the configured gateways. */
   @Roles(UserRole.SUPER_ADMIN)
   @Get('billing/config/test')

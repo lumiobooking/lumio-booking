@@ -19,6 +19,8 @@ import { CloverConnector } from './connectors/clover.connector';
 import { CloverDeviceConnector } from './connectors/clover-device.connector';
 import { CloverOAuthService } from './clover-oauth.service';
 import { CloverOAuthController } from './clover-oauth.controller';
+import { HelcimPartnerController } from './helcim-partner.controller';
+import { HelcimPartnerService } from './helcim-partner.service';
 import { DejavooSpinCloudAdapter } from './adapters/dejavoo-spin-cloud.adapter';
 import { UsbTerminalAdapter, BluetoothTerminalAdapter } from './adapters/placeholder.adapters';
 import { StripeTerminalAdapter, SquareTerminalAdapter } from './adapters/existing-cloud.adapters';
@@ -28,7 +30,7 @@ import { StripeTerminalAdapter, SquareTerminalAdapter } from './adapters/existin
  * PAYMENTS_HUB_ENABLED flag is on, so it cannot affect existing flows.
  */
 @Module({
-  controllers: [PaymentsHubController, PaymentsHubWebhookController, AgentAdminController, AgentRuntimeController, TerminalRequestsController, TerminalRequestsAdminController, CloverOAuthController],
+  controllers: [PaymentsHubController, PaymentsHubWebhookController, AgentAdminController, AgentRuntimeController, TerminalRequestsController, TerminalRequestsAdminController, CloverOAuthController, HelcimPartnerController],
   providers: [
     PaymentOrchestrator,
     TerminalRequestsService,
@@ -46,6 +48,7 @@ import { StripeTerminalAdapter, SquareTerminalAdapter } from './adapters/existin
     CloverConnector,
     CloverDeviceConnector,
     CloverOAuthService,
+    HelcimPartnerService,
     // Terminal adapters — Dejavoo is the only one enabled in phase 1.
     DejavooSpinCloudAdapter,
     StripeTerminalAdapter,

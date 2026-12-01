@@ -12,6 +12,7 @@ import {
   WebhookResult,
 } from './connector.types';
 import { httpJson } from './http.util';
+import { partnerToken } from '../helcim-partner';
 
 const BASE = 'https://api.helcim.com/v2';
 
@@ -35,6 +36,10 @@ export class HelcimConnector implements PaymentConnector {
 
   private headers(secret: string, idempotencyKey?: string) {
     const h: Record<string, string> = { 'api-token': secret, accept: 'application/json' };
+    // rt259: Lumio is a Helcim Integration Partner — every call carries our partner token
+    // (server env only) so Helcim attributes the transaction. Absent → sent without it.
+    const pt = partnerToken();
+    if (pt) h['partner-token'] = pt;
     if (idempotencyKey) h['idempotency-key'] = idempotencyKey;
     return h;
   }

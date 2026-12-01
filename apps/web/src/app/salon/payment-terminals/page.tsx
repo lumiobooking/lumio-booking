@@ -154,6 +154,21 @@ function Inner() {
   const [connType, setConnType] = useState<'cloud' | 'usb' | 'bluetooth'>('cloud');
   const [agents, setAgents] = useState<Array<{ kind: string; paired: boolean; status: string }>>([]);
   const [busy, setBusy] = useState(false);
+  // rt259: sign up for Helcim through Lumio (partner link); connects itself on approval.
+  const [hsign, setHsign] = useState<{ available: boolean; connected: boolean; signup: { status: string; at: string } | null } | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ available: boolean; connected: boolean; signup: { status: string; at: string } | null }>('/payments-hub/helcim/signup', { token, quiet: true })
+      .then(setHsign).catch(() => setHsign(null));
+  }, [token]);
+  async function openHelcimSignup() {
+    setError(null);
+    try {
+      const r = await apiFetch<{ url: string }>('/payments-hub/helcim/signup-link', { method: 'POST', token });
+      window.open(r.url, '_blank', 'noopener');
+      setHsign((h) => (h ? { ...h, signup: h.signup ?? { status: 'link', at: new Date().toISOString() } } : h));
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not open Helcim signup'); }
+  }
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -336,6 +351,19 @@ function Inner() {
                   {busy ? '…' : vi ? 'Kết nối với Clover' : 'Connect with Clover'}
                 </button>
               </>
+            )}
+            {provider === 'helcim' && hsign?.available && !hsign.connected && (
+              <div style={{ border: '1px solid #0a80f5', background: 'rgba(10,128,245,0.08)', borderRadius: 10, padding: 12, marginBottom: 12, lineHeight: 1.5 }}>
+                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--ce2e8f0)' }}>{vi ? 'Chưa có tài khoản Helcim? Đăng ký qua Lumio' : "No Helcim account yet? Sign up through Lumio"}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '4px 0 8px' }}>
+                  {vi ? 'Điền hồ sơ của tiệm trên trang Helcim. Khi Helcim duyệt, tài khoản tự kết nối vào Lumio — không cần copy API key.' : "Fill in your salon's application on Helcim's page. Once Helcim approves it, the account connects to Lumio by itself — no API key to copy."}
+                  {hsign.signup && hsign.signup.status !== 'link' && <><br /><b>{vi ? 'Trạng thái' : 'Status'}:</b> {hsign.signup.status}</>}
+                </div>
+                <button type="button" onClick={openHelcimSignup} style={{ minHeight: 40, padding: '0 14px', borderRadius: 8, border: 'none', background: '#0a80f5', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+                  {hsign.signup ? (vi ? 'Mở lại trang đăng ký Helcim' : 'Open the Helcim application again') : (vi ? 'Đăng ký Helcim' : 'Sign up for Helcim')}
+                </button>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 8 }}>{vi ? 'Đã có tài khoản Helcim? Dán API token bên dưới.' : 'Already have Helcim? Paste your API token below.'}</div>
+              </div>
             )}
             {provider !== 'clover_device' && (
               <>

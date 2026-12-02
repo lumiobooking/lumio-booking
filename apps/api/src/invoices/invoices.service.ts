@@ -1,3 +1,4 @@
+import { onTrial } from '../billing/trial-window';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InvoiceStatus, InvoiceType, NotificationChannel, SubscriptionStatus, TenantStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -163,10 +164,11 @@ export class InvoicesService {
     // platform default). Reading only the AI Hotline line's per-SMS rate billed 0 for
     // every salon without a Hotline line, while the screen showed the overage.
     // rt260: a salon Lumio does not bill (internal, agency-covered) never gets a usage bill.
-    const exempt = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { billingExempt: true, subscriptionStatus: true } as never }).catch(() => null) as { billingExempt?: boolean; subscriptionStatus?: string } | null;
+    const exempt = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { billingExempt: true, subscriptionStatus: true, createdAt: true, plan: { select: { trialDays: true } } } as never }).catch(() => null) as { billingExempt?: boolean; subscriptionStatus?: string; createdAt?: Date; plan?: { trialDays?: number | null } | null } | null;
     if (exempt?.billingExempt) return null;
     // rt262: a salon on trial is stopped at its allowance, never billed for going over.
-    if (String(exempt?.subscriptionStatus ?? '') === 'TRIALING') return null;
+    // rt263b: judged at the month billed (its last day) — inside the trial days, not the stale status.
+    if (onTrial(exempt, new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)))) return null;
     // rt260: the bill is the Usage screen's own sum or nothing. It used to fall back to an
     // older count (texts, not parts; the Hotline line's rates) when that read failed — a
     // different number from the one the salon was shown. Now the read failing means no

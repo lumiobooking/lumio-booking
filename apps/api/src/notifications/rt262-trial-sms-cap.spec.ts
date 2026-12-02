@@ -5,6 +5,7 @@
  */
 import { trialSmsHold, TRIAL_DEFAULT_SMS } from './trial-sms-cap';
 import { InvoicesService } from '../invoices/invoices.service';
+import { onTrial } from '../billing/trial-window';
 
 describe('rt262 trial SMS cap', () => {
   it('a trial salon sends up to its allowance, then is held with a clear reason', () => {
@@ -25,11 +26,18 @@ describe('rt262 trial SMS cap', () => {
     const created: unknown[] = [];
     const prisma = {
       invoice: { findFirst: jest.fn(async () => null), create: jest.fn(async (a: unknown) => { created.push(a); return { id: 'x' }; }) },
-      tenant: { findUnique: jest.fn(async () => ({ billingExempt: false, subscriptionStatus: 'TRIALING' })) },
+      tenant: { findUnique: jest.fn(async () => ({ billingExempt: false, subscriptionStatus: 'TRIALING', createdAt: new Date('2026-12-20T00:00:00Z'), plan: { trialDays: 14 } })) },
     };
     const billing = { smsAndMinutesOverageForMonth: jest.fn(async () => { throw new Error('should not be read'); }) };
     const svc = new InvoicesService(prisma as never, {} as never, {} as never, {} as never, {} as never, billing as never);
     expect(await svc.buildOverageInvoice('t1', new Date('2026-12-01T00:00:00Z'))).toBeNull();
     expect(created).toHaveLength(0);
+  });
+  it('a salon whose status still reads TRIALING long after its trial days is billed, not capped (Amy\'s case)', () => {
+    const now = new Date('2026-12-02T00:00:00Z');
+    expect(onTrial({ subscriptionStatus: 'TRIALING', createdAt: '2026-11-25T00:00:00Z', plan: { trialDays: 14 } }, now)).toBe(true);
+    expect(onTrial({ subscriptionStatus: 'TRIALING', createdAt: '2026-07-01T00:00:00Z', plan: { trialDays: 14 } }, now)).toBe(false);
+    expect(onTrial({ subscriptionStatus: 'TRIALING', createdAt: '2026-11-25T00:00:00Z', billingExempt: true }, now)).toBe(false);
+    expect(onTrial({ subscriptionStatus: 'ACTIVE', createdAt: '2026-12-01T00:00:00Z' }, now)).toBe(false);
   });
 });

@@ -12,6 +12,7 @@ import { senderForRecipient, twilioSenderFor, vnEsmsFor, platformEsmsFromEnv, ty
 import { toE164 } from '../common/phone';
 import { toGsm7, smsSegments } from './sms-text';
 import { trialSmsHold } from './trial-sms-cap';
+import { onTrial } from '../billing/trial-window';
 import { HOLD_LOOKBACK_MS, twilioOutcome, undeliveredError, undeliveredHold } from './sms-delivery';
 import { blockedDestination, phoneTail, spendHold, spendLimits } from './sms-spend-guard';
 import { readEsmsCallback } from './providers/esms-callback';
@@ -731,8 +732,9 @@ export class NotificationsService {
   /** rt262: the trial-cap hold for this text, or null. Never throws (a failed read lets the text go). */
   private async trialHoldFor(tenantId: string, body: string): Promise<string | null> {
     try {
-      const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { subscriptionStatus: true, billingExempt: true, plan: { select: { maxSmsPerMonth: true } } } as never }) as { subscriptionStatus?: string; billingExempt?: boolean; plan?: { maxSmsPerMonth: number | null } | null } | null;
-      if (!t || String(t.subscriptionStatus) !== 'TRIALING' || t.billingExempt) return null;
+      const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { subscriptionStatus: true, billingExempt: true, createdAt: true, plan: { select: { maxSmsPerMonth: true, trialDays: true } } } as never }) as { subscriptionStatus?: string; billingExempt?: boolean; createdAt?: Date; plan?: { maxSmsPerMonth: number | null; trialDays?: number | null } | null } | null;
+      // rt263b: only a salon really inside its trial days (status alone is stale for most salons).
+      if (!t || !onTrial(t)) return null;
       const now = new Date();
       const month = now.toISOString().slice(0, 7);
       let c = this.trialParts.get(tenantId);

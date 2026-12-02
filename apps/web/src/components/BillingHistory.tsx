@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, CSSProperties } from 'react';
+import { Fragment, useCallback, useEffect, useState, CSSProperties } from 'react';
 import { fmtInTz, uiLocale } from '../lib/datetime';
 import { apiFetch } from '../lib/api';
 
@@ -24,7 +24,16 @@ export interface PaymentInfo {
   card?: { provider: 'stripe' | 'paypal' | null; label: string; status: string; lastError: string | null } | null;
 }
 interface MonthInvoice { number: string; type: string; status: string; totalCents: number; currency: string; paidAt: string | null; provider: string | null; token: string; dueDate: string | null }
-interface MonthRow { month: string; current: boolean; smsSent: number; smsFailed: number; aiMinutes: number; aiCalls: number; chatReplies: number; invoices: MonthInvoice[] }
+interface MonthFees {
+  currency: string; plan: string | null; planCents: number;
+  sms: { texts: number; parts: number; included: number; over: number; centsPer: number; cents: number };
+  minutes: { used: number; included: number; over: number; centsPer: number; cents: number };
+  addOnCents: number;
+  chat: { replies: number; included: number; over: number; centsPer: number; cents: number; planActive: boolean } | null;
+  usageCents: number; totalCents: number;
+  note: 'exempt' | 'trial' | 'not_yet' | 'hotline_free' | null;
+}
+interface MonthRow { month: string; current: boolean; smsSent: number; smsFailed: number; aiMinutes: number; aiCalls: number; chatReplies: number; invoices: MonthInvoice[]; fees?: MonthFees | null }
 interface History { asOf: string; months: MonthRow[] }
 interface SmsRow { id: string; to: string; status: string; provider: string; error: string | null; preview: string; at: string; sentAt: string | null; deliveredAt: string | null; relatedType: string | null }
 interface SmsLog { month: string; counts: { sent: number; delivered: number; failed: number; pending: number }; rows: SmsRow[] }
@@ -47,8 +56,22 @@ const T = {
   cardNote: { en: 'Your card details are held by PayPal, never by Lumio.', vi: 'Thông tin thẻ do PayPal giữ, Lumio không lưu.' },
   cardNoteStripe: { en: 'Your card details are held by Stripe, never by Lumio.', vi: 'Thông tin thẻ do Stripe giữ, Lumio không lưu.' },
   manage: { en: 'Update card', vi: 'Cập nhật thẻ' },
-  histTitle: { en: 'Previous months', vi: 'Các tháng trước' },
-  histSub: { en: 'What was used, what went out, and what was billed — month by month.', vi: 'Đã dùng bao nhiêu, gửi được bao nhiêu, và đã tính tiền thế nào — theo từng tháng.' },
+  histTitle: { en: 'Costs by month', vi: 'Chi phí theo từng tháng' },
+  histSub: { en: 'Plan fee and usage charges month by month — computed exactly as the invoice is. Tap a month to see the sum.', vi: 'Phí gói và phí phát sinh theo từng tháng — tính đúng như hoá đơn. Bấm vào một tháng để xem phép tính.' },
+  fPlan: { en: 'Plan', vi: 'Phí gói' },
+  fSms: { en: 'SMS', vi: 'SMS' },
+  fHot: { en: 'AI Hotline', vi: 'AI Hotline' },
+  fChat: { en: 'Chatbot', vi: 'Chatbot' },
+  fUsage: { en: 'Usage', vi: 'Phát sinh' },
+  fTotal: { en: 'Total', vi: 'Tổng' },
+  nExempt: { en: 'not billed', vi: 'không tính phí' },
+  nTrial: { en: 'trial — capped, not billed', vi: 'dùng thử — chặn ở ngưỡng, không tính' },
+  nNotYet: { en: 'usage not billed this month', vi: 'tháng này chưa tính phát sinh' },
+  nHotFree: { en: 'AI Hotline free this month', vi: 'AI Hotline miễn phí tháng này' },
+  sixTotal: { en: 'Total, these months', vi: 'Tổng các tháng' },
+  avg: { en: 'Average / month', vi: 'Trung bình / tháng' },
+  topCost: { en: 'Biggest usage item', vi: 'Khoản phát sinh lớn nhất' },
+  planNote: { en: 'Plan fee shown at your current plan.', vi: 'Phí gói tính theo gói hiện tại.' },
   hMonth: { en: 'Month', vi: 'Tháng' },
   hSms: { en: 'SMS sent', vi: 'SMS gửi' },
   hFail: { en: 'failed', vi: 'thất bại' },
@@ -132,7 +155,9 @@ export function PaymentMethodCard({ pay, lang, onPortal }: { pay: PaymentInfo | 
 
 export function UsageHistoryCard({ token, lang, onPickMonth }: { token: string; lang: Lg; onPickMonth?: (ym: string) => void }) {
   const t = (k: keyof typeof T) => T[k][lang];
+  const vi = lang === 'vi';
   const [h, setH] = useState<History | null | undefined>(undefined);
+  const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     if (!token) return;
     apiFetch<History>('/billing/usage-history?months=6', { token }).then(setH).catch(() => setH(null));
@@ -140,53 +165,144 @@ export function UsageHistoryCard({ token, lang, onPickMonth }: { token: string; 
   if (h === undefined) return <div className="card" style={card}><div style={head}>📅 {t('histTitle')}</div><div style={line}>{t('loading')}</div></div>;
   if (!h) return null;
   const st = (i: MonthInvoice) => i.status === 'PAID' ? { txt: t('paid'), c: 'var(--c4ade80)' } : i.status === 'VOID' ? { txt: t('void'), c: 'var(--c64748b)' } : { txt: t('open'), c: 'var(--cfca5a5)' };
+  const n = (v: number) => new Intl.NumberFormat(uiLocale()).format(v || 0);
+  const withFees = h.months.filter((m) => m.fees);
+  const cur = withFees[0]?.fees?.currency ?? 'USD';
+  const sumTotal = withFees.reduce((a, m) => a + (m.fees?.totalCents ?? 0), 0);
+  const sums = withFees.reduce((a, m) => ({
+    sms: a.sms + (m.fees?.sms.cents ?? 0),
+    hot: a.hot + (m.fees?.minutes.cents ?? 0) + (m.fees?.addOnCents ?? 0),
+    chat: a.chat + (m.fees?.chat?.cents ?? 0),
+  }), { sms: 0, hot: 0, chat: 0 });
+  const top = ([['SMS', sums.sms], ['AI Hotline', sums.hot], ['Chatbot', sums.chat]] as [string, number][]).sort((a, b) => b[1] - a[1])[0];
+  const maxTotal = Math.max(1, ...withFees.map((m) => m.fees?.totalCents ?? 0));
+  const noteText = (f: MonthFees) => f.note === 'exempt' ? t('nExempt') : f.note === 'trial' ? t('nTrial') : f.note === 'not_yet' ? t('nNotYet') : f.note === 'hotline_free' ? t('nHotFree') : null;
+  const dash = <span style={{ color: 'var(--c64748b)' }}>—</span>;
   return (
     <div className="card" style={card}>
       <div style={head}>📅 {t('histTitle')}</div>
       <div style={{ ...line, color: 'var(--c94a3b8)', marginBottom: 10 }}>{t('histSub')} <span style={{ color: 'var(--c64748b)' }}>· {t('asOf')} {fmtInTz(h.asOf, { dateStyle: 'short', timeStyle: 'short' })}</span></div>
+
+      {withFees.length > 0 && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
+          <Tile label={t('sixTotal')} value={money(sumTotal, cur)} />
+          <Tile label={t('avg')} value={money(Math.round(sumTotal / withFees.length), cur)} />
+          <Tile label={t('topCost')} value={top && top[1] > 0 ? `${top[0]} · ${money(top[1], cur)}` : (vi ? 'Không có' : 'None')} />
+        </div>
+      )}
+
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, minWidth: 520 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, minWidth: 720 }}>
           <thead>
             <tr style={{ color: 'var(--c94a3b8)', fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.3 }}>
-              <th style={th}>{t('hMonth')}</th><th style={{ ...th, textAlign: 'right' }}>{t('hSms')}</th><th style={{ ...th, textAlign: 'right' }}>{t('hMin')}</th><th style={{ ...th, textAlign: 'right' }}>{t('hChat')}</th><th style={{ ...th, textAlign: 'right' }}>{t('hBill')}</th>
+              <th style={th}>{t('hMonth')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{t('fPlan')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{t('fSms')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{t('fHot')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{t('fChat')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{t('fUsage')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{t('fTotal')}</th>
+              <th style={{ ...th, textAlign: 'right' }}>{t('hBill')}</th>
             </tr>
           </thead>
           <tbody>
             {h.months.map((m) => {
+              const f = m.fees;
               const bills = m.invoices.filter((i) => i.type === 'OVERAGE');
+              const isOpen = open === m.month;
+              const c = f?.currency ?? cur;
               return (
-                <tr key={m.month} style={{ borderTop: '1px solid var(--c1f2937)', opacity: m.current ? 1 : 0.92 }}>
-                  <td style={td}>
-                    <button type="button" onClick={() => onPickMonth?.(m.month)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--ce2e8f0)', fontWeight: 600, cursor: onPickMonth ? 'pointer' : 'default', textDecoration: onPickMonth ? 'underline dotted' : 'none', font: 'inherit' }}>
-                      {monthName(m.month)}
-                    </button>
-                    {m.current && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--c818cf8)' }}>· {t('thisMonth')}</span>}
-                  </td>
-                  <td style={{ ...td, textAlign: 'right' }}>
-                    {m.smsSent}
-                    {m.smsFailed > 0 && <span style={{ color: 'var(--cfca5a5)', fontSize: 12, marginLeft: 6 }}>· {m.smsFailed} {t('hFail')}</span>}
-                  </td>
-                  <td style={{ ...td, textAlign: 'right' }}>{m.aiMinutes}</td>
-                  <td style={{ ...td, textAlign: 'right' }}>{m.chatReplies}</td>
-                  <td style={{ ...td, textAlign: 'right' }}>
-                    {bills.length === 0
-                      ? <span style={{ color: 'var(--c64748b)', fontSize: 12.5 }}>{m.current ? '—' : t('noBill')}</span>
-                      : bills.map((i) => {
-                        const s = st(i);
-                        return (
-                          <div key={i.number}>
-                            <a href={`/invoice/${i.token}`} target="_blank" rel="noreferrer" style={{ color: 'var(--ce2e8f0)', fontWeight: 600 }}>{money(i.totalCents, i.currency)}</a>
-                            <span style={{ color: s.c, fontSize: 12, marginLeft: 6 }}>{s.txt}{i.status === 'PAID' && i.provider ? ` · ${i.provider === 'paypal' ? 'PayPal' : i.provider}` : ''}</span>
-                          </div>
-                        );
-                      })}
-                  </td>
-                </tr>
+                <Fragment key={m.month}>
+                  <tr onClick={() => setOpen(isOpen ? null : m.month)} style={{ borderTop: '1px solid var(--c1f2937)', cursor: 'pointer', background: isOpen ? 'var(--c0f172a)' : undefined }}>
+                    <td style={td}>
+                      <span style={{ fontWeight: 600 }}>{isOpen ? '▾' : '▸'} {monthName(m.month)}</span>
+                      {m.current && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--c818cf8)' }}>· {t('thisMonth')}</span>}
+                      {f && noteText(f) && <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{noteText(f)}</div>}
+                      {f && <div style={{ height: 4, marginTop: 4, borderRadius: 4, background: 'var(--c1f2937)', maxWidth: 120 }}><div style={{ height: 4, borderRadius: 4, width: `${Math.round(((f.totalCents || 0) / maxTotal) * 100)}%`, background: '#6366f1' }} /></div>}
+                    </td>
+                    <td style={{ ...td, textAlign: 'right' }}>{f ? money(f.planCents, c) : dash}</td>
+                    <td style={{ ...td, textAlign: 'right' }}>
+                      {f ? <>{f.sms.cents ? money(f.sms.cents, c) : '$0'}<div style={{ fontSize: 11.5, color: f.sms.over > 0 ? 'var(--cfbbf24)' : 'var(--c94a3b8)' }}>{n(f.sms.parts)}/{f.sms.included ? n(f.sms.included) : '∞'} {vi ? 'phần' : 'parts'}</div></> : m.smsSent}
+                    </td>
+                    <td style={{ ...td, textAlign: 'right' }}>
+                      {f ? <>{f.minutes.cents + f.addOnCents ? money(f.minutes.cents + f.addOnCents, c) : (f.minutes.used ? '$0' : dash)}{f.minutes.used > 0 && <div style={{ fontSize: 11.5, color: f.minutes.over > 0 ? 'var(--cfbbf24)' : 'var(--c94a3b8)' }}>{n(f.minutes.used)}/{f.minutes.included ? n(f.minutes.included) : '∞'} {vi ? 'phút' : 'min'}</div>}</> : m.aiMinutes}
+                    </td>
+                    <td style={{ ...td, textAlign: 'right' }}>{f ? (f.chat?.cents ? money(f.chat.cents, c) : (m.chatReplies ? '$0' : dash)) : m.chatReplies}</td>
+                    <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{f ? money(f.usageCents, c) : dash}</td>
+                    <td style={{ ...td, textAlign: 'right', fontWeight: 800 }}>{f ? money(f.totalCents, c) : dash}</td>
+                    <td style={{ ...td, textAlign: 'right' }}>
+                      {bills.length === 0
+                        ? <span style={{ color: 'var(--c64748b)', fontSize: 12.5 }}>{m.current ? (vi ? 'chốt cuối tháng' : 'billed at month end') : t('noBill')}</span>
+                        : bills.map((i) => {
+                          const s2 = st(i);
+                          return (
+                            <div key={i.number}>
+                              <a href={`/invoice/${i.token}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: 'var(--ce2e8f0)', fontWeight: 600 }}>{money(i.totalCents, i.currency)}</a>
+                              <span style={{ color: s2.c, fontSize: 12, marginLeft: 6 }}>{s2.txt}</span>
+                            </div>
+                          );
+                        })}
+                    </td>
+                  </tr>
+                  {isOpen && f && (
+                    <tr style={{ background: 'var(--c0f172a)' }}>
+                      <td colSpan={8} style={{ padding: '4px 12px 14px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, fontSize: 13, lineHeight: 1.6 }}>
+                          <Calc title={`${t('fPlan')}${f.plan ? ` · ${f.plan}` : ''}`}>{money(f.planCents, c)}<br /><span style={{ color: 'var(--c64748b)', fontSize: 12 }}>{t('planNote')}</span></Calc>
+                          <Calc title="SMS">
+                            {vi ? 'Đã gửi' : 'Sent'} {n(f.sms.texts)} {vi ? 'tin' : 'texts'} = <b>{n(f.sms.parts)} {vi ? 'phần' : 'parts'}</b>
+                            {m.smsFailed > 0 && <> · {n(m.smsFailed)} {vi ? 'thất bại (không tính)' : 'failed (not billed)'}</>}<br />
+                            {vi ? 'Gói có sẵn' : 'Included'} {f.sms.included ? n(f.sms.included) : (vi ? 'không giới hạn' : 'unlimited')}<br />
+                            {vi ? 'Vượt' : 'Over'} {n(f.sms.over)} × {money(f.sms.centsPer, c)} = <b>{money(f.sms.cents, c)}</b>
+                          </Calc>
+                          <Calc title="AI Hotline">
+                            {n(f.minutes.used)} {vi ? 'phút' : 'min'} · {n(m.aiCalls)} {vi ? 'cuộc gọi' : 'calls'}<br />
+                            {vi ? 'Gồm sẵn' : 'Included'} {f.minutes.included ? `${n(f.minutes.included)} ${vi ? 'phút' : 'min'}` : (vi ? 'không giới hạn' : 'unlimited')}<br />
+                            {vi ? 'Vượt' : 'Over'} {n(f.minutes.over)} × {money(f.minutes.centsPer, c)} = <b>{money(f.minutes.cents, c)}</b>
+                            {f.addOnCents > 0 && <><br />{vi ? 'Phí gói Hotline' : 'Hotline add-on'}: <b>{money(f.addOnCents, c)}</b></>}
+                          </Calc>
+                          <Calc title="Chatbot AI">
+                            {n(m.chatReplies)} {vi ? 'câu AI trả lời' : 'AI replies'}<br />
+                            {f.chat?.planActive
+                              ? <>{vi ? 'Vượt' : 'Over'} {n(f.chat.over)} × {money(f.chat.centsPer, c)} = <b>{money(f.chat.cents, c)}</b></>
+                              : <span style={{ color: 'var(--c94a3b8)' }}>{vi ? 'Không tính phí' : 'Not billed'}</span>}
+                          </Calc>
+                          <Calc title={t('fTotal')}>
+                            {money(f.planCents, c)} + {money(f.usageCents, c)} = <b style={{ fontSize: 15 }}>{money(f.totalCents, c)}</b>
+                          </Calc>
+                        </div>
+                        {onPickMonth && (
+                          <button type="button" onClick={() => onPickMonth(m.month)} style={{ marginTop: 10, background: 'none', border: '1px solid var(--c334155)', borderRadius: 8, padding: '6px 10px', color: 'var(--ce2e8f0)', cursor: 'pointer', fontSize: 12.5 }}>
+                            {vi ? 'Xem từng tin SMS tháng này' : 'See every SMS this month'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function Tile({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ border: '1px solid var(--c1f2937)', borderRadius: 10, padding: '10px 12px' }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
+      <div style={{ fontSize: 17, fontWeight: 800, marginTop: 2 }}>{value}</div>
+    </div>
+  );
+}
+
+function Calc({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div style={{ border: '1px solid var(--c1f2937)', borderRadius: 10, padding: '8px 12px' }}>
+      <div style={{ fontWeight: 700, marginBottom: 2 }}>{title}</div>
+      <div style={{ color: 'var(--ccbd5e1)' }}>{children}</div>
     </div>
   );
 }

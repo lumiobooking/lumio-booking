@@ -68,8 +68,10 @@ const MANAGER_CAPS: Capability[] = [...STAFF_GRANTABLE];
 // dashboard / reports — they don't see the salon's totals. A discount at the
 // till is part of the job; voiding a paid ticket or deleting a booking or a
 // client for good is not, until the owner says so for this person.
+// rt265: the Inbox is part of the desk's preset (the front desk always could
+// open it) — and now an owner who unticks "Xem tin nhắn" really closes it.
 const RECEPTIONIST_CAPS: Capability[] = [
-  'pos', 'orders', 'calendar', 'bookings', 'walkins', 'waitlist', 'customers', 'pos.discount',
+  'pos', 'orders', 'calendar', 'bookings', 'walkins', 'waitlist', 'customers', 'pos.discount', 'inbox',
 ];
 
 /** What each role starts with — the preset the owner can then adjust per person. */

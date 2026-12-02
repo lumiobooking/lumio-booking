@@ -27,7 +27,7 @@ type Cap = string;
 /** Fallback when the catalogue cannot be read — mirrors api/src/auth/capabilities.ts. */
 const FALLBACK_PRESETS: Record<Role, Cap[]> = {
   MANAGER: ['dashboard', 'pos', 'orders', 'calendar', 'bookings', 'walkins', 'waitlist', 'customers', 'services', 'products', 'staff', 'payroll', 'reviews', 'marketing', 'inventory', 'reports', 'payments', 'notifications', 'pos.discount', 'pos.void', 'forms', 'forms.edit', 'inbox'],
-  RECEPTIONIST: ['pos', 'orders', 'calendar', 'bookings', 'walkins', 'waitlist', 'customers', 'pos.discount'],
+  RECEPTIONIST: ['pos', 'orders', 'calendar', 'bookings', 'walkins', 'waitlist', 'customers', 'pos.discount', 'inbox'],
   TECHNICIAN: [],
   WAITER: ['pos'],
   KITCHEN: ['kitchen'],

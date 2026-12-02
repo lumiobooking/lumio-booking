@@ -1,3 +1,4 @@
+import { InboxAccessGuard } from './inbox-access.guard';
 import { BadRequestException, Body, Controller, Get, Optional, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { UserRole } from '@prisma/client';
@@ -55,6 +56,8 @@ const INBOX_ROLES = [UserRole.SALON_ADMIN, UserRole.STAFF] as const;
 
 /** Salon-admin management of the Messenger booking bot (tenant-scoped). */
 @Roles(UserRole.SALON_ADMIN)
+// rt265: a staff login without "Xem tin nhắn" is refused here too, not only hidden in the menu.
+@UseGuards(InboxAccessGuard)
 @Controller('messenger')
 export class MessengerController {
   constructor(

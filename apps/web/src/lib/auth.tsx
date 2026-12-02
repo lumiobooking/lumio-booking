@@ -74,6 +74,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
+  // A staff member's permissions are the owner's to change at any time; the
+  // copy saved at login would keep a menu the owner has since taken away (or
+  // hide one just given) until the next sign-in. Re-read them now and then.
+  useEffect(() => {
+    if (!token || !user || user.role !== 'STAFF' || (user as { supportSession?: boolean }).supportSession) return;
+    let gone = false;
+    const sync = () => {
+      apiFetch<{ capabilities?: string[]; staffRole?: string | null }>('/auth/me', { token, quiet: true })
+        .then((me) => {
+          if (gone || !Array.isArray(me?.capabilities)) return;
+          const now = [...me.capabilities].sort().join(',');
+          const was = [...(user.capabilities ?? [])].sort().join(',');
+          if (now === was && (me.staffRole ?? null) === (user.staffRole ?? null)) return;
+          const next = { ...user, capabilities: me.capabilities, staffRole: (me.staffRole ?? user.staffRole) as AuthUser['staffRole'] } as AuthUser;
+          setUser(next);
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) { const saved = JSON.parse(raw); if (saved?.accessToken === token) localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, user: next })); }
+          } catch { /* storage may be blocked */ }
+        })
+        .catch(() => undefined);
+    };
+    sync();
+    const id = window.setInterval(sync, 3 * 60_000);
+    return () => { gone = true; window.clearInterval(id); };
+  }, [token, user]);
+
   // When any authenticated request returns 401 (expired session), clear the
   // stored session and bounce to the login page instead of showing a raw
   // "Unauthorized" error.

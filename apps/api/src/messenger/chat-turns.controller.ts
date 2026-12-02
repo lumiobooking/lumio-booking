@@ -7,6 +7,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { ChatTurnsService } from './chat-turns.service';
+import { AnyStaffMayAsk, InboxAccessGuard } from './inbox-access.guard';
 import { StaffAlertsService } from './staff-alerts.service';
 
 export class ChatTurnSettingsDto {
@@ -50,6 +51,8 @@ export class AssignThreadDto {
  * tenant from the caller — nothing here takes a tenant id from the request.
  */
 @Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
+// rt265: the Inbox's turns are closed to a staff login without "Xem tin nhắn".
+@UseGuards(InboxAccessGuard)
 @Controller('messenger')
 export class ChatTurnsController {
   constructor(private readonly turns: ChatTurnsService, private readonly alerts: StaffAlertsService) {}
@@ -109,6 +112,8 @@ export class ChatTurnsController {
     return this.turns.missLog(user, Number(days) || 7, person || undefined);
   }
 
+  /** Open to every staff login: its `me.canInbox` is how the app knows whether to show the Inbox at all. */
+  @AnyStaffMayAsk()
   @Get('turns')
   view(@CurrentUser() user: AuthenticatedUser) {
     return this.turns.view(user);

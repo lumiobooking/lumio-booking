@@ -65,6 +65,8 @@ const HREF_CAP: Record<string, string> = {
   '/salon/trash': 'settings',
   '/salon/integrations': 'integrations', '/salon/billing': 'billing', '/salon/usage-costs': 'billing', '/salon/settings': 'settings',
   '/salon/chain': 'reports', // multi-branch consolidated report
+  // rt265: the Inbox follows the owner's per-person "Xem tin nhắn" tick (it was open to every staff login).
+  '/salon/inbox': 'inbox',
 };
 const ALL_CAPS = Object.values(HREF_CAP);
 /** rt200: everything a messages-only team member may open. */

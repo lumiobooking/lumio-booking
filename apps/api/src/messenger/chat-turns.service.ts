@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { cleanStaffCaps } from '../auth/capabilities';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { customerEmailFrom, customerPhoneFrom } from './prospects';
@@ -112,13 +113,14 @@ export type TurnBlocker = 'not-in-list' | 'away' | 'off-hours' | 'not-present' |
  */
 export function canOpenInbox(role: string, staffRole: string | null | undefined, permissions: unknown, listed = false): boolean {
   if (role !== 'STAFF') return role === 'SALON_ADMIN';
-  // rt208: the owner ticked this person by name in the Chia turn list — they
-  // answer customers, whatever their role. Their technicians' app shows the Inbox.
+  // rt265: the owner's own list for this person decides, both ways. "Xem tin nhắn"
+  // ticked → the Inbox opens (any role, technicians included); unticked → it stays
+  // closed, even for the front desk, and even if the person is in the Chia turn list.
+  const own = cleanStaffCaps(permissions);
+  if (own) return own.includes('inbox');
+  // rt208: no list of their own — ticked by name in the Chia turn list, they answer customers.
   if (listed) return true;
-  // rt258: the owner ticked "Xem tin nhắn" for this person — any role, technicians included.
-  if (Array.isArray(permissions) && permissions.map(String).includes('inbox')) return true;
-  if (['CHAT', 'RECEPTIONIST', 'MANAGER'].includes(String(staffRole ?? ''))) return true;
-  return Array.isArray(permissions) && permissions.length > 0 && String(staffRole ?? '') !== 'TECHNICIAN';
+  return ['CHAT', 'RECEPTIONIST', 'MANAGER'].includes(String(staffRole ?? ''));
 }
 export type TurnMiss = { at: string; customer: string | null; why: 'rules-off' | 'nobody-in-list' | 'nobody-on-duty' | 'everyone-full' | 'no-match' | 'no-inbox'; agents: { name: string; blockers: TurnBlocker[] }[] };
 
@@ -958,6 +960,8 @@ export class ChatTurnsService implements OnModuleInit, OnModuleDestroy {
     const recent = await pRecent;
     const me = agents.find((a) => a.userId === user.userId) ?? null;
     const team = await pTeam;
+    // rt265: a staff login without the Inbox learns only that — not the team, not who wrote in.
+    if (!isAdmin && !me?.canInbox) return { settings, agents: me ? [me] : [], me, recent: [], team, sources: [], canEdit: false, pushOn: this.push?.enabled() ?? false, lastMiss: null, skips: [] };
     return { settings, agents, me, recent, team, sources: await pSources, canEdit: isAdmin, pushOn: this.push?.enabled() ?? false, lastMiss: isAdmin ? this.lastMiss(tenantId) : null, skips: isAdmin ? await this.skipsOf(tenantId) : [] };
   }
 

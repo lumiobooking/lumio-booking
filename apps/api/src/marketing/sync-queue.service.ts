@@ -15,7 +15,7 @@ import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { MarketingService } from './marketing.service';
-import { afterFailure, channelHealth, isStaleRunning, monthsToSync, type ChannelHealth, igInsightsBlocked, withIgPermission } from './sync-plan';
+import { afterFailure, channelHealth, isStaleRunning, monthsToSync, trackMonthsToSync, type ChannelHealth, igInsightsBlocked, withIgPermission } from './sync-plan';
 import { dayKeyTz } from '../common/salon-time';
 
 export interface SyncJobRow {
@@ -73,10 +73,21 @@ export class SyncQueueService {
     const months = new Set<string>();
     for (const t of tenants) {
       // The salon's own calendar decides whether "last month" is still settling.
-      for (const m of monthsToSync(dayKeyTz(now, t.timezone || 'UTC'))) {
+      const today = dayKeyTz(now, t.timezone || 'UTC');
+      for (const m of monthsToSync(today)) {
         months.add(m);
         const r = await this.enqueue(t.id, m, 'daily');
         if (r.created) jobs++;
+      }
+      // rt267: re-measure older months' posts at the month edges — only months the salon posted in.
+      const track = trackMonthsToSync(today);
+      if (track.length) {
+        const posted = (await this.db.socialPost.findMany({ where: { tenantId: t.id, deletedAt: null, periodMonth: { in: track } }, select: { periodMonth: true }, distinct: ['periodMonth'] }).catch(() => [])) as Array<{ periodMonth: string }>;
+        for (const { periodMonth } of posted) {
+          months.add(periodMonth);
+          const r = await this.enqueue(t.id, periodMonth, 'track');
+          if (r.created) jobs++;
+        }
       }
     }
     return { tenants: tenants.length, jobs, months: [...months].sort() };

@@ -90,7 +90,9 @@ interface SocialInsight {
   igDebug?: { until?: string; posts?: number; errors?: string[] } | null;
   vsPrev?: { followers: SocialDelta | null; reach: SocialDelta | null; views: SocialDelta | null; engagement: SocialDelta | null; newFollowers: SocialDelta | null };
   /** 'posts' = the month's posts added up (the network gave no account total); 'account' = the network's own total. */
-  viewsFrom?: 'account' | 'posts';
+  viewsFrom?: 'account' | 'posts' | 'accrued';
+  viewsEstimated?: boolean;
+  viewsFromOlder?: number | null;
   engagementFrom?: 'account' | 'posts';
   /** Typed in by hand (Nhập số liệu), not read from the network. */
   manual?: boolean;
@@ -862,7 +864,13 @@ function openPrint(data: Monthly | null, c: Content, vi: boolean, money: (n: num
   // Instagram refused the insights call outright (permission), as opposed to "no number yet".
   const igRefused = (ig?.igDebug?.errors ?? []).some((e) => /\(#10\)|permission/i.test(e));
   const postsNote = (x: SocialInsight | undefined, which: 'views' | 'engagement') =>
-    x && (which === 'views' ? x.viewsFrom : x.engagementFrom) === 'posts' && (which === 'views' ? x.views : x.engagement) != null
+    // rt267: the month's views from EVERY post — older videos boosted again count in the month they were watched.
+    which === 'views' && x?.viewsFrom === 'accrued' && x.views != null
+      ? fnote(t(
+        `Lượt xem phát sinh trong tháng từ mọi bài, kể cả video đăng các tháng trước được xem thêm (vd. khi chạy quảng cáo)${x.viewsFromOlder ? ` — ${fnum(x.viewsFromOlder)} lượt đến từ bài cũ` : ''}.${x.viewsEstimated ? ' Có phần ước tính vì bài chưa được đo đúng ngày đầu/cuối tháng.' : ''}`,
+        `Views gained during the month by every post, including videos from earlier months watched again (e.g. boosted with ads)${x.viewsFromOlder ? ` — ${fnum(x.viewsFromOlder)} from older posts` : ''}.${x.viewsEstimated ? ' Partly estimated: posts were not measured exactly at the month edges.' : ''}`,
+      ))
+      : x && (which === 'views' ? x.viewsFrom : x.engagementFrom) === 'posts' && (which === 'views' ? x.views : x.engagement) != null
       ? fnote(t('Cộng từ các bài đăng trong tháng (số đã đọc được), vì nền tảng không trả tổng của cả trang — khớp với mục Nội dung.', 'Added up from the month\'s posts (those read), as the network gives no account total — matches the Content section.'))
       : '';
   const manualNote = (x: SocialInsight | undefined) => (x?.manual ? fnote(t('TikTok: số nhập tay (chưa kết nối TikTok để đọc tự động).', 'TikTok: typed in by hand (TikTok is not connected for automatic reading).')) : '');
@@ -886,7 +894,7 @@ function openPrint(data: Monthly | null, c: Content, vi: boolean, money: (n: num
   const pRows = [
     prow(t('Tổng follower', 'Total followers'), fnum(fb?.followers), fb?.vsPrev?.followers, fnum(ig?.followers), ig?.vsPrev?.followers, fnum(tt?.followers), tt?.vsPrev?.followers),
     prow(t('Người tiếp cận (Reach)', 'Reach'), fb?.reach == null ? na(t('Facebook: Meta không trả về chỉ số Reach của trang cho tháng này.', 'Facebook: Meta returned no page Reach for this month.')) : (fb?.fbDebug?.reachSource === 'posts' ? `${fnum(fb?.reach)}${fnote(t('Facebook: tổng người xem của từng bài (một người xem hai bài tính hai), vì Meta không trả về reach của cả trang.', 'Facebook: viewers of each post added up (a person who saw two posts counts twice), as Meta returned no page-level reach.'))}` : fnum(fb?.reach)), fb?.reach == null ? null : fb?.vsPrev?.reach, ig?.reach == null ? na(igRefused ? t('Instagram: Meta chưa cho Lumio quyền xem số liệu — cần kết nối lại Facebook/Instagram.', 'Instagram: Meta has not given Lumio access to insights — reconnect Facebook/Instagram.') : t('Instagram: chưa có số liệu tháng này.', 'Instagram: no data this month.')) : fnum(ig?.reach), ig?.vsPrev?.reach, na(t('TikTok không có chỉ số Reach.', 'TikTok has no Reach metric.')), null),
-    prow(t('Lượt xem (Views)', 'Views'), fnum(fb?.views) + postsNote(fb, 'views'), fb?.vsPrev?.views, ig?.views == null && igRefused ? na(t('Instagram: Meta chưa cho Lumio quyền xem số liệu — cần kết nối lại Facebook/Instagram.', 'Instagram: Meta has not given Lumio access to insights — reconnect Facebook/Instagram.')) : fnum(ig?.views) + postsNote(ig, 'views'), ig?.vsPrev?.views, fnum(tt?.views) + manualNote(tt), tt?.vsPrev?.views),
+    prow(t('Lượt xem (Views)', 'Views'), fnum(fb?.views) + postsNote(fb, 'views'), fb?.vsPrev?.views, ig?.views == null && igRefused ? na(t('Instagram: Meta chưa cho Lumio quyền xem số liệu — cần kết nối lại Facebook/Instagram.', 'Instagram: Meta has not given Lumio access to insights — reconnect Facebook/Instagram.')) : fnum(ig?.views) + postsNote(ig, 'views'), ig?.vsPrev?.views, fnum(tt?.views) + postsNote(tt, 'views') + manualNote(tt), tt?.vsPrev?.views),
     prow(t('Lượt tương tác', 'Engagements'), fnum(fb?.engagement) + postsNote(fb, 'engagement'), fb?.vsPrev?.engagement, fnum(ig?.engagement) + postsNote(ig, 'engagement'), ig?.vsPrev?.engagement, fnum(tt?.engagement) + manualNote(tt), tt?.vsPrev?.engagement),
     prow(t('Tỉ lệ tương tác', 'Engagement rate'), engR(fb), null, engR(ig), null, engR(tt), null),
     prow(t('Số follow mới', 'Net followers'), fnum(fb?.newFollowers), fb?.vsPrev?.newFollowers, fnum(ig?.newFollowers), ig?.vsPrev?.newFollowers, fnum(tt?.newFollowers), tt?.vsPrev?.newFollowers),

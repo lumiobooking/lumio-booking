@@ -634,12 +634,14 @@ export class MetaSocialConnector implements SocialConnector {
       const tk = await getJson(`${GRAPH}/${encodeURIComponent(pageId)}?fields=access_token&access_token=${encodeURIComponent(token)}`);
       if (tk.ok && tk.json?.access_token) fbPageToken = String(tk.json.access_token);
     } catch { /* fall back to the system-user token */ }
+    // rt267: why the Page's own "Lượt xem" total is missing, kept with the row.
+    const fbViewErrs: string[] = [];
     const [fbReach, fbViews, fbEngRaw, fbNewFollowers, fbRes] = await Promise.all([
       this.fbMonthlyReach(pageId, since, until, fbPageToken).then((v) => (v == null && fallback && fallback !== token ? this.fbMonthlyReach(pageId, since, until, fallback) : v)),
       // ONE measure only: Meta's Page "Lượt xem" for the month (what Business
       // Suite shows). page_impressions is retired and page_views_total counts
       // visits to the Page itself — mixing them made the number jump.
-      this.firstInsight(pageId, ['page_media_view'], since, until, fbPageToken, [false], undefined, fallback),
+      this.firstInsight(pageId, ['page_media_view'], since, until, fbPageToken, [false, true], fbViewErrs, fallback),
       this.firstInsight(pageId, ['page_post_engagements'], since, until, fbPageToken, [false], undefined, fallback),
       this.firstInsight(pageId, ['page_daily_follows_unique', 'page_fan_adds_unique', 'page_fan_adds'], since, until, fbPageToken, [false], undefined, fallback),
       this.fbPostsWithEitherToken(pageId, win, token, fallback),
@@ -666,7 +668,7 @@ export class MetaSocialConnector implements SocialConnector {
       profileViews: null,
       postsCount: fbRes.monthCount,
       posts: fbPostList,
-      raw: { pageId, name: page.name ?? null, viewsSource: fbViews != null ? 'page' : fbViewsSum != null ? 'posts' : null, engagementSource: fbEngSum != null ? 'posts' : fbEngRaw != null ? 'page' : null, fbDebug: { count: fbPostList.length, status: fbRes.status, error: fbRes.error, reachSource: fbReach != null ? 'page' : fbReachSum != null ? 'posts' : null } },
+      raw: { pageId, name: page.name ?? null, viewsSource: fbViews != null ? 'page' : fbViewsSum != null ? 'posts' : null, engagementSource: fbEngSum != null ? 'posts' : fbEngRaw != null ? 'page' : null, fbDebug: { count: fbPostList.length, status: fbRes.status, error: fbRes.error, viewsErrors: fbViews == null ? fbViewErrs.slice(0, 4) : [], reachSource: fbReach != null ? 'page' : fbReachSum != null ? 'posts' : null } },
     };
     out.facebook = fb;
 

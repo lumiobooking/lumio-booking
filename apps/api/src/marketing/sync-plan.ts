@@ -47,6 +47,31 @@ export function monthsToSync(todayKey: string): string[] {
   return out;
 }
 
+/** rt267: how many months back a post's views keep being re-measured. */
+export const TRACK_MONTHS_BACK = 4;
+
+/**
+ * rt267 — older months re-read so their posts' views are measured at the
+ * month edges. A September video boosted with ads in November gains its views
+ * in November; the report can count them in November (accrued-views.ts) only
+ * if the video was measured around 1 November and around 1 December. Read on
+ * the 1st and 2nd (the edge, and a second chance) and every third day (the
+ * running month's to-date number). Months 2…TRACK_MONTHS_BACK back — the
+ * current and previous months already ride monthsToSync.
+ */
+export function trackMonthsToSync(todayKey: string): string[] {
+  const day = Number(todayKey.slice(8, 10)) || 1;
+  if (!(day <= 2 || day % 3 === 0)) return [];
+  const already = new Set(monthsToSync(todayKey));
+  const out: string[] = [];
+  let m = prevMonthOf(todayKey.slice(0, 7));
+  for (let i = 2; i <= TRACK_MONTHS_BACK; i++) {
+    m = prevMonthOf(m);
+    if (!already.has(m)) out.push(m);
+  }
+  return out;
+}
+
 /** Minutes to wait before try number `attempts + 1`. */
 export function backoffMinutes(attempts: number): number {
   return [15, 60, 240][Math.min(Math.max(attempts, 1), 3) - 1];

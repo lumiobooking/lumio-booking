@@ -7,6 +7,7 @@
  */
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import type { PostHistory, Reading } from './accrued-views';
 import { hasMetrics, lumioPostRow, mergeReading, postRowsFrom, type MetricSet, type PostReading, type PostRow, type SocialPlatformKey } from './social-posts';
 
 /** What the report needs of a stored post. */
@@ -120,6 +121,47 @@ export class SocialPostsService {
     } catch (e) {
       this.logger.warn(`recordLumio (${tenantId}) failed: ${(e as Error).message}`);
     }
+  }
+
+  /**
+   * Every post that could have gained views in [from, to): published before
+   * `to` and at most ~7 months earlier, with its measurements up to 45 days
+   * after `to` (a reading after the month end places the month-end value).
+   * This salon's rows only. For accrued-views.ts.
+   */
+  async viewHistory(tenantId: string, from: Date, to: Date): Promise<PostHistory[]> {
+    const oldest = new Date(from.getTime() - 210 * 86_400_000);
+    const posts = (await this.db.socialPost.findMany({
+      where: { tenantId, deletedAt: null, publishedAt: { gte: oldest, lt: to }, platform: { in: ['facebook', 'instagram', 'tiktok'] } },
+      select: { id: true, platform: true, publishedAt: true },
+      orderBy: { publishedAt: 'desc' },
+      take: 600,
+    })) as Array<{ id: string; platform: string; publishedAt: Date }>;
+    if (!posts.length) return [];
+    const metrics = (await this.db.socialPostMetric.findMany({
+      where: { tenantId, postId: { in: posts.map((p) => p.id) }, capturedAt: { lte: new Date(to.getTime() + 45 * 86_400_000) }, views: { not: null } },
+      select: { postId: true, capturedAt: true, views: true },
+      orderBy: { capturedAt: 'asc' },
+      take: 60_000,
+    })) as Array<{ postId: string; capturedAt: Date; views: number | null }>;
+    const by = new Map<string, Reading[]>();
+    for (const m of metrics) {
+      const list = by.get(m.postId) ?? [];
+      list.push({ at: m.capturedAt.getTime(), views: m.views });
+      by.set(m.postId, list);
+    }
+    return posts.map((p) => ({ id: p.id, platform: p.platform, publishedAt: p.publishedAt.getTime(), readings: by.get(p.id) ?? [] }));
+  }
+
+  /** Posts of earlier months still young enough to be re-measured (accrued views). */
+  async monthsWithRecentPosts(tenantId: string, months: string[]): Promise<string[]> {
+    if (!months.length) return [];
+    const rows = (await this.db.socialPost.findMany({
+      where: { tenantId, deletedAt: null, periodMonth: { in: months } },
+      select: { periodMonth: true },
+      distinct: ['periodMonth'],
+    })) as Array<{ periodMonth: string }>;
+    return rows.map((r) => r.periodMonth);
   }
 
   /** Every live post of the salon in a report month (salon calendar). */

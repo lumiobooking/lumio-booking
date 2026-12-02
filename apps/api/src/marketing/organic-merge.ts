@@ -73,11 +73,20 @@ export interface AlignRow {
   viewsSource?: string | null; engagementSource?: string | null; manual?: boolean;
   igDebug?: { errors?: string[] } | null;
   vsPrev?: { views?: Delta; engagement?: Delta; [k: string]: unknown } | null;
-  viewsFrom?: 'account' | 'posts';
+  viewsFrom?: 'account' | 'posts' | 'accrued';
   engagementFrom?: 'account' | 'posts';
+  /** rt267: accrued views were interpolated at a month edge (no reading within 36 h). */
+  viewsEstimated?: boolean;
+  /** rt267: of the month's views, those gained by posts published in earlier months. */
+  viewsFromOlder?: number | null;
 }
 interface PF { platform: string; views: number | null; interactions: number | null }
-export interface AlignFacts { posts: { byPlatform: PF[]; prevByPlatform?: PF[] } }
+interface AV { views: number; fromOlder: number; estimated: boolean }
+export interface AlignFacts {
+  posts: { byPlatform: PF[]; prevByPlatform?: PF[] };
+  /** rt267: views every post gained inside the month (accrued-views.ts), this month and last. */
+  accrued?: { cur: Record<string, AV>; prev: Record<string, AV> } | null;
+}
 
 /** Is this row's number the network's own account total (not a sum of posts)? */
 function accountTotal(r: AlignRow, which: 'views' | 'engagement'): boolean {
@@ -101,18 +110,31 @@ function accountTotal(r: AlignRow, which: 'views' | 'engagement'): boolean {
 export function alignWithPosts<T extends AlignRow>(rows: T[], facts: AlignFacts): T[] {
   const cur = new Map(facts.posts.byPlatform.map((f) => [f.platform, f]));
   const prev = new Map((facts.posts.prevByPlatform ?? []).map((f) => [f.platform, f]));
+  const acc = facts.accrued?.cur ?? {};
+  const accPrev = facts.accrued?.prev ?? {};
   for (const r of rows) {
+    if (r.manual) continue;
     const f = cur.get(r.platform);
-    if (!f || r.manual) continue;
+    const a = acc[r.platform];
+    if (!f && !a) continue;
     const p = prev.get(r.platform);
     r.vsPrev = r.vsPrev ?? {};
     if (accountTotal(r, 'views')) r.viewsFrom = 'account';
-    else if (f.views != null) {
+    // rt267: no account total — the views every post GAINED in the month
+    // (older videos boosted again included), compared with last month measured
+    // the same way. Not the lifetime views of the month's own posts.
+    else if (a) {
+      r.views = a.views; r.viewsFrom = 'accrued';
+      r.viewsEstimated = a.estimated; r.viewsFromOlder = a.fromOlder;
+      const pa = accPrev[r.platform];
+      r.vsPrev.views = deltaOf(a.views, pa ? pa.views : null);
+    }
+    else if (f && f.views != null) {
       r.views = f.views; r.viewsFrom = 'posts';
       r.vsPrev.views = deltaOf(f.views, p?.views ?? null);
     }
     if (accountTotal(r, 'engagement')) r.engagementFrom = 'account';
-    else if (f.interactions != null) {
+    else if (f && f.interactions != null) {
       r.engagement = f.interactions; r.engagementFrom = 'posts';
       r.vsPrev.engagement = deltaOf(f.interactions, p?.interactions ?? null);
     }

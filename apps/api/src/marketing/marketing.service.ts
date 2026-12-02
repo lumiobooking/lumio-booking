@@ -20,6 +20,7 @@ import { linkedCredsFor, LinkedCreds, LINKABLE_PLATFORMS, credsSource, type Sync
 import { SocialPostsService, type StoredPost } from './social-posts.service';
 import { bareLocation, namesMatch, takenLocations } from '../google-reviews/location-match';
 import { alignWithPosts, mergeOrganic, sameViewsMeasure } from './organic-merge';
+import { accruedViews, type AccruedPlatform } from './accrued-views';
 import { monthFacts as computeMonthFacts, prevMonthKey, type MonthFacts } from './month-facts';
 import { guardNarrative, correctionFor, type GuardReport } from './report-guard';
 import { cleanReportPolicy, lifecycleOf, nextActionOf, autoSendDue, DEFAULT_REPORT_POLICY, REPORT_POLICY_KEY, type ReportPolicy } from './report-lifecycle';
@@ -83,6 +84,28 @@ export class MarketingService {
       if (changed) [cur, before] = await Promise.all([this.socialPosts.postsForMonth(tenantId, month), this.socialPosts.postsForMonth(tenantId, prev)]);
     }
     return computeMonthFacts(month, cur as StoredPost[], before as StoredPost[], dayKeyTz(new Date(), tz || 'UTC'));
+  }
+
+  /**
+   * rt267 — this month's and last month's views as every post GAINED them
+   * (accrued-views.ts), from the stored per-post measurements. This salon's
+   * rows only. Null when nothing was ever measured.
+   */
+  async accruedViewsFor(tenantId: string, month: string): Promise<{ cur: Record<string, AccruedPlatform>; prev: Record<string, AccruedPlatform> } | null> {
+    if (!this.socialPosts) return null;
+    const tz = await this.tenantTz(tenantId);
+    const prev = prevMonthKey(month);
+    const w = monthWindow(month, tz);
+    const pw = monthWindow(prev, tz);
+    const now = Date.now();
+    const hist = await this.socialPosts.viewHistory(tenantId, new Date(pw.from), new Date(w.to));
+    if (!hist.length) return null;
+    const cur = accruedViews(hist, w.from, w.to, now);
+    // Last month compared like with like: to the same day when this month is still running.
+    const running = now < w.to;
+    const prevEnd = running ? Math.min(pw.to, pw.from + (now - w.from)) : pw.to;
+    const before = accruedViews(hist, pw.from, prevEnd, now);
+    return Object.keys(cur).length ? { cur, prev: before } : null;
   }
 
   /** The tenant a request acts on (salon admin: their own; super admin: ?tenantId). For sibling services. */
@@ -548,7 +571,9 @@ export class MarketingService {
     // One number per thing: where a network gives no account total, the
     // table shows the same per-post totals as the content section below it
     // (organic-merge.ts alignWithPosts) — not 11 interactions above and 24 below.
-    if (facts) alignWithPosts(socialInsights as never, facts);
+    // rt267: views every post gained in the month (older videos boosted again included).
+    const accrued = await this.accruedViewsFor(tenantId, month).catch(() => null);
+    if (facts || accrued) alignWithPosts(socialInsights as never, { posts: facts?.posts ?? { byPlatform: [] }, accrued });
     // The salon's money: every *Cents figure is in its minor unit (đồng have none).
     const rulesRow = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'booking_rules' } }, select: { value: true } }).catch(() => null);
     const curRaw = String((rulesRow?.value as { currency?: string } | null)?.currency ?? '').toUpperCase();
@@ -757,7 +782,7 @@ export class MarketingService {
       'tldr = the EXECUTIVE SUMMARY: EXACTLY 2 short sentences — how the month went + the single biggest win + the main gap. ' +
       'summary = supporting detail: MUST mention the month-over-month trend from vsLastMonth (e.g. "up 20% vs last month") and state the effectiveness in plain words. ' +
       'channels = evaluate EACH channel that has spend in spendByChannel. verdict = "good" (cheap results / clearly working), "ok" (working, room to improve), "weak" (expensive / little to show), or "nodata" (only spend entered, no reach/clicks/leads to judge). Judge by cost-per-lead or cost-per-click when those numbers exist and CITE that number in the sentence; if they do not exist, verdict MUST be "nodata". ALSO use channelTrends (month-over-month movement per channel): cite the most significant change with its % (e.g. "reach tăng 24%, click giảm 8%"). If a channel FELL while its spend stayed or rose, say so plainly and reflect it in the verdict. Give ONE short line per channel: numbers + trend + action (keep / tăng / giảm / thử lại / tạm dừng). Never invent a number. ' +
-      'socialOrganic = per-network ORGANIC (non-paid) results: platform (facebook|instagram), followers (total), newFollowers, reach, views, engagement, and vsPrev month-over-month % for each. For EACH network present, ADD one entry to "channels" named "Facebook (organic)" or "Instagram (organic)" judging MOMENTUM (not ROI, since organic has no spend): verdict "good" if reach/engagement/followers grew, "ok" if roughly flat, "weak" if they fell, "nodata" if all numbers are null. CITE the concrete number and its vsPrev % (e.g. "IG reach 12,400, tăng 18% vs tháng trước; +240 follower mới"). Some Facebook metrics are null because Meta deprecated them in 2025-2026 — NEVER invent them; report only the numbers present (for a nail salon, Instagram is usually the richer channel). Surface the single best organic win in highlights. ' +
+      'socialOrganic = per-network ORGANIC (non-paid) results: platform (facebook|instagram), followers (total), newFollowers, reach, views, engagement, and vsPrev month-over-month % for each. For EACH network present, ADD one entry to "channels" named "Facebook (organic)" or "Instagram (organic)" judging MOMENTUM (not ROI, since organic has no spend): verdict "good" if reach/engagement/followers grew, "ok" if roughly flat, "weak" if they fell, "nodata" if all numbers are null. CITE the concrete number and its vsPrev % (e.g. "IG reach 12,400, tăng 18% vs tháng trước; +240 follower mới"). When viewsMeasure is "accrued", views are the views gained DURING the month by every post, older videos included (e.g. an earlier video boosted with ads this month); viewsFromOlderPosts says how many came from older posts — name it when it is a large share, never call the month weak because few NEW posts were viewed. Some Facebook metrics are null because Meta deprecated them in 2025-2026 — NEVER invent them; report only the numbers present (for a nail salon, Instagram is usually the richer channel). Surface the single best organic win in highlights. ' +
       'bookingsFromGoogleMaps = bookings PROVEN to come from Google Maps via the salon\'s Business Profile link (first-party UTM) — when > 0, mention it in summary or highlights as a verified Google Maps result. ' +
       'highlights = concrete wins this month (2-3). issues = CHALLENGES: for each, name the problem AND the solution or recommendation together (1-2) — naming a problem and your response builds trust. ' +
       'plan = set to an EMPTY array []. We derive next-month actions from nextMonth below — do not fill plan. ' +
@@ -796,6 +821,8 @@ export class MarketingService {
         followers: si.followers, newFollowers: si.newFollowers, reach: si.reach, views: si.views, engagement: si.engagement,
         engagementRatePct: (si.engagement != null && si.reach) ? Math.round((si.engagement / si.reach) * 1000) / 10 : null,
         postsCount: si.postsCount, vsPrev: si.vsPrev, audience: si.audience,
+        // rt267: how views were measured — 'accrued' = gained in the month by EVERY post (older videos included).
+        viewsMeasure: si.viewsFrom ?? null, viewsFromOlderPosts: si.viewsFromOlder ?? null, viewsEstimated: si.viewsEstimated ?? null,
         // The five MOST-VIEWED posts (the list arrives newest-first; the AI read
         // "best format" off the five newest before 4 Nov 2026).
         topPosts: [...(si.posts ?? [])].sort((a: any, b: any) => (b.views ?? -1) - (a.views ?? -1) || ((b.likes ?? 0) + (b.comments ?? 0)) - ((a.likes ?? 0) + (a.comments ?? 0))).slice(0, 5).map((pp: any) => ({ type: pp.type, likes: pp.likes, comments: pp.comments, reach: pp.reach, views: pp.views, caption: pp.caption })),

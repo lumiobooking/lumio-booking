@@ -512,12 +512,51 @@ export class UploadsService {
    * URL of the upload folder" setting and the person reading it needs to see
    * what the two halves produced together.
    */
+  /** rt266: when this process last read one of our own uploads back fine, per public host. */
+  private readonly lastGoodRead = new Map<string, number>();
+
   private async verifyPublic(url: string, expect: 'image' | 'video' = 'image'): Promise<string | null> {
-    try {
+    // rt266: a connection that fails outright ("fetch failed") is retried. The
+    // media host (shared hosting) now and then drops a connection when several
+    // photos are read back at once — four photos of a post were refused that
+    // way at Aloha Nails while every one of them was on the server and opened
+    // in a browser. A wrong address answers the same way every time; a dropped
+    // connection does not.
+    let host = '';
+    try { host = new URL(url).host; } catch { /* checked below */ }
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, attempt * 1500));
+      try {
+        const problem = await this.readBack(url, expect);
+        if (!problem && host) this.lastGoodRead.set(host, Date.now());
+        return problem;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    // Still no connection, but this same host served our uploads minutes ago:
+    // the address is right and the file is on the server (the FTP write
+    // succeeded) — refusing the photo would only make the salon upload it again.
+    const good = host ? this.lastGoodRead.get(host) ?? 0 : 0;
+    if (Date.now() - good < 30 * 60_000) {
+      // eslint-disable-next-line no-console
+      console.warn(`[uploads] read-back of ${url} failed (${lastErr instanceof Error ? lastErr.message : 'network'}) — accepted: ${host} answered fine ${Math.round((Date.now() - good) / 1000)}s ago`);
+      return null;
+    }
+    return `Không mở được ảnh vừa tải lên: ${url} (${lastErr instanceof Error ? lastErr.message : 'lỗi mạng'}). `
+      + 'Thử dán địa chỉ đó vào trình duyệt xem hiện gì.';
+  }
+
+  /** One read-back. Returns a problem sentence or null; throws when no connection is made at all. */
+  private async readBack(url: string, expect: 'image' | 'video'): Promise<string | null> {
+    {
       // GET, not HEAD: some shared hosts answer HEAD differently or not at all,
       // and a false alarm here would block a working upload. A RANGE request
       // for a clip: the point is the headers, not eighty megabytes coming back.
       const res = await fetch(url, { signal: AbortSignal.timeout(12_000), headers: expect === 'video' ? { range: 'bytes=0-0' } : {} });
+      // The body is not needed (a photo would otherwise be downloaded whole into a held socket).
+      void res.body?.cancel().catch(() => undefined);
       if (!res.ok) {
         return `Ảnh đã tải lên máy chủ nhưng địa chỉ công khai không mở được (HTTP ${res.status}): ${url} — `
           + 'kiểm tra ô "Public URL of the upload folder" có khớp với "Folder path on the server" không, '
@@ -539,9 +578,6 @@ export class UploadsService {
           + 'hoặc ô "Public URL" trỏ sai chỗ.';
       }
       return null;
-    } catch (e) {
-      return `Không mở được ảnh vừa tải lên: ${url} (${e instanceof Error ? e.message : 'lỗi mạng'}). `
-        + 'Thử dán địa chỉ đó vào trình duyệt xem hiện gì.';
     }
   }
 

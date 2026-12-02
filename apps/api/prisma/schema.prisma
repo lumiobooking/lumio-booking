@@ -2091,6 +2091,7 @@ model VoiceCall {
 enum InvoiceType {
   OVERAGE // usage beyond the plan allowance (SMS + AI Hotline minutes)
   RENEWAL // the plan subscription is due for renewal
+  TOPUP // rt264: usage credit paid in advance; overage beyond the plan runs only on paid credit
 }
 
 enum InvoiceStatus {

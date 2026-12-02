@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { apiFetch } from '../lib/api';
 import { useLang } from '../lib/i18n';
 import { uiLocale } from '../lib/datetime';
+import { UsageGateCard } from './UsageGateCard';
 import { monthName, PaymentMethodCard, SmsLogCard, UsageHistoryCard, type PaymentInfo } from './BillingHistory';
 
 interface Summary {
@@ -282,6 +283,9 @@ export function UsageCostsPanel() {
           <button onClick={() => window.print()} style={btnGhost}>🖨 {t('print')}</button>
         </div>
       </div>
+
+      {/* rt264: overage runs only on paid credit — what is paused, credit, top-up. */}
+      <UsageGateCard onChanged={load} />
 
       {/* HERO — projected month-end total */}
       <div className="hero card" style={hero}>

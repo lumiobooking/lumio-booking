@@ -3,6 +3,7 @@
 import { FOOD_INDUSTRIES } from '../lib/use-food';
 import { ClientDrawerHost } from './ClientDrawer';
 import { PushBanner } from './PushBanner';
+import { UsageGateBanner } from './UsageGateCard';
 import { ReactNode, createContext, useContext, useCallback, useEffect, useState } from 'react';
 import { InboxAlerts } from './InboxAlerts';
 import { ThemeToggle } from './ThemeToggle';
@@ -520,6 +521,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   ) : (
     <NavAccessContext.Provider value={hrefVisible}>
       <PushBanner />
+      <UsageGateBanner />
       {/* Screens gathered under one menu entry share a tab strip on top. */}
       {(() => {
         const entry = owner ? ITEM_BY_HREF[owner] : undefined;

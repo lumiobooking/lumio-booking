@@ -105,6 +105,7 @@ import { oauthBase, bookingUrl } from '../common/public-url.util';
 import { staffLabel } from './staff-name';
 import { BOOKED_HERE_KEY, PRIVACY_REFUSAL, isAnonymousChannel, mayChangeBooking, rememberIds, visibleBookings } from './booking-privacy';
 import { agentModel, forModel } from '../common/ai-model';
+import { usageAllowed } from '../billing/usage-gate-hook';
 
 // A blank/masked secret must never overwrite a stored Page token.
 function cleanSecret(v: unknown): string | null {
@@ -5107,6 +5108,13 @@ export class MessengerService implements OnModuleInit {
     // message no longer reopens a spam thread either.
     if (String((fresh as unknown as { status?: string | null }).status ?? '') === 'spam') {
       this.logger.log(`bot silent on spam thread ${threadId}`);
+      return;
+    }
+    // rt264: past the plan's bot replies, the bot answers only on paid usage credit.
+    // Staff still see the message in the inbox and answer it themselves.
+    const usage = await usageAllowed(conn.tenantId, 'chat', 1);
+    if (!usage.allow) {
+      this.logger.log(`bot paused (usage over plan, unpaid) on thread ${threadId}`);
       return;
     }
     const history = (Array.isArray(fresh.history) ? fresh.history : []) as Turn[];

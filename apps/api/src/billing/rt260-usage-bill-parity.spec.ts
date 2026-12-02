@@ -78,7 +78,7 @@ describe('rt260 the month-end invoice', () => {
   function invoices(o: { exempt?: boolean; fail?: boolean }) {
     const created: unknown[] = [];
     const prisma = {
-      invoice: { findFirst: jest.fn(async () => null), create: jest.fn(async (a: unknown) => { created.push(a); return { id: 'inv1' }; }), count: jest.fn(async () => 0) },
+      invoice: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []), create: jest.fn(async (a: unknown) => { created.push(a); return { id: 'inv1' }; }), count: jest.fn(async () => 0) },
       tenant: { findUnique: jest.fn(async () => ({ billingExempt: !!o.exempt, plan: { currency: 'USD', maxSmsPerMonth: 100 } })) },
     };
     const billingSvc = {

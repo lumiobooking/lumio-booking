@@ -9,7 +9,7 @@ import { usePaged, Pager } from '../../../components/ListFilter';
 import { uiLocale } from '../../../lib/datetime';
 
 interface Row {
-  id: string; number: string; type: 'OVERAGE' | 'RENEWAL'; status: 'OPEN' | 'PAID' | 'VOID';
+  id: string; number: string; type: 'OVERAGE' | 'RENEWAL' | 'TOPUP'; status: 'OPEN' | 'PAID' | 'VOID';
   totalCents: number; currency: string; sentAt: string | null; paidAt: string | null;
   token: string; createdAt: string; salonName: string | null;
 }
@@ -39,9 +39,9 @@ export default function AdminInvoicesPage() {
   useEffect(() => { if (ready && token && user?.role === 'SUPER_ADMIN') load(); }, [ready, token, user, load]);
   const pg = usePaged(rows ?? [], 20);
 
-  async function act(path: string, okMsg: string) {
+  async function act(path: string, okMsg: string, body?: Record<string, unknown>) {
     setBusy(true); setErr(null); setMsg(null);
-    try { await apiFetch(path, { method: 'POST', token }); setMsg(okMsg); await load(); }
+    try { await apiFetch(path, { method: 'POST', token, ...(body ? { body } : {}) }); setMsg(okMsg); await load(); }
     catch (e) { setErr(e instanceof Error ? e.message : 'Action failed'); }
     finally { setBusy(false); }
   }
@@ -95,7 +95,7 @@ export default function AdminInvoicesPage() {
                   <tr key={r.id} style={{ borderTop: '1px solid var(--c1f2937)' }}>
                     <td style={td}><span style={{ fontFamily: 'monospace' }}>{r.number}</span></td>
                     <td style={td}>{r.salonName ?? '—'}</td>
-                    <td style={td}>{r.type === 'RENEWAL' ? 'Renewal' : 'Overage'}</td>
+                    <td style={td}>{r.type === 'RENEWAL' ? 'Renewal' : r.type === 'TOPUP' ? 'Usage credit' : 'Overage'}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 600 }}>{money(r.totalCents, r.currency)}</td>
                     <td style={td}>{badge(r.status)}</td>
                     <td style={td}>{fmt(r.sentAt)}</td>
@@ -103,6 +103,12 @@ export default function AdminInvoicesPage() {
                     <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <a href={`/invoice/${r.token}`} target="_blank" rel="noopener noreferrer" style={miniLink}>View</a>
                       {r.status !== 'VOID' && <button onClick={() => act(`/admin/invoices/${r.id}/resend`, '✓ Invoice re-emailed.')} disabled={busy} style={mini}>Resend</button>}
+                      {r.status === 'OPEN' && <button onClick={() => {
+                        // rt264: money received outside the gateways — confirming it reopens the salon's overage.
+                        const ref = window.prompt(`Đã nhận ${money(r.totalCents, r.currency)} cho ${r.number}? Ghi mã chuyển khoản (tuỳ chọn):`, '');
+                        if (ref === null) return;
+                        void act(`/admin/invoices/${r.id}/mark-paid`, '✓ Đã xác nhận thanh toán — phần vượt của tiệm mở lại.', { method: 'wire', ref });
+                      }} disabled={busy} style={{ ...mini, color: 'var(--c4ade80)' }}>Mark paid</button>}
                       {r.status === 'OPEN' && <button onClick={() => act(`/admin/invoices/${r.id}/void`, '✓ Invoice voided.')} disabled={busy} style={{ ...mini, color: 'var(--cfca5a5)' }}>Void</button>}
                     </td>
                   </tr>

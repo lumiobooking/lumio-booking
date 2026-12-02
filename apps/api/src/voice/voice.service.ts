@@ -31,6 +31,7 @@ import { formatMoneyShort, localeForCountry } from '../common/money';
 import { CallCache } from './call-cache';
 import { relayEnabledFor, relayTwiml, ttsFor } from './relay';
 import { agentModel, forModel } from '../common/ai-model';
+import { usageAllowed } from '../billing/usage-gate-hook';
 
 /** Convert a salon-local wall time ("2026-07-10T14:00") to the correct UTC ISO
  *  instant for the salon's timezone (handles DST). Shared shape with messenger. */
@@ -627,6 +628,11 @@ export class VoiceService implements OnModuleInit {
       const u = await this.usageForTenant(line.tenantId);
       if (u.aiMinutes >= line.includedMinutes) return this.noAnswerTwiml(line, salonName);
     }
+
+    // rt264: past the included minutes, the AI answers only on paid usage credit;
+    // otherwise the call takes the salon's no-answer path (forward / voicemail).
+    const gate = await usageAllowed(line.tenantId, 'minutes', 1);
+    if (!gate.allow) { await this.endReason(line.tenantId, callSidOf, 'off_hours'); return this.noAnswerTwiml(line, salonName); }
 
     // The brain decides how the call opens: a keypad menu, or straight in the
     // salon's primary language with the other language caught on the first turn.

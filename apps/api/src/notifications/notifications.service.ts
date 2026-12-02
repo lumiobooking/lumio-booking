@@ -11,6 +11,7 @@ import { ESmsProvider } from './providers/esms.provider';
 import { senderForRecipient, twilioSenderFor, vnEsmsFor, platformEsmsFromEnv, type TwilioSender } from './providers/sms-routing';
 import { toE164 } from '../common/phone';
 import { toGsm7, smsSegments } from './sms-text';
+import { usageAllowed } from '../billing/usage-gate-hook';
 import { trialSmsHold } from './trial-sms-cap';
 import { onTrial } from '../billing/trial-window';
 import { HOLD_LOOKBACK_MS, twilioOutcome, undeliveredError, undeliveredHold } from './sms-delivery';
@@ -439,6 +440,20 @@ export class NotificationsService {
             id: rowId, tenantId: input.tenantId, channel: input.channel, recipient: input.recipient,
             subject: input.subject ?? null, body: input.body, status: NotificationStatus.FAILED,
             provider: 'sms-guard', error: why, relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null, sentAt: null,
+          },
+        });
+      }
+    }
+
+    // rt264: past the plan's SMS, a text goes out only on paid usage credit (billing/usage-gate.ts).
+    if (platformTwilio && sender.kind !== 'refuse') {
+      const gate = await usageAllowed(input.tenantId, 'sms', Math.max(1, smsSegments(input.body).segments));
+      if (!gate.allow) {
+        return this.prisma.notification.create({
+          data: {
+            id: rowId, tenantId: input.tenantId, channel: input.channel, recipient: input.recipient,
+            subject: input.subject ?? null, body: input.body, status: NotificationStatus.FAILED,
+            provider: 'usage-gate', error: gate.reason ?? 'Paused: usage over the plan is not paid.', relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null, sentAt: null,
           },
         });
       }

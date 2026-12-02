@@ -11,7 +11,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState, CSSProperties } fr
 import { useRouter } from 'next/navigation';
 import MarketBadge from '../../../components/MarketBadge';
 import { useAuth } from '../../../lib/auth';
-import { apiFetch } from '../../../lib/api';
+import { apiFetch, liveRead } from '../../../lib/api';
 import { uiLocale } from '../../../lib/datetime';
 
 interface Row {
@@ -38,6 +38,15 @@ const NOTE: Record<string, { text: string; tone: string }> = {
   trial: { text: 'Đang dùng thử', tone: 'var(--cfbbf24)' },
 };
 
+/** rt264: one salon's overage gate this month (billing/usage-gate). */
+interface GateRow {
+  tenantId: string; currency?: string; exempt?: boolean; trial?: boolean; open?: boolean;
+  balanceCents?: number; pendingCents?: number; remainingCents?: number; unpaidCents?: number; unpaid?: number;
+  blocked?: { kind: 'sms' | 'minutes' | 'chat'; reason: string }[]; autoTopUp?: boolean; error?: string;
+}
+const KIND: Record<string, string> = { sms: 'SMS', minutes: 'Hotline', chat: 'Chatbot' };
+const REASON: Record<string, string> = { unpaid: 'còn hoá đơn chưa trả', no_credit: 'chưa nạp tiền', trial: 'dùng thử', cap: 'giới hạn tiệm đặt' };
+
 export default function UsageFeesPage() {
   const { token, user, ready } = useAuth();
   const router = useRouter();
@@ -48,6 +57,10 @@ export default function UsageFeesPage() {
   const [onlyBilled, setOnlyBilled] = useState(true);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [gate, setGate] = useState<Record<string, GateRow>>({});
+  const [onlyBlocked, setOnlyBlocked] = useState(false);
+  const [credit, setCredit] = useState<Record<string, string>>({});
+  const [gateMsg, setGateMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -58,10 +71,25 @@ export default function UsageFeesPage() {
   const load = useCallback(async () => {
     if (!token) return;
     setBusy(true); setErr(null);
-    try { setData(await apiFetch<Report>(`/billing/admin/usage-fees?month=${month}`, { token })); }
+    try {
+      const [rep, g] = await Promise.all([
+        apiFetch<Report>(`/billing/admin/usage-fees?month=${month}`, { token }),
+        // rt264: who is paused right now — the gate is about the current month only.
+        month === thisMonth() ? apiFetch<{ rows: GateRow[] }>('/billing/admin/usage-gate', { token }).catch(() => ({ rows: [] as GateRow[] })) : Promise.resolve({ rows: [] as GateRow[] }),
+      ]);
+      setData(rep);
+      setGate(Object.fromEntries(g.rows.map((x) => [x.tenantId, x])));
+    }
     catch (e) { setErr(e instanceof Error ? e.message : 'Không tải được'); }
     finally { setBusy(false); }
   }, [token, month]);
+
+  const gateAct = async (path: string, body: Record<string, unknown>, ok: string) => {
+    if (!token) return;
+    setGateMsg(null);
+    try { await apiFetch(path, { method: 'POST', token, body }); setGateMsg(ok); liveRead(); await load(); }
+    catch (e) { setGateMsg(e instanceof Error ? e.message : 'Không lưu được'); }
+  };
   useEffect(() => { if (ready && token && user?.role === 'SUPER_ADMIN') load(); }, [ready, token, user, load]);
 
   const rows = useMemo(() => {
@@ -69,9 +97,10 @@ export default function UsageFeesPage() {
     const t = q.trim().toLowerCase();
     return all
       .filter((r) => !t || r.name.toLowerCase().includes(t) || r.slug.toLowerCase().includes(t))
-      .filter((r) => !onlyBilled || r.usageCents > 0 || (r.sms?.over ?? 0) > 0 || (r.hotline?.over ?? 0) > 0 || (r.chat?.over ?? 0) > 0)
+      .filter((r) => !onlyBlocked || (gate[r.tenantId]?.blocked?.length ?? 0) > 0)
+      .filter((r) => onlyBlocked || !onlyBilled || r.usageCents > 0 || (r.sms?.over ?? 0) > 0 || (r.hotline?.over ?? 0) > 0 || (r.chat?.over ?? 0) > 0)
       .sort((a, b) => b.usageCents - a.usageCents || a.name.localeCompare(b.name));
-  }, [data, q, onlyBilled]);
+  }, [data, q, onlyBilled, onlyBlocked, gate]);
 
   const csv = () => {
     const head = ['Tiệm', 'Gói', 'Trạng thái', 'Phí gói', 'SMS tin', 'SMS phần', 'SMS gồm sẵn', 'SMS vượt', 'Tiền SMS', 'Phút Hotline', 'Phút gồm sẵn', 'Phút vượt', 'Tiền phút', 'Phí Hotline add-on', 'Chatbot câu', 'Tiền chatbot', 'Phát sinh', 'Tổng', 'Trả bằng', 'Hoá đơn', 'Ghi chú'];
@@ -127,6 +156,7 @@ export default function UsageFeesPage() {
           <Stat label="Tổng phát sinh tháng này" value={money(data.totals.usageCents)} />
           <Stat label="Tổng phải thu (gói + phát sinh)" value={money(data.totals.totalCents)} />
           <Stat label="Tiệm có phát sinh" value={`${billedCount} / ${data.rows.length}`} />
+          {month === thisMonth() && <Stat label="Đang bị chặn phát sinh" value={String(Object.values(gate).filter((x) => (x.blocked?.length ?? 0) > 0).length)} />}
         </div>
       )}
 
@@ -135,6 +165,12 @@ export default function UsageFeesPage() {
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <input type="checkbox" checked={onlyBilled} onChange={(e) => setOnlyBilled(e.target.checked)} /> Chỉ tiệm có vượt mức
         </label>
+        {month === thisMonth() && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+            <input type="checkbox" checked={onlyBlocked} onChange={(e) => setOnlyBlocked(e.target.checked)} /> Chỉ tiệm đang bị chặn
+          </label>
+        )}
+        {gateMsg && <span style={{ fontSize: 13, color: 'var(--c4ade80)' }}>{gateMsg}</span>}
       </div>
 
       <div style={{ overflowX: 'auto', border: '1px solid var(--c1f2937)', borderRadius: 12 }}>
@@ -144,7 +180,7 @@ export default function UsageFeesPage() {
               <th style={th}>Tiệm</th><th style={th}>Gói</th>
               <th style={thR}>SMS (phần / gồm sẵn)</th><th style={thR}>Tiền SMS</th>
               <th style={thR}>Hotline (phút / gồm sẵn)</th><th style={thR}>Tiền Hotline</th>
-              <th style={thR}>Chatbot</th><th style={thR}>Phát sinh</th><th style={thR}>Tổng tháng</th>
+              <th style={thR}>Chatbot</th><th style={thR}>Phát sinh</th><th style={th}>Chặn phát sinh</th><th style={thR}>Tổng tháng</th>
               <th style={th}>Trả bằng</th><th style={th}>Hoá đơn</th>
             </tr>
           </thead>
@@ -168,13 +204,14 @@ export default function UsageFeesPage() {
                     <td style={tdR}>{r.hotline && (r.hotline.cents + r.hotline.addOnCents) ? money(r.hotline.cents + r.hotline.addOnCents, cur) : '—'}</td>
                     <td style={tdR}>{r.chat?.cents ? money(r.chat.cents, cur) : r.chat && r.chat.replies ? `${num(r.chat.replies)} câu` : '—'}</td>
                     <td style={{ ...tdR, fontWeight: 700 }}>{r.usageCents ? money(r.usageCents, cur) : '$0'}</td>
+                    <td style={td}>{gateCell(gate[r.tenantId], cur)}</td>
                     <td style={{ ...tdR, fontWeight: 700 }}>{money(r.totalCents, cur)}</td>
                     <td style={td}>{r.pays === 'none' ? <span style={{ color: 'var(--cf87171)' }}>chưa có</span> : r.pays}</td>
                     <td style={td}>{r.invoice ? `${r.invoice.number} · ${r.invoice.status}` : '—'}</td>
                   </tr>
                   {isOpen && (
                     <tr style={{ background: 'var(--c0f172a)' }}>
-                      <td colSpan={11} style={{ padding: '6px 14px 14px' }}>
+                      <td colSpan={12} style={{ padding: '6px 14px 14px' }}>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, fontSize: 13 }}>
                           <Box title="Phí gói">{r.exempt ? 'Tiệm miễn phí — không tính gói và phát sinh.' : `${r.plan ?? '—'}: ${money(r.planCents, cur)}/tháng`}</Box>
                           <Box title="SMS">{r.sms ? <>
@@ -187,6 +224,29 @@ export default function UsageFeesPage() {
                             Vượt {num(r.hotline.over)} × {money(r.hotline.centsPer, cur)} = <b>{money(r.hotline.cents, cur)}</b><br />
                             Phí add-on: <b>{money(r.hotline.addOnCents, cur)}</b>{r.hotline.freeUntil ? <> · miễn phí tới {r.hotline.freeUntil}</> : null}
                           </> : '—'}</Box>
+                          {gate[r.tenantId] && !gate[r.tenantId].error && (() => {
+                            const gr = gate[r.tenantId];
+                            return (
+                              <Box title="Chặn phát sinh (tháng này)">
+                                {gr.exempt ? 'Tiệm miễn phí — không chặn.' : gr.trial ? 'Dùng thử — dừng ở mức gói.' : <>
+                                  Tiền nạp còn <b>{money(gr.balanceCents ?? 0, cur)}</b> · đã dùng {money(gr.pendingCents ?? 0, cur)} · còn <b>{money(gr.remainingCents ?? 0, cur)}</b><br />
+                                  {gr.unpaid ? <>Hoá đơn chưa trả: <b style={{ color: 'var(--cf87171)' }}>{gr.unpaid} ({money(gr.unpaidCents ?? 0, cur)})</b> — xác nhận ở trang Invoices<br /></> : null}
+                                  {gr.open ? 'Đang cho phép vượt không cần nạp (thu cuối tháng).' : 'Vượt gói chỉ chạy khi có tiền nạp.'}{gr.autoTopUp ? ' · tiệm bật tự nạp' : ''}
+                                  <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
+                                    <input value={credit[r.tenantId] ?? ''} onChange={(e) => setCredit({ ...credit, [r.tenantId]: e.target.value })} placeholder="$ đã nhận" inputMode="decimal" style={{ ...inp, width: 90 }} />
+                                    <button type="button" style={chip} onClick={() => {
+                                      const cents = Math.round(Number(String(credit[r.tenantId] ?? '').replace(/[^0-9.]/g, '')) * 100);
+                                      if (!cents) return;
+                                      void gateAct('/admin/invoices/credit', { tenantId: r.tenantId, amountCents: cents, method: 'wire' }, `✓ Đã ghi nhận ${money(cents, cur)} cho ${r.name} — phần vượt mở lại.`);
+                                    }}>Xác nhận đã nhận tiền</button>
+                                    <button type="button" style={chip} onClick={() => gateAct('/billing/admin/usage-gate', { tenantId: r.tenantId, mode: gr.open ? 'prepaid' : 'open' }, gr.open ? '✓ Đã bật lại chặn khi chưa thanh toán.' : '✓ Đã cho phép tiệm dùng vượt, thu cuối tháng.')}>
+                                      {gr.open ? 'Bật lại chặn' : 'Cho vượt, thu cuối tháng'}
+                                    </button>
+                                  </div>
+                                </>}
+                              </Box>
+                            );
+                          })()}
                           <Box title="Chatbot AI">{r.chat ? <>
                             {num(r.chat.replies)} câu AI trả lời · {r.chat.planActive ? `gồm sẵn ${num(r.chat.included)}` : 'chưa bật gói chatbot (không tính)'}<br />
                             Vượt {num(r.chat.over)} × {money(r.chat.centsPer, cur)} = <b>{money(r.chat.cents, cur)}</b>
@@ -199,7 +259,7 @@ export default function UsageFeesPage() {
               );
             })}
             {!rows.length && (
-              <tr><td colSpan={11} style={{ padding: 20, textAlign: 'center', color: 'var(--c94a3b8)' }}>{busy ? 'Đang tải…' : onlyBilled ? 'Không tiệm nào vượt mức trong tháng này.' : 'Không có tiệm.'}</td></tr>
+              <tr><td colSpan={12} style={{ padding: 20, textAlign: 'center', color: 'var(--c94a3b8)' }}>{busy ? 'Đang tải…' : onlyBilled ? 'Không tiệm nào vượt mức trong tháng này.' : 'Không có tiệm.'}</td></tr>
             )}
           </tbody>
         </table>
@@ -233,3 +293,19 @@ const tdR: CSSProperties = { ...td, textAlign: 'right', whiteSpace: 'nowrap' };
 const inp: CSSProperties = { padding: '7px 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13 };
 const chip: CSSProperties = { padding: '7px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer' };
 const chipOn: CSSProperties = { ...chip, border: '1px solid #6366f1', background: 'var(--c312e81)', color: 'var(--cc7d2fe)' };
+
+/** rt264: the "paused?" cell — red when one more unit over the plan would be refused. */
+function gateCell(g: GateRow | undefined, cur: string) {
+  if (!g) return <span style={{ color: 'var(--c94a3b8)' }}>—</span>;
+  if (g.error) return <span style={{ color: 'var(--c94a3b8)' }}>?</span>;
+  if (g.blocked?.length) {
+    return (
+      <span style={{ color: 'var(--cf87171)', fontWeight: 600 }} title={g.blocked.map((b) => `${KIND[b.kind]}: ${REASON[b.reason] ?? b.reason}`).join(' · ')}>
+        ⏸ {g.blocked.map((b) => KIND[b.kind]).join(', ')}<div style={{ fontSize: 11.5, fontWeight: 400 }}>{REASON[g.blocked[0].reason] ?? g.blocked[0].reason}</div>
+      </span>
+    );
+  }
+  if (g.exempt) return <span style={{ color: 'var(--c94a3b8)' }}>miễn phí</span>;
+  if (g.open) return <span style={{ color: 'var(--cfbbf24)' }}>cho vượt</span>;
+  return <span style={{ color: 'var(--c4ade80)' }}>✓ {g.balanceCents ? `nạp còn ${money(g.remainingCents ?? 0, cur)}` : 'trong gói'}</span>;
+}

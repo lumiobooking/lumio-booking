@@ -531,7 +531,7 @@ export class BillingService {
     return this.usageRatesView();
   }
 
-  async chatOverageForMonth(tenantId: string, monthStart: Date): Promise<{ used: number; included: number; over: number; centsPer: number; overageCents: number; currency: string; tierId: string | null }> {
+  async chatOverageForMonth(tenantId: string, monthStart: Date): Promise<{ used: number; included: number; over: number; centsPer: number; overageCents: number; currency: string; tierId: string | null; active?: boolean; hardCap?: boolean }> {
     const [tenant, rates, chatPlanRow, used] = await Promise.all([
       this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { market: true } }).catch(() => null),
       this.platformRates(null, monthStart),
@@ -546,6 +546,8 @@ export class BillingService {
       used: line.used, included: line.included, over: line.over, centsPer: line.rate.centsPerUnit,
       overageCents: plan.active ? line.overageCents : 0, currency,
       tierId: plan.active ? tierIdOf(plan, (tenant as { market?: string } | null)?.market) : null,
+      // rt264: what the usage gate needs to know about the line.
+      active: plan.active, hardCap: plan.hardCap,
     };
   }
 

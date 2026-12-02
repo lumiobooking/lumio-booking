@@ -7,7 +7,7 @@ import { uiLocale } from '../../../lib/datetime';
 
 interface LineItem { label: string; amountCents: number }
 interface Invoice {
-  number: string; type: 'OVERAGE' | 'RENEWAL'; status: 'OPEN' | 'PAID' | 'VOID';
+  number: string; type: 'OVERAGE' | 'RENEWAL' | 'TOPUP'; status: 'OPEN' | 'PAID' | 'VOID';
   currency: string; subtotalCents: number; totalCents: number;
   lineItems: LineItem[]; periodStart: string | null; periodEnd: string | null;
   dueDate: string | null; createdAt: string; paidAt: string | null;
@@ -60,7 +60,7 @@ export default function InvoicePage() {
 
   const paid = inv.status === 'PAID';
   const voided = inv.status === 'VOID';
-  const title = inv.type === 'RENEWAL' ? 'Plan renewal' : 'Usage charges';
+  const title = inv.type === 'RENEWAL' ? 'Plan renewal' : inv.type === 'TOPUP' ? 'Usage credit (prepaid)' : 'Usage charges';
 
   return (
     <Shell>

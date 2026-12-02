@@ -347,7 +347,7 @@ function InvoicesList({ token, lang }: { token: string; lang: Lang }) {
           <div key={iv.id} style={{ ...ui.card, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 600 }}>
-                {iv.type === 'RENEWAL' ? t('bl.invRenewal') : t('bl.invOverage')} · <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>#{iv.number}</span>
+                {iv.type === 'RENEWAL' ? t('bl.invRenewal') : iv.type === 'TOPUP' ? (lang === 'vi' ? 'Nạp trước phí phát sinh' : 'Usage credit (prepaid)') : t('bl.invOverage')} · <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>#{iv.number}</span>
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 3 }}>
                 {invMoney(iv.totalCents, iv.currency)} · {fmtInvDate(iv.createdAt)}

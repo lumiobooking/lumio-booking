@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
+import { RateLimit } from '../common/security/rate-limit.guard';
 import { UserRole } from '@prisma/client';
 import { InvoicesService } from './invoices.service';
 import { InvoicesScheduler } from './invoices.scheduler';
@@ -40,6 +41,15 @@ export class SalonInvoicesController {
     const tenantId = resolveTenantScope(user);
     return tenantId ? this.svc.listForTenant(tenantId) : [];
   }
+
+  /** rt264: pay usage credit in advance (own salon only): { amountCents }. */
+  @Post('usage-credit/top-up')
+  @RateLimit(6, 60_000)
+  topUp(@CurrentUser() user: AuthenticatedUser, @Body() body: { amountCents?: unknown }) {
+    const tenantId = resolveTenantScope(user);
+    if (!tenantId) throw new NotFoundException('No salon');
+    return this.svc.topUp(tenantId, body?.amountCents, user.userId ?? null);
+  }
 }
 
 /** Super Admin: platform-wide invoice management. */
@@ -61,6 +71,18 @@ export class AdminInvoicesController {
   @Post(':id/void')
   void(@Param('id') id: string) {
     return this.svc.voidInvoice(id);
+  }
+
+  /** rt264: an open invoice was paid by wire / cash / check — confirm it (opens the salon's overage). */
+  @Post(':id/mark-paid')
+  markPaid(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { method?: unknown; ref?: unknown }) {
+    return this.svc.adminMarkPaid(user.userId ?? null, id, body ?? {});
+  }
+
+  /** rt264: usage credit received outside the gateways: { tenantId, amountCents, method, ref }. */
+  @Post('credit')
+  credit(@CurrentUser() user: AuthenticatedUser, @Body() body: { tenantId?: unknown; amountCents?: unknown; method?: unknown; ref?: unknown }) {
+    return this.svc.adminCredit(user.userId ?? null, body ?? {});
   }
 
   /** Run the month-end + renewal sweep immediately (idempotent). For testing/support. */

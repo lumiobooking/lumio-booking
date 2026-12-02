@@ -9,11 +9,13 @@ import { StripeService } from './stripe.service';
 import { PaypalService } from './paypal.service';
 import { PlatformConfigService } from './platform-config.service';
 import { CardOnFileService } from './card-on-file.service';
+import { UsageGateService } from './usage-gate.service';
+import { UsageGateController } from './usage-gate.controller';
 
 @Module({
   imports: [ConfigModule, PrismaModule, AuditModule, VoiceModule],
-  controllers: [BillingController],
-  providers: [BillingService, StripeService, PaypalService, PlatformConfigService, CardOnFileService],
-  exports: [BillingService, StripeService, PaypalService, PlatformConfigService, CardOnFileService],
+  controllers: [BillingController, UsageGateController],
+  providers: [BillingService, StripeService, PaypalService, PlatformConfigService, CardOnFileService, UsageGateService],
+  exports: [BillingService, StripeService, PaypalService, PlatformConfigService, CardOnFileService, UsageGateService],
 })
 export class BillingModule {}

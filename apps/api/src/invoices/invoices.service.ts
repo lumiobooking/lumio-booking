@@ -8,13 +8,23 @@ import { StripeService } from '../billing/stripe.service';
 import { BillingService } from '../billing/billing.service';
 import { canAutoCharge, gatewayOf } from '../billing/gateway-choice';
 import { CardOnFileService } from '../billing/card-on-file.service';
-import { onBillingEvent } from '../billing/billing-events';
+import { emitBillingEvent, onBillingEvent } from '../billing/billing-events';
+import { creditBalance, TOPUP_MAX, TOPUP_MIN, gateReasonText, type GateReason, type UsageKind } from '../billing/usage-gate';
 import { nextPeriod, renewalDue } from '../billing/card-on-file';
 import { PlatformConfigService } from '../billing/platform-config.service';
 import { publicWebBase } from '../common/public-url.util';
 import { formatMoney } from '../common/money';
 
-export interface LineItem { label: string; amountCents: number }
+export interface LineItem { label: string; amountCents: number; /** rt264: prepaid credit applied (negative amount). */ credit?: boolean }
+
+/** rt264: who took the money, as a receipt says it. */
+function paidVia(provider: string | null | undefined): string {
+  const p = String(provider ?? '');
+  if (p === 'paypal') return 'PayPal';
+  if (p === 'credit') return 'prepaid usage credit';
+  if (p.startsWith('manual')) return 'payment received by Lumio';
+  return 'card';
+}
 
 // Was a hard divide by 100. Correct for the dollar, a hundredfold error for a
 // currency with no subunit — and an invoice is the one document that must not
@@ -48,6 +58,9 @@ export class InvoicesService {
     // A card just saved: charge what is already due (an expired or expiring
     // trial, an open usage bill) so the salon sees the result at once.
     onBillingEvent('card_added', (tenantId) => { void this.afterCardAdded(tenantId).catch((e) => this.logger.warn(`after card added ${tenantId}: ${(e as Error).message}`)); });
+    // rt264: the salon's automatic top-up, and one email when overage is paused.
+    onBillingEvent('topup_needed', (tenantId, data) => { void this.autoTopUp(tenantId, Number(data?.amountCents)).catch((e) => this.logger.warn(`auto top-up ${tenantId}: ${(e as Error).message}`)); });
+    onBillingEvent('usage_blocked', (tenantId, data) => { void this.mailBlocked(tenantId, String(data?.kind ?? 'sms') as UsageKind, String(data?.reason ?? 'no_credit') as GateReason).catch(() => undefined); });
   }
 
   /** Does this salon pay by a card saved here (as opposed to a gateway subscription or by hand)? */
@@ -106,9 +119,10 @@ export class InvoicesService {
     if (!inv || inv.status !== InvoiceStatus.OPEN || inv.totalCents <= 0) return 'skipped';
     // A renewal is the gateway subscription's own cycle — unless the salon
     // pays by a card saved here, in which case the renewal IS this charge.
-    if (inv.type !== InvoiceType.OVERAGE && !(await this.hasCard(inv.tenantId))) return 'skipped';
+    // rt264: a prepaid usage top-up is taken like a usage bill.
+    if (inv.type === InvoiceType.RENEWAL && !(await this.hasCard(inv.tenantId))) return 'skipped';
     try {
-      const r = await this.billing.chargeOnFile(inv.tenantId, { amountCents: inv.totalCents, currency: inv.currency, description: `Lumio ${inv.number} — usage charges`, invoiceId: inv.id });
+      const r = await this.billing.chargeOnFile(inv.tenantId, { amountCents: inv.totalCents, currency: inv.currency, description: `Lumio ${inv.number} — ${inv.type === InvoiceType.TOPUP ? 'usage credit (prepaid)' : 'usage charges'}`, invoiceId: inv.id });
       if (!r.provider) return r.reason === 'no_method' ? 'no_method' : 'skipped';
       await this.markPaid(inv.id, r.provider, r.ref);
       this.logger.log(`Invoice ${inv.number}: ${money(inv.totalCents, inv.currency)} charged via ${r.provider} (${r.ref})`);
@@ -201,21 +215,28 @@ export class InvoicesService {
     const hotlineCents = usage?.hotlineMonthlyCents ?? 0;
     const total = smsCents + minCents + chatCents + hotlineCents;
     if (total <= 0) return null;
+    // rt264: prepaid usage credit pays the usage lines first (not the Hotline add-on's monthly fee).
+    const creditRows = await this.prisma.invoice.findMany({ where: { tenantId, type: { in: [InvoiceType.TOPUP, InvoiceType.OVERAGE] } }, select: { type: true, status: true, totalCents: true, lineItems: true }, take: 500 });
+    const creditUsed = Math.min(creditBalance(creditRows as never), smsCents + minCents + chatCents);
+    const due = total - creditUsed;
 
     const lineItems: LineItem[] = [];
     if (hotlineCents > 0) lineItems.push({ label: `AI Hotline add-on — ${monthStart.toISOString().slice(0, 7)}${usage && usage.minutes.included > 0 ? ` (${usage.minutes.included} min included)` : ''}`, amountCents: hotlineCents });
     if (minCents > 0) lineItems.push({ label: `AI Hotline minutes over plan — ${minOver} × ${money(minRate, cur)} (${usage?.minutes.used ?? u.aiMinutes} used / ${usage?.minutes.included ?? u.includedMinutes} included)`, amountCents: minCents });
     if (smsCents > 0) lineItems.push({ label: `SMS over plan — ${smsOver} × ${money(smsRate, cur)} (${usage ? `${usage.sms.used} parts in ${usage.sms.messages} texts` : `${u.smsSent} sent`} / ${smsIncluded} included)`, amountCents: smsCents });
     if (chatCents > 0 && chat) lineItems.push({ label: `AI Chatbot replies over plan — ${chat.over} × ${money(chat.centsPer, cur)} (${chat.used} sent / ${chat.included} included)`, amountCents: chatCents });
+    if (creditUsed > 0) lineItems.push({ label: 'Prepaid usage credit applied', amountCents: -creditUsed, credit: true });
 
     const periodEnd = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0));
-    const due = new Date(); due.setDate(due.getDate() + 14);
+    const dueDate = new Date(); dueDate.setDate(dueDate.getDate() + 14);
     try {
       const inv = await this.prisma.invoice.create({
         data: {
           tenantId, number: await this.nextNumber(new Date()), type: InvoiceType.OVERAGE, currency: cur,
           periodStart: monthStart, periodEnd, lineItems: lineItems as unknown as object,
-          subtotalCents: total, totalCents: total, dueDate: due,
+          subtotalCents: total, totalCents: due, dueDate,
+          // Covered in full by credit: a receipt, nothing to collect.
+          ...(due <= 0 ? { status: InvoiceStatus.PAID, paidAt: new Date(), provider: 'credit' } : {}),
         },
         select: { id: true },
       });
@@ -265,19 +286,20 @@ export class InvoicesService {
     const items = (inv.lineItems as unknown as LineItem[]) || [];
     const rows = items.map((li) => `<tr><td style="padding:6px 0;color:#334155">${li.label}</td><td align="right" style="padding:6px 0;color:#0f172a;font-weight:600">${money(li.amountCents, cur)}</td></tr>`).join('');
     const isRenewal = inv.type === InvoiceType.RENEWAL;
+    const isTopup = inv.type === InvoiceType.TOPUP;
     // Already taken from the salon's PayPal subscription: the email is a
     // receipt, not a request — "View & pay" on a paid bill reads as a second charge.
     const paid = inv.status === InvoiceStatus.PAID;
-    const title = isRenewal ? 'Plan renewal' : paid ? 'Usage charges — paid' : 'Usage charges';
+    const title = isRenewal ? 'Plan renewal' : isTopup ? (paid ? 'Usage credit — paid' : 'Usage credit') : paid ? 'Usage charges — paid' : 'Usage charges';
     const subject = isRenewal
       ? `Lumio — renew your plan (${money(inv.totalCents, cur)})`
       : paid
-        ? `Lumio receipt ${inv.number} — ${money(inv.totalCents, cur)} charged to your ${inv.provider === 'paypal' ? 'PayPal' : 'card'}`
+        ? `Lumio receipt ${inv.number} — ${money(inv.totalCents, cur)} paid by ${paidVia(inv.provider)}`
         : `Lumio invoice ${inv.number} — ${money(inv.totalCents, cur)}`;
     const totalLabel = paid ? 'Total paid' : 'Total due';
     const button = paid ? 'View receipt →' : 'View &amp; pay invoice →';
     const paidNote = paid
-      ? `<div style="color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px">✓ Paid — charged automatically to the ${inv.provider === 'paypal' ? 'PayPal subscription' : 'card'} on file. Nothing to do.</div>`
+      ? `<div style="color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px">✓ Paid — ${inv.provider === 'credit' ? 'covered by your prepaid usage credit' : String(inv.provider ?? '').startsWith('manual') ? 'payment received by Lumio' : `charged automatically to the ${inv.provider === 'paypal' ? 'PayPal subscription' : 'card'} on file`}. Nothing to do.</div>`
       : '';
 
     const html = `
@@ -376,12 +398,153 @@ export class InvoicesService {
     const inv = await this.prisma.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, tenantId: true, type: true, status: true } });
     if (!inv || inv.status === InvoiceStatus.PAID) return;
     await this.prisma.invoice.update({ where: { id: inv.id }, data: { status: InvoiceStatus.PAID, paidAt: new Date(), provider, externalRef: ref ?? null } });
+    // rt264: paid usage bill or top-up — the usage gate opens at once.
+    if (inv.type !== InvoiceType.RENEWAL) emitBillingEvent('usage_paid', inv.tenantId);
     if (inv.type === InvoiceType.RENEWAL) {
       const t = await this.prisma.tenant.findUnique({ where: { id: inv.tenantId }, select: { accessUntil: true } });
       const from = t?.accessUntil && t.accessUntil > new Date() ? t.accessUntil : new Date();
       const next = new Date(from); next.setMonth(next.getMonth() + 1);
       await this.prisma.tenant.update({ where: { id: inv.tenantId }, data: { accessUntil: next, status: TenantStatus.ACTIVE } });
     }
+  }
+
+  // -------------------------------------------------------------- rt264 prepaid usage credit
+  private async auditLog(tenantId: string, userId: string | null, action: string, metadata: Record<string, unknown>): Promise<void> {
+    await this.prisma.auditLog.create({ data: { tenantId, userId, action, resourceType: 'invoice', metadata: metadata as never } }).catch(() => undefined);
+  }
+
+  private cleanAmount(v: unknown): number {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n < TOPUP_MIN || n > TOPUP_MAX) throw new BadRequestException(`Số tiền nạp phải từ ${TOPUP_MIN / 100} đến ${TOPUP_MAX / 100}. / Amount must be between ${TOPUP_MIN / 100} and ${TOPUP_MAX / 100}.`);
+    return n;
+  }
+
+  private async planCurrency(tenantId: string): Promise<string> {
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: { select: { currency: true } } } });
+    return t?.plan?.currency ?? 'USD';
+  }
+
+  /**
+   * The salon pays usage credit in advance (its own salon only). Unpaid usage
+   * bills are taken first — overage stays paused while one is open — then a
+   * TOPUP invoice is charged to the card / PayPal on file. Without one it
+   * stays OPEN with its pay page, and Super Admin confirms a wire or cash
+   * payment on it.
+   */
+  async topUp(tenantId: string, amountCents: unknown, actorId: string | null, auto = false) {
+    const amount = this.cleanAmount(amountCents);
+    const open = await this.prisma.invoice.findMany({ where: { tenantId, type: InvoiceType.OVERAGE, status: InvoiceStatus.OPEN }, select: { id: true }, take: 12 });
+    const unpaid: string[] = [];
+    for (const o of open) if ((await this.autoCharge(o.id)) !== 'paid') unpaid.push(o.id);
+    // One unpaid top-up at a time: an older unpaid one is replaced by this one.
+    await this.prisma.invoice.updateMany({ where: { tenantId, type: InvoiceType.TOPUP, status: InvoiceStatus.OPEN }, data: { status: InvoiceStatus.VOID } });
+    const now = new Date();
+    const cur = await this.planCurrency(tenantId);
+    const inv = await this.prisma.invoice.create({
+      data: {
+        tenantId, number: await this.nextNumber(now), type: InvoiceType.TOPUP, currency: cur,
+        periodStart: now, periodEnd: null,
+        lineItems: [{ label: `Usage credit (prepaid) — SMS, AI Hotline minutes and AI chatbot replies over the plan${auto ? ' · automatic top-up' : ''}`, amountCents: amount }] as unknown as object,
+        subtotalCents: amount, totalCents: amount, dueDate: now,
+      },
+      select: { id: true, number: true, token: true },
+    });
+    const r = await this.autoCharge(inv.id);
+    await this.auditLog(tenantId, actorId, auto ? 'usage.topup_auto' : 'usage.topup', { invoice: inv.number, amountCents: amount, result: r });
+    if (r === 'paid') await this.sendInvoiceEmail(inv.id).catch(() => false);
+    return {
+      status: r === 'paid' ? 'paid' : 'open',
+      result: r,
+      invoice: { number: inv.number, token: inv.token },
+      payUrl: `${publicWebBase()}/invoice/${inv.token}`,
+      /** Usage bills still unpaid: overage stays paused until they are paid. */
+      unpaidUsageBills: unpaid.length,
+    };
+  }
+
+  /** The salon's automatic top-up (usage-gate asks; at most 10 a month, one every 10 minutes). */
+  async autoTopUp(tenantId: string, amountCents: number): Promise<void> {
+    const since = new Date(Date.now() - 10 * 60_000);
+    const monthStart = this.monthStart();
+    const [recent, thisMonth] = await Promise.all([
+      this.prisma.invoice.count({ where: { tenantId, type: InvoiceType.TOPUP, createdAt: { gte: since } } }),
+      this.prisma.invoice.count({ where: { tenantId, type: InvoiceType.TOPUP, status: InvoiceStatus.PAID, createdAt: { gte: monthStart } } }),
+    ]);
+    if (recent > 0 || thisMonth >= 10) return;
+    const r = await this.topUp(tenantId, amountCents, null, true);
+    this.logger.log(`Auto top-up ${tenantId}: ${r.result}`);
+  }
+
+  /** Super Admin: the salon paid by wire / cash — record it as paid credit at once. */
+  async adminCredit(actorId: string | null, dto: { tenantId?: unknown; amountCents?: unknown; method?: unknown; ref?: unknown }) {
+    const tenantId = String(dto.tenantId ?? '');
+    const t = await this.prisma.tenant.findFirst({ where: { id: tenantId, deletedAt: null }, select: { id: true } });
+    if (!t) throw new NotFoundException('Salon not found');
+    const amount = this.cleanAmount(dto.amountCents);
+    const method = cleanMethod(dto.method);
+    const ref = typeof dto.ref === 'string' ? dto.ref.trim().slice(0, 120) : null;
+    const now = new Date();
+    const inv = await this.prisma.invoice.create({
+      data: {
+        tenantId, number: await this.nextNumber(now), type: InvoiceType.TOPUP, currency: await this.planCurrency(tenantId),
+        periodStart: now, lineItems: [{ label: `Usage credit (prepaid) — received by ${method}`, amountCents: amount }] as unknown as object,
+        subtotalCents: amount, totalCents: amount, dueDate: now,
+        status: InvoiceStatus.PAID, paidAt: now, provider: `manual:${method}`, externalRef: ref,
+      },
+      select: { id: true, number: true },
+    });
+    await this.auditLog(tenantId, actorId, 'usage.credit_received', { invoice: inv.number, amountCents: amount, method, ref });
+    emitBillingEvent('usage_paid', tenantId);
+    await this.sendInvoiceEmail(inv.id).catch(() => false);
+    return { ok: true, number: inv.number };
+  }
+
+  /** Super Admin: an OPEN invoice was paid outside the gateways (wire, cash, check). */
+  async adminMarkPaid(actorId: string | null, id: string, dto: { method?: unknown; ref?: unknown }) {
+    const inv = await this.prisma.invoice.findUnique({ where: { id }, select: { id: true, tenantId: true, number: true, status: true, totalCents: true } });
+    if (!inv) throw new NotFoundException('Invoice not found');
+    if (inv.status !== InvoiceStatus.OPEN) throw new BadRequestException('Only an open invoice can be marked paid');
+    const method = cleanMethod(dto.method);
+    const ref = typeof dto.ref === 'string' ? dto.ref.trim().slice(0, 120) : undefined;
+    await this.markPaid(inv.id, `manual:${method}`, ref);
+    await this.auditLog(inv.tenantId, actorId, 'invoice.marked_paid', { invoice: inv.number, amountCents: inv.totalCents, method, ref: ref ?? null });
+    return { ok: true };
+  }
+
+  /** One email per salon per month and reason when overage is paused, so the owner knows why and how to reopen. */
+  async mailBlocked(tenantId: string, kind: UsageKind, reason: GateReason): Promise<void> {
+    if (reason === 'cap') return;
+    const month = new Date().toISOString().slice(0, 7);
+    const key = `usage_block_mail:${month}`;
+    const row = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key } }, select: { value: true } }).catch(() => null);
+    const sent = Array.isArray((row?.value as { r?: string[] } | null)?.r) ? (row!.value as { r: string[] }).r : [];
+    if (sent.includes(reason)) return;
+    await this.prisma.setting.upsert({ where: { tenantId_key: { tenantId, key } }, update: { value: { r: [...sent, reason] } as never }, create: { tenantId, key, value: { r: [reason] } as never } });
+    const email = await this.ownerEmail(tenantId);
+    if (!email) return;
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
+    const link = `${publicWebBase()}/salon/usage-costs`;
+    const why = gateReasonText(kind, reason).split(' / ')[0];
+    const subject = reason === 'unpaid'
+      ? `Lumio — ${t?.name ?? ''}: phần vượt gói đã tạm dừng vì còn hoá đơn chưa thanh toán`
+      : reason === 'trial'
+        ? `Lumio — ${t?.name ?? ''}: đã dùng hết phần của gói dùng thử`
+        : `Lumio — ${t?.name ?? ''}: đã dùng hết phần trong gói, phần vượt đang tạm dừng`;
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0f172a">
+        <div style="font-size:20px;font-weight:800;color:#4f46e5">Lumio Booking</div>
+        <h2 style="font-size:18px;margin:14px 0 6px">${t?.name ?? ''}</h2>
+        <p style="font-size:14px;line-height:1.5">${why}</p>
+        <p style="font-size:14px;line-height:1.5">SMS, AI Hotline và Chatbot <b>trong gói</b> vẫn chạy bình thường. Chỉ phần <b>vượt gói</b> tạm dừng cho tới khi tiệm thanh toán.</p>
+        <p style="font-size:13px;color:#475569;line-height:1.5">Usage beyond your plan (SMS, AI Hotline minutes, AI chatbot replies) is paused until it is paid for. Everything inside your plan keeps working.</p>
+        <div style="margin:22px 0"><a href="${link}" style="background:#4f46e5;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700;display:inline-block">Thanh toán để mở lại →</a></div>
+        <div style="color:#94a3b8;font-size:12px">Or open: ${link}</div>
+      </div>`;
+    await this.notifications.send({
+      tenantId, channel: NotificationChannel.EMAIL, recipient: email, subject, html,
+      body: `${why}\n${link}`, senderName: 'Lumio Booking', replyTo: (await this.platformBrevo())?.senderEmail,
+      brevo: await this.platformBrevo(), relatedType: 'usage_gate', relatedId: tenantId,
+    }).catch(() => undefined);
   }
 
   // -------------------------------------------------------------- listings
@@ -533,4 +696,10 @@ export class InvoicesService {
           : 'Everything checks out. If a test still doesn’t arrive, look in Spam / Promotions, and check Brevo → Transactional → Logs.';
     return { ok, key, sender, domain, advice };
   }
+}
+
+/** rt264: how a payment outside the gateways arrived. */
+function cleanMethod(v: unknown): string {
+  const m = String(v ?? '').toLowerCase();
+  return ['wire', 'cash', 'check', 'zelle', 'other'].includes(m) ? m : 'other';
 }

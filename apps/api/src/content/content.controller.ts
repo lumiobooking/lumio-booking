@@ -15,6 +15,8 @@ import { SuggestionsService } from './suggestions.service';
 import { clientWeek, flattenForClient } from './client-view';
 import { SendChatDto } from './dto/chat.dto';
 import { SavePostDto, SetStageDto } from './dto/save-post.dto';
+import { cleanTikTokOptions } from '../tiktok/tiktok';
+import { checkTikTokPost, openRisks, tiktokPolicyRefusal } from '../tiktok/tiktok-policy';
 
 /**
  * What a salon can reach: today's approved plan, and marking it done.
@@ -401,6 +403,23 @@ export class ContentController {
     @Body() body: { message?: string; media?: { url?: string; kind?: string }[]; ai?: boolean; ack?: string[] },
   ) {
     return this.publisher.googleCheck(user, body ?? {});
+  }
+
+  /**
+   * rt269 — TikTok's Community Guidelines and Branded Content Policy against
+   * a draft while it is written: forbidden words (blockers), restricted ones
+   * (risks to accept), advice, and the video checklist still to confirm.
+   * Pure — nothing is read or saved; no tenant data involved.
+   */
+  @Post('posts/tiktok-check')
+  @HttpCode(200)
+  tiktokCheck(@Body() body: { message?: string; tiktok?: unknown; videoUrl?: string }) {
+    const raw = (body?.tiktok && typeof body.tiktok === 'object' ? body.tiktok : {}) as Record<string, unknown>;
+    const o = cleanTikTokOptions({ privacy: 'SELF_ONLY', ...raw });
+    const video = typeof body?.videoUrl === 'string' ? body.videoUrl : null;
+    const opts = o ? { ...o, confirmed: o.confirmed && !!video && o.confirmedFor === video } : null;
+    const c = checkTikTokPost(String(body?.message ?? ''), opts);
+    return { ...c, openRisks: openRisks(c, opts?.policyAck ?? []), refusal: tiktokPolicyRefusal(String(body?.message ?? ''), opts) };
   }
 
   /** Create or edit a queued post. Saving as 'scheduled' validates it first. */

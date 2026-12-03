@@ -35,6 +35,11 @@ export class TikTokOptionsDto {
   @IsOptional() @IsBoolean() yourBrand?: boolean;
   @IsOptional() @IsBoolean() brandedContent?: boolean;
   @IsOptional() @IsBoolean() aigc?: boolean;
+  /** rt269: TikTok policy risks accepted, by code (tiktok-policy.ts). Without this field the whitelist drops them. */
+  @IsOptional() @IsArray() @IsString({ each: true }) policyAck?: string[];
+  /** rt269: the video checklist was confirmed by the person posting. */
+  @IsOptional() @IsBoolean() confirmed?: boolean;
+  @IsOptional() @IsString() @MaxLength(1000) confirmedFor?: string;
 }
 
 /**

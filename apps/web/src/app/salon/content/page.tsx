@@ -407,6 +407,14 @@ interface TikTokOpts {
   privacy?: '' | 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY';
   allowComment?: boolean; allowDuet?: boolean; allowStitch?: boolean;
   disclose?: boolean; yourBrand?: boolean; brandedContent?: boolean; aigc?: boolean;
+  /** rt269: TikTok policy risks accepted by code, and the video checklist (tied to one video). */
+  policyAck?: string[]; confirmed?: boolean; confirmedFor?: string;
+}
+/** What /content/posts/tiktok-check answers — see api tiktok/tiktok-policy.ts. */
+interface TtPolicyIssue { code: string; level: 'hard' | 'risky' | 'warn'; vi: string; en: string; match?: string }
+interface TtPolicy {
+  blockers: TtPolicyIssue[]; risks: TtPolicyIssue[]; warnings: TtPolicyIssue[];
+  openRisks: TtPolicyIssue[]; checklist: { code: string; vi: string; en: string }[]; refusal: string | null;
 }
 interface TikTokCreator { privacyOptions: string[]; maxDurationSec: number; commentDisabled: boolean; duetDisabled: boolean; stitchDisabled: boolean; checkedAt: string; nickname?: string; username?: string; avatarUrl?: string }
 const TT_PRIVACY: { k: NonNullable<TikTokOpts['privacy']>; vi: string; en: string }[] = [
@@ -431,6 +439,7 @@ function tiktokGate(
   tt: { needsReconnect: boolean; creator: TikTokCreator | null } | null,
   clipSec: number | null,
   vi: boolean,
+  pol: TtPolicy | null = null,
 ): string[] {
   if (!draft.channels.includes('tiktok')) return [];
   const o = draft.tiktok ?? null;
@@ -458,6 +467,12 @@ function tiktokGate(
   if (cr?.maxDurationSec && clipSec && clipSec > cr.maxDurationSec + 1) {
     say(`Video dài ${Math.round(clipSec)} giây — tài khoản này chỉ đăng được tối đa ${cr.maxDurationSec} giây.`,
         `The clip runs ${Math.round(clipSec)}s — this account allows ${cr.maxDurationSec}s.`);
+  }
+  // rt269: TikTok's Community Guidelines — the same reasons the server refuses for (tiktok-policy.ts).
+  if (pol) {
+    for (const b of pol.blockers) say(`⛔ ${b.vi}${b.match ? ` (từ "${b.match}")` : ''}`, `⛔ ${b.en}${b.match ? ` ("${b.match}")` : ''}`);
+    for (const r of pol.openRisks) say(`⚠️ Chưa xác nhận rủi ro: ${r.vi}`, `⚠️ Risk not accepted: ${r.en}`);
+    if (pol.checklist.length) say('Chưa xác nhận danh sách kiểm tra video TikTok.', 'The TikTok video checklist is not confirmed.');
   }
   return out;
 }
@@ -808,6 +823,9 @@ function Inner() {
   /** The attached clip, measured in the browser, so a too-long video is
       caught here rather than by TikTok after the upload finishes. */
   const [ttClip, setTtClip] = useState<{ url: string; sec: number } | null>(null);
+  // rt269: TikTok policy check of the draft, asked while it is written.
+  const [ttPol, setTtPol] = useState<TtPolicy | null>(null);
+  const [ttTicks, setTtTicks] = useState<Record<string, boolean>>({});
   // TikTok's rule: read the LATEST creator info whenever the Post-to-TikTok
   // screen is shown — privacy options, max length, interaction settings and
   // whether the account may post right now. Once per post opened with
@@ -950,6 +968,21 @@ function Inner() {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, gbpWanted, gbpMessage, gbpMediaKey, gbpAckKey]);
+  // rt269: TikTok's rules against the draft — words, disclosure, the video checklist.
+  const ttWanted = Boolean(postDraft?.channels.includes('tiktok'));
+  const ttVideoUrl = postDraft?.media.find((m) => m.kind === 'video')?.url ?? '';
+  const ttOptsKey = JSON.stringify(postDraft?.tiktok ?? {});
+  useEffect(() => {
+    if (!token || !ttWanted) { setTtPol(null); return; }
+    const timer = setTimeout(() => {
+      apiFetch<TtPolicy>('/content/posts/tiktok-check', {
+        method: 'POST', token, body: { message: gbpMessage, tiktok: JSON.parse(ttOptsKey), videoUrl: ttVideoUrl },
+      }).then(setTtPol).catch(() => setTtPol(null));
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [token, ttWanted, gbpMessage, ttOptsKey, ttVideoUrl]);
+  // A new video needs the checklist ticked again.
+  useEffect(() => { setTtTicks({}); }, [ttVideoUrl]);
   // The first photo's pixels, measured in the browser — Google wants 250×250
   // at least, and a link's headers never say.
   useEffect(() => {
@@ -3944,7 +3977,7 @@ function Inner() {
               {postDraft && (() => {
               const kit = queue?.postKit;
               const check = kit ? checkPost(postDraft.message, kit.shop) : { findings: [], unchecked: [] };
-              const ttGate = tiktokGate(postDraft, queue?.tiktok ?? null, ttClip && ttClip.url === postDraft.media.find((m) => m.kind === 'video')?.url ? ttClip.sec : null, vi);
+              const ttGate = tiktokGate(postDraft, queue?.tiktok ?? null, ttClip && ttClip.url === postDraft.media.find((m) => m.kind === 'video')?.url ? ttClip.sec : null, vi, ttPol);
               const flagged = postDraft.media.filter((m) => mediaGuards[m.url] && !mediaGuards[m.url].ok);
               const blocked = (check.findings.length > 0 && !contactOverride) || ttGate.length > 0 || flagged.length > 0;
               const staffView = Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN';
@@ -4761,7 +4794,11 @@ function Inner() {
                     const onlyPrivate = allowed.length === 1 && allowed[0] === 'SELF_ONLY';
                     const video = postDraft.media.find((m) => m.kind === 'video');
                     const clipSec = ttClip && video && ttClip.url === video.url ? ttClip.sec : null;
-                    const gate = tiktokGate(postDraft, tt, clipSec, vi);
+                    const gate = tiktokGate(postDraft, tt, clipSec, vi, ttPol);
+                    // Only the owner or the Lumio team may accept a TikTok risk — staff may not.
+                    const canAcceptTt = canEditPlan || user?.role === 'SALON_ADMIN';
+                    const ttAck = o.policyAck ?? [];
+                    const allTicked = (ttPol?.checklist ?? []).every((c) => ttTicks[c.code]);
                     const checkedAt = cr?.checkedAt ? new Date(cr.checkedAt) : null;
                     const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}`;
                     const Toggle = ({ k, label, off }: { k: 'allowComment' | 'allowDuet' | 'allowStitch'; label: string; off: boolean }) => (
@@ -4939,6 +4976,73 @@ function Inner() {
                             </div>
                           )}
                         </div>
+
+                        {/* rt269: TikTok's Community Guidelines, checked as the post is written. */}
+                        {ttPol && (
+                          <div style={{ marginTop: 10, paddingTop: 9, borderTop: '1px solid var(--c334155)' }}>
+                            <div style={{ fontWeight: 700, color: 'var(--ce2e8f0)' }}>🛡️ {T('Kiểm tra chính sách TikTok', 'TikTok policy check')}</div>
+                            {ttPol.blockers.map((b) => (
+                              <div key={`tb${b.code}`} style={{ marginTop: 6, padding: '6px 9px', borderRadius: 7, background: 'rgba(239,68,68,.12)', border: '1px solid #ef4444', color: 'var(--cfca5a5)' }}>
+                                ⛔ <b>{T('Vi phạm — không đăng được', 'Violation — cannot post')}</b>{b.match ? <> · <code>{b.match}</code></> : null}<br />{vi ? b.vi : b.en}
+                              </div>
+                            ))}
+                            {ttPol.risks.map((r) => {
+                              const ok = ttAck.includes(r.code);
+                              return (
+                                <div key={`tr${r.code}`} style={{ marginTop: 6, padding: '6px 9px', borderRadius: 7, background: 'rgba(245,158,11,.10)', border: `1px solid ${ok ? 'var(--c334155)' : '#f59e0b'}`, color: ok ? 'var(--c94a3b8)' : 'var(--cfde68a)' }}>
+                                  ⚠️ <b>{T('Nội dung TikTok hạn chế', 'Restricted by TikTok')}</b>{r.match ? <> · <code>{r.match}</code></> : null}<br />{vi ? r.vi : r.en}
+                                  <div style={{ marginTop: 5 }}>
+                                    {ok ? (
+                                      <span>✓ {T('Đã xác nhận rủi ro', 'Risk accepted')} {canAcceptTt && <button type="button" onClick={() => set({ policyAck: ttAck.filter((c) => c !== r.code) })} style={{ marginLeft: 6, fontSize: 11.5, background: 'none', border: 0, color: 'var(--ca5b4fc)', cursor: 'pointer' }}>{T('Bỏ xác nhận', 'Undo')}</button>}</span>
+                                    ) : canAcceptTt ? (
+                                      <button type="button" onClick={() => set({ policyAck: [...ttAck, r.code] })} style={{ fontSize: 12, padding: '3px 9px', borderRadius: 6, border: '1px solid #f59e0b', background: 'transparent', color: 'var(--cfde68a)', cursor: 'pointer' }}>
+                                        {T('Tôi đã đọc, chắc chắn đúng — vẫn đăng', 'I have read it and it is correct — post anyway')}
+                                      </button>
+                                    ) : (
+                                      <span style={{ fontSize: 11.5 }}>{T('Sửa lại nội dung, hoặc nhờ chủ tiệm / team Lumio xác nhận.', 'Rewrite it, or ask the owner / the Lumio team to accept it.')}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                            {ttPol.warnings.map((w) => (
+                              <div key={`tw${w.code}`} style={{ marginTop: 6, fontSize: 12, color: 'var(--cfde68a)' }}>💡 {vi ? w.vi : w.en}{w.match ? ` ("${w.match}")` : ''}</div>
+                            ))}
+                            {ttPol.blockers.length === 0 && ttPol.risks.length === 0 && ttPol.warnings.length === 0 && (
+                              <div style={{ marginTop: 5, color: 'var(--ink-good)' }}>✓ {T('Caption không có từ vi phạm chính sách TikTok.', 'The caption breaks no TikTok policy rule.')}</div>
+                            )}
+
+                            {/* What a word list cannot see: the video itself. */}
+                            <div style={{ marginTop: 9, padding: '8px 10px', borderRadius: 8, background: 'var(--c0f172a)', border: `1px solid ${o.confirmed && o.confirmedFor === video?.url ? 'var(--c334155)' : '#f59e0b'}` }}>
+                              <div style={{ fontWeight: 600, color: 'var(--ce2e8f0)' }}>🎬 {T('Xác nhận nội dung video trước khi đăng', 'Confirm the video before posting')}</div>
+                              {o.confirmed && o.confirmedFor === video?.url ? (
+                                <div style={{ marginTop: 5, color: 'var(--ink-good)' }}>
+                                  ✓ {T('Đã xác nhận cho video này.', 'Confirmed for this video.')}
+                                  <button type="button" onClick={() => { set({ confirmed: false, confirmedFor: undefined }); setTtTicks({}); }} style={{ marginLeft: 8, fontSize: 11.5, background: 'none', border: 0, color: 'var(--ca5b4fc)', cursor: 'pointer' }}>{T('Xác nhận lại', 'Redo')}</button>
+                                </div>
+                              ) : !video ? (
+                                <div style={{ marginTop: 5, color: 'var(--c94a3b8)' }}>{T('Gắn video trước, rồi xác nhận.', 'Attach the video first, then confirm.')}</div>
+                              ) : (
+                                <>
+                                  {(ttPol.checklist.length ? ttPol.checklist : []).map((c) => (
+                                    <label key={`tc${c.code}`} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', marginTop: 6, cursor: 'pointer', color: 'var(--ce2e8f0)' }}>
+                                      <input type="checkbox" checked={Boolean(ttTicks[c.code])} onChange={(e) => setTtTicks({ ...ttTicks, [c.code]: e.target.checked })} style={{ width: 15, height: 15, marginTop: 2, accentColor: '#69c9d0' }} />
+                                      <span>{vi ? c.vi : c.en}</span>
+                                    </label>
+                                  ))}
+                                  <button type="button" disabled={!allTicked} onClick={() => set({ confirmed: true, confirmedFor: video.url })}
+                                    style={{ marginTop: 8, fontSize: 12.5, padding: '5px 12px', borderRadius: 7, border: 0, background: allTicked ? '#69c9d0' : 'var(--c334155)', color: allTicked ? '#0f172a' : 'var(--c94a3b8)', fontWeight: 700, cursor: allTicked ? 'pointer' : 'not-allowed' }}>
+                                    {T('Tôi xác nhận video đúng tất cả các mục trên', 'I confirm the video meets every item above')}
+                                  </button>
+                                  <div style={{ marginTop: 5, fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                                    {T('Vi phạm có thể làm TikTok gỡ video, cảnh cáo hoặc khoá tài khoản của tiệm. Xem ', 'Violations can get the video removed and the shop’s account struck or banned. See ')}
+                                    <a href="https://www.tiktok.com/community-guidelines" target="_blank" rel="noreferrer" style={{ color: 'var(--ca5b4fc)' }}>{T('Tiêu chuẩn cộng đồng TikTok', 'TikTok Community Guidelines')}</a>.
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        )}
 
                         {/* The consent line TikTok requires, worded the way it
                             requires: Branded Content Policy joins it only when

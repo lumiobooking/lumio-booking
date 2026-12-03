@@ -234,6 +234,12 @@ export interface TikTokPostOptions {
   brandedContent: boolean;
   /** AI-generated content flag. */
   aigc: boolean;
+  /** rt269: TikTok policy RISKS the writer read and accepted, by code (tiktok-policy.ts). */
+  policyAck: string[];
+  /** rt269: the video checklist (nudity, people, music, safety, rights, true prices) was confirmed. */
+  confirmed: boolean;
+  /** rt269: the video the checklist was confirmed FOR — another video needs it again. */
+  confirmedFor: string | null;
 }
 
 /** The composer's object, checked. Null when no privacy level was chosen. */
@@ -255,6 +261,9 @@ export function cleanTikTokOptions(raw: unknown): TikTokPostOptions | null {
     yourBrand: disclose && Boolean(r.yourBrand),
     brandedContent: disclose && Boolean(r.brandedContent),
     aigc: Boolean(r.aigc),
+    policyAck: Array.isArray(r.policyAck) ? (r.policyAck as unknown[]).filter((c): c is string => typeof c === 'string' && /^[a-z-]{2,40}$/.test(c)).slice(0, 20) : [],
+    confirmed: r.confirmed === true,
+    confirmedFor: typeof r.confirmedFor === 'string' ? r.confirmedFor.slice(0, 1000) : null,
   };
 }
 
@@ -318,8 +327,13 @@ export function tiktokRefusal(draft: DraftLike, target: TikTokTarget | null, opt
     if (opts.allowDuet && c.duetDisabled) return 'Tài khoản đã tắt Duet trong cài đặt TikTok — bỏ tick "Cho phép Duet".';
     if (opts.allowStitch && c.stitchDisabled) return 'Tài khoản đã tắt Stitch trong cài đặt TikTok — bỏ tick "Cho phép Stitch".';
   }
-  return null;
+  // rt269: TikTok's Community Guidelines and Branded Content Policy — the
+  // caption's words, the disclosure, and the video checklist (tiktok-policy.ts).
+  // The checklist counts only for the video it was ticked for.
+  return tiktokPolicyRefusal(draft.text, { ...opts, confirmed: opts.confirmed && opts.confirmedFor === videos[0].url });
 }
+
+import { tiktokPolicyRefusal } from './tiktok-policy';
 
 /** The body of POST /v2/post/publish/video/init/. */
 export function initBody(

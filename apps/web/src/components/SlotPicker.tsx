@@ -244,7 +244,10 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
           {showPast ? (vi ? 'Ẩn giờ đã qua' : 'Hide past times') : (vi ? 'Khách đã đến?' : 'Customer already here?')}
         </button>
       )}
-      {isOwner && <button type="button" onClick={() => setCustom(true)} style={linkBtn}>{vi ? 'Giờ khác (chủ tiệm)' : 'Another time (owner)'}</button>}
+      {/* rt271: any time on an open day — an early regular at 9:30, a late favour —
+          is the desk's call, not only the owner's (the server always allowed it;
+          the picker did not). A CLOSED day still needs the owner (CreateBookingForm). */}
+      <button type="button" onClick={() => setCustom(true)} style={linkBtn}>{vi ? (isOwner ? 'Giờ khác (ngoài khung giờ)' : 'Giờ khác (sớm / muộn hơn giờ mở cửa)') : 'Another time (outside the usual slots)'}</button>
     </div>
   );
 

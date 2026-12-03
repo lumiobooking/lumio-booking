@@ -86,7 +86,7 @@ interface Brain {
   knowledge: { facts: { label: string; value: string; on: boolean; from?: string; until?: string }[]; rules: string };
   booking: { canBook: boolean; allowGroup: boolean; maxParty: number; canReschedule: boolean; canCancel: boolean; askExtras: boolean; whenFull: 'offer-nearest' | 'say-full' | 'waitlist' };
   handoff: { transferNumber: string; silenceRetries: number; staffQuietMins: number; notifyOwnerPush: boolean; notifyDeskPush: boolean; notifyOwnerSms: boolean; when?: string[] };
-  channels: { voice: { greeting: string; extra: string }; chat: { greeting: string; extra: string; sendPhotos: boolean; nudgeHours: number; yieldMins: number } };
+  channels: { voice: { greeting: string; extra: string }; chat: { greeting: string; extra: string; sendPhotos: boolean; nudgeHours: number; yieldMins: number; answersOnly?: boolean } };
   version: number; updatedAt: string | null; updatedBy: string | null;
 }
 interface OldNote { source: string; where: { vi: string; en: string }; into: { vi: string; en: string }; text: string }
@@ -329,6 +329,7 @@ function Inner() {
             {tab === 'persona' && <Persona brain={brain} patch={patch} vi={vi} canEdit={canEdit} />}
             {tab === 'knowledge' && <Knowledge brain={brain} patch={patch} vi={vi} canEdit={canEdit} token={token} pageConnected={view.channels.messenger.connected} />}
             {tab === 'booking' && <Booking brain={brain} patch={patch} vi={vi} canEdit={canEdit} />}
+            {tab === 'chat' && <AnswersOnlySwitch brain={brain} patch={patch} vi={vi} canEdit={canEdit} />}
             {tab === 'chat' && <ChatSection brain={brain} patch={patch} vi={vi} canEdit={canEdit} view={view} token={token} />}
             {tab === 'chat' && <AutoPhotoSwitch brain={brain} patch={patch} vi={vi} canEdit={canEdit} />}
             {tab === 'voice' && <VoiceSection brain={brain} patch={patch} vi={vi} canEdit={canEdit} view={view} />}
@@ -1536,6 +1537,33 @@ function OldNotes({ token, vi, info, onDone }: { token: string | null; vi: boole
         </div>
       ))}
       {err && <div style={{ color: 'var(--ink-bad)', fontSize: 13 }}>{err}</div>}
+    </div>
+  );
+}
+
+/**
+ * rt270: "Chỉ gửi câu trả lời đã lưu" — the chat bot stops writing. It sends
+ * one saved answer exactly as saved when the question clearly matches it, and
+ * nothing otherwise; a person answers the rest. Saved with the brain.
+ */
+function AnswersOnlySwitch({ brain, patch, vi, canEdit }: { brain: Brain; patch: (fn: (b: Brain) => Brain) => void; vi: boolean; canEdit: boolean }) {
+  const on = brain.channels.chat.answersOnly === true;
+  const flip = () => patch((b) => ({ ...b, channels: { ...b.channels, chat: { ...b.channels.chat, answersOnly: !on } } }));
+  return (
+    <div style={{ border: `1px solid ${on ? 'var(--c4ade80)' : 'var(--c475569)'}`, borderRadius: 12, padding: 14, marginBottom: 14, display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+        <div style={{ fontWeight: 700, fontSize: 15 }}>{L(vi, 'Chỉ gửi câu trả lời đã lưu (AI không tự viết)', 'Saved answers only (the AI writes nothing)')}</div>
+        <div style={{ fontSize: 13, lineHeight: 1.55, marginTop: 4, opacity: 0.85 }}>
+          {L(vi,
+            'Bật lên: bot Messenger / Instagram / Zalo / web chỉ gửi ĐÚNG MỘT câu trả lời đã lưu, nguyên văn từng chữ, khi câu khách hỏi khớp rõ với câu đó (phải có từ riêng của câu đó, vd. "SMP", "plasma", "eyeliner" — chữ chung như "giá", "bao nhiêu" không đủ). Không khớp, hoặc khớp ngang nhau 2 câu → bot im, tin nhắn chờ nhân viên trả lời và câu hỏi được đưa vào mục "Chưa có câu trả lời". Không ghép câu, không sửa chữ, không tự viết, không nhắn nhắc lại.',
+            'On: the Messenger / Instagram / Zalo / web bot sends EXACTLY ONE saved answer, word for word, when the question clearly matches it (it must name what is specific to that answer, e.g. "SMP", "plasma", "eyeliner" — common words like "price" are not enough). No match, or two answers matching equally → the bot stays silent, the message waits for staff, and the question goes to "Unanswered questions". No merging, no rewording, no writing of its own, no follow-ups.')}
+        </div>
+        {on && <div style={{ fontSize: 12.5, marginTop: 6, color: 'var(--c4ade80)' }}>{L(vi, 'Đang bật — đặt lịch, gửi ảnh và mọi câu tự viết của AI trong chat đều tắt. Điện thoại AI Hotline không bị ảnh hưởng.', 'On — booking, photo sending and every AI-written chat reply are off. The AI Hotline is not affected.')}</div>}
+      </div>
+      <button type="button" role="switch" aria-checked={on} disabled={!canEdit} onClick={flip}
+        style={{ ...ui.primaryBtn, minHeight: 44, padding: '10px 16px', opacity: canEdit ? 1 : 0.6, background: on ? undefined : 'var(--c475569)', color: on ? undefined : 'var(--cf1f5f9)' }}>
+        {on ? L(vi, 'Đang bật', 'On') : L(vi, 'Đang tắt', 'Off')}
+      </button>
     </div>
   );
 }

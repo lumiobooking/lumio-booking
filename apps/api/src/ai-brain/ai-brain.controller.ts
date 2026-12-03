@@ -49,6 +49,16 @@ export class AiBrainController {
   @Patch('settings')
   save(@CurrentUser() user: AuthenticatedUser, @Body() dto: Record<string, unknown>) { return this.brain.updateBrain(user, dto); }
 
+  /**
+   * rt270b — the one switch an owner flips during the day: saved answers only
+   * on / off. Not behind the AI-brain plan feature (it turns the AI OFF, it
+   * never adds to it). Owner / manager only, own salon (updateBrain checks).
+   */
+  @Patch('answers-only')
+  answersOnly(@CurrentUser() user: AuthenticatedUser, @Body() dto: { on?: unknown }) {
+    return this.brain.updateBrain(user, { channels: { chat: { answersOnly: dto?.on === true } } });
+  }
+
   /** Move the notes typed on the old Messenger / Hotline screens into the brain (once, with Undo). */
   @UseGuards(FeaturePolicyGuard)
   @RequiresFeature('aiBrain')

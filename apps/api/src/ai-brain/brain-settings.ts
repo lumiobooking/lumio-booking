@@ -51,7 +51,11 @@ export interface AiBrain {
   channels: {
     voice: { greeting: string; extra: string };
     /** `greeting` mirrors the Messenger connection's greeting (what the Page shows); `yieldMins` its graceMins. */
-    chat: { greeting: string; extra: string; sendPhotos: boolean; nudgeHours: number; yieldMins: number };
+    chat: {
+      greeting: string; extra: string; sendPhotos: boolean; nudgeHours: number; yieldMins: number;
+      /** rt270: the chat bot sends ONLY a saved answer, word for word, or nothing — no AI-written text (answers-only.ts). */
+      answersOnly: boolean;
+    };
   };
   version: number;
   updatedAt: string | null;
@@ -68,7 +72,7 @@ export function defaultBrain(market?: string | null): AiBrain {
     knowledge: { facts: [], rules: '' },
     booking: { canBook: true, allowGroup: true, maxParty: 6, canReschedule: true, canCancel: false, askExtras: true, whenFull: 'offer-nearest' },
     handoff: { transferNumber: '', silenceRetries: 3, staffQuietMins: 120, notifyOwnerPush: true, notifyDeskPush: true, notifyOwnerSms: false, when: [] },
-    channels: { voice: { greeting: '', extra: '' }, chat: { greeting: '', extra: '', sendPhotos: true, nudgeHours: 2, yieldMins: 0 } },
+    channels: { voice: { greeting: '', extra: '' }, chat: { greeting: '', extra: '', sendPhotos: true, nudgeHours: 2, yieldMins: 0, answersOnly: false } },
     version: 0,
     updatedAt: null,
     updatedBy: null,
@@ -166,6 +170,7 @@ export function sanitizeBrain(raw: unknown, base: AiBrain): AiBrain {
         sendPhotos: bool(cc.sendPhotos, base.channels.chat.sendPhotos),
         nudgeHours: int(cc.nudgeHours, base.channels.chat.nudgeHours, 0, 72),
         yieldMins: int(cc.yieldMins, base.channels.chat.yieldMins, 0, 60),
+        answersOnly: bool(cc.answersOnly, base.channels.chat.answersOnly ?? false),
       },
     },
     version: base.version,

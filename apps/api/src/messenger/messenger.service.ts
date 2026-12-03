@@ -106,6 +106,8 @@ import { staffLabel } from './staff-name';
 import { BOOKED_HERE_KEY, PRIVACY_REFUSAL, isAnonymousChannel, mayChangeBooking, rememberIds, visibleBookings } from './booking-privacy';
 import { agentModel, forModel } from '../common/ai-model';
 import { usageAllowed } from '../billing/usage-gate-hook';
+import { pickSavedAnswer } from '../ai-brain/answers-only';
+import type { Instruction, InstructionChannel } from '../ai-brain/instructions';
 
 // A blank/masked secret must never overwrite a stored Page token.
 function cleanSecret(v: unknown): string | null {
@@ -466,6 +468,17 @@ export class MessengerService implements OnModuleInit {
   private readonly instanceId = (process.env.RENDER_INSTANCE_ID || crypto.randomBytes(3).toString("hex")).slice(-6);
 
   /** Count one billable reply. In memory, never throws, never blocks the send. */
+  /** rt270: the salon chose "saved answers only" for its chat bot (AI brain → chat). Cached a minute. */
+  private readonly answersOnlyCache = new Map<string, { at: number; on: boolean }>();
+  private async answersOnlyOn(tenantId: string): Promise<boolean> {
+    const hit = this.answersOnlyCache.get(tenantId);
+    if (hit && Date.now() - hit.at < 15_000) return hit.on;
+    const on = this.brain ? await this.brain.getBrain(tenantId).then((b) => b.channels.chat.answersOnly === true).catch(() => false) : false;
+    this.answersOnlyCache.set(tenantId, { at: Date.now(), on });
+    if (this.answersOnlyCache.size > 2000) this.answersOnlyCache.clear();
+    return on;
+  }
+
   private countBotReply(tenantId: string | null | undefined): void {
     try {
       if (!tenantId) return;
@@ -5192,6 +5205,38 @@ export class MessengerService implements OnModuleInit {
       this.logger.log(`bot silent: customer closed the conversation on thread ${threadId}`);
       return;
     }
+    // rt270: "CHỈ GỬI CÂU TRẢ LỜI ĐÃ LƯU" — no writer at all. One saved answer,
+    // exactly as saved, or nothing (../ai-brain/answers-only.ts).
+    if (await this.answersOnlyOn(conn.tenantId)) {
+      const freshChA = (fresh as unknown as { channel?: string }).channel;
+      const insCh: InstructionChannel = freshChA === 'instagram' || freshChA === 'zalo' || freshChA === 'web' ? freshChA : 'messenger';
+      const list = this.instructions ? await this.instructions.allFor(conn.tenantId).catch(() => [] as Instruction[]) : [];
+      const pick = pickSavedAnswer(list, text, insCh);
+      const inAtA = eventTs && Number.isFinite(eventTs) ? new Date(eventTs).toISOString() : new Date().toISOString();
+      const userTurn: Turn = { role: 'user', content: text, at: inAtA, ...imgTurn };
+      if (pick.kind === 'silent') {
+        if (!userAlready) await this.appendTurns(threadId, history, this.threadSummary(fresh), [userTurn]);
+        // The question goes to the owner's "chưa có câu trả lời" list, so the next one is answered.
+        if (this.gaps && pick.reason !== 'ambiguous' && asksQuestion(text)) void this.gaps.record({ tenantId: conn.tenantId, threadId, question: text, source: 'bot' });
+        this.events.publish(conn.tenantId, 'message');
+        this.logger.log(`answers-only: silent (${pick.reason}) on thread ${threadId}`);
+        return;
+      }
+      if (superseded?.()) return 'superseded';
+      await holdNow();
+      const sentA = await this.sendText(conn.pageToken, senderId, pick.text, freshChA === 'zalo' ? 'zalo' : freshChA === 'web' ? 'web' : undefined, conn.tenantId);
+      if (sentA.ok) {
+        this.countBotReply(conn.tenantId);
+        this.instructions?.noteUse(conn.tenantId, [pick.ins], []);
+      }
+      const outTurn: Turn = sentA.ok
+        ? { role: 'assistant', content: pick.text, at: new Date().toISOString() }
+        : { role: 'assistant', content: pick.text, at: new Date().toISOString(), failed: true, sendError: sentA.error ?? null };
+      await this.appendTurns(threadId, history, this.threadSummary(fresh), userAlready ? [outTurn] : [userTurn, outTurn]);
+      this.events.publish(conn.tenantId, 'message');
+      this.logger.log(`answers-only: sent saved answer ${pick.ins.id} on thread ${threadId}`);
+      return;
+    }
     // Long-term memory + how long they were away (returning-customer handling).
     const memory = this.threadSummary(fresh);
     // The lead row this very bot wrote. It used to be write-only: the agent
@@ -8769,6 +8814,8 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
   }
 
   async sendFollowUpsFor(tenantId: string, now: Date = new Date()): Promise<number> {
+    // rt270: a salon on saved answers only gets no follow-up lines either.
+    if (await this.answersOnlyOn(tenantId)) return 0;
     const row = await this.prisma.setting.findFirst({ where: { tenantId, key: CHAT_FOLLOWUP_KEY }, select: { value: true } }).catch(() => null);
     const settings = followUpSettingsFrom(row?.value);
     if (!settings.enabled) return 0;

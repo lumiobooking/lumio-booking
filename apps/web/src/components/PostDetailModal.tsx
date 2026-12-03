@@ -265,7 +265,13 @@ export function PostDetailModal({
               } />
             )}
             {post.status === 'failed' && !post.errorIsStale && (post.fix || post.lastError) && (
-              <Row k={T('Lỗi', 'Error')} v={<span style={{ color: 'var(--ink-bad)' }}>{post.fix ?? post.lastError}</span>} />
+              <Row k={T('Lỗi', 'Error')} v={
+                <span style={{ color: 'var(--ink-bad)' }}>
+                  {post.fix ?? post.lastError}
+                  {/* rt268: Meta's own words under the explanation — the one string that says exactly what failed. */}
+                  {post.fix && post.lastError && <span style={{ display: 'block', marginTop: 4, fontSize: 11.5, opacity: 0.65, color: 'var(--ink-2, inherit)', wordBreak: 'break-word' }}>{T('Nguyên văn từ nền tảng', 'Platform message')}: {post.lastError}</span>}
+                </span>
+              } />
             )}
             {post.status === 'scheduled' && post.waiting && (
               <Row k={T('Đang chờ', 'Waiting')} v={<span style={{ color: 'var(--ink-warn)' }}>⏳ {vi ? post.waiting.vi : post.waiting.en}</span>} />

@@ -421,6 +421,16 @@ export function explainMetaError(raw: string | null | undefined): string | null 
       + 'phải là JPG, rộng 320–1440px, tỷ lệ trong khoảng 4:5 (dọc) đến 1.91:1 (ngang) — '
       + 'ảnh quá dài hoặc quá vuông-cao sẽ bị từ chối. Bấm "Đăng ngay" để thử lại trước.';
   }
+  // rt268: Graph's "Unsupported post/get request" is about the ACCOUNT (an
+  // Instagram id the Page no longer links, a missing permission) — never the
+  // file. It used to land in the file sentence below and send people checking
+  // perfectly good photos.
+  if (e.includes('unsupported post request') || e.includes('unsupported get request') || e.includes('does not exist, cannot be loaded')) {
+    return 'Facebook/Instagram không tìm thấy tài khoản để đăng (Trang chưa liên kết Instagram, hoặc kết nối thiếu quyền) — không phải lỗi ảnh. Vào Cài đặt → Messenger, bấm KẾT NỐI LẠI Trang và tick đủ các ô, nhớ chọn cả tài khoản Instagram.';
+  }
+  if (e.includes('aspect ratio') || e.includes('2207009')) {
+    return 'Instagram không nhận tỷ lệ khung của ảnh/video. Bài nhiều ảnh: mọi ảnh và video phải trong khoảng 4:5 (dọc) đến 1.91:1 (ngang) — ảnh vuông 1:1 được; video dọc 9:16 không được nằm chung bài nhiều ảnh, phải đăng riêng thành Reels. Hoặc bấm "Đăng lại, bỏ Instagram" để chỉ đăng Facebook.';
+  }
   if (e.includes('media_type') || e.includes('unsupported') || e.includes('aspect ratio')) {
     return 'Facebook/Instagram không nhận được file này. Kiểm tra link mở được từ trình duyệt lạ, và ảnh/video đúng định dạng thường (JPG, PNG, MP4).';
   }

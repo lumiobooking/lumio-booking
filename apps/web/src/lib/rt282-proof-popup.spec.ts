@@ -43,3 +43,16 @@ describe('rt282 booking-page popup queue', () => {
     expect(PROOF_SHOW_MS + PROOF_GAP_MS).toBeLessThanOrEqual(8000);
   });
 });
+
+describe('rt286 past clients fill the round', () => {
+  it('visits first, then clients, reviews spread between — ten people + reviews', () => {
+    const q = proofQueue({ visits: [{ name: 'Ady', service: 'Spa Pedicure', staff: 'Vivian' }], review: null,
+      reviews: [{ text: 'Great job always', name: 'Julia' }, { text: 'Lovely people', name: 'Kim' }],
+      clients: Array.from({ length: 9 }, (_, i) => ({ name: `C${i}x`, returning: i % 2 === 0 })) }, 'Lux');
+    expect(q.filter((x) => x.kind === 'visit')).toHaveLength(10);
+    expect(q.filter((x) => x.kind === 'review')).toHaveLength(2);
+    expect(q[0].title).toMatch(/Ady booked Spa Pedicure/);
+    expect(JSON.stringify(q)).toMatch(/returning client/);
+    expect(JSON.stringify(q)).not.toMatch(/\bjust\b|ago/);
+  });
+});

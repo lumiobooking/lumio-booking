@@ -17,7 +17,7 @@ import { randomUUID } from 'crypto';
 import { publicWebBase } from '../common/public-url.util';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
-import { pickReviews, pickVisits, type VisitRow } from './social-proof';
+import { pickClients, pickReviews, pickVisits, type VisitRow } from './social-proof';
 import { verifyCaptcha } from '../common/security/turnstile';
 import { onlineBookingsPerPhoneDay, phoneTail } from '../notifications/sms-spend-guard';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
@@ -123,7 +123,7 @@ export class PublicSalonController {
   async proof(@Param('slug') slug: string) {
     const tenant = await this.lookupOpenTenant(slug);
     const rules = await this.settings.getBookingRules(tenant.id);
-    if ((rules as { proofPopup?: boolean }).proofPopup === false) return { visits: [], review: null, reviews: [] };
+    if ((rules as { proofPopup?: boolean }).proofPopup === false) return { visits: [], review: null, reviews: [], clients: [] };
     // rt284: a quiet salon may have only a handful of named visits in recent
     // months (Lux: one in 180 days) — look back two years and further down
     // the list, so the popup has up to ten different real names to rotate.
@@ -174,7 +174,19 @@ export class PublicSalonController {
     rows.push(...ords.map((o) => ({ at: o.createdAt, name: o.customerId ? custName.get(o.customerId) ?? null : null, service: o.items[0]?.name ?? null, staff: o.items[0]?.staffMemberId ? techName.get(o.items[0].staffMemberId) ?? null : null })));
     const good = pickReviews((reviews as { starRating: number; comment: string | null; reviewerName: string | null; reviewCreatedAt: Date | null }[])
       .map((r) => ({ stars: r.starRating, text: r.comment, name: r.reviewerName, at: r.reviewCreatedAt })), Date.now());
-    return { visits: pickVisits(rows), review: good[0] ?? null, reviews: good };
+    const visits = pickVisits(rows);
+    // rt286: fewer than ten named visits — fill with the salon's real past
+    // clients (imported history or a visit on file), named as "visited".
+    let clients: { name: string; returning: boolean }[] = [];
+    if (visits.length < 10) {
+      const known = await this.prisma.customer.findMany({
+        where: { tenantId: tenant.id, OR: [{ importedVisits: { gt: 0 } }, { lastVisitAt: { not: null } }] },
+        orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { importedVisits: 'desc' }], take: 60,
+        select: { firstName: true, importedVisits: true, lastVisitAt: true },
+      }).catch(() => []) as { firstName: string; importedVisits: number; lastVisitAt: Date | null }[];
+      clients = pickClients(known.map((c) => ({ name: c.firstName, visits: c.importedVisits, lastAt: c.lastVisitAt })), visits.map((v) => v.name));
+    }
+    return { visits, review: good[0] ?? null, reviews: good, clients };
   }
 
   /** The absolute URL of this controller for one salon, as the browser sees it (behind Render's proxy). */

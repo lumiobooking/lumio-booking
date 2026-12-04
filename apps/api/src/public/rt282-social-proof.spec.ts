@@ -1,4 +1,4 @@
-import { firstNameOf, pickReview, pickReviews, pickVisits, PROOF_VISITS } from './social-proof';
+import { firstNameOf, pickClients, pickReview, pickReviews, pickVisits, PROOF_VISITS } from './social-proof';
 
 const d = (s: string) => new Date(s);
 
@@ -56,11 +56,11 @@ describe('rt282 /proof stays inside one salon', () => {
     expect(body).toMatch(/lookupOpenTenant\(slug\)/);
     const queries = body.match(/\.findMany\(\{\s*where: \{ tenantId: tenant\.id/g) ?? [];
     // appointments, walk-ins, reviews, paid tickets, + the names for those tickets (rt285)
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(7);
     expect(body).not.toMatch(/phone|email|lastName/);
   });
   it('honours the owner switch', () => {
-    expect(body).toMatch(/proofPopup === false\) return \{ visits: \[\], review: null, reviews: \[\] \}/);
+    expect(body).toMatch(/proofPopup === false\) return \{ visits: \[\], review: null, reviews: \[\], clients: \[\] \}/);
   });
 });
 
@@ -72,5 +72,19 @@ describe('rt285 more real things to say', () => {
     expect(out).toHaveLength(5);
     expect(out[0].text).toContain('number 7');
     expect(out.every((r) => r.name === 'Kim')).toBe(true);
+  });
+});
+
+describe('rt286 always up to ten people: real past clients fill the gap', () => {
+  it('fills to ten with clients not already named, newest visit first', () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({ name: `Cl${String.fromCharCode(65 + i)}ent`, visits: i % 3, lastAt: new Date(Date.UTC(2026, 0, 1 + i)) }));
+    rows.push({ name: 'Ady Tran', visits: 5, lastAt: new Date('2026-11-30') });
+    const out = pickClients(rows, ['Ady']);
+    expect(out).toHaveLength(PROOF_VISITS - 1);
+    expect(out.map((c) => c.name)).not.toContain('Ady');
+    expect(out[0].name).toBe('Clotent'.replace('Clotent', 'Cl' + String.fromCharCode(65 + 19) + 'ent').charAt(0).toUpperCase() + ('Cl' + String.fromCharCode(65 + 19) + 'ent').slice(1).toLowerCase());
+  });
+  it('nothing to add when ten visits already have names', () => {
+    expect(pickClients([{ name: 'Zoe', visits: 3, lastAt: null }], Array.from({ length: 10 }, (_, i) => `N${i}`))).toEqual([]);
   });
 });

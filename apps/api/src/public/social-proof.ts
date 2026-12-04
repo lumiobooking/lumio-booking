@@ -87,3 +87,27 @@ export function pickReviews(rows: ReviewRow[], now: number, max = PROOF_REVIEWS)
 export function pickReview(rows: ReviewRow[], now: number): ProofReview | null {
   return pickReviews(rows, now, 1)[0] ?? null;
 }
+
+/** rt286: a real past client known only by name (imported history, a visit on file). */
+export interface ClientRow { name: string | null; visits: number; lastAt: Date | null }
+export interface ProofClient { name: string; returning: boolean }
+
+/**
+ * Fill the popup up to ten different people. A salon new to Lumio (Lux: one
+ * named visit since June) has its real clients in the customer list it brought
+ * over from the old system; those are named as "visited", never with a service
+ * or a date we do not know. Names already used by a visit are skipped.
+ */
+export function pickClients(rows: ClientRow[], taken: string[], max = PROOF_VISITS): ProofClient[] {
+  const seen = new Set(taken);
+  const out: ProofClient[] = [];
+  const room = Math.max(0, max - taken.length);
+  for (const r of [...rows].sort((a, b) => (b.lastAt?.getTime() ?? 0) - (a.lastAt?.getTime() ?? 0) || b.visits - a.visits)) {
+    if (out.length >= room) break;
+    const name = firstNameOf(r.name);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, returning: r.visits >= 2 });
+  }
+  return out;
+}

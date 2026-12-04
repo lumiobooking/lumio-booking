@@ -7,7 +7,9 @@ import { bt, btf } from './i18n-book';
 
 export interface Proof { visits: { name: string; service: string; staff: string | null }[]; review: { text: string; name: string | null } | null;
   /** rt285: up to five 5★ reviews (newer API); `review` is the first of them. */
-  reviews?: { text: string; name: string | null }[] }
+  reviews?: { text: string; name: string | null }[];
+  /** rt286: real past clients known by name only (fill up to ten people). */
+  clients?: { name: string; returning: boolean }[] }
 export type ProofItem = { kind: 'visit'; title: string; sub: string } | { kind: 'review'; title: string; sub: string };
 
 /**
@@ -34,15 +36,24 @@ export function proofQueue(p: Proof | null, salonName: string, rand: () => numbe
     title: btf('{name} booked {service}', { name: v.name, service: v.service }),
     sub: v.staff ? btf('with {staff} at {salon}', { staff: v.staff, salon: salonName }) : btf('at {salon}', { salon: salonName }),
   });
+  // rt286: past clients known by name only, after the visits.
+  const people: ProofItem[] = [
+    ...visits.map(asVisit),
+    ...(p.clients ?? []).map((c): ProofItem => ({
+      kind: 'visit',
+      title: c.returning ? btf('{name} is a returning client', { name: c.name }) : btf('{name} visited {salon}', { name: c.name, salon: salonName }),
+      sub: c.returning ? btf('at {salon}', { salon: salonName }) : bt('Book your visit today'),
+    })),
+  ];
   const revs = (p.reviews && p.reviews.length ? p.reviews : p.review ? [p.review] : [])
     .map((r): ProofItem => ({ kind: 'review', title: bt('New 5-star review'), sub: `“${r.text}”${r.name ? ` — ${r.name}` : ''}` }));
   // client, review, client, client, client, review, … — every client and every
   // review once per round; with few clients the reviews fill the round.
   const out: ProofItem[] = [];
   let r = 0;
-  visits.forEach((v, i) => {
-    out.push(asVisit(v));
-    if (revs.length && i % REVIEW_EVERY === 0) out.push(revs[r++ % revs.length]);
+  people.forEach((item, i) => {
+    out.push(item);
+    if (revs.length && i % REVIEW_EVERY === 0 && r < revs.length) out.push(revs[r++]);
   });
   while (r < revs.length) out.push(revs[r++]);
   return out;

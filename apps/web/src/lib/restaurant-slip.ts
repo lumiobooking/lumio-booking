@@ -4,7 +4,7 @@
  * The facts come from the server (restaurant/slip-facts.ts), read from the
  * bill's own history; this file only lays them out. Pure.
  */
-import { wrap, type ReceiptTable } from './receipt';
+import { cells, wrap, type ReceiptTable } from './receipt';
 
 export interface SlipControl {
   prebills: { at: string; by: string | null }[];
@@ -25,11 +25,10 @@ export function controlBlock(c: SlipControl, lang: 'en' | 'vi', width: number, m
   const vi = lang === 'vi';
   const W = width;
   const out: string[] = [];
-  const row = (l: string, r: string) => {
-    const left = l.length > W - r.length - 1 ? l.slice(0, W - r.length - 1) : l;
-    return left + ' '.repeat(Math.max(1, W - left.length - r.length)) + r;
-  };
-  const sub = (t: string) => { for (const x of wrap(t, W - 2)) out.push(`  ${x}`); };
+  // rt293: label | value in columns, like the rest of the bill.
+  const row = (l: string, r: string) => cells([`${l}:`, r]);
+  // A single-cell row: always printed from the left, never mistaken for a centred line.
+  const sub = (t: string) => { for (const x of wrap(t, W - 2)) out.push(cells([`  ${x}`])); };
   const title = vi ? 'KIỂM SOÁT' : 'CONTROL';
   out.push('='.repeat(W));
   out.push(' '.repeat(Math.max(0, Math.floor((W - title.length) / 2))) + title);
@@ -54,13 +53,13 @@ export function controlBlock(c: SlipControl, lang: 'en' | 'vi', width: number, m
     const why = [v.reason ? `${vi ? 'Lý do' : 'Reason'}: ${v.reason}` : '', v.approver ? `${vi ? 'Duyệt' : 'OK'}: ${v.approver}` : ''].filter(Boolean).join(' · ');
     if (why) sub(why);
   }
-  if (c.manualCents > 0) out.push(row(`${vi ? 'Giảm tay' : 'Manual discount'}${cashier ? ` · ${cashier}` : ''}`, `-${money(c.manualCents)}`));
+  out.push(row(`${vi ? 'Giảm tay' : 'Manual discount'}${c.manualCents > 0 && cashier ? ` · ${cashier}` : ''}`, c.manualCents > 0 ? `-${money(c.manualCents)}` : '0'));
   // The last guest check against what was taken.
   if (c.printedCents != null) {
     out.push(row(vi ? 'Tạm tính in cuối' : 'Last check', money(c.printedCents)));
     out.push(row(vi ? 'Thực thu' : 'Taken', money(c.paidCents)));
     const diff = c.paidCents - c.printedCents;
-    if (diff !== 0) out.push(row(vi ? 'Chênh lệch' : 'Difference', `${diff > 0 ? '+' : '-'}${money(Math.abs(diff))}`));
+    if (diff !== 0) out.push(cells([`${vi ? 'Chênh lệch' : 'Difference'}:`, `${diff > 0 ? '+' : '-'}${money(Math.abs(diff))}`], true));
   }
   if (c.mergedFrom.length) out.push(`${vi ? 'Gộp từ bill' : 'Merged from'} ${c.mergedFrom.map((n) => `#${n}`).join(', ')}`);
   if (c.splitFrom) out.push(`${vi ? 'Tách từ bill' : 'Split from'} #${c.splitFrom}`);
@@ -69,9 +68,9 @@ export function controlBlock(c: SlipControl, lang: 'en' | 'vi', width: number, m
   return out.join('\n');
 }
 
-/** "Bò lúc lắc -10% · Giảm tay 20.000 đ · Minh" under the discount line. */
-export function discountNote(promo: { name: string; percent: number } | null | undefined, manualCents: number, cashier: string | null, lang: 'en' | 'vi', money: Money): string | null {
+/** rt295: what the discount was, for "Chiết khấu (KM sinh nhật 5%):" — the promo and/or the cashier's own. */
+export function discountNote(promo: { name: string; percent: number } | null | undefined, manualCents: number, cashier: string | null, lang: 'en' | 'vi', _money?: unknown): string | null {
   const vi = lang === 'vi';
-  const parts = [promo ? `${promo.name} -${promo.percent}%` : '', manualCents > 0 ? `${vi ? 'Giảm tay' : 'Manual'} ${money(manualCents)}${cashier ? ` · ${cashier}` : ''}` : ''].filter(Boolean);
-  return parts.length ? parts.join(' · ') : null;
+  const parts = [promo ? `${promo.name} ${promo.percent}%` : '', manualCents > 0 ? `${vi ? 'giảm tay' : 'manual'}${cashier ? ` · ${cashier}` : ''}` : ''].filter(Boolean);
+  return parts.length ? parts.join(' + ') : null;
 }

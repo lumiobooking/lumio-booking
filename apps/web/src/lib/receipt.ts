@@ -210,6 +210,65 @@ export function peopleOf(tb: ReceiptTable, lang: 'en' | 'vi', w: number): string
   return (one.length <= w ? [one] : parts.flatMap((p) => wrap(p, w))).map((t) => centreIn(t, w));
 }
 
+/**
+ * rt293: a line in columns for the printer — "[[ROW:a<TAB>b]]" (label | value)
+ * or four cells (dish | price | qty | amount). The print agent lines the
+ * columns up; the on-screen copy reads the same marker (slip-rows.ts).
+ */
+export function cells(values: string[], bold = false): string {
+  return `[[ROW${bold ? '!' : ''}:${values.map((v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ').replace(/\]\]/g, ']').trim()).join('\t')}]]`;
+}
+
+/**
+ * rt293: a restaurant's paid bill, the way restaurant bills are read: the
+ * table big, times and people on two-sided lines, then the dishes in columns
+ * (Tên hàng | Đ.Giá | SL | T.Tiền), then the totals with their numbers lined up.
+ */
+function restaurantBody(data: ReceiptData, tb: ReceiptTable, shop: ReceiptShop, d: ReceiptDesign, money: Money, W: number, center: (s: string) => string): string {
+  const L = receiptLabels(d.language);
+  const vi = d.language === 'vi';
+  const num = (c: number) => money(c).replace(/\s*đ$/, '');
+  const out: string[] = [];
+  // rt295: as the approved mockup — the shop; the table in a box with the
+  // title, bill numbers (and area) beside it; times and people on two-sided
+  // lines; the dishes in columns; the totals; how it was paid; thanks.
+  const h = receiptHeader(shop, d);
+  out.push(center(h.name.toUpperCase()));
+  if (h.address) out.push(center(`${vi ? 'ĐC' : 'Addr'}: ${h.address}`));
+  if (h.phone) out.push(center(`${L.phone}: ${h.phone}`));
+  for (const n of lines(d.headerNote)) out.push(center(n));
+  const title = (d.title.trim() || (vi ? 'PHIẾU TÍNH TIỀN' : 'RECEIPT')) + (data.voided ? ` · ${L.voided}` : '');
+  const box = (/^(bàn|ban|table)\b/i.test(tb.label.trim()) || /^(mang về|to go)/i.test(tb.label.trim()) ? tb.label : `${vi ? 'Bàn' : 'Table'} ${tb.label}`).toUpperCase();
+  out.push(headLine(box, [title, `${vi ? 'Số' : 'No.'} ${data.orderNumber} · ${vi ? 'Bill bàn' : 'Check'} #${tb.checkNumber}`, tb.area ?? '']));
+  out.push(cells([tb.openedAt ? `${vi ? 'Giờ vào' : 'In'}: ${tb.openedAt}` : '', tb.closedAt ? `${vi ? 'Giờ ra' : 'Out'}: ${tb.closedAt}` : (d.showDateTime ? data.when : '')]));
+  if (tb.server || tb.cashier) out.push(cells([tb.server ? `${vi ? 'Phục vụ' : 'Server'}: ${tb.server}` : '', tb.cashier ? `${vi ? 'Thu ngân' : 'Cashier'}: ${tb.cashier}` : '']));
+  if (d.showCustomer && data.customer) out.push(cells([`${L.customer}: ${data.customer}`]));
+  out.push(cells(vi ? ['Tên hàng', 'Đ.Giá', 'SL', 'T.Tiền'] : ['Item', 'Price', 'Qty', 'Amount'], true));
+  out.push('-'.repeat(W));
+  for (const l of data.lines) out.push(cells([l.name, num(Math.round(l.amountCents / Math.max(1, l.qty))), String(l.qty), num(l.amountCents)]));
+  out.push('-'.repeat(W));
+  out.push(cells([vi ? 'Tổng tiền hàng:' : 'Items:', num(data.subtotal)]));
+  const disc = vi ? 'Chiết khấu' : 'Discount';
+  out.push(cells([data.discount && data.discountNote ? `${disc} (${data.discountNote}):` : `${disc}:`, data.discount ? `-${num(data.discount)}` : '0']));
+  if (data.tax) out.push(cells([`${L.tax}:`, num(data.tax)]));
+  out.push(cells([vi ? 'Tổng cộng:' : 'Total:', num(data.total)], true));
+  out.push('-'.repeat(W));
+  if (d.showPayments) for (const p of data.paid ?? []) {
+    const ref = data.payCode && BANK_METHODS.has(p.method.toUpperCase()) ? ` (${data.payCode})` : '';
+    out.push(cells([`${methodLabel(p.method, d.language)}${ref}:`, num(p.cents)]));
+  }
+  if (data.change) out.push(cells([`${L.change}:`, num(data.change)]));
+  out.push('');
+  const foot = lines(d.footer);
+  for (const f of foot.length ? foot : [vi ? 'Cảm ơn quý khách và hẹn gặp lại!' : L.thanks]) out.push(center(f));
+  return out.join('\n') + '\n';
+}
+
+/** rt295: the boxed table with the title lines beside it (the API's print-devices.logic HEAD_LINE). */
+export function headLine(box: string, rest: string[]): string {
+  return `[[HEAD:${[box, ...rest.filter(Boolean)].map((v) => String(v).replace(/[\t\n\r]+/g, ' ').replace(/\]\]/g, ']').trim()).join('\t')}]]`;
+}
+
 export function buildReceiptText(data: ReceiptData, shop: ReceiptShop, design0: Partial<ReceiptDesign>, money: Money): string {
   const d = withDefaults(design0);
   const L = receiptLabels(d.language);
@@ -220,6 +279,7 @@ export function buildReceiptText(data: ReceiptData, shop: ReceiptShop, design0: 
   };
   const center = (s: string) => wrap(s, W).map((x) => ' '.repeat(Math.max(0, Math.floor((W - x.length) / 2))) + x).join('\n');
   const sep = '-'.repeat(W);
+  if (data.table) return restaurantBody(data, data.table, shop, d, money, W, center);
   const h = receiptHeader(shop, d);
   const out: string[] = [];
   out.push(center(h.name.toUpperCase()));
@@ -229,14 +289,9 @@ export function buildReceiptText(data: ReceiptData, shop: ReceiptShop, design0: 
   for (const n of lines(d.headerNote)) out.push(center(n));
   out.push(sep);
   out.push(center((d.title.trim() || L.title) + (data.voided ? ` · ${L.voided}` : '')));
-  const tb = data.table;
   const vi = d.language === 'vi';
-  // rt292: the bill number and the table's own bill number side by side, so the
-  // paid bill is matched to the guest check in one look.
-  if (d.showOrderNumber) out.push(center(`${L.order} #${data.orderNumber}${tb ? ` · ${vi ? 'Bill bàn' : 'Check'} #${tb.checkNumber}` : ''}`));
-  if (tb) for (const t of tableLines(tb, d.language, W)) out.push(t);
+  if (d.showOrderNumber) out.push(center(`${L.order} #${data.orderNumber}`));
   if (d.showDateTime) out.push(center(data.when));
-  if (tb) for (const t of peopleOf(tb, d.language, W)) out.push(t);
   if (d.showCustomer && data.customer) out.push(center(`${L.customer}: ${data.customer}`));
   out.push(sep);
   for (const g of receiptGroups(data.lines)) {

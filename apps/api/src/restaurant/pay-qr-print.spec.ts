@@ -18,7 +18,7 @@ describe('the VietQR printed on the guest check', () => {
     const block = payQrBlock({ bank, printPayQr: true }, 250000, 'LM57', 'VND')!;
     expect(block.line).toBe(`[[QR:${vietQrPayload(bank, 250000, 'LM57')}]]`);
     const text = check(block);
-    expect(text).toContain('QUÉT MÃ ĐỂ THANH TOÁN');
+    expect(text).toContain('[[QRTEXT:Quét mã để chuyển khoản\tSố tiền: 250.000 đ\tNội dung: LM57\tVietcombank · 0123456789');
     expect(text).toContain('Vietcombank · 0123456789');
     expect(text).toContain('Nội dung: LM57');
     expect(text).not.toContain('Chuyển khoản ghi nội dung');
@@ -38,7 +38,9 @@ describe('the VietQR printed on the guest check', () => {
     expect(q.t).toBe('');
     expect(q.m).toEqual(qrMatrix(vietQrPayload(bank, 250000, 'LM57')!).map((r) => r.map((d) => (d ? '1' : '0')).join('')));
     // The long QR line does not widen the bill (centred lines stay centred).
-    expect(rows.find((r) => /QUÉT MÃ/.test(r.t))?.c).toBe(true);
+    // The transfer details ride with the QR, printed beside it.
+    expect(q.x?.[0]).toBe('Quét mã để chuyển khoản');
+    expect(rows.find((r) => r.t.includes('Chưa phải'))?.c).toBe(true);
     const raw = escposBytes(rows, { paper: 80 } as never);
     expect(raw.includes(Buffer.from([0x1d, 0x76, 0x30, 0x00]))).toBe(true);
     // The old plain-text agent gets the bill without the QR line.
@@ -78,17 +80,16 @@ describe('the guest check reads well on 58/80 mm paper', () => {
     ]);
     expect(lines.map((l) => [l.name, l.quantity, l.amountCents])).toEqual([['Gân bò hầm tiêu xanh', 3, 297000], ['Bò lúc lắc khoai tây chiên sốt tiêu đen', 1, 119000]]);
     const text = prebillText({ lang: 'vi', business: 'Nẫu Chill Đêm', tables: 'S1', checkNumber: 10, count: 1, at: '05/11 20:14', guests: 4, server: 'Mai', lines, payQr: payQrBlock({ bank }, 416000, 'LM10', 'VND'), totalCents: 416000, money: (c) => moneyText(c, 'VND') });
-    for (const l of withoutQrLines(text).split('\n')) expect(l.length).toBeLessThanOrEqual(32);
-    expect(text).toContain('BÀN S1');
-    expect(text).toContain('Bill #10 · 4 khách');
+    for (const l of text.split('\n').filter((x) => !x.startsWith('[['))) expect(l.length).toBeLessThanOrEqual(32);
+    expect(text).toContain('[[HEAD:BÀN S1\tPHIẾU TẠM TÍNH\tBill #10 · 4 khách]]');
+    
     expect(text).toContain('Phục vụ: Mai');
     expect(text).toContain('tây chiên sốt tiêu');
-    expect(text).toContain('99.000 đ / phần');
-    expect(text).toMatch(/TỔNG CỘNG\s+416\.000 đ/);
+    expect(text).toContain('\t99.000\t3\t297.000]]');
+    expect(text).toContain('[[ROW!:Tổng cộng:\t416.000]]');
     expect(text).toContain('Số tiền: 416.000 đ');
     expect(text).not.toContain('in lần 1');
     const rows = styleRows(text, null);
-    expect(rows.find((r) => r.t.trim() === 'BÀN S1')?.r).toBe('t');
-    expect(rows.find((r) => r.t.trim() === 'Bill #10 · 4 khách')?.c).toBe(true);
+    expect(rows.find((r) => r.t.trim() === 'BÀN S1')?.x).toEqual(['PHIẾU TẠM TÍNH', 'Bill #10 · 4 khách']);
   });
 });

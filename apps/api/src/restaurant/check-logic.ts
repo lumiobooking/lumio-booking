@@ -375,54 +375,62 @@ export function prebillText(p: PrebillInput): string {
   const w = L[p.lang];
   const vi = p.lang === 'vi';
   const out: string[] = [];
-  const dbl = () => '='.repeat(W);
+  // rt295: laid out as the approved mockup — the shop; the table in a box with
+  // the title beside it; times and people on two-sided lines; the dishes in
+  // columns; the totals; the QR with the transfer details beside it.
+  const num = (c: number) => p.money(c).replace(/\s*đ$/, '');
   out.push(center(p.business.toUpperCase()));
-  if (p.address) out.push(...wrap(p.address).map(center));
-  if (p.phone) out.push(center(p.phone));
-  out.push('');
-  out.push(center(w.prebill));
-  // rt292: the table (and its area) stands out — the guest and the cashier
-  // both check it first.
-  out.push(...tableHead(p.takeaway ? p.tables : `${w.table} ${p.tables}`, p.takeaway ? null : p.area ?? null));
-  out.push(center([`Bill #${p.checkNumber}`, p.guests ? `${p.guests} ${w.guests}` : ''].filter(Boolean).join(' · ')));
+  if (p.address) out.push(...wrap(`${vi ? 'ĐC' : 'Addr'}: ${p.address}`).map(center));
+  if (p.phone) out.push(center(`${vi ? 'ĐT' : 'Tel'}: ${p.phone}`));
+  out.push(headLine(tableName(p.tables, p.takeaway, w.table), [w.prebill, [`Bill #${p.checkNumber}`, p.guests ? `${p.guests} ${w.guests}` : ''].filter(Boolean).join(' · '), p.takeaway ? '' : p.area ?? '']));
   // A reprint says so loudly: a second guest check for a lower amount is how money goes missing.
   if (p.count > 1) out.push(center(vi ? `*** IN LẠI LẦN ${p.count} ***` : `*** REPRINT ${p.count} ***`));
-  out.push(center(p.openedAt ? `${vi ? 'Vào' : 'In'} ${p.openedAt} · ${vi ? 'In' : 'Printed'} ${p.at}` : p.at));
-  // Who serves the table AND who printed this, both by name.
-  out.push(...peopleLines(p.server ?? null, p.cashier ?? null, p.lang));
+  out.push(cells([p.openedAt ? `${vi ? 'Giờ vào' : 'In'}: ${p.openedAt}` : '', `${vi ? 'Giờ in' : 'Printed'}: ${p.at}`]));
+  if (p.server || p.cashier) out.push(cells([p.server ? `${vi ? 'Phục vụ' : 'Server'}: ${p.server}` : '', p.cashier ? `${vi ? 'Thu ngân' : 'Cashier'}: ${p.cashier}` : '']));
+  out.push(cells(vi ? ['Tên hàng', 'Đ.Giá', 'SL', 'T.Tiền'] : ['Item', 'Price', 'Qty', 'Amount'], true));
   out.push(rule());
-  let count = 0;
   for (const l of p.lines) {
-    count += l.quantity;
-    out.push(...itemLines(`${l.quantity} x ${l.name}`, p.money(l.amountCents)));
-    if (l.quantity > 1) out.push(`    ${p.money(Math.round(l.amountCents / l.quantity))} / ${vi ? 'phần' : 'each'}`);
-    for (const o of l.options ?? []) out.push(...wrap(`+ ${o}`, '    '));
+    out.push(cells([l.name, num(Math.round(l.amountCents / Math.max(1, l.quantity))), String(l.quantity), num(l.amountCents)]));
+    for (const o of l.options ?? []) out.push(cells([`  + ${o}`]));
   }
   out.push(rule());
-  out.push(twoCol(vi ? `Cộng ${count} món` : `${count} items`, p.money(p.subtotalCents ?? (p.totalCents - (p.serviceCents ?? 0)))));
-  if (p.serviceCents) out.push(twoCol(`${vi ? 'Phí phục vụ' : 'Service charge'} ${p.servicePercent ?? ''}%`, p.money(p.serviceCents)));
-  if (p.surcharge?.cents) out.push(twoCol(`${p.surcharge.name} +${p.surcharge.percent}%`, p.money(p.surcharge.cents)));
-  if (p.promo?.cents) out.push(twoCol(`${p.promo.name} -${p.promo.percent}%`, `-${p.money(p.promo.cents)}`));
-  if (p.vatPercent && p.vatCents) out.push(twoCol(p.vatIncluded === false ? `VAT ${p.vatPercent}%` : `${vi ? 'Đã gồm VAT' : 'Incl. VAT'} ${p.vatPercent}%`, p.money(p.vatCents)));
-  out.push(dbl());
-  out.push(twoCol(vi ? 'TỔNG CỘNG' : 'TOTAL', p.money(p.totalCents)));
-  out.push(dbl());
+  out.push(cells([vi ? 'Tổng tiền hàng:' : 'Items:', num(p.subtotalCents ?? (p.totalCents - (p.serviceCents ?? 0)))]));
+  if (p.serviceCents) out.push(cells([`${vi ? 'Phí phục vụ' : 'Service charge'} ${p.servicePercent ?? ''}%:`, num(p.serviceCents)]));
+  if (p.surcharge?.cents) out.push(cells([`${p.surcharge.name} +${p.surcharge.percent}%:`, num(p.surcharge.cents)]));
+  out.push(cells([p.promo?.cents ? `${vi ? 'Chiết khấu' : 'Discount'} (${p.promo.name} ${p.promo.percent}%):` : `${vi ? 'Chiết khấu' : 'Discount'}:`, p.promo?.cents ? `-${num(p.promo.cents)}` : '0']));
+  if (p.vatPercent && p.vatCents) out.push(cells([p.vatIncluded === false ? `VAT ${p.vatPercent}%:` : `${vi ? 'Đã gồm VAT' : 'Incl. VAT'} ${p.vatPercent}%:`, num(p.vatCents)]));
+  out.push(cells([vi ? 'Tổng cộng:' : 'Total:', num(p.totalCents)], true));
+  out.push(rule());
   if (p.payQr) {
-    out.push('');
-    out.push(center(vi ? 'QUÉT MÃ ĐỂ THANH TOÁN' : 'SCAN TO PAY'));
     out.push(p.payQr.line);
-    out.push(center(p.payQr.bank));
-    if (p.payQr.name) out.push(center(p.payQr.name));
-    out.push(center(`${vi ? 'Số tiền' : 'Amount'}: ${p.money(p.totalCents)}`));
-    out.push(center(`${vi ? 'Nội dung' : 'Reference'}: ${p.payQr.code}`));
-    out.push(center(vi ? 'Ngân hàng · MoMo · ZaloPay' : 'Any banking app'));
+    out.push(`[[QRTEXT:${[vi ? 'Quét mã để chuyển khoản' : 'Scan to pay by transfer', `${vi ? 'Số tiền' : 'Amount'}: ${p.money(p.totalCents)}`, `${vi ? 'Nội dung' : 'Reference'}: ${p.payQr.code}`, p.payQr.bank, p.payQr.name].filter(Boolean).map((x) => String(x).replace(/[\t\n]+/g, ' ')).join('\t')}]]`);
   } else if (p.payCode) out.push(...wrap(`${vi ? 'Chuyển khoản ghi nội dung' : 'Bank transfer reference'}: ${p.payCode}`));
   out.push('');
-  out.push(center(vi ? 'Quý khách vui lòng kiểm tra' : 'Please check the dishes'));
-  out.push(center(vi ? 'món và tiền trước khi trả.' : 'and the amount before paying.'));
+  // Two short lines, so both print centred.
+  out.push(center(vi ? 'Quý khách vui lòng kiểm tra' : 'Please check the dishes'), center(vi ? 'món trước khi thanh toán' : 'before paying'));
   if (p.footer) out.push(...wrap(p.footer).map(center));
-  out.push(center(w.notReceipt));
+  out.push(center(vi ? '(Chưa phải hoá đơn)' : '(Not a receipt)'));
   return out.join('\n') + '\n\n\n';
+}
+
+/**
+ * rt293: a line in columns for the printer — "[[ROW:a<TAB>b]]" (label and
+ * value) or four cells (dish, price, qty, amount); `bold` for the header and
+ * the total. The printer lines the columns up (print-devices.logic ROW_LINE).
+ */
+export function cells(values: string[], bold = false): string {
+  return `[[ROW${bold ? '!' : ''}:${values.map((v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ').replace(/\]\]/g, ']').trim()).join('\t')}]]`;
+}
+
+/** rt295: "BÀN 3" — once, even when the table is already named "Bàn 3". */
+export function tableName(tables: string, takeaway: boolean | undefined, word: string): string {
+  const t = tables.trim();
+  return (takeaway || /^(bàn|ban|table)\b/i.test(t) ? t : `${word} ${t}`).toUpperCase();
+}
+
+/** rt295: the boxed table with the title lines beside it (print-devices.logic HEAD_LINE). */
+export function headLine(box: string, lines: string[]): string {
+  return `[[HEAD:${[box, ...lines.filter(Boolean)].map((v) => String(v).replace(/[\t\n\r]+/g, ' ').replace(/\]\]/g, ']').trim()).join('\t')}]]`;
 }
 
 /** rt292: "BÀN 05 · SÂN VƯỜN", on a second line when it does not fit. */

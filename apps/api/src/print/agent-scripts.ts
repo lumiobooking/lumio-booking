@@ -198,11 +198,19 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
     if ($role -ceq 'q') {
       $qm = @($row.m)
       $qn = $qm.Count
+      # rt295: the transfer details beside the QR (80 mm), or under it (58 mm).
+      $qt = @()
+      if ($row.x) { $qt = @($row.x) }
+      $beside = ($qt.Count -gt 0) -and ($W -ge 230)
+      $th = [single]($fN.GetHeight($g) * $qt.Count)
       if ($qn -gt 0) {
         $side = [single][Math]::Min($W * 0.62, 170)
+        if ($beside) { $side = [single][Math]::Min($W * 0.4, 120) }
         $cell = [single]($side / $qn)
         $x0 = [single](($W - $side) / 2)
+        if ($beside) { $x0 = [single]2 }
         $h = [single]($side + $gap * 4)
+        if (-not $beside) { $h = [single]($h + $th) }
         if ($y -gt 0 -and ($y + $h) -gt $Limit) { return @{ y = $y; more = $true } }
         $top = [single]($y + $gap * 2)
         if ($draw) {
@@ -217,9 +225,70 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
               $qx = $qe
             }
           }
+          $tx = [single]0
+          $tw = $W
+          $ty = [single]($top + $side + $gap)
+          $sfq = New-Object System.Drawing.StringFormat
+          [void]$sfs.Add($sfq)
+          $sfq.Alignment = [System.Drawing.StringAlignment]::Center
+          if ($beside) {
+            $tx = [single]($side + 12)
+            $tw = [single]($W - $tx)
+            $ty = [single]($top + ($side - $th) / 2)
+            $sfq.Alignment = [System.Drawing.StringAlignment]::Near
+          }
+          for ($qi = 0; $qi -lt $qt.Count; $qi++) {
+            $qf = $fN
+            if ($qi -eq 0) { $qf = $fB }
+            $g.DrawString([string]$qt[$qi], $qf, $ink, (New-Object System.Drawing.RectangleF($tx, $ty, $tw, $qf.GetHeight($g))), $sfq)
+            $ty = [single]($ty + $fN.GetHeight($g))
+          }
         }
         $y = [single]($y + $h)
       }
+      $script:PsIndex = $script:PsIndex + 1
+      continue
+    }
+    # rt295: the head of a bill - the table in a box, the title and bill
+    # number beside it (80 mm), or under it (58 mm).
+    if ($row.x) {
+      $xs = @($row.x)
+      $bt = $text.Trim()
+      $bw = [single]($g.MeasureString($bt, $fT).Width + 14)
+      $bh = [single]($fT.GetHeight($g) + 8)
+      $rh = [single]0
+      for ($xi = 0; $xi -lt $xs.Count; $xi++) {
+        if ($xi -eq 0) { $rh = [single]($rh + $fB.GetHeight($g)) } else { $rh = [single]($rh + $fN.GetHeight($g)) }
+      }
+      $narrow = ($W -lt 230)
+      if ($narrow) { $h = [single]($bh + $rh + $gap * 3) } else { $h = [single]([Math]::Max($bh, $rh) + $gap * 2) }
+      if ($y -gt 0 -and ($y + $h) -gt $Limit) { return @{ y = $y; more = $true } }
+      if ($draw) {
+        $bx = [single]1
+        $by = [single]($y + ($h - $bh) / 2)
+        $rx = [single]($bw + 10)
+        $ty = [single]($y + ($h - $rh) / 2)
+        if ($narrow) { $bx = [single](($W - $bw) / 2); $by = [single]($y + $gap); $rx = [single]0; $ty = [single]($by + $bh + $gap) }
+        $rw = [single]($W - $rx)
+        $bpen = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, [single]1.5)
+        [void]$sfs.Add($bpen)
+        $g.DrawRectangle($bpen, $bx, $by, $bw, $bh)
+        $sfc = New-Object System.Drawing.StringFormat
+        [void]$sfs.Add($sfc)
+        $sfc.Alignment = [System.Drawing.StringAlignment]::Center
+        $sfc.LineAlignment = [System.Drawing.StringAlignment]::Center
+        $g.DrawString($bt, $fT, $ink, (New-Object System.Drawing.RectangleF($bx, $by, $bw, $bh)), $sfc)
+        $sfx = New-Object System.Drawing.StringFormat
+        [void]$sfs.Add($sfx)
+        $sfx.Alignment = [System.Drawing.StringAlignment]::Center
+        for ($xi = 0; $xi -lt $xs.Count; $xi++) {
+          $xf = $fN
+          if ($xi -eq 0) { $xf = $fB }
+          $g.DrawString([string]$xs[$xi], $xf, $ink, (New-Object System.Drawing.RectangleF($rx, $ty, $rw, $xf.GetHeight($g))), $sfx)
+          $ty = [single]($ty + $xf.GetHeight($g))
+        }
+      }
+      $y = [single]($y + $h)
       $script:PsIndex = $script:PsIndex + 1
       continue
     }
@@ -236,6 +305,47 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
     if ($role -ceq 'b') { $font = $fB }
     if ($role -ceq 't') { $font = $fT }
     if ($role -ceq 'h') { $font = $fH }
+    # rt293: a bill line in columns - name | price | qty | amount. The name
+    # wraps inside its own column; the numbers sit right-aligned in theirs, so
+    # every price and amount lines up (the way restaurant bills are read).
+    # On a narrow roll the name takes the whole line and the numbers go under it.
+    if ($row.k) {
+      $kc = @($row.k)
+      $cws = @([single]($g.MeasureString('000.000', $fB).Width + 10), [single]($g.MeasureString('000', $fB).Width + 8), [single]($g.MeasureString('0.000.000', $fB).Width + 6))
+      $nameW = [single]($W - $cws[0] - $cws[1] - $cws[2])
+      $stack = ($nameW -lt ($W * 0.3)) -and ($role -cne 'b')
+      $sfl = New-Object System.Drawing.StringFormat
+      [void]$sfs.Add($sfl)
+      $sfn = New-Object System.Drawing.StringFormat
+      [void]$sfs.Add($sfn)
+      $sfn.Alignment = [System.Drawing.StringAlignment]::Far
+      $measure = $text
+      if ($measure.Length -eq 0) { $measure = ' ' }
+      $nw = $nameW
+      if ($stack) { $nw = $W }
+      if ($nw -lt 30) { $nw = [single]30 }
+      $box = New-Object System.Drawing.SizeF([single]($nw - 2), [single]100000)
+      $nh = [single]([Math]::Max($g.MeasureString($measure, $font, $box, $sfl).Height, $font.GetHeight($g)))
+      $lh = [single]$font.GetHeight($g)
+      $h = [single]($nh + $gap)
+      if ($stack) { $h = [single]($nh + $lh + $gap) }
+      if ($y -gt 0 -and ($y + $h) -gt $Limit) { return @{ y = $y; more = $true } }
+      if ($draw) {
+        $g.DrawString($text, $font, $ink, (New-Object System.Drawing.RectangleF([single]0, $y, [single]($nw - 2), $nh)), $sfl)
+        $ny = $y
+        if ($stack) { $ny = [single]($y + $nh) }
+        $cx = [single]($W - $cws[0] - $cws[1] - $cws[2])
+        for ($ci = 0; $ci -lt 3; $ci++) {
+          $cv = ''
+          if ($ci -lt $kc.Count) { $cv = [string]$kc[$ci] }
+          $g.DrawString($cv, $font, $ink, (New-Object System.Drawing.RectangleF($cx, $ny, $cws[$ci], $lh)), $sfn)
+          $cx = [single]($cx + $cws[$ci])
+        }
+      }
+      $y = [single]($y + $h)
+      $script:PsIndex = $script:PsIndex + 1
+      continue
+    }
     $sf = New-Object System.Drawing.StringFormat
     [void]$sfs.Add($sf)
     $right = ''

@@ -122,8 +122,8 @@ describe('printed tickets', () => {
   it('guest check says it is not a receipt, with the total', () => {
     const p = prebillText({ lang: 'vi', business: 'Phở Lumio', tables: 'A3', checkNumber: 57, count: 1, at: '22/10 19:45', lines: [{ quantity: 2, name: 'Bia Saigon', amountCents: 60000 }], totalCents: 60000, money: (c) => moneyText(c, 'VND') });
     expect(p).toContain('PHIẾU TẠM TÍNH');
-    expect(p).toContain('CHƯA PHẢI HOÁ ĐƠN');
-    expect(p).toMatch(/TỔNG CỘNG\s+60\.000 đ/);
+    expect(p).toContain('(Chưa phải hoá đơn)');
+    expect(p).toContain('[[ROW!:Tổng cộng:\t60.000]]');
   });
 });
 
@@ -229,7 +229,7 @@ describe('phase 3: hold & fire, QR orders, money, bank feed', () => {
     expect(s.qrOrdering).toBe('auto');
     expect(cleanSettings({ serviceChargePercent: 5, vatPercent: 8 }).vatPercent).toBe(8);
     const p = prebillText({ lang: 'vi', business: 'X', tables: 'A1', checkNumber: 7, count: 1, at: 'x', lines: [{ quantity: 1, name: 'Phở', amountCents: 100000 }], serviceCents: 5000, servicePercent: 5, vatPercent: 8, vatCents: 7778, vatIncluded: true, payCode: 'LM7', totalCents: 105000, money: (c) => moneyText(c, 'VND') });
-    expect(p).toMatch(/Phí phục vụ 5%\s+5\.000 đ/);
+    expect(p).toMatch(/Phí phục vụ 5%:\s+5\.000/);
     expect(p).toContain('Đã gồm VAT 8%');
     expect(p).toContain('LM7');
   });
@@ -297,9 +297,9 @@ describe('the guest check prints the day’s surcharge and discount', () => {
       lines: [{ quantity: 1, name: 'Lẩu', amountCents: 200000 }], subtotalCents: 200000,
       surcharge: { name: 'Phụ thu Tết', percent: 20, cents: 40000 }, promo: { name: 'Khai trương', percent: 10, cents: 20000 },
       totalCents: 220000, money: (c) => moneyText(c, 'VND') });
-    expect(p).toMatch(/Cộng 1 món\s+200\.000/);
-    expect(p).toMatch(/Phụ thu Tết \+20%\s+40\.000/);
-    expect(p).toMatch(/Khai trương -10%\s+-20\.000/);
-    expect(p).toMatch(/TỔNG CỘNG\s+220\.000/);
+    expect(p).toContain('[[ROW:Tổng tiền hàng:\t200.000]]');
+    expect(p).toMatch(/Phụ thu Tết \+20%:\s+40\.000/);
+    expect(p).toMatch(/\(Khai tr\S+ng 10%\):\s+-20\.000/);
+    expect(p).toContain('[[ROW!:Tổng cộng:\t220.000]]');
   });
 });

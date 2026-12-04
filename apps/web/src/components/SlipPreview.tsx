@@ -24,9 +24,25 @@ export function SlipPreview({ text, vi, onClose, onReprint }: { text: string; vi
         <div style={{ overflowY: 'auto', background: '#ffffff', color: '#000000', borderRadius: 6, padding: '18px 16px 24px', fontFamily: 'Arial, Helvetica, sans-serif', fontSize: 13.5, lineHeight: 1.4, boxShadow: '0 12px 32px rgba(0,0,0,.3)', fontVariantNumeric: 'tabular-nums' }}>
           {slipRows(text).map((r, i) => {
             if (r.kind === 'rule') return <div key={i} style={{ borderTop: '1px dashed #000', margin: '6px 0' }} />;
-            if (r.kind === 'qr') return <div key={i} style={{ display: 'flex', justifyContent: 'center', margin: '6px 0' }}><img src={qrDataUrl(r.text, 190)} alt={L('Mã QR chuyển khoản', 'Transfer QR')} style={{ width: 190, height: 190 }} /></div>;
+            if (r.kind === 'qr') return (
+              <div key={i} style={{ display: 'flex', justifyContent: r.side?.length ? 'flex-start' : 'center', alignItems: 'center', gap: 12, margin: '6px 0' }}>
+                <img src={qrDataUrl(r.text, 190)} alt={L('Mã QR chuyển khoản', 'Transfer QR')} style={{ width: r.side?.length ? 130 : 190, height: r.side?.length ? 130 : 190, flexShrink: 0 }} />
+                {r.side?.length ? <span style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12.5, minWidth: 0 }}>{r.side.map((t, j) => <span key={j} style={{ fontWeight: j === 0 ? 700 : 400 }}>{t}</span>)}</span> : null}
+              </div>
+            );
+            if (r.kind === 'head') return (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '8px 0 4px' }}>
+                <span style={{ border: '1.5px solid #000', borderRadius: 6, padding: '3px 9px', fontSize: 18, fontWeight: 700, whiteSpace: 'nowrap' }}>{r.text}</span>
+                <span style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>{(r.cells ?? []).map((t, j) => <span key={j} style={{ fontWeight: j === 0 ? 700 : 400, fontSize: j === 0 ? 15 : 12.5 }}>{t}</span>)}</span>
+              </div>
+            );
             const st = { fontSize: r.size === 'title' ? 19 : r.size === 'bold' ? 16 : 13.5, fontWeight: r.size === 'normal' ? 400 : 700 } as const;
-            if (r.right) return <div key={i} style={{ ...st, display: 'flex', justifyContent: 'space-between', gap: 10, whiteSpace: 'pre' }}><span>{r.text}</span><span>{r.right}</span></div>;
+            if (r.kind === 'cols') return (
+              <div key={i} style={{ ...st, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 62px 28px 74px', columnGap: 4, alignItems: 'start', padding: '2px 0' }}>
+                <span>{r.text}</span>{(r.cells ?? []).map((c, j) => <span key={j} style={{ textAlign: 'right' }}>{c}</span>)}
+              </div>
+            );
+            if (r.right !== undefined) return <div key={i} style={{ ...st, display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{r.text}</span><span style={{ whiteSpace: 'nowrap' }}>{r.right}</span></div>;
             return <div key={i} style={{ ...st, textAlign: r.centre ? 'center' : 'left', whiteSpace: 'pre-wrap', minHeight: '1.4em' }}>{r.text}</div>;
           })}
         </div>

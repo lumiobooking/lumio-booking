@@ -8,12 +8,12 @@ describe('rt292 guest check: table, area, both names, reprint', () => {
   const base = { lang: 'vi' as const, business: 'Quán Mẫu', tables: '05', checkNumber: 128, at: '16:58 04/12', guests: 4, lines: [{ quantity: 2, name: 'Bò lúc lắc', amountCents: 370000 }], totalCents: 370000, money };
   it('first print: table + area, guests, times, server and cashier', () => {
     const t = prebillText({ ...base, count: 1, area: 'Sân vườn', openedAt: '15:20', server: 'Lan', cashier: 'Minh' });
-    expect(t).toContain('BÀN 05 · SÂN VƯỜN');
-    expect(t).toContain('Bill #128 · 4 khách');
-    expect(t).toContain('Vào 15:20 · In 16:58 04/12');
-    expect(t).toContain('Phục vụ: Lan · Thu ngân: Minh');
+    expect(t).toContain('[[HEAD:BÀN 05\tPHIẾU TẠM TÍNH\tBill #128 · 4 khách\tSân vườn]]');
+    
+    expect(t).toContain('[[ROW:Giờ vào: 15:20\tGiờ in: 16:58 04/12]]');
+    expect(t).toMatch(/: Lan\tThu ng\S+: Minh\]\]/);
     expect(t).not.toContain('IN LẠI');
-    for (const l of t.split('\n')) expect(l.length).toBeLessThanOrEqual(32);
+    for (const l of t.split('\n').filter((x) => !x.startsWith('[['))) expect(l.length).toBeLessThanOrEqual(32);
   });
   it('a reprint says so loudly', () => {
     expect(prebillText({ ...base, count: 2 })).toContain('*** IN LẠI LẦN 2 ***');

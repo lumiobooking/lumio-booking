@@ -343,5 +343,13 @@ export const qrLine = (payload: string) => `[[QR:${payload}]]`;
 
 /** A print job's text without its QR lines (for printers and screens that cannot draw one). */
 export function withoutQrLines(text: string, replacement = ''): string {
-  return String(text ?? '').split('\n').flatMap((l) => (QR_LINE.test(l) ? (replacement ? [replacement] : []) : [l])).join('\n');
+  // rt295: the old plain-text agent also gets the column / head / QR-text
+  // markers as plain lines (cells two spaces apart), never as raw markers.
+  return String(text ?? '').split('\n').flatMap((l) => {
+    if (QR_LINE.test(l)) return replacement ? [replacement] : [];
+    const m = /^\[\[(ROW!?|HEAD|QRTEXT):(.*)\]\]$/.exec(l);
+    if (!m) return [l];
+    const cells = m[2].split('\t');
+    return m[1].startsWith('ROW') ? [cells.filter((c) => c !== '').join('  ')] : cells;
+  }).join('\n');
 }

@@ -150,7 +150,50 @@ export const DRAWER_KICK = Buffer.from([0x1b, 0x70, 0x00, 0x19, 0xfa, 0x1b, 0x70
  * dashed rule. `c` centred. `a` the amount of a two-column line ("2x Phở ...
  * 170.000 đ"), drawn pinned to the right edge.
  */
-export type Row = { r: 'n' | 'b' | 't' | 'h' | 's' | 'q'; t: string; a?: string; c?: true; m?: string[] };
+export type Row = { r: 'n' | 'b' | 't' | 'h' | 's' | 'q'; t: string; a?: string; c?: true; m?: string[]; k?: string[]; x?: string[] };
+
+/**
+ * rt295: "[[HEAD:BÀN 3<TAB>PHIẾU TẠM TÍNH<TAB>Bill #128]]" — the table in a
+ * box with the title beside it; "[[QRTEXT:a<TAB>b]]" right after a QR line —
+ * the transfer details printed beside the code.
+ */
+export const HEAD_LINE = /^\[\[HEAD:(.*)\]\]$/;
+export const QRTEXT_LINE = /^\[\[QRTEXT:(.*)\]\]$/;
+
+/**
+ * rt293: a bill line in columns, written into the ticket text as
+ * "[[ROW:name<TAB>price<TAB>qty<TAB>amount]]" ("[[ROW!:" = bold). Two cells is
+ * a label with its value on the right; four is a dish line. The printer draws
+ * the columns; a monospace printer gets them padded (monoLines).
+ */
+export const ROW_LINE = /^\[\[ROW(!?):(.*)\]\]$/;
+
+/** The text lines a monospace printer prints for a row, `cols` characters wide. */
+export function monoLines(x: Row, cols: number): string[] {
+  const pad = (l: string, r: string) => {
+    const left = l.length > cols - r.length - 1 ? l.slice(0, Math.max(0, cols - r.length - 1)) : l;
+    return left + ' '.repeat(Math.max(1, cols - left.length - r.length)) + r;
+  };
+  if (x.k?.length) {
+    const [p = '', q = '', a = ''] = x.k;
+    const nums = `${p.padStart(cols >= 40 ? 9 : 8)} ${q.padStart(3)} ${a.padStart(cols >= 40 ? 10 : 9)}`;
+    const nameW = cols - nums.length - 1;
+    const words = x.t.split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    let cur = '';
+    const width = nameW >= 14 ? nameW : cols;
+    for (const w of words) {
+      if (!cur) cur = w.slice(0, width);
+      else if (cur.length + 1 + w.length <= width) cur += ` ${w}`;
+      else { lines.push(cur); cur = w.slice(0, width); }
+    }
+    if (cur || !lines.length) lines.push(cur);
+    if (nameW >= 14) return lines.map((l, i) => (i === 0 ? l.padEnd(nameW) + ' ' + nums : l));
+    return [...lines, nums.padStart(cols)];
+  }
+  if (x.a && !x.t.trimEnd().endsWith(x.a)) return [pad(x.t, x.a)];
+  return [x.t];
+}
 
 /** A "[[QR:…]]" line as a QR row: the matrix as "0101…" strings the agent draws as squares. */
 export function qrRow(line: string): Row | null {
@@ -187,12 +230,30 @@ export function baseFontSize(route: Route): number {
 export function styleRows(textIn: string, station: string | null): Row[] {
   const lines = String(textIn ?? '').replace(/\r/g, '').split('\n').map((x) => x.replace(/\s+$/, ''));
   while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
-  const cols = Math.max(32, Math.min(48, lines.reduce((m, x) => (QR_LINE.test(x) ? m : Math.max(m, x.length)), 0)));
+  const cols = Math.max(32, Math.min(48, lines.reduce((m, x) => (QR_LINE.test(x) || ROW_LINE.test(x) || HEAD_LINE.test(x) || QRTEXT_LINE.test(x) ? m : Math.max(m, x.length)), 0)));
   const kitchen = !!station && String(station).toUpperCase() !== 'COUNTER';
   let seen = false;
-  return lines.map((t, i) => {
+  const QT = '\u0000QRTEXT';
+  const mapped = lines.map((t, i) => {
     const qr = QR_LINE.test(t) ? qrRow(t) : null;
     if (qr) return qr;
+    const qt = QRTEXT_LINE.exec(t);
+    if (qt) return { r: 'n', t: QT, x: qt[1].split('\t') } as Row;
+    const head = HEAD_LINE.exec(t);
+    if (head) {
+      seen = true;
+      const [box, ...rest] = head[1].split('\t');
+      return { r: 't', t: box ?? '', x: rest, c: true } as Row;
+    }
+    const cellRow = ROW_LINE.exec(t);
+    if (cellRow) {
+      seen = true;
+      const cells = cellRow[2].split('\t');
+      const r: Row['r'] = cellRow[1] ? 'b' : 'n';
+      if (cells.length >= 3) return { r, t: cells[0], k: cells.slice(1, 4) } as Row;
+      if (cells.length === 2) return { r, t: cells[0], a: cells[1] } as Row;
+      return { r, t: cells[0] } as Row;
+    }
     if (QR_LINE.test(t)) return { r: 'n', t: '' } as Row;
     if (/^\s*[-=_]{8,}\s*$/.test(t)) return { r: 's', t } as Row;
     const body = t.trim();
@@ -204,7 +265,7 @@ export function styleRows(textIn: string, station: string | null): Row[] {
       else if (i === 1 && body) r = 'h';
       else if (/^\d+\s*x\s/i.test(body) || /^\s+[-+]\s/.test(t)) r = 'b';
     } else if (!seen && body) r = 't';
-    else if (centred && /^(HOÁ ĐƠN|HÓA ĐƠN|PHIẾU TẠM TÍNH|TẠM TÍNH|PHIẾU THU|RECEIPT|GUEST CHECK|BÀN |TABLE |MANG VỀ)/i.test(body)) r = 't';
+    else if (centred && /^(HOÁ ĐƠN|HÓA ĐƠN|PHIẾU TÍNH TIỀN|PHIẾU TẠM TÍNH|TẠM TÍNH|PHIẾU THU|RECEIPT|GUEST CHECK|BÀN |TABLE |MANG VỀ)/i.test(body)) r = 't';
     else if (/^(TỔNG|TONG|TOTAL|PHẢI TRẢ|PHAI TRA|CHƯA PHẢI HOÁ ĐƠN|CHƯA PHẢI HÓA ĐƠN|NOT A RECEIPT|\*\*\* IN LẠI|\*\*\* REPRINT|KIỂM SOÁT|CONTROL)/i.test(body)) r = 'b';
     if (body) seen = true;
     const row: Row = { r, t };
@@ -213,6 +274,16 @@ export function styleRows(textIn: string, station: string | null): Row[] {
     if (m && m[2].length <= 22 && /\d/.test(m[2]) && m[1].trim()) row.a = m[2];
     return row;
   });
+  // rt295: the transfer details ride with the QR before them (printed beside it);
+  // without a QR before them they print as ordinary centred lines.
+  const out: Row[] = [];
+  for (const r of mapped) {
+    if (r.t !== QT) { out.push(r); continue; }
+    const prev = out[out.length - 1];
+    if (prev && prev.r === 'q') prev.x = r.x;
+    else for (const l of r.x ?? []) out.push({ r: 'n', t: l, c: true });
+  }
+  return out;
 }
 
 /** Columns the ticket was laid out for (32 for kitchen tickets, up to 48 for receipts). */
@@ -236,7 +307,21 @@ export function escposBytes(rows: Row[], route: Route, opts: { kick?: boolean; d
   const parts: Buffer[] = [Buffer.from([ESC, 0x40]), ...(opts.kick ? [DRAWER_KICK] : [])];
   if (route.beep) parts.push(Buffer.from([ESC, 0x42, 0x02, 0x02]));
   for (const x of rows) {
-    if (x.r === 'q') { if (x.m?.length) parts.push(Buffer.from([ESC, 0x61, 0x01]), rasterQr(x.m, route), Buffer.from([0x0a, ESC, 0x61, 0x00])); continue; }
+    if (x.r === 'q') {
+      if (x.m?.length) parts.push(Buffer.from([ESC, 0x61, 0x01]), rasterQr(x.m, route), Buffer.from([0x0a]), Buffer.from((x.x ?? []).map((l) => plain(l) + '\n').join(''), 'latin1'), Buffer.from([ESC, 0x61, 0x00]));
+      continue;
+    }
+    if (x.x?.length) {
+      // rt295: the boxed table and the title: centred lines on a text printer.
+      parts.push(Buffer.from([ESC, 0x61, 0x01, ESC, 0x45, 0x01, GS, 0x21, 0x11]), Buffer.from(`[ ${plain(x.t.trim())} ]`, 'latin1'), Buffer.from([0x0a, GS, 0x21, 0x00]));
+      parts.push(Buffer.from(plain(x.x[0] ?? ''), 'latin1'), Buffer.from([0x0a, ESC, 0x45, 0x00]), Buffer.from(x.x.slice(1).map((l) => plain(l) + '\n').join(''), 'latin1'), Buffer.from([ESC, 0x61, 0x00]));
+      continue;
+    }
+    if (x.k?.length || (x.a && !x.t.trimEnd().endsWith(x.a))) {
+      const mono = monoLines(x, route.paper === 58 ? 32 : 48).map((l) => plain(l)).join('\n');
+      parts.push(Buffer.from(x.r === 'b' ? [ESC, 0x45, 0x01] : []), Buffer.from(mono, 'latin1'), Buffer.from([0x0a, ...(x.r === 'b' ? [ESC, 0x45, 0x00] : [])]));
+      continue;
+    }
     const t = plain(x.t);
     const centre = x.c ? [ESC, 0x61, 0x01] : [];
     const back = x.c ? [ESC, 0x61, 0x00] : [];

@@ -1,5 +1,5 @@
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { TenderDto } from '../../pos/dto/pos.dto';
@@ -69,6 +69,8 @@ export class PayCheckDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => TenderDto) tenders!: TenderDto[];
   @IsOptional() @IsInt() @Min(0) discountCents?: number;
   @IsOptional() @IsInt() @Min(0) manualDiscountCents?: number;
+  /** rt298: the bank got more than the bill (a discount after the guest paid by QR): give the difference back in cash. */
+  @IsOptional() @IsIn(['refund_cash']) overpay?: 'refund_cash';
   @IsOptional() @IsString() customerId?: string;
   @IsOptional() @IsBoolean() allowUnsent?: boolean;
   @IsOptional() @IsString() @MaxLength(200) note?: string;
@@ -123,4 +125,10 @@ export class GuestOrderDto {
 
 export class GuestCallDto {
   @IsString() @MaxLength(20) reason!: string;
+}
+
+/** rt298: a discount on the open bill (0 takes it off), with a short reason. */
+export class CheckDiscountDto {
+  @IsInt() @Min(0) cents!: number;
+  @IsOptional() @IsString() @MaxLength(60) note?: string | null;
 }

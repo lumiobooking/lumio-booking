@@ -2673,6 +2673,9 @@ model TableCheck {
   bankPaidCents       Int       @default(0) // money the bank feed matched to this bill (code LM<number>)
   bankPaidAt          DateTime?
   bankRef             String?
+  discountCents       Int       @default(0) // rt298: a discount given on the open bill (before the guest check)
+  discountNote        String?
+  discountBy          String?   // who gave it (name), for the printed control block
   invoiceInfo         Json?     // what the guest asked to be on a VAT invoice
   closedAt            DateTime?
   voidReason          String?

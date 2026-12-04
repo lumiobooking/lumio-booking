@@ -75,6 +75,10 @@ export interface CheckView extends FloorCheck {
   promo?: BillAdjust | null;
   /** Dishes + service charge (what the bank QR asks for, before the till's own tax). */
   billCents?: number;
+  /** rt298: a discount given on the open bill (already off billCents), its reason and who gave it. */
+  discountCents?: number;
+  discountNote?: string | null;
+  discountBy?: string | null;
   vatPercent?: number;
   vatIncluded?: boolean;
   vatCents?: number;
@@ -339,6 +343,9 @@ const EN: Record<string, string> = {
 export function tillError(message: string | null | undefined, vi: boolean): string {
   const m = String(message ?? '').trim();
   const table = vi ? VI : EN;
+  // rt298
+  if (m === 'DISCOUNT_NOT_ALLOWED') return vi ? 'Tài khoản này chưa được giảm giá tay (Nhân viên › quyền “Giảm giá tay”).' : 'This account may not give discounts.';
+  if (m === 'BANK_OVERPAID') return vi ? 'Khách đã chuyển dư: chọn trả lại tiền mặt hoặc bỏ giảm giá.' : 'The guest transferred too much: give it back in cash or take the discount off.';
   if (m.startsWith('TABLE_BUSY')) return vi ? 'Bàn này đang có bill. Mở bill đó thay vì mở mới.' : 'That table already has a bill open.';
   if (m.startsWith('APPROVAL_PIN_REQUIRED')) return vi ? 'Cần PIN của chủ tiệm hoặc quản lý.' : 'A manager PIN is required.';
   if (m.startsWith('OPTION_REQUIRED:')) return vi ? `Chọn “${m.slice(16)}” trước.` : `Pick “${m.slice(16)}” first.`;

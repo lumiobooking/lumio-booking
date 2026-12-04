@@ -1013,6 +1013,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
         {(check.serviceCents ?? 0) > 0 && row(`${L('Phí phục vụ', 'Service charge')} ${check.serviceChargePercent ?? 0}%`, fmt(check.serviceCents ?? 0))}
         {check.surcharge && row(`${check.surcharge.name} +${check.surcharge.percent}%`, fmt(check.surcharge.cents), { color: 'var(--ink-warn)' })}
         {check.promo && row(`${check.promo.name} −${check.promo.percent}%`, `−${fmt(check.promo.cents)}`, { color: 'var(--ink-good)' })}
+        {(check.discountCents ?? 0) > 0 && row(`${L('Giảm giá', 'Discount')}${check.discountNote ? ` (${check.discountNote})` : ''}`, `−${fmt(check.discountCents ?? 0)}`, { color: 'var(--ink-good)' })}
         {taxCents > 0 && row(`${L('Thuế', 'Tax')} ${taxRate}%`, fmt(taxCents))}
         {(check.vatCents ?? 0) > 0 && row(`${L('Đã gồm VAT', 'Incl. VAT')} ${check.vatPercent ?? 0}%`, fmt(check.vatCents ?? 0), { fontSize: 12.5 })}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontSize: 16 }}>{L('Tổng', 'Total')}</b><b style={{ fontSize: 26, color: C.strong }}>{fmt(dueCents)}</b></div>
@@ -1025,6 +1026,10 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
           <button type="button" disabled={busy} onClick={() => void fire()} style={{ ...btn, minHeight: 50, border: 'none', background: '#7c3aed', color: '#fff' }}>
             {L(`Gọi món đang giữ · ${held} món`, `Fire held dishes · ${held}`)}
           </button>
+        )}
+        {/* rt298: a discount goes on the bill BEFORE the guest check, so the check and its QR show it. */}
+        {can('pos.discount') && check.itemCount > 0 && (
+          <BillDiscount vi={vi} token={token} check={check} currency={currency} fmt={fmt} onSaved={(c) => setCheck(c)} />
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
           <button type="button" disabled={busy || check.itemCount === 0} onClick={() => void prebill()} style={{ ...btn, minHeight: 50 }}>{L('In tạm tính', 'Print check')}{check.preBillCount ? ` (${check.preBillCount})` : ''}</button>
@@ -1800,6 +1805,69 @@ interface Part { method: PayMethod; amount: string }
 
 const EMPTY_INVOICE: InvoiceInfo = { company: '', taxCode: '', address: '', email: '' };
 
+/**
+ * rt298 — a discount on the open bill, BEFORE the guest check is printed, so
+ * the check and its bank QR already show it. An amount or a %, a short reason
+ * (printed on the bill), taken off again with ×. The server checks pos.discount.
+ */
+function BillDiscount({ vi, token, check, currency, fmt, onSaved }: {
+  vi: boolean; token: string | null; check: CheckView; currency: string; fmt: (c: number) => string; onSaved: (c: CheckView) => void;
+}) {
+  const L = (v: string, e: string) => (vi ? v : e);
+  const [open, setOpen] = useState(false);
+  const [raw, setRaw] = useState('');
+  const [mode, setMode] = useState<'amount' | 'percent'>('percent');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const has = (check.discountCents ?? 0) > 0;
+  // What the discount is taken from: the bill before its own discount.
+  const base = (check.billCents ?? 0) + (check.discountCents ?? 0);
+  const cents = manualDiscountCents(raw, mode, base, (t) => parseMoney(t, currency));
+  async function save(c: number) {
+    if (!token) return;
+    setBusy(true); setErr('');
+    try {
+      const next = await apiFetch<CheckView>(`/restaurant/checks/${check.id}/discount`, { method: 'POST', token, body: { cents: c, note: c > 0 ? note.trim() || null : null } });
+      onSaved(next); setOpen(false); setRaw(''); setNote('');
+    } catch (e) { setErr(tillError(e instanceof Error ? e.message : String(e), vi)); } finally { setBusy(false); }
+  }
+  if (!open) return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+      <button type="button" onClick={() => setOpen(true)} style={{ ...btn, minHeight: 42, flex: 1 }}>{has ? L('Sửa giảm giá', 'Change discount') : L('Giảm giá trên bill', 'Discount this bill')}</button>
+      {has && <button type="button" disabled={busy} onClick={() => void save(0)} aria-label={L('Bỏ giảm giá', 'Remove discount')} style={{ ...btn, minHeight: 42, width: 46, padding: 0 }}>×</button>}
+    </div>
+  );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, borderRadius: 12, background: C.raised }}>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+        <input value={raw} inputMode="decimal" onChange={(e) => setRaw(e.target.value)} placeholder={mode === 'percent' ? '10' : (currency || '').toUpperCase() === 'VND' ? '50.000' : '5.00'}
+          aria-label={L('Số giảm', 'Discount amount')} style={{ ...field, width: 100, minHeight: 40 }} />
+        <div role="group" aria-label={L('Kiểu giảm', 'Discount type')} style={{ display: 'flex', borderRadius: 10, overflow: 'hidden', border: `1px solid ${C.border}` }}>
+          {(['percent', 'amount'] as const).map((m) => (
+            <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m}
+              style={{ minHeight: 40, minWidth: 44, border: 'none', fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', background: mode === m ? C.strong : 'transparent', color: mode === m ? C.panel : C.text }}>
+              {m === 'percent' ? '%' : (currency || '').toUpperCase() === 'VND' ? 'đ' : '$'}
+            </button>
+          ))}
+        </div>
+        {[5, 10, 20].map((p) => (
+          <button key={p} type="button" onClick={() => { setMode('percent'); setRaw(String(p)); }} style={{ ...btn, minHeight: 40, padding: '0 10px' }}>{p}%</button>
+        ))}
+      </div>
+      <input value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} placeholder={L('Lý do (in trên bill), vd: Khách quen', 'Reason (printed), e.g. Regular guest')} aria-label={L('Lý do giảm', 'Reason')} style={{ ...field, minHeight: 40 }} />
+      {check.preBilledAt && <span style={{ fontSize: 12.5, color: 'var(--ink-warn)', fontWeight: 700 }}>{L('Đã in tạm tính: giảm xong nhớ in lại để mã QR đúng số tiền.', 'A guest check was printed: reprint it after this so the QR is right.')}</span>}
+      {err && <span role="alert" style={{ fontSize: 13, color: 'var(--ink-bad)', fontWeight: 700 }}>{err}</span>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" disabled={busy || cents <= 0} onClick={() => void save(cents)} style={{ ...primary, minHeight: 42, flex: 1, opacity: cents > 0 ? 1 : 0.55 }}>
+          {cents > 0 ? L(`Giảm ${fmt(cents)}`, `Take ${fmt(cents)} off`) : L('Nhập số giảm', 'Enter an amount')}
+        </button>
+        <button type="button" onClick={() => { setOpen(false); setErr(''); }} style={{ ...btn, minHeight: 42 }}>{L('Huỷ', 'Cancel')}</button>
+      </div>
+    </div>
+  );
+}
+
 function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt, methods, payInfo, profile, bank, shiftRequired, onOpenShift, onRefresh, onClose, onPaid, onPrebill }: {
   vi: boolean; token: string | null; check: CheckView; dueCents: number; taxCents: number; currency: string; fmt: (c: number) => string;
   methods: PayMethod[]; payInfo: Record<string, { instructions?: string; qrUrl?: string }>; profile: ReceiptProfile | null; bank: BankAccount | null;
@@ -1843,6 +1911,32 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
     || ((parts[0].method === 'MOMO' || parts[0].method === 'ZALOPAY') && !payInfo[parts[0].method]?.qrUrl));
   const dynQr = bankPick && owed > 0 ? vietQr(bank, owed, check.payCode ?? '', currency) : null;
   const covered = bankPaid > 0 && bankPaid >= dueCents;
+  // rt298: the bank already got MORE than the bill now asks for (the guest paid
+  // the guest check's QR, then a discount was given). Closing it as "paid" lost
+  // the difference; the cashier now gives it back in cash, or takes the discount off.
+  const overCents = Math.max(0, bankPaid - dueCents);
+  const [dropBusy, setDropBusy] = useState(false);
+  async function dropDiscount() {
+    if (!token) return;
+    setDropBusy(true); setErr('');
+    try {
+      setDiscRaw('');
+      if ((check.discountCents ?? 0) > 0) await apiFetch(`/restaurant/checks/${check.id}/discount`, { method: 'POST', token, body: { cents: 0 } });
+      await onRefresh();
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setDropBusy(false); }
+  }
+  // rt298: a discount typed here after the guest check was printed: put it on the
+  // bill and print a new guest check, so the paper QR asks for the right amount.
+  async function moveToBill() {
+    if (!token || manual <= 0) return;
+    setDropBusy(true); setErr('');
+    try {
+      await apiFetch(`/restaurant/checks/${check.id}/discount`, { method: 'POST', token, body: { cents: (check.discountCents ?? 0) + manual, note: check.discountNote ?? null } });
+      setDiscRaw('');
+      await onRefresh();
+      onPrebill?.();
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setDropBusy(false); }
+  }
   // Full screen for the guest: the waiter turns the phone / iPad round.
   const [bigQr, setBigQr] = useState(false);
   const bigSrc = dynQr ?? (single && parts[0].method !== 'CASH' ? info.qrUrl ?? null : null);
@@ -1869,7 +1963,7 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
       if (bankPaid > 0) tenders.push({ method: bankMethod ?? 'TRANSFER', amountCents: Math.min(bankPaid, dueCents) });
       const invoice = showInv && (inv.company.trim() || inv.taxCode.trim()) ? inv : undefined;
       const r = await apiFetch<{ order: { id: string; orderNumber?: number }; slip?: SlipFacts | null }>(`/restaurant/checks/${check.id}/pay`, {
-        method: 'POST', token, body: { tenders, allowUnsent: true, ...(manual > 0 ? { manualDiscountCents: manual } : {}), ...(invoice ? { invoice } : {}) },
+        method: 'POST', token, body: { tenders, allowUnsent: true, ...(manual > 0 ? { manualDiscountCents: manual } : {}), ...(overCents > 0 ? { overpay: 'refund_cash' } : {}), ...(invoice ? { invoice } : {}) },
       });
       try { localStorage.setItem('lumio_rt_print', print ? '1' : '0'); } catch { /* private mode */ }
       if (print && profile) {
@@ -1885,13 +1979,13 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
           }), ...(service > 0 ? [{ qty: 1, name: `${L('Phí phục vụ', 'Service charge')} ${check.serviceChargePercent ?? 0}%`, amountCents: service }] : []),
           ...(check.surcharge ? [{ qty: 1, name: `${check.surcharge.name} +${check.surcharge.percent}%`, amountCents: check.surcharge.cents }] : [])],
           subtotal: check.subtotalCents + service + (check.surcharge?.cents ?? 0),
-          discount: (check.promo?.cents ?? 0) + manual || undefined,
+          discount: (check.promo?.cents ?? 0) + (check.discountCents ?? 0) + manual || undefined,
           tax: taxCents || undefined, total: dueCents,
           paid: tenders.map((t) => ({ method: t.method, cents: t.amountCents })), change: change || undefined,
           // rt292: the table, area, guests, times, server and cashier; the discount's
           // reason and who gave it; the transfer's reference.
           table: r.slip?.table ?? { label: check.tables, checkNumber: check.number, guests: check.guests, server: check.serverName ?? null },
-          discountNote: discountNote(check.promo ?? null, manual, r.slip?.table.cashier ?? null, lang, fmt),
+          discountNote: [check.discountNote, discountNote(check.promo ?? null, (check.discountCents ?? 0) + manual, r.slip?.table.cashier ?? null, lang, fmt)].filter(Boolean).join(' · ') || null,
           payCode: r.slip?.payCode ?? check.payCode ?? null,
         }, profile.shop, profile.design, fmt);
         const vat = (check.vatCents ?? 0) > 0 ? `\n${L('Đã gồm VAT', 'Incl. VAT')} ${check.vatPercent ?? 0}%: ${fmt(check.vatCents ?? 0)}` : '';
@@ -1902,11 +1996,11 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
         const control = r.slip ? controlBlock(r.slip.control, lang, width, fmt, r.slip.table.cashier ?? null) : null;
         const copies = receiptCopies(text + vat + invText, profile.design, control);
         for (let i = 0; i < copies.length; i++) {
-          await apiFetch('/print-jobs', { method: 'POST', token, body: { title: `${L('Hoá đơn', 'Receipt')} #${r.order.orderNumber ?? ''} · ${check.tables}${copies.length > 1 ? ` · ${L('liên', 'copy')} ${i + 1}` : ''}`, text: copies[i], drawer: i === 0 && cashIn > 0 } }).catch(() => undefined);
+          await apiFetch('/print-jobs', { method: 'POST', token, body: { title: `${L('Hoá đơn', 'Receipt')} #${r.order.orderNumber ?? ''} · ${check.tables}${copies.length > 1 ? ` · ${L('liên', 'copy')} ${i + 1}` : ''}`, text: copies[i], drawer: i === 0 && (cashIn > 0 || overCents > 0) } }).catch(() => undefined);
         }
       }
       // Cash taken but no receipt printed: the drawer still has to open for the change.
-      if (cashIn > 0 && !(print && profile)) await apiFetch('/print-jobs/drawer', { method: 'POST', token, body: { reason: 'cash' } }).catch(() => undefined);
+      if ((cashIn > 0 || overCents > 0) && !(print && profile)) await apiFetch('/print-jobs/drawer', { method: 'POST', token, body: { reason: 'cash' } }).catch(() => undefined);
       onPaid();
     } catch (e) {
       setErr(tillError(e instanceof Error ? e.message : String(e), vi));
@@ -1977,6 +2071,24 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
         <div role="alert" style={{ padding: 12, borderRadius: 12, background: '#fff7ed', border: '1.5px solid #f59e0b', color: '#92400e', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ flex: '1 1 220px', fontSize: 13.5, fontWeight: 700 }}>{L('Bill đã đổi sau khi in tạm tính: mã QR trên phiếu cũ sai số tiền. In phiếu mới trước khi khách quét.', 'The bill changed after the guest check was printed: the QR on the old slip has the wrong amount. Print a new one first.')}</span>
           {onPrebill && <button type="button" onClick={onPrebill} style={{ ...btn, minHeight: 40 }}>{L('In lại tạm tính', 'Reprint check')}</button>}
+        </div>
+      )}
+      {overCents > 0 && (
+        <div role="alert" style={{ padding: 12, borderRadius: 12, background: '#fff1f2', border: '2px solid #e11d48', color: '#9f1239', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <b style={{ fontSize: 15 }}>{L(`Khách đã chuyển dư ${fmt(overCents)}`, `The guest transferred ${fmt(overCents)} too much`)}</b>
+          <span style={{ fontSize: 13.5 }}>{L(`Ngân hàng đã nhận ${fmt(bankPaid)}, bill sau giảm giá còn ${fmt(dueCents)}. Chọn một cách:`, `The bank got ${fmt(bankPaid)}; after the discount the bill is ${fmt(dueCents)}. Choose:`)}</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" disabled={busy || dropBusy || shiftRequired} onClick={() => void pay()} style={{ ...btn, minHeight: 46, border: 'none', background: '#e11d48', color: '#fff' }}>
+              {L(`Trả lại tiền mặt ${fmt(overCents)} & đóng bill`, `Give ${fmt(overCents)} back in cash & close`)}
+            </button>
+            <button type="button" disabled={busy || dropBusy} onClick={() => void dropDiscount()} style={{ ...btn, minHeight: 46 }}>{L('Bỏ giảm giá', 'Take the discount off')}</button>
+          </div>
+        </div>
+      )}
+      {manual > 0 && !!check.preBilledAt && bankPaid === 0 && (
+        <div role="alert" style={{ padding: 12, borderRadius: 12, background: '#fff7ed', border: '1.5px solid #f59e0b', color: '#92400e', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ flex: '1 1 220px', fontSize: 13.5, fontWeight: 700 }}>{L(`Phiếu tạm tính khách đang cầm chưa có giảm giá này. Nếu khách chuyển khoản, đưa vào bill và in lại tạm tính để mã QR đúng số tiền.`, 'The guest check the guest holds does not have this discount. If the guest pays by transfer, put it on the bill and reprint so the QR asks for the right amount.')}</span>
+          <button type="button" disabled={dropBusy} onClick={() => void moveToBill()} style={{ ...btn, minHeight: 40 }}>{L('Đưa vào bill & in lại', 'Put on bill & reprint')}</button>
         </div>
       )}
       {bankPaid > 0 && (
@@ -2062,7 +2174,7 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
         <span>{L('In hoá đơn ra máy quầy', 'Print the receipt at the counter')}{profile?.design.copies === '2' ? L(' · 2 liên', ' · 2 copies') : ''}</span>
       </label>
       {err && <span style={{ color: 'var(--ink-bad)', fontWeight: 700 }}>{err}</span>}
-      <button type="button" disabled={busy || short || overNonCash} onClick={() => void pay()} style={{ ...primary, minHeight: 56, fontSize: 16, opacity: busy || short || overNonCash ? 0.6 : 1 }}>
+      <button type="button" disabled={busy || short || overNonCash || overCents > 0} onClick={() => void pay()} style={{ ...primary, minHeight: 56, fontSize: 16, opacity: busy || short || overNonCash || overCents > 0 ? 0.6 : 1 }}>
         {busy ? L('Đang thu…', 'Taking payment…') : covered ? L('Đã nhận chuyển khoản · đóng bill', 'Paid by transfer · close bill') : L(`Thu ${fmt(dueCents)} · đóng bill`, `Take ${fmt(dueCents)} · close bill`)}
       </button>
     </Modal>

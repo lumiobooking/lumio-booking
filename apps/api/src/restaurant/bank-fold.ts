@@ -46,3 +46,11 @@ export function foldBankCredit(tenders: Tender[], bankPaidCents: number, bankMet
   out.push({ method: bankMethod, amountCents: missing });
   return { tenders: out, addedCents: missing };
 }
+
+/**
+ * rt298: how much more the bank received than the bill now asks for — a guest
+ * who paid the guest check's QR before a discount was given. 0 when not over.
+ */
+export function overpaidCents(bankPaidCents: number, billCents: number): number {
+  return Math.max(0, Math.round(bankPaidCents || 0) - Math.max(0, Math.round(billCents || 0)));
+}

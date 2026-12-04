@@ -7,7 +7,7 @@ import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { RestaurantService } from './restaurant.service';
 import { NightLogService } from './night-log.service';
 import {
-  AcceptQrDto, AddLineDto, BankFeedDto, HoldDto, MergeCheckDto, ReadyDto, SendDto, MoveCheckDto, OpenCheckDto, PayCheckDto, PrebillDto, SaveRestaurantSettingsDto, SoldOutDto, SplitCheckDto,
+  AcceptQrDto, AddLineDto, BankFeedDto, HoldDto, MergeCheckDto, ReadyDto, SendDto, MoveCheckDto, OpenCheckDto, PayCheckDto, CheckDiscountDto, PrebillDto, SaveRestaurantSettingsDto, SoldOutDto, SplitCheckDto,
   UpdateCheckDto, UpdateLineDto, RemoveLineDto, VoidCheckDto, VoidLineDto,
 } from './dto/restaurant.dto';
 
@@ -157,6 +157,11 @@ export class RestaurantController {
 
   @Post('checks/:id/request-pay')
   requestPay(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.requestPay(user, id); }
+
+  /** rt298: a discount on the open bill, before the guest check (needs pos.discount; 0 takes it off). */
+  @Post('checks/:id/discount')
+  @HttpCode(200)
+  discount(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: CheckDiscountDto) { return this.svc.setDiscount(user, id, dto); }
 
   @Post('checks/:id/pay')
   pay(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: PayCheckDto) { return this.svc.pay(user, id, dto); }

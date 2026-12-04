@@ -64,6 +64,6 @@ describe('rt292 the facts are read for ONE bill of ONE restaurant', () => {
     expect(src).toMatch(/restaurantTable\.findMany\(\{ where: \{ tenantId \}, select: \{ id: true, area: true \}/);
   });
   it('pay returns the slip', () => {
-    expect(src).toMatch(/return \{ order, slip, check:/);
+    expect(src).toMatch(/return \{ order, slip, (refund, )?check:/);
   });
 });

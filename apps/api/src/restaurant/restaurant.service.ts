@@ -15,7 +15,7 @@ import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-c
 import { hasCapability } from '../auth/capabilities';
 import { cleanLayout, withDefaults } from '../tables/floor';
 import { lowersPrintedBill, reasonOf, shortOfPrinted, voidNeedsReason } from './prebill-guard';
-import { foldBankCredit } from './bank-fold';
+import { foldBankCredit, overpaidCents } from './bank-fold';
 import { SlipFacts, slipControl, slipUserIds } from './slip-facts';
 import {
   CALL_REASONS, CallReason, DEFAULT_SETTINGS, Lang, LineLike, RestaurantSettings, SETTINGS_KEY, bankCredits, checkLabel, checkTotals, chosenOf,
@@ -141,7 +141,7 @@ export class RestaurantService {
    * read from this tenant's own rows for this bill only.
    */
   private async slipFacts(tenantId: string, check: { id: string; number: number; tableIds: string[]; guests: number; serverName: string | null; openedAt: Date; splitFrom: string | null },
-    ctx: { tz: string; lang: Lang }, cashier: string | null, closedAt: Date, paid: { manualCents: number; paidCents: number }): Promise<SlipFacts> {
+    ctx: { tz: string; lang: Lang }, cashier: string | null, closedAt: Date, paid: { manualCents: number; paidCents: number; overpaidCents?: number }): Promise<SlipFacts> {
     const [names, areas, rows, split] = await Promise.all([
       this.tableNames(tenantId), this.tableAreas(tenantId),
       this.prisma.auditLog.findMany({
@@ -187,7 +187,10 @@ export class RestaurantService {
     // Service, the day's surcharge and discount: one rule everywhere (check-logic billOf).
     const parts = billOf(totals.subtotalCents, settings, ymd);
     const serviceCents = parts.serviceCents;
-    const billCents = parts.billCents;
+    // rt298: a discount given on the open bill comes off what the guest pays —
+    // the guest check, its QR and the till all show the same amount.
+    const discountCents = Math.min(Math.max(0, check.discountCents ?? 0), parts.billCents);
+    const billCents = parts.billCents - discountCents;
     const payCode = payCodeOf(check.number);
     return {
       id: check.id,
@@ -214,6 +217,9 @@ export class RestaurantService {
       serviceCents,
       surcharge: parts.surcharge,
       promo: parts.promo,
+      discountCents,
+      discountNote: check.discountNote ?? null,
+      discountBy: check.discountBy ?? null,
       billCents,
       vatPercent: settings.vatPercent,
       vatIncluded: settings.vatIncluded,
@@ -640,7 +646,9 @@ export class RestaurantService {
     const settings = await this.getSettings(tenantId);
     const parts = billOf(totals.subtotalCents, settings, ymdIn(ctx.tz, now));
     const service = parts.serviceCents;
-    const bill = parts.billCents;
+    // rt298: the bill's own discount is on the guest check and in its QR.
+    const disc = Math.min(Math.max(0, check.discountCents ?? 0), parts.billCents);
+    const bill = parts.billCents - disc;
     const text = prebillText({
       lang: ctx.lang, business: profile?.shop.name ?? '', address: profile?.shop.address, phone: profile?.shop.phone,
       tables: label, takeaway: check.tableIds.length === 0, checkNumber: check.number, count, at: clockText(now, ctx.tz, ctx.lang), cashier,
@@ -648,6 +656,7 @@ export class RestaurantService {
       lines: mergeForGuest(live.map((l) => ({ quantity: l.quantity, name: l.name, unitPriceCents: l.unitPriceCents, options: chosenOf(l.options).map((o) => o.name) }))),
       serviceCents: service, servicePercent: settings.serviceChargePercent,
       subtotalCents: totals.subtotalCents, surcharge: parts.surcharge, promo: parts.promo,
+      manual: disc > 0 ? { cents: disc, note: check.discountNote ?? null } : null,
       vatPercent: settings.vatPercent, vatIncluded: settings.vatIncluded, vatCents: settings.vatIncluded ? vatInside(bill, settings.vatPercent) : 0,
       payCode: settings.bank ? payCodeOf(check.number) : null,
       payQr: payQrBlock(settings, bill, payCodeOf(check.number), ctx.currency),
@@ -659,6 +668,32 @@ export class RestaurantService {
     }
     await this.audit.log({ tenantId, userId: user.userId, action: 'restaurant.prebill_printed', resourceType: 'table_check', resourceId: id, metadata: { count, totalCents: totals.subtotalCents, billCents: bill } });
     return { text, check: await this.getCheck(user, id) };
+  }
+
+  /**
+   * rt298: A DISCOUNT ON THE OPEN BILL, before the guest check is printed.
+   *
+   * A discount typed only at payment never reached the guest check, so a guest
+   * who paid by QR straight from the check paid the full amount, and the till
+   * then closed the bill for less: the difference vanished. Given here, the
+   * discount is on the guest check and its QR. Needs the "pos.discount" right;
+   * 0 takes it off. Given after a guest check was printed, the bill is marked
+   * changed (the till asks for a new guest check) and the control block lists it.
+   */
+  async setDiscount(user: AuthenticatedUser, id: string, dto: { cents?: number; note?: string | null }) {
+    const tenantId = this.tenantId(user);
+    if (!hasCapability(user.role, user.staffRole, 'pos.discount', user.staffCaps)) throw new ForbiddenException('DISCOUNT_NOT_ALLOWED');
+    const check = await this.loadCheck(tenantId, id);
+    this.assertOpen(check);
+    const cents = Math.max(0, Math.round(Number(dto.cents ?? 0)) || 0);
+    const note = typeof dto.note === 'string' ? dto.note.replace(/\s+/g, ' ').trim().slice(0, 60) || null : null;
+    const by = cents > 0 ? await this.nameOf(user) : null;
+    await this.prisma.tableCheck.updateMany({ where: { id, tenantId, status: 'OPEN' }, data: { discountCents: cents, discountNote: cents > 0 ? note : null, discountBy: by } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'restaurant.check_discount', resourceType: 'table_check', resourceId: id, metadata: { fromCents: check.discountCents ?? 0, cents, note } });
+    if (cents !== (check.discountCents ?? 0)) {
+      await this.touchAfterPrebill(tenantId, user, check, `discount ${cents}`, cents > (check.discountCents ?? 0) ? { lowered: true, name: note ? `Giảm giá (${note})` : 'Giảm giá', quantity: 1, minusCents: cents - (check.discountCents ?? 0) } : {});
+    }
+    return this.getCheck(user, id);
   }
 
   /** Print MOVED tickets for a bill's cooking dishes, now under a new name. */
@@ -853,6 +888,7 @@ export class RestaurantService {
    */
   async pay(user: AuthenticatedUser, id: string, dto: {
     tenders?: { method: PaymentMethod; amountCents: number }[]; discountCents?: number; manualDiscountCents?: number;
+    overpay?: 'refund_cash';
     customerId?: string; allowUnsent?: boolean; note?: string;
     invoice?: { company?: string; taxCode?: string; address?: string; email?: string } | null;
   }) {
@@ -869,7 +905,17 @@ export class RestaurantService {
     const sent = Array.isArray(dto.tenders) ? dto.tenders.filter((t) => t && Number(t.amountCents) >= 0) : [];
     if (!sent.length) throw new BadRequestException('TENDER_REQUIRED');
     // rt235: what the bank already received for this bill is a bank tender, never cash.
-    const folded = foldBankCredit(sent.map((t) => ({ method: String(t.method), amountCents: Math.round(Number(t.amountCents)) })), check.bankPaidCents ?? 0,
+    // rt298: the bill as it will be rung up — the open bill's discount plus what
+    // the cashier types now. When the bank already got MORE than that (the guest
+    // paid the guest check's QR, then a discount was given), the cashier must
+    // choose: give the difference back in cash, or take the discount off.
+    const ctx0 = await this.context(tenantId);
+    const live0 = check.lines.filter((l) => l.state !== 'VOID' && l.state !== 'PENDING' && l.quantity > 0);
+    const parts0 = billOf(live0.reduce((sum, l) => sum + l.quantity * l.unitPriceCents, 0), settings, ymdIn(ctx0.tz));
+    const manual0 = Math.min(Math.max(0, check.discountCents ?? 0) + (Math.max(0, Math.round(Number(dto.manualDiscountCents ?? 0)) || 0)), parts0.billCents);
+    const overCents = overpaidCents(check.bankPaidCents ?? 0, parts0.billCents - manual0);
+    if (overCents > 0 && dto.overpay !== 'refund_cash') throw new ConflictException('BANK_OVERPAID');
+    const folded = foldBankCredit(sent.map((t) => ({ method: String(t.method), amountCents: Math.round(Number(t.amountCents)) })), (check.bankPaidCents ?? 0) - overCents,
       sent.some((t) => String(t.method) === 'TRANSFER') ? 'TRANSFER' : 'VIETQR');
     const tenders = folded.tenders as { method: PaymentMethod; amountCents: number }[];
     if (!tenders.length) throw new BadRequestException('TENDER_REQUIRED');
@@ -891,7 +937,8 @@ export class RestaurantService {
     const service = parts.serviceCents;
     const vi = ctx.lang === 'vi';
     // A discount typed at the till (pos.discount), on top of the day's discount, never below 0.
-    const manual = Math.min(Math.max(0, Math.round(Number(dto.manualDiscountCents ?? 0)) || 0), parts.billCents);
+    // rt298: the open bill's own discount, plus what the cashier typed now.
+    const manual = Math.min(Math.max(0, check.discountCents ?? 0) + (Math.max(0, Math.round(Number(dto.manualDiscountCents ?? 0)) || 0)), parts.billCents);
     let order: { id: string; status?: string; orderNumber?: number } | null = null;
     try {
       order = await this.pos.createOrder(user, {
@@ -919,6 +966,18 @@ export class RestaurantService {
     }
     const closedAt = new Date();
     await this.prisma.tableCheck.updateMany({ where: { id, tenantId, status: 'PAYING' }, data: { status: 'PAID', orderId: order.id, closedAt, ...(invoice ? { invoiceInfo: invoice as never } : {}) } });
+    // rt298: the bank got more than the bill: the difference goes back to the guest
+    // in cash, out of the drawer, so the drawer and the bank both add up.
+    let refund: { cents: number; shift: boolean } | null = null;
+    if (overCents > 0) {
+      const shift = await this.prisma.cashShift.findFirst({ where: { tenantId, status: 'OPEN' }, select: { id: true } }).catch(() => null) as { id: string } | null;
+      const by = await this.nameOf(user);
+      if (shift) {
+        await this.prisma.cashMovement.create({ data: { tenantId, shiftId: shift.id, kind: 'OUT', amountCents: overCents, reason: `${vi ? 'Trả lại khách chuyển dư · bill' : 'Overpaid transfer given back · bill'} #${check.number}`.slice(0, 200), source: 'overpay', byUserId: user.userId, byName: by } });
+      }
+      await this.audit.log({ tenantId, userId: user.userId, action: 'restaurant.bank_overpaid_refunded', resourceType: 'table_check', resourceId: id, metadata: { orderId: order.id, orderNumber: order.orderNumber, bankPaidCents: check.bankPaidCents, billCents: parts.billCents - manual, amountCents: overCents, shift: !!shift } });
+      refund = { cents: overCents, shift: !!shift };
+    }
     if (folded.addedCents > 0) {
       await this.audit.log({ tenantId, userId: user.userId, action: 'restaurant.bank_tender_folded', resourceType: 'table_check', resourceId: id, metadata: { orderId: order.id, bankCents: folded.addedCents, sent: sent.map((t) => ({ method: t.method, amountCents: t.amountCents })) } });
     }
@@ -934,8 +993,8 @@ export class RestaurantService {
     // rt292: what the printed bill says about the table, the people and the control facts.
     // The bill is already paid: a failure here must never fail the payment — the bill then prints without them.
     let slip: SlipFacts | null = null;
-    try { slip = await this.slipFacts(tenantId, check, ctx, await this.nameOf(user), closedAt, { manualCents: manual, paidCents: parts.billCents - manual }); } catch { slip = null; }
-    return { order, slip, check: await this.getCheck(user, id) };
+    try { slip = await this.slipFacts(tenantId, check, ctx, await this.nameOf(user), closedAt, { manualCents: manual, paidCents: parts.billCents - manual, overpaidCents: overCents }); } catch { slip = null; }
+    return { order, slip, refund, check: await this.getCheck(user, id) };
   }
 
   /**

@@ -16,6 +16,8 @@ export interface SlipControl {
   paidCents: number;
   mergedFrom: number[];
   splitFrom: number | null;
+  /** rt298: the bank got this much more than the bill; given back in cash. */
+  overpaidCents?: number;
 }
 export interface SlipFacts { table: ReceiptTable; payCode: string | null; control: SlipControl }
 
@@ -60,6 +62,11 @@ export function controlBlock(c: SlipControl, lang: 'en' | 'vi', width: number, m
     out.push(row(vi ? 'Thực thu' : 'Taken', money(c.paidCents)));
     const diff = c.paidCents - c.printedCents;
     if (diff !== 0) out.push(cells([`${vi ? 'Chênh lệch' : 'Difference'}:`, `${diff > 0 ? '+' : '-'}${money(Math.abs(diff))}`], true));
+  }
+  // rt298: the guest transferred more than the bill; the difference went back in cash.
+  if ((c.overpaidCents ?? 0) > 0) {
+    out.push(cells([`${vi ? 'Chuyển dư' : 'Overpaid by transfer'}:`, money(c.overpaidCents ?? 0)], true));
+    sub(`${vi ? 'Đã trả lại tiền mặt' : 'Given back in cash'}${cashier ? ` · ${cashier}` : ''}`);
   }
   if (c.mergedFrom.length) out.push(`${vi ? 'Gộp từ bill' : 'Merged from'} ${c.mergedFrom.map((n) => `#${n}`).join(', ')}`);
   if (c.splitFrom) out.push(`${vi ? 'Tách từ bill' : 'Split from'} #${c.splitFrom}`);

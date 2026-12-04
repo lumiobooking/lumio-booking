@@ -347,6 +347,8 @@ export interface PrebillInput {
   /** rt292: the tables' area ("Sân vườn") and when the guests sat down ("15:20"). */
   area?: string | null;
   openedAt?: string | null;
+  /** rt298: a discount given on the open bill (with its reason), already off totalCents. */
+  manual?: { cents: number; note: string | null } | null;
   server?: string | null;
   lines: { quantity: number; name: string; amountCents: number; options?: string[] | null }[];
   /** Phí phục vụ, already in totalCents. */
@@ -397,7 +399,10 @@ export function prebillText(p: PrebillInput): string {
   out.push(cells([vi ? 'Tổng tiền hàng:' : 'Items:', num(p.subtotalCents ?? (p.totalCents - (p.serviceCents ?? 0)))]));
   if (p.serviceCents) out.push(cells([`${vi ? 'Phí phục vụ' : 'Service charge'} ${p.servicePercent ?? ''}%:`, num(p.serviceCents)]));
   if (p.surcharge?.cents) out.push(cells([`${p.surcharge.name} +${p.surcharge.percent}%:`, num(p.surcharge.cents)]));
-  out.push(cells([p.promo?.cents ? `${vi ? 'Chiết khấu' : 'Discount'} (${p.promo.name} ${p.promo.percent}%):` : `${vi ? 'Chiết khấu' : 'Discount'}:`, p.promo?.cents ? `-${num(p.promo.cents)}` : '0']));
+  const dw = vi ? 'Chiết khấu' : 'Discount';
+  if (p.promo?.cents) out.push(cells([`${dw} (${p.promo.name} ${p.promo.percent}%):`, `-${num(p.promo.cents)}`]));
+  if (p.manual?.cents) out.push(cells([p.manual.note ? `${dw} (${p.manual.note}):` : `${p.promo?.cents ? (vi ? 'Giảm thêm' : 'Extra discount') : dw}:`, `-${num(p.manual.cents)}`]));
+  if (!p.promo?.cents && !p.manual?.cents) out.push(cells([`${dw}:`, '0']));
   if (p.vatPercent && p.vatCents) out.push(cells([p.vatIncluded === false ? `VAT ${p.vatPercent}%:` : `${vi ? 'Đã gồm VAT' : 'Incl. VAT'} ${p.vatPercent}%:`, num(p.vatCents)]));
   out.push(cells([vi ? 'Tổng cộng:' : 'Total:', num(p.totalCents)], true));
   out.push(rule());

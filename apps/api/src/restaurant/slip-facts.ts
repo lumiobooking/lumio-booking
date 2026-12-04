@@ -34,6 +34,8 @@ export interface SlipControl {
   paidCents: number;
   mergedFrom: number[];
   splitFrom: number | null;
+  /** rt298: the bank got this much more than the bill; given back in cash. */
+  overpaidCents?: number;
 }
 
 export interface SlipFacts { table: SlipTable; payCode: string | null; control: SlipControl }
@@ -53,7 +55,7 @@ export function slipUserIds(rows: AuditRow[]): string[] {
   return [...ids];
 }
 
-export function slipControl(rows: AuditRow[], names: Map<string, string | null>, tz: string, paid: { manualCents: number; paidCents: number; splitFrom: number | null }): SlipControl {
+export function slipControl(rows: AuditRow[], names: Map<string, string | null>, tz: string, paid: { manualCents: number; paidCents: number; splitFrom: number | null; overpaidCents?: number }): SlipControl {
   const who = (id: string | null | undefined) => (id ? names.get(id) ?? null : null);
   const sorted = [...rows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const prebills = sorted.filter((r) => r.action === 'restaurant.prebill_printed');
@@ -63,6 +65,7 @@ export function slipControl(rows: AuditRow[], names: Map<string, string | null>,
     manualCents: Math.max(0, Math.round(paid.manualCents)),
     printedCents: null, paidCents: Math.round(paid.paidCents),
     mergedFrom: [], splitFrom: paid.splitFrom,
+    overpaidCents: Math.max(0, Math.round(paid.overpaidCents ?? 0)),
   };
   const last = prebills[prebills.length - 1];
   if (last) {

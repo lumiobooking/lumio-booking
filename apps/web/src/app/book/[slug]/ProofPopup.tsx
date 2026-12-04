@@ -64,8 +64,13 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
   return (
     <div role="status" aria-live="polite"
       style={{
-        position: 'fixed', zIndex: 2147482000, left: isMobile ? 12 : 20, right: isMobile ? 12 : 'auto',
-        bottom: isMobile ? 'calc(96px + env(safe-area-inset-bottom, 0px))' : 20, width: isMobile ? 'auto' : 340,
+        // rt289: on a phone the popup sits at the TOP, under the salon bar. At
+        // the bottom it hid behind the checkout bar, whose height changes
+        // ("Just me / Me + friends", a group deal) — on Nails5stars it was
+        // covered completely. Above the bar's layer too, just in case.
+        position: 'fixed', zIndex: 2147483100, left: isMobile ? 12 : 20, right: isMobile ? 12 : 'auto',
+        ...(isMobile ? { top: 'calc(78px + env(safe-area-inset-top, 0px))' } : { bottom: 20 }),
+        width: isMobile ? 'auto' : 340,
         display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px 12px 14px', borderRadius: 16,
         background: '#ffffff', border: '1px solid #e9edf4', boxShadow: '0 18px 40px -16px rgba(15,42,82,.45)',
         fontFamily: 'inherit', color: '#0f2a52',

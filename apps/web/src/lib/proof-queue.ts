@@ -8,10 +8,11 @@ import { bt, btf } from './i18n-book';
 export interface Proof { visits: { name: string; service: string; staff: string | null }[]; review: { text: string; name: string | null } | null }
 export type ProofItem = { kind: 'visit'; title: string; sub: string } | { kind: 'review'; title: string; sub: string };
 
-export const PROOF_FIRST_MS = 6000;
-export const PROOF_SHOW_MS = 5000;
-export const PROOF_GAP_MS = 20000;
-export const PROOF_MAX = 2;
+/** rt283: customers decide in seconds — the first popup comes almost at once. */
+export const PROOF_FIRST_MS = 2000;
+export const PROOF_SHOW_MS = 4000;
+export const PROOF_GAP_MS = 5000;
+export const PROOF_MAX = 4;
 
 /** The (at most two) popups for one visit, in a shuffled order. Pure. */
 export function proofQueue(p: Proof | null, salonName: string, rand: () => number = Math.random): ProofItem[] {
@@ -23,10 +24,13 @@ export function proofQueue(p: Proof | null, salonName: string, rand: () => numbe
     title: btf('{name} booked {service}', { name: v.name, service: v.service }),
     sub: v.staff ? btf('with {staff} at {salon}', { staff: v.staff, salon: salonName }) : btf('at {salon}', { salon: salonName }),
   });
+  // Client, review, client, client — a review only once, never the same name twice.
   const out: ProofItem[] = [];
-  if (visits[0]) out.push(asVisit(visits[0]));
-  if (p.review) out.push({ kind: 'review', title: bt('New 5-star review'), sub: `“${p.review.text}”${p.review.name ? ` — ${p.review.name}` : ''}` });
-  else if (visits[1]) out.push(asVisit(visits[1]));
+  const review: ProofItem | null = p.review ? { kind: 'review', title: bt('New 5-star review'), sub: `“${p.review.text}”${p.review.name ? ` — ${p.review.name}` : ''}` } : null;
+  let v = 0;
+  if (visits[v]) out.push(asVisit(visits[v++]));
+  if (review) out.push(review);
+  while (out.length < PROOF_MAX && visits[v]) out.push(asVisit(visits[v++]));
   return out.slice(0, PROOF_MAX);
 }
 

@@ -1,4 +1,4 @@
-import { proofQueue, PROOF_MAX, PROOF_FIRST_MS, PROOF_SHOW_MS } from './proof-queue';
+import { proofQueue, PROOF_MAX, PROOF_FIRST_MS, PROOF_SHOW_MS, PROOF_GAP_MS } from './proof-queue';
 
 const P = {
   visits: [
@@ -10,18 +10,20 @@ const P = {
 };
 
 describe('rt282 booking-page popup queue', () => {
-  it('at most two popups a visit: one client, then the review', () => {
+  it('client, review, then more clients — at most PROOF_MAX, review once', () => {
     const q = proofQueue(P, 'Lux Nail Spa', () => 0);
-    expect(q).toHaveLength(PROOF_MAX);
+    expect(q).toHaveLength(Math.min(PROOF_MAX, P.visits.length + 1));
+    expect(q.filter((x) => x.kind === 'review')).toHaveLength(1);
+    expect(new Set(q.filter((x) => x.kind === 'visit').map((x) => x.title)).size).toBe(q.filter((x) => x.kind === 'visit').length);
     expect(q[0].kind).toBe('visit');
     expect(q[0].title).toMatch(/ booked /);
     expect(q[1].kind).toBe('review');
     expect(q[1].sub).toContain('Kim');
   });
-  it('no review → two different clients', () => {
+  it('no review → only different clients', () => {
     const q = proofQueue({ ...P, review: null }, 'Lux', () => 0.5);
-    expect(q).toHaveLength(2);
-    expect(q[0].title).not.toBe(q[1].title);
+    expect(q).toHaveLength(3);
+    expect(new Set(q.map((x) => x.title)).size).toBe(3);
   });
   it('never a time, a count or the word "just"', () => {
     const all = JSON.stringify(proofQueue(P, 'Lux'));
@@ -36,8 +38,10 @@ describe('rt282 booking-page popup queue', () => {
     expect(proofQueue({ visits: [], review: null }, 'Lux')).toEqual([]);
     expect(proofQueue(null, 'Lux')).toEqual([]);
   });
-  it('waits before the first and does not linger', () => {
-    expect(PROOF_FIRST_MS).toBeGreaterThanOrEqual(5000);
-    expect(PROOF_SHOW_MS).toBeLessThanOrEqual(6000);
+  it('rt283: quick — first within 3 s, each short, never more than 4', () => {
+    expect(PROOF_FIRST_MS).toBeLessThanOrEqual(3000);
+    expect(PROOF_SHOW_MS).toBeLessThanOrEqual(5000);
+    expect(PROOF_GAP_MS).toBeLessThanOrEqual(6000);
+    expect(PROOF_MAX).toBeLessThanOrEqual(4);
   });
 });

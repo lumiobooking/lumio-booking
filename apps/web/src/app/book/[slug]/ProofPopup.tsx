@@ -6,14 +6,15 @@
  * For quiet salons: no counts, no times, first names only (the API decides
  * what may be said — public/social-proof.ts). This file decides WHEN, so it
  * never gets in the way:
- *   - first one 6 s after the page opens, each stays 5 s, 20 s between;
- *   - at most 2 per visit; a close (✕) stops them for the visit;
+ *   - rt283: first one 2 s after the page opens, each stays 4 s, 5 s
+ *     between — customers decide in seconds, a popup at 6 s was never seen;
+ *   - at most 4 per visit (client, review, client, client); ✕ stops them;
  *   - never while the customer is typing, and never on the confirm step;
  *   - only on the hosted page (inside a salon's website frame a fixed box
  *     would sit at the bottom of the frame, out of sight).
  * Order is shuffled per visit, so two customers do not see the same name.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { bt } from '../../../lib/i18n-book';
 
 import { proofQueue, PROOF_FIRST_MS, PROOF_SHOW_MS, PROOF_GAP_MS, type Proof, type ProofItem as Item } from '../../../lib/proof-queue';
@@ -22,6 +23,9 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
   const [data, setData] = useState<Proof | null>(null);
   const [shown, setShown] = useState<Item | null>(null);
   const [stopped, setStopped] = useState(false);
+  // Where we are in the queue for the WHOLE visit — moving from step 1 to 2
+  // to 3 continues the list instead of starting it over.
+  const nextIdx = useRef(0);
 
   useEffect(() => {
     let live = true;
@@ -34,19 +38,19 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
 
   useEffect(() => {
     if (!active || stopped || !queue.length) { setShown(null); return; }
-    let i = 0;
     let timer: ReturnType<typeof setTimeout>;
     const typing = () => {
       const el = typeof document !== 'undefined' ? document.activeElement : null;
       return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
     };
     const next = () => {
-      if (i >= queue.length) return;
-      if (typing()) { timer = setTimeout(next, 4000); return; }
-      setShown(queue[i++]);
+      if (nextIdx.current >= queue.length) return;
+      if (typing()) { timer = setTimeout(next, 2500); return; }
+      setShown(queue[nextIdx.current++]);
       timer = setTimeout(() => { setShown(null); timer = setTimeout(next, PROOF_GAP_MS); }, PROOF_SHOW_MS);
     };
-    timer = setTimeout(next, PROOF_FIRST_MS);
+    // The first popup of the visit waits PROOF_FIRST_MS; after a step change, the usual gap.
+    timer = setTimeout(next, nextIdx.current === 0 ? PROOF_FIRST_MS : PROOF_GAP_MS);
     return () => { clearTimeout(timer); setShown(null); };
   }, [active, stopped, queue]);
 

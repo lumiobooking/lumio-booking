@@ -23,7 +23,7 @@ import dynamic from 'next/dynamic';
 // The restaurant form (57 KB of source) rode along with every nail salon's
 // booking page. Loaded only when the salon is a restaurant.
 const RestaurantReserve = dynamic(() => import('./RestaurantReserve').then((m) => m.RestaurantReserve), { ssr: false, loading: () => null });
-import { useIsMobile } from '../../../lib/responsive';
+import { useIsMobile, subscribeViewport } from '../../../lib/responsive';
 import { useHorizontalScroll } from '../../../lib/useHorizontalScroll';
 import { InstallAppButton } from '../../../components/InstallAppButton';
 import { uiLocale } from '../../../lib/datetime';
@@ -1351,7 +1351,7 @@ export default function PublicBookingPage() {
             onReset={reset}
           />
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 360px', gap: isMobile ? 0 : 18, alignItems: 'start' }}>
+          <div className="lumio-cols" style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 360px', gap: isMobile ? 0 : 18, alignItems: 'start' }}>
             {/* -------- left: the actual picking (this is the scroller in an embed) -------- */}
             <div ref={(node) => { cartPin.boxRef.current = node; }} style={{
               background: '#fff',
@@ -1701,10 +1701,10 @@ function CartPanel({ promises = [], unpriced, today, salon, lines, fmt, totalCen
   const [wide, setWide] = useState(false);
   useEffect(() => {
     try { setPageUrl(window.location.href); } catch { /* ignore */ }
-    const mq = window.matchMedia('(min-width: 821px)');
-    const on = () => setWide(mq.matches); on();
-    mq.addEventListener?.('change', on);
-    return () => mq.removeEventListener?.('change', on);
+    const q = '(min-width: 821px)';
+    const on = () => setWide(window.matchMedia(q).matches); on();
+    // rt290: also on resize / rotation (iOS can skip the query's own event).
+    return subscribeViewport(window as unknown as Parameters<typeof subscribeViewport>[0], q, on);
   }, []);
   const qrSrc = pageUrl ? `https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=0&data=${encodeURIComponent(pageUrl)}` : '';
   return (
@@ -2195,6 +2195,8 @@ function ServicePicker({ services, categories, selectedIds, onToggle, fmt, accen
   };
 
   const search = q.trim().toLowerCase();
+  // rt291: one picture column for the whole menu when any service has a picture.
+  const anyPhoto = useMemo(() => services.some((x) => okImageUrl(String(x.imageUrl ?? '').trim())), [services]);
   const shown = search
     ? [{ id: 'search', name: `Results for “${q.trim()}”`, items: services.filter((s) => s.name.toLowerCase().includes(search)) }]
     : groups;
@@ -2287,7 +2289,7 @@ function ServicePicker({ services, categories, selectedIds, onToggle, fmt, accen
                   }}
                   style={{ ...rowCard, borderColor: on ? accent : '#e9edf4', background: on ? tint(accent, 0.06) : '#fff',
                     boxShadow: on ? `0 10px 26px -16px ${tint(accent, 0.9)}, 0 0 0 3px ${tint(accent, 0.12)}` : rowCard.boxShadow }}>
-                  <ServiceThumb url={s.imageUrl} />
+                  <ServiceThumb url={s.imageUrl} name={s.name} keepRoom={anyPhoto} accent={accent} />
                   <span style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
                     <span style={rowTitle}>
                       {s.name}
@@ -2298,8 +2300,9 @@ function ServicePicker({ services, categories, selectedIds, onToggle, fmt, accen
                     {/* The salon's own words about the service. Two clamped
                         lines: enough to say what's included ("massage, hot
                         towel and polish"), never enough to bury the price. */}
-                    {s.description?.trim() ? <ServiceDescription text={s.description.trim()} /> : null}
-                    <span style={rowMeta}>
+                    {/* rt291: price and "Show more" share ONE line — on a phone they
+                        were three stacked lines and the card ballooned. */}
+                    <ServiceDescription text={s.description?.trim() ?? ''} meta={<span style={rowMetaInline}>
                       {s.durationMinutes > 0 && <>⏳ {s.durationMinutes} min <span style={{ color: 'var(--ccbd5e1)' }}>|</span>{' '}</>}
                       {!(s.priceCents > 0) ? (
                         // No price: never "$0.00" — the tech quotes at the salon.
@@ -2317,7 +2320,7 @@ function ServicePicker({ services, categories, selectedIds, onToggle, fmt, accen
                         <b style={{ color: promo > 0 ? '#15803d' : accent }}>{s.priceFrom ? 'from ' : ''}{fmt(price)}</b>
                       )}
                       </>)}
-                    </span>
+                    </span>} />
                     {deal?.upcoming && (
                       <span style={{ display: 'block', marginTop: 4, fontSize: 12, fontWeight: 700, color: '#15803d' }}>🏷 {deal.upcoming}</span>
                     )}
@@ -3360,7 +3363,7 @@ function CartThumb({ url }: { url?: string | null }) {
  * a black square for anyone whose dashboard is in light mode); the picture
  * fades in over it. A picture that fails takes its tile away with it.
  */
-function Thumb({ url, size, radius }: { url?: string | null; size: number; radius: number }) {
+function Thumb({ url, size, radius, onFail }: { url?: string | null; size: number; radius: number; onFail?: () => void }) {
   const clean = (url ?? '').trim();
   const [ok, setOk] = useState(okImageUrl(clean));
   const [shown, setShown] = useState(clean.startsWith('data:'));
@@ -3370,7 +3373,7 @@ function Thumb({ url, size, radius }: { url?: string | null; size: number; radiu
     <span className={shown ? undefined : 'lumio-thumb-wait'} style={{ width: size, height: size, borderRadius: radius, overflow: 'hidden', flexShrink: 0, background: '#eef2f7', display: 'block' }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={clean} alt="" width={size} height={size} loading="lazy" decoding="async"
-        onLoad={() => setShown(true)} onError={() => setOk(false)}
+        onLoad={() => setShown(true)} onError={() => { setOk(false); onFail?.(); }}
         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: shown ? 1 : 0, transition: 'opacity .25s ease' }} />
     </span>
   );
@@ -3404,7 +3407,7 @@ function Thumb({ url, size, radius }: { url?: string | null; size: number; radiu
  *    "Show more" quietly books a $110 package, and the person who finds that
  *    bug is a customer.
  */
-function ServiceDescription({ text }: { text: string }) {
+function ServiceDescription({ text, meta }: { text: string; meta?: React.ReactNode }) {
   const ref = useRef<HTMLSpanElement | null>(null);
   const [open, setOpen] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -3437,22 +3440,39 @@ function ServiceDescription({ text }: { text: string }) {
 
   return (
     <>
-      <span ref={ref} style={open ? rowDescOpen : rowDesc}>{text}</span>
-      {overflows && (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-          onKeyDown={(e) => e.stopPropagation()}
-          aria-expanded={open}
-          style={moreBtn}
-        >{open ? bt('Show less') : bt('Show more')}</button>
-      )}
+      {text ? <span ref={ref} style={open ? rowDescOpen : rowDesc}>{text}</span> : null}
+      <span style={rowMetaLine}>
+        {meta}
+        {text && overflows && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+            onKeyDown={(e) => e.stopPropagation()}
+            aria-expanded={open}
+            style={moreBtn}
+          >{open ? bt('Show less') : bt('Show more')}</button>
+        )}
+      </span>
     </>
   );
 }
 
-function ServiceThumb({ url }: { url?: string | null }) {
-  return <Thumb url={url} size={56} radius={12} />;
+/**
+ * rt291: every row of a menu that has pictures keeps the same picture column.
+ * A service without one (or whose picture fails) gets a soft tile with its
+ * initial, so the names line up instead of jumping left on every other card.
+ */
+function ServiceThumb({ url, name, keepRoom, accent }: { url?: string | null; name: string; keepRoom: boolean; accent: string }) {
+  const [bad, setBad] = useState(false);
+  const clean = (url ?? '').trim();
+  const has = okImageUrl(clean) && !bad;
+  if (has) return <Thumb url={clean} size={60} radius={14} onFail={() => setBad(true)} />;
+  if (!keepRoom) return null;
+  const initial = (name.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? '•').toUpperCase();
+  return (
+    <span aria-hidden="true" style={{ width: 60, height: 60, borderRadius: 14, flexShrink: 0, display: 'grid', placeItems: 'center',
+      background: tint(accent, 0.08), color: tint(accent, 0.7), fontSize: 22, fontWeight: 800 }}>{initial}</span>
+  );
 }
 
 function PlusCheck({ on, accent }: { on: boolean; accent: string }) {
@@ -3682,6 +3702,10 @@ const BOOK_CSS = `
 .lumio-row { position: relative; }
 .lumio-row:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent, #6366f1) !important; box-shadow: 0 10px 24px -12px rgba(15,42,82,.35); }
 .lumio-row:focus-visible { outline: 2px solid var(--accent, #6366f1); outline-offset: 2px; }
+
+/* rt290: a phone held upright is never two columns, even if a rotation
+   event was missed — the times must not be squeezed into a 30 px column. */
+@media (max-width: 768px) { .lumio-cols { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; } }
 
 /* time pills */
 .lumio-slot:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent, #6366f1) !important; box-shadow: 0 8px 18px -10px rgba(15,42,82,.4); }
@@ -4115,10 +4139,13 @@ const rowDescOpen: React.CSSProperties = {
 // Quiet on purpose. It sits between the description and the price, and it is
 // not competing with either — it is a door, not a call to action.
 const moreBtn: React.CSSProperties = {
-  display: 'inline-block', marginTop: 4, padding: 0, border: 'none', background: 'none',
-  font: 'inherit', fontSize: 12.5, fontWeight: 600, color: 'var(--accent, #6366f1)',
-  cursor: 'pointer', textAlign: 'left',
+  display: 'inline-block', marginLeft: 'auto', padding: '2px 0', border: 'none', background: 'none',
+  font: 'inherit', fontSize: 12.5, lineHeight: 1.3, fontWeight: 600, color: 'var(--accent, #6366f1)',
+  cursor: 'pointer', textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0,
 };
+// rt291: price on the left, "Show more" on the right, one line.
+const rowMetaLine: React.CSSProperties = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 10, rowGap: 2, marginTop: 6 };
+const rowMetaInline: React.CSSProperties = { fontSize: 12.5, color: '#7d8ba4', lineHeight: 1.4, minWidth: 0 };
 const inputStyle: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '11px 12px', borderRadius: 10, border: '1px solid #dbe2ee', background: '#fff', color: INK, fontSize: 14 };
 const ctaBtn: React.CSSProperties = {
   width: '100%', padding: '15px 18px', borderRadius: 999, border: 'none', color: 'var(--btn-ink, #fff)', fontWeight: 700, fontSize: 15, cursor: 'pointer',

@@ -17,6 +17,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { bt } from '../../../lib/i18n-book';
 
+import { barLift } from '../../../lib/proof-place';
 import { proofQueue, proofReviews, PROOF_FIRST_MS, PROOF_SHOW_MS, PROOF_GAP_MS, type Proof, type ProofItem as Item } from '../../../lib/proof-queue';
 
 export function ProofPopup({ base, salonName, active, isMobile }: { base: string; salonName: string; active: boolean; isMobile: boolean }) {
@@ -59,6 +60,23 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
     return () => { clearTimeout(timer); setShown(null); };
   }, [active, stopped, queue, reviews]);
 
+  // rt291: on a phone the popup sits just ABOVE the checkout bar, measured
+  // live. At the top (rt289) it covered the salon's name, rating and buttons;
+  // at a fixed bottom (rt282) the bar — whose height changes with "Just me /
+  // Me + friends" or a group deal — hid it. Measuring the bar fixes both.
+  const [lift, setLift] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isMobile || !shown || typeof window === 'undefined') return;
+    const measure = () => setLift(barLift(document, window.innerHeight));
+    measure();
+    const bar = document.querySelector('.lumio-bar');
+    const ro = typeof ResizeObserver !== 'undefined' && bar ? new ResizeObserver(measure) : null;
+    if (ro && bar) ro.observe(bar);
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, { passive: true });
+    return () => { ro?.disconnect(); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure); };
+  }, [isMobile, shown]);
+
   if (!shown) return null;
   const visit = shown.kind === 'visit';
   return (
@@ -69,9 +87,9 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
         // ("Just me / Me + friends", a group deal) — on Nails5stars it was
         // covered completely. Above the bar's layer too, just in case.
         position: 'fixed', zIndex: 2147483100, left: isMobile ? 12 : 20, right: isMobile ? 12 : 'auto',
-        ...(isMobile ? { top: 'calc(78px + env(safe-area-inset-top, 0px))' } : { bottom: 20 }),
+        ...(isMobile ? { bottom: lift ?? 'calc(150px + env(safe-area-inset-bottom, 0px))' } : { bottom: 20 }),
         width: isMobile ? 'auto' : 340,
-        display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px 12px 14px', borderRadius: 16,
+        display: 'flex', alignItems: 'center', gap: 12, padding: isMobile ? '9px 10px 9px 12px' : '12px 12px 12px 14px', borderRadius: 16,
         background: '#ffffff', border: '1px solid #e9edf4', boxShadow: '0 18px 40px -16px rgba(15,42,82,.45)',
         fontFamily: 'inherit', color: '#0f2a52',
       }}>
@@ -83,8 +101,8 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
         )}
       </span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span style={{ fontSize: 13.5, fontWeight: 700 }}>{shown.title}</span>
-        <span style={{ fontSize: 12.5, color: '#64748b', lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{shown.sub}</span>
+        <span style={{ fontSize: isMobile ? 13 : 13.5, fontWeight: 700 }}>{shown.title}</span>
+        <span style={{ fontSize: 12.5, color: '#64748b', lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: isMobile ? 1 : 2, WebkitBoxOrient: 'vertical' }}>{shown.sub}</span>
       </span>
       <button type="button" aria-label={bt('Close')} onClick={() => { setStopped(true); setShown(null); }}
         style={{ width: 32, height: 32, flexShrink: 0, borderRadius: '50%', border: 0, background: '#f1f5f9', color: '#64748b', fontSize: 13, cursor: 'pointer' }}>✕</button>

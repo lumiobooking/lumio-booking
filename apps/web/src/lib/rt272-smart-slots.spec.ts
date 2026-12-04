@@ -13,11 +13,12 @@ const freeShown = (g: GridTime[], keep: Set<number>) => g.filter((x, i) => x.fre
 const at = (h: number, m = 0) => h * 60 + m;
 
 describe('rt272 Hiển thị giờ thông minh', () => {
-  it('off (the default) shows every time', () => {
+  it('off shows every time; unset means auto (rt274 default)', () => {
     const g = day();
-    expect(smartVisible(g, undefined, 6).size).toBe(g.length);
     expect(smartVisible(g, 'off', 6).size).toBe(g.length);
-    expect(smartMode('nonsense')).toBe('off');
+    expect(smartMode(undefined)).toBe('auto');
+    expect(smartMode('nonsense')).toBe('auto');
+    expect(smartVisible(g, undefined, 6).size).toBeLessThan(g.length);
   });
 
   it('an empty day shows only the limit, spread over the day, earliest first', () => {

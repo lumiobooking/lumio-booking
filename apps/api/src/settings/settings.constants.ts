@@ -745,7 +745,9 @@ export const DEFAULT_BOOKING_RULES: BookingRules = {
   // Stating the opening hours rather than promising a slot the page cannot
   // verify. A salon that wants the old badge back can pick 'soonest'.
   soonestBar: 'hours',
-  smartSlots: 'off',
+  // rt274: most Lumio salons are quiet — 'auto' for every salon that has not
+  // chosen. It trims only days less than half taken; an owner can switch it off.
+  smartSlots: 'auto',
   smartSlotsPerDay: 6,
   // Sun closed by default, Mon–Sat open 09:00–18:00.
   businessHours: [

@@ -564,14 +564,14 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
           <select
             aria-label={lang === 'vi' ? 'Hiển thị giờ thông minh' : 'Smart time display'}
             style={{ ...ui.input, maxWidth: 380 }}
-            value={f.smartSlots ?? 'off'}
+            value={f.smartSlots ?? 'auto'}
             onChange={(e) => setF({ ...f, smartSlots: e.target.value as 'off' | 'auto' | 'always' })}
           >
             <option value="off">{lang === 'vi' ? 'Tắt — hiện mọi giờ trống' : 'Off — show every free time'}</option>
             <option value="auto">{lang === 'vi' ? 'Tự động — chỉ rút gọn ngày còn vắng' : 'Auto — trim only quiet days'}</option>
             <option value="always">{lang === 'vi' ? 'Luôn rút gọn' : 'Always trim'}</option>
           </select>
-          {(f.smartSlots ?? 'off') !== 'off' && (
+          {(f.smartSlots ?? 'auto') !== 'off' && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ccbd5e1)' }}>
               {lang === 'vi' ? 'Số giờ trống hiện mỗi ngày' : 'Free times per day'}
               <select
@@ -585,7 +585,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
           )}
         </div>
         <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '10px 0 0', lineHeight: 1.55 }}>
-          {(f.smartSlots ?? 'off') === 'off'
+          {(f.smartSlots ?? 'auto') === 'off'
             ? (lang === 'vi'
                 ? 'Trang đặt lịch hiện mọi giờ trống như bình thường.'
                 : 'The booking page offers every free time, as usual.')

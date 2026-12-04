@@ -33,8 +33,9 @@ export const SMART_MAX_PER_DAY = 12;
 /** 'auto' stops trimming once this share of the day's times is taken. */
 export const BUSY_SHARE = 0.5;
 
+/** rt274: unset = 'auto' (the API default); only an explicit 'off' turns it off. */
 export function smartMode(v: unknown): SmartSlotsMode {
-  return v === 'auto' || v === 'always' ? v : 'off';
+  return v === 'off' || v === 'always' ? v : 'auto';
 }
 
 export function smartPerDay(v: unknown): number {

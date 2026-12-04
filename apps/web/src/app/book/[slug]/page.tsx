@@ -2533,9 +2533,11 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
     const r = rules as unknown as { smartSlots?: string; smartSlotsPerDay?: number };
     if (smartMode(r.smartSlots) === 'off') return slots;
     const grid = slots.map((s) => ({ minutes: s.start.getHours() * 60 + s.start.getMinutes(), free: isFree(s) }));
-    const keep = smartVisible(grid, r.smartSlots, r.smartSlotsPerDay, pickedMinutes);
+    // rt277: the salon + the date seed which times a quiet day shows, so days differ.
+    const dayKey = slots[0] ? ymd(slots[0].start) : '';
+    const keep = smartVisible(grid, r.smartSlots, r.smartSlotsPerDay, pickedMinutes, `${salon?.slug ?? salon?.name ?? ''}|${dayKey}`);
     return slots.filter((_, i) => keep.has(i));
-  }, [slots, isFree, rules, pickedMinutes]);
+  }, [slots, isFree, rules, pickedMinutes, salon?.slug, salon?.name]);
 
   // `key` stays English so the icon lookup keeps working in any language.
   const groups: { key: string; label: string; items: Slot[] }[] = useMemo(() => {

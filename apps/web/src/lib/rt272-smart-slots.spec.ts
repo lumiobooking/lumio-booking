@@ -70,3 +70,38 @@ describe('rt272 Hiển thị giờ thông minh', () => {
     expect(smartPerDay('x')).toBe(6);
   });
 });
+
+describe('rt277 quiet days differ from each other', () => {
+  const g = day(); // 9:00–18:30, nothing booked
+  const pick = (seed: string) => freeShown(g, smartVisible(g, 'auto', 6, null, seed)).join(',');
+
+  it('the same salon + date always shows the same times (no reshuffle on refresh)', () => {
+    expect(pick('lux|2026-12-05')).toBe(pick('lux|2026-12-05'));
+  });
+
+  it('a week of empty days does not repeat one fixed set', () => {
+    const week = ['04', '05', '07', '08', '09', '10', '11'].map((d) => pick(`lux|2026-12-${d}`));
+    expect(new Set(week).size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('each day still has 4–6 times, covers every part of the day, and none side by side', () => {
+    for (const d of ['04', '05', '07', '08', '09', '10', '11', '12', '14', '15']) {
+      const shown = freeShown(g, smartVisible(g, 'auto', 6, null, `lux|2026-12-${d}`));
+      expect(shown.length).toBeGreaterThanOrEqual(4);
+      expect(shown.length).toBeLessThanOrEqual(6);
+      expect(shown.some((m) => m < at(12))).toBe(true);
+      expect(shown.some((m) => m >= at(12) && m < at(17))).toBe(true);
+      expect(shown.some((m) => m >= at(17))).toBe(true);
+      const sorted = [...shown].sort((a, b) => a - b);
+      for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeGreaterThanOrEqual(60);
+    }
+  });
+
+  it('a day with bookings still keeps the times next to them and the earliest', () => {
+    const b = day(['14:00', '14:30']);
+    const shown = freeShown(b, smartVisible(b, 'always', 6, null, 'lux|2026-12-05'));
+    expect(shown).toContain(at(9));
+    expect(shown).toContain(at(13, 30));
+    expect(shown).toContain(at(15));
+  });
+});

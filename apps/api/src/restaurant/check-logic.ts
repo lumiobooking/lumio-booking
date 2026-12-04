@@ -344,6 +344,9 @@ export interface PrebillInput {
   cashier?: string | null;
   /** Guests at the table and who serves it, printed under the table. */
   guests?: number | null;
+  /** rt292: the tables' area ("Sân vườn") and when the guests sat down ("15:20"). */
+  area?: string | null;
+  openedAt?: string | null;
   server?: string | null;
   lines: { quantity: number; name: string; amountCents: number; options?: string[] | null }[];
   /** Phí phục vụ, already in totalCents. */
@@ -378,10 +381,15 @@ export function prebillText(p: PrebillInput): string {
   if (p.phone) out.push(center(p.phone));
   out.push('');
   out.push(center(w.prebill));
-  out.push(center(p.takeaway ? p.tables.toUpperCase() : `${w.table} ${p.tables}`.toUpperCase()));
-  // Short lines, so they print centred; the print count only once it is a reprint.
-  out.push(center([`Bill #${p.checkNumber}`, p.guests ? `${p.guests} ${w.guests}` : '', p.count > 1 ? `${w.printed} ${p.count}` : ''].filter(Boolean).join(' · ')));
-  out.push(center([p.at, p.server ? `${vi ? 'PV' : 'Server'}: ${p.server}` : p.cashier ? `${w.cashier}: ${p.cashier}` : ''].filter(Boolean).join(' · ')));
+  // rt292: the table (and its area) stands out — the guest and the cashier
+  // both check it first.
+  out.push(...tableHead(p.takeaway ? p.tables : `${w.table} ${p.tables}`, p.takeaway ? null : p.area ?? null));
+  out.push(center([`Bill #${p.checkNumber}`, p.guests ? `${p.guests} ${w.guests}` : ''].filter(Boolean).join(' · ')));
+  // A reprint says so loudly: a second guest check for a lower amount is how money goes missing.
+  if (p.count > 1) out.push(center(vi ? `*** IN LẠI LẦN ${p.count} ***` : `*** REPRINT ${p.count} ***`));
+  out.push(center(p.openedAt ? `${vi ? 'Vào' : 'In'} ${p.openedAt} · ${vi ? 'In' : 'Printed'} ${p.at}` : p.at));
+  // Who serves the table AND who printed this, both by name.
+  out.push(...peopleLines(p.server ?? null, p.cashier ?? null, p.lang));
   out.push(rule());
   let count = 0;
   for (const l of p.lines) {
@@ -415,6 +423,42 @@ export function prebillText(p: PrebillInput): string {
   if (p.footer) out.push(...wrap(p.footer).map(center));
   out.push(center(w.notReceipt));
   return out.join('\n') + '\n\n\n';
+}
+
+/** rt292: "BÀN 05 · SÂN VƯỜN", on a second line when it does not fit. */
+function tableHead(table: string, area: string | null): string[] {
+  const t = table.toUpperCase();
+  const a = (area ?? '').trim().toUpperCase();
+  if (!a) return wrap(t).map(center);
+  const one = `${t} · ${a}`;
+  return one.length <= W ? [center(one)] : [...wrap(t).map(center), ...wrap(a).map(center)];
+}
+
+/** rt292: "Phục vụ: Lan · Thu ngân: Minh" — one line when it fits, else two. */
+export function peopleLines(server: string | null, cashier: string | null, lang: Lang, width = W): string[] {
+  const vi = lang === 'vi';
+  const parts = [server ? `${vi ? 'Phục vụ' : 'Server'}: ${server}` : '', cashier ? `${vi ? 'Thu ngân' : 'Cashier'}: ${cashier}` : ''].filter(Boolean);
+  if (!parts.length) return [];
+  const one = parts.join(' · ');
+  const c = (t: string) => ' '.repeat(Math.max(0, Math.floor((width - t.length) / 2))) + t.slice(0, width);
+  return one.length <= width ? [c(one)] : parts.map(c);
+}
+
+/** rt292: one area when every table of the bill is in the same one. */
+export function areaOf(tableIds: string[], areas: Map<string, string | null>): string | null {
+  const set = new Set(tableIds.map((id) => (areas.get(id) ?? '').trim()));
+  if (set.size !== 1) return null;
+  const [a] = [...set];
+  return a || null;
+}
+
+/** rt292: "15:20" in the restaurant's own time. */
+export function hmText(d: Date, tz: string | null | undefined): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  } catch {
+    return d.toISOString().slice(11, 16);
+  }
 }
 
 /** A dish line with its amount on the right; a long name wraps and the amount sits on its last line. */

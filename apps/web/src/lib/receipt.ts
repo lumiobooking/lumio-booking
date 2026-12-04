@@ -87,6 +87,25 @@ export interface ReceiptData {
   change?: number;
   feedbackLink?: string | null;
   bookingUrl?: string | null;
+  /** rt292: a restaurant bill — the table, the people and the times. */
+  table?: ReceiptTable | null;
+  /** rt292: under the discount line: what it was and who gave it. */
+  discountNote?: string | null;
+  /** rt292: the bank transfer's reference, under the transfer line. */
+  payCode?: string | null;
+}
+
+export interface ReceiptTable {
+  /** "Bàn 05" / "Mang về #12". */
+  label: string;
+  area?: string | null;
+  checkNumber: number;
+  guests?: number | null;
+  /** "15:20" / "17:05". */
+  openedAt?: string | null;
+  closedAt?: string | null;
+  server?: string | null;
+  cashier?: string | null;
 }
 
 type Money = (cents: number) => string;
@@ -120,7 +139,7 @@ export function withDefaults(d: Partial<ReceiptDesign> | null | undefined): Rece
  * customer, liên 2 kept by the shop — each copy saying which it is at the
  * bottom. Only the first copy opens the cash drawer (the caller decides).
  */
-export function receiptCopies(text: string, design0: Partial<ReceiptDesign> | null | undefined): string[] {
+export function receiptCopies(text: string, design0: Partial<ReceiptDesign> | null | undefined, shopCopyExtra?: string | null): string[] {
   const d = withDefaults(design0);
   if (d.copies !== '2') return [text];
   const W = d.paper === '58' ? 32 : 48;
@@ -128,7 +147,9 @@ export function receiptCopies(text: string, design0: Partial<ReceiptDesign> | nu
   const centre = (s: string) => ' '.repeat(Math.max(0, Math.floor((W - s.length) / 2))) + s;
   const body = text.replace(/\n+$/, '');
   const tags = vi ? ['Liên 1 · Giao khách hàng', 'Liên 2 · Lưu tại quầy'] : ['Copy 1 · Customer', 'Copy 2 · Merchant'];
-  return tags.map((t) => `${body}\n${centre(t)}\n`);
+  // rt292: what the shop keeps (liên 2) also carries the control block; the guest's copy never does.
+  const extra = String(shopCopyExtra ?? '').replace(/\n+$/, '');
+  return tags.map((t, i) => `${body}${i === 1 && extra ? `\n${extra}` : ''}\n${centre(t)}\n`);
 }
 
 /** The three lines a bill must carry, as this salon prints them. */
@@ -169,6 +190,26 @@ export function wrap(s: string, w: number): string[] {
   return out;
 }
 
+const BANK_METHODS = new Set(['TRANSFER', 'VIETQR', 'MOMO', 'ZALOPAY']);
+const centreIn = (t: string, w: number) => ' '.repeat(Math.max(0, Math.floor((w - t.length) / 2))) + t;
+
+/** rt292: "BÀN 05 · SÂN VƯỜN" then "4 khách · Vào 15:20 · Ra 17:05". */
+export function tableLines(tb: ReceiptTable, lang: 'en' | 'vi', w: number): string[] {
+  const vi = lang === 'vi';
+  const head = [tb.label, tb.area ?? ''].map((x) => x.trim()).filter(Boolean).join(' · ').toUpperCase();
+  const when = [tb.guests ? `${tb.guests} ${vi ? 'khách' : tb.guests === 1 ? 'guest' : 'guests'}` : '', tb.openedAt ? `${vi ? 'Vào' : 'In'} ${tb.openedAt}` : '', tb.closedAt ? `${vi ? 'Ra' : 'Out'} ${tb.closedAt}` : ''].filter(Boolean).join(' · ');
+  return [...wrap(head, w), ...(when ? wrap(when, w) : [])].map((t) => centreIn(t, w));
+}
+
+/** rt292: "Phục vụ: Lan · Thu ngân: Minh" — one line when it fits. */
+export function peopleOf(tb: ReceiptTable, lang: 'en' | 'vi', w: number): string[] {
+  const vi = lang === 'vi';
+  const parts = [tb.server ? `${vi ? 'Phục vụ' : 'Server'}: ${tb.server}` : '', tb.cashier ? `${vi ? 'Thu ngân' : 'Cashier'}: ${tb.cashier}` : ''].filter(Boolean);
+  if (!parts.length) return [];
+  const one = parts.join(' · ');
+  return (one.length <= w ? [one] : parts.flatMap((p) => wrap(p, w))).map((t) => centreIn(t, w));
+}
+
 export function buildReceiptText(data: ReceiptData, shop: ReceiptShop, design0: Partial<ReceiptDesign>, money: Money): string {
   const d = withDefaults(design0);
   const L = receiptLabels(d.language);
@@ -188,8 +229,14 @@ export function buildReceiptText(data: ReceiptData, shop: ReceiptShop, design0: 
   for (const n of lines(d.headerNote)) out.push(center(n));
   out.push(sep);
   out.push(center((d.title.trim() || L.title) + (data.voided ? ` · ${L.voided}` : '')));
-  if (d.showOrderNumber) out.push(center(`${L.order} #${data.orderNumber}`));
+  const tb = data.table;
+  const vi = d.language === 'vi';
+  // rt292: the bill number and the table's own bill number side by side, so the
+  // paid bill is matched to the guest check in one look.
+  if (d.showOrderNumber) out.push(center(`${L.order} #${data.orderNumber}${tb ? ` · ${vi ? 'Bill bàn' : 'Check'} #${tb.checkNumber}` : ''}`));
+  if (tb) for (const t of tableLines(tb, d.language, W)) out.push(t);
   if (d.showDateTime) out.push(center(data.when));
+  if (tb) for (const t of peopleOf(tb, d.language, W)) out.push(t);
   if (d.showCustomer && data.customer) out.push(center(`${L.customer}: ${data.customer}`));
   out.push(sep);
   for (const g of receiptGroups(data.lines)) {
@@ -204,12 +251,16 @@ export function buildReceiptText(data: ReceiptData, shop: ReceiptShop, design0: 
   out.push(sep);
   out.push(row(L.subtotal, money(data.subtotal)));
   if (data.discount) out.push(row(L.discount, '-' + money(data.discount)));
+  if (data.discount && data.discountNote) for (const t of wrap(data.discountNote, W - 2)) out.push(`  ${t}`);
   if (data.tax) out.push(row(L.tax, money(data.tax)));
   if (data.tip) out.push(row(L.tip, money(data.tip)));
   if (data.cardFee) out.push(row(`${L.cardFee}${data.cardFeePct ? ` (${data.cardFeePct}%)` : ''}`, money(data.cardFee)));
   if (d.showSavings && data.savings) out.push(row(L.saved, '-' + money(data.savings)));
   out.push(row(L.total, money(data.total)));
-  if (d.showPayments) for (const p of data.paid ?? []) out.push(row(`${L.paid} · ${methodLabel(p.method, d.language)}`, money(p.cents)));
+  if (d.showPayments) for (const p of data.paid ?? []) {
+    out.push(row(`${L.paid} · ${methodLabel(p.method, d.language)}`, money(p.cents)));
+    if (data.payCode && BANK_METHODS.has(p.method.toUpperCase())) out.push(`  ${vi ? 'Mã CK' : 'Ref'}: ${data.payCode}`);
+  }
   if (data.change) out.push(row(L.change, money(data.change)));
   out.push(sep);
   const foot = lines(d.footer);

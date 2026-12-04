@@ -81,7 +81,7 @@ describe('the guest check reads well on 58/80 mm paper', () => {
     for (const l of withoutQrLines(text).split('\n')) expect(l.length).toBeLessThanOrEqual(32);
     expect(text).toContain('BÀN S1');
     expect(text).toContain('Bill #10 · 4 khách');
-    expect(text).toContain('PV: Mai');
+    expect(text).toContain('Phục vụ: Mai');
     expect(text).toContain('tây chiên sốt tiêu');
     expect(text).toContain('99.000 đ / phần');
     expect(text).toMatch(/TỔNG CỘNG\s+416\.000 đ/);

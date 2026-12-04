@@ -29,6 +29,7 @@ import { useLang } from '../lib/i18n';
 import { useIsMobile } from '../lib/responsive';
 import { tillMethodsFrom, payLabel, type PayMethod } from '../lib/payment-methods';
 import { buildReceiptText, receiptCopies, type ReceiptProfile } from '../lib/receipt';
+import { controlBlock, discountNote, type SlipFacts } from '../lib/restaurant-slip';
 import { GuestPayQr } from './GuestPayQr';
 import { PayQrPanel } from './PayQrPanel';
 import { MAP_COLORS, TillFloorMap } from './TillFloorMap';
@@ -1867,13 +1868,14 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
       // rt235: the transfer already received goes in as its own bank line.
       if (bankPaid > 0) tenders.push({ method: bankMethod ?? 'TRANSFER', amountCents: Math.min(bankPaid, dueCents) });
       const invoice = showInv && (inv.company.trim() || inv.taxCode.trim()) ? inv : undefined;
-      const r = await apiFetch<{ order: { id: string; orderNumber?: number } }>(`/restaurant/checks/${check.id}/pay`, {
+      const r = await apiFetch<{ order: { id: string; orderNumber?: number }; slip?: SlipFacts | null }>(`/restaurant/checks/${check.id}/pay`, {
         method: 'POST', token, body: { tenders, allowUnsent: true, ...(manual > 0 ? { manualDiscountCents: manual } : {}), ...(invoice ? { invoice } : {}) },
       });
       try { localStorage.setItem('lumio_rt_print', print ? '1' : '0'); } catch { /* private mode */ }
       if (print && profile) {
         const live = check.lines.filter((l) => l.state !== 'VOID' && l.state !== 'PENDING');
         const service = check.serviceCents ?? 0;
+        const lang: 'en' | 'vi' = profile.design?.language === 'vi' || (!profile.design?.language && vi) ? 'vi' : 'en';
         const text = buildReceiptText({
           orderNumber: r.order.orderNumber ?? check.number,
           when: new Date().toLocaleString(vi ? 'vi-VN' : 'en-US'),
@@ -1886,11 +1888,19 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
           discount: (check.promo?.cents ?? 0) + manual || undefined,
           tax: taxCents || undefined, total: dueCents,
           paid: tenders.map((t) => ({ method: t.method, cents: t.amountCents })), change: change || undefined,
+          // rt292: the table, area, guests, times, server and cashier; the discount's
+          // reason and who gave it; the transfer's reference.
+          table: r.slip?.table ?? { label: check.tables, checkNumber: check.number, guests: check.guests, server: check.serverName ?? null },
+          discountNote: discountNote(check.promo ?? null, manual, r.slip?.table.cashier ?? null, lang, fmt),
+          payCode: r.slip?.payCode ?? check.payCode ?? null,
         }, profile.shop, profile.design, fmt);
         const vat = (check.vatCents ?? 0) > 0 ? `\n${L('Đã gồm VAT', 'Incl. VAT')} ${check.vatPercent ?? 0}%: ${fmt(check.vatCents ?? 0)}` : '';
         const invText = invoice ? `\n${L('Xuất hoá đơn VAT cho', 'VAT invoice for')}: ${invoice.company}${invoice.taxCode ? ` · MST ${invoice.taxCode}` : ''}` : '';
         // 1 or 2 copies (liên 1 khách, liên 2 lưu) as set in Settings › Printed receipt; only the first opens the drawer.
-        const copies = receiptCopies(text + vat + invText, profile.design);
+        // rt292: liên 2 (kept at the counter) also prints the CONTROL block.
+        const width = profile.design.paper === '58' ? 32 : 48;
+        const control = r.slip ? controlBlock(r.slip.control, lang, width, fmt, r.slip.table.cashier ?? null) : null;
+        const copies = receiptCopies(text + vat + invText, profile.design, control);
         for (let i = 0; i < copies.length; i++) {
           await apiFetch('/print-jobs', { method: 'POST', token, body: { title: `${L('Hoá đơn', 'Receipt')} #${r.order.orderNumber ?? ''} · ${check.tables}${copies.length > 1 ? ` · ${L('liên', 'copy')} ${i + 1}` : ''}`, text: copies[i], drawer: i === 0 && cashIn > 0 } }).catch(() => undefined);
         }

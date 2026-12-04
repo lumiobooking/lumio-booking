@@ -16,10 +16,11 @@ import { hasCapability } from '../auth/capabilities';
 import { cleanLayout, withDefaults } from '../tables/floor';
 import { lowersPrintedBill, reasonOf, shortOfPrinted, voidNeedsReason } from './prebill-guard';
 import { foldBankCredit } from './bank-fold';
+import { SlipFacts, slipControl, slipUserIds } from './slip-facts';
 import {
   CALL_REASONS, CallReason, DEFAULT_SETTINGS, Lang, LineLike, RestaurantSettings, SETTINGS_KEY, bankCredits, checkLabel, checkTotals, chosenOf,
   cleanGuestOrder, cleanNote, cleanOptionGroups, cleanSettings, clockText, groupForSend, langFor, moneyText, optionsKey, payCodeIn, payCodeOf,
-  pickOptions, prebillText, qty, serviceChargeOf, billOf, ymdIn, soldOutNow, stationFor, stationName, stationsCooking, ticketText, vatInside, vietQrUrl,
+  pickOptions, prebillText, qty, areaOf, hmText, serviceChargeOf, billOf, ymdIn, soldOutNow, stationFor, stationName, stationsCooking, ticketText, vatInside, vietQrUrl,
 } from './check-logic';
 
 const LIVE = ['OPEN', 'PAYING'];
@@ -127,6 +128,39 @@ export class RestaurantService {
       const row = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: MENU_CATEGORIES_KEY } } });
       return cleanCategoryList(row?.value ?? []);
     } catch { return []; }
+  }
+
+  /** rt292: each table's area ("Sân vườn"), for the printed bills. */
+  private async tableAreas(tenantId: string): Promise<Map<string, string | null>> {
+    const rows = await this.prisma.restaurantTable.findMany({ where: { tenantId }, select: { id: true, area: true } }).catch(() => [] as { id: string; area: string | null }[]);
+    return new Map(rows.map((t) => [t.id, t.area]));
+  }
+
+  /**
+   * rt292: the table, the people, the times and the CONTROL facts of one bill,
+   * read from this tenant's own rows for this bill only.
+   */
+  private async slipFacts(tenantId: string, check: { id: string; number: number; tableIds: string[]; guests: number; serverName: string | null; openedAt: Date; splitFrom: string | null },
+    ctx: { tz: string; lang: Lang }, cashier: string | null, closedAt: Date, paid: { manualCents: number; paidCents: number }): Promise<SlipFacts> {
+    const [names, areas, rows, split] = await Promise.all([
+      this.tableNames(tenantId), this.tableAreas(tenantId),
+      this.prisma.auditLog.findMany({
+        where: { tenantId, resourceType: 'table_check', resourceId: check.id, action: { in: ['restaurant.prebill_printed', 'restaurant.after_prebill_change', 'restaurant.item_voided', 'restaurant.checks_merged'] } },
+        orderBy: { createdAt: 'asc' }, take: 300, select: { action: true, userId: true, createdAt: true, metadata: true },
+      }).catch(() => [] as { action: string; userId: string | null; createdAt: Date; metadata: unknown }[]),
+      check.splitFrom ? this.prisma.tableCheck.findFirst({ where: { id: check.splitFrom, tenantId }, select: { number: true } }).catch(() => null) : Promise.resolve(null),
+    ]);
+    const ids = slipUserIds(rows);
+    const users = ids.length ? await this.prisma.user.findMany({ where: { id: { in: ids }, tenantId }, select: { id: true, firstName: true, email: true } }).catch(() => [] as { id: string; firstName: string | null; email: string | null }[]) : [];
+    const who = new Map(users.map((u) => [u.id, (u.firstName ?? '').trim() || (u.email ? u.email.split('@')[0] : null)] as [string, string | null]));
+    return {
+      table: {
+        label: checkLabel(check.tableIds, names, check.number, ctx.lang), area: areaOf(check.tableIds, areas), checkNumber: check.number,
+        guests: check.guests || null, openedAt: hmText(check.openedAt, ctx.tz), closedAt: hmText(closedAt, ctx.tz), server: check.serverName, cashier,
+      },
+      payCode: payCodeOf(check.number),
+      control: slipControl(rows, who, ctx.tz, { ...paid, splitFrom: split?.number ?? null }),
+    };
   }
 
   private async tableNames(tenantId: string): Promise<Map<string, string>> {
@@ -596,8 +630,8 @@ export class RestaurantService {
     this.assertOpen(check);
     const totals = checkTotals(check.lines as LineLike[]);
     if (totals.itemCount === 0) throw new BadRequestException('EMPTY_CHECK');
-    const [ctx, names, profile, cashier] = await Promise.all([
-      this.context(tenantId), this.tableNames(tenantId), this.settings.receiptProfile(tenantId).catch(() => null), this.nameOf(user),
+    const [ctx, names, profile, cashier, areas] = await Promise.all([
+      this.context(tenantId), this.tableNames(tenantId), this.settings.receiptProfile(tenantId).catch(() => null), this.nameOf(user), this.tableAreas(tenantId),
     ]);
     const now = new Date();
     const count = check.preBillCount + 1;
@@ -610,7 +644,7 @@ export class RestaurantService {
     const text = prebillText({
       lang: ctx.lang, business: profile?.shop.name ?? '', address: profile?.shop.address, phone: profile?.shop.phone,
       tables: label, takeaway: check.tableIds.length === 0, checkNumber: check.number, count, at: clockText(now, ctx.tz, ctx.lang), cashier,
-      guests: check.guests, server: check.serverName,
+      guests: check.guests, server: check.serverName, area: areaOf(check.tableIds, areas), openedAt: hmText(check.openedAt, ctx.tz),
       lines: mergeForGuest(live.map((l) => ({ quantity: l.quantity, name: l.name, unitPriceCents: l.unitPriceCents, options: chosenOf(l.options).map((o) => o.name) }))),
       serviceCents: service, servicePercent: settings.serviceChargePercent,
       subtotalCents: totals.subtotalCents, surcharge: parts.surcharge, promo: parts.promo,
@@ -883,7 +917,8 @@ export class RestaurantService {
       await this.prisma.tableCheck.updateMany({ where: { id, tenantId, status: 'PAYING' }, data: { status: 'OPEN' } });
       throw e;
     }
-    await this.prisma.tableCheck.updateMany({ where: { id, tenantId, status: 'PAYING' }, data: { status: 'PAID', orderId: order.id, closedAt: new Date(), ...(invoice ? { invoiceInfo: invoice as never } : {}) } });
+    const closedAt = new Date();
+    await this.prisma.tableCheck.updateMany({ where: { id, tenantId, status: 'PAYING' }, data: { status: 'PAID', orderId: order.id, closedAt, ...(invoice ? { invoiceInfo: invoice as never } : {}) } });
     if (folded.addedCents > 0) {
       await this.audit.log({ tenantId, userId: user.userId, action: 'restaurant.bank_tender_folded', resourceType: 'table_check', resourceId: id, metadata: { orderId: order.id, bankCents: folded.addedCents, sent: sent.map((t) => ({ method: t.method, amountCents: t.amountCents })) } });
     }
@@ -896,7 +931,11 @@ export class RestaurantService {
         await this.audit.log({ tenantId, userId: user.userId, action: 'restaurant.paid_below_prebill', resourceType: 'table_check', resourceId: id, metadata: { orderId: order.id, orderNumber: order.orderNumber, printedCents, paidCents: parts.billCents - manual, amountCents: short, prebillCount: check.preBillCount, ...(manual ? { manualDiscountCents: manual } : {}) } });
       }
     }
-    return { order, check: await this.getCheck(user, id) };
+    // rt292: what the printed bill says about the table, the people and the control facts.
+    // The bill is already paid: a failure here must never fail the payment — the bill then prints without them.
+    let slip: SlipFacts | null = null;
+    try { slip = await this.slipFacts(tenantId, check, ctx, await this.nameOf(user), closedAt, { manualCents: manual, paidCents: parts.billCents - manual }); } catch { slip = null; }
+    return { order, slip, check: await this.getCheck(user, id) };
   }
 
   /**

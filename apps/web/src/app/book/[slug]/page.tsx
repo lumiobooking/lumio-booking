@@ -430,6 +430,8 @@ export default function PublicBookingPage() {
   const [smsConsent, setSmsConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** rt278: the server refused the TIME (taken meanwhile, tech off, outside hours) — offer to pick again. */
+  const [timeError, setTimeError] = useState(false);
   const [result, setResult] = useState<{ paymentStatus: string | null } | null>(null);
   // Money due online right after booking (deposit or "pay now"). Until the
   // provider confirms it, the result screen says so — with the reason when it
@@ -554,7 +556,12 @@ export default function PublicBookingPage() {
   // Prices: each service keeps its own discount + the best promo for its line.
   const lineAt = (s: Service, size: number) => {
     const promo = lineDeal(promos, priceDay, s.categoryId ?? null, size).pct;
-    return { id: s.id, name: s.name, durationMinutes: s.durationMinutes, fullCents: s.priceCents, priceCents: afterPct(svcNetCents(s), promo), imageUrl: s.imageUrl ?? null, noPrice: !(s.priceCents > 0) && !s.isFree };
+    // rt278: a service saved with no length (0 min — Allure, Top Nails, … had
+    // whole menus like that) is booked by the server as DEFAULT_SERVICE_MINUTES
+    // (30) when it is the main service. The page counted 0 (then 15), offered
+    // times the server then refused ("outside opening hours", "tech is busy").
+    const mins = s.durationMinutes > 0 ? s.durationMinutes : (s.id === serviceId ? UNSET_SERVICE_MINUTES : 0);
+    return { id: s.id, name: s.name, durationMinutes: mins, fullCents: s.priceCents, priceCents: afterPct(svcNetCents(s), promo), imageUrl: s.imageUrl ?? null, noPrice: !(s.priceCents > 0) && !s.isFree };
   };
   const lineFor = (s: Service) => lineAt(s, partyN);
 
@@ -785,7 +792,7 @@ export default function PublicBookingPage() {
 
   async function submit() {
     if (!slot) return;
-    setSubmitting(true); setError(null);
+    setSubmitting(true); setError(null); setTimeError(false);
 
     // Multi-visit: create the saved visits first, one by one. Each is its own
     // appointment (own reminder, own cancel link). If one fails we stop and say
@@ -891,7 +898,13 @@ export default function PublicBookingPage() {
         }),
       });
       const body = await res.json().catch(() => null);
-      if (!res.ok) { setError((body && body.message) || `Booking failed (${res.status})`); return; }
+      if (!res.ok) {
+        const msg = String((body && body.message) || `Booking failed (${res.status})`);
+        // Internal reason codes ("BLOCKED:", "TIME_OFF:") are for the desk, not the customer.
+        setError(msg.replace(/^[A-Z_]{4,}:\s*/, ''));
+        setTimeError(res.status === 409 || /busy|booked|taken|off |opening hours|closed|another time|another day|no longer free/i.test(msg));
+        return;
+      }
       setResult({ paymentStatus: body?.payment?.status ?? null });
       const when = `${slot.start.toLocaleDateString(bookLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} · ${fmtTime(slot.start)}`;
       const booked = [...done, `${when} · ${allLines.map((l) => l.name).join(', ')}${isGroup ? ` — ${form.firstName || 'You'}` : ''}`];
@@ -1482,6 +1495,7 @@ export default function PublicBookingPage() {
               {step === 4 && slot && (
                 <>
                 <ConfirmStep
+                  onRepick={timeError && selectedDate ? () => { setError(null); setTimeError(false); setSlot(null); setSelectedDate(new Date(selectedDate.getTime())); setStep(3); } : undefined}
                   unpriced={party ? party.reduce((n, g) => n + g.lines.filter((x) => x.noPrice).length, 0) : unpricedN} salon={salon} slot={slot} employee={employee} lines={allLines} fmt={fmt} totalCents={grand ? grand.cents : totalCents} party={party}
                   depositCents={depositCents} cardFee={salon?.cardFee} rules={rules} paymentType={paymentType} setPaymentType={setPaymentType}
                   canPayFull={canPayFull} payFull={payFull} setPayFull={setPayFull}
@@ -2532,17 +2546,49 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
   const shownSlots = useMemo(() => {
     const r = rules as unknown as { smartSlots?: string; smartSlotsPerDay?: number };
     if (smartMode(r.smartSlots) === 'off') return slots;
-    const grid = slots.map((s) => ({ minutes: s.start.getHours() * 60 + s.start.getMinutes(), free: isFree(s) }));
-    // rt277: the salon + the date seed which times a quiet day shows, so days differ.
+    // rt279: which technicians count. A chosen one, or every eligible one for "any".
+    const techs = !avail || avail.noStaff || groupNeeds.length > 1 ? [] : staffId ? [staffId] : avail.eligibleStaffIds;
+    const step = Math.max(5, rules.slotStepMinutes) * 60_000;
+    const tz = salon?.timezone;
+    // Free AND butting against a real booking (within one step) of a tech who
+    // is free at that time. Off-shift and leave blocks run for hours — a
+    // booking does not — so blocks of 4 h or more are not bookings.
+    const nearFor = (sl: Slot): boolean => {
+      if (!techs.length) return false;
+      const st = tz ? Date.parse(wallTimeToISO(sl.start, tz)) : sl.start.getTime();
+      const en = st + (sl.end.getTime() - sl.start.getTime());
+      return techs.some((id) => {
+        const busy = avail!.staffBusy[id] ?? [];
+        if (overlapsTz(sl, busy, tz)) return false;
+        return busy.some((iv) => {
+          const a = Date.parse(iv.start), b = Date.parse(iv.end);
+          if (b - a >= 4 * 3_600_000) return false;
+          return (b <= st && st - b <= step) || (a >= en && a - en <= step);
+        });
+      });
+    };
+    const grid = slots.map((s) => { const free = isFree(s); return { minutes: s.start.getHours() * 60 + s.start.getMinutes(), free, near: free && nearFor(s) }; });
+    // rt277: the salon + the date seed which times a quiet day shows, so days
+    // differ. rt279: + the technician — each person's day looks like their own.
     const dayKey = slots[0] ? ymd(slots[0].start) : '';
-    const keep = smartVisible(grid, r.smartSlots, r.smartSlotsPerDay, pickedMinutes, `${salon?.slug ?? salon?.name ?? ''}|${dayKey}`);
+    // "Any technician" draws on the whole team, so it offers a little more.
+    const perDay = (Number(r.smartSlotsPerDay) || 6) + (!staffId && techs.length >= 2 ? 2 : 0);
+    const keep = smartVisible(grid, r.smartSlots, perDay, pickedMinutes, `${salon?.slug ?? salon?.name ?? ''}|${dayKey}|${staffId || 'any'}`);
     return slots.filter((_, i) => keep.has(i));
-  }, [slots, isFree, rules, pickedMinutes, salon?.slug, salon?.name]);
+  }, [slots, isFree, rules, pickedMinutes, salon?.slug, salon?.name, salon?.timezone, avail, staffId, groupNeeds.length]);
+
+  // rt279: the customer can always see every free time of the day — the trim
+  // is a first view, never a wall. Reset when the day or technician changes.
+  const [showAllDay, setShowAllDay] = useState('');
+  const allKey = `${selectedDate ? ymd(selectedDate) : ''}|${staffId}`;
+  const showingAll = showAllDay === allKey;
+  const hiddenFree = showingAll ? 0 : slots.filter((s) => isFree(s)).length - shownSlots.filter((s) => isFree(s)).length;
+  const visibleSlots = showingAll ? slots : shownSlots;
 
   // `key` stays English so the icon lookup keeps working in any language.
   const groups: { key: string; label: string; items: Slot[] }[] = useMemo(() => {
     const g = { Morning: [] as Slot[], Afternoon: [] as Slot[], Evening: [] as Slot[] };
-    for (const s of shownSlots) {
+    for (const s of visibleSlots) {
       const h = s.start.getHours();
       if (h < 12) g.Morning.push(s); else if (h < 17) g.Afternoon.push(s); else g.Evening.push(s);
     }
@@ -2551,7 +2597,7 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
       { key: 'Afternoon', label: bt('Afternoon'), items: g.Afternoon },
       { key: 'Evening', label: bt('Evening'), items: g.Evening },
     ].filter((x) => x.items.length > 0);
-  }, [shownSlots]);
+  }, [visibleSlots]);
 
   const anyFree = slots.some(isFree);
 
@@ -2559,13 +2605,13 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
   // Joycie on leave until the 21st) used to say only "Try the next one" —
   // and every next one said the same. Look ahead for her first real opening.
   const emptyDay = !!selectedDate && !!avail && (groups.length === 0 || !anyFree);
-  const [nextFree, setNextFree] = useState<{ key: string; date: Date | null } | null>(null);
+  const [nextFree, setNextFree] = useState<{ key: string; date: Date | null | undefined } | null>(null);
   const lookKey = emptyDay && staffId && findNextFree ? `${staffId}|${ymd(selectedDate!)}|${durationMinutes}` : '';
   useEffect(() => {
     if (!lookKey || !findNextFree || !selectedDate) return;
     let live = true;
     setNextFree(null);
-    findNextFree(selectedDate).then((d) => { if (live) setNextFree({ key: lookKey, date: d }); }).catch(() => { if (live) setNextFree({ key: lookKey, date: null }); });
+    findNextFree(selectedDate).then((d) => { if (live) setNextFree({ key: lookKey, date: d }); }).catch(() => { if (live) setNextFree({ key: lookKey, date: undefined }); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lookKey]);
@@ -2583,17 +2629,28 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
           {selectedDate && <span style={{ color: accent, marginRight: 8 }}>📅 {selectedDate.toLocaleDateString(bookLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}</span>}
           <span style={{ color: 'var(--c64748b)', fontWeight: 600 }}>{bt(MONTH_NAMES[stripStart.getMonth()])} {stripStart.getFullYear()}</span>
         </div>
-        <label style={{ width: 38, height: 38, borderRadius: '50%', border: '1px solid #e6eaf2', display: 'grid', placeItems: 'center', cursor: 'pointer', color: INK }}>
-          🗓
-          <input type="date" value={selectedDate ? ymd(selectedDate) : ''} min={ymd(today)} max={ymd(maxDate)}
+        {/* rt279: the calendar must OPEN on the first tap. The old 38 px icon had
+            an invisible date box laid over it without a positioned parent, so
+            the tap often landed beside the box and nothing opened. Now the
+            (transparent) date box covers the whole pill — a tap on a phone
+            opens the native picker — and a click on a computer calls
+            showPicker(), since clicking a date box's body alone does not. */}
+        <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
+          <span aria-hidden="true"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: 999, border: `1px solid ${tint(accent, 0.45)}`, background: tint(accent, 0.08), color: accent, fontSize: 13.5, fontWeight: 700 }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+            {bt('Pick a date')}
+          </span>
+          <input type="date" aria-label={bt('Pick a date')} value={selectedDate ? ymd(selectedDate) : ''} min={ymd(today)} max={ymd(maxDate)}
+            onClick={(e) => { try { (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.(); } catch { /* not allowed here — the native tap still works */ } }}
             onChange={(e) => {
               const [y, m, d] = e.target.value.split('-').map(Number);
               if (!y) return;
               const picked = new Date(y, m - 1, d);
               onPickDate(picked); setStripStart(picked);
             }}
-            style={{ position: 'absolute', width: 38, height: 38, opacity: 0, cursor: 'pointer' }} />
-        </label>
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', border: 0, padding: 0, margin: 0 }} />
+        </span>
       </div>
 
       {/* 7-day strip */}
@@ -2654,7 +2711,7 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
         ) : (
         <div style={{ padding: '26px 0', textAlign: 'center', color: 'var(--c94a3b8)' }}>
           <div style={{ fontSize: 30, marginBottom: 6 }}>😔</div>
-          {lookKey && techName ? (
+          {lookKey && techName && !(next && next.date === undefined) ? (
             !next ? (
               <div style={{ fontSize: 14 }}>{btf('{name} has no free time on this day. Looking for the next one…', { name: techName })}</div>
             ) : next.date ? (
@@ -2669,7 +2726,7 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
                 <div style={{ fontSize: 13 }}>{bt('Or go back and choose another technician.')}</div>
               </div>
             ) : (
-              <div style={{ fontSize: 14 }}>{btf('{name} has no free time in the days you can book online. Go back and choose another technician, or join the waitlist.', { name: techName })}</div>
+              <div style={{ fontSize: 14 }}>{btf('{name} has no free time in the next 6 weeks. Go back and choose another technician, or join the waitlist.', { name: techName })}</div>
             )
           ) : (
             <div style={{ fontSize: 14 }}>{bt("No times left on this day. Try the next one.")}</div>
@@ -2706,6 +2763,12 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
               </div>
             </div>
           ))}
+          {hiddenFree > 0 && (
+            <button type="button" onClick={() => setShowAllDay(allKey)}
+              style={{ display: 'block', width: '100%', minHeight: 44, margin: '-4px 0 12px', borderRadius: 12, border: `1px dashed ${tint(accent, 0.45)}`, background: 'transparent', color: accent, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+              {btf('Show all times this day (+{n})', { n: hiddenFree })}
+            </button>
+          )}
           {waitlist}
         </>
       )}
@@ -2716,8 +2779,10 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
 // ---------------------------------------------------------------------------
 // Step 4 · Confirm — appointment card, services, your details, payment.
 // ---------------------------------------------------------------------------
-function ConfirmStep({ unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress }: {
+function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress }: {
   salon: Salon | null; slot: Slot; employee: Staff | null; lines: Line[]; fmt: (c: number) => string; totalCents: number; party?: Party | null;
+  /** rt278: the time was refused by the salon's calendar — go back and pick another. */
+  onRepick?: () => void;
   unpriced?: number;
   depositCents: number; cardFee?: { enabled: boolean; percent: number }; rules: BookingRules; paymentType: 'PAY_ONLINE' | 'PAY_LATER'; setPaymentType: (v: 'PAY_ONLINE' | 'PAY_LATER') => void;
   canPayFull?: boolean; payFull?: boolean; setPayFull?: (v: boolean) => void;
@@ -2932,7 +2997,20 @@ function ConfirmStep({ unpriced, salon, slot, employee, lines, fmt, totalCents, 
         </Card>
       )}
 
-      {error && <div style={{ background: '#fef2f2', border: '1px solid var(--cfecaca)', color: '#b91c1c', borderRadius: 10, padding: '10px 12px', fontSize: 13.5, marginBottom: 12 }}>{error}</div>}
+      {error && (
+        <div style={{ background: '#fef2f2', border: '1px solid var(--cfecaca)', color: '#b91c1c', borderRadius: 10, padding: '10px 12px', fontSize: 13.5, marginBottom: 12 }}>
+          {error}
+          {onRepick && (
+            <div style={{ marginTop: 10 }}>
+              <button type="button" onClick={onRepick}
+                style={{ minHeight: 44, padding: '0 16px', borderRadius: 10, border: 'none', background: accent, color: '#ffffff', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+                {bt('Choose another time')}
+              </button>
+              <span style={{ marginLeft: 10, fontSize: 12.5, color: 'var(--c64748b)' }}>{bt('Your details stay filled in.')}</span>
+            </div>
+          )}
+        </div>
+      )}
       {!infoOk && <div style={{ color: 'var(--c94a3b8)', fontSize: 12.5, marginBottom: 8 }}>{bt('Enter your first name and phone number to confirm. Email is optional.')}</div>}
     </div>
   );
@@ -3845,7 +3923,9 @@ function sameDay(a: Date, b: Date) { return a.getFullYear() === b.getFullYear() 
 async function nextFreeDayFor(base: string, serviceIds: string[], staffId: string, after: Date, durationMin: number, rules: BookingRules, tz?: string | null): Promise<Date | null> {
   if (!serviceIds.length) return null;
   const today = todayInZone(tz);
-  const last = today.getTime() + rules.maxAdvanceDays * 86400000;
+  // Six weeks at most: each day costs one request per service, and the
+  // public API allows an address 150 a minute (RateLimitGuard default).
+  const last = today.getTime() + Math.min(rules.maxAdvanceDays, 42) * 86400000;
   const days: Date[] = [];
   for (let t = after.getTime() + 86400000; t <= last; t += 86400000) {
     const d = new Date(t);
@@ -3855,9 +3935,12 @@ async function nextFreeDayFor(base: string, serviceIds: string[], staffId: strin
     const week = days.slice(i, i + 7);
     const hits = await Promise.all(week.map(async (d) => {
       const rs = await Promise.all(serviceIds.map((sid) =>
-        fetch(`${base}/availability?serviceId=${encodeURIComponent(sid)}&date=${ymd(d)}`).then((r) => r.json()).catch(() => null),
+        fetch(`${base}/availability?serviceId=${encodeURIComponent(sid)}&date=${ymd(d)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       )) as (ServiceAvail | null)[];
-      if (rs.some((r) => !r || !r.eligibleStaffIds?.includes(staffId))) return false;
+      // Could not read the day (network, rate limit): we do not KNOW she is
+      // away — say nothing rather than "no free time".
+      if (rs.some((r) => !r || !Array.isArray(r.eligibleStaffIds))) throw new Error('availability unreadable');
+      if (rs.some((r) => !r!.eligibleStaffIds.includes(staffId))) return false;
       const busy = rs.flatMap((r) => [...(r!.staffBusy[staffId] ?? []), ...(r!.salonBusy ?? [])]);
       return generateSlots(d, Math.max(durationMin, 15), rules, tz).some((sl) => !overlapsTz(sl, busy, tz));
     }));
@@ -3866,6 +3949,8 @@ async function nextFreeDayFor(base: string, serviceIds: string[], staffId: strin
   }
   return null;
 }
+/** Must equal the API's DEFAULT_SERVICE_MINUTES (bookings.service.ts). */
+const UNSET_SERVICE_MINUTES = 30;
 function ymd(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function isClosedDay(date: Date, rules: BookingRules): boolean {
   if (rules.daysOff.includes(ymd(date))) return true;

@@ -105,3 +105,24 @@ describe('rt277 quiet days differ from each other', () => {
     expect(shown).toContain(at(15));
   });
 });
+
+describe('rt279 "any technician" sees the real bookings', () => {
+  it('free times against a booking (near) are preferred even when no time is fully taken', () => {
+    // Nothing is fully taken (someone is always free), but a tech has a visit
+    // ending 11:30 and another starting 15:00.
+    const g = day().map((x) => ({ ...x, near: x.minutes === at(11, 30) || x.minutes === at(14, 30) }));
+    for (const seed of ['amy|a', 'amy|b', 'amy|c']) {
+      const shown = freeShown(g, smartVisible(g, 'auto', 6, null, seed));
+      expect(shown).toContain(at(11, 30));
+      expect(shown).toContain(at(14, 30));
+      expect(shown).toContain(at(9)); // a day with bookings keeps the earliest
+    }
+  });
+  it('different technicians on the same empty day get different sets', () => {
+    const g = day();
+    const a = freeShown(g, smartVisible(g, 'auto', 6, null, 'lux|2026-12-04|nina')).join(',');
+    const b = freeShown(g, smartVisible(g, 'auto', 6, null, 'lux|2026-12-04|vivian')).join(',');
+    const c = freeShown(g, smartVisible(g, 'auto', 6, null, 'lux|2026-12-04|hellen')).join(',');
+    expect(new Set([a, b, c]).size).toBeGreaterThanOrEqual(2);
+  });
+});

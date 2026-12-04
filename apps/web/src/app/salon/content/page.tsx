@@ -802,6 +802,8 @@ function Inner() {
   /** The trend card being written up for the shop, if any. */
   const [sending, setSending] = useState<TrendCard | null>(null);
   const [sendBusy, setSendBusy] = useState(false);
+  /** rt278: photo addresses that no longer load (hosted copy swept after posting). */
+  const [deadPics, setDeadPics] = useState<Set<string>>(() => new Set());
   const [postDraft, setPostDraft] = useState<{
     id?: string; channels: Channel[]; message: string; media: MediaItem[]; at: string;
     stage?: 'writing' | 'design' | 'ready'; writerName?: string; designerName?: string; teamNote?: string;
@@ -3989,6 +3991,11 @@ function Inner() {
                 .filter((p) => p.id !== postDraft.id && (p.status === 'posted' || p.status === 'scheduled'))
                 .flatMap((p) => p.media.map((m) => (m.kind === 'image' ? m.url : m.poster)).filter((u): u is string => Boolean(u)))
                 .filter((u) => !postDraft.media.some((m) => m.url === u))
+                // rt278: a posted photo's hosted copy is swept a month after it
+                // went out (SuggestionsService.sweepStaged — the original stays
+                // on Drive), so old addresses 404. Skip the ones that failed to
+                // load and let the next photo take the place.
+                .filter((u) => !deadPics.has(u))
                 .slice(0, 6);
               return (
                 /* A POPUP over the calendar, not a card above it. The person
@@ -4244,7 +4251,7 @@ function Inner() {
                         <div style={{ display: 'flex', gap: 5 }}>
                           {recentPics.map((u) => (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img key={u} src={u} alt="" loading="lazy" style={{ width: 46, height: 46, objectFit: 'cover', borderRadius: 7, border: '1px solid var(--c334155)' }} />
+                            <img key={u} src={u} alt="" loading="lazy" onError={() => setDeadPics((d) => new Set(d).add(u))} style={{ width: 46, height: 46, objectFit: 'cover', borderRadius: 7, border: '1px solid var(--c334155)' }} />
                           ))}
                         </div>
                       )}

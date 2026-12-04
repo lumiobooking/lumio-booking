@@ -382,7 +382,10 @@ export function PostThumb({ media, w = '100%', h = '100%', radius = 10, badge = 
         ? (first.kind === 'video'
           ? <span aria-label={T('Video', 'Video')} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#0b1120', color: '#fff', fontSize: 20 }}>▶</span>
           // eslint-disable-next-line @next/next/no-img-element
-          : <img src={first.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />)
+          : <img src={first.url} alt="" loading="lazy"
+              // rt278: an old post's hosted copy may be gone — show the tile, not a broken-image icon.
+              onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />)
         : <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 18 }}>📝</span>}
       {badge && label && <span style={{ position: 'absolute', left: 6, bottom: 6, fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: 'rgba(2,6,23,.72)', color: '#fff' }}>{label}</span>}
     </span>

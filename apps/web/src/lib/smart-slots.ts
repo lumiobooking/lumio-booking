@@ -48,6 +48,14 @@ export interface GridTime {
   /** Minutes from midnight, salon wall time. */
   minutes: number;
   free: boolean;
+  /**
+   * rt279: free, and right before or after a real booking of a technician
+   * who would do it. With "any technician" a time is rarely TAKEN (someone
+   * is always free), so the taken flags alone could not see the bookings —
+   * every day looked empty and the pick was random. This is what lets the
+   * page put visits back to back.
+   */
+  near?: boolean;
 }
 
 /** Morning < 12:00 ≤ afternoon < 17:00 ≤ evening — the same split the page draws. */
@@ -102,8 +110,11 @@ export function smartVisible(grid: GridTime[], modeIn: unknown, perDayIn: unknow
 
   // How far (in grid steps) each free time is from the nearest taken one.
   const takenIdx = grid.map((g, i) => (g.free ? -1 : i)).filter((i) => i >= 0);
-  const quiet = takenIdx.length === 0;
-  const dist = (i: number) => (takenIdx.length ? Math.min(...takenIdx.map((t) => Math.abs(t - i))) : 0);
+  // Anchors: times taken outright, and free times that sit against a booking.
+  const nearIdx = grid.map((g, i) => (g.free && g.near ? i : -1)).filter((i) => i >= 0);
+  const anchors = [...takenIdx, ...nearIdx];
+  const quiet = anchors.length === 0;
+  const dist = (i: number) => (anchors.length ? Math.min(...anchors.map((t) => Math.abs(t - i))) : 0);
   const byNear = (a: number, b: number) => dist(a) - dist(b) || (rank.get(a)! - rank.get(b)!) || a - b;
 
   const chosen = new Set<number>();

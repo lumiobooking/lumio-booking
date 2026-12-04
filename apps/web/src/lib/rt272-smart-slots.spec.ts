@@ -126,3 +126,18 @@ describe('rt279 "any technician" sees the real bookings', () => {
     expect(new Set([a, b, c]).size).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('rt281 "Show more times" only adds — never reshuffles, never the whole day', () => {
+  it('a bigger limit keeps every time already shown', () => {
+    const g = day();
+    for (const d of ['04', '05', '07', '08']) {
+      const seed = `lux|2026-12-${d}|any`;
+      const a = new Set(freeShown(g, smartVisible(g, 'auto', 6, null, seed)));
+      const b = new Set(freeShown(g, smartVisible(g, 'auto', 8, null, seed)));
+      const c = new Set(freeShown(g, smartVisible(g, 'auto', 10, null, seed)));
+      for (const m of a) expect(b.has(m)).toBe(true);
+      for (const m of b) expect(c.has(m)).toBe(true);
+      expect(c.size).toBeLessThan(g.length); // 20 free times; two taps never show them all
+    }
+  });
+});

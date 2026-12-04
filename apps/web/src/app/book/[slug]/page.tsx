@@ -40,6 +40,7 @@ import { gbpAttribution, gbpSearch, isGbpPath } from '../../../lib/gbp-source';
 import { readCookie, RWG_COOKIE, rwgConversion, rwgCookies, rwgRequest, rwgTokenFrom } from '../../../lib/rwg';
 import { adsConfigFrom, conversionRoute, loadAdsTag, sendAdsConversion, type AdsConfig, type TagDocument, type TagWindow } from '../../../lib/ads-tag';
 import { smartMode, smartVisible } from '../../../lib/smart-slots';
+import { ProofPopup } from './ProofPopup';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52';        // ink for text (headings, rows)
@@ -96,6 +97,9 @@ interface BookingRules {
   allowCustomerChooseStaff: boolean; currency: string; currencySymbol: string;
   symbolPosition: 'before' | 'after'; priceDecimals: number; defaultPaymentMethod: 'online' | 'onsite';
   onlinePaymentEnabled: boolean; payLaterEnabled: boolean;
+  /** rt282 booking-page popup; undefined = on. */
+  proofPopup?: boolean;
+  selfRescheduleEnabled?: boolean; selfRescheduleNoticeHours?: number;
   businessHours: DayHours[]; daysOff: string[];
   groupPolicy?: 'strict' | 'flexible'; // salon's choice: refuse or serve-in-turns when the party outnumbers the team
   /** What the badge at the top may claim — see lib/opening-bar.ts. */
@@ -1249,8 +1253,17 @@ export default function PublicBookingPage() {
     },
   } : null;
 
+  // rt282: what the salon REALLY promises, from its own settings — shown above
+  // Total so the empty stretch of the panel answers "what if I can't make it?".
+  const promises: string[] = [];
+  if (depositCents <= 0 && rules.payLaterEnabled !== false) promises.push(bt('No payment needed now'));
+  if (rules.selfRescheduleEnabled) {
+    const h = Number(rules.selfRescheduleNoticeHours ?? 0);
+    promises.push(h > 0 ? btf('Free reschedule up to {h}h before', { h }) : bt('Free reschedule online'));
+  }
   const summary = (
     <CartPanel
+      promises={step <= 3 && allLines.length > 0 ? promises : []}
       today={cardToday}
       fill={!isMobile && !embedded}
       unpriced={unpricedN} salon={salon} lines={allLines} fmt={fmt} totalCents={totalCents} fullCents={fullCents}
@@ -1555,6 +1568,10 @@ export default function PublicBookingPage() {
           </a>
         )}
       </div>
+      {/* rt282: "Lisa booked Acrylic Full set" — steps 1–3 only, hosted page only. */}
+      {!embedded && salon && rules.proofPopup !== false && (
+        <ProofPopup base={base} salonName={salon.name} active={step >= 1 && step <= 3 && !result} isMobile={isMobile} />
+      )}
     </Shell>
   );
 }
@@ -1658,8 +1675,10 @@ function WhoPicker({ who, accent, compact }: { who: WhoProps; accent: string; co
   );
 }
 
-function CartPanel({ unpriced, today, salon, lines, fmt, totalCents, fullCents, anyDiscount, totalDuration, employee, slot, selectedDate, onRemove, canContinue, ctaLabel, onContinue, step, accent, fill, grand, party, activeGuest, onPickGuest, onRemoveFor, who }: {
+function CartPanel({ promises = [], unpriced, today, salon, lines, fmt, totalCents, fullCents, anyDiscount, totalDuration, employee, slot, selectedDate, onRemove, canContinue, ctaLabel, onContinue, step, accent, fill, grand, party, activeGuest, onPickGuest, onRemoveFor, who }: {
   salon: Salon | null; lines: Line[]; fmt: (c: number) => string; totalCents: number; fullCents: number; anyDiscount: boolean;
+  /** rt282: the salon's real promises (no prepayment, free reschedule), shown above Total. */
+  promises?: string[];
   /** How many lines in the cart are priced at the salon. */
   unpriced?: number;
   /** Today's hours for the salon card's open/closed line. */
@@ -1746,6 +1765,15 @@ function CartPanel({ unpriced, today, salon, lines, fmt, totalCents, fullCents, 
         ))}
       </div>
 
+      {promises.length > 0 && (
+        <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: '#334155', flexShrink: 0 }}>
+          {promises.map((t) => (
+            <span key={t} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{t}
+            </span>
+          ))}
+        </div>
+      )}
       <div style={{ padding: '12px 16px 16px', borderTop: '1px solid #eef1f6', flexShrink: 0, background: '#fff' }}>
         {!party && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <span style={{ fontWeight: 700, color: INK, fontSize: 15 }}>{grand ? bt(grand.kind === 'visits' ? 'This visit' : 'Your services') : bt("Total")}</span>
@@ -2543,9 +2571,16 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
   // rt272 Hiển thị giờ thông minh: the salon's rule may show only a few of the
   // free times (lib/smart-slots.ts). Same buttons, fewer of them.
   const pickedMinutes = slot ? slot.start.getHours() * 60 + slot.start.getMinutes() : null;
-  const shownSlots = useMemo(() => {
+  // rt281: "Show more times" adds a FEW more real times (2 a tap, twice at
+  // most) — never the whole empty day, and never a count: "+12" told the
+  // customer exactly what the trim exists to soften. Resets with the day/tech.
+  const MORE_STEP = 2, MORE_TAPS = 2;
+  const [more, setMore] = useState<{ key: string; n: number }>({ key: '', n: 0 });
+  const moreKey = `${selectedDate ? ymd(selectedDate) : ''}|${staffId}`;
+  const moreN = more.key === moreKey ? more.n : 0;
+  const smart = useMemo(() => {
     const r = rules as unknown as { smartSlots?: string; smartSlotsPerDay?: number };
-    if (smartMode(r.smartSlots) === 'off') return slots;
+    if (smartMode(r.smartSlots) === 'off') return { list: slots, near: new Set<number>() };
     // rt279: which technicians count. A chosen one, or every eligible one for "any".
     const techs = !avail || avail.noStaff || groupNeeds.length > 1 ? [] : staffId ? [staffId] : avail.eligibleStaffIds;
     const step = Math.max(5, rules.slotStepMinutes) * 60_000;
@@ -2572,18 +2607,33 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
     // differ. rt279: + the technician — each person's day looks like their own.
     const dayKey = slots[0] ? ymd(slots[0].start) : '';
     // "Any technician" draws on the whole team, so it offers a little more.
-    const perDay = (Number(r.smartSlotsPerDay) || 6) + (!staffId && techs.length >= 2 ? 2 : 0);
+    const perDay = (Number(r.smartSlotsPerDay) || 6) + (!staffId && techs.length >= 2 ? 2 : 0) + moreN * MORE_STEP;
     const keep = smartVisible(grid, r.smartSlots, perDay, pickedMinutes, `${salon?.slug ?? salon?.name ?? ''}|${dayKey}|${staffId || 'any'}`);
-    return slots.filter((_, i) => keep.has(i));
-  }, [slots, isFree, rules, pickedMinutes, salon?.slug, salon?.name, salon?.timezone, avail, staffId, groupNeeds.length]);
+    // rt282: free times right next to a real visit (for "No waiting" suggestions).
+    const near = new Set<number>(slots.filter((_, i) => grid[i].near).map((s) => s.start.getTime()));
+    return { list: slots.filter((_, i) => keep.has(i)), near };
+  }, [slots, isFree, rules, pickedMinutes, salon?.slug, salon?.name, salon?.timezone, avail, staffId, groupNeeds.length, moreN]);
+  const shownSlots = smart.list;
 
-  // rt279: the customer can always see every free time of the day — the trim
-  // is a first view, never a wall. Reset when the day or technician changes.
-  const [showAllDay, setShowAllDay] = useState('');
-  const allKey = `${selectedDate ? ymd(selectedDate) : ''}|${staffId}`;
-  const showingAll = showAllDay === allKey;
-  const hiddenFree = showingAll ? 0 : slots.filter((s) => isFree(s)).length - shownSlots.filter((s) => isFree(s)).length;
-  const visibleSlots = showingAll ? slots : shownSlots;
+  // rt282 "★ Suggested for you": up to three of the times on screen — the
+  // soonest, one right after a real visit (no waiting), one in another part of
+  // the day. Only when the day offers enough choice to need help (4+).
+  const suggestions = useMemo(() => {
+    const free = shownSlots.filter((s) => isFree(s));
+    if (free.length < 4) return [] as { slot: Slot; why: string }[];
+    const part = (s: Slot) => (s.start.getHours() < 12 ? 0 : s.start.getHours() < 17 ? 1 : 2);
+    const out: { slot: Slot; why: string }[] = [{ slot: free[0], why: bt('Soonest') }];
+    const used = new Set([free[0].start.getTime()]);
+    const nearOne = free.find((s) => !used.has(s.start.getTime()) && smart.near.has(s.start.getTime()));
+    if (nearOne) { out.push({ slot: nearOne, why: bt('No waiting') }); used.add(nearOne.start.getTime()); }
+    const parts = new Set(out.map((o) => part(o.slot)));
+    const other = free.find((s) => !used.has(s.start.getTime()) && !parts.has(part(s)));
+    if (other) out.push({ slot: other, why: part(other) === 1 ? bt('Afternoon') : part(other) === 2 ? bt('After work') : bt('Morning') });
+    return out.length >= 2 ? out : [];
+  }, [shownSlots, isFree, smart.near]);
+
+  const canShowMore = moreN < MORE_TAPS && slots.filter((s) => isFree(s)).length > shownSlots.filter((s) => isFree(s)).length;
+  const visibleSlots = shownSlots;
 
   // `key` stays English so the icon lookup keeps working in any language.
   const groups: { key: string; label: string; items: Slot[] }[] = useMemo(() => {
@@ -2623,6 +2673,26 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
 
   return (
     <div>
+      {/* rt282: ★ Suggested for you — the same buttons as the time grid, three of them. */}
+      {suggestions.length > 0 && (
+        <div style={{ border: `1.5px solid ${tint(accent, 0.4)}`, background: tint(accent, 0.07), borderRadius: 16, padding: '12px 14px', marginBottom: 14 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: 0.5, color: shade(accent, 0.25), marginBottom: 8 }}>★ {bt('SUGGESTED FOR YOU')}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${suggestions.length}, minmax(0, 1fr))`, gap: 8 }}>
+            {suggestions.map(({ slot: s, why }) => {
+              const on = !!slot && slot.start.getTime() === s.start.getTime();
+              return (
+                <button key={s.start.toISOString()} type="button" onClick={() => onPickSlot(s)} className="lumio-slot"
+                  style={{ minHeight: 54, padding: '8px 6px', borderRadius: 12, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
+                    border: `${on ? 2 : 1}px solid ${on ? accent : '#e9edf4'}`, background: '#fff', color: on ? accent : INK, fontFamily: 'inherit' }}>
+                  <span style={{ fontSize: 14.5, fontWeight: 700 }}>{fmtTime(s.start)}</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--c64748b)' }}>{why}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* month + jump-to-date */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
         <div style={{ fontWeight: 700, color: INK, fontSize: 15 }}>
@@ -2763,10 +2833,10 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
               </div>
             </div>
           ))}
-          {hiddenFree > 0 && (
-            <button type="button" onClick={() => setShowAllDay(allKey)}
+          {canShowMore && (
+            <button type="button" onClick={() => setMore({ key: moreKey, n: moreN + 1 })}
               style={{ display: 'block', width: '100%', minHeight: 44, margin: '-4px 0 12px', borderRadius: 12, border: `1px dashed ${tint(accent, 0.45)}`, background: 'transparent', color: accent, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-              {btf('Show all times this day (+{n})', { n: hiddenFree })}
+              {bt('Show more times')}
             </button>
           )}
           {waitlist}

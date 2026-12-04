@@ -61,6 +61,8 @@ export class UpdateBookingRulesDto {
   // rt272 Hiển thị giờ thông minh (BookingRules.smartSlots).
   @IsOptional() @IsIn(['off', 'auto', 'always']) smartSlots?: 'off' | 'auto' | 'always';
   @IsOptional() @IsInt() @Min(3) @Max(12) smartSlotsPerDay?: number;
+  // rt282 booking-page popup (BookingRules.proofPopup).
+  @IsOptional() @IsBoolean() proofPopup?: boolean;
   // Customer self-service rescheduling from Messenger and the AI hotline.
   //
   // Declared here the same day the fields were added to BookingRules, because

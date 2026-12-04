@@ -1,0 +1,79 @@
+'use client';
+
+/**
+ * rt282 — the small popup on the booking page: "Lisa booked Acrylic Full set".
+ *
+ * For quiet salons: no counts, no times, first names only (the API decides
+ * what may be said — public/social-proof.ts). This file decides WHEN, so it
+ * never gets in the way:
+ *   - first one 6 s after the page opens, each stays 5 s, 20 s between;
+ *   - at most 2 per visit; a close (✕) stops them for the visit;
+ *   - never while the customer is typing, and never on the confirm step;
+ *   - only on the hosted page (inside a salon's website frame a fixed box
+ *     would sit at the bottom of the frame, out of sight).
+ * Order is shuffled per visit, so two customers do not see the same name.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { bt } from '../../../lib/i18n-book';
+
+import { proofQueue, PROOF_FIRST_MS, PROOF_SHOW_MS, PROOF_GAP_MS, type Proof, type ProofItem as Item } from '../../../lib/proof-queue';
+
+export function ProofPopup({ base, salonName, active, isMobile }: { base: string; salonName: string; active: boolean; isMobile: boolean }) {
+  const [data, setData] = useState<Proof | null>(null);
+  const [shown, setShown] = useState<Item | null>(null);
+  const [stopped, setStopped] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`${base}/proof`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live && j && Array.isArray(j.visits)) setData(j as Proof); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [base]);
+
+  // Shuffled once per visit.
+  const queue = useMemo(() => proofQueue(data, salonName), [data, salonName]);
+
+  useEffect(() => {
+    if (!active || stopped || !queue.length) { setShown(null); return; }
+    let i = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const typing = () => {
+      const el = typeof document !== 'undefined' ? document.activeElement : null;
+      return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+    };
+    const next = () => {
+      if (i >= queue.length) return;
+      if (typing()) { timer = setTimeout(next, 4000); return; }
+      setShown(queue[i++]);
+      timer = setTimeout(() => { setShown(null); timer = setTimeout(next, PROOF_GAP_MS); }, PROOF_SHOW_MS);
+    };
+    timer = setTimeout(next, PROOF_FIRST_MS);
+    return () => { clearTimeout(timer); setShown(null); };
+  }, [active, stopped, queue]);
+
+  if (!shown) return null;
+  const visit = shown.kind === 'visit';
+  return (
+    <div role="status" aria-live="polite"
+      style={{
+        position: 'fixed', zIndex: 2147482000, left: isMobile ? 12 : 20, right: isMobile ? 12 : 'auto',
+        bottom: isMobile ? 'calc(96px + env(safe-area-inset-bottom, 0px))' : 20, width: isMobile ? 'auto' : 340,
+        display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px 12px 14px', borderRadius: 16,
+        background: '#ffffff', border: '1px solid #e9edf4', boxShadow: '0 18px 40px -16px rgba(15,42,82,.45)',
+        fontFamily: 'inherit', color: '#0f2a52',
+      }}>
+      <span aria-hidden style={{ width: 36, height: 36, flexShrink: 0, borderRadius: 10, display: 'grid', placeItems: 'center', background: visit ? '#dcfce7' : '#fef3c7', color: visit ? '#16a34a' : '#b7791f' }}>
+        {visit ? (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" /></svg>
+        ) : (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 17l-5.8 3.3 1.4-6.4-4.9-4.4 6.5-.7z" /></svg>
+        )}
+      </span>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontSize: 13.5, fontWeight: 700 }}>{shown.title}</span>
+        <span style={{ fontSize: 12.5, color: '#64748b', lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{shown.sub}</span>
+      </span>
+      <button type="button" aria-label={bt('Close')} onClick={() => { setStopped(true); setShown(null); }}
+        style={{ width: 32, height: 32, flexShrink: 0, borderRadius: '50%', border: 0, background: '#f1f5f9', color: '#64748b', fontSize: 13, cursor: 'pointer' }}>✕</button>
+    </div>
+  );
+}

@@ -39,6 +39,8 @@ interface Booking {
   soonestBar?: 'hours' | 'soonest' | 'off';
   /** rt272 Hiển thị giờ thông minh — lib/smart-slots.ts. */
   smartSlots?: 'off' | 'auto' | 'always'; smartSlotsPerDay?: number;
+  /** rt282 booking-page popup ("Lisa booked …"). */
+  proofPopup?: boolean;
 }
 interface GatewayView { enabled: boolean; connected: boolean; apiKey: string }
 interface SettingsData {
@@ -594,6 +596,19 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
                 : `The booking page looks the same, with fewer times: always the earliest free time, at least one per part of the day, the rest next to times already taken so technicians are not left with gaps. ${f.smartSlots === 'auto' ? 'A day already half taken or more shows every time — busy salons are not affected.' : 'Applies on busy days too.'} A day with fewer free times than the number above shows them all. Hidden times stay bookable by the front desk, by phone and through Google.`)}
         </p>
       </div>
+
+      {/* rt282: the booking page's small popup. */}
+      <label style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'flex-start', padding: '12px 14px', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c0f172a)', cursor: 'pointer' }}>
+        <input type="checkbox" checked={f.proofPopup !== false} onChange={(e) => setF({ ...f, proofPopup: e.target.checked })} style={{ marginTop: 3, width: 18, height: 18 }} />
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{lang === 'vi' ? 'Popup khách đã đặt trên trang đặt lịch' : 'Booking-page popup: recent clients'}</span>
+          <span style={{ fontSize: 12.5, color: 'var(--c64748b)', lineHeight: 1.55 }}>
+            {lang === 'vi'
+              ? 'Hiện nhỏ ở góc màn hình, tối đa 2 lần mỗi lượt xem: "Lisa booked Acrylic Full set" — lấy ngẫu nhiên trong 10 lượt khách thật gần nhất, chỉ tên (không họ, không số điện thoại), không ghi giờ, không ghi số lượng; và 1 câu review 5★ gần đây nếu có. Không hiện ở bước Xác nhận.'
+              : 'A small corner popup, at most twice a visit: "Lisa booked Acrylic Full set" — picked at random from your last 10 real clients, first name only (no surname or phone), no time, no count; plus a recent 5★ review line if there is one. Never on the confirm step.'}
+          </span>
+        </span>
+      </label>
 
       <div style={{ marginTop: 16, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{lang === 'vi' ? 'Xác nhận lịch hẹn' : 'Confirming bookings'}</div>
       <div style={{ marginTop: 8, padding: '12px 14px', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c0f172a)' }}>

@@ -683,6 +683,13 @@ export interface BookingRules {
   smartSlots?: 'off' | 'auto' | 'always';
   /** Free times shown per day when trimming (3–12, default 6). */
   smartSlotsPerDay?: number;
+  /**
+   * rt282 — the booking page's small popup: "Lisa booked Acrylic Full set"
+   * (first name + service from the salon's last 10 real visits, random order,
+   * no time, no count) and a recent 5★ review line. On unless the owner turns
+   * it off. apps/api/src/public/social-proof.ts
+   */
+  proofPopup?: boolean;
 
   /**
    * Customer self-service rescheduling, from Messenger and the AI hotline.
@@ -749,6 +756,7 @@ export const DEFAULT_BOOKING_RULES: BookingRules = {
   // chosen. It trims only days less than half taken; an owner can switch it off.
   smartSlots: 'auto',
   smartSlotsPerDay: 6,
+  proofPopup: true,
   // Sun closed by default, Mon–Sat open 09:00–18:00.
   businessHours: [
     { closed: true, openMinutes: 9 * 60, closeMinutes: 18 * 60 },

@@ -17,6 +17,7 @@ import { randomUUID } from 'crypto';
 import { publicWebBase } from '../common/public-url.util';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
+import { pickReview, pickVisits, type VisitRow } from './social-proof';
 import { verifyCaptcha } from '../common/security/turnstile';
 import { onlineBookingsPerPhoneDay, phoneTail } from '../notifications/sms-spend-guard';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
@@ -108,6 +109,51 @@ export class PublicSalonController {
       ...x, avatarUrl: publicPicture(x.avatarUrl, (v) => `${base}/img/staff/${x.id}?v=${v}`),
     }));
     return { salon, services: svc, categories, staff: stf, walkInOnly };
+  }
+
+  /**
+   * rt282 — what the booking page's small popup may say for THIS salon:
+   * up to ten recent real visits as { first name, service, tech first name }
+   * and one recent 5★ review line. No ids, no surnames, no phones, no times,
+   * no counts (social-proof.ts). Empty when the owner turned it off.
+   */
+  @Get(':slug/proof')
+  @RateLimit(60, 60_000)
+  @Header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600')
+  async proof(@Param('slug') slug: string) {
+    const tenant = await this.lookupOpenTenant(slug);
+    const rules = await this.settings.getBookingRules(tenant.id);
+    if ((rules as { proofPopup?: boolean }).proofPopup === false) return { visits: [], review: null };
+    const since = new Date(Date.now() - 180 * 86_400_000);
+    const [appts, walks, reviews] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: { tenantId: tenant.id, createdAt: { gte: since }, status: { notIn: ['CANCELLED', 'NO_SHOW'] } },
+        orderBy: { createdAt: 'desc' }, take: 40,
+        select: { createdAt: true, customer: { select: { firstName: true } }, service: { select: { name: true } }, assignedStaff: { select: { firstName: true } } },
+      }).catch(() => []),
+      this.prisma.walkIn.findMany({
+        where: { tenantId: tenant.id, createdAt: { gte: since }, status: 'DONE' },
+        orderBy: { createdAt: 'desc' }, take: 40,
+        select: { createdAt: true, customerName: true, customer: { select: { firstName: true } }, service: { select: { name: true } }, items: true, assignedStaff: { select: { firstName: true } } },
+      }).catch(() => []),
+      this.prisma.googleReview.findMany({
+        where: { tenantId: tenant.id, starRating: 5 },
+        orderBy: { reviewCreatedAt: 'desc' }, take: 10,
+        select: { starRating: true, comment: true, reviewerName: true, reviewCreatedAt: true },
+      }).catch(() => []),
+    ]);
+    const rows: VisitRow[] = [
+      ...(appts as { createdAt: Date; customer: { firstName: string } | null; service: { name: string } | null; assignedStaff: { firstName: string } | null }[])
+        .map((a) => ({ at: a.createdAt, name: a.customer?.firstName ?? null, service: a.service?.name ?? null, staff: a.assignedStaff?.firstName ?? null })),
+      ...(walks as { createdAt: Date; customerName: string | null; customer: { firstName: string } | null; service: { name: string } | null; items: unknown; assignedStaff: { firstName: string } | null }[])
+        .map((w) => {
+          const first = Array.isArray(w.items) ? (w.items as { name?: string }[]).find((i) => i && typeof i.name === 'string')?.name : undefined;
+          return { at: w.createdAt, name: w.customer?.firstName ?? w.customerName ?? null, service: w.service?.name ?? first ?? null, staff: w.assignedStaff?.firstName ?? null };
+        }),
+    ];
+    const review = pickReview((reviews as { starRating: number; comment: string | null; reviewerName: string | null; reviewCreatedAt: Date | null }[])
+      .map((r) => ({ stars: r.starRating, text: r.comment, name: r.reviewerName, at: r.reviewCreatedAt })), Date.now());
+    return { visits: pickVisits(rows), review };
   }
 
   /** The absolute URL of this controller for one salon, as the browser sees it (behind Render's proxy). */

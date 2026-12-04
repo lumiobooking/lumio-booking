@@ -1472,6 +1472,8 @@ export default function PublicBookingPage() {
                     return { elig, durationMin };
                   }) : []}
                   onPickDate={(d) => { setSelectedDate(d); setSlot(null); }}
+                  techName={!isGroup && employee ? employee.firstName : undefined}
+                  findNextFree={!isGroup && staffId ? (after) => nextFreeDayFor(base, [serviceId, ...extraServiceIds.filter((x) => x !== serviceId)].filter(Boolean), staffId, after, totalDuration, rules, salon?.timezone) : undefined}
                   onPickSlot={setSlot}
                   waitlist={<WaitlistCta base={base} preferredDate={selectedDate} serviceId={serviceId || undefined} fmtAccent={accent} />}
                 />
@@ -2388,12 +2390,16 @@ function TechPicker({ staff, staffId, onPick, accent, serviceIds, services }: {
 // Times that are taken stay visible but struck through, so the page never
 // looks empty and the visitor can see how busy the day is.
 // ---------------------------------------------------------------------------
-function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, durationMinutes, onPickDate, onPickSlot, waitlist, accent, cartBusy = [], groupNeeds = [] }: {
+function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, durationMinutes, onPickDate, onPickSlot, waitlist, accent, cartBusy = [], groupNeeds = [], techName, findNextFree }: {
   rules: BookingRules; salon: Salon | null; selectedDate: Date | null; slot: Slot | null; avail: Availability | null;
   /** The % this cart gets on a day — marks the calendar and the picked day. */
   dealOn?: (d: Date) => number;
   staffId: string; durationMinutes: number; onPickDate: (d: Date) => void; onPickSlot: (s: Slot) => void;
   waitlist?: React.ReactNode; accent: string;
+  /** rt275: the chosen technician's first name, and a search for the next day
+   *  they really have time — so "no times" can say WHY and offer that day. */
+  techName?: string;
+  findNextFree?: (after: Date) => Promise<Date | null>;
   /** Times already reserved by earlier visits in this session's cart. */
   cartBusy?: { start: string; end: string }[];
   /** Group mode: one entry per person — who may serve them and for how long.
@@ -2546,6 +2552,24 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
   }, [shownSlots]);
 
   const anyFree = slots.some(isFree);
+
+  // rt275: a day with nothing for the chosen technician (Amy's, Dec 2026:
+  // Joycie on leave until the 21st) used to say only "Try the next one" —
+  // and every next one said the same. Look ahead for her first real opening.
+  const emptyDay = !!selectedDate && !!avail && (groups.length === 0 || !anyFree);
+  const [nextFree, setNextFree] = useState<{ key: string; date: Date | null } | null>(null);
+  const lookKey = emptyDay && staffId && findNextFree ? `${staffId}|${ymd(selectedDate!)}|${durationMinutes}` : '';
+  useEffect(() => {
+    if (!lookKey || !findNextFree || !selectedDate) return;
+    let live = true;
+    setNextFree(null);
+    findNextFree(selectedDate).then((d) => { if (live) setNextFree({ key: lookKey, date: d }); }).catch(() => { if (live) setNextFree({ key: lookKey, date: null }); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookKey]);
+  const next = nextFree && nextFree.key === lookKey ? nextFree : null;
+  const sameWeek = (d: Date) => d.getTime() - (selectedDate?.getTime() ?? 0) < 7 * 86400000;
+
   const dealPct = (d: Date) => (dealOn ? dealOn(d) : promoPctFor(salon, d, undefined));
   const promo = selectedDate ? dealPct(selectedDate) : 0;
 
@@ -2628,7 +2652,26 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
         ) : (
         <div style={{ padding: '26px 0', textAlign: 'center', color: 'var(--c94a3b8)' }}>
           <div style={{ fontSize: 30, marginBottom: 6 }}>😔</div>
-          <div style={{ fontSize: 14 }}>{bt("No times left on this day. Try the next one.")}</div>
+          {lookKey && techName ? (
+            !next ? (
+              <div style={{ fontSize: 14 }}>{btf('{name} has no free time on this day. Looking for the next one…', { name: techName })}</div>
+            ) : next.date ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+                <div style={{ fontSize: 14, color: 'var(--c475569)' }}>
+                  {btf(sameWeek(next.date) ? '{name} has no free time on this day.' : '{name} is next free on {date}.', { name: techName, date: next.date.toLocaleDateString(bookLocale(), { weekday: 'long', month: 'long', day: 'numeric' }) })}
+                </div>
+                <button type="button" onClick={() => onPickDate(next.date!)}
+                  style={{ minHeight: 44, padding: '0 20px', borderRadius: 12, border: 'none', background: accent, color: '#ffffff', fontFamily: 'inherit', fontSize: 14.5, fontWeight: 700, cursor: 'pointer' }}>
+                  {btf('See times on {date}', { date: next.date.toLocaleDateString(bookLocale(), { weekday: 'short', month: 'short', day: 'numeric' }) })}
+                </button>
+                <div style={{ fontSize: 13 }}>{bt('Or go back and choose another technician.')}</div>
+              </div>
+            ) : (
+              <div style={{ fontSize: 14 }}>{btf('{name} has no free time in the days you can book online. Go back and choose another technician, or join the waitlist.', { name: techName })}</div>
+            )
+          ) : (
+            <div style={{ fontSize: 14 }}>{bt("No times left on this day. Try the next one.")}</div>
+          )}
           {waitlist}
         </div>
         )
@@ -3791,6 +3834,36 @@ function isValidEmail(v: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 }
 function sameDay(a: Date, b: Date) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+/**
+ * rt275: the first day after `after` on which this technician has a real
+ * opening for the whole visit — same test the time grid uses (salon hours,
+ * lead time, the tech's shifts, leave and bookings from /availability).
+ * Checks a week at a time, up to the salon's booking window.
+ */
+async function nextFreeDayFor(base: string, serviceIds: string[], staffId: string, after: Date, durationMin: number, rules: BookingRules, tz?: string | null): Promise<Date | null> {
+  if (!serviceIds.length) return null;
+  const today = todayInZone(tz);
+  const last = today.getTime() + rules.maxAdvanceDays * 86400000;
+  const days: Date[] = [];
+  for (let t = after.getTime() + 86400000; t <= last; t += 86400000) {
+    const d = new Date(t);
+    if (!isClosedDay(d, rules) && generateSlots(d, Math.max(durationMin, 15), rules, tz).length) days.push(d);
+  }
+  for (let i = 0; i < days.length; i += 7) {
+    const week = days.slice(i, i + 7);
+    const hits = await Promise.all(week.map(async (d) => {
+      const rs = await Promise.all(serviceIds.map((sid) =>
+        fetch(`${base}/availability?serviceId=${encodeURIComponent(sid)}&date=${ymd(d)}`).then((r) => r.json()).catch(() => null),
+      )) as (ServiceAvail | null)[];
+      if (rs.some((r) => !r || !r.eligibleStaffIds?.includes(staffId))) return false;
+      const busy = rs.flatMap((r) => [...(r!.staffBusy[staffId] ?? []), ...(r!.salonBusy ?? [])]);
+      return generateSlots(d, Math.max(durationMin, 15), rules, tz).some((sl) => !overlapsTz(sl, busy, tz));
+    }));
+    const k = hits.findIndex(Boolean);
+    if (k >= 0) return week[k];
+  }
+  return null;
+}
 function ymd(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function isClosedDay(date: Date, rules: BookingRules): boolean {
   if (rules.daysOff.includes(ymd(date))) return true;

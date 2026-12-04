@@ -98,6 +98,12 @@ const VI: Record<string, string> = {
   // ---- times -------------------------------------------------------------
   'Choose the time after your service ✨': 'Chọn giờ sau khi đã chọn dịch vụ ✨',
   'No times left on this day. Try the next one.': 'Ngày này đã hết giờ trống. Thử ngày kế tiếp.',
+  '{name} has no free time on this day. Looking for the next one…': '{name} không còn giờ trống ngày này. Đang tìm ngày gần nhất…',
+  '{name} has no free time on this day.': '{name} không còn giờ trống ngày này.',
+  '{name} is next free on {date}.': '{name} có giờ trống gần nhất vào {date}.',
+  'See times on {date}': 'Xem giờ ngày {date}',
+  'Or go back and choose another technician.': 'Hoặc quay lại chọn thợ khác.',
+  '{name} has no free time in the days you can book online. Go back and choose another technician, or join the waitlist.': '{name} không còn giờ trống trong thời gian đặt online. Quay lại chọn thợ khác hoặc vào danh sách chờ.',
   'Join the waitlist': 'Vào danh sách chờ',
   'First one free at your time': 'Có chỗ trống đúng giờ bạn muốn là báo ngay',
   'Today': 'Hôm nay',

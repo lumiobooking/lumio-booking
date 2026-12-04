@@ -673,6 +673,18 @@ export interface BookingRules {
   soonestBar: 'hours' | 'soonest' | 'off';
 
   /**
+   * rt272 Hiển thị giờ thông minh — the public booking page shows only a few
+   * of the free times (the earliest, one per part of the day, the rest next
+   * to times already taken) so a quiet salon does not look empty.
+   * 'auto' trims only while a day is less than half taken; 'always' whenever
+   * there are more free times than smartSlotsPerDay. Display only: the times
+   * hidden stay bookable (front desk, phone, Google). apps/web/src/lib/smart-slots.ts
+   */
+  smartSlots?: 'off' | 'auto' | 'always';
+  /** Free times shown per day when trimming (3–12, default 6). */
+  smartSlotsPerDay?: number;
+
+  /**
    * Customer self-service rescheduling, from Messenger and the AI hotline.
    *
    * `selfRescheduleNoticeHours` is a POLICY, not a measurement, and it is
@@ -733,6 +745,8 @@ export const DEFAULT_BOOKING_RULES: BookingRules = {
   // Stating the opening hours rather than promising a slot the page cannot
   // verify. A salon that wants the old badge back can pick 'soonest'.
   soonestBar: 'hours',
+  smartSlots: 'off',
+  smartSlotsPerDay: 6,
   // Sun closed by default, Mon–Sat open 09:00–18:00.
   businessHours: [
     { closed: true, openMinutes: 9 * 60, closeMinutes: 18 * 60 },

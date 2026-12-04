@@ -39,6 +39,7 @@ import { afterPct, anyDealPct, dayKey, lineDeal, nextDeal, promoDeal, windowEnde
 import { gbpAttribution, gbpSearch, isGbpPath } from '../../../lib/gbp-source';
 import { readCookie, RWG_COOKIE, rwgConversion, rwgCookies, rwgRequest, rwgTokenFrom } from '../../../lib/rwg';
 import { adsConfigFrom, conversionRoute, loadAdsTag, sendAdsConversion, type AdsConfig, type TagDocument, type TagWindow } from '../../../lib/ads-tag';
+import { smartMode, smartVisible } from '../../../lib/smart-slots';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52';        // ink for text (headings, rows)
@@ -2519,10 +2520,21 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
     );
   }, [avail, staffId, cartBusy, groupNeeds, groupShortage, rules.groupPolicy, salon?.timezone]);
 
+  // rt272 Hiển thị giờ thông minh: the salon's rule may show only a few of the
+  // free times (lib/smart-slots.ts). Same buttons, fewer of them.
+  const pickedMinutes = slot ? slot.start.getHours() * 60 + slot.start.getMinutes() : null;
+  const shownSlots = useMemo(() => {
+    const r = rules as unknown as { smartSlots?: string; smartSlotsPerDay?: number };
+    if (smartMode(r.smartSlots) === 'off') return slots;
+    const grid = slots.map((s) => ({ minutes: s.start.getHours() * 60 + s.start.getMinutes(), free: isFree(s) }));
+    const keep = smartVisible(grid, r.smartSlots, r.smartSlotsPerDay, pickedMinutes);
+    return slots.filter((_, i) => keep.has(i));
+  }, [slots, isFree, rules, pickedMinutes]);
+
   // `key` stays English so the icon lookup keeps working in any language.
   const groups: { key: string; label: string; items: Slot[] }[] = useMemo(() => {
     const g = { Morning: [] as Slot[], Afternoon: [] as Slot[], Evening: [] as Slot[] };
-    for (const s of slots) {
+    for (const s of shownSlots) {
       const h = s.start.getHours();
       if (h < 12) g.Morning.push(s); else if (h < 17) g.Afternoon.push(s); else g.Evening.push(s);
     }
@@ -2531,7 +2543,7 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
       { key: 'Afternoon', label: bt('Afternoon'), items: g.Afternoon },
       { key: 'Evening', label: bt('Evening'), items: g.Evening },
     ].filter((x) => x.items.length > 0);
-  }, [slots]);
+  }, [shownSlots]);
 
   const anyFree = slots.some(isFree);
   const dealPct = (d: Date) => (dealOn ? dealOn(d) : promoPctFor(salon, d, undefined));

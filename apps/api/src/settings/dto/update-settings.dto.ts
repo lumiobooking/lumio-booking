@@ -58,6 +58,9 @@ export class UpdateBookingRulesDto {
   // Customer bookings confirmed on the spot (on by default) — BookingRules.autoConfirm.
   @IsOptional() @IsBoolean() autoConfirm?: boolean;
   @IsOptional() @IsIn(['hours', 'soonest', 'off']) soonestBar?: 'hours' | 'soonest' | 'off';
+  // rt272 Hiển thị giờ thông minh (BookingRules.smartSlots).
+  @IsOptional() @IsIn(['off', 'auto', 'always']) smartSlots?: 'off' | 'auto' | 'always';
+  @IsOptional() @IsInt() @Min(3) @Max(12) smartSlotsPerDay?: number;
   // Customer self-service rescheduling from Messenger and the AI hotline.
   //
   // Declared here the same day the fields were added to BookingRules, because

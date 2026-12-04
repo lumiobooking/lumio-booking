@@ -19,7 +19,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DateTimeField } from './DateTimeField';
 import { instantToWall, wallToInstantISO } from '../lib/datetime';
 import { clockText, wallParts, type HoursRules } from '../lib/desk-hours';
-import { dayIsOpen, firstOpenDay, hasHours, monthCells, periodOf, slotsForDay, wallOf, type Period } from '../lib/slot-picker';
+import { dayIsOpen, firstOpenDay, hasHours, monthCells, outsideSlotsForDay, periodOf, slotsForDay, wallOf, type Period } from '../lib/slot-picker';
 import { useIsMobile } from '../lib/responsive';
 
 interface BusyBooking { status: string; startTime: string; endTime: string; assignedStaff: { id: string } | null }
@@ -107,7 +107,15 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
   const [custom, setCustom] = useState(false);
   const [sheet, setSheet] = useState<'day' | 'time' | null>(null);
   const [ym, setYm] = useState<{ y: number; m: number }>(() => ({ y: Number(day.slice(0, 4)), m: Number(day.slice(5, 7)) }));
-  const slots = useMemo(() => slotsForDay(day, rules, { nowWall, showPast }), [day, rules, nowWall, showPast]);
+  const [wider, setWider] = useState(false);
+  // rt273: earlier / later than opening hours, in the same grid (lib/slot-picker outsideSlotsForDay).
+  const outside = useMemo(() => outsideSlotsForDay(day, rules, { nowWall }), [day, rules, nowWall]);
+  const slots = useMemo(() => {
+    const inside: { min: number; past: boolean; outside?: boolean }[] = slotsForDay(day, rules, { nowWall, showPast });
+    // A time already picked outside the hours keeps them shown.
+    const show = wider || (!!picked && picked.ymd === day && outside.some((o) => o.min === picked.minutes));
+    return show ? [...inside, ...outside].sort((a, b) => a.min - b.min) : inside;
+  }, [day, rules, nowWall, showPast, wider, outside, picked?.ymd, picked?.minutes]);
   const tech = staffId && staffId !== '__none' ? staffId : '';
   const freeAt = useFreeAt(day, slots, bookings, staff, minutes, salonTz, tech);
   const isToday = day === today;
@@ -173,20 +181,20 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
   // one faint line; with "Khách đã đến" on, its times come back instead.
   const allGone = (p: Period) => isToday && dayAll.some((s) => periodOf(s.min) === p);
 
-  const timeChip = (s: { min: number; past: boolean }) => {
+  const timeChip = (s: { min: number; past: boolean; outside?: boolean }) => {
     const on = picked?.ymd === day && picked.minutes === s.min;
     const f = freeAt.get(s.min);
     const full = f ? f.free.length === 0 : false;
     const dead = full || s.past;
     const dotColor = on ? '#ffffff' : dead ? null : f?.techBusy ? '#f59e0b' : f && f.free.length >= 2 ? '#22c55e' : '#f59e0b';
-    const tip = s.past ? (vi ? 'Đã qua — ghi bù' : 'Past — recording') : full ? (vi ? 'Hết thợ' : 'No technician free') : f?.techBusy ? (vi ? 'Thợ đã chọn đang bận' : 'Chosen tech is busy') : f ? `${f.free.length} ${vi ? 'thợ rảnh' : 'free'}` : '';
+    const tip = (s.outside ? (vi ? 'Ngoài giờ mở cửa · ' : 'Outside opening hours · ') : '') + (s.past ? (vi ? 'Đã qua — ghi bù' : 'Past — recording') : full ? (vi ? 'Hết thợ' : 'No technician free') : f?.techBusy ? (vi ? 'Thợ đã chọn đang bận' : 'Chosen tech is busy') : f ? `${f.free.length} ${vi ? 'thợ rảnh' : 'free'}` : '');
     return (
       <button key={s.min} type="button" onClick={() => onChange(wallOf(day, s.min))} aria-pressed={on} title={tip}
         style={{
           height: 36, borderRadius: 9, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, boxSizing: 'border-box',
           background: on ? '#6366f1' : dead ? 'transparent' : T.panel,
-          border: `1px solid ${on ? '#6366f1' : dead ? 'transparent' : T.border}`,
+          border: `1px ${s.outside && !on ? 'dashed' : 'solid'} ${on ? '#6366f1' : dead && !s.outside ? 'transparent' : T.border}`,
           color: on ? '#ffffff' : dead ? T.faint : T.ink,
           textDecoration: full && !s.past && !on ? 'line-through' : 'none',
         }}>
@@ -237,6 +245,14 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
     </div>
   ) : null;
 
+  // rt273: shown right above the times, not below the panel where nobody saw it.
+  const widerBtn = outside.length > 0 ? (
+    <button type="button" onClick={() => setWider((v) => !v)} aria-pressed={wider}
+      style={{ ...linkBtn, fontSize: 12.5, fontWeight: 700 }}>
+      {wider ? (vi ? '− Chỉ giờ mở cửa' : '− Opening hours only') : (vi ? '+ Sớm / muộn hơn giờ mở cửa' : '+ Earlier / later than opening hours')}
+    </button>
+  ) : null;
+
   const extras = (
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
       {isToday && (
@@ -274,6 +290,7 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
           <Sheet title={sheet === 'day' ? (vi ? 'Chọn ngày' : 'Pick a day') : `${vi ? 'Chọn giờ' : 'Pick a time'} · ${fmtDayShort(day, vi)}`} onClose={() => setSheet(null)}>
             {sheet === 'day' ? calendar : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {widerBtn && <div style={{ padding: '4px 12px 8px' }}>{widerBtn}</div>}
                 {slots.map((s) => {
                   const on = picked?.ymd === day && picked.minutes === s.min;
                   const f = freeAt.get(s.min);
@@ -308,7 +325,10 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
         <div style={{ width: wide ? 280 : 250, flexShrink: 0, borderRight: `1px solid ${T.line}`, paddingRight: 18 }}>{calendar}</div>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13.5, fontWeight: 700, color: T.ink }}>{fmtDayShort(day, vi)} · {vi ? 'chọn giờ' : 'pick a time'}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13.5, fontWeight: 700, color: T.ink }}>{fmtDayShort(day, vi)} · {vi ? 'chọn giờ' : 'pick a time'}</span>
+              {widerBtn}
+            </span>
             {legend}
           </div>
           <div style={{ maxHeight: 360, overflowY: 'auto', paddingRight: 2 }}>{timeGrid(wide ? 4 : 3)}</div>

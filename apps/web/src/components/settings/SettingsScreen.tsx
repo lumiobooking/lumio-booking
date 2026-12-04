@@ -37,6 +37,8 @@ interface Booking {
   businessHours: DayHours[]; daysOff: string[];
   /** Badge at the top of the public booking page: hours (default) / soonest / off. */
   soonestBar?: 'hours' | 'soonest' | 'off';
+  /** rt272 Hiển thị giờ thông minh — lib/smart-slots.ts. */
+  smartSlots?: 'off' | 'auto' | 'always'; smartSlotsPerDay?: number;
 }
 interface GatewayView { enabled: boolean; connected: boolean; apiKey: string }
 interface SettingsData {
@@ -549,6 +551,47 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
               : (lang === 'vi'
                   ? 'Trang đặt lịch không hiện nhãn nào ở đầu trang.'
                   : 'No badge is shown at the top of the booking page.'))}
+        </p>
+      </div>
+
+      {/* rt272 Hiển thị giờ thông minh: the booking page keeps its look, it
+          only offers fewer of the free times (lib/smart-slots.ts). */}
+      <div style={{ marginTop: 16, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>
+        {lang === 'vi' ? 'Hiển thị giờ thông minh' : 'Smart time display'}
+      </div>
+      <div style={{ marginTop: 8, padding: '12px 14px', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c0f172a)' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <select
+            aria-label={lang === 'vi' ? 'Hiển thị giờ thông minh' : 'Smart time display'}
+            style={{ ...ui.input, maxWidth: 380 }}
+            value={f.smartSlots ?? 'off'}
+            onChange={(e) => setF({ ...f, smartSlots: e.target.value as 'off' | 'auto' | 'always' })}
+          >
+            <option value="off">{lang === 'vi' ? 'Tắt — hiện mọi giờ trống' : 'Off — show every free time'}</option>
+            <option value="auto">{lang === 'vi' ? 'Tự động — chỉ rút gọn ngày còn vắng' : 'Auto — trim only quiet days'}</option>
+            <option value="always">{lang === 'vi' ? 'Luôn rút gọn' : 'Always trim'}</option>
+          </select>
+          {(f.smartSlots ?? 'off') !== 'off' && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ccbd5e1)' }}>
+              {lang === 'vi' ? 'Số giờ trống hiện mỗi ngày' : 'Free times per day'}
+              <select
+                style={{ ...ui.input, width: 80 }}
+                value={f.smartSlotsPerDay ?? 6}
+                onChange={(e) => setF({ ...f, smartSlotsPerDay: Number(e.target.value) })}
+              >
+                {[3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '10px 0 0', lineHeight: 1.55 }}>
+          {(f.smartSlots ?? 'off') === 'off'
+            ? (lang === 'vi'
+                ? 'Trang đặt lịch hiện mọi giờ trống như bình thường.'
+                : 'The booking page offers every free time, as usual.')
+            : (lang === 'vi'
+                ? `Giao diện trang đặt lịch giữ nguyên, chỉ hiện ít giờ hơn: luôn có giờ trống sớm nhất, mỗi buổi (sáng/chiều/tối) ít nhất 1 giờ, còn lại ưu tiên giờ sát lịch đã có để thợ không bị hở ca. ${f.smartSlots === 'auto' ? 'Ngày đã kín từ một nửa trở lên thì hiện đủ mọi giờ — tiệm đông không bị ảnh hưởng.' : 'Áp dụng cả ngày đông khách.'} Ngày còn ít giờ trống hơn con số trên thì hiện hết. Giờ bị ẩn vẫn đặt được qua lễ tân, điện thoại và Google.`
+                : `The booking page looks the same, with fewer times: always the earliest free time, at least one per part of the day, the rest next to times already taken so technicians are not left with gaps. ${f.smartSlots === 'auto' ? 'A day already half taken or more shows every time — busy salons are not affected.' : 'Applies on busy days too.'} A day with fewer free times than the number above shows them all. Hidden times stay bookable by the front desk, by phone and through Google.`)}
         </p>
       </div>
 

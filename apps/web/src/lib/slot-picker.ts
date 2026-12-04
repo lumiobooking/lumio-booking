@@ -70,6 +70,34 @@ export function slotsForDay(ymd: string, rules: HoursRules | null | undefined, o
   return out;
 }
 
+/** How far before opening / after closing the desk's "earlier / later" times reach. */
+export const OUTSIDE_SPAN_MIN = 180;
+
+/**
+ * rt273: times OUTSIDE the opening hours on an open day — an early regular at
+ * 9:00 when the salon opens at 10:00 (Amy's, Dec 2026). The desk could already
+ * type any time (rt271 "Giờ khác"), but the link sat below the panel and the
+ * day had to be typed again; these appear in the same grid, same day, one click.
+ * Up to OUTSIDE_SPAN_MIN before the first window and after the last, inside the
+ * calendar day, never in the past. Closed days return nothing (owner only).
+ */
+export function outsideSlotsForDay(ymd: string, rules: HoursRules | null | undefined, opts: { nowWall: string; step?: number; span?: number }): { min: number; past: boolean; outside: true }[] {
+  if (!hasHours(rules) || (rules?.daysOff ?? []).includes(ymd)) return [];
+  const p = wallParts(`${ymd}T00:00`)!;
+  const wins = windowsForDay(rules!.businessHours![p.weekday]);
+  if (!wins.length) return [];
+  const step = opts.step ?? SLOT_STEP;
+  const span = opts.span ?? OUTSIDE_SPAN_MIN;
+  const first = Math.min(...wins.map((w) => w.open));
+  const last = Math.max(...wins.map((w) => w.close));
+  const now = wallParts(opts.nowWall);
+  const gone = (m: number) => !!now && (ymd < now.ymd || (ymd === now.ymd && m < now.minutes));
+  const out: { min: number; past: boolean; outside: true }[] = [];
+  for (let m = Math.max(0, Math.ceil((first - span) / step) * step); m < first; m += step) if (!gone(m)) out.push({ min: m, past: false, outside: true });
+  for (let m = Math.ceil(last / step) * step; m < Math.min(24 * 60, last + span); m += step) if (!gone(m)) out.push({ min: m, past: false, outside: true });
+  return out;
+}
+
 /** The first open day from today that still has a time left. */
 export function firstOpenDay(todayYmd: string, rules: HoursRules | null | undefined, nowWall: string, n = 14): string | null {
   for (const d of dayOptions(todayYmd, rules, n)) {

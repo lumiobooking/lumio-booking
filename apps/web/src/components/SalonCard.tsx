@@ -78,16 +78,22 @@ function StatusLine({ status, next }: { status: OpenStatus | null; next: Next })
         ? btf('Opens tomorrow at {time}', { time: clock(next.at) })
         : btf('Opens {day} at {time}', { day: next.date.toLocaleDateString(bookLocale(), { weekday: 'long' }), time: clock(next.at) }))
     : status.kind === 'closedNow' ? bt('Closed now') : bt('Closed today');
+  // rt288: outside opening hours the card no longer says when the shop opens
+  // ("Opens tomorrow at 09:30 AM") — owner's call, less clutter. Only the
+  // reassurance stays: you can book online right now.
+  if (status.kind !== 'open') {
+    void text; void tone; void closed;
+    return (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#15803d', fontWeight: 600, whiteSpace: 'nowrap' }}>
+        <Icon name="check" color="#15803d" size={13} />{bt('Book online 24/7')}
+      </span>
+    );
+  }
   return (
     <>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: tone.c, fontWeight: 700, whiteSpace: 'nowrap' }}>
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: tone.dot }} />{text}
       </span>
-      {(closed || status.kind === 'later') && (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#15803d', fontWeight: 600, whiteSpace: 'nowrap' }}>
-          <Icon name="check" color="#15803d" size={13} />{bt('Book online 24/7')}
-        </span>
-      )}
     </>
   );
 }

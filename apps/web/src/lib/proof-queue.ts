@@ -23,8 +23,11 @@ export const PROOF_FIRST_MS = 2000;
 export const PROOF_SHOW_MS = 4000;
 /** rt285: 2 s between popups (owner's call). */
 export const PROOF_GAP_MS = 2000;
-/** The review comes back after this many clients. */
-export const REVIEW_EVERY = 3;
+/**
+ * rt287: bookings first — a review only after every 4 clients (one per round
+ * when there are fewer), and a different review each time it comes round.
+ */
+export const REVIEW_EVERY = 4;
 
 /** One round of popups, shuffled per visit; the page plays it in a loop. Pure. */
 export function proofQueue(p: Proof | null, salonName: string, rand: () => number = Math.random): ProofItem[] {
@@ -45,16 +48,21 @@ export function proofQueue(p: Proof | null, salonName: string, rand: () => numbe
       sub: c.returning ? btf('at {salon}', { salon: salonName }) : bt('Book your visit today'),
     })),
   ];
-  const revs = (p.reviews && p.reviews.length ? p.reviews : p.review ? [p.review] : [])
-    .map((r): ProofItem => ({ kind: 'review', title: bt('New 5-star review'), sub: `“${r.text}”${r.name ? ` — ${r.name}` : ''}` }));
-  // client, review, client, client, client, review, … — every client and every
-  // review once per round; with few clients the reviews fill the round.
+  const revs = proofReviews(p);
+  // client ×4, review, client ×4, review … — with fewer than 4 clients, ONE
+  // review per round. Which review is shown rotates (ProofPopup).
   const out: ProofItem[] = [];
-  let r = 0;
   people.forEach((item, i) => {
     out.push(item);
-    if (revs.length && i % REVIEW_EVERY === 0 && r < revs.length) out.push(revs[r++]);
+    if (revs.length && (i + 1) % REVIEW_EVERY === 0) out.push(revs[0]);
   });
-  while (r < revs.length) out.push(revs[r++]);
+  if (revs.length && (people.length === 0 || people.length % REVIEW_EVERY !== 0) && !out.some((x) => x.kind === 'review')) out.push(revs[0]);
   return out;
+}
+
+/** Every 5★ review line, in order; the page shows the next one each time a review slot comes. */
+export function proofReviews(p: Proof | null): ProofItem[] {
+  if (!p) return [];
+  return (p.reviews && p.reviews.length ? p.reviews : p.review ? [p.review] : [])
+    .map((r): ProofItem => ({ kind: 'review', title: bt('New 5-star review'), sub: `“${r.text}”${r.name ? ` — ${r.name}` : ''}` }));
 }

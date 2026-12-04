@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { bt } from '../../../lib/i18n-book';
 
-import { proofQueue, PROOF_FIRST_MS, PROOF_SHOW_MS, PROOF_GAP_MS, type Proof, type ProofItem as Item } from '../../../lib/proof-queue';
+import { proofQueue, proofReviews, PROOF_FIRST_MS, PROOF_SHOW_MS, PROOF_GAP_MS, type Proof, type ProofItem as Item } from '../../../lib/proof-queue';
 
 export function ProofPopup({ base, salonName, active, isMobile }: { base: string; salonName: string; active: boolean; isMobile: boolean }) {
   const [data, setData] = useState<Proof | null>(null);
@@ -35,6 +35,9 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
 
   // Shuffled once per visit.
   const queue = useMemo(() => proofQueue(data, salonName), [data, salonName]);
+  const reviews = useMemo(() => proofReviews(data), [data]);
+  // rt287: each review slot shows the NEXT review, so they rotate between rounds.
+  const reviewIdx = useRef(0);
 
   useEffect(() => {
     if (!active || stopped || !queue.length) { setShown(null); return; }
@@ -46,14 +49,15 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
     const next = () => {
       if (typing()) { timer = setTimeout(next, 2000); return; }
       // rt284: round and round — no cap; the list never runs out.
-      setShown(queue[nextIdx.current % queue.length]);
+      const item = queue[nextIdx.current % queue.length];
+      setShown(item.kind === 'review' && reviews.length ? reviews[reviewIdx.current++ % reviews.length] : item);
       nextIdx.current += 1;
       timer = setTimeout(() => { setShown(null); timer = setTimeout(next, PROOF_GAP_MS); }, PROOF_SHOW_MS);
     };
     // The first popup of the visit waits PROOF_FIRST_MS; after a step change, the usual gap.
     timer = setTimeout(next, nextIdx.current === 0 ? PROOF_FIRST_MS : PROOF_GAP_MS);
     return () => { clearTimeout(timer); setShown(null); };
-  }, [active, stopped, queue]);
+  }, [active, stopped, queue, reviews]);
 
   if (!shown) return null;
   const visit = shown.kind === 'visit';

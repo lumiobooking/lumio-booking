@@ -241,8 +241,11 @@ export function apiUpload(
   onProgress?: (pct: number) => void,
   /** Extra form fields sent with the file (e.g. the picture hash for the wrong-salon check). */
   fields?: Record<string, string | null | undefined>,
+  /** rt293: the person pressed "Huỷ" — the request is aborted and rejects with UPLOAD_CANCELLED. */
+  signal?: AbortSignal,
 ): Promise<{ url: string; kind: 'image' | 'video'; guard?: unknown }> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(new ApiError(UPLOAD_CANCELLED, 0, null)); return; }
     const form = new FormData();
     for (const [k, v] of Object.entries(fields ?? {})) if (v) form.append(k, v);
     form.append('file', file);
@@ -266,9 +269,14 @@ export function apiUpload(
       }
     };
     xhr.onerror = () => reject(new ApiError('Mất kết nối khi đang tải lên', 0, null));
+    xhr.onabort = () => reject(new ApiError(UPLOAD_CANCELLED, 0, null));
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     xhr.send(form);
   });
 }
+
+/** rt293: what an upload the person cancelled rejects with. */
+export const UPLOAD_CANCELLED = 'UPLOAD_CANCELLED';
 
 /** Any multipart form, with upload progress. `apiUpload` above is the one-file case of this. */
 export function apiUploadForm<T = unknown>(

@@ -38,7 +38,7 @@ import { isNorthAmerica } from '../../../lib/markets';
 import { checkPost, applyFix } from '../../../lib/post-check';
 import { uiMarket } from '../../../lib/ui-market';
 import { useAuth } from '../../../lib/auth';
-import { apiFetch, apiUpload } from '../../../lib/api';
+import { apiFetch, apiUpload, UPLOAD_CANCELLED } from '../../../lib/api';
 import { swapFooter, hasFooter } from '../../../lib/post-footer';
 import { notify } from '../../../lib/feedback';
 import { ui } from '../../../lib/ui';
@@ -874,6 +874,11 @@ function Inner() {
   const [uploadStep, setUploadStep] = useState<{ done: number; total: number } | null>(null);
   /** A clip on its way up — percent, because a phone clip on shop wifi is a minute of nothing otherwise. */
   const [videoPct, setVideoPct] = useState<number | null>(null);
+  // rt293: "Huỷ" while uploading — the clip's request is aborted; the photos
+  // stop after the one in flight (which is then not added either).
+  const videoAbort = useRef<AbortController | null>(null);
+  const photoStop = useRef(false);
+  const [photoStopping, setPhotoStopping] = useState(false);
   /** A Drive file being pulled onto the host by the server — what the poll last said. */
   const [driveJob, setDriveJob] = useState<{ pct: number | null; loadedMb: number; sizeMb: number | null } | null>(null);
   /** What the fitter did to the last upload — crop, padding, or nothing. */
@@ -1377,6 +1382,7 @@ function Inner() {
       return;
     }
     setUploading(true); setPostErr(null); setUploadStep({ done: 0, total: files.length });
+    photoStop.current = false; setPhotoStopping(false);
     const notes: string[] = [];
     const failed: string[] = [];
     let storageOff = false;
@@ -1386,6 +1392,7 @@ function Inner() {
       // ten at once would finish them in whatever order the network chose and
       // put picture seven on the cover.
       for (let i = 0; i < files.length; i += 1) {
+        if (photoStop.current) break;
         const file = files[i];
         try {
           // ---- fit the SHAPE, not just the size ----
@@ -1404,6 +1411,7 @@ function Inner() {
           const { url, guard } = await apiFetch<{ url: string; guard?: unknown }>('/uploads/service-photo', {
             method: 'POST', token, body: { dataUrl, check: true, ...(phash ? { phash } : {}) },
           });
+          if (photoStop.current) break;
           noteGuard(url, guard);
           setPostDraft((d) => (d ? { ...d, media: [...d.media, { url, kind: 'image' }] } : d));
           if (note) notes.push(files.length > 1 ? `${file.name}: ${note}` : note);
@@ -1430,7 +1438,7 @@ function Inner() {
       } else if (picked.length > files.length) {
         setPostErr(T(`Chỉ thêm được ${files.length} ảnh — bài tối đa ${POST_MEDIA_MAX} ảnh/video.`, `Only ${files.length} added — a post holds at most ${POST_MEDIA_MAX} items.`));
       }
-    } finally { setUploading(false); setUploadStep(null); }
+    } finally { setUploading(false); setUploadStep(null); setPhotoStopping(false); }
   }
 
   /**
@@ -1457,12 +1465,16 @@ function Inner() {
       return;
     }
     setVideoPct(0); setPostErr(null);
+    const ctl = new AbortController();
+    videoAbort.current = ctl;
     try {
       // The still frame first: its picture hash goes with the clip, so the
       // same video uploaded to another salon is recognised even re-exported.
       const frame = await videoPosterDataUrl(file).catch(() => null);
       const phash = frame ? await phashOfUrl(frame) : null;
-      const { url, guard } = await apiUpload('/uploads/post-video', file, token, setVideoPct, { phash });
+      if (ctl.signal.aborted) return;
+      const { url, guard } = await apiUpload('/uploads/post-video', file, token, setVideoPct, { phash }, ctl.signal);
+      if (ctl.signal.aborted) return;
       noteGuard(url, guard);
       // A still frame for Google: its post API takes no video, and without a
       // picture the Google post goes up as bare text. Best effort — a video
@@ -1476,14 +1488,16 @@ function Inner() {
           noteGuard(url, up?.guard);
         }
       } catch { /* no poster — the video itself is fine */ }
+      if (ctl.signal.aborted) return;
       setPostDraft((d) => (d ? { ...d, media: [...d.media, { url, kind: 'video', ...(poster ? { poster } : {}) }] } : d));
       setFitNote(null);
     } catch (e) {
       const raw = e instanceof Error ? e.message : '';
+      if (ctl.signal.aborted || raw === UPLOAD_CANCELLED) return;
       setPostErr(/STORAGE_NOT_CONFIGURED/i.test(raw)
         ? T('Chưa bật kho lưu file trên hệ thống. Báo Lumio bật giúp.', 'File storage is not switched on yet. Ask Lumio to enable it.')
         : `${T('Tải video lên không được', 'Video upload failed')}${raw ? `: ${raw}` : ''}`);
-    } finally { setVideoPct(null); }
+    } finally { if (videoAbort.current === ctl) { videoAbort.current = null; setVideoPct(null); } }
   }
 
   /**
@@ -4359,6 +4373,11 @@ function Inner() {
                           style={{ display: 'none' }}
                         />
                       </label>
+                      {uploading && (
+                        <button type="button" disabled={photoStopping} onClick={() => { photoStop.current = true; setPhotoStopping(true); }} style={cancelUploadBtn}>
+                          {photoStopping ? T('Đang dừng…', 'Stopping…') : `✕ ${T('Huỷ tải', 'Cancel')}`}
+                        </button>
+                      )}
                       {/* The clip. One file, multipart, with a number on it —
                           the photo path's data-URL trick would make a 60 MB
                           clip 80 MB and time out. */}
@@ -4376,6 +4395,11 @@ function Inner() {
                           style={{ display: 'none' }}
                         />
                       </label>
+                      {videoPct !== null && (
+                        <button type="button" onClick={() => { videoAbort.current?.abort(); setVideoPct(null); }} style={cancelUploadBtn}>
+                          ✕ {T('Huỷ tải', 'Cancel')}
+                        </button>
+                      )}
                     </div>
                     {bigVideo && (
                       <div style={{
@@ -7192,3 +7216,9 @@ function CampaignReview({ review, token, vi, onDone }: {
     </div>
   );
 }
+
+/** rt293: stop an upload in progress. */
+const cancelUploadBtn: React.CSSProperties = {
+  minHeight: 42, padding: '0 14px', borderRadius: 9, fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+  border: '1px solid var(--ink-bad)', background: 'transparent', color: 'var(--ink-bad)', fontFamily: 'inherit',
+};

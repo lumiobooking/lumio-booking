@@ -35,9 +35,15 @@ describe('wired in', () => {
   it('the root layout mounts it once, for every screen', () => {
     expect(read('app', 'layout.tsx')).toMatch(/<NoAutofill \/>/);
   });
-  it('the booking page no longer asks the browser for names, phone or email', () => {
+  it('rt280: the booking page asks for the customer\'s own card ONLY off a shared device', () => {
     const src = read('app', 'book', '[slug]', 'page.tsx');
+    // never a fixed token: always through ac(), which is 'off' on a salon device
     expect(src).not.toMatch(/autoComplete="(given-name|family-name|tel|email|street-address)"/);
-    expect(src).toMatch(/name="lb-first" autoComplete="off"/);
+    expect(src).toMatch(/const ac = \(token: string\) => \(shared \? 'off' : token\)/);
+    expect(src).toMatch(/data-own-autofill=\{shared \? undefined : '1'\}/);
+  });
+  it('rt280: a box marked data-own-autofill keeps its tokens', () => {
+    expect(wantsOff(el('INPUT', { type: 'tel', autocomplete: 'tel', 'data-own-autofill': '1' }))).toBe(false);
+    expect(wantsOff(el('INPUT', { type: 'tel', autocomplete: 'tel' }))).toBe(true);
   });
 });

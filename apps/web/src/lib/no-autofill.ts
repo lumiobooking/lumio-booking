@@ -19,6 +19,10 @@ export function wantsOff(el: { tagName: string; getAttribute(n: string): string 
   if (tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
   const type = (el.getAttribute('type') || 'text').toLowerCase();
   if (tag === 'INPUT' && SKIP_TYPES.has(type)) return false;
+  // rt280: the public booking page on the CUSTOMER's own phone keeps its
+  // contact tokens (their saved card) — it marks those boxes itself, and only
+  // when no salon account is signed in on the browser (isSharedDevice).
+  if (el.getAttribute('data-own-autofill') === '1') return false;
   const ac = (el.getAttribute('autocomplete') || '').trim().toLowerCase();
   if (ac === 'off') return false;
   if (ac && ac.split(/\s+/).some((t) => KEEP.has(t))) return false;

@@ -2796,6 +2796,11 @@ function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, to
   /** Home services: the client's address (undefined = not asked). */
   address?: string; setAddress?: (v: string) => void;
 }) {
+  // rt280: own phone → the browser's saved contact card; salon device → nothing remembered.
+  const [shared, setShared] = useState(true);
+  useEffect(() => { setShared(isSharedDevice()); }, []);
+  const ac = (token: string) => (shared ? 'off' : token);
+  const nm = (own: string, kiosk: string) => (shared ? kiosk : own);
   const showPhoneError = form.phone.trim().length > 0 && !isValidPhone(form.phone);
   const showEmailError = form.email.trim().length > 0 && !isValidEmail(form.email);
   return (
@@ -2861,22 +2866,22 @@ function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, to
 
       <Card title={bt("YOUR DETAILS")}>
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 12 }}>
-          <Field label={bt("First name")} required><input style={inputStyle} name="lb-first" autoComplete="off" value={form.firstName} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, firstName: v })); }} /></Field>
-          <Field label={bt("Last name")}><input style={inputStyle} name="lb-last" autoComplete="off" value={form.lastName} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, lastName: v })); }} /></Field>
+          <Field label={bt("First name")} required><input style={inputStyle} name={nm('given-name', 'lb-first')} autoComplete={ac('given-name')} data-own-autofill={shared ? undefined : '1'} value={form.firstName} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, firstName: v })); }} /></Field>
+          <Field label={bt("Last name")}><input style={inputStyle} name={nm('family-name', 'lb-last')} autoComplete={ac('family-name')} data-own-autofill={shared ? undefined : '1'} value={form.lastName} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, lastName: v })); }} /></Field>
           <Field label={bt("Phone")} required>
-            <input style={{ ...inputStyle, borderColor: showPhoneError ? '#ef4444' : '#dbe2ee' }} value={form.phone} inputMode="tel" type="tel" name="lb-phone" autoComplete="off" placeholder={bt("e.g. (201) 555-0123")}
+            <input style={{ ...inputStyle, borderColor: showPhoneError ? '#ef4444' : '#dbe2ee' }} value={form.phone} inputMode="tel" type="tel" name={nm('tel', 'lb-phone')} autoComplete={ac('tel')} data-own-autofill={shared ? undefined : '1'} placeholder={bt("e.g. (201) 555-0123")}
               onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, phone: v })); }} />
             {showPhoneError && <div style={{ color: '#ef4444', fontSize: 12, marginTop: 4 }}>{bt("Enter a valid phone number (8\u201315 digits).")}</div>}
           </Field>
           <Field label={bt("Email (optional)")}>
-            <input style={{ ...inputStyle, borderColor: showEmailError ? '#ef4444' : '#dbe2ee' }} type="email" name="lb-email" autoComplete="off" value={form.email} placeholder="you@email.com"
+            <input style={{ ...inputStyle, borderColor: showEmailError ? '#ef4444' : '#dbe2ee' }} type="email" name={nm('email', 'lb-email')} autoComplete={ac('email')} data-own-autofill={shared ? undefined : '1'} value={form.email} placeholder="you@email.com"
               onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, email: v })); }} />
             {showEmailError
               ? <div style={{ color: '#ef4444', fontSize: 12, marginTop: 4 }}>{bt("Enter a valid email address.")}</div>
               : <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{bt('We’ll email your receipt 💌')}</div>}
           </Field>
           {address !== undefined && setAddress && (
-            <Field label={bt('Service address (optional)')}><input style={inputStyle} value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} placeholder={bt('Street, city')} autoComplete="off" /></Field>
+            <Field label={bt('Service address (optional)')}><input style={inputStyle} value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} placeholder={bt('Street, city')} autoComplete={ac('street-address')} data-own-autofill={shared ? undefined : '1'} /></Field>
           )}
           <Field label={bt("🎂 Birthday (optional)")}><BirthdayInput value={form.birthDate} onChange={(iso) => setForm((f) => ({ ...f, birthDate: iso }))} /></Field>
         </div>
@@ -3949,6 +3954,30 @@ async function nextFreeDayFor(base: string, serviceIds: string[], staffId: strin
   }
   return null;
 }
+/**
+ * rt280: is this a SHARED device — the salon's own computer or iPad?
+ *
+ * The contact boxes had autocomplete switched off on 30 Oct because on the
+ * desk computer the browser offered every phone and email ever typed there —
+ * the previous customers' details, a list anyone could scroll. Off for
+ * everyone also took autofill away from the customer on their OWN phone, who
+ * then had to type name, number and email by hand at the last step.
+ *
+ * Shared = somebody from a salon (or Lumio) is signed in on this browser, or
+ * the page was opened with ?kiosk=1 / ?shared=1 (a check-in iPad, a desk
+ * link). Everywhere else the boxes ask the browser for the customer's OWN
+ * saved card (given-name, tel, email), which is what a phone autofills.
+ */
+function isSharedDevice(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('kiosk') === '1' || q.get('shared') === '1') return true;
+    if (window.localStorage.getItem('lumio_auth')) return true;
+  } catch { return true; }
+  return false;
+}
+
 /** Must equal the API's DEFAULT_SERVICE_MINUTES (bookings.service.ts). */
 const UNSET_SERVICE_MINUTES = 30;
 function ymd(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }

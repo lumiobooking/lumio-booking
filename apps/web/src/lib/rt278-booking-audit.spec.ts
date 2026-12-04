@@ -21,3 +21,15 @@ describe('rt278 booking page ↔ API rules', () => {
     expect(page).toMatch(/s\.durationMinutes > 0 \? s\.durationMinutes : \(s\.id === serviceId \? UNSET_SERVICE_MINUTES : 0\)/);
   });
 });
+
+describe('rt280 contact boxes: autofill on the customer\'s phone, nothing remembered on the salon device', () => {
+  it('no contact box hard-codes autoComplete="off" any more', () => {
+    expect(page).not.toMatch(/name="lb-(first|last|phone|email)" autoComplete="off"/);
+  });
+  it('uses the standard tokens, switched off only on a shared device', () => {
+    for (const t of ['given-name', 'family-name', 'tel', 'email']) expect(page).toContain(`autoComplete={ac('${t}')}`);
+    expect(page).toMatch(/function isSharedDevice\(\)/);
+    expect(page).toMatch(/localStorage\.getItem\('lumio_auth'\)/);
+    expect(page).toMatch(/kiosk'\) === '1'/);
+  });
+});

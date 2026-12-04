@@ -112,11 +112,11 @@ export class SavePostDto {
   message!: string;
 
   /**
-   * Capped at 10 here because that is Instagram's carousel ceiling and there is
-   * no post shape above it — a request carrying fifty items is a bug or an
-   * attack, and either way it should not reach the database.
+   * Capped at 30 (rt276, POST_MEDIA_MAX): Facebook takes them all, Instagram
+   * the first 10. A request carrying more is a bug or an attack, and either
+   * way it should not reach the database.
    */
-  @IsOptional() @IsArray() @ArrayMaxSize(10)
+  @IsOptional() @IsArray() @ArrayMaxSize(30)
   @ValidateNested({ each: true }) @Type(() => PostMediaDto)
   media?: PostMediaDto[];
 

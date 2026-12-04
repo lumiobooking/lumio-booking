@@ -1,7 +1,7 @@
 import {
   planPublish, dueNow, usableMediaUrl, sharePageProblem, guessKind, shapeOf, crowding, igGrid, explainMetaError, metaErrorText,
   releasesHold, gbpLanguage, priorSuccesses, stillDue, retryable, whyWaiting, SWEEP_STALE_MS,
-  IG_CAPTION_MAX, IG_HASHTAG_MAX, IG_CAROUSEL_MAX, GBP_SUMMARY_MAX, MAX_ATTEMPTS, LATE_GRACE_MS, CROWDING_MS,
+  IG_CAPTION_MAX, IG_HASHTAG_MAX, IG_CAROUSEL_MAX, POST_MEDIA_MAX, instagramMedia, GBP_SUMMARY_MAX, MAX_ATTEMPTS, LATE_GRACE_MS, CROWDING_MS,
   type ConnectedPage, type PostDraft, type QueuedPost, type MediaItem, type Channel, type GoogleLocation,
 } from './social-publish';
 
@@ -74,10 +74,13 @@ describe('video and carousel', () => {
     expect(p.ready).toBe(true);
   });
 
-  it('takes a ten-item carousel and refuses an eleventh', () => {
+  it('rt276: up to 30 items; Instagram gets the first 10; a 31st is refused', () => {
     expect(planPublish(draft({ media: many(IG_CAROUSEL_MAX) }), PAGE).ready).toBe(true);
-    const over = planPublish(draft({ media: many(IG_CAROUSEL_MAX + 1) }), PAGE);
-    expect(over.problems.join(' ')).toMatch(/tối đa 10/);
+    expect(planPublish(draft({ media: many(25) }), PAGE).ready).toBe(true);
+    expect(instagramMedia(many(25))).toHaveLength(IG_CAROUSEL_MAX);
+    expect(instagramMedia(many(25))[0]).toEqual(many(25)[0]);
+    const over = planPublish(draft({ media: many(POST_MEDIA_MAX + 1) }), PAGE);
+    expect(over.problems.join(' ')).toMatch(/tối đa 30/);
   });
 
   it('refuses to mix a video with photos in one Facebook post', () => {

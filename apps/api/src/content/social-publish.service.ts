@@ -9,7 +9,7 @@ import { gbpPhotoOf,
   priorSuccesses, stillDue, retryable, whyWaiting, SWEEP_STALE_MS,
   type Channel, type ConnectedPage, type PublishPlan, type MediaItem, type GoogleLocation,
   metaErrorText,
-  deleteRefusal,
+  deleteRefusal, instagramMedia,
 } from './social-publish';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, type MediaStore } from './media-store';
@@ -1531,7 +1531,7 @@ export class SocialPublishService {
           ? await this.toTikTok(row.tenantId, row.message, media, this.tiktokOf(row))
           : p.channel === 'facebook'
             ? await this.toFacebook(p.targetId!, conn!.token, row.message, media)
-            : await this.toInstagram(p.targetId!, conn!.token, media, row.message);
+            : await this.toInstagram(p.targetId!, conn!.token, instagramMedia(media), row.message);
       fresh.push(r);
     }
     const results = [...prior, ...fresh];

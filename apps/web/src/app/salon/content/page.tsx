@@ -683,6 +683,10 @@ function BriefStepRow({ step: st, index: i, T }: {
 /** A clip over this goes through Google Drive instead of the direct upload (see bigVideo). */
 const DRIVE_FIRST_BYTES = 15 * 1024 * 1024;
 
+/** rt276: a post holds up to 30 photos/videos (Facebook all, Instagram the first 10). */
+const POST_MEDIA_MAX = 30;
+const IG_MEDIA_MAX = 10;
+
 export default function ContentTodayPage() {
   return <SalonShell><Inner /></SalonShell>;
 }
@@ -1364,10 +1368,10 @@ function Inner() {
     if (!postDraft || uploading) return;
     // A carousel holds ten. Picking fifteen in the dialog is not an error,
     // it is a person choosing a folder — take the first ten that fit and say so.
-    const room = Math.max(0, 10 - postDraft.media.length);
+    const room = Math.max(0, POST_MEDIA_MAX - postDraft.media.length);
     const files = picked.filter((f) => f && f.type.startsWith('image/')).slice(0, room);
     if (!files.length) {
-      if (picked.length) setPostErr(T('Bài đã đủ 10 ảnh/video.', 'The post already holds 10 items.'));
+      if (picked.length) setPostErr(T(`Bài đã đủ ${POST_MEDIA_MAX} ảnh/video.`, `The post already holds ${POST_MEDIA_MAX} items.`));
       return;
     }
     setUploading(true); setPostErr(null); setUploadStep({ done: 0, total: files.length });
@@ -1422,7 +1426,7 @@ function Inner() {
       } else if (failed.length) {
         setPostErr(`${T('Tải ảnh lên không được', 'Upload failed')}: ${failed.join(', ')}`);
       } else if (picked.length > files.length) {
-        setPostErr(T(`Chỉ thêm được ${files.length} ảnh — bài tối đa 10 ảnh/video.`, `Only ${files.length} added — a post holds at most 10 items.`));
+        setPostErr(T(`Chỉ thêm được ${files.length} ảnh — bài tối đa ${POST_MEDIA_MAX} ảnh/video.`, `Only ${files.length} added — a post holds at most ${POST_MEDIA_MAX} items.`));
       }
     } finally { setUploading(false); setUploadStep(null); }
   }
@@ -1437,7 +1441,7 @@ function Inner() {
    */
   async function uploadVideo(file: File, direct = false) {
     if (!postDraft || videoPct !== null) return;
-    if (postDraft.media.length >= 10) { setPostErr(T('Bài đã đủ 10 ảnh/video.', 'The post already holds 10 items.')); return; }
+    if (postDraft.media.length >= POST_MEDIA_MAX) { setPostErr(T(`Bài đã đủ ${POST_MEDIA_MAX} ảnh/video.`, `The post already holds ${POST_MEDIA_MAX} items.`)); return; }
     if (!direct && file.size > DRIVE_FIRST_BYTES) {
       setBigVideo({ file, mb: Math.round(file.size / 1048576) });
       setPostErr(null);
@@ -1517,7 +1521,7 @@ function Inner() {
 
   function addMedia() {
     const url = mediaInput.trim();
-    if (!postDraft || !url || postDraft.media.length >= 10) return;
+    if (!postDraft || !url || postDraft.media.length >= POST_MEDIA_MAX) return;
     // A Drive share link is a web page to Facebook and TikTok — but it is a
     // file to our server. Import it instead of refusing it.
     if (/drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com/i.test(url)) { void importDrive(url); return; }
@@ -4310,11 +4314,11 @@ function Inner() {
                       />
                       <button
                         onClick={addMedia}
-                        disabled={postDraft.media.length >= 10 || driveJob !== null}
+                        disabled={postDraft.media.length >= POST_MEDIA_MAX || driveJob !== null}
                         style={{
                           minHeight: 42, padding: '0 16px', borderRadius: 9, fontSize: 13.5, fontWeight: 600,
-                          cursor: postDraft.media.length >= 10 ? 'not-allowed' : 'pointer', border: '1px solid var(--c475569)',
-                          background: 'transparent', color: postDraft.media.length >= 10 ? 'var(--c64748b)' : 'var(--ca5b4fc)',
+                          cursor: postDraft.media.length >= POST_MEDIA_MAX ? 'not-allowed' : 'pointer', border: '1px solid var(--c475569)',
+                          background: 'transparent', color: postDraft.media.length >= POST_MEDIA_MAX ? 'var(--c64748b)' : 'var(--ca5b4fc)',
                         }}
                       >
                         {driveJob
@@ -4343,7 +4347,7 @@ function Inner() {
                           type="file"
                           accept="image/*"
                           multiple
-                          disabled={uploading || postDraft.media.length >= 10}
+                          disabled={uploading || postDraft.media.length >= POST_MEDIA_MAX}
                           onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) uploadMedia(fs); }}
                           style={{ display: 'none' }}
                         />
@@ -4360,7 +4364,7 @@ function Inner() {
                         <input
                           type="file"
                           accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm"
-                          disabled={videoPct !== null || uploading || postDraft.media.length >= 10}
+                          disabled={videoPct !== null || uploading || postDraft.media.length >= POST_MEDIA_MAX}
                           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) uploadVideo(f); }}
                           style={{ display: 'none' }}
                         />
@@ -4405,7 +4409,10 @@ function Inner() {
                     )}
                     <div style={{ fontSize: 11, color: 'var(--c64748b)', marginTop: 4, lineHeight: 1.5 }}>
                       {postDraft.media.length >= 2
-                        ? T(`Bài nhiều ảnh (${postDraft.media.length}/10) — vuốt ngang trên Instagram.`, `Carousel (${postDraft.media.length}/10) — swipeable on Instagram.`)
+                        ? (postDraft.media.length > IG_MEDIA_MAX && postDraft.channels.includes('instagram')
+                          ? T(`Bài nhiều ảnh (${postDraft.media.length}/${POST_MEDIA_MAX}) — Facebook đăng đủ ${postDraft.media.length} ảnh; Instagram chỉ nhận tối đa ${IG_MEDIA_MAX} nên đăng ${IG_MEDIA_MAX} ảnh đầu (kéo thả để chọn ảnh nào lên trước).`,
+                              `Multi-photo post (${postDraft.media.length}/${POST_MEDIA_MAX}) — Facebook posts all ${postDraft.media.length}; Instagram takes at most ${IG_MEDIA_MAX}, so it gets the first ${IG_MEDIA_MAX} (drag to choose which come first).`)
+                          : T(`Bài nhiều ảnh (${postDraft.media.length}/${POST_MEDIA_MAX}) — vuốt ngang trên Facebook và Instagram.`, `Multi-photo post (${postDraft.media.length}/${POST_MEDIA_MAX}) — swipeable on Facebook and Instagram.`))
                         : postDraft.media.some((m) => m.kind === 'video')
                           ? T('Video — Instagram đăng dạng Reels, Facebook đăng video thường.', 'Video — published as a Reel on Instagram, a video post on Facebook.')
                           : (

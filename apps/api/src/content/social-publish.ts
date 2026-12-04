@@ -45,6 +45,15 @@ export const FB_MESSAGE_MAX = 63_206;
 /** An Instagram carousel holds between 2 and 10 items. */
 export const IG_CAROUSEL_MIN = 2;
 export const IG_CAROUSEL_MAX = 10;
+/**
+ * rt276: a post holds up to 30 items. Facebook takes them all in one post;
+ * Instagram's API stops at 10 (developers.facebook.com, Content Publishing:
+ * "Carousels are limited to 10 images, videos, or a mix of the two"), so
+ * Instagram gets the FIRST 10 — the cover and the order the salon chose.
+ */
+export const POST_MEDIA_MAX = 30;
+/** The items Instagram receives from a post's media. */
+export function instagramMedia<T>(media: T[]): T[] { return media.slice(0, IG_CAROUSEL_MAX); }
 // The Google limits and the policy check live in gbp-policy.ts; the ceiling
 // is re-exported so callers keep one import for every platform's numbers.
 export { GBP_SUMMARY_MAX };
@@ -276,8 +285,9 @@ function refuse(channel: Channel, c: Checked, page: ConnectedPage | null): strin
   // this work by trying harder, so it is refused here instead of failing in a
   // scheduler run at 9am.
   if (!c.media.length) return 'Instagram bắt buộc phải có ảnh hoặc video — không đăng được bài chỉ có chữ.';
-  if (c.media.length > IG_CAROUSEL_MAX) {
-    return `Instagram chỉ cho tối đa ${IG_CAROUSEL_MAX} ảnh/video trong một bài. Bài này đang có ${c.media.length}.`;
+  // More than 10: Instagram gets the first 10 (instagramMedia), not a refusal.
+  if (c.media.length > POST_MEDIA_MAX) {
+    return `Một bài tối đa ${POST_MEDIA_MAX} ảnh/video. Bài này đang có ${c.media.length}.`;
   }
   if (c.text.length > IG_CAPTION_MAX) return `Caption dài ${c.text.length} ký tự, quá giới hạn ${IG_CAPTION_MAX} của Instagram.`;
   const tags = hashtagCount(c.text);

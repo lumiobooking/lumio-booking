@@ -8,7 +8,7 @@ import { cleanSettings, SETTINGS_KEY } from '../restaurant/check-logic';
 import { AGENT_VERSION, agentScript, goneScript, installScript } from './agent-scripts';
 import {
   asciiJson, baseFontSize, CODE_MINUTES, cleanCode, cleanKey, cleanName, cleanPrinters, cleanRoutes, columnsOf, drawerRoute, escposBytes, makeCode, makeToken, printableWidth,
-  publicApiBase, ROUTE_ANY, routeFor, runLine, sha, styleRows, testTicket, tokenShapeOk,
+  publicApiBase, ROUTE_ANY, routeFor, runLine, psLine, setupBat, sha, styleRows, testTicket, tokenShapeOk,
 } from './print-devices.logic';
 
 const ONLINE_MS = 45_000;
@@ -141,7 +141,7 @@ export class PrintDevicesService implements OnModuleInit {
     });
     await this.audit.log({ tenantId, userId: user.userId, action: 'print.installer_created', resourceType: 'print_device', resourceId: row.id });
     const url = `${publicApiBase(headers)}/print-agent/i/${code}`;
-    return { id: row.id, code, expiresAt, url, runLine: runLine(url) };
+    return { id: row.id, code, expiresAt, url, runLine: runLine(url), psLine: psLine(url), bat: setupBat(url) };
   }
 
   /**
@@ -159,7 +159,7 @@ export class PrintDevicesService implements OnModuleInit {
     await this.prisma.printDevice.updateMany({ where: { id, tenantId, revokedAt: null }, data: { pairHash: sha(code), pairExpiresAt: expiresAt } });
     await this.audit.log({ tenantId, userId: user.userId, action: 'print.reconnect_created', resourceType: 'print_device', resourceId: id });
     const url = `${publicApiBase(headers)}/print-agent/i/${code}`;
-    return { id, code, expiresAt, url, runLine: runLine(url) };
+    return { id, code, expiresAt, url, runLine: runLine(url), psLine: psLine(url), bat: setupBat(url) };
   }
 
   private async own(tenantId: string, id: string) {

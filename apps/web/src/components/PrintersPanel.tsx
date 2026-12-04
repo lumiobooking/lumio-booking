@@ -22,7 +22,7 @@ interface Device {
   printers: string[]; defaultPrinter: string | null; routes: Record<string, Route>; upToDate: boolean;
 }
 interface Listing { version: string; pendingJobs: number; stations: { key: string; name: string }[]; devices: Device[] }
-interface Installer { id: string; code: string; expiresAt: string; url: string; runLine: string }
+interface Installer { id: string; code: string; expiresAt: string; url: string; runLine: string; bat?: string; psLine?: string }
 
 const C = { panel: 'var(--c0f172a)', raised: 'var(--c1e293b)', line: 'var(--line)', border: 'var(--c334155)', text: 'var(--ce2e8f0)', strong: 'var(--cf1f5f9)', muted: 'var(--c94a3b8)' };
 const btn: CSSProperties = { minHeight: 40, padding: '0 14px', borderRadius: 10, border: `1px solid ${C.border}`, background: C.panel, color: C.text, fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' };
@@ -118,7 +118,8 @@ function InstallBox({ inst, vi, busy, onNew, onClose, reconnect }: { inst: Insta
     try { void navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2500); } catch { /* no clipboard */ }
   }
   function download() {
-    const blob = new Blob([`@echo off\r\n${inst.runLine}\r\n`], { type: 'application/octet-stream' });
+    // rt296: the server's file keeps the window open and says why when setup fails.
+    const blob = new Blob([inst.bat ?? `@echo off\r\n${inst.runLine}\r\npause\r\n`], { type: 'application/octet-stream' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'Lumio-Print-cai-dat.bat';
@@ -140,6 +141,25 @@ function InstallBox({ inst, vi, busy, onNew, onClose, reconnect }: { inst: Insta
         </li>
         <li>{L('Cửa sổ hiện “Da cai xong” là xong. Máy tính sẽ tự hiện ở đây sau vài giây.', 'When the window says “Da cai xong”, it is done. The computer shows up here in a few seconds.')}</li>
       </ol>
+      {/* rt296: some security software refuses to START powershell.exe ("Access is
+          denied", or the .bat file flashes and closes). Typed into a PowerShell
+          window that is already open, the setup needs no new program. */}
+      {inst.psLine && (
+        <details style={{ fontSize: 13.5 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700, color: C.strong }}>{L('Báo “Access is denied” hoặc file .bat chớp rồi tắt?', '“Access is denied”, or the .bat file flashes and closes?')}</summary>
+          <ol style={{ margin: '8px 0 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <li>{L('Bấm nút Start, gõ “PowerShell”, mở “Windows PowerShell”.', 'Press Start, type “PowerShell”, open “Windows PowerShell”.')}</li>
+            <li>
+              {L('Dán dòng này vào cửa sổ xanh, bấm Enter (không gõ thêm chữ powershell ở đầu):', 'Paste this line into the blue window and press Enter (no “powershell” in front):')}
+              <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                <code style={{ flex: '1 1 260px', minWidth: 0, padding: '8px 10px', borderRadius: 10, background: C.raised, fontSize: 12, wordBreak: 'break-all' }}>{inst.psLine}</code>
+                <button type="button" onClick={() => copy(inst.psLine!, 'ps')} style={btn}>{copied === 'ps' ? L('Đã chép ✓', 'Copied ✓') : L('Chép', 'Copy')}</button>
+              </div>
+            </li>
+            <li>{L('Nếu vẫn báo lỗi: tạm tắt phần mềm diệt virus rồi làm lại, hoặc chụp màn hình gửi Lumio.', 'Still an error: pause the antivirus and try again, or send Lumio a screenshot.')}</li>
+          </ol>
+        </details>
+      )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" onClick={() => copy(zalo, 'zalo')} style={btn}>{copied === 'zalo' ? L('Đã chép ✓', 'Copied ✓') : L('Chép tin nhắn gửi khách (Zalo)', 'Copy a message for the shop')}</button>
         <button type="button" onClick={download} style={btn}>{L('Tải file cài đặt (.bat)', 'Download setup file (.bat)')}</button>

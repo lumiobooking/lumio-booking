@@ -372,9 +372,49 @@ export function publicApiBase(headers: Record<string, unknown>, fallbackProto = 
   return `${proto}://${host}/api`;
 }
 
-/** The one line the shop pastes into Windows' Run box (Win + R). Under 260 characters. */
+/**
+ * The one line the shop pastes into Windows' Run box (Win + R). Under 260 characters.
+ *
+ * rt296: it never just flashes and closes. When the download fails (no
+ * internet, an old Windows without TLS 1.2, an antivirus in the way) the
+ * window stays open with the reason. WebClient instead of `irm`, which
+ * PowerShell 2 (Windows 7) does not have.
+ */
 export function runLine(url: string): string {
-  return `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=3072;irm '${url}'|iex"`;
+  return `powershell -NoP -EP Bypass -C "try{[Net.ServicePointManager]::SecurityProtocol=3072;${psLine(url, false)}}catch{$_;Read-Host}"`;
+}
+
+/**
+ * rt296: the same setup typed INTO an open PowerShell window. Some shops'
+ * security software refuses to start powershell.exe from a script or from
+ * PowerShell itself ("Program 'powershell.exe' failed to run: Access is
+ * denied"); pasting this into the window already open needs no new program.
+ */
+export function psLine(url: string, withTls = true): string {
+  return `${withTls ? '[Net.ServicePointManager]::SecurityProtocol=3072;' : ''}iex(New-Object Net.WebClient).DownloadString('${url}')`;
+}
+
+/**
+ * rt296: the downloadable setup file (.bat). The window stays open: a title
+ * line first, and when PowerShell is missing, blocked or fails, a plain
+ * message and a pause instead of a flash.
+ */
+export function setupBat(url: string): string {
+  return [
+    '@echo off',
+    'title Lumio Print - cai dat',
+    'echo.',
+    'echo   Lumio Print - dang tai bo cai dat, vui long doi...',
+    'echo.',
+    runLine(url).replace(/%/g, '%%'),
+    'if errorlevel 1 (',
+    '  echo.',
+    '  echo   Khong cai duoc. Chup man hinh nay gui Lumio de duoc ho tro.',
+    '  echo   Thu: tat tam phan mem diet virus, kiem tra mang, roi chay lai file nay.',
+    '  pause',
+    ')',
+    '',
+  ].join('\r\n');
 }
 
 export function testTicket(key: string, deviceName: string, at: string): string {

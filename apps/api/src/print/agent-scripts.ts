@@ -727,9 +727,17 @@ $lnk.Arguments = $runArgs
 $lnk.WindowStyle = 7
 $lnk.Description = 'Lumio Print'
 $lnk.Save()
-Start-Process -FilePath $ps -ArgumentList $runArgs -WindowStyle Hidden
+# rt296: some security software refuses to start powershell.exe from PowerShell
+# ("Access is denied"). Then start it the way a double-click does (through
+# Explorer); and if that is refused too, it starts by itself at the next sign-in.
+$started = $false
+try { Start-Process -FilePath $ps -ArgumentList $runArgs -WindowStyle Hidden; $started = $true } catch {}
+if (-not $started) {
+  try { (New-Object -ComObject Shell.Application).ShellExecute($ps, $runArgs, '', 'open', 0); $started = $true } catch {}
+}
 Write-Host ''
 Write-Host ('  Da cai xong! May tinh: ' + $env:COMPUTERNAME) -ForegroundColor Green
+if (-not $started) { Write-Host '  Phan mem bao ve tren may chan Lumio Print tu chay. Khoi dong lai may tinh (hoac dang xuat roi vao lai) de Lumio Print bat dau.' -ForegroundColor Yellow }
 if ($printers.Count -gt 0) { Write-Host ('  May in tim thay: ' + ($printers -join ', ')) }
 else { Write-Host '  Chua thay may in nao. Hay cai driver may in, Lumio se tu thay sau vai phut.' -ForegroundColor Yellow }
 Write-Host '  Lumio Print chay ngam va tu bat moi khi mo may. Ban co the dong cua so nay.'

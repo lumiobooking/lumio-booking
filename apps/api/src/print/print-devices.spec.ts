@@ -76,7 +76,7 @@ describe('one-touch printing — setup', () => {
     const inst = await w.svc.installer(w.owner('tA'), w.headers);
     expect(inst.url).toBe(`https://lumio-api-vn.onrender.com/api/print-agent/i/${inst.code}`);
     expect(inst.runLine.length).toBeLessThan(259);
-    expect(inst.runLine).toContain(`irm '${inst.url}'|iex`);
+    expect(inst.runLine).toContain(`DownloadString('${inst.url}')`);
     const script = await w.svc.install(inst.code, w.headers);
     expect(script).toContain(`$Code = '${inst.code}'`);
     expect(script).toContain("$Api = 'https://lumio-api-vn.onrender.com/api'");
@@ -432,7 +432,7 @@ describe('one-touch printing — "Kết nối lại" and the watchdog', () => {
     const a = await w.addComputer('tA', 'QUAY');
     a.device.routes = { COUNTER: { printer: 'XP-80C', drawer: true } };
     const rec = await w.svc.reconnect(w.owner('tA'), a.id, w.headers);
-    expect(rec.runLine).toContain(`irm '${rec.url}'|iex`);
+    expect(rec.runLine).toContain(`DownloadString('${rec.url}')`);
     expect(await w.svc.install(rec.code, w.headers)).toContain(`$Code = '${rec.code}'`);
     const { token } = await w.svc.pair({ code: rec.code, name: 'QUAY', printers: ['XP-80C'], defaultPrinter: 'XP-80C' });
     expect(token).not.toBe(a.token);

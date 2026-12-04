@@ -1,4 +1,4 @@
-import { firstNameOf, pickReview, pickVisits, PROOF_VISITS } from './social-proof';
+import { firstNameOf, pickReview, pickReviews, pickVisits, PROOF_VISITS } from './social-proof';
 
 const d = (s: string) => new Date(s);
 
@@ -55,10 +55,22 @@ describe('rt282 /proof stays inside one salon', () => {
   it('every query is scoped to the tenant resolved from the slug', () => {
     expect(body).toMatch(/lookupOpenTenant\(slug\)/);
     const queries = body.match(/\.findMany\(\{\s*where: \{ tenantId: tenant\.id/g) ?? [];
-    expect(queries).toHaveLength(3);
+    // appointments, walk-ins, reviews, paid tickets, + the names for those tickets (rt285)
+    expect(queries).toHaveLength(6);
     expect(body).not.toMatch(/phone|email|lastName/);
   });
   it('honours the owner switch', () => {
-    expect(body).toMatch(/proofPopup === false\) return \{ visits: \[\], review: null \}/);
+    expect(body).toMatch(/proofPopup === false\) return \{ visits: \[\], review: null, reviews: \[\] \}/);
+  });
+});
+
+describe('rt285 more real things to say', () => {
+  it('up to five 5★ reviews, newest first, first names only', () => {
+    const now = new Date('2026-12-04T00:00:00Z').getTime();
+    const rows = Array.from({ length: 8 }, (_, i) => ({ stars: 5, text: `Lovely visit number ${i}, very clean`, name: `Kim Lee`, at: new Date(Date.UTC(2026, 10, 1 + i)) }));
+    const out = pickReviews(rows, now);
+    expect(out).toHaveLength(5);
+    expect(out[0].text).toContain('number 7');
+    expect(out.every((r) => r.name === 'Kim')).toBe(true);
   });
 });

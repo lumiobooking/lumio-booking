@@ -1,4 +1,4 @@
-import { proofQueue, PROOF_MAX, PROOF_FIRST_MS, PROOF_SHOW_MS, PROOF_GAP_MS } from './proof-queue';
+import { proofQueue, REVIEW_EVERY, PROOF_FIRST_MS, PROOF_SHOW_MS, PROOF_GAP_MS } from './proof-queue';
 
 const P = {
   visits: [
@@ -10,20 +10,20 @@ const P = {
 };
 
 describe('rt282 booking-page popup queue', () => {
-  it('client, review, then more clients — at most PROOF_MAX, review once', () => {
+  it('rt284: one round names EVERY client once, the review between them', () => {
     const q = proofQueue(P, 'Lux Nail Spa', () => 0);
-    expect(q).toHaveLength(Math.min(PROOF_MAX, P.visits.length + 1));
-    expect(q.filter((x) => x.kind === 'review')).toHaveLength(1);
-    expect(new Set(q.filter((x) => x.kind === 'visit').map((x) => x.title)).size).toBe(q.filter((x) => x.kind === 'visit').length);
+    expect(q.filter((x) => x.kind === 'visit')).toHaveLength(P.visits.length);
+    expect(new Set(q.filter((x) => x.kind === 'visit').map((x) => x.title)).size).toBe(P.visits.length);
     expect(q[0].kind).toBe('visit');
-    expect(q[0].title).toMatch(/ booked /);
     expect(q[1].kind).toBe('review');
-    expect(q[1].sub).toContain('Kim');
+    expect(q.filter((x) => x.kind === 'review').length).toBe(Math.ceil(P.visits.length / REVIEW_EVERY));
   });
-  it('no review → only different clients', () => {
-    const q = proofQueue({ ...P, review: null }, 'Lux', () => 0.5);
-    expect(q).toHaveLength(3);
-    expect(new Set(q.map((x) => x.title)).size).toBe(3);
+  it('ten clients → a round of ten plus reviews (no cap of 2 or 4)', () => {
+    const ten = { visits: Array.from({ length: 10 }, (_, i) => ({ name: `N${String.fromCharCode(65 + i)}x`, service: 'Pedicure', staff: null })), review: null };
+    expect(proofQueue(ten, 'Lux')).toHaveLength(10);
+  });
+  it('only a review → it still shows', () => {
+    expect(proofQueue({ visits: [], review: P.review }, 'Lux')).toHaveLength(1);
   });
   it('never a time, a count or the word "just"', () => {
     const all = JSON.stringify(proofQueue(P, 'Lux'));
@@ -38,10 +38,8 @@ describe('rt282 booking-page popup queue', () => {
     expect(proofQueue({ visits: [], review: null }, 'Lux')).toEqual([]);
     expect(proofQueue(null, 'Lux')).toEqual([]);
   });
-  it('rt283: quick — first within 3 s, each short, never more than 4', () => {
+  it('rt284: quick rotation — first within 3 s, a new one every ≤ 8 s', () => {
     expect(PROOF_FIRST_MS).toBeLessThanOrEqual(3000);
-    expect(PROOF_SHOW_MS).toBeLessThanOrEqual(5000);
-    expect(PROOF_GAP_MS).toBeLessThanOrEqual(6000);
-    expect(PROOF_MAX).toBeLessThanOrEqual(4);
+    expect(PROOF_SHOW_MS + PROOF_GAP_MS).toBeLessThanOrEqual(8000);
   });
 });

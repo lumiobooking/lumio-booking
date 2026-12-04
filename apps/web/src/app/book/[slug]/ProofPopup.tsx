@@ -6,9 +6,9 @@
  * For quiet salons: no counts, no times, first names only (the API decides
  * what may be said — public/social-proof.ts). This file decides WHEN, so it
  * never gets in the way:
- *   - rt283: first one 2 s after the page opens, each stays 4 s, 5 s
- *     between — customers decide in seconds, a popup at 6 s was never seen;
- *   - at most 4 per visit (client, review, client, client); ✕ stops them;
+ *   - rt284/285: first one 2 s after the page opens, each stays 4 s, 2 s
+ *     between, rotating through every client for as long as the customer
+ *     is choosing (lib/proof-queue.ts); ✕ stops them for the visit;
  *   - never while the customer is typing, and never on the confirm step;
  *   - only on the hosted page (inside a salon's website frame a fixed box
  *     would sit at the bottom of the frame, out of sight).
@@ -44,9 +44,10 @@ export function ProofPopup({ base, salonName, active, isMobile }: { base: string
       return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
     };
     const next = () => {
-      if (nextIdx.current >= queue.length) return;
-      if (typing()) { timer = setTimeout(next, 2500); return; }
-      setShown(queue[nextIdx.current++]);
+      if (typing()) { timer = setTimeout(next, 2000); return; }
+      // rt284: round and round — no cap; the list never runs out.
+      setShown(queue[nextIdx.current % queue.length]);
+      nextIdx.current += 1;
       timer = setTimeout(() => { setShown(null); timer = setTimeout(next, PROOF_GAP_MS); }, PROOF_SHOW_MS);
     };
     // The first popup of the visit waits PROOF_FIRST_MS; after a step change, the usual gap.

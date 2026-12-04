@@ -604,8 +604,8 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
           <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{lang === 'vi' ? 'Popup khách đã đặt trên trang đặt lịch' : 'Booking-page popup: recent clients'}</span>
           <span style={{ fontSize: 12.5, color: 'var(--c64748b)', lineHeight: 1.55 }}>
             {lang === 'vi'
-              ? 'Hiện nhỏ ở góc màn hình ngay khi khách vào (sau 2 giây, mỗi lần 4 giây, tối đa 4 lần mỗi lượt xem): "Lisa booked Acrylic Full set" — lấy ngẫu nhiên trong 10 lượt khách thật gần nhất, chỉ tên (không họ, không số điện thoại), không ghi giờ, không ghi số lượng; và 1 câu review 5★ gần đây nếu có. Không hiện ở bước Xác nhận.'
-              : 'A small corner popup right away (after 2 s, 4 s each, at most 4 a visit): "Lisa booked Acrylic Full set" — picked at random from your last 10 real clients, first name only (no surname or phone), no time, no count; plus a recent 5★ review line if there is one. Never on the confirm step.'}
+              ? 'Hiện nhỏ ở góc màn hình ngay khi khách vào (sau 2 giây, mỗi lần 4 giây, nghỉ 2 giây, xoay vòng liên tục trong lúc khách chọn): "Lisa booked Acrylic Full set" — lấy ngẫu nhiên trong 10 lượt khách thật gần nhất, chỉ tên (không họ, không số điện thoại), không ghi giờ, không ghi số lượng; và 1 câu review 5★ gần đây nếu có. Không hiện ở bước Xác nhận.'
+              : 'A small corner popup right away (after 2 s, 4 s each, rotating while the customer chooses): "Lisa booked Acrylic Full set" — picked at random from your last 10 real clients, first name only (no surname or phone), no time, no count; plus a recent 5★ review line if there is one. Never on the confirm step.'}
           </span>
         </span>
       </label>

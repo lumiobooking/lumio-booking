@@ -17,7 +17,7 @@ import { randomUUID } from 'crypto';
 import { publicWebBase } from '../common/public-url.util';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
-import { pickReview, pickVisits, type VisitRow } from './social-proof';
+import { pickReviews, pickVisits, type VisitRow } from './social-proof';
 import { verifyCaptcha } from '../common/security/turnstile';
 import { onlineBookingsPerPhoneDay, phoneTail } from '../notifications/sms-spend-guard';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
@@ -123,25 +123,45 @@ export class PublicSalonController {
   async proof(@Param('slug') slug: string) {
     const tenant = await this.lookupOpenTenant(slug);
     const rules = await this.settings.getBookingRules(tenant.id);
-    if ((rules as { proofPopup?: boolean }).proofPopup === false) return { visits: [], review: null };
-    const since = new Date(Date.now() - 180 * 86_400_000);
-    const [appts, walks, reviews] = await Promise.all([
+    if ((rules as { proofPopup?: boolean }).proofPopup === false) return { visits: [], review: null, reviews: [] };
+    // rt284: a quiet salon may have only a handful of named visits in recent
+    // months (Lux: one in 180 days) — look back two years and further down
+    // the list, so the popup has up to ten different real names to rotate.
+    const since = new Date(Date.now() - 730 * 86_400_000);
+    const [appts, walks, reviews, orders] = await Promise.all([
       this.prisma.appointment.findMany({
         where: { tenantId: tenant.id, createdAt: { gte: since }, status: { notIn: ['CANCELLED', 'NO_SHOW'] } },
-        orderBy: { createdAt: 'desc' }, take: 40,
+        orderBy: { createdAt: 'desc' }, take: 150,
         select: { createdAt: true, customer: { select: { firstName: true } }, service: { select: { name: true } }, assignedStaff: { select: { firstName: true } } },
       }).catch(() => []),
       this.prisma.walkIn.findMany({
         where: { tenantId: tenant.id, createdAt: { gte: since }, status: 'DONE' },
-        orderBy: { createdAt: 'desc' }, take: 40,
+        orderBy: { createdAt: 'desc' }, take: 150,
         select: { createdAt: true, customerName: true, customer: { select: { firstName: true } }, service: { select: { name: true } }, items: true, assignedStaff: { select: { firstName: true } } },
       }).catch(() => []),
       this.prisma.googleReview.findMany({
         where: { tenantId: tenant.id, starRating: 5 },
-        orderBy: { reviewCreatedAt: 'desc' }, take: 10,
+        orderBy: { reviewCreatedAt: 'desc' }, take: 20,
         select: { starRating: true, comment: true, reviewerName: true, reviewCreatedAt: true },
       }).catch(() => []),
+      // rt285: paid tickets at the till with a known client — the busiest real
+      // record a salon keeps, even when it books nothing online.
+      this.prisma.order.findMany({
+        where: { tenantId: tenant.id, createdAt: { gte: since }, status: 'PAID', customerId: { not: null } },
+        orderBy: { createdAt: 'desc' }, take: 150,
+        select: { createdAt: true, customerId: true, items: { where: { kind: 'SERVICE' }, take: 1, select: { name: true, staffMemberId: true } } },
+      }).catch(() => []),
     ]);
+    // Names for those tickets — THIS salon's own clients and technicians only.
+    const ords = orders as { createdAt: Date; customerId: string | null; items: { name: string; staffMemberId: string | null }[] }[];
+    const custIds = [...new Set(ords.map((o) => o.customerId).filter((x): x is string => !!x))];
+    const staffIds = [...new Set(ords.map((o) => o.items[0]?.staffMemberId).filter((x): x is string => !!x))];
+    const [custs, techs] = await Promise.all([
+      custIds.length ? this.prisma.customer.findMany({ where: { tenantId: tenant.id, id: { in: custIds } }, select: { id: true, firstName: true } }).catch(() => []) : [],
+      staffIds.length ? this.prisma.staffMember.findMany({ where: { tenantId: tenant.id, id: { in: staffIds } }, select: { id: true, firstName: true } }).catch(() => []) : [],
+    ]);
+    const custName = new Map((custs as { id: string; firstName: string }[]).map((c) => [c.id, c.firstName]));
+    const techName = new Map((techs as { id: string; firstName: string }[]).map((t) => [t.id, t.firstName]));
     const rows: VisitRow[] = [
       ...(appts as { createdAt: Date; customer: { firstName: string } | null; service: { name: string } | null; assignedStaff: { firstName: string } | null }[])
         .map((a) => ({ at: a.createdAt, name: a.customer?.firstName ?? null, service: a.service?.name ?? null, staff: a.assignedStaff?.firstName ?? null })),
@@ -151,9 +171,10 @@ export class PublicSalonController {
           return { at: w.createdAt, name: w.customer?.firstName ?? w.customerName ?? null, service: w.service?.name ?? first ?? null, staff: w.assignedStaff?.firstName ?? null };
         }),
     ];
-    const review = pickReview((reviews as { starRating: number; comment: string | null; reviewerName: string | null; reviewCreatedAt: Date | null }[])
+    rows.push(...ords.map((o) => ({ at: o.createdAt, name: o.customerId ? custName.get(o.customerId) ?? null : null, service: o.items[0]?.name ?? null, staff: o.items[0]?.staffMemberId ? techName.get(o.items[0].staffMemberId) ?? null : null })));
+    const good = pickReviews((reviews as { starRating: number; comment: string | null; reviewerName: string | null; reviewCreatedAt: Date | null }[])
       .map((r) => ({ stars: r.starRating, text: r.comment, name: r.reviewerName, at: r.reviewCreatedAt })), Date.now());
-    return { visits: pickVisits(rows), review };
+    return { visits: pickVisits(rows), review: good[0] ?? null, reviews: good };
   }
 
   /** The absolute URL of this controller for one salon, as the browser sees it (behind Render's proxy). */

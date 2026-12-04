@@ -59,17 +59,31 @@ export function pickVisits(rows: VisitRow[], max = PROOF_VISITS): ProofVisit[] {
 export const REVIEW_MAX_AGE_MS = 365 * 86_400_000;
 export const REVIEW_MAX_CHARS = 110;
 
-/** The newest 5★ review with words, under a year old, cut to one line. */
-export function pickReview(rows: ReviewRow[], now: number): ProofReview | null {
-  const ok = rows
-    .filter((r) => r.stars === 5 && (r.text ?? '').trim().length >= 12 && r.at && now - r.at.getTime() <= REVIEW_MAX_AGE_MS)
-    .sort((a, b) => b.at!.getTime() - a.at!.getTime());
-  const r = ok[0];
-  if (!r) return null;
-  let text = r.text!.replace(/\s+/g, ' ').trim();
+/** One line of a review: whitespace folded, cut at a word. */
+function oneLine(raw: string): string {
+  let text = raw.replace(/\s+/g, ' ').trim();
   if (text.length > REVIEW_MAX_CHARS) {
     const cut = text.slice(0, REVIEW_MAX_CHARS);
     text = `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 60)).replace(/[,.;:!?\s]+$/, '')}…`;
   }
-  return { text, name: firstNameOf(r.name) };
+  return text;
+}
+
+export const PROOF_REVIEWS = 5;
+
+/**
+ * rt285: up to five 5★ reviews with words, under a year old, newest first —
+ * a quiet salon has few named visits, its good reviews keep the popup going.
+ */
+export function pickReviews(rows: ReviewRow[], now: number, max = PROOF_REVIEWS): ProofReview[] {
+  return rows
+    .filter((r) => r.stars === 5 && (r.text ?? '').trim().length >= 12 && r.at && now - r.at.getTime() <= REVIEW_MAX_AGE_MS)
+    .sort((a, b) => b.at!.getTime() - a.at!.getTime())
+    .slice(0, max)
+    .map((r) => ({ text: oneLine(r.text!), name: firstNameOf(r.name) }));
+}
+
+/** The newest one (kept for older pages). */
+export function pickReview(rows: ReviewRow[], now: number): ProofReview | null {
+  return pickReviews(rows, now, 1)[0] ?? null;
 }

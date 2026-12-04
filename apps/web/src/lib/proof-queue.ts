@@ -5,16 +5,26 @@
  */
 import { bt, btf } from './i18n-book';
 
-export interface Proof { visits: { name: string; service: string; staff: string | null }[]; review: { text: string; name: string | null } | null }
+export interface Proof { visits: { name: string; service: string; staff: string | null }[]; review: { text: string; name: string | null } | null;
+  /** rt285: up to five 5★ reviews (newer API); `review` is the first of them. */
+  reviews?: { text: string; name: string | null }[] }
 export type ProofItem = { kind: 'visit'; title: string; sub: string } | { kind: 'review'; title: string; sub: string };
 
-/** rt283: customers decide in seconds — the first popup comes almost at once. */
+/**
+ * rt284: the popups ROTATE for as long as the customer is choosing (steps
+ * 1–3): first after 2 s, each shown 4 s, 3 s apart, round and round through
+ * every real client (up to 10) with the review every few — a cap of 2 or 4
+ * meant a quiet salon with two names showed two popups and then nothing.
+ * ✕ stops them for the visit.
+ */
 export const PROOF_FIRST_MS = 2000;
 export const PROOF_SHOW_MS = 4000;
-export const PROOF_GAP_MS = 5000;
-export const PROOF_MAX = 4;
+/** rt285: 2 s between popups (owner's call). */
+export const PROOF_GAP_MS = 2000;
+/** The review comes back after this many clients. */
+export const REVIEW_EVERY = 3;
 
-/** The (at most two) popups for one visit, in a shuffled order. Pure. */
+/** One round of popups, shuffled per visit; the page plays it in a loop. Pure. */
 export function proofQueue(p: Proof | null, salonName: string, rand: () => number = Math.random): ProofItem[] {
   if (!p) return [];
   const visits = [...p.visits];
@@ -24,13 +34,16 @@ export function proofQueue(p: Proof | null, salonName: string, rand: () => numbe
     title: btf('{name} booked {service}', { name: v.name, service: v.service }),
     sub: v.staff ? btf('with {staff} at {salon}', { staff: v.staff, salon: salonName }) : btf('at {salon}', { salon: salonName }),
   });
-  // Client, review, client, client — a review only once, never the same name twice.
+  const revs = (p.reviews && p.reviews.length ? p.reviews : p.review ? [p.review] : [])
+    .map((r): ProofItem => ({ kind: 'review', title: bt('New 5-star review'), sub: `“${r.text}”${r.name ? ` — ${r.name}` : ''}` }));
+  // client, review, client, client, client, review, … — every client and every
+  // review once per round; with few clients the reviews fill the round.
   const out: ProofItem[] = [];
-  const review: ProofItem | null = p.review ? { kind: 'review', title: bt('New 5-star review'), sub: `“${p.review.text}”${p.review.name ? ` — ${p.review.name}` : ''}` } : null;
-  let v = 0;
-  if (visits[v]) out.push(asVisit(visits[v++]));
-  if (review) out.push(review);
-  while (out.length < PROOF_MAX && visits[v]) out.push(asVisit(visits[v++]));
-  return out.slice(0, PROOF_MAX);
+  let r = 0;
+  visits.forEach((v, i) => {
+    out.push(asVisit(v));
+    if (revs.length && i % REVIEW_EVERY === 0) out.push(revs[r++ % revs.length]);
+  });
+  while (r < revs.length) out.push(revs[r++]);
+  return out;
 }
-

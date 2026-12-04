@@ -88,3 +88,50 @@ describe('a big table never covers its neighbour (Nẫu Chill Đêm, Bàn 10 ove
     expect(y('b10')).toBe(y('b11'));
   });
 });
+
+describe('rt297 a second row dragged only a little lower stays a row (Cá Ngừ Đại Dương)', () => {
+  const { planFloor, planScale, PLAN_W } = require('./floor-map');
+  // Row 1: Bàn 1–8 across; row 2: Bàn 9–17 just 6 % lower; row 3: Bàn 18–19.
+  const tables = Array.from({ length: 19 }, (_, i) => ({ id: `b${i + 1}`, name: `Bàn ${i + 1}`, seats: 4, area: 'Tầng 1' }));
+  const layout: Record<string, { x: number; y: number; shape: null }> = {};
+  for (let i = 0; i < 8; i++) layout[`b${i + 1}`] = { x: 2 + i * 11, y: 6, shape: null };
+  for (let i = 0; i < 9; i++) layout[`b${i + 9}`] = { x: 2 + i * 10, y: 12, shape: null };
+  layout.b18 = { x: 2, y: 30, shape: null }; layout.b19 = { x: 10, y: 30, shape: null };
+  const plan = planFloor(tables, layout as never);
+  const at = (id: string) => plan.tables.find((p: { id: string }) => p.id === id)!;
+  it('nothing leaves the plan, so tables keep their size', () => {
+    expect(plan.width).toBeLessThanOrEqual(PLAN_W + 8);
+    expect(planScale(plan.width, 1120, false)).toBeGreaterThan(0.9);
+  });
+  it('the second row sits under the first, in its own order', () => {
+    expect(at('b9').y).toBeGreaterThan(at('b1').y);
+    expect(at('b9').x).toBeLessThan(at('b10').x);
+    expect(at('b9').x).toBeLessThan(at('b2').x + 10);
+  });
+  it('no two tables cover each other', () => {
+    const ps = plan.tables;
+    for (const a of ps) for (const b of ps) {
+      if (a === b) continue;
+      expect(a.x < b.x + b.boxW && b.x < a.x + a.boxW && a.y < b.y + b.boxH && b.y < a.y + a.boxH).toBe(false);
+    }
+  });
+});
+
+describe('rt297b a table with no room left on its row starts the next row', () => {
+  const { planFloor } = require('./floor-map');
+  const tables = Array.from({ length: 19 }, (_, i) => ({ id: `b${i + 1}`, name: `Bàn ${i + 1}`, seats: 4, area: 'Tầng 1' }));
+  const layout: Record<string, { x: number; y: number; shape: null }> = {};
+  for (let i = 0; i < 8; i++) layout[`b${i + 1}`] = { x: 2 + i * 11, y: 6, shape: null };
+  for (let i = 0; i < 9; i++) layout[`b${i + 9}`] = { x: 2 + i * 10, y: 12, shape: null };
+  layout.b18 = { x: 2, y: 30, shape: null }; layout.b19 = { x: 10, y: 30, shape: null };
+  it('Bàn 17 starts the row of Bàn 18 and 19 — 17, 18, 19 side by side, not alone on the far right', () => {
+    const plan = planFloor(tables, layout as never);
+    const at = (id: string) => plan.tables.find((p: { id: string }) => p.id === id)!;
+    expect(at('b17').y).toBe(at('b18').y);
+    expect(at('b18').y).toBe(at('b19').y);
+    expect(at('b17').x).toBe(at('b9').x);
+    expect(at('b17').x).toBeLessThan(at('b18').x);
+    expect(at('b18').x).toBeLessThan(at('b19').x);
+    expect(at('b19').x - at('b17').x).toBeLessThan(3 * (at('b17').boxW + 40));
+  });
+});

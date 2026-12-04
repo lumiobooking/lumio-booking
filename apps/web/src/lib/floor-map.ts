@@ -105,15 +105,36 @@ function zoneBox(ps: Placed[]): { x: number; y: number; w: number; h: number } {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-/** Tables the owner placed never cover each other: one that would, moves right (same row), left-most first. */
+/**
+ * Tables the owner placed never cover each other. One that would:
+ *   - on the same row (its top within a third of the other's height) moves
+ *     right — a 10-seat table is wider than its slot (Nẫu Chill, 16/11);
+ *   - a little LOWER than the other (the owner dragged a second row only a
+ *     few % below the first) moves down under it, keeping its own x. It used
+ *     to move right too, past the whole first row: Cá Ngừ Đại Dương's second
+ *     row ended up off the plan, which then shrank every table to half size
+ *     (04/12/2026);
+ *   - and one that would leave the plan on the right starts the next row
+ *     (from where its row starts), like text wrapping (Bàn 17, 04/12).
+ * Top-most, then left-most, first.
+ */
 export function separateTables(placed: Placed[], gap = 16): void {
   const order = [...placed].sort((a, b) => a.y - b.y || a.x - b.x);
   const done: Placed[] = [];
   for (const p of order) {
-    for (let guard = 0; guard < 50; guard++) {
-      const hit = done.find((d) => p.x < d.x + d.boxW + gap && d.x < p.x + p.boxW + gap && p.y < d.y + d.boxH && d.y < p.y + p.boxH);
+    for (let guard = 0; guard < 80; guard++) {
+      const hit = done.find((d) => p.x < d.x + d.boxW + gap && d.x < p.x + p.boxW + gap && p.y < d.y + d.boxH + gap && d.y < p.y + p.boxH + gap);
       if (!hit) break;
-      p.x = hit.x + hit.boxW + gap;
+      const lower = p.y - hit.y > hit.boxH / 3;
+      const rightX = hit.x + hit.boxW + gap;
+      if (!lower && rightX + p.boxW <= PLAN_W - PAD) { p.x = rightX; continue; }
+      if (!lower) {
+        // No room left on this row: start of the next row (where its row
+        // starts), then on to the right of what is already there.
+        const rowStart = Math.min(...done.filter((d) => Math.abs(d.y - hit.y) <= hit.boxH / 3).map((d) => d.x));
+        p.x = Number.isFinite(rowStart) ? rowStart : PAD;
+      }
+      p.y = hit.y + hit.boxH + gap;
     }
     done.push(p);
   }

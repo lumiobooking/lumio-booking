@@ -345,6 +345,30 @@ export class CashShiftsService {
   }
 
   /**
+   * rt303 — the opening float was typed wrong (840 for 840.000). While the
+   * shift is open the owner or a manager fixes it with their PIN (typed every
+   * time, the owner's 0000 included). Logged old → new with the reason; the
+   * drawer's "should hold" follows the new figure.
+   */
+  async updateOpening(user: AuthenticatedUser, dto: { openingCents?: number; reason?: string; approvalPin?: string }) {
+    const tenantId = this.tenantId(user);
+    const s = await this.db.cashShift.findFirst({ where: { tenantId, status: 'OPEN' } }) as ShiftRow | null;
+    if (!s) throw new BadRequestException('Không có ca nào đang mở.');
+    const opening = this.cents(dto.openingCents ?? -1, 'Tiền đầu ca');
+    const reason = String(dto.reason ?? '').trim().slice(0, 200);
+    if (!reason) throw new BadRequestException('Ghi lý do sửa tiền đầu ca.');
+    const { approvalPinCheck } = await import('./pos.service');
+    const approvedBy = await approvalPinCheck(this.prisma, user, tenantId, dto.approvalPin, { always: true });
+    const before = s.openingCents;
+    if (opening !== before) {
+      await this.db.cashShift.updateMany({ where: { id: s.id, tenantId, status: 'OPEN' }, data: { openingCents: opening } });
+      await this.audit.log({ tenantId, userId: user.userId, action: 'pos.shift_opening_updated', resourceType: 'cash_shift', resourceId: s.id, metadata: { fromCents: before, toCents: opening, reason, approvedByUserId: approvedBy } });
+    }
+    const fresh = { ...s, openingCents: opening };
+    return { shift: this.view(fresh), summary: await this.summarize(tenantId, fresh) };
+  }
+
+  /**
    * rt300 — fix a drawer in/out while the shift is still open: amount, kind,
    * reason, category. Lines the till wrote itself (a refund, a bank overpay
    * given back) follow a payment record and are not edited here. Every change

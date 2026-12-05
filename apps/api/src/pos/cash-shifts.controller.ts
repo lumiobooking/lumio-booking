@@ -6,7 +6,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { CashShiftsService } from './cash-shifts.service';
 import { RateLimit } from '../common/security/rate-limit.guard';
-import { CloseShiftDto, OpenShiftDto, ShiftMovementDto, UpdateShiftMovementDto } from './dto/cash-shift.dto';
+import { CloseShiftDto, OpenShiftDto, ShiftMovementDto, UpdateOpeningDto, UpdateShiftMovementDto } from './dto/cash-shift.dto';
 
 /**
  * /pos/shifts — the cashier shift the till is running.
@@ -40,6 +40,13 @@ export class CashShiftsController {
   @Post('current/movements')
   addMovement(@CurrentUser() user: AuthenticatedUser, @Body() dto: ShiftMovementDto) {
     return this.shifts.addMovement(user, dto);
+  }
+
+  /** rt303: fix a mistyped opening float while the shift is open (owner/manager PIN). */
+  @Patch('current/opening')
+  @RateLimit(10, 60_000)
+  updateOpening(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateOpeningDto) {
+    return this.shifts.updateOpening(user, dto);
   }
 
   /** rt300: fix a drawer in/out while the shift is open (audited old → new). */

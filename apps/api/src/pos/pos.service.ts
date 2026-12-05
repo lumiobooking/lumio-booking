@@ -324,40 +324,7 @@ export class PosService {
    * manager included; the default 0000 still has to be typed.
    */
   async approverFor(user: AuthenticatedUser, tenantId: string, pin?: string, opts: { always?: boolean } = {}): Promise<string> {
-    if (!opts.always && hasCapability(user.role, user.staffRole, 'pos.void', user.staffCaps)) return user.userId;
-    const clean = String(pin ?? '').trim();
-    if (!clean) throw new ForbiddenException('APPROVAL_PIN_REQUIRED: cần PIN của chủ tiệm hoặc quản lý.');
-    const now = Date.now();
-    const lock = PIN_FAILS.get(tenantId);
-    if (lock && lock.until > now && lock.n >= 5) throw new ForbiddenException('Sai PIN quá nhiều lần — thử lại sau 10 phút.');
-    const people = await this.prisma.user.findMany({
-      where: { tenantId, isActive: true, approvalPinHash: { not: null } } as never,
-      select: { id: true, role: true, approvalPinHash: true } as never,
-    }) as unknown as { id: string; role: string; approvalPinHash: string }[];
-    const cards = people.length
-      ? await this.prisma.staffMember.findMany({ where: { tenantId, userId: { in: people.map((p) => p.id) } }, select: { userId: true, staffRole: true, permissions: true } as never }) as unknown as { userId: string; staffRole: string | null; permissions: unknown }[]
-      : [];
-    // Loaded here, not at the top: bcrypt is a native module, and the till's
-    // other paths (and their tests) should not need it.
-    const { verifySecret } = await import('../auth/password.util');
-    for (const p of people) {
-      const sm = cards.find((c) => c.userId === p.id);
-      const may = p.role === 'SALON_ADMIN' || (p.role === 'STAFF' && hasCapability('STAFF' as never, (sm?.staffRole ?? null) as never, 'pos.void', cleanStaffCaps(sm?.permissions) ?? undefined));
-      if (may && await verifySecret(clean, p.approvalPinHash)) { PIN_FAILS.delete(tenantId); return p.id; }
-    }
-    // The default PIN (the owner's choice, 16/11/2026): an OWNER of this salon
-    // who has not set a PIN yet approves with 0000 — until they set their own
-    // under Tài khoản của tôi, which ends the default for them.
-    if (clean === DEFAULT_APPROVAL_PIN) {
-      const owner = await Promise.resolve().then(() => this.prisma.user.findFirst({
-        where: { tenantId, isActive: true, role: 'SALON_ADMIN', approvalPinHash: null } as never,
-        orderBy: { createdAt: 'asc' }, select: { id: true },
-      })).catch(() => null);
-      if (owner) { PIN_FAILS.delete(tenantId); return owner.id; }
-    }
-    const prev = lock && lock.until > now ? lock : { n: 0, until: now + 10 * 60_000 };
-    PIN_FAILS.set(tenantId, { n: prev.n + 1, until: prev.until });
-    throw new ForbiddenException('PIN không đúng.');
+    return approvalPinCheck(this.prisma, user, tenantId, pin, opts);
   }
 
   /** A bill nobody has paid a cent on yet — the only kind that may be deleted. */
@@ -1510,4 +1477,42 @@ export class PosService {
       ),
     };
   }
+}
+
+/** The approval-PIN check, shared by the till and the cash drawer (rt303). */
+export async function approvalPinCheck(prisma: PrismaService, user: AuthenticatedUser, tenantId: string, pin?: string, opts: { always?: boolean } = {}): Promise<string> {
+  if (!opts.always && hasCapability(user.role, user.staffRole, 'pos.void', user.staffCaps)) return user.userId;
+  const clean = String(pin ?? '').trim();
+  if (!clean) throw new ForbiddenException('APPROVAL_PIN_REQUIRED: cần PIN của chủ tiệm hoặc quản lý.');
+  const now = Date.now();
+  const lock = PIN_FAILS.get(tenantId);
+  if (lock && lock.until > now && lock.n >= 5) throw new ForbiddenException('Sai PIN quá nhiều lần — thử lại sau 10 phút.');
+  const people = await prisma.user.findMany({
+    where: { tenantId, isActive: true, approvalPinHash: { not: null } } as never,
+    select: { id: true, role: true, approvalPinHash: true } as never,
+  }) as unknown as { id: string; role: string; approvalPinHash: string }[];
+  const cards = people.length
+    ? await prisma.staffMember.findMany({ where: { tenantId, userId: { in: people.map((p) => p.id) } }, select: { userId: true, staffRole: true, permissions: true } as never }) as unknown as { userId: string; staffRole: string | null; permissions: unknown }[]
+    : [];
+  // Loaded here, not at the top: bcrypt is a native module, and the till's
+  // other paths (and their tests) should not need it.
+  const { verifySecret } = await import('../auth/password.util');
+  for (const p of people) {
+    const sm = cards.find((c) => c.userId === p.id);
+    const may = p.role === 'SALON_ADMIN' || (p.role === 'STAFF' && hasCapability('STAFF' as never, (sm?.staffRole ?? null) as never, 'pos.void', cleanStaffCaps(sm?.permissions) ?? undefined));
+    if (may && await verifySecret(clean, p.approvalPinHash)) { PIN_FAILS.delete(tenantId); return p.id; }
+  }
+  // The default PIN (the owner's choice, 16/11/2026): an OWNER of this salon
+  // who has not set a PIN yet approves with 0000 — until they set their own
+  // under Tài khoản của tôi, which ends the default for them.
+  if (clean === DEFAULT_APPROVAL_PIN) {
+    const owner = await Promise.resolve().then(() => prisma.user.findFirst({
+      where: { tenantId, isActive: true, role: 'SALON_ADMIN', approvalPinHash: null } as never,
+      orderBy: { createdAt: 'asc' }, select: { id: true },
+    })).catch(() => null);
+    if (owner) { PIN_FAILS.delete(tenantId); return owner.id; }
+  }
+  const prev = lock && lock.until > now ? lock : { n: 0, until: now + 10 * 60_000 };
+  PIN_FAILS.set(tenantId, { n: prev.n + 1, until: prev.until });
+  throw new ForbiddenException('PIN không đúng.');
 }

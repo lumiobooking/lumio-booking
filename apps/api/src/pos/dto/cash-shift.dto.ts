@@ -21,6 +21,13 @@ export class UpdateShiftMovementDto {
   @IsOptional() @IsString() @MaxLength(64) categoryId?: string | null;
 }
 
+/** rt303: fix the opening float (reason + owner/manager PIN). */
+export class UpdateOpeningDto {
+  @IsInt() @Min(0) openingCents!: number;
+  @IsString() @MaxLength(200) reason!: string;
+  @IsOptional() @IsString() @MaxLength(12) approvalPin?: string;
+}
+
 export class CloseShiftDto {
   @IsInt() @Min(0) countedCents!: number;
   @IsOptional() @IsString() @MaxLength(500) note?: string;

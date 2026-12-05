@@ -75,6 +75,8 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
   useEffect(() => { if (token) apiFetch<{ id: string; direction: 'IN' | 'OUT'; name: string }[]>('/pos/shifts/categories', { token }).then(setCats).catch(() => setCats([])); }, [token]);
   // rt300: the drawer line being fixed (open shift only).
   const [ed, setEd] = useState<{ id: string; kind: 'IN' | 'OUT'; amount: string; reason: string; cat: string } | null>(null);
+  // rt303: fixing a mistyped opening float (reason + owner/manager PIN).
+  const [fx, setFx] = useState<{ amount: string; reason: string; pin: string } | null>(null);
   const [counted, setCounted] = useState('');
   const [closeNote, setCloseNote] = useState('');
   const [witnessPin, setWitnessPin] = useState('');
@@ -91,6 +93,15 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
   useEffect(() => { void load(); }, [load]);
 
   const say = (e: unknown) => setErr(e instanceof Error ? e.message.replace(/^Bad Request Exception:?\s*/i, '') : String(e));
+
+  async function saveOpening() {
+    if (!token || !fx) return;
+    setBusy(true); setErr(null);
+    try {
+      const r = await apiFetch<{ shift: ShiftView; summary: ShiftSummary }>('/pos/shifts/current/opening', { method: 'PATCH', token, body: { openingCents: toMinorUnits(fx.amount || '0', currency), reason: fx.reason.trim(), approvalPin: fx.pin } });
+      setSt((x) => ({ requireShift: x?.requireShift ?? false, closeRules: x?.closeRules, ...r })); setFx(null);
+    } catch (e) { say(e); } finally { setBusy(false); }
+  }
 
   async function open() {
     if (!token) return;
@@ -188,6 +199,11 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
         <label style={lab}>{L('Tiền mặt đầu ca (tiền lẻ để thối)', 'Opening float (cash in the drawer now)')}
           <input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder={fromMinorUnits(0, currency)} style={inp} />
         </label>
+        {tinyFloat(opening, currency) && (
+          <button type="button" onClick={() => setOpening(`${opening.replace(/\D/g, '')}000`)} style={{ ...ghost, height: 'auto', padding: '8px 10px', textAlign: 'left', whiteSpace: 'normal', color: 'var(--ink-warn)', borderColor: 'var(--ink-warn)' }}>
+            {L(`Chỉ ${opening} ₫ — có phải ${Number(opening.replace(/\D/g, '')).toLocaleString('vi-VN')}.000 ₫? Bấm để sửa.`, `Only ${opening} ₫ — did you mean ${opening}.000 ₫? Tap to fix.`)}
+          </button>
+        )}
         <label style={lab}>{L('Ghi chú (không bắt buộc)', 'Note (optional)')}
           <input value={openNote} onChange={(e) => setOpenNote(e.target.value)} placeholder={L('VD: ca sáng, Lan nhận két từ Minh', 'e.g. morning shift, Lan takes over from Minh')} style={inp} />
         </label>
@@ -292,7 +308,29 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
             this shift, and the second person's PIN when the owner asks. */}
         <div style={card}>
           <div style={cardTitle}>{L('Két phải có', 'The drawer should hold')}</div>
-          <Row k={L('Tiền đầu ca', 'Opening float')} v={fmt(shift.openingCents)} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ flex: 1 }}><Row k={L('Tiền đầu ca', 'Opening float')} v={fmt(shift.openingCents)} /></div>
+            {!fx && <button type="button" onClick={() => { setErr(null); setFx({ amount: fromMinorUnits(shift.openingCents, currency), reason: '', pin: '' }); }} style={{ background: 'none', border: 'none', color: 'var(--ink-link)', fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: '0 2px', fontFamily: 'inherit' }}>✎ {L('Sửa', 'Edit')}</button>}
+          </div>
+          {fx && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, borderRadius: 10, border: '2px solid #6366f1', margin: '4px 0 8px' }}>
+              <label style={lab}>{L('Tiền đầu ca đúng', 'Correct opening float')}
+                <input inputMode="decimal" value={fx.amount} onChange={(e) => setFx({ ...fx, amount: e.target.value })} style={inp} />
+              </label>
+              {tinyFloat(fx.amount, currency) && <span style={{ fontSize: 12.5, color: 'var(--ink-warn)', fontWeight: 600 }}>{L(`Chỉ ${fx.amount} ₫ — nhớ gõ đủ số 0 (VD 840000).`, `Only ${fx.amount} ₫ — type all the zeros (e.g. 840000).`)}</span>}
+              <label style={lab}>{L('Lý do', 'Reason')}
+                <input value={fx.reason} onChange={(e) => setFx({ ...fx, reason: e.target.value })} placeholder={L('VD: gõ thiếu số 0', 'e.g. missed the zeros')} style={inp} />
+              </label>
+              <label style={lab}>🔒 {L('PIN của chủ tiệm / quản lý', 'Owner / manager PIN')}
+                <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={fx.pin} onChange={(e) => setFx({ ...fx, pin: e.target.value.replace(/\D/g, '') })} placeholder="••••" style={{ ...inp, letterSpacing: 6 }} />
+              </label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" disabled={busy || !fx.amount || !fx.reason.trim() || fx.pin.length < 4} onClick={() => void saveOpening()} style={{ ...ui.primaryBtn, height: 40, opacity: !fx.amount || !fx.reason.trim() || fx.pin.length < 4 ? 0.5 : 1 }}>{L('Lưu', 'Save')}</button>
+                <button type="button" onClick={() => setFx(null)} style={ghost}>{L('Huỷ', 'Cancel')}</button>
+              </div>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Chỉ sửa được khi ca còn mở. Ghi nhật ký số cũ → số mới, ai duyệt; "Phải có trong két" tính lại theo số mới.', 'Only while the shift is open. Logged old → new and who approved; "should hold" follows the new figure.')}</span>
+            </div>
+          )}
           <Row k={L(`+ Bill tiền mặt (đã trừ thối)`, '+ Cash bills (net of change)')} v={fmt(s.byMethod.cashCents - s.changeCents)} />
           {s.cashInCents > 0 && <Row k={L('+ Thu thêm vào két', '+ Cash in')} v={fmt(s.cashInCents)} />}
           {s.cashOutCents > 0 && <Row k={L('− Chi ra trong ca', '− Cash out')} v={`−${fmt(s.cashOutCents)}`} />}
@@ -468,6 +506,12 @@ function Row({ k, v, strong, color }: { k: string; v: string; strong?: boolean; 
       <span style={{ whiteSpace: 'normal' }}>{k}</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{v}</span>
     </div>
   );
+}
+
+/** rt303: a VND float under 1.000 ₫ is almost surely missing its zeros (840 for 840.000). */
+export function tinyFloat(v: string, currency: string): boolean {
+  const n = Number(String(v).replace(/\D/g, ''));
+  return currency === 'VND' && n > 0 && n < 1000;
 }
 
 const lab: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, color: 'var(--ccbd5e1)', fontWeight: 600 };

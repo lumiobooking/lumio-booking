@@ -571,6 +571,11 @@ function Invoke-RasterPrint($rows, [string]$printer, [int]$maxWidth, [string]$fo
   } finally { $bmp.Dispose() }
   [LumioRaw]::Send($name, $bytes)
   $script:PsPage = ('raster ' + $dots + 'x' + $hgt + ' ' + $bytes.Length + 'B')
+  # rt307: let the printer finish this ticket before the next one arrives. A
+  # small thermal printer (XP-80C) dropped copy 2 sent while copy 1 was still
+  # printing. About 1 ms per dot row (~120 mm/s), at most 8 s.
+  $wait = [Math]::Min(8000, 500 + $hgt)
+  Start-Sleep -Milliseconds $wait
 }
 
 function Send-Kick([string]$printer) {

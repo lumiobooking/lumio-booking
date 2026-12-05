@@ -1,5 +1,6 @@
 'use client';
 
+import { expandRange, groupRanges, rangeLabel, MAX_RANGE_DAYS } from '../../lib/days-off';
 import { buttonLook } from '../../lib/booking-buttons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../lib/auth';
@@ -421,24 +422,42 @@ function HoursSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
 function DaysOffSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) {
   const { lang } = useLang();
   const t = (k: string) => tr(k, lang);
+  const vi = lang === 'vi';
   const [days, setDays] = useState<string[]>(data.booking.daysOff);
-  const [newDay, setNewDay] = useState('');
-  function add() { if (newDay && !days.includes(newDay)) { setDays([...days, newDay].sort()); setNewDay(''); } }
+  // rt302: pick a single day, or "from … to …" — each day in between is closed.
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  function add() {
+    if (!from) return;
+    if (to && to < from) { setErr(vi ? '"Đến ngày" phải sau "Từ ngày".' : '"To" must be after "From".'); return; }
+    const more = expandRange(from, to || from);
+    if (!more.length) { setErr(vi ? `Mỗi lần thêm tối đa ${MAX_RANGE_DAYS} ngày.` : `Up to ${MAX_RANGE_DAYS} days at a time.`); return; }
+    setDays([...new Set([...days, ...more])].sort()); setFrom(''); setTo(''); setErr(null);
+  }
+  const ranges = groupRanges(days);
+  const lbl: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5, fontWeight: 600, color: 'var(--c94a3b8)' };
   return (
     <Card title={t('se.do.title')} desc={t('se.do.desc')}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-        {days.length === 0 && <span style={{ color: 'var(--c64748b)', fontSize: 13 }}>{t('se.do.none')}</span>}
-        {days.map((d) => (
-          <span key={d} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 999, padding: '4px 10px', fontSize: 13 }}>
-            {d}
-            <button onClick={() => setDays(days.filter((x) => x !== d))} style={{ background: 'none', border: 'none', color: 'var(--ink-bad)', cursor: 'pointer', fontSize: 14 }}>×</button>
+        {ranges.length === 0 && <span style={{ color: 'var(--c64748b)', fontSize: 13 }}>{t('se.do.none')}</span>}
+        {ranges.map((r) => (
+          <span key={r.from} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 999, padding: '4px 10px', fontSize: 13 }}>
+            {rangeLabel(r, vi)}
+            <button aria-label={vi ? 'Bỏ' : 'Remove'} onClick={() => setDays(days.filter((x) => !r.days.includes(x)))} style={{ background: 'none', border: 'none', color: 'var(--ink-bad)', cursor: 'pointer', fontSize: 14 }}>×</button>
           </span>
         ))}
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input lang="en-US" style={{ ...ui.input, width: 200 }} type="date" value={newDay} onChange={(e) => setNewDay(e.target.value)} />
-        <button style={{ ...ui.primaryBtn, padding: '9px 14px' }} onClick={add}>{t('se.do.add')}</button>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <label style={lbl}>{vi ? 'Từ ngày' : 'From'}
+          <input lang="en-US" style={{ ...ui.input, width: 190, marginBottom: 0 }} type="date" value={from} onChange={(e) => { setFrom(e.target.value); setErr(null); if (to && e.target.value > to) setTo(''); }} />
+        </label>
+        <label style={lbl}>{vi ? 'Đến ngày (bỏ trống nếu nghỉ 1 ngày)' : 'To (leave empty for one day)'}
+          <input lang="en-US" style={{ ...ui.input, width: 190, marginBottom: 0 }} type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setErr(null); }} />
+        </label>
+        <button style={{ ...ui.primaryBtn, padding: '9px 14px', opacity: from ? 1 : 0.5 }} disabled={!from} onClick={add}>{t('se.do.add')}</button>
       </div>
+      {err && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)', marginTop: 6 }}>{err}</div>}
       <button style={{ ...ui.primaryBtn, marginTop: 16 }} onClick={() => onSave('booking', { daysOff: days }, 'Days off')}>{t('se.do.save')}</button>
     </Card>
   );

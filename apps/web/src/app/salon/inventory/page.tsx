@@ -158,22 +158,23 @@ function Inner() {
                 <Fragment key={i.id}>
                   <tr style={{ borderTop: '1px solid var(--c334155)', opacity: i.isActive ? 1 : 0.5, background: bulk.has(i.id) ? 'var(--c1e1b4b)' : undefined }}>
                     <td style={{ ...ui.td, width: 34 }}><BulkRowBox on={bulk.has(i.id)} onChange={() => bulk.toggle(i.id)} /></td>
-                    <td style={ui.td}>
+                    <td style={{ ...ui.td, minWidth: 140 }}>
                       {i.name}{' '}
-                      {i.lowStock && <span style={{ marginLeft: 4, background: 'var(--c7f1d1d)', color: 'var(--cfecaca)', borderRadius: 6, padding: '1px 7px', fontSize: 10, fontWeight: 600 }}>{t('iv.low')}</span>}
+                      {i.lowStock && <span style={{ display: 'inline-block', whiteSpace: 'nowrap', marginLeft: 4, background: 'var(--c7f1d1d)', color: 'var(--cfecaca)', borderRadius: 6, padding: '1px 7px', fontSize: 10, fontWeight: 600 }}>{t('iv.low')}</span>}
                     </td>
                     <td style={ui.td}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         <button onClick={() => adjust(i.id, -1)} style={qtyBtn}>−</button>
-                        <span style={{ minWidth: 44, textAlign: 'center', fontWeight: 600, color: i.lowStock ? 'var(--ink-warn)' : 'var(--ce2e8f0)' }}>{i.stockQty} <span style={{ color: 'var(--c64748b)', fontWeight: 400, fontSize: 12 }}>{i.unit}</span></span>
+                        <span style={{ minWidth: 44, textAlign: 'center', fontWeight: 600, whiteSpace: 'nowrap', color: i.lowStock ? 'var(--ink-warn)' : 'var(--ce2e8f0)' }}>{i.stockQty} <span style={{ color: 'var(--c64748b)', fontWeight: 400, fontSize: 12 }}>{i.unit}</span></span>
                         <button onClick={() => adjust(i.id, 1)} style={qtyBtn}>+</button>
                       </div>
                     </td>
                     <td style={{ ...ui.td, color: 'var(--c94a3b8)' }}>{i.lowStockThreshold}</td>
-                    <td style={{ ...ui.td, color: 'var(--c94a3b8)' }}>{i.costCents != null ? formatPrice(i.costCents) : '—'}</td>
+                    <td style={{ ...ui.td, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{i.costCents != null ? formatPrice(i.costCents) : '—'}</td>
                     <td style={{ ...ui.td, color: 'var(--c94a3b8)' }}>{i.supplier || '—'}</td>
-                    <td style={ui.td}>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>
+                      {/* rt304: one row of buttons — the table scrolls sideways on a small screen instead of stacking. */}
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>
                         <button onClick={() => { setMoveFor({ id: i.id, dir: 'IN' }); setHistFor(null); setEditId(null); }} style={{ ...ui.primaryBtn, padding: '6px 11px', fontSize: 12, background: '#16a34a' }}>{t('iv.stockIn')}</button>
                         <button onClick={() => { setMoveFor({ id: i.id, dir: 'OUT' }); setHistFor(null); setEditId(null); }} style={{ ...ui.primaryBtn, padding: '6px 11px', fontSize: 12, background: '#d97706' }}>{t('iv.stockOut')}</button>
                         <button onClick={() => { setHistFor(histFor === i.id ? null : i.id); setMoveFor(null); }} style={{ ...ui.primaryBtn, padding: '6px 11px', fontSize: 12, background: histFor === i.id ? 'var(--c475569)' : 'var(--c334155)', color: 'var(--ce2e8f0)' }}>{t('iv.history')}</button>
@@ -183,19 +184,19 @@ function Inner() {
                     </td>
                   </tr>
                   {editId === i.id && (
-                    <tr><td colSpan={6} style={{ padding: 0, border: 'none' }}>
+                    <tr><td colSpan={7} style={{ padding: 0, border: 'none' }}>
                       <EditDialog open onClose={() => setEditId(null)} title={`${t('iv.edit')} · ${i.name}`}>
                         <SupplyForm token={token!} currency={pageCurrency} item={i} onDone={async () => { setEditId(null); await load(); }} />
                       </EditDialog>
                     </td></tr>
                   )}
                   {moveFor?.id === i.id && (
-                    <tr><td colSpan={6} style={{ padding: 16, background: 'var(--c0f172a)' }}>
+                    <tr><td colSpan={7} style={{ padding: 16, background: 'var(--c0f172a)' }}>
                       <MovePanel token={token!} currency={pageCurrency} item={i} dir={moveFor.dir} onDone={async () => { setMoveFor(null); await load(); }} onCancel={() => setMoveFor(null)} />
                     </td></tr>
                   )}
                   {histFor === i.id && (
-                    <tr><td colSpan={6} style={{ padding: 16, background: 'var(--c0f172a)' }}>
+                    <tr><td colSpan={7} style={{ padding: 16, background: 'var(--c0f172a)' }}>
                       <HistoryPanel token={token!} item={i} />
                     </td></tr>
                   )}

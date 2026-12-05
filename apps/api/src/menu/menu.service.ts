@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { cleanStockLinks, type StockLink } from '../supplies/stock-links';
 import { cleanDiscount } from '../common/discount';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -99,10 +100,21 @@ export class MenuService {
         isActive: dto.isActive ?? undefined,
         sortOrder: dto.sortOrder ?? undefined,
         options: dto.options !== undefined ? (cleanOptionGroups(dto.options) as never) : undefined,
+        stockLinks: dto.stockLinks !== undefined ? (await this.ownLinks(tenantId, dto.stockLinks) as never) : undefined,
       },
     });
     await this.audit.log({ tenantId, userId: user.userId, action: 'menu.updated', resourceType: 'menu_item', resourceId: id });
     return this.prisma.menuItem.findFirst({ where: { id, tenantId } });
+  }
+
+  /** rt305: the dish's supply links — only this salon's own active supplies. */
+  private async ownLinks(tenantId: string, raw: unknown): Promise<StockLink[]> {
+    const links = cleanStockLinks(raw);
+    if (!links.length) return [];
+    const mine = await this.prisma.supplyItem.findMany({ where: { tenantId, id: { in: links.map((l) => l.supplyItemId) } }, select: { id: true } });
+    const ok = new Set(mine.map((m) => m.id));
+    if (links.some((l) => !ok.has(l.supplyItemId))) throw new BadRequestException('Vật tư không có trong kho của tiệm.');
+    return links;
   }
 
   /**

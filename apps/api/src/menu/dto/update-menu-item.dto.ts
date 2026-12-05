@@ -56,4 +56,10 @@ export class UpdateMenuItemDto {
   @IsArray()
   @ArrayMaxSize(8)
   options?: unknown[];
+
+  /** rt305: supplies one serving takes from the Kho vật tư — [{ supplyItemId, qty }]. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  stockLinks?: unknown[];
 }

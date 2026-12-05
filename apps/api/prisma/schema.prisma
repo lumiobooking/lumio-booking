@@ -1060,10 +1060,13 @@ model SupplyMovement {
   note          String?
   unitCostCents Int? // optional, for PURCHASE (cost per unit)
   createdById   String? // the staff/admin who recorded it
+  /// rt305: what it belongs to — "order:<id>" for a sale (put back once when the bill is voided).
+  ref           String?
 
   createdAt DateTime @default(now())
 
   @@index([tenantId, supplyItemId])
+  @@index([tenantId, ref])
   @@map("supply_movements")
 }
 
@@ -1248,6 +1251,9 @@ model MenuItem {
   soldOutAt   DateTime?
   // Option groups the server picks from (size, extras): see restaurant/check-logic.
   options     Json    @default("[]")
+  // rt305: supplies one serving uses — [{ supplyItemId, qty }]; a paid bill
+  // takes them out of the Kho vật tư (supplies/stock-links.ts). Never public.
+  stockLinks  Json    @default("[]")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

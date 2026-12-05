@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { restoreForRef } from '../supplies/stock-links';
 import { orderTax } from './order-tax';
 import { cleanDiscount } from '../common/discount';
 import {
@@ -323,6 +324,13 @@ export class PosService {
    * deleting or voiding a bill needs a PIN typed EVERY time — the owner and a
    * manager included; the default 0000 still has to be typed.
    */
+  /** rt305: a voided / fully refunded / deleted bill puts back the supplies its dishes took. */
+  private async suppliesBack(tx: unknown, tenantId: string, orderId: string, userId: string, orderNumber: number | null | undefined) {
+    const db = tx as { supplyMovement?: unknown };
+    if (!db.supplyMovement) return; // a till without the Kho vật tư tables (tests)
+    await restoreForRef(db as never, tenantId, `order:${orderId}`, userId, `Trả kho · huỷ/hoàn bill #${orderNumber ?? ''}`.trim());
+  }
+
   async approverFor(user: AuthenticatedUser, tenantId: string, pin?: string, opts: { always?: boolean } = {}): Promise<string> {
     return approvalPinCheck(this.prisma, user, tenantId, pin, opts);
   }
@@ -965,6 +973,8 @@ export class PosService {
         }
         await this.recreditGiftCards(tx, tenantId, id, user.userId);
         await this.loyalty.reverseForRef(tx, tenantId, 'order', id, 'Order reversed');
+        // rt305: supplies the dishes took go back to the Kho vật tư, once.
+        await this.suppliesBack(tx, tenantId, id, user.userId, order.orderNumber);
       }
     });
 
@@ -1037,6 +1047,7 @@ export class PosService {
         }
         await this.recreditGiftCards(tx, tenantId, id, user.userId);
         await this.loyalty.reverseForRef(tx, tenantId, 'order', id, 'Order refunded');
+        await this.suppliesBack(tx, tenantId, id, user.userId, order.orderNumber);
       } else {
         await tx.payment.create({
           data: {
@@ -1120,6 +1131,8 @@ export class PosService {
         }
         await this.recreditGiftCards(tx, tenantId, id, user.userId);
         await this.loyalty.reverseForRef(tx, tenantId, 'order', id, 'Order reversed');
+        // rt305: supplies the dishes took go back to the Kho vật tư, once.
+        await this.suppliesBack(tx, tenantId, id, user.userId, order.orderNumber);
       }
       if (order.status === OrderStatus.PAID) await this.reopenBookingsOf(tx, tenantId, order);
       // Remove the revenue mirror so the deleted sale never counts.

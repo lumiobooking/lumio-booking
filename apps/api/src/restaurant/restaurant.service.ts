@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { consumeForSale } from '../supplies/stock-links';
 import { onSale, salePrice } from '../common/discount';
 import { PAY_KEY as CHAT_PAY_KEY, applyBankCredit, cleanRequests as cleanPayRequests, payCodeInText } from '../messenger/chat-pay';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
@@ -991,11 +992,33 @@ export class RestaurantService {
         await this.audit.log({ tenantId, userId: user.userId, action: 'restaurant.paid_below_prebill', resourceType: 'table_check', resourceId: id, metadata: { orderId: order.id, orderNumber: order.orderNumber, printedCents, paidCents: parts.billCents - manual, amountCents: short, prebillCount: check.preBillCount, ...(manual ? { manualDiscountCents: manual } : {}) } });
       }
     }
+    // rt305: the dishes take their supplies out of the Kho vật tư. Never fails the payment.
+    await this.takeSupplies(tenantId, user.userId, live, order, `${vi ? 'Bán' : 'Sold'} · ${vi ? 'Bill' : 'Bill'} #${order.orderNumber ?? check.number} · ${label}`).catch(() => undefined);
     // rt292: what the printed bill says about the table, the people and the control facts.
     // The bill is already paid: a failure here must never fail the payment — the bill then prints without them.
     let slip: SlipFacts | null = null;
     try { slip = await this.slipFacts(tenantId, check, ctx, await this.nameOf(user), closedAt, { manualCents: manual, paidCents: parts.billCents - manual, overpaidCents: overCents }); } catch { slip = null; }
     return { order, slip, refund, check: await this.getCheck(user, id) };
+  }
+
+  /** rt305: a paid bill's dishes use their linked supplies; owners hear when one runs low. */
+  private async takeSupplies(tenantId: string, userId: string, live: { menuItemId: string | null; quantity: number }[], order: { id: string }, note: string) {
+    const ids = [...new Set(live.map((l) => l.menuItemId).filter((x): x is string => !!x))];
+    if (!ids.length) return;
+    const dishes = await this.prisma.menuItem.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, stockLinks: true } });
+    const links = new Map(dishes.map((d) => [d.id, d.stockLinks]));
+    const lines = live.filter((l) => l.menuItemId && links.has(l.menuItemId)).map((l) => ({ quantity: l.quantity, links: links.get(l.menuItemId!) }));
+    const low = await consumeForSale(this.prisma as never, tenantId, userId, lines, `order:${order.id}`, note);
+    if (!low.length || !this.push) return;
+    const owners = await this.prisma.user.findMany({ where: { tenantId, isActive: true, role: 'SALON_ADMIN' }, select: { id: true } });
+    const ctx = await this.context(tenantId);
+    const vi = ctx.lang === 'vi';
+    const what = low.map((x) => `${x.name}: ${vi ? 'còn' : ''} ${x.stockQty} ${x.unit}`.replace(/\s+/g, ' ')).join(', ');
+    await this.push.sendToTenant(tenantId, {
+      title: vi ? '⚠ Vật tư sắp hết' : '⚠ Supplies running low',
+      body: `${what} — ${vi ? 'nên đặt thêm' : 'time to reorder'}`.slice(0, 180),
+      url: '/salon/inventory', tag: 'supplies-low',
+    }, { onlyUserIds: owners.map((o) => o.id) }).catch(() => undefined);
   }
 
   /**

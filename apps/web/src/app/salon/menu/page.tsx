@@ -12,12 +12,14 @@ import { MenuImport, TemplateLinks, downloadMenuTemplate } from '../../../compon
 import { compressImageToFit } from '../../../lib/image';
 import { useBulkSelect, BulkBar, BulkAllBox, BulkRowBox, runBulkDelete } from '../../../components/BulkDelete';
 import { MenuOptionsEditor, type OptionGroupDraft } from '../../../components/MenuOptionsEditor';
+import { MenuStockLinks } from '../../../components/MenuStockLinks';
+import { linkLabel, type SupplyLite } from '../../../lib/stock-links';
 import { currencySymbolFor } from '../../../lib/money';
 import { useIsMobile } from '../../../lib/responsive';
 import { foldText } from '../../../lib/menu-nav';
 import { MenuCategoryManager, type MenuCategories } from '../../../components/MenuCategoryManager';
 
-interface Item { id: string; name: string; category: string | null; priceCents: number; discountPercent?: number; discountCents?: number; currency: string; description: string | null; imageUrl: string | null; isActive: boolean; sortOrder: number; options?: unknown[] }
+interface Item { id: string; name: string; category: string | null; priceCents: number; discountPercent?: number; discountCents?: number; currency: string; description: string | null; imageUrl: string | null; isActive: boolean; sortOrder: number; options?: unknown[]; stockLinks?: unknown[] }
 
 
 function MenuThumb({ url, onSet, onClear }: { url: string | null; onSet: (dataUrl: string) => void; onClear: () => void }) {
@@ -66,6 +68,10 @@ function Inner() {
   const [showImport, setShowImport] = useState(false);
   const [optionsFor, setOptionsFor] = useState<Item | null>(null);
   const [saleFor, setSaleFor] = useState<Item | null>(null);
+  // rt305: "Trừ kho" — the dish's supplies, and the salon's Kho vật tư to pick from.
+  const [stockFor, setStockFor] = useState<Item | null>(null);
+  const [supplies, setSupplies] = useState<SupplyLite[]>([]);
+  useEffect(() => { if (token) apiFetch<SupplyLite[]>('/supplies', { token }).then((r) => setSupplies(Array.isArray(r) ? r.filter((x) => x.isActive !== false) : [])).catch(() => setSupplies([])); }, [token]);
   const vi = lang === 'vi';
   const sym = currencySymbolFor(pageCurrency);
   const [err, setErr] = useState<string | null>(null);
@@ -315,6 +321,12 @@ function Inner() {
                 <button type="button" onClick={() => setOptionsFor(it)} style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 13, cursor: 'pointer' }}>
                   {vi ? 'Tuỳ chọn' : 'Options'}{(it.options?.length ?? 0) ? ` (${it.options!.length})` : ''}
                 </button>
+                {(() => { const lk = linkLabel(it.stockLinks, supplies, vi); return (
+                  <button type="button" onClick={() => setStockFor(it)} title={vi ? 'Bán món này thì tự trừ vật tư trong kho' : 'Selling this dish takes supplies out of stock'}
+                    style={{ padding: '5px 10px', borderRadius: 6, border: lk.on ? '1px solid #16a34a' : '1px dashed var(--c334155)', background: 'transparent', color: lk.on ? 'var(--ink-good)' : 'var(--c94a3b8)', fontSize: 13, cursor: 'pointer', fontWeight: lk.on ? 700 : 400, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    📦 {lk.text}
+                  </button>
+                ); })()}
                 <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: 'var(--ccbd5e1)' }}>
                   <input type="checkbox" checked={it.isActive} onChange={(e) => patch(it.id, { isActive: e.target.checked })} />{t('mn.active')}
                 </label>
@@ -329,6 +341,11 @@ function Inner() {
       </div>
       {saleFor && <SaleDialog item={saleFor} vi={vi} currency={pageCurrency} sym={sym} onClose={() => setSaleFor(null)}
         onSave={async (body) => { await patch(saleFor.id, body); setSaleFor(null); }} />}
+      {stockFor && (
+        <MenuStockLinks vi={vi} dishName={stockFor.name} initial={stockFor.stockLinks} supplies={supplies}
+          onClose={() => setStockFor(null)}
+          onSave={async (stockLinks) => { await apiFetch(`/menu-items/${stockFor.id}`, { method: 'PATCH', token, body: { stockLinks } }); await load(); setStockFor(null); }} />
+      )}
       {optionsFor && (
         <MenuOptionsEditor vi={vi} currency={pageCurrency} dishName={optionsFor.name} initial={(optionsFor.options ?? []) as OptionGroupDraft[]}
           onClose={() => setOptionsFor(null)}

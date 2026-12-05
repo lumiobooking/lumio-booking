@@ -283,3 +283,31 @@ describe('rt254 a form signed before the client had a record is not lost', () =>
     expect(db.clientFormEntry.rows.find((e: Row) => e.id === 'e-b').customerId).toBeNull();
   });
 });
+
+describe('rt299 the same client on two profiles is not asked to sign again', () => {
+  const intake = (o: Row) => ({ id: `e-${Math.random().toString(36).slice(2, 7)}`, kind: 'intake', signerRole: 'client', signedAt: new Date(Date.now() - 20 * 86400_000), answers: {}, snapshot: {}, addenda: [], appointmentId: null, walkInId: null, ...o });
+
+  it('signed on "Anna Lee", booked as "Anna L" with the same phone: the intake counts', async () => {
+    const { svc, db } = build();
+    db.customer.rows.push({ id: 'ca-old', tenantId: 'ta', firstName: 'Anna', lastName: 'Lee', phone: '(512) 555-0101', email: null, birthDate: null });
+    db.clientFormEntry.rows.push(intake({ tenantId: 'ta', customerId: 'ca-old' }));
+    const v = await svc.visitStatus(owner('ta'), { appointmentId: 'ap-a' }) as Row;
+    expect(v.needs.find((n: Row) => n.kind === 'intake').status).toBe('signed');
+  });
+
+  it('a family sharing the phone (another first name) does not count', async () => {
+    const { svc, db } = build();
+    db.customer.rows.push({ id: 'c-tom', tenantId: 'ta', firstName: 'Tom', lastName: 'Lee', phone: '+15125550101', email: null, birthDate: null });
+    db.clientFormEntry.rows.push(intake({ tenantId: 'ta', customerId: 'c-tom' }));
+    const v = await svc.visitStatus(owner('ta'), { appointmentId: 'ap-a' }) as Row;
+    expect(v.needs.find((n: Row) => n.kind === 'intake').status).toBe('missing');
+  });
+
+  it('another salon\'s client with the same phone and name never counts', async () => {
+    const { svc, db } = build();
+    db.customer.rows.push({ id: 'c-other', tenantId: 'tb', firstName: 'Anna', lastName: 'Lee', phone: '+15125550101', email: null, birthDate: null });
+    db.clientFormEntry.rows.push(intake({ tenantId: 'tb', customerId: 'c-other' }));
+    const v = await svc.visitStatus(owner('ta'), { appointmentId: 'ap-a' }) as Row;
+    expect(v.needs.find((n: Row) => n.kind === 'intake').status).toBe('missing');
+  });
+});

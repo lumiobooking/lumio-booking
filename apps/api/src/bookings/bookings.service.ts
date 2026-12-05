@@ -519,6 +519,39 @@ export class BookingsService {
           });
         }
       }
+      // rt299: a NEW email from someone whose PHONE is already on file is the
+      // same person, not a new client. Upserting by email made a second profile
+      // ("Todd T" with an email beside "Todd Pollon" without one, same phone):
+      // the visit landed on the new profile, so the intake form signed on the
+      // old one did not count and the client was asked to sign again. The
+      // phone's profile gets the email (when it has none) and keeps its name.
+      if (!emailTaken && phone) {
+        const withEmail = await tx.customer.findUnique({ where: { tenantId_email: { tenantId, email } }, select: { id: true } });
+        if (!withEmail) {
+          const raw = String(dto.customerPhone ?? '').trim();
+          const byPhone = await tx.customer.findFirst({
+            where: { tenantId, OR: raw && raw !== phone ? [{ phone }, { phone: raw }] : [{ phone }] },
+            select: { id: true, email: true, firstName: true, lastName: true },
+            orderBy: { createdAt: 'asc' },
+          });
+          if (byPhone) {
+            const keepFirst = String(byPhone.firstName ?? '').trim();
+            const keepLast = String(byPhone.lastName ?? '').trim();
+            const typedFirst = typedByCustomer ? String(dto.customerFirstName ?? '').trim() : '';
+            return tx.customer.update({
+              where: { id: byPhone.id },
+              data: {
+                ...(byPhone.email ? {} : { email }),
+                firstName: (keepFirst && keepFirst !== 'Walk-in' ? keepFirst : '') || typedFirst || dto.customerFirstName,
+                lastName: keepLast || dto.customerLastName?.trim() || null,
+                phone,
+                ...consent,
+                ...birthData,
+              },
+            });
+          }
+        }
+      }
       if (!emailTaken) return tx.customer.upsert({
         where: { tenantId_email: { tenantId, email } },
         update: {

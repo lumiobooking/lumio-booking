@@ -307,11 +307,33 @@ export class ClientFormsService {
     }
   }
 
+  /**
+   * rt299: this client's profile plus any OTHER profile of the same salon that
+   * is plainly the same person — the same phone AND the same first name
+   * ("Todd T" and "Todd Pollon", +1 403 835 3008). A second profile made by a
+   * booking with a new email hid the intake the client had signed on the first
+   * one, and the desk asked them to sign again. Same phone alone is not enough
+   * (a family shares a number); the first name must match too.
+   */
+  private async sameClientIds(tenantId: string, customerId: string): Promise<string[]> {
+    try {
+      const c = await this.db.customer.findFirst({ where: { id: customerId, tenantId }, select: { id: true, firstName: true, phone: true } });
+      const tail = String(c?.phone ?? '').replace(/\D/g, '').slice(-10);
+      const first = firstWord(c?.firstName);
+      if (!c || tail.length < 7 || !first) return [customerId];
+      // By first name in the database (phones are stored in many formats), then the phone digits here.
+      const rows: Row[] = await this.db.customer.findMany({ where: { tenantId, id: { not: customerId }, firstName: { contains: first, mode: 'insensitive' } }, select: { id: true, firstName: true, phone: true }, take: 50 }).catch(() => []);
+      return [customerId, ...rows.filter((r) => String(r.phone ?? '').replace(/\D/g, '').slice(-10) === tail && firstWord(r.firstName) === first).map((r) => r.id as string)];
+    } catch {
+      return [customerId];
+    }
+  }
+
   /** The forms on file for this visit's client (or for the visit itself, when the client has no record). */
   private async entriesFor(tenantId: string, v: { customerId: string | null; appointmentId: string | null; walkInId: string | null }): Promise<Row[]> {
     if (v.customerId) await this.adoptOrphanForms(tenantId, v.customerId);
     const or: Row[] = [];
-    if (v.customerId) or.push({ customerId: v.customerId });
+    if (v.customerId) or.push({ customerId: { in: await this.sameClientIds(tenantId, v.customerId) } });
     if (v.appointmentId) or.push({ appointmentId: v.appointmentId });
     if (v.walkInId) or.push({ walkInId: v.walkInId });
     if (!or.length) return [];
@@ -873,3 +895,9 @@ export class ClientFormsService {
 }
 
 export type { ConsentKind };
+
+/** "Todd T." → "todd": the first word of a first name, for matching one person's profiles. */
+function firstWord(v: unknown): string {
+  const w = String(v ?? '').trim().toLowerCase().split(/\s+/)[0] ?? '';
+  return w.replace(/[^\p{L}]/gu, '').length >= 2 && w !== 'walk-in' && w !== 'walkin' ? w.replace(/[^\p{L}]/gu, '') : '';
+}

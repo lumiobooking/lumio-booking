@@ -187,7 +187,9 @@ describe('BookingsService counter rebook', () => {
 
   it('never lets a public booking pick a customer record or skip the technician\'s acceptance', async () => {
     const prisma = makePrisma({ overlapConflict: false });
-    prisma._tx.customer.findFirst = jest.fn(async () => ({ id: 'cust-on-file' }));
+    // rt299: a public booking may look its phone up (one client, one profile),
+    // but never loads the record it was handed by id.
+    prisma._tx.customer.findFirst = jest.fn(async (a: any) => (a?.where?.id === 'cust-on-file' ? { id: 'cust-on-file' } : null));
     (prisma.appointment as any).count = jest.fn(async () => 0); // the public velocity cap
     (prisma as any).tenant = { findUnique: jest.fn(async () => ({ timezone: 'UTC' })) };
     // Open all week, so the opening-hours gate lets 14:00 UTC through.
@@ -196,7 +198,7 @@ describe('BookingsService counter rebook', () => {
 
     const result: any = await svc.createForTenant('tenant-a', { ...baseDto, customerId: 'cust-on-file', confirmNow: true, customerPhone: '+15125550123' } as any, null, 'hosted');
 
-    expect(prisma._tx.customer.findFirst).not.toHaveBeenCalled();
+    expect(prisma._tx.customer.findFirst.mock.calls.some((c: any[]) => c[0]?.where?.id === 'cust-on-file')).toBe(false);
     expect(result.customerId).toBe('cust-1'); // the upsert's own record
     expect(result.status).toBe('ASSIGNED');
     expect(result.responseDeadline).toBeInstanceOf(Date);

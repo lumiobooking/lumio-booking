@@ -99,6 +99,7 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<'refund' | 'void' | 'delete' | 'reopen' | null>(null);
+  const [delPin, setDelPin] = useState('');
   const [editClient, setEditClient] = useState(false);
   const [techEdit, setTechEdit] = useState<Record<string, string> | null>(null);
   // The tip of each line while re-splitting (typed in the salon's money).
@@ -177,9 +178,9 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
   }
 
   async function removeDraft() {
-    if (!d) return;
-    setBusy(true);
-    try { await apiFetch(`/pos/orders/${d.id}`, { method: 'DELETE', token }); onChanged(); onClose(); }
+    if (!d || delPin.length < 4) return;
+    setBusy(true); setErr(null);
+    try { await apiFetch(`/pos/orders/${d.id}`, { method: 'DELETE', token, body: { approvalPin: delPin } }); onChanged(); onClose(); }
     catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); }
   }
 
@@ -345,7 +346,7 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
               {d.canReopen && <button type="button" onClick={() => setDialog('reopen')} style={{ ...ghost, borderColor: '#4f46e5', color: 'var(--ink-link)' }}>✏ {L('Sửa bill', 'Fix bill')}</button>}
               {d.canRefund && <button type="button" onClick={() => setDialog('refund')} style={{ ...ghost, borderColor: '#f97316', color: 'var(--ink-warn)' }}>↩ {L('Hoàn tiền', 'Refund')}</button>}
               {d.status === 'PAID' && <button type="button" disabled={!d.canVoid} title={d.canVoid ? undefined : d.voidLock || L('Bill đã có hoàn tiền — hoàn tiếp phần còn lại.', 'Part of it was refunded — refund the rest instead.')} onClick={() => setDialog('void')} style={{ ...ghost, borderColor: '#ef4444', color: 'var(--ink-bad)', opacity: d.canVoid ? 1 : 0.45 }}>{L('Huỷ bill', 'Void')}</button>}
-              {canMoveMoney && d.canDelete && <button type="button" disabled={busy} onClick={() => setDialog('delete')} style={{ ...ghost, borderColor: '#ef4444', color: 'var(--ink-bad)' }}>{L('Xoá bill nháp', 'Delete draft')}</button>}
+              {canMoveMoney && d.canDelete && <button type="button" disabled={busy} onClick={() => { setDelPin(''); setErr(null); setDialog('delete'); }} style={{ ...ghost, borderColor: '#ef4444', color: 'var(--ink-bad)' }}>{L('Xoá bill nháp', 'Delete draft')}</button>}
             </div>
             {d.status === 'PAID' && d.voidLock && d.refundedCents === 0 && <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginTop: -6 }}>{d.voidLock}</div>}
             {!canMoveMoney && d.status === 'PAID' && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: -6 }}>{L('Hoàn tiền / huỷ bill: cần chủ tiệm hoặc quản lý nhập PIN của họ.', 'Refunds and voids: the owner or a manager types their PIN.')}</div>}
@@ -358,15 +359,17 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
           <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
             {L(`Bill nháp #${d.orderNumber} (${formatPrice(d.totalCents, d.currency)}) chưa thu đồng nào sẽ bị xoá. Bill vào Thùng rác và khôi phục được.`, `Draft #${d.orderNumber} (${formatPrice(d.totalCents, d.currency)}) took no money and will be deleted. It goes to the Trash and can be restored.`)}
           </div>
+          {/* rt301: deleting a bill always takes a PIN — the owner's own included. */}
+          <PinField value={delPin} onChange={setDelPin} vi={vi} />
           {err && <div style={ui.banner}>{err}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" onClick={() => setDialog(null)} style={ghost}>{L('Không xoá', 'Keep')}</button>
-            <button type="button" disabled={busy} onClick={() => void removeDraft()} style={ui.dangerBtn}>{busy ? '…' : L('Xoá bill nháp', 'Delete draft')}</button>
+            <button type="button" disabled={busy || delPin.length < 4} onClick={() => void removeDraft()} style={{ ...ui.dangerBtn, opacity: delPin.length >= 4 ? 1 : 0.5 }}>{busy ? '…' : L('Xoá bill nháp', 'Delete draft')}</button>
           </div>
         </Modal>
       )}
-      {d && dialog === 'reopen' && <ReopenDialog d={d} token={token} vi={vi} needPin={!canMoveMoney} onClose={() => setDialog(null)} />}
-      {d && dialog === 'void' && <VoidDialog d={d} token={token} vi={vi} needPin={!canMoveMoney} onClose={() => setDialog(null)} onDone={() => { setDialog(null); void load(); onChanged(); }} />}
+      {d && dialog === 'reopen' && <ReopenDialog d={d} token={token} vi={vi} needPin onClose={() => setDialog(null)} />}
+      {d && dialog === 'void' && <VoidDialog d={d} token={token} vi={vi} needPin onClose={() => setDialog(null)} onDone={() => { setDialog(null); void load(); onChanged(); }} />}
     </>
   );
 }

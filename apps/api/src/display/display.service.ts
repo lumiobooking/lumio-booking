@@ -253,6 +253,8 @@ export class DisplayService {
     return {
       returning: true as const,
       firstName: first && first !== 'Walk-in' ? first.slice(0, 40) : null,
+      // rt300: only whether to ask for an email — never the email itself.
+      askEmail: !c.email && !c.emailAskedAt,
       appointment,
       lastVisit,
     };
@@ -309,7 +311,7 @@ export class DisplayService {
     token: string,
     dto: {
       firstName?: string; lastName?: string; phone?: string; email?: string; birthDate?: string;
-      serviceIds?: string[]; addonIds?: string[]; partySize?: number; note?: string; unfinished?: boolean;
+      serviceIds?: string[]; addonIds?: string[]; partySize?: number; note?: string; unfinished?: boolean; emailAsked?: boolean;
       guests?: { firstName?: string; serviceIds?: string[]; addonIds?: string[] }[];
     },
   ) {
@@ -354,11 +356,17 @@ export class DisplayService {
       });
 
     // Build the CRM record so a self-served walk-in is remarketable like any other.
-    const linked = (dto.phone?.trim() || dto.email?.trim())
+    // rt300: a mistyped email from the kiosk is dropped, never a failed check-in.
+    const email = kioskEmail(dto.email);
+    const linked = (dto.phone?.trim() || email)
       ? await this.customers.findOrCreateByContact(tenantId, {
-          firstName: name, lastName: dto.lastName, phone: dto.phone, email: dto.email, birthDate: dto.birthDate,
+          firstName: name, lastName: dto.lastName, phone: dto.phone, email, birthDate: dto.birthDate,
         })
       : null;
+    // She saw the email step (gave one or skipped): the kiosk will not ask her again.
+    if (dto.emailAsked && linked?.id) {
+      await this.prisma.customer.updateMany({ where: { id: linked.id, tenantId }, data: { emailAskedAt: new Date() } }).catch(() => undefined);
+    }
 
     const fullName = `${name}${dto.lastName?.trim() ? ' ' + dto.lastName.trim() : ''}`.slice(0, 80);
     const guestNames = guests.map((g, i) => (g?.firstName ?? '').trim().slice(0, 80) || `Guest ${i + 2}`);
@@ -600,4 +608,10 @@ export class DisplayService {
     }
     return { ok: true, recorded: true };
   }
+}
+
+/** rt300: a plausible email from the kiosk, lower-cased — anything else is dropped. */
+export function kioskEmail(raw: unknown): string | undefined {
+  const e = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return e.length <= 160 && /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(e) ? e : undefined;
 }

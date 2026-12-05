@@ -590,7 +590,7 @@ export class PaymentOrchestrator {
       try {
         const { PosService } = await import('../pos/pos.service');
         const pos = this.moduleRef.get(PosService, { strict: false });
-        await pos.voidOrder(user, order!.id);
+        await pos.voidOrder(user, order!.id, { system: true });
         await this.audit(tenantId, user.userId, 'payment.refund_order_voided', { intentId: intent.id, orderId: order!.id });
         return;
       } catch (e) {

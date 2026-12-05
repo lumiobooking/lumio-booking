@@ -38,3 +38,14 @@ export class AdjustGiftCardDto {
   @IsInt() amountCents!: number; // + to add, - to subtract
   @IsOptional() @IsString() @MaxLength(200) reason?: string;
 }
+
+/** rt300: correct a card's details. Empty string / null clears a field; the code must stay unique in the salon. */
+export class UpdateGiftCardDto {
+  @IsOptional() @IsString() @MaxLength(40) code?: string;
+  @IsOptional() @IsString() @MaxLength(120) purchaserName?: string | null;
+  @IsOptional() @IsString() @MaxLength(120) recipientName?: string | null;
+  @IsOptional() @IsString() @MaxLength(160) recipientContact?: string | null;
+  @IsOptional() @IsString() @MaxLength(300) note?: string | null;
+  /** YYYY-MM-DD, or '' for "never expires". */
+  @IsOptional() @IsString() @MaxLength(30) expiresAt?: string | null;
+}

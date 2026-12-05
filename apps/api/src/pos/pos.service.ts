@@ -318,8 +318,13 @@ export class PosService {
    * manager OF THIS SALON whose PIN it is. Five wrong PINs lock the salon's
    * PIN entry for ten minutes.
    */
-  async approverFor(user: AuthenticatedUser, tenantId: string, pin?: string): Promise<string> {
-    if (hasCapability(user.role, user.staffRole, 'pos.void', user.staffCaps)) return user.userId;
+  /**
+   * Who approved a money-taking-back action. `always` (rt301, the owner's rule):
+   * deleting or voiding a bill needs a PIN typed EVERY time — the owner and a
+   * manager included; the default 0000 still has to be typed.
+   */
+  async approverFor(user: AuthenticatedUser, tenantId: string, pin?: string, opts: { always?: boolean } = {}): Promise<string> {
+    if (!opts.always && hasCapability(user.role, user.staffRole, 'pos.void', user.staffCaps)) return user.userId;
     const clean = String(pin ?? '').trim();
     if (!clean) throw new ForbiddenException('APPROVAL_PIN_REQUIRED: cần PIN của chủ tiệm hoặc quản lý.');
     const now = Date.now();
@@ -953,9 +958,11 @@ export class PosService {
     };
   }
 
-  async voidOrder(user: AuthenticatedUser, id: string, opts: { reason?: string; note?: string; approvalPin?: string } = {}) {
+  async voidOrder(user: AuthenticatedUser, id: string, opts: { reason?: string; note?: string; approvalPin?: string; system?: boolean } = {}) {
     const tenantId = this.tenantId(user);
-    const approvedBy = await this.approverFor(user, tenantId, opts.approvalPin);
+    // rt301: a person voiding a bill always types a PIN. `system` is only the
+    // payments hub settling a card refund it already authorised — never the API body.
+    const approvedBy = opts.system ? user.userId : await this.approverFor(user, tenantId, opts.approvalPin, { always: true });
     const order = await this.prisma.order.findFirst({ where: { id, tenantId }, include: ORDER_INCLUDE });
     if (!order) throw new NotFoundException('Order not found');
     if (order.status === OrderStatus.VOID) return order;
@@ -1094,8 +1101,10 @@ export class PosService {
 
   /** Permanently delete an order (admin cleanup): reverses revenue, restocks if it
    *  was a live paid sale, then removes the order (items + tenders cascade). */
-  async removeOrder(user: AuthenticatedUser, id: string, opts: { reason?: string; allowPaid?: boolean } = {}) {
+  async removeOrder(user: AuthenticatedUser, id: string, opts: { reason?: string; allowPaid?: boolean; approvalPin?: string; approvedBy?: string } = {}) {
     const tenantId = this.tenantId(user);
+    // rt301: deleting a bill always takes a PIN, the owner's own included.
+    const approvedBy = opts.approvedBy ?? await this.approverFor(user, tenantId, opts.approvalPin, { always: true });
     const order = await this.prisma.order.findFirst({ where: { id, tenantId }, include: ORDER_INCLUDE });
     if (!order) throw new NotFoundException('Order not found');
     // A draft nobody paid on can go from the drawer. A bill that took money
@@ -1154,7 +1163,7 @@ export class PosService {
 
     await this.audit.log({
       tenantId, userId: user.userId, action: 'order.deleted', resourceType: 'order', resourceId: id,
-      metadata: { orderNumber: order.orderNumber, status: order.status, totalCents: order.totalCents, reason: reason || null },
+      metadata: { orderNumber: order.orderNumber, status: order.status, totalCents: order.totalCents, reason: reason || null, approvedByUserId: approvedBy },
     });
     return { id, deleted: true };
   }
@@ -1163,16 +1172,18 @@ export class PosService {
    * The owner's "tick bills → Xoá": each bill goes through removeOrder on its
    * own, so one bill inside a closed payroll fails alone and the rest still go.
    */
-  async removeOrders(user: AuthenticatedUser, body: { ids?: unknown; reason?: unknown }) {
+  async removeOrders(user: AuthenticatedUser, body: { ids?: unknown; reason?: unknown; approvalPin?: unknown }) {
     if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Chỉ chủ tiệm xoá được bill.');
     const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 64))] : [];
     if (!ids.length) throw new BadRequestException('Chưa chọn bill nào.');
     if (ids.length > 200) throw new BadRequestException('Mỗi lần xoá tối đa 200 bill.');
     const reason = String(body?.reason ?? '');
+    // One PIN for the whole selection, checked before anything goes.
+    const approvedBy = await this.approverFor(user, this.tenantId(user), typeof body?.approvalPin === 'string' ? body.approvalPin : undefined, { always: true });
     const deleted: string[] = [];
     const failed: { id: string; error: string }[] = [];
     for (const id of ids) {
-      try { await this.removeOrder(user, id, { reason, allowPaid: true }); deleted.push(id); }
+      try { await this.removeOrder(user, id, { reason, allowPaid: true, approvedBy }); deleted.push(id); }
       catch (e) { failed.push({ id, error: e instanceof Error ? e.message : 'Lỗi' }); }
     }
     return { deleted: deleted.length, failed };

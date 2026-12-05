@@ -1152,6 +1152,10 @@ model Customer {
   smsConsent   Boolean   @default(false)
   smsConsentAt DateTime?
 
+  // rt300: when the check-in kiosk last asked this client for an email (she
+  // gave none or skipped). The kiosk asks a returning client only once.
+  emailAskedAt DateTime?
+
   // Referral program. referralCode is this customer's personal share code;
   // referredById links a NEW customer to whoever referred them; referralRewardedAt
   // marks that the referrer reward has been granted (so it happens once).
@@ -2494,6 +2498,7 @@ model GiftCardTransaction {
   kind        String // ISSUE | REDEEM | ADJUST | VOID
   amountCents Int // + for issue/top-up, - for redemption
   orderId     String?
+  note        String? // rt300: why (an adjustment's reason)
 
   createdByUserId String?
   createdAt       DateTime @default(now())

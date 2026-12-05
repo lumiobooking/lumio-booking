@@ -4,12 +4,13 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { GiftCardsService } from './gift-cards.service';
-import { IssueGiftCardDto, AdjustGiftCardDto } from './dto/gift-card.dto';
+import { IssueGiftCardDto, AdjustGiftCardDto, UpdateGiftCardDto } from './dto/gift-card.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Caps } from '../auth/decorators/caps.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -41,6 +42,18 @@ export class GiftCardsController {
   @HttpCode(200)
   void(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.giftCards.void(user, id);
+  }
+
+  /** rt300: correct the details (code, names, contact, note, expiry). */
+  @Patch(':id')
+  update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateGiftCardDto) {
+    return this.giftCards.update(user, id, dto);
+  }
+
+  /** rt300: sold, used, adjusted, voided — with who and why. */
+  @Get(':id/history')
+  history(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.giftCards.history(user, id);
   }
 
   @Post(':id/adjust')

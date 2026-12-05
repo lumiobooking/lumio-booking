@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { apiFetch } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
-import { addMin, blockBody, blockLabel, onDay, type CalBlock } from '../../../lib/cal-blocks';
+import { addMin, blockBody, blockEditBody, blockLabel, blockToForm, onDay, type CalBlock } from '../../../lib/cal-blocks';
 import { C, Icon, Seg, btn } from './CalParts';
 
 /**
@@ -36,10 +36,12 @@ export function BlockTimeSheet({ open, onClose, day, staff, blocks, onChanged, i
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // rt300: the block being changed in place (null = making a new one).
+  const [editing, setEditing] = useState<CalBlock | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setDate(day); setEndDate(day); setError(null); setDone(null); setReason('');
+    setDate(day); setEndDate(day); setError(null); setDone(null); setReason(''); setEditing(null);
     setWho(preset?.staffId ?? 'ALL');
     const start = preset?.from || '12:00';
     setFrom(start); setTo(addMin(start, 120)); setKind('hours');
@@ -51,15 +53,28 @@ export function BlockTimeSheet({ open, onClose, day, staff, blocks, onChanged, i
 
   async function save() {
     setError(null); setDone(null);
-    const r = blockBody({ who, kind, date, endDate, from, to, reason });
+    const f = { who, kind, date, endDate, from, to, reason };
+    const r = editing ? blockEditBody(f) : blockBody(f);
     if (!r.ok) {
       setError(r.why === 'order' ? L('Giờ / ngày kết thúc phải sau lúc bắt đầu.', 'The end must be after the start.') : r.why === 'time' ? L('Chọn giờ bắt đầu và kết thúc.', 'Pick a start and an end time.') : L('Chọn ngày.', 'Pick a date.'));
       return;
     }
     setBusy(true);
     try {
-      const res = await apiFetch<{ bookingsInside?: number }>('/calendar-blocks', { method: 'POST', token, body: r.body });
+      const res = editing
+        ? await apiFetch<{ bookingsInside?: number }>(`/calendar-blocks/${encodeURIComponent(editing.id)}`, { method: 'PATCH', token, body: r.body })
+        : await apiFetch<{ bookingsInside?: number }>('/calendar-blocks', { method: 'POST', token, body: r.body });
       const n = res?.bookingsInside ?? 0;
+      const was = editing;
+      setEditing(null);
+      if (was) {
+        setDone(n > 0
+          ? L(`Đã lưu. Có ${n} lịch hẹn nằm trong giờ khoá mới — lịch vẫn giữ, hãy dời hoặc báo khách.`, `Saved. ${n} booking(s) sit inside the new block — they are kept; move them or tell the customers.`)
+          : L('Đã lưu khoá giờ.', 'Block saved.'));
+        setReason('');
+        onChanged();
+        return;
+      }
       setDone(n > 0
         ? L(`Đã khoá. Có ${n} lịch hẹn đang nằm trong khoảng này — lịch vẫn giữ, hãy dời hoặc báo khách.`, `Blocked. ${n} booking(s) already sit inside it — they are kept; move them or tell the customers.`)
         : L('Đã khoá. Không ai đặt được vào khoảng này nữa.', 'Blocked. Nobody can book that time now.'));
@@ -68,6 +83,15 @@ export function BlockTimeSheet({ open, onClose, day, staff, blocks, onChanged, i
     } catch (e) {
       setError(e instanceof Error ? e.message : L('Không khoá được.', 'Could not block.'));
     } finally { setBusy(false); }
+  }
+
+  function startEdit(b: CalBlock) {
+    const f = blockToForm(b);
+    setEditing(b); setError(null); setDone(null);
+    setWho(f.who); setKind(f.kind); setDate(f.date); setEndDate(f.endDate); setFrom(f.from); setTo(f.to); setReason(f.reason);
+  }
+  function stopEdit() {
+    setEditing(null); setReason(''); setDate(day); setEndDate(day); setKind('hours');
   }
 
   async function remove(b: CalBlock) {
@@ -124,9 +148,17 @@ export function BlockTimeSheet({ open, onClose, day, staff, blocks, onChanged, i
       </label>
       {error && <div role="alert" style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 13, fontWeight: 600 }}>{error}</div>}
       {done && <div role="status" style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 13, fontWeight: 600 }}>{done}</div>}
-      <button type="button" disabled={busy} onClick={save} style={{ ...btn(true, 44), width: '100%', opacity: busy ? 0.6 : 1 }}>
-        <Icon name="lock" size={16} />{busy ? L('Đang khoá…', 'Blocking…') : L('Khoá thời gian này', 'Block this time')}
-      </button>
+      {editing && (
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-warn)' }}>
+          {L(`Đang sửa: ${blockLabel(editing, true)}. Nếu giờ mới đè lên lịch khách đã đặt, hệ thống báo sau khi lưu (lịch vẫn giữ).`, `Editing: ${blockLabel(editing, false)}. If the new time covers bookings, you are told after saving (they are kept).`)}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" disabled={busy} onClick={save} style={{ ...btn(true, 44), flex: 1, opacity: busy ? 0.6 : 1 }}>
+          <Icon name="lock" size={16} />{busy ? L('Đang lưu…', 'Saving…') : editing ? L('Lưu thay đổi', 'Save changes') : L('Khoá thời gian này', 'Block this time')}
+        </button>
+        {editing && <button type="button" onClick={stopEdit} style={{ ...btn(false, 44) }}>{L('Huỷ', 'Cancel')}</button>}
+      </div>
       <div style={{ borderTop: `1px solid ${C.line}`, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span style={{ fontSize: 12.5, fontWeight: 700, color: C.sub }}>{L('Đang khoá ngày này', 'Blocked this day')}</span>
         {dayBlocks.length === 0 && <span style={{ fontSize: 13, color: C.muted }}>{L('Chưa có.', 'Nothing yet.')}</span>}
@@ -134,7 +166,10 @@ export function BlockTimeSheet({ open, onClose, day, staff, blocks, onChanged, i
           <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 10, border: `1px solid ${C.line}`, background: C.soft }}>
             <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: C.ink2 }}>🔒 {blockLabel(b, vi)}</span>
             {b.byOwner
-              ? <button type="button" onClick={() => remove(b)} style={{ ...chip, color: 'var(--ink-bad)' }}>{L('Gỡ', 'Remove')}</button>
+              ? <>
+                  <button type="button" onClick={() => startEdit(b)} style={{ ...chip, color: 'var(--ink-link)' }}>✎ {L('Sửa', 'Edit')}</button>
+                  <button type="button" onClick={() => remove(b)} style={{ ...chip, color: 'var(--ink-bad)' }}>{L('Gỡ', 'Remove')}</button>
+                </>
               : <span style={{ fontSize: 11.5, color: C.muted }}>{L('nghỉ phép · sửa ở Nhân viên', 'leave · edit in Staff')}</span>}
           </div>
         ))}

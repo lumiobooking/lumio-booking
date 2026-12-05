@@ -296,6 +296,22 @@ export class TimeOffService {
     return this.create(user, dto, now, 'calendar.block_added');
   }
 
+  /**
+   * rt300 — move or reword a block from the Calendar (date, hours, technician,
+   * note) instead of deleting and re-creating it. Same rules as removing one:
+   * only a block the desk made (a technician's own leave is changed on the
+   * Staff page). Same checks and the same "bookings inside" warning as a new one.
+   */
+  async editBlock(user: AuthenticatedUser, id: string, dto: { staffId?: string | null; startDate: string; endDate: string; startTime?: string | null; endTime?: string | null; reason?: string }, now = new Date()) {
+    const tenantId = this.tenantId(user);
+    const cur: Row | null = await this.db.timeOffRequest.findFirst({ where: { id, tenantId } });
+    if (!cur) throw new NotFoundException('Block not found');
+    if (!cur.requestedByUserId || cur.requestedByUserId !== cur.decidedByUserId) {
+      throw new ForbiddenException('This is time off the technician asked for — change it on the Staff page.');
+    }
+    return this.edit(user, id, dto, now);
+  }
+
   async removeBlock(user: AuthenticatedUser, id: string) {
     const tenantId = this.tenantId(user);
     const cur: Row | null = await this.db.timeOffRequest.findFirst({ where: { id, tenantId } });

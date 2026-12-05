@@ -425,7 +425,7 @@ export class CustomersService {
     const want = toE164(raw, dial);
     const rows = await this.prisma.customer.findMany({
       where: { tenantId, phone: { contains: digits.slice(-7) } },
-      select: { id: true, firstName: true, email: true, phone: true, birthDate: true },
+      select: { id: true, firstName: true, email: true, phone: true, birthDate: true, emailAskedAt: true },
       orderBy: { createdAt: 'asc' },
       take: 20,
     });
@@ -533,7 +533,7 @@ export class CustomersService {
 
     let existing = phone ? await this.findByPhone(tenantId, phone) : null;
     // Emails were not always stored lower-case — match them the way people read them.
-    const byEmail = (e: string) => this.prisma.customer.findFirst({ where: { tenantId, email: { equals: e, mode: 'insensitive' } }, select: { id: true, firstName: true, email: true, phone: true, birthDate: true } });
+    const byEmail = (e: string) => this.prisma.customer.findFirst({ where: { tenantId, email: { equals: e, mode: 'insensitive' } }, select: { id: true, firstName: true, email: true, phone: true, birthDate: true, emailAskedAt: true } });
     if (!existing && email) existing = await byEmail(email);
     if (existing) {
       const patch: Record<string, unknown> = {};

@@ -101,3 +101,22 @@ export function addMin(t: string, n: number): string {
   const v = Math.min(23 * 60 + 59, Math.max(0, s + n));
   return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
 }
+
+/**
+ * rt300 — editing a block in place. The form opens on the block as it is; a
+ * PATCH says every field outright, so "whole salon" and an emptied note are
+ * saved too (a missing field would keep the old value on the server).
+ */
+export function blockToForm(b: CalBlock): { who: string; kind: 'hours' | 'day' | 'days'; date: string; endDate: string; from: string; to: string; reason: string } {
+  const kind = b.startTime && b.endTime ? 'hours' : b.endDate > b.startDate ? 'days' : 'day';
+  return {
+    who: b.staffId ?? 'ALL', kind, date: b.startDate, endDate: b.endDate,
+    from: b.startTime ?? '12:00', to: b.endTime ?? addMin(b.startTime ?? '12:00', 120), reason: b.reason ?? '',
+  };
+}
+
+export function blockEditBody(f: Parameters<typeof blockBody>[0]) {
+  const r = blockBody(f);
+  if (!r.ok) return r;
+  return { ok: true as const, body: { ...r.body, staffId: r.body.staffId ?? null, reason: r.body.reason ?? '' } };
+}

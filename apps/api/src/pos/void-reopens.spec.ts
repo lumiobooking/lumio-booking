@@ -52,6 +52,8 @@ function make(orders: Row[], appts: Row[], finalRuns: Row[] = []) {
     { reverseForRef: async () => undefined } as never, {} as never, { capture: async () => undefined } as never,
   );
   (svc as unknown as Row).recreditGiftCards = async () => undefined;
+  // rt301: the PIN itself is covered in rt301-bill-pin.spec — here, the bill rules.
+  { const real = svc.approverFor.bind(svc); (svc as unknown as Row).approverFor = (u: never, t: string, pin?: string) => real(u, t, pin); }
   (svc as unknown as Row).getOrder = async () => ({});
   return { svc, apptWheres };
 }

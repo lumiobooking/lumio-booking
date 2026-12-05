@@ -48,6 +48,7 @@ describe('kiosk phone lookup', () => {
     expect(r).toEqual({
       returning: true,
       firstName: 'Anna',
+      askEmail: false,
       appointment: { at: minsFromNow(30).toISOString(), serviceIds: ['pedi'], staffName: 'Kim' },
       // The ticket 10 days ago beats the booking 40 days ago; a retired service is dropped.
       lastVisit: { at: minsFromNow(-60 * 24 * 10).toISOString(), serviceIds: ['gel', 'pedi'], staffName: 'Kim' },
@@ -81,6 +82,15 @@ describe('kiosk phone lookup', () => {
   it('an unpaired token is refused', async () => {
     const svc = new DisplayService(makePrisma({ tenant: null }) as any, { findByPhone: jest.fn() } as any);
     await expect(svc.kioskLookup('OLD', '5128868189')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rt300: asks for an email only when none is on file and she was never asked — never says the email', async () => {
+    const svc = (c: any) => new DisplayService(makePrisma() as any, { findByPhone: jest.fn(async () => c) } as any);
+    expect(((await svc({ id: 'c', firstName: 'Lisa', email: null, emailAskedAt: null }).kioskLookup('TOK', '5128868189')) as any).askEmail).toBe(true);
+    expect(((await svc({ id: 'c', firstName: 'Lisa', email: null, emailAskedAt: new Date() }).kioskLookup('TOK', '5128868189')) as any).askEmail).toBe(false);
+    const r = await svc({ id: 'c', firstName: 'Lisa', email: 'lisa@x.com', emailAskedAt: null }).kioskLookup('TOK', '5128868189');
+    expect((r as any).askEmail).toBe(false);
+    expect(JSON.stringify(r)).not.toContain('lisa@x.com');
   });
 
   it('a "Walk-in" placeholder name is not used as a greeting', async () => {

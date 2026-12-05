@@ -42,7 +42,7 @@ export interface ShiftSummary {
   cashInCents: number;
   cashOutCents: number;
   expectedCashCents: number;
-  movements: { id: string; kind: MovementKind; amountCents: number; reason: string | null; byName: string | null; at: string; categoryId?: string | null }[];
+  movements: { id: string; kind: MovementKind; amountCents: number; reason: string | null; byName: string | null; at: string; categoryId?: string | null; source?: string }[];
   /** Restaurants: bills still open on tables (their money is not in this shift yet). */
   openChecks?: { count: number; totalCents: number; labels: string[] };
   /** Restaurants: dishes taken back after the kitchen had them, during this shift. */
@@ -107,7 +107,7 @@ export class CashShiftsService {
   /** Live totals for a shift — sales tagged with it (paid only) plus its cash movements. */
   async summarize(tenantId: string, shift: { id: string; openingCents: number }): Promise<ShiftSummary> {
     type OrderLite = { id?: string; totalCents: number; tipCents: number; changeCents: number | null; giftCardAppliedCents: number | null; subtotalCents?: number; discountCents?: number; tenders: { method: string; amountCents: number }[] };
-    type MoveRow = { id: string; kind: MovementKind; amountCents: number; reason: string | null; byName: string | null; createdAt: Date; categoryId?: string | null };
+    type MoveRow = { id: string; kind: MovementKind; amountCents: number; reason: string | null; byName: string | null; createdAt: Date; categoryId?: string | null; source?: string | null };
     const [orders, moves] = await Promise.all([
       this.db.order.findMany({
         // 'PAID' only: a voided or refunded sale put no money in the drawer.
@@ -151,7 +151,7 @@ export class CashShiftsService {
       cashInCents: cashIn,
       cashOutCents: cashOut,
       expectedCashCents: expected,
-      movements: moves.map((m: MoveRow) => ({ id: m.id, kind: m.kind, amountCents: m.amountCents, reason: m.reason, byName: m.byName, at: m.createdAt.toISOString(), categoryId: m.categoryId ?? null })),
+      movements: moves.map((m: MoveRow) => ({ id: m.id, kind: m.kind, amountCents: m.amountCents, reason: m.reason, byName: m.byName, at: m.createdAt.toISOString(), categoryId: m.categoryId ?? null, ...(m.source ? { source: m.source } : {}) })),
     };
   }
 
@@ -342,6 +342,47 @@ export class CashShiftsService {
     const m = await this.db.cashMovement.create({ data: { tenantId, shiftId: s.id, kind, amountCents: amount, reason, categoryId, byUserId: user.userId, byName: name } });
     await this.audit.log({ tenantId, userId: user.userId, action: kind === 'IN' ? 'pos.cash_in' : 'pos.cash_out', resourceType: 'cash_shift', resourceId: s.id, metadata: { amountCents: amount, reason, categoryId, movementId: m.id } });
     return { shift: this.view(s), summary: await this.summarize(tenantId, s) };
+  }
+
+  /**
+   * rt300 — fix a drawer in/out while the shift is still open: amount, kind,
+   * reason, category. Lines the till wrote itself (a refund, a bank overpay
+   * given back) follow a payment record and are not edited here. Every change
+   * is logged old → new; the close report counts the new figures.
+   */
+  async updateMovement(user: AuthenticatedUser, id: string, dto: { kind?: string; amountCents?: number; reason?: string; categoryId?: string | null }) {
+    const tenantId = this.tenantId(user);
+    const m = await this.db.cashMovement.findFirst({ where: { id, tenantId }, include: { shift: true } }) as
+      ({ id: string; shiftId: string; kind: string; amountCents: number; reason: string | null; categoryId: string | null; source: string | null; shift: ShiftRow } | null);
+    if (!m) throw new NotFoundException('Không thấy khoản thu/chi này.');
+    if (m.shift.status !== 'OPEN') throw new BadRequestException('Ca đã chốt — không sửa được nữa.');
+    if (m.source) throw new BadRequestException('Khoản này do hệ thống ghi theo thanh toán — không sửa tay được.');
+    const kind: MovementKind = dto.kind === undefined ? (m.kind === 'OUT' ? 'OUT' : 'IN')
+      : dto.kind === 'OUT' ? 'OUT' : dto.kind === 'IN' ? 'IN' : (() => { throw new BadRequestException('Loại phải là IN hoặc OUT.'); })();
+    const amount = dto.amountCents === undefined ? m.amountCents : this.cents(dto.amountCents, 'Số tiền');
+    if (amount === 0) throw new BadRequestException('Số tiền phải lớn hơn 0.');
+    let categoryId: string | null = dto.categoryId === undefined ? m.categoryId : null;
+    let catName = '';
+    if (dto.categoryId) {
+      const c = await this.db.cashCategory.findFirst({ where: { id: String(dto.categoryId), tenantId } }) as { id: string; direction: string; name: string; systemKey: string | null } | null;
+      const system = new Set(DEFAULT_CATEGORIES.filter((d) => d.system).map((d) => d.key));
+      if (!c || c.direction !== kind || (c.systemKey && system.has(c.systemKey))) throw new BadRequestException('Loại thu/chi không hợp lệ.');
+      categoryId = c.id; catName = c.name;
+    } else if (categoryId && kind !== m.kind) {
+      // Flipped Thu ↔ Chi: the old category was for the other way round.
+      categoryId = null;
+    }
+    const reason = ((dto.reason === undefined ? m.reason ?? '' : dto.reason ?? '').toString().trim() || catName).slice(0, 200);
+    if (!reason) throw new BadRequestException('Ghi lý do thu/chi.');
+    const before = { kind: m.kind, amountCents: m.amountCents, reason: m.reason, categoryId: m.categoryId };
+    const after = { kind, amountCents: amount, reason, categoryId };
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    for (const k of Object.keys(after) as (keyof typeof after)[]) if (before[k] !== after[k]) changes[k] = { from: before[k], to: after[k] };
+    if (Object.keys(changes).length) {
+      await this.db.cashMovement.update({ where: { id: m.id }, data: after });
+      await this.audit.log({ tenantId, userId: user.userId, action: 'pos.cash_movement_updated', resourceType: 'cash_shift', resourceId: m.shiftId, metadata: { movementId: m.id, changes } as never });
+    }
+    return { shift: this.view(m.shift), summary: await this.summarize(tenantId, m.shift) };
   }
 
   async removeMovement(user: AuthenticatedUser, id: string) {

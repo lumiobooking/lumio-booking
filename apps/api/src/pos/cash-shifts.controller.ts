@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Caps } from '../auth/decorators/caps.decorator';
@@ -6,7 +6,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { CashShiftsService } from './cash-shifts.service';
 import { RateLimit } from '../common/security/rate-limit.guard';
-import { CloseShiftDto, OpenShiftDto, ShiftMovementDto } from './dto/cash-shift.dto';
+import { CloseShiftDto, OpenShiftDto, ShiftMovementDto, UpdateShiftMovementDto } from './dto/cash-shift.dto';
 
 /**
  * /pos/shifts — the cashier shift the till is running.
@@ -40,6 +40,12 @@ export class CashShiftsController {
   @Post('current/movements')
   addMovement(@CurrentUser() user: AuthenticatedUser, @Body() dto: ShiftMovementDto) {
     return this.shifts.addMovement(user, dto);
+  }
+
+  /** rt300: fix a drawer in/out while the shift is open (audited old → new). */
+  @Patch('current/movements/:id')
+  updateMovement(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateShiftMovementDto) {
+    return this.shifts.updateMovement(user, id, dto);
   }
 
   @Delete('current/movements/:id')

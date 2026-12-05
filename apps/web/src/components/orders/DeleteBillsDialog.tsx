@@ -36,6 +36,8 @@ export function DeleteBillsDialog({ vi, token, bills, onClose, onDone }: {
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [sure, setSure] = useState(false);
+  // rt301: one PIN for the selection — the owner types it too.
+  const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ no: number; error: string }[] | null>(null);
@@ -44,14 +46,14 @@ export function DeleteBillsDialog({ vi, token, bills, onClose, onDone }: {
   const live = bills.filter((b) => b.status === 'PAID');
   const liveCents = live.reduce((n, b) => n + b.totalCents - (b.refundedCents ?? 0), 0);
   const why = [REASONS.find((r) => r.k === reason)?.[vi ? 'vi' : 'en'], note.trim()].filter(Boolean).join(' · ');
-  const ok = !!reason && (reason !== 'other' || note.trim().length >= 3) && sure;
+  const ok = !!reason && (reason !== 'other' || note.trim().length >= 3) && sure && pin.length >= 4;
 
   async function run() {
     if (!ok) return;
     setBusy(true); setErr(null);
     try {
       const r = await apiFetch<{ deleted: number; failed: { id: string; error: string }[] }>('/pos/orders/bulk-delete', {
-        method: 'POST', token, body: { ids: bills.map((b) => b.id), reason: why },
+        method: 'POST', token, body: { ids: bills.map((b) => b.id), reason: why, approvalPin: pin },
       });
       if (r.failed?.length) {
         setFailed(r.failed.map((f) => ({ no: bills.find((b) => b.id === f.id)?.orderNumber ?? 0, error: f.error })));
@@ -114,6 +116,11 @@ export function DeleteBillsDialog({ vi, token, bills, onClose, onDone }: {
       <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13.5, color: 'var(--ce2e8f0)', cursor: 'pointer', marginBottom: 12 }}>
         <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} style={{ marginTop: 3 }} />
         <span>{L(`Tôi chắc chắn muốn xoá ${bills.length} bill này.`, `I am sure I want to delete these ${bills.length} bill(s).`)}</span>
+      </label>
+      <label style={{ display: 'block', padding: '10px 12px', borderRadius: 10, background: 'var(--wash-amber)', marginBottom: 12 }}>
+        <span style={{ ...ui.label, color: 'var(--ink-warn)', fontWeight: 700 }}>🔒 {L('PIN của chủ tiệm / quản lý', 'Owner / manager PIN')}</span>
+        <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+          placeholder="••••" aria-label={L('PIN của chủ tiệm / quản lý', 'Owner / manager PIN')} style={{ ...ui.input, letterSpacing: 6, fontSize: 18, marginBottom: 0 }} />
       </label>
       {err && <div style={ui.banner}>{err}</div>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

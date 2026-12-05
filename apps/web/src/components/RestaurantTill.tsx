@@ -1158,7 +1158,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
           const r = await call<{ from: CheckView; to: CheckView }>(`/restaurant/checks/${check.id}/split`, 'POST', { lines });
           if (r) { setShowSplit(false); setCheck(r.from); void loadFloor(); say(true, L(`Đã tách sang bill #${r.to.number} (${fmt(r.to.subtotalCents)}).`, `Split onto bill #${r.to.number} (${fmt(r.to.subtotalCents)}).`)); }
         }} />}
-      {showVoidCheck && <VoidCheckModal vi={vi} hasSent={check.sentCount > 0} printed={!!check.preBilledAt} needPin={!!floor?.settings.voidNeedsApproval && !canVoid && (check.sentCount > 0 || !!check.preBilledAt)} busy={busy}
+      {showVoidCheck && <VoidCheckModal vi={vi} hasSent={check.sentCount > 0} printed={!!check.preBilledAt} needPin={!!floor?.settings.voidNeedsApproval && (check.sentCount > 0 || !!check.preBilledAt)} busy={busy}
         onClose={() => setShowVoidCheck(false)}
         onConfirm={async (reason, approvalPin) => {
           const c = await call<CheckView>(`/restaurant/checks/${check.id}/void`, 'POST', { ...(reason ? { reason } : {}), ...(approvalPin ? { approvalPin } : {}) });

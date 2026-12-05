@@ -38,6 +38,7 @@
 // step, and each becomes their own ticket on their own technician.
 // ---------------------------------------------------------------------------
 
+import { EMAIL_ENDS, emailOk, withEnding } from '../../lib/checkin-email';
 import { useCallback, useEffect, useMemo, useRef, useState, CSSProperties } from 'react';
 import { apiFetch } from '../../lib/api';
 import { useHorizontalScroll } from '../../lib/useHorizontalScroll';
@@ -109,10 +110,12 @@ interface Menu {
 interface Lookup {
   returning: boolean;
   firstName?: string | null;
+  /** rt300: no email on file and never asked — ask once. Never the email itself. */
+  askEmail?: boolean;
   appointment?: { at: string; serviceIds: string[]; staffName: string | null } | null;
   lastVisit?: { at: string; serviceIds: string[]; staffName: string | null } | null;
 }
-type Step = 'welcome' | 'phone' | 'name' | 'birthday' | 'services' | 'done';
+type Step = 'welcome' | 'phone' | 'name' | 'email' | 'birthday' | 'services' | 'done';
 
 const SALE = '__sale';
 const POPULAR = '__popular';
@@ -192,6 +195,8 @@ export default function CheckInKiosk() {
   // Massage / spa: forms still to sign for this ticket — signed right here, on the iPad.
   const [formsToken, setFormsToken] = useState<string | null>(null);
   const [form, setForm] = useState({ firstName: '', lastName: '' });
+  const [email, setEmail] = useState('');
+  const [emailAsked, setEmailAsked] = useState(false);
   // Salon keys: which name the keyboard is typing.
   const [nameField, setNameField] = useState<'first' | 'last'>('first');
   // The guest pressed "Phone keys": the device keyboard for this check-in.
@@ -282,7 +287,7 @@ export default function CheckInKiosk() {
   }, [token, step]);
 
   const reset = useCallback(() => {
-    setForm({ firstName: '', lastName: '' }); setNameField('first'); setNativeNow(false);
+    setForm({ firstName: '', lastName: '' }); setEmail(''); setEmailAsked(false); setNameField('first'); setNativeNow(false);
     setDigits(''); setLookup(null); setBMonth(null); setBDay(null); setPartySize(1);
     setPicked([]); setGuests([]); setWho(0); setCat(null); setErr(null);
     setStep(viaQr && onPhone ? 'phone' : 'welcome');
@@ -408,7 +413,7 @@ export default function CheckInKiosk() {
     if (r.returning) {
       setForm((f) => ({ ...f, firstName: r.firstName ?? '' }));
       if (r.appointment?.serviceIds?.length) setPicked(r.appointment.serviceIds);
-      setStep(r.firstName ? 'services' : 'name');
+      setStep(r.firstName ? (r.askEmail ? 'email' : 'services') : 'name');
     } else {
       setStep('name');
     }
@@ -478,6 +483,8 @@ export default function CheckInKiosk() {
           firstName: form.firstName.trim(),
           lastName: form.lastName.trim() || undefined,
           phone: digits || undefined,
+          ...(emailAsked && emailOk(email) ? { email: email.trim().toLowerCase() } : {}),
+          ...(emailAsked ? { emailAsked: true } : {}),
           birthDate: bMonth !== null && bDay !== null ? birthIso(bMonth, bDay) : undefined,
           partySize: party,
           serviceIds: picked,
@@ -545,9 +552,11 @@ export default function CheckInKiosk() {
     setForm((f) => (nameField === 'first' ? { ...f, firstName: typeInto(f.firstName, k) } : { ...f, lastName: typeInto(f.lastName, k) }));
   }, [nameField, guestKeys]);
 
+  // rt300: a new client with a phone, or a returning one never asked, gets the email step.
+  const needEmail = !!digits && (!returning || lookup?.askEmail === true);
   const afterName = useCallback(() => {
-    setStep(returning || !digits ? 'services' : 'birthday');
-  }, [returning, digits]);
+    setStep(needEmail ? 'email' : returning || !digits ? 'services' : 'birthday');
+  }, [returning, digits, needEmail]);
   // Enter / Next: on to the birthday or the services once there is a first name.
   const nameNext = useCallback(() => {
     if (!form.firstName.trim()) return;
@@ -747,8 +756,10 @@ export default function CheckInKiosk() {
   }
 
   // ---- The flow ------------------------------------------------------------
-  const path = returning ? (lookup?.firstName ? ['Mobile', 'Services'] : ['Mobile', 'Your name', 'Services']) : ['Mobile', 'About you', 'Services'];
-  const idx = step === 'phone' ? 0 : step === 'services' ? path.length - 1 : 1;
+  const path = returning
+    ? ['Mobile', ...(lookup?.firstName ? [] : ['Your name']), ...(needEmail ? ['Email'] : []), 'Services']
+    : ['Mobile', 'About you', 'Services'];
+  const idx = step === 'phone' ? 0 : step === 'services' ? path.length - 1 : step === 'email' && returning ? path.indexOf('Email') : 1;
   const lastVisit = lookup?.lastVisit && lookup.lastVisit.serviceIds.length ? lookup.lastVisit : null;
   const lastList = lastVisit ? listOf(lastVisit.serviceIds) : [];
   const lastApplied = lastList.length > 0 && lastList.every((s) => picked.includes(s.id)) && picked.length === lastList.length;
@@ -757,9 +768,14 @@ export default function CheckInKiosk() {
     if (step === 'name') {
       setStep('phone'); return;
     }
-    if (step === 'birthday') { setStep('name'); setNameField('first'); return; }
+    if (step === 'email') {
+      if (returning && lookup?.firstName) { setStep('phone'); return; }
+      setStep('name'); setNameField('first'); return;
+    }
+    if (step === 'birthday') { if (needEmail) { setStep('email'); return; } setStep('name'); setNameField('first'); return; }
     if (step === 'services') {
       if (group && who > 0) { setWho(who - 1); return; }
+      if (returning && needEmail) { setStep('email'); return; }
       if (returning && lookup?.firstName) { setStep('phone'); return; }
       if (!returning && digits) { setStep('birthday'); return; }
       setStep('name'); setNameField('first');
@@ -965,6 +981,54 @@ export default function CheckInKiosk() {
               </div>
             </div>
           )}
+        </div>
+        {stillSheet}
+        {staffSheet}
+      </main>
+    );
+  }
+
+  // ---- Email (rt300): optional, typed on the device keyboard (the salon keys have no @) ----
+  if (step === 'email') {
+    const goOn = (keep: boolean) => {
+      if (!keep) setEmail('');
+      setEmailAsked(true);
+      setStep(returning ? 'services' : 'birthday');
+    };
+    const ok = emailOk(email);
+    const bad = email.trim().length > 0 && email.includes('@') && email.trim().split('@')[1]?.includes('.') && !ok;
+    return (
+      <main className={`ck-page${kbOpen ? ' ck-kb' : ''}`} style={{ ...screen, ...accentVar(accent), padding: 0, display: 'block' }}>
+        <style>{baseCss + layoutCss}</style>
+        <div className="ck-app">
+          {topBar}
+          <div className="ck-scroll">
+            <form className="ck-pad" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} onSubmit={(e) => { e.preventDefault(); if (ok) goOn(true); }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14, flexWrap: 'wrap' }}>
+                <div style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <h1 style={{ ...titleStyle, fontSize: 'clamp(24px, 4.2vh, 34px)', margin: 0 }}>Your email, {firstShown}?</h1>
+                  <span className="ck-hide-kb" style={{ fontSize: 'clamp(15px, 2.2vh, 17px)', color: C.ink2 }}>Optional — for your receipt and members-only offers. We never share it.</span>
+                </div>
+                <button type="button" onClick={() => goOn(false)} style={{ ...ghostBtn, minHeight: 56 }}>Skip</button>
+              </div>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span className="ck-lbl">Email</span>
+                <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value.replace(/\s+/g, '').slice(0, 160))}
+                  placeholder="name@example.com" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" autoFocus
+                  style={{ ...bigInput, minHeight: 72, fontSize: 'clamp(20px, 3.4vh, 28px)', borderColor: bad ? C.bad : accent }} />
+              </label>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {EMAIL_ENDS.map((end) => (
+                  <button key={end} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setEmail((v) => withEnding(v, end))}
+                    style={{ ...ghostBtn, minHeight: 56, padding: '0 20px', fontSize: 18 }}>{end}</button>
+                ))}
+              </div>
+              {bad && <span style={{ fontSize: 15, color: C.bad, fontWeight: 600 }}>That email doesn&rsquo;t look right — please check it.</span>}
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="submit" disabled={!ok} style={{ ...primary(accent), flex: '0 1 280px', minHeight: 64, fontSize: 20, opacity: ok ? 1 : 0.45 }}>Next →</button>
+              </div>
+            </form>
+          </div>
         </div>
         {stillSheet}
         {staffSheet}

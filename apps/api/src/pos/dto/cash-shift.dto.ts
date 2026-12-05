@@ -13,6 +13,14 @@ export class ShiftMovementDto {
   @IsOptional() @IsString() @MaxLength(64) categoryId?: string;
 }
 
+/** rt300: every field optional — only what is sent changes. categoryId null clears it. */
+export class UpdateShiftMovementDto {
+  @IsOptional() @IsIn(['IN', 'OUT']) kind?: 'IN' | 'OUT';
+  @IsOptional() @IsInt() @Min(1) amountCents?: number;
+  @IsOptional() @IsString() @MaxLength(200) reason?: string;
+  @IsOptional() @IsString() @MaxLength(64) categoryId?: string | null;
+}
+
 export class CloseShiftDto {
   @IsInt() @Min(0) countedCents!: number;
   @IsOptional() @IsString() @MaxLength(500) note?: string;

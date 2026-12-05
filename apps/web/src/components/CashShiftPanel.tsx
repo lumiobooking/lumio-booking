@@ -29,7 +29,7 @@ export interface ShiftSummary {
   byMethod: { cashCents: number; cardCents: number; otherCents: number; giftCardCents: number };
   byTender: Record<string, number>;
   changeCents: number; cashInCents: number; cashOutCents: number; expectedCashCents: number;
-  movements: { id: string; kind: 'IN' | 'OUT'; amountCents: number; reason: string | null; byName: string | null; at: string }[];
+  movements: { id: string; kind: 'IN' | 'OUT'; amountCents: number; reason: string | null; byName: string | null; at: string; categoryId?: string | null; source?: string }[];
   /** Restaurants: bills still running on tables (not in this drawer yet). */
   openChecks?: { count: number; totalCents: number; labels: string[] };
   /** Restaurants: dishes taken back after the kitchen had them, this shift. */
@@ -73,6 +73,8 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
   const [mvCat, setMvCat] = useState('');
   const [cats, setCats] = useState<{ id: string; direction: 'IN' | 'OUT'; name: string }[]>([]);
   useEffect(() => { if (token) apiFetch<{ id: string; direction: 'IN' | 'OUT'; name: string }[]>('/pos/shifts/categories', { token }).then(setCats).catch(() => setCats([])); }, [token]);
+  // rt300: the drawer line being fixed (open shift only).
+  const [ed, setEd] = useState<{ id: string; kind: 'IN' | 'OUT'; amount: string; reason: string; cat: string } | null>(null);
   const [counted, setCounted] = useState('');
   const [closeNote, setCloseNote] = useState('');
   const [witnessPin, setWitnessPin] = useState('');
@@ -107,6 +109,15 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
     try {
       const r = await apiFetch<{ shift: ShiftView; summary: ShiftSummary }>('/pos/shifts/current/movements', { method: 'POST', token, body: { kind: mvKind, amountCents: toMinorUnits(mvAmount || '0', currency), reason: mvReason.trim() || undefined, categoryId: mvCat || undefined } });
       setSt((s) => ({ requireShift: s?.requireShift ?? false, closeRules: s?.closeRules, ...r })); setMvAmount(''); setMvReason(''); setMvCat('');
+    } catch (e) { say(e); } finally { setBusy(false); }
+  }
+
+  async function saveMove() {
+    if (!token || !ed) return;
+    setBusy(true); setErr(null);
+    try {
+      const r = await apiFetch<{ shift: ShiftView; summary: ShiftSummary }>(`/pos/shifts/current/movements/${ed.id}`, { method: 'PATCH', token, body: { kind: ed.kind, amountCents: toMinorUnits(ed.amount || '0', currency), reason: ed.reason.trim(), categoryId: ed.cat || null } });
+      setSt((s) => ({ requireShift: s?.requireShift ?? false, closeRules: s?.closeRules, ...r })); setEd(null);
     } catch (e) { say(e); } finally { setBusy(false); }
   }
 
@@ -201,11 +212,37 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={secLabel}>{L('THU / CHI TIỀN MẶT TRONG CA', 'CASH IN / OUT THIS SHIFT')}</div>
           {s.movements.length === 0 && <div style={{ fontSize: 13, color: 'var(--c64748b)' }}>{L('Chưa có khoản nào.', 'Nothing yet.')}</div>}
-          {s.movements.map((m) => (
+          {s.movements.map((m) => ed?.id === m.id ? (
+            <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, borderRadius: 10, border: '2px solid #6366f1' }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', borderRadius: 9, border: '1px solid var(--c334155)', overflow: 'hidden' }}>
+                  {(['IN', 'OUT'] as const).map((k) => (
+                    <button key={k} type="button" onClick={() => setEd({ ...ed, kind: k, cat: k === ed.kind ? ed.cat : '' })} style={{ height: 40, padding: '0 12px', border: 'none', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: ed.kind === k ? '#4f46e5' : 'transparent', color: ed.kind === k ? '#fff' : 'var(--c94a3b8)' }}>{k === 'OUT' ? L('Chi', 'Out') : L('Thu', 'In')}</button>
+                  ))}
+                </div>
+                <input inputMode="decimal" value={ed.amount} onChange={(e) => setEd({ ...ed, amount: e.target.value })} aria-label={L('Số tiền', 'Amount')} style={{ ...inp, flex: '0 0 110px', height: 40 }} />
+                {cats.some((c) => c.direction === ed.kind) && (
+                  <select value={ed.cat} onChange={(e) => setEd({ ...ed, cat: e.target.value })} aria-label={L('Danh mục', 'Category')} style={{ ...inp, flex: '1 1 150px', height: 40 }}>
+                    <option value="">{L('— Không chọn danh mục —', '— No category —')}</option>
+                    {cats.filter((c) => c.direction === ed.kind).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                )}
+              </div>
+              <input value={ed.reason} onChange={(e) => setEd({ ...ed, reason: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') void saveMove(); }} aria-label={L('Lý do', 'Reason')} style={{ ...inp, height: 40 }} />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" disabled={busy || !ed.amount || (!ed.reason.trim() && !ed.cat)} onClick={() => void saveMove()} style={{ ...ui.primaryBtn, height: 40, opacity: !ed.amount || (!ed.reason.trim() && !ed.cat) ? 0.5 : 1 }}>{L('Lưu', 'Save')}</button>
+                <button type="button" onClick={() => setEd(null)} style={ghost}>{L('Huỷ', 'Cancel')}</button>
+              </div>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Chỉ sửa được khi ca còn mở. Mỗi lần sửa ghi nhật ký (cũ → mới, ai sửa); phiếu chốt ca tính theo số mới.', 'Only while the shift is open. Each change is logged (old → new, who); the close sheet uses the new figures.')}</span>
+            </div>
+          ) : (
             <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--ce2e8f0)' }}>
               <span style={{ width: 60, fontWeight: 700, color: m.kind === 'IN' ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{m.kind === 'IN' ? '+' : '−'}{fmt(m.amountCents)}</span>
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.reason}</span>
               <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{fmtInTz(m.at, { hour: 'numeric', minute: '2-digit' })}{m.byName ? ` · ${m.byName}` : ''}</span>
+              {!m.source && (
+                <button type="button" disabled={busy} onClick={() => setEd({ id: m.id, kind: m.kind, amount: fromMinorUnits(m.amountCents, currency), reason: m.reason ?? '', cat: m.categoryId ?? '' })} aria-label={L('Sửa', 'Edit')} style={{ background: 'none', border: 'none', color: 'var(--ink-link)', fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: '0 4px', fontFamily: 'inherit' }}>✎ {L('Sửa', 'Edit')}</button>
+              )}
               <button type="button" disabled={busy} onClick={() => void removeMove(m.id)} aria-label={L('Xoá', 'Remove')} style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', fontSize: 18, cursor: 'pointer', padding: '0 4px' }}>×</button>
             </div>
           ))}

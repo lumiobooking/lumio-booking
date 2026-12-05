@@ -34,6 +34,8 @@ function Inner() {
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [justIssued, setJustIssued] = useState<GiftCard | null>(null);
+  // rt300: the card being edited (details, balance, history).
+  const [editing, setEditing] = useState<GiftCard | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -117,7 +119,10 @@ function Inner() {
                     <td style={{ ...ui.td, color: 'var(--ccbd5e1)', fontSize: 13 }}>{c.recipientName || '—'}{c.recipientContact ? <div style={{ color: 'var(--c64748b)' }}>{c.recipientContact}</div> : null}</td>
                     <td style={ui.td}><span style={{ color: statusColor(c.status), fontWeight: 600 }}>{statusLabel(c.status)}</span></td>
                     <td style={ui.td}>
-                      {c.status !== 'VOID' && <button onClick={() => voidCard(c.id)} style={ui.dangerBtn}>{t('gc.void')}</button>}
+                      <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button onClick={() => setEditing(c)} style={{ ...ui.dangerBtn, borderColor: 'var(--ink-link)', color: 'var(--ink-link)' }}>✎ {lang === 'vi' ? 'Sửa' : 'Edit'}</button>
+                        {c.status !== 'VOID' && <button onClick={() => voidCard(c.id)} style={ui.dangerBtn}>{t('gc.void')}</button>}
+                      </span>
                     </td>
                   </tr>
                 </Fragment>
@@ -126,6 +131,10 @@ function Inner() {
           </table>
           <div style={{ padding: '0 14px 12px' }}><Pager paged={pg} /></div>
         </div>
+      )}
+      {editing && token && (
+        <GiftCardEditor token={token} card={editing} vi={lang === 'vi'} onClose={() => setEditing(null)}
+          onSaved={(c) => { setEditing(c); setCards((cs) => cs.map((x) => (x.id === c.id ? { ...x, ...c } : x))); }} />
       )}
     </section>
   );
@@ -208,5 +217,140 @@ function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone:
         />
       )}
     </form>
+  );
+}
+
+interface CardEvent { at: string; kind: string; amountCents: number; note: string | null; by: string | null; orderNumber: number | null }
+
+/** "YYYY-MM-DD" of an expiry, in this device's time (the salon's own screen). */
+function dayOf(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * rt300 — edit a gift card: its details (code, buyer, recipient, contact, note,
+ * expiry), its balance (top up / take off, with a reason that goes in its
+ * history) and what happened to it (sold, used on which bill, adjusted, voided).
+ */
+function GiftCardEditor({ token, card, vi, onClose, onSaved }: { token: string; card: GiftCard; vi: boolean; onClose: () => void; onSaved: (c: GiftCard) => void }) {
+  const L = (v: string, e: string) => (vi ? v : e);
+  const [f, setF] = useState({
+    code: card.code, purchaserName: card.purchaserName ?? '', recipientName: card.recipientName ?? '',
+    recipientContact: card.recipientContact ?? '', note: card.note ?? '', expiresAt: dayOf(card.expiresAt),
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+  const [mode, setMode] = useState<'plus' | 'minus'>('plus');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [events, setEvents] = useState<CardEvent[] | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    try { setEvents(await apiFetch<CardEvent[]>(`/gift-cards/${card.id}/history`, { token })); } catch { setEvents([]); }
+  }, [card.id, token]);
+  useEffect(() => { void loadHistory(); }, [loadHistory]);
+
+  const dirty = f.code.trim().toUpperCase() !== card.code || f.purchaserName !== (card.purchaserName ?? '') || f.recipientName !== (card.recipientName ?? '')
+    || f.recipientContact !== (card.recipientContact ?? '') || f.note !== (card.note ?? '') || f.expiresAt !== dayOf(card.expiresAt);
+
+  async function save(e?: FormEvent) {
+    e?.preventDefault();
+    setBusy(true); setErr(null); setOk(null);
+    try {
+      const next = await apiFetch<GiftCard>(`/gift-cards/${card.id}`, { method: 'PATCH', token, body: f });
+      onSaved(next); setOk(L('Đã lưu.', 'Saved.'));
+    } catch (e2) {
+      const m = e2 instanceof Error ? e2.message : String(e2);
+      setErr(m === 'GIFT_CODE_TAKEN' ? L('Mã này đã có thẻ khác dùng.', 'Another card already uses this code.') : m);
+    } finally { setBusy(false); }
+  }
+
+  const cents = Math.abs(toMinorUnits(amount || '0', card.currency));
+  async function adjust() {
+    if (!cents || !reason.trim()) return;
+    setBusy(true); setErr(null); setOk(null);
+    try {
+      const next = await apiFetch<GiftCard>(`/gift-cards/${card.id}/adjust`, { method: 'POST', token, body: { amountCents: mode === 'plus' ? cents : -cents, reason: reason.trim() } });
+      onSaved(next); setAmount(''); setReason(''); setOk(L('Đã cập nhật số dư.', 'Balance updated.'));
+      void loadHistory();
+    } catch (e2) { setErr(e2 instanceof Error ? e2.message : String(e2)); } finally { setBusy(false); }
+  }
+
+  const kindLabel = (k: string, n: number | null) => k === 'ISSUE' ? L('Bán thẻ', 'Sold') : k === 'REDEEM' ? `${L('Dùng thanh toán', 'Used on bill')}${n ? ` #${n}` : ''}` : k === 'ADJUST' ? L('Chỉnh số dư', 'Adjusted') : k === 'VOID' ? L('Huỷ thẻ', 'Voided') : k;
+  const field = (label: string, key: keyof typeof f, props: Record<string, unknown> = {}) => (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 13, fontWeight: 600, minWidth: 0 }}>
+      {label}
+      <input value={f[key]} onChange={(e) => setF((x) => ({ ...x, [key]: e.target.value }))} style={{ ...ui.input, minHeight: 42 }} {...props} />
+    </label>
+  );
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={L(`Sửa thẻ ${card.code}`, `Edit card ${card.code}`)} style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', justifyContent: 'flex-end' }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,42,.35)' }} />
+      <form onSubmit={save} style={{ position: 'relative', width: 'min(470px, 100vw)', height: '100%', background: 'var(--c0f172a)', boxShadow: '-20px 0 40px -20px rgba(15,23,42,.45)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '16px 20px', borderBottom: '1px solid var(--c334155)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+            <b style={{ fontSize: 18 }}>{L('Sửa thẻ', 'Edit card')} {card.code}</b>
+            <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{card.createdAt ? `${L('Bán ngày', 'Sold')} ${new Date(card.createdAt).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}` : ''}</span>
+          </div>
+          <button type="button" aria-label={L('Đóng', 'Close')} onClick={onClose} style={{ ...ui.dangerBtn, borderColor: 'var(--c334155)', color: 'inherit', width: 42, height: 42, padding: 0 }}>✕</button>
+        </div>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            {field(L('Mã thẻ', 'Code'), 'code', { style: { ...ui.input, minHeight: 42, fontFamily: 'monospace' }, maxLength: 40 })}
+            {field(L('Hạn dùng (để trống = không hết hạn)', 'Expires (blank = never)'), 'expiresAt', { type: 'date' })}
+            {field(L('Người mua', 'Bought by'), 'purchaserName', { maxLength: 120 })}
+            {field(L('Người nhận', 'For'), 'recipientName', { maxLength: 120 })}
+          </div>
+          {field(L('SĐT hoặc email người nhận', 'Recipient phone or email'), 'recipientContact', { maxLength: 160 })}
+          {field(L('Ghi chú', 'Note'), 'note', { maxLength: 300 })}
+          <button type="submit" disabled={busy || !dirty} style={{ ...ui.primaryBtn, minHeight: 44, opacity: dirty ? 1 : 0.5 }}>{L('Lưu thông tin', 'Save details')}</button>
+
+          {card.status !== 'VOID' && (
+            <div style={{ border: '1px solid var(--c334155)', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                <b style={{ fontSize: 14 }}>{L('Số dư', 'Balance')}</b>
+                <span><b style={{ fontSize: 22 }}>{formatPrice(card.balanceCents, card.currency)}</b> <span style={{ color: 'var(--c94a3b8)', fontSize: 13 }}>/ {formatPrice(card.initialCents, card.currency)}</span></span>
+              </div>
+              <div role="group" aria-label={L('Nạp hay trừ', 'Add or take off')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                {(['plus', 'minus'] as const).map((m) => (
+                  <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
+                    style={{ ...ui.dangerBtn, minHeight: 40, fontWeight: 700, borderColor: mode === m ? 'var(--ink-link)' : 'var(--c334155)', color: mode === m ? 'var(--ink-link)' : 'inherit', borderWidth: mode === m ? 2 : 1 }}>
+                    {m === 'plus' ? L('+ Nạp thêm', '+ Add') : L('− Trừ bớt', '− Take off')}
+                  </button>
+                ))}
+                <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0" aria-label={L('Số tiền', 'Amount')} style={{ ...ui.input, width: 120, minHeight: 40 }} />
+              </div>
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={L('Lý do (bắt buộc), vd: khách nạp thêm tại quầy', 'Reason (required), e.g. topped up at the desk')} aria-label={L('Lý do', 'Reason')} style={{ ...ui.input, minHeight: 40 }} />
+              <button type="button" disabled={busy || !cents || !reason.trim()} onClick={() => void adjust()} style={{ ...ui.primaryBtn, minHeight: 42, opacity: cents && reason.trim() ? 1 : 0.5 }}>
+                {cents ? `${mode === 'plus' ? L('Nạp thêm', 'Add') : L('Trừ bớt', 'Take off')} ${formatPrice(cents, card.currency)}` : L('Nhập số tiền', 'Enter an amount')}
+              </button>
+              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Mọi thay đổi số dư được ghi vào lịch sử thẻ kèm người làm và lý do.', 'Every balance change is kept in the card history with who and why.')}</span>
+            </div>
+          )}
+          {err && <span role="alert" style={{ color: 'var(--ink-bad)', fontWeight: 600, fontSize: 13.5 }}>{err}</span>}
+          {ok && <span role="status" style={{ color: 'var(--ink-good)', fontWeight: 600, fontSize: 13.5 }}>{ok}</span>}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <b style={{ fontSize: 14 }}>{L('Lịch sử', 'History')}</b>
+            {events === null ? <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>…</span>
+              : events.length === 0 ? <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Chưa có gì.', 'Nothing yet.')}</span>
+              : events.map((ev, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, padding: '7px 0', borderBottom: '1px solid var(--c334155)' }}>
+                  <span style={{ minWidth: 0 }}>
+                    {new Date(ev.at).toLocaleDateString(vi ? 'vi-VN' : 'en-US')} · {kindLabel(ev.kind, ev.orderNumber)}{ev.by ? ` · ${ev.by}` : ''}
+                    {ev.note ? <span style={{ display: 'block', color: 'var(--c94a3b8)' }}>{ev.note}</span> : null}
+                  </span>
+                  <b style={{ whiteSpace: 'nowrap', color: ev.amountCents < 0 ? 'var(--ink-bad)' : 'inherit' }}>{ev.amountCents > 0 ? '+' : ev.amountCents < 0 ? '−' : ''}{formatPrice(Math.abs(ev.amountCents), card.currency)}</b>
+                </div>
+              ))}
+          </div>
+        </div>
+      </form>
+    </div>
   );
 }

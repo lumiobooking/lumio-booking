@@ -84,6 +84,12 @@ export class CalendarBlocksController {
   @HttpCode(200)
   range(@CurrentUser() user: AuthenticatedUser, @Body() dto: CalendarRangeDto) { return this.timeOff.rangeAction(user, dto); }
 
+  /** rt300: change a block's date, hours, technician or note. */
+  @Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
+  @Caps('calendar')
+  @Patch(':id')
+  update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: CalendarBlockDto) { return this.timeOff.editBlock(user, id, dto); }
+
   @Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
   @Caps('calendar')
   @Delete(':id')

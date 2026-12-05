@@ -211,14 +211,14 @@ export class PosController {
   @Caps('pos.void')
   @Post('orders/bulk-delete')
   @HttpCode(200)
-  removeOrders(@CurrentUser() user: AuthenticatedUser, @Body() body: { ids?: string[]; reason?: string }) {
+  removeOrders(@CurrentUser() user: AuthenticatedUser, @Body() body: { ids?: string[]; reason?: string; approvalPin?: string }) {
     return this.pos.removeOrders(user, body ?? {});
   }
 
   @Caps('pos.void')
   @Delete('orders/:id')
-  removeOrder(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.pos.removeOrder(user, id);
+  removeOrder(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body?: { approvalPin?: string }) {
+    return this.pos.removeOrder(user, id, { approvalPin: typeof body?.approvalPin === 'string' ? body.approvalPin : undefined });
   }
 
   // ---- Direct tips (logged only; money goes straight to the tech) ----

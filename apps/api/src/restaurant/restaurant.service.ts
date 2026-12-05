@@ -501,9 +501,9 @@ export class RestaurantService {
   }
 
   /** Who approves taking back a sent dish: the caller with pos.void, or a manager's PIN. */
-  private async approval(user: AuthenticatedUser, tenantId: string, settings: RestaurantSettings, pin?: unknown): Promise<string> {
+  private async approval(user: AuthenticatedUser, tenantId: string, settings: RestaurantSettings, pin?: unknown, always = false): Promise<string> {
     if (!settings.voidNeedsApproval) return user.userId;
-    return this.pos.approverFor(user, tenantId, pin == null ? undefined : String(pin));
+    return this.pos.approverFor(user, tenantId, pin == null ? undefined : String(pin), { always });
   }
 
   private async userName(tenantId: string, userId: string): Promise<string | null> {
@@ -846,7 +846,8 @@ export class RestaurantService {
     // rt234: a printed guest check counts like dishes in the kitchen: reason + approval.
     if (voidNeedsReason(check, cooking.length)) {
       if (!reason || reason.length < 2) throw new BadRequestException('VOID_REASON_REQUIRED');
-      approverId = await this.approval(user, tenantId, settings, dto.approvalPin);
+      // rt301: cancelling a whole bill takes a PIN every time, the owner's own included.
+      approverId = await this.approval(user, tenantId, settings, dto.approvalPin, true);
     }
     const printedCents = check.preBilledAt ? await this.lastPrintedCents(tenantId, id) : null;
     const [ctx, names, by] = await Promise.all([this.context(tenantId), this.tableNames(tenantId), this.nameOf(user)]);

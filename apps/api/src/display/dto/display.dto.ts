@@ -51,6 +51,8 @@ export class SelfCheckInDto {
    * "services at the chair". Never seated on a technician by itself.
    */
   @IsOptional() @IsBoolean() unfinished?: boolean;
+  /** rt300: the kiosk showed the email step (given or skipped) — not asked again. */
+  @IsOptional() @IsBoolean() emailAsked?: boolean;
   /** The others in the party, each with their own services → their own ticket. */
   @IsOptional() @IsArray() @ArrayMaxSize(9) @ValidateNested({ each: true }) @Type(() => CheckInGuestDto) guests?: CheckInGuestDto[];
 }

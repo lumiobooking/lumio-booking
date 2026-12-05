@@ -11,7 +11,7 @@ import { addDaysToKey, startOfDayTz } from '../common/salon-time';
 import { AuditService } from '../audit/audit.service';
 import { SettingsService } from '../settings/settings.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
-import { IssueGiftCardDto, AdjustGiftCardDto } from './dto/gift-card.dto';
+import { IssueGiftCardDto, AdjustGiftCardDto, UpdateGiftCardDto } from './dto/gift-card.dto';
 
 /**
  * Gift cards belong to exactly one tenant; codes are unique within the tenant.
@@ -193,11 +193,75 @@ export class GiftCardsService {
         data: { balanceCents: newBalance, status: newBalance <= 0 ? 'REDEEMED' : 'ACTIVE' },
       });
       await tx.giftCardTransaction.create({
-        data: { tenantId, giftCardId: id, kind: 'ADJUST', amountCents: delta, createdByUserId: user.userId },
+        data: { tenantId, giftCardId: id, kind: 'ADJUST', amountCents: delta, createdByUserId: user.userId, note: dto.reason?.trim().slice(0, 200) || null },
       });
     });
-    await this.audit.log({ tenantId, userId: user.userId, action: 'giftcard.adjusted', resourceType: 'gift_card', resourceId: id, metadata: { delta } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'giftcard.adjusted', resourceType: 'gift_card', resourceId: id, metadata: { delta, reason: dto.reason?.trim() || null, fromCents: card.balanceCents, toCents: newBalance } });
     return this.prisma.giftCard.findFirst({ where: { id, tenantId } });
+  }
+
+  /**
+   * rt300: correct a card's details — its code (a typo, a pre-printed number),
+   * who bought it, who it is for, how to reach them, the note, the expiry. The
+   * balance never changes here (that is adjust(), with a reason). A code must
+   * stay unique in the salon. Every change is logged, old → new.
+   */
+  async update(user: AuthenticatedUser, id: string, dto: UpdateGiftCardDto) {
+    const tenantId = this.tenantId(user);
+    const card = await this.prisma.giftCard.findFirst({ where: { id, tenantId } });
+    if (!card) throw new NotFoundException('Gift card not found');
+    const text = (v: string | null | undefined, max: number) => (v == null ? null : v.replace(/\s+/g, ' ').trim().slice(0, max) || null);
+    const data: Record<string, unknown> = {};
+    if (dto.code !== undefined) {
+      const code = this.normalize(String(dto.code ?? ''));
+      if (!code) throw new BadRequestException('A gift card needs a code');
+      if (code !== card.code) {
+        const taken = await this.prisma.giftCard.findFirst({ where: { tenantId, code, id: { not: id } }, select: { id: true } });
+        if (taken) throw new ConflictException('GIFT_CODE_TAKEN');
+        data.code = code;
+      }
+    }
+    if (dto.purchaserName !== undefined) data.purchaserName = text(dto.purchaserName, 120);
+    if (dto.recipientName !== undefined) data.recipientName = text(dto.recipientName, 120);
+    if (dto.recipientContact !== undefined) data.recipientContact = text(dto.recipientContact, 160);
+    if (dto.note !== undefined) data.note = text(dto.note, 300);
+    if (dto.expiresAt !== undefined) {
+      const raw = String(dto.expiresAt ?? '').trim();
+      if (!raw) data.expiresAt = null;
+      else {
+        const d = await this.expiryOf(tenantId, raw);
+        if (isNaN(d.getTime())) throw new BadRequestException('Invalid expiry date');
+        data.expiresAt = d;
+      }
+    }
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    for (const [k, v] of Object.entries(data)) {
+      const was = (card as Record<string, unknown>)[k];
+      const same = was instanceof Date && v instanceof Date ? was.getTime() === v.getTime() : was === v;
+      if (!same) changes[k] = { from: was instanceof Date ? was.toISOString() : was ?? null, to: v instanceof Date ? v.toISOString() : v ?? null };
+      else delete data[k];
+    }
+    if (!Object.keys(data).length) return card;
+    await this.prisma.giftCard.updateMany({ where: { id, tenantId }, data: data as Prisma.GiftCardUpdateManyMutationInput });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'giftcard.updated', resourceType: 'gift_card', resourceId: id, metadata: { changes } as never });
+    return this.prisma.giftCard.findFirst({ where: { id, tenantId } });
+  }
+
+  /** rt300: a card's history — sold, used (which order), adjusted (why, by whom), voided. */
+  async history(user: AuthenticatedUser, id: string) {
+    const tenantId = this.tenantId(user);
+    const card = await this.prisma.giftCard.findFirst({ where: { id, tenantId }, select: { id: true } });
+    if (!card) throw new NotFoundException('Gift card not found');
+    const rows = await this.prisma.giftCardTransaction.findMany({ where: { tenantId, giftCardId: id }, orderBy: { createdAt: 'asc' }, take: 200 });
+    const userIds = [...new Set(rows.map((r) => r.createdByUserId).filter((x): x is string => !!x))];
+    const orderIds = [...new Set(rows.map((r) => r.orderId).filter((x): x is string => !!x))];
+    const [users, orders] = await Promise.all([
+      userIds.length ? this.prisma.user.findMany({ where: { id: { in: userIds }, tenantId }, select: { id: true, firstName: true, email: true } }).catch(() => []) : [],
+      orderIds.length ? this.prisma.order.findMany({ where: { id: { in: orderIds }, tenantId }, select: { id: true, orderNumber: true } }).catch(() => []) : [],
+    ]);
+    const who = new Map((users as { id: string; firstName: string | null; email: string | null }[]).map((u) => [u.id, (u.firstName ?? '').trim() || (u.email ?? '').split('@')[0] || null]));
+    const num = new Map((orders as { id: string; orderNumber: number }[]).map((o) => [o.id, o.orderNumber]));
+    return rows.map((r) => ({ at: r.createdAt, kind: r.kind, amountCents: r.amountCents, note: r.note ?? null, by: r.createdByUserId ? who.get(r.createdByUserId) ?? null : null, orderNumber: r.orderId ? num.get(r.orderId) ?? null : null }));
   }
 
   /**

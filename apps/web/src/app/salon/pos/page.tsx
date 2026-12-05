@@ -1384,8 +1384,10 @@ function Register() {
     // never lost.
     if (printToReception) {
       // The sale's first print: 1 or 2 copies (liên 1 khách, liên 2 lưu); a reprint is the customer's copy only.
-      const copies = kick ? receiptCopies(snap.text, receiptLayout().design) : [snap.text];
       (async () => {
+        // rt306: 1 or 2 liên as set NOW in Settings › Hoá đơn in — not as it was when the till opened.
+        const fresh = kick ? await apiFetch<ReceiptProfile>('/pos/receipt-profile', { token }).catch(() => null) : null;
+        const copies = kick ? receiptCopies(snap.text, fresh ? receiptDesignOf(fresh.design) : receiptLayout().design) : [snap.text];
         for (let i = 0; i < copies.length; i++) {
           await apiFetch('/print-jobs', { method: 'POST', token, body: { title: `Receipt #${snap.orderNumber}${copies.length > 1 ? ` · ${i + 1}/${copies.length}` : ''}`, text: copies[i], drawer: i === 0 && kick && !!snap.drawer } });
         }

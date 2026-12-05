@@ -1966,10 +1966,12 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
         method: 'POST', token, body: { tenders, allowUnsent: true, ...(manual > 0 ? { manualDiscountCents: manual } : {}), ...(overCents > 0 ? { overpay: 'refund_cash' } : {}), ...(invoice ? { invoice } : {}) },
       });
       try { localStorage.setItem('lumio_rt_print', print ? '1' : '0'); } catch { /* private mode */ }
-      if (print && profile) {
+      // rt306: the bill's design (1 or 2 liên…) as set NOW in Settings — the till may have been open for hours.
+      const prof = print ? (await apiFetch<ReceiptProfile>('/pos/receipt-profile', { token }).catch(() => null)) ?? profile : profile;
+      if (print && prof) {
         const live = check.lines.filter((l) => l.state !== 'VOID' && l.state !== 'PENDING');
         const service = check.serviceCents ?? 0;
-        const lang: 'en' | 'vi' = profile.design?.language === 'vi' || (!profile.design?.language && vi) ? 'vi' : 'en';
+        const lang: 'en' | 'vi' = prof.design?.language === 'vi' || (!prof.design?.language && vi) ? 'vi' : 'en';
         const text = buildReceiptText({
           orderNumber: r.order.orderNumber ?? check.number,
           when: new Date().toLocaleString(vi ? 'vi-VN' : 'en-US'),
@@ -1987,20 +1989,20 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
           table: r.slip?.table ?? { label: check.tables, checkNumber: check.number, guests: check.guests, server: check.serverName ?? null },
           discountNote: [check.discountNote, discountNote(check.promo ?? null, (check.discountCents ?? 0) + manual, r.slip?.table.cashier ?? null, lang, fmt)].filter(Boolean).join(' · ') || null,
           payCode: r.slip?.payCode ?? check.payCode ?? null,
-        }, profile.shop, profile.design, fmt);
+        }, prof.shop, prof.design, fmt);
         const vat = (check.vatCents ?? 0) > 0 ? `\n${L('Đã gồm VAT', 'Incl. VAT')} ${check.vatPercent ?? 0}%: ${fmt(check.vatCents ?? 0)}` : '';
         const invText = invoice ? `\n${L('Xuất hoá đơn VAT cho', 'VAT invoice for')}: ${invoice.company}${invoice.taxCode ? ` · MST ${invoice.taxCode}` : ''}` : '';
         // 1 or 2 copies (liên 1 khách, liên 2 lưu) as set in Settings › Printed receipt; only the first opens the drawer.
         // rt292: liên 2 (kept at the counter) also prints the CONTROL block.
-        const width = profile.design.paper === '58' ? 32 : 48;
+        const width = prof.design.paper === '58' ? 32 : 48;
         const control = r.slip ? controlBlock(r.slip.control, lang, width, fmt, r.slip.table.cashier ?? null) : null;
-        const copies = receiptCopies(text + vat + invText, profile.design, control);
+        const copies = receiptCopies(text + vat + invText, prof.design, control);
         for (let i = 0; i < copies.length; i++) {
           await apiFetch('/print-jobs', { method: 'POST', token, body: { title: `${L('Hoá đơn', 'Receipt')} #${r.order.orderNumber ?? ''} · ${check.tables}${copies.length > 1 ? ` · ${L('liên', 'copy')} ${i + 1}` : ''}`, text: copies[i], drawer: i === 0 && (cashIn > 0 || overCents > 0) } }).catch(() => undefined);
         }
       }
       // Cash taken but no receipt printed: the drawer still has to open for the change.
-      if ((cashIn > 0 || overCents > 0) && !(print && profile)) await apiFetch('/print-jobs/drawer', { method: 'POST', token, body: { reason: 'cash' } }).catch(() => undefined);
+      if ((cashIn > 0 || overCents > 0) && !(print && prof)) await apiFetch('/print-jobs/drawer', { method: 'POST', token, body: { reason: 'cash' } }).catch(() => undefined);
       onPaid();
     } catch (e) {
       setErr(tillError(e instanceof Error ? e.message : String(e), vi));

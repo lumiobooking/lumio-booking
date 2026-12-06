@@ -24,11 +24,14 @@ export function maxCallMs(env: Record<string, string | undefined> = process.env)
 }
 
 const ROBO: RegExp[] = [
-  /\b(this is an? (automated|recorded|pre-?recorded) (message|call)|automated (message|call)|robocall)\b/i,
+  // rt320: only the recording's own opening — a customer saying "I got an
+  // automated message about my appointment", or asking "is this a robocall?",
+  // is a customer, not a robot.
+  /\b(this is an? (automated|recorded|pre-?recorded) (message|call)|you are receiving (an? )?(automated|recorded) (message|call))\b/i,
   /\bpress (1|one|2|two|9|nine)\b[^.]{0,40}\b(to (speak|talk|be removed|opt out|learn more|connect)|for (more|a representative|an agent))\b/i,
   /\b(your|the) (google|business) (listing|profile)\b[^.]{0,60}\b(verify|verified|suspend|removed|final notice|deactivat)/i,
   /\b(extended (auto |car |vehicle )?warranty|car'?s warranty|final notice|social security (number )?(has been|is) (suspended|compromised)|lower your (credit card )?interest rate|student loan forgiveness|you('ve| have) (been selected|won)|pre-?approved for a (business )?loan|merchant (services|cash advance)|credit card processing rates?)\b/i,
-  /(?<!\p{L})(đây là cuộc gọi tự động|tin nhắn tự động|bấm phím (1|một) để|tài khoản của quý khách (đã )?bị khoá|trúng thưởng)(?!\p{L})/iu,
+  /(?<!\p{L})(đây là cuộc gọi tự động|bấm phím (1|một) để|tài khoản của quý khách (đã )?bị khoá|quý khách đã trúng thưởng|chúc mừng quý khách đã trúng)(?!\p{L})/iu,
 ];
 
 /** A recorded pitch / robocall, from the caller's words on the first two turns. */

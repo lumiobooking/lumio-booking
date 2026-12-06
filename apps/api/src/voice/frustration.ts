@@ -15,8 +15,10 @@ export interface FrustrationTurn { role: string; content: string }
 
 const ANGRY: RegExp[] = [
   /\b(f+u+c+k+\w*|shit\w*|wtf|bullshit|idiot\w*|useless|ridiculous|unbelievable|annoying|frustrat\w*)\b/i,
-  /\b(you('| a)?re not listening|not listening to me|i (already|just) (said|told you)|i told you (already|that)|how many times|are you (even )?(a )?(real|human|robot|bot)|stop (asking|repeating)|this is (a joke|ridiculous|stupid|crazy))\b/i,
-  /\b(manager|supervisor|owner|real person|human being|someone real|speak to (a )?(person|someone|human))\b/i,
+  /\b(you('| a)?re not listening|not listening to me|i (already|just) (said|told you)|i told you (already|that)|how many times|stop (asking|repeating)|this is (a joke|ridiculous|stupid|crazy))\b/i,
+  // rt320: "is the owner in today?" is a booking (at many salons the owner
+  // does nails) and "are you a robot?" is a question — neither is anger.
+  /\b((speak|talk) (to|with) (the |a |your )?(manager|supervisor|owner|real person|human|person|someone( real)?)|(get|give) me (the |a |your )?(manager|supervisor|owner|real person|human)|real person|human being|someone real)\b/i,
   /(?<!\p{L})(bực|bực mình|chán quá|điên|vô lý|không hiểu gì|nói hoài|nói rồi mà|tôi nói rồi|nói mấy lần|gặp chủ|gặp quản lý|người thật|máy móc quá|robot à|đồ ngu|mất thời gian)(?!\p{L})/iu,
 ];
 

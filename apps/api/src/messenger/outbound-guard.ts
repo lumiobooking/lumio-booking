@@ -179,7 +179,7 @@ export function outboundVerdict(text: string, list?: GuardInstruction[] | null):
  * is a question.
  */
 const CLOSERS_EN = /^(?:no+|nope|nah|no thanks?|no thank you|no thx|nothx|no ty|not now|not right now|not interested|i'?m good|im good|im ok|nah thanks?|i'?m ok|all good|that'?s all|that'?s it|nothing else|thanks?|thank you|thank u|thanks so much|thank you so much|thx|tks|ty|tysm|ok(?:ay)?|ok(?:ay)? thanks?|ok(?:ay)? thank you|ok(?:ay)? thx|ok(?:ay)? ty|k|kk|great thanks?|perfect thanks?|sounds good|got it|cool|bye|goodbye|see you|see ya|have a good (?:day|one|night))$/;
-const CLOSERS_VI = /^(?:không(?: cần)?(?: đâu)?(?: ạ| em| nhé)?|ko(?: cần)?|k cần|thôi(?: ạ| em)?|dạ thôi(?: ạ)?|thôi không cần|dạ không|không ạ|cảm ơn(?: em| bạn| nhé| nha| ạ)?|cám ơn(?: em| bạn| nhé| nha| ạ)?|cảm ơn em nhé|cám ơn em nhé|thanks em|tks em|ok em|ok(?: ạ| nhé| nha)?|dạ|vâng|vâng ạ|dạ ok|được rồi|oke|okie|okela|bye|tạm biệt)$/;
+const CLOSERS_VI = /^(?:không(?: cần)?(?: đâu)?(?: ạ| em| nhé)?|ko(?: cần)?|k cần|thôi(?: ạ| em)?|dạ thôi(?: ạ)?|thôi không cần|dạ không|không ạ|cảm ơn(?: em| bạn| nhé| nha| ạ)?|cám ơn(?: em| bạn| nhé| nha| ạ)?|cảm ơn em nhé|cám ơn em nhé|thanks em|tks em|ok em|ok(?: ạ| nhé| nha)?|dạ|vâng|vâng ạ|dạ ok|được rồi|oke|okie|okela|bye|tạm biệt|(?:ok|oke|dạ|vâng|dạ vâng|ừ|uh)\s*,?\s*(?:cảm ơn|cám ơn|thanks|tks)(?: em| bạn| shop| chị| anh)?(?: nhiều)?(?: nhé| nha| ạ)?|(?:cảm ơn|cám ơn)(?: em| bạn| shop| chị| anh)? nhiều(?: nhé| nha| ạ)?)$/; // rt320: "ok cảm ơn em", "dạ cảm ơn nhiều"
 
 export function isCloser(text: string | null | undefined): boolean {
   const raw = String(text ?? '').trim();

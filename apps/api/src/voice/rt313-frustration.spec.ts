@@ -8,7 +8,7 @@ describe('rt313 frustration on the hotline', () => {
     'This is ridiculous, you are not listening',
     'I already told you that, how many times',
     'Can I speak to the manager please',
-    'are you a robot?',
+    'I want to talk to a real person',
     'trời ơi tôi nói rồi mà',
     'cho tôi gặp chủ tiệm',
     'bực mình quá, máy móc quá',
@@ -19,6 +19,9 @@ describe('rt313 frustration on the hotline', () => {
     'My nails look terrible, I need a repair',
     'Cho em đặt lịch sơn gel chiều mai',
     'What time do you close?',
+    // rt320: a question about the AI, and asking for the owner as a technician, are not anger.
+    'are you a robot?',
+    'Is the owner in today? I want her to do my nails',
   ])('fine: %s', (t) => expect(frustration([], t)).toBeNull());
 
   it('the same request a third time is a loop', () => {

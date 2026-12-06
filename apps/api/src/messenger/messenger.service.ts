@@ -24,6 +24,7 @@ import { briefPrompt, briefTranscript, canBrief, parseBrief, type BriefTurn, typ
 import { SURVEY_KEY, shouldAskSurvey, surveyAnswer, surveyAsk, surveyBadPush, surveyPending, surveySettingFrom, surveyThanks, type SurveyRating, type SurveyTurn } from './chat-survey';
 import { HardBudget, hardTurnReason, modelForTurn } from '../common/hard-turn';
 import { namesAndPricesOnly } from './package-list-guard';
+import { SILENCE_CHECK, silenceNeedsSecondLook } from './silence-check';
 import { CORRECTION_RULE, leaksCorrection, stripLeak, ownerAnswersOnly, secondReaderPrompt, secondReaderSaysLeak, wasCorrected } from './correction-guard';
 import { buildTrace, traceFrom, type ReplyTrace, type TraceCandidate } from './reply-trace';
 import { REPLY_STYLE_RULE, SALES_FLOW_RULE, afterCardsText, dropStrayParticle, tidyReply, splitBubbles, cleanChoices, quickRepliesFor, choicesAsText, cleanCards, cardElement, cardText, cardTapLine, INFO_PREFIX, CMP_PREFIX, SALES_NOT_READY_RULE } from './reply-style';
@@ -2984,6 +2985,8 @@ export class MessengerService implements OnModuleInit {
       : await this.prisma.messengerThread.findFirst({ where: { tenantId }, orderBy: { updatedAt: 'desc' } });
     if (!thread) throw new NotFoundException('No conversation yet — the customer must message the Page first (24h messaging window).');
     this.noteStaffAnswer(tenantId, thread as unknown as { id: string; history?: unknown }, body);
+    // rt320: a person answered — a flood pause on this conversation (./abuse-guard) ends.
+    this.flood.release(thread.id);
     const by = await this.staffNameOf(user);
     const sig = by ? { by } : {};
 
@@ -4653,9 +4656,13 @@ export class MessengerService implements OnModuleInit {
         if (fl === 'tripped') {
           this.logger.warn(`flood: thread ${thread.id} (${channel}) — AI paused 30 min`);
           const who = String((thread as unknown as { customerName?: string | null }).customerName ?? '').trim() || (channel === 'zalo' ? 'Zalo' : 'Messenger');
+          // rt320: in the salon's own language (an English-speaking owner got Vietnamese).
+          const vi = (await this.defaultLangOf(page.tenantId).catch(() => 'vi')) === 'vi';
           void this.push.sendToTenant(page.tenantId, {
-            title: '⚠ Tin nhắn dồn dập',
-            body: `${who}: gửi quá nhiều tin trong thời gian ngắn. AI tạm ngưng trả lời cuộc chat này 30 phút — nhân viên xem giúp.`,
+            title: vi ? '⚠ Tin nhắn dồn dập' : '⚠ Message flood',
+            body: vi
+              ? `${who}: gửi quá nhiều tin trong thời gian ngắn. AI tạm ngưng trả lời cuộc chat này 30 phút — nhân viên xem giúp.`
+              : `${who} sent a lot of messages in a short time. The AI is pausing this conversation for 30 minutes — please take a look.`,
             url: '/salon/messenger', tag: `flood-${thread.id}`,
           }).catch(() => undefined);
         }
@@ -6535,6 +6542,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     let questionRetried = false;
     let fillerRetried = false;
     let ownerRetried = false;
+    let silenceChecked = false;
     // Which tools this run actually called — the booking gates judge a reply
     // against what HAPPENED, not against what the model says happened.
     const toolsUsed = new Set<string>();
@@ -6648,7 +6656,20 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       clock.draft();
       // The model chose not to answer (the customer declined, said goodbye,
       // nothing is left to say) — see the NO_REPLY line in the system prompt.
-      if (isNoReply(text)) return SILENT;
+      if (isNoReply(text)) {
+        // rt320 (./silence-check): silence on a question is looked at once more —
+        // unless the owner's own instructions ask for no reply.
+        const lastBot = [...history].reverse().find((h) => h.role === 'assistant');
+        if (!silenceChecked && loop < MAX_TOOL_LOOPS - 1 && silenceNeedsSecondLook({ customer: userText, lastBot: typeof lastBot?.content === 'string' ? lastBot.content : null, ownerTexts: (owner?.all ?? []).map((i) => i.text) })) {
+          silenceChecked = true;
+          ctx.traceGuards?.push('silence-check');
+          this.logger.warn(`[NO_REPLY] on a question — asking once more: ${String(userText).slice(0, 120)}`);
+          messages.push({ role: 'assistant', content: blocks });
+          messages.push({ role: 'user', content: SILENCE_CHECK });
+          continue;
+        }
+        return SILENT;
+      }
 
       // An English (or other) reply does not open with "Dạ," (./reply-style dropStrayParticle).
       text = dropStrayParticle(text, customerLang);

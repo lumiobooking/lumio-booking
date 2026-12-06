@@ -1838,7 +1838,13 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
         if (onInterim) {
           // What the stream already spoke is not said twice.
           const said = unspoken(outBlocks.filter((b) => b.type === 'text').map((b) => b.text || '').join(' ').trim(), spokenThisLoop);
-          if (said) { try { onInterim(said); } catch { /* speaking early is a nicety */ } }
+          // rt320: the words BEFORE the tool runs are checked like any early
+          // sentence — "You're all set!" ahead of a create_booking that then
+          // fails must not reach the caller (the stream stopped on it, and
+          // this line used to say it anyway).
+          const bookedNow = acc.booked || acc.changed || !!alreadyBooked;
+          const safe = said && !earlyStopped && !(!bookedNow && claimsDone(said)) && !leaksCorrection(said);
+          if (safe) { try { onInterim(said); } catch { /* speaking early is a nicety */ } }
         }
         const tTools = Date.now();
         // Several tools asked for in one round run side by side, not one by

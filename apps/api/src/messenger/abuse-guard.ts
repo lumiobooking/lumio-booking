@@ -23,6 +23,9 @@ export const FLOOD = { burst: 8, burstMs: 30_000, window: 30, windowMs: 10 * 60_
 
 type Seen = { at: number; key: string };
 
+/** Shorter messages are never counted as repeats (rt320). */
+export const SAME_MIN_CHARS = 8;
+
 const keyOf = (text: string) => String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 200);
 
 export class FloodGuard {
@@ -42,7 +45,9 @@ export class FloodGuard {
     this.seen.set(threadId, list);
     const k = keyOf(text);
     const burst = list.filter((s) => now - s.at < FLOOD.burstMs).length;
-    const same = k ? list.filter((s) => s.key === k).length : 0;
+    // rt320: "ok", "dạ", "yes", a 👍 said five times in ten minutes is a normal
+    // chat, not a spam loop — only longer identical messages count as repeats.
+    const same = k.length >= SAME_MIN_CHARS ? list.filter((s) => s.key === k).length : 0;
     if (burst > FLOOD.burst || list.length > FLOOD.window || same >= FLOOD.same) {
       this.paused.set(threadId, now + FLOOD.pauseMs);
       this.seen.delete(threadId);

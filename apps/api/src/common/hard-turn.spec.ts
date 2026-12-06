@@ -46,8 +46,9 @@ describe('two-tier brain — the stronger model only for the turns that deserve 
   });
 
   it('reads the cap defensively', () => {
-    expect(hardDailyCap({})).toBe(40);
-    expect(hardDailyCap({ ANTHROPIC_HARD_DAILY: 'abc' })).toBe(40);
+    expect(hardDailyCap({})).toBe(25);
+    expect(hardDailyCap({ ANTHROPIC_HARD_DAILY: 'abc' })).toBe(25);
+    expect(hardDailyCap({ ANTHROPIC_HARD_DAILY: '' })).toBe(25);
     expect(hardDailyCap({ ANTHROPIC_HARD_DAILY: '0' })).toBe(0);
   });
 });

@@ -47,7 +47,7 @@ export const SALES_FLOW_RULE = `THE APPROVED SALES FLOW (prices come from THE BU
 
    Để em tư vấn đúng gói cho tiệm, anh/chị đang muốn ưu tiên điều gì ạ?"
 2. Once you know what they want: recommend ONE package that fits with send_package_card (its exact name, exact price, any one-time fee and the commitment from the documents), then ONE line naming the cheaper and the higher option of that group, then ONE question.
-3. "Xem tất cả gói", or they ask to compare: send_package_card with the packages of ONE group (the monthly marketing packages first, unless they named another group), then one warm line and offer_choices to see the other groups (e.g. "Gói Google Maps", "Gói Website", "Nhân viên gọi tư vấn"). Never more than 6 cards at once.
+3. "Xem tất cả gói", or they ask to compare: send_package_card with the packages of ONE group (the monthly marketing packages first, unless they named another group), then one warm line and offer_choices to see the other groups (e.g. "Gói Google Maps", "Gói Website", "Nhân viên gọi tư vấn"). Never more than 6 cards at once. Where cards are not available, the list is ONE line per package — "▸ name: price" — with NO features, and you offer to explain the one they pick (features are given for ONE package at a time, copied from the documents).
 4. Next step, never pushy: offer_choices such as "Nhân viên gọi tư vấn", "Gửi bảng giá đầy đủ", "Suy nghĩ thêm". "Suy nghĩ thêm" is answered warmly with no pressure.
 5. A question the documents do not answer: say the team will confirm, and offer to take their name and phone.`;
 

@@ -23,6 +23,7 @@ import { ungroundedMoney, priceCorrection, priceHoldLine } from './price-groundi
 import { briefPrompt, briefTranscript, canBrief, parseBrief, type BriefTurn, type HandoffBrief } from './handoff-brief';
 import { SURVEY_KEY, shouldAskSurvey, surveyAnswer, surveyAsk, surveyBadPush, surveyPending, surveySettingFrom, surveyThanks, type SurveyRating, type SurveyTurn } from './chat-survey';
 import { HardBudget, hardTurnReason, modelForTurn } from '../common/hard-turn';
+import { namesAndPricesOnly } from './package-list-guard';
 import { CORRECTION_RULE, leaksCorrection, stripLeak, ownerAnswersOnly, secondReaderPrompt, secondReaderSaysLeak, wasCorrected } from './correction-guard';
 import { buildTrace, traceFrom, type ReplyTrace, type TraceCandidate } from './reply-trace';
 import { REPLY_STYLE_RULE, SALES_FLOW_RULE, afterCardsText, dropStrayParticle, tidyReply, splitBubbles, cleanChoices, quickRepliesFor, choicesAsText, cleanCards, cardElement, cardText, cardTapLine, INFO_PREFIX, CMP_PREFIX, SALES_NOT_READY_RULE } from './reply-style';
@@ -6551,7 +6552,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     // long message runs on the stronger model — only when the platform named
     // one, and within this salon's daily allowance. Otherwise undefined = the everyday model.
     let turnModel = modelForTurn({ tenantId, reason: hardTurnReason(userText), budget: hardBudget });
-    if (turnModel) this.logger.log(`hard turn (${hardTurnReason(userText)}) → ${turnModel}`);
+    if (turnModel) { this.logger.log(`hard turn (${hardTurnReason(userText)}) → ${turnModel}`); if (!ctx.dryRun) this.usage?.recordOutcome(`hard:${hardTurnReason(userText)}`); }
     let hardFellBack = false; let hardOff = false;
     for (let loop = 0; loop < MAX_TOOL_LOOPS; loop++) {
       // Think-ahead: the customer wrote again and nothing has been done yet —
@@ -6658,6 +6659,12 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
         const trimmed = afterCardsText(text, customerLang ?? 'en');
         if (trimmed !== text) { (ctx.traceGuards ??= []).push('cards-not-repeated'); text = trimmed; }
       }
+      // rt319: three or more packages typed out as a list keep their names and
+      // prices only — the golden run caught features swapped between packages.
+      if (ctx.mode === 'sales' && text && process.env.PACKAGE_LIST_GUARD !== 'off') {
+        const listed = namesAndPricesOnly(text, customerLang ?? 'en');
+        if (listed !== text) { (ctx.traceGuards ??= []).push('list-names-prices'); text = listed; }
+      }
 
       // The gate. Only sales mode: a booking bot saying "we don't do that
       // service" is correct, a sales bot saying it has just lost a customer.
@@ -6709,7 +6716,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           groundRetried = true;
           ctx.traceGuards?.push('price');
           // A draft a guard sent back is rewritten by the stronger model, when there is one.
-          if (!hardOff) turnModel = turnModel ?? modelForTurn({ tenantId, reason: 'corrected', budget: hardBudget });
+          if (!hardOff && !turnModel) { turnModel = modelForTurn({ tenantId, reason: 'corrected', budget: hardBudget }); if (turnModel && !ctx.dryRun) this.usage?.recordOutcome('hard:corrected'); }
           this.logger.warn(`Reply blocked (price not in the sources: ${bad.join(', ')}): ${text.slice(0, 140)}`);
           messages.push({ role: 'assistant', content: blocks });
           messages.push({ role: 'user', content: priceCorrection(bad) });
@@ -6924,7 +6931,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           if (!ownerRetried) {
             ownerRetried = true;
             ctx.traceGuards?.push('instruction');
-            if (!hardOff) turnModel = turnModel ?? modelForTurn({ tenantId, reason: 'corrected', budget: hardBudget });
+            if (!hardOff && !turnModel) { turnModel = modelForTurn({ tenantId, reason: 'corrected', budget: hardBudget }); if (turnModel && !ctx.dryRun) this.usage?.recordOutcome('hard:corrected'); }
             this.logger.warn(`Reply blocked (owner instruction): ${text.slice(0, 140)}`);
             messages.push({ role: 'assistant', content: blocks });
             messages.push({ role: 'user', content: correctionFor(owner.all, chk.broken) });
@@ -7832,12 +7839,12 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
         });
       }
       if (name === 'send_price_cards') {
-        if (!ctx?.pageToken || !ctx?.senderId) return 'ERROR: cards unavailable in this context — answer in short text instead.';
+        if (!ctx?.pageToken || !ctx?.senderId) return 'ERROR: cards unavailable in this context — answer in short text instead: for several packages ONE line each, "▸ name: price", NO features, then offer to explain the one they choose.';
         // Cards are drawn from the typed facts. When the business keeps its
         // price list at a link, those facts are the stale copy — a card would
         // put the old price in front of the customer. Answer from the link.
         if (this.brain && (await this.brain.docsFor(tenantId).catch(() => ''))) {
-          return 'CARDS OFF: this business keeps its price list in the linked documents in your instructions. Answer in short text, quoting the documents exactly. Do not mention cards.';
+          return 'CARDS OFF: this business keeps its price list in the linked documents in your instructions. Answer in short text, quoting the documents exactly. Do not mention cards. For several packages write ONE line each — "▸ name: price" — with NO features, then offer to explain the one they choose.';
         }
         const conn = await this.prisma.messengerConnection.findUnique({ where: { tenantId } });
         const facts = (await this.factsOf(tenantId, conn)).filter((f) => f && f.on);

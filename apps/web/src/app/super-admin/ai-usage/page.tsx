@@ -42,12 +42,13 @@ const FAIL_KIND: Record<string, string> = {
   server: 'quá tải/5xx', 'rate-limit': 'quá nhiều yêu cầu (429)', timeout: 'quá thời gian', network: 'mạng',
   credit: 'hết tiền', auth: 'khóa bị từ chối', 'no-key': 'thiếu khóa', model: 'sai tên model', other: 'khác (400…)',
 };
+const HARD_KIND: Record<string, string> = { complaint: 'khách phàn nàn', group: 'đặt nhóm', compare: 'so sánh gói', long: 'tin dài/nhiều câu hỏi', corrected: 'viết lại sau khi bị chặn' };
 interface Report {
   from: string; to: string;
   days: { day: string; calls: number; errors: number; tokens: number; usd: number }[];
   totals: { calls: number; errors: number; tokens: number; usd: number; estimated: boolean };
   cacheHitRate: number;
-  outcomes?: { failures: { kind: string; count: number }[]; savedByRetry: number; savedByOpenAi: number; lost: { kind: string; count: number }[] };
+  outcomes?: { failures: { kind: string; count: number }[]; savedByRetry: number; savedByOpenAi: number; lost: { kind: string; count: number }[]; hardTurns?: { kind: string; count: number }[] };
   features: FeatureRow[];
   tenants: TenantRow[];
   today: { hour: number; calls: number; usd: number }[];
@@ -129,7 +130,7 @@ export default function AiUsagePage() {
             <Stat label="Cache dùng lại" value={pct(r.cacheHitRate)} sub={r.cacheHitRate < 0.2 ? 'thấp — xem cột cache bên dưới' : undefined} />
           </div>
 
-          {r.outcomes && (r.outcomes.failures.length > 0 || r.outcomes.savedByRetry + r.outcomes.savedByOpenAi > 0) && (
+          {r.outcomes && (r.outcomes.failures.length > 0 || r.outcomes.savedByRetry + r.outcomes.savedByOpenAi > 0 || (r.outcomes.hardTurns?.length ?? 0) > 0) && (
             <div style={card}>
               <h2 style={h2}>Lỗi gọi AI — loại lỗi và đã cứu được bao nhiêu</h2>
               <p style={hint}>
@@ -144,6 +145,11 @@ export default function AiUsagePage() {
               {r.outcomes.failures.length > 0 && (
                 <p style={{ ...hint, marginTop: 10 }}>
                   Lỗi Anthropic theo loại: {r.outcomes.failures.map((x) => `${FAIL_KIND[x.kind] ?? x.kind} ${num(x.count)}`).join(' · ')}
+                </p>
+              )}
+              {(r.outcomes.hardTurns?.length ?? 0) > 0 && (
+                <p style={{ ...hint, marginTop: 6 }}>
+                  Lượt chuyển sang model mạnh (tốn hơn): {r.outcomes.hardTurns!.map((x) => `${HARD_KIND[x.kind] ?? x.kind} ${num(x.count)}`).join(' · ')}
                 </p>
               )}
             </div>

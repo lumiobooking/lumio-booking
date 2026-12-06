@@ -11,7 +11,7 @@
  * OFF until the platform turns it on: with ANTHROPIC_HARD_MODEL unset every
  * turn runs on the everyday model exactly as before. Set it (for example
  * claude-sonnet-5-5) and only the turns named below use it, at most
- * ANTHROPIC_HARD_DAILY times per salon per day (default 40) — so one salon's
+ * ANTHROPIC_HARD_DAILY times per salon per day (default 25 since rt319) — so one salon's
  * busy day cannot spend another salon's share, and the bill has a ceiling.
  *
  * Pure except for the day counter, which lives in this process (a restart or
@@ -24,9 +24,31 @@ export function hardModel(env: Record<string, string | undefined> = process.env)
   return String(env.ANTHROPIC_HARD_MODEL ?? '').trim();
 }
 
+/**
+ * rt319: 25 a salon a day (was 40). The 14-day bill: the stronger model ran
+ * 14% of the chat calls and cost 83% of the money.
+ */
+export const HARD_DAILY_DEFAULT = 25;
+
 export function hardDailyCap(env: Record<string, string | undefined> = process.env): number {
-  const n = Number(env.ANTHROPIC_HARD_DAILY);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 40;
+  const raw = env.ANTHROPIC_HARD_DAILY;
+  const n = Number(raw);
+  return raw !== undefined && String(raw).trim() !== '' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : HARD_DAILY_DEFAULT;
+}
+
+const ALL_REASONS: HardReason[] = ['complaint', 'group', 'long', 'compare', 'corrected'];
+/**
+ * rt319: which reasons may use the stronger model. By default NOT
+ * 'corrected': a draft a guard sent back used to be rewritten on it — at the
+ * busiest salons a quarter to a third of the turns — and since the checker's
+ * own quick repair (messenger/quick-repair) fixes most of those, that was the
+ * bulk of the bill for little gain. ANTHROPIC_HARD_REASONS (comma list) puts
+ * it back, or narrows the rest.
+ */
+export function hardReasons(env: Record<string, string | undefined> = process.env): Set<HardReason> {
+  const raw = String(env.ANTHROPIC_HARD_REASONS ?? '').trim();
+  if (!raw) return new Set<HardReason>(['complaint', 'group', 'long', 'compare']);
+  return new Set(raw.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter((x): x is HardReason => (ALL_REASONS as string[]).includes(x)));
 }
 
 const fold = (s: string) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
@@ -71,6 +93,6 @@ export class HardBudget {
  */
 export function modelForTurn(o: { tenantId: string; reason: HardReason | null; budget: HardBudget; env?: Record<string, string | undefined> }): string | undefined {
   const hard = hardModel(o.env);
-  if (!hard || !o.reason) return undefined;
+  if (!hard || !o.reason || !hardReasons(o.env).has(o.reason)) return undefined;
   return o.budget.take(o.tenantId, hardDailyCap(o.env)) ? hard : undefined;
 }

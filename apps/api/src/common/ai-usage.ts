@@ -258,19 +258,22 @@ export interface OutcomeSummary {
   savedByOpenAi: number;
   /** Calls that came back with no answer at all, by the kind of the last failure. */
   lost: { kind: string; count: number }[];
+  /** rt319: turns sent to the stronger model, by why (common/hard-turn). */
+  hardTurns: { kind: string; count: number }[];
 }
 
 export function outcomes(day: DayUsage): OutcomeSummary {
-  const failures: Record<string, number> = {}; const lost: Record<string, number> = {};
+  const failures: Record<string, number> = {}; const lost: Record<string, number> = {}; const hard: Record<string, number> = {};
   let savedByRetry = 0; let savedByOpenAi = 0;
   for (const [key, n] of Object.entries(day.k ?? {})) {
     if (key === 'saved:retry') savedByRetry += n;
     else if (key === 'saved:openai') savedByOpenAi += n;
     else if (key.startsWith('fail:anthropic:')) failures[key.slice(15)] = (failures[key.slice(15)] ?? 0) + n;
     else if (key.startsWith('lost:')) lost[key.slice(5)] = (lost[key.slice(5)] ?? 0) + n;
+    else if (key.startsWith('hard:')) hard[key.slice(5)] = (hard[key.slice(5)] ?? 0) + n;
   }
   const list = (m: Record<string, number>) => Object.entries(m).map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count);
-  return { failures: list(failures), savedByRetry, savedByOpenAi, lost: list(lost) };
+  return { failures: list(failures), savedByRetry, savedByOpenAi, lost: list(lost), hardTurns: list(hard) };
 }
 
 /**

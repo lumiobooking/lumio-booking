@@ -55,7 +55,7 @@ describe('rt318b — a second try, and what happened, counted', () => {
     const both = mergeDays([cleanDay(JSON.parse(JSON.stringify(a)), a.d), cleanDay(JSON.parse(JSON.stringify(b)), b.d)], a.d);
     expect(outcomes(both)).toEqual({
       failures: [{ kind: 'server', count: 2 }, { kind: 'rate-limit', count: 1 }],
-      savedByRetry: 1, savedByOpenAi: 1, lost: [{ kind: 'server', count: 1 }],
+      savedByRetry: 1, savedByOpenAi: 1, lost: [{ kind: 'server', count: 1 }], hardTurns: [],
     });
     expect(cleanDay({ k: { 'bad key!': 3, 'saved:retry': -1 } }, a.d).k).toBeUndefined();
   });

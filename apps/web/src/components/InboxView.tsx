@@ -2423,13 +2423,13 @@ export function InboxView() {
                           ✓ {vi ? `Meta từ chối lần đầu — bot tự gửi lại được lúc ${bubbleStampLabel(t.lateAt, vi)}.` : `Meta refused it at first — the bot resent it at ${bubbleStampLabel(t.lateAt, vi)}.`}
                         </span>
                       )}
-                      <span style={{ fontSize: 11, color: 'var(--c64748b)', display: 'flex', alignItems: 'center', gap: 5, padding: '0 4px' }}>
+                      <span style={{ fontSize: 11, color: 'var(--c64748b)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5, padding: '0 4px' }}>
                         {mine && !t.manual && <span style={{ width: 14, height: 14, borderRadius: 4, background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 8, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>AI</span>}
                         {who}{mine && t.nudge && <span title={vi ? 'Tin nhắc tự động khi khách im lặng' : 'Sent automatically after the customer went quiet'} style={{ marginLeft: 2, padding: '0 6px', borderRadius: 999, border: '1px solid var(--c475569)', fontSize: 10.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>{vi ? 'Nhắc lại tự động' : 'Auto follow-up'}</span>}{t.at ? <span title={fmtInTz(t.at, { dateStyle: 'full', timeStyle: 'short' })}> · {bubbleStampLabel(t.at, vi)}</span> : null}{v2 && mine && !t.manual && !t.source && t.tookSec ? <span> · {vi ? `trả lời sau ${t.tookSec} giây` : `answered in ${t.tookSec}s`}</span> : null}
                         {mine && !t.manual && !t.source && t.why && (t.why.refs.length > 0 || whyUnsourced(t)) && (
                           <button type="button" onClick={() => setWhyOpen(whyOpen === i ? null : i)} aria-expanded={whyOpen === i}
                             title={vi ? 'Vì sao AI trả lời vậy?' : 'Why did the AI say this?'}
-                            style={{ marginLeft: 4, minHeight: 26, padding: '0 8px', borderRadius: 7, border: `1px solid ${whyUnsourced(t) ? 'var(--ink-warn)' : 'var(--c475569)'}`, background: 'transparent', color: whyUnsourced(t) ? 'var(--ink-warn)' : 'var(--ccbd5e1)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            style={{ marginLeft: 4, minHeight: 26, padding: '0 8px', borderRadius: 7, border: `1px solid ${whyUnsourced(t) ? 'var(--ink-warn)' : 'var(--c475569)'}`, background: 'transparent', color: whyUnsourced(t) ? 'var(--ink-warn)' : 'var(--ccbd5e1)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                             {t.why.refs.some((r) => r.label === 'price-watch') ? (vi ? 'Giá chưa thấy nguồn' : 'Price not sourced') : whyUnsourced(t) ? (vi ? 'Chưa thấy nguồn' : 'No source found') : `${vi ? 'Nguồn' : 'Sources'} · ${t.why.refs.length}`}
                           </button>
                         )}

@@ -131,7 +131,7 @@ export function PeriodFilter({ state, vi, showCompare = false }: { state: Period
 }
 
 /** A date reading "Oct 1, 2026" that opens the browser's own calendar. */
-function DateBtn({ value, onChange, max, loc, aria }: { value: string; onChange: (v: string) => void; max: string; loc: string; aria: string }) {
+export function DateBtn({ value, onChange, max, min, loc, aria }: { value: string; onChange: (v: string) => void; max?: string; min?: string; loc: string; aria: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const open = () => {
     const el = ref.current as (HTMLInputElement & { showPicker?: () => void }) | null;
@@ -142,10 +142,10 @@ function DateBtn({ value, onChange, max, loc, aria }: { value: string; onChange:
   return (
     <span style={{ position: 'relative', flex: 1, minWidth: 0 }}>
       <button type="button" onClick={open} aria-label={aria}
-        style={{ width: '100%', height: 36, padding: '0 10px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+        style={{ width: '100%', height: 36, padding: '0 10px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {value ? new Date(`${value}T12:00:00Z`).toLocaleDateString(loc, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
       </button>
-      <input ref={ref} type="date" tabIndex={-1} aria-hidden="true" value={value} max={max} onChange={(e) => { if (e.target.value) onChange(e.target.value); }}
+      <input ref={ref} type="date" tabIndex={-1} aria-hidden="true" value={value} max={max} min={min} onChange={(e) => { if (e.target.value) onChange(e.target.value); }}
         style={{ position: 'absolute', inset: 0, opacity: 0, pointerEvents: 'none', width: '100%', height: '100%', border: 0, padding: 0, margin: 0 }} />
     </span>
   );

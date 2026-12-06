@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { dayKeyInTz } from '../lib/datetime';
 import { useLang, tr } from '../lib/i18n';
+import { DateBtn } from './PeriodFilter';
 
 /**
  * Shared list filtering: a date-range bar (quick presets + two date inputs) and
@@ -112,14 +113,6 @@ const presetBtn = (active: boolean): React.CSSProperties => ({
   cursor: 'pointer',
 });
 
-const dateInput: React.CSSProperties = {
-  padding: '7px 9px',
-  borderRadius: 8,
-  border: '1px solid var(--c475569)',
-  background: 'var(--c0f172a)',
-  color: 'var(--ce2e8f0)',
-  fontSize: 13,
-};
 
 /** Case-insensitive substring match (true when the query is empty). */
 export { matchesQuery, fold } from '../lib/search-fold';
@@ -242,29 +235,13 @@ export function DateRangeBar({ range }: { range: DateRange }) {
           </button>
         ))}
       </div>
-      {/* From → To stay on one line together (on a phone they used to fall onto two rows). */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 250px', minWidth: 0, maxWidth: 360 }}>
-        <input
-          lang="en-US"
-          type="date"
-          value={from}
-          max={to || today}
-          onChange={(e) => setFrom(e.target.value)}
-          className="lf-date"
-          style={{ ...dateInput, flex: '1 1 0', minWidth: 0, width: 0 }}
-          aria-label="From date"
-        />
+      {/* From → To stay on one line together. rt327: each reads "Dec 1, 2026" and opens
+          the calendar — the browser's own "mm/dd/yyyy" box could not shrink and
+          stuck out of a 320–375px phone. */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 230px', minWidth: 0, maxWidth: 360 }}>
+        <DateBtn value={from} max={to || today} onChange={setFrom} loc={lang === 'vi' ? 'vi-VN' : 'en-US'} aria="From date" />
         <span style={{ color: 'var(--c64748b)' }}>→</span>
-        <input
-          lang="en-US"
-          type="date"
-          value={to}
-          min={from || undefined}
-          onChange={(e) => setTo(e.target.value)}
-          className="lf-date"
-          style={{ ...dateInput, flex: '1 1 0', minWidth: 0, width: 0 }}
-          aria-label="To date"
-        />
+        <DateBtn value={to} min={from || undefined} max={today} onChange={setTo} loc={lang === 'vi' ? 'vi-VN' : 'en-US'} aria="To date" />
       </div>
     </div>
   );

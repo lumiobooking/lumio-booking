@@ -54,7 +54,10 @@ const META = [
   /\bI('ll| will) answer each\b/i,
   // Fourth form (rt164 on production): "The customer asked three things: … I must say each in full, in order."
   /^\s*the customer (asked|is asking|has asked|wants|sent)\b/im,
-  /\bI (must|need to|have to|should) (say|answer|reply|respond|give|include|address)\b/i,
+  /\bI (must|need to|have to|should) (say|answer|reply|respond|give|include|address|write|switch)\b/i,
+  // rt320 (golden 06/12): "— the customer's pronoun is not settled, so I must use "anh/chị" throughout."
+  /\bthe customer['’]s (pronoun|gender|language|name|title) (is|was|isn['’]t|is not)\b/i,
+  /(?<!\p{L})(chưa rõ|chưa biết) (giới tính|cách xưng hô)(?!\p{L})[^.\n]{0,40}(?<!\p{L})(nên|vì vậy) em (phải|sẽ)(?!\p{L})/iu,
   /tin nhắn hệ thống|chỉ dẫn hệ thống|ghi chú hệ thống|bản nháp (trước|bị chặn)|câu trả lời trước (của em )?(đã )?bị chặn|em (đã )?viết lại câu trả lời/i,
 ];
 

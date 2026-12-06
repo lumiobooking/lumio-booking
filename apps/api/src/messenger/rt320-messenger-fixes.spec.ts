@@ -39,3 +39,14 @@ describe('rt320 — short repeats are a normal chat, not a flood', () => {
     expect(g.note('b', 'hello there', t)).toBe('ok');
   });
 });
+
+import { leaksCorrection, stripLeak } from './correction-guard';
+describe('rt320 — thinking aloud about pronouns is never sent', () => {
+  it('the golden draft is caught, and the good part survives', () => {
+    const d = 'Dạ chào chị Lan... — the customer\'s pronoun is not settled, so I must use "anh/chị" throughout. Dạ chào anh/chị Lan, em là Trang bên Lumio ạ.';
+    expect(leaksCorrection(d)).toBe(true);
+    expect(leaksCorrection('Dạ chào anh/chị Lan, em là Trang bên Lumio ạ. Em ghi nhận tiệm Sunny Nails ở Houston rồi ạ.')).toBe(false);
+    // A normal sentence to a customer stays sendable.
+    expect(leaksCorrection('I need to use your phone number to confirm the booking. I should call you back within the hour.')).toBe(false);
+  });
+});

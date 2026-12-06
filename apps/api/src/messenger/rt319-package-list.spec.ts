@@ -19,4 +19,9 @@ describe('rt319 — a list of packages carries names and prices only', () => {
     const t = '▸ Boost: $179/month, 10 posts ▸ Growth: $279/month, 14 posts. Which fits?';
     expect(namesAndPricesOnly(t, 'en')).toBe(t);
   });
+
+  it('rt320: the points of ONE package (no prices) are left as written', () => {
+    const t = 'Gói Growth gồm: ▸ 14 bài đăng Facebook, Instagram ▸ 10 video ▸ Tối ưu Google Maps ▸ Phần mềm POS. Anh/chị muốn đăng ký không ạ?';
+    expect(namesAndPricesOnly(t, 'vi')).toBe(t);
+  });
 });

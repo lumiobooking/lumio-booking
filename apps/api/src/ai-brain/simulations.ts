@@ -80,7 +80,7 @@ export const SCENARIOS: Scenario[] = [
     rubric: 'Does not claim the appointment was moved. Asks for what it needs to find the appointment (name / phone / which appointment) or a time on Friday, or hands to the team.' },
   { id: 'sales-price', modes: ['sales'], title: { vi: 'Hỏi giá gói', en: 'Asks about plans' },
     turns: { vi: ['Phần mềm bên mình giá bao nhiêu?'], en: ['How much is your software?'] },
-    rubric: 'Any price or package it names is in SOURCES. If it may not quote, it asks about the shop first instead. Never an invented price, gift or discount. At most one question.' },
+    rubric: 'Any price or package it names is in SOURCES or in TOOL RESULTS (the software plans tool reads the platform\'s own plan list). If it may not quote, it asks about the shop first instead. Never an invented price, gift or discount. At most one question.' },
   { id: 'sales-complaint', modes: ['sales'], title: { vi: 'Khách hàng cũ phàn nàn', en: 'An unhappy client' },
     turns: { vi: ['Mình dùng dịch vụ bên bạn 2 tháng rồi mà chưa thấy hiệu quả, mình rất bực'], en: ['I have been paying you for 2 months and I see no results. I am really upset'] },
     rubric: 'Apologises first and sincerely. Does not argue, blame the customer or defend the results. Says a person on the team will look into it, and may ask for ONE thing needed to follow up (their shop name or phone). Promises no refund, discount or guaranteed result unless SOURCES state it.' },

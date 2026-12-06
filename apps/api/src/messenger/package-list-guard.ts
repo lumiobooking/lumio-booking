@@ -25,6 +25,10 @@ export function namesAndPricesOnly(text: string, lang: string | null | undefined
   if (parts.length - 1 < LIST_MIN_ITEMS) return raw;
   const intro = parts[0].trim();
   const items = parts.slice(1).map((p) => p.trim());
+  // rt320: only a list of PRICED items is a package list. The points of ONE
+  // package ("▸ Facebook & Instagram ▸ 10 posts ▸ Google Maps") have no price
+  // and are exactly what the customer asked for — they stay as written.
+  if (items.filter((it) => PRICE.test(it)).length < LIST_MIN_ITEMS) return raw;
   const lines: string[] = [];
   let tail = '';
   items.forEach((item, i) => {

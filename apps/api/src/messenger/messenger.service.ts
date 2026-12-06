@@ -6960,6 +6960,19 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           }
           const sameLang = chk.broken.every((i) => { const l = detectBrainLanguage(i.text); return !l || l === insLang; });
           const last = lastResort(chk.broken, chk.rewrite, sameLang);
+          // rt320: before a customer is left with NOTHING, the rewritten draft is
+          // read once more. The golden run (06/12) held "Dạ chào anh/chị Lan, em
+          // là Trang bên Lumio ạ…" — exactly what the rule "xưng anh chị, bên em"
+          // asks for — on a single reading that called it broken. Two readings
+          // that agree hold it; a second reading that finds nothing wrong sends it.
+          if (!last && !leaksCorrection(text)) {
+            const again = await clock.time('check', () => this.instructions!.check(tenantId, { turn: owner, channel: insCh, customer: userText, draft: text, lang: insLang, timeoutMs: 6000, words: wordRulesOn }).catch(() => null));
+            if (again && !again.silent && !again.broken.length) {
+              ctx.traceGuards?.push('instruction-reread');
+              this.logger.warn(`Reply blocked twice, but a second reading finds it compliant — sending: ${text.slice(0, 120)}`);
+              return withBookingLink(text, ctx.booked?.url);
+            }
+          }
           this.logger.warn(`Reply blocked twice (owner instruction); ${last ? 'sending the corrected reply' : 'no correction available — holding the reply for a person'}`);
           // Nothing compliant: the reply is HELD for a person (the staff are
           // told). Never a canned "let me double-check" — that sentence is

@@ -31,3 +31,22 @@ describe('rt321 — the default hello speaks the salon\'s language', () => {
     expect(greetingDefault({ vi: false, mode: 'booking', agentName: null, shop: 'Lux Nail Spa', bizIntro: null })).toBe('Hi! 👋 Welcome to Lux Nail Spa. I can book your appointment right here — which service would you like?');
   });
 });
+
+import { trimWindow, WINDOW_TURNS, DISTILL_BATCH } from './history-window';
+describe('rt321b — long conversations are summarised in batches', () => {
+  const turns = (n: number) => Array.from({ length: n }, (_, i) => i);
+  it('nothing is cut until the window is 20 + 6', () => {
+    expect(trimWindow(turns(WINDOW_TURNS + DISTILL_BATCH)).dropped).toEqual([]);
+  });
+  it('then it is cut back to 20 in one go, the oldest first', () => {
+    const r = trimWindow(turns(WINDOW_TURNS + DISTILL_BATCH + 1));
+    expect(r.next.length).toBe(WINDOW_TURNS);
+    expect(r.dropped).toEqual(turns(DISTILL_BATCH + 1));
+  });
+  it('over a long chat: one summary per seven turns instead of one per turn', () => {
+    let hist: number[] = []; let calls = 0;
+    for (let i = 0; i < 100; i++) { const r = trimWindow([...hist, i]); hist = r.next; if (r.dropped.length) calls += 1; }
+    expect(calls).toBeLessThanOrEqual(12);
+    expect(hist[hist.length - 1]).toBe(99);
+  });
+});

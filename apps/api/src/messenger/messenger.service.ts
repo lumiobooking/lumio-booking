@@ -26,6 +26,7 @@ import { HardBudget, hardTurnReason, modelForTurn } from '../common/hard-turn';
 import { namesAndPricesOnly } from './package-list-guard';
 import { SILENCE_CHECK, silenceNeedsSecondLook } from './silence-check';
 import { greetingDefault } from './greeting-default';
+import { trimWindow } from './history-window';
 import { languageCorrection, replyLanguageOff } from './reply-lang-check';
 import { CORRECTION_RULE, leaksCorrection, stripLeak, ownerAnswersOnly, secondReaderPrompt, secondReaderSaysLeak, wasCorrected } from './correction-guard';
 import { buildTrace, traceFrom, type ReplyTrace, type TraceCandidate } from './reply-trace';
@@ -4310,7 +4311,9 @@ export class MessengerService implements OnModuleInit {
   }
 
   private windowOf(threadId: string, full: Turn[], summary: string | null): Turn[] {
-    const next = cleanTurns(full.slice(-MAX_TURNS));
+    // rt321b (./history-window): cut back in batches — one summary call per six turns, not per turn.
+    const cut = trimWindow(full);
+    const next = cleanTurns(cut.next);
     const dropped = full.slice(0, full.length - next.length);
     if (dropped.length) {
       void this.distillThreadSummary(threadId, summary, dropped).catch((e) =>
@@ -4336,8 +4339,7 @@ export class MessengerService implements OnModuleInit {
     const seen = new Set(base.map((t) => `${t.role}|${t.at ?? ''}|${t.content}`));
     const fresh = turns.filter((t) => !seen.has(`${t.role}|${t.at ?? ''}|${t.content}`));
     const full = [...base, ...fresh];
-    const next = full.slice(-MAX_TURNS);
-    const dropped = full.slice(0, full.length - next.length);
+    const { next, dropped } = trimWindow(full);
     await this.prisma.messengerThread.update({
       where: { id: threadId },
       // lastMessageAt is stamped HERE because this is the one funnel every

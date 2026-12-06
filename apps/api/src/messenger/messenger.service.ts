@@ -25,6 +25,8 @@ import { SURVEY_KEY, shouldAskSurvey, surveyAnswer, surveyAsk, surveyBadPush, su
 import { HardBudget, hardTurnReason, modelForTurn } from '../common/hard-turn';
 import { namesAndPricesOnly } from './package-list-guard';
 import { SILENCE_CHECK, silenceNeedsSecondLook } from './silence-check';
+import { greetingDefault } from './greeting-default';
+import { languageCorrection, replyLanguageOff } from './reply-lang-check';
 import { CORRECTION_RULE, leaksCorrection, stripLeak, ownerAnswersOnly, secondReaderPrompt, secondReaderSaysLeak, wasCorrected } from './correction-guard';
 import { buildTrace, traceFrom, type ReplyTrace, type TraceCandidate } from './reply-trace';
 import { REPLY_STYLE_RULE, SALES_FLOW_RULE, afterCardsText, dropStrayParticle, tidyReply, splitBubbles, cleanChoices, quickRepliesFor, choicesAsText, cleanCards, cardElement, cardText, cardTapLine, INFO_PREFIX, CMP_PREFIX, SALES_NOT_READY_RULE } from './reply-style';
@@ -4156,10 +4158,10 @@ export class MessengerService implements OnModuleInit {
       const tenant = await this.prisma.tenant.findUnique({ where: { id: conn.tenantId }, select: { name: true } });
       const cp = conn as unknown as { botMode?: string; agentName?: string | null; bizIntro?: string | null };
       const mode = cp.botMode === 'sales' ? 'sales' : 'booking';
-      const who = cp.agentName ? `I'm ${cp.agentName} from` : 'Welcome to';
-      greeting = mode === 'sales'
-        ? `Hi! 👋 ${who} ${tenant?.name || 'Lumio'}${cp.bizIntro ? ` — ${cp.bizIntro}` : ''}. How can we help your business today?`
-        : `Hi! 👋 ${who} ${tenant?.name || 'our salon'}. I can book your appointment right here — which service would you like?`;
+      // rt321: in the salon's own language — a Vietnamese shop's customers
+      // used to be greeted in English when the owner left the field empty.
+      const vi = (await this.defaultLangOf(page.tenantId).catch(() => 'en')) === 'vi';
+      greeting = greetingDefault({ vi, mode, agentName: cp.agentName ?? null, shop: tenant?.name ?? null, bizIntro: cp.bizIntro ?? null });
     }
     await this.sendText(page.pageToken, senderId, greeting);
     const history = (Array.isArray(thread.history) ? thread.history : []) as Turn[];
@@ -6543,6 +6545,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     let fillerRetried = false;
     let ownerRetried = false;
     let silenceChecked = false;
+    let langRetried = false;
     // Which tools this run actually called — the booking gates judge a reply
     // against what HAPPENED, not against what the model says happened.
     const toolsUsed = new Set<string>();
@@ -6671,6 +6674,19 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
         return SILENT;
       }
 
+      // rt321 (./reply-lang-check): the reply is in the customer's language —
+      // one rewrite when it is not (a tool's Vietnamese output pulled an English reply over).
+      {
+        const want = brainOut?.lang ? (brainOut.lang === 'vi' || brainOut.lang === 'en' ? brainOut.lang : null) : customerLang;
+        if (!langRetried && loop < MAX_TOOL_LOOPS - 1 && want && replyLanguageOff(text, want)) {
+          langRetried = true;
+          ctx.traceGuards?.push('language');
+          this.logger.warn(`Reply in the wrong language (customer: ${want}) — asking once more: ${text.slice(0, 120)}`);
+          messages.push({ role: 'assistant', content: blocks });
+          messages.push({ role: 'user', content: languageCorrection(want) });
+          continue;
+        }
+      }
       // An English (or other) reply does not open with "Dạ," (./reply-style dropStrayParticle).
       text = dropStrayParticle(text, customerLang);
       // Price cards went out in this run: the text under them does not type the same packages out again (./reply-style afterCardsText).

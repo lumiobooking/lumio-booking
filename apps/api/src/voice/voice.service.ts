@@ -1,4 +1,5 @@
 import { VOICE_REVIEW_RULE, leaksCorrection } from '../messenger/correction-guard';
+import { engineReport } from './engine-report';
 import { looksLikeRobocall, maxCallMs, robocallBye, tooLongBye } from './call-limits';
 import { CALL_FAULTS, FAULT_LABEL, callFaults, type CallFault } from './call-quality';
 import { frustration, frustrationRule } from './frustration';
@@ -2357,7 +2358,13 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
   }
 
   /** Live health of the ONE Anthropic key the whole platform shares. */
-  async aiDiag(): Promise<{ keyPresent: boolean; model: string; ok: boolean; status: number | null; error: string | null }> {
+  async aiDiag(): Promise<{ keyPresent: boolean; model: string; ok: boolean; status: number | null; error: string | null; engines?: ReturnType<typeof engineReport> }> {
+    const r = await this.aiDiagCore();
+    // rt316: which hotline features are switched on — read here, never the values themselves.
+    return { ...r, engines: engineReport(process.env, (await this.prisma.voiceLine.findMany({ where: { lumioNumber: { not: null } }, select: { lumioNumber: true } }).catch(() => [])).map((l) => l.lumioNumber)) };
+  }
+
+  private async aiDiagCore(): Promise<{ keyPresent: boolean; model: string; ok: boolean; status: number | null; error: string | null }> {
     const key = process.env.ANTHROPIC_API_KEY || '';
     const model = agentModel();
     if (!key) return { keyPresent: false, model, ok: false, status: null, error: 'ANTHROPIC_API_KEY is not set on this service.' };

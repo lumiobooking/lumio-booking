@@ -142,6 +142,21 @@ describe('the check before a reply goes', () => {
     expect(rows.find((r) => r.id === made.id)!.usedCount).toBe(1);
     expect(rows.find((r) => r.id === 'b1')!.usedCount).toBe(0);
   });
+  it('rt318: the stopped draft is kept on the salon\'s own row, and a note that blocks often is marked', async () => {
+    const { svc, rows } = build();
+    const made = await svc.create(owner('ta'), { kind: 'never', text: 'Talk about prices' });
+    const turn = await svc.forTurn('ta', 'messenger', 'x');
+    for (let k = 0; k < 10; k++) svc.noteUse('ta', turn.all, k < 4 ? turn.all : [], k < 4 ? `Dạ  giá gel ${k} ạ` : 'ok');
+    // another salon's id in the list changes nothing here
+    svc.noteUse('ta', [{ ...turn.all[0], id: 'b1' }], [{ ...turn.all[0], id: 'b1' }], 'leak');
+    await new Promise((r) => setTimeout(r, 5));
+    const mine = rows.find((r) => r.id === made.id)!;
+    expect([mine.usedCount, mine.blockedCount, mine.lastBlockedDraft]).toEqual([10, 4, 'Dạ giá gel 3 ạ']);
+    expect(rows.find((r) => r.id === 'b1')!.lastBlockedDraft).toBeUndefined();
+    const listed = (await svc.list(owner('ta'))).items.find((i) => i.id === made.id)!;
+    expect(listed).toMatchObject({ blocksOften: true, lastBlockedDraft: 'Dạ giá gel 3 ạ' });
+    expect((await svc.list(owner('tb'))).items.every((i) => i.lastBlockedDraft == null)).toBe(true);
+  });
   it('channel names map safely', () => {
     expect(instructionChannel('instagram')).toBe('instagram');
     expect(instructionChannel('weird')).toBe('messenger');

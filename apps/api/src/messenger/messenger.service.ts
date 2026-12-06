@@ -5842,8 +5842,8 @@ export class MessengerService implements OnModuleInit {
     // A test run counts against its own allowance of the stronger model and
     // never into "how often was this instruction used" — those are the salon's.
     const hardBudget = ctx.dryRun ? this.dryBudget : this.hardBudget;
-    const noteUse = (applied: Parameters<AiInstructionsService['noteUse']>[1], blocked: Parameters<AiInstructionsService['noteUse']>[2]): void => {
-      if (!ctx.dryRun) this.instructions?.noteUse(tenantId, applied, blocked);
+    const noteUse = (applied: Parameters<AiInstructionsService['noteUse']>[1], blocked: Parameters<AiInstructionsService['noteUse']>[2], draft?: string): void => {
+      if (!ctx.dryRun) this.instructions?.noteUse(tenantId, applied, blocked, draft);
     };
     if (!process.env.ANTHROPIC_API_KEY && !openAiEnabled()) {
       // THIS USED TO BE SILENT. A missing key returned the holding line to
@@ -6895,7 +6895,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           return SILENT;
         }
         if (chk?.broken.length) {
-          noteUse(chk.applied, chk.broken);
+          noteUse(chk.applied, chk.broken, text);
           // A dry run says WHICH instruction stopped WHICH draft — "blocked by an instruction" alone
           // left a 41% rewrite rate on the golden run that nobody could explain (18/11/2026).
           if (ctx.dryRun) (ctx as { dryBlocked?: string[] }).dryBlocked = [...((ctx as { dryBlocked?: string[] }).dryBlocked ?? []), ...chk.broken.map((i) => `${labelOf(owner.all, i)} ${i.text.replace(/\s+/g, ' ').slice(0, 80)} ⇐ ${text.replace(/\s+/g, ' ').slice(0, 160)}`)].slice(-6);

@@ -5,6 +5,7 @@ import { botReport, type BotReport, type ReportThread } from './bot-report';
 import type { StoredTurn } from './followup';
 import { leakedTurns, type LeakedTurn } from './correction-guard';
 import { fleetReport, type FleetReport, type FleetThread } from './ai-fleet';
+import { AI_NOTE_AUTHOR, readAiWhy } from './ai-why';
 
 /** Reads ONE salon's conversations, bookings and open questions for the bot report. */
 @Injectable()
@@ -133,11 +134,13 @@ export class BotReportService {
     const to = new Date();
     const from = new Date(to.getTime() - d * 86_400_000);
     const ins = (this.prisma as unknown as { aiInstruction?: { groupBy: (a: unknown) => Promise<{ tenantId: string; _sum: { usedCount: number | null; blockedCount: number | null } }[]> } }).aiInstruction;
-    const [tenants, conns, bookings, sums] = await Promise.all([
+    const [tenants, conns, bookings, sums, whyNotes] = await Promise.all([
       this.prisma.tenant.findMany({ where: { deletedAt: null }, select: { id: true, name: true, slug: true }, take: 5000 }),
       this.prisma.messengerConnection.findMany({ select: { tenantId: true, enabled: true }, take: 5000 }),
       this.prisma.appointment.findMany({ where: { createdAt: { gte: new Date(from.getTime() - 86_400_000) } }, select: { tenantId: true, customerId: true, createdAt: true }, take: 50_000 }),
       ins ? ins.groupBy({ by: ['tenantId'], _sum: { usedCount: true, blockedCount: true } }).catch(() => []) : Promise.resolve([]),
+      // rt318: why the AI sent nothing — the code only, never a message.
+      Promise.resolve().then(() => this.prisma.messengerNote.findMany({ where: { authorName: AI_NOTE_AUTHOR, createdAt: { gte: from } }, select: { tenantId: true, text: true, authorName: true }, take: 20_000 })).catch(() => [] as { tenantId: string; text: string; authorName: string }[]),
     ]);
     const threads: FleetThread[] = [];
     let cursor: string | undefined; let truncated = false;
@@ -166,6 +169,7 @@ export class BotReportService {
       threads,
       bookings: bookings.filter((b): b is typeof b & { customerId: string } => Boolean(b.customerId)).map((b) => ({ tenantId: b.tenantId, customerId: b.customerId, createdAt: b.createdAt })),
       instructions: sums.map((r) => ({ tenantId: r.tenantId, used: r._sum.usedCount ?? 0, blocked: r._sum.blockedCount ?? 0 })),
+      why: whyNotes.map((n) => ({ tenantId: n.tenantId, code: readAiWhy(n) ?? '' })).filter((w) => w.code),
       from, to, days: d,
     });
     report.totals.noChannel += tenants.length - listed.length;

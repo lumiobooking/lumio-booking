@@ -4085,6 +4085,9 @@ model AiInstruction {
   usedCount    Int       @default(0)
   blockedCount Int       @default(0)
   lastUsedAt   DateTime?
+  /// rt318: the newest draft this instruction stopped, shown to the owner so a too-broad note can be seen and reworded.
+  lastBlockedAt    DateTime?
+  lastBlockedDraft String?
   createdBy    String?
   updatedBy    String?
   createdAt    DateTime  @default(now())

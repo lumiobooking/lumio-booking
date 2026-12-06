@@ -34,7 +34,7 @@ interface Row {
   steps: { prepMs: number; modelMs: number; checkMs: number; rewriteRate: number; samples: number } | null;
   apologies: number; waiting: number;
   selfHandledRate: number | null; humanTook: number; booked: number;
-  blockRate: number | null; flags: Flag[];
+  blockRate: number | null; held?: { rule: number; safety: number; silent: number; failed: number }; flags: Flag[];
 }
 interface Fleet {
   days: number; from: string; to: string; truncated: boolean;
@@ -433,7 +433,14 @@ export default function AiFleetPage() {
                     <td style={tdR}>{r.booked}</td>
                     <td style={{ ...tdR, color: r.apologies ? 'var(--ink-bad)' : 'var(--c94a3b8)' }}>{r.apologies}</td>
                     <td style={{ ...tdR, color: r.waiting >= 3 ? 'var(--ink-bad)' : 'var(--c94a3b8)' }}>{r.waiting}</td>
-                    <td style={{ ...tdR, color: r.blockRate !== null && r.blockRate > 0.25 ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>{pct(r.blockRate)}</td>
+                    <td style={{ ...tdR, color: r.blockRate !== null && r.blockRate > 0.25 ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>
+                      {pct(r.blockRate)}
+                      {r.held && (r.held.rule + r.held.safety + r.held.silent + r.held.failed) > 0 && (
+                        <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }} title="Cuộc chat AI không gửi gì trong kỳ: do lời dặn · do kiểm tra an toàn · im lặng · lỗi">
+                          giữ: dặn {r.held.rule} · an toàn {r.held.safety} · im {r.held.silent} · lỗi {r.held.failed}
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 {!rows.length && (

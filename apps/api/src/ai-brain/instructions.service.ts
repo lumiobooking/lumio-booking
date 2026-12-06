@@ -7,6 +7,7 @@ import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-c
 import { chat as llmChat } from '../common/llm';
 import { AiUsageService } from '../common/ai-usage.service';
 import { detectLanguage } from './brain-rules';
+import { blockedSample, blocksOften } from './instruction-health';
 import { LANG_NAME, type Lang } from './brain-settings';
 import {
   CHANNELS, MAX_PER_SALON, cleanInstruction, instructionsBlock, interpretPrompt, judgePrompt, keepsWords, labelOf, mostlyApproved, matchInstructions,
@@ -355,13 +356,16 @@ export class AiInstructionsService {
   }
 
   /** Counted for the owner's screen. Never awaited by a conversation, never fatal. */
-  noteUse(tenantId: string, applied: Instruction[], blocked: Instruction[]): void {
+  noteUse(tenantId: string, applied: Instruction[], blocked: Instruction[], draft?: string | null): void {
     const used = [...new Set(applied.map((i) => i.id))];
     const hit = [...new Set(blocked.map((i) => i.id))];
     const now = new Date();
+    // rt318: the draft it stopped is kept (newest only, short) so the owner
+    // can SEE what a note blocks — a note that stops good answers is visible.
+    const sample = blockedSample(draft);
     void Promise.resolve().then(async () => {
       if (used.length) await this.db.aiInstruction.updateMany({ where: { tenantId, id: { in: used } }, data: { usedCount: { increment: 1 }, lastUsedAt: now } });
-      if (hit.length) await this.db.aiInstruction.updateMany({ where: { tenantId, id: { in: hit } }, data: { blockedCount: { increment: 1 } } });
+      if (hit.length) await this.db.aiInstruction.updateMany({ where: { tenantId, id: { in: hit } }, data: { blockedCount: { increment: 1 }, ...(sample ? { lastBlockedAt: now, lastBlockedDraft: sample } : {}) } });
     }).catch(() => undefined);
   }
 
@@ -373,6 +377,9 @@ export class AiInstructionsService {
       on: r.on !== false, reason: r.reason ?? null, sourceKind: r.sourceKind ?? null, sourceId: r.sourceId ?? null,
       sourceQuestion: r.sourceQuestion ?? null, sourceReply: r.sourceReply ?? null,
       usedCount: Number(r.usedCount) || 0, blockedCount: Number(r.blockedCount) || 0, lastUsedAt: r.lastUsedAt ?? null,
+      lastBlockedAt: r.lastBlockedAt ?? null, lastBlockedDraft: r.lastBlockedDraft ?? null,
+      // rt318: stops too many drafts for what it is — the owner is asked to look at it.
+      blocksOften: blocksOften(Number(r.usedCount) || 0, Number(r.blockedCount) || 0),
       // The owner reads back how the AI understood the note.
       meaningNote: fresh(r) ? (r.meaningNote ?? null) : null,
       // How it is checked: by looking for these words (word rules), or by the judging model (null).

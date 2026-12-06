@@ -91,6 +91,13 @@ export interface FleetRow {
   selfHandledRate: number | null; humanTook: number; booked: number;
   /** Share of the owner's-instruction checks that blocked a reply (all time), or null with fewer than 20 checks. */
   blockRate: number | null;
+  /**
+   * rt318: conversations in the period whose AI last sent NOTHING, by why
+   * (./ai-why): stopped by the owner's instruction, by a safety check, kept
+   * silent, or failed. "Blocked" counts checks; this counts customers left
+   * for a person — the number that matters.
+   */
+  held: { rule: number; safety: number; silent: number; failed: number };
   flags: FleetFlag[];
 }
 
@@ -107,6 +114,8 @@ export function fleetReport(o: {
   salons: FleetSalon[]; threads: FleetThread[]; bookings: (ReportBooking & { tenantId: string })[];
   /** Per salon: how many times its owner's instructions were applied, and how many of those blocked a reply. */
   instructions: { tenantId: string; used: number; blocked: number }[];
+  /** rt318: the AI's "why I sent nothing" notes written in the period (code only). */
+  why?: { tenantId: string; code: string }[];
   from: Date; to: Date; days: number;
 }): FleetReport {
   const fromMs = o.from.getTime(); const toMs = o.to.getTime();
@@ -116,6 +125,16 @@ export function fleetReport(o: {
   const bookingsOf = new Map<string, ReportBooking[]>();
   for (const b of o.bookings) bookingsOf.set(b.tenantId, [...(bookingsOf.get(b.tenantId) ?? []), b]);
   const insOf = new Map(o.instructions.map((i) => [i.tenantId, i]));
+  const heldOf = new Map<string, FleetRow['held']>();
+  for (const w of o.why ?? []) {
+    const h = heldOf.get(w.tenantId) ?? { rule: 0, safety: 0, silent: 0, failed: 0 };
+    if (w.code === 'held_rule') h.rule += 1;
+    else if (w.code === 'held_safety') h.safety += 1;
+    else if (w.code === 'silent_rule' || w.code === 'silent_choice') h.silent += 1;
+    else if (w.code === 'failed') h.failed += 1;
+    else continue;
+    heldOf.set(w.tenantId, h);
+  }
 
   const all: number[] = []; let selfAll = 0;
   const rows: FleetRow[] = o.salons.map((s) => {
@@ -150,7 +169,7 @@ export function fleetReport(o: {
       } : null,
       apologies, waiting,
       selfHandledRate: rep.selfHandledRate, humanTook: rep.stoppedAt.human, booked: rep.booked,
-      blockRate, flags,
+      blockRate, held: heldOf.get(s.id) ?? { rule: 0, safety: 0, silent: 0, failed: 0 }, flags,
     };
   });
   // What needs attention first, then the busiest.

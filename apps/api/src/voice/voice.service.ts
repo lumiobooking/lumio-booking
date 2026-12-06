@@ -1917,7 +1917,7 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
           said = lastResort(chk.broken, chk.rewrite, sameLang) || checkingLine(insLang, owner.all);
           this.logger.warn(`voice line replaced (owner instruction): ${text.slice(0, 120)}`);
         }
-        if (chk) this.instructions.noteUse(tenantId, chk.applied, chk.broken);
+        if (chk) this.instructions.noteUse(tenantId, chk.applied, chk.broken, text);
       }
       // Never read a review note aloud (messenger/correction-guard): a line that talks
       // about a check or a correction instead of to the caller is replaced by "how else can I help".

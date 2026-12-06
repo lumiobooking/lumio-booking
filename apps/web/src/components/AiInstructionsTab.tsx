@@ -261,6 +261,18 @@ function InstructionCard({ i, vi, canEdit, chans, busy, confirming, onToggle, on
           {i.words?.avoid?.length ? <span title={L(vi, 'Hệ thống tự tìm các từ này trong mỗi câu trước khi gửi', 'The system looks for these words in every reply before it is sent')}>{L(vi, ` · từ bị cấm: ${i.words.avoid.map((w) => `“${w}”`).join(', ')}`, ` · forbidden words: ${i.words.avoid.map((w) => `“${w}”`).join(', ')}`)}</span> : null}
           {' · '}{L(vi, src.vi, src.en)}{i.createdAt ? `, ${new Date(i.createdAt).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}` : ''}
         </span>
+        {i.on && i.blocksOften ? (
+          <div role="note" style={{ padding: '9px 12px', borderRadius: 10, border: '1px solid var(--ink-warn)', fontSize: 13, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>
+            <b style={{ color: 'var(--ink-warn)' }}>{L(vi, '⚠ Lời dặn này chặn nhiều câu trả lời', '⚠ This instruction stops many replies')}</b>
+            {' — '}{L(vi, 'mỗi lần chặn, khách phải chờ AI viết lại hoặc chờ nhân viên. Nếu câu bị chặn dưới đây thật ra là câu đúng, hãy sửa lời dặn cho hẹp hơn (nói rõ khi nào áp dụng).', 'each time, the customer waits for a rewrite or for a person. If the reply below was actually fine, make the instruction narrower (say when it applies).')}
+          </div>
+        ) : null}
+        {i.lastBlockedDraft ? (
+          <details style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+            <summary style={{ cursor: 'pointer' }}>{L(vi, 'Xem câu bị chặn gần nhất', 'See the last reply it stopped')}{i.lastBlockedAt ? ` (${new Date(i.lastBlockedAt).toLocaleString(vi ? 'vi-VN' : 'en-US')})` : ''}</summary>
+            <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'var(--wash-blue)', color: 'var(--ccbd5e1)', overflowWrap: 'anywhere' }}>{i.lastBlockedDraft}</div>
+          </details>
+        ) : null}
       </div>
       {canEdit && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

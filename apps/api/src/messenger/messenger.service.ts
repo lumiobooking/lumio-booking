@@ -5264,6 +5264,14 @@ export class MessengerService implements OnModuleInit {
         if (!userAlready) await this.appendTurns(threadId, history, this.threadSummary(fresh), [userTurn]);
         // The question goes to the owner's "chưa có câu trả lời" list, so the next one is answered.
         if (this.gaps && pick.reason !== 'ambiguous' && asksQuestion(text)) void this.gaps.record({ tenantId: conn.tenantId, threadId, question: text, source: 'bot' });
+        // rt323: a QUESTION with no saved answer is a customer waiting — the
+        // staff are told, as on any other silence (silentQuestionPush). It used
+        // to wait unannounced in the inbox (Amy's Lash: 9 customers waiting on 06/12).
+        if (asksQuestion(text) || needsAnswer(text)) {
+          const who = (fresh as unknown as { senderName?: string | null }).senderName ?? null;
+          const vi = conversationLang([...history.filter((h) => h.role === 'user').map((h) => String(h.content ?? '')), text]) !== 'en';
+          void this.push.sendToTenant(conn.tenantId, silentQuestionPush(who, vi)).catch(() => undefined);
+        }
         this.events.publish(conn.tenantId, 'message');
         this.logger.log(`answers-only: silent (${pick.reason}) on thread ${threadId}`);
         return;

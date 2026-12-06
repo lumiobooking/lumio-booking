@@ -121,6 +121,8 @@ export interface RelayDeps {
 }
 
 export const RELAY_FILLER_MS = 1_500;
+/** rt324: after a cut-in during a turn, how long to wait for the caller's words before saying the answer anyway. */
+export const RELAY_CUTIN_WAIT_MS = 1_500;
 export const RELAY_STILL_MS = 6_000;
 export const RELAY_SILENCE_MS = 9_000;
 /** Keypad digits with no # are taken as finished after this pause. */
@@ -134,6 +136,8 @@ export class RelaySession {
   private maxSilence = 3;
   private ready = false;
   private busy = false;
+  /** rt324: what the caller heard before cutting in during a running turn ('' = nothing yet). */
+  private cutIn: string | null = null;
   private queued: string[] = [];
   private misses = 0;
   private ended = false;
@@ -186,6 +190,11 @@ export class RelaySession {
     if (type === 'interrupt') {
       this.clearSilence();
       const heard = String(m.utteranceUntilInterrupt ?? '').trim();
+      // rt324: the caller cut in WHILE this turn was still being answered (the
+      // early sentences were playing). The transcript's last AI line is not
+      // this turn's yet — it is written when the turn ends — so the note waits
+      // until then, and the rest of this answer is NOT spoken over the caller.
+      if (this.busy) { this.cutIn = heard || this.cutIn || ' '; return; }
       if (heard) this.pendingWrite = Promise.resolve().then(() => this.d.interrupted(this.callSid, heard)).catch(() => undefined);
       return;
     }
@@ -264,8 +273,24 @@ export class RelaySession {
     }
     this.busy = false;
     if (this.ended) return;
+    const cut = this.cutIn;
+    this.cutIn = null;
     // rt311: the sentences already streamed out are not read again.
     const rest = a.spoken ? unspoken(a.text, a.spoken) : a.text;
+    if (cut !== null && a.kind === 'say') {
+      // rt324: they talked over the start of this answer — record what they
+      // heard, say nothing more, and answer what they said next.
+      // Their words usually follow the cut-in at once; a cough or a noise
+      // brings none — then, after a short wait, the answer is said after all.
+      if (!this.queued.length) await new Promise<void>((r) => { const t = setTimeout(r, RELAY_CUTIN_WAIT_MS); (t as { unref?: () => void }).unref?.(); });
+      if (this.ended) return;
+      if (this.queued.length) {
+        const heard = cut.trim() || a.spoken || '';
+        if (heard) this.pendingWrite = Promise.resolve().then(() => this.d.interrupted(this.callSid, heard)).catch(() => undefined);
+        this.say(' ', a.lang, true);
+        return this.runTurn(this.queued.splice(0).join(' '));
+      }
+    }
     this.say(rest || ' ', a.lang, true);
     if (a.kind === 'hangup' || a.kind === 'transfer') {
       this.ended = true;

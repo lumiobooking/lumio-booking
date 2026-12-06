@@ -1,4 +1,5 @@
 import { rescueOpen } from './turn-shift';
+import { CHAT_AUDIO_HOSTS, transcribeAudio } from '../common/transcribe';
 import { FOLD_FROM, FOLD_TO, searchPattern } from './thread-search';
 import { customerEmailFrom, customerPhoneFrom, phoneKeyOf, prospectContact, prospectDays } from './prospects';
 import { logRowsFrom, olderThan, turnsFromLog, type LogRow } from './message-log';
@@ -44,7 +45,7 @@ import { claimsBooked, vagueAvailability, mayTalkAsBooked, notBookedYetLine, BOO
 import { fetchZaloProfile, sendZaloText, ZALO_SEND_TRACE_KEY, sendZaloImage } from './zalo-oa';
 import { isWebPage, webPageId } from './web-chat';
 import {
-  metaAttachments, imageUrls, describeMedia, visionRule, nonImageRule, imageMediaType, IMAGE_MAX_BYTES, localizeStage, type InboundMedia,
+  metaAttachments, imageUrls, describeMedia, heardText, visionRule, nonImageRule, imageMediaType, IMAGE_MAX_BYTES, localizeStage, type InboundMedia,
 } from './inbound-media';
 import { cleanTurns, cutText } from './well-formed';
 import { escalationPush, fallbackText, heldPush, isTransientStatus, needsAnswer, sendFailedPush, silentQuestionPush } from './agent-fallback';
@@ -4460,6 +4461,16 @@ export class MessengerService implements OnModuleInit {
     return this.handleMessage(webPageId(tenantId), visitorId, text, Date.now(), 'web');
   }
 
+  /** rt309: up to 2 voice notes per message, written out (common/transcribe); unchanged when it cannot. */
+  private async hearVoiceNotes(media: InboundMedia[]): Promise<InboundMedia[]> {
+    let n = 0;
+    return Promise.all(media.map(async (m) => {
+      if (m.kind !== 'audio' || !m.url || m.text || n++ >= 2) return m;
+      const text = await transcribeAudio(m.url, { hosts: CHAT_AUDIO_HOSTS }).catch(() => null);
+      return text ? { ...m, text } : m;
+    }));
+  }
+
   private async handleMessage(entryId: string, senderId: string, text: string, eventTs?: number, channel: Channel = 'messenger', media: InboundMedia[] = [], opts: { /** a button was tapped, not typed */ tap?: boolean } = {}): Promise<void> {
     // What came with the words. Photos ride on the turn so the inbox shows
     // them and the model looks at them; stickers and files only shape the
@@ -4478,6 +4489,12 @@ export class MessengerService implements OnModuleInit {
     if (!page.enabled) return;
     const conn = await this.prisma.messengerConnection.findUnique({ where: { tenantId: page.tenantId } });
     if (!conn) return;
+    // rt309: a voice note is written out so the AI (and the inbox) read what was said.
+    if (media.some((m) => m.kind === 'audio' && m.url && !m.text)) {
+      media = await this.hearVoiceNotes(media);
+      text = heardText(text, media) ?? text;
+      if (media.length) imgTurn.media = media;
+    }
     // conn.enabled is the Messenger/Instagram switch. The website widget has
     // its own (web_chat.enabled, checked before this is called), so a salon
     // sold chat-on-website without the Facebook bot still gets answered.

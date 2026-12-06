@@ -17,6 +17,7 @@
  * Pure helpers + one fetch-based transcriber; the service wires them.
  */
 import { isBilingual } from './voice-lang';
+import { transcribeAudio, type FetchLike } from '../common/transcribe';
 
 export type VmLang = 'vi' | 'en' | 'both';
 
@@ -58,12 +59,9 @@ export function voicemailTask(lang: 'vi' | 'en', text: string | null): string {
   return said ? `Voicemail: "${said.slice(0, 450)}"` : 'Caller left a voicemail (no transcript) — listen in Calls.';
 }
 
-type FetchLike = (url: string, init?: Record<string, unknown>) => Promise<{ ok: boolean; status: number; arrayBuffer(): Promise<ArrayBuffer>; json(): Promise<unknown> }>;
-
 /**
- * Write a Twilio recording out as text. Null whenever it cannot (no OpenAI
- * key, the download or the transcription failed, nothing was said) — the
- * caller then just gets the old behaviour.
+ * Write a Twilio recording out as text (common/transcribe). Null whenever it
+ * cannot — the caller then just gets the old behaviour.
  */
 export async function transcribeRecording(
   mp3Url: string,
@@ -71,28 +69,8 @@ export async function transcribeRecording(
   env: Record<string, string | undefined> = process.env,
   fetchFn: FetchLike = fetch as unknown as FetchLike,
 ): Promise<string | null> {
-  const key = String(env.OPENAI_API_KEY ?? '').trim();
-  if (!key || !/^https:\/\/api\.twilio\.com\//.test(mp3Url)) return null;
-  try {
-    const sid = String(env.TWILIO_ACCOUNT_SID ?? '').trim();
-    const tok = String(env.TWILIO_AUTH_TOKEN ?? '').trim();
-    const headers: Record<string, string> = sid && tok ? { Authorization: `Basic ${Buffer.from(`${sid}:${tok}`).toString('base64')}` } : {};
-    const rec = await fetchFn(mp3Url, { headers, signal: AbortSignal.timeout(20_000) });
-    if (!rec.ok) return null;
-    const audio = await rec.arrayBuffer();
-    if (audio.byteLength < 2_000 || audio.byteLength > 24_000_000) return null;
-    const form = new FormData();
-    form.append('file', new Blob([audio], { type: 'audio/mpeg' }), 'voicemail.mp3');
-    form.append('model', String(env.VOICE_STT_MODEL ?? '').trim() || 'gpt-4o-mini-transcribe');
-    if (lang !== 'both') form.append('language', lang);
-    const r = await fetchFn('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(45_000),
-    });
-    if (!r.ok) return null;
-    const j = (await r.json()) as { text?: unknown };
-    const text = typeof j.text === 'string' ? j.text.replace(/\s+/g, ' ').trim() : '';
-    return text.length >= 2 ? text.slice(0, 2_000) : null;
-  } catch {
-    return null;
-  }
+  const sid = String(env.TWILIO_ACCOUNT_SID ?? '').trim();
+  const tok = String(env.TWILIO_AUTH_TOKEN ?? '').trim();
+  const headers: Record<string, string> = sid && tok ? { Authorization: `Basic ${Buffer.from(`${sid}:${tok}`).toString('base64')}` } : {};
+  return transcribeAudio(mp3Url, { hosts: /^api\.twilio\.com$/i, language: lang === 'both' ? null : lang, headers, fileName: 'voicemail.mp3' }, env, fetchFn);
 }

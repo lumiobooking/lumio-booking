@@ -24,6 +24,8 @@ export type InboundMedia = {
   kind: MediaKind;
   /** Public (signed, short-lived) URL when the platform gives one. */
   url: string | null;
+  /** rt309: a voice note written out as text (common/transcribe). */
+  text?: string | null;
 };
 
 /** Meta's `message.attachments` on a Messenger / Instagram webhook event. */
@@ -124,7 +126,9 @@ export function nonImageRule(media: InboundMedia[]): string {
   const kinds = Array.from(new Set(media.map((m) => m.kind)));
   const lines: string[] = [];
   if (kinds.includes('sticker')) lines.push('The customer sent a sticker/GIF. React warmly in a few words and continue the conversation where it was; do not ask what the sticker means.');
-  if (kinds.includes('audio')) lines.push('The customer sent a voice message you cannot hear. Say so politely and ask them to type it in a line — or offer the phone number if the shop has one.');
+  const heard = media.filter((m) => m.kind === 'audio' && m.text);
+  if (heard.length) lines.push('The customer sent a VOICE MESSAGE; its words were written out for you (the line starting with 🎤). Answer it like a typed message. Speech-to-text can mishear names, times and numbers: if one of those matters (a booking time, a phone number, a name), repeat it back to confirm in the same reply.');
+  else if (kinds.includes('audio')) lines.push('The customer sent a voice message you cannot hear. Say so politely and ask them to type it in a line — or offer the phone number if the shop has one.');
   if (kinds.includes('video')) lines.push('The customer sent a video you cannot watch. Say so politely and ask them to describe it in a line, or send a photo instead.');
   if (kinds.includes('file')) lines.push('The customer sent a file you cannot open. Say so politely and ask what it is; a staff member can look at it.');
   if (kinds.includes('location')) lines.push('The customer shared their location. Acknowledge it and continue — if they seem to be asking for directions, give the shop address.');
@@ -176,4 +180,16 @@ export function localizeStage(text: string | null | undefined, lang: string | nu
   const sent = /^\[Đã gửi (\d+) ảnh(?:: ([\s\S]*))?\]$/.exec(t);
   if (sent) return `[Sent ${sent[1]} photo${sent[1] === '1' ? '' : 's'}${sent[2] ? `: ${sent[2]}` : ''}]`;
   return t;
+}
+
+/**
+ * rt309: the turn's words when a voice note was written out: "🎤 <words>".
+ * Typed words that came with it stay first. Null = nothing was heard.
+ */
+export function heardText(typed: string, media: InboundMedia[]): string | null {
+  const said = media.filter((m) => m.kind === 'audio' && m.text).map((m) => String(m.text).trim()).filter(Boolean);
+  if (!said.length) return null;
+  const voice = said.map((t) => `🎤 ${t}`).join('\n');
+  const t = String(typed ?? '').trim();
+  return t && !/^\[Khách /.test(t) ? `${t}\n${voice}` : voice;
 }

@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto';
+import { unspoken } from './stream-reply';
 import type { TurnAction } from './voice.service';
 
 /**
@@ -263,11 +264,13 @@ export class RelaySession {
     }
     this.busy = false;
     if (this.ended) return;
-    this.say(a.text, a.lang, true);
+    // rt311: the sentences already streamed out are not read again.
+    const rest = a.spoken ? unspoken(a.text, a.spoken) : a.text;
+    this.say(rest || ' ', a.lang, true);
     if (a.kind === 'hangup' || a.kind === 'transfer') {
       this.ended = true;
       const handoff = JSON.stringify(a.kind === 'transfer' ? { do: 'transfer', lang: a.lang } : { do: 'hangup' });
-      const tm = setTimeout(() => this.d.send({ type: 'end', handoffData: handoff }), speakMs(a.text));
+      const tm = setTimeout(() => this.d.send({ type: 'end', handoffData: handoff }), speakMs(rest || a.text));
       (tm as { unref?: () => void }).unref?.();
       return;
     }
@@ -275,7 +278,7 @@ export class RelaySession {
       const next = this.queued.splice(0).join(' ');
       return this.runTurn(next);
     }
-    this.armSilence(speakMs(a.text));
+    this.armSilence(speakMs(rest || a.text));
   }
 
   private armSilence(afterSpeechMs: number): void {

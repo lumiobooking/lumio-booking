@@ -1,4 +1,5 @@
 import { VOICE_REVIEW_RULE, leaksCorrection } from '../messenger/correction-guard';
+import { SentenceCutter, SseAssembler, streamingOn, unspoken } from './stream-reply';
 import { PushService } from '../push/push.service';
 import { chat } from '../common/llm';
 import { cleanSummary, fallbackSummary, summaryLang, summaryPrompt, summaryPush, transcriptText, wantsSummary } from './call-summary';
@@ -131,9 +132,9 @@ interface BotFact { label: string; value: string; on: boolean }
 type AskRow = { id: string; name: string; priceCents: number; durationMinutes: number; currency: string; serviceId: string | null; categoryId: string | null; service: { name: string } | null; category: { name: string } | null };
 /** What a turn decided, for whichever engine carries it out (TwiML or the relay). */
 export type TurnAction =
-  | { kind: 'say'; text: string; lang: string; lgFlag: string | null }
-  | { kind: 'hangup'; text: string; lang: string }
-  | { kind: 'transfer'; text: string; lang: string; lgFlag: string | null; humans: string[] };
+  | { kind: 'say'; text: string; lang: string; lgFlag: string | null; spoken?: string }
+  | { kind: 'hangup'; text: string; lang: string; spoken?: string }
+  | { kind: 'transfer'; text: string; lang: string; lgFlag: string | null; humans: string[]; spoken?: string };
 /** Where one turn's time went (ms), and how much of the prompt came from cache (tokens). */
 interface TurnTiming { ctxMs: number; modelMs: number[]; toolMs: number; judgeMs: number; cacheRead: number; cacheWrite: number; uncached: number }
 interface ToolCtx {
@@ -1026,7 +1027,7 @@ export class VoiceService implements OnModuleInit {
     const humans = String(line.mode || 'ai') === 'forward' ? [] : this.transferTargets(line as unknown as { transferNumber?: string | null; forwardNumbers: string | null; lumioNumber: string | null }, lineDial);
     const canTransfer = humans.length > 0 && !history.some((h) => h.meta === 'transfer_missed');
     const lang = s.lang; const lgFlag = s.lgFlag; const canned = cannedLines(lang);
-    let result: { reply: string; done: boolean; booked: boolean; appointmentId: string | null; langSwitch?: string | null; transfer?: boolean; stuck?: boolean; toolCalls?: number; failure?: string | null; timing?: TurnTiming };
+    let result: { reply: string; done: boolean; booked: boolean; appointmentId: string | null; langSwitch?: string | null; transfer?: boolean; stuck?: boolean; toolCalls?: number; failure?: string | null; timing?: TurnTiming; spoken?: string };
     let lang2 = lang; let lgFlag2 = lgFlag; let canned2 = canned;
     // What this call has already booked, so a repeated or late turn never books twice.
     const alreadyBooked = call.outcome === 'booked' && call.appointmentId ? String(call.appointmentId) : null;
@@ -1106,7 +1107,7 @@ export class VoiceService implements OnModuleInit {
         data: { outcome: 'transferring', durationSec: aiSec },
       }).catch(() => undefined);
       const say = result.reply || transferLines(lang2).connecting;
-      return { kind: 'transfer', text: say, lang: lang2, lgFlag: lgFlag2, humans };
+      return { kind: 'transfer', text: say, lang: lang2, lgFlag: lgFlag2, humans, spoken: result.spoken };
     }
 
     // THE ONLY WAY A CALL ENDS: the caller closed it (ai-brain/brain-rules).
@@ -1115,10 +1116,10 @@ export class VoiceService implements OnModuleInit {
     if (result.done && mayHangUp({ wantEnd: true, booked: bookedNow, lastUser: speech, reply: result.reply })) {
       if (!result.booked) await this.finalize(call.id, call.outcome === 'booked' ? 'booked' : 'info', null, bookedNow ? 'booked_done' : 'goodbye');
       else await this.endReason(call.tenantId, callSid, 'booked_done', 'booked');
-      return { kind: 'hangup', text: result.reply, lang: lang2 };
+      return { kind: 'hangup', text: result.reply, lang: lang2, spoken: result.spoken };
     }
     const reply = result.done && !/[?？]\s*$/.test(result.reply) ? `${result.reply} ${keepOpenLine(lang2)}` : result.reply;
-    return { kind: 'say', text: reply, lang: lang2, lgFlag: lgFlag2 };
+    return { kind: 'say', text: reply, lang: lang2, lgFlag: lgFlag2, spoken: result.spoken };
   }
 
   /** Twilio comes back here after the filler for the answer the brain owes. */
@@ -1474,7 +1475,7 @@ export class VoiceService implements OnModuleInit {
     // The relay can speak while the tools run: any words the model says
     // before reaching for a tool ("Let me check that") go out at once.
     onInterim?: (text: string) => void,
-  ): Promise<{ reply: string; done: boolean; booked: boolean; appointmentId: string | null; langSwitch?: string | null; transfer?: boolean; stuck?: boolean; toolCalls?: number; failure?: string | null; timing?: TurnTiming }> {
+  ): Promise<{ reply: string; done: boolean; booked: boolean; appointmentId: string | null; langSwitch?: string | null; transfer?: boolean; stuck?: boolean; toolCalls?: number; failure?: string | null; timing?: TurnTiming; spoken?: string }> {
     const key = process.env.ANTHROPIC_API_KEY || '';
     const acc = { wantEnd: false, booked: false, changed: false, callbackNoted: false, appointmentId: null as string | null, langSwitch: null as string | null, transfer: false, toolCalls: 0, failure: null as string | null, callSid, callerPhone };
     // A reply cut off mid-way (max_tokens) is asked again once with room to finish.
@@ -1733,12 +1734,30 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
     }
 
     let apiRetried = false;
+    // rt311 (stream-reply.ts): on the streaming engine each finished, safe
+    // sentence is spoken while the rest is still being written. Not on a turn
+    // an owner instruction is about (its judge must see the whole line first).
+    const canStream = !!onInterim && streamingOn() && !(owner?.matches?.length);
+    let spokenFinal = '';
     for (let loop = 0; loop < MAX_TOOL_LOOPS; loop++) {
       const tModel = Date.now();
+      let spokenThisLoop = '';
+      let earlyStopped = false;
+      const cutter = new SentenceCutter();
+      const sse = canStream ? new SseAssembler((delta) => {
+        if (earlyStopped) return;
+        for (const sentence of cutter.push(delta)) {
+          if (earlyStopped) break;
+          const booked = acc.booked || acc.changed || !!alreadyBooked;
+          if ((!booked && claimsDone(sentence)) || promisesCallback(sentence) || leaksCorrection(sentence)) { earlyStopped = true; break; }
+          try { onInterim!(sentence); spokenThisLoop += `${sentence} `; } catch { earlyStopped = true; }
+        }
+      }) : null;
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify(forModel({
+          ...(sse ? { stream: true } : {}),
           model: agentModel(),
           // Spoken replies are kept short by the prompt; this is ROOM, not length.
           // At 180 a turn that books two people, or moves two visits and changes
@@ -1764,7 +1783,19 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
         }
         throw new Error(`anthropic ${res.status}`);
       }
-      const data = (await res.json()) as { stop_reason?: string; content?: AnthropicBlock[]; model?: string; usage?: Record<string, number> };
+      let data: { stop_reason?: string; content?: AnthropicBlock[]; model?: string; usage?: Record<string, number> };
+      if (sse && res.body) {
+        const reader = (res.body as unknown as ReadableStream<Uint8Array>).getReader();
+        const dec = new TextDecoder();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          sse.push(dec.decode(value, { stream: true }));
+        }
+        data = sse.done() as typeof data;
+      } else {
+        data = (await res.json()) as typeof data;
+      }
       timing.modelMs.push(Date.now() - tModel);
       timing.cacheRead += Number(data.usage?.cache_read_input_tokens ?? 0) || 0;
       timing.cacheWrite += Number(data.usage?.cache_creation_input_tokens ?? 0) || 0;
@@ -1780,7 +1811,8 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
       if (data.stop_reason === 'tool_use') {
         messages.push({ role: 'assistant', content: outBlocks });
         if (onInterim) {
-          const said = outBlocks.filter((b) => b.type === 'text').map((b) => b.text || '').join(' ').trim();
+          // What the stream already spoke is not said twice.
+          const said = unspoken(outBlocks.filter((b) => b.type === 'text').map((b) => b.text || '').join(' ').trim(), spokenThisLoop);
           if (said) { try { onInterim(said); } catch { /* speaking early is a nicety */ } }
         }
         const tTools = Date.now();
@@ -1807,6 +1839,7 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
         continue;
       }
       let text = outBlocks.filter((b) => b.type === 'text').map((b) => b.text || '').join(' ').trim();
+      spokenFinal = spokenThisLoop.trim();
       // SAID BOOKED, BUT NOTHING WAS BOOKED (Saigon Spa, 30 Oct: "Tenny's all
       // set… a text confirmation is on the way!" — no booking existed). The
       // model gets one correction round to make the call it skipped; if it
@@ -1835,7 +1868,7 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
         await this.leaveCallback({ tenantId, fromNumber: callerPhone || null, callSid }, 'callback', `Caller: ${userText.slice(0, 200)} · AI: ${text.slice(0, 260)}`).catch(() => undefined);
       }
       if (acc.transfer) {
-        return { reply: text || transferLines(acc.langSwitch || lang).connecting, done: true, transfer: true, booked: acc.booked, appointmentId: acc.appointmentId, langSwitch: acc.langSwitch, toolCalls: acc.toolCalls, failure: acc.failure, timing };
+        return { reply: text || transferLines(acc.langSwitch || lang).connecting, done: true, transfer: true, booked: acc.booked, appointmentId: acc.appointmentId, langSwitch: acc.langSwitch, toolCalls: acc.toolCalls, failure: acc.failure, timing, spoken: spokenFinal || undefined };
       }
       // THE OWNER'S INSTRUCTIONS, checked before the line is spoken. No second
       // model round on the phone (the caller is waiting): a broken one is
@@ -1868,7 +1901,7 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
         acc.failure = acc.failure ?? `meta reply: ${said.slice(0, 120)}`;
         said = '';
       }
-      return { reply: said || agentFallbackLines(acc.langSwitch || lang).keepGoing, done: acc.wantEnd, booked: acc.booked, appointmentId: acc.appointmentId, langSwitch: acc.langSwitch, toolCalls: acc.toolCalls, failure: acc.failure, timing };
+      return { reply: said || agentFallbackLines(acc.langSwitch || lang).keepGoing, done: acc.wantEnd, booked: acc.booked, appointmentId: acc.appointmentId, langSwitch: acc.langSwitch, toolCalls: acc.toolCalls, failure: acc.failure, timing, spoken: spokenFinal || undefined };
     }
     // Out of tool budget: NOT a goodbye. The desk is handed the thread and the line stays open.
     return { reply: callbackLines(acc.langSwitch || lang).stuck, done: false, stuck: true, booked: acc.booked, appointmentId: acc.appointmentId, langSwitch: acc.langSwitch, toolCalls: acc.toolCalls, failure: acc.failure ?? 'tool loop exhausted', timing };

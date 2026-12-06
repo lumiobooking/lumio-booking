@@ -37,7 +37,7 @@ import { salonYmd } from '../settings/promo-window';
 import {
   cleanStage, statusFor, keepDriveLinks, unarchived, postFolderName, mediaFileName, type Stage, type MediaRef,
 } from './post-workflow';
-import { agentModel, forModel } from '../common/ai-model';
+import { agentModel } from '../common/ai-model';
 import { chat as llmChat, imageUnreadable, type ContentBlock } from '../common/llm';
 
 const GRAPH = 'https://graph.facebook.com/' + (process.env.META_GRAPH_VERSION || 'v21.0');

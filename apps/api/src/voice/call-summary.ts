@@ -63,6 +63,9 @@ const OUTCOME: Record<string, [string, string]> = {
   transferred: ['đã chuyển máy cho nhân viên', 'transferred to staff'],
   transfer_missed: ['chuyển máy nhưng không ai nghe', 'transfer not answered'],
   error: ['lỗi giữa chừng', 'something went wrong'],
+  // rt325: outcomes the plain fallback did not know read "caller hung up".
+  transferring: ['đang chuyển máy cho nhân viên', 'being put through to staff'],
+  no_action: ['khách im lặng, AI đã hẹn gọi lại', 'caller went silent, a call back was promised'],
 };
 
 /** When the model cannot: outcome + the caller's last words. */
@@ -71,7 +74,7 @@ export function fallbackSummary(lang: SummaryLang, c: { outcome: string; fromNum
   const last = [...turns].reverse().find((t) => t.role === 'user' && typeof t.content === 'string' && t.content.trim());
   const said = last ? String(last.content).replace(/\s+/g, ' ').trim().slice(0, 100) : '';
   const res = OUTCOME[c.outcome]?.[lang === 'vi' ? 0 : 1] ?? (lang === 'vi' ? 'khách gác máy' : 'caller hung up');
-  const needCall = ['handoff', 'transfer_missed', 'error'].includes(c.outcome);
+  const needCall = ['handoff', 'transfer_missed', 'error', 'no_action'].includes(c.outcome);
   return lang === 'vi'
     ? `Khách: ${c.fromNumber || 'số ẩn'}${said ? ` — "${said}"` : ''}\nKết quả: ${res}\nCần làm: ${needCall ? 'gọi lại cho khách' : 'Không'}`
     : `Caller: ${c.fromNumber || 'unknown number'}${said ? ` — "${said}"` : ''}\nResult: ${res}\nTo do: ${needCall ? 'call the customer back' : 'None'}`;

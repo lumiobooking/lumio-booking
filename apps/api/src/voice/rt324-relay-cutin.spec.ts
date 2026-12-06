@@ -53,3 +53,14 @@ describe('rt324 relay cut-in during a turn', () => {
     expect(sent.at(-1)).toEqual({ type: 'text', token: 'Saturday at ten is open.', last: true, lang: 'en-US' });
   });
 });
+
+import { fallbackSummary } from './call-summary';
+describe('rt325 — the plain call summary names every outcome', () => {
+  const T = [{ role: 'user', content: 'hello?' }];
+  it('a silent caller is a call back, not "hung up"', () => {
+    expect(fallbackSummary('en', { outcome: 'no_action', fromNumber: '+1512', transcript: T })).toMatch(/Result: caller went silent[\s\S]*To do: call the customer back/);
+  });
+  it('a call being put through reads as such', () => {
+    expect(fallbackSummary('vi', { outcome: 'transferring', fromNumber: '+1512', transcript: T })).toMatch(/Kết quả: đang chuyển máy/);
+  });
+});

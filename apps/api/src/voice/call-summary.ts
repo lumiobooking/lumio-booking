@@ -20,7 +20,7 @@ export interface SummaryTurn { role: string; content: string; meta?: string }
 
 /** Calls worth a summary: the AI spoke with someone who said something. */
 export function wantsSummary(c: { outcome: string; transcript: unknown }): boolean {
-  if (['forwarded', 'voicemail', 'in_progress_forward'].includes(c.outcome)) return false;
+  if (['forwarded', 'voicemail', 'spam', 'in_progress_forward'].includes(c.outcome)) return false;
   const turns = (Array.isArray(c.transcript) ? c.transcript : []) as SummaryTurn[];
   return turns.some((t) => t && t.role === 'user' && typeof t.content === 'string' && t.content.trim().length > 1 && t.meta !== 'voicemail');
 }

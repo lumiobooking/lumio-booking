@@ -234,6 +234,7 @@ const OUTCOME: Record<string, { vi: string; en: string; color: string }> = {
   voicemail: { vi: 'Hộp thư thoại', en: 'Voicemail', color: 'var(--ink-warn)' },
   in_progress: { vi: 'Đang gọi', en: 'In progress', color: '#a78bfa' },
   error: { vi: 'Lỗi', en: 'Error', color: 'var(--ink-bad)' },
+  spam: { vi: 'Cuộc gọi rác — đã gác', en: 'Robocall — hung up', color: 'var(--c94a3b8)' },
 };
 
 /** The Lumio number as a US carrier code wants it: 10 digits (no +1). Other countries keep every digit. */

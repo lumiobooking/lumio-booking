@@ -159,7 +159,9 @@ export const asLang = (x: unknown, d: Lang = 'en'): Lang => (isLang(x) ? x : d);
 
 export type EndReason =
   | 'goodbye' | 'booked_done' | 'caller_hangup' | 'silence' | 'error' | 'tool_loop' | 'deadline'
-  | 'transfer' | 'callback' | 'voicemail' | 'off_hours' | 'in_progress';
+  | 'transfer' | 'callback' | 'voicemail' | 'off_hours' | 'in_progress'
+  /** rt315: a robocall / recorded sales message, hung up on; a call past the length limit. */
+  | 'spam' | 'too_long';
 
 export const END_REASON_LABEL: Record<EndReason, { vi: string; en: string }> = {
   goodbye: { vi: 'Khách chào, xong việc', en: 'Customer said goodbye' },
@@ -174,6 +176,8 @@ export const END_REASON_LABEL: Record<EndReason, { vi: string; en: string }> = {
   voicemail: { vi: 'Hộp thư thoại', en: 'Voicemail' },
   off_hours: { vi: 'Ngoài giờ AI nghe', en: 'Outside AI hours' },
   in_progress: { vi: 'Đang diễn ra', en: 'In progress' },
+  spam: { vi: 'Cuộc gọi rác / máy tự động → gác máy', en: 'Robocall → hung up' },
+  too_long: { vi: 'Quá thời lượng → nhờ gọi lại', en: 'Too long → callback' },
 };
 
 /** A slow turn, as the health screen counts it. */

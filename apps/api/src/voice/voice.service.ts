@@ -1,4 +1,5 @@
 import { VOICE_REVIEW_RULE, leaksCorrection } from '../messenger/correction-guard';
+import { looksLikeRobocall, maxCallMs, robocallBye, tooLongBye } from './call-limits';
 import { CALL_FAULTS, FAULT_LABEL, callFaults, type CallFault } from './call-quality';
 import { frustration, frustrationRule } from './frustration';
 import { SentenceCutter, SseAssembler, streamingOn, unspoken } from './stream-reply';
@@ -1029,6 +1030,23 @@ export class VoiceService implements OnModuleInit {
     const humans = String(line.mode || 'ai') === 'forward' ? [] : this.transferTargets(line as unknown as { transferNumber?: string | null; forwardNumbers: string | null; lumioNumber: string | null }, lineDial);
     const canTransfer = humans.length > 0 && !history.some((h) => h.meta === 'transfer_missed');
     const lang = s.lang; const lgFlag = s.lgFlag; const canned = cannedLines(lang);
+    // rt315: a recorded sales pitch is hung up on; a call past the length limit is wrapped up.
+    const callerTurns = history.filter((h) => h.role === 'user').length;
+    if (looksLikeRobocall(speech, callerTurns)) {
+      this.logger.log(`voice robocall hung up (${call.fromNumber ?? '?'}): ${speech.slice(0, 80)}`);
+      const bye = robocallBye(lang);
+      await this.prisma.voiceCall.update({ where: { id: call.id }, data: { transcript: [...history, { role: 'user', content: speech }, { role: 'assistant', content: bye }] as unknown as Prisma.InputJsonValue } }).catch(() => undefined);
+      await this.finalize(call.id, 'spam', null, 'spam');
+      return { kind: 'hangup', text: bye, lang };
+    }
+    const startedAt = new Date((call as unknown as { createdAt?: Date }).createdAt ?? Date.now()).getTime();
+    if (Date.now() - startedAt > maxCallMs()) {
+      const bye = tooLongBye(lang);
+      await this.leaveCallback({ tenantId: call.tenantId, fromNumber: call.fromNumber, callSid, transcript: call.transcript }, 'too_long', this.gist(history, speech)).catch(() => undefined);
+      await this.prisma.voiceCall.update({ where: { id: call.id }, data: { transcript: [...history, { role: 'user', content: speech }, { role: 'assistant', content: bye }].slice(-MAX_TURNS) as unknown as Prisma.InputJsonValue } }).catch(() => undefined);
+      await this.finalize(call.id, call.outcome === 'booked' ? 'booked' : 'handoff', null, 'too_long');
+      return { kind: 'hangup', text: bye, lang };
+    }
     let result: { reply: string; done: boolean; booked: boolean; appointmentId: string | null; langSwitch?: string | null; transfer?: boolean; stuck?: boolean; toolCalls?: number; failure?: string | null; timing?: TurnTiming; spoken?: string };
     let lang2 = lang; let lgFlag2 = lgFlag; let canned2 = canned;
     // What this call has already booked, so a repeated or late turn never books twice.
@@ -2485,7 +2503,7 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
     const d = Math.min(30, Math.max(1, Math.round(Number(days) || 7)));
     const since = new Date(Date.now() - d * 86_400_000);
     const calls = await this.prisma.voiceCall.findMany({
-      where: { tenantId, createdAt: { gte: since }, outcome: { notIn: ['forwarded', 'voicemail'] } },
+      where: { tenantId, createdAt: { gte: since }, outcome: { notIn: ['forwarded', 'voicemail', 'spam'] } },
       select: { id: true, callSid: true, fromNumber: true, outcome: true, appointmentId: true, transcript: true, createdAt: true },
       orderBy: { createdAt: 'desc' }, take: 300,
     });

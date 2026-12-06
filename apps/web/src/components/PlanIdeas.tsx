@@ -94,7 +94,7 @@ export function PlanIdeas({
           </div>
         </div>
         {onOpenSheet && (
-          <button type="button" onClick={onOpenSheet} style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--ink-link)', background: 'none', border: '1px solid var(--c334155)', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
+          <button type="button" onClick={onOpenSheet} style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--ink-link)', background: 'none', border: '1px solid var(--c334155)', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
             📋 {T('Phiếu việc tuần', 'Weekly sheet')}
           </button>
         )}
@@ -132,16 +132,16 @@ export function PlanIdeas({
                   >
                     {/* the date, once per day — blank on the second job of a day so the eye groups them */}
                     <div style={{ textAlign: 'center', lineHeight: 1.05, visibility: i === 0 ? 'visible' : 'hidden' }}>
-                      <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: .4, color: d.today ? 'var(--ink-link)' : 'var(--c94a3b8)' }}>{L.wd}</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .4, color: d.today ? 'var(--ink-link)' : 'var(--c94a3b8)' }}>{L.wd}</div>
                       <div style={{ fontSize: 20, fontWeight: 700, color: d.today ? 'var(--ink-link)' : 'var(--cf1f5f9)', fontVariantNumeric: 'tabular-nums' }}>{L.d}</div>
                       <div style={{ fontSize: 10, color: 'var(--c64748b)' }}>{L.m}</div>
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 13.5, fontWeight: 600, color: j.done ? 'var(--ink-faint)' : 'var(--cf1f5f9)', lineHeight: 1.4, textDecoration: j.done ? 'line-through' : 'none' }}>
+                        <span style={{ fontSize: 14, fontWeight: 600, color: j.done ? 'var(--ink-faint)' : 'var(--cf1f5f9)', lineHeight: 1.4, textDecoration: j.done ? 'line-through' : 'none' }}>
                           {j.done ? '✅ ' : `${KIND_ICON[j.job.kind] ?? '•'} `}{j.job.text}
                         </span>
-                        {j.who === 'salon' && <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-warn)' }}>{T('tiệm làm', 'shop does')}</span>}
+                        {j.who === 'salon' && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-warn)' }}>{T('tiệm làm', 'shop does')}</span>}
                       </div>
                       {(j.job.why || j.job.when) && (
                         <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45, marginTop: 2, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
@@ -183,7 +183,7 @@ export function PlanIdeas({
                                 style={{
                                   width: '100%', padding: '4px 6px', borderRadius: 7,
                                   border: '1px solid var(--c475569)', background: 'var(--c0f172a)',
-                                  color: 'var(--cf1f5f9)', fontSize: 11.5, fontFamily: 'inherit',
+                                  color: 'var(--cf1f5f9)', fontSize: 12, fontFamily: 'inherit',
                                 }}
                               />
                             ) : (
@@ -211,12 +211,12 @@ export function PlanIdeas({
             </div>
           ))}
           {hidden > 0 && (
-            <button type="button" onClick={() => setAll(true)} style={{ justifySelf: 'start', fontSize: 12.5, color: 'var(--ink-link)', background: 'none', border: '1px solid var(--c334155)', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
+            <button type="button" onClick={() => setAll(true)} style={{ justifySelf: 'start', fontSize: 12, color: 'var(--ink-link)', background: 'none', border: '1px solid var(--c334155)', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
               {T(`Xem thêm ${hidden} ý tưởng các tuần sau`, `Show ${hidden} more from later weeks`)} ↓
             </button>
           )}
           {all && weeks.length > 2 && (
-            <button type="button" onClick={() => setAll(false)} style={{ justifySelf: 'start', fontSize: 12.5, color: 'var(--c94a3b8)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+            <button type="button" onClick={() => setAll(false)} style={{ justifySelf: 'start', fontSize: 12, color: 'var(--c94a3b8)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
               {T('Thu gọn về 2 tuần', 'Back to 2 weeks')} ↑
             </button>
           )}

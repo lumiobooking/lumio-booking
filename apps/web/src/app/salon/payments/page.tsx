@@ -86,7 +86,7 @@ function Inner() {
       </p>
       {/* This page is HISTORY only — connecting card readers lives elsewhere and
           salon owners kept looking for it here, so point the way explicitly. */}
-      <p style={{ color: 'var(--c64748b)', fontSize: 12.5, marginTop: 4 }}>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 4 }}>
         {lang === 'vi' ? 'Trang này chỉ là lịch sử thanh toán. Kết nối máy cà thẻ (Square, Dejavoo…) ở ' : 'This page is payment history only. Connect card readers (Square, Dejavoo…) under '}
         <Link href="/salon/payment-terminals" style={{ color: 'var(--ca5b4fc)' }}>{lang === 'vi' ? 'Cài đặt › Máy quẹt thẻ →' : 'Settings › Card terminals →'}</Link>
       </p>
@@ -151,7 +151,7 @@ function Inner() {
                   </td>
                   <td style={{ ...ui.td, color: 'var(--c94a3b8)' }}>{p.provider}</td>
                   <td style={ui.td}>{KEPT.has(p.status)
-                    ? <Link href="/salon/orders" style={{ color: 'var(--ink-link)', fontSize: 12.5 }}>{lang === 'vi' ? 'Huỷ / hoàn ở Bill →' : 'Void / refund in Sales →'}</Link>
+                    ? <Link href="/salon/orders" style={{ color: 'var(--ink-link)', fontSize: 12 }}>{lang === 'vi' ? 'Huỷ / hoàn ở Bill →' : 'Void / refund in Sales →'}</Link>
                     : <button onClick={() => removePayment(p)} style={ui.dangerBtn}>{t('pm.delete')}</button>}</td>
                 </tr>
               ))}

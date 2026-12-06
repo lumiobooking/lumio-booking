@@ -19,7 +19,7 @@ const badge = (r: Rating): CSSProperties => ({
   color: r === 'good' ? 'var(--ink-good)' : r === 'weak' ? 'var(--ink-bad)' : r === 'ok' ? 'var(--ink-link)' : 'var(--c94a3b8)',
 });
 const th: CSSProperties = { textAlign: 'right', padding: '8px 10px', fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', borderBottom: '1px solid var(--c334155)' };
-const td: CSSProperties = { textAlign: 'right', padding: '8px 10px', fontSize: 13.5, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', borderBottom: '1px solid var(--c334155)', fontVariantNumeric: 'tabular-nums' };
+const td: CSSProperties = { textAlign: 'right', padding: '8px 10px', fontSize: 14, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', borderBottom: '1px solid var(--c334155)', fontVariantNumeric: 'tabular-nums' };
 
 export function LeadReport({ token, vi }: { token: string | null; vi: boolean }) {
   const [grain, setGrain] = useState<Grain>('day');
@@ -52,7 +52,7 @@ export function LeadReport({ token, vi }: { token: string | null; vi: boolean })
 
   const seg = (g: Grain, label: string) => (
     <button key={g} type="button" aria-pressed={grain === g} onClick={() => setGrain(g)}
-      style={{ minHeight: 40, padding: '0 14px', border: 0, borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize: 13.5, background: grain === g ? '#4f46e5' : 'transparent', color: grain === g ? '#fff' : 'var(--ccbd5e1)' }}>{label}</button>
+      style={{ minHeight: 40, padding: '0 14px', border: 0, borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize: 14, background: grain === g ? '#4f46e5' : 'transparent', color: grain === g ? '#fff' : 'var(--ccbd5e1)' }}>{label}</button>
   );
 
   return (
@@ -60,17 +60,17 @@ export function LeadReport({ token, vi }: { token: string | null; vi: boolean })
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 220px', minWidth: 0 }}>
           <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ce2e8f0)' }}>{L(vi, 'Báo cáo lead', 'Lead report')}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, RANGE[grain][0], RANGE[grain][1])}{data ? ` · ${L(vi, 'giờ tiệm', 'salon time')} ${data.tz}` : ''}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, RANGE[grain][0], RANGE[grain][1])}{data ? ` · ${L(vi, 'giờ tiệm', 'salon time')} ${data.tz}` : ''}</div>
         </div>
         <div role="group" aria-label={L(vi, 'Xem theo', 'View by')} style={{ display: 'inline-flex', gap: 2, padding: 3, borderRadius: 12, border: '1px solid var(--c334155)' }}>
           {seg('day', L(vi, 'Ngày', 'Day'))}{seg('week', L(vi, 'Tuần', 'Week'))}{seg('month', L(vi, 'Tháng', 'Month'))}
         </div>
         <button type="button" onClick={() => void download()} disabled={busy || !data}
-          style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit', opacity: busy || !data ? 0.6 : 1 }}>{busy ? '…' : L(vi, 'Tải CSV (Excel)', 'Download CSV')}</button>
+          style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', opacity: busy || !data ? 0.6 : 1 }}>{busy ? '…' : L(vi, 'Tải CSV (Excel)', 'Download CSV')}</button>
       </div>
 
       {err && <div style={{ color: 'var(--ink-bad)', fontSize: 13 }}>{err}</div>}
-      {!data && !err && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Đang tính…', 'Working it out…')}</div>}
+      {!data && !err && <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Đang tính…', 'Working it out…')}</div>}
 
       {data && data.company && data.companyTotal && <Company data={data} vi={vi} />}
 
@@ -96,7 +96,7 @@ export function LeadReport({ token, vi }: { token: string | null; vi: boolean })
                       <tr onClick={() => setOpen((o) => (o === p.userId ? null : p.userId))} style={{ cursor: 'pointer' }} aria-expanded={open === p.userId}>
                         <td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>{open === p.userId ? '▾' : '▸'} {p.name}</td>
                         <td style={{ ...td, textAlign: 'left' }}><span style={badge(p.rating)}>{ratingLabel(p.rating, vi)}</span>
-                          {p.reasons.length > 0 && <div style={{ fontSize: 11.5, color: 'var(--ink-bad)', marginTop: 3, whiteSpace: 'normal', maxWidth: 220 }}>{p.reasons.map((r) => reasonText(r, vi)).join(' · ')}</div>}
+                          {p.reasons.length > 0 && <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 3, whiteSpace: 'normal', maxWidth: 220 }}>{p.reasons.map((r) => reasonText(r, vi)).join(' · ')}</div>}
                         </td>
                         <Cells c={p.total} vi={vi} />
                       </tr>
@@ -122,7 +122,7 @@ function Company({ data, vi }: { data: LeadReportResponse; vi: boolean }) {
     <div style={{ flex: '1 1 140px', minWidth: 0, padding: 12, borderRadius: 12, border: '1px solid var(--c334155)' }}>
       <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
       <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--ce2e8f0)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
-      {sub && <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{sub}</div>}
     </div>
   );
   return (
@@ -140,7 +140,7 @@ function Company({ data, vi }: { data: LeadReportResponse; vi: boolean }) {
             const x = c[p] ?? { newChats: 0, booked: 0, withContact: 0, bookedByStaff: 0 };
             return (
               <div key={p} title={`${periodLabel(p, data.grain, vi)}: ${x.newChats} chat · ${x.withContact} SĐT · ${x.booked} ${L(vi, 'lịch', 'booked')}`} style={{ flex: '1 1 0', minWidth: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                <div style={{ fontSize: 10.5, color: 'var(--c94a3b8)', fontVariantNumeric: 'tabular-nums' }}>{x.newChats || ''}</div>
+                <div style={{ fontSize: 11, color: 'var(--c94a3b8)', fontVariantNumeric: 'tabular-nums' }}>{x.newChats || ''}</div>
                 <div style={{ width: '100%', height: Math.max(2, Math.round((x.newChats / top) * 80)), borderRadius: 4, background: 'var(--wash-blue)', position: 'relative', overflow: 'hidden' }}>
                   <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: x.newChats ? `${Math.round((x.booked / x.newChats) * 100)}%` : 0, background: '#4f46e5' }} />
                 </div>
@@ -155,7 +155,7 @@ function Company({ data, vi }: { data: LeadReportResponse; vi: boolean }) {
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{L(vi, 'Cột nhạt = chat mới · phần đậm = đã đặt lịch', 'Light = new chats · dark = booked')}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{L(vi, 'Cột nhạt = chat mới · phần đậm = đã đặt lịch', 'Light = new chats · dark = booked')}</div>
       </div>
     </div>
   );
@@ -232,7 +232,7 @@ function Rules({ vi, teamConvPct }: { vi: boolean; teamConvPct: number | null })
       <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, color: 'var(--ce2e8f0)' }}>
         {L(vi, 'Quy tắc nhận turn & cách tính', 'Turn rules & how it is counted')}{teamConvPct != null ? L(vi, ` · mức chốt của nhóm ${teamConvPct}%`, ` · team close rate ${teamConvPct}%`) : ''}
       </summary>
-      <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 8 }}>
+      <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 8 }}>
         <b>{L(vi, 'Nhân viên khi nhận turn:', 'When a person gets a turn:')}</b>
         <ol style={{ margin: '4px 0 8px', paddingLeft: 20 }}>
           {li(L(vi, 'Mở cuộc trò chuyện trong thời gian "chưa mở" của tiệm, và TỰ trả lời khách trong thời gian "chưa trả lời". AI có trả lời trước thì nhân viên vẫn phải trả lời — câu của AI không tính cho nhân viên.', 'Open the chat within the salon\'s "not opened" time and reply yourself within the "not answered" time. Even when the AI answered first, the person still replies — the AI\'s answer does not count for them.'))}

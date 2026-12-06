@@ -295,7 +295,7 @@ function Card({ icon, title, uses, status, vi, children }: { icon: string; title
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 18 }}>{icon}</span>
         <b style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>{title}</b>
-        <span style={{ marginLeft: 'auto', background: st.bg, color: st.color, border: `1px solid ${st.color}`, borderRadius: 999, padding: '2px 10px', fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}>{vi ? st.vi : st.en}</span>
+        <span style={{ marginLeft: 'auto', background: st.bg, color: st.color, border: `1px solid ${st.color}`, borderRadius: 999, padding: '2px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{vi ? st.vi : st.en}</span>
       </div>
       <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{vi ? 'Dùng cho' : 'Used for'}: {uses.join(' · ')}</div>
       {children}
@@ -310,7 +310,7 @@ function Card({ icon, title, uses, status, vi, children }: { icon: string; title
 function OpenOn({ href, label, color, ink = '#fff' }: { href: string; label: string; color: string; ink?: string }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer"
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 999, background: color, color: ink, fontSize: 12.5, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 999, background: color, color: ink, fontSize: 12, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
       {label} ↗
     </a>
   );
@@ -322,7 +322,7 @@ function Actions({ children }: { children: ReactNode }) {
 
 function Err({ vi, e }: { vi: boolean; e: { message: string; forbidden: boolean } }) {
   return (
-    <div style={{ fontSize: 12.5, color: e.forbidden ? 'var(--c94a3b8)' : 'var(--cfca5a5)' }}>
+    <div style={{ fontSize: 12, color: e.forbidden ? 'var(--c94a3b8)' : 'var(--cfca5a5)' }}>
       {e.forbidden
         ? (vi ? 'Chỉ chủ tiệm xem được kết nối này.' : 'Only the owner can see this connection.')
         : `${vi ? 'Không đọc được trạng thái' : 'Could not read the status'}: ${e.message}`}

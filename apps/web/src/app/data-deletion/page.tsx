@@ -12,7 +12,7 @@ export default function DataDeletionPage({ searchParams }: { searchParams: { id?
   const ref = typeof searchParams?.id === 'string' ? searchParams.id : '';
 
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: '48px 20px', fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', color: '#1f2937', lineHeight: 1.6 }}>
+    <main style={{ maxWidth: 720, margin: '0 auto', padding: '48px 20px', fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif', color: '#1f2937', lineHeight: 1.6 }}>
       <h1 style={{ fontSize: 28, marginBottom: 6 }}>Data Deletion</h1>
       <p style={{ color: '#6b7280', marginTop: 0 }}>Lumio Booking messaging assistant</p>
 
@@ -29,13 +29,13 @@ export default function DataDeletionPage({ searchParams }: { searchParams: { id?
         data deleted.
       </p>
 
-      <h2 style={{ fontSize: 19, marginTop: 28 }}>What we store</h2>
+      <h2 style={{ fontSize: 18, marginTop: 28 }}>What we store</h2>
       <ul>
         <li>Your Messenger/Instagram conversation with the salon&apos;s booking assistant (message history).</li>
         <li>Any contact details you provided to make a booking (name, phone, and email if you gave one).</li>
       </ul>
 
-      <h2 style={{ fontSize: 19, marginTop: 28 }}>How to request deletion</h2>
+      <h2 style={{ fontSize: 18, marginTop: 28 }}>How to request deletion</h2>
       <p><strong>Option 1 — Remove the app (automatic).</strong> In Facebook go to
         {' '}<em>Settings &amp; privacy → Settings → Apps and Websites</em>, remove <strong>Lumio Booking</strong>.
         Facebook notifies us and your conversation data is deleted automatically.</p>
@@ -43,7 +43,7 @@ export default function DataDeletionPage({ searchParams }: { searchParams: { id?
         <a href={`mailto:${SUPPORT_EMAIL}?subject=Data%20deletion%20request`} style={{ color: '#2563eb' }}>{SUPPORT_EMAIL}</a>{' '}
         with the name or phone number you used, and we will delete your data within 30 days.</p>
 
-      <h2 style={{ fontSize: 19, marginTop: 28 }}>What happens next</h2>
+      <h2 style={{ fontSize: 18, marginTop: 28 }}>What happens next</h2>
       <p>We delete the stored conversation and any booking contact details associated with your request.
         Appointment records the salon must keep for its own business and tax purposes may be retained by
         the individual salon; contact the salon directly for those.</p>

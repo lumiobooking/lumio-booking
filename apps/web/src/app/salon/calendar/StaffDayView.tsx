@@ -507,7 +507,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
       const av = document.createElement('span'); av.textContent = c.name.charAt(0).toUpperCase(); av.style.cssText = `width:26px;height:26px;border-radius:50%;background:${avatarBg};color:#0b1220;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700`;
       const txt = document.createElement('span'); txt.style.cssText = 'display:flex;flex-direction:column;line-height:1.25';
       const nm = document.createElement('b'); nm.textContent = c.name;
-      const sub = document.createElement('span'); sub.textContent = vi ? `${n} hẹn · cả cột đi theo` : `${n} booked · the column comes along`; sub.style.cssText = 'font-size:10.5px;color:#6b7280;font-weight:500';
+      const sub = document.createElement('span'); sub.textContent = vi ? `${n} hẹn · cả cột đi theo` : `${n} booked · the column comes along`; sub.style.cssText = 'font-size:11px;color:#6b7280;font-weight:500';
       txt.append(nm, sub); el.append(grip, av, txt);
       document.body.appendChild(el);
       e.dataTransfer.setDragImage(el, 24, 22);
@@ -633,11 +633,11 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
               (card colour · cancelled · arrange) instead of a second row of controls. */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 2px', minHeight: 40 }}>
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.8, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.8, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {isToday ? `${vi ? 'THỢ ĐANG LÀM' : 'ON THE FLOOR'} · ${hm(nowMin)}` : (vi ? 'THỢ TRONG NGÀY' : 'TECHNICIANS')}
               </span>
               {isToday && onShift.length > 0 && (
-                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{workingNow} {vi ? 'đang làm' : 'busy'} · <span style={{ color: 'var(--ink-good)', fontWeight: 600 }}>{freeNow} {vi ? 'trống' : 'free'}</span></span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{workingNow} {vi ? 'đang làm' : 'busy'} · <span style={{ color: 'var(--ink-good)', fontWeight: 600 }}>{freeNow} {vi ? 'trống' : 'free'}</span></span>
               )}
             </span>
             {rows.length > 0 && (
@@ -654,13 +654,13 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                 <span style={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', background: 'var(--c334155)', color: 'var(--ccbd5e1)', fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>?</span>
                 <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
                   <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{t('cal.unassignedCol')}</span>
-                  <span style={{ fontSize: 12.5, color: 'var(--ink-warn)', fontWeight: 600 }}>{ind(vi ? 'Bấm vào lịch để chọn thợ' : 'Tap a booking to pick a technician')}</span>
+                  <span style={{ fontSize: 12, color: 'var(--ink-warn)', fontWeight: 600 }}>{ind(vi ? 'Bấm vào lịch để chọn thợ' : 'Tap a booking to pick a technician')}</span>
                 </span>
-                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{unassigned.length} {t('cal.apptWord')}</span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{unassigned.length} {t('cal.apptWord')}</span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {unassigned.map((b) => (
-                  <button key={b.id} type="button" onClick={() => onOpen(b)} style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button key={b.id} type="button" onClick={() => onOpen(b)} style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ color: barColor(b.status), fontWeight: 700 }}>{hm(span(b).s)}</span>{custName(b)}<SourceDot b={b} vi={vi} />
                   </button>
                 ))}
@@ -705,7 +705,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                             {avatar(r, 28, 12)}
                             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
                               <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
-                              <span style={{ fontSize: 11.5, color: toneColor(statusLine(r).tone), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{statusLine(r).text}</span>
+                              <span style={{ fontSize: 12, color: toneColor(statusLine(r).tone), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{statusLine(r).text}</span>
                             </span>
                           </button>
                           <div style={{ position: 'relative', height: gH, cursor: isPastDay ? 'default' : 'pointer', ...noSelect }}
@@ -746,7 +746,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                                   </span>
                                   <button type="button" onClick={() => { setPick(null); bookAt(r.id, pick.min); }}
                                     aria-label={vi ? `Đặt lịch ${clockText(pick.min, true)} với ${r.name}` : `Book ${clockText(pick.min, false)} with ${r.name}`}
-                                    style={{ position: 'absolute', left: 3, right: 3, top: gy(pick.min) + 2, height: sh, zIndex: 3, boxSizing: 'border-box', borderRadius: 10, border: '2px solid #4f46e5', background: 'var(--c1e1b4b)', color: 'var(--ce0e7ff)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer', boxShadow: '0 6px 16px -6px rgba(79,70,229,0.5)', whiteSpace: 'nowrap' }}>
+                                    style={{ position: 'absolute', left: 3, right: 3, top: gy(pick.min) + 2, height: sh, zIndex: 3, boxSizing: 'border-box', borderRadius: 10, border: '2px solid #4f46e5', background: 'var(--c1e1b4b)', color: 'var(--ce0e7ff)', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer', boxShadow: '0 6px 16px -6px rgba(79,70,229,0.5)', whiteSpace: 'nowrap' }}>
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                                     {vi ? `Đặt ${clockText(pick.min, true)}` : `Book ${clockText(pick.min, false)}`}
                                   </button>
@@ -869,7 +869,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                     ...(on ? { border: '1px solid #4f46e5', background: '#4f46e5', color: '#fff' } : { border: '1px solid var(--c243044)', background: 'var(--c111827)', color: 'var(--ce2e8f0)' }) }}>
                   {avatar(o, 32, 13)}
                   <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{o.name}</span>
-                  <span style={{ flexShrink: 0, minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, fontSize: 11.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  <span style={{ flexShrink: 0, minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
                     ...(on ? { background: 'rgba(255,255,255,0.22)', color: '#fff' } : { background: 'var(--c1e293b)', color: 'var(--ccbd5e1)' }) }}>{o.live.length}</span>
                 </button>
               );
@@ -884,7 +884,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48 }}>
             {avatar(r, 44, 17)}
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.25 }}>
-              <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
               <span style={{ fontSize: 13, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {r.live.length} {t('cal.apptWord')}{rev > 0 && <> · {formatPrice(rev, currency).replace(/[.,]00(?=\D*$)/, '')}</>}
                 {firstGap ? <> · {vi ? 'trống' : 'free'} {hm(firstGap.s)}–{hm(firstGap.e)}</> : r.shift && !r.live.length ? <> · {vi ? 'nghỉ hôm nay' : 'off today'}</> : null}
@@ -905,7 +905,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                   {order.map((o) => <span key={o.id} style={{ height: 6, width: o.id === r.id ? 18 : 6, borderRadius: 999, background: o.id === r.id ? 'var(--ink-link)' : 'var(--c334155)' }} />)}
                 </span>
               ) : (
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>{idx + 1}/{order.length}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)' }}>{idx + 1}/{order.length}</span>
               )}
               <span style={{ display: 'flex', justifyContent: 'flex-end', minWidth: 0 }}>{nextR && navBtn(1, nextR)}</span>
             </div>
@@ -914,7 +914,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
           <div style={{ borderRadius: 14, background: 'var(--c111827)', border: '1px solid var(--c1f2937)', overflow: 'hidden', display: 'flex', opacity: busy ? 0.6 : 1 }}>
             <div style={{ width: 44, flexShrink: 0, borderRight: '1px solid var(--c1f2937)', position: 'relative', height: colH }}>
               {Array.from({ length: (cE - cS) / 60 }, (_, i) => cS + i * 60).map((h) => (
-                <span key={h} style={{ position: 'absolute', top: y(h) + 6, left: 8, fontSize: 11.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>{hm(h)}</span>
+                <span key={h} style={{ position: 'absolute', top: y(h) + 6, left: 8, fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)' }}>{hm(h)}</span>
               ))}
             </div>
             <div style={{ flex: 1, position: 'relative', height: colH, ...noSelect }}
@@ -970,7 +970,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
           </div>
           {sheetEl}
           {rangeUi}
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', padding: '2px 0 8px', textAlign: 'center', lineHeight: 1.5 }}>{ind(vi ? 'Vuốt lịch hoặc bấm ‹ › để sang thợ khác · Đổi thợ cho một lịch: mở lịch → “Đổi thợ”.' : 'Swipe the schedule, or tap ‹ ›, for the next technician · To reassign one booking: open it → “Change tech”.')}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)', padding: '2px 0 8px', textAlign: 'center', lineHeight: 1.5 }}>{ind(vi ? 'Vuốt lịch hoặc bấm ‹ › để sang thợ khác · Đổi thợ cho một lịch: mở lịch → “Đổi thợ”.' : 'Swipe the schedule, or tap ‹ ›, for the next technician · To reassign one booking: open it → “Change tech”.')}</span>
         </div>
       </div>
     );
@@ -1034,7 +1034,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
         {note && (
           <span role="status" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--ca7f3d0)', background: 'var(--c064e3b)', padding: '3px 6px 3px 10px', borderRadius: 6 }}>
             {note}
-            {undo && <button type="button" onClick={undoMove} style={{ border: '1px solid var(--ca7f3d0)', background: 'transparent', color: 'var(--ca7f3d0)', borderRadius: 6, padding: '2px 8px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>{vi ? 'Hoàn tác' : 'Undo'}</button>}
+            {undo && <button type="button" onClick={undoMove} style={{ border: '1px solid var(--ca7f3d0)', background: 'transparent', color: 'var(--ca7f3d0)', borderRadius: 6, padding: '2px 8px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{vi ? 'Hoàn tác' : 'Undo'}</button>}
           </span>
         )}
       </div>
@@ -1045,7 +1045,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
           {activeStaff.map((s) => (
             <button key={s.id} onClick={() => setFocus(focus === s.id ? null : s.id)} style={chip(focus === s.id)}>{s.firstName}</button>
           ))}
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', marginLeft: 6 }}>{t('cal.dragHint')}{canArrange && !focus && columns.length > 1 ? (vi ? ' · Kéo tên thợ ở đầu cột để đổi thứ tự' : ' · Drag a name at the top of a column to reorder') : ''}</span>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)', marginLeft: 6 }}>{t('cal.dragHint')}{canArrange && !focus && columns.length > 1 ? (vi ? ' · Kéo tên thợ ở đầu cột để đổi thứ tự' : ' · Drag a name at the top of a column to reorder') : ''}</span>
           <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>{arrangeBtn}{goneChip}<CardColorSwitch mode={colorMode} set={setColorMode} vi={vi} /></span>
         </div>
       )}
@@ -1148,8 +1148,8 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                       <div style={{ width: 26, height: 26, borderRadius: '50%', flexShrink: 0, background: AVATAR_BG[ci % AVATAR_BG.length], color: '#0b1220', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>{c.name.charAt(0).toUpperCase()}</div>
                     )}
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                      <div style={{ fontSize: 10.5, color: offToday ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{load} {t('cal.apptWord')}{offToday ? (vi ? ' · nghỉ hôm nay' : ' · off today') : ''}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+                      <div style={{ fontSize: 11, color: offToday ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{load} {t('cal.apptWord')}{offToday ? (vi ? ' · nghỉ hôm nay' : ' · off today') : ''}</div>
                     </div>
                     {onBlock && !un && !isPastDay && (
                       <button type="button" draggable={false} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onBlock(c.id); }}
@@ -1187,7 +1187,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                     {blockBands.map((x) => (
                       <div key={`blk-${x.b.id}`} data-block="1" title={blockLabel(x.b, vi)}
                         style={{ position: 'absolute', left: 0, right: 0, top: (x.s - gStart) / 60 * HP, height: (x.e - x.s) / 60 * HP, boxSizing: 'border-box', background: 'repeating-linear-gradient(135deg, rgba(245,158,11,0.16) 0 6px, transparent 6px 12px)', borderTop: '2px solid rgba(245,158,11,0.55)', pointerEvents: 'none', overflow: 'hidden' }}>
-                        <span style={{ display: 'inline-block', margin: '3px 5px', padding: '1px 6px', borderRadius: 6, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap', maxWidth: 'calc(100% - 10px)', overflow: 'hidden', textOverflow: 'ellipsis' }}>🔒 {blockLabel(x.b, vi)}</span>
+                        <span style={{ display: 'inline-block', margin: '3px 5px', padding: '1px 6px', borderRadius: 6, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', maxWidth: 'calc(100% - 10px)', overflow: 'hidden', textOverflow: 'ellipsis' }}>🔒 {blockLabel(x.b, vi)}</span>
                       </div>
                     ))}
                     {Array.from({ length: endH - startH }, (_, i) => i + 1).map((i) => (
@@ -1199,7 +1199,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                       const gh = Math.max(16, (Math.min(g.min + g.dur, next) - g.min) / 60 * HP - 3);
                       const short = gh < 24;
                       return (
-                        <div style={{ position: 'absolute', top: (g.min - gStart) / 60 * HP, height: gh, left: 3, right: 3, boxSizing: 'border-box', borderRadius: 8, border: `1.5px dashed ${g.clash ? '#ef4444' : '#6366f1'}`, background: g.clash ? 'rgba(239,68,68,0.12)' : 'rgba(99,102,241,0.10)', color: g.clash ? 'var(--ink-bad)' : 'var(--ink-link)', fontSize: short ? 11 : 11.5, fontWeight: 700, padding: short ? '0 7px' : '3px 7px', display: short ? 'flex' : 'block', alignItems: 'center', lineHeight: short ? 1 : undefined, overflow: 'hidden', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 2 }}>
+                        <div style={{ position: 'absolute', top: (g.min - gStart) / 60 * HP, height: gh, left: 3, right: 3, boxSizing: 'border-box', borderRadius: 8, border: `1.5px dashed ${g.clash ? '#ef4444' : '#6366f1'}`, background: g.clash ? 'rgba(239,68,68,0.12)' : 'rgba(99,102,241,0.10)', color: g.clash ? 'var(--ink-bad)' : 'var(--ink-link)', fontSize: short ? 11 : 12, fontWeight: 700, padding: short ? '0 7px' : '3px 7px', display: short ? 'flex' : 'block', alignItems: 'center', lineHeight: short ? 1 : undefined, overflow: 'hidden', whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 2 }}>
                           {g.drag ? `${clock(g.min)} – ${clock(g.min + g.dur)}${g.clash ? (vi ? ' · trùng lịch' : ' · clash') : ''}` : `+ ${clock(g.min)} · ${ind(vi ? 'đặt lịch' : 'book')}`}
                         </div>
                       );
@@ -1238,7 +1238,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
         </div>
       )}
       {colDrag ? (
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12.5, marginTop: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12, marginTop: 10 }}>
           <span style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--c111827)', border: '1px solid var(--c1f2937)', color: 'var(--ccbd5e1)' }}>{vi ? 'Thứ tự trước' : 'Before'}: {staffCols.map((x) => x.name).join(' · ')}</span>
           <span style={{ padding: '6px 10px', borderRadius: 8, background: 'color-mix(in srgb, #7c3aed 12%, transparent)', border: '1px solid color-mix(in srgb, #7c3aed 35%, transparent)', color: 'var(--ce2e8f0)', fontWeight: 600 }}>
             {vi ? 'Sau khi thả' : 'After the drop'}: {previewCols.filter((x) => x.id !== '__un').map((x) => x.name).join(' · ')} — {vi ? 'lưu cho cả tiệm' : 'saved for the whole salon'}
@@ -1276,7 +1276,7 @@ function ViewMenu({ vi, colorMode, setColorMode, goneCount, showGone, toggleGone
   return (
     <div ref={box} style={{ position: 'relative', flexShrink: 0 }}>
       <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((v) => !v)}
-        style={{ height: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--c243044)', background: open ? 'var(--c1e293b)' : 'var(--c111827)', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+        style={{ height: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--c243044)', background: open ? 'var(--c1e293b)' : 'var(--c111827)', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
         {vi ? 'Hiển thị' : 'View'}
       </button>
@@ -1325,7 +1325,7 @@ function MiniSrc({ b, vi }: { b: { source?: string | null; utmSource?: string | 
   const m = srcMetaOf(b);
   const label = vi ? m.labelVi : m.labelEn;
   return (
-    <span title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, height: 15, padding: '0 6px', borderRadius: 999, background: `${m.color}1f`, color: m.color, fontSize: 9.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0, flexShrink: 1 }}>
+    <span title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, height: 15, padding: '0 6px', borderRadius: 999, background: `${m.color}1f`, color: m.color, fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0, flexShrink: 1 }}>
       <span style={{ width: 5, height: 5, borderRadius: '50%', background: m.color, flexShrink: 0 }} />
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
     </span>

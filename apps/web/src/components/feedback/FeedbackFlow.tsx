@@ -293,7 +293,7 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
       return (
         <button type="button" onClick={onTap} disabled={busy} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, borderRadius: 22, border: `1.5px solid ${C.line}`, background: C.card, boxShadow: '0 6px 18px rgba(23,20,18,.05)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: C.ink, width: '100%' }}>
           <span style={{ width: 56, height: 56, borderRadius: '50%', background: happy ? C.good : C.warm, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 31, flexShrink: 0 }}>{happy ? '😊' : '😕'}</span>
-          <span><b style={{ fontSize: 19, display: 'block' }}>{happy ? t.happy : t.notQuite}</b><small style={{ fontSize: 14, color: C.muted }}>{happy ? t.happySub : t.notQuiteSub}</small></span>
+          <span><b style={{ fontSize: 18, display: 'block' }}>{happy ? t.happy : t.notQuite}</b><small style={{ fontSize: 14, color: C.muted }}>{happy ? t.happySub : t.notQuiteSub}</small></span>
           <span style={{ marginLeft: 'auto', color: C.faint, fontSize: 22 }}>›</span>
         </button>
       );
@@ -308,7 +308,7 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
             <div style={{ marginBottom: 'clamp(12px, 3vh, 26px)' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '8px 16px 8px 8px', borderRadius: 999, background: C.card, border: `1px solid ${C.line}`, color: C.ink }}>
                 <Avatar ctx={ctx} accent={accent} size={38} />
-                <span style={{ fontSize: 17, fontWeight: 600 }}>{ctx.staffName}{service ? ` · ${service}` : ''}</span>
+                <span style={{ fontSize: 16, fontWeight: 600 }}>{ctx.staffName}{service ? ` · ${service}` : ''}</span>
               </span>
             </div>
           )}
@@ -326,7 +326,7 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
           {ctx.staffName && (
             <div style={{ position: 'absolute', left: 22, right: 22, bottom: -44, background: '#fff', borderRadius: 20, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 12px 30px rgba(23,20,18,.12)', color: C.ink }}>
               <Avatar ctx={ctx} accent={accent} size={46} />
-              <div><b style={{ fontSize: 15.5 }}>{t.did(ctx.staffName, service)}</b><div style={{ fontSize: 13, color: C.muted }}>{fmtVisit(ctx.visitAt, ctx.lang)}</div></div>
+              <div><b style={{ fontSize: 16 }}>{t.did(ctx.staffName, service)}</b><div style={{ fontSize: 13, color: C.muted }}>{fmtVisit(ctx.visitAt, ctx.lang)}</div></div>
             </div>
           )}
         </div>
@@ -373,7 +373,7 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={qrImg(googleQr, 460)} alt="Google review QR" style={{ width: 'min(290px, 36vh)', height: 'auto', display: 'block' }} />
               </div>
-              <div style={{ fontSize: 17, fontWeight: 600, color: C.ink2, marginTop: 14 }}>{t.camera}</div>
+              <div style={{ fontSize: 16, fontWeight: 600, color: C.ink2, marginTop: 14 }}>{t.camera}</div>
             </div>
           </div>
           {left !== null && <div style={timer}>{t.returns(Math.max(0, left))}</div>}
@@ -386,11 +386,11 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
           <div style={{ width: 80, height: 80, borderRadius: '50%', background: C.good, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 42, margin: '0 auto' }}>😊</div>
           <div style={{ ...eyebrow, color: C.faint, textAlign: 'center', marginTop: 20 }}>{t.thanks(first)}</div>
           <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 29, textAlign: 'center', marginTop: 8 }}>{t.glad}</div>
-          <p style={{ textAlign: 'center', fontSize: 15.5, lineHeight: 1.55, color: C.muted, margin: '10px 4px 22px' }}>{t.ask(ctx.staffName)}</p>
+          <p style={{ textAlign: 'center', fontSize: 16, lineHeight: 1.55, color: C.muted, margin: '10px 4px 22px' }}>{t.ask(ctx.staffName)}</p>
           <div style={{ borderRadius: 22, background: '#fff', border: `1.5px solid ${C.line}`, padding: 18, boxShadow: '0 10px 26px rgba(23,20,18,.07)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ width: 30, height: 30, borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 16, color: '#4285f4', boxShadow: '0 1px 3px rgba(0,0,0,.18)' }}>G</span>
-              <div><b style={{ fontSize: 15 }}>{ctx.salonName}</b><div style={{ fontSize: 12.5, color: C.muted }}>Google Maps</div></div>
+              <div><b style={{ fontSize: 15 }}>{ctx.salonName}</b><div style={{ fontSize: 12, color: C.muted }}>Google Maps</div></div>
             </div>
             <div style={{ color: C.star, fontSize: 28, letterSpacing: 6, margin: '12px 0 14px', textAlign: 'center' }}>★★★★★</div>
             <a href={appDeepLink(google)} onClick={tapGoogle} style={{ ...primary(accent), textDecoration: 'none' }}>{t.write}</a>
@@ -414,7 +414,7 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
         ? <img src={photoPreview} alt="" style={{ width: big ? 72 : 58, height: big ? 72 : 58, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }} />
         : <span style={{ width: big ? 72 : 58, height: big ? 72 : 58, borderRadius: 12, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, flexShrink: 0 }}>📷</span>}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <b style={{ fontSize: big ? 18 : 15.5, color: '#166534' }}>✓ {phonePhoto && !photo ? t.photoGot : t.photoOk}</b>
+        <b style={{ fontSize: big ? 18 : 16, color: '#166534' }}>✓ {phonePhoto && !photo ? t.photoGot : t.photoOk}</b>
         <div style={{ fontSize: big ? 15 : 13, color: C.muted, marginTop: 2 }}>{t.photoGotSub}</div>
       </div>
       {photo && (
@@ -461,7 +461,7 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
                     <img src={qrImg(`${origin}/f/${token}/photo`, 260)} alt="" style={{ width: 'clamp(76px, 12vh, 104px)', height: 'clamp(76px, 12vh, 104px)', borderRadius: 10, border: `1px solid ${C.line}`, padding: 4, background: '#fff', flexShrink: 0 }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <b style={{ fontSize: 18 }}>📷 {t.photoPhone}</b>
-                      <div style={{ fontSize: 15.5, color: C.muted, marginTop: 3, lineHeight: 1.45 }}>{t.photoPhoneSub}</div>
+                      <div style={{ fontSize: 16, color: C.muted, marginTop: 3, lineHeight: 1.45 }}>{t.photoPhoneSub}</div>
                       {canCamera && (
                         <button type="button" onClick={() => fileRef.current?.click()} disabled={photoBusy}
                           style={{ marginTop: 10, height: 44, padding: '0 18px', borderRadius: 999, border: `1.5px solid ${accent}55`, background: '#fff', color: accent, font: '600 15px system-ui', cursor: 'pointer' }}>
@@ -476,7 +476,7 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
                   style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', textAlign: 'left', padding: '14px 15px', borderRadius: 16, background: '#fff', border: `1.5px dashed ${accent}66`, cursor: 'pointer', fontFamily: 'inherit', color: C.ink }}>
                   <span style={{ width: 46, height: 46, borderRadius: 14, background: `${accent}14`, color: accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>{photoBusy ? '…' : '📷'}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <b style={{ display: 'block', fontSize: 15.5 }}>{photoBusy ? t.photoBusy : t.photo}</b>
+                    <b style={{ display: 'block', fontSize: 16 }}>{photoBusy ? t.photoBusy : t.photo}</b>
                     <span style={{ display: 'block', fontSize: 13, color: C.muted, marginTop: 2 }}>{t.photoSub}</span>
                   </span>
                   <span style={{ color: accent, fontSize: 22, fontWeight: 300 }}>+</span>
@@ -523,14 +523,14 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
           <>
             {photoInput}
             <button type="button" onClick={() => fileRef.current?.click()} disabled={photoBusy}
-              style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12, padding: '13px 15px', borderRadius: 16, background: '#fff', border: `1.5px dashed ${accent}66`, fontFamily: 'inherit', fontSize: 14.5, color: C.ink2, cursor: 'pointer', textAlign: 'left' }}>
+              style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12, padding: '13px 15px', borderRadius: 16, background: '#fff', border: `1.5px dashed ${accent}66`, fontFamily: 'inherit', fontSize: 14, color: C.ink2, cursor: 'pointer', textAlign: 'left' }}>
               <span style={{ fontSize: 20 }}>📷</span>
               <span style={{ flex: 1 }}><b>{photoBusy ? t.photoBusy : t.photoAfter}</b> <span style={{ color: C.faint }}>· {t.optional}</span></span>
               <span style={{ color: accent, fontSize: 20 }}>+</span>
             </button>
           </>
         )}
-        {!ipad && afterPhoto && <div style={{ marginTop: 14, textAlign: 'center', fontSize: 14.5, fontWeight: 600, color: '#166534' }}>{t.photoAfterOk}</div>}
+        {!ipad && afterPhoto && <div style={{ marginTop: 14, textAlign: 'center', fontSize: 14, fontWeight: 600, color: '#166534' }}>{t.photoAfterOk}</div>}
         {err && step === 'sent' && <p style={{ color: C.bad, margin: '10px 0 0', textAlign: 'center' }}>{err}</p>}
         <div style={{ marginTop: 'auto', paddingTop: 30 }}>{smallGoogle}</div>
       </div>
@@ -556,7 +556,7 @@ function fmtVisit(at: string, lang: 'en' | 'vi'): string {
 
 function Shell({ ipad, children }: { ipad: boolean; children: React.ReactNode }) {
   return (
-    <div style={{ minHeight: ipad ? 0 : '100dvh', flex: ipad ? 1 : undefined, width: '100%', background: C.page, color: C.ink, display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', colorScheme: 'light', WebkitTapHighlightColor: 'transparent', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: ipad ? 0 : '100dvh', flex: ipad ? 1 : undefined, width: '100%', background: C.page, color: C.ink, display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-app), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', colorScheme: 'light', WebkitTapHighlightColor: 'transparent', boxSizing: 'border-box' }}>
       {children}
     </div>
   );
@@ -585,7 +585,7 @@ const eyebrow: CSSProperties = { font: '700 11.5px system-ui', letterSpacing: '.
 const center: CSSProperties = { textAlign: 'center', padding: '0 24px' };
 const lead: CSSProperties = { fontSize: 16, lineHeight: 1.55, color: C.muted };
 const timer: CSSProperties = { textAlign: 'center', fontSize: 14, color: C.faint, padding: '0 0 18px' };
-const label = (ipad: boolean): CSSProperties => ({ fontFamily: 'system-ui', fontWeight: 600, fontSize: ipad ? 'clamp(15px, 2.2vh, 18px)' : 14, color: C.ink2, margin: ipad ? '0 0 clamp(6px, 1.2vh, 10px)' : '0 0 10px' });
+const label = (ipad: boolean): CSSProperties => ({ fontFamily: 'var(--font-app), system-ui', fontWeight: 600, fontSize: ipad ? 'clamp(15px, 2.2vh, 18px)' : 14, color: C.ink2, margin: ipad ? '0 0 clamp(6px, 1.2vh, 10px)' : '0 0 10px' });
 const primary = (accent: string): CSSProperties => ({ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%', minHeight: 58, borderRadius: 999, border: 'none', background: accent, color: '#fff', font: '700 17.5px system-ui', boxShadow: `0 10px 24px ${accent}59`, cursor: 'pointer' });
 const ghost = (ipad: boolean): CSSProperties => ({ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: ipad ? 'clamp(48px, 7vh, 60px)' : 50, padding: ipad ? '0 30px' : 0, width: ipad ? 'auto' : '100%', borderRadius: 999, border: `1.5px solid ${C.line}`, background: '#fff', color: C.ink, font: `600 ${ipad ? 18 : 15.5}px system-ui`, cursor: 'pointer' });
 const chip = (on: boolean, accent: string): CSSProperties => ({ padding: '10px 14px', borderRadius: 999, border: `1.5px solid ${on ? accent : C.line}`, background: on ? accent : '#fff', font: '600 14.5px system-ui', color: on ? '#fff' : C.ink2, display: 'inline-flex', alignItems: 'center', gap: 6 });

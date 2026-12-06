@@ -197,7 +197,7 @@ export function SalonWorkspace({ token, vi, onCount, hidePlan, hideSend, onSend,
       {err && (
         <div style={{
           background: 'var(--c450a0a)', border: '1px solid #ef4444', color: 'var(--cfecaca)',
-          borderRadius: 12, padding: '11px 14px', fontSize: 13.5, lineHeight: 1.55, marginBottom: 14,
+          borderRadius: 12, padding: '11px 14px', fontSize: 14, lineHeight: 1.55, marginBottom: 14,
         }}>{err}</div>
       )}
 
@@ -277,11 +277,11 @@ export function SalonWorkspace({ token, vi, onCount, hidePlan, hideSend, onSend,
               }}>
                 <span style={{ flex: '0 0 auto' }}>{s.fromShop ? '📤' : s.status === 'done' ? '✅' : '—'}</span>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.45 }}>
                     {s.fromShop && <span style={{ color: 'var(--c94a3b8)' }}>{T('Tiệm gửi: ', 'You sent: ')}</span>}{s.title}
                   </div>
                   {!!s.media.length && (
-                    <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+                    <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                       {s.media.length} {T('file đã gửi', 'files sent')}
                     </div>
                   )}
@@ -390,7 +390,7 @@ function SuggestionCard({
           {s.refUrl && typeof s.refCount === 'number' && s.refCountKind && (
             // The number is the argument: a shop that sees 1.2M views on the
             // reference does not need convincing that the style is worth an hour.
-            <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', marginTop: 3 }}>
+            <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', marginTop: 3 }}>
               {s.refCountKind === 'views' ? '👁' : '❤️'} <b style={{ color: 'var(--cf1f5f9)' }}>{compactCount(s.refCount, vi)}</b>{' '}
               {s.refCountKind === 'views' ? T('lượt xem', 'views') : T('lượt thích', 'likes')}
               {s.refPublishedAt ? <span style={{ color: 'var(--c94a3b8)' }}> · {T('đăng', 'posted')} {ageOf(s.refPublishedAt, vi)}</span> : null}
@@ -506,7 +506,7 @@ function OutboxBar({ vi, pending, running, online, pct }: {
                   'You can put the phone down — the screen stays on. If you close the app, it resumes where it left off next time, no need to pick the files again.')}
           </div>
           {reason && (
-            <div style={{ fontSize: 11.5, color: 'var(--ink-bad)', marginTop: 4, fontFamily: 'ui-monospace, monospace', wordBreak: 'break-word' }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 4, fontFamily: 'ui-monospace, monospace', wordBreak: 'break-word' }}>
               {T('Lỗi', 'Error')}: {reason}
             </div>
           )}
@@ -601,7 +601,7 @@ export function SendAnything({ token, vi, onDone, onError, openRef }: {
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
         <span style={{ fontSize: 30, lineHeight: 1, flex: '0 0 auto' }}>📤</span>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ color: 'var(--cf1f5f9)', fontWeight: 700, fontSize: 17, lineHeight: 1.3 }}>
+          <div style={{ color: 'var(--cf1f5f9)', fontWeight: 700, fontSize: 16, lineHeight: 1.3 }}>
             {T('Gửi ảnh/clip cho Lumio', 'Send photos or clips to Lumio')}
           </div>
           <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 3 }}>
@@ -623,7 +623,7 @@ export function SendAnything({ token, vi, onDone, onError, openRef }: {
             border: '1px solid var(--c475569)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14,
           }}
         />
-        <button onClick={() => pick.current?.click()} disabled={busy} style={{ ...primary, flex: '1 1 200px', fontSize: 15.5, minHeight: 48 }}>
+        <button onClick={() => pick.current?.click()} disabled={busy} style={{ ...primary, flex: '1 1 200px', fontSize: 16, minHeight: 48 }}>
           📷 {T('Chọn ảnh/clip và gửi', 'Pick photos/clips and send')}
         </button>
       </div>
@@ -636,7 +636,7 @@ const card: React.CSSProperties = {
   borderRadius: 14, padding: 15, marginBottom: 0,
 };
 const h2: React.CSSProperties = {
-  fontSize: 17, margin: '0 0 3px', color: 'var(--cf1f5f9)',
+  fontSize: 16, margin: '0 0 3px', color: 'var(--cf1f5f9)',
   display: 'flex', alignItems: 'center', gap: 8,
 };
 const lede: React.CSSProperties = {
@@ -650,7 +650,7 @@ const countPill: React.CSSProperties = {
 // 46px tall: a thumb on a phone, not a mouse on a desktop.
 const primary: React.CSSProperties = {
   minHeight: 46, padding: '12px 16px', borderRadius: 11, cursor: 'pointer',
-  border: 'none', background: '#6366f1', color: '#fff', fontSize: 14.5, fontWeight: 600,
+  border: 'none', background: '#6366f1', color: '#fff', fontSize: 14, fontWeight: 600,
 };
 const ghost: React.CSSProperties = {
   minHeight: 46, padding: '12px 16px', borderRadius: 11, cursor: 'pointer',

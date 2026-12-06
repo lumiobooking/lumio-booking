@@ -87,7 +87,7 @@ export function Btn({ primary, small, onClick, disabled, children, href, style, 
   primary?: boolean; small?: boolean; onClick?: () => void; disabled?: boolean; children: ReactNode; href?: string; style?: CSSProperties; title?: string;
 }) {
   const s: CSSProperties = {
-    height: small ? 32 : 38, padding: small ? '0 11px' : '0 14px', borderRadius: 10, fontSize: small ? 12.5 : 13.5, fontWeight: 600,
+    height: small ? 32 : 38, padding: small ? '0 11px' : '0 14px', borderRadius: 10, fontSize: small ? 12 : 14, fontWeight: 600,
     display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap', boxSizing: 'border-box',
     border: `1px solid ${primary ? C.acc : C.line}`,
     background: primary ? C.acc : C.card,
@@ -154,16 +154,16 @@ export function Avatar({ name, initials, url, size = 32, seed }: { name: string;
 export function CardHead({ title, right, style }: { title: ReactNode; right?: ReactNode; style?: CSSProperties }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px 10px', flexWrap: 'wrap', padding: '16px 18px 0', ...style }}>
-      <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: C.ink, flexShrink: 0, maxWidth: '100%' }}>{title}</h3>
-      {right != null && (typeof right === 'string' ? <span style={{ fontSize: 12.5, color: C.muted, textAlign: 'right' }}>{right}</span> : right)}
+      <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: C.ink, flexShrink: 0, maxWidth: '100%' }}>{title}</h3>
+      {right != null && (typeof right === 'string' ? <span style={{ fontSize: 12, color: C.muted, textAlign: 'right' }}>{right}</span> : right)}
     </div>
   );
 }
 
 export function Delta({ v, unit = '', suffix }: { v: number | null | undefined; unit?: string; suffix?: ReactNode }) {
   if (v == null || !Number.isFinite(v)) return null;
-  if (v === 0) return <span style={{ fontSize: 12.5, fontWeight: 700, color: C.muted, whiteSpace: 'nowrap' }}>= {suffix}</span>;
-  return <span style={{ fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', color: v > 0 ? C.good : C.bad }}>{v > 0 ? '▲' : '▼'} {Math.abs(v)}{unit}{suffix ? <span style={{ fontWeight: 500, color: C.muted }}> {suffix}</span> : null}</span>;
+  if (v === 0) return <span style={{ fontSize: 12, fontWeight: 700, color: C.muted, whiteSpace: 'nowrap' }}>= {suffix}</span>;
+  return <span style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', color: v > 0 ? C.good : C.bad }}>{v > 0 ? '▲' : '▼'} {Math.abs(v)}{unit}{suffix ? <span style={{ fontWeight: 500, color: C.muted }}> {suffix}</span> : null}</span>;
 }
 
 export function Bars({ items, color = C.acc2 }: { items: { label: string; count: number }[]; color?: string }) {
@@ -172,7 +172,7 @@ export function Bars({ items, color = C.acc2 }: { items: { label: string; count:
     <>
       {items.map((it) => (
         <div key={it.label}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, marginBottom: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, marginBottom: 6 }}>
             <span style={{ color: C.ink2, fontWeight: 600 }}>{it.label}</span><b style={{ color: C.ink }}>{it.count}</b>
           </div>
           <div style={{ height: 10, borderRadius: 5, background: C.track }}>
@@ -426,5 +426,5 @@ export function ordinal(n: number, lang: string): string {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div style={{ padding: '28px 18px', textAlign: 'center', color: C.muted, fontSize: 13.5, lineHeight: 1.5 }}>{children}</div>;
+  return <div style={{ padding: '28px 18px', textAlign: 'center', color: C.muted, fontSize: 14, lineHeight: 1.5 }}>{children}</div>;
 }

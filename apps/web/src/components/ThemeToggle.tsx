@@ -96,14 +96,14 @@ export function ThemeToggle({ size, labelled }: { size?: number; labelled?: bool
   if (labelled) {
     const seg = (on: boolean, text: string, icon: ReactNode) => (
       <button type="button" aria-pressed={on} onClick={on ? undefined : flip}
-        style={{ flex: 1, minHeight: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: 0, borderRadius: 8, cursor: on ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: 13.5, fontWeight: on ? 700 : 600,
+        style={{ flex: 1, minHeight: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: 0, borderRadius: 8, cursor: on ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: on ? 700 : 600,
           background: on ? '#4f46e5' : 'transparent', color: on ? '#fff' : 'var(--ccbd5e1)' }}>
         {icon}{text}
       </button>
     );
     return (
       <div role="group" aria-label={vi ? 'Giao diện sáng hoặc tối' : 'Light or dark'} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', flex: '0 0 auto' }}>{vi ? 'Giao diện' : 'Theme'}</span>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)', flex: '0 0 auto' }}>{vi ? 'Giao diện' : 'Theme'}</span>
         <div style={{ flex: 1, display: 'flex', gap: 4, padding: 3, border: '1px solid var(--c334155)', borderRadius: 10 }}>
           {seg(light, vi ? 'Sáng' : 'Light', <Sun />)}
           {seg(!light, vi ? 'Tối' : 'Dark', <Moon />)}

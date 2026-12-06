@@ -335,7 +335,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
     if (!p) return null;
     // A dot and a word. Six bright chips across a month read as noise; a
     // dot still says which pillar at a glance and the legend names them.
-    return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--c94a3b8)' }}><i style={{ width: 8, height: 8, borderRadius: 999, background: p.bg, border: `1px solid ${p.ink}`, display: 'inline-block', boxSizing: 'border-box' }} />{vi ? p.vi : p.en}</span>;
+    return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--c94a3b8)' }}><i style={{ width: 8, height: 8, borderRadius: 999, background: p.bg, border: `1px solid ${p.ink}`, display: 'inline-block', boxSizing: 'border-box' }} />{vi ? p.vi : p.en}</span>;
   };
   const formatName = (id: string) => { const f = formatOf(id); return f ? (vi ? f.vi : f.en) : ''; };
   const topicOf = (c: DayCell) => c.entry?.topic || (c.post ? (c.post.message.split('\n').find((l) => l.trim()) ?? '') : '');
@@ -368,8 +368,8 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
   const header = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginRight: 4 }}>
-        <h1 style={{ fontSize: isMobile ? 19 : 23, margin: 0, color: 'var(--ce2e8f0)' }}>{T('Kế hoạch', 'Plan')} {monthTitle(month, vi).toLowerCase()}</h1>
-        <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+        <h1 style={{ fontSize: isMobile ? 18 : 22, margin: 0, color: 'var(--ce2e8f0)' }}>{T('Kế hoạch', 'Plan')} {monthTitle(month, vi).toLowerCase()}</h1>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
           {loaded
             ? `${T('Lumio lên', 'Lumio planned')} ${counts.planned}/${daysInMonth} ${T('ngày', 'days')} · ${counts.posted} ${T('đã đăng', 'posted')} · ${waiting.length} ${T('chờ chị duyệt', 'awaiting your OK')}${toFilm.length || ask ? ` · ${toFilm.length || 1} ${T('cần tiệm quay', 'to film')}` : ''}`
             : T('Đang tải…', 'Loading…')}
@@ -409,7 +409,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
   const grid = (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 1, background: 'var(--c334155)', border: '1px solid var(--c334155)', borderRadius: 14, overflow: 'hidden' }}>
       {(vi ? ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((d, i) => (
-        <div key={d} style={{ background: 'var(--c0f172a)', height: 34, display: 'flex', alignItems: 'center', padding: '0 12px', fontSize: 11.5, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: i === 6 ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{d}</div>
+        <div key={d} style={{ background: 'var(--c0f172a)', height: 34, display: 'flex', alignItems: 'center', padding: '0 12px', fontSize: 12, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: i === 6 ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{d}</div>
       ))}
       {gridDays.map(({ key, outside }) => {
         const c = cellOf(key);
@@ -435,7 +435,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
             {/* ONE voice per cell: the day and where it stands on one line,
                 the picture as it will go out, the title as the only strong
                 text, then the one thing to do — or when it goes by itself. */}
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 22, fontSize: 12.5, fontWeight: 600, color: outside ? 'var(--c64748b)' : key === today ? 'var(--ce2e8f0)' : 'var(--c94a3b8)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, minHeight: 22, fontSize: 12, fontWeight: 600, color: outside ? 'var(--c64748b)' : key === today ? 'var(--ce2e8f0)' : 'var(--c94a3b8)' }}>
               {key === today
                 ? <span style={{ width: 22, height: 22, borderRadius: 999, background: '#6366f1', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, flexShrink: 0 }}>{dayN}</span>
                 : dayN}
@@ -449,7 +449,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
                   {topicOf(c) || T('(bài chỉ có ảnh)', '(media only)')}
                 </span>
                 {(c.entry?.pillar || c.entry?.format) && !c.post?.media.length && (
-                  <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', lineHeight: 1.3 }}>
+                  <span style={{ fontSize: 12, color: 'var(--c94a3b8)', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', lineHeight: 1.3 }}>
                     {c.entry?.pillar ? pillarChip(c.entry.pillar) : null}
                     {c.entry?.format ? <span>{c.entry.pillar ? '· ' : ''}{formatName(c.entry.format)}</span> : null}
                   </span>
@@ -458,7 +458,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
                   <span style={reviewCta}>{st.tone === 'fix' ? T('Xem lại & duyệt', 'Look again & approve') : T('Xem & duyệt', 'Review & approve')}</span>
                 ) : (
                   <span style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 6, minHeight: 16 }}>
-                    {cellFoot(c, st.tone) && <span style={{ fontSize: 11.5, fontWeight: 700, color: st.tone === 'sched' ? 'var(--ink-sky)' : st.tone === 'held' ? 'var(--ink-warn)' : 'var(--c94a3b8)', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{cellFoot(c, st.tone)}</span>}
+                    {cellFoot(c, st.tone) && <span style={{ fontSize: 12, fontWeight: 700, color: st.tone === 'sched' ? 'var(--ink-sky)' : st.tone === 'held' ? 'var(--ink-warn)' : 'var(--c94a3b8)', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{cellFoot(c, st.tone)}</span>}
                     <span style={{ marginLeft: 'auto' }}><ChannelDots list={channelsOf(c)} size={14} /></span>
                   </span>
                 )}
@@ -484,7 +484,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
             const dot = st.tone === 'wait' ? '#a78bfa' : st.tone === 'fix' ? '#f59e0b' : st.tone === 'done' ? '#22c55e' : (c.entry || c.post) ? 'var(--c64748b)' : 'transparent';
             return (
               <div key={k} onClick={() => openCell(c)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '6px 0', borderRadius: 10, background: on ? '#6366f1' : 'transparent', color: on ? '#fff' : 'var(--ce2e8f0)' }}>
-                <span style={{ fontSize: 10.5, fontWeight: 600, color: on ? 'rgba(255,255,255,.85)' : 'var(--c64748b)' }}>{new Date(`${k}T12:00:00`).toLocaleDateString(locale, { weekday: 'short' })}</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: on ? 'rgba(255,255,255,.85)' : 'var(--c64748b)' }}>{new Date(`${k}T12:00:00`).toLocaleDateString(locale, { weekday: 'short' })}</span>
                 <span style={{ fontSize: 15, fontWeight: 700 }}>{Number(k.slice(8, 10))}</span>
                 <span style={{ width: 6, height: 6, borderRadius: 999, background: on && dot !== 'transparent' ? '#fff' : dot }} />
               </div>
@@ -492,7 +492,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
           })}
         </div>
         <div style={{ fontSize: 12, color: 'var(--c64748b)', padding: '4px 2px 0' }}>{T('Từ hôm nay · bấm vào bài tím để duyệt', 'From today · tap a purple post to review')}</div>
-        {upcoming.length === 0 && <div style={{ padding: '26px 14px', textAlign: 'center', color: 'var(--c64748b)', fontSize: 13.5, lineHeight: 1.6 }}>{T('Chưa có bài nào từ hôm nay đến cuối tháng — team sẽ báo khi có.', 'Nothing planned from today to month end — the team will let you know.')}</div>}
+        {upcoming.length === 0 && <div style={{ padding: '26px 14px', textAlign: 'center', color: 'var(--c64748b)', fontSize: 14, lineHeight: 1.6 }}>{T('Chưa có bài nào từ hôm nay đến cuối tháng — team sẽ báo khi có.', 'Nothing planned from today to month end — the team will let you know.')}</div>}
         {upcoming.map((c) => {
           const st = tone(c);
           return (
@@ -505,7 +505,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
                 <span style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.1, color: c.key === today ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)' }}>{Number(c.key.slice(8, 10))}</span>
               </div>
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.35, color: st.tone === 'done' ? 'var(--c94a3b8)' : 'var(--ce2e8f0)' }}>{topicOf(c) || T('(bài chỉ có ảnh)', '(media only)')}</span>
+                <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.35, color: st.tone === 'done' ? 'var(--c94a3b8)' : 'var(--ce2e8f0)' }}>{topicOf(c) || T('(bài chỉ có ảnh)', '(media only)')}</span>
                 <span style={{ fontSize: 12, color: 'var(--c94a3b8)', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                   {c.entry?.pillar ? pillarChip(c.entry.pillar) : null}
                   {c.entry?.format ? <span>· {formatName(c.entry.format)}</span> : null}
@@ -538,7 +538,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
   const itemTitle = (key: string, post: ReviewPost | null) => (post ? titleOf(post) : (cellOf(key).entry?.topic ?? ''));
   const itemEntry = (key: string, post: ReviewPost | null) => { const c = cellOf(key); return !post || c.post?.id === post.id ? c.entry : null; };
   const plannedDay = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'numeric' });
-  const nothingHere = <div style={{ gridColumn: '1 / -1', padding: '28px 14px', textAlign: 'center', color: 'var(--c64748b)', fontSize: 13.5 }}>{T('Không có bài nào ở mục này trong tháng.', 'Nothing in this group this month.')}</div>;
+  const nothingHere = <div style={{ gridColumn: '1 / -1', padding: '28px 14px', textAlign: 'center', color: 'var(--c64748b)', fontSize: 14 }}>{T('Không có bài nào ở mục này trong tháng.', 'Nothing in this group this month.')}</div>;
 
   /** The photo grid: what the page will look like, the waiting posts ringed in purple. */
   const photoGrid = (
@@ -556,7 +556,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
             <span style={{ position: 'relative', display: 'block', aspectRatio: '1 / 1', borderRadius: r, overflow: 'hidden' }}>
               {it.post
                 ? <span style={{ position: 'absolute', inset: 0 }}><PostThumb media={it.post.media} radius={0} badge={!isMobile} vi={vi} /></span>
-                : <span style={{ position: 'absolute', inset: 0, border: '1.5px dashed var(--c475569)', borderRadius: r, display: 'grid', placeItems: 'center', textAlign: 'center', padding: '24px 8px 8px', fontSize: 11.5, lineHeight: 1.35, color: 'var(--c94a3b8)', boxSizing: 'border-box', overflow: 'hidden' }}>{title || T('Lumio đang làm', 'Lumio is on it')}</span>}
+                : <span style={{ position: 'absolute', inset: 0, border: '1.5px dashed var(--c475569)', borderRadius: r, display: 'grid', placeItems: 'center', textAlign: 'center', padding: '24px 8px 8px', fontSize: 12, lineHeight: 1.35, color: 'var(--c94a3b8)', boxSizing: 'border-box', overflow: 'hidden' }}>{title || T('Lumio đang làm', 'Lumio is on it')}</span>}
               {ask && <span style={{ position: 'absolute', inset: 0, border: '3px solid #7c3aed', borderRadius: r, pointerEvents: 'none' }} />}
               <span style={{ position: 'absolute', left: 5, top: 5, maxWidth: 'calc(100% - 10px)' }}><StatusPill tone={st.tone} vi={vi} text={gridWord(st.tone, it.key, it.post)} /></span>
               {viewsOf(it.post) && <span style={viewsTag}>{viewsOf(it.post)}</span>}
@@ -670,7 +670,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
   const cardHead = (icon: string, title: string, action: string, onClick: () => void) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ fontSize: 16 }}>{icon}</span>
-      <b style={{ fontSize: 13.5, color: 'var(--ce2e8f0)' }}>{title}</b>
+      <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{title}</b>
       <button onClick={onClick} style={{ ...linkBtn, marginLeft: 'auto' }}>{action}</button>
     </div>
   );
@@ -688,9 +688,9 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
             ))}
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.6, color: 'rgba(255,255,255,.75)' }}>{T('VIỆC CỦA CHỊ', 'YOUR TURN')}</div>
-            <div style={{ fontSize: isMobile ? 18 : 21, fontWeight: 800, lineHeight: 1.25 }}>{waiting.length} {T('bài chờ chị duyệt', waiting.length === 1 ? 'post to approve' : 'posts to approve')}</div>
-            <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.85)', marginTop: 2 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.6, color: 'rgba(255,255,255,.75)' }}>{T('VIỆC CỦA CHỊ', 'YOUR TURN')}</div>
+            <div style={{ fontSize: isMobile ? 18 : 20, fontWeight: 800, lineHeight: 1.25 }}>{waiting.length} {T('bài chờ chị duyệt', waiting.length === 1 ? 'post to approve' : 'posts to approve')}</div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,.85)', marginTop: 2 }}>
               {T('Bài gần nhất đăng', 'The next one goes out')} {fmtDay(waiting[0].scheduledAt)} {T('lúc', 'at')} {fmtTime(waiting[0].scheduledAt)} · {T(`mất khoảng ${Math.max(1, Math.ceil(waiting.length / 3))} phút`, `about ${Math.max(1, Math.ceil(waiting.length / 3))} min`)}
             </div>
           </div>
@@ -699,7 +699,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
       ) : (
         <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px' }}>
           <span style={{ width: 40, height: 40, borderRadius: 999, background: 'var(--c14532d)', color: 'var(--c86efac)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 800, flexShrink: 0 }}>✓</span>
-          <span style={{ fontSize: 13.5, lineHeight: 1.45 }}>
+          <span style={{ fontSize: 14, lineHeight: 1.45 }}>
             <b style={{ display: 'block', color: 'var(--ce2e8f0)' }}>{T('Không có bài nào chờ chị duyệt', 'Nothing waiting for your OK')}</b>
             <span style={{ color: 'var(--c94a3b8)' }}>{T('Lumio sẽ báo chị khi có bài mới.', 'Lumio will let you know when there is a new post.')}</span>
           </span>
@@ -707,8 +707,8 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
       )}
       {shopTodo.length > 0 && (
         <div style={{ ...cardStyle, borderColor: '#f59e0b', display: 'flex', flexDirection: 'column', gap: 6, padding: '14px 16px' }}>
-          <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.6, color: 'var(--ink-warn)' }}>{T('CẦN TIỆM QUAY', 'FOR YOU TO SHOOT')} · {shopTodo.length}</div>
-          <div style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.4, color: 'var(--ce2e8f0)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{shopTodo[0].icon} {shopTodo[0].text}</div>
+          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.6, color: 'var(--ink-warn)' }}>{T('CẦN TIỆM QUAY', 'FOR YOU TO SHOOT')} · {shopTodo.length}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.4, color: 'var(--ce2e8f0)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{shopTodo[0].icon} {shopTodo[0].text}</div>
           {shopTodo.length > 1 && <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>+{shopTodo.length - 1} {T('việc nữa', 'more')}</span>}
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 'auto', flexWrap: 'wrap' }}>
             <button onClick={openSend} style={{ ...navBtn, minHeight: 40, background: '#c2410c', borderColor: '#c2410c', color: '#fff' }}>📷 {T('Gửi ảnh/clip', 'Send photos/clips')}</button>
@@ -735,16 +735,16 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
               <span key={label} style={{ display: 'flex', flexDirection: 'column' }}>
                 <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                   <b style={{ fontSize: 22, color: 'var(--ce2e8f0)', letterSpacing: -0.4, lineHeight: 1.1 }}>{n}</b>
-                  {deltaText(d) && <span style={{ fontSize: 11.5, fontWeight: 700, color: (d ?? 0) > 0 ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{deltaText(d)}</span>}
+                  {deltaText(d) && <span style={{ fontSize: 12, fontWeight: 700, color: (d ?? 0) > 0 ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{deltaText(d)}</span>}
                 </span>
-                <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{label}</span>
+                <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{label}</span>
               </span>
             ))}
           </div>
         ) : (
           <div style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>{T('Số liệu tuần trước sẽ hiện ở đây khi có bài đăng đầu tiên.', 'Last week’s numbers show here after the first posts go out.')}</div>
         )}
-        {lastWeek && <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{lastWeek.label}</span>}
+        {lastWeek && <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{lastWeek.label}</span>}
       </div>
 
       {/* 3. what Lumio is doing */}
@@ -769,7 +769,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: isMobile ? 90 : 0 }}>
       {header}
       {(err || feedErr) && (
-        <div style={{ background: 'var(--c450a0a)', border: '1px solid #ef4444', color: 'var(--cfecaca)', borderRadius: 12, padding: '11px 14px', fontSize: 13.5, lineHeight: 1.55 }}>{err || feedErr}</div>
+        <div style={{ background: 'var(--c450a0a)', border: '1px solid #ef4444', color: 'var(--cfecaca)', borderRadius: 12, padding: '11px 14px', fontSize: 14, lineHeight: 1.55 }}>{err || feedErr}</div>
       )}
       {sendOpen && (
         <div>
@@ -814,7 +814,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
       {isMobile && loaded && (
         <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '10px 14px calc(12px + env(safe-area-inset-bottom, 0px))', background: 'var(--c111827)', borderTop: '1px solid var(--c334155)', display: 'flex', gap: 8 }}>
           {waiting.length > 0 ? (
-            <button onClick={() => startReview()} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: 'none', background: '#22c55e', color: '#052e16', fontSize: 14.5, fontWeight: 700, cursor: 'pointer' }}>✓ {T(`Duyệt ${waiting.length} bài chờ`, `Review ${waiting.length} waiting`)}</button>
+            <button onClick={() => startReview()} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: 'none', background: '#22c55e', color: '#052e16', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>✓ {T(`Duyệt ${waiting.length} bài chờ`, `Review ${waiting.length} waiting`)}</button>
           ) : (
             <span style={{ flex: 1, display: 'flex', alignItems: 'center', fontSize: 13, color: 'var(--c94a3b8)' }}>{T('Không có bài nào chờ duyệt.', 'Nothing waiting for your OK.')}</span>
           )}
@@ -859,13 +859,13 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
               <button onClick={() => setOpenDay(null)} aria-label={T('Đóng', 'Close')} style={{ ...navBtn, width: 32, minHeight: 32, padding: 0 }}>✕</button>
             </div>
             <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)', lineHeight: 1.4 }}>{openEntry.entry.topic || T('(chưa đặt tên)', '(untitled)')}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12, color: 'var(--c94a3b8)' }}>
               {openEntry.entry.pillar ? pillarChip(openEntry.entry.pillar) : null}
               {openEntry.entry.format ? <span>· {formatName(openEntry.entry.format)}</span> : null}
               <ChannelDots list={openEntry.entry.air} />
             </div>
             {openEntry.entry.detail && <div style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--ccbd5e1)', whiteSpace: 'pre-line' }}>{openEntry.entry.detail}</div>}
-            <div style={{ fontSize: 12.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>{T('Khi bài được viết xong, ô này chuyển sang màu tím để chị duyệt.', 'When the post is written, this day turns purple for your OK.')}</div>
+            <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5 }}>{T('Khi bài được viết xong, ô này chuyển sang màu tím để chị duyệt.', 'When the post is written, this day turns purple for your OK.')}</div>
           </div>
         </>
       )}
@@ -878,7 +878,7 @@ const navBtn: React.CSSProperties = {
   border: '1px solid var(--c475569)', background: 'var(--c1e293b)', color: 'var(--ce2e8f0)', fontSize: 13, fontWeight: 600,
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
 };
-const linkBtn: React.CSSProperties = { background: 'none', border: 'none', padding: 0, font: 'inherit', fontSize: 12.5, fontWeight: 600, color: 'var(--ca5b4fc)', cursor: 'pointer' };
+const linkBtn: React.CSSProperties = { background: 'none', border: 'none', padding: 0, font: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--ca5b4fc)', cursor: 'pointer' };
 const cardStyle: React.CSSProperties = { background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 14, padding: '12px 14px' };
 
 /* Each state of a control is its own literal object, white label on the same
@@ -887,12 +887,12 @@ const CHIP: React.CSSProperties = { minHeight: 38, padding: '0 14px', borderRadi
 const chipOff: React.CSSProperties = { ...CHIP, border: '1px solid var(--c475569)', background: 'var(--c1e293b)', color: 'var(--ce2e8f0)' };
 const chipWait: React.CSSProperties = { ...CHIP, border: '1px solid #7c3aed', background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)' };
 const chipOn: React.CSSProperties = { ...CHIP, border: '1px solid #4f46e5', background: '#4f46e5', color: '#fff' };
-const SEG: React.CSSProperties = { minHeight: 34, padding: '0 12px', borderRadius: 9, border: 'none', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' };
+const SEG: React.CSSProperties = { minHeight: 34, padding: '0 12px', borderRadius: 9, border: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' };
 const segOff: React.CSSProperties = { ...SEG, background: 'transparent', color: 'var(--ce2e8f0)' };
 const segOn: React.CSSProperties = { ...SEG, background: '#4f46e5', color: '#fff' };
-const reviewCta: React.CSSProperties = { marginTop: 'auto', minHeight: 34, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12.5, fontWeight: 800, padding: '0 10px', whiteSpace: 'nowrap', background: '#7c3aed', color: '#fff' };
+const reviewCta: React.CSSProperties = { marginTop: 'auto', minHeight: 34, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, padding: '0 10px', whiteSpace: 'nowrap', background: '#7c3aed', color: '#fff' };
 const startBtn: React.CSSProperties = { flexShrink: 0, minHeight: 48, padding: '0 20px', borderRadius: 14, border: 'none', background: '#fff', color: '#3730a3', fontFamily: 'inherit', fontSize: 15, fontWeight: 800, cursor: 'pointer' };
 const listRow: React.CSSProperties = { display: 'flex', gap: 14, alignItems: 'center', padding: 10, borderRadius: 14, cursor: 'pointer', background: 'var(--c1e293b)', border: '1px solid var(--c334155)' };
 const listRowAsk: React.CSSProperties = { ...listRow, background: 'var(--c1e1b4b)', border: '2px solid #7c3aed' };
-const planBox: React.CSSProperties = { minHeight: 52, border: '1.5px dashed var(--c475569)', borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '6px 8px', fontSize: 11.5, lineHeight: 1.35, color: 'var(--c94a3b8)', boxSizing: 'border-box' };
+const planBox: React.CSSProperties = { minHeight: 52, border: '1.5px dashed var(--c475569)', borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '6px 8px', fontSize: 12, lineHeight: 1.35, color: 'var(--c94a3b8)', boxSizing: 'border-box' };
 const viewsTag: React.CSSProperties = { position: 'absolute', right: 5, bottom: 5, fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: 'rgba(2,6,23,.72)', color: '#fff' };

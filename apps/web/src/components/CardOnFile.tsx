@@ -48,7 +48,7 @@ const T = {
 
 const card: CSSProperties = { background: 'var(--c111827)', border: '1px solid var(--c1f2937)', borderRadius: 14, padding: 20, marginTop: 16 };
 const head: CSSProperties = { fontSize: 15, fontWeight: 700, color: 'var(--ce2e8f0)', marginBottom: 6 };
-const line: CSSProperties = { fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.6 };
+const line: CSSProperties = { fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6 };
 const btn: CSSProperties = { minHeight: 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' };
 const primary: CSSProperties = { ...btn, background: '#6366f1', border: 'none', color: '#fff', fontWeight: 700 };
 const field: CSSProperties = { minHeight: 40, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: '#fff', color: '#0f172a' };
@@ -172,12 +172,12 @@ export function CardOnFile({ token, lang, onChanged }: { token: string; lang: Lg
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{view!.label}</span>
-            <span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: c.status === 'failed' ? 'rgba(239,68,68,.14)' : 'rgba(34,197,94,.14)', color: c.status === 'failed' ? 'var(--cfca5a5)' : 'var(--c4ade80)', border: `1px solid ${c.status === 'failed' ? 'rgba(239,68,68,.4)' : 'rgba(34,197,94,.35)'}` }}>
+            <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: c.status === 'failed' ? 'rgba(239,68,68,.14)' : 'rgba(34,197,94,.14)', color: c.status === 'failed' ? 'var(--cfca5a5)' : 'var(--c4ade80)', border: `1px solid ${c.status === 'failed' ? 'rgba(239,68,68,.4)' : 'rgba(34,197,94,.35)'}` }}>
               {c.status === 'failed' ? t('failed') : 'ACTIVE'}
             </span>
           </div>
           {c.status === 'failed' && view!.lastErrorText && <div style={{ ...line, color: 'var(--cfca5a5)', marginTop: 4 }}>⚠ {view!.lastErrorText}</div>}
-          <div style={{ ...line, color: 'var(--c64748b)', fontSize: 12.5, marginTop: 4 }}>{t('held')} {gwName(c.provider)}{t('heldTail')}</div>
+          <div style={{ ...line, color: 'var(--c64748b)', fontSize: 12, marginTop: 4 }}>{t('held')} {gwName(c.provider)}{t('heldTail')}</div>
         </>
       ) : (
         <div style={line}>{t('none')}</div>
@@ -190,7 +190,7 @@ export function CardOnFile({ token, lang, onChanged }: { token: string; lang: Lg
           {view?.formGateway ? (
             <button type="button" onClick={openForm} disabled={busy} style={c ? btn : primary}>{c ? t('replace') : t('add')}</button>
           ) : (
-            <span style={{ ...line, color: 'var(--cfcd34d)', fontSize: 12.5 }}>{t('notReady')}</span>
+            <span style={{ ...line, color: 'var(--cfcd34d)', fontSize: 12 }}>{t('notReady')}</span>
           )}
           {c && <button type="button" onClick={remove} disabled={busy} style={{ ...btn, color: 'var(--cfca5a5)' }}>{t('remove')}</button>}
         </div>
@@ -214,7 +214,7 @@ export function CardOnFile({ token, lang, onChanged }: { token: string; lang: Lg
           <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
             <button type="button" onClick={submit} disabled={busy} style={primary}>{busy ? t('saving') : t('save')}</button>
             <button type="button" onClick={closeForm} disabled={busy} style={{ ...btn, color: '#475569', borderColor: '#cbd5e1' }}>{t('cancel')}</button>
-            <span style={{ fontSize: 11.5, color: '#64748b', marginLeft: 'auto' }}>🔒 {gwName(start.provider)}</span>
+            <span style={{ fontSize: 12, color: '#64748b', marginLeft: 'auto' }}>🔒 {gwName(start.provider)}</span>
           </div>
         </div>
       )}

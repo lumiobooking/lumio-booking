@@ -293,7 +293,7 @@ function Inner() {
           const sel = on.includes(a.id);
           return (
             <button key={a.id} type="button" onClick={() => toggle(a.id)} title={a.askAtBooking ? (vi ? 'Tiệm dặn: hỏi khách món này' : 'The salon asks: offer this to the customer') : undefined}
-              style={{ height: 30, padding: '0 12px', borderRadius: 999, border: `1px solid ${sel ? '#6366f1' : 'var(--c334155)'}`, background: sel ? '#6366f1' : 'transparent', color: sel ? '#fff' : 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+              style={{ height: 30, padding: '0 12px', borderRadius: 999, border: `1px solid ${sel ? '#6366f1' : 'var(--c334155)'}`, background: sel ? '#6366f1' : 'transparent', color: sel ? '#fff' : 'var(--ccbd5e1)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
               {sel ? '✓ ' : '+ '}{a.askAtBooking ? `${a.name}?` : a.name} · {formatPrice(a.priceCents, currency)}{a.durationMinutes > 0 ? ` · ${a.durationMinutes}′` : ''}
             </button>
           );
@@ -455,7 +455,7 @@ function Inner() {
                     {g.serviceIds.map((id) => {
                       const sv = services.find((x) => x.id === id);
                       return (
-                        <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--c1e3a8a)', color: 'var(--cdbeafe)', borderRadius: 999, padding: '4px 10px', fontSize: 12.5, fontWeight: 600 }}>
+                        <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--c1e3a8a)', color: 'var(--cdbeafe)', borderRadius: 999, padding: '4px 10px', fontSize: 12, fontWeight: 600 }}>
                           {sv?.name ?? id}
                           <button type="button" onClick={() => setGuests((v) => v.map((x, j) => (j === i ? { ...x, serviceIds: x.serviceIds.filter((y) => y !== id) } : x)))} style={{ background: 'none', border: 'none', color: 'var(--c93c5fd)', cursor: 'pointer', fontSize: 13, padding: 0, lineHeight: 1 }}>✕</button>
                         </span>
@@ -506,7 +506,7 @@ function Inner() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: '1px solid var(--c334155)', background: 'var(--c0f172a)' }}>
-          <span style={{ flex: 1, fontSize: 12.5, color: 'var(--c64748b)' }}>{t('wi.subtitle')}</span>
+          <span style={{ flex: 1, fontSize: 12, color: 'var(--c64748b)' }}>{t('wi.subtitle')}</span>
           <button type="submit" style={{ ...ui.primaryBtn, padding: '10px 20px', fontSize: 14 }}>{t('wi.addQueue')}</button>
         </div>
       </form>
@@ -531,7 +531,7 @@ function Inner() {
         <div role="group" aria-label={vi ? 'Cách xem' : 'View'} style={{ display: 'inline-flex', padding: 3, gap: 2, borderRadius: 12, background: 'var(--c1e293b)' }}>
           {(['list', 'tech'] as const).map((v) => (
             <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v}
-              style={{ border: 'none', borderRadius: 9, height: 34, padding: '0 13px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit',
+              style={{ border: 'none', borderRadius: 9, height: 34, padding: '0 13px', fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit',
                 background: view === v ? 'var(--raised)' : 'transparent', color: view === v ? 'var(--ce2e8f0)' : 'var(--c94a3b8)', boxShadow: view === v ? '0 1px 2px rgba(15,23,42,0.08)' : 'none' }}>
               {v === 'list' ? (vi ? 'Bảng' : 'Board') : (vi ? 'Theo thợ' : 'By tech')}
             </button>
@@ -564,7 +564,7 @@ function Inner() {
           <div onClick={closeForm} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.35)' }} />
           <aside aria-label={t('wi.newWalkin')} style={{ position: 'relative', width: 'min(600px, 100vw)', height: '100%', boxSizing: 'border-box', overflowY: 'auto', background: 'var(--c111827)', borderLeft: '1px solid var(--line)', boxShadow: '-16px 0 40px rgba(0,0,0,0.3)', padding: '16px 16px 24px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <b style={{ fontSize: 17, color: 'var(--cf8fafc)', flex: 1 }}>{t('wi.newWalkin')}</b>
+              <b style={{ fontSize: 16, color: 'var(--cf8fafc)', flex: 1 }}>{t('wi.newWalkin')}</b>
               <button type="button" onClick={closeForm} aria-label={t('wi.closeForm')} style={{ width: 38, height: 38, borderRadius: 10, border: '1px solid var(--line)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 18, cursor: 'pointer' }}>✕</button>
             </div>
             {formEl}
@@ -601,7 +601,7 @@ function Inner() {
           <a href="/queue-tv" target="_blank" rel="noreferrer" style={railLink}>{vi ? 'TV hàng chờ' : 'Queue TV'}</a>
         </div>
         {staff.length === 0 ? (
-          <div style={{ color: 'var(--c94a3b8)', fontSize: 13.5 }}>{t('wi.noStaff')}</div>
+          <div style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{t('wi.noStaff')}</div>
         ) : (
           <div className={isMobile ? 'wi-strip' : undefined} style={isMobile
             ? { display: 'flex', gap: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 2, scrollbarWidth: 'none' }
@@ -652,7 +652,7 @@ function Inner() {
                   <ServingRow key={w.id} w={w} staff={staff} currency={currency} t={t} isMobile={isMobile} onOpen={() => setOpenId(w.id)} onPay={() => act(`${w.id}/wait-payment`)} />
                 ))}
                 {between.length > 0 && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 10, background: 'var(--wash-amber-2)', fontSize: 12.5, fontWeight: 700, color: 'var(--ink-warn)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 10, background: 'var(--wash-amber-2)', fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)' }}>
                     <span>⏸ {t('wi.between')}</span>
                     <span style={{ marginLeft: 'auto' }}>{between.length}</span>
                   </div>
@@ -690,11 +690,11 @@ function Inner() {
                 return (
                   <div key={d.id} style={{ ...deskCard, flexDirection: 'row', alignItems: 'center', padding: '9px 12px', opacity: 0.92 }}>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.customerName || 'Walk-in'}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{fullName(d.assignedStaff) || '—'} · {formatPrice(total, currency)}</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.customerName || 'Walk-in'}</div>
+                      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{fullName(d.assignedStaff) || '—'} · {formatPrice(total, currency)}</div>
                     </div>
-                    <button type="button" onClick={() => act(`${d.id}/reactivate`)} style={{ ...deskBtn, height: 32, padding: '0 10px', fontSize: 12.5 }}>{t('wi.reopen')}</button>
-                    <a href={href} style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12.5, textDecoration: 'none' }}>{t('wi.checkout')}</a>
+                    <button type="button" onClick={() => act(`${d.id}/reactivate`)} style={{ ...deskBtn, height: 32, padding: '0 10px', fontSize: 12 }}>{t('wi.reopen')}</button>
+                    <a href={href} style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12, textDecoration: 'none' }}>{t('wi.checkout')}</a>
                     {canDelete && (
                       <button type="button" onClick={() => deleteWalkIn(d.id)} title={t('wi.delete')} aria-label={t('wi.delete')}
                         style={{ background: 'none', border: 'none', color: 'var(--c64748b)', cursor: 'pointer', fontSize: 15, lineHeight: 1, padding: '0 2px' }}>🗑</button>
@@ -814,14 +814,14 @@ function WaitingRow({ w, pos, staff, currency, t, isMobile, sel, onPick, suggest
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ce2e8f0)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {w.customerName || 'Walk-in'}{!w.group && w.partySize > 1 ? <span style={{ fontWeight: 600, color: 'var(--c94a3b8)' }}> · {w.partySize} {t('wi.people')}</span> : null}
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 3, fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 3, fontSize: 12, color: 'var(--c94a3b8)' }}>
             {w.group && <PartyChip group={w.group} />}
             <span>{cameInText(w)}{w.phone ? ` · ${w.phone}` : ''}</span>
           </div>
         </button>
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <b title={t('wi.waited')} style={{ display: 'block', fontSize: 17, fontWeight: 800, color: waitColor, fontVariantNumeric: 'tabular-nums' }}>{waited}′</b>
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{vi ? 'đã chờ' : 'waited'}</span>
+          <b title={t('wi.waited')} style={{ display: 'block', fontSize: 16, fontWeight: 800, color: waitColor, fontVariantNumeric: 'tabular-nums' }}>{waited}′</b>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{vi ? 'đã chờ' : 'waited'}</span>
         </div>
       </div>
 
@@ -831,11 +831,11 @@ function WaitingRow({ w, pos, staff, currency, t, isMobile, sel, onPick, suggest
           : items.length
             ? items.map((it) => <span key={it.lineId} style={svcPill}>{it.kind === 'addon' ? `+ ${it.name}` : it.name}</span>)
             : w.service ? <span style={svcPill}>{w.service.name}</span> : <span style={missPill}>{t('wi.noService')}</span>}
-        {items.length > 0 && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{formatPrice(total, currency)}{mins > 0 ? ` · ~${mins}′` : ''}</span>}
+        {items.length > 0 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{formatPrice(total, currency)}{mins > 0 ? ` · ~${mins}′` : ''}</span>}
       </div>
 
       {(w.calledAt || sug || w.eta) && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--ccbd5e1)', background: 'var(--c1e293b)', borderRadius: 10, padding: '7px 10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: 'var(--ccbd5e1)', background: 'var(--c1e293b)', borderRadius: 10, padding: '7px 10px' }}>
           {w.calledAt
             ? <span style={{ fontWeight: 700, color: 'var(--ink-link)' }}>{vi ? `Đã gọi ${waitedMins(w.calledAt)}′ trước` : `Called ${waitedMins(w.calledAt)}′ ago`}</span>
             : sug ? <span>{vi ? 'Gợi ý' : 'Suggested'}: <b style={{ color: 'var(--ce2e8f0)' }}>{sug.name}</b> — {sugWhy}</span> : null}
@@ -879,7 +879,7 @@ function WaitingRow({ w, pos, staff, currency, t, isMobile, sel, onPick, suggest
               style={{ ...deskBtnSm, border: '1px solid #f59e0b', color: 'var(--ink-warn)' }}>{vi ? 'Vắng mặt' : 'No-show'}</button>}
         <span style={{ flex: 1 }} />
         <button type="button" onClick={onManage} style={{ ...deskBtnSm, border: 0, background: 'transparent', color: 'var(--ink-link)' }}>{vi ? 'Chi tiết' : 'Details'}</button>
-        <button type="button" onClick={onCancel} aria-label={t('wi.cancel')} title={t('wi.cancel')} style={{ ...ui.dangerBtn, height: 34, padding: '0 10px', borderRadius: 10, fontSize: 12.5, lineHeight: 1 }}>✕</button>
+        <button type="button" onClick={onCancel} aria-label={t('wi.cancel')} title={t('wi.cancel')} style={{ ...ui.dangerBtn, height: 34, padding: '0 10px', borderRadius: 10, fontSize: 12, lineHeight: 1 }}>✕</button>
       </div>
 
       {open && items.length > 0 && (
@@ -887,14 +887,14 @@ function WaitingRow({ w, pos, staff, currency, t, isMobile, sel, onPick, suggest
           <div style={{ border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden' }}>
             {items.map((it) => (
               <div key={it.lineId} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderBottom: '1px solid var(--line)' }}>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.kind === 'addon' ? `+ ${it.name}` : it.name}</span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.kind === 'addon' ? `+ ${it.name}` : it.name}</span>
                 {it.durationMinutes ? <span style={{ fontSize: 11, color: 'var(--c64748b)', flexShrink: 0 }}>{it.durationMinutes}′</span> : null}
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ce2e8f0)', flexShrink: 0 }}>{formatPrice(it.priceCents || 0, currency)}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', flexShrink: 0 }}>{formatPrice(it.priceCents || 0, currency)}</span>
               </div>
             ))}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px' }}>
-              <span style={{ flex: 1, fontSize: 11.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>{t('wi.subtotal')}</span>
-              {mins > 0 && <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{mins} {t('wi.mins')}</span>}
+              <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)' }}>{t('wi.subtotal')}</span>
+              {mins > 0 && <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{mins} {t('wi.mins')}</span>}
               <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-good)' }}>{formatPrice(total, currency)}</span>
             </div>
           </div>
@@ -952,7 +952,7 @@ function ServingRow({ w, staff, currency, t, isMobile, onOpen, onPay }: {
         <Avatar id={techId ?? w.id} name={onNow[0] ?? (between ? '…' : techText)} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ce2e8f0)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.customerName || 'Walk-in'}</div>
-          <div style={{ fontSize: 12.5, color: between ? 'var(--ink-warn)' : 'var(--c94a3b8)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontSize: 12, color: between ? 'var(--ink-warn)' : 'var(--c94a3b8)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {between ? `⏸ ${techText}` : techText}{w.station ? ` · ${t('wi.stationShort')} ${w.station}` : ''}{startAt ? ` · ${vi ? 'từ' : 'since'} ${startAt}` : ''}
           </div>
           {(w.group || (w.overdueMinutes ?? 0) >= 15) && (
@@ -963,8 +963,8 @@ function ServingRow({ w, staff, currency, t, isMobile, onOpen, onPay }: {
           )}
         </div>
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <b style={{ display: 'block', fontSize: 17, fontWeight: 800, color: 'var(--ce2e8f0)', fontVariantNumeric: 'tabular-nums' }}>{mins > 0 ? `${since}/${mins}′` : `${since}′`}</b>
-          <span style={{ fontSize: 11.5, color: left != null && left < 0 ? 'var(--ink-warn)' : 'var(--c64748b)' }}>
+          <b style={{ display: 'block', fontSize: 16, fontWeight: 800, color: 'var(--ce2e8f0)', fontVariantNumeric: 'tabular-nums' }}>{mins > 0 ? `${since}/${mins}′` : `${since}′`}</b>
+          <span style={{ fontSize: 12, color: left != null && left < 0 ? 'var(--ink-warn)' : 'var(--c64748b)' }}>
             {left == null ? (vi ? 'trên ghế' : 'in the chair') : left > 0 ? (vi ? `còn ~${left}′` : `~${left}′ left`) : (vi ? 'quá giờ' : 'over time')}
           </span>
         </div>
@@ -1036,7 +1036,7 @@ function ToPayRow({ w, staff, services, currency, vi, nudgeMin, usual, onAdd, on
         <Avatar id={techId ?? w.id} name={techName || '?'} />
         <button type="button" onClick={onOpen} style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left', minWidth: 0, flex: 1 }}>
           <div style={{ fontWeight: 700, color: 'var(--ce2e8f0)', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.customerName || 'Walk-in'}</div>
-          <div style={{ color: 'var(--c64748b)', fontSize: 11.5, whiteSpace: 'nowrap' }}>
+          <div style={{ color: 'var(--c64748b)', fontSize: 12, whiteSpace: 'nowrap' }}>
             {techName ? `${techName} · ` : ''}{doneAt ? `${vi ? 'xong' : 'done'} ${clockIn(doneAt, salonTz() || null, vi)}` : cameInText(w)}
             <span style={{ color: tooLong ? 'var(--ink-warn)' : undefined, fontWeight: tooLong ? 700 : undefined }}> · {vi ? 'chờ' : 'waiting'} {waitingFor}′</span>
           </div>
@@ -1046,35 +1046,35 @@ function ToPayRow({ w, staff, services, currency, vi, nudgeMin, usual, onAdd, on
           ? <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>⚠ {vi ? 'Thiếu dịch vụ' : 'No service'}</span>
           : <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-good)', whiteSpace: 'nowrap' }}>{formatPrice(total, currency)}</span>}
       </div>
-      {!missing && <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{items.map((it) => it.name).join(' · ')}</div>}
+      {!missing && <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{items.map((it) => it.name).join(' · ')}</div>}
       {missing && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          {usualSvcs.length > 0 && <span style={{ fontSize: 11.5, color: 'var(--ink-warn)', fontWeight: 600 }}>{techName ? (vi ? `${techName} hay làm:` : `${techName} usually does:`) : (vi ? 'Hay làm:' : 'Usual:')}</span>}
+          {usualSvcs.length > 0 && <span style={{ fontSize: 12, color: 'var(--ink-warn)', fontWeight: 600 }}>{techName ? (vi ? `${techName} hay làm:` : `${techName} usually does:`) : (vi ? 'Hay làm:' : 'Usual:')}</span>}
           {usualSvcs.map((sv) => (
             <button key={sv.id} type="button" disabled={!!busy} onClick={() => run(sv.id, () => onAdd(sv.id))}
-              style={{ border: '1px dashed var(--c94a3b8)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', borderRadius: 999, padding: '6px 11px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', opacity: busy && busy !== sv.id ? 0.5 : 1 }}>
+              style={{ border: '1px dashed var(--c94a3b8)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', borderRadius: 999, padding: '6px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', opacity: busy && busy !== sv.id ? 0.5 : 1 }}>
               {busy === sv.id ? '…' : `+ ${sv.name}${sv.priceCents ? ` ${formatPrice(sv.priceCents, currency)}` : ''}`}
             </button>
           ))}
-          <button type="button" onClick={onOpen} style={{ border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ink-link)', borderRadius: 999, padding: '6px 11px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>{vi ? 'Chọn dịch vụ khác…' : 'Other service…'}</button>
+          <button type="button" onClick={onOpen} style={{ border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ink-link)', borderRadius: 999, padding: '6px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{vi ? 'Chọn dịch vụ khác…' : 'Other service…'}</button>
         </div>
       )}
       {!closing ? (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           {missing
-            ? <span style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12.5, opacity: 0.45, cursor: 'not-allowed' }} title={vi ? 'Chọn dịch vụ trước' : 'Pick a service first'}>{vi ? 'Thu tiền' : 'Check out'}</span>
-            : <a href={checkoutHref} style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12.5, textDecoration: 'none', whiteSpace: 'nowrap' }}>{vi ? 'Thu tiền' : 'Check out'}</a>}
-          <button type="button" onClick={() => setClosing(true)} style={{ border: 0, background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', padding: '7px 4px' }}>{vi ? 'Đóng không thu…' : 'Close without payment…'}</button>
-          <button type="button" onClick={onOpen} style={{ marginLeft: 'auto', padding: '7px 10px', background: 'transparent', border: '1px solid var(--c334155)', borderRadius: 8, color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 12.5, whiteSpace: 'nowrap' }}>{vi ? 'Chi tiết' : 'Details'} ›</button>
+            ? <span style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12, opacity: 0.45, cursor: 'not-allowed' }} title={vi ? 'Chọn dịch vụ trước' : 'Pick a service first'}>{vi ? 'Thu tiền' : 'Check out'}</span>
+            : <a href={checkoutHref} style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12, textDecoration: 'none', whiteSpace: 'nowrap' }}>{vi ? 'Thu tiền' : 'Check out'}</a>}
+          <button type="button" onClick={() => setClosing(true)} style={{ border: 0, background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: '7px 4px' }}>{vi ? 'Đóng không thu…' : 'Close without payment…'}</button>
+          <button type="button" onClick={onOpen} style={{ marginLeft: 'auto', padding: '7px 10px', background: 'transparent', border: '1px solid var(--c334155)', borderRadius: 8, color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 12, whiteSpace: 'nowrap' }}>{vi ? 'Chi tiết' : 'Details'} ›</button>
         </div>
       ) : (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-          <label style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', fontWeight: 600 }} htmlFor={`cu-${w.id}`}>{vi ? 'Lý do' : 'Reason'}</label>
+          <label style={{ fontSize: 12, color: 'var(--ccbd5e1)', fontWeight: 600 }} htmlFor={`cu-${w.id}`}>{vi ? 'Lý do' : 'Reason'}</label>
           <select id={`cu-${w.id}`} value={reason} onChange={(e) => setReason(e.target.value)} style={{ ...ui.input, width: 'auto', marginBottom: 0, padding: '7px 10px', fontSize: 13 }}>
             {CLOSE_REASONS.map((r) => <option key={r.key} value={r.key}>{vi ? r.vi : r.en}</option>)}
           </select>
-          <button type="button" disabled={!!busy} onClick={() => run('close', () => onCloseUnpaid(reason))} style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12.5, background: 'var(--c334155)', color: 'var(--ce2e8f0)' }}>{busy === 'close' ? '…' : (vi ? 'Đóng phiếu' : 'Close ticket')}</button>
-          <button type="button" onClick={() => setClosing(false)} style={{ border: 0, background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12.5, cursor: 'pointer' }}>{vi ? 'Thôi' : 'Cancel'}</button>
+          <button type="button" disabled={!!busy} onClick={() => run('close', () => onCloseUnpaid(reason))} style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12, background: 'var(--c334155)', color: 'var(--ce2e8f0)' }}>{busy === 'close' ? '…' : (vi ? 'Đóng phiếu' : 'Close ticket')}</button>
+          <button type="button" onClick={() => setClosing(false)} style={{ border: 0, background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, cursor: 'pointer' }}>{vi ? 'Thôi' : 'Cancel'}</button>
         </div>
       )}
     </article>
@@ -1096,10 +1096,10 @@ function TicketTimeline({ w, staff, vi }: { w: WalkIn; staff: StaffTurn[]; vi: b
   const dot = { in: '#6366f1', start: '#22c55e', done: '#94a3b8', pay: '#f59e0b' } as const;
   return (
     <div style={{ marginTop: 16 }}>
-      <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 8 }}>{vi ? 'Lịch sử phiếu' : 'Ticket history'}</div>
+      <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 8 }}>{vi ? 'Lịch sử phiếu' : 'Ticket history'}</div>
       <div style={{ display: 'grid', gap: 6 }}>
         {ev.map((e, i) => (
-          <div key={i} style={{ display: 'grid', gridTemplateColumns: '52px 10px minmax(0, 1fr)', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
+          <div key={i} style={{ display: 'grid', gridTemplateColumns: '52px 10px minmax(0, 1fr)', gap: 8, alignItems: 'center', fontSize: 12 }}>
             <span style={{ color: 'var(--c94a3b8)', fontVariantNumeric: 'tabular-nums' }}>{clockIn(e.at, salonTz() || null, vi)}</span>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: dot[e.kind] }} />
             <span style={{ color: 'var(--ce2e8f0)' }}>{label(e)}</span>
@@ -1114,13 +1114,13 @@ function TicketTimeline({ w, staff, vi }: { w: WalkIn; staff: StaffTurn[]; vi: b
 
 const deskCard: CSSProperties = { background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, boxSizing: 'border-box' };
 const deskCol: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 };
-const emptyCol: CSSProperties = { border: '1px dashed var(--line-strong)', borderRadius: 14, padding: '16px 18px', fontSize: 13.5, color: 'var(--c64748b)' };
+const emptyCol: CSSProperties = { border: '1px dashed var(--line-strong)', borderRadius: 14, padding: '16px 18px', fontSize: 14, color: 'var(--c64748b)' };
 const deskBtn: CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 40, padding: '0 14px', borderRadius: 11, border: '1px solid var(--line-strong)', background: 'var(--raised)', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit', textDecoration: 'none' };
 const deskBtnSm: CSSProperties = { ...deskBtn, height: 34, padding: '0 12px', fontSize: 13, borderRadius: 10 };
 const railLink: CSSProperties = { border: 0, background: 'transparent', padding: '4px 2px', fontSize: 13, fontWeight: 700, color: 'var(--ink-link)', textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 const svcPill: CSSProperties = { display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 9px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', background: 'var(--c1e293b)', color: 'var(--ce2e8f0)' };
 const missPill: CSSProperties = { ...svcPill, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)' };
-const ticketNo: CSSProperties = { fontSize: 11.5, fontWeight: 800, borderRadius: 7, padding: '3px 7px', flexShrink: 0, fontVariantNumeric: 'tabular-nums', background: 'var(--wash-blue)', color: 'var(--ink-link)' };
+const ticketNo: CSSProperties = { fontSize: 12, fontWeight: 800, borderRadius: 7, padding: '3px 7px', flexShrink: 0, fontVariantNumeric: 'tabular-nums', background: 'var(--wash-blue)', color: 'var(--ink-link)' };
 
 /** "Thứ Bảy, 17/10 · 3:12 PM" — the salon's day and clock for the header. */
 function deskDay(vi: boolean): string {
@@ -1153,9 +1153,9 @@ function ColHead({ title, n, hint, tone, children }: { title: string; n: number;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 28, padding: '0 2px' }}>
       <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{title}</span>
-      <span style={{ minWidth: 24, height: 24, padding: '0 8px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12.5, fontWeight: 800, background: hot ? 'var(--wash-amber-3)' : 'var(--line)', color: hot ? 'var(--ink-warn)' : 'var(--ccbd5e1)' }}>{n}</span>
+      <span style={{ minWidth: 24, height: 24, padding: '0 8px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, background: hot ? 'var(--wash-amber-3)' : 'var(--line)', color: hot ? 'var(--ink-warn)' : 'var(--ccbd5e1)' }}>{n}</span>
       <span style={{ flex: 1 }} />
-      {hint && <span style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>{hint}</span>}
+      {hint && <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{hint}</span>}
       {children}
     </div>
   );
@@ -1180,11 +1180,11 @@ function TurnTile({ s, vi, t, isMobile }: { s: StaffTurn; vi: boolean; t: (k: st
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: dim ? 'var(--c94a3b8)' : 'var(--ce2e8f0)' }}>{s.name}</div>
         <div style={{ fontSize: 12, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: isNext ? 800 : 500, color: isNext ? 'var(--ink-good)' : s.busy ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>{status}</div>
-        {soon && <div style={{ fontSize: 11.5, fontWeight: 700, marginTop: 1, whiteSpace: 'nowrap', color: 'var(--ink-link)' }}>{vi ? `Có hẹn ${soon}` : `Booking ${soon}`}</div>}
+        {soon && <div style={{ fontSize: 12, fontWeight: 700, marginTop: 1, whiteSpace: 'nowrap', color: 'var(--ink-link)' }}>{vi ? `Có hẹn ${soon}` : `Booking ${soon}`}</div>}
       </div>
       <div style={{ textAlign: 'right', flexShrink: 0, lineHeight: 1 }}>
-        <b style={{ fontSize: 17, fontWeight: 800, color: 'var(--ce2e8f0)', fontVariantNumeric: 'tabular-nums' }}>{fmtTurns(s.turns)}</b>
-        <small style={{ display: 'block', fontSize: 10.5, fontWeight: 600, marginTop: 2, color: 'var(--c64748b)' }}>{t('wi.turns')}</small>
+        <b style={{ fontSize: 16, fontWeight: 800, color: 'var(--ce2e8f0)', fontVariantNumeric: 'tabular-nums' }}>{fmtTurns(s.turns)}</b>
+        <small style={{ display: 'block', fontSize: 11, fontWeight: 600, marginTop: 2, color: 'var(--c64748b)' }}>{t('wi.turns')}</small>
       </div>
     </div>
   );
@@ -1246,7 +1246,7 @@ function WalkInTicketSheet({ w, staff, services, t, currency, restricted, requir
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--c111827)', zIndex: 1 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: 17, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.customerName || 'Walk-in'}</div>
+              <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.customerName || 'Walk-in'}</div>
               <button type="button" onClick={() => { setEditing((x) => !x); setContactMsg(null); }}
                 style={{ flexShrink: 0, background: 'transparent', border: '1px solid var(--line-strong)', borderRadius: 8, color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, padding: '3px 8px', cursor: 'pointer' }}>✎ {t('wi.editInfo')}</button>
             </div>
@@ -1304,13 +1304,13 @@ function WalkInTicketSheet({ w, staff, services, t, currency, restricted, requir
               {staff.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6 }} title={t('wi.extraTimeHint')}>
-              <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{t('wi.extraTime')}</span>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{t('wi.extraTime')}</span>
               <input
                 type="number" min={0} max={600} step={5} value={extra} placeholder="0"
                 onChange={(e) => setExtra(e.target.value)}
-                style={{ width: 64, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 8, color: 'var(--ce2e8f0)', fontSize: 12.5, padding: '7px 8px', textAlign: 'right' }}
+                style={{ width: 64, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 8, color: 'var(--ce2e8f0)', fontSize: 12, padding: '7px 8px', textAlign: 'right' }}
               />
-              <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>m</span>
+              <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>m</span>
             </label>
             <button onClick={add} disabled={(!svcId && !extraChanged) || busy} style={{ ...ui.primaryBtn, padding: '9px 14px', opacity: ((svcId || extraChanged) && !busy) ? 1 : 0.5 }}>{busy ? '…' : t('wi.addLine')}</button>
           </div>
@@ -1357,7 +1357,7 @@ function LegChips({ legs, staff, t }: { legs: Leg[]; staff: StaffTurn[]; t: (k: 
         return (
           <span key={l.legId} title={l.names.join(' · ')} style={{
             display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, maxWidth: 140,
-            fontSize: 11.5, fontWeight: 600, color: tone.color, border: `1px solid ${tone.border}`,
+            fontSize: 12, fontWeight: 600, color: tone.color, border: `1px solid ${tone.border}`,
             borderRadius: 999, padding: '1px 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           }}>
             <span>{ZONE_ICON[l.zone]}</span>
@@ -1394,7 +1394,7 @@ function LegsPanel({ w, legs, staff, restricted, t, onLeg, onLegDone }: {
     <div style={{ marginBottom: 14 }}>
       <div style={{ marginBottom: 8 }}>
         <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', color: 'var(--c94a3b8)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{t('wi.legs')}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>{t('wi.legsHint')}</div>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>{t('wi.legsHint')}</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {legs.map((l) => {
@@ -1413,12 +1413,12 @@ function LegsPanel({ w, legs, staff, restricted, t, onLeg, onLegDone }: {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                 <span style={{ fontSize: 16, lineHeight: 1 }}>{ZONE_ICON[l.zone]}</span>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{legLabel(l, t)}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{legLabel(l, t)}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {l.names.join(' · ') || t('wi.noService')}{l.minutes ? ` · ${l.minutes} ${t('wi.mins')}` : ''}{l.turnValue !== 1 ? ` · ${fmtTurns(l.turnValue)} ${t('wi.turns')}` : ''}
                   </div>
                 </div>
-                <span style={{ fontSize: 11.5, fontWeight: 600, color: status.color, background: status.bg, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>{status.text}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: status.color, background: status.bg, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>{status.text}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                 <select
@@ -1426,7 +1426,7 @@ function LegsPanel({ w, legs, staff, restricted, t, onLeg, onLegDone }: {
                   value={l.staffId && (l.pinned || l.status !== 'WAITING') ? l.staffId : ''}
                   disabled={busy}
                   onChange={(e) => { const v = e.target.value || null; void run(l.legId, () => onLeg(l.legId, v)); }}
-                  style={{ ...ui.input, marginBottom: 0, padding: '7px 9px', fontSize: 12.5, flex: '1 1 170px', minWidth: 0 }}
+                  style={{ ...ui.input, marginBottom: 0, padding: '7px 9px', fontSize: 12, flex: '1 1 170px', minWidth: 0 }}
                 >
                   {l.status !== 'DONE' && <option value="">{t('wi.legAuto')}</option>}
                   {able.map((s) => <option key={s.id} value={s.id}>{opt(s)}</option>)}
@@ -1438,11 +1438,11 @@ function LegsPanel({ w, legs, staff, restricted, t, onLeg, onLegDone }: {
                 </select>
                 {l.status === 'WAITING' && l.staffId && l.pinned && (
                   <button disabled={busy} onClick={() => run(l.legId, () => onLeg(l.legId, l.staffId, true))}
-                    style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12.5, whiteSpace: 'nowrap' }}>{t('wi.legStartNow')}</button>
+                    style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12, whiteSpace: 'nowrap' }}>{t('wi.legStartNow')}</button>
                 )}
                 {l.status === 'SERVING' && (
                   <button disabled={busy} onClick={() => run(l.legId, () => onLegDone(l.legId))}
-                    style={{ ...ui.primaryBtn, background: 'var(--c334155)', color: 'var(--ce2e8f0)', padding: '7px 12px', fontSize: 12.5, whiteSpace: 'nowrap' }}>✓ {t('wi.legFinish')}</button>
+                    style={{ ...ui.primaryBtn, background: 'var(--c334155)', color: 'var(--ce2e8f0)', padding: '7px 12px', fontSize: 12, whiteSpace: 'nowrap' }}>✓ {t('wi.legFinish')}</button>
                 )}
               </div>
               {l.status === 'WAITING' && l.pinned && l.staffId && (
@@ -1452,7 +1452,7 @@ function LegsPanel({ w, legs, staff, restricted, t, onLeg, onLegDone }: {
           );
         })}
       </div>
-      {w.status === 'WAITING' && <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 6 }}>{t('wi.legQueueHint')}</div>}
+      {w.status === 'WAITING' && <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 6 }}>{t('wi.legQueueHint')}</div>}
     </div>
   );
 }
@@ -1463,7 +1463,7 @@ function SecHead({ label, extra }: { label: string; extra?: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 9 }}>
       <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', color: 'var(--c94a3b8)', textTransform: 'uppercase' }}>{label}</span>
-      {extra && <span style={{ fontSize: 11.5, color: 'var(--c818cf8)', fontWeight: 600 }}>{extra}</span>}
+      {extra && <span style={{ fontSize: 12, color: 'var(--c818cf8)', fontWeight: 600 }}>{extra}</span>}
       <span style={{ flex: 1, height: 1, background: 'var(--c334155)' }} />
     </div>
   );
@@ -1475,7 +1475,7 @@ function WiLabel({ text, opt, hint }: { text: string; opt?: string; hint?: strin
   return (
     <span style={{ ...ui.label, display: 'flex', alignItems: 'center', gap: 6 }} title={hint}>
       {clean}
-      {opt && <span style={{ fontSize: 10.5, color: 'var(--c64748b)', border: '1px solid var(--c334155)', borderRadius: 5, padding: '1px 5px', fontWeight: 600 }}>{opt}</span>}
+      {opt && <span style={{ fontSize: 11, color: 'var(--c64748b)', border: '1px solid var(--c334155)', borderRadius: 5, padding: '1px 5px', fontWeight: 600 }}>{opt}</span>}
     </span>
   );
 }
@@ -1543,24 +1543,24 @@ function LineRow({ it, w, staff, services, t, currency, techLabel, onUpdateLine,
         {services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
       </select>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <select value={tech} onChange={(e) => setTech(e.target.value)} style={{ ...ui.input, padding: '7px 8px', fontSize: 12.5, flex: 1, minWidth: 110 }}>
+        <select value={tech} onChange={(e) => setTech(e.target.value)} style={{ ...ui.input, padding: '7px 8px', fontSize: 12, flex: 1, minWidth: 110 }}>
           <option value="">{t('wi.unassignedTech')}</option>
           {staff.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
         <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>$</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>$</span>
           <input type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)}
-            style={{ ...ui.input, width: 78, padding: '7px 8px', fontSize: 12.5, textAlign: 'right' }} />
+            style={{ ...ui.input, width: 78, padding: '7px 8px', fontSize: 12, textAlign: 'right' }} />
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <input type="number" min={0} max={600} step={5} value={mins} placeholder="0" onChange={(e) => setMins(e.target.value)}
-            style={{ ...ui.input, width: 64, padding: '7px 8px', fontSize: 12.5, textAlign: 'right' }} />
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{t('wi.mins')}</span>
+            style={{ ...ui.input, width: 64, padding: '7px 8px', fontSize: 12, textAlign: 'right' }} />
+          <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{t('wi.mins')}</span>
         </label>
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
-        <button onClick={save} disabled={busy} style={{ ...ui.primaryBtn, padding: '7px 14px', fontSize: 12.5, opacity: busy ? 0.5 : 1 }}>{busy ? '…' : t('wi.lineSave')}</button>
-        <button onClick={reset} style={{ border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', borderRadius: 8, padding: '7px 14px', fontSize: 12.5, cursor: 'pointer' }}>{t('wi.lineCancel')}</button>
+        <button onClick={save} disabled={busy} style={{ ...ui.primaryBtn, padding: '7px 14px', fontSize: 12, opacity: busy ? 0.5 : 1 }}>{busy ? '…' : t('wi.lineSave')}</button>
+        <button onClick={reset} style={{ border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', borderRadius: 8, padding: '7px 14px', fontSize: 12, cursor: 'pointer' }}>{t('wi.lineCancel')}</button>
       </div>
     </div>
   );
@@ -1638,9 +1638,9 @@ function KioskInline({ t }: { t: (k: string) => string }) {
             <div style={{ fontSize: 11, color: 'var(--c64748b)', marginTop: 6 }}>{t('wi.kioskScan')}</div>
           </div>
           <div style={{ flex: 1, minWidth: 190 }}>
-            <div style={{ fontSize: 10.5, color: 'var(--c94a3b8)', letterSpacing: '0.1em', fontWeight: 600 }}>{t('wi.kioskCodeLabel')}</div>
+            <div style={{ fontSize: 11, color: 'var(--c94a3b8)', letterSpacing: '0.1em', fontWeight: 600 }}>{t('wi.kioskCodeLabel')}</div>
             <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: 3, color: 'var(--cc7d2fe)', marginBottom: 8 }}>{s?.pairCode ?? '······'}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginBottom: 10 }}>{t('wi.kioskHow')}</div>
+            <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginBottom: 10 }}>{t('wi.kioskHow')}</div>
             {url && <div style={{ fontSize: 12, color: 'var(--c818cf8)', wordBreak: 'break-all', fontWeight: 600, marginBottom: 10 }}>{url}</div>}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
@@ -1719,7 +1719,7 @@ function Avatar({ id, name, dim }: { id: string; name: string; dim?: boolean }) 
   const ground = dim ? '#94a3b8' : AV_COLORS[h % AV_COLORS.length];
   return (
     <span aria-hidden="true"
-      style={{ width: 34, height: 34, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12.5, fontWeight: 800, flexShrink: 0, background: ground, color: '#ffffff' }}>
+      style={{ width: 34, height: 34, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, flexShrink: 0, background: ground, color: '#ffffff' }}>
       {initialsOf(name)}
     </span>
   );

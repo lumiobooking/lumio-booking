@@ -25,7 +25,7 @@ function Modal({ title, onClose, children, footer }: { title: string; onClose: (
   );
 }
 
-const lbl = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)' } as const;
+const lbl = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' } as const;
 const ghost = { ...ui.primaryBtn, background: 'transparent', color: 'var(--ce2e8f0)', border: '1px solid var(--c475569)', height: 42 } as const;
 
 function FundSelect({ funds, value, onChange, L, kinds }: { funds: Fund[]; value: string; onChange: (v: string) => void; L: FinanceCtx['L']; kinds?: Fund['kind'][] }) {
@@ -92,8 +92,8 @@ export function PayStockDialog({ fx, item, onClose }: { fx: FinanceCtx; item: Pe
           {L('Ghi', 'Record')} −{formatPrice(item.amountCents, currency)}
         </button>
       </>}>
-      <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)' }}>{item.item} × {item.qty} · {formatPrice(item.unitCostCents, currency)}{item.supplier ? ` · ${item.supplier}` : ''}</div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Giá vốn vật tư đã tính trên lãi lỗ từ lúc nhập kho — phiếu này chỉ ghi tiền ra khỏi quỹ.', 'Supplies cost is on the P&L from the moment it was bought in — this only records the money leaving.')}</div>
+      <div style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{item.item} × {item.qty} · {formatPrice(item.unitCostCents, currency)}{item.supplier ? ` · ${item.supplier}` : ''}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Giá vốn vật tư đã tính trên lãi lỗ từ lúc nhập kho — phiếu này chỉ ghi tiền ra khỏi quỹ.', 'Supplies cost is on the P&L from the moment it was bought in — this only records the money leaving.')}</div>
       <label style={lbl}>{L('Trả từ quỹ', 'Paid from')}<FundSelect funds={funds} value={fund} onChange={setFund} L={L} /></label>
       <label style={lbl}>{L('Ngày trả', 'Paid on')}<input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} style={ui.input} /></label>
       {err && <div style={ui.banner}>{err}</div>}
@@ -156,7 +156,7 @@ export function TransferDialog({ fx, onClose }: { fx: FinanceCtx; onClose: () =>
       <label style={lbl}>{L('Số tiền', 'Amount')}<input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} style={{ ...ui.input, fontSize: 20, fontWeight: 800 }} /></label>
       <label style={lbl}>{L('Ngày', 'Date')}<input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} style={ui.input} /></label>
       <label style={lbl}>{L('Ghi chú', 'Note')}<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} style={ui.input} /></label>
-      {from === to && from && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)' }}>{L('Chọn hai quỹ khác nhau.', 'Pick two different funds.')}</div>}
+      {from === to && from && <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{L('Chọn hai quỹ khác nhau.', 'Pick two different funds.')}</div>}
       {err && <div style={ui.banner}>{err}</div>}
     </Modal>
   );

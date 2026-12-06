@@ -130,7 +130,7 @@ function Inner() {
         <Icon d={IC.money} size={22} color="var(--ink-good)" />
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L(vi, 'Thu nhập & bảng lương', 'Pay & payslips')}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Hoa hồng, tip, thưởng — kỳ này và các kỳ đã chốt', 'Commission, tips, bonuses — this period and closed ones')}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Hoa hồng, tip, thưởng — kỳ này và các kỳ đã chốt', 'Commission, tips, bonuses — this period and closed ones')}</div>
         </div>
         <Icon d={IC.chevron} size={18} color="var(--c94a3b8)" />
       </Link>

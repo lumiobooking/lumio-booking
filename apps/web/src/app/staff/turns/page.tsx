@@ -67,7 +67,7 @@ function Inner() {
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--cc7d2fe)', marginTop: 2 }}>{day.busy ? L(vi, 'lượt', 'turns') : L(vi, 'thứ tự', 'in line')}</div>
         </div>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--cc7d2fe)' }}>{title}</div>
+          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--cc7d2fe)' }}>{title}</div>
           <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', marginTop: 4, lineHeight: 1.45 }}>{line}</div>
         </div>
       </div>
@@ -93,7 +93,7 @@ function Inner() {
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 19, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{fmtTurns(t.turns)}</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{fmtTurns(t.turns)}</div>
               <div style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{L(vi, 'lượt', 'turns')}</div>
             </div>
           </div>

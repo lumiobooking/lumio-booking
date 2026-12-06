@@ -175,7 +175,7 @@ export function FloorMap({ token, vi, canArrange }: { token: string | null; vi: 
           <button type="button" style={{ ...btn(true), borderColor: 'var(--ink-link)', color: 'var(--ink-link)', fontWeight: 700 }} onClick={() => void autoArrange()} disabled={arranging}>
             {arranging ? '…' : vi ? 'Tự xếp theo số bàn' : 'Arrange by number'}
           </button>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c94a3b8)' }}>
             {vi ? 'Mỗi hàng' : 'Per row'}
             <select value={perRow} onChange={(e) => setPerRow(Number(e.target.value))} style={{ ...btn(), padding: '5px 6px' }} aria-label={vi ? 'Số bàn mỗi hàng' : 'Tables per row'}>
               {[4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n} {vi ? 'bàn' : 'tables'}</option>)}
@@ -236,7 +236,7 @@ export function FloorMap({ token, vi, canArrange }: { token: string | null; vi: 
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.15,
                 cursor: arrange ? 'grab' : seating && !fits(t) ? 'not-allowed' : 'pointer', userSelect: 'none', opacity: fits(t) ? 1 : 0.35,
                 outline: picked === t.id ? '2px solid var(--ccbd5e1)' : arrange && unplaced.has(t.id) ? '2px dashed var(--ink-warn)' : 'none', outlineOffset: 2 }}>
-              {arrange && unplaced.has(t.id) && <span style={{ fontSize: 9.5, fontWeight: 800, color: 'var(--ink-warn)' }}>{vi ? 'MỚI' : 'NEW'}</span>}
+              {arrange && unplaced.has(t.id) && <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--ink-warn)' }}>{vi ? 'MỚI' : 'NEW'}</span>}
               <strong style={{ fontSize: 13 }}>{t.name}</strong>
               <span style={{ fontSize: 10, color: 'var(--c94a3b8)' }}>{t.seats} {vi ? 'chỗ' : 'seats'}</span>
               {sub && <span style={{ fontSize: 10, color: ink }}>{sub}</span>}

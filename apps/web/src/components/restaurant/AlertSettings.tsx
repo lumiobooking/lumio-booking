@@ -95,7 +95,7 @@ export function AlertSettings() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 640 }}>
       <Card>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 6 }}>
-          <h2 style={{ flex: 1, margin: 0, fontSize: 17, fontWeight: 700, color: C.ink }}>{L('Ai nhận gì', 'Who gets what')}</h2>
+          <h2 style={{ flex: 1, margin: 0, fontSize: 16, fontWeight: 700, color: C.ink }}>{L('Ai nhận gì', 'Who gets what')}</h2>
           <span style={{ width: 52, textAlign: 'center', fontSize: 13, fontWeight: 700, color: C.muted }}>{L('Chủ', 'Owner')}</span>
           <span style={{ width: 52, textAlign: 'center', fontSize: 13, fontWeight: 700, color: C.muted }}>{L('Q.lý', 'Mgr')}</span>
         </div>
@@ -119,7 +119,7 @@ export function AlertSettings() {
         {line(L('Lệch két phải ghi lý do từ', 'Drawer off needs a reason from'), numInput(s.varianceCents, (n) => set({ varianceCents: n }), 120))}
         {line(L('Ca mở quá', 'Shift open longer than'), numInput(s.shiftMaxHours, (n) => set({ shiftMaxHours: n }), 64, L('giờ', 'h')))}
         {line(L('Đóng ca cần PIN người kiểm két', 'Closing needs a witness PIN'), <Toggle on={s.witnessOnClose} onChange={(v) => set({ witnessOnClose: v })} label={L('Người kiểm két', 'Witness')} />)}
-        <div style={{ fontSize: 12.5, color: C.muted, marginTop: 4 }}>{L(`Lệch két tính theo tiền của tiệm: ${formatPrice(s.varianceCents)}.`, `In the salon’s money: ${formatPrice(s.varianceCents)}.`)}</div>
+        <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>{L(`Lệch két tính theo tiền của tiệm: ${formatPrice(s.varianceCents)}.`, `In the salon’s money: ${formatPrice(s.varianceCents)}.`)}</div>
       </Card>
 
       <Card>

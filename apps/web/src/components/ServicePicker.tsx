@@ -88,13 +88,13 @@ export function ServicePicker({ services, selected, onToggle, onSet, history, cu
             const s = byId.get(id);
             if (!s) return null;
             return (
-              <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--c312e81)', color: 'var(--cc7d2fe)', borderRadius: 999, padding: '4px 6px 4px 11px', fontSize: 12.5, fontWeight: 600 }}>
+              <span key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--c312e81)', color: 'var(--cc7d2fe)', borderRadius: 999, padding: '4px 6px 4px 11px', fontSize: 12, fontWeight: 600 }}>
                 {s.name}{typeof s.priceCents === 'number' ? <span style={{ opacity: 0.8, fontWeight: 500 }}>{money(s.priceCents)}</span> : null}
                 <button type="button" onClick={() => onToggle(id)} aria-label={L(`Bỏ ${s.name}`, `Remove ${s.name}`)} style={{ width: 20, height: 20, borderRadius: 999, border: 0, background: 'rgba(255,255,255,.12)', color: 'var(--cc7d2fe)', cursor: 'pointer', fontSize: 12, lineHeight: 1, padding: 0 }}>✕</button>
               </span>
             );
           })}
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginLeft: 4 }}>= {mins(selected)}′{hasPrice ? ` · ${money(cents(selected))}` : ''}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)', marginLeft: 4 }}>= {mins(selected)}′{hasPrice ? ` · ${money(cents(selected))}` : ''}</span>
         </div>
       )}
 
@@ -124,7 +124,7 @@ export function ServicePicker({ services, selected, onToggle, onSet, history, cu
               style={{ display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', padding: '9px 10px 9px 12px', borderRadius: 11, cursor: 'pointer', fontFamily: 'inherit', minHeight: 54,
                 border: `1px solid ${on ? '#6366f1' : 'var(--c334155)'}`, background: on ? 'var(--c312e81)' : 'var(--c0f172a)' }}>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: on ? 'var(--cc7d2fe)' : 'var(--ce2e8f0)', lineHeight: 1.25 }}>{s.name}</span>
+                <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: on ? 'var(--cc7d2fe)' : 'var(--ce2e8f0)', lineHeight: 1.25 }}>{s.name}</span>
                 <span style={{ display: 'block', fontSize: 12, color: on ? 'var(--cc7d2fe)' : 'var(--c94a3b8)', marginTop: 2, opacity: on ? 0.85 : 1 }}>
                   {s.durationMinutes}′{typeof s.priceCents === 'number' ? ` · ${money(s.priceCents)}` : ''}{s.walkInOnly ? ` · ${L('chỉ walk-in', 'walk-in only')}` : ''}
                 </span>
@@ -141,10 +141,10 @@ export function ServicePicker({ services, selected, onToggle, onSet, history, cu
 function TabBtn({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" role="tab" aria-selected={on} onClick={onClick}
-      style={{ flexShrink: 0, minHeight: 40, padding: '0 12px', border: 0, borderBottom: `3px solid ${on ? '#6366f1' : 'transparent'}`, marginBottom: -1, background: 'transparent', color: on ? 'var(--ink-link)' : 'var(--c94a3b8)', fontSize: 13.5, fontWeight: on ? 800 : 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+      style={{ flexShrink: 0, minHeight: 40, padding: '0 12px', border: 0, borderBottom: `3px solid ${on ? '#6366f1' : 'transparent'}`, marginBottom: -1, background: 'transparent', color: on ? 'var(--ink-link)' : 'var(--c94a3b8)', fontSize: 14, fontWeight: on ? 800 : 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
       {children}
     </button>
   );
 }
 
-const ghost: React.CSSProperties = { height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 };
+const ghost: React.CSSProperties = { height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 };

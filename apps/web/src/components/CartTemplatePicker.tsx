@@ -45,7 +45,7 @@ export function CartTemplatePicker({ vi, industry, accent, value, title, hint, o
                 background: on ? tint(accent, 0.14) : 'var(--c0f172a)', border: `1.5px solid ${on ? accent : 'var(--c334155)'}`,
               }}>
               <CartArt kind={t.art} color={accent} size={36} tile />
-              <span style={{ fontSize: 12.5, color: on ? 'var(--ce2e8f0)' : 'var(--c94a3b8)', fontWeight: on ? 700 : 500, lineHeight: 1.3, minWidth: 0 }}>
+              <span style={{ fontSize: 12, color: on ? 'var(--ce2e8f0)' : 'var(--c94a3b8)', fontWeight: on ? 700 : 500, lineHeight: 1.3, minWidth: 0 }}>
                 {vi ? t.name.vi : t.name.en}
               </span>
             </button>
@@ -54,25 +54,25 @@ export function CartTemplatePicker({ vi, industry, accent, value, title, hint, o
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10, marginTop: 10 }}>
-        <label style={{ fontSize: 12.5 }}>
+        <label style={{ fontSize: 12 }}>
           <span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{vi ? 'Tiêu đề (tuỳ chọn)' : 'Headline (optional)'}</span>
           <input value={title} maxLength={80} placeholder={auto.title} onChange={(e) => onChange({ cartTitle: e.target.value })}
             style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13 }} />
         </label>
-        <label style={{ fontSize: 12.5 }}>
+        <label style={{ fontSize: 12 }}>
           <span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{vi ? 'Dòng hướng dẫn (tuỳ chọn)' : 'Line under it (optional)'}</span>
           <input value={hint} maxLength={140} placeholder={auto.hint} onChange={(e) => onChange({ cartHint: e.target.value })}
             style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13 }} />
         </label>
       </div>
 
-      <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--c64748b)' }}>{vi ? 'Xem trước trên trang đặt lịch:' : 'Preview on the booking page:'}</div>
+      <div style={{ marginTop: 10, fontSize: 12, color: 'var(--c64748b)' }}>{vi ? 'Xem trước trên trang đặt lịch:' : 'Preview on the booking page:'}</div>
       <div style={{ marginTop: 6, maxWidth: 360, borderRadius: 12, background: '#ffffff', padding: '18px 14px', border: '1px solid var(--c334155)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <CartArt kind={preview.art} color={accent} size={64} tile />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 700, color: INK, lineHeight: 1.3 }}>{preview.title}</div>
-            <div style={{ fontSize: 12.5, color: MUTED, marginTop: 4, lineHeight: 1.5 }}>{preview.hint}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: INK, lineHeight: 1.3 }}>{preview.title}</div>
+            <div style={{ fontSize: 12, color: MUTED, marginTop: 4, lineHeight: 1.5 }}>{preview.hint}</div>
           </div>
         </div>
         <div style={{ display: 'grid', gap: 6, marginTop: 12 }}>

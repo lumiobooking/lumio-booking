@@ -77,7 +77,7 @@ export function DayCheckCard({ token, vi, currency, compact = false, onChanged }
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <span style={{ fontSize: 16 }}>{total === 0 ? '✅' : '🧾'}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ce2e8f0)' }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>
           {total === 0
             ? L('Sổ sách hôm nay đã đủ — không còn gì cần ghi.', 'Today’s books are complete — nothing left to record.')
             : L(`Hôm nay còn ${total} việc cần ghi cho sổ sách`, `${total} thing${total > 1 ? 's' : ''} still to record today`)}
@@ -99,7 +99,7 @@ export function DayCheckCard({ token, vi, currency, compact = false, onChanged }
 
   const section = (title: string, hint: string, rows: React.ReactNode[]) => rows.length > 0 && (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.6, color: 'var(--c94a3b8)' }}>{title} <span style={{ fontWeight: 500, letterSpacing: 0, textTransform: 'none' }}>· {hint}</span></div>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.6, color: 'var(--c94a3b8)' }}>{title} <span style={{ fontWeight: 500, letterSpacing: 0, textTransform: 'none' }}>· {hint}</span></div>
       {rows}
     </div>
   );
@@ -107,7 +107,7 @@ export function DayCheckCard({ token, vi, currency, compact = false, onChanged }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px', borderRadius: 12, border: `1px solid ${total === 0 ? 'var(--line)' : 'rgba(245,158,11,.45)'}`, background: total === 0 ? 'var(--c0f172a)' : 'rgba(245,158,11,.08)' }}>
       {head}
-      {err && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)' }}>{err}</div>}
+      {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{err}</div>}
       {open && total > 0 && (
         <>
           {section(L('KHÁCH ĐÃ LÀM, CHƯA TÍNH TIỀN', 'SERVED, NOT PAID'), L('qua ngày sẽ tự đóng với doanh thu = 0', 'closes at midnight with no sale'),
@@ -154,6 +154,6 @@ export function DayCheckCard({ token, vi, currency, compact = false, onChanged }
 }
 
 const row: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 8, background: 'var(--c111827)', border: '1px solid var(--line)', fontSize: 13, color: 'var(--ce2e8f0)' };
-const linkBtn: React.CSSProperties = { fontSize: 12.5, fontWeight: 700, color: 'var(--ink-link)', textDecoration: 'none', whiteSpace: 'nowrap' };
-const ghost: React.CSSProperties = { height: 32, padding: '0 11px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
+const linkBtn: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: 'var(--ink-link)', textDecoration: 'none', whiteSpace: 'nowrap' };
+const ghost: React.CSSProperties = { height: 32, padding: '0 11px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 const sel: React.CSSProperties = { height: 32, minWidth: 140, padding: '0 8px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13, fontFamily: 'inherit' };

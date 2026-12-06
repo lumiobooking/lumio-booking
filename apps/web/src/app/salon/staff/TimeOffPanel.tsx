@@ -73,9 +73,9 @@ export function TimeOffPanel({ vi, staff, onPending }: { vi: boolean; staff: Sta
     const c = tone === 'warn' ? { b: 'var(--wash-amber-2)', f: 'var(--ink-warn)' } : tone === 'now' ? { b: 'var(--wash-blue)', f: 'var(--ink-link)' } : { b: 'var(--c1e293b)', f: 'var(--ce2e8f0)' };
     return (
       <div aria-hidden="true" style={{ width: 54, flexShrink: 0, borderRadius: 12, overflow: 'hidden', textAlign: 'center', border: '1px solid var(--line)', background: c.b }}>
-        <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', padding: '3px 0', color: c.f, borderBottom: '1px solid var(--line)' }}>{t.dow}</div>
-        <div style={{ fontSize: 21, fontWeight: 800, lineHeight: 1.15, paddingTop: 3, color: 'var(--cf1f5f9)' }}>{t.day}</div>
-        <div style={{ fontSize: 10.5, fontWeight: 600, paddingBottom: 4, color: 'var(--c94a3b8)' }}>{t.month}{multi ? ' +' : ''}</div>
+        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', padding: '3px 0', color: c.f, borderBottom: '1px solid var(--line)' }}>{t.dow}</div>
+        <div style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.15, paddingTop: 3, color: 'var(--cf1f5f9)' }}>{t.day}</div>
+        <div style={{ fontSize: 11, fontWeight: 600, paddingBottom: 4, color: 'var(--c94a3b8)' }}>{t.month}{multi ? ' +' : ''}</div>
       </div>
     );
   };
@@ -92,19 +92,19 @@ export function TimeOffPanel({ vi, staff, onPending }: { vi: boolean; staff: Sta
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Avatar id={r.staffId} name={nameOf(r)} size={24} />
-            <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{nameOf(r)}</span>
+            <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{nameOf(r)}</span>
             {kind === 'pending' && badge(L('Chờ duyệt', 'Waiting'), 'var(--ink-warn)', 'var(--wash-amber-2)')}
             {kind === 'approved' && phase === 'now' && badge(L('Đang nghỉ', 'Off now'), 'var(--ink-link)', 'var(--wash-blue)')}
             {kind === 'approved' && phase === 'past' && badge(L('Đã qua', 'Past'), 'var(--c94a3b8)', 'var(--c1e293b)')}
             {kind === 'closed' && badge(r.status === 'DENIED' ? L('Từ chối', 'Declined') : L('Đã rút', 'Withdrawn'), r.status === 'DENIED' ? 'var(--ink-bad)' : 'var(--c94a3b8)', r.status === 'DENIED' ? 'var(--wash-red)' : 'var(--c1e293b)')}
             {r.staffId == null && badge(L('Khoá cả tiệm', 'Salon block'), 'var(--ink-warn)', 'var(--wash-amber-2)')}
           </div>
-          <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)' }}>
+          <div style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>
             🕒 {spanSentence(r, vi)}
             {n === 0.5 && <span style={{ color: 'var(--c94a3b8)' }}> · {L('nửa ngày', 'part of a day')}</span>}
           </div>
           {(r.reason || r.decisionNote || r.byOwner) && (
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
               {r.reason ? `💬 ${r.reason}` : r.byOwner ? L('Chủ tiệm ghi', 'Entered by the salon') : ''}
               {r.decisionNote && <span> · {L('Ghi chú', 'Note')}: {r.decisionNote}</span>}
             </div>
@@ -137,7 +137,7 @@ export function TimeOffPanel({ vi, staff, onPending }: { vi: boolean; staff: Sta
   );
   const section = (title: string, color: string, extra?: React.ReactNode) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '2px 0 8px' }}>
-      <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: '0.05em', color }}>{title}</span>
+      <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.05em', color }}>{title}</span>
       <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
       {extra}
     </div>
@@ -148,8 +148,8 @@ export function TimeOffPanel({ vi, staff, onPending }: { vi: boolean; staff: Sta
     <div style={{ ...ui.card, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 280px' }}>
-          <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--cf1f5f9)' }}>🏖 {L('Ngày nghỉ của thợ', 'Time off')}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 3, lineHeight: 1.45 }}>
+          <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--cf1f5f9)' }}>🏖 {L('Ngày nghỉ của thợ', 'Time off')}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3, lineHeight: 1.45 }}>
             {L('Ngày đã duyệt áp dụng ngay: không giao khách, trang đặt lịch / bot / quầy đều không đặt được, bảng lương tính là ngày nghỉ.', 'Approved time off applies at once: no bookings are given, the booking page, bots and desk cannot book it, and payroll counts it as a day off.')}
           </div>
         </div>
@@ -173,7 +173,7 @@ export function TimeOffPanel({ vi, staff, onPending }: { vi: boolean; staff: Sta
 
       <div>
         {section(L('ĐÃ DUYỆT', 'APPROVED'), 'var(--c94a3b8)', (
-          <label style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
+          <label style={{ fontSize: 12, color: 'var(--ccbd5e1)', display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer' }}>
             <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} /> {L('Hiện cả ngày đã qua', 'Include past')}
           </label>
         ))}
@@ -182,7 +182,7 @@ export function TimeOffPanel({ vi, staff, onPending }: { vi: boolean; staff: Sta
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '22px 12px', borderRadius: 14, border: '1px dashed var(--c334155)', textAlign: 'center' }}>
             <span aria-hidden="true" style={{ fontSize: 30 }}>🌤</span>
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L('Chưa có ngày nghỉ nào sắp tới', 'No upcoming time off')}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Thợ xin nghỉ trong app sẽ hiện ở đây để bạn duyệt.', 'Requests from the team’s app appear here for you to approve.')}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Thợ xin nghỉ trong app sẽ hiện ở đây để bạn duyệt.', 'Requests from the team’s app appear here for you to approve.')}</div>
             <button type="button" onClick={() => setPop({ k: 'add' })} disabled={people.length === 0} style={{ ...btnPrimary, height: 36, fontSize: 13, marginTop: 4 }}>＋ {L('Ghi ngày nghỉ', 'Record time off')}</button>
           </div>
         )}
@@ -191,7 +191,7 @@ export function TimeOffPanel({ vi, staff, onPending }: { vi: boolean; staff: Sta
 
       {closed.length > 0 && (
         <details>
-          <summary style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)', cursor: 'pointer' }}>{L(`Từ chối / đã rút · ${closed.length}`, `Declined / withdrawn · ${closed.length}`)}</summary>
+          <summary style={{ fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', cursor: 'pointer' }}>{L(`Từ chối / đã rút · ${closed.length}`, `Declined / withdrawn · ${closed.length}`)}</summary>
           <div style={{ ...grid, marginTop: 8 }}>{closed.map((r) => card(r, 'closed'))}</div>
         </details>
       )}

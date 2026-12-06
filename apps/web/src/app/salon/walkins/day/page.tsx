@@ -79,7 +79,7 @@ function Inner() {
 
   const kindLabel = { no_service: L('Thiếu dịch vụ', 'No service'), unpaid: L('Chưa tính tiền', 'Not paid'), open: L('Chưa xong', 'Still open') };
   const check = (ok: boolean, text: string) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, fontSize: 13.5, fontWeight: 700,
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, fontSize: 14, fontWeight: 700,
       background: ok ? 'rgba(34,197,94,0.10)' : 'var(--wash-amber-2)', color: ok ? 'var(--ink-good)' : 'var(--ink-warn)' }}>
       <span aria-hidden>{ok ? '✓' : '⚠'}</span>{text}
     </div>
@@ -114,7 +114,7 @@ function Inner() {
 
         <div style={{ ...ui.card, padding: 0, overflowX: 'auto', marginBottom: 14 }}>
           <div style={head}>{L('Phiếu cần xử lý', 'Tickets to sort out')} · {data.issues.length}</div>
-          {data.issues.length === 0 ? <div style={{ padding: '12px 16px', color: 'var(--c94a3b8)', fontSize: 13.5 }}>{L('Không có — mọi phiếu đã gọn.', 'None — every ticket is settled.')}</div> : (
+          {data.issues.length === 0 ? <div style={{ padding: '12px 16px', color: 'var(--c94a3b8)', fontSize: 14 }}>{L('Không có — mọi phiếu đã gọn.', 'None — every ticket is settled.')}</div> : (
             <table style={table}>
               <thead><tr><th style={th}>{L('Khách', 'Customer')}</th><th style={th}>{L('Thợ', 'Tech')}</th><th style={th}>{L('Từ', 'Since')}</th><th style={{ ...th, textAlign: 'right' }}>{L('Số tiền', 'Amount')}</th><th style={th}>{L('Vấn đề', 'Issue')}</th><th style={th} /></tr></thead>
               <tbody>
@@ -199,17 +199,17 @@ function tile(value: string, label: string) {
   return (
     <div style={{ ...ui.card, margin: 0, padding: '12px 14px' }}>
       <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--cf8fafc)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
     </div>
   );
 }
 
 const ghost: CSSProperties = { background: 'transparent', border: '1px solid var(--line-strong)', borderRadius: 8, color: 'var(--ink-link)', fontSize: 13, fontWeight: 700, padding: '8px 12px', cursor: 'pointer' };
 const head: CSSProperties = { padding: '12px 16px 6px', fontSize: 15, fontWeight: 800, color: 'var(--ce2e8f0)' };
-const table: CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: 13.5 };
-const th: CSSProperties = { textAlign: 'left', fontSize: 11.5, fontWeight: 800, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c94a3b8)', padding: '9px 14px', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' };
+const table: CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: 14 };
+const th: CSSProperties = { textAlign: 'left', fontSize: 12, fontWeight: 800, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c94a3b8)', padding: '9px 14px', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' };
 const thR: CSSProperties = { ...th, textAlign: 'right' };
 const td: CSSProperties = { padding: '10px 14px', borderBottom: '1px solid var(--line)', color: 'var(--ce2e8f0)' };
 const tdR: CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 const link: CSSProperties = { color: 'var(--ink-link)', fontWeight: 700, textDecoration: 'none', fontSize: 13 };
-const muted: CSSProperties = { fontSize: 12.5, color: 'var(--c94a3b8)' };
+const muted: CSSProperties = { fontSize: 12, color: 'var(--c94a3b8)' };

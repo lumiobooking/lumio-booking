@@ -64,7 +64,7 @@ export function MenuCategoryManager({ vi, token, data, onChanged, onClose }: {
     <div style={{ ...ui.card, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <b style={{ fontSize: 15 }}>🗂 {L('Danh mục thực đơn', 'Menu categories')}</b>
-        <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Thứ tự ở đây = thứ tự trên menu, màn thu ngân và QR gọi món.', 'This order = the order on the menu, the till and the QR menu.')}</span>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Thứ tự ở đây = thứ tự trên menu, màn thu ngân và QR gọi món.', 'This order = the order on the menu, the till and the QR menu.')}</span>
         <button type="button" onClick={onClose} style={{ ...small, marginLeft: 'auto' }} aria-label={L('Đóng', 'Close')}>×</button>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void add(); }} style={{ display: 'flex', gap: 8 }}>
@@ -92,7 +92,7 @@ export function MenuCategoryManager({ vi, token, data, onChanged, onClose }: {
         </div>
       ))}
       {data.uncategorized > 0 && (
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(`${data.uncategorized} món chưa có danh mục (hiện ở “Khác”) — chọn danh mục cho món ở danh sách bên dưới.`, `${data.uncategorized} dishes have no category (shown under “Other”) — set one in the list below.`)}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`${data.uncategorized} món chưa có danh mục (hiện ở “Khác”) — chọn danh mục cho món ở danh sách bên dưới.`, `${data.uncategorized} dishes have no category (shown under “Other”) — set one in the list below.`)}</div>
       )}
     </div>
   );

@@ -109,7 +109,7 @@ export function CustomerImport({ vi, onClose, onDone }: { vi: boolean; onClose: 
             <div style={{ fontSize: 13, fontWeight: 600, margin: '6px 0 8px' }}>{L('Cột nào là gì? (đã tự đoán — sửa nếu sai)', 'Which column is what? (guessed — fix any)')}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 8 }}>
               {FIELDS.map((f) => (
-                <label key={f.key} style={{ fontSize: 12.5 }}>
+                <label key={f.key} style={{ fontSize: 12 }}>
                   <span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{vi ? f.vi : f.en}</span>
                   <select value={col(f.key)} onChange={(e) => setMapping({ ...mapping, [f.key]: Number(e.target.value) })} style={{ ...ui.input, padding: '6px 8px', fontSize: 13 }}>
                     <option value={-1}>{L('— không có —', '— none —')}</option>
@@ -121,14 +121,14 @@ export function CustomerImport({ vi, onClose, onDone }: { vi: boolean; onClose: 
 
             <div style={{ fontSize: 13, fontWeight: 600, margin: '14px 0 6px' }}>{L('Xem trước', 'Preview')}</div>
             <div style={{ overflowX: 'auto', border: '1px solid var(--c334155)', borderRadius: 8 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr>{FIELDS.filter((f) => col(f.key) >= 0).map((f) => <th key={f.key} style={{ textAlign: 'left', padding: '6px 8px', color: 'var(--c94a3b8)', borderBottom: '1px solid var(--c334155)', whiteSpace: 'nowrap' }}>{vi ? f.vi : f.en}</th>)}</tr></thead>
                 <tbody>{rows.slice(0, 5).map((r, i) => <tr key={i}>{FIELDS.filter((f) => col(f.key) >= 0).map((f) => <td key={f.key} style={{ padding: '6px 8px', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' }}>{r[f.key] ?? ''}</td>)}</tr>)}</tbody>
               </table>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10, marginTop: 14 }}>
-              <label style={{ fontSize: 12.5 }}><span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{L('Nguồn (hệ thống cũ)', 'Source (old system)')}</span>
+              <label style={{ fontSize: 12 }}><span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{L('Nguồn (hệ thống cũ)', 'Source (old system)')}</span>
                 <input style={ui.input} value={source} maxLength={40} onChange={(e) => setSource(e.target.value)} /></label>
             </div>
             {col('smsOptIn') >= 0 && (
@@ -143,7 +143,7 @@ export function CustomerImport({ vi, onClose, onDone }: { vi: boolean; onClose: 
               <button type="button" onClick={run} disabled={!canImport || busy} style={{ ...ui.primaryBtn, opacity: canImport ? 1 : 0.5 }}>
                 {busy ? L(`Đang nhập… ${progress}/${rows.length}`, `Importing… ${progress}/${rows.length}`) : L(`Nhập ${rows.length} khách`, `Import ${rows.length} clients`)}
               </button>
-              {!canImport && <span style={{ fontSize: 12.5, color: 'var(--ink-warn)' }}>{L('Cần ít nhất cột tên, số điện thoại hoặc email.', 'Map at least a name, phone or email column.')}</span>}
+              {!canImport && <span style={{ fontSize: 12, color: 'var(--ink-warn)' }}>{L('Cần ít nhất cột tên, số điện thoại hoặc email.', 'Map at least a name, phone or email column.')}</span>}
             </div>
           </>
         )}
@@ -155,7 +155,7 @@ export function CustomerImport({ vi, onClose, onDone }: { vi: boolean; onClose: 
             <div>{L('Điểm đã cộng', 'Points added')}: <b>{result.pointsAdded}</b>{result.pointsSkipped ? ` · ${L('không cộng lại cho', 'not added again for')} ${result.pointsSkipped} ${L('khách đã nhập trước đó', 'clients imported before')}` : ''}</div>
             {result.errors.length > 0 && (
               <details style={{ marginTop: 6 }}><summary style={{ cursor: 'pointer', color: 'var(--ink-warn)' }}>{L('Dòng bị bỏ qua', 'Skipped rows')} ({result.errors.length})</summary>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{result.errors.slice(0, 50).map((e) => <div key={e.row}>#{e.row}: {e.reason}</div>)}</div>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{result.errors.slice(0, 50).map((e) => <div key={e.row}>#{e.row}: {e.reason}</div>)}</div>
               </details>
             )}
             <button type="button" onClick={onClose} style={{ ...ui.primaryBtn, marginTop: 12 }}>{L('Xong', 'Done')}</button>

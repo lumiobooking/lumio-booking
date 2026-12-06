@@ -443,7 +443,7 @@ function MarkdownCard({ md, money, T, vi }: { md?: Markdowns; money: (c: number)
     <div style={{ ...ui.card, marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
         <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{T('Giảm giá tại quầy', 'Counter markdowns')}</span>
-        <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
           {T('Tiền đã giảm khi sửa giá lúc thanh toán', 'Money given away by editing prices at checkout')}
         </span>
       </div>
@@ -456,8 +456,8 @@ function MarkdownCard({ md, money, T, vi }: { md?: Markdowns; money: (c: number)
           [T('Số dòng', 'Lines'), String(md.lines), 'var(--ccbd5e1)'],
         ].map(([label, value, color]) => (
           <div key={label} style={{ flex: '1 1 130px', background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px' }}>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{label}</div>
-            <div style={{ fontSize: 19, fontWeight: 700, color }}>{value}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color }}>{value}</div>
           </div>
         ))}
       </div>
@@ -466,7 +466,7 @@ function MarkdownCard({ md, money, T, vi }: { md?: Markdowns; money: (c: number)
         <MdTable title={T('Theo thợ', 'By technician')} rows={md.byStaff} money={money} T={T} />
       </div>
       {heavy && (
-        <p style={{ fontSize: 11.5, color: 'var(--cfca5a5)', margin: '10px 0 0', lineHeight: 1.5 }}>
+        <p style={{ fontSize: 12, color: 'var(--cfca5a5)', margin: '10px 0 0', lineHeight: 1.5 }}>
           {T(`Đang giảm ${md.discountRate}% giá trị của những dòng này. Nếu một dịch vụ luôn bị sửa giá, nên tách thành dịch vụ riêng với giá đúng thay vì sửa tay mỗi lần.`,
              `${md.discountRate}% of the list value of these lines was given away. If one service is always edited, create it as its own service at the real price instead of re-keying it every time.`)}
         </p>
@@ -479,8 +479,8 @@ function MdTable({ title, rows, money, T }: { title: string; rows: MdRow[]; mone
   return (
     <div>
       <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)', marginBottom: 6 }}>{title}</div>
-      {rows.length === 0 ? <div style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>—</div> : (
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+      {rows.length === 0 ? <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>—</div> : (
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr style={{ color: 'var(--c64748b)' }}>
               <th style={{ textAlign: 'left', padding: '4px 0', fontWeight: 600 }}>{T('Tên', 'Name')}</th>
@@ -559,7 +559,7 @@ function SummaryBlock({ s, money, T, vi, cmpOn }: { s: Summary; money: (c: numbe
   ] as const).filter(([k]) => s.byMethod[k] !== 0);
   const maxM = Math.max(1, ...methods.map(([k]) => Math.abs(s.byMethod[k])));
   const line = (l: string, v: string, o: { strong?: boolean; tone?: string; indent?: boolean } = {}) => (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '6px 0', paddingLeft: o.indent ? 14 : 0, borderTop: o.strong ? '1px solid var(--c334155)' : 'none', fontSize: 13.5, fontWeight: o.strong ? 800 : 500, color: o.tone ?? (o.strong ? 'var(--cf1f5f9)' : 'var(--ccbd5e1)') }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '6px 0', paddingLeft: o.indent ? 14 : 0, borderTop: o.strong ? '1px solid var(--c334155)' : 'none', fontSize: 14, fontWeight: o.strong ? 800 : 500, color: o.tone ?? (o.strong ? 'var(--cf1f5f9)' : 'var(--ccbd5e1)') }}>
       <span>{l}</span><span style={{ whiteSpace: 'nowrap' }}>{v}</span>
     </div>
   );
@@ -594,14 +594,14 @@ function SummaryBlock({ s, money, T, vi, cmpOn }: { s: Summary; money: (c: numbe
               <div style={{ width: 100, textAlign: 'right', fontSize: 13, color: 'var(--ce2e8f0)', flexShrink: 0 }}>{money(s.byMethod[k])}</div>
             </div>
           ))}
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, fontWeight: 800, color: 'var(--cf1f5f9)', borderTop: '1px solid var(--c334155)', paddingTop: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 800, color: 'var(--cf1f5f9)', borderTop: '1px solid var(--c334155)', paddingTop: 8 }}>
             <span>{T('Tổng tiền vào', 'Total taken')}</span><span>{money(t.collectedCents)}</span>
           </div>
           <p style={{ ...hint, fontSize: 12, marginTop: 8 }}>{T('Tiền thật vào tiệm, đã trừ tiền hoàn. Khác "Tổng" ở trên khi có tiền cọc online, bán gift card hoặc trả bằng gift card.', 'Real money in, after refunds. Differs from the Total above when there are online deposits, gift-card sales or gift-card payments.')}</p>
         </Card>
       </div>
       {s.days.length > 0 && (
-        <Card title={T('Từng ngày', 'Day by day')} right={<Link href="/salon/orders" style={{ fontSize: 12.5, color: 'var(--ink-link)' }}>{T('Xem từng bill →', 'See the bills →')}</Link>}>
+        <Card title={T('Từng ngày', 'Day by day')} right={<Link href="/salon/orders" style={{ fontSize: 12, color: 'var(--ink-link)' }}>{T('Xem từng bill →', 'See the bills →')}</Link>}>
           <div style={{ overflowX: 'auto', maxHeight: 380, overflowY: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead><tr>

@@ -263,8 +263,8 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
       style={{ minHeight: 56, padding: '8px 12px', border: 0, borderBottom: last ? 0 : '1px solid var(--c1f2937)', background: 'var(--c0f172a)', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', cursor: 'pointer', width: '100%' }}>
       <span style={{ width: 34, height: 34, flexShrink: 0, borderRadius: '50%', background: 'var(--c312e81)', color: 'var(--ce0e7ff)', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{init}</span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <b style={{ fontSize: 14.5, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</b>
-        <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
+        <b style={{ fontSize: 14, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</b>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
       </span>
       <Chevron />
     </button>
@@ -278,7 +278,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
         style={{ maxHeight: 'calc(100dvh - 48px - env(safe-area-inset-top, 0px))', height: 'calc(100dvh - 48px - env(safe-area-inset-top, 0px))', background: 'var(--c111827)', borderRadius: '22px 22px 0 0', display: 'flex', flexDirection: 'column', boxShadow: '0 -12px 32px -12px rgba(2,6,23,.35)', animation: 'lumioSheetUp .2s ease-out' }}>
         <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}><span style={{ width: 40, height: 5, borderRadius: 999, background: 'var(--c334155)' }} /></div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 16px 10px' }}>
-          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: 'var(--cf1f5f9)' }}>{L('Đặt lịch mới', 'New booking')}</h2>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--cf1f5f9)' }}>{L('Đặt lịch mới', 'New booking')}</h2>
           <button type="button" onClick={onClose} aria-label={L('Đóng', 'Close')}
             style={{ width: 40, height: 40, borderRadius: '50%', border: 0, background: 'var(--c1e293b)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ce2e8f0)" strokeWidth={2.4} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -311,7 +311,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
                 <span style={{ width: 38, height: 38, flexShrink: 0, borderRadius: '50%', background: 'var(--c312e81)', color: 'var(--ce0e7ff)', fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{initials(cust.firstName, cust.lastName)}</span>
                 <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <b style={{ fontSize: 15, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{`${cust.firstName} ${cust.lastName}`.trim()}</b>
-                  <span style={{ fontSize: 12.5, color: 'var(--ccbd5e1)' }}>
+                  <span style={{ fontSize: 12, color: 'var(--ccbd5e1)' }}>
                     {[cust.phone, row ? (row.history.visits > 0 ? L(`${row.history.visits} lần`, `${row.history.visits} visit${row.history.visits > 1 ? 's' : ''}`) : L('khách trong hệ thống', 'on file')) : null,
                       row?.history.favoriteStaff ? ind(L(`thợ quen ${row.history.favoriteStaff.name}`, `usually ${row.history.favoriteStaff.name}`)) : null].filter(Boolean).join(' · ')}
                   </span>
@@ -389,8 +389,8 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
                   return (
                     <div key={id} style={{ padding: '10px 12px', borderRadius: 12, border: '1px solid var(--c334155)', display: 'flex', alignItems: 'center', gap: 10 }}>
                       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        <b style={{ fontSize: 14.5, color: 'var(--cf1f5f9)' }}>{s.name}</b>
-                        <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{s.durationMinutes} {L('phút', 'min')}</span>
+                        <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>{s.name}</b>
+                        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{s.durationMinutes} {L('phút', 'min')}</span>
                       </span>
                       {typeof s.priceCents === 'number' && <b style={{ fontSize: 15, color: 'var(--cf1f5f9)' }}>{money(s.priceCents)}</b>}
                       <button type="button" onClick={() => toggleSvc(id)} aria-label={L(`Bỏ ${s.name}`, `Remove ${s.name}`)}
@@ -407,7 +407,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
                 {popular.map((s) => (
                   <button key={s.id} type="button" onClick={() => toggleSvc(s.id)}
                     style={{ minHeight: 44, maxWidth: '100%', padding: '6px 12px', borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0, cursor: 'pointer', textAlign: 'left' }}>
-                    <b style={{ fontSize: 13.5, color: 'var(--cf1f5f9)' }}>{s.name}</b>
+                    <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>{s.name}</b>
                     <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{s.durationMinutes} {L('phút', 'min')}{typeof s.priceCents === 'number' ? ` · ${money(s.priceCents)}` : ''}</span>
                   </button>
                 ))}
@@ -451,18 +451,18 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
                   : <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-11" /></svg>{L(`${staffName(staffId)} rảnh ${startText} – ${endText}`, `${staffName(staffId)} is free ${startText} – ${endText}`)}</>}
               </div>
             )}
-            {!staffId && totalMin > 0 && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{ind(L('Hệ thống chọn thợ theo lượt và tay nghề khi đặt.', 'A technician is picked by turn and skill when you book.'))}</span>}
+            {!staffId && totalMin > 0 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{ind(L('Hệ thống chọn thợ theo lượt và tay nghề khi đặt.', 'A technician is picked by turn and skill when you book.'))}</span>}
             {startLocal && outside && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-bad)' }}>⚠ {hoursMessage(startLocal, hoursCheck, vi)}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-bad)' }}>⚠ {hoursMessage(startLocal, hoursCheck, vi)}</span>
                 {isOwner && <button type="button" onClick={() => { setOverrideAt(startLocal); setError(null); }} style={{ ...linkBtn, minHeight: 36, fontSize: 13 }}>{ind(L('Vẫn đặt ngày này (chủ tiệm)', 'Book this day anyway (owner)'))}</button>}
               </div>
             )}
             {startLocal && offHours && (
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-warn)' }}>🌙 {hoursMessage(startLocal, hoursCheck, vi)}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-warn)' }}>🌙 {hoursMessage(startLocal, hoursCheck, vi)}</span>
             )}
             {startLocal && pastMin > 2 && (
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: tooOld ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: tooOld ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
                 {tooOld ? L('⚠ Giờ này đã qua hơn 12 tiếng — kiểm tra lại ngày và sáng/chiều.', '⚠ That time is more than 12 hours ago — check the date and AM/PM.')
                   : L(`⏱ Giờ này đã qua ${pastMin} phút — vẫn ghi được.`, `⏱ That was ${pastMin} min ago — it can still be recorded.`)}
               </span>
@@ -480,7 +480,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
             <input style={field} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={L('vd. mắt nhạy cảm, thích độ cong C', 'e.g. sensitive eyes, prefers C curl')} />
           </label>
 
-          <button type="button" onClick={onFullForm} style={{ ...linkBtn, fontSize: 13.5, color: 'var(--c94a3b8)' }}>
+          <button type="button" onClick={onFullForm} style={{ ...linkBtn, fontSize: 14, color: 'var(--c94a3b8)' }}>
             {ind(L('Đặt cho nhóm, nhiều khách… → mở form đầy đủ', 'Group booking, several guests… → open the full form'))}
           </button>
         </div>

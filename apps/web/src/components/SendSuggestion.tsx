@@ -131,7 +131,7 @@ export function SendSuggestion({
                       {' '}— {T('tiệm sẽ thấy con số này', 'the shop sees this number')}
                     </span>
                   )}
-                  <span style={{ display: 'block', fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5, marginTop: 2 }}>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5, marginTop: 2 }}>
                     {T('Tiệm thấy đúng một clip này. Feed hashtag mình đang theo dõi thì không bao giờ gửi.',
                        'The shop sees this one clip. The hashtag feed it came off never travels.')}
                   </span>
@@ -197,7 +197,7 @@ export function SendSuggestion({
               flex: 1, minHeight: 46, borderRadius: 11, border: 'none',
               background: ok && !busy ? '#22c55e' : 'var(--c334155)',
               color: ok && !busy ? '#052e16' : 'var(--c64748b)',
-              fontSize: 14.5, fontWeight: 600, cursor: ok && !busy ? 'pointer' : 'not-allowed',
+              fontSize: 14, fontWeight: 600, cursor: ok && !busy ? 'pointer' : 'not-allowed',
             }}
           >
             {busy ? T('Đang gửi…', 'Sending…') : T('Gửi cho tiệm', 'Send')}
@@ -221,10 +221,10 @@ const lab: React.CSSProperties = {
 const inp: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', background: 'var(--c0f172a)',
   border: '1px solid var(--c475569)', color: 'var(--ce2e8f0)',
-  borderRadius: 9, padding: '11px 12px', fontSize: 14.5, fontFamily: 'inherit',
+  borderRadius: 9, padding: '11px 12px', fontSize: 14, fontFamily: 'inherit',
 };
 const chip: React.CSSProperties = {
-  padding: '6px 10px', borderRadius: 20, cursor: 'pointer', fontSize: 11.5,
+  padding: '6px 10px', borderRadius: 20, cursor: 'pointer', fontSize: 12,
   border: '1px solid var(--c334155)', background: 'transparent',
   color: 'var(--c94a3b8)', textAlign: 'left', lineHeight: 1.4,
 };

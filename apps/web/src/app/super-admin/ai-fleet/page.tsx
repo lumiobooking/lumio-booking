@@ -284,8 +284,8 @@ export default function AiFleetPage() {
                     {a.failed.length > 0 && <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>Chưa đạt: {a.failed.join(', ')}</div>}
                     {(a.rewriteWhy ?? []).length > 0 && (
                       <details style={{ marginTop: 6 }}>
-                        <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: 'var(--ink-link)', minHeight: 32, display: 'flex', alignItems: 'center' }}>Vì sao AI phải viết lại ({(a.rewriteWhy ?? []).reduce((n, w) => n + w.n, 0)} lần)</summary>
-                        <div style={{ display: 'grid', gap: 6, marginTop: 6, fontSize: 12.5, lineHeight: 1.45 }}>
+                        <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700, color: 'var(--ink-link)', minHeight: 32, display: 'flex', alignItems: 'center' }}>Vì sao AI phải viết lại ({(a.rewriteWhy ?? []).reduce((n, w) => n + w.n, 0)} lần)</summary>
+                        <div style={{ display: 'grid', gap: 6, marginTop: 6, fontSize: 12, lineHeight: 1.45 }}>
                           {(a.rewriteWhy ?? []).map((w) => (
                             <div key={w.what} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                               <b style={{ color: 'var(--ce2e8f0)' }}>{w.n}× {w.what}</b>
@@ -297,10 +297,10 @@ export default function AiFleetPage() {
                     )}
                     {(a.fails ?? []).length > 0 && (
                       <details style={{ marginTop: 6 }}>
-                        <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: 'var(--ink-link)', minHeight: 32, display: 'flex', alignItems: 'center' }}>Xem AI đã trả lời gì ở {(a.fails ?? []).length} kịch bản chưa đạt</summary>
+                        <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700, color: 'var(--ink-link)', minHeight: 32, display: 'flex', alignItems: 'center' }}>Xem AI đã trả lời gì ở {(a.fails ?? []).length} kịch bản chưa đạt</summary>
                         <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
                           {(a.fails ?? []).map((f) => (
-                            <div key={`${f.id}:${f.lang}`} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px', display: 'grid', gap: 4, fontSize: 12.5, lineHeight: 1.45, minWidth: 0 }}>
+                            <div key={`${f.id}:${f.lang}`} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px', display: 'grid', gap: 4, fontSize: 12, lineHeight: 1.45, minWidth: 0 }}>
                               <div style={{ fontWeight: 700, color: 'var(--ce2e8f0)' }}>{f.id} · {f.lang} · {(f.ms / 1000).toFixed(1)} giây{f.rewrites ? ` · viết lại ${f.rewrites} lần` : ''}{f.hard.length ? <span style={{ color: 'var(--ink-bad)' }}> · lỗi nặng: {f.hard.join(', ')}</span> : null}</div>
                               <div style={{ color: 'var(--c94a3b8)', overflowWrap: 'anywhere' }}><b>Khách:</b> {f.customer.join(' → ')}</div>
                               <div style={{ color: 'var(--ce2e8f0)', overflowWrap: 'anywhere' }}><b>AI{f.state !== 'reply' ? ` (${f.state})` : ''}:</b> {f.reply || '—'}</div>
@@ -424,7 +424,7 @@ export default function AiFleetPage() {
                     <td style={tdR}>
                       {r.phases ? `${ms(r.phases.waitMs)} · ${ms(r.phases.thinkMs)} · ${ms(r.phases.sendMs)}` : '—'}
                       {r.steps && (
-                        <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+                        <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                           viết {ms(r.steps.modelMs)} · kiểm {ms(r.steps.checkMs)} · <span style={{ color: r.steps.rewriteRate > 0.2 ? 'var(--ink-warn)' : 'var(--c64748b)' }}>sửa {pct(r.steps.rewriteRate)}</span>
                         </div>
                       )}
@@ -436,7 +436,7 @@ export default function AiFleetPage() {
                     <td style={{ ...tdR, color: r.blockRate !== null && r.blockRate > 0.25 ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>
                       {pct(r.blockRate)}
                       {r.held && (r.held.rule + r.held.safety + r.held.silent + r.held.failed) > 0 && (
-                        <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }} title="Cuộc chat AI không gửi gì trong kỳ: do lời dặn · do kiểm tra an toàn · im lặng · lỗi">
+                        <div style={{ fontSize: 12, color: 'var(--c64748b)' }} title="Cuộc chat AI không gửi gì trong kỳ: do lời dặn · do kiểm tra an toàn · im lặng · lỗi">
                           giữ: dặn {r.held.rule} · an toàn {r.held.safety} · im {r.held.silent} · lỗi {r.held.failed}
                         </div>
                       )}
@@ -462,24 +462,24 @@ export default function AiFleetPage() {
 function Stat({ label, value, sub, big }: { label: string; value: string; sub?: string; big?: boolean }) {
   return (
     <div>
-      <div style={{ fontSize: 11.5, color: 'var(--c64748b)', letterSpacing: .3 }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--c64748b)', letterSpacing: .3 }}>{label}</div>
       <div style={{ fontSize: big ? 26 : 20, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.25 }}>{value}</div>
-      {sub && <div style={{ fontSize: 11.5, color: 'var(--cfde68a)' }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 12, color: 'var(--cfde68a)' }}>{sub}</div>}
     </div>
   );
 }
 
 const wrap: React.CSSProperties = { maxWidth: 1180, margin: '0 auto', padding: '28px 20px 60px', color: 'var(--ce2e8f0)' };
 const card: React.CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 12, padding: 18, marginBottom: 18 };
-const h2: React.CSSProperties = { fontSize: 17, margin: '0 0 4px' };
-const hint: React.CSSProperties = { fontSize: 12.5, color: 'var(--c64748b)', margin: '0 0 12px', lineHeight: 1.55 };
-const banner: React.CSSProperties = { border: '1px solid', borderRadius: 8, padding: '9px 13px', marginBottom: 14, fontSize: 13.5 };
+const h2: React.CSSProperties = { fontSize: 16, margin: '0 0 4px' };
+const hint: React.CSSProperties = { fontSize: 12, color: 'var(--c64748b)', margin: '0 0 12px', lineHeight: 1.55 };
+const banner: React.CSSProperties = { border: '1px solid', borderRadius: 8, padding: '9px 13px', marginBottom: 14, fontSize: 14 };
 const chip: React.CSSProperties = { padding: '6px 13px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' };
 const chipOn: React.CSSProperties = { ...chip, border: '1px solid #6366f1', background: 'rgba(99,102,241,.16)', color: 'var(--ink-link)', fontWeight: 600 };
 const ghost: React.CSSProperties = { padding: '6px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' };
 const tag: React.CSSProperties = { fontSize: 11, border: '1px solid', borderRadius: 999, padding: '1px 8px', whiteSpace: 'nowrap' };
 const table: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: 13 };
-const th: React.CSSProperties = { textAlign: 'left', padding: '7px 8px', borderBottom: '1px solid var(--c334155)', color: 'var(--c64748b)', fontSize: 11.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: .4 };
+const th: React.CSSProperties = { textAlign: 'left', padding: '7px 8px', borderBottom: '1px solid var(--c334155)', color: 'var(--c64748b)', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: .4 };
 const thR: React.CSSProperties = { ...th, textAlign: 'right' };
 const td: React.CSSProperties = { padding: '8px', borderBottom: '1px solid var(--line)', verticalAlign: 'top' };
 const tdR: React.CSSProperties = { ...td, textAlign: 'right', color: 'var(--c94a3b8)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };

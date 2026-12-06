@@ -127,7 +127,7 @@ export function FollowUpBox({ token, vi }: { token: string | null; vi: boolean }
           {on ? L('Đang bật', 'On') : L('Đang tắt', 'Off')}
         </button>
       </div>
-      <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '8px 0 0', lineHeight: 1.55 }}>
+      <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '8px 0 0', lineHeight: 1.55 }}>
         {L('Khách đang đặt lịch dở dang rồi im lặng (chưa gửi tên, số điện thoại, hoặc chưa trả lời xác nhận), bot sẽ nhắn lại một tin ngắn, đúng chỗ khách đang dừng. Chỉ trên Messenger và Instagram.',
           'When a customer goes quiet mid-booking (no name or phone yet, or no answer to the confirmation), the bot sends one short follow-up that picks up where they stopped. Messenger and Instagram only.')}
       </p>

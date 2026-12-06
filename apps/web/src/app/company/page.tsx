@@ -28,7 +28,7 @@ export default function CompanyPage() {
     <div style={{ background: '#ffffff', color: INK, minHeight: '100vh', fontFamily: 'inherit', fontSize: 16, lineHeight: 1.6 }}>
       <header style={{ borderBottom: `1px solid ${LINE}` }}>
         <nav aria-label="Main" style={{ ...wrap, minHeight: mobile ? 64 : 72, display: 'flex', alignItems: 'center', gap: mobile ? 12 : 32, flexWrap: 'wrap' }}>
-          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: INK, fontWeight: 700, fontSize: mobile ? 17 : 18 }}>
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: INK, fontWeight: 700, fontSize: mobile ? 16 : 18 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo/lumio-mark.png" alt="" width={28} height={28} style={{ width: 28, height: 28, display: 'block', objectFit: 'contain' }} />
             Lumio Booking
@@ -54,7 +54,7 @@ export default function CompanyPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ fontSize: 14, fontWeight: 600, color: LINK }}>Company</div>
             <h1 style={{ margin: 0, fontSize: mobile ? 32 : 44, lineHeight: 1.12, fontWeight: 700, letterSpacing: mobile ? -0.6 : -1 }}>About Lumio Booking</h1>
-            <p style={{ margin: 0, fontSize: mobile ? 17 : 19, color: '#475569' }}>
+            <p style={{ margin: 0, fontSize: mobile ? 16 : 18, color: '#475569' }}>
               Lumio Booking is appointment and point-of-sale software for nail salons, spas and other beauty businesses. It is
               developed and operated by {COMPANY.legalName}.
             </p>

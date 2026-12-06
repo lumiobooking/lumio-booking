@@ -74,7 +74,7 @@ export default function SmsOptInPage() {
                 onChange={(e) => setConsent(e.target.checked)}
                 style={{ marginTop: 3, width: 18, height: 18, accentColor: INDIGO, flexShrink: 0 }}
               />
-              <span style={{ fontSize: 13.5, color: '#334155', lineHeight: 1.55 }}>
+              <span style={{ fontSize: 14, color: '#334155', lineHeight: 1.55 }}>
                 Yes, I would like to receive automated text messages from my salon via Lumio Booking about my
                 appointments — confirmations, reminders, and updates — and promotional offers. I understand I will
                 receive up to 6 messages per month and that consent is not a condition of any purchase.
@@ -105,7 +105,7 @@ export default function SmsOptInPage() {
       {/* How real opt-in works in the product — helps reviewers verify the flow. */}
       <div style={{ ...card, marginTop: 18, background: '#f8fafc' }}>
         <h2 style={{ fontSize: 15, color: '#0f172a', margin: '0 0 8px' }}>How customers opt in</h2>
-        <p style={{ ...p, fontSize: 13.5 }}>
+        <p style={{ ...p, fontSize: 14 }}>
           Customers also opt in directly when they book an appointment on their salon&rsquo;s online booking page
           (for example, <span style={{ color: INDIGO }}>lumiobooking.com/your-salon</span>). On the
           &ldquo;Your details &amp; payment&rdquo; step they enter their mobile number and see the same consent language and a
@@ -139,12 +139,12 @@ export default function SmsOptInPage() {
 }
 
 const INDIGO = '#6366f1';
-const wrap: React.CSSProperties = { minHeight: '100vh', background: '#eef2ff', padding: '32px 16px', fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' };
+const wrap: React.CSSProperties = { minHeight: '100vh', background: '#eef2ff', padding: '32px 16px', fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif' };
 const card: React.CSSProperties = { maxWidth: 520, margin: '0 auto', background: '#fff', borderRadius: 16, padding: '28px 28px 26px', boxShadow: '0 8px 30px rgba(15,23,42,0.08)' };
 const h1: React.CSSProperties = { fontSize: 22, margin: '14px 0 4px', color: '#0f172a' };
 const muted: React.CSSProperties = { fontSize: 14, color: '#64748b', margin: 0 };
 const p: React.CSSProperties = { fontSize: 14, lineHeight: 1.6, color: '#334155', margin: '0 0 10px' };
-const fine: React.CSSProperties = { fontSize: 12.5, lineHeight: 1.55, color: '#475569', margin: '0 0 8px' };
+const fine: React.CSSProperties = { fontSize: 12, lineHeight: 1.55, color: '#475569', margin: '0 0 8px' };
 const sample: React.CSSProperties = { background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.5, color: '#334155', margin: '0 0 8px' };
 const fieldLabel: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight: 600, color: '#334155', marginTop: 8, marginBottom: 6 };
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', fontSize: 15, borderRadius: 10, border: '1.5px solid #cbd5e1', outline: 'none' };

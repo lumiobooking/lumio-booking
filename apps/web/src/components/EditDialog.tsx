@@ -64,7 +64,7 @@ export function EditDialog({ open, title, subtitle, onClose, children, width = 7
           {mobile && <span style={{ position: 'absolute', top: 6, left: '50%', transform: 'translateX(-50%)', width: 40, height: 4, borderRadius: 2, background: 'var(--c475569)' }} />}
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.25 }}>{title}</div>
-            {subtitle && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{subtitle}</div>}
+            {subtitle && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{subtitle}</div>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close"
             style={{ width: 34, height: 34, borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 16, flexShrink: 0 }}>✕</button>

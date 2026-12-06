@@ -184,7 +184,7 @@ export function TeachAiPanel(p: Props) {
 
   const sectionLabel = { fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', letterSpacing: '.02em' } as const;
   const chip = (on: boolean) => ({
-    minHeight: 34, padding: '0 11px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5,
+    minHeight: 34, padding: '0 11px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12,
     border: on ? '1px solid #4f46e5' : '1px solid var(--c475569)', background: on ? '#4f46e5' : 'transparent',
     color: on ? '#fff' : 'var(--ccbd5e1)', fontWeight: on ? 700 : 600,
   }) as const;
@@ -205,7 +205,7 @@ export function TeachAiPanel(p: Props) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--c334155)' }}>
           <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <span style={{ fontSize: 16, fontWeight: 800 }}>{ed ? L(vi, 'Sửa lời dặn', 'Edit instruction') : L(vi, 'Dạy AI câu này', 'Teach the AI')}</span>
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Chỉ áp dụng cho tiệm của bạn · AI phải làm theo', 'Your salon only · the AI must follow it')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Chỉ áp dụng cho tiệm của bạn · AI phải làm theo', 'Your salon only · the AI must follow it')}</span>
           </span>
           <button type="button" aria-label={L(vi, 'Đóng', 'Close')} onClick={p.onClose}
             style={{ width: 40, height: 40, borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
@@ -214,8 +214,8 @@ export function TeachAiPanel(p: Props) {
         <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 14, overflowY: 'auto', flex: 1 }}>
           {(p.question || p.reply) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {p.question && <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={sectionLabel}>{L(vi, 'KHÁCH HỎI', 'CUSTOMER ASKED')}</span><span style={{ fontSize: 13.5, lineHeight: 1.5 }}>“{p.question}”</span></div>}
-              {p.reply && <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={sectionLabel}>{L(vi, 'AI ĐÃ TRẢ LỜI', 'THE AI SAID')}</span><span style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink-bad)', textDecoration: 'line-through' }}>“{p.reply}”</span></div>}
+              {p.question && <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={sectionLabel}>{L(vi, 'KHÁCH HỎI', 'CUSTOMER ASKED')}</span><span style={{ fontSize: 14, lineHeight: 1.5 }}>“{p.question}”</span></div>}
+              {p.reply && <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={sectionLabel}>{L(vi, 'AI ĐÃ TRẢ LỜI', 'THE AI SAID')}</span><span style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ink-bad)', textDecoration: 'line-through' }}>“{p.reply}”</span></div>}
             </div>
           )}
 
@@ -237,7 +237,7 @@ export function TeachAiPanel(p: Props) {
               <button type="button" role="radio" aria-checked={kind === 'always'} onClick={() => setKind('always')} style={seg(kind === 'always', false)}>{L(vi, 'Luôn làm…', 'Always…')}</button>
               <button type="button" role="radio" aria-checked={kind === 'never'} onClick={() => setKind('never')} style={seg(kind === 'never', false)}>{L(vi, 'Không bao giờ…', 'Never…')}</button>
             </div>
-            <label htmlFor="teach-text" style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+            <label htmlFor="teach-text" style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
               {kind === 'answer' ? L(vi, 'Lần sau gặp câu hỏi này, AI phải trả lời:', 'Next time, the AI must answer:')
                 : kind === 'always' ? L(vi, 'AI luôn phải:', 'The AI must always:')
                   : L(vi, 'AI không bao giờ được:', 'The AI must never:')}
@@ -251,7 +251,7 @@ export function TeachAiPanel(p: Props) {
             {readable && meaning && (
               <div aria-live="polite" style={{ borderRadius: 12, border: '1px solid #818cf8', background: 'var(--wash-blue)', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 7 }}>
                 <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.03em', color: 'var(--ink-link)' }}>✦ {L(vi, 'AI HIỂU LỜI DẶN CỦA BẠN LÀ', 'HOW THE AI READS YOUR NOTE')}</span>
-                {meaning.busy && !meaning.explain && <span style={{ fontSize: 13.5, color: 'var(--c94a3b8)' }}>{L(vi, 'AI đang đọc…', 'Reading…')}</span>}
+                {meaning.busy && !meaning.explain && <span style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L(vi, 'AI đang đọc…', 'Reading…')}</span>}
                 {meaning.explain && <span style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--ce2e8f0)', opacity: meaning.busy ? 0.55 : 1 }}>{meaning.explain}</span>}
                 {meaning.failed && !meaning.explain && <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(vi, 'Chưa đọc được lúc này — AI sẽ dùng đúng câu bạn viết, và đọc lại sau khi lưu.', 'Could not read it right now — the AI uses your words as written and reads them again after saving.')}</span>}
                 {!!meaning.fixes?.length && !meaning.busy && (
@@ -265,7 +265,7 @@ export function TeachAiPanel(p: Props) {
                       ? L(vi, 'Lời dặn này giống một câu trả lời cho câu hỏi cụ thể.', 'This reads like the answer to one question.')
                       : L(vi, 'Lời dặn này là quy tắc chung — nên áp dụng cho mọi câu hỏi tương tự.', 'This is a general rule — it should apply to every similar question.')}
                     <button type="button" onClick={() => setKind(meaning.suggestKind as InsKind)}
-                      style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid #4f46e5', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid #4f46e5', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
                       {L(vi, `Đổi sang “${meaning.suggestKind === 'never' ? 'Không bao giờ' : meaning.suggestKind === 'always' ? 'Luôn làm' : 'Câu trả lời đúng'}”`, `Switch to “${meaning.suggestKind === 'never' ? 'Never' : meaning.suggestKind === 'always' ? 'Always' : 'Right answer'}”`)}
                     </button>
                   </span>
@@ -282,7 +282,7 @@ export function TeachAiPanel(p: Props) {
                 ['verbatim', L(vi, 'Nói đúng nguyên văn câu tôi viết', 'Say exactly what I wrote'), L(vi, 'Gửi đúng câu của bạn. Khách nói tiếng khác thì dịch sát nghĩa.', 'Your words, as written. Translated faithfully for other languages.')]] as const).map(([id, t, d]) => (
                 <label key={id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 10, cursor: 'pointer', border: mode === id ? '2px solid #6366f1' : '1px solid var(--c475569)', background: mode === id ? 'rgba(99,102,241,.12)' : 'transparent' }}>
                   <input type="radio" name="teach-mode" checked={mode === id} onChange={() => setMode(id)} style={{ marginTop: 2, width: 17, height: 17, accentColor: '#6366f1', flexShrink: 0 }} />
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 13.5, fontWeight: 700 }}>{t}</span><span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{d}</span></span>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 14, fontWeight: 700 }}>{t}</span><span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{d}</span></span>
                 </label>
               ))}
             </fieldset>
@@ -295,7 +295,7 @@ export function TeachAiPanel(p: Props) {
             </span>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {triggers.map((t) => (
-                <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5, background: 'var(--c334155)', borderRadius: 999, padding: '4px 4px 4px 10px', maxWidth: '100%' }}>
+                <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, background: 'var(--c334155)', borderRadius: 999, padding: '4px 4px 4px 10px', maxWidth: '100%' }}>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
                   <button type="button" aria-label={L(vi, `Bỏ “${t}”`, `Remove “${t}”`)} onClick={() => setTriggers(triggers.filter((x) => x !== t))}
                     style={{ width: 24, height: 24, borderRadius: 999, border: 0, background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 14 }}>×</button>
@@ -314,7 +314,7 @@ export function TeachAiPanel(p: Props) {
 
           <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
             <legend style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)', marginBottom: 8 }}>{L(vi, 'Kênh', 'Channels')}</legend>
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13.5 }}>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 14 }}>
               {INS_CHANNELS.map((c) => (
                 <label key={c.id} style={{ display: 'flex', gap: 6, alignItems: 'center', minHeight: 32, cursor: 'pointer' }}>
                   <input type="checkbox" checked={chans.has(c.id)} onChange={() => toggleCh(c.id)} style={{ width: 17, height: 17, accentColor: '#6366f1' }} />{L(vi, c.vi, c.en)}
@@ -328,7 +328,7 @@ export function TeachAiPanel(p: Props) {
             <span style={sectionLabel}>{L(vi, 'THỬ LẠI — AI SẼ TRẢ LỜI', 'TRY IT — THE AI WOULD SAY')}</span>
             {!firstQ && (
               <>
-                <label htmlFor="teach-try" style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Câu khách hỏi để thử', 'A customer message to try')}</label>
+                <label htmlFor="teach-try" style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Câu khách hỏi để thử', 'A customer message to try')}</label>
                 <input id="teach-try" value={tryQ} maxLength={500} onChange={(e) => setTryQ(e.target.value)} style={ui.input} />
               </>
             )}
@@ -339,21 +339,21 @@ export function TeachAiPanel(p: Props) {
                 <span style={{ fontSize: 12, fontWeight: 700, color: trial.followed ? 'var(--ink-good)' : 'var(--ink-bad)' }}>
                   {trial.followed ? (trial.corrected ? L(vi, '✓ Đúng lời dặn (AI đã tự sửa lại)', '✓ Follows it (the AI corrected itself)') : L(vi, '✓ Đúng lời dặn', '✓ Follows the instruction')) : L(vi, 'AI chưa làm đúng — hãy viết lời dặn rõ hơn', 'Not followed yet — make the instruction clearer')}
                 </span>
-                <span style={{ fontSize: 13.5, lineHeight: 1.55 }}>“{trial.reply}”</span>
+                <span style={{ fontSize: 14, lineHeight: 1.55 }}>“{trial.reply}”</span>
               </>
             )}
-            {!trial && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Bấm “Thử lại” để xem AI trả lời câu này thế nào với lời dặn mới. Không gửi gì cho khách.', 'Press “Try” to see how the AI answers with this instruction. Nothing is sent.')}</span>}
+            {!trial && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Bấm “Thử lại” để xem AI trả lời câu này thế nào với lời dặn mới. Không gửi gì cho khách.', 'Press “Try” to see how the AI answers with this instruction. Nothing is sent.')}</span>}
           </div>
 
           {p.onSendCorrection && !ed && (
             <div style={{ borderRadius: 10, border: '1px solid var(--c334155)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
                 <input type="checkbox" checked={fix.on} onChange={(e) => setFix({ ...fix, on: e.target.checked })} style={{ marginTop: 2, width: 17, height: 17, accentColor: '#6366f1', flexShrink: 0 }} />
                 {L(vi, `Nhắn đính chính cho ${p.customerName || 'khách'}`, `Send ${p.customerName || 'the customer'} a correction`)}
               </label>
               {fix.on && (
                 <>
-                  <label htmlFor="teach-fix" style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Tin nhắn gửi khách (bằng tiếng của khách):', 'Message to the customer (in their language):')}</label>
+                  <label htmlFor="teach-fix" style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Tin nhắn gửi khách (bằng tiếng của khách):', 'Message to the customer (in their language):')}</label>
                   <textarea id="teach-fix" rows={3} maxLength={1000} value={fix.text} onChange={(e) => setFix({ ...fix, text: e.target.value })}
                     placeholder={L(vi, 'Bấm “Thử lại” để có sẵn câu trả lời đúng, hoặc tự viết.', 'Press “Try” to fill in the right answer, or write it.')}
                     style={{ ...ui.input, lineHeight: 1.5, resize: 'vertical', fontFamily: 'inherit' }} />
@@ -364,17 +364,17 @@ export function TeachAiPanel(p: Props) {
           )}
 
           {p.callback && !ed && (
-            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', borderRadius: 10, border: '1px solid var(--c334155)', padding: '10px 12px' }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, fontWeight: 600, cursor: 'pointer', borderRadius: 10, border: '1px solid var(--c334155)', padding: '10px 12px' }}>
               <input type="checkbox" checked={cb} onChange={(e) => setCb(e.target.checked)} style={{ marginTop: 2, width: 17, height: 17, accentColor: '#6366f1', flexShrink: 0 }} />
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span>{L(vi, `Tạo việc gọi lại cho ${p.callback.name || p.callback.phone || 'khách'}`, `Create a callback task for ${p.callback.name || p.callback.phone || 'the caller'}`)}</span>
-                <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--c94a3b8)' }}>{L(vi, 'Quầy nhận việc kèm thông tin đúng để báo khách.', 'The desk gets the task with the right information.')}</span>
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c94a3b8)' }}>{L(vi, 'Quầy nhận việc kèm thông tin đúng để báo khách.', 'The desk gets the task with the right information.')}</span>
               </span>
             </label>
           )}
 
           {err && <div role="alert" style={{ fontSize: 13, color: 'var(--ink-bad)', lineHeight: 1.5 }}>{err}</div>}
-          {done && <div role="status" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink-good)' }}>{L(vi, '✓ Đã lưu — AI áp dụng ngay từ tin nhắn / cuộc gọi tiếp theo.', '✓ Saved — the AI uses it from the next message or call.')}</div>}
+          {done && <div role="status" style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-good)' }}>{L(vi, '✓ Đã lưu — AI áp dụng ngay từ tin nhắn / cuộc gọi tiếp theo.', '✓ Saved — the AI uses it from the next message or call.')}</div>}
         </div>
 
         <div style={{ borderTop: '1px solid var(--c334155)', padding: '12px 16px', display: 'flex', gap: 10, flexWrap: 'wrap' }}>

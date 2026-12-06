@@ -419,7 +419,7 @@ export function CreateBookingForm({
                       border: `1px solid ${on ? '#6366f1' : n === 0 ? 'var(--c78350f)' : 'var(--c334155)'}`,
                       background: on ? 'var(--c312e81)' : 'var(--c0f172a)',
                       color: on ? 'var(--ce0e7ff)' : n === 0 ? 'var(--ink-warn)' : 'var(--ccbd5e1)',
-                      borderRadius: 999, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
+                      borderRadius: 999, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
                     }}
                   >
                     {label} · {n === 0 ? t('bk.noSvcYet') : t('bk.svcCount').replace('{n}', String(n))}
@@ -446,7 +446,7 @@ export function CreateBookingForm({
               </label>
             </div>
             {doubleBooked.length > 0 && (
-              <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--ink-warn)' }}>
+              <div style={{ marginTop: 10, fontSize: 12, color: 'var(--ink-warn)' }}>
                 ⚠️ {doubleBooked.map((d) => (vi ? `${d.name} đang được giao cho ${d.who.join(' và ')} cùng một giờ` : `${d.name} is given to ${d.who.join(' and ')} at the same time`)).join(' · ')}
                 {vi ? ' — thợ không làm song song được thì chọn thợ khác hoặc để "Tự chọn".' : ' — pick another tech or "automatic" unless they can work both chairs.'}
               </div>
@@ -525,7 +525,7 @@ export function CreateBookingForm({
             <label>
               <FieldLabel raw={partyN > 1 ? (vi ? `Thợ cho ${nameOf(0)} (người đặt)` : `Tech for ${nameOf(0)} (booker)`) : t('bk.assignStaff')} optionalWord={t('bk.optional')} />
               {staffSelect(0)}
-              {partyN > 1 && <span style={{ display: 'block', fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{vi ? 'Thợ cho từng khách đi cùng: chọn ở mục Dịch vụ bên dưới.' : 'Each guest’s tech: pick it under Services below.'}</span>}
+              {partyN > 1 && <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{vi ? 'Thợ cho từng khách đi cùng: chọn ở mục Dịch vụ bên dưới.' : 'Each guest’s tech: pick it under Services below.'}</span>}
             </label>
           </div>
           {/* Capacity, shown the moment a time is picked. Amber when the party
@@ -533,7 +533,7 @@ export function CreateBookingForm({
           {freeStaff !== null && (staffShort || !hasHours(hours)) && (
             <div
               style={{
-                marginTop: 10, fontSize: 12.5, lineHeight: 1.5, display: 'inline-flex', alignItems: 'center', gap: 6,
+                marginTop: 10, fontSize: 12, lineHeight: 1.5, display: 'inline-flex', alignItems: 'center', gap: 6,
                 color: staffShort ? 'var(--ink-warn)' : 'var(--c94a3b8)',
                 background: staffShort ? '#2a1c06' : 'var(--c0f172a)',
                 border: `1px solid ${staffShort ? 'var(--c78350f)' : 'var(--c334155)'}`,
@@ -552,7 +552,7 @@ export function CreateBookingForm({
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '13px 20px', borderTop: '1px solid var(--c334155)', background: 'var(--c0f172a)', ...(bare ? { position: 'sticky', bottom: 0, zIndex: 2, paddingBottom: 'calc(13px + env(safe-area-inset-bottom, 0px))' } : {}) }}>
         {error
           ? <span style={{ color: 'var(--cf87171)', fontSize: 13, flex: 1, minWidth: 160 }}>{error}</span>
-          : <span style={{ color: 'var(--c64748b)', fontSize: 12.5, flex: 1, minWidth: 160 }}>
+          : <span style={{ color: 'var(--c64748b)', fontSize: 12, flex: 1, minWidth: 160 }}>
               {serviceIds.length === 0 ? (vi ? 'Chọn dịch vụ để tiếp tục.' : 'Pick a service to continue.')
                 : !form.startLocal ? (vi ? 'Chọn giờ hẹn.' : 'Pick a time.')
                 : `${form.customerFirstName.trim() || (vi ? 'Khách' : 'Customer')} · ${people.reduce((n, p) => n + p.serviceIds.length, 0)} ${t('bk.servicesPicked')} · ${longestMin}′${hasPrices && totalCents > 0 ? ` · ${formatPrice(totalCents, currency)}` : ''}${endsAt ? ` · ${wallLabel(form.startLocal, vi)} → ${endsAt}` : ''}`}
@@ -575,8 +575,8 @@ function FormSection({ title, step, hint, children }: { title: string; step?: nu
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 11 }}>
-        {step !== undefined && <span style={{ width: 24, height: 24, borderRadius: 999, background: '#6366f1', color: '#fff', fontSize: 12.5, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{step}</span>}
-        <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{title}</span>
+        {step !== undefined && <span style={{ width: 24, height: 24, borderRadius: 999, background: '#6366f1', color: '#fff', fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{step}</span>}
+        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{title}</span>
         {hint && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>· {hint}</span>}
         <span style={{ flex: 1, height: 1, background: 'var(--c334155)' }} />
       </div>
@@ -595,7 +595,7 @@ function FieldLabel({ raw, required, optionalWord, hint }: { raw: string; requir
       {text}
       {required && <span style={{ color: 'var(--cf87171)', fontWeight: 600 }}>*</span>}
       {isOpt && !required && (
-        <span style={{ fontSize: 10.5, color: 'var(--c64748b)', border: '1px solid var(--c334155)', borderRadius: 5, padding: '1px 5px', fontWeight: 600 }}>{optionalWord}</span>
+        <span style={{ fontSize: 11, color: 'var(--c64748b)', border: '1px solid var(--c334155)', borderRadius: 5, padding: '1px 5px', fontWeight: 600 }}>{optionalWord}</span>
       )}
     </span>
   );

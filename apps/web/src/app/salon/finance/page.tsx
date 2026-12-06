@@ -87,7 +87,7 @@ function Inner() {
           <button type="button" onClick={() => setEntry({ direction: 'OUT' })} style={{ height: 40, padding: '0 16px', borderRadius: 10, border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 800, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>− {L('Phiếu chi', 'Money out')}</button>
         </div>
       </div>
-      {err && <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--c450a0a)', color: 'var(--ink-bad)', marginBottom: 12, fontSize: 13.5 }}>{err}</div>}
+      {err && <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--c450a0a)', color: 'var(--ink-bad)', marginBottom: 12, fontSize: 14 }}>{err}</div>}
 
       {tab === 'overview' && <FinanceOverview fx={fx} />}
       {tab === 'ledger' && <FinanceLedger fx={fx} />}

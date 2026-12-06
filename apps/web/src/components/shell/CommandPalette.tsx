@@ -120,7 +120,7 @@ export function CommandPalette({ open, onClose, token, vi, pages, phone }: {
           <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="go"
             placeholder={L('Tìm khách, số điện thoại, dịch vụ, mã bill, trang…', 'Search clients, phone, services, bill #, screens…')}
             aria-label={L('Tìm kiếm', 'Search')}
-            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: phone ? 16 : 15.5, padding: '6px 0' }} />
+            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: phone ? 16 : 16, padding: '6px 0' }} />
           {busy && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>…</span>}
           <button type="button" onClick={onClose} aria-label={L('Đóng', 'Close')}
             style={{ border: '1px solid var(--line)', background: 'transparent', color: 'var(--c94a3b8)', borderRadius: 8, padding: phone ? '8px 12px' : '3px 8px', fontSize: 12, cursor: 'pointer', fontWeight: 600 }}>
@@ -129,7 +129,7 @@ export function CommandPalette({ open, onClose, token, vi, pages, phone }: {
         </div>
         <div ref={listRef} style={{ overflowY: 'auto', padding: '6px 8px 10px', flex: 1 }}>
           {rows.length === 0 && (
-            <div style={{ padding: '26px 12px', textAlign: 'center', color: 'var(--c94a3b8)', fontSize: 13.5 }}>
+            <div style={{ padding: '26px 12px', textAlign: 'center', color: 'var(--c94a3b8)', fontSize: 14 }}>
               {term.length < 2 ? L('Gõ ít nhất 2 ký tự.', 'Type at least 2 characters.') : busy ? L('Đang tìm…', 'Searching…') : L(`Không thấy “${term}”.`, `Nothing for “${term}”.`)}
             </div>
           )}
@@ -155,7 +155,7 @@ export function CommandPalette({ open, onClose, token, vi, pages, phone }: {
           })}
         </div>
         {!phone && (
-          <div style={{ display: 'flex', gap: 14, padding: '8px 14px', borderTop: '1px solid var(--line)', fontSize: 11.5, color: 'var(--c64748b)' }}>
+          <div style={{ display: 'flex', gap: 14, padding: '8px 14px', borderTop: '1px solid var(--line)', fontSize: 12, color: 'var(--c64748b)' }}>
             <span>↑ ↓ {L('chọn', 'move')}</span><span>↵ {L('mở', 'open')}</span><span>Esc {L('đóng', 'close')}</span>
           </div>
         )}

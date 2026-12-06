@@ -320,7 +320,7 @@ function Inner() {
       <h1 style={{ fontSize: 24, margin: '0 0 4px' }}>{t('title')}</h1>
       <p style={{ color: 'var(--c94a3b8)', margin: '0 0 14px', fontSize: 14 }}>{t('subtitle')}</p>
       {error && <div style={ui.banner}>{error}</div>}
-      {!c.aiEnabled && <div style={{ ...ui.card, marginBottom: 16, borderColor: '#f59e0b', color: 'var(--cfde68a)', fontSize: 13.5 }}>{t('aiOff')}</div>}
+      {!c.aiEnabled && <div style={{ ...ui.card, marginBottom: 16, borderColor: '#f59e0b', color: 'var(--cfde68a)', fontSize: 14 }}>{t('aiOff')}</div>}
 
       {/* Assigned number + enable */}
       <div style={{ ...ui.card, marginBottom: 16 }}>
@@ -428,7 +428,7 @@ function Inner() {
           {c.mode !== 'forward' && (
             <div style={{ marginBottom: 16, padding: '12px 14px', borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--line-strong)' }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{t('transferTitle')}</div>
-              <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '4px 0 10px', lineHeight: 1.5 }}>{t('transferIntro')}</p>
+              <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '4px 0 10px', lineHeight: 1.5 }}>{t('transferIntro')}</p>
               <label style={ui.label}>{t('transferLabel')}</label>
               <input value={c.transferNumber ?? ''} onChange={(e) => setC({ ...c, transferNumber: e.target.value })}
                 placeholder={t('phExample')} inputMode="tel" style={{ ...ui.input, width: '100%' }} />
@@ -535,7 +535,7 @@ function Inner() {
 
       {/* Setup instructions — they differ per mode, so show only the right ones. */}
       {c.provisioned && c.mode === 'ring_first' && (
-        <div style={{ ...ui.card, marginBottom: 16, fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.65 }}>
+        <div style={{ ...ui.card, marginBottom: 16, fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.65 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 8 }}>{t('ringSetupTitle')}</div>
           <p style={{ margin: '0 0 10px' }}>{t('ringSetupIntro')}</p>
           <ul style={{ margin: '0 0 12px', paddingLeft: 18 }}>
@@ -562,7 +562,7 @@ function Inner() {
           { who: 'AT&T (di động / mobile)', noAnswer: `**61*${n}#`, busy: `**67*${n}#`, all: `*21*${n}#`, off: '##61# · ##67# · ##21# · ##002#' },
           { who: 'T-Mobile', noAnswer: `**61*${n}#`, busy: `**67*${n}#`, all: `**21*${n}#`, off: '##61# · ##67# · ##21# · ##002#' },
         ];
-        const th: CSSProperties = { textAlign: 'left', fontSize: 11.5, color: 'var(--c94a3b8)', fontWeight: 600, padding: '6px 8px', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' };
+        const th: CSSProperties = { textAlign: 'left', fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 600, padding: '6px 8px', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' };
         const td: CSSProperties = { padding: '7px 8px', borderBottom: '1px solid var(--line)', verticalAlign: 'top', fontSize: 13, whiteSpace: 'nowrap' };
         const table = (cols: ('noAnswer' | 'busy' | 'all')[]) => (
           <div style={{ overflowX: 'auto', margin: '6px 0 10px' }}>
@@ -589,7 +589,7 @@ function Inner() {
           </div>
         );
         return (
-          <div style={{ ...ui.card, marginBottom: 16, fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.65 }}>
+          <div style={{ ...ui.card, marginBottom: 16, fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.65 }}>
             <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 8 }}>{t('forwardTitle')}</div>
             <p style={{ margin: '0 0 14px' }}>{t('fwKey')}</p>
             <ForwardGuide vi={lang === 'vi'} n={n} enabled={!!c.enabled} mode={c.mode}
@@ -598,7 +598,7 @@ function Inner() {
             <div style={{ fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>{t('fwA')}</div>
             <p style={{ margin: '0 0 6px' }}>{t('fwAWhen')}</p>
             {table(['noAnswer', 'busy'])}
-            <p style={{ margin: '0 0 6px', color: 'var(--c94a3b8)', fontSize: 12.5 }}>{t('fwUnreach')} <code style={codeS}>**62*{dialDigits(c.lumioNumber)}#</code></p>
+            <p style={{ margin: '0 0 6px', color: 'var(--c94a3b8)', fontSize: 12 }}>{t('fwUnreach')} <code style={codeS}>**62*{dialDigits(c.lumioNumber)}#</code></p>
 
             <div style={{ fontWeight: 600, color: 'var(--ce2e8f0)', margin: '14px 0 4px' }}>{t('fwB')}</div>
             <p style={{ margin: '0 0 6px' }}>{t('fwBWhen')}</p>
@@ -618,7 +618,7 @@ function Inner() {
 
         {/* What the assistant SAYS (greeting, notes, transfer rules) is taught in
             one place, /salon/ai › Phone; this page keeps the line itself. */}
-        <a href="/salon/ai?tab=voice" style={{ display: 'block', padding: '14px 16px', marginBottom: 14, borderRadius: 12, background: 'var(--wash-blue)', border: '1px solid var(--line)', textDecoration: 'none', color: 'inherit', fontSize: 13.5, lineHeight: 1.5 }}>
+        <a href="/salon/ai?tab=voice" style={{ display: 'block', padding: '14px 16px', marginBottom: 14, borderRadius: 12, background: 'var(--wash-blue)', border: '1px solid var(--line)', textDecoration: 'none', color: 'inherit', fontSize: 14, lineHeight: 1.5 }}>
           <b style={{ fontSize: 15 }}>{lang === 'vi' ? 'Dạy AI cách nói trên điện thoại' : 'Teach the AI how to talk on the phone'}</b><br />
           {lang === 'vi' ? 'Lời chào, dặn thêm, kiến thức, lời dặn của chủ tiệm — sửa ở Trợ lý AI, một chỗ cho cả hotline lẫn chat.' : 'Greeting, extra notes, knowledge and instructions — set in the AI assistant, one place for the hotline and chat.'}{' '}
           <span style={{ color: 'var(--ink-link)', fontWeight: 700 }}>{lang === 'vi' ? 'Mở →' : 'Open →'}</span>
@@ -649,11 +649,11 @@ function Inner() {
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 12 }}>{t('callsTitle')}</div>
         {calls.length === 0 ? (
-          <div style={{ color: 'var(--c94a3b8)', fontSize: 13.5 }}>{t('noCalls')}</div>
+          <div style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{t('noCalls')}</div>
         ) : (
           <>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--c334155)' }}>
                   <th style={ui.th}>{t('colFrom')}</th>
@@ -667,12 +667,12 @@ function Inner() {
                   <tr key={cl.id} style={{ borderBottom: '1px solid var(--c1f2937)' }}>
                     <td style={{ ...ui.td, maxWidth: 360 }}>
                       <div>{cl.fromNumber || '—'}</div>
-                      {cl.summary && <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'pre-line', lineHeight: 1.45 }}>{cl.summary}</div>}
+                      {cl.summary && <div style={{ marginTop: 3, fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'pre-line', lineHeight: 1.45 }}>{cl.summary}</div>}
                     </td>
                     <td style={ui.td}><span style={{ color: outc(cl.outcome).color, fontWeight: 600 }}>● {outc(cl.outcome)[lang as Lang]}</span></td>
                     <td style={{ ...ui.td, color: 'var(--c94a3b8)' }}>{fmtWhen(cl.createdAt)}</td>
                     <td style={{ ...ui.td, textAlign: 'right' }}>
-                      <button type="button" onClick={() => void openCall(cl.id)} style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                      <button type="button" onClick={() => void openCall(cl.id)} style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                         {lang === 'vi' ? 'Xem lời AI nói' : 'What the AI said'}
                       </button>
                     </td>
@@ -699,7 +699,7 @@ function Inner() {
             {callOpen.turns.length === 0 && <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{lang === 'vi' ? 'Cuộc gọi này không có nội dung.' : 'No transcript for this call.'}</div>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 420, overflowY: 'auto' }}>
               {callOpen.turns.map((tu, i) => (
-                <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13.5, lineHeight: 1.5 }}>
+                <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.5 }}>
                   <b style={{ width: 52, flexShrink: 0, color: tu.role === 'user' ? 'var(--ce2e8f0)' : 'var(--ink-link)' }}>{tu.role === 'user' ? (lang === 'vi' ? 'Khách' : 'Caller') : 'AI'}</b>
                   <span style={{ flex: 1, minWidth: 0, color: 'var(--ccbd5e1)' }}>{tu.content}</span>
                   {tu.role === 'assistant' && mayTeach && (
@@ -734,7 +734,7 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div>
       <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--ca5b4fc)', lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{label}</div>
     </div>
   );
 }
@@ -750,7 +750,7 @@ function Stat({ label, value }: { label: string; value: number | string }) {
  */
 function ForwardGuide({ vi, n, enabled, mode, ringsSalon }: { vi: boolean; n: string; enabled: boolean; mode: string; ringsSalon: boolean }) {
   const L = (a: string, b: string) => (vi ? a : b);
-  const code: CSSProperties = { ...codeS, fontSize: 12.5, whiteSpace: 'nowrap' };
+  const code: CSSProperties = { ...codeS, fontSize: 12, whiteSpace: 'nowrap' };
   const C = ({ children }: { children: string }) => <code style={code}>{children}</code>;
   const step: CSSProperties = { display: 'grid', gridTemplateColumns: '28px 1fr', gap: 10, padding: '10px 0', borderTop: '1px solid var(--line)' };
   const num: CSSProperties = { width: 26, height: 26, borderRadius: 13, background: 'var(--ink-link)', color: '#fff', fontWeight: 800, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center' };
@@ -760,7 +760,7 @@ function ForwardGuide({ vi, n, enabled, mode, ringsSalon }: { vi: boolean; n: st
   const modeOk = mode === 'ai' || mode === 'ring_first';
   return (
     <details open style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '10px 14px', margin: '0 0 16px', background: 'var(--wash-blue)' }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--ce2e8f0)', fontSize: 14.5 }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--ce2e8f0)', fontSize: 14 }}>
         📋 {L('Hướng dẫn cài đặt từng bước — đọc hết trước khi bấm mã', 'Step-by-step setup — read it all before dialing')}
       </summary>
 

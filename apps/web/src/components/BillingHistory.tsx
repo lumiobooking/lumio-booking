@@ -127,16 +127,16 @@ export function PaymentMethodCard({ pay, lang, onPortal }: { pay: PaymentInfo | 
       <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{pay.card ? `${t('payCard')} · ${pay.card.label}` : pay.provider === 'paypal' ? t('payPaypal') : t('payStripe')}</span>
-          <span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: past ? 'rgba(239,68,68,.14)' : 'rgba(34,197,94,.14)', color: past ? 'var(--cfca5a5)' : 'var(--c4ade80)', border: `1px solid ${past ? 'rgba(239,68,68,.4)' : 'rgba(34,197,94,.35)'}` }}>
+          <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: past ? 'rgba(239,68,68,.14)' : 'rgba(34,197,94,.14)', color: past ? 'var(--cfca5a5)' : 'var(--c4ade80)', border: `1px solid ${past ? 'rgba(239,68,68,.4)' : 'rgba(34,197,94,.35)'}` }}>
             {past ? 'PAST DUE' : pay.status === 'TRIALING' ? 'TRIAL' : 'ACTIVE'}
           </span>
         </div>
         <div style={{ ...line, marginTop: 8 }}>✓ {t('planAuto')}{pay.nextChargeAt ? ` · ${t('next')}: ${fmtInTz(pay.nextChargeAt, { dateStyle: 'medium' })}` : ''}</div>
         <div style={line}>{pay.autoUsage ? '✓ ' : '· '}{pay.autoUsage ? (pay.provider === 'paypal' ? t('usageAuto') : t('usageAutoStripe')) : t('usageManual')}</div>
         {past && <div style={{ ...line, color: 'var(--cfca5a5)' }}>⚠ {t('pastDue')}</div>}
-        <div style={{ ...line, color: 'var(--c64748b)', fontSize: 12.5 }}>{pay.provider === 'paypal' ? t('cardNote') : t('cardNoteStripe')}</div>
+        <div style={{ ...line, color: 'var(--c64748b)', fontSize: 12 }}>{pay.provider === 'paypal' ? t('cardNote') : t('cardNoteStripe')}</div>
         {pay.card ? (
-          <div style={{ ...line, color: 'var(--c64748b)', fontSize: 12.5 }}>{t('manageCard')}</div>
+          <div style={{ ...line, color: 'var(--c64748b)', fontSize: 12 }}>{t('manageCard')}</div>
         ) : pay.manageUrl ? (
           <a href={pay.manageUrl} target="_blank" rel="noreferrer" style={manageBtn}>{t('manage')} ↗</a>
         ) : onPortal ? (
@@ -192,9 +192,9 @@ export function UsageHistoryCard({ token, lang, onPickMonth }: { token: string; 
       )}
 
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, minWidth: 720 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 720 }}>
           <thead>
-            <tr style={{ color: 'var(--c94a3b8)', fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.3 }}>
+            <tr style={{ color: 'var(--c94a3b8)', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.3 }}>
               <th style={th}>{t('hMonth')}</th>
               <th style={{ ...th, textAlign: 'right' }}>{t('fPlan')}</th>
               <th style={{ ...th, textAlign: 'right' }}>{t('fSms')}</th>
@@ -217,22 +217,22 @@ export function UsageHistoryCard({ token, lang, onPickMonth }: { token: string; 
                     <td style={td}>
                       <span style={{ fontWeight: 600 }}>{isOpen ? '▾' : '▸'} {monthName(m.month)}</span>
                       {m.current && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--c818cf8)' }}>· {t('thisMonth')}</span>}
-                      {f && noteText(f) && <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{noteText(f)}</div>}
+                      {f && noteText(f) && <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{noteText(f)}</div>}
                       {f && <div style={{ height: 4, marginTop: 4, borderRadius: 4, background: 'var(--c1f2937)', maxWidth: 120 }}><div style={{ height: 4, borderRadius: 4, width: `${Math.round(((f.totalCents || 0) / maxTotal) * 100)}%`, background: '#6366f1' }} /></div>}
                     </td>
                     <td style={{ ...td, textAlign: 'right' }}>{f ? money(f.planCents, c) : dash}</td>
                     <td style={{ ...td, textAlign: 'right' }}>
-                      {f ? <>{f.sms.cents ? money(f.sms.cents, c) : '$0'}<div style={{ fontSize: 11.5, color: f.sms.over > 0 ? 'var(--cfbbf24)' : 'var(--c94a3b8)' }}>{n(f.sms.parts)}/{f.sms.included ? n(f.sms.included) : '∞'} {vi ? 'phần' : 'parts'}</div></> : m.smsSent}
+                      {f ? <>{f.sms.cents ? money(f.sms.cents, c) : '$0'}<div style={{ fontSize: 12, color: f.sms.over > 0 ? 'var(--cfbbf24)' : 'var(--c94a3b8)' }}>{n(f.sms.parts)}/{f.sms.included ? n(f.sms.included) : '∞'} {vi ? 'phần' : 'parts'}</div></> : m.smsSent}
                     </td>
                     <td style={{ ...td, textAlign: 'right' }}>
-                      {f ? <>{f.minutes.cents + f.addOnCents ? money(f.minutes.cents + f.addOnCents, c) : (f.minutes.used ? '$0' : dash)}{f.minutes.used > 0 && <div style={{ fontSize: 11.5, color: f.minutes.over > 0 ? 'var(--cfbbf24)' : 'var(--c94a3b8)' }}>{n(f.minutes.used)}/{f.minutes.included ? n(f.minutes.included) : '∞'} {vi ? 'phút' : 'min'}</div>}</> : m.aiMinutes}
+                      {f ? <>{f.minutes.cents + f.addOnCents ? money(f.minutes.cents + f.addOnCents, c) : (f.minutes.used ? '$0' : dash)}{f.minutes.used > 0 && <div style={{ fontSize: 12, color: f.minutes.over > 0 ? 'var(--cfbbf24)' : 'var(--c94a3b8)' }}>{n(f.minutes.used)}/{f.minutes.included ? n(f.minutes.included) : '∞'} {vi ? 'phút' : 'min'}</div>}</> : m.aiMinutes}
                     </td>
                     <td style={{ ...td, textAlign: 'right' }}>{f ? (f.chat?.cents ? money(f.chat.cents, c) : (m.chatReplies ? '$0' : dash)) : m.chatReplies}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{f ? money(f.usageCents, c) : dash}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 800 }}>{f ? money(f.totalCents, c) : dash}</td>
                     <td style={{ ...td, textAlign: 'right' }}>
                       {bills.length === 0
-                        ? <span style={{ color: 'var(--c64748b)', fontSize: 12.5 }}>{m.current ? (vi ? 'chốt cuối tháng' : 'billed at month end') : t('noBill')}</span>
+                        ? <span style={{ color: 'var(--c64748b)', fontSize: 12 }}>{m.current ? (vi ? 'chốt cuối tháng' : 'billed at month end') : t('noBill')}</span>
                         : bills.map((i) => {
                           const s2 = st(i);
                           return (
@@ -272,7 +272,7 @@ export function UsageHistoryCard({ token, lang, onPickMonth }: { token: string; 
                           </Calc>
                         </div>
                         {onPickMonth && (
-                          <button type="button" onClick={() => onPickMonth(m.month)} style={{ marginTop: 10, background: 'none', border: '1px solid var(--c334155)', borderRadius: 8, padding: '6px 10px', color: 'var(--ce2e8f0)', cursor: 'pointer', fontSize: 12.5 }}>
+                          <button type="button" onClick={() => onPickMonth(m.month)} style={{ marginTop: 10, background: 'none', border: '1px solid var(--c334155)', borderRadius: 8, padding: '6px 10px', color: 'var(--ce2e8f0)', cursor: 'pointer', fontSize: 12 }}>
                             {vi ? 'Xem từng tin SMS tháng này' : 'See every SMS this month'}
                           </button>
                         )}
@@ -293,7 +293,7 @@ function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ border: '1px solid var(--c1f2937)', borderRadius: 10, padding: '10px 12px' }}>
       <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
-      <div style={{ fontSize: 17, fontWeight: 800, marginTop: 2 }}>{value}</div>
+      <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>{value}</div>
     </div>
   );
 }
@@ -344,7 +344,7 @@ export function SmsLogCard({ token, lang, month }: { token: string; lang: Lg; mo
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 520 }}>
             <thead>
-              <tr style={{ color: 'var(--c94a3b8)', fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.3 }}>
+              <tr style={{ color: 'var(--c94a3b8)', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.3 }}>
                 <th style={th}>{t('when')}</th><th style={th}>{t('to')}</th><th style={th}>{t('result')}</th>
               </tr>
             </thead>
@@ -360,15 +360,15 @@ export function SmsLogCard({ token, lang, month }: { token: string; lang: Lg; mo
                     <span style={{ color: tone(r.status), fontWeight: 600 }}>
                       {r.status === 'FAILED' ? t('sFailed') : r.status === 'PENDING' ? t('sPending') : r.deliveredAt ? t('sDelivered') : t('sSent')}
                     </span>
-                    {r.status !== 'FAILED' && r.provider === 'mock' && <div style={{ color: 'var(--cfcd34d)', fontSize: 11.5 }}>⚠ {t('mock')}</div>}
-                    {r.status === 'FAILED' && r.error && <div style={{ color: 'var(--cfca5a5)', fontSize: 11.5, maxWidth: 320, lineHeight: 1.4 }}>{r.error}</div>}
+                    {r.status !== 'FAILED' && r.provider === 'mock' && <div style={{ color: 'var(--cfcd34d)', fontSize: 12 }}>⚠ {t('mock')}</div>}
+                    {r.status === 'FAILED' && r.error && <div style={{ color: 'var(--cfca5a5)', fontSize: 12, maxWidth: 320, lineHeight: 1.4 }}>{r.error}</div>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {rows.length > shown.length && (
-            <button type="button" onClick={() => setShowAll(true)} style={{ marginTop: 8, background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, cursor: 'pointer' }}>
+            <button type="button" onClick={() => setShowAll(true)} style={{ marginTop: 8, background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', borderRadius: 8, padding: '6px 12px', fontSize: 12, cursor: 'pointer' }}>
               {t('showAll')} ({rows.length})
             </button>
           )}
@@ -379,8 +379,8 @@ export function SmsLogCard({ token, lang, month }: { token: string; lang: Lg; mo
 }
 
 const card: CSSProperties = { background: 'var(--c111827)', border: '1px solid var(--c1f2937)', borderRadius: 14, padding: 20, marginTop: 16 };
-const manageBtn: CSSProperties = { display: 'inline-block', marginTop: 10, padding: '7px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12.5, cursor: 'pointer', textDecoration: 'none', font: 'inherit' };
+const manageBtn: CSSProperties = { display: 'inline-block', marginTop: 10, padding: '7px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, cursor: 'pointer', textDecoration: 'none', font: 'inherit' };
 const head: CSSProperties = { fontSize: 15, fontWeight: 700, color: 'var(--ce2e8f0)', marginBottom: 6 };
-const line: CSSProperties = { fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.6 };
+const line: CSSProperties = { fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6 };
 const th: CSSProperties = { textAlign: 'left', padding: '6px 8px 6px 0', fontWeight: 600 };
 const td: CSSProperties = { padding: '8px 8px 8px 0' };

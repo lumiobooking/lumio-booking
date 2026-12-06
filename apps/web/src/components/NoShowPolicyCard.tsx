@@ -54,7 +54,7 @@ export function NoShowPolicyCard() {
         <input type="checkbox" style={{ marginTop: 3 }} checked={p.autoMark !== false} onChange={(e) => setP({ ...p, autoMark: e.target.checked })} />
         <span>
           <b>{vi ? 'Tự đánh dấu "Không đến" sau nửa đêm' : 'Mark no-shows automatically after midnight'}</b>
-          <span style={{ display: 'block', color: 'var(--c94a3b8)', fontSize: 12.5, marginTop: 2, lineHeight: 1.5 }}>
+          <span style={{ display: 'block', color: 'var(--c94a3b8)', fontSize: 12, marginTop: 2, lineHeight: 1.5 }}>
             {vi ? 'Lịch của hôm trước chưa bấm "Đã đến" hay tính tiền sẽ thành "Không đến". Tiệm không check-in / tính tiền trên Lumio nên tắt — khi tắt, các lịch hệ thống đã tự đánh dấu trong 14 ngày gần đây trở lại "Đã xác nhận".'
               : 'Yesterday\'s bookings never checked in or paid become "No-show". A salon that does not check clients in or out in Lumio should turn this off — turning it off puts the system\'s own no-shows from the last 14 days back to confirmed.'}
           </span>

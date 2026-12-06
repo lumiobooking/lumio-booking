@@ -175,7 +175,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{text}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 3 }}>{sub}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 3 }}>{sub}</div>
       </div>
       {right}
     </div>
@@ -228,7 +228,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
           </div>
         </div>
 
-        {err && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)', marginBottom: 10 }}>{err}</div>}
+        {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginBottom: 10 }}>{err}</div>}
 
         {/* Look up a hashtag on Instagram, now.
             Reads PUBLIC posts through the salon's own connected Instagram
@@ -238,7 +238,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 3 }}>
             {T('Tra hashtag trên Instagram', 'Search a hashtag on Instagram')}
           </div>
-          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 8, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 8, lineHeight: 1.5 }}>
             {T('Xem bài công khai đang nổi nhất của một hashtag, qua tài khoản Instagram của chính tiệm. Instagram cho 30 hashtag khác nhau mỗi 7 ngày, nên gõ đúng ngay từ đầu.',
                'See the top public posts on a hashtag, through the salon’s own connected Instagram account. Instagram allows 30 different hashtags per 7 days, so type it right the first time.')}
           </div>
@@ -259,7 +259,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
             </button>
             {hits && (
               <button onClick={() => { setHits(null); setSearchErr(null); setTag(''); }}
-                style={{ height: 38, padding: '0 14px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ height: 38, padding: '0 14px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {T('Bỏ lọc, về bảng sáng nay', 'Clear, back to this morning’s board')}
               </button>
             )}
@@ -302,17 +302,17 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
                       {T('không có ảnh', 'no picture')}
                     </div>
                   )}
-                  <span style={{ position: 'absolute', top: 8, left: 8, padding: '3px 8px', borderRadius: 20, fontSize: 10.5, fontWeight: 600, background: SOURCE_CHIP[c.source].bg, color: SOURCE_CHIP[c.source].fg }}>
+                  <span style={{ position: 'absolute', top: 8, left: 8, padding: '3px 8px', borderRadius: 20, fontSize: 11, fontWeight: 600, background: SOURCE_CHIP[c.source].bg, color: SOURCE_CHIP[c.source].fg }}>
                     {SOURCE_LABEL[c.source]}{c.via && c.via.startsWith('#') ? ` · ${c.via}` : ''}
                   </span>
                   {fmtDuration(c.durationSec) && (
-                    <span style={{ position: 'absolute', bottom: 8, right: 8, padding: '3px 8px', borderRadius: 6, fontSize: 10.5, fontWeight: 600, background: 'var(--c0b1120)', color: 'var(--ce2e8f0)' }}>
+                    <span style={{ position: 'absolute', bottom: 8, right: 8, padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600, background: 'var(--c0b1120)', color: 'var(--ce2e8f0)' }}>
                       {fmtDuration(c.durationSec)}
                     </span>
                   )}
                 </a>
                 <div style={{ padding: '11px 12px 12px', display: 'flex', flexDirection: 'column', gap: 8, flexGrow: 1 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.title}</div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{c.title}</div>
                   {/* Count, pace, age — and a percent ONLY when the same clip
                       was seen yesterday. A percent from one snapshot is a
                       made-up number, and the first build printed one. */}
@@ -325,12 +325,12 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
                   {(c.matchesService || c.matchesEvent) && (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {c.matchesService && (
-                        <span style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 20, background: 'var(--c14532d)', color: 'var(--cbbf7d0)' }}>
+                        <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 20, background: 'var(--c14532d)', color: 'var(--cbbf7d0)' }}>
                           {c.matchesService} · {T('tiệm có bán', 'you sell this')}
                         </span>
                       )}
                       {c.matchesEvent && (
-                        <span style={{ fontSize: 10.5, padding: '2px 7px', borderRadius: 20, background: 'var(--c451a03)', color: 'var(--cfde68a)' }}>{c.matchesEvent}</span>
+                        <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 20, background: 'var(--c451a03)', color: 'var(--cfde68a)' }}>{c.matchesEvent}</span>
                       )}
                     </div>
                   )}
@@ -380,7 +380,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
 
         {/* source status — one quiet line, so a missing key is visible where it matters */}
         {feed && (
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12, fontSize: 11.5, color: 'var(--c64748b)' }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12, fontSize: 12, color: 'var(--c64748b)' }}>
             {([
               ['YouTube', feed.sources.youtube.configured, feed.sources.youtube.error],
               ['Google Trends', feed.sources.google.configured, feed.sources.google.error],
@@ -402,7 +402,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
             {([['YouTube', feed.sources.youtube.error], ['Google Trends', feed.sources.google.error], ['Instagram', feed.sources.instagram.error], ['Pinterest', feed.sources.pinterest?.error ?? null]] as const)
               .filter(([, e]) => e)
               .map(([name, e]) => (
-                <div key={name} style={{ fontSize: 11.5, color: 'var(--ink-warn)', lineHeight: 1.5, wordBreak: 'break-word', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                <div key={name} style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.5, wordBreak: 'break-word', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
                   {name}: {e}
                 </div>
               ))}
@@ -429,7 +429,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
         {!!feed?.mined?.length && (
           <div style={{ borderTop: '1px solid var(--c334155)', paddingTop: 14, marginTop: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-              <div style={{ fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)' }}>
+              <div style={{ fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)' }}>
                 {T('Ngành đang nói về · rút từ bài đang lên', 'What the trade is talking about · from the posts above')}
               </div>
               <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>
@@ -459,7 +459,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
         {!!feed?.rising?.length && (
           <div style={{ borderTop: '1px solid var(--c334155)', paddingTop: 14, marginTop: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-              <div style={{ fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)' }}>
+              <div style={{ fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)' }}>
                 {T('Tìm kiếm đang tăng · 30 ngày · Google Trends', 'Searches rising · last 30 days · Google Trends')}
               </div>
               <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>{T('Khách gõ gì trước khi đặt lịch', 'What people type before they book')}</div>
@@ -485,7 +485,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
         {!!feed?.pinterestRising?.length && (
           <div style={{ borderTop: '1px solid var(--c334155)', paddingTop: 14, marginTop: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-              <div style={{ fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)' }}>
+              <div style={{ fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)' }}>
                 {T('Đang lên trên Pinterest · tuần này', 'Rising on Pinterest · this week')}
               </div>
               <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>{T('Khách ghim gì trước khi đi làm đẹp', 'What people pin before they book')}</div>
@@ -522,8 +522,8 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
             {feed.picks.map((p) => (
               <div key={p.id} style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{p.title}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{p.body}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>Lumio · {fmtInTz(p.at, { month: 'short', day: 'numeric' })}</div>
+                <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{p.body}</div>
+                <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>Lumio · {fmtInTz(p.at, { month: 'short', day: 'numeric' })}</div>
               </div>
             ))}
           </div>
@@ -541,7 +541,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
           {/* the salon's own topics, ONCE */}
           {!!feed?.links?.weekly?.[0]?.topics?.length && (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-              <span style={{ fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)' }}>{T('Thử tìm', 'Try searching')}</span>
+              <span style={{ fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)' }}>{T('Thử tìm', 'Try searching')}</span>
               {feed.links.weekly[0].topics!.map((t, i) => (
                 <span key={i} title={t.why} style={{
                   padding: '5px 10px', borderRadius: 20, fontSize: 12, fontWeight: 600,
@@ -559,7 +559,7 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
                 background: 'var(--c0f172a)', border: '1px solid var(--c334155)',
               }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ca5b4fc)', lineHeight: 1.3 }}>{l.title} ↗</div>
-                <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{l.what}</div>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{l.what}</div>
               </a>
             ))}
           </div>

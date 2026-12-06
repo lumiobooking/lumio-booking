@@ -50,7 +50,7 @@ const CSS = `
 .lg2-brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;white-space:nowrap;color:var(--ink)}
 .lg2-brand b{color:var(--deep)}
 .lg2-lang{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:var(--soft);box-shadow:inset 3px 3px 6px #c7d1df,inset -3px -3px 6px var(--sl)}
-.lg2-lang button{height:30px;padding:0 12px;border:0;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;background:transparent;color:var(--muted)}
+.lg2-lang button{height:30px;padding:0 12px;border:0;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;background:transparent;color:var(--muted)}
 .lg2-lang button[aria-pressed="true"]{background:var(--deep);color:#ffffff}
 .lg2-card{position:relative;width:100%;max-width:432px;perspective:1400px}
 .lg2-flip{position:relative;height:700px;transform-style:preserve-3d;transition:transform .85s cubic-bezier(.3,1.25,.4,1)}
@@ -85,23 +85,23 @@ const CSS = `
 .lg2-link{background:none;border:0;padding:0;font-size:14px;font-weight:700;color:var(--deep);cursor:pointer;min-height:44px}
 .lg2-link:hover{text-decoration:underline}
 .lg2-note{font-size:13px;line-height:1.5;color:var(--ink2);background:rgba(10,128,245,.08);border-radius:12px;padding:10px 12px;margin-top:-6px}
-.lg2-err{font-size:13.5px;font-weight:600;line-height:1.45;color:#b42318;margin-top:-6px}
+.lg2-err{font-size:14px;font-weight:600;line-height:1.45;color:#b42318;margin-top:-6px}
 .lg2-btn{position:relative;width:100%;height:56px;border:0;border-radius:16px;background:var(--soft);box-shadow:8px 8px 16px var(--sd),-8px -8px 16px var(--sl);font-size:16px;font-weight:800;letter-spacing:.3px;color:var(--deep);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:color .25s,box-shadow .25s,background .35s}
 .lg2-btn:hover:not(:disabled){color:#ffffff;background:linear-gradient(135deg,#1a8cff,#0a6fd8 55%,#0659b8);box-shadow:0 12px 26px rgba(10,111,216,.38)}
 .lg2-btn:active:not(:disabled){box-shadow:inset 6px 6px 12px rgba(4,40,90,.35)}
 .lg2-btn:disabled{opacity:.6;cursor:not-allowed}
 .lg2-fb{width:100%;height:48px;border:0;border-radius:14px;background:#1877f2;color:#ffffff;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px}
 .lg2-fb:disabled{opacity:.6;cursor:not-allowed}
-.lg2-or{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);margin:-4px 0}
+.lg2-or{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);margin:-4px 0}
 .lg2-or::before,.lg2-or::after{content:"";flex:1;height:1px;background:var(--sd)}
 .lg2-btn i{position:absolute;left:12%;right:12%;bottom:-10px;height:4px;border-radius:4px;background:linear-gradient(90deg,transparent,var(--blue),transparent);filter:blur(2px);animation:lg2glow 2.4s ease-in-out infinite}
 .lg2-round{width:48px;height:48px;border:0;border-radius:50%;background:var(--soft);box-shadow:6px 6px 12px var(--sd),-6px -6px 12px var(--sl);color:var(--deep);font-size:24px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform .25s,background .2s,color .2s}
 .lg2-round:hover{background:var(--deep);color:#ffffff;transform:rotate(90deg)}
 .lg2-round.bk:hover{transform:translateX(-3px)}
 .lg2-center{display:flex;align-items:center;justify-content:center;gap:12px;font-size:14px;color:var(--muted);flex-wrap:wrap}
-.lg2-cust{align-self:center;font-size:13.5px;font-weight:600;color:var(--deep);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.lg2-cust{align-self:center;font-size:14px;font-weight:600;color:var(--deep);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 .lg2-cust:hover{text-decoration:underline}
-.lg2-foot{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font-size:12.5px;color:var(--muted);margin:0}
+.lg2-foot{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;font-size:12px;color:var(--muted);margin:0}
 .lg2-rise{animation:lg2rise .7s cubic-bezier(.2,.8,.2,1) both}
 .lg2-shake{animation:lg2shake .45s ease both}
 @keyframes lg2rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}

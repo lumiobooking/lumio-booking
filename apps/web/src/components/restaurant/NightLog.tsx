@@ -142,7 +142,7 @@ export function NightLog() {
             {L(`Xem thêm ${list.length - shown} sự kiện`, `Show ${list.length - shown} more`)}
           </button>
         )}
-        {data?.truncated && <div style={{ fontSize: 12.5, color: C.muted, marginTop: 8 }}>{L('Chỉ hiện 1.500 sự kiện mới nhất của đêm.', 'Showing the latest 1,500 events.')}</div>}
+        {data?.truncated && <div style={{ fontSize: 12, color: C.muted, marginTop: 8 }}>{L('Chỉ hiện 1.500 sự kiện mới nhất của đêm.', 'Showing the latest 1,500 events.')}</div>}
       </Card>
 
       <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, padding: '0 4px' }}>

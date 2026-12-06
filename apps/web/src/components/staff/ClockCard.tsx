@@ -88,7 +88,7 @@ export function ClockCard({ token, vi, onToast }: { token: string | null; vi: bo
           <Icon d={IC.clock} size={24} color={me.open ? 'var(--ink-good)' : 'var(--cc7d2fe)'} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--ce2e8f0)' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)' }}>
             {me.open
               ? L(vi, `Vào ca lúc ${fmtInTz(me.open.clockIn, { hour: 'numeric', minute: '2-digit' })}`, `In since ${fmtInTz(me.open.clockIn, { hour: 'numeric', minute: '2-digit' })}`)
               : worked > 0 ? L(vi, 'Đã ra ca', 'Clocked out') : L(vi, 'Chưa vào ca', 'Not clocked in')}

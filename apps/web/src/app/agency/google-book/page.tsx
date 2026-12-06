@@ -179,7 +179,7 @@ export default function AgencyGoogleBookPage() {
             <div style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>Link “Đặt lịch” trên hồ sơ Google của từng tiệm</div>
             <div style={{ fontSize: 13, color: C.sub }}><b style={{ color: C.good }}>{links.linked}</b> đã gắn · <b style={{ color: links.error ? C.bad : C.sub }}>{links.error}</b> lỗi · {links.other} chưa gắn{board.lastLinkRun ? ` · chạy lúc ${when(board.lastLinkRun.at)}` : ''}</div>
           </div>
-          <div style={{ fontSize: 12.5, color: C.sub, marginTop: 6, lineHeight: 1.55 }}>
+          <div style={{ fontSize: 12, color: C.sub, marginTop: 6, lineHeight: 1.55 }}>
             {links.topCount > 0 && (
               <div style={{ margin: '0 0 8px', padding: '9px 12px', borderRadius: 10, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontWeight: 700, fontSize: 13 }}>
                 {links.topCount} tiệm lỗi cùng lý do: {links.topError || 'không rõ'}
@@ -203,7 +203,7 @@ export default function AgencyGoogleBookPage() {
               <b style={{ color: proof.merchants.length >= GOOGLE_MINIMUM ? C.good : C.warn, fontSize: 18 }}>{proof.merchants.length}</b> / {GOOGLE_MINIMUM} tiệm đủ điều kiện · {proof.using} tiệm đang dùng Lumio
             </div>
           </div>
-          <div style={{ fontSize: 12.5, color: C.sub, marginTop: 6, lineHeight: 1.55 }}>
+          <div style={{ fontSize: 12, color: C.sub, marginTop: 6, lineHeight: 1.55 }}>
             Chỉ tính tiệm thật (không Tắt) mà hồ sơ Google <b>đã gắn link đặt lịch của Lumio</b> và có link Maps. Google sẽ mở từng hồ sơ để kiểm tra nút “Đặt lịch” trỏ về <code>lumiobooking.com</code> — không đưa tiệm chưa gắn hay tiệm demo vào danh sách.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
@@ -212,7 +212,7 @@ export default function AgencyGoogleBookPage() {
             <button type="button" style={ghost} onClick={() => copy('using', String(proof.using))}>{copied === 'using' ? '✓ đã chép' : `Chép tổng số tiệm (${proof.using})`}</button>
           </div>
           {proof.merchants.length < GOOGLE_MINIMUM && (
-            <div style={{ marginTop: 10, fontSize: 12.5, color: C.sub }}>
+            <div style={{ marginTop: 10, fontSize: 12, color: C.sub }}>
               <b style={{ color: C.warn }}>Còn thiếu {GOOGLE_MINIMUM - proof.merchants.length} tiệm.</b> Làm tiếp theo thứ tự (tiệm “Sẵn sàng” trước, chỉ cần bấm gắn link):
               <ol style={{ margin: '6px 0 0', paddingLeft: 20, columns: 2, columnGap: 24 }}>
                 {proof.next.slice(0, 30).map((n) => <li key={n.name} style={{ breakInside: 'avoid' }}><b style={{ color: C.ink2 }}>{n.name}</b> — {n.why}</li>)}
@@ -233,7 +233,7 @@ export default function AgencyGoogleBookPage() {
 
             <div style={{ color: C.sub }}>Links to 5 merchants’ Google Business Profiles</div>
             <div style={{ minWidth: 0 }}>
-              {form.five.length === 0 && <div style={{ color: C.warn, fontSize: 12.5 }}>Chưa tiệm nào có link Maps — tiệm phải “Sẵn sàng” và đã nối Google (bấm “đọc lại” để tải hồ sơ Google của tiệm).</div>}
+              {form.five.length === 0 && <div style={{ color: C.warn, fontSize: 12 }}>Chưa tiệm nào có link Maps — tiệm phải “Sẵn sàng” và đã nối Google (bấm “đọc lại” để tải hồ sơ Google của tiệm).</div>}
               {form.five.map((r) => (
                 <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
                   <span style={{ color: C.ink2, fontWeight: 600, whiteSpace: 'nowrap' }}>{r.name}</span>
@@ -283,7 +283,7 @@ export default function AgencyGoogleBookPage() {
                   {(() => { const lk = LINK_LOOK[r.bookingLink?.state ?? 'none']; return (
                     <span title={r.bookingLink?.reason ?? r.bookingLink?.uri ?? ''} style={{ display: 'inline-flex', alignItems: 'center', height: 24, padding: '0 9px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: lk.bg, color: lk.ink, whiteSpace: 'nowrap', justifySelf: 'start' }}>{lk.label}</span>
                   ); })()}
-                  <div style={{ fontSize: 12.5, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {r.bookingLink?.state === 'error' && r.bookingLink.reason ? <span style={{ color: 'var(--ink-bad)' }}>Link: {r.bookingLink.reason} · </span> : null}
                     {r.status === 'ready' ? `${r.feedable} dịch vụ vào feed${warns.length ? ` · ${warns.length} lưu ý` : ''}` : errors[0]?.message ?? warns[0]?.message ?? ''}
                     {errors.length > 1 ? ` · +${errors.length - 1} lỗi` : ''}
@@ -324,7 +324,7 @@ export default function AgencyGoogleBookPage() {
           })}
         </div>
 
-        <div style={{ marginTop: 16, fontSize: 12.5, color: C.sub, lineHeight: 1.6 }}>
+        <div style={{ marginTop: 16, fontSize: 12, color: C.sub, lineHeight: 1.6 }}>
           <b style={{ color: C.ink2 }}>Thủ tục với Google (Lumio làm, không phải code):</b> nộp form đối tác Actions Center (Appointments Redirect) → nhận Partner Portal → Configuration: SSH key, Brand, liên hệ hỗ trợ → lấy host/user SFTP (env RWG_SFTP_*) và partner id (env NEXT_PUBLIC_RWG_PARTNER_ID) → upload feed sandbox, xem Feeds › History → Google review → Production. Chỉ tiệm “Sẵn sàng” vào feed.
         </div>
       </div>
@@ -365,8 +365,8 @@ function RwgChecklist({ board, test }: { board: Board; test: SftpTest | null }) 
           <li key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
             <span aria-hidden="true" style={{ flex: '0 0 24px', height: 24, borderRadius: 999, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 800, background: st.done ? 'rgba(34,197,94,.18)' : st.done === false ? 'var(--wash-red)' : 'var(--c1e293b)', color: st.done ? 'var(--ink-good)' : st.done === false ? 'var(--ink-bad)' : C.sub }}>{st.done ? '✓' : st.done === false ? '!' : i + 1}</span>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: C.ink2 }}>{st.title}</div>
-              <div style={{ fontSize: 12.5, color: C.sub, lineHeight: 1.5, wordBreak: 'break-word' }}>{st.how}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: C.ink2 }}>{st.title}</div>
+              <div style={{ fontSize: 12, color: C.sub, lineHeight: 1.5, wordBreak: 'break-word' }}>{st.how}</div>
             </div>
           </li>
         ))}
@@ -378,15 +378,15 @@ function RwgChecklist({ board, test }: { board: Board; test: SftpTest | null }) 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub: string; tone: 'ok' | 'warn' }) {
   return (
     <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: '12px 14px' }}>
-      <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: C.muted }}>{label}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: C.muted }}>{label}</div>
       <div style={{ fontSize: 16, fontWeight: 800, color: tone === 'ok' ? C.good : C.warn, marginTop: 3 }}>{value}</div>
       <div style={{ fontSize: 12, color: C.sub, marginTop: 3, lineHeight: 1.4 }}>{sub}</div>
     </div>
   );
 }
 
-const ghost: React.CSSProperties = { height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
+const ghost: React.CSSProperties = { height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 const primary: React.CSSProperties = { height: 34, padding: '0 14px', borderRadius: 10, border: 0, background: '#6366f1', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
-const chip: React.CSSProperties = { height: 32, padding: '0 12px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
+const chip: React.CSSProperties = { height: 32, padding: '0 12px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
 const chipOn: React.CSSProperties = { border: '1px solid #6366f1', background: '#6366f1', color: '#fff' };
 const link: React.CSSProperties = { border: 0, background: 'transparent', color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: 0 };

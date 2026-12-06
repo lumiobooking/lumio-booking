@@ -70,12 +70,12 @@ export function PageBar({ page, pages, setPage, start, end, total, vi }: { page:
     else if (nums[nums.length - 1] !== '…') nums.push('…');
   }
   const btn = (on: boolean, disabled = false): CSSProperties => ({
-    minWidth: 36, height: 36, padding: '0 10px', borderRadius: 9, cursor: disabled ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: 13.5, fontWeight: on ? 800 : 600,
+    minWidth: 36, height: 36, padding: '0 10px', borderRadius: 9, cursor: disabled ? 'default' : 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: on ? 800 : 600,
     border: on ? '1px solid #4f46e5' : '1px solid var(--line-strong)', background: on ? '#4f46e5' : 'transparent', color: on ? '#fff' : disabled ? 'var(--ink-faint)' : 'var(--ce2e8f0)',
   });
   return (
     <nav aria-label={L(vi, 'Trang', 'Pages')} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-      <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, `${start + 1}–${end} trong ${total}`, `${start + 1}–${end} of ${total}`)}</span>
+      <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, `${start + 1}–${end} trong ${total}`, `${start + 1}–${end} of ${total}`)}</span>
       {pages > 1 && (
         <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <button type="button" aria-label={L(vi, 'Trang trước', 'Previous page')} disabled={page <= 1} onClick={() => setPage(page - 1)} style={btn(false, page <= 1)}>‹</button>
@@ -93,7 +93,7 @@ export const srOnly: CSSProperties = { position: 'absolute', width: 1, height: 1
 
 export const ghostBtn: CSSProperties = {
   minHeight: 38, padding: '0 14px', borderRadius: 9, border: '1px solid var(--line-strong)', background: 'transparent',
-  color: 'var(--ce2e8f0)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+  color: 'var(--ce2e8f0)', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
 };
 export const primaryBtn: CSSProperties = {
   minHeight: 40, padding: '0 16px', borderRadius: 9, border: 0, background: '#4f46e5', color: '#fff',

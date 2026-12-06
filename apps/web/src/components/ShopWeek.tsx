@@ -272,7 +272,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
              came from a post. */}
       {show('money') && lastWeek && (
         <div style={{ ...card, marginBottom: 12, background: 'var(--c0f172a)', borderColor: 'var(--c334155)' }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '.6px', color: 'var(--c64748b)', marginBottom: 9 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.6px', color: 'var(--c64748b)', marginBottom: 9 }}>
             {T(`TUẦN RỒI TIỆM NHẬN ĐƯỢC · ${lastWeek.label}`, `WHAT YOU GOT LAST WEEK · ${lastWeek.label}`)}
           </div>
           <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(110px, 100%), 1fr))' }}>
@@ -295,7 +295,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
           borderColor: ads.verdict === 'over' ? '#ef4444' : ads.verdict === 'tight' ? '#f59e0b' : ads.verdict === 'good' ? '#22c55e' : 'var(--c334155)',
           background: ads.verdict === 'over' ? 'rgba(239,68,68,.06)' : ads.verdict === 'good' ? 'rgba(34,197,94,.06)' : 'var(--c0f172a)',
         }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '.6px', color: 'var(--c64748b)', marginBottom: 9 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.6px', color: 'var(--c64748b)', marginBottom: 9 }}>
             {T('TIỀN QUẢNG CÁO THÁNG NÀY', 'AD MONEY THIS MONTH')}
           </div>
           <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(104px, 100%), 1fr))' }}>
@@ -312,7 +312,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
             />
           </div>
           <div style={{ fontSize: 13, color: 'var(--ce2e8f0)', lineHeight: 1.6, marginTop: 10 }}>{ads.headline}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.55, marginTop: 6 }}>{ads.caveat}</div>
+          <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.55, marginTop: 6 }}>{ads.caveat}</div>
         </div>
       )}
 
@@ -341,7 +341,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
           {adsPlan.confidence && (
             <div style={{
               display: 'inline-block', marginBottom: 7, padding: '2px 8px', borderRadius: 20,
-              fontSize: 10.5, fontWeight: 700, letterSpacing: .4, textTransform: 'uppercase',
+              fontSize: 11, fontWeight: 700, letterSpacing: .4, textTransform: 'uppercase',
               background: adsPlan.confidence === 'measured' ? 'rgba(34,197,94,.14)' : adsPlan.confidence === 'estimated' ? 'rgba(251,191,36,.14)' : 'rgba(56,189,248,.14)',
               color: adsPlan.confidence === 'measured' ? 'var(--ink-good)' : adsPlan.confidence === 'estimated' ? 'var(--ink-warn)' : 'var(--ink-sky)',
             }}>
@@ -352,7 +352,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
                   : T('Đề xuất khởi động — chưa có số của tiệm', 'Starter plan — none of your numbers yet')}
             </div>
           )}
-          <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.35 }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.35 }}>
             {adsPlan.state === 'offer' ? '📣 ' : adsPlan.state === 'not-yet' ? '✋ ' : adsPlan.state === 'starter' ? '🚀 ' : '⏳ '}{adsPlan.headline}
           </div>
           {!!adsPlan.figures.length && (
@@ -360,7 +360,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
               {adsPlan.figures.map((f, i) => (
                 <div key={i}>
                   <div style={{ fontSize: 24, fontWeight: 700, color: i === 2 ? 'var(--ink-good)' : 'var(--cf1f5f9)', lineHeight: 1.1 }}>{f.value}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{f.label}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{f.label}</div>
                 </div>
               ))}
             </div>
@@ -396,7 +396,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
                 <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .5, color: 'var(--c94a3b8)', textTransform: 'uppercase' }}>
                   {T('Tiệm làm song song', 'Alongside, on your side')}
                 </div>
-                <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 2 }}>{adsPlan.todo}</div>
+                <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 2 }}>{adsPlan.todo}</div>
               </div>
             </div>
           )}
@@ -414,10 +414,10 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
               <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .5, color: 'var(--ink-sky)', textTransform: 'uppercase' }}>
                 {T('Bên em cần đúng 1 con số', 'We need exactly one number')}
               </div>
-              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--cf1f5f9)', marginTop: 4, lineHeight: 1.5 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--cf1f5f9)', marginTop: 4, lineHeight: 1.5 }}>
                 {adsPlan.ask.question}
               </div>
-              <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 4 }}>{adsPlan.ask.unlocks}</div>
+              <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 4 }}>{adsPlan.ask.unlocks}</div>
               {adsPlan.ask.hint && (
                 <div style={{ fontSize: 12, color: 'var(--ink-faint)', lineHeight: 1.6, marginTop: 6 }}>{adsPlan.ask.hint.note}</div>
               )}
@@ -438,7 +438,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
             return (
               <details style={{ marginTop: 12 }} open={adsPlan.state === 'starter'}>
                 <summary style={{
-                  cursor: 'pointer', fontSize: 11.5, fontWeight: 700, letterSpacing: .5,
+                  cursor: 'pointer', fontSize: 12, fontWeight: 700, letterSpacing: .5,
                   color: 'var(--ink-sky)', textTransform: 'uppercase', listStyle: 'none',
                 }}>
                   {left.length
@@ -468,10 +468,10 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
                           </span>
                           <span style={{ fontSize: 11, color: 'var(--ink-faint)', whiteSpace: 'nowrap' }}>~{r.minutes}p</span>
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 2 }}>
+                        <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 2 }}>
                           <b style={{ color: 'var(--ink-good)', fontWeight: 600 }}>{T('Mở khoá', 'Unlocks')}:</b> {r.unlocks}
                         </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--ink-faint)', lineHeight: 1.55, marginTop: 2 }}>{r.where}</div>
+                        <div style={{ fontSize: 12, color: 'var(--ink-faint)', lineHeight: 1.55, marginTop: 2 }}>{r.where}</div>
                       </div>
                     </div>
                   ))}
@@ -483,7 +483,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
           {!!adsPlan.basis?.length && (
             <details style={{ marginTop: 12 }}>
               <summary style={{
-                cursor: 'pointer', fontSize: 11.5, fontWeight: 700, letterSpacing: .5,
+                cursor: 'pointer', fontSize: 12, fontWeight: 700, letterSpacing: .5,
                 color: 'var(--c94a3b8)', textTransform: 'uppercase', listStyle: 'none',
               }}>
                 {T('Con số này dựa trên đâu', 'What this is based on')} ({adsPlan.basis.filter((b) => b.known).length}/{adsPlan.basis.length})
@@ -493,7 +493,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
                   <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 12, color: 'var(--ink-faint)', flex: '0 0 auto', minWidth: 150 }}>{b.label}</span>
                     <span style={{
-                      fontSize: 12.5, fontWeight: b.known ? 700 : 400,
+                      fontSize: 12, fontWeight: b.known ? 700 : 400,
                       color: b.known ? 'var(--ccbd5e1)' : 'var(--cfbbf24)', minWidth: 0,
                     }}>{b.value}</span>
                   </div>
@@ -522,7 +522,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
           background: 'linear-gradient(135deg, rgba(34,197,94,.14), rgba(34,197,94,.04))',
         }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 9, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>
+            <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)' }}>
               {T('Bên em cần tiệm giúp 1 việc', 'One thing we need from you')}
             </span>
             <span style={{
@@ -553,14 +553,14 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
           {/* The habit at the counter. One line, no steps, nothing to tick —
               it is worth money and it is not a chore. */}
           {counterJobs.map((j) => (
-            <div key={j.id} style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 9, display: 'flex', gap: 7 }}>
+            <div key={j.id} style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 9, display: 'flex', gap: 7 }}>
               <span style={{ flex: '0 0 auto' }}>🌟</span>
               <span><b style={{ color: 'var(--ccbd5e1)' }}>{T('Tiện thì:', 'When it is easy:')}</b> {j.text}</span>
             </div>
           ))}
 
           <details style={{ marginTop: 10 }}>
-            <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-good)', listStyle: 'none' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--ink-good)', listStyle: 'none' }}>
               {T('Mẹo quay cho đẹp (không bắt buộc) →', 'Tips for a good shot (optional) →')}
             </summary>
             <div style={{ marginTop: 7, paddingLeft: 10, borderLeft: '2px solid rgba(34,197,94,.35)' }}>
@@ -586,7 +586,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
 
       {show('work') && !!week.prep.length && (
         <div style={{ ...card, background: 'var(--c0f172a)', marginTop: 10 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '.6px', color: 'var(--c64748b)', marginBottom: 7 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.6px', color: 'var(--c64748b)', marginBottom: 7 }}>
             {/* The heading said "what we have ready for you" over a list of
                 things the SHOP has to produce — film three clips, take six
                 photos, ask for reviews. Now that the list is salon-owned only
@@ -597,7 +597,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
             <div key={i} style={{ display: 'flex', gap: 9, padding: '4px 0' }}>
               <span style={{ color: 'var(--ink-faint)', flex: '0 0 auto' }}>▢</span>
               <div>
-                <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.45 }}>{l.label}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.45 }}>{l.label}</div>
                 <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{l.detail}</div>
               </div>
             </div>
@@ -681,13 +681,13 @@ function PitchRow({ st, n, last, vi }: {
     <div style={{ display: 'flex', gap: 10, marginBottom: last ? 0 : 11 }}>
       <div style={{
         flex: '0 0 22px', height: 22, borderRadius: 999, background: 'rgba(99,102,241,.22)',
-        border: '1px solid rgba(99,102,241,.55)', color: 'var(--cc7d2fe)', fontSize: 11.5, fontWeight: 700,
+        border: '1px solid rgba(99,102,241,.55)', color: 'var(--cc7d2fe)', fontSize: 12, fontWeight: 700,
         display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 1,
       }}>{n}</div>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: .5, color: 'var(--c64748b)', textTransform: 'uppercase' }}>{st.title}</div>
-        <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.4, marginTop: 2 }}>{st.head}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 3 }}>{st.body}</div>
+        <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: .5, color: 'var(--c64748b)', textTransform: 'uppercase' }}>{st.title}</div>
+        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.4, marginTop: 2 }}>{st.head}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 3 }}>{st.body}</div>
         {/* The trigger, boxed away from the reasoning around it. "Meta sau"
             with the condition buried in a paragraph is the same as "Meta sau"
             with no condition — nobody finds it on the day they check it. One
@@ -697,10 +697,10 @@ function PitchRow({ st, n, last, vi }: {
             marginTop: 7, padding: '7px 10px', borderRadius: 8,
             background: 'var(--c0f172a)', border: '1px solid var(--line-strong)',
           }}>
-            <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: .5, color: 'var(--ink-faint)', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .5, color: 'var(--ink-faint)', textTransform: 'uppercase' }}>
               {st.whenTitle || T('Điều kiện để sang bước sau', 'What has to be true first')}
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 2, whiteSpace: 'pre-line' }}>{st.when}</div>
+            <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 2, whiteSpace: 'pre-line' }}>{st.when}</div>
           </div>
         )}
         {st.detail && (
@@ -710,7 +710,7 @@ function PitchRow({ st, n, last, vi }: {
               onClick={() => setOpen((o) => !o)}
               style={{
                 marginTop: 5, padding: 0, background: 'none', border: 'none', cursor: 'pointer',
-                fontSize: 11.5, fontWeight: 600, color: 'var(--ink-link)', letterSpacing: .2,
+                fontSize: 12, fontWeight: 600, color: 'var(--ink-link)', letterSpacing: .2,
               }}
             >
               {open
@@ -742,12 +742,12 @@ function Stat({ n, label, delta, tone }: { n: number | string; label: string; de
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
         <span style={{ fontSize: 22, fontWeight: 700, color: col, lineHeight: 1.1 }}>{n}</span>
         {(up || down) && (
-          <span style={{ fontSize: 11.5, fontWeight: 700, color: up ? 'var(--ink-good)' : 'var(--ink-bad)' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: up ? 'var(--ink-good)' : 'var(--ink-bad)' }}>
             {up ? '▲' : '▼'}{Math.abs(delta as number)}
           </span>
         )}
       </div>
-      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 2, lineHeight: 1.35 }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2, lineHeight: 1.35 }}>{label}</div>
     </div>
   );
 }
@@ -771,7 +771,7 @@ function AskDetail({ j, vi, canEdit, days, onText, onSteps, onMove }: {
         <Inline value={j.text} canEdit={canEdit} onCommit={onText} multiline />
       </div>
       {!!steps.length && (
-        <ul style={{ margin: '5px 0 0', paddingLeft: 17, color: 'var(--c94a3b8)', fontSize: 12.5, lineHeight: 1.6 }}>
+        <ul style={{ margin: '5px 0 0', paddingLeft: 17, color: 'var(--c94a3b8)', fontSize: 12, lineHeight: 1.6 }}>
           {steps.map((st, k) => (
             <li key={k} style={{ marginBottom: 2 }}>
               <Inline value={st} canEdit={canEdit} onCommit={(v) => { const next = [...steps]; next[k] = v; onSteps(next.filter(Boolean)); }} multiline />
@@ -782,7 +782,7 @@ function AskDetail({ j, vi, canEdit, days, onText, onSteps, onMove }: {
       {j.how && <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.55, marginTop: 5 }}>{j.how}</div>}
       {canEdit && (
         <div style={{ marginTop: 5 }}>
-          <select value={j.dayIndex} onChange={(e) => onMove(Number(e.target.value))} style={{ ...select, fontSize: 11.5, padding: '2px 6px' }}>
+          <select value={j.dayIndex} onChange={(e) => onMove(Number(e.target.value))} style={{ ...select, fontSize: 12, padding: '2px 6px' }}>
             {days.map((d, i) => <option key={i} value={i}>{i === 0 ? T('Hôm nay', 'Today') : d}</option>)}
           </select>
         </div>
@@ -805,11 +805,11 @@ function JobLine({ j, vi, canEdit, busy, days, onText, onSteps, onMove, onRemove
   const allDone = steps.length > 0 && steps.every((_, i) => done.has(i));
   return (
     <div style={{ display: 'flex', gap: 10, padding: '7px 0', opacity: busy ? 0.7 : 1 }}>
-      <span style={{ fontSize: 17, lineHeight: 1.3, flex: '0 0 auto' }}>{ICON[j.kind] ?? '•'}</span>
+      <span style={{ fontSize: 16, lineHeight: 1.3, flex: '0 0 auto' }}>{ICON[j.kind] ?? '•'}</span>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
           <span style={{
-            fontSize: 10.5, fontWeight: 700, letterSpacing: '.4px', padding: '1px 6px', borderRadius: 6,
+            fontSize: 11, fontWeight: 700, letterSpacing: '.4px', padding: '1px 6px', borderRadius: 6,
             background: by === 'shop' ? 'rgba(34,197,94,.15)' : 'rgba(99,102,241,.15)', color: by === 'shop' ? 'var(--ink-good)' : 'var(--ink-link)',
           }}>{by === 'shop' ? T('TIỆM LÀM', 'YOU') : 'LUMIO'}</span>
           {allDone && <span style={{ fontSize: 11, color: 'var(--ink-good)', fontWeight: 600 }}>✓ {T('xong', 'done')}</span>}
@@ -818,14 +818,14 @@ function JobLine({ j, vi, canEdit, busy, days, onText, onSteps, onMove, onRemove
           <Inline value={j.text} canEdit={canEdit} onCommit={onText} multiline />
         </div>
         {(steps.length > 0 || j.how) && (
-          <button onClick={() => setOpen((o) => !o)} style={{ background: 'transparent', border: 'none', padding: '3px 0', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--ca5b4fc)' }}>
+          <button onClick={() => setOpen((o) => !o)} style={{ background: 'transparent', border: 'none', padding: '3px 0', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--ca5b4fc)' }}>
             {steps.length
               ? T(`Từng bước (${done.size}/${steps.length}) ${open ? '↑' : '→'}`, `Step by step (${done.size}/${steps.length}) ${open ? '↑' : '→'}`)
               : T('Làm thế nào cho đẹp →', 'How to do it well →')}
           </button>
         )}
         {open && (
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 3, paddingLeft: 10, borderLeft: '2px solid var(--c334155)' }}>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 3, paddingLeft: 10, borderLeft: '2px solid var(--c334155)' }}>
             {steps.map((st, k) => (
               <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '3px 0', color: 'var(--ce2e8f0)' }}>
                 {/* A step the queue proved is a fact, not an opinion: it is
@@ -859,10 +859,10 @@ function JobLine({ j, vi, canEdit, busy, days, onText, onSteps, onMove, onRemove
         )}
         {canEdit && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
-            <select value={j.dayIndex} onChange={(e) => onMove(Number(e.target.value))} style={{ ...select, fontSize: 11.5, padding: '2px 6px' }} title={T('Đổi ngày', 'Move to another day')}>
+            <select value={j.dayIndex} onChange={(e) => onMove(Number(e.target.value))} style={{ ...select, fontSize: 12, padding: '2px 6px' }} title={T('Đổi ngày', 'Move to another day')}>
               {days.map((d, i) => <option key={i} value={i}>{i === 0 ? T('Hôm nay', 'Today') : d}</option>)}
             </select>
-            <button onClick={onRemove} style={{ background: 'transparent', border: 'none', color: 'var(--c64748b)', fontSize: 11.5, cursor: 'pointer', padding: '2px 4px' }}>✕ {T('bỏ việc này', 'drop')}</button>
+            <button onClick={onRemove} style={{ background: 'transparent', border: 'none', color: 'var(--c64748b)', fontSize: 12, cursor: 'pointer', padding: '2px 4px' }}>✕ {T('bỏ việc này', 'drop')}</button>
           </div>
         )}
       </div>
@@ -907,12 +907,12 @@ export function HolidayOffers({ token, vi, ideas, onError }: {
         {ideas.map((i) => (
           <div key={i.key} style={{ ...card, padding: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{i.name}</span>
-              <span style={{ marginLeft: 'auto', fontSize: 11.5, color: i.daysAway <= 7 ? 'var(--ink-warn)' : 'var(--c64748b)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{i.name}</span>
+              <span style={{ marginLeft: 'auto', fontSize: 12, color: i.daysAway <= 7 ? 'var(--ink-warn)' : 'var(--c64748b)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                 {i.daysAway === 0 ? T('hôm nay', 'today') : T(`còn ${i.daysAway} ngày`, `in ${i.daysAway} days`)}
               </span>
             </div>
-            <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>{i.idea}</div>
+            <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>{i.idea}</div>
             <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{i.window}{i.offer.terms ? ` · ${i.offer.terms}` : ''}</div>
             <button
               disabled={busy === i.key || sent[i.key]}
@@ -940,11 +940,11 @@ export function HolidayOffers({ token, vi, ideas, onError }: {
 }
 
 const card: React.CSSProperties = { background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 14, padding: 15 };
-const h2: React.CSSProperties = { fontSize: 17, margin: '0 0 3px', color: 'var(--cf1f5f9)', display: 'flex', alignItems: 'center', gap: 8 };
+const h2: React.CSSProperties = { fontSize: 16, margin: '0 0 3px', color: 'var(--cf1f5f9)', display: 'flex', alignItems: 'center', gap: 8 };
 const lede: React.CSSProperties = { fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.6, margin: '0 0 11px' };
 const input: React.CSSProperties = {
   boxSizing: 'border-box', background: 'var(--c0f172a)', border: '1px solid var(--c475569)', color: 'var(--ce2e8f0)',
-  borderRadius: 9, padding: '8px 10px', fontSize: 13.5, fontFamily: 'inherit', minWidth: 0,
+  borderRadius: 9, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit', minWidth: 0,
 };
 const select: React.CSSProperties = { ...input, padding: '6px 8px', fontSize: 13 };
 const smallPrimary: React.CSSProperties = { minHeight: 36, padding: '7px 12px', borderRadius: 9, border: 'none', background: '#6366f1', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' };

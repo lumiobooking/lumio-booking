@@ -59,11 +59,11 @@ export default function SupportPage() {
 }
 
 const INDIGO = '#6366f1';
-const wrap: React.CSSProperties = { minHeight: '100vh', background: '#f8fafc', padding: '32px 16px', fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' };
+const wrap: React.CSSProperties = { minHeight: '100vh', background: '#f8fafc', padding: '32px 16px', fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif' };
 const card: React.CSSProperties = { maxWidth: 680, margin: '0 auto', background: '#fff', borderRadius: 16, padding: '28px 32px', boxShadow: '0 8px 30px rgba(15,23,42,0.08)', color: '#1e293b' };
 const h1: React.CSSProperties = { fontSize: 24, margin: '12px 0 4px', color: '#0f172a' };
-const h2: React.CSSProperties = { fontSize: 17, margin: '24px 0 8px', color: '#0f172a' };
-const p: React.CSSProperties = { fontSize: 14.5, lineHeight: 1.65, color: '#334155', margin: '0 0 10px' };
-const ul: React.CSSProperties = { fontSize: 14.5, lineHeight: 1.7, color: '#334155', margin: '0 0 10px', paddingLeft: 20 };
+const h2: React.CSSProperties = { fontSize: 16, margin: '24px 0 8px', color: '#0f172a' };
+const p: React.CSSProperties = { fontSize: 14, lineHeight: 1.65, color: '#334155', margin: '0 0 10px' };
+const ul: React.CSSProperties = { fontSize: 14, lineHeight: 1.7, color: '#334155', margin: '0 0 10px', paddingLeft: 20 };
 const muted: React.CSSProperties = { fontSize: 13, color: '#64748b', margin: 0 };
 const a: React.CSSProperties = { color: INDIGO, textDecoration: 'none' };

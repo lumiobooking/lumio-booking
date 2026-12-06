@@ -733,23 +733,23 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
             const effOn = sel === 'on' ? true : sel === 'off' ? false : planOn;
             return (
               <div key={ft.key} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <span style={{ minWidth: 190, fontSize: 13.5, color: 'var(--ce2e8f0)' }}>{ft.label}</span>
-                <span style={{ fontSize: 11.5, color: 'var(--c64748b)', minWidth: 66 }}>plan: {planOn ? 'On' : 'Off'}</span>
+                <span style={{ minWidth: 190, fontSize: 14, color: 'var(--ce2e8f0)' }}>{ft.label}</span>
+                <span style={{ fontSize: 12, color: 'var(--c64748b)', minWidth: 66 }}>plan: {planOn ? 'On' : 'Off'}</span>
                 <select value={sel} onChange={(e) => setOvr({ ...ovr, [ft.key]: e.target.value as 'default' | 'on' | 'off' })} style={{ ...inp, width: 'auto' }}>
                   <option value="default">Default (follow plan)</option>
                   <option value="on">Force ON</option>
                   <option value="off">Force OFF</option>
                 </select>
-                <span style={{ fontSize: 11.5, fontWeight: 600, color: effOn ? 'var(--c4ade80)' : 'var(--cf87171)' }}>{effOn ? 'ENABLED' : 'OFF'}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: effOn ? 'var(--c4ade80)' : 'var(--cf87171)' }}>{effOn ? 'ENABLED' : 'OFF'}</span>
               </div>
             );
           })}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-          <label htmlFor="staff-max" style={{ minWidth: 190, fontSize: 13.5, color: 'var(--ce2e8f0)' }}>Số nhân viên tối đa · Staff limit</label>
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', minWidth: 66 }}>plan: {tenant.plan ? (tenant.plan.maxStaff ? tenant.plan.maxStaff : '∞') : '∞'}</span>
+          <label htmlFor="staff-max" style={{ minWidth: 190, fontSize: 14, color: 'var(--ce2e8f0)' }}>Số nhân viên tối đa · Staff limit</label>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)', minWidth: 66 }}>plan: {tenant.plan ? (tenant.plan.maxStaff ? tenant.plan.maxStaff : '∞') : '∞'}</span>
           <input id="staff-max" type="number" min={0} step={1} value={staffMax} onChange={(e) => setStaffMax(e.target.value)} placeholder="Theo gói" style={{ ...inp, width: 110 }} />
-          <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>Trống = theo gói · 0 = không giới hạn</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>Trống = theo gói · 0 = không giới hạn</span>
         </div>
         <div style={{ marginTop: 10 }}><button onClick={saveOverrides} disabled={busy} style={primaryBtn}>Save feature overrides</button></div>
       </div>
@@ -767,7 +767,7 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
           <button onClick={saveVoice} disabled={busy || !voiceNum.trim()} style={primaryBtn}>Assign number</button>
         </div>
         {usage && (
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '10px 0 0' }}>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '10px 0 0' }}>
             This month: <strong style={{ color: 'var(--ce2e8f0)' }}>{usage.aiCalls}</strong> calls · <strong style={{ color: 'var(--ce2e8f0)' }}>{usage.aiMinutes}</strong> AI min · <strong style={{ color: 'var(--ce2e8f0)' }}>{usage.smsSent}</strong> SMS
             {usage.overageCents > 0 && <span style={{ color: 'var(--cfca5a5)' }}> · overage ~${(usage.overageCents / 100).toFixed(2)}</span>}
           </p>
@@ -799,7 +799,7 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
           <label style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>Hotline miễn phí tới (tính tiền từ tháng)
             <input type="month" value={hotFrom} onChange={(e) => setHotFrom(e.target.value)} style={{ ...inp, marginTop: 4, width: 170 }} />
           </label>
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', maxWidth: 320 }}>Trước tháng này: không tính phí add-on và phút vượt. Để trống = tính bình thường.</span>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)', maxWidth: 320 }}>Trước tháng này: không tính phí add-on và phút vượt. Để trống = tính bình thường.</span>
         </div>
         <button onClick={saveLimits} disabled={busy} style={primaryBtn}>Save plan limits</button>
       </div>
@@ -823,7 +823,7 @@ function TenantEditPanel({ token, tenant, usage, onSaved }: { token: string; ten
             <label
               key={f.key}
               title={f.unavailable ? 'Not available in this salon\u2019s market' : undefined}
-              style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, opacity: f.unavailable ? 0.45 : 1 }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, opacity: f.unavailable ? 0.45 : 1 }}
             >
               {/* Disabled rather than hidden: seeing that a feature exists but
                   is not sold here is more useful than wondering where it went,
@@ -1059,10 +1059,10 @@ function AiDiagButton() {
   }
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-      <button onClick={run} disabled={busy} style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12.5, cursor: busy ? 'wait' : 'pointer' }}>
+      <button onClick={run} disabled={busy} style={{ padding: '5px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, cursor: busy ? 'wait' : 'pointer' }}>
         {busy ? 'Đang kiểm tra…' : '🧠 Kiểm tra não AI'}
       </button>
-      {res && <span style={{ fontSize: 12.5, fontWeight: 600, color: ok ? 'var(--ink-good)' : 'var(--cfca5a5)', maxWidth: 520 }}>{res}</span>}
+      {res && <span style={{ fontSize: 12, fontWeight: 600, color: ok ? 'var(--ink-good)' : 'var(--cfca5a5)', maxWidth: 520 }}>{res}</span>}
     </span>
   );
 }
@@ -1114,8 +1114,8 @@ function ChatPlanPanel({ token, tenantId }: { token: string; tenantId: string })
   }, [token, tenantId]);
   useEffect(() => { void load(); }, [load]);
 
-  if (err && !v) return <div style={{ marginTop: 14, fontSize: 12.5, color: 'var(--cfca5a5)' }}>{err}</div>;
-  if (!v) return <div style={{ marginTop: 14, fontSize: 12.5, color: 'var(--c64748b)' }}>Loading chat plan…</div>;
+  if (err && !v) return <div style={{ marginTop: 14, fontSize: 12, color: 'var(--cfca5a5)' }}>{err}</div>;
+  if (!v) return <div style={{ marginTop: 14, fontSize: 12, color: 'var(--c64748b)' }}>Loading chat plan…</div>;
 
   const cur = v.currency;
   const nf = new Intl.NumberFormat(uiLocale(), { style: 'currency', currency: cur });
@@ -1149,11 +1149,11 @@ function ChatPlanPanel({ token, tenantId }: { token: string; tenantId: string })
 
   const num = (label: string, key: 'monthlyCents' | 'includedReplies' | 'overageCentsPerReply', hint: string) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 140 }}>
-      <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{label}</span>
+      <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</span>
       <input type="number" min={0} value={form[key]}
         onChange={(e) => setForm({ ...form, [key]: Math.max(0, parseInt(e.target.value, 10) || 0) })}
         style={{ ...inp, padding: '6px 8px', fontSize: 13 }} />
-      <span style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{hint}</span>
+      <span style={{ fontSize: 11, color: 'var(--c64748b)' }}>{hint}</span>
     </label>
   );
 
@@ -1161,7 +1161,7 @@ function ChatPlanPanel({ token, tenantId }: { token: string; tenantId: string })
     <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--c334155)' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
         <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>AI Messenger — gói &amp; tính tiền</span>
-        <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+        <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
           {v.market} · {cur} · {used.toLocaleString()} tin bot trả lời tháng này · vốn {money(v.costPerReply)}/tin
         </span>
       </div>
@@ -1179,8 +1179,8 @@ function ChatPlanPanel({ token, tenantId }: { token: string; tenantId: string })
                 border: `1px solid ${on ? '#6366f1' : 'var(--c334155)'}`,
                 background: on ? 'rgba(99,102,241,0.14)' : 'transparent', color: 'var(--ce2e8f0)',
               }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t.vi}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+              <div style={{ fontSize: 12, fontWeight: 600 }}>{t.vi}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                 {money(t.monthlyCents)} · {t.includedReplies.toLocaleString()} tin · vượt {money(t.overageCentsPerReply)}
               </div>
             </button>
@@ -1195,11 +1195,11 @@ function ChatPlanPanel({ token, tenantId }: { token: string; tenantId: string })
       </div>
 
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ccbd5e1)' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--ccbd5e1)' }}>
           <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
           Bật tính tiền cho tiệm này
         </label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ccbd5e1)' }} title="Hết hạn mức thì KHÔNG tính tiền vượt — tiệm dùng tiếp miễn phí, phần chênh anh chịu.">
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--ccbd5e1)' }} title="Hết hạn mức thì KHÔNG tính tiền vượt — tiệm dùng tiếp miễn phí, phần chênh anh chịu.">
           <input type="checkbox" checked={form.hardCap} onChange={(e) => setForm({ ...form, hardCap: e.target.checked })} />
           Không tính tiền phần vượt
         </label>
@@ -1239,7 +1239,7 @@ function ChatPlanPanel({ token, tenantId }: { token: string; tenantId: string })
 function Fig({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <div>
-      <div style={{ fontSize: 10.5, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</div>
+      <div style={{ fontSize: 11, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.4 }}>{label}</div>
       <div style={{ fontSize: 14, fontWeight: 600, color: color ?? 'var(--ce2e8f0)' }}>{value}</div>
     </div>
   );

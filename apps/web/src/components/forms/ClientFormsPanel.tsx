@@ -103,8 +103,8 @@ export function ClientFormsPanel({ appointmentId, walkInId, customerId }: {
     return (
       <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '10px 14px', margin: '0 0 12px', background: 'var(--wash-amber)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-warn)' }}>📋 {vi ? 'Không mở được phiếu & SOAP' : "Forms & SOAP didn't load"}</span>
-        <span style={{ flex: 1, minWidth: 160, fontSize: 12.5, color: 'var(--ce2e8f0)', wordBreak: 'break-word' }}>{loadErr}</span>
-        <button type="button" onClick={() => setTick((x) => x + 1)} style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>{vi ? 'Thử lại' : 'Retry'}</button>
+        <span style={{ flex: 1, minWidth: 160, fontSize: 12, color: 'var(--ce2e8f0)', wordBreak: 'break-word' }}>{loadErr}</span>
+        <button type="button" onClick={() => setTick((x) => x + 1)} style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{vi ? 'Thử lại' : 'Retry'}</button>
       </div>
     );
   }

@@ -33,5 +33,5 @@ export default function AdminEmailPage() {
 
 const btn: React.CSSProperties = {
   padding: '9px 16px', borderRadius: 8, border: '1px solid var(--c334155)',
-  background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13.5, cursor: 'pointer',
+  background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, cursor: 'pointer',
 };

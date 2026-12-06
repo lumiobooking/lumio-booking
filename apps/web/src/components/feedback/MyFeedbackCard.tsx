@@ -56,7 +56,7 @@ export function MyFeedbackCard({ token }: { token: string | null }) {
           <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', fontWeight: 600 }}>{L('Điều khách muốn bạn làm tốt hơn', 'What customers want you to improve')}</div>
           {reasons.map((r) => (
             <div key={r.reason}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 5, color: 'var(--ccbd5e1)' }}><span>{lang === 'vi' ? REASON_VI[r.reason] ?? r.reason : r.reason}</span><b>{r.count}</b></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 5, color: 'var(--ccbd5e1)' }}><span>{lang === 'vi' ? REASON_VI[r.reason] ?? r.reason : r.reason}</span><b>{r.count}</b></div>
               <div style={{ height: 8, borderRadius: 4, background: 'var(--c334155)' }}><div style={{ height: '100%', width: `${(r.count / max) * 100}%`, borderRadius: 4, background: '#6366f1' }} /></div>
             </div>
           ))}

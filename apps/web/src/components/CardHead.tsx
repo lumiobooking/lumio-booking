@@ -36,7 +36,7 @@ export function CardHead({
         {right}
       </div>
       {note && (
-        <div style={{ fontSize: 12.5, color: 'var(--c64748b)', lineHeight: 1.6, marginTop: 4 }}>{note}</div>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.6, marginTop: 4 }}>{note}</div>
       )}
       {alsoIn && (
         <div style={{

@@ -82,7 +82,7 @@ export function ClientDrawer({ id, onClose }: { id: string; onClose: () => void 
     ? { t: L('Sắp tới', 'Upcoming'), bg: 'rgba(59,130,246,.15)', fg: '#3b82f6' }
     : v.kind === 'missed' ? { t: v.status === 'NO_SHOW' ? L('Vắng', 'No-show') : L('Đã huỷ', 'Cancelled'), bg: 'rgba(249,115,22,.15)', fg: '#f97316' }
       : { t: L('Đã làm', 'Done'), bg: 'rgba(34,197,94,.15)', fg: '#16a34a' };
-  const btn = { minHeight: 40, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, textDecoration: 'none' } as const;
+  const btn = { minHeight: 40, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, textDecoration: 'none' } as const;
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 320, background: 'rgba(2,6,23,.45)', display: 'flex', justifyContent: 'flex-end' }}>
@@ -91,7 +91,7 @@ export function ClientDrawer({ id, onClose }: { id: string; onClose: () => void 
         <div style={{ padding: '16px 18px 14px', borderBottom: '1px solid var(--c334155)', display: 'flex', gap: 12, alignItems: 'center' }}>
           <span aria-hidden style={{ width: 48, height: 48, borderRadius: 14, background: '#4f46e5', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 18, flexShrink: 0 }}>{(name[0] ?? '?').toUpperCase()}</span>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <b style={{ fontSize: 19, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name || '…'}</b>
+            <b style={{ fontSize: 18, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name || '…'}</b>
             <span style={{ fontSize: 13, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {d?.phone && <a href={`tel:${d.phone}`} style={{ color: 'inherit' }}>{d.phone}</a>}{d?.phone && d?.email ? ' · ' : ''}{d?.email}
             </span>
@@ -113,8 +113,8 @@ export function ClientDrawer({ id, onClose }: { id: string; onClose: () => void 
                   [d.stats.noShows ? L('Vắng', 'No-shows') : L('Điểm', 'Points'), String(d.stats.noShows ? d.stats.noShows : d.loyaltyPoints ?? 0)],
                 ].map(([k, v]) => (
                   <div key={k} style={{ padding: '10px 10px', borderRadius: 12, background: 'var(--c1e293b)', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                    <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', fontWeight: 700 }}>{k}</span>
-                    <b style={{ fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v}</b>
+                    <span style={{ fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 700 }}>{k}</span>
+                    <b style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v}</b>
                   </div>
                 ))}
               </div>
@@ -133,29 +133,29 @@ export function ClientDrawer({ id, onClose }: { id: string; onClose: () => void 
                 <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <b style={{ fontSize: 14 }}>{L('Thói quen', 'Habits')}</b>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {d.profile?.favourites?.slice(0, 4).map((f) => <span key={f.name} style={{ fontSize: 12.5, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'var(--c1e293b)' }}>{f.name} · {f.count}×</span>)}
-                    {d.profile?.preferredStaff && <span style={{ fontSize: 12.5, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'rgba(79,70,229,.15)', color: '#818cf8' }}>{L('Hay chọn', 'Usually')} {d.profile.preferredStaff.name}</span>}
+                    {d.profile?.favourites?.slice(0, 4).map((f) => <span key={f.name} style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'var(--c1e293b)' }}>{f.name} · {f.count}×</span>)}
+                    {d.profile?.preferredStaff && <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'rgba(79,70,229,.15)', color: '#818cf8' }}>{L('Hay chọn', 'Usually')} {d.profile.preferredStaff.name}</span>}
                   </div>
-                  {d.notes && <div style={{ fontSize: 13.5, padding: 10, borderRadius: 10, background: 'rgba(234,179,8,.10)', whiteSpace: 'pre-wrap' }}>{d.notes}</div>}
+                  {d.notes && <div style={{ fontSize: 14, padding: 10, borderRadius: 10, background: 'rgba(234,179,8,.10)', whiteSpace: 'pre-wrap' }}>{d.notes}</div>}
                 </section>
               ) : null}
 
               <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <b style={{ fontSize: 14 }}>{L('Lịch sử', 'History')} <span style={{ color: 'var(--c94a3b8)', fontWeight: 600 }}>· {visits.length}</span></b>
-                {visits.length === 0 && <span style={{ fontSize: 13.5, color: 'var(--c94a3b8)' }}>{L('Chưa có lần ghé nào trong hệ thống.', 'No visits recorded yet.')}{d.past?.visits ? L(` Hệ thống cũ: ${d.past.visits} lần.`, ` Old system: ${d.past.visits} visits.`) : ''}</span>}
+                {visits.length === 0 && <span style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L('Chưa có lần ghé nào trong hệ thống.', 'No visits recorded yet.')}{d.past?.visits ? L(` Hệ thống cũ: ${d.past.visits} lần.`, ` Old system: ${d.past.visits} visits.`) : ''}</span>}
                 {visits.slice(0, 40).map((v) => {
                   const p = pill(v);
                   return (
                     <div key={v.key} style={{ padding: 12, borderRadius: 14, background: 'var(--c1e293b)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <b style={{ fontSize: 14 }}>{fmtDate(v.at)}</b>
-                        <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{fmtTime(v.at)}</span>
-                        <span style={{ fontSize: 11.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: p.bg, color: p.fg }}>{p.t}</span>
-                        <span style={{ marginLeft: 'auto', fontSize: 13.5, fontWeight: 700 }}>{v.paidCents ? formatPrice(v.paidCents, currency) : ''}</span>
+                        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{fmtTime(v.at)}</span>
+                        <span style={{ fontSize: 12, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: p.bg, color: p.fg }}>{p.t}</span>
+                        <span style={{ marginLeft: 'auto', fontSize: 14, fontWeight: 700 }}>{v.paidCents ? formatPrice(v.paidCents, currency) : ''}</span>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                         {v.lines.map((l, i) => (
-                          <span key={i} style={{ fontSize: 13.5 }}>{l.name}{l.staff ? <span style={{ color: 'var(--c94a3b8)' }}> · {l.staff}</span> : null}</span>
+                          <span key={i} style={{ fontSize: 14 }}>{l.name}{l.staff ? <span style={{ color: 'var(--c94a3b8)' }}> · {l.staff}</span> : null}</span>
                         ))}
                       </div>
                       {v.rebook.length > 0 && v.kind !== 'upcoming' && (

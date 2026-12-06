@@ -27,7 +27,7 @@ export function FeedbackStaffList({ data, lang, periodLabel, onStaff }: { data: 
                 <Avatar name={s.name} initials={s.initials} url={s.avatarUrl} size={42} seed={s.staffId} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <b style={{ color: C.ink, fontSize: 15 }}>{s.name}</b>
-                  <div style={{ fontSize: 12.5, color: C.muted }}>{L(`${s.answers} trả lời · ${s.google} lên Google`, `${s.answers} answers · ${s.google} to Google`)}</div>
+                  <div style={{ fontSize: 12, color: C.muted }}>{L(`${s.answers} trả lời · ${s.google} lên Google`, `${s.answers} answers · ${s.google} to Google`)}</div>
                 </div>
                 {f && <Pill tone="warn">⚠</Pill>}
               </div>
@@ -105,10 +105,10 @@ export function StaffScorecard({ token, lang, staffId, range, canCoach, onBack, 
   }
 
   const crumbs = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 13.5, flexWrap: 'wrap' }}>
-      <button type="button" className="fb-btn" onClick={onBack} style={{ background: 'none', border: 'none', padding: 0, color: C.muted, fontSize: 13.5 }}>{L('Phản hồi', 'Feedback')}</button>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 14, flexWrap: 'wrap' }}>
+      <button type="button" className="fb-btn" onClick={onBack} style={{ background: 'none', border: 'none', padding: 0, color: C.muted, fontSize: 14 }}>{L('Phản hồi', 'Feedback')}</button>
       <span>›</span>
-      <button type="button" className="fb-btn" onClick={onBack} style={{ background: 'none', border: 'none', padding: 0, color: C.muted, fontSize: 13.5 }}>{L('Thợ', 'Staff')}</button>
+      <button type="button" className="fb-btn" onClick={onBack} style={{ background: 'none', border: 'none', padding: 0, color: C.muted, fontSize: 14 }}>{L('Thợ', 'Staff')}</button>
       <span>›</span>
       <b style={{ color: C.ink }}>{d?.staff.name ?? '…'}</b>
     </div>
@@ -151,22 +151,22 @@ export function StaffScorecard({ token, lang, staffId, range, canCoach, onBack, 
           <div style={scoreCell}>
             <div style={lblStyle}>{L('Hài lòng', 'Happy')}</div>
             <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-.02em', marginTop: 6, color: color === C.amber ? C.warn : C.ink }}>{k.pct == null ? '—' : `${k.pct}%`}</div>
-            <div style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{k.trendDelta != null ? <Delta v={k.trendDelta} unit={L(' điểm', ' pts')} suffix={L('trong 8 tuần', 'in 8 weeks')} /> : L(`Tiệm ${k.salonPct ?? '—'}%`, `Salon ${k.salonPct ?? '—'}%`)}</div>
+            <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{k.trendDelta != null ? <Delta v={k.trendDelta} unit={L(' điểm', ' pts')} suffix={L('trong 8 tuần', 'in 8 weeks')} /> : L(`Tiệm ${k.salonPct ?? '—'}%`, `Salon ${k.salonPct ?? '—'}%`)}</div>
           </div>
           <div style={scoreCell}>
             <div style={lblStyle}>{L(`Xếp hạng (${k.ranked} thợ)`, `Rank (${k.ranked} techs)`)}</div>
             <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-.02em', marginTop: 6, color: C.ink }}>{k.rank ? ordinal(k.rank, lang) : '—'}</div>
-            <div style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{L(`Trung bình tiệm ${k.salonPct ?? '—'}%`, `Salon average ${k.salonPct ?? '—'}%`)}</div>
+            <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{L(`Trung bình tiệm ${k.salonPct ?? '—'}%`, `Salon average ${k.salonPct ?? '—'}%`)}</div>
           </div>
           <div style={scoreCell}>
             <div style={lblStyle}>{L('Lên Google', 'Sent to Google')}</div>
             <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-.02em', marginTop: 6, color: C.ink }}>{k.google}</div>
-            <div style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{k.googleOfHappy != null ? L(`${k.googleOfHappy}% khách hài lòng`, `${k.googleOfHappy}% of happy`) : '—'}</div>
+            <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{k.googleOfHappy != null ? L(`${k.googleOfHappy}% khách hài lòng`, `${k.googleOfHappy}% of happy`) : '—'}</div>
           </div>
           <div style={scoreCell}>
             <div style={lblStyle}>{L('Ca', 'Cases')}</div>
             <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-.02em', marginTop: 6, color: C.ink }}>{k.cases}</div>
-            <div style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{L(`${k.overdue} trễ hạn · ${k.wonBack} giữ lại được`, `${k.overdue} overdue · ${k.wonBack} won back`)}</div>
+            <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{L(`${k.overdue} trễ hạn · ${k.wonBack} giữ lại được`, `${k.overdue} overdue · ${k.wonBack} won back`)}</div>
           </div>
         </div>
         {form && (
@@ -197,7 +197,7 @@ export function StaffScorecard({ token, lang, staffId, range, canCoach, onBack, 
       <div className="fb-g2b">
         <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column' }}>
           <CardHead title={L(`${first} so với tiệm, theo tuần`, `${first} vs the salon, week by week`)} right={L('% hài lòng, 12 tuần', 'Happy %, last 12 weeks')} />
-          <div style={{ display: 'flex', gap: 18, padding: '10px 18px 0', fontSize: 12.5, color: C.ink2 }}>
+          <div style={{ display: 'flex', gap: 18, padding: '10px 18px 0', fontSize: 12, color: C.ink2 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 16, height: 3, borderRadius: 2, background: color }} />{first}</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 16, borderTop: `2px dashed ${C.faint}` }} />{L('Trung bình tiệm', 'Salon average')}</span>
           </div>
@@ -221,7 +221,7 @@ export function StaffScorecard({ token, lang, staffId, range, canCoach, onBack, 
             {d.reasons.length ? <Bars items={d.reasons.map((r) => ({ label: reasonText(r.reason, lang), count: r.count }))} /> : <Empty>{L('Chưa có lời phàn nàn nào trong kỳ này.', 'No complaints in this period.')}</Empty>}
           </div>
           {d.pattern && (
-            <div style={{ margin: '10px 18px 18px', padding: '13px 15px', borderRadius: 12, background: C.accSoft, fontSize: 13.5, lineHeight: 1.55, color: C.ink2 }}>
+            <div style={{ margin: '10px 18px 18px', padding: '13px 15px', borderRadius: 12, background: C.accSoft, fontSize: 14, lineHeight: 1.55, color: C.ink2 }}>
               <b style={{ color: C.accInk }}>✦ {L('Quy luật', 'Pattern')}</b> — {d.pattern}
             </div>
           )}
@@ -254,7 +254,7 @@ export function StaffScorecard({ token, lang, staffId, range, canCoach, onBack, 
                   {sad && (x.reasons.length > 0 || x.comment) && (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                       {x.reasons.map((r) => <Chip key={r} bad>{reasonText(r, lang)}</Chip>)}
-                      {x.comment && <span style={{ fontSize: 13.5, color: C.ink2 }}>“{x.comment}”</span>}
+                      {x.comment && <span style={{ fontSize: 14, color: C.ink2 }}>“{x.comment}”</span>}
                     </div>
                   )}
                 </div>
@@ -275,7 +275,7 @@ export function StaffScorecard({ token, lang, staffId, range, canCoach, onBack, 
                 <div style={{ height: '100%', width: `${k.pct ?? 0}%`, background: (k.pct ?? 0) >= goal.pct ? C.good : C.amber, borderRadius: 5 }} />
                 <div style={{ position: 'absolute', left: `${goal.pct}%`, top: -4, height: 18, borderLeft: `2px solid ${C.ink}` }} />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: C.muted }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: C.muted }}>
                 <span>{L(`Hiện ${k.pct ?? '—'}%`, `Now ${k.pct ?? '—'}%`)}</span><span>{L(`Mục tiêu ${goal.pct}%`, `Goal ${goal.pct}%`)}</span>
               </div>
             </div>
@@ -289,8 +289,8 @@ export function StaffScorecard({ token, lang, staffId, range, canCoach, onBack, 
                 <div key={c.id} style={{ display: 'flex', gap: 12, padding: '10px 0' }}>
                   <span style={{ width: 10, height: 10, borderRadius: '50%', marginTop: 5, flexShrink: 0, background: dot }} />
                   <div style={{ minWidth: 0 }}>
-                    <b style={{ color: C.ink }}>{title}</b> <span style={{ color: C.muted, fontSize: 12.5 }}>· {c.kind === 'AUTO' ? L('tự động', 'auto') : c.byName ?? ''} · {shortDate(c.createdAt)}</span>
-                    <div style={{ fontSize: 13.5, color: C.ink2, marginTop: 2, lineHeight: 1.45 }}>{c.text}</div>
+                    <b style={{ color: C.ink }}>{title}</b> <span style={{ color: C.muted, fontSize: 12 }}>· {c.kind === 'AUTO' ? L('tự động', 'auto') : c.byName ?? ''} · {shortDate(c.createdAt)}</span>
+                    <div style={{ fontSize: 14, color: C.ink2, marginTop: 2, lineHeight: 1.45 }}>{c.text}</div>
                   </div>
                 </div>
               );
@@ -302,4 +302,4 @@ export function StaffScorecard({ token, lang, staffId, range, canCoach, onBack, 
   );
 }
 
-const selStyle = { height: 34, padding: '0 10px', borderRadius: 10, border: `1px solid ${C.line}`, background: C.card, color: C.ink, fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit' } as const;
+const selStyle = { height: 34, padding: '0 10px', borderRadius: 10, border: `1px solid ${C.line}`, background: C.card, color: C.ink, fontSize: 14, fontWeight: 600, fontFamily: 'inherit' } as const;

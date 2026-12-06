@@ -64,7 +64,7 @@ interface Payment {
 
 /** "Chưa đến": an hour past its start and nobody came. The desk calls, or marks the no-show. */
 function MissedTag({ t }: { t: (k: string) => string }) {
-  return <span style={{ color: '#f97316', background: 'rgba(249,115,22,0.14)', borderRadius: 999, padding: '2px 8px', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{t('bk.missed')}</span>;
+  return <span style={{ color: '#f97316', background: 'rgba(249,115,22,0.14)', borderRadius: 999, padding: '2px 8px', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{t('bk.missed')}</span>;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -614,7 +614,7 @@ function AssignLines({ b, live, t, onAction, onClose }: {
 }) {
   // Older rows can miss ids on their snapshot lines; those can't be targeted.
   const lines = (b.addons ?? []).filter((a) => a?.kind === 'service' && a.id);
-  const selStyle: React.CSSProperties = { ...ui.input, padding: '5px 7px', fontSize: 12.5, width: 140, flexShrink: 0 };
+  const selStyle: React.CSSProperties = { ...ui.input, padding: '5px 7px', fontSize: 12, width: 140, flexShrink: 0 };
   return (
     <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c223047)', borderRadius: 10, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 250 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
@@ -644,7 +644,7 @@ function AssignLines({ b, live, t, onAction, onClose }: {
           </select>
         </div>
       ))}
-      <button onClick={onClose} style={{ alignSelf: 'flex-end', background: 'none', border: 'none', color: 'var(--c818cf8)', fontSize: 12.5, cursor: 'pointer', padding: '2px 4px', fontWeight: 600 }}>
+      <button onClick={onClose} style={{ alignSelf: 'flex-end', background: 'none', border: 'none', color: 'var(--c818cf8)', fontSize: 12, cursor: 'pointer', padding: '2px 4px', fontWeight: 600 }}>
         ✓ {t('bk.done')}
       </button>
     </div>

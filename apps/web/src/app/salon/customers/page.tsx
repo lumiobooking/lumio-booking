@@ -198,7 +198,7 @@ function Inner() {
             {addOpen ? (lang === 'vi' ? 'Đóng' : 'Close') : (lang === 'vi' ? '+ Thêm khách' : '+ Add client')}
           </button>
           {isOwner && (
-            <button type="button" onClick={() => setImportOpen(true)} style={{ padding: '9px 13px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13.5, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <button type="button" onClick={() => setImportOpen(true)} style={{ padding: '9px 13px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' }}>
               ⬆ {lang === 'vi' ? 'Nhập khách cũ' : 'Import clients'}
             </button>
           )}
@@ -238,7 +238,7 @@ function Inner() {
             const on = stage === s0.v;
             return (
               <button key={s0.v || 'all'} type="button" onClick={() => setStage(s0.v)}
-                style={{ padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', border: `1px solid ${on ? '#6366f1' : 'var(--c334155)'}`, background: on ? 'var(--c312e81)' : 'transparent', color: 'var(--ce2e8f0)' }}>
+                style={{ padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: `1px solid ${on ? '#6366f1' : 'var(--c334155)'}`, background: on ? 'var(--c312e81)' : 'transparent', color: 'var(--ce2e8f0)' }}>
                 {lang === 'vi' ? s0.vi : s0.en} <span style={{ color: 'var(--c94a3b8)' }}>{n}</span>
               </button>
             );
@@ -247,7 +247,7 @@ function Inner() {
           <span role="tablist" style={{ display: 'inline-flex', gap: 3, padding: 2, borderRadius: 9, border: '1px solid var(--c334155)' }}>
             {[false, true].map((b) => (
               <button key={String(b)} type="button" role="tab" aria-selected={board === b} onClick={() => setBoard(b)}
-                style={{ padding: '5px 11px', borderRadius: 7, border: 'none', fontSize: 12.5, cursor: 'pointer', background: board === b ? 'var(--c1e293b)' : 'transparent', color: 'var(--ce2e8f0)' }}>
+                style={{ padding: '5px 11px', borderRadius: 7, border: 'none', fontSize: 12, cursor: 'pointer', background: board === b ? 'var(--c1e293b)' : 'transparent', color: 'var(--ce2e8f0)' }}>
                 {b ? (lang === 'vi' ? 'Bảng' : 'Board') : (lang === 'vi' ? 'Danh sách' : 'List')}
               </button>
             ))}
@@ -258,7 +258,7 @@ function Inner() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
         {/* Phone: birthday month and sort side by side, full width — they used to stack one per line above the list. */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', ...(isMobile ? { width: '100%' } : {}) }}>
-          {!isMobile && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>🎂 {t('cu.birthdayIn')}</span>}
+          {!isMobile && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>🎂 {t('cu.birthdayIn')}</span>}
           <select value={bMonth} onChange={(e) => setBMonth(parseInt(e.target.value, 10))} aria-label={t('cu.birthdayIn')}
             style={{ ...ui.input, padding: '7px 10px', maxWidth: isMobile ? 'none' : 150, ...(isMobile ? { flex: '1 1 0', minWidth: 0 } : {}) }}>
             <option value={0}>{isMobile ? `🎂 ${t('cu.anyMonth')}` : t('cu.anyMonth')}</option>

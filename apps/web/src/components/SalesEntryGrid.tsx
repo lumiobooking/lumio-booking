@@ -90,11 +90,11 @@ export function SalesEntryGrid({ vi, staff, rows, setRows, market }: {
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: 10, marginBottom: 10 }}>
-        <label style={{ fontSize: 12.5 }}>
+        <label style={{ fontSize: 12 }}>
           <span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{L('Ngày', 'Day')}</span>
           <input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} style={{ ...cell, width: 160 }} />
         </label>
-        <label style={{ fontSize: 12.5 }}>
+        <label style={{ fontSize: 12 }}>
           <span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{L('Thanh toán', 'Paid by')}</span>
           <select value={dayMethod} onChange={(e) => setDayMethod(e.target.value)} style={{ ...cell, width: 150 }}>
             {methods.map(([v, t], i) => <option key={`${v}${i}`} value={v}>{t}</option>)}
@@ -161,7 +161,7 @@ export function SalesEntryGrid({ vi, staff, rows, setRows, market }: {
           + {L('Thêm dòng', 'Add row')}
         </button>
         {rows.length > 0 && (
-          <button type="button" onClick={() => { if (window.confirm(L('Xoá hết các dòng đang nhập?', 'Clear every row?'))) setRows([]); }} style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', cursor: 'pointer', fontSize: 12.5 }}>
+          <button type="button" onClick={() => { if (window.confirm(L('Xoá hết các dòng đang nhập?', 'Clear every row?'))) setRows([]); }} style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', cursor: 'pointer', fontSize: 12 }}>
             {L('Xoá hết', 'Clear all')}
           </button>
         )}

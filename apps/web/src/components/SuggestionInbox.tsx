@@ -201,7 +201,7 @@ export function SuggestionInbox({
     }}>
       {/* ---- header: title, the four lanes as tabs, Drive ---- */}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ce2e8f0)', marginRight: 4 }}
+        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', marginRight: 4 }}
           title={T('Đồ tiệm gửi là đồ thô. Nhận làm → dựng bài → ✓ Xong (ghi một dòng). File gốc trên Drive.', 'What the shop sends is raw. Take it → make the post → ✓ Done (one line). Originals on Drive.')}>
           📨 {T('Tiệm đã gửi', 'From the shop')}
         </div>
@@ -210,7 +210,7 @@ export function SuggestionInbox({
             const on = cur === l.key;
             return (
               <button key={l.key} role="tab" aria-selected={on} onClick={() => setTab(l.key)}
-                style={{ ...btn, minHeight: 32, padding: '0 10px', borderRadius: 999, fontSize: 12.5, fontWeight: on ? 700 : 500, display: 'inline-flex', alignItems: 'center', gap: 6,
+                style={{ ...btn, minHeight: 32, padding: '0 10px', borderRadius: 999, fontSize: 12, fontWeight: on ? 700 : 500, display: 'inline-flex', alignItems: 'center', gap: 6,
                   background: on ? 'var(--c0f172a)' : 'transparent', borderColor: on ? l.dot : 'var(--c334155)', color: on ? 'var(--ce2e8f0)' : 'var(--c94a3b8)' }}>
                 <span style={{ width: 7, height: 7, borderRadius: 4, background: l.dot }} />
                 {l.label}
@@ -225,8 +225,8 @@ export function SuggestionInbox({
           </a>
         )}
       </div>
-      {flash && <div role="status" style={{ marginTop: 8, fontSize: 12.5, color: 'var(--c86efac)', background: 'rgba(34,197,94,.1)', border: '1px solid #166534', borderRadius: 8, padding: '6px 10px' }}>✓ {flash.text}</div>}
-      {err && <div style={{ fontSize: 12.5, color: 'var(--cfca5a5)', marginTop: 8 }}>{err}</div>}
+      {flash && <div role="status" style={{ marginTop: 8, fontSize: 12, color: 'var(--c86efac)', background: 'rgba(34,197,94,.1)', border: '1px solid #166534', borderRadius: 8, padding: '6px 10px' }}>✓ {flash.text}</div>}
+      {err && <div style={{ fontSize: 12, color: 'var(--cfca5a5)', marginTop: 8 }}>{err}</div>}
 
       <div style={{ marginTop: 10 }}>
         {/* ---- received ---- */}
@@ -299,7 +299,7 @@ export function SuggestionInbox({
 }
 
 function Empty({ text }: { text: string }) {
-  return <div style={{ fontSize: 12.5, color: 'var(--c64748b)', padding: '6px 2px' }}>{text}</div>;
+  return <div style={{ fontSize: 12, color: 'var(--c64748b)', padding: '6px 2px' }}>{text}</div>;
 }
 
 /** Text-only cards (an offer request, an ad approval) as compact rows; cards with files in a picture grid. */
@@ -323,8 +323,8 @@ function DoneRow({ s, vi, lit, canDelete, busy, onDelete }: { s: TeamSuggestion;
       {open && <DetailModal s={s} vi={vi} onClose={() => setOpen(false)} />}
       {s.media?.length ? <Thumb media={s.media} vi={vi} small /> : null}
       <button onClick={() => setOpen(true)} style={{ ...btn, border: 'none', background: 'transparent', padding: 0, textAlign: 'left', minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.title}</div>
-        <div style={{ fontSize: 11.5, color: s.status === 'skipped' ? 'var(--ink-bad)' : 'var(--ink-good)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div style={{ fontSize: 12, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.title}</div>
+        <div style={{ fontSize: 12, color: s.status === 'skipped' ? 'var(--ink-bad)' : 'var(--ink-good)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {s.status === 'skipped' ? `✕ ${T('Tiệm từ chối', 'Shop declined')}` : `✓ ${s.usedNote || T('Đã dùng', 'Used')}`}
           <span style={{ color: 'var(--c64748b)' }}> · {s.usedByName ? `${s.usedByName.split('@')[0]} · ` : ''}{ago(s.usedAt ?? s.doneAt ?? s.createdAt, vi)}</span>
         </div>
@@ -365,7 +365,7 @@ function TextRow({ s, vi, border, me, closing, note, setNote, busy, onClose, onP
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button onClick={() => setOpen(true)} title={T('Xem đầy đủ', 'See it all')} style={{ ...btn, border: 'none', background: 'transparent', padding: 0, textAlign: 'left', minWidth: 0, flex: '1 1 220px' }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.title}</div>
-          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontSize: 12, color: 'var(--c64748b)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {s.fromShop ? `📤 ${T('Tiệm gửi', 'Shop')}` : T('Trả lời đề xuất', 'Answer')} · {ago(s.doneAt ?? s.createdAt, vi)}
             {s.status === 'working' && <span style={{ color: 'var(--ca5b4fc)' }}> · 🙋 {me(s.workingByName) || 'Lumio'}</span>}
             <span style={{ color: 'var(--ca5b4fc)', fontWeight: 600 }}> · {T('Xem chi tiết ›', 'Details ›')}</span>
@@ -403,15 +403,15 @@ function PicCard({ s, vi, border, me, closing, note, setNote, busy, onClose, onP
       <div style={{ padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
         <div role="button" tabIndex={0} onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(true); } }}
           title={T('Xem đầy đủ', 'See it all')} style={{ minWidth: 0, cursor: 'pointer' }}>
-          <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 0.4, color: s.fromShop ? 'var(--ink-warn)' : 'var(--c64748b)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.4, color: s.fromShop ? 'var(--ink-warn)' : 'var(--c64748b)' }}>
             {s.fromShop ? `📤 ${T('TIỆM TỰ GỬI', 'SENT BY SHOP')}` : T('TRẢ LỜI ĐỀ XUẤT', 'ANSWERS A REQUEST')}
             <span style={{ fontWeight: 500, color: 'var(--c64748b)' }}> · {ago(s.doneAt ?? s.createdAt, vi)}</span>
           </div>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.4, marginTop: 2, display: '-webkit-box', WebkitLineClamp: textOnly ? 3 : 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{s.title}</div>
           {s.note && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45, marginTop: 2, whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: textOnly ? 8 : 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{s.note}</div>}
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ca5b4fc)', marginTop: 4 }}>{T('Xem chi tiết ›', 'Details ›')}</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ca5b4fc)', marginTop: 4 }}>{T('Xem chi tiết ›', 'Details ›')}</div>
           {s.status === 'working' && (
-            <div style={{ fontSize: 11.5, color: 'var(--ca5b4fc)', marginTop: 3 }}>
+            <div style={{ fontSize: 12, color: 'var(--ca5b4fc)', marginTop: 3 }}>
               🙋 {me(s.workingByName) || 'Lumio'} · {s.workingAt ? ago(s.workingAt, vi) : ''}
             </div>
           )}
@@ -542,10 +542,10 @@ function ago(iso: string, vi: boolean): string {
 }
 
 const btn: React.CSSProperties = {
-  padding: '7px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 600,
+  padding: '7px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600,
   border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)',
 };
 const inp: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', background: 'var(--c1e293b)', border: '1px solid var(--c475569)',
-  color: 'var(--ce2e8f0)', borderRadius: 7, padding: '7px 9px', fontSize: 12.5, fontFamily: 'inherit',
+  color: 'var(--ce2e8f0)', borderRadius: 7, padding: '7px 9px', fontSize: 12, fontFamily: 'inherit',
 };

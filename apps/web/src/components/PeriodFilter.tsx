@@ -78,7 +78,7 @@ export function PeriodFilter({ state, vi, showCompare = false }: { state: Period
       <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'stretch', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c111827)', height: 38, maxWidth: '100%', minWidth: 0 }}>
         <button type="button" onClick={() => state.set(shiftPeriod(period, -1, today))} aria-label={L('Kỳ trước', 'Previous period')} style={arrow}>‹</button>
         <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open} title={label}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '0 12px', border: 'none', borderLeft: '1px solid var(--c334155)', borderRight: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', minWidth: 0, flex: '0 1 auto' }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '0 12px', border: 'none', borderLeft: '1px solid var(--c334155)', borderRight: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', minWidth: 0, flex: '0 1 auto' }}>
           <span aria-hidden>📅</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{label}</span><span style={{ fontSize: 10, color: 'var(--c94a3b8)' }}>▾</span>
         </button>
         <button type="button" disabled={!fwd} onClick={() => state.set(shiftPeriod(period, 1, today))} aria-label={L('Kỳ sau', 'Next period')} style={{ ...arrow, opacity: fwd ? 1 : 0.35, cursor: fwd ? 'pointer' : 'default' }}>›</button>
@@ -108,7 +108,7 @@ export function PeriodFilter({ state, vi, showCompare = false }: { state: Period
                 <DateBtn value={to} max={today} onChange={setTo} loc={loc} aria={L('Đến ngày', 'To')} />
               </div>
               <button type="button" onClick={() => { state.set(customPeriod(from, to, today)); setOpen(false); }}
-                style={{ marginTop: 10, width: '100%', height: 36, borderRadius: 9, border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ marginTop: 10, width: '100%', height: 36, borderRadius: 9, border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {L('Áp dụng', 'Apply')}
               </button>
             </div>
@@ -116,7 +116,7 @@ export function PeriodFilter({ state, vi, showCompare = false }: { state: Period
         )}
       </div>
       {showCompare && (
-        <label style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--c94a3b8)', maxWidth: '100%' }}>
+        <label style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c94a3b8)', maxWidth: '100%' }}>
           <select value={state.compare} onChange={(e) => state.setCompare(e.target.value as CompareKind)}
             style={{ height: 38, padding: '0 10px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', fontSize: 13, fontFamily: 'inherit' }}>
             <option value="previous">{L('So với kỳ trước', 'vs. previous period')}</option>

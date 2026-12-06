@@ -203,8 +203,8 @@ function Inner() {
                     border: `1.5px solid ${on ? '#4f46e5' : isToday ? '#6366f1' : 'var(--line)'}`,
                     background: on ? '#4f46e5' : 'var(--c111827)', color: on ? '#fff' : past ? 'var(--c94a3b8)' : 'var(--ce2e8f0)' }}>
                   <span style={{ fontSize: 11, fontWeight: 600 }}>{dowShort[i]}</span>
-                  <span style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.1 }}>{d.getDate()}</span>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: on ? '#e0e7ff' : n ? 'var(--ink-link)' : 'var(--c64748b)' }}>{n ? n : '–'}</span>
+                  <span style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.1 }}>{d.getDate()}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: on ? '#e0e7ff' : n ? 'var(--ink-link)' : 'var(--c64748b)' }}>{n ? n : '–'}</span>
                   {waiting && <span style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, borderRadius: 999, background: '#f59e0b' }} />}
                 </button>
               );
@@ -269,7 +269,7 @@ function AgendaRow({ b, vi, busy, onOpen, onAccept, onReject }: {
             <Pill text={s.text} tone={s.tone} />
           </div>
           <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', marginTop: 3 }}>{bookingServices(b)}</div>
-          {b.customer?.phone && <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', marginTop: 2 }}>{fmtPhone(b.customer.phone)}</div>}
+          {b.customer?.phone && <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', marginTop: 2 }}>{fmtPhone(b.customer.phone)}</div>}
           {b.notes && <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.notes}</div>}
         </button>
         {b.status === 'ASSIGNED' && (
@@ -308,7 +308,7 @@ function MonthGrid({ vi, view, setView, picked, setPicked, byDay, todayKey }: {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 1, background: 'var(--c243044)', border: '1px solid var(--c243044)', borderRadius: 12, overflow: 'hidden' }}>
         {dayNames.map((d) => (
-          <div key={d} style={{ background: 'var(--c1e293b)', textAlign: 'center', padding: '9px 0', fontSize: 11.5, fontWeight: 600, color: 'var(--c94a3b8)', textTransform: 'uppercase' }}>{d}</div>
+          <div key={d} style={{ background: 'var(--c1e293b)', textAlign: 'center', padding: '9px 0', fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)', textTransform: 'uppercase' }}>{d}</div>
         ))}
         {cells.map((d, i) => {
           if (!d) return <div key={i} style={{ background: 'var(--c0b1322)', minHeight: 110 }} />;
@@ -319,7 +319,7 @@ function MonthGrid({ vi, view, setView, picked, setPicked, byDay, todayKey }: {
             <button key={i} type="button" onClick={() => setPicked(d)}
               style={{ background: isToday ? 'var(--c151f38)' : 'var(--c0f172a)', minHeight: 110, minWidth: 0, overflow: 'hidden', padding: 7, cursor: 'pointer', border: 'none', textAlign: 'left', display: 'block',
                 boxShadow: on ? 'inset 0 0 0 2px #6366f1' : isToday ? 'inset 0 0 0 1.5px #4f46e5' : undefined }}>
-              <div style={{ fontSize: 12.5, fontWeight: isToday ? 800 : 600, color: 'var(--ccbd5e1)', marginBottom: 5 }}>{d.getDate()}</div>
+              <div style={{ fontSize: 12, fontWeight: isToday ? 800 : 600, color: 'var(--ccbd5e1)', marginBottom: 5 }}>{d.getDate()}</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {list.slice(0, 4).map((b) => {
                   const colour = STATUS_COLORS[b.status] ?? '#94a3b8';
@@ -331,7 +331,7 @@ function MonthGrid({ vi, view, setView, picked, setPicked, byDay, todayKey }: {
                     </div>
                   );
                 })}
-                {list.length > 4 && <div style={{ fontSize: 10.5, color: 'var(--ink-link)', fontWeight: 600 }}>+{list.length - 4}</div>}
+                {list.length > 4 && <div style={{ fontSize: 11, color: 'var(--ink-link)', fontWeight: 600 }}>+{list.length - 4}</div>}
               </div>
             </button>
           );

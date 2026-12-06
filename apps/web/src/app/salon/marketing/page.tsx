@@ -84,7 +84,7 @@ function Inner() {
 
       {error && <div style={ui.banner}>{error}</div>}
 
-      <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '10px 14px', fontSize: 12.5, color: 'var(--c94a3b8)', marginBottom: 16 }}>
+      <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 16 }}>
         🔒 {t('mk.consentNote')}
       </div>
 
@@ -191,8 +191,8 @@ function CampaignCard({ t, campKey, token, adminEmail, title, desc, sent, camp, 
           <textarea style={{ ...ui.input, minHeight: 60, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }} value={camp.smsBody} onChange={(e) => onChange({ smsBody: e.target.value })} />
         </label>
       )}
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '2px 0 0' }}>{t('mk.placeholders')}</p>
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '2px 0 0' }}>{t('mk.offerVars')}</p>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '2px 0 0' }}>{t('mk.placeholders')}</p>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '2px 0 0' }}>{t('mk.offerVars')}</p>
       {camp.email && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
           {/* rt326: wraps as a row on a phone — the two buttons were squeezed into 3–4 lines each. */}
@@ -208,7 +208,7 @@ function CampaignCard({ t, campKey, token, adminEmail, title, desc, sent, camp, 
               ✍️ {t('mk.useSuggested')}
             </button>
           )}
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', flex: '1 1 200px', minWidth: 0 }}>{adminEmail ? t('mk.testHint').replace('{email}', adminEmail) : t('mk.testNoEmail')}</span>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)', flex: '1 1 200px', minWidth: 0 }}>{adminEmail ? t('mk.testHint').replace('{email}', adminEmail) : t('mk.testNoEmail')}</span>
         </div>
       )}
     </div>
@@ -272,7 +272,7 @@ function ReferralSection({ token, t }: { token: string | null; t: (k: string) =>
         <span style={ui.label}>{t('rf.message')}</span>
         <input style={ui.input} value={rf.message} onChange={(e) => setRf({ ...rf, message: e.target.value })} />
       </label>
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '0 0 12px' }}>{t('rf.note')}</p>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '0 0 12px' }}>{t('rf.note')}</p>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button onClick={save} disabled={saving} style={ui.primaryBtn}>{saving ? t('mk.saving') : t('mk.save')}</button>
         {saved && <span style={{ color: 'var(--ink-good)', fontSize: 13 }}>{t('mk.saved')}</span>}
@@ -319,7 +319,7 @@ function OfferEditor({ offer, t, onChange }: { offer?: Offer; t: (k: string) => 
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ccbd5e1)' }}>🎁 {t('mk.offerTitle')}</span>
         <Toggle on={o.enabled} onChange={(v) => onChange({ enabled: v })} label={t('mk.enable')} />
       </div>
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '4px 0 0', lineHeight: 1.5 }}>{t('mk.offerHelp')}</p>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '4px 0 0', lineHeight: 1.5 }}>{t('mk.offerHelp')}</p>
 
       {o.enabled && (
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12 }}>

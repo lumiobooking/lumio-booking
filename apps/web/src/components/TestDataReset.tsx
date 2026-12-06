@@ -79,7 +79,7 @@ export function TestDataReset({ vi, onClose, onDone }: { vi: boolean; onClose: (
           <>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '14px 0' }}>
               <span style={{ width: 30, height: 30, borderRadius: '50%', background: '#10b981', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, flexShrink: 0 }}>✓</span>
-              <div style={{ fontSize: 14.5, lineHeight: 1.5 }}>
+              <div style={{ fontSize: 14, lineHeight: 1.5 }}>
                 {L(`Đã xoá ${done.bills} bill, ${done.tableBills} bill bàn, ${done.shifts} ca thu ngân. Doanh thu các ngày này về 0 — bill mới bắt đầu lại số.`,
                   `Removed ${done.bills} bills, ${done.tableBills} table bills, ${done.shifts} cashier shifts. Those days' sales are now zero and bill numbers start again.`)}
               </div>
@@ -104,7 +104,7 @@ export function TestDataReset({ vi, onClose, onDone }: { vi: boolean; onClose: (
               </button>
             </div>
             {!all && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, fontSize: 13.5 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, fontSize: 14 }}>
                 <span style={{ whiteSpace: 'nowrap' }}>{L('Xoá từ ngày', 'From')}</span>
                 <input type="date" value={from} max={todayKey()} onChange={(e) => e.target.value && setFrom(e.target.value)} style={{ ...ui.input, marginBottom: 0, width: 'auto' }} />
                 <span style={{ color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{L('đến hôm nay', 'to today')}</span>
@@ -121,13 +121,13 @@ export function TestDataReset({ vi, onClose, onDone }: { vi: boolean; onClose: (
                   {stat(p.tableBills, L('bill bàn (cả bàn đang mở)', 'table bills (open too)'))}
                   {stat(p.shifts, L('ca thu ngân', 'cashier shifts'))}
                 </div>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 10 }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 10 }}>
                   {L(`Cùng ${p.printJobs} phiếu in, ${p.heldBills} bill chờ. Hàng đã bán trả lại kho, điểm tích luỹ và tiền thẻ quà tặng trả lại như cũ.`,
                     `Also ${p.printJobs} print jobs and ${p.heldBills} parked carts. Stock sold goes back, loyalty points and gift-card money are restored.`)}
                   {!all && p.billsKept > 0 && L(` Giữ ${p.billsKept} bill trước ngày ${from}.`, ` Keeps ${p.billsKept} bills before ${from}.`)}
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.06em', color: '#10b981', marginBottom: 4 }}>{L('GIỮ NGUYÊN', 'KEPT')}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 14 }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 14 }}>
                   {L('Thực đơn, bàn & sơ đồ, nhân viên, sản phẩm, khách hàng, lịch hẹn, cài đặt, máy in, sổ Thu & Chi.',
                     'Menu, tables & floor plan, staff, products, clients, bookings, settings, printers, the Thu & Chi book.')}
                 </div>
@@ -135,7 +135,7 @@ export function TestDataReset({ vi, onClose, onDone }: { vi: boolean; onClose: (
                   <div style={ui.banner}>{L(`Kỳ lương ${p.lockedPayroll.periodFrom} → ${p.lockedPayroll.periodTo} đã chốt nằm trong những ngày này. Mở lại kỳ lương hoặc chọn "Từ một ngày" sau kỳ đó.`,
                     `Payroll ${p.lockedPayroll.periodFrom} → ${p.lockedPayroll.periodTo} is closed and covers these days. Reopen it, or pick a day after it.`)}</div>
                 )}
-                {nothing && <div style={{ fontSize: 13.5, padding: '4px 0 10px' }}>{L('Không có gì để xoá.', 'Nothing to remove.')}</div>}
+                {nothing && <div style={{ fontSize: 14, padding: '4px 0 10px' }}>{L('Không có gì để xoá.', 'Nothing to remove.')}</div>}
               </>
             )}
             {err && <div style={ui.banner}>{err}</div>}

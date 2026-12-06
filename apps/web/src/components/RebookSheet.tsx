@@ -138,14 +138,14 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
     padding: '9px 14px', borderRadius: 999, fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
     border: `1.5px solid ${on ? '#6366f1' : 'var(--line)'}`, background: on ? '#6366f1' : 'var(--c0f172a)', color: on ? '#fff' : 'var(--ccbd5e1)',
   });
-  const label: React.CSSProperties = { fontSize: 11.5, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--c94a3b8)', marginBottom: 8 };
+  const label: React.CSSProperties = { fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', fontWeight: 700, color: 'var(--c94a3b8)', marginBottom: 8 };
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.72)', zIndex: 400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ ...ui.card, width: 'min(680px, 100%)', maxHeight: '94vh', overflowY: 'auto', padding: 0, display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--line)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L('Đặt lịch lần sau', 'Book the next visit')}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L('Đặt lịch lần sau', 'Book the next visit')}</div>
             <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{subtitle ?? L('Khách, dịch vụ và thợ đã điền sẵn từ hoá đơn — chỉ còn chọn ngày và giờ.', 'Customer, services and technician come from the bill — pick a day and a time.')}</div>
           </div>
           <button type="button" onClick={onClose} aria-label={L('Đóng', 'Close')} style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', fontSize: 24, cursor: 'pointer', lineHeight: 1 }}>×</button>
@@ -201,7 +201,7 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
                 <option value="">{L('— Tiệm sắp xếp sau —', '— Salon assigns later —')}</option>
                 {staff.filter((s) => s.isActive !== false).map((s) => <option key={s.id} value={s.id}>{staffName(s)}</option>)}
               </select>
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 6 }}>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6 }}>
                 {staffId
                   ? L('Giờ bên dưới là giờ còn trống của thợ này. Lịch được xác nhận ngay.', 'Times below are this technician\'s open times. The booking is confirmed on the spot.')
                   : L('Không chọn thợ: lịch chờ tiệm phân thợ, giờ bên dưới theo giờ mở cửa.', 'No technician: the booking waits for assignment; times follow opening hours.')}
@@ -216,13 +216,13 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
               {quick.map((q) => { const d = dayAfter(q.days); return <button key={q.days} type="button" onClick={() => setDate(d)} style={chip(date === d)}>{q.label}</button>; })}
               <input type="date" value={date} min={dayAfter(0)} onChange={(e) => { if (e.target.value) setDate(e.target.value); }} style={{ ...ui.input, width: 'auto', padding: '7px 10px' }} />
             </div>
-            <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', marginTop: 8, fontWeight: 600 }}>{fmtInTz(`${date}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+            <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', marginTop: 8, fontWeight: 600 }}>{fmtInTz(`${date}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
           </div>
 
           <div>
             <div style={label}>{L('Giờ', 'Time')}</div>
-            {times === null ? <div style={{ fontSize: 13.5, color: 'var(--c94a3b8)' }}>{L('Đang tìm giờ trống…', 'Finding open times…')}</div>
-              : times.length === 0 ? <div style={{ fontSize: 13.5, color: 'var(--ink-warn)' }}>{timesErr || L('Không còn giờ trống ngày này — thử ngày khác hoặc thợ khác.', 'No open times that day — try another day or technician.')}</div>
+            {times === null ? <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L('Đang tìm giờ trống…', 'Finding open times…')}</div>
+              : times.length === 0 ? <div style={{ fontSize: 14, color: 'var(--ink-warn)' }}>{timesErr || L('Không còn giờ trống ngày này — thử ngày khác hoặc thợ khác.', 'No open times that day — try another day or technician.')}</div>
                 : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 6 }}>
                     {times.map((iso) => (
@@ -242,7 +242,7 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
             {at ? <><b style={{ color: 'var(--ce2e8f0)' }}>{fmtInTz(at, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</b>{staffId ? ` · ${staffName(staff.find((s) => s.id === staffId))}` : ''}</> : L('Chọn giờ để đặt.', 'Pick a time to book.')}
           </div>
           <button type="button" onClick={onClose} style={{ height: 48, padding: '0 18px', borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>{L('Để sau', 'Not now')}</button>
-          <button type="button" onClick={book} disabled={!canBook} style={{ height: 48, padding: '0 22px', borderRadius: 12, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 15.5, fontWeight: 700, cursor: canBook ? 'pointer' : 'default', opacity: canBook ? 1 : 0.5 }}>
+          <button type="button" onClick={book} disabled={!canBook} style={{ height: 48, padding: '0 22px', borderRadius: 12, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 16, fontWeight: 700, cursor: canBook ? 'pointer' : 'default', opacity: canBook ? 1 : 0.5 }}>
             {busy ? L('Đang đặt…', 'Booking…') : L('Đặt lịch', 'Book it')}
           </button>
         </div>

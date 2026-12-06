@@ -10,7 +10,7 @@ export const metadata = {
 export default function AccountDeletionPage() {
   const box = { background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '14px 16px', margin: '14px 0' } as const;
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: '48px 20px', fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', color: '#1f2937', lineHeight: 1.65, background: '#fff' }}>
+    <main style={{ maxWidth: 720, margin: '0 auto', padding: '48px 20px', fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif', color: '#1f2937', lineHeight: 1.65, background: '#fff' }}>
       <h1 style={{ fontSize: 28, marginBottom: 6 }}>Delete your account</h1>
       <p style={{ color: '#6b7280', marginTop: 0 }}>Lumio Booking · salon management app</p>
 

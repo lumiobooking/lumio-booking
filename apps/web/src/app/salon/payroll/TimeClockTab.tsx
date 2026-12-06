@@ -144,7 +144,7 @@ export function TimeClockTab({ vi }: { vi: boolean }) {
       {edit && (
         <div role="dialog" aria-modal="true" onClick={() => setEdit(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 300, display: 'grid', placeItems: 'center', padding: 16 }}>
           <div onClick={(ev) => ev.stopPropagation()} style={{ ...ui.card, width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{edit.id ? L('Sửa ca làm', 'Edit shift') : L('Thêm ca làm', 'Add a shift')}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{edit.id ? L('Sửa ca làm', 'Edit shift') : L('Thêm ca làm', 'Add a shift')}</div>
             {!edit.id && (
               <label><span style={ui.label}>{L('Thợ', 'Tech')}</span>
                 <select value={edit.staffId} onChange={(e) => setEdit({ ...edit, staffId: e.target.value })} style={ui.input}>

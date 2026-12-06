@@ -128,7 +128,7 @@ function Inner() {
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ce2e8f0)' }}>
                     <span style={{ width: 10, height: 10, borderRadius: 3, background: SRC_COLOR[c.key] }} />{SRC_LABEL(c.key, vi)}
                   </span>
-                  <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+                  <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                     {c.bookings} {T('đặt', 'booked')} → <span style={{ color: 'var(--ink-good)' }}>{c.showed} {T('đến', 'showed')}</span> → <span style={{ color: 'var(--ink-good)', fontWeight: 600 }}>{money(c.revenueCents)}</span>
                   </span>
                 </div>
@@ -177,7 +177,7 @@ function Inner() {
       </div>
 
       {/* Phase-1 note (honest: no fabricated cost/ROI yet) */}
-      <div style={{ border: '1px solid var(--c334155)', background: 'var(--c1e293b)', borderRadius: 10, padding: 12, fontSize: 12.5, color: 'var(--ca5b4fc)', lineHeight: 1.6 }}>
+      <div style={{ border: '1px solid var(--c334155)', background: 'var(--c1e293b)', borderRadius: 10, padding: 12, fontSize: 12, color: 'var(--ca5b4fc)', lineHeight: 1.6 }}>
         {T('Chi phí quảng cáo, lượt tiếp cận và chỉ số ROI/CPL sẽ xuất hiện ở bước tiếp theo khi nhập chi phí từng kênh (Giai đoạn 1). Hệ thống không hiển thị con số ước đoán — chỉ số liệu thật.',
            'Ad spend, reach and ROI/CPL appear in the next step once per-channel cost is entered (Phase 1). The system shows no estimated numbers — only real data.')}
       </div>
@@ -197,7 +197,7 @@ function Kpi({ label, value, hint, accent }: { label: string; value: string; hin
 function Mini({ label, value, hint }: { label: string; value: number; hint?: string }) {
   return (
     <div style={{ background: 'var(--c0f172a)', borderRadius: 8, padding: '10px 12px' }}>
-      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 2 }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 2 }}>{label}</div>
       <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{value}{hint && <span style={{ fontSize: 11, color: 'var(--c64748b)', fontWeight: 400 }}> · {hint}</span>}</div>
     </div>
   );

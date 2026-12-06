@@ -495,7 +495,7 @@ function Inner() {
               <span style={{ fontSize: 12, fontWeight: 600, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap', flexShrink: 0, background: ready ? 'var(--c064e3b)' : 'var(--wash-amber)', color: ready ? 'var(--ink-good)' : 'var(--ink-warn)' }}>
                 {ready ? `● ${t('setupOk')}` : `⚠ ${t('setupTodo')}`}
               </span>
-              <span style={{ fontSize: 12.5, color: 'var(--c64748b)', marginLeft: 4, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 12, color: 'var(--c64748b)', marginLeft: 4, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {ready ? `${s.connectedEmail || 'Google'}${s.locationTitle ? ` · 📍 ${s.locationTitle}` : ''}` : t('setupHint')}
               </span>
               {ready && <span style={{ marginLeft: 'auto', color: 'var(--c64748b)', fontSize: 12 }}>{open ? '▴' : '▾'}</span>}
@@ -507,7 +507,7 @@ function Inner() {
                 {!s.connected ? (
                   <div>
                     <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 6 }}>{t('connectTitle')}</div>
-                    <p style={{ color: 'var(--c94a3b8)', fontSize: 13.5, margin: '0 0 14px', lineHeight: 1.5 }}>{t('connectDesc')}</p>
+                    <p style={{ color: 'var(--c94a3b8)', fontSize: 14, margin: '0 0 14px', lineHeight: 1.5 }}>{t('connectDesc')}</p>
                     <button onClick={connect} disabled={!s.clientConfigured} style={{ ...ui.primaryBtn, opacity: s.clientConfigured ? 1 : 0.5 }}>{t('connectBtn')}</button>
                     <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '12px 0 0' }}>{t('pendingApproval')}</p>
                   </div>
@@ -526,7 +526,7 @@ function Inner() {
                     <div style={{ marginTop: 14, borderTop: '1px solid var(--c334155)', paddingTop: 14 }}>
                       <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 8 }}>
                         {t('pickLocation')}
-                        {s.hasLocation && <span style={{ color: 'var(--ink-good)', fontWeight: 500, marginLeft: 8, fontSize: 12.5 }}>✓ {t('locSet')}</span>}
+                        {s.hasLocation && <span style={{ color: 'var(--ink-good)', fontWeight: 500, marginLeft: 8, fontSize: 12 }}>✓ {t('locSet')}</span>}
                       </div>
                       {s.hasLocation && s.locationTitle && (
                         <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', marginBottom: 10 }}>📍 <strong>{s.locationTitle}</strong>{saved && <span style={{ color: 'var(--ink-good)', marginLeft: 8, fontSize: 12 }}>{t('saved')}</span>}</div>
@@ -566,9 +566,9 @@ function Inner() {
                                     background: on ? 'rgba(99,102,241,.16)' : 'transparent',
                                   }}
                                 >
-                                  <div style={{ fontSize: 13.5, fontWeight: on ? 800 : 600, color: 'var(--ce2e8f0)' }}>{on ? '✓ ' : ''}{l.title}</div>
+                                  <div style={{ fontSize: 14, fontWeight: on ? 800 : 600, color: 'var(--ce2e8f0)' }}>{on ? '✓ ' : ''}{l.title}</div>
                                   {l.address && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{l.address}</div>}
-                                  {l.takenByOther && <div style={{ fontSize: 11.5, color: 'var(--ink-warn)', marginTop: 2 }}>{l.takenBy ? <>Đã gắn cho tiệm <b>{l.takenBy}</b>{l.takenBySlug ? ` (${l.takenBySlug})` : ''} · Linked to <b>{l.takenBy}</b></> : 'Đã gắn cho một tiệm khác · Linked to another salon'}</div>}
+                                  {l.takenByOther && <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginTop: 2 }}>{l.takenBy ? <>Đã gắn cho tiệm <b>{l.takenBy}</b>{l.takenBySlug ? ` (${l.takenBySlug})` : ''} · Linked to <b>{l.takenBy}</b></> : 'Đã gắn cho một tiệm khác · Linked to another salon'}</div>}
                                 </button>
                                 {l.takenByOther && canRelease && (
                                   <div style={{ padding: '0 14px 10px 18px', fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
@@ -594,9 +594,9 @@ function Inner() {
                             <button onClick={saveLocation} disabled={!pickLoc || saving} style={{ ...ui.primaryBtn, opacity: pickLoc ? 1 : 0.5 }}>
                               {pickLoc ? `${t('saveLocation')}: ${pickedTitle}` : t('saveLocation')}
                             </button>
-                            {!pickLoc && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{t('pickFirst')}</span>}
+                            {!pickLoc && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{t('pickFirst')}</span>}
                           </div>
-                          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 6 }}>{filteredLocs.length}/{locations.length} {t('locCount')}</div>
+                          <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 6 }}>{filteredLocs.length}/{locations.length} {t('locCount')}</div>
                         </div>
                       )}
                     </div>
@@ -614,7 +614,7 @@ function Inner() {
                 </label>
 
                 {/* Rule */}
-                <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: 12, marginBottom: 12, fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.9 }}>
+                <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: 12, marginBottom: 12, fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.9 }}>
                   <div>
                     {t('ruleAuto')}{' '}
                     <select value={s.autoMinStars} onChange={(e) => saveSettings({ autoMinStars: Number(e.target.value) })} style={selStyle}>
@@ -635,7 +635,7 @@ function Inner() {
                   {t('approveFirst')}
                 </label>
                 <div style={{
-                  fontSize: 12.5, lineHeight: 1.6, marginTop: -6, marginBottom: 12, paddingLeft: 24,
+                  fontSize: 12, lineHeight: 1.6, marginTop: -6, marginBottom: 12, paddingLeft: 24,
                   color: s.approveFirst ? 'var(--c94a3b8)' : 'var(--c6ee7b7)',
                 }}>
                   {t(s.approveFirst ? 'approveOn' : 'approveOff')}
@@ -645,7 +645,7 @@ function Inner() {
                     a reliable test of what is answering. */}
                 {!s.autoReply?.live && (
                   <div style={{
-                    fontSize: 12.5, lineHeight: 1.6, marginTop: -4, marginBottom: 12, padding: '10px 12px',
+                    fontSize: 12, lineHeight: 1.6, marginTop: -4, marginBottom: 12, padding: '10px 12px',
                     borderRadius: 9, background: 'var(--wash-amber)', border: '1px solid var(--cf59e0b)', color: 'var(--cfcd34d)',
                   }}>
                     ⚠ {t('apiOld')}
@@ -660,14 +660,14 @@ function Inner() {
                   </div>
                 </div>
 
-                <div style={{ marginTop: 12, fontSize: 12.5, color: 'var(--c94a3b8)' }}>{t('voiceMoved')}</div>
+                <div style={{ marginTop: 12, fontSize: 12, color: 'var(--c94a3b8)' }}>{t('voiceMoved')}</div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14, flexWrap: 'wrap' }}>
                   <button onClick={sync} disabled={syncing || !s.connected || !s.hasLocation} style={{ ...ui.primaryBtn, opacity: (s.connected && s.hasLocation) ? 1 : 0.5 }}>
                     {syncing ? t('syncing') : t('syncNow')}
                   </button>
                   <button onClick={resync} disabled={syncing || !s.connected || !s.hasLocation} title={t('resyncHint')}
-                    style={{ ...ghostBtn, padding: '9px 12px', fontSize: 12.5, opacity: (s.connected && s.hasLocation) ? 1 : 0.5 }}>
+                    style={{ ...ghostBtn, padding: '9px 12px', fontSize: 12, opacity: (s.connected && s.hasLocation) ? 1 : 0.5 }}>
                     {t('resyncFresh')}
                   </button>
                   {saving ? <span style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>…</span> : saved ? <span style={{ color: 'var(--ink-good)', fontSize: 12 }}>{t('saved')}</span> : null}
@@ -687,13 +687,13 @@ function Inner() {
                   const stale = age > 60 * 60 * 1000;
                   return stale ? (
                     <div style={{
-                      fontSize: 12.5, lineHeight: 1.6, marginTop: 10, padding: '10px 12px', borderRadius: 9,
+                      fontSize: 12, lineHeight: 1.6, marginTop: 10, padding: '10px 12px', borderRadius: 9,
                       background: 'var(--wash-red)', border: '1px solid var(--cf87171)', color: 'var(--cf87171)',
                     }}>
                       ⚠ {t('syncStale')}
                     </div>
                   ) : (
-                    <div style={{ fontSize: 11.5, color: 'var(--ink-good)', marginTop: 8 }}>🔄 {t('autoSyncNote')}</div>
+                    <div style={{ fontSize: 12, color: 'var(--ink-good)', marginTop: 8 }}>🔄 {t('autoSyncNote')}</div>
                   );
                 })()}
               </div>
@@ -706,7 +706,7 @@ function Inner() {
       {/* rt246: the salon's voice — always visible, not inside the folded setup. */}
       <div style={{ ...ui.card, marginBottom: 14 }}>
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{t('voiceTitle')}{saving ? <span style={{ color: 'var(--c94a3b8)', fontSize: 12, fontWeight: 400 }}> …</span> : saved ? <span style={{ color: 'var(--ink-good)', fontSize: 12, fontWeight: 400 }}> · {t('saved')}</span> : null}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 12 }}>{t('voiceSub')}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 12 }}>{t('voiceSub')}</div>
         <div style={{ maxWidth: 320 }}>
           <label style={ui.label}>{t('tone')}</label>
           <select value={s.tone} onChange={(e) => saveSettings({ tone: e.target.value })} style={ui.input}>
@@ -733,7 +733,7 @@ function Inner() {
                     onBlur={(e) => saveSettings({ aiInstruction: e.target.value })}
                     style={{ ...ui.input, resize: 'vertical', lineHeight: 1.5 }} />
                   <div style={{ marginTop: 8 }}>
-                    <button onClick={testAi} disabled={testing} style={{ ...ghostBtn, padding: '7px 12px', fontSize: 12.5 }}>{testing ? t('testingAi') : t('testAi')}</button>
+                    <button onClick={testAi} disabled={testing} style={{ ...ghostBtn, padding: '7px 12px', fontSize: 12 }}>{testing ? t('testingAi') : t('testAi')}</button>
                   </div>
                   {aiTest && (
                     <div style={{ marginTop: 10, background: 'var(--c0f172a)', border: `1px solid ${aiTest.ok ? 'var(--c14532d)' : 'var(--c7f1d1d)'}`, borderRadius: 10, padding: 12 }}>
@@ -741,8 +741,8 @@ function Inner() {
                         {aiTest.ok ? `✨ ${t('testOk')}` : `⚠️ ${t('testFallback')}`}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 4 }}>{t('testSample')}: &ldquo;{aiTest.sample}&rdquo;</div>
-                      <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>💬 {aiTest.reply}</div>
-                      {aiTest.error && <div style={{ fontSize: 11.5, color: 'var(--cfca5a5)', marginTop: 6 }}>{aiTest.error}</div>}
+                      <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>💬 {aiTest.reply}</div>
+                      {aiTest.error && <div style={{ fontSize: 12, color: 'var(--cfca5a5)', marginTop: 6 }}>{aiTest.error}</div>}
                     </div>
                   )}
                 </div>
@@ -756,11 +756,11 @@ function Inner() {
             <div style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '2px 0 8px', lineHeight: 1.5 }}>{t('learnedSub')}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {s.replyExamples!.map((x, i) => (
-                <div key={`${x.at}-${i}`} style={{ border: '1px solid var(--c334155)', borderRadius: 10, padding: 10, fontSize: 12.5, lineHeight: 1.5 }}>
+                <div key={`${x.at}-${i}`} style={{ border: '1px solid var(--c334155)', borderRadius: 10, padding: 10, fontSize: 12, lineHeight: 1.5 }}>
                   <div style={{ color: 'var(--c94a3b8)' }}>{'★'.repeat(Math.max(0, Math.min(5, x.stars)))} “{x.review.slice(0, 140)}{x.review.length > 140 ? '…' : ''}”</div>
                   <div style={{ color: 'var(--c94a3b8)', textDecoration: 'line-through', marginTop: 4 }}>AI: {x.draft}</div>
                   <div style={{ color: 'var(--ce2e8f0)', marginTop: 2 }}>✓ {x.final}</div>
-                  <button type="button" onClick={() => void saveSettings({ forgetExample: i })} style={{ ...ghostBtn, padding: '4px 10px', fontSize: 11.5, marginTop: 6 }}>{t('forgetOne')}</button>
+                  <button type="button" onClick={() => void saveSettings({ forgetExample: i })} style={{ ...ghostBtn, padding: '4px 10px', fontSize: 12, marginTop: 6 }}>{t('forgetOne')}</button>
                 </div>
               ))}
             </div>
@@ -776,8 +776,8 @@ function Inner() {
         {s.stale && s.google && (
           <div style={{ background: 'rgba(245,158,11,0.12)', border: '1px solid var(--ink-warn)', borderRadius: 10, padding: '11px 13px', marginBottom: 12, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink-warn)' }}>⚠ {t('staleTitle')}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', marginTop: 2, lineHeight: 1.5 }}>{t('staleBody')}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-warn)' }}>⚠ {t('staleTitle')}</div>
+              <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', marginTop: 2, lineHeight: 1.5 }}>{t('staleBody')}</div>
             </div>
             <button type="button" onClick={purgeStale} disabled={syncing}
               style={{ ...ui.primaryBtn, background: 'var(--ink-warn)', color: '#111827', whiteSpace: 'nowrap', opacity: syncing ? 0.6 : 1 }}>
@@ -791,7 +791,7 @@ function Inner() {
             background: 'var(--c0f172a)', border: '1px solid var(--c334155)',
             borderRadius: 10, padding: '11px 13px', marginBottom: 12,
           }}>
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{t('onGoogle')}:</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{t('onGoogle')}:</span>
             {typeof s.google.rating === 'number' && (
               <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-warn)' }}>
                 ★ {s.google.rating.toFixed(1)}
@@ -800,11 +800,11 @@ function Inner() {
             <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)' }}>
               {typeof s.google.total === 'number' ? s.google.total : '—'} {t('grReviews')}
             </span>
-            <span style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>
+            <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
               · {t('mirroredLine')} {s.google.mirrored} ({s.google.answered} {t('hasReply')}, {s.google.waiting} {t('noReply')})
             </span>
             {s.google.at && (
-              <span style={{ fontSize: 11.5, color: 'var(--ink-faint)' }}>
+              <span style={{ fontSize: 12, color: 'var(--ink-faint)' }}>
                 · {t('statsAt')} {fmtInTz(s.google.at, { dateStyle: 'short', timeStyle: 'short' })}
               </span>
             )}
@@ -813,7 +813,7 @@ function Inner() {
                 {t('catchingUp')}
               </div>
             )}
-            <div style={{ flexBasis: '100%', fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5, marginTop: 2 }}>
+            <div style={{ flexBasis: '100%', fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5, marginTop: 2 }}>
               {t('totalsNote')}
             </div>
           </div>
@@ -831,7 +831,7 @@ function Inner() {
         </div>
 
         {reviews.length === 0 ? (
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 13.5, padding: '10px 0' }}>{t('empty')}</p>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 14, padding: '10px 0' }}>{t('empty')}</p>
         ) : (
           <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -848,18 +848,18 @@ function Inner() {
                       a reply that went out in the last day, each say so. */}
                   {isFresh(r.reviewCreatedAt) && (
                     <span style={{
-                      background: 'var(--c312e81)', color: 'var(--cc7d2fe)', fontSize: 10.5, fontWeight: 600,
+                      background: 'var(--c312e81)', color: 'var(--cc7d2fe)', fontSize: 11, fontWeight: 600,
                       letterSpacing: '.06em', borderRadius: 6, padding: '2px 7px',
                     }}>{t('newReview')}</span>
                   )}
                   {r.status === 'REPLIED' && isFresh(r.repliedAt) && (
                     <span style={{
-                      background: 'var(--c064e3b)', color: 'var(--c6ee7b7)', fontSize: 10.5, fontWeight: 600,
+                      background: 'var(--c064e3b)', color: 'var(--c6ee7b7)', fontSize: 11, fontWeight: 600,
                       letterSpacing: '.06em', borderRadius: 6, padding: '2px 7px',
                     }}>{t('justReplied')}</span>
                   )}
                 </div>
-                {r.comment && <div style={{ color: 'var(--ccbd5e1)', fontSize: 13.5, lineHeight: 1.5, marginBottom: 10 }}>{r.comment}</div>}
+                {r.comment && <div style={{ color: 'var(--ccbd5e1)', fontSize: 14, lineHeight: 1.5, marginBottom: 10 }}>{r.comment}</div>}
 
                 {r.status === 'DRAFTED' && (
                   <div>
@@ -874,14 +874,14 @@ function Inner() {
                         padding: '10px 12px', borderRadius: 9,
                         background: 'var(--c1e1b4b)', border: '1px solid var(--c312e81)',
                       }}>
-                        <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--cc7d2fe)', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--cc7d2fe)', whiteSpace: 'nowrap' }}>
                           ⏱ {t('autoIn')} {countdown(r.autoPostAt)}
                         </span>
-                        <span style={{ fontSize: 12.5, color: 'var(--ca5b4fc)', lineHeight: 1.55 }}>{t('autoNote')}</span>
+                        <span style={{ fontSize: 12, color: 'var(--ca5b4fc)', lineHeight: 1.55 }}>{t('autoNote')}</span>
                       </div>
                     )}
                     {r.autoPostAt && !countdown(r.autoPostAt) && (
-                      <div style={{ fontSize: 12.5, color: 'var(--ink-good)', marginTop: 4, marginBottom: 8 }}>⏱ {t('autoNow')}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-good)', marginTop: 4, marginBottom: 8 }}>⏱ {t('autoNow')}</div>
                     )}
                     <div style={{ ...ui.label, marginTop: 4 }}>{t('draftLabel')}</div>
                     <textarea value={drafts[r.id] ?? r.draftReply ?? ''} onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })}
@@ -897,7 +897,7 @@ function Inner() {
 
                 {r.status === 'NEEDS_ATTENTION' && (
                   <div>
-                    <div style={{ color: 'var(--ink-warn)', fontSize: 12.5, marginBottom: 8 }}>⚠️ {t('needsHuman')}</div>
+                    <div style={{ color: 'var(--ink-warn)', fontSize: 12, marginBottom: 8 }}>⚠️ {t('needsHuman')}</div>
                     {/* THE BOX IS ALWAYS HERE NOW, DRAFT OR NO DRAFT.
                         It used to render only when the AI had written something,
                         so the reviews with no suggestion — which is every review
@@ -947,7 +947,7 @@ function Inner() {
                       >{copiedId === r.id ? t('copied') : t('copyDraft')}</button>
                       <button onClick={() => skip(r.id)} disabled={busyId === r.id} style={ghostBtn}>{t('markHandled')}</button>
                       <a href="https://business.google.com/reviews" target="_blank" rel="noreferrer"
-                        style={{ fontSize: 12.5, color: 'var(--c64748b)', textDecoration: 'underline', marginLeft: 'auto' }}>{t('onGoogleInstead')}</a>
+                        style={{ fontSize: 12, color: 'var(--c64748b)', textDecoration: 'underline', marginLeft: 'auto' }}>{t('onGoogleInstead')}</a>
                     </div>
                     <RewriteLine vi={lang === 'vi'} value={notes[r.id] ?? ''} busy={busyId === r.id} onChange={(v) => setNotes({ ...notes, [r.id]: v })} onGo={() => regenerate(r.id, notes[r.id])} />
                   </div>
@@ -972,10 +972,10 @@ function Inner() {
 }
 
 const selStyle: React.CSSProperties = {
-  background: 'var(--c1e293b)', color: 'var(--ce2e8f0)', border: '1px solid var(--c475569)', borderRadius: 6, padding: '2px 6px', fontSize: 13.5, fontWeight: 600,
+  background: 'var(--c1e293b)', color: 'var(--ce2e8f0)', border: '1px solid var(--c475569)', borderRadius: 6, padding: '2px 6px', fontSize: 14, fontWeight: 600,
 };
 const tabStyle: React.CSSProperties = {
-  padding: '5px 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12.5, cursor: 'pointer', whiteSpace: 'nowrap',
+  padding: '5px 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap',
 };
 const tabActive: React.CSSProperties = { background: '#6366f1', color: 'white', borderColor: '#6366f1', fontWeight: 600 };
 const ghostBtn: React.CSSProperties = {

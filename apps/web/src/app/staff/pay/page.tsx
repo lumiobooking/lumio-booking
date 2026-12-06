@@ -76,7 +76,7 @@ function Inner() {
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>{label}</div>
-        {sub && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{sub}</div>}
+        {sub && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{sub}</div>}
       </div>
       <div style={{ fontSize: 15, fontWeight: 700, color: tone ?? 'var(--ce2e8f0)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{value}</div>
     </div>
@@ -92,7 +92,7 @@ function Inner() {
               style={{ flexShrink: 0, minHeight: 44, padding: '6px 12px', borderRadius: 12, cursor: 'pointer', textAlign: 'left',
                 border: on ? '1px solid #4f46e5' : '1px solid var(--line-strong)', background: on ? 'var(--c1e1b4b)' : 'transparent', color: 'var(--ce2e8f0)' }}>
               <div style={{ fontSize: 13, fontWeight: 700 }}>{range(p)}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{p.open ? L(vi, 'Kỳ này', 'This period') : money(p.netPayCents ?? 0)}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{p.open ? L(vi, 'Kỳ này', 'This period') : money(p.netPayCents ?? 0)}</div>
             </button>
           );
         })}
@@ -115,7 +115,7 @@ function Inner() {
               {L(vi, `Check ${money(s.checkCents)} · Tiền mặt ${money(s.cashCents)}`, `Check ${money(s.checkCents)} · Cash ${money(s.cashCents)}`)}
             </div>
             {!data.frozen && (
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 8, lineHeight: 1.5 }}>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 8, lineHeight: 1.5 }}>
                 {L(vi, 'Tính theo các bill đã thanh toán tới hôm nay. Chủ tiệm có thể điều chỉnh (giờ làm, ngày nghỉ, thưởng/khấu trừ) trước khi chốt.', 'From bills paid up to today. The owner may adjust hours, days off, bonuses or deductions before closing.')}
               </div>
             )}
@@ -154,7 +154,7 @@ function Inner() {
       <Link href="/staff/pay/year" style={{ ...st.card, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L(vi, 'Bảng thu nhập cả năm', 'Year earnings statement')}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Tổng các kỳ đã chốt · in hoặc lưu PDF cho khai thuế', 'All closed periods · print or save as PDF for your taxes')}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Tổng các kỳ đã chốt · in hoặc lưu PDF cho khai thuế', 'All closed periods · print or save as PDF for your taxes')}</div>
         </div>
         <span style={{ color: 'var(--c94a3b8)', fontSize: 18 }}>›</span>
       </Link>

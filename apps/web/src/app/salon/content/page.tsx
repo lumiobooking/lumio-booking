@@ -573,7 +573,7 @@ function WeekChip({ active, onClick, children }: {
     <button
       onClick={onClick}
       style={{
-        flex: '0 0 auto', fontSize: 12.5, padding: '6px 13px', borderRadius: 999,
+        flex: '0 0 auto', fontSize: 12, padding: '6px 13px', borderRadius: 999,
         cursor: 'pointer', whiteSpace: 'nowrap', fontWeight: active ? 700 : 500,
         border: `1px solid ${active ? '#6366f1' : 'var(--c334155)'}`,
         background: active ? '#6366f1' : 'transparent',
@@ -594,10 +594,10 @@ function StepCard({ step, T }: { step: PlainStep; T: (vi: string, en: string) =>
       <div style={{ display: 'flex', gap: 9, alignItems: 'baseline' }}>
         <span style={{ fontSize: 15 }}>{step.icon}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+          <div style={{ fontSize: 12, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
             {step.title}
           </div>
-          <div style={{ fontSize: 14.5, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 2 }}>
+          <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 2 }}>
             {step.line}
           </div>
           {step.action && (
@@ -621,7 +621,7 @@ function StepCard({ step, T }: { step: PlainStep; T: (vi: string, en: string) =>
                 {open ? T('Ẩn cách tính', 'Hide the working') : T('Vì sao?', 'Why?')}
               </button>
               {open && (
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 5 }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 5 }}>
                   {step.why}
                 </div>
               )}
@@ -649,7 +649,7 @@ function BriefStepRow({ step: st, index: i, T }: {
       }}>{i + 1}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{st.title}</span>
+          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{st.title}</span>
           {st.confidence === 'assumed' && (
             <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 20, background: 'var(--c451a03)', color: 'var(--cfde68a)' }}>
               {T('ước tính', 'estimate')}
@@ -657,7 +657,7 @@ function BriefStepRow({ step: st, index: i, T }: {
           )}
         </div>
         <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 2 }}>{st.finding}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--ink-good)', lineHeight: 1.55, marginTop: 4 }}>→ {st.soWhat}</div>
+        <div style={{ fontSize: 12, color: 'var(--ink-good)', lineHeight: 1.55, marginTop: 4 }}>→ {st.soWhat}</div>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -2021,7 +2021,7 @@ function Inner() {
   const regionCard = plan?.region ? (
     <div style={{
       display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap',
-      fontSize: 12.5, marginBottom: 14, padding: '10px 12px', borderRadius: 9,
+      fontSize: 12, marginBottom: 14, padding: '10px 12px', borderRadius: 9,
       background: plan.region.known ? 'var(--c1e293b)' : 'var(--c451a03)',
       border: `1px solid ${plan.region.known ? 'var(--c334155)' : 'var(--c92400e)'}`,
       color: plan.region.known ? 'var(--c94a3b8)' : 'var(--cfde68a)',
@@ -2037,14 +2037,14 @@ function Inner() {
           wrong and nothing on the page showed why. */}
       {plan.identity?.declared ? (
         <span style={{
-          fontSize: 11.5, padding: '2px 8px', borderRadius: 20,
+          fontSize: 12, padding: '2px 8px', borderRadius: 20,
           background: 'var(--c1e293b)', color: 'var(--ca5b4fc)', border: '1px solid var(--c334155)',
         }}>
           {plan.identity.label}
         </span>
       ) : (
         <span style={{
-          fontSize: 11.5, padding: '2px 8px', borderRadius: 20,
+          fontSize: 12, padding: '2px 8px', borderRadius: 20,
           background: 'var(--c451a03)', color: 'var(--cfde68a)', border: '1px solid var(--c92400e)',
         }}>
           {T('Chưa khai báo ngành nghề', 'Business not described yet')}
@@ -2200,7 +2200,7 @@ function Inner() {
           {/* The schedule IS the page now; every other screen is a tool reached
               from the menu beside the one button that matters, and the heading
               names whichever one is open. */}
-          <h1 style={{ fontSize: isMobile ? 20 : 23, margin: '0 0 3px', color: 'var(--ce2e8f0)' }}>
+          <h1 style={{ fontSize: isMobile ? 20 : 22, margin: '0 0 3px', color: 'var(--ce2e8f0)' }}>
             {tab === 'queue' ? T('Lịch đăng bài', 'Post schedule') : (TABS.find((t) => t.id === tab)?.label ?? T('Kế hoạch & bài đăng', 'Marketing plan & posts'))}
           </h1>
           <p style={{ color: 'var(--c94a3b8)', margin: 0, fontSize: 13 }}>
@@ -2218,7 +2218,7 @@ function Inner() {
               disabled={refreshing}
               style={{
                 minHeight: 40, padding: '0 14px', borderRadius: 9, cursor: refreshing ? 'wait' : 'pointer', fontFamily: 'inherit',
-                border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13.5, fontWeight: 600,
+                border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 14, fontWeight: 600,
                 opacity: refreshing ? 0.6 : 1,
               }}
             >
@@ -2231,7 +2231,7 @@ function Inner() {
             style={{
               minHeight: 40, padding: '0 14px', borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit',
               border: `1px solid ${toolsOpen ? '#6366f1' : 'var(--c475569)'}`, background: toolsOpen ? 'var(--c0f172a)' : 'transparent',
-              color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 7,
+              color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 7,
             }}
           >
             ☰ {T('Công cụ', 'Tools')}
@@ -2247,7 +2247,7 @@ function Inner() {
           </button>
           <button
             onClick={() => newPost()}
-            style={{ ...ui.primaryBtn, minHeight: 40, padding: '0 16px', fontSize: 13.5, fontWeight: 600 }}
+            style={{ ...ui.primaryBtn, minHeight: 40, padding: '0 16px', fontSize: 14, fontWeight: 600 }}
           >
             + {T('Bài mới', 'New post')}
           </button>
@@ -2263,14 +2263,14 @@ function Inner() {
                   onClick={() => { setTab(t.id); setToolsOpen(false); }}
                   style={{
                     width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', cursor: 'pointer',
-                    padding: '9px 10px', borderRadius: 9, border: 'none', fontSize: 13.5, fontWeight: tab === t.id ? 700 : 500,
+                    padding: '9px 10px', borderRadius: 9, border: 'none', fontSize: 14, fontWeight: tab === t.id ? 700 : 500,
                     background: tab === t.id ? 'var(--c0f172a)' : 'transparent', color: tab === t.id ? 'var(--ce2e8f0)' : 'var(--c94a3b8)',
                   }}
                 ><span>{t.icon}</span>{t.label}</button>
               ))}
               {TAB_GROUPS.map((g) => (
                 <div key={g.id}>
-                  <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: 'var(--c64748b)', padding: '10px 10px 4px' }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: 'var(--c64748b)', padding: '10px 10px 4px' }}>
                     {g.label}
                   </div>
                   {TABS.filter((t) => t.group === g.id && t.id !== 'queue').map((t) => (
@@ -2279,7 +2279,7 @@ function Inner() {
                       onClick={() => { setTab(t.id); setToolsOpen(false); }}
                       style={{
                         width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit', cursor: 'pointer',
-                        padding: '9px 10px', borderRadius: 9, border: 'none', fontSize: 13.5, fontWeight: tab === t.id ? 700 : 500,
+                        padding: '9px 10px', borderRadius: 9, border: 'none', fontSize: 14, fontWeight: tab === t.id ? 700 : 500,
                         background: tab === t.id ? 'var(--c0f172a)' : 'transparent', color: tab === t.id ? 'var(--ce2e8f0)' : 'var(--c94a3b8)',
                       }}
                     ><span>{t.icon}</span>{t.label}</button>
@@ -2291,7 +2291,7 @@ function Inner() {
                 href="/salon/channels"
                 style={{
                   display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 9,
-                  fontSize: 13.5, color: 'var(--c94a3b8)', textDecoration: 'none',
+                  fontSize: 14, color: 'var(--c94a3b8)', textDecoration: 'none',
                 }}
               ><span>🔌</span>{T('Kết nối kênh (Facebook · Instagram · Google · TikTok)', 'Channel connections (Facebook · Instagram · Google · TikTok)')}</a>
             </div>
@@ -2317,10 +2317,10 @@ function Inner() {
             onClick={() => setTab('queue')}
             style={{
               minHeight: 32, padding: '0 11px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
-              border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 12.5, fontWeight: 600,
+              border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600,
             }}
           >← {T('Lịch đăng bài', 'Post schedule')}</button>
-          <span style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
             {TAB_GROUPS.find((g) => g.id === TABS.find((t) => t.id === tab)?.group)?.label}
           </span>
         </div>
@@ -2364,7 +2364,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>
                     🏷️ {T('Học về doanh nghiệp này', 'Learn this business')}
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6, marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6, marginBottom: 10 }}>
                     {T('Hệ thống đọc website, trang Facebook đã kết nối và toàn bộ dịch vụ đã khai trong tiệm, rồi tự học. Anh không cần nhập lại gì.',
                        'Reads the website, the connected Facebook Page and every service already in the system, then learns from them. Nothing to re-enter.')}
                   </div>
@@ -2380,7 +2380,7 @@ function Inner() {
                     onChange={(e) => setPfNote(e.target.value)}
                     style={{ ...ui.input, resize: 'vertical', fontFamily: 'inherit', marginBottom: 10 }}
                   />
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5, marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5, marginBottom: 10 }}>
                     {T('Đây là điều máy không tự biết được: thứ website không nói ra, hoặc điều website khiến người ta hiểu nhầm. Nó được giữ lại qua mọi lần quét sau.',
                        'The one thing a machine cannot produce: what the website does not say, or what it wrongly implies. Kept across every future scan.')}
                   </div>
@@ -2414,7 +2414,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>
                     🏷️ {T('Sửa mô tả doanh nghiệp', 'Edit the description')}
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6, marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6, marginBottom: 10 }}>
                     {T('Mọi gợi ý bên dưới đều dựa vào phần này. Chưa điền thì hệ thống chỉ còn một mã ngành bốn giá trị để đoán — và gợi ý sẽ nghe hợp lý nhưng sai nghề.',
                        'Everything below is derived from this. Without it the system has only a four-value industry code to reason from, and the advice comes out fluent and wrong.')}
                   </div>
@@ -2427,7 +2427,7 @@ function Inner() {
                         ? T('Đang đọc website & fanpage…', 'Reading website & page…')
                         : `↻ ${T('Tự điền từ website & fanpage', 'Fill from website & page')}`}
                     </button>
-                    <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 5, lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 5, lineHeight: 1.5 }}>
                       {T('Đọc website trong cài đặt tiệm và trang Facebook đã kết nối. Kết quả điền vào ô bên dưới dạng NHÁP — anh đọc lại rồi mới lưu.',
                          'Reads the website in your settings and the connected Facebook Page. The result lands below as a draft to review before saving.')}
                     </div>
@@ -2479,7 +2479,7 @@ function Inner() {
                       <option value="REAL_ESTATE">{T('Bất động sản', 'Real estate')}</option>
                       <option value="SERVICE">{T('Dịch vụ / sửa chữa / bán hàng khác', 'Services / repairs / other retail')}</option>
                     </select>
-                    <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 4, lineHeight: 1.5 }}>
+                    <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 4, lineHeight: 1.5 }}>
                       {T('Quyết định bảng Xu hướng, kế hoạch tuần và caption viết cho nghề nào. "Quét lại" tự nhận nghề từ mô tả nếu chưa ai chọn; đã chọn tay thì hệ thống không đổi nữa. Tiệm làm nhiều nghề thì chọn nghề muốn đẩy mạnh.',
                          'Decides which trade the Trends board, the weekly plan and the captions are written for. "Rescan" fills it from the description when nobody has chosen; a hand-picked trade is never moved. A shop doing several picks the one it wants to grow.')}
                     </div>
@@ -2523,12 +2523,12 @@ function Inner() {
                 <div style={{ ...ui.card, marginBottom: 14, padding: 14 }}>
                   <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap' }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--c64748b)', marginBottom: 3 }}>
+                      <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--c64748b)', marginBottom: 3 }}>
                         {T('Hệ thống đang hiểu doanh nghiệp này là', 'The system understands this business as')}
                       </div>
-                      <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.55 }}>{plan.identity.profile.whatWeDo}</div>
+                      <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.55 }}>{plan.identity.profile.whatWeDo}</div>
                       {plan.identity.profile.whoWeServe && (
-                        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 2 }}>
+                        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 2 }}>
                           {T('Phục vụ', 'Serving')}: {plan.identity.profile.whoWeServe}
                         </div>
                       )}
@@ -2538,7 +2538,7 @@ function Inner() {
                         </div>
                       )}
                       {!!plan.identity.provenance.length && (
-                        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 4 }}>
+                        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 4 }}>
                           {T('Nguồn', 'From')}: {plan.identity.provenance.join(' · ')}
                         </div>
                       )}
@@ -2560,7 +2560,7 @@ function Inner() {
                        in English, because her customers are American. One toggle
                        cannot serve both, so there are two. */}
                   <div style={{ marginTop: 10, paddingTop: 9, borderTop: '1px solid var(--line)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+                    <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                       {T('AI viết kế hoạch bằng', 'The AI writes the plan in')}
                     </span>
                     {([
@@ -2578,7 +2578,7 @@ function Inner() {
                             } catch (e) { setError(e instanceof Error ? e.message : 'error'); }
                           }}
                           style={{
-                            fontSize: 11.5, padding: '4px 10px', borderRadius: 20, cursor: 'pointer',
+                            fontSize: 12, padding: '4px 10px', borderRadius: 20, cursor: 'pointer',
                             border: `1px solid ${on ? '#6366f1' : 'var(--c334155)'}`,
                             background: on ? '#6366f1' : 'transparent',
                             color: on ? '#fff' : 'var(--c94a3b8)', fontWeight: on ? 700 : 500,
@@ -2607,12 +2607,12 @@ function Inner() {
                         <div style={{ flex: 1, maxWidth: 120, height: 5, borderRadius: 3, background: 'var(--c1e293b)', overflow: 'hidden' }}>
                           <div style={{ width: `${Math.round(((6 - plan.identity.gaps.length) / 6) * 100)}%`, height: '100%', background: plan.identity.gaps.length > 2 ? '#f59e0b' : '#22c55e' }} />
                         </div>
-                        <button onClick={() => setEditProfile(true)} style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 600, color: 'var(--ca5b4fc)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                        <button onClick={() => setEditProfile(true)} style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: 'var(--ca5b4fc)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                           {T('Bổ sung →', 'Fill in →')}
                         </button>
                       </div>
                       {plan.identity.gaps.slice(0, 2).map((g) => (
-                        <div key={g.field} style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.5, marginBottom: 2 }}>
+                        <div key={g.field} style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, marginBottom: 2 }}>
                           <span style={{ color: 'var(--ink-warn)' }}>○</span> <b style={{ color: 'var(--ccbd5e1)' }}>{g.label}</b> — {g.cost}
                         </div>
                       ))}
@@ -2632,7 +2632,7 @@ function Inner() {
                   <div style={{ fontSize: 15, color: 'var(--ce2e8f0)', marginBottom: 6 }}>
                     {T('Hôm nay chưa có gợi ý', 'No plan for today yet')}
                   </div>
-                  <div style={{ fontSize: 13.5, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
+                  <div style={{ fontSize: 14, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
                     {T('Gợi ý không còn tự tạo mỗi ngày. Bí ý tưởng cho ngày nào, mở Plan, bấm vào ngày đó rồi bấm "💡 Gợi ý 3 ý tưởng" — hoặc bấm "Cập nhật ngay" để soạn cho hôm nay.',
                        'Ideas are no longer drafted every day. Stuck for a day? Open the Plan, tap that day and press “💡 Suggest 3 ideas” — or press “Refresh now” to draft today’s.')}
                   </div>
@@ -2652,7 +2652,7 @@ function Inner() {
                       <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--cf1f5f9)' }}>
                         {finished}/{all.length} {T('việc xong', finished === 1 ? 'done' : 'done')}
                       </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>
+                      <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
                         {left === 0
                           ? T('Xong hết hôm nay', 'Everything done today')
                           : `${T('Còn', 'Still to do')} ${left} ${T('việc trong hôm nay', left === 1 ? 'job today' : 'jobs today')}`}
@@ -2694,11 +2694,11 @@ function Inner() {
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: expanded ? 9 : 0 }}>
                       {lead ? (
-                        <span style={{ background: '#4f46e5', color: '#fff', fontSize: 11.5, fontWeight: 600, padding: '3px 9px', borderRadius: 6 }}>
+                        <span style={{ background: '#4f46e5', color: '#fff', fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 6 }}>
                           {T('LÀM NGAY', 'DO THIS NOW')}
                         </span>
                       ) : (
-                        <span style={{ background: rankColor(idea.rank), color: '#fff', fontSize: 11.5, fontWeight: 600, padding: '3px 9px', borderRadius: 6 }}>
+                        <span style={{ background: rankColor(idea.rank), color: '#fff', fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 6 }}>
                           {rankLabel(idea.rank)}
                         </span>
                       )}
@@ -2755,31 +2755,31 @@ function Inner() {
                               📈 {T('Phỏng theo trend đang chạy', 'Adapted from a live trend')} · {idea.signals.trend.source === 'youtube' ? 'YouTube' : 'Instagram'}
                             </div>
                             {idea.signals.trend.url ? (
-                              <a href={idea.signals.trend.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', textDecoration: 'none', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <a href={idea.signals.trend.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: 'var(--ccbd5e1)', textDecoration: 'none', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {idea.signals.trend.title} ↗
                               </a>
                             ) : (
-                              <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{idea.signals.trend.title}</div>
+                              <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{idea.signals.trend.title}</div>
                             )}
                           </div>
                         </div>
                       )}
 
                       {idea.hook && (
-                        <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginBottom: 10 }}>
+                        <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginBottom: 10 }}>
                           <b style={{ color: 'var(--ca5b4fc)' }}>{T('Mở đầu 3 giây', 'First 3 seconds')}:</b> {idea.hook}
                         </div>
                       )}
 
                       {idea.shotList && (
                         <div style={{ background: 'var(--c1e293b)', borderRadius: 8, padding: '9px 12px', marginBottom: 10 }}>
-                          <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.6 }}>
                             {T('Cần quay', 'Shots')}
                           </div>
                           {/* One scene per line. A shot list is read with a
                               phone in one hand between two customers; a
                               paragraph of scenes joined by dots is not. */}
-                          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.65 }}>
+                          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.65 }}>
                             {idea.shotList.split(/\s+·\s+|\s*\n+\s*/).map((sc) => sc.trim()).filter(Boolean).map((sc, k) => (
                               <li key={k}>{sc}</li>
                             ))}
@@ -2790,7 +2790,7 @@ function Inner() {
                       {idea.caption && (
                         <div style={{ marginBottom: 10 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                            <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', textTransform: 'uppercase', letterSpacing: 0.6 }}>Caption</span>
+                            <span style={{ fontSize: 12, color: 'var(--c94a3b8)', textTransform: 'uppercase', letterSpacing: 0.6 }}>Caption</span>
                             <button
                               onClick={() => copy(idea.id, `${idea.caption}${idea.hashtags ? `\n\n${idea.hashtags}` : ''}`)}
                               style={{ marginLeft: 'auto', padding: '4px 10px', borderRadius: 6, border: '1px solid var(--c334155)', background: 'transparent', color: copied === idea.id ? 'var(--ink-good)' : 'var(--ca5b4fc)', fontSize: 12, cursor: 'pointer' }}
@@ -2798,17 +2798,17 @@ function Inner() {
                               {copied === idea.id ? T('✓ Đã chép', '✓ Copied') : T('Chép', 'Copy')}
                             </button>
                           </div>
-                          <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{idea.caption}</div>
+                          <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{idea.caption}</div>
                           {idea.hashtags && (
-                            <div style={{ fontSize: 12.5, color: 'var(--c60a5fa)', marginTop: 5, lineHeight: 1.5 }}>{idea.hashtags}</div>
+                            <div style={{ fontSize: 12, color: 'var(--c60a5fa)', marginTop: 5, lineHeight: 1.5 }}>{idea.hashtags}</div>
                           )}
                         </div>
                       )}
 
                       {idea.reason && (
                         <div style={{ borderLeft: '2px solid var(--c334155)', padding: '2px 0 2px 11px', marginBottom: 12 }}>
-                          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', fontWeight: 600 }}>{T('VÌ SAO GỢI Ý', 'WHY THIS')}{' '}</span>
-                          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>{idea.reason}</span>
+                          <span style={{ fontSize: 12, color: 'var(--c64748b)', fontWeight: 600 }}>{T('VÌ SAO GỢI Ý', 'WHY THIS')}{' '}</span>
+                          <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>{idea.reason}</span>
                         </div>
                       )}
 
@@ -2835,7 +2835,7 @@ function Inner() {
                             ].map((line, k) => (
                               <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                                 <span style={{ flex: '0 0 auto', width: 14, height: 14, marginTop: 2, borderRadius: 4, border: '1.5px solid var(--c475569)' }} />
-                                <span style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.45 }}>{line}</span>
+                                <span style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.45 }}>{line}</span>
                               </div>
                             ))}
                           </div>
@@ -2864,7 +2864,7 @@ function Inner() {
                           style={{
                             minHeight: 42, padding: '10px 14px', borderRadius: 9, cursor: 'pointer',
                             border: '1px solid #6366f1', background: 'transparent', color: 'var(--ca5b4fc)',
-                            fontSize: 13.5, fontWeight: 600,
+                            fontSize: 14, fontWeight: 600,
                           }}
                         >
                           🚀 {T('Hẹn giờ đăng', 'Schedule it')}
@@ -2873,7 +2873,7 @@ function Inner() {
                           <button
                             onClick={() => mark(idea.id, skipped ? 'published' : 'skipped')}
                             disabled={busy === idea.id}
-                            style={{ minHeight: 42, padding: '10px 14px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13.5, cursor: 'pointer' }}
+                            style={{ minHeight: 42, padding: '10px 14px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 14, cursor: 'pointer' }}
                           >
                             {skipped ? T('Bỏ qua ✓', 'Skipped ✓') : T('Bỏ qua', 'Skip')}
                           </button>
@@ -2891,13 +2891,13 @@ function Inner() {
                             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                               <a
                                 href={idea.postedUrl} target="_blank" rel="noopener noreferrer"
-                                style={{ fontSize: 12.5, color: 'var(--c60a5fa)', wordBreak: 'break-all' }}
+                                style={{ fontSize: 12, color: 'var(--c60a5fa)', wordBreak: 'break-all' }}
                               >
                                 🔗 {T('Xem bài đã đăng', 'Open the post')}
                               </a>
                               <button
                                 onClick={() => { setLinkFor(idea.id); setLinkDraft(idea.postedUrl ?? ''); }}
-                                style={{ fontSize: 11.5, background: 'transparent', border: 'none', color: 'var(--c64748b)', cursor: 'pointer', padding: 0 }}
+                                style={{ fontSize: 12, background: 'transparent', border: 'none', color: 'var(--c64748b)', cursor: 'pointer', padding: 0 }}
                               >
                                 {T('sửa', 'edit')}
                               </button>
@@ -2940,7 +2940,7 @@ function Inner() {
                             <button
                               onClick={() => { setLinkFor(idea.id); setLinkDraft(''); }}
                               style={{
-                                fontSize: 12.5, padding: '7px 12px', borderRadius: 8, cursor: 'pointer',
+                                fontSize: 12, padding: '7px 12px', borderRadius: 8, cursor: 'pointer',
                                 border: '1px dashed var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)',
                               }}
                             >
@@ -3005,7 +3005,7 @@ function Inner() {
                         title={T('Tháng trước', 'Previous month')}
                         style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', fontFamily: 'inherit', fontSize: 15, cursor: canStep(-1) ? 'pointer' : 'default', color: canStep(-1) ? 'var(--c94a3b8)' : 'var(--c475569)' }}
                       >‹</button>
-                      <div style={{ minWidth: 132, textAlign: 'center', padding: '5px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 700, border: '1px solid #6366f1', background: 'rgba(99,102,241,.16)', color: 'var(--ink-link)' }}>
+                      <div style={{ minWidth: 132, textAlign: 'center', padding: '5px 12px', borderRadius: 999, fontSize: 12, fontWeight: 700, border: '1px solid #6366f1', background: 'rgba(99,102,241,.16)', color: 'var(--ink-link)' }}>
                         {monthTitle(shownMonth, vi)}
                       </div>
                       <button
@@ -3015,7 +3015,7 @@ function Inner() {
                       >›</button>
                     </div>
                     {quickMonths.filter((m) => m !== shownMonth).map((m) => (
-                      <button key={m} type="button" onClick={() => pickMonth(m)} style={{ padding: '5px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)' }}>
+                      <button key={m} type="button" onClick={() => pickMonth(m)} style={{ padding: '5px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)' }}>
                         {m === todayMonth ? T('Về tháng này', 'This month') : monthTitle(m, vi)}
                       </button>
                     ))}
@@ -3029,7 +3029,7 @@ function Inner() {
                         {sheet && (() => {
                           const c = clientProgress(sheet.entries, sheet.today);
                           return c.asked > 0 ? (
-                            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+                            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                               {T('Khách đã duyệt', 'Client approved')} <b style={{ color: 'var(--ce2e8f0)' }}>{c.approved}/{c.asked}</b> {T('ngày', 'days')}
                               {c.change > 0 && <span style={{ color: 'var(--ink-warn)', fontWeight: 700 }}> · {c.change} {T('góp ý', 'change requests')}</span>}
                             </span>
@@ -3045,13 +3045,13 @@ function Inner() {
                       empty calendar and "chưa viết". Said here while there is
                       still time to do something about it. */}
                   {monthAhead && monthAhead.filled === 0 && daysLeftInMonth <= 12 && (
-                    <div style={{ marginTop: 8, padding: '8px 11px', borderRadius: 9, fontSize: 12.5, lineHeight: 1.5, background: 'rgba(245,158,11,.12)', border: '1px solid #f59e0b', color: 'var(--cfde68a)' }}>
+                    <div style={{ marginTop: 8, padding: '8px 11px', borderRadius: 9, fontSize: 12, lineHeight: 1.5, background: 'rgba(245,158,11,.12)', border: '1px solid #f59e0b', color: 'var(--cfde68a)' }}>
                       ⚠ {T(
                         `Còn ${daysLeftInMonth} ngày nữa sang ${monthTitle(monthAhead.month, true)} — tháng đó chưa có ngày nào và chưa có kế hoạch tháng. Sang ngày 1, tiệm sẽ mở app và thấy lịch trống.`,
                         `${daysLeftInMonth} days until ${monthTitle(monthAhead.month, false)} — that month has no days planned and no month brief. On the 1st the shop opens the app to an empty calendar.`,
                       )}
                       {' '}
-                      <button type="button" onClick={() => pickMonth(monthAhead.month)} style={{ padding: 0, background: 'none', border: 'none', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-link)', cursor: 'pointer', textDecoration: 'underline' }}>
+                      <button type="button" onClick={() => pickMonth(monthAhead.month)} style={{ padding: 0, background: 'none', border: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--ink-link)', cursor: 'pointer', textDecoration: 'underline' }}>
                         {T('Lên plan tháng đó ngay', 'Plan it now')}
                       </button>
                     </div>
@@ -3198,7 +3198,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 2 }}>
                     📊 {T('Các tuần đã qua làm được gì', 'What the past weeks produced')}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 10, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 10, lineHeight: 1.5 }}>
                     {T('Việc đã làm và số liệu của tiệm đặt cạnh nhau. Hệ thống KHÔNG kết luận bài đăng tạo ra booking — không dữ liệu nào chứng minh được điều đó.',
                        'Work done and the salon’s numbers, side by side. The system does not claim the posts caused the bookings — nothing here can prove that.')}
                   </div>
@@ -3211,17 +3211,17 @@ function Inner() {
                       <button
                         onClick={() => setViewWeek(w.weekKey)}
                         style={{
-                          fontSize: 12.5, fontWeight: 600, color: 'var(--ca5b4fc)', cursor: 'pointer',
+                          fontSize: 12, fontWeight: 600, color: 'var(--ca5b4fc)', cursor: 'pointer',
                           background: 'transparent', border: 'none', padding: 0, flex: '0 0 92px', textAlign: 'left',
                         }}
                       >{w.label}</button>
                       <div style={{ flex: 1, minWidth: 180 }}>
-                        <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>{w.outcomeLine}</div>
+                        <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>{w.outcomeLine}</div>
                         {w.deltaLine && (
                           <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{w.deltaLine}</div>
                         )}
                         {w.focus && (
-                          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 3, lineHeight: 1.45 }}>
+                          <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 3, lineHeight: 1.45 }}>
                             {T('Trọng tâm', 'Focus')}: {w.focus}
                           </div>
                         )}
@@ -3235,7 +3235,7 @@ function Inner() {
                               background: w.outcome.doneJobs >= w.outcome.plannedJobs * 0.7 ? '#22c55e' : '#f59e0b',
                             }} />
                           </div>
-                          <div style={{ fontSize: 10.5, color: 'var(--c64748b)', marginTop: 3 }}>
+                          <div style={{ fontSize: 11, color: 'var(--c64748b)', marginTop: 3 }}>
                             {w.outcome.doneJobs}/{w.outcome.plannedJobs} {T('việc', 'jobs')}
                           </div>
                         </div>
@@ -3279,12 +3279,12 @@ function Inner() {
                         borderColor: plan.weekMeta.shopSees ? '#22c55e' : '#f59e0b',
                         background: plan.weekMeta.shopSees ? 'rgba(34,197,94,.07)' : 'rgba(245,158,11,.07)',
                       }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>
+                        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>
                           {plan.weekMeta.shopSees
                             ? T('👁 Tiệm đang thấy kế hoạch này', '👁 The salon can see this plan')
                             : T('🔒 Tiệm chưa thấy kế hoạch này', '🔒 The salon cannot see this plan yet')}
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 3 }}>
+                        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 3 }}>
                           {plan.weekMeta.shopSees
                             ? T('Tiệm mở "Duyệt bài → Việc của tiệm" là thấy đủ kế hoạch tuần, sửa được từng dòng, tích từng bước, và trao đổi ngay dưới kế hoạch.',
                                 'The salon opens "Approve → Your jobs" and sees the whole week — editable line by line, tickable step by step, with the thread underneath.')
@@ -3368,14 +3368,14 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 6 }}>
                     💰 {T('Kéo khách & doanh thu', 'Fill the book')}
                   </div>
-                  <div style={{ fontSize: 14.5, fontWeight: 600, color: plan.offer.kind === 'raise-price' ? 'var(--ink-good)' : 'var(--ca5b4fc)', marginBottom: 5, lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: plan.offer.kind === 'raise-price' ? 'var(--ink-good)' : 'var(--ca5b4fc)', marginBottom: 5, lineHeight: 1.45 }}>
                     {plan.offer.headline}
                   </div>
-                  <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{plan.offer.detail}</div>
+                  <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{plan.offer.detail}</div>
 
                   {!!plan.offer.protect?.length && (
                     <div style={{ background: 'var(--c450a0a)', border: '1px solid var(--c991b1b)', borderRadius: 8, padding: '8px 11px', marginTop: 9 }}>
-                      <span style={{ fontSize: 12.5, color: 'var(--cfca5a5)' }}>
+                      <span style={{ fontSize: 12, color: 'var(--cfca5a5)' }}>
                         <b>{T('Không giảm giá', 'Do not discount')}:</b> {plan.offer.protect.join(' · ')} — {T('đang gần kín, giảm là mất lãi', 'nearly full; discounting here just costs margin')}
                       </span>
                     </div>
@@ -3383,7 +3383,7 @@ function Inner() {
 
                   {!!plan.quietSlots?.length && (
                     <div style={{ marginTop: 9 }}>
-                      <div style={{ fontSize: 11.5, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 }}>
+                      <div style={{ fontSize: 12, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 }}>
                         {T('Khung trống nhất', 'Quietest slots')}
                       </div>
                       {plan.quietSlots.map((q) => (
@@ -3399,7 +3399,7 @@ function Inner() {
                   )}
 
                   {!!plan.lapsed?.count && (
-                    <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 9, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+                    <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 9, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
                       {T(`${plan.lapsed.count} khách lâu chưa quay lại`, `${plan.lapsed.count} customers overdue`)}
                       {plan.lapsed.medianDaysAway ? ` · ${T('trung bình', 'median')} ${plan.lapsed.medianDaysAway} ${T('ngày', 'days')}` : ''}
                     </div>
@@ -3443,7 +3443,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 2 }}>
                     🎯 {T('Tệp khách của tiệm', 'Your customer base')}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 10, fontStyle: 'italic' }}>{plan.audience.basis}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 10, fontStyle: 'italic' }}>{plan.audience.basis}</div>
 
                   {plan.audience.segments.map((sg) => (
                     <div key={sg.key} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
@@ -3470,10 +3470,10 @@ function Inner() {
                           padding: '9px 11px', marginBottom: 7, borderRadius: 9,
                           background: 'var(--c1e293b)', border: `1px solid ${i === 0 ? '#6366f1' : 'var(--c334155)'}`,
                         }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 600, color: i === 0 ? 'var(--ink-link)' : 'var(--ce2e8f0)' }}>
+                          <div style={{ fontSize: 14, fontWeight: 600, color: i === 0 ? 'var(--ink-link)' : 'var(--ce2e8f0)' }}>
                             {i + 1}. {t.label}
                           </div>
-                          <div style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 3 }}>
+                          <div style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 3 }}>
                             <strong style={{ color: 'var(--ink-good)' }}>{T('Làm', 'Do')}:</strong> {t.action}
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 2 }}>{t.why}</div>
@@ -3502,7 +3502,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 6 }}>
                     🧮 {T('Giảm bao nhiêu thì còn lãi', 'What a discount really costs')}
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 8 }}>{plan.promo.note}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 8 }}>{plan.promo.note}</div>
 
                   {plan.promo.margin.grossMarginPct !== null && (
                     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -3530,7 +3530,7 @@ function Inner() {
                       background: plan.promo.proposed.impossible ? 'var(--c450a0a)' : 'var(--c1e293b)',
                       border: `1px solid ${plan.promo.proposed.impossible ? 'var(--c991b1b)' : 'var(--c334155)'}`,
                       color: plan.promo.proposed.impossible ? 'var(--cfca5a5)' : 'var(--ccbd5e1)',
-                      fontSize: 12.5, lineHeight: 1.55,
+                      fontSize: 12, lineHeight: 1.55,
                     }}>
                       {plan.promo.proposed.plain}
                     </div>
@@ -3543,14 +3543,14 @@ function Inner() {
                   {plan.promo.plays.map((pl) => (
                     <div key={pl.key} style={{ padding: '8px 0', borderTop: '1px solid var(--line)' }}>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{pl.name}</span>
+                        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{pl.name}</span>
                         <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 20, background: 'var(--c1e293b)', color: COST_LABEL[pl.cost]?.color }}>
                           {T('chi phí', 'cost')} {COST_LABEL[pl.cost]?.text}
                         </span>
                       </div>
-                      <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.5, marginTop: 2 }}>{pl.offer}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.5, marginTop: 2 }}>{pl.offer}</div>
                       <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 2 }}>{pl.why}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--ink-warn)', lineHeight: 1.45, marginTop: 2 }}>
+                      <div style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.45, marginTop: 2 }}>
                         {T('Tránh khi', 'Avoid when')}: {pl.avoidWhen}
                       </div>
                     </div>
@@ -3583,7 +3583,7 @@ function Inner() {
                         lineHeight: 1.6, marginBottom: 5, fontStyle: i === plan.area!.lines.length - 1 ? 'italic' : 'normal',
                       }}>{l}</div>
                     ))}
-                    <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 6 }}>
+                    <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 6 }}>
                       {T('Nguồn: Cục Thống kê Mỹ, khảo sát ACS 5 năm', 'Source: US Census ACS 5-year')} {plan.area.year ?? ''}
                     </div>
                   </>
@@ -3636,7 +3636,7 @@ function Inner() {
                 return (
                   <div style={{ ...ui.card, marginBottom: 14, padding: '12px 14px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                      <b style={{ fontSize: 13.5, color: 'var(--ce2e8f0)' }}>🧭 {T('Việc cần làm', 'Work board')}</b>
+                      <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>🧭 {T('Việc cần làm', 'Work board')}</b>
                       <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                         {T('Bấm một ô để lọc lịch & bảng. Đỏ và vàng là việc có người đang chờ.', 'Click a tile to filter the calendar and board. Red and amber mean somebody is waiting.')}
                       </span>
@@ -3662,7 +3662,7 @@ function Inner() {
                             }}
                           >
                             <div style={{ fontSize: 20, fontWeight: 700, color: urgent || on ? c.color : 'var(--ce2e8f0)', lineHeight: 1.1 }}>{c.n}</div>
-                            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.icon} {c.label}</div>
+                            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.icon} {c.label}</div>
                           </button>
                         );
                       })}
@@ -3686,12 +3686,12 @@ function Inner() {
                       style={{
                         width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'inherit',
                         padding: '10px 14px', borderRadius: open ? '10px 10px 0 0' : 10, cursor: 'pointer',
-                        border: `1px solid ${readyFiles > 0 ? '#22c55e' : 'var(--c334155)'}`, background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 600,
+                        border: `1px solid ${readyFiles > 0 ? '#22c55e' : 'var(--c334155)'}`, background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600,
                       }}
                     >
                       <span style={{ display: 'inline-block', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s', fontSize: 11 }}>▶</span>
                       📥 {T('Tiệm đã gửi ảnh/clip', 'Files from the shop')}
-                      {readyFiles > 0 && <span style={{ fontSize: 11.5, padding: '1px 8px', borderRadius: 20, background: 'var(--c14532d)', color: 'var(--cbbf7d0)', border: '1px solid #22c55e' }}>{readyFiles} {T('mới', 'new')}</span>}
+                      {readyFiles > 0 && <span style={{ fontSize: 12, padding: '1px 8px', borderRadius: 20, background: 'var(--c14532d)', color: 'var(--cbbf7d0)', border: '1px solid #22c55e' }}>{readyFiles} {T('mới', 'new')}</span>}
                       <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 400, color: 'var(--c64748b)' }}>{open ? T('Thu gọn', 'Collapse') : T('Mở', 'Open')}</span>
                     </button>
                     <div style={{ display: open ? 'block' : 'none' }}>
@@ -3714,7 +3714,7 @@ function Inner() {
                      "Chi tiết" — and come out by themselves when something
                      is wrong, because that is the only time they are read. */}
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 12.5, color: 'var(--c64748b)', fontWeight: 600 }}>{T('Đăng lên', 'Publishing to')}</span>
+                  <span style={{ fontSize: 12, color: 'var(--c64748b)', fontWeight: 600 }}>{T('Đăng lên', 'Publishing to')}</span>
                   {([
                     { icon: '📘', label: queue?.connected?.pageName ?? 'Facebook', ok: Boolean(queue?.connected) && (connScopes == null || connScopes.length === 0), href: '/salon/messenger' },
                     { icon: '📸', label: queue?.connected?.hasInstagram ? `@${queue?.connected?.igUsername}` : 'Instagram', ok: Boolean(queue?.connected?.hasInstagram), href: '/salon/messenger' },
@@ -3725,7 +3725,7 @@ function Inner() {
                       key={c.icon}
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 10px', borderRadius: 20,
-                        fontSize: 12.5, fontWeight: 600, maxWidth: 220, whiteSpace: 'nowrap',
+                        fontSize: 12, fontWeight: 600, maxWidth: 220, whiteSpace: 'nowrap',
                         border: `1px ${c.ok ? 'solid' : 'dashed'} var(--c334155)`,
                         color: c.ok ? 'var(--ce2e8f0)' : 'var(--c64748b)', background: c.ok ? 'var(--c0f172a)' : 'transparent',
                       }}
@@ -3736,7 +3736,7 @@ function Inner() {
                         ? <span style={{ color: 'var(--ink-good)' }}>✓</span>
                         : c.href
                           ? <a href={c.href} style={{ color: 'var(--ca5b4fc)', textDecoration: 'none' }}>{T('Kết nối', 'Connect')}</a>
-                          : <button onClick={() => setConnOpen(true)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--ca5b4fc)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Kết nối', 'Connect')}</button>}
+                          : <button onClick={() => setConnOpen(true)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Kết nối', 'Connect')}</button>}
                     </span>
                   ))}
                   {queue?.autoComments !== undefined && (
@@ -3756,7 +3756,7 @@ function Inner() {
                     title={connHealthy ? undefined : T('Có việc cần xử lý — chi tiết luôn mở', 'Something needs a hand — details stay open')}
                     style={{
                       minHeight: 30, padding: '0 11px', borderRadius: 8, fontFamily: 'inherit',
-                      border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12.5, cursor: connHealthy ? 'pointer' : 'default',
+                      border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, cursor: connHealthy ? 'pointer' : 'default',
                       opacity: connHealthy ? 1 : 0.6,
                     }}
                   >
@@ -3767,7 +3767,7 @@ function Inner() {
                 {(connOpen || !connHealthy) && (<div style={{ marginTop: 10 }}>
                 {queue?.connected ? (
                   <>
-                    <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
+                    <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
                       {T('Đăng lên', 'Publishing to')}{' '}
                       <b style={{ color: 'var(--ce2e8f0)' }}>{queue.connected.pageName ?? T('Trang Facebook của tiệm', 'your Page')}</b>
                       {queue.connected.hasInstagram
@@ -3792,7 +3792,7 @@ function Inner() {
                           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--cfde68a)', marginBottom: 4 }}>
                             {T('Kết nối hiện tại chưa có quyền đăng bài', 'This connection cannot publish yet')}
                           </div>
-                          <div style={{ fontSize: 12.5, color: 'var(--cfde68a)', lineHeight: 1.6 }}>
+                          <div style={{ fontSize: 12, color: 'var(--cfde68a)', lineHeight: 1.6 }}>
                             {T('Thiếu', 'Missing')}: <code>{queue.connected.missingScopes.join(', ')}</code>.{' '}
                             {/* The cause decides the sentence. "Reconnect" is only
                                 said when reconnecting can work — a fix message that
@@ -3828,7 +3828,7 @@ function Inner() {
                   </>
                 ) : (
                   <div style={{
-                    fontSize: 12.5, lineHeight: 1.55, padding: '9px 11px', borderRadius: 8,
+                    fontSize: 12, lineHeight: 1.55, padding: '9px 11px', borderRadius: 8,
                     background: 'var(--c451a03)', border: '1px solid #f59e0b', color: 'var(--cfde68a)',
                   }}>
                     {T('Tiệm chưa kết nối Trang Facebook. Vào Cài đặt → Messenger để kết nối, rồi quay lại đây.',
@@ -3840,7 +3840,7 @@ function Inner() {
                      Rides the grant the reviews screen holds, so there is
                      nothing new to connect: a shop that answers Google reviews
                      through Lumio can post to Maps from the same calendar. */}
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 8 }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 8 }}>
                   📍 Google Business:{' '}
                   {queue?.google ? (
                     <>
@@ -3863,7 +3863,7 @@ function Inner() {
                      from an agency laptop again — which is what gets those
                      accounts locked. Owner-only buttons: STAFF have no
                      /tiktok routes. */}
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span>
                     🎵 TikTok:{' '}
                     {queue?.tiktok ? (
@@ -3896,11 +3896,11 @@ function Inner() {
                     )
                   )}
                 </div>
-                <div style={{ fontSize: 11.5, marginTop: 4 }}>
+                <div style={{ fontSize: 12, marginTop: 4 }}>
                   <a href="/salon/channels" style={{ color: 'var(--ca5b4fc)' }}>{T('Quản lý tất cả kết nối kênh (Facebook · Instagram · Google · TikTok · Zalo · Website) →', 'Manage every channel connection (Facebook · Instagram · Google · TikTok · Zalo · Website) →')}</a>
                 </div>
                 {!queue?.tiktok && (
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 3, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 3, lineHeight: 1.5 }}>
                     {T('Cách làm: bấm "Kết nối TikTok" trên máy/điện thoại của CHỦ tài khoản (hoặc gửi link màn hình này cho họ) → đăng nhập TikTok → Cho phép. Nhân viên không bao giờ cần mật khẩu TikTok của khách.',
                        'How: press "Connect TikTok" on the account OWNER’s device (or send them this screen) → sign in to TikTok → Allow. Staff never need the client’s TikTok password.')}
                   </div>
@@ -3935,7 +3935,7 @@ function Inner() {
                     ...ui.card, marginBottom: 14, padding: 14,
                     borderColor: '#ef4444', background: 'var(--c450a0a)',
                   }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--cfecaca)', marginBottom: 3 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--cfecaca)', marginBottom: 3 }}>
                       🔴 {held.length} {T('bài khách đang yêu cầu sửa', held.length === 1 ? 'post the client asked to change' : 'posts the client asked to change')}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--cfca5a5)', lineHeight: 1.55, marginBottom: 9 }}>
@@ -3947,7 +3947,7 @@ function Inner() {
                         padding: '9px 11px', borderRadius: 9, marginBottom: 7,
                         background: 'var(--c0f172a)', border: '1px solid #7f1d1d',
                       }}>
-                        <div style={{ fontSize: 11.5, color: 'var(--cfca5a5)', marginBottom: 3 }}>
+                        <div style={{ fontSize: 12, color: 'var(--cfca5a5)', marginBottom: 3 }}>
                           {fmtInTz(new Date(p.scheduledAt), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           {p.held?.by ? ` · ${p.held.by}` : ''}
                         </div>
@@ -3963,7 +3963,7 @@ function Inner() {
                             style={{
                               minHeight: 34, padding: '7px 12px', borderRadius: 8, cursor: 'pointer',
                               border: '1px solid var(--c475569)', background: 'transparent',
-                              color: 'var(--ce2e8f0)', fontSize: 12.5, fontWeight: 600,
+                              color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 600,
                             }}
                           >
                             ✎ {T('Mở bài để sửa', 'Open the post')}
@@ -3975,7 +3975,7 @@ function Inner() {
                               style={{
                                 minHeight: 34, padding: '7px 12px', borderRadius: 8,
                                 cursor: queueBusy ? 'not-allowed' : 'pointer', border: 'none',
-                                background: '#22c55e', color: '#052e16', fontSize: 12.5, fontWeight: 600,
+                                background: '#22c55e', color: '#052e16', fontSize: 12, fontWeight: 600,
                               }}
                             >
                               ✓ {T('Đã sửa xong — gửi tiệm duyệt lại', 'Fixed — send back for approval')}
@@ -3985,7 +3985,7 @@ function Inner() {
                       </div>
                     ))}
                     {!(Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN') && (
-                      <div style={{ fontSize: 11.5, color: 'var(--cfca5a5)', lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 12, color: 'var(--cfca5a5)', lineHeight: 1.5 }}>
                         {T('Đội Lumio sẽ xử lý và đóng yêu cầu này.', 'The Lumio team closes these off.')}
                       </div>
                     )}
@@ -4053,12 +4053,12 @@ function Inner() {
                     background: 'var(--c0f172a)', border: '1px solid #6366f1', borderLeft: '4px solid #6366f1',
                     position: 'sticky', top: -16, zIndex: 5, margin: composerOpen ? '-16px -16px 12px' : '-16px -16px 0',
                   }}>
-                    <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ce2e8f0)', minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)', minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {postDraft.id ? T('Sửa bài · ', 'Edit post · ') : T('Bài mới · ', 'New post · ')}
                       <span style={{ color: 'var(--ca5b4fc)' }}>{kit?.shop.name ?? queue?.connected?.pageName ?? '—'}</span>
                     </span>
                     {kit?.shop.city && !isMobile && (
-                      <span style={{ fontSize: 11.5, color: 'var(--c64748b)', fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: 12, color: 'var(--c64748b)', fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap' }}>
                         {kit.shop.city}{kit.shop.instagram ? ` · @${kit.shop.instagram}` : ''}
                       </span>
                     )}
@@ -4068,7 +4068,7 @@ function Inner() {
                       style={{
                         flexShrink: 0, minHeight: 30, padding: '0 11px', borderRadius: 8, cursor: 'pointer',
                         border: '1px solid var(--c475569)', background: 'transparent',
-                        color: 'var(--c94a3b8)', fontSize: 12.5, fontFamily: 'inherit',
+                        color: 'var(--c94a3b8)', fontSize: 12, fontFamily: 'inherit',
                       }}
                     >
                       {composerOpen ? `▾ ${T('Thu gọn', 'Collapse')}` : `▸ ${T('Mở ra', 'Open')}`}
@@ -4099,7 +4099,7 @@ function Inner() {
                       style={{
                         marginTop: 8, padding: '8px 11px', borderRadius: 9, cursor: 'pointer',
                         background: 'var(--c0f172a)', border: '1px dashed var(--c334155)',
-                        fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5,
+                        fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5,
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                       }}
                     >
@@ -4131,7 +4131,7 @@ function Inner() {
                           })}
                           title={absent ? T('Chưa kết nối', 'Not connected') : undefined}
                           style={{
-                            minHeight: 40, padding: '9px 15px', borderRadius: 9, cursor: 'pointer', fontSize: 13.5, fontWeight: 600,
+                            minHeight: 40, padding: '9px 15px', borderRadius: 9, cursor: 'pointer', fontSize: 14, fontWeight: 600,
                             border: `1px ${absent && !on ? 'dashed' : 'solid'} ${on ? '#6366f1' : 'var(--c334155)'}`,
                             background: on ? '#6366f1' : 'transparent',
                             color: on ? '#fff' : absent ? 'var(--c64748b)' : 'var(--c94a3b8)',
@@ -4172,7 +4172,7 @@ function Inner() {
                         onClick={() => setPostDraft({ ...postDraft, message: swapFooter(postDraft.message, kit.starter, kit.contactBlock, kit.starter) })}
                         style={{
                           background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--ca5b4fc)',
-                          borderRadius: 7, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit',
+                          borderRadius: 7, padding: '3px 9px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit',
                         }}
                       >＋ {T('Chèn lại thông tin tiệm', 'Re-insert shop details')}</button>
                     )}
@@ -4182,7 +4182,7 @@ function Inner() {
                         title={T('Sửa phần chân bài (địa chỉ, SĐT, hashtag) và lưu làm mẫu cho tiệm', 'Edit the footer (address, phone, hashtags) and save it as this shop’s template')}
                         style={{
                           background: 'transparent', border: `1px solid ${footerDraft !== null ? '#6366f1' : 'var(--c334155)'}`, color: footerDraft !== null ? 'var(--ink-link)' : 'var(--c94a3b8)',
-                          borderRadius: 7, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit',
+                          borderRadius: 7, padding: '3px 9px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit',
                         }}
                       >✎ {T('Chân bài', 'Footer')}{kit.custom ? ` · ${T('mẫu riêng', 'custom')}` : ''}</button>
                     )}
@@ -4196,7 +4196,7 @@ function Inner() {
                        for the shop; every new post opens with it. */}
                   {footerDraft !== null && kit && (
                     <div style={{ marginTop: 8, padding: 10, borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)' }}>
-                      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 6, lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 6, lineHeight: 1.5 }}>
                         {T('Mẫu chân bài của tiệm — dòng địa chỉ, SĐT, Instagram, web và hashtag. Lưu một lần, bài mới nào cũng mở sẵn với mẫu này. SĐT/handle lạ vẫn bị hệ thống chặn như thường.',
                            'The shop’s footer template — address, phone, Instagram, site and hashtags. Save once; every new post opens with it. A foreign phone or handle is still caught.')}
                       </div>
@@ -4210,7 +4210,7 @@ function Inner() {
                         <button
                           disabled={footerBusy || !footerDraft.trim()}
                           onClick={() => saveFooter(footerDraft)}
-                          style={{ ...ui.primaryBtn, minHeight: 34, padding: '0 14px', fontSize: 12.5, opacity: footerBusy || !footerDraft.trim() ? .6 : 1 }}
+                          style={{ ...ui.primaryBtn, minHeight: 34, padding: '0 14px', fontSize: 12, opacity: footerBusy || !footerDraft.trim() ? .6 : 1 }}
                         >💾 {T('Lưu làm mẫu cho tiệm', 'Save as the shop’s template')}</button>
                         <button
                           onClick={() => {
@@ -4218,16 +4218,16 @@ function Inner() {
                             setPostDraft({ ...postDraft, message: swapFooter(postDraft.message, oldFooter, kit.contactBlock, footerDraft) });
                             setFooterDraft(null);
                           }}
-                          style={{ minHeight: 34, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}
+                          style={{ minHeight: 34, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
                         >↧ {T('Chỉ dùng cho bài này', 'Use on this post only')}</button>
                         {kit.custom && (
                           <button
                             disabled={footerBusy}
                             onClick={() => saveFooter('')}
-                            style={{ minHeight: 34, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}
+                            style={{ minHeight: 34, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
                           >↺ {T('Về mặc định (tự dựng)', 'Back to the built footer')}</button>
                         )}
-                        <button onClick={() => setFooterDraft(null)} style={{ marginLeft: 'auto', minHeight: 34, padding: '0 10px', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--c64748b)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Đóng', 'Close')}</button>
+                        <button onClick={() => setFooterDraft(null)} style={{ marginLeft: 'auto', minHeight: 34, padding: '0 10px', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--c64748b)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Đóng', 'Close')}</button>
                       </div>
                     </div>
                   )}
@@ -4237,7 +4237,7 @@ function Inner() {
                        the thumbnail in the feed AND the square on the profile
                        grid, and it is the only one most people ever see. */}
                   <div style={{ marginTop: 13 }}>
-                    <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 5 }}>
+                    <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 5 }}>
                       {T('Ảnh & video (link https công khai)', 'Photos & video (public https links)')}
                       {postDraft.channels.includes('instagram') && ` — ${T('Instagram bắt buộc có ít nhất 1', 'Instagram needs at least one')}`}
                       {postDraft.channels.includes('google') && ` — ${T('Google Business: Google không cho gắn video vào bài qua hệ thống — bài lên kèm chữ + ảnh bìa cắt từ video, còn video được thêm vào mục Ảnh & video của hồ sơ', 'Google Business: Google does not let apps attach a video to a post — the post goes out with the text and a cover frame from the video, and the video is added to the profile\u2019s Photos & videos')}`}
@@ -4253,11 +4253,11 @@ function Inner() {
                       background: 'var(--c0f172a)', border: '1px solid #6366f1', borderLeft: '5px solid #6366f1',
                     }}>
                       <div style={{ minWidth: 0, flex: '1 1 220px' }}>
-                        <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{T('Đang tải ảnh / video cho tiệm', 'Uploading photos / video for')}</div>
+                        <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Đang tải ảnh / video cho tiệm', 'Uploading photos / video for')}</div>
                         <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {kit?.shop.name ?? queue?.connected?.pageName ?? '—'}
                         </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+                        <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                           {recentPics.length ? T('Ảnh tiệm đã đăng — đối chiếu trước khi tải:', 'This salon’s recent photos — compare before uploading:') : T('Kiểm tra đúng file của tiệm này trước khi tải.', 'Make sure the files belong to this salon.')}
                         </div>
                       </div>
@@ -4273,7 +4273,7 @@ function Inner() {
 
                     {flagged.length > 0 && (
                       <div role="alert" style={{ margin: '0 0 8px', padding: '10px 12px', borderRadius: 10, background: 'rgba(239,68,68,.12)', border: '1px solid #ef4444' }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink-bad)', marginBottom: 6 }}>
+                        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-bad)', marginBottom: 6 }}>
                           ⚠️ {T(`Có ${flagged.length} file có thể KHÔNG phải của tiệm ${kit?.shop.name ?? 'này'}`, `${flagged.length} file(s) may NOT belong to ${kit?.shop.name ?? 'this salon'}`)}
                         </div>
                         {flagged.map((m) => (
@@ -4284,7 +4284,7 @@ function Inner() {
                               : <div style={{ width: 54, height: 54, borderRadius: 7, background: 'var(--c1e293b)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>🎬</div>}
                             <div style={{ flex: 1, minWidth: 0 }}>
                               {guardLines(mediaGuards[m.url].g, vi, staffView).map((line, i) => (
-                                <div key={i} style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>• {line}</div>
+                                <div key={i} style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>• {line}</div>
                               ))}
                               <div style={{ display: 'flex', gap: 7, marginTop: 6, flexWrap: 'wrap' }}>
                                 <button
@@ -4292,20 +4292,20 @@ function Inner() {
                                     setPostDraft((d) => (d ? { ...d, media: d.media.filter((x) => x.url !== m.url) } : d));
                                     setMediaGuards((g) => { const n = { ...g }; delete n[m.url]; return n; });
                                   }}
-                                  style={{ minHeight: 32, padding: '0 12px', borderRadius: 8, border: 'none', background: '#ef4444', color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+                                  style={{ minHeight: 32, padding: '0 12px', borderRadius: 8, border: 'none', background: '#ef4444', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
                                 >🗑 {T('Bỏ file này', 'Remove this file')}</button>
                                 <button
                                   onClick={() => {
                                     setMediaGuards((g) => ({ ...g, [m.url]: { ...g[m.url], ok: true } }));
                                     void apiFetch('/uploads/guard/ack', { method: 'POST', token, body: { sha256: mediaGuards[m.url].g.sha256 } }).catch(() => undefined);
                                   }}
-                                  style={{ minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}
+                                  style={{ minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
                                 >✓ {T(`Đúng là của ${kit?.shop.name ?? 'tiệm này'} — giữ lại`, `It IS ${kit?.shop.name ?? 'this salon'}’s — keep it`)}</button>
                               </div>
                             </div>
                           </div>
                         ))}
-                        <div style={{ fontSize: 11.5, color: 'var(--ink-bad)', marginTop: 4 }}>
+                        <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 4 }}>
                           {T('Chưa xử lý xong thì chưa lên lịch / đăng được bài (lưu nháp vẫn được).', 'The post cannot be scheduled or published until these are resolved (saving a draft still works).')}
                         </div>
                       </div>
@@ -4329,7 +4329,7 @@ function Inner() {
                         }}
                         placeholder="https://…"
                         style={{
-                          flex: '1 1 200px', minHeight: 42, padding: '10px 12px', borderRadius: 9, fontSize: 13.5,
+                          flex: '1 1 200px', minHeight: 42, padding: '10px 12px', borderRadius: 9, fontSize: 14,
                           border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)',
                         }}
                       />
@@ -4337,7 +4337,7 @@ function Inner() {
                         onClick={addMedia}
                         disabled={postDraft.media.length >= POST_MEDIA_MAX || driveJob !== null}
                         style={{
-                          minHeight: 42, padding: '0 16px', borderRadius: 9, fontSize: 13.5, fontWeight: 600,
+                          minHeight: 42, padding: '0 16px', borderRadius: 9, fontSize: 14, fontWeight: 600,
                           cursor: postDraft.media.length >= POST_MEDIA_MAX ? 'not-allowed' : 'pointer', border: '1px solid var(--c475569)',
                           background: 'transparent', color: postDraft.media.length >= POST_MEDIA_MAX ? 'var(--c64748b)' : 'var(--ca5b4fc)',
                         }}
@@ -4353,7 +4353,7 @@ function Inner() {
                           page and can never work. Uploading is the path that
                           does not require them to know any of that. */}
                       <label style={{
-                        minHeight: 42, padding: '0 16px', borderRadius: 9, fontSize: 13.5, fontWeight: 600,
+                        minHeight: 42, padding: '0 16px', borderRadius: 9, fontSize: 14, fontWeight: 600,
                         display: 'inline-flex', alignItems: 'center', cursor: uploading ? 'wait' : 'pointer',
                         border: 'none', background: '#6366f1', color: '#fff',
                       }}>
@@ -4382,7 +4382,7 @@ function Inner() {
                           the photo path's data-URL trick would make a 60 MB
                           clip 80 MB and time out. */}
                       <label style={{
-                        minHeight: 42, padding: '0 16px', borderRadius: 9, fontSize: 13.5, fontWeight: 600,
+                        minHeight: 42, padding: '0 16px', borderRadius: 9, fontSize: 14, fontWeight: 600,
                         display: 'inline-flex', alignItems: 'center', cursor: videoPct !== null ? 'wait' : 'pointer',
                         border: '1px solid #6366f1', background: 'transparent', color: 'var(--ca5b4fc)',
                       }}>
@@ -4405,7 +4405,7 @@ function Inner() {
                       <div style={{
                         marginTop: 7, padding: '10px 12px', borderRadius: 8,
                         background: 'var(--c1e293b)', border: '1px solid #6366f1',
-                        fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.6,
+                        fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.6,
                       }}>
                         <div style={{ fontWeight: 700, marginBottom: 4 }}>
                           {T(`Video "${bigVideo.file.name}" nặng ${bigVideo.mb} MB — dùng Google Drive cho nhanh.`, `"${bigVideo.file.name}" is ${bigVideo.mb} MB — use Google Drive, it is much faster.`)}
@@ -4416,13 +4416,13 @@ function Inner() {
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                           <button
                             onClick={() => { const f = bigVideo.file; setBigVideo(null); void uploadVideo(f, true); }}
-                            style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)' }}
+                            style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)' }}
                           >
                             {T('Vẫn tải trực tiếp (chậm)', 'Upload directly anyway (slow)')}
                           </button>
                           <button
                             onClick={() => setBigVideo(null)}
-                            style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)' }}
+                            style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)' }}
                           >
                             {T('Đóng', 'Close')}
                           </button>
@@ -4479,7 +4479,7 @@ function Inner() {
                       marginTop: 12, padding: '12px 13px', borderRadius: 10,
                       background: 'rgba(239,68,68,.10)', border: '1px solid #ef4444',
                     }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-bad)' }}>
+                      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-bad)' }}>
                         ⚠ {check.findings.length} {T('thông tin không thuộc về', 'details that do not belong to')} {kit.shop.name}
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 0, marginTop: 8 }}>
@@ -4494,7 +4494,7 @@ function Inner() {
                               borderRadius: 5, padding: '1px 6px', flexShrink: 0, maxWidth: 220,
                               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                             }}>{f.found}</code>
-                            <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+                            <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
                               {f.expected
                                 ? <>{T('nên là', 'should be')} <b style={{ color: 'var(--ink-bad)' }}>{f.expected}</b></>
                                 : T('không khớp hồ sơ tiệm này', 'does not match this salon')}
@@ -4504,7 +4504,7 @@ function Inner() {
                                 onClick={() => setPostDraft({ ...postDraft, message: applyFix(postDraft.message, f) })}
                                 style={{
                                   background: 'transparent', border: '1px solid #ef4444', color: 'var(--ink-bad)',
-                                  borderRadius: 7, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer',
+                                  borderRadius: 7, padding: '3px 9px', fontSize: 12, cursor: 'pointer',
                                   whiteSpace: 'nowrap', fontFamily: 'inherit',
                                 }}
                               >{T('Sửa', 'Fix')}</button>
@@ -4518,10 +4518,10 @@ function Inner() {
                             onClick={() => setContactOverride(true)}
                             style={{
                               background: 'transparent', border: '1px solid #f59e0b', color: 'var(--cfcd34d)',
-                              borderRadius: 7, padding: '4px 10px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit',
+                              borderRadius: 7, padding: '4px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit',
                             }}
                           >{T('Tôi biết, vẫn đăng', 'I know — post anyway')}</button>
-                          <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+                          <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                             {T('bài sẽ ghi tên người mở khoá', 'the post records who unlocked it')}
                           </span>
                         </div>
@@ -4536,7 +4536,7 @@ function Inner() {
                     <div style={{
                       marginTop: 10, padding: '10px 12px', borderRadius: 10,
                       background: 'rgba(245,158,11,.08)', border: '1px solid #f59e0b',
-                      fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6,
+                      fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6,
                     }}>
                       {T('Chưa đối chiếu được', 'Cannot check')}: <b style={{ color: 'var(--cfcd34d)' }}>{kit.missing.map((m) => MISSING_LABEL[m]).join(', ')}</b>
                       {' — '}{T('hồ sơ tiệm còn trống mục này, nên phần đó không được kiểm.',
@@ -4630,12 +4630,12 @@ function Inner() {
                     };
                     return (
                       <div style={{
-                        marginTop: 8, padding: '10px 12px', borderRadius: 9, fontSize: 12.5, lineHeight: 1.55,
+                        marginTop: 8, padding: '10px 12px', borderRadius: 9, fontSize: 12, lineHeight: 1.55,
                         background: 'var(--c1e293b)', border: `1px solid ${blockers.length ? '#ef4444' : restricted.length ? '#f59e0b' : warnings.length ? '#f59e0b' : 'var(--c334155)'}`,
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <b style={{ color: 'var(--ce2e8f0)' }}>📍 {T('Kiểm soát policy Google Business', 'Google Business policy check')}</b>
-                          <span style={{ fontSize: 11.5, color: blockers.length ? 'var(--cfca5a5)' : restricted.length || warnings.length ? 'var(--cfde68a)' : 'var(--ink-good)' }}>
+                          <span style={{ fontSize: 12, color: blockers.length ? 'var(--cfca5a5)' : restricted.length || warnings.length ? 'var(--cfde68a)' : 'var(--ink-good)' }}>
                             {!queue?.google
                               ? T('chưa kết nối', 'not connected')
                               : blockers.length
@@ -4670,7 +4670,7 @@ function Inner() {
                         {blockers.map((b, i) => (
                           <div key={`b${i}`} style={{ marginTop: 6, color: 'var(--cfca5a5)' }}>
                             ⛔ {b.text}{b.match && <> — {T('từ', 'word')}: <code style={{ background: 'var(--c0f172a)', padding: '0 4px', borderRadius: 4 }}>{b.match}</code></>}
-                            {b.text.startsWith('🤖') && <span style={{ display: 'block', marginTop: 2, fontSize: 11.5, color: 'var(--c94a3b8)' }}>{T('Lỗi này không bỏ qua được — đổi ảnh hoặc sửa caption, hoặc bỏ chọn Google Business (Facebook/Instagram vẫn đăng bình thường).', 'This one cannot be waved through — change the photo or caption, or untick Google Business (Facebook/Instagram still post as usual).')}</span>}
+                            {b.text.startsWith('🤖') && <span style={{ display: 'block', marginTop: 2, fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Lỗi này không bỏ qua được — đổi ảnh hoặc sửa caption, hoặc bỏ chọn Google Business (Facebook/Instagram vẫn đăng bình thường).', 'This one cannot be waved through — change the photo or caption, or untick Google Business (Facebook/Instagram still post as usual).')}</span>}
                           </div>
                         ))}
                         {restricted.map((r, i) => (
@@ -4679,7 +4679,7 @@ function Inner() {
                               ⚠ {r.text}{r.match && <> — {T('từ', 'word')}: <code style={{ background: 'var(--c0f172a)', padding: '0 4px', borderRadius: 4 }}>{r.match}</code></>}
                             </span>
                             {canEditPlan && (
-                              <button type="button" onClick={() => accept(r.code)} style={{ padding: '4px 10px', borderRadius: 7, fontSize: 11.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', border: '1px solid #f59e0b', background: 'transparent', color: 'var(--cfde68a)', whiteSpace: 'nowrap' }}>
+                              <button type="button" onClick={() => accept(r.code)} style={{ padding: '4px 10px', borderRadius: 7, fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', border: '1px solid #f59e0b', background: 'transparent', color: 'var(--cfde68a)', whiteSpace: 'nowrap' }}>
                                 {T('Tôi hiểu, vẫn đăng', 'I understand — post anyway')}
                               </button>
                             )}
@@ -4688,7 +4688,7 @@ function Inner() {
                         {accepted.length > 0 && (
                           <div style={{ marginTop: 6, color: 'var(--c94a3b8)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                             <span>☑︎ {T('Team đã chấp nhận rủi ro', 'Team accepted the risk')}: {accepted.map((a) => a.match || a.code).join(', ')}</span>
-                            <button type="button" onClick={undoAccept} style={{ padding: 0, background: 'none', border: 'none', fontFamily: 'inherit', fontSize: 11.5, color: 'var(--ink-link)', cursor: 'pointer' }}>{T('bỏ', 'undo')}</button>
+                            <button type="button" onClick={undoAccept} style={{ padding: 0, background: 'none', border: 'none', fontFamily: 'inherit', fontSize: 12, color: 'var(--ink-link)', cursor: 'pointer' }}>{T('bỏ', 'undo')}</button>
                           </div>
                         )}
                         {warnings.map((w, i) => (
@@ -4713,7 +4713,7 @@ function Inner() {
                           </div>
                         )}
 
-                        <div style={{ marginTop: 7, fontSize: 11.5, color: 'var(--c64748b)' }}>
+                        <div style={{ marginTop: 7, fontSize: 12, color: 'var(--c64748b)' }}>
                           {T('⛔ Google CẤM (không có cách nào đăng): nội dung người lớn, thù ghét/đe doạ, vũ khí, chất cấm, cờ bạc ăn tiền, hứa chữa khỏi bệnh · ảnh không phải JPG/PNG. ⚠ Google HẠN CHẾ (team xác nhận là đăng được): y tế/tiêm, tài chính, chính trị, CBD, cam kết giảm cân, rượu bia + thuốc lá kèm giá. 💡 Còn lại chỉ là góp ý. Hệ thống tự bỏ số điện thoại/link/hashtag và tự đổi vài từ (sexy → gorgeous) cho bản gửi Google; trước giờ đăng chỉ kiểm lại file ảnh, không chặn bài vì AI đổi ý.',
                              '⛔ Google FORBIDS (nothing unlocks these): adult content, hate or threats, weapons, illegal drugs, gambling for money, promises to cure · a photo that is not JPG/PNG. ⚠ Google RESTRICTS (the team may confirm and post): medical/injections, finance, politics, CBD, promised weight loss, alcohol and tobacco with a price. 💡 Everything else is advice. The system strips the phone number, links and hashtags and swaps a few words (sexy → gorgeous) in the Google copy; before sending it re-checks the photo file only, and never stops a post because the model changed its mind.')}
                         </div>
@@ -4745,10 +4745,10 @@ function Inner() {
                         ? T('Nút này cần link mà tiệm chưa có sẵn — dán link vào, hoặc chọn Gọi ngay.', 'This button needs a link and the shop has none on file — paste one, or choose Call now.')
                         : null;
                     return (
-                      <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 9, fontSize: 12.5, lineHeight: 1.55, background: 'var(--c1e293b)', border: `1px solid ${problem ? '#f59e0b' : 'var(--c334155)'}` }}>
+                      <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 9, fontSize: 12, lineHeight: 1.55, background: 'var(--c1e293b)', border: `1px solid ${problem ? '#f59e0b' : 'var(--c334155)'}` }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
                           <b style={{ color: 'var(--ce2e8f0)' }}>📍 {T('Nút trên bài Google', 'Button on the Google post')}</b>
-                          {gg?.title && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{gg.title}</span>}
+                          {gg?.title && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{gg.title}</span>}
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                           {GBP_BUTTONS.map((b) => {
@@ -4760,7 +4760,7 @@ function Inner() {
                                 onClick={() => set({ button: b.k, url: b.k === 'call' || b.k === 'none' ? null : o.url })}
                                 title={vi ? b.hint.vi : b.hint.en}
                                 style={{
-                                  padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                                  padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
                                   border: `1px solid ${on ? '#34a853' : 'var(--c475569)'}`,
                                   background: on ? 'rgba(52,168,83,.16)' : 'transparent',
                                   color: on ? 'var(--ink-good)' : 'var(--ccbd5e1)',
@@ -4773,7 +4773,7 @@ function Inner() {
                         </div>
                         {needsLink && (
                           <div style={{ marginTop: 9 }}>
-                            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 4 }}>
+                            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 4 }}>
                               {T('Link của nút', 'Button link')}
                               {fallback && !typed && <span> · {T('mặc định', 'default')}: <span style={{ color: 'var(--ccbd5e1)', wordBreak: 'break-all' }}>{fallback}</span></span>}
                             </div>
@@ -4784,12 +4784,12 @@ function Inner() {
                               placeholder={fallback ?? 'https://…'}
                               spellCheck={false}
                               style={{
-                                width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, fontSize: 12.5, fontFamily: 'inherit',
+                                width: '100%', boxSizing: 'border-box', padding: '8px 10px', borderRadius: 8, fontSize: 12, fontFamily: 'inherit',
                                 background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', border: `1px solid ${typedBad ? '#f59e0b' : 'var(--c334155)'}`,
                               }}
                             />
                             {typed && !typedBad && fallback && (
-                              <button type="button" onClick={() => set({ url: null })} style={{ marginTop: 6, padding: 0, border: 'none', background: 'none', fontSize: 11.5, color: 'var(--ink-link)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                              <button type="button" onClick={() => set({ url: null })} style={{ marginTop: 6, padding: 0, border: 'none', background: 'none', fontSize: 12, color: 'var(--ink-link)', cursor: 'pointer', fontFamily: 'inherit' }}>
                                 {T('↺ Dùng lại link mặc định của tiệm', '↺ Use the shop’s default link')}
                               </button>
                             )}
@@ -4840,7 +4840,7 @@ function Inner() {
                     const checkedAt = cr?.checkedAt ? new Date(cr.checkedAt) : null;
                     const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}`;
                     const Toggle = ({ k, label, off }: { k: 'allowComment' | 'allowDuet' | 'allowStitch'; label: string; off: boolean }) => (
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: off ? 'var(--c64748b)' : 'var(--ce2e8f0)', cursor: off ? 'not-allowed' : 'pointer' }} title={off ? T('Tài khoản đã tắt mục này trong app TikTok', 'Switched off in the TikTok app settings') : undefined}>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: off ? 'var(--c64748b)' : 'var(--ce2e8f0)', cursor: off ? 'not-allowed' : 'pointer' }} title={off ? T('Tài khoản đã tắt mục này trong app TikTok', 'Switched off in the TikTok app settings') : undefined}>
                         <input type="checkbox" disabled={off} checked={!off && Boolean(o[k])} onChange={(e) => set({ [k]: e.target.checked } as Partial<TikTokOpts>)} style={{ width: 15, height: 15, accentColor: '#69c9d0' }} />
                         {label}{off && ` (${T('đã tắt trong TikTok', 'off in TikTok')})`}
                       </label>
@@ -4850,7 +4850,7 @@ function Inner() {
 
                     );
                     return (
-                      <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 9, fontSize: 12.5, lineHeight: 1.55, background: 'var(--c1e293b)', border: `1px solid ${gate.length ? '#f59e0b' : 'var(--c334155)'}` }}>
+                      <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 9, fontSize: 12, lineHeight: 1.55, background: 'var(--c1e293b)', border: `1px solid ${gate.length ? '#f59e0b' : 'var(--c334155)'}` }}>
 
                         {/* Who this is going to. TikTok's reviewer looks for the
                             creator's own name and picture on the screen that
@@ -4878,10 +4878,10 @@ function Inner() {
                                   </span>
                                 );
                               })()}
-                              {tt.username && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>@{tt.username}</span>}
+                              {tt.username && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>@{tt.username}</span>}
                             </span>
                           ) : (
-                            <span style={{ fontSize: 11.5, color: 'var(--cfde68a)' }}>{T('chưa kết nối TikTok', 'TikTok not connected')}</span>
+                            <span style={{ fontSize: 12, color: 'var(--cfde68a)' }}>{T('chưa kết nối TikTok', 'TikTok not connected')}</span>
                           )}
                           {tt && (
                             <button
@@ -4899,7 +4899,7 @@ function Inner() {
                             half of what the audit is looking for: the options
                             below are the account's, not Lumio's. */}
                         {cr && (
-                          <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--c94a3b8)' }}>
                             {T('Các lựa chọn bên dưới lấy từ chính tài khoản TikTok này', 'The options below come from this TikTok account')}
                             {checkedAt ? ` · ${T('đọc lúc', 'read at')} ${checkedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ${checkedAt.toLocaleDateString()}` : ''}
                             {cr.maxDurationSec ? ` · ${T('video tối đa', 'max video')} ${Math.round(cr.maxDurationSec / 60)} ${T('phút', 'min')}` : ''}
@@ -4949,7 +4949,7 @@ function Inner() {
                             )}
                             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 10 }}>
                               <label style={{ display: 'block' }}>
-                                <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 4 }}>{T('Ai xem được bài này', 'Who can view this video')} <span style={{ color: 'var(--ink-warn)' }}>*</span></div>
+                                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 4 }}>{T('Ai xem được bài này', 'Who can view this video')} <span style={{ color: 'var(--ink-warn)' }}>*</span></div>
                                 <select
                                   value={o.privacy ?? ''}
                                   onChange={(e) => set({ privacy: e.target.value as TikTokOpts['privacy'] })}
@@ -4964,7 +4964,7 @@ function Inner() {
                                 </select>
                               </label>
                               <div>
-                                <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 4 }}>{T('Cho phép người xem', 'Allow viewers to')}</div>
+                                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 4 }}>{T('Cho phép người xem', 'Allow viewers to')}</div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                                   {Toggle({ k: 'allowComment', label: T('Bình luận', 'Comment'), off: Boolean(cr?.commentDisabled) })}
                                   {Toggle({ k: 'allowDuet', label: 'Duet', off: Boolean(cr?.duetDisabled) })}
@@ -4976,37 +4976,37 @@ function Inner() {
                         </div>
 
                         <div style={{ marginTop: 10, paddingTop: 9, borderTop: '1px solid var(--c334155)' }}>
-                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
                             <input type="checkbox" checked={Boolean(o.disclose)} onChange={(e) => set({ disclose: e.target.checked, ...(e.target.checked ? {} : { yourBrand: false, brandedContent: false }) })} style={{ width: 15, height: 15, accentColor: '#69c9d0' }} />
                             {T('Tiết lộ nội dung thương mại', 'Disclose commercial content')}
                           </label>
-                          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>
+                          <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
                             {T('Bật khi video quảng bá tiệm hoặc một thương hiệu khác. TikTok yêu cầu.', 'Turn on when the video promotes the shop or another brand. Required by TikTok.')}
                           </div>
                           {o.disclose && (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 7, paddingLeft: 4 }}>
-                              <label style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 7, fontSize: 12.5, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
+                              <label style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 7, fontSize: 12, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
                                 <input type="checkbox" checked={Boolean(o.yourBrand)} onChange={(e) => set({ yourBrand: e.target.checked })} style={{ width: 15, height: 15, accentColor: '#69c9d0', marginTop: 2 }} />
-                                <span>{T('Thương hiệu của tiệm', 'Your brand')}<br /><span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{T('Video sẽ được gắn nhãn "Promotional content".', 'Your video will be labeled as "Promotional content".')}</span></span>
+                                <span>{T('Thương hiệu của tiệm', 'Your brand')}<br /><span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Video sẽ được gắn nhãn "Promotional content".', 'Your video will be labeled as "Promotional content".')}</span></span>
                               </label>
                               <label
                                 title={o.privacy === 'SELF_ONLY' ? T('Nội dung được tài trợ không đặt được ở chế độ riêng tư.', 'Branded content visibility cannot be set to private') : undefined}
-                                style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 7, fontSize: 12.5, color: o.privacy === 'SELF_ONLY' ? 'var(--c64748b)' : 'var(--ce2e8f0)', cursor: o.privacy === 'SELF_ONLY' ? 'not-allowed' : 'pointer' }}
+                                style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 7, fontSize: 12, color: o.privacy === 'SELF_ONLY' ? 'var(--c64748b)' : 'var(--ce2e8f0)', cursor: o.privacy === 'SELF_ONLY' ? 'not-allowed' : 'pointer' }}
                               >
                                 <input type="checkbox" disabled={o.privacy === 'SELF_ONLY'} checked={Boolean(o.brandedContent)} onChange={(e) => set({ brandedContent: e.target.checked })} style={{ width: 15, height: 15, accentColor: '#69c9d0', marginTop: 2 }} />
-                                <span>{T('Nội dung được tài trợ', 'Branded content')}<br /><span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                                <span>{T('Nội dung được tài trợ', 'Branded content')}<br /><span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                                   {o.privacy === 'SELF_ONLY'
                                     ? T('Nội dung được tài trợ không đặt được ở chế độ riêng tư ("Chỉ mình tôi").', 'Branded content visibility cannot be set to private.')
                                     : T('Video sẽ được gắn nhãn "Paid partnership".', 'Your video will be labeled as "Paid partnership".')}
                                 </span></span>
                               </label>
                               {!o.yourBrand && !o.brandedContent && (
-                                <div style={{ fontSize: 11.5, color: 'var(--cfde68a)' }}>
+                                <div style={{ fontSize: 12, color: 'var(--cfde68a)' }}>
                                   {T('Cần chọn video quảng bá cho tiệm, cho bên thứ ba, hay cả hai.', 'You need to indicate if your content promotes yourself, a third party, or both.')}
                                 </div>
                               )}
                               {(o.yourBrand || o.brandedContent) && (
-                                <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                                <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                                   {T('Nhãn hiện trên TikTok:', 'The label shown on TikTok:')}{' '}
                                   <b style={{ color: 'var(--ce2e8f0)' }}>{o.brandedContent ? 'Paid partnership' : 'Promotional content'}</b>
                                 </div>
@@ -5031,13 +5031,13 @@ function Inner() {
                                   ⚠️ <b>{T('Nội dung TikTok hạn chế', 'Restricted by TikTok')}</b>{r.match ? <> · <code>{r.match}</code></> : null}<br />{vi ? r.vi : r.en}
                                   <div style={{ marginTop: 5 }}>
                                     {ok ? (
-                                      <span>✓ {T('Đã xác nhận rủi ro', 'Risk accepted')} {canAcceptTt && <button type="button" onClick={() => set({ policyAck: ttAck.filter((c) => c !== r.code) })} style={{ marginLeft: 6, fontSize: 11.5, background: 'none', border: 0, color: 'var(--ca5b4fc)', cursor: 'pointer' }}>{T('Bỏ xác nhận', 'Undo')}</button>}</span>
+                                      <span>✓ {T('Đã xác nhận rủi ro', 'Risk accepted')} {canAcceptTt && <button type="button" onClick={() => set({ policyAck: ttAck.filter((c) => c !== r.code) })} style={{ marginLeft: 6, fontSize: 12, background: 'none', border: 0, color: 'var(--ca5b4fc)', cursor: 'pointer' }}>{T('Bỏ xác nhận', 'Undo')}</button>}</span>
                                     ) : canAcceptTt ? (
                                       <button type="button" onClick={() => set({ policyAck: [...ttAck, r.code] })} style={{ fontSize: 12, padding: '3px 9px', borderRadius: 6, border: '1px solid #f59e0b', background: 'transparent', color: 'var(--cfde68a)', cursor: 'pointer' }}>
                                         {T('Tôi đã đọc, chắc chắn đúng — vẫn đăng', 'I have read it and it is correct — post anyway')}
                                       </button>
                                     ) : (
-                                      <span style={{ fontSize: 11.5 }}>{T('Sửa lại nội dung, hoặc nhờ chủ tiệm / team Lumio xác nhận.', 'Rewrite it, or ask the owner / the Lumio team to accept it.')}</span>
+                                      <span style={{ fontSize: 12 }}>{T('Sửa lại nội dung, hoặc nhờ chủ tiệm / team Lumio xác nhận.', 'Rewrite it, or ask the owner / the Lumio team to accept it.')}</span>
                                     )}
                                   </div>
                                 </div>
@@ -5056,7 +5056,7 @@ function Inner() {
                               {o.confirmed && o.confirmedFor === video?.url ? (
                                 <div style={{ marginTop: 5, color: 'var(--ink-good)' }}>
                                   ✓ {T('Đã xác nhận cho video này.', 'Confirmed for this video.')}
-                                  <button type="button" onClick={() => { set({ confirmed: false, confirmedFor: undefined }); setTtTicks({}); }} style={{ marginLeft: 8, fontSize: 11.5, background: 'none', border: 0, color: 'var(--ca5b4fc)', cursor: 'pointer' }}>{T('Xác nhận lại', 'Redo')}</button>
+                                  <button type="button" onClick={() => { set({ confirmed: false, confirmedFor: undefined }); setTtTicks({}); }} style={{ marginLeft: 8, fontSize: 12, background: 'none', border: 0, color: 'var(--ca5b4fc)', cursor: 'pointer' }}>{T('Xác nhận lại', 'Redo')}</button>
                                 </div>
                               ) : !video ? (
                                 <div style={{ marginTop: 5, color: 'var(--c94a3b8)' }}>{T('Gắn video trước, rồi xác nhận.', 'Attach the video first, then confirm.')}</div>
@@ -5069,10 +5069,10 @@ function Inner() {
                                     </label>
                                   ))}
                                   <button type="button" disabled={!allTicked} onClick={() => set({ confirmed: true, confirmedFor: video.url })}
-                                    style={{ marginTop: 8, fontSize: 12.5, padding: '5px 12px', borderRadius: 7, border: 0, background: allTicked ? '#69c9d0' : 'var(--c334155)', color: allTicked ? '#0f172a' : 'var(--c94a3b8)', fontWeight: 700, cursor: allTicked ? 'pointer' : 'not-allowed' }}>
+                                    style={{ marginTop: 8, fontSize: 12, padding: '5px 12px', borderRadius: 7, border: 0, background: allTicked ? '#69c9d0' : 'var(--c334155)', color: allTicked ? '#0f172a' : 'var(--c94a3b8)', fontWeight: 700, cursor: allTicked ? 'pointer' : 'not-allowed' }}>
                                     {T('Tôi xác nhận video đúng tất cả các mục trên', 'I confirm the video meets every item above')}
                                   </button>
-                                  <div style={{ marginTop: 5, fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                                  <div style={{ marginTop: 5, fontSize: 12, color: 'var(--c94a3b8)' }}>
                                     {T('Vi phạm có thể làm TikTok gỡ video, cảnh cáo hoặc khoá tài khoản của tiệm. Xem ', 'Violations can get the video removed and the shop’s account struck or banned. See ')}
                                     <a href="https://www.tiktok.com/community-guidelines" target="_blank" rel="noreferrer" style={{ color: 'var(--ca5b4fc)' }}>{T('Tiêu chuẩn cộng đồng TikTok', 'TikTok Community Guidelines')}</a>.
                                   </div>
@@ -5085,7 +5085,7 @@ function Inner() {
                         {/* The consent line TikTok requires, worded the way it
                             requires: Branded Content Policy joins it only when
                             the post is actually branded content. */}
-                        <div style={{ marginTop: 9, fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+                        <div style={{ marginTop: 9, fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
                           {T('Khi đăng, tiệm đồng ý với', 'By posting, you agree to TikTok’s')}{' '}
                           {o.brandedContent && <><a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noreferrer" style={{ color: 'var(--ca5b4fc)' }}>Branded Content Policy</a> {T('và', 'and')} </>}
                           <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noreferrer" style={{ color: 'var(--ca5b4fc)' }}>Music Usage Confirmation</a>
@@ -5127,7 +5127,7 @@ function Inner() {
                       // for — to put the same picture on Google Maps or TikTok.
                       const files = postDraft.media.filter((m) => m.driveUrl);
                       return (
-                        <div style={{ marginTop: 14, padding: '11px 12px', borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--line)', fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
+                        <div style={{ marginTop: 14, padding: '11px 12px', borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--line)', fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
                           <div style={{ fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>📁 {T('Ảnh/clip của bài đã đăng', 'This post’s files')}</div>
                           {live.driveFolderUrl ? (
                             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -5137,7 +5137,7 @@ function Inner() {
                               ))}
                               <button
                                 onClick={() => { try { void navigator.clipboard.writeText(postDraft.message); } catch { /* selectable anyway */ } }}
-                                style={{ padding: '3px 9px', borderRadius: 7, fontSize: 11.5, cursor: 'pointer', border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)' }}
+                                style={{ padding: '3px 9px', borderRadius: 7, fontSize: 12, cursor: 'pointer', border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)' }}
                               >⧉ {T('Chép caption', 'Copy caption')}</button>
                               <span style={{ color: 'var(--c64748b)' }}>{T('— đăng lại lên Google Maps, TikTok', '— reuse on Google Maps, TikTok')}</span>
                             </div>
@@ -5164,7 +5164,7 @@ function Inner() {
                     return (
                       <div style={{ marginTop: 14, padding: '11px 12px', borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--line)' }}>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-                          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', marginRight: 4 }}>{T('Việc của team', 'Team workflow')}</span>
+                          <span style={{ fontSize: 12, color: 'var(--c64748b)', marginRight: 4 }}>{T('Việc của team', 'Team workflow')}</span>
                           {STEP.map((st) => {
                             const on = st.k === stage;
                             return (
@@ -5175,7 +5175,7 @@ function Inner() {
                                   ? T('Chốt lịch: bài sẽ tự đăng đúng giờ (cần đủ ảnh/điều kiện)', 'Lock it: publishes on time (needs its media in place)')
                                   : T('Bài ở bước này KHÔNG tự đăng', 'A post at this step never publishes')}
                                 style={{
-                                  padding: '5px 11px', borderRadius: 999, fontSize: 12.5, cursor: 'pointer', fontWeight: on ? 700 : 500,
+                                  padding: '5px 11px', borderRadius: 999, fontSize: 12, cursor: 'pointer', fontWeight: on ? 700 : 500,
                                   border: `1px solid ${on ? st.color : 'var(--c334155)'}`,
                                   background: on ? 'var(--c1e293b)' : 'transparent',
                                   color: on ? st.color : 'var(--c94a3b8)',
@@ -5186,7 +5186,7 @@ function Inner() {
                           {stage !== 'ready' && (
                             <button
                               onClick={() => setPostDraft({ ...postDraft, stage: stage === 'writing' ? 'design' : 'ready' })}
-                              style={{ marginLeft: 'auto', padding: '5px 11px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', border: 'none', background: '#6366f1', color: '#fff', fontWeight: 600 }}
+                              style={{ marginLeft: 'auto', padding: '5px 11px', borderRadius: 8, fontSize: 12, cursor: 'pointer', border: 'none', background: '#6366f1', color: '#fff', fontWeight: 600 }}
                             >
                               {stage === 'writing' ? T('→ Chuyển cho thiết kế', '→ Hand to design') : T('→ Chốt lịch đăng', '→ Lock the slot')}
                             </button>
@@ -5197,13 +5197,13 @@ function Inner() {
                             value={postDraft.writerName ?? ''}
                             placeholder={T('✍ Người viết content', '✍ Writer')}
                             onChange={(e) => setPostDraft({ ...postDraft, writerName: e.target.value })}
-                            style={{ ...ui.input, fontSize: 12.5 }}
+                            style={{ ...ui.input, fontSize: 12 }}
                           />
                           <input
                             value={postDraft.designerName ?? ''}
                             placeholder={T('🎨 Người thiết kế', '🎨 Designer')}
                             onChange={(e) => setPostDraft({ ...postDraft, designerName: e.target.value })}
-                            style={{ ...ui.input, fontSize: 12.5 }}
+                            style={{ ...ui.input, fontSize: 12 }}
                           />
                         </div>
                         <textarea
@@ -5211,7 +5211,7 @@ function Inner() {
                           placeholder={T('📝 Ghi chú nội bộ cho nhau (khách không thấy): cần ảnh gì, deadline, chỗ nào cần sửa…', '📝 Note for the team (the client never sees it): what picture, deadline, what to fix…')}
                           onChange={(e) => setPostDraft({ ...postDraft, teamNote: e.target.value })}
                           rows={2}
-                          style={{ ...ui.input, fontSize: 12.5, resize: 'vertical' }}
+                          style={{ ...ui.input, fontSize: 12, resize: 'vertical' }}
                         />
                         {(live?.driveFolderUrl || driveFiles.length > 0) && (
                           <div style={{ marginTop: 8, fontSize: 12, color: 'var(--c94a3b8)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -5227,7 +5227,7 @@ function Inner() {
                             ))}
                             <button
                               onClick={() => { try { void navigator.clipboard.writeText(postDraft.message); } catch { /* selectable anyway */ } }}
-                              style={{ padding: '3px 9px', borderRadius: 7, fontSize: 11.5, cursor: 'pointer', border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)' }}
+                              style={{ padding: '3px 9px', borderRadius: 7, fontSize: 12, cursor: 'pointer', border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)' }}
                             >
                               ⧉ {T('Chép caption', 'Copy caption')}
                             </button>
@@ -5235,7 +5235,7 @@ function Inner() {
                           </div>
                         )}
                         {postDraft.id && !live?.driveFolderUrl && postDraft.media.length > 0 && (
-                          <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--c64748b)' }}>
+                          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--c64748b)' }}>
                             {T('Ảnh/clip sẽ được lưu vào thư mục Drive của tiệm sau khi lưu bài (Bài đăng / ngày + tên bài).', 'Files are filed into the salon’s Drive after saving (Bài đăng / day + title).')}
                           </div>
                         )}
@@ -5267,7 +5267,7 @@ function Inner() {
                           onClick={() => setPostWhen(k)}
                           style={{
                             minHeight: 42, padding: '0 12px', borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit',
-                            fontSize: 13.5, fontWeight: postWhen === k ? 700 : 500,
+                            fontSize: 14, fontWeight: postWhen === k ? 700 : 500,
                             border: `1px solid ${postWhen === k ? '#6366f1' : 'var(--c334155)'}`,
                             background: postWhen === k ? '#6366f1' : 'transparent',
                             color: postWhen === k ? '#fff' : 'var(--c94a3b8)',
@@ -5323,7 +5323,7 @@ function Inner() {
                               }}
                             />
                           </div>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--c94a3b8)' }}>
                             <span style={{ flexShrink: 0 }}>{T('Tính theo', 'Read in')}</span>
                             <select
                               id="post-tz"
@@ -5331,7 +5331,7 @@ function Inner() {
                               onChange={(e) => setPostTz(e.target.value)}
                               title={T('Múi giờ mà giờ ở trên được hiểu theo', 'The zone the time above is read in')}
                               style={{
-                                minHeight: 32, padding: '0 8px', borderRadius: 8, fontSize: 12.5, fontFamily: 'inherit', minWidth: 0, flex: 1,
+                                minHeight: 32, padding: '0 8px', borderRadius: 8, fontSize: 12, fontFamily: 'inherit', minWidth: 0, flex: 1,
                                 border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)',
                               }}
                             >
@@ -5374,12 +5374,12 @@ function Inner() {
                     return (
                       <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--c334155)' }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
-                          <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{T('Trạng thái', 'Status')}</span>
-                          <span style={{ fontSize: 11.5, padding: '2px 9px', borderRadius: 20, border: `1px solid ${st.fg}`, color: st.fg, fontWeight: 600 }}>
+                          <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{T('Trạng thái', 'Status')}</span>
+                          <span style={{ fontSize: 12, padding: '2px 9px', borderRadius: 20, border: `1px solid ${st.fg}`, color: st.fg, fontWeight: 600 }}>
                             {live.held ? '🔴 ' : ''}{st.text}
                           </span>
                           {live.attempts > 0 && (
-                            <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+                            <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                               {T('đã thử', 'tried')} {live.attempts}×
                             </span>
                           )}
@@ -5393,7 +5393,7 @@ function Inner() {
                             or a question that turned out to need no change. */}
                         {live.held && (
                           <div style={{ padding: '10px 12px', borderRadius: 8, marginBottom: 9, background: 'var(--c450a0a)', border: '1px solid #ef4444' }}>
-                            <div style={{ fontSize: 11.5, color: 'var(--cfca5a5)', marginBottom: 3 }}>
+                            <div style={{ fontSize: 12, color: 'var(--cfca5a5)', marginBottom: 3 }}>
                               {live.held.by ? `${live.held.by} · ` : ''}
                               {T('bài này đang dừng, không tự đăng', 'this post is stopped and will not publish')}
                             </div>
@@ -5409,7 +5409,7 @@ function Inner() {
                                 style={{
                                   marginTop: 8, minHeight: 34, padding: '7px 12px', borderRadius: 8,
                                   cursor: queueBusy ? 'not-allowed' : 'pointer', border: 'none',
-                                  background: '#22c55e', color: '#052e16', fontSize: 12.5, fontWeight: 600,
+                                  background: '#22c55e', color: '#052e16', fontSize: 12, fontWeight: 600,
                                 }}
                               >
                                 ✓ {T('Đã xử lý xong — cho bài chạy lại', 'Handled — let it publish')}
@@ -5423,7 +5423,7 @@ function Inner() {
                         {!!live.blockers.length && (
                           <div style={{ padding: '9px 11px', borderRadius: 8, marginBottom: 9, background: 'var(--c451a03)', border: '1px solid #f59e0b' }}>
                             {live.blockers.map((b) => (
-                              <div key={b} style={{ fontSize: 12.5, color: 'var(--cfde68a)', lineHeight: 1.55 }}>⚠︎ {b}</div>
+                              <div key={b} style={{ fontSize: 12, color: 'var(--cfde68a)', lineHeight: 1.55 }}>⚠︎ {b}</div>
                             ))}
                           </div>
                         )}
@@ -5452,10 +5452,10 @@ function Inner() {
                             {/* Meta's own words, kept whole. It is the only
                                 precise string anybody can search for later. */}
                             <details>
-                              <summary style={{ fontSize: 11.5, color: 'var(--cfca5a5)', cursor: 'pointer' }}>
+                              <summary style={{ fontSize: 12, color: 'var(--cfca5a5)', cursor: 'pointer' }}>
                                 {T('Nguyên văn lỗi từ Facebook', 'Facebook’s exact error')}
                               </summary>
-                              <div style={{ fontSize: 11.5, color: 'var(--cfca5a5)', lineHeight: 1.5, marginTop: 5, wordBreak: 'break-word' }}>
+                              <div style={{ fontSize: 12, color: 'var(--cfca5a5)', lineHeight: 1.5, marginTop: 5, wordBreak: 'break-word' }}>
                                 {live.lastError}
                               </div>
                             </details>
@@ -5476,7 +5476,7 @@ function Inner() {
                               const connected = c === 'facebook' ? Boolean(queue?.connected) : c === 'instagram' ? queue?.connected?.hasInstagram : c === 'google' ? Boolean(queue?.google) : Boolean(queue?.tiktok);
                               if (!asked && !connected) return null;
                               return (
-                                <div key={c} style={{ fontSize: 12.5, lineHeight: 1.7 }}>
+                                <div key={c} style={{ fontSize: 12, lineHeight: 1.7 }}>
                                   {asked && r?.removedAt
                                     ? <span style={{ color: 'var(--c94a3b8)' }}>⤓ {name} — {T('đã gỡ khỏi trang', 'taken down')} · {new Date(r.removedAt).toLocaleString(vi ? 'vi-VN' : 'en-US', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}{r.removedBy ? ` · ${r.removedBy}` : ''}</span>
                                     : !asked
@@ -5488,14 +5488,14 @@ function Inner() {
                                           : T('xem bài', 'view the post')}
                                       </a>
                                       : <span style={{ color: 'var(--ink-good)' }}>✓ {name}</span>}
-                                  {asked && r?.note && <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>ⓘ {r.note}</div>}
+                                  {asked && r?.note && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>ⓘ {r.note}</div>}
                                   {asked && r?.id && !r.error && !r.removedAt && queue?.canTakeDown && (
                                     <button type="button" onClick={() => { void takeDownPost(live.id, [c]); }} disabled={queueBusy}
-                                      style={{ marginLeft: 8, padding: '1px 9px', borderRadius: 7, border: '1px solid #ef4444', background: 'transparent', color: 'var(--ink-bad)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>
+                                      style={{ marginLeft: 8, padding: '1px 9px', borderRadius: 7, border: '1px solid #ef4444', background: 'transparent', color: 'var(--ink-bad)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                                       ⤓ {T('Gỡ', 'Take down')}
                                     </button>
                                   )}
-                                  {asked && r?.removeError && !r.removedAt && <div style={{ fontSize: 11.5, color: 'var(--cfca5a5)', lineHeight: 1.45 }}>⚠ {T('Chưa gỡ được', 'Not taken down')}: {r.removeError}</div>}
+                                  {asked && r?.removeError && !r.removedAt && <div style={{ fontSize: 12, color: 'var(--cfca5a5)', lineHeight: 1.45 }}>⚠ {T('Chưa gỡ được', 'Not taken down')}: {r.removeError}</div>}
                                 </div>
                               );
                             })}
@@ -5504,7 +5504,7 @@ function Inner() {
                         {live.status !== 'posted' && live.results.filter((r) => r.url).map((r) => (
                           <a
                             key={r.channel} href={r.url!} target="_blank" rel="noopener noreferrer"
-                            style={{ display: 'inline-block', marginRight: 12, marginBottom: 8, fontSize: 12.5, color: 'var(--c60a5fa)' }}
+                            style={{ display: 'inline-block', marginRight: 12, marginBottom: 8, fontSize: 12, color: 'var(--c60a5fa)' }}
                           >
                             🔗 {T('Xem trên', 'View on')} {CHANNEL_NAME[r.channel as Channel] ?? r.channel}
                           </a>
@@ -5528,7 +5528,7 @@ function Inner() {
                                 onClick={() => removePost(live.id)}
                                 disabled={queueBusy}
                                 style={{
-                                  marginTop: 9, minHeight: 38, padding: '0 14px', borderRadius: 9, cursor: 'pointer', fontSize: 12.5,
+                                  marginTop: 9, minHeight: 38, padding: '0 14px', borderRadius: 9, cursor: 'pointer', fontSize: 12,
                                   border: '1px solid #ef4444', background: 'transparent', color: 'var(--ink-bad)', fontWeight: 600,
                                 }}
                               >
@@ -5542,7 +5542,7 @@ function Inner() {
                               onClick={() => removePost(live.id)}
                               disabled={queueBusy}
                               style={{
-                                minHeight: 42, padding: '0 16px', borderRadius: 9, cursor: 'pointer', fontSize: 13.5,
+                                minHeight: 42, padding: '0 16px', borderRadius: 9, cursor: 'pointer', fontSize: 14,
                                 border: '1px solid #ef4444', background: 'transparent', color: 'var(--ink-bad)', fontWeight: 600,
                               }}
                             >
@@ -5556,7 +5556,7 @@ function Inner() {
                               onClick={() => postAction(live.id, 'publish')}
                               disabled={queueBusy || live.blockers.length > 0}
                               style={{
-                                minHeight: 42, padding: '0 18px', borderRadius: 9, fontSize: 13.5, fontWeight: 600,
+                                minHeight: 42, padding: '0 18px', borderRadius: 9, fontSize: 14, fontWeight: 600,
                                 cursor: live.blockers.length ? 'not-allowed' : 'pointer', border: 'none',
                                 background: live.blockers.length ? 'var(--c334155)' : '#6366f1',
                                 color: live.blockers.length ? 'var(--c64748b)' : '#fff',
@@ -5569,7 +5569,7 @@ function Inner() {
                               disabled={queueBusy}
                               title={T('Giữ lại bài nhưng không đăng nữa', 'Keeps the post but stops it going out')}
                               style={{
-                                minHeight: 42, padding: '0 16px', borderRadius: 9, cursor: 'pointer', fontSize: 13.5,
+                                minHeight: 42, padding: '0 16px', borderRadius: 9, cursor: 'pointer', fontSize: 14,
                                 border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c64748b)',
                               }}
                             >
@@ -5618,7 +5618,7 @@ function Inner() {
                       <div style={{
                         marginTop: 9, padding: '9px 11px', borderRadius: 8,
                         background: 'var(--c1e293b)', border: '1px dashed var(--c475569)',
-                        fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55,
+                        fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55,
                       }}>
                         {on.length === 0
                           ? T('Chưa chọn nơi đăng — bài này sẽ không đi đâu cả.', 'No channel picked — this post goes nowhere.')
@@ -5629,7 +5629,7 @@ function Inner() {
                                 {T('KHÔNG lên Instagram', 'NOT to Instagram')} (@{queue?.connected?.igUsername}).{' '}
                                 <button
                                   onClick={() => setPostDraft({ ...postDraft, channels: [...on, 'instagram'] })}
-                                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--ca5b4fc)', fontSize: 12.5, fontWeight: 600, textDecoration: 'underline' }}
+                                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }}
                                 >
                                   {T('Thêm Instagram', 'Add Instagram')}
                                 </button>
@@ -5644,7 +5644,7 @@ function Inner() {
                                 {' '}{T('KHÔNG lên Google Business.', 'NOT to Google Business.')}{' '}
                                 <button
                                   onClick={() => setPostDraft({ ...postDraft, channels: [...on, 'google'] })}
-                                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--ca5b4fc)', fontSize: 12.5, fontWeight: 600, textDecoration: 'underline' }}
+                                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }}
                                 >
                                   {T('Thêm Google Business', 'Add Google Business')}
                                 </button>
@@ -5690,7 +5690,7 @@ function Inner() {
                       style={{
                         order: 1, marginRight: 'auto',
                         minHeight: 44, padding: '0 16px', borderRadius: 9, cursor: 'pointer',
-                        border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13.5,
+                        border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 14,
                       }}
                     >
                       {(postDraft.stage ?? (postDraft.media.length ? 'design' : 'writing')) === 'ready' ? T('Lưu nháp', 'Save draft') : (postDraft.stage ?? (postDraft.media.length ? 'design' : 'writing')) === 'design' ? T('💾 Lưu — đang thiết kế', '💾 Save — in design') : T('💾 Lưu — đang viết', '💾 Save — writing')}
@@ -5700,7 +5700,7 @@ function Inner() {
                       style={{
                         order: 2,
                         minHeight: 44, padding: '0 16px', borderRadius: 9, cursor: 'pointer',
-                        border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c64748b)', fontSize: 13.5,
+                        border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c64748b)', fontSize: 14,
                       }}
                     >
                       {T('Đóng', 'Close')}
@@ -5749,7 +5749,7 @@ function Inner() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
                       <label style={{
                         display: 'inline-flex', alignItems: 'center', gap: 7,
-                        fontSize: 12.5, color: 'var(--c94a3b8)', cursor: 'pointer',
+                        fontSize: 12, color: 'var(--c94a3b8)', cursor: 'pointer',
                       }}>
                         <input
                           type="checkbox"
@@ -5812,7 +5812,7 @@ function Inner() {
                             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, padding: '2px 4px 8px', borderBottom: `2px solid ${c.color}`, marginBottom: 8 }}>
                               <b style={{ fontSize: 13, color: 'var(--ce2e8f0)' }}>{c.title}</b>
                               <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{c.items.length}</span>
-                              <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--c64748b)', textAlign: 'right' }}>{c.hint}</span>
+                              <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)', textAlign: 'right' }}>{c.hint}</span>
                             </div>
                             {c.items.length === 0 && <div style={{ fontSize: 12, color: 'var(--c64748b)', padding: '6px 4px' }}>{T('Trống', 'Nothing here')}</div>}
                             {c.items.map((p) => {
@@ -5827,13 +5827,13 @@ function Inner() {
                                     background: TONES[tone].bg, border: `1px solid ${TONES[tone].border}`, borderLeftWidth: 3,
                                   }}
                                 >
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c94a3b8)' }}>
                                     <ChannelChips channels={p.channels} />
                                     <span>{fmtInTz(new Date(p.scheduledAt), { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                                     {p.media.length > 0 && <span style={{ marginLeft: 'auto' }}>🖼 {p.media.length}</span>}
                                     {p.driveFolderUrl && <a href={p.driveFolderUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={T('Thư mục Drive', 'Drive folder')} style={{ textDecoration: 'none' }}>📁</a>}
                                   </div>
-                                  <div style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.4, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                  <div style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.4, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                                     {p.message || T('(chưa có caption)', '(no caption yet)')}
                                   </div>
                                   {(owner || p.writerName || p.designerName) && (
@@ -5842,31 +5842,31 @@ function Inner() {
                                     </div>
                                   )}
                                   {p.held && (
-                                    <div style={{ fontSize: 11.5, color: 'var(--cfecaca)', marginTop: 4 }}>🔴 {p.held.by ? `${p.held.by}: ` : ''}“{p.held.note ?? T('khách yêu cầu sửa', 'client asked for a change')}”</div>
+                                    <div style={{ fontSize: 12, color: 'var(--cfecaca)', marginTop: 4 }}>🔴 {p.held.by ? `${p.held.by}: ` : ''}“{p.held.note ?? T('khách yêu cầu sửa', 'client asked for a change')}”</div>
                                   )}
                                   {!p.held && p.blockers.length > 0 && tone !== 'writing' && tone !== 'design' && (
                                     <div style={{ fontSize: 11, color: 'var(--cfde68a)', marginTop: 4 }}>⚠ {p.blockers[0]}</div>
                                   )}
                                   {p.status === 'scheduled' && !p.held && (
                                     p.approvedAt
-                                      ? <div style={{ fontSize: 11.5, color: '#14b8a6', fontWeight: 600, marginTop: 4 }}>✅ {T('Khách đã duyệt', 'Client approved')}{approvedLine(p, vi)}</div>
+                                      ? <div style={{ fontSize: 12, color: '#14b8a6', fontWeight: 600, marginTop: 4 }}>✅ {T('Khách đã duyệt', 'Client approved')}{approvedLine(p, vi)}</div>
                                       : <div style={{ fontSize: 11, color: 'var(--c94a3b8)', marginTop: 4 }}>⏳ {T('Chờ khách duyệt', 'Awaiting client approval')}</div>
                                   )}
                                   {p.teamNote && <div style={{ fontSize: 11, color: 'var(--c94a3b8)', marginTop: 4 }}>📝 {p.teamNote}</div>}
                                   <div style={{ display: 'flex', gap: 6, marginTop: 7, flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
                                     {p.held && (
-                                      <button onClick={() => clearHold(p.id)} disabled={queueBusy} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 11.5, fontWeight: 600, border: 'none', background: '#22c55e', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>✓ {T('Đã xử lý xong', 'Handled')}</button>
+                                      <button onClick={() => clearHold(p.id)} disabled={queueBusy} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 12, fontWeight: 600, border: 'none', background: '#22c55e', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>✓ {T('Đã xử lý xong', 'Handled')}</button>
                                     )}
                                     {!p.held && p.stage === 'writing' && (
-                                      <button onClick={() => changeStage(p.id, 'design')} disabled={queueBusy} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 11.5, fontWeight: 600, border: '1px solid #c084fc', background: 'transparent', color: 'var(--ce2e8f0)', cursor: 'pointer', fontFamily: 'inherit' }}>→ {T('Chuyển thiết kế', 'To design')}</button>
+                                      <button onClick={() => changeStage(p.id, 'design')} disabled={queueBusy} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 12, fontWeight: 600, border: '1px solid #c084fc', background: 'transparent', color: 'var(--ce2e8f0)', cursor: 'pointer', fontFamily: 'inherit' }}>→ {T('Chuyển thiết kế', 'To design')}</button>
                                     )}
                                     {!p.held && p.stage === 'design' && (
-                                      <button onClick={() => changeStage(p.id, 'ready')} disabled={queueBusy} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 11.5, fontWeight: 600, border: '1px solid #22c55e', background: 'transparent', color: 'var(--ce2e8f0)', cursor: 'pointer', fontFamily: 'inherit' }}>✓ {T('Chốt lịch', 'Lock it')}</button>
+                                      <button onClick={() => changeStage(p.id, 'ready')} disabled={queueBusy} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 12, fontWeight: 600, border: '1px solid #22c55e', background: 'transparent', color: 'var(--ce2e8f0)', cursor: 'pointer', fontFamily: 'inherit' }}>✓ {T('Chốt lịch', 'Lock it')}</button>
                                     )}
                                     {!p.held && (p.status === 'failed' || p.status === 'expired') && (
-                                      <button onClick={() => postAction(p.id, 'publish')} disabled={queueBusy || p.blockers.length > 0} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 11.5, fontWeight: 600, border: 'none', background: '#6366f1', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>🚀 {T('Đăng lại', 'Retry')}</button>
+                                      <button onClick={() => postAction(p.id, 'publish')} disabled={queueBusy || p.blockers.length > 0} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 12, fontWeight: 600, border: 'none', background: '#6366f1', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>🚀 {T('Đăng lại', 'Retry')}</button>
                                     )}
-                                    <button onClick={() => editPost(p.id)} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 11.5, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', cursor: 'pointer', fontFamily: 'inherit' }}>✎ {T('Mở', 'Open')}</button>
+                                    <button onClick={() => editPost(p.id)} style={{ padding: '4px 9px', borderRadius: 6, fontSize: 12, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', cursor: 'pointer', fontFamily: 'inherit' }}>✎ {T('Mở', 'Open')}</button>
                                   </div>
                                 </div>
                               );
@@ -5896,7 +5896,7 @@ function Inner() {
                   ...ui.card, marginBottom: 14, padding: '11px 14px',
                   borderColor: '#f59e0b', background: 'var(--c451a03)',
                 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--cfde68a)', marginBottom: 3 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--cfde68a)', marginBottom: 3 }}>
                     {T('Vài bài đăng quá sát nhau', 'Some posts are bunched together')}
                   </div>
                   {queue.crowding.slice(0, 4).map((c) => (
@@ -5944,7 +5944,7 @@ function Inner() {
                         {fmtInTz(when, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                       </span>
                       <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, border: `1px solid ${st.fg}`, color: st.fg }}>{p.held ? '🔴 ' : ''}{st.text}</span>
-                      <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+                      <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                         {p.channels.map((c) => CHANNEL_NAME[c]).join(' + ')}
                         {p.shape === 'carousel' && ` · ${p.media.length} ${T('ảnh/video', 'items')}`}
                         {p.shape === 'video' && ' · video'}
@@ -5956,7 +5956,7 @@ function Inner() {
                         marginBottom: 8, padding: '9px 11px', borderRadius: 9,
                         background: 'var(--c450a0a)', border: '1px solid #7f1d1d',
                       }}>
-                        <div style={{ fontSize: 11.5, color: 'var(--cfca5a5)', marginBottom: 3 }}>
+                        <div style={{ fontSize: 12, color: 'var(--cfca5a5)', marginBottom: 3 }}>
                           {p.held.by ? `${p.held.by} · ` : ''}
                           {T('yêu cầu sửa — bài đang dừng, chưa đăng', 'asked for a change — this post is stopped')}
                         </div>
@@ -5972,7 +5972,7 @@ function Inner() {
                             style={{
                               marginTop: 8, minHeight: 34, padding: '7px 12px', borderRadius: 8,
                               cursor: queueBusy ? 'not-allowed' : 'pointer', border: 'none',
-                              background: '#22c55e', color: '#052e16', fontSize: 12.5, fontWeight: 600,
+                              background: '#22c55e', color: '#052e16', fontSize: 12, fontWeight: 600,
                             }}
                           >
                             ✓ {T('Đã xử lý xong', 'Handled')}
@@ -6016,7 +6016,7 @@ function Inner() {
                           ))}
                         </div>
                       )}
-                      <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, whiteSpace: 'pre-wrap', minWidth: 0 }}>
+                      <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6, whiteSpace: 'pre-wrap', minWidth: 0 }}>
                         {p.message.length > 220 ? `${p.message.slice(0, 220)}…` : p.message}
                       </div>
                     </div>
@@ -6054,7 +6054,7 @@ function Inner() {
                     {p.results.filter((r) => r.url).map((r) => (
                       <a
                         key={r.channel} href={r.url!} target="_blank" rel="noopener noreferrer"
-                        style={{ display: 'inline-block', marginTop: 7, marginRight: 12, fontSize: 12.5, color: 'var(--c60a5fa)' }}
+                        style={{ display: 'inline-block', marginTop: 7, marginRight: 12, fontSize: 12, color: 'var(--c60a5fa)' }}
                       >
                         🔗 {T('Xem trên', 'View on')} {r.channel === 'facebook' ? 'Facebook' : 'Instagram'}
                       </a>
@@ -6064,7 +6064,7 @@ function Inner() {
                       <CommentOutcome log={p.commentLog} vi={vi} busy={commentRetryBusy === p.id} onRetry={() => retryComments(p.id)} />
                     )}
                     {p.status === 'posted' && (
-                      <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 8, lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 8, lineHeight: 1.5 }}>
                         {T('Giữ lại làm sổ ghi — bài đã đăng không xoá được ở đây.',
                            'Kept as the record — a published post cannot be deleted here.')}
                       </div>
@@ -6135,7 +6135,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>
                     🎯 {T('Tệp khách mục tiêu trong khu vực', 'Who to target in this area')}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 12, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 12, lineHeight: 1.5 }}>
                     {T('Đo từ dân cư thật quanh tiệm (Cục Thống kê Mỹ), không phải từ lịch sử booking của tiệm.',
                        'Sized from the real population around the shop (US Census), not from this shop’s booking history.')}
                   </div>
@@ -6153,10 +6153,10 @@ function Inner() {
                         {plan.market.primary.size.toLocaleString('en-US')} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--c94a3b8)' }}>{T('người', 'people')}</span>
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 4 }}>{plan.market.primary.basis}</div>
-                      <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 6 }}>{plan.market.primary.why}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 6 }}>{plan.market.primary.why}</div>
                       <div style={{ marginTop: 8 }}>
                         {plan.market.primary.targeting.map((t2, i) => (
-                          <div key={i} style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.55, padding: '2px 0' }}>▸ {t2}</div>
+                          <div key={i} style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.55, padding: '2px 0' }}>▸ {t2}</div>
                         ))}
                       </div>
                     </div>
@@ -6170,18 +6170,18 @@ function Inner() {
                       padding: '10px 12px', borderRadius: 9, background: 'var(--c0f172a)',
                     }}>
                       <div>
-                        <div style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{T('Trần chi cả đợt', 'Spend ceiling')}</div>
+                        <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{T('Trần chi cả đợt', 'Spend ceiling')}</div>
                         <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink-warn)' }}>{plan.market.maxSpend}</div>
                       </div>
                       {plan.market.penetrationPct !== null && (
                         <div>
-                          <div style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{T('Cần chiếm', 'Share needed')}</div>
+                          <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{T('Cần chiếm', 'Share needed')}</div>
                           <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{plan.market.penetrationPct}%</div>
                         </div>
                       )}
                       {plan.market.capacity !== null && (
                         <div>
-                          <div style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{T('Chỗ trống lấp được', 'Seats to fill')}</div>
+                          <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{T('Chỗ trống lấp được', 'Seats to fill')}</div>
                           <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{plan.market.capacity}</div>
                         </div>
                       )}
@@ -6209,7 +6209,7 @@ function Inner() {
 
                   <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
                     {plan.market.limits.map((l, i) => (
-                      <div key={i} style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5, marginBottom: 3 }}>• {l}</div>
+                      <div key={i} style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5, marginBottom: 3 }}>• {l}</div>
                     ))}
                   </div>
                 </div>
@@ -6245,14 +6245,14 @@ function Inner() {
 
                   {!!plan.brief.missing.length && (
                     <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-warn)', marginBottom: 6 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-warn)', marginBottom: 6 }}>
                         {T('Còn thiếu để hoàn chỉnh phân tích', 'Missing links in the chain')}
                       </div>
                       {plan.brief.missing.map((m) => (
                         <div key={m.key} style={{ padding: '7px 10px', marginBottom: 6, borderRadius: 8, background: 'var(--c451a03)' }}>
                           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--cfde68a)' }}>{m.what}</div>
                           <div style={{ fontSize: 12, color: 'var(--cfde68a)', lineHeight: 1.5, marginTop: 2, opacity: 0.85 }}>{m.unlocks}</div>
-                          <div style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 3 }}>
+                          <div style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 3 }}>
                             <strong style={{ color: 'var(--ink-good)' }}>{T('Cách lấy', 'How')}:</strong> {m.how}
                           </div>
                         </div>
@@ -6264,11 +6264,11 @@ function Inner() {
                       a household earns to who lives there reads authoritative
                       and is the reason nobody should trust the rest of it. */}
                   <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
-                    <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--c64748b)', marginBottom: 5 }}>
+                    <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--c64748b)', marginBottom: 5 }}>
                       {T('Phân tích này KHÔNG bao gồm', 'Out of scope')}
                     </div>
                     {plan.brief.limits.map((l, i) => (
-                      <div key={i} style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.55, marginBottom: 3 }}>• {l}</div>
+                      <div key={i} style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.55, marginBottom: 3 }}>• {l}</div>
                     ))}
                   </div>
                 </div>
@@ -6304,8 +6304,8 @@ function Inner() {
                     return (
                       <div key={g.name} style={{ padding: '11px 12px', borderRadius: 9, background: 'var(--c0f172a)', border: `1px solid ${tone}`, marginBottom: 9 }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-                          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{g.name}</span>
-                          <span style={{ fontSize: 10.5, fontWeight: 600, color: tone, border: `1px solid ${tone}`, borderRadius: 20, padding: '1px 8px' }}>{badge}</span>
+                          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{g.name}</span>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: tone, border: `1px solid ${tone}`, borderRadius: 20, padding: '1px 8px' }}>{badge}</span>
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 7 }}>
                           {g.keywords.map((k) => (
@@ -6327,13 +6327,13 @@ function Inner() {
                     return (
                       <div key={t2.title} style={{ padding: '11px 12px', borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', marginBottom: 9 }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', marginBottom: 5 }}>
-                          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{t2.title}</span>
-                          <span style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{kindLabel}</span>
+                          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{t2.title}</span>
+                          <span style={{ fontSize: 11, color: 'var(--c64748b)' }}>{kindLabel}</span>
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 6 }}>{t2.why}</div>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           {t2.targets.map((k) => (
-                            <span key={k} style={{ fontSize: 11.5, color: 'var(--c94a3b8)', background: 'var(--c1e293b)', borderRadius: 6, padding: '2px 7px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{k}</span>
+                            <span key={k} style={{ fontSize: 12, color: 'var(--c94a3b8)', background: 'var(--c1e293b)', borderRadius: 6, padding: '2px 7px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{k}</span>
                           ))}
                         </div>
                       </div>
@@ -6367,8 +6367,8 @@ function Inner() {
                       )}
                     </div>
                   ) : null}
-                  <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{plan.ads.ceiling.plain}</div>
-                  <div style={{ background: 'var(--c1e293b)', borderRadius: 8, padding: '8px 11px', marginTop: 9, fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.55 }}>
+                  <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{plan.ads.ceiling.plain}</div>
+                  <div style={{ background: 'var(--c1e293b)', borderRadius: 8, padding: '8px 11px', marginTop: 9, fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.55 }}>
                     <b>{T('Luật dừng', 'Stop rule')}:</b>{' '}
                     {T('Ngày thứ 3, lấy tiền đã chi chia cho số booking thu được. Vượt ngưỡng trên thì TẮT — đừng chờ hết tháng.',
                        'On day 3, divide spend by bookings. Above the ceiling, switch it off — do not wait for the month to end.')}
@@ -6405,7 +6405,7 @@ function Inner() {
                       </div>
                     )}
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{plan.ads.budget.plain}</div>
+                  <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{plan.ads.budget.plain}</div>
                 </div>
               )}
 
@@ -6418,7 +6418,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 6 }}>
                     🏁 {T('Đối thủ quanh tiệm', 'The shops beside this one')}
                     <span style={{
-                      marginLeft: 8, fontSize: 11.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
+                      marginLeft: 8, fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999,
                       background: plan.ads.competition.density === 'crowded' ? 'rgba(239,68,68,.16)' : plan.ads.competition.density === 'busy' ? 'rgba(245,158,11,.16)' : 'rgba(34,197,94,.16)',
                       color: plan.ads.competition.density === 'crowded' ? 'var(--ink-bad)' : plan.ads.competition.density === 'busy' ? 'var(--ink-warn)' : 'var(--ink-good)',
                     }}>
@@ -6426,7 +6426,7 @@ function Inner() {
                         : plan.ads.competition.density === 'busy' ? T('CẠNH TRANH', 'BUSY') : T('ÍT ĐỐI THỦ', 'QUIET')}
                     </span>
                   </div>
-                  <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.6 }}>{plan.ads.competition.headline}</div>
+                  <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.6 }}>{plan.ads.competition.headline}</div>
                   <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
                     {plan.ads.competition.top.map((t, i) => (
                       <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13 }}>
@@ -6445,7 +6445,7 @@ function Inner() {
                       </div>
                     )}
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 10 }}>{plan.ads.competition.soWhat}</div>
+                  <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginTop: 10 }}>{plan.ads.competition.soWhat}</div>
                 </div>
               )}
 
@@ -6458,7 +6458,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 6 }}>
                     🗓 {T('Lịch ngân sách 90 ngày', 'The next 90 days of budget')}
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginBottom: 10 }}>{plan.ads.calendar.plain}</div>
+                  <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginBottom: 10 }}>{plan.ads.calendar.plain}</div>
 
                   {/* Month totals beside what flat would have cost — the proof
                       that this is a reallocation and not an upsell. */}
@@ -6466,8 +6466,8 @@ function Inner() {
                     {plan.ads.calendar.months.map((m) => (
                       <div key={m.month} style={{ background: 'var(--c0f172a)', border: '1px solid var(--c1f2937)', borderRadius: 9, padding: '7px 11px' }}>
                         <div style={{ fontSize: 11, color: 'var(--c64748b)', fontWeight: 600 }}>{m.month}</div>
-                        <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{m.total}</div>
-                        <div style={{ fontSize: 10.5, color: 'var(--ink-faint)' }}>{T('chia đều', 'flat')} {m.flat}</div>
+                        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{m.total}</div>
+                        <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>{T('chia đều', 'flat')} {m.flat}</div>
                       </div>
                     ))}
                   </div>
@@ -6475,7 +6475,7 @@ function Inner() {
                   {/* The diary: the days somebody actually changes a number. */}
                   {!!plan.ads.calendar.diary.length && (
                     <div style={{ marginBottom: 10 }}>
-                      <div style={{ fontSize: 11.5, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 5 }}>{T('NGÀY CẦN CHỈNH', 'DAYS TO CHANGE A NUMBER')}</div>
+                      <div style={{ fontSize: 12, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 5 }}>{T('NGÀY CẦN CHỈNH', 'DAYS TO CHANGE A NUMBER')}</div>
                       {plan.ads.calendar.diary.map((d, i) => (
                         <div key={i} style={{ display: 'flex', gap: 9, fontSize: 13, padding: '3px 0', color: 'var(--ccbd5e1)' }}>
                           <span style={{ fontWeight: 700, color: 'var(--ink-warn)', flex: '0 0 auto', fontFamily: 'ui-monospace, monospace' }}>{d.on}</span>
@@ -6489,10 +6489,10 @@ function Inner() {
                   <div style={{ display: 'grid', gap: 4 }}>
                     {plan.ads.calendar.periods.filter((p) => p.kind !== 'base' || p.days >= 5).map((p, i) => (
                       <div key={i} style={{
-                        display: 'flex', gap: 10, alignItems: 'baseline', fontSize: 12.5, padding: '5px 9px', borderRadius: 8,
+                        display: 'flex', gap: 10, alignItems: 'baseline', fontSize: 12, padding: '5px 9px', borderRadius: 8,
                         background: p.kind === 'push' ? 'rgba(34,197,94,.09)' : p.kind === 'cut' ? 'rgba(239,68,68,.07)' : 'var(--c0f172a)',
                       }}>
-                        <span style={{ fontFamily: 'ui-monospace, monospace', color: 'var(--c64748b)', flex: '0 0 auto', fontSize: 11.5 }}>
+                        <span style={{ fontFamily: 'ui-monospace, monospace', color: 'var(--c64748b)', flex: '0 0 auto', fontSize: 12 }}>
                           {p.from.slice(5)}→{p.to.slice(5)}
                         </span>
                         <span style={{ fontWeight: 700, color: p.kind === 'push' ? 'var(--ink-good)' : p.kind === 'cut' ? 'var(--ink-bad)' : 'var(--c94a3b8)', flex: '0 0 auto', minWidth: 64 }}>
@@ -6514,7 +6514,7 @@ function Inner() {
                     📅 {T('Ngày nào bật, ngày nào tắt', 'Days on, days off')}
                   </div>
                   <div style={{ marginBottom: 8 }}>
-                    <div style={{ fontSize: 11.5, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 4 }}>{T('BẬT', 'ON')}</div>
+                    <div style={{ fontSize: 12, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 4 }}>{T('BẬT', 'ON')}</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {plan.ads.window.labels.run.map((d) => (
                         <span key={d} style={{ fontSize: 13, padding: '4px 10px', borderRadius: 20, background: 'var(--c14532d)', color: 'var(--cbbf7d0)' }}>{d}</span>
@@ -6523,7 +6523,7 @@ function Inner() {
                   </div>
                   {!!plan.ads.window.labels.pause.length && (
                     <div style={{ marginBottom: 8 }}>
-                      <div style={{ fontSize: 11.5, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 4 }}>{T('TẮT', 'OFF')}</div>
+                      <div style={{ fontSize: 12, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 4 }}>{T('TẮT', 'OFF')}</div>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {plan.ads.window.labels.pause.map((d) => (
                           <span key={d} style={{ fontSize: 13, padding: '4px 10px', borderRadius: 20, background: 'var(--c450a0a)', color: 'var(--cfca5a5)' }}>{d}</span>
@@ -6531,7 +6531,7 @@ function Inner() {
                       </div>
                     </div>
                   )}
-                  <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>{plan.ads.window.why}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>{plan.ads.window.why}</div>
                   <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5, marginTop: 4 }}>{plan.ads.lead.basis}</div>
                 </div>
               )}
@@ -6545,7 +6545,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 2 }}>
                     📊 {T('Từng kênh đang hiệu quả tới đâu', 'How each channel is performing')}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 10, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 10, lineHeight: 1.5 }}>
                     {T('Đo bằng số khách MỚI kênh đó mang về và tỷ lệ họ quay lại — không phải bằng số booking. Một kênh đông khách cũ đặt lại thì không phải kênh đáng chạy quảng cáo.',
                        'Measured by the new customers a channel brings and how many return — not by booking count.')}
                   </div>
@@ -6571,10 +6571,10 @@ function Inner() {
                         border: `1px solid ${c.verdict === 'builds' ? '#22c55e' : 'var(--c334155)'}`,
                       }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-                          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{c.label}</span>
+                          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{c.label}</span>
                           <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: v.bg, color: v.fg }}>{v.text}</span>
                           {c.trend !== 'unknown' && (
-                            <span style={{ fontSize: 11.5, color: c.trend === 'up' ? 'var(--ink-good)' : c.trend === 'down' ? 'var(--cfca5a5)' : 'var(--c64748b)' }}>
+                            <span style={{ fontSize: 12, color: c.trend === 'up' ? 'var(--ink-good)' : c.trend === 'down' ? 'var(--cfca5a5)' : 'var(--c64748b)' }}>
                               {c.trend === 'up' ? '↑' : c.trend === 'down' ? '↓' : '→'} {c.last90} {T('vs', 'vs')} {c.prior90} {T('(90 ngày)', '(90d)')}
                             </span>
                           )}
@@ -6588,12 +6588,12 @@ function Inner() {
                             { k: T('Giá trị mỗi khách', 'Value per customer'), v: c.valuePerAcquired ?? '—' },
                           ].map((m) => (
                             <div key={m.k}>
-                              <div style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{m.k}</div>
+                              <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{m.k}</div>
                               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{m.v}</div>
                             </div>
                           ))}
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>{c.says}</div>
+                        <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>{c.says}</div>
                       </div>
                     );
                   })}
@@ -6606,7 +6606,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 2 }}>
                     💸 {T('Chạy gì, bao nhiêu, trên từng nền tảng', 'What to run on each platform')}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 10, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 10, lineHeight: 1.5 }}>
                     {T('Ngân sách tính từ ngưỡng chi mỗi booking của chính kênh đó — không phải một con số chung. Chỉ nền tảng số 1 có ngân sách: mở hai kênh cùng lúc thì không biết kênh nào tạo ra kết quả.',
                        'Budget derived from each platform’s own break-even, not a flat number. Only rank 1 gets a budget.')}
                   </div>
@@ -6634,10 +6634,10 @@ function Inner() {
                       }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 5 }}>
                           <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>#{p.rank}</span>
-                          <span style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{p.label}</span>
+                          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{p.label}</span>
                           <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: 'var(--c0f172a)', color: s2.fg, border: `1px solid ${s2.fg}` }}>{s2.text}</span>
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 7 }}>{p.evidence}</div>
+                        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 7 }}>{p.evidence}</div>
                         {p.total && (
                           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 8 }}>
                             {[
@@ -6648,14 +6648,14 @@ function Inner() {
                               { k: T('Hoà vốn ở', 'Break-even at'), v: p.bookingsToBreakEven !== null ? `${p.bookingsToBreakEven} booking` : null, c: '#f59e0b' },
                             ].filter((m) => m.v).map((m) => (
                               <div key={m.k}>
-                                <div style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{m.k}</div>
-                                <div style={{ fontSize: 17, fontWeight: 700, color: m.c }}>{m.v}</div>
+                                <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{m.k}</div>
+                                <div style={{ fontSize: 16, fontWeight: 700, color: m.c }}>{m.v}</div>
                               </div>
                             ))}
                           </div>
                         )}
                         {p.how.map((h, i) => (
-                          <div key={i} style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.55, padding: '3px 0' }}>• {h}</div>
+                          <div key={i} style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.55, padding: '3px 0' }}>• {h}</div>
                         ))}
                         <div style={{
                           fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 8,
@@ -6684,23 +6684,23 @@ function Inner() {
                             <div style={{ padding: '10px 2px 2px' }}>
                               <SpecRow k={T('Tên chiến dịch', 'Campaign name')} vi={vi}>
                                 <code style={{
-                                  fontSize: 12.5, color: 'var(--c6ee7b7)', background: 'var(--c0f172a)',
+                                  fontSize: 12, color: 'var(--c6ee7b7)', background: 'var(--c0f172a)',
                                   padding: '4px 8px', borderRadius: 6, wordBreak: 'break-all',
                                 }}>{p.spec.name}</code>
                                 <button
                                   onClick={() => { navigator.clipboard?.writeText(p.spec!.name); setCopied(p.spec!.name); setTimeout(() => setCopied(null), 1500); }}
-                                  style={{ marginLeft: 8, fontSize: 11.5, padding: '3px 9px', borderRadius: 6, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)', cursor: 'pointer' }}
+                                  style={{ marginLeft: 8, fontSize: 12, padding: '3px 9px', borderRadius: 6, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)', cursor: 'pointer' }}
                                 >
                                   {copied === p.spec.name ? T('Đã chép', 'Copied') : T('Chép', 'Copy')}
                                 </button>
                               </SpecRow>
 
                               <SpecRow k={T('Mục tiêu chiến dịch', 'Objective')} vi={vi}>
-                                <span style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.55 }}>{p.spec.objective}</span>
+                                <span style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.55 }}>{p.spec.objective}</span>
                               </SpecRow>
 
                               <SpecRow k={T('Ngân sách', 'Budget')} vi={vi}>
-                                <span style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.55 }}>{p.spec.budgetLine}</span>
+                                <span style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.55 }}>{p.spec.budgetLine}</span>
                               </SpecRow>
 
                               {p.spec.adSets.map((a, ai) => (
@@ -6708,13 +6708,13 @@ function Inner() {
                                   marginTop: 8, padding: '9px 11px', borderRadius: 8,
                                   background: 'var(--c0f172a)', border: '1px solid var(--c334155)',
                                 }}>
-                                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-link)' }}>
+                                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-link)' }}>
                                     {T('Nhóm quảng cáo', 'Ad set')} {ai + 1}: <code style={{ color: 'var(--ink-good)' }}>{a.name}</code>
                                   </div>
                                   {[[T('Ai', 'Who'), a.who], [T('Ở đâu', 'Where'), a.where], [T('Khi nào', 'When'), a.when], [T('Loại trừ', 'Exclude'), a.exclude]]
                                     .filter(([, v]) => v)
                                     .map(([k, v]) => (
-                                      <div key={k as string} style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 3 }}>
+                                      <div key={k as string} style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 3 }}>
                                         <b style={{ color: 'var(--c94a3b8)' }}>{k}:</b> {v}
                                       </div>
                                     ))}
@@ -6722,10 +6722,10 @@ function Inner() {
                               ))}
 
                               <div style={{ marginTop: 8, padding: '9px 11px', borderRadius: 8, background: 'var(--c0f172a)', border: '1px solid var(--c334155)' }}>
-                                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-link)', marginBottom: 4 }}>
+                                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-link)', marginBottom: 4 }}>
                                   {T('Nội dung quảng cáo', 'The ad itself')}
                                 </div>
-                                <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 6, lineHeight: 1.5 }}>
+                                <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 6, lineHeight: 1.5 }}>
                                   {T('Chỉ dùng những gì tiệm khai và sổ ghi được. Không có câu "tốt nhất", "uy tín nhất" — mình bịa ra thì tiệm là người chịu trách nhiệm.',
                                      'Built only from what the salon declared and the book recorded. No “best in town” — an invented claim becomes the salon’s claim.')}
                                 </div>
@@ -6735,17 +6735,17 @@ function Inner() {
                                   </div>
                                 ))}
                                 {p.spec.creative.descriptions.map((d) => (
-                                  <div key={d} style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', padding: '2px 0', lineHeight: 1.5 }}>
+                                  <div key={d} style={{ fontSize: 12, color: 'var(--ccbd5e1)', padding: '2px 0', lineHeight: 1.5 }}>
                                     · {d} <span style={{ color: 'var(--c64748b)', fontSize: 11 }}>({d.length})</span>
                                   </div>
                                 ))}
-                                <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', marginTop: 5, lineHeight: 1.55 }}>
+                                <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', marginTop: 5, lineHeight: 1.55 }}>
                                   <b style={{ color: 'var(--c94a3b8)' }}>{T('Nút', 'CTA')}:</b> {p.spec.creative.cta}
                                 </div>
-                                <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
+                                <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
                                   <b style={{ color: 'var(--c94a3b8)' }}>{T('Bấm vào đi đâu', 'Landing')}:</b> {p.spec.creative.landing}
                                 </div>
-                                <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
+                                <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
                                   <b style={{ color: 'var(--c94a3b8)' }}>{T('Hình/clip', 'Visual')}:</b> {p.spec.creative.visual}
                                 </div>
                               </div>
@@ -6753,7 +6753,7 @@ function Inner() {
                               <SpecRow k={T('Làm trước khi bật', 'Before you turn it on')} vi={vi}>
                                 <div>
                                   {p.spec.before.map((b) => (
-                                    <div key={b} style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.55, padding: '2px 0' }}>☐ {b}</div>
+                                    <div key={b} style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.55, padding: '2px 0' }}>☐ {b}</div>
                                   ))}
                                 </div>
                               </SpecRow>
@@ -6761,7 +6761,7 @@ function Inner() {
                               <SpecRow k={T('Đo vào ngày nào', 'When to check')} vi={vi}>
                                 <div>
                                   {p.spec.measure.map((m) => (
-                                    <div key={m} style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.55, padding: '2px 0' }}>• {m}</div>
+                                    <div key={m} style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.55, padding: '2px 0' }}>• {m}</div>
                                   ))}
                                 </div>
                               </SpecRow>
@@ -6788,7 +6788,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 2 }}>
                     👥 {T('Nhắm vào ai', 'Who to target')}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 10 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 10 }}>
                     {T('Xếp từ rẻ nhất tới đắt nhất. Tệp mà nền tảng nào cũng gợi ý đầu tiên nằm ở CUỐI.',
                        'Cheapest first. The one every platform suggests first is last here.')}
                   </div>
@@ -6799,14 +6799,14 @@ function Inner() {
                       border: `1px solid ${a.name.includes('LOẠI TRỪ') ? '#ef4444' : a.blockedBy ? 'var(--c334155)' : '#6366f1'}`,
                       opacity: a.blockedBy ? 0.75 : 1,
                     }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600, color: a.name.includes('LOẠI TRỪ') ? 'var(--cfca5a5)' : 'var(--ce2e8f0)' }}>{a.name}</div>
+                      <div style={{ fontSize: 14, fontWeight: 600, color: a.name.includes('LOẠI TRỪ') ? 'var(--cfca5a5)' : 'var(--ce2e8f0)' }}>{a.name}</div>
                       <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 1 }}>{a.who}</div>
-                      <div style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 4 }}>
+                      <div style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 4 }}>
                         <strong style={{ color: 'var(--ink-good)' }}>{T('Cách nhắm', 'Targeting')}:</strong> {a.how}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 2 }}>{a.why}</div>
                       {a.blockedBy && (
-                        <div style={{ fontSize: 11.5, color: 'var(--ink-warn)', marginTop: 3 }}>⚠ {a.blockedBy}</div>
+                        <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginTop: 3 }}>⚠ {a.blockedBy}</div>
                       )}
                     </div>
                   ))}
@@ -6836,23 +6836,23 @@ function Inner() {
                     return (
                       <div key={c.key} style={{ padding: '9px 0', borderTop: '1px solid var(--line)' }}>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{c.title}</span>
+                          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{c.title}</span>
                           <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 20, background: st.bg, color: st.fg }}>{st.text}</span>
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.5, marginTop: 2 }}>{c.finding}</div>
+                        <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.5, marginTop: 2 }}>{c.finding}</div>
                         {c.action && (
-                          <div style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 3 }}>
+                          <div style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 3 }}>
                             <strong style={{ color: 'var(--ink-good)' }}>{T('Làm', 'Do')}:</strong> {c.action}
                           </div>
                         )}
-                        {c.why && <div style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.45, marginTop: 2 }}>{c.why}</div>}
+                        {c.why && <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.45, marginTop: 2 }}>{c.why}</div>}
                       </div>
                     );
                   })}
 
                   {/* Said out loud rather than quietly folded into a score. */}
                   <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
-                    <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--c64748b)', marginBottom: 5 }}>
+                    <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--c64748b)', marginBottom: 5 }}>
                       {T('Phần này KHÔNG đo được', 'What this cannot see')}
                     </div>
                     {plan.seo.blindSpots.map((b, i) => (
@@ -6863,7 +6863,7 @@ function Inner() {
               )}
 
               {!plan?.ads && !plan?.seo && (
-                <div style={{ ...ui.card, textAlign: 'center', padding: '26px 20px', color: 'var(--c94a3b8)', fontSize: 13.5, lineHeight: 1.6 }}>
+                <div style={{ ...ui.card, textAlign: 'center', padding: '26px 20px', color: 'var(--c94a3b8)', fontSize: 14, lineHeight: 1.6 }}>
                   {T('Chưa tính được kế hoạch quảng cáo. Cần tỷ lệ ăn chia thợ và ít nhất vài chục lịch hẹn.',
                      'No ad plan yet — needs the commission rate and a few dozen bookings.')}
                 </div>
@@ -6882,7 +6882,7 @@ function Inner() {
                   {plan.events.slice(0, 4).map((e) => (
                     <div key={e.name} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 0', borderTop: '1px solid var(--line)' }}>
                       <div style={{ flex: '0 0 66px' }}>
-                        <div style={{ fontSize: e.daysAway < 0 ? 13 : 17, fontWeight: 700, color: e.daysAway <= 14 ? 'var(--ink-warn)' : 'var(--ca5b4fc)', lineHeight: 1.1 }}>
+                        <div style={{ fontSize: e.daysAway < 0 ? 13 : 16, fontWeight: 700, color: e.daysAway <= 14 ? 'var(--ink-warn)' : 'var(--ca5b4fc)', lineHeight: 1.1 }}>
                           {e.daysAway < 0 ? T('Đang diễn ra', 'On now') : e.daysAway}
                         </div>
                         {e.daysAway >= 0 && <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{T('ngày nữa', 'days')}</div>}
@@ -6898,7 +6898,7 @@ function Inner() {
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{e.note}</div>
+                        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{e.note}</div>
                         {e.daysAway <= 21 && e.daysAway >= 0 && (
                           <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginTop: 2 }}>
                             {T('Nên bắt đầu đăng bài từ bây giờ', 'Start posting about this now')}
@@ -6907,7 +6907,7 @@ function Inner() {
                         {/* An approximate date must never be read as a fact — school
                             start weeks differ by district, not just by state. */}
                         {e.precision === 'approximate' && e.caveat && (
-                          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 3, fontStyle: 'italic' }}>
+                          <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 3, fontStyle: 'italic' }}>
                             {T('Ngày ước lượng', 'Approximate')} — {e.caveat}
                           </div>
                         )}
@@ -6924,7 +6924,7 @@ function Inner() {
                   <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 2 }}>
                     📆 {T('Lịch ngày lễ 6 tháng tới', 'Next six months')}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 8, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 8, lineHeight: 1.5 }}>
                     {plan.region?.known
                       ? T(`Đã lọc theo ${plan.region.label} — ngày lễ riêng của bang cũng nằm trong này`, `Filtered for ${plan.region.label}`)
                       : T('Chỉ gồm dịp áp dụng ở mọi nơi, vì chưa biết tiệm ở bang nào', 'Nationwide dates only — state unknown')}
@@ -6937,7 +6937,7 @@ function Inner() {
                       {/* The date is what a person plans around; the countdown
                           is only how far off it is. So the date leads. */}
                       <div style={{ flex: '0 0 104px' }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 600, color: e.daysAway <= 30 ? 'var(--ink-warn)' : 'var(--ccbd5e1)' }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: e.daysAway <= 30 ? 'var(--ink-warn)' : 'var(--ccbd5e1)' }}>
                           {holidayDate(e.date, vi) || (e.daysAway < 0 ? T('đang diễn ra', 'on now') : '')}
                         </div>
                         <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>
@@ -6946,7 +6946,7 @@ function Inner() {
                         </div>
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)' }}>
+                        <div style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>
                           {e.name}
                           {e.scope === 'regional' && (
                             <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 6px', borderRadius: 20, background: 'var(--c451a03)', color: 'var(--cfde68a)' }}>
@@ -6991,10 +6991,10 @@ function Inner() {
             {regionCard}
             {plan?.week && (
               <div style={{ ...ui.card, padding: 14 }}>
-                <div style={{ fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 5 }}>
+                <div style={{ fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 5 }}>
                   {T('Trọng tâm tuần', 'This week’s aim')}
                 </div>
-                <div style={{ fontSize: 13.5, color: 'var(--ca5b4fc)', lineHeight: 1.5 }}>{plan.week.focus}</div>
+                <div style={{ fontSize: 14, color: 'var(--ca5b4fc)', lineHeight: 1.5 }}>{plan.week.focus}</div>
                 <button
                   onClick={() => setTab('week')}
                   style={{ ...ui.primaryBtn, marginTop: 10, width: '100%', background: 'transparent', border: '1px solid var(--c475569)', color: 'var(--c94a3b8)' }}
@@ -7005,7 +7005,7 @@ function Inner() {
             )}
             {!!plan?.events?.length && (
               <div style={{ ...ui.card, padding: 14 }}>
-                <div style={{ fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 6 }}>
+                <div style={{ fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 6 }}>
                   {T('Sắp tới', 'Coming up')}
                 </div>
                 {plan.events.slice(0, 3).map((e) => (
@@ -7030,10 +7030,10 @@ function Inner() {
                 is, and this rail only carries it on the tabs that do not. */}
             {plan?.offer && tab !== 'today' && tab !== 'audience' && (
               <div style={{ ...ui.card, padding: 14, borderColor: plan.offer.kind === 'raise-price' ? '#22c55e' : 'var(--c334155)' }}>
-                <div style={{ fontSize: 11.5, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 5 }}>
+                <div style={{ fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 5 }}>
                   {T('Khuyến mãi', 'Discount call')}
                 </div>
-                <div style={{ fontSize: 13.5, color: plan.offer.kind === 'raise-price' ? 'var(--ink-good)' : 'var(--ca5b4fc)', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 14, color: plan.offer.kind === 'raise-price' ? 'var(--ink-good)' : 'var(--ca5b4fc)', lineHeight: 1.5 }}>
                   {plan.offer.headline}
                 </div>
                 <button
@@ -7121,7 +7121,7 @@ function CampaignReview({ review, token, vi, onDone }: {
           onClick={() => post('/content/ads-campaign/start', {})}
           style={{ ...ui.primaryBtn, marginTop: 11 }}
         >{busy ? '…' : T('Chiến dịch đã chạy — bắt đầu tính từ hôm nay', 'It is live — start counting from today')}</button>
-        {err && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)', marginTop: 7 }}>{err}</div>}
+        {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 7 }}>{err}</div>}
       </div>
     );
   }
@@ -7133,7 +7133,7 @@ function CampaignReview({ review, token, vi, onDone }: {
     const next = review.next;
     return (
       <div style={box('var(--c0f172a)', 'var(--c334155)')}>
-        <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>
+        <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>
           {next
             ? T(`Chiến dịch đang chạy. Lần soi tiếp theo: ngày thứ ${next.dayNumber} — ${next.dueDate} (còn ${Math.abs(next.lateDays)} ngày).`,
                 `Campaign running. Next review: day ${next.dayNumber} — ${next.dueDate}, in ${Math.abs(next.lateDays)} days.`)
@@ -7154,7 +7154,7 @@ function CampaignReview({ review, token, vi, onDone }: {
           📊 {T(`Đến hạn soi — ngày thứ ${r.dayNumber}/${review.days}`, `Review due — day ${r.dayNumber} of ${review.days}`)}
         </div>
         {late > 0 && (
-          <span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: 'rgba(245,158,11,.18)', color: 'var(--ink-warn)' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 9px', borderRadius: 999, background: 'rgba(245,158,11,.18)', color: 'var(--ink-warn)' }}>
             {T(`trễ ${late} ngày`, `${late} days late`)}
           </span>
         )}
@@ -7164,7 +7164,7 @@ function CampaignReview({ review, token, vi, onDone }: {
         {r.figures.map((f, i) => (
           <div key={i}>
             <div style={{ fontSize: 24, fontWeight: 700, color: i === 2 && bad ? 'var(--ink-bad)' : 'var(--ce2e8f0)' }}>{f.value}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{f.label}</div>
+            <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>{f.label}</div>
           </div>
         ))}
       </div>
@@ -7176,13 +7176,13 @@ function CampaignReview({ review, token, vi, onDone }: {
         background: bad ? 'rgba(239,68,68,.12)' : 'rgba(99,102,241,.12)',
         border: `1px solid ${bad ? 'rgba(239,68,68,.5)' : 'rgba(99,102,241,.45)'}`,
       }}>
-        <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: bad ? 'var(--ink-bad)' : 'var(--ink-link)' }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: bad ? 'var(--ink-bad)' : 'var(--ink-link)' }}>
           {T('Làm cái này trước khi gửi', 'Do this before you send')}
         </div>
         <div style={{ fontSize: 13, color: 'var(--ce2e8f0)', lineHeight: 1.55, marginTop: 3 }}>{r.doNext}</div>
       </div>
 
-      <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: 'var(--ink-faint)', marginTop: 12 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: 'var(--ink-faint)', marginTop: 12 }}>
         {T('Tin nhắn gửi tiệm', 'The message to send')}
       </div>
       <div style={{
@@ -7212,13 +7212,13 @@ function CampaignReview({ review, token, vi, onDone }: {
           style={{ ...ui.primaryBtn, opacity: note.trim() ? 1 : .5 }}
         >{busy ? '…' : T('Đã gửi tiệm — đánh dấu xong', 'Sent — mark it done')}</button>
       </div>
-      {err && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)', marginTop: 7 }}>{err}</div>}
+      {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 7 }}>{err}</div>}
     </div>
   );
 }
 
 /** rt293: stop an upload in progress. */
 const cancelUploadBtn: React.CSSProperties = {
-  minHeight: 42, padding: '0 14px', borderRadius: 9, fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+  minHeight: 42, padding: '0 14px', borderRadius: 9, fontSize: 14, fontWeight: 600, cursor: 'pointer',
   border: '1px solid var(--ink-bad)', background: 'transparent', color: 'var(--ink-bad)', fontFamily: 'inherit',
 };

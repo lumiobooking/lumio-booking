@@ -40,7 +40,7 @@ export function VoiceQualityBox({ token, vi }: { token: string | null; vi: boole
         <>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
             {faults.map((f) => (
-              <span key={f} style={{ fontSize: 12.5, padding: '4px 10px', borderRadius: 999, border: '1px solid var(--c334155)', color: f === 'slow' || f === 'dropped' ? 'var(--ink-warn)' : 'var(--ink-bad)' }}>
+              <span key={f} style={{ fontSize: 12, padding: '4px 10px', borderRadius: 999, border: '1px solid var(--c334155)', color: f === 'slow' || f === 'dropped' ? 'var(--ink-warn)' : 'var(--ink-bad)' }}>
                 {q.labels[f][vi ? 'vi' : 'en']}: <b>{q.counts[f]}</b>
               </span>
             ))}
@@ -51,7 +51,7 @@ export function VoiceQualityBox({ token, vi }: { token: string | null; vi: boole
           {open && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
               {q.examples.map((x, i) => (
-                <div key={i} style={{ fontSize: 12.5, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--c334155)' }}>
+                <div key={i} style={{ fontSize: 12, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--c334155)' }}>
                   <b>{q.labels[x.fault][vi ? 'vi' : 'en']}</b> · {x.from || '—'} · {new Date(x.at).toLocaleString(vi ? 'vi-VN' : 'en-US', { dateStyle: 'short', timeStyle: 'short' })}
                   <div style={{ color: 'var(--c94a3b8)', marginTop: 2 }}>“{x.line}”</div>
                 </div>

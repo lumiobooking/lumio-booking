@@ -727,10 +727,10 @@ function Inner() {
         </div>
       )}
       {fbResult && (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: fbResult.ok ? '#052e1e' : 'var(--c7f1d1d)', color: fbResult.ok ? 'var(--cbbf7d0)' : 'var(--cfecaca)', border: `1px solid ${fbResult.ok ? '#10b981' : '#ef4444'}`, borderRadius: 10, padding: '11px 14px', fontSize: 13.5, lineHeight: 1.55, marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: fbResult.ok ? '#052e1e' : 'var(--c7f1d1d)', color: fbResult.ok ? 'var(--cbbf7d0)' : 'var(--cfecaca)', border: `1px solid ${fbResult.ok ? '#10b981' : '#ef4444'}`, borderRadius: 10, padding: '11px 14px', fontSize: 14, lineHeight: 1.55, marginBottom: 14 }}>
           <span style={{ flex: 1 }}>{fbResult.ok ? '✅ ' : '⚠️ '}{fbResult.text}</span>
           {!fbResult.ok && (
-            <button onClick={connectFacebook} style={{ background: '#fff', border: 'none', color: 'var(--c7f1d1d)', borderRadius: 8, padding: '5px 12px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <button onClick={connectFacebook} style={{ background: '#fff', border: 'none', color: 'var(--c7f1d1d)', borderRadius: 8, padding: '5px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
               {lang === 'vi' ? '↻ Connect lại' : '↻ Retry connect'}
             </button>
           )}
@@ -743,7 +743,7 @@ function Inner() {
            salon can act on. The server classifies it; this says what to do,
            with the reconnect button right here. */}
       {c?.connected && c.health?.lost && (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--c7f1d1d)', color: 'var(--cfecaca)', border: '1px solid #ef4444', borderRadius: 10, padding: '11px 14px', fontSize: 13.5, lineHeight: 1.55, marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'var(--c7f1d1d)', color: 'var(--cfecaca)', border: '1px solid #ef4444', borderRadius: 10, padding: '11px 14px', fontSize: 14, lineHeight: 1.55, marginBottom: 14 }}>
           <span style={{ flex: 1 }}>
             <b>{lang === 'vi' ? '⚠️ Facebook đã mất kết nối' : '⚠️ Facebook connection lost'}</b>
             <span style={{ fontWeight: 400, opacity: 0.8, marginLeft: 8, fontSize: 12 }}>{fmtInTz(c.health.at, { dateStyle: 'short', timeStyle: 'short' })}</span>
@@ -759,9 +759,9 @@ function Inner() {
                 {lang === 'vi' ? 'Tài khoản Facebook đã kết nối Trang: ' : 'Facebook account that connected the Page: '}<b>{c.health.connectedBy}</b>
               </div>
             )}
-            {c.health.raw && <div style={{ marginTop: 4, fontSize: 11.5, opacity: 0.7 }}>Meta: {c.health.raw}</div>}
+            {c.health.raw && <div style={{ marginTop: 4, fontSize: 12, opacity: 0.7 }}>Meta: {c.health.raw}</div>}
           </span>
-          <button onClick={connectFacebook} style={{ background: '#fff', border: 'none', color: 'var(--c7f1d1d)', borderRadius: 8, padding: '5px 12px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          <button onClick={connectFacebook} style={{ background: '#fff', border: 'none', color: 'var(--c7f1d1d)', borderRadius: 8, padding: '5px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
             {lang === 'vi' ? '↻ Kết nối lại' : '↻ Reconnect'}
           </button>
         </div>
@@ -793,17 +793,17 @@ function Inner() {
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)', marginBottom: 6 }}>
             🔬 {lang === 'vi' ? 'Chi tiết kỹ thuật lần kết nối gần nhất' : 'Last connect attempt — technical trace'} · {fmtInTz(c.connectTrace.at, { dateStyle: 'short', timeStyle: 'short' })}
           </div>
-          <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 11.5, color: 'var(--ccbd5e1)', lineHeight: 1.7, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+          <div style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.7, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
             {c.connectTrace.steps.join('\n')}
           </div>
         </div>
       )}
       {pickList && (
         <div style={{ ...ui.card, marginBottom: 16, border: '1px solid #6366f1' }}>
-          <div style={{ fontSize: 15.5, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>
             {lang === 'vi' ? '📄 Facebook cấp nhiều page — chọn ĐÚNG page của tiệm này' : '📄 Facebook granted several Pages — pick THIS salon\'s page'}
           </div>
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.5 }}>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 12px', lineHeight: 1.5 }}>
             {ind(lang === 'vi' ? 'Tài khoản của bạn quản lý nhiều page khách. Chỉ page được chọn mới gắn vào tiệm đang setup — các page khác không bị ảnh hưởng.' : 'Your account manages many client pages. Only the page you pick is bound to the salon being set up — the rest are untouched.')}
           </p>
           {pickList.length === 0 ? (
@@ -827,11 +827,11 @@ function Inner() {
                 .map((pg) => (
                 <div key={pg.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '10px 12px' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pg.name}</div>
+                    <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pg.name}</div>
                     <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{pg.id}</div>
                   </div>
                   {pg.taken === 'this' || c.pages?.some((x) => x.pageId === pg.id) ? (
-                    <span style={{ color: '#34d399', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap' }}>✓ {lang === 'vi' ? 'Đã nối' : 'Connected'}</span>
+                    <span style={{ color: '#34d399', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>✓ {lang === 'vi' ? 'Đã nối' : 'Connected'}</span>
                   ) : pg.taken === 'other' ? (
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span title={pg.takenBy || ''} style={{ color: 'var(--ink-warn)', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -847,7 +847,7 @@ function Inner() {
                     </span>
                   ) : (
                   <button onClick={() => choosePage(pg.id)} disabled={!!picking}
-                    style={{ background: '#6366f1', border: 'none', color: '#fff', borderRadius: 8, padding: '7px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', opacity: picking && picking !== pg.id ? 0.5 : 1 }}>
+                    style={{ background: '#6366f1', border: 'none', color: '#fff', borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: picking && picking !== pg.id ? 0.5 : 1 }}>
                     {picking === pg.id ? '…' : (lang === 'vi' ? 'Dùng page này' : 'Use this page')}
                   </button>
                   )}
@@ -875,7 +875,7 @@ function Inner() {
             <button type="button" onClick={() => save({ enabled: !c.enabled })} disabled={saving} aria-pressed={c.enabled}
               title={c.enabled ? L('Bấm để tắt trợ lý AI', 'Click to turn the AI off') : L('Bấm để bật trợ lý AI', 'Click to turn the AI on')}
               style={{ height: 40, padding: '0 6px 0 14px', borderRadius: 999, border: `1px solid ${c.enabled ? 'rgba(34,197,94,.55)' : 'var(--c334155)'}`, background: c.enabled ? 'rgba(34,197,94,.12)' : 'var(--c0f172a)', display: 'inline-flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontFamily: 'inherit' }}>
-              <span style={{ fontSize: 13.5, fontWeight: 700, color: c.enabled ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>{L('Trợ lý AI', 'AI assistant')}: {c.enabled ? L('Đang bật', 'On') : L('Đang tắt', 'Off')}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: c.enabled ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>{L('Trợ lý AI', 'AI assistant')}: {c.enabled ? L('Đang bật', 'On') : L('Đang tắt', 'Off')}</span>
               <span aria-hidden style={{ width: 40, height: 24, borderRadius: 999, background: c.enabled ? '#16a34a' : 'var(--c64748b)', position: 'relative', display: 'inline-block', flexShrink: 0 }}>
                 <span style={{ position: 'absolute', top: 3, left: c.enabled ? 19 : 3, width: 18, height: 18, borderRadius: '50%', background: '#ffffff', transition: 'left .15s' }} />
               </span>
@@ -884,7 +884,7 @@ function Inner() {
         )}
       </div>
       {error && <div style={ui.banner}>{error}</div>}
-      {notice && <div style={{ ...ui.card, marginBottom: 16, borderColor: '#22c55e', color: 'var(--cbbf7d0)', fontSize: 13.5, whiteSpace: 'pre-line', lineHeight: 1.6 }}>{notice}</div>}
+      {notice && <div style={{ ...ui.card, marginBottom: 16, borderColor: '#22c55e', color: 'var(--cbbf7d0)', fontSize: 14, whiteSpace: 'pre-line', lineHeight: 1.6 }}>{notice}</div>}
 
       {/* The bot's last send was refused by Meta. Said first, with Meta's own
           reason and the fix that worked on 24 Oct 2026 (reconnect the Page),
@@ -893,11 +893,11 @@ function Inner() {
       {fbConnected && wh?.lastSend && !wh.lastSend.ok && (
         <div role="alert" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', background: 'var(--wash-red)', border: '1px solid #ef4444', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}>
           <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-            <div style={{ fontWeight: 700, color: 'var(--ink-bad)', fontSize: 14.5 }}>
+            <div style={{ fontWeight: 700, color: 'var(--ink-bad)', fontSize: 14 }}>
               ⚠ {failed24 > 0 ? L(`${failed24} tin của bot chưa tới khách (24 giờ qua)`, `${failed24} bot replies did not reach the customer (last 24h)`) : L('Lần gửi gần nhất của bot bị Meta từ chối', 'Meta refused the bot’s last send')}
             </div>
             <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', marginTop: 4, lineHeight: 1.5 }}>{wh.lastSend.error}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{fmtInTz(wh.lastSend.at, { dateStyle: 'short', timeStyle: 'short' })}{wh.lastSend.code ? ` · Meta ${wh.lastSend.code}` : ''}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{fmtInTz(wh.lastSend.at, { dateStyle: 'short', timeStyle: 'short' })}{wh.lastSend.code ? ` · Meta ${wh.lastSend.code}` : ''}</div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" onClick={() => goTab('log')} style={ghost}>{L('Xem tin lỗi', 'See failed')}</button>
@@ -912,12 +912,12 @@ function Inner() {
       {fbConnected && wh?.metaAi && Date.now() - Date.parse(wh.metaAi.at) < 7 * 86_400_000 && (
         <div role="alert" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', background: 'var(--wash-amber)', border: '1px solid var(--ink-warn)', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}>
           <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-            <div style={{ fontWeight: 700, color: 'var(--ink-warn)', fontSize: 14.5 }}>⚠ {L('AI của Meta đang trả lời khách thay AI Lumio', 'Meta’s AI is answering customers instead of Lumio')}</div>
+            <div style={{ fontWeight: 700, color: 'var(--ink-warn)', fontSize: 14 }}>⚠ {L('AI của Meta đang trả lời khách thay AI Lumio', 'Meta’s AI is answering customers instead of Lumio')}</div>
             <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', marginTop: 4, lineHeight: 1.5 }}>
               {L('Trang Facebook này đang bật “AI của Meta” (Business AI) — Meta ghi “Your AI agent will respond.” vào cuộc trò chuyện và tự trả lời. Lumio nhường để khách không nhận hai câu trả lời. Muốn AI Lumio trả lời: vào Meta Business Suite → Hộp thư → Tự động hoá → tắt AI của Meta (Business AI).',
                 'This Page has “Meta AI” (Business AI) on — Meta writes “Your AI agent will respond.” into the chat and answers by itself. Lumio stands back so the customer does not get two answers. For Lumio to answer: Meta Business Suite → Inbox → Automations → turn off Meta’s AI (Business AI).')}
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{L('Thấy lần cuối', 'Last seen')} {fmtInTz(wh.metaAi.at, { dateStyle: 'short', timeStyle: 'short' })}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{L('Thấy lần cuối', 'Last seen')} {fmtInTz(wh.metaAi.at, { dateStyle: 'short', timeStyle: 'short' })}</div>
           </div>
           <a href="https://business.facebook.com/latest/inbox/automated_responses" target="_blank" rel="noopener noreferrer" style={{ ...ghost, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>{L('Mở Business Suite', 'Open Business Suite')}</a>
         </div>
@@ -936,7 +936,7 @@ function Inner() {
               style={{ height: 42, padding: '0 2px', border: 0, borderBottom: `2px solid ${on ? '#6366f1' : 'transparent'}`, background: 'transparent', fontFamily: 'inherit', fontSize: 14, fontWeight: on ? 700 : 600, color: on ? 'var(--ink-link)' : 'var(--c94a3b8)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
               {tb.label}
               {tb.count > 0 && (
-                <span style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...toneStyle(tb.tone) }}>{tb.count}</span>
+                <span style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...toneStyle(tb.tone) }}>{tb.count}</span>
               )}
             </button>
           );
@@ -949,7 +949,7 @@ function Inner() {
           <div style={{ ...ui.card, marginBottom: 16 }}>
             <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 10 }}>{L('Việc nên làm', 'To do')}</div>
             {todos.length === 0 ? (
-              <p style={{ color: 'var(--ink-good)', fontSize: 13.5, margin: 0 }}>✓ {L('Không có việc gì đang chờ.', 'Nothing waiting.')}</p>
+              <p style={{ color: 'var(--ink-good)', fontSize: 14, margin: 0 }}>✓ {L('Không có việc gì đang chờ.', 'Nothing waiting.')}</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden' }}>
                 {todos.map((td, i) => (
@@ -957,7 +957,7 @@ function Inner() {
                     <span style={{ minWidth: 36, height: 36, padding: '0 6px', boxSizing: 'border-box', borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 14, ...toneStyle(td.tone) }}>{td.n}</span>
                     <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{td.title}</div>
-                      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{td.why}</div>
+                      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{td.why}</div>
                     </div>
                     {td.href
                       ? <a href={td.href} style={{ ...ghost, textDecoration: 'none', whiteSpace: 'nowrap' }}>{td.cta} →</a>
@@ -984,7 +984,7 @@ function Inner() {
       {/* Behaviour */}
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 10 }}>
-          {t('behaviorTitle')} <span style={{ fontSize: 12.5, fontWeight: 500, color: c.aiEnabled ? 'var(--ink-good)' : 'var(--ink-warn)' }}>· {c.aiEnabled ? t('aiOn') : t('aiOff')}</span>
+          {t('behaviorTitle')} <span style={{ fontSize: 12, fontWeight: 500, color: c.aiEnabled ? 'var(--ink-good)' : 'var(--ink-warn)' }}>· {c.aiEnabled ? t('aiOn') : t('aiOff')}</span>
         </div>
         {canPickMode && (
           <>
@@ -1000,7 +1000,7 @@ function Inner() {
                 </button>
               ))}
             </div>
-            <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '0 0 12px', lineHeight: 1.5 }}>{t('modeHint')}</p>
+            <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '0 0 12px', lineHeight: 1.5 }}>{t('modeHint')}</p>
             {c.botMode === 'sales' && (
               <>
                 <label style={ui.label}>{lang === 'vi' ? 'Ai báo giá trong chat' : 'Who names the price in chat'}</label>
@@ -1015,7 +1015,7 @@ function Inner() {
                     );
                   })}
                 </div>
-                <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '0 0 12px', lineHeight: 1.5 }}>
+                <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '0 0 12px', lineHeight: 1.5 }}>
                   {lang === 'vi'
                     ? '"Sale báo giá": bot không bao giờ nêu giá, gói, phí tháng hay quy đổi tiền tệ — kể cả khi khách hỏi; bot xin tên tiệm + tên + số điện thoại để team gửi báo giá. Giá lỡ lọt vào câu trả lời sẽ bị chặn trước khi gửi. "Bot báo giá": bot nêu giá có trong FACTS / thẻ giá.'
                     : '"Sales team quotes": the bot never states a price, plan, monthly fee or currency conversion — even when asked; it collects shop + name + phone so the team sends the quote. A price that slips into a reply is blocked before it is sent. "Bot quotes": the bot may state prices from its FACTS / price cards.'}
@@ -1042,7 +1042,7 @@ function Inner() {
               onChange={(e) => setC({ ...c, bizIntro: e.target.value })} onBlur={() => save({})} style={ui.input} />
           </div>
         </div>
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '-4px 0 12px', lineHeight: 1.5 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '-4px 0 12px', lineHeight: 1.5 }}>
           {lang === 'vi'
             ? 'Đặt tên là bot nói chuyện như một nhân viên thật, không tự nhận là trợ lý. Nếu khách hỏi thẳng "bot hả?", bot không nói dối — nó khéo léo mời gọi lại ngay và ghi lead.'
             : 'With a name set, the bot speaks as a real team member and never calls itself an assistant. Asked point-blank "is this a bot?", it won\u2019t lie — it gracefully offers an instant call back and logs the lead.'}
@@ -1063,7 +1063,7 @@ function Inner() {
         </div>
         </>)}
         {!salesBot && (
-          <a href="/salon/ai?tab=chat" style={{ display: 'block', padding: '14px 16px', marginBottom: 12, borderRadius: 12, background: 'var(--wash-blue)', border: '1px solid var(--line)', textDecoration: 'none', color: 'inherit', fontSize: 13.5, lineHeight: 1.5 }}>
+          <a href="/salon/ai?tab=chat" style={{ display: 'block', padding: '14px 16px', marginBottom: 12, borderRadius: 12, background: 'var(--wash-blue)', border: '1px solid var(--line)', textDecoration: 'none', color: 'inherit', fontSize: 14, lineHeight: 1.5 }}>
             <b style={{ fontSize: 15 }}>{lang === 'vi' ? 'Dạy AI cách trả lời tin nhắn' : 'Teach the AI how to answer messages'}</b><br />
             {lang === 'vi' ? 'Tên, lời chào, kiến thức, lời dặn, thời gian AI im khi nhân viên trả lời — sửa ở Trợ lý AI, một chỗ cho cả chat lẫn hotline.' : 'Name, greeting, knowledge, instructions and how long the AI stays quiet — set in the AI assistant, one place for chat and the hotline.'}{' '}
             <span style={{ color: 'var(--ink-link)', fontWeight: 700 }}>{lang === 'vi' ? 'Mở →' : 'Open →'}</span>
@@ -1071,7 +1071,7 @@ function Inner() {
         )}
 
         {salesBot && (<>
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '-4px 0 12px', lineHeight: 1.5 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '-4px 0 12px', lineHeight: 1.5 }}>
           {lang === 'vi'
             ? 'Nhân viên vừa nhắn trong X phút thì mỗi tin mới của khách được nhường Y phút cho người thật; hết Y phút bot trả lời. Nhân viên im quá X phút thì bot trực lại ngay. Y = 0 nghĩa là bot không chờ.'
             : 'If staff messaged within X minutes, each new customer message waits Y minutes for a human; then the bot answers. Staff idle past X minutes → bot resumes instantly. Y = 0 means the bot never waits.'}
@@ -1096,7 +1096,7 @@ function Inner() {
                 placeholder={ind(lang === 'vi' ? 'vd: nhấn mạnh bột dip, đang giảm 20% cho khách mới' : 'e.g. highlight dip powder, 20% off for new clients')}
                 style={{ ...ui.input, flex: 1, minWidth: 220, marginBottom: 0 }} />
               <button type="button" onClick={suggestGreeting} disabled={greetBusy}
-                style={{ background: '#6366f1', border: 'none', color: '#fff', borderRadius: 8, padding: '9px 16px', fontSize: 12.5, fontWeight: 600, cursor: greetBusy ? 'wait' : 'pointer', opacity: greetBusy ? 0.6 : 1 }}>
+                style={{ background: '#6366f1', border: 'none', color: '#fff', borderRadius: 8, padding: '9px 16px', fontSize: 12, fontWeight: 600, cursor: greetBusy ? 'wait' : 'pointer', opacity: greetBusy ? 0.6 : 1 }}>
                 {greetBusy ? (lang === 'vi' ? 'Đang viết…' : 'Writing…') : (lang === 'vi' ? 'Gợi ý 3 câu' : 'Draft 3')}
               </button>
             </div>
@@ -1122,7 +1122,7 @@ function Inner() {
           placeholder={lang === 'vi' ? 'vd: Cảm ơn anh/chị đã tin tưởng Lumio — chúc một ngày thật đẹp ạ! 🌸' : 'e.g. Thank you for trusting Lumio — have a lovely day! 🌸'}
           onChange={(e) => setC({ ...c, closing: e.target.value })} onBlur={() => save({})}
           style={{ ...ui.input, resize: 'vertical', lineHeight: 1.5, marginBottom: 12 }} />
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '-6px 0 12px', lineHeight: 1.5 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '-6px 0 12px', lineHeight: 1.5 }}>
           {ind(lang === 'vi' ? 'Bot không dán nguyên văn — nó chào tạm biệt theo đúng tinh thần câu này, bằng ngôn ngữ của khách.' : 'Not pasted verbatim — the bot says goodbye in the spirit of this line, in the customer\u2019s language.')}
         </p>
         {/* Persona, facts, rules, booking policy and languages now live in the salon's one AI brain (/salon/ai); the notes below stay as this channel's extra. */}
@@ -1150,7 +1150,7 @@ function Inner() {
         })} />
       {!!brainFacts && (
         <div role="note" style={{ ...ui.card, marginBottom: 16, borderColor: '#6366f1', background: 'var(--wash-blue)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ flex: '1 1 320px', fontSize: 13.5, lineHeight: 1.55, color: 'var(--ce2e8f0)' }}>
+          <span style={{ flex: '1 1 320px', fontSize: 14, lineHeight: 1.55, color: 'var(--ce2e8f0)' }}>
             <b>{lang === 'vi' ? `Bot đang trả lời theo ${brainFacts} mục trong Bộ não AI → Kiến thức tiệm.` : `The bot answers from the ${brainFacts} facts in AI brain → Knowledge.`}</b>{' '}
             {lang === 'vi' ? 'Sửa giá gói, mô tả dịch vụ ở đó. Danh sách cũ bên dưới không còn được dùng.' : 'Edit packages and descriptions there. The old list below is no longer read.'}
           </span>
@@ -1162,7 +1162,7 @@ function Inner() {
         <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>
           📥 {lang === 'vi' ? 'Nạp kiến thức tự động' : 'Auto-import knowledge'}
         </div>
-        <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.55 }}>
+        <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 12px', lineHeight: 1.55 }}>
           {lang === 'vi'
             ? 'Đọc website hoặc fanpage, AI chưng cất thành các dòng thông tin — bạn duyệt rồi mới lưu. Bot chỉ nói những gì đã được duyệt.'
             : 'Reads your website or fanpage and distills it into fact rows — you approve before saving. The bot only speaks approved facts.'}
@@ -1199,8 +1199,8 @@ function Inner() {
               return (
                 <div key={k} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '10px 12px' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ca5b4fc)', marginBottom: 3 }}>{title}</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>{v}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ca5b4fc)', marginBottom: 3 }}>{title}</div>
+                    <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>{v}</div>
                   </div>
                   <button
                     onClick={() => {
@@ -1209,7 +1209,7 @@ function Inner() {
                       else { const nv = c.aiInstruction ? `${c.aiInstruction}\n${v}` : v; setC({ ...c, aiInstruction: nv }); save({ aiInstruction: nv }); }
                       setSuggest((sg) => sg ? { ...sg, [k]: null } : sg);
                     }}
-                    style={{ ...ui.primaryBtn, padding: '6px 14px', fontSize: 12.5, flexShrink: 0 }}>
+                    style={{ ...ui.primaryBtn, padding: '6px 14px', fontSize: 12, flexShrink: 0 }}>
                     {lang === 'vi' ? 'Dùng' : 'Use'}
                   </button>
                 </div>
@@ -1224,7 +1224,7 @@ function Inner() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto' }}>
               {proposed.map((f, i) => (
-                <label key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, color: 'var(--ccbd5e1)', cursor: 'pointer' }}>
+                <label key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: 'var(--ccbd5e1)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={f.pick}
                     onChange={(e) => setProposed((ps) => ps ? ps.map((x, k) => k === i ? { ...x, pick: e.target.checked } : x) : ps)}
                     style={{ marginTop: 2 }} />
@@ -1248,7 +1248,7 @@ function Inner() {
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: infoOpen ? 6 : 0 }}>
           <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)' }}>
-            {t('infoTitle')} <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--c64748b)' }}>· {facts.filter((f) => f.on && f.value.trim()).length}</span>
+            {t('infoTitle')} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c64748b)' }}>· {facts.filter((f) => f.on && f.value.trim()).length}</span>
           </div>
           <button onClick={() => setInfoOpen((v) => !v)} style={{ ...ghost, fontSize: 12 }}>{infoOpen ? t('collapse') : t('expand')}</button>
         </div>
@@ -1268,7 +1268,7 @@ function Inner() {
                   <input value={f.value} placeholder={factPh(f.label)} onChange={(e) => setFact(i, { value: e.target.value })} style={{ ...ui.input, flex: 1, minWidth: 160 }} />
                   {/* Dated facts: a grand-opening offer is only told to customers between these
                       days and vanishes from the bot on its own the morning after it ends. */}
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: 'var(--c94a3b8)', flexShrink: 0 }} title={ind(lang === 'vi' ? 'Chỉ áp dụng trong khoảng ngày này (để trống = luôn áp dụng). Hết hạn là bot tự quên.' : 'Only told to customers between these days (blank = always). The bot forgets it on its own after the end date.')}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--c94a3b8)', flexShrink: 0 }} title={ind(lang === 'vi' ? 'Chỉ áp dụng trong khoảng ngày này (để trống = luôn áp dụng). Hết hạn là bot tự quên.' : 'Only told to customers between these days (blank = always). The bot forgets it on its own after the end date.')}>
                     <span>{lang === 'vi' ? 'Từ' : 'From'}</span>
                     <input type="date" value={f.from ?? ''} onChange={(e) => setFact(i, { from: e.target.value || null })} style={{ ...ui.input, width: 138, padding: '5px 6px', fontSize: 12 }} />
                     <span>{lang === 'vi' ? 'đến' : 'to'}</span>
@@ -1296,7 +1296,7 @@ function Inner() {
       {tab === 'turns' && (
         <div style={{ ...ui.card }}>
           <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ce2e8f0)', marginBottom: 4 }}>{L('Chia turn hội thoại cho nhân viên', 'Chat turns for the team')}</div>
-          <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '0 0 12px', lineHeight: 1.5 }}>{L('Khách nhắn vào được giao cho một nhân viên đang trong ca, như bảng turn ở tiệm. Nhân viên bấm “Vào ca” trong Hộp thư để bắt đầu nhận khách.', 'Each new conversation goes to one team member on shift, like the walk-in turn list. Staff press “Vào ca” in the Inbox to start.')}</p>
+          <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '0 0 12px', lineHeight: 1.5 }}>{L('Khách nhắn vào được giao cho một nhân viên đang trong ca, như bảng turn ở tiệm. Nhân viên bấm “Vào ca” trong Hộp thư để bắt đầu nhận khách.', 'Each new conversation goes to one team member on shift, like the walk-in turn list. Staff press “Vào ca” in the Inbox to start.')}</p>
           <ChatTurnsPanel token={token} vi={lang === 'vi'} />
         </div>
       )}
@@ -1305,7 +1305,7 @@ function Inner() {
       {tab === 'team' && (
         <div style={{ ...ui.card }}>
           <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ce2e8f0)', marginBottom: 4 }}>📊 {L('Hiệu quả làm việc của nhân viên', 'Team performance')}</div>
-          <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '0 0 12px', lineHeight: 1.55 }}>{L('Mỗi người nhận bao nhiêu khách, trả lời nhanh cỡ nào, bao nhiêu khách để lại số và đặt lịch, và từng lần bỏ turn / không trả lời khách. Bấm tên khách để mở cuộc trò chuyện.', 'Turns, first-answer time, customers who left a number and booked, and every turn let go.')}</p>
+          <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '0 0 12px', lineHeight: 1.55 }}>{L('Mỗi người nhận bao nhiêu khách, trả lời nhanh cỡ nào, bao nhiêu khách để lại số và đặt lịch, và từng lần bỏ turn / không trả lời khách. Bấm tên khách để mở cuộc trò chuyện.', 'Turns, first-answer time, customers who left a number and booked, and every turn let go.')}</p>
           <LeadReport token={token} vi={lang === 'vi'} />
           <TeamStats token={token} vi={lang === 'vi'} />
         </div>
@@ -1321,7 +1321,7 @@ function Inner() {
       {showLeads && <div style={{ ...ui.card, marginTop: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 10 }}>🔥 {t('leadsTitle')} ({leads.length})</div>
         {leads.length === 0 ? (
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 13.5 }}>{t('noLeads')}</p>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{t('noLeads')}</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -1334,7 +1334,7 @@ function Inner() {
                     <td style={{ padding: '9px 8px', fontWeight: 600, color: 'var(--ce2e8f0)' }}>{l.name}{l.salonName ? <span style={{ display: 'block', fontSize: 11, fontWeight: 500, color: 'var(--c64748b)' }}>{l.salonName}{l.city ? ` · ${l.city}` : ''}</span> : null}</td>
                     <td style={{ padding: '9px 8px', whiteSpace: 'nowrap', color: 'var(--ccbd5e1)' }}>{l.phone}</td>
                     <td style={{ padding: '9px 8px', color: 'var(--c94a3b8)', maxWidth: 220 }}>{l.interest || '—'}{l.note ? <span style={{ display: 'block', fontSize: 11, color: 'var(--c64748b)' }}>{l.note}</span> : null}</td>
-                    <td style={{ padding: '9px 8px', color: 'var(--c64748b)', fontSize: 11.5, whiteSpace: 'nowrap' }}>{fmtInTz(l.createdAt, { dateStyle: 'short' })}</td>
+                    <td style={{ padding: '9px 8px', color: 'var(--c64748b)', fontSize: 12, whiteSpace: 'nowrap' }}>{fmtInTz(l.createdAt, { dateStyle: 'short' })}</td>
                     <td style={{ padding: '9px 8px' }}>
                       <select value={l.status}
                         onChange={async (e) => {
@@ -1369,8 +1369,8 @@ function Inner() {
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
           <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{t('activityTitle')}</div>
-          <button onClick={silentRefresh} style={{ ...ghost, padding: '4px 10px', fontSize: 11.5 }}>{t('refreshActivity')}</button>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12.5, color: 'var(--ce2e8f0)', marginLeft: 'auto' }}>
+          <button onClick={silentRefresh} style={{ ...ghost, padding: '4px 10px', fontSize: 12 }}>{t('refreshActivity')}</button>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12, color: 'var(--ce2e8f0)', marginLeft: 'auto' }}>
             <input type="checkbox" checked={reviewMode} onChange={(e) => setReviewMode(e.target.checked)} />
             Meta Review Mode
           </label>
@@ -1381,21 +1381,21 @@ function Inner() {
           </div>
         )}
         {reviewMode && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 8, padding: '8px 12px', marginBottom: 10, fontSize: 12 }}>
             <span style={{ color: 'var(--c94a3b8)' }}>Review Test ID:</span>
             <code style={{ color: 'var(--ce2e8f0)', fontWeight: 600 }}>{reviewId || '—'}</code>
-            <button onClick={genReviewId} style={{ ...ghost, padding: '4px 10px', fontSize: 11.5 }}>Generate new review ID</button>
-            {reviewId && <button onClick={() => copy(reviewId, 'rid')} style={{ ...ghost, padding: '4px 10px', fontSize: 11.5 }}>{copied === 'rid' ? '✓' : 'Copy'}</button>}
-            <button onClick={clearReview} style={{ ...ghost, padding: '4px 10px', fontSize: 11.5, color: 'var(--cfca5a5)', borderColor: 'var(--c7f1d1d)' }}>Clear review test data</button>
-            <button onClick={clearAllConvos} style={{ ...ghost, padding: '4px 10px', fontSize: 11.5, color: 'var(--cfca5a5)', borderColor: 'var(--c7f1d1d)' }}>Clear ALL conversations</button>
+            <button onClick={genReviewId} style={{ ...ghost, padding: '4px 10px', fontSize: 12 }}>Generate new review ID</button>
+            {reviewId && <button onClick={() => copy(reviewId, 'rid')} style={{ ...ghost, padding: '4px 10px', fontSize: 12 }}>{copied === 'rid' ? '✓' : 'Copy'}</button>}
+            <button onClick={clearReview} style={{ ...ghost, padding: '4px 10px', fontSize: 12, color: 'var(--cfca5a5)', borderColor: 'var(--c7f1d1d)' }}>Clear review test data</button>
+            <button onClick={clearAllConvos} style={{ ...ghost, padding: '4px 10px', fontSize: 12, color: 'var(--cfca5a5)', borderColor: 'var(--c7f1d1d)' }}>Clear ALL conversations</button>
             {reviewNotice && <span style={{ color: 'var(--ink-good)' }}>{reviewNotice}</span>}
           </div>
         )}
         {shownActivity.length === 0 ? (
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 13.5 }}>{reviewMode ? 'No review activity yet — send a message containing the Review Test ID.' : t('noActivity')}</p>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{reviewMode ? 'No review activity yet — send a message containing the Review Test ID.' : t('noActivity')}</p>
         ) : (
           <div style={{ overflowX: 'auto', maxHeight: 420, overflowY: 'auto', paddingRight: 4 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead>
                 <tr style={{ color: 'var(--c94a3b8)', textAlign: 'left' }}>
                   <th style={thc}>{t('colTime')}</th><th style={thc}>Channel</th><th style={thc}>{t('colDirection')}</th><th style={thc}>{t('colUser')}</th><th style={thc}>{t('colMessage')}</th><th style={thc}>{t('colStatus')}</th>
@@ -1421,12 +1421,12 @@ function Inner() {
       {/* Send a test message — a real user-initiated Send API call from the app UI */}
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 6 }}>{t('sendTestTitle')}</div>
-        <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.5 }}>{t('sendTestHint')}</p>
+        <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 12px', lineHeight: 1.5 }}>{t('sendTestHint')}</p>
         {threads.length === 0 ? (
           <p style={{ color: 'var(--ink-warn)', fontSize: 13 }}>{t('noRecipient')}</p>
         ) : (
           <>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginBottom: 10 }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 10 }}>
               {t('sendingAs')}: <span style={{ color: 'var(--ce2e8f0)', fontWeight: 600 }}>{wh?.pageName || c.pageName || '—'}</span>
             </div>
             <label style={ui.label}>{t('recipient')}</label>
@@ -1455,15 +1455,15 @@ function Inner() {
             <textarea value={sendMsg} onChange={(e) => setSendMsg(e.target.value)} rows={2} placeholder={t('sendMsgPh')} style={{ ...ui.input, resize: 'vertical', lineHeight: 1.5, marginBottom: 12 }} />
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <button onClick={sendTest} disabled={sending || !sendMsg.trim()} style={ui.primaryBtn}>{sending ? t('sendingMsg') : t('sendMessageBtn')}</button>
-              {sendResult === 'ok' && <span style={{ color: 'var(--ink-good)', fontSize: 12.5 }}>{t('sentOk')}{sentAt ? ` · ${sentAt}` : ''}</span>}
-              {sendResult && sendResult !== 'ok' && <span style={{ color: 'var(--cfca5a5)', fontSize: 12.5 }}>{sendResult}</span>}
+              {sendResult === 'ok' && <span style={{ color: 'var(--ink-good)', fontSize: 12 }}>{t('sentOk')}{sentAt ? ` · ${sentAt}` : ''}</span>}
+              {sendResult && sendResult !== 'ok' && <span style={{ color: 'var(--cfca5a5)', fontSize: 12 }}>{sendResult}</span>}
             </div>
           </>
         )}
       </div>
         </>
         ) : (
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 13.5 }}>{L('Kết nối Facebook Page ở tab Kết nối trước — nhật ký gửi/nhận hiện ở đây.', 'Connect a Facebook Page in the Connections tab first — the send/receive log shows here.')}</p>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{L('Kết nối Facebook Page ở tab Kết nối trước — nhật ký gửi/nhận hiện ở đây.', 'Connect a Facebook Page in the Connections tab first — the send/receive log shows here.')}</p>
         )
       )}
 
@@ -1474,7 +1474,7 @@ function Inner() {
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
           <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{t('connectTitle')}</div>
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: c.connected ? 'var(--ink-good)' : 'var(--ink-warn)' }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: c.connected ? 'var(--ink-good)' : 'var(--ink-warn)' }}>
             ● {c.connected ? t('connected') : t('notConnected')}
           </span>
         </div>
@@ -1505,7 +1505,7 @@ function Inner() {
                       🤖 {lang === 'vi' ? 'Trợ lý AI trả lời tin nhắn' : 'AI replies to messages'}:{' '}
                       <span style={{ color: c.enabled ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{c.enabled ? (lang === 'vi' ? 'ĐANG BẬT' : 'ON') : (lang === 'vi' ? 'ĐANG TẮT' : 'OFF')}</span>
                     </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 3 }}>
+                    <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 3 }}>
                       {c.enabled
                         ? (lang === 'vi' ? 'Bot đọc và trả lời khách trên Messenger/Instagram, đặt lịch, và đưa tin vào Hộp thư.' : 'The bot reads and answers customers on Messenger/Instagram, books, and files chats in the Inbox.')
                         : (lang === 'vi' ? 'Page/Instagram vẫn kết nối để lên lịch đăng bài. Lumio không đọc và không trả lời tin nhắn của khách.' : 'Page/Instagram stay connected for scheduling posts. Lumio neither reads nor answers customer messages.')}
@@ -1530,7 +1530,7 @@ function Inner() {
         {/* Manual entry — always shown if FB app not configured, else collapsible */}
         {(!c.fbConfigured || showManual) && (
           <div style={{ marginTop: c.fbConfigured ? 12 : 0, paddingTop: c.fbConfigured ? 12 : 0, borderTop: c.fbConfigured ? '1px solid var(--c334155)' : 'none' }}>
-            {c.fbConfigured && <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '0 0 12px' }}>{t('advancedHint')}</p>}
+            {c.fbConfigured && <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '0 0 12px' }}>{t('advancedHint')}</p>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12 }}>
               <div>
                 <label style={ui.label}>{t('pageId')}</label>
@@ -1555,7 +1555,7 @@ function Inner() {
             </div>
           </div>
         )}
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '12px 0 0' }}>{t('pendingNote')}</p>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '12px 0 0' }}>{t('pendingNote')}</p>
       </div>
 
       {/* The bot's third mouth. Drawn right under the Facebook block, where a
@@ -1592,7 +1592,7 @@ function Inner() {
               <div style={{ marginTop: 12, background: 'var(--c0f172a)', border: '1px solid #831843', borderRadius: 8, padding: '10px 12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                   <ChannelBadge channel="instagram" />
-                  <span style={{ color: 'var(--c94a3b8)', fontSize: 12.5 }}>
+                  <span style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>
                     {lang === 'vi' ? 'Tài khoản Instagram đã kết nối' : 'Connected Instagram account'}
                   </span>
                 </div>
@@ -1601,7 +1601,7 @@ function Inner() {
                   <Field label="IG ID" value={igId} mono />
                   <Field label={t('connStatus')} value={t('connected')} good />
                 </div>
-                <div style={{ color: 'var(--c64748b)', fontSize: 11.5, marginTop: 6 }}>
+                <div style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 6 }}>
                   {lang === 'vi'
                     ? 'Bot trả lời tin nhắn Instagram Direct bằng chính bộ não này — cùng dịch vụ, giá và cơ chế nhường quyền cho nhân viên.'
                     : 'The assistant answers Instagram Direct with this same brain — same services, prices and staff hand-over rules.'}
@@ -1609,7 +1609,7 @@ function Inner() {
               </div>
             );
           })()}
-          <div style={{ marginTop: 12, background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 8, padding: '10px 12px', fontSize: 12.5 }}>
+          <div style={{ marginTop: 12, background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 8, padding: '10px 12px', fontSize: 12 }}>
             <div style={{ color: 'var(--c94a3b8)', marginBottom: 4 }}>{t('subscribedEvents')}</div>
             <div style={{ color: 'var(--ce2e8f0)', fontFamily: 'monospace' }}>
               {(wh?.fields && wh.fields.length ? wh.fields : ['messages', 'messaging_postbacks', 'message_reactions']).map((f) => `\u2713 ${f}`).join('   ')}
@@ -1683,7 +1683,7 @@ function Inner() {
               : !wh.subscribed && <p style={{ color: 'var(--ink-warn)', fontSize: 12, margin: '8px 0 0' }}>{t('notSubscribed')}</p>}
           {(c.pages?.length ?? 0) > 0 && (
             <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c94a3b8)', marginBottom: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)', marginBottom: 8 }}>
                 {lang === 'vi' ? `Các page đang dùng chung bot này (${c.pages.length})` : `Pages sharing this bot (${c.pages.length})`}
               </div>
               {c.pages.length > 3 && (
@@ -1706,12 +1706,12 @@ function Inner() {
                     {canPickMode && (c.pages?.length ?? 0) > 1 && (
                       <button onClick={() => keepOnlyPage(pg.pageId, pg.pageName || pg.pageId)}
                         title={lang === 'vi' ? 'Giữ page này, ngắt tất cả page còn lại' : 'Keep this page, detach every other'}
-                        style={{ background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 7, padding: '4px 10px', fontSize: 11.5, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                        style={{ background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 7, padding: '4px 10px', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                         {lang === 'vi' ? 'Chỉ giữ page này' : 'Keep only this'}
                       </button>
                     )}
                     <button onClick={() => disconnectPage(pg.pageId)}
-                      style={{ background: 'transparent', border: '1px solid var(--c7f1d1d)', color: 'var(--cf87171)', borderRadius: 7, padding: '4px 10px', fontSize: 11.5, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                      style={{ background: 'transparent', border: '1px solid var(--c7f1d1d)', color: 'var(--cf87171)', borderRadius: 7, padding: '4px 10px', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                       {lang === 'vi' ? 'Ngắt page' : 'Detach'}
                     </button>
                   </div>
@@ -1724,7 +1724,7 @@ function Inner() {
 
       {/* Webhook manual setup — advanced. The app auto-subscribes the Page on connect. */}
       <div style={{ ...ui.card, marginBottom: 16 }}>
-        <button onClick={() => setShowWebhook((v) => !v)} style={{ ...ghost, fontSize: 12.5 }}>
+        <button onClick={() => setShowWebhook((v) => !v)} style={{ ...ghost, fontSize: 12 }}>
           {showWebhook ? '▾ ' : '▸ '}{t('webhookAdvancedTitle')}
         </button>
         {showWebhook && (
@@ -1734,12 +1734,12 @@ function Inner() {
               <div key={k} style={{ marginBottom: 8 }}>
                 <label style={ui.label}>{t(k)}</label>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <input readOnly value={val} style={{ ...ui.input, fontFamily: 'monospace', fontSize: 12.5 }} />
+                  <input readOnly value={val} style={{ ...ui.input, fontFamily: 'monospace', fontSize: 12 }} />
                   <button onClick={() => copy(val, k)} style={{ ...ghost, whiteSpace: 'nowrap' }}>{copied === k ? t('copied') : t('copy')}</button>
                 </div>
               </div>
             ))}
-            <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '8px 0 0', lineHeight: 1.5 }}>{t('webhookHint')}</p>
+            <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '8px 0 0', lineHeight: 1.5 }}>{t('webhookHint')}</p>
           </div>
         )}
       </div>
@@ -1755,14 +1755,14 @@ const tdc: React.CSSProperties = { padding: '6px 10px', color: 'var(--ccbd5e1)',
 function Field({ label, value, mono, good, warn }: { label: string; value: string; mono?: boolean; good?: boolean; warn?: boolean }) {
   return (
     <div>
-      <div style={{ color: 'var(--c94a3b8)', fontSize: 11.5, marginBottom: 3 }}>{label}</div>
-      <div style={{ color: good ? 'var(--ink-good)' : warn ? 'var(--ink-warn)' : 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 600, fontFamily: mono ? 'monospace' : 'inherit', wordBreak: 'break-all' }}>{value}</div>
+      <div style={{ color: 'var(--c94a3b8)', fontSize: 12, marginBottom: 3 }}>{label}</div>
+      <div style={{ color: good ? 'var(--ink-good)' : warn ? 'var(--ink-warn)' : 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, fontFamily: mono ? 'monospace' : 'inherit', wordBreak: 'break-all' }}>{value}</div>
     </div>
   );
 }
 
 const ghost: React.CSSProperties = {
-  padding: '8px 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, cursor: 'pointer',
+  padding: '8px 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, cursor: 'pointer',
 };
 
 const fbBtn: React.CSSProperties = {
@@ -1790,7 +1790,7 @@ function StatusTile({ mark, tint, name, account, tone, state, action, onAction, 
   return (
     <div style={{ padding: '13px 15px', display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0, borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)', marginRight: -1, marginBottom: -1 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span aria-hidden style={{ width: 28, height: 28, borderRadius: 8, background: tint, color: '#ffffff', fontSize: 12.5, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{mark}</span>
+        <span aria-hidden style={{ width: 28, height: 28, borderRadius: 8, background: tint, color: '#ffffff', fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{mark}</span>
         <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{name}</span>
       </div>
       <span style={{ fontSize: 13, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{account}</span>

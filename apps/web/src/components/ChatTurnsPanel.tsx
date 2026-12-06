@@ -135,7 +135,7 @@ export function ChatTurnsPanel({ token, vi }: { token: string | null; vi: boolea
   };
 
   if (!view || !draft) {
-    return <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{msg ?? T('Đang tải…', 'Loading…')}</div>;
+    return <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{msg ?? T('Đang tải…', 'Loading…')}</div>;
   }
   const s = draft;
   const edit = view.canEdit;
@@ -173,7 +173,7 @@ export function ChatTurnsPanel({ token, vi }: { token: string | null; vi: boolea
     : view.agents;
 
   const dot = (ok: boolean, label: string) => (
-    <span title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: ok ? 'var(--ink-good)' : 'var(--c64748b)' }}>
+    <span title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: ok ? 'var(--ink-good)' : 'var(--c64748b)' }}>
       <span style={{ width: 7, height: 7, borderRadius: '50%', background: ok ? '#22c55e' : 'var(--c475569)' }} />{label}
     </span>
   );
@@ -182,20 +182,20 @@ export function ChatTurnsPanel({ token, vi }: { token: string | null; vi: boolea
     <div>
       {edit && (
         <div style={{ marginBottom: 12, padding: '11px 13px', borderRadius: 12, border: '1px solid var(--line)', background: 'var(--wash-blue)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <b style={{ fontSize: 13.5, color: 'var(--ce2e8f0)' }}>⚙️ {T('Cài đặt chuẩn (như Pancake và các hệ thống lớn)', 'Standard setup (as Pancake and the big inboxes do)')}</b>
-          <span style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
+          <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>⚙️ {T('Cài đặt chuẩn (như Pancake và các hệ thống lớn)', 'Standard setup (as Pancake and the big inboxes do)')}</b>
+          <span style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
             {T('Chia lần lượt cho người đang trong ca · chưa mở sau 3 phút / chưa trả lời sau 5 phút thì chuyển người khác (khách quảng cáo 2 phút, tối đa 3 lần) · mỗi người giữ tối đa 10 khách · khách cũ về đúng người cũ · 10 phút chưa ai trả lời thì báo chủ tiệm và cả nhóm · nhân viên chỉ thấy khách của mình và khách chưa ai nhận · AI trả lời trước khi chưa có người · báo cáo 21:00.',
               'Round robin among people on shift · passed on if not opened in 3 min / not answered in 5 (ads 2 min, max 3 times) · up to 10 open per person · returning customers go back to their person · 10 min with no reply alerts the owner and the team · staff see their own and unclaimed · the AI answers first · 9 pm report.')}
           </span>
           <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             {!confirmStd
-              ? <button type="button" disabled={busy} onClick={() => setConfirmStd(true)} style={{ height: 32, padding: '0 12px', borderRadius: 9, border: '1px solid var(--ink-link)', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Dùng cài đặt chuẩn', 'Use the standard setup')}</button>
+              ? <button type="button" disabled={busy} onClick={() => setConfirmStd(true)} style={{ height: 32, padding: '0 12px', borderRadius: 9, border: '1px solid var(--ink-link)', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Dùng cài đặt chuẩn', 'Use the standard setup')}</button>
               : <>
-                  <span style={{ fontSize: 12.5, color: 'var(--ink-warn)', fontWeight: 600 }}>{T('Đặt lại mọi quy tắc bên dưới về chuẩn? (danh sách người nhận turn giữ nguyên)', 'Reset every rule below to the standard? (who takes turns is kept)')}</span>
-                  <button type="button" disabled={busy} onClick={() => void applyStandard()} style={{ height: 32, padding: '0 12px', borderRadius: 9, border: 0, background: '#2563eb', color: '#ffffff', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Áp dụng', 'Apply')}</button>
-                  <button type="button" onClick={() => setConfirmStd(false)} style={{ height: 32, padding: '0 10px', borderRadius: 9, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Huỷ', 'Cancel')}</button>
+                  <span style={{ fontSize: 12, color: 'var(--ink-warn)', fontWeight: 600 }}>{T('Đặt lại mọi quy tắc bên dưới về chuẩn? (danh sách người nhận turn giữ nguyên)', 'Reset every rule below to the standard? (who takes turns is kept)')}</span>
+                  <button type="button" disabled={busy} onClick={() => void applyStandard()} style={{ height: 32, padding: '0 12px', borderRadius: 9, border: 0, background: '#2563eb', color: '#ffffff', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Áp dụng', 'Apply')}</button>
+                  <button type="button" onClick={() => setConfirmStd(false)} style={{ height: 32, padding: '0 10px', borderRadius: 9, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Huỷ', 'Cancel')}</button>
                 </>}
-            <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{T('Bật chia turn lần đầu sẽ tự dùng cài đặt này. Sau đó anh/chị chỉnh từng mục bên dưới tuỳ ý.', 'Switching turns on the first time uses this setup. Then change any rule below.')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bật chia turn lần đầu sẽ tự dùng cài đặt này. Sau đó anh/chị chỉnh từng mục bên dưới tuỳ ý.', 'Switching turns on the first time uses this setup. Then change any rule below.')}</span>
           </span>
         </div>
       )}
@@ -279,13 +279,13 @@ export function ChatTurnsPanel({ token, vi }: { token: string | null; vi: boolea
             <div style={ui.label}>{T('Nhân viên nhận turn (theo thứ tự lượt)', 'Who takes turns (in turn order)')}</div>
             <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '0 0 6px', lineHeight: 1.5 }}>{T('Nhân viên bấm “Vào ca” trong Hộp thư là bắt đầu nhận khách; điện thoại reo cả khi tắt app. Hết giờ làm Lumio tự cho ra ca.', 'Staff press “Vào ca” in the Inbox to start taking customers; the phone rings even with the app closed. Lumio ends the shift after their hours.')}</p>
             {view.lastMiss && (
-              <div style={{ margin: '0 0 8px', padding: '9px 11px', borderRadius: 10, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 12.5, lineHeight: 1.5 }}>
+              <div style={{ margin: '0 0 8px', padding: '9px 11px', borderRadius: 10, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 12, lineHeight: 1.5 }}>
                 <b>{T('Khách gần nhất không được chia', 'Last customer not given to anyone')}</b>{view.lastMiss.customer ? ` (${view.lastMiss.customer}, ${hhmm(view.lastMiss.at)})` : ` (${hhmm(view.lastMiss.at)})`}: {vi ? MISS[view.lastMiss.why]?.[0] : MISS[view.lastMiss.why]?.[1]}.
                 {' '}{T('Khi có người vào ca, khách đang chờ (trong 24 giờ) sẽ tự được chia.', 'When someone starts a shift, waiting customers (last 24 h) are given out automatically.')}
               </div>
             )}
             {view.pushOn === false && (
-              <div style={{ margin: '0 0 8px', padding: '8px 10px', borderRadius: 10, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)', fontSize: 12.5, fontWeight: 600, lineHeight: 1.45 }}>
+              <div style={{ margin: '0 0 8px', padding: '8px 10px', borderRadius: 10, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)', fontSize: 12, fontWeight: 600, lineHeight: 1.45 }}>
                 {T('Máy chủ chưa bật thông báo đẩy (thiếu VAPID trên Render) — điện thoại nhân viên sẽ chưa reo.', 'Push is not configured on the server (VAPID missing on Render) — staff phones will not ring yet.')}
               </div>
             )}
@@ -300,13 +300,13 @@ export function ChatTurnsPanel({ token, vi }: { token: string | null; vi: boolea
                       ? dot(true, a.shiftUntil ? T(`đã vào ca · tới ${hhmm(a.shiftUntil)}`, `on shift · until ${hhmm(a.shiftUntil)}`) : T('đã vào ca', 'on shift'))
                       : dot(false, T('chưa vào ca', 'not on shift'))}
                     {!a.onDuty && (a.blockers ?? []).length > 0 && (
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-warn)' }}>↳ {(a.blockers ?? []).map((b) => (vi ? BLOCK[b]?.[0] : BLOCK[b]?.[1]) ?? b).join(' · ')}</span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)' }}>↳ {(a.blockers ?? []).map((b) => (vi ? BLOCK[b]?.[0] : BLOCK[b]?.[1]) ?? b).join(' · ')}</span>
                     )}
                     {a.devices !== undefined && (a.devices > 0
                       ? dot(true, T(`📱 ${a.devices} máy nhận thông báo`, `📱 ${a.devices} phone(s) get alerts`))
-                      : <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-bad)' }}>📵 {T('chưa bật thông báo — nhắc bạn ấy', 'no alerts on — remind them')}</span>)}
+                      : <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-bad)' }}>📵 {T('chưa bật thông báo — nhắc bạn ấy', 'no alerts on — remind them')}</span>)}
                   </span>
-                  <span style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                  <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--c94a3b8)' }}>
                     {T(`${a.openThreads} đang giữ · ${a.turnsToday} turn/24h`, `${a.openThreads} open · ${a.turnsToday} turns/24h`)}
                   </span>
                   {edit && s.agentIds.length > 0 && inQueue(a.userId) && (
@@ -317,10 +317,10 @@ export function ChatTurnsPanel({ token, vi }: { token: string | null; vi: boolea
                   )}
                 </div>
               ))}
-              {!view.agents.length && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{T('Chưa có nhân viên nào có tài khoản đăng nhập.', 'No team member has a login yet.')}</div>}
+              {!view.agents.length && <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Chưa có nhân viên nào có tài khoản đăng nhập.', 'No team member has a login yet.')}</div>}
             </div>
             {(view.skips ?? []).length > 0 && (
-              <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', fontSize: 12.5, lineHeight: 1.55 }}>
+              <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', fontSize: 12, lineHeight: 1.55 }}>
                 <b>{T('Vì sao có người nhận ít khách hơn (7 ngày)', 'Why some people get fewer customers (7 days)')}</b>
                 <div style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '2px 0 6px' }}>{T('Mỗi lần chia khách, ai trong danh sách không nhận được thì được đếm kèm lý do. Lumio chỉ chia cho người đang trực — nhắc các bạn bấm “Vào ca” (điện thoại tắt màn hình vẫn nhận) và bật thông báo.', 'Each time a customer is given out, anyone listed who could not take it is counted with the reason. Lumio only gives customers to people on duty — remind them to press “Vào ca” (works with the phone locked) and turn on alerts.')}</div>
                 {(view.skips ?? []).map((k) => (
@@ -340,7 +340,7 @@ export function ChatTurnsPanel({ token, vi }: { token: string | null; vi: boolea
               </details>
             )}
             {edit && !s.agentIds.length && view.agents.length > 1 && (
-              <p style={{ fontSize: 11.5, color: 'var(--c64748b)', margin: '6px 0 0' }}>{T('Đang chia cho tất cả mọi người. Bỏ tick một người để chọn danh sách riêng và sắp thứ tự lượt.', 'Everyone takes turns. Untick someone to pick your own list and set the order.')}</p>
+              <p style={{ fontSize: 12, color: 'var(--c64748b)', margin: '6px 0 0' }}>{T('Đang chia cho tất cả mọi người. Bỏ tick một người để chọn danh sách riêng và sắp thứ tự lượt.', 'Everyone takes turns. Untick someone to pick your own list and set the order.')}</p>
             )}
           </div>
 
@@ -366,7 +366,7 @@ export function ChatTurnsPanel({ token, vi }: { token: string | null; vi: boolea
         </div>
       )}
 
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '12px 0 0', lineHeight: 1.5 }}>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '12px 0 0', lineHeight: 1.5 }}>
         {T('Mỗi tin nhắn đầu tiên của một hội thoại mới sẽ được giao cho người kế tiếp đang trực. Không ai trực thì bot vẫn trả lời, khách không phải chờ. Nhân viên nhận thông báo trên điện thoại khi có turn, và có thể chuyển hội thoại cho người khác ngay trong Inbox.',
            'The first message of each new conversation goes to the next person on duty. If nobody is on duty the bot still answers, so the customer never waits. The person gets a phone notification, and can pass the conversation on from the Inbox.')}
       </p>
@@ -407,13 +407,13 @@ function BacklogBox({ token, vi }: { token: string | null; vi: boolean }) {
           <option value={90}>{T('90 ngày qua', 'Last 90 days')}</option>
         </select>
         {!sure
-          ? <button type="button" disabled={busy} onClick={() => setSure(true)} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--ink-link)', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Chia khách cũ', 'Give them out')}</button>
+          ? <button type="button" disabled={busy} onClick={() => setSure(true)} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--ink-link)', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Chia khách cũ', 'Give them out')}</button>
           : <>
-              <button type="button" disabled={busy} onClick={() => void run()} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: 0, background: '#2563eb', color: '#ffffff', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{busy ? '…' : T('Xác nhận chia', 'Confirm')}</button>
-              <button type="button" onClick={() => setSure(false)} style={{ height: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Huỷ', 'Cancel')}</button>
+              <button type="button" disabled={busy} onClick={() => void run()} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: 0, background: '#2563eb', color: '#ffffff', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{busy ? '…' : T('Xác nhận chia', 'Confirm')}</button>
+              <button type="button" onClick={() => setSure(false)} style={{ height: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Huỷ', 'Cancel')}</button>
             </>}
       </span>
-      {res && <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-good)' }}>{res}</span>}
+      {res && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-good)' }}>{res}</span>}
     </div>
   );
 }
@@ -456,13 +456,13 @@ function HistoryImportBox({ token, vi }: { token: string | null; vi: boolean }) 
           <option value={365}>{T('1 năm qua', 'Last year')}</option>
           <option value={0}>{T('Tất cả (mọi tin Meta còn giữ)', 'Everything Meta still has')}</option>
         </select>
-        <button type="button" disabled={!!job?.running} onClick={() => void start()} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--ink-link)', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', opacity: job?.running ? 0.6 : 1 }}>
+        <button type="button" disabled={!!job?.running} onClick={() => void start()} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--ink-link)', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', opacity: job?.running ? 0.6 : 1 }}>
           {job?.running ? T('Đang kéo…', 'Pulling…') : T('Kéo tin cũ', 'Pull')}
         </button>
       </span>
-      {job?.running && <span style={{ fontSize: 12.5, color: 'var(--ink-link)', fontWeight: 600 }}>{T(`Đang kéo về… đã quét ${job.scanned} cuộc trò chuyện (thêm ${job.imported} mới, cập nhật ${job.updated}). Mỗi trang kéo về được lưu ngay; máy chủ khởi động lại thì tự kéo tiếp từ chỗ dừng.`, `Pulling… ${job.scanned} conversations scanned (${job.imported} new, ${job.updated} updated). Each page is saved as it comes; a restart carries on where it stopped.`)}</span>}
+      {job?.running && <span style={{ fontSize: 12, color: 'var(--ink-link)', fontWeight: 600 }}>{T(`Đang kéo về… đã quét ${job.scanned} cuộc trò chuyện (thêm ${job.imported} mới, cập nhật ${job.updated}). Mỗi trang kéo về được lưu ngay; máy chủ khởi động lại thì tự kéo tiếp từ chỗ dừng.`, `Pulling… ${job.scanned} conversations scanned (${job.imported} new, ${job.updated} updated). Each page is saved as it comes; a restart carries on where it stopped.`)}</span>}
       {job?.running && job.waiting && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{job.waiting}</span>}
-      {job && !job.running && job.finishedAt && <span style={{ fontSize: 12.5, color: job.error ? 'var(--ink-bad)' : 'var(--ink-good)', fontWeight: 600 }}>{job.error
+      {job && !job.running && job.finishedAt && <span style={{ fontSize: 12, color: job.error ? 'var(--ink-bad)' : 'var(--ink-good)', fontWeight: 600 }}>{job.error
         ? T(`Dừng giữa chừng (${job.days ? `${job.days} ngày` : 'tất cả'}): đã quét ${job.scanned} cuộc, thêm ${job.imported} mới, cập nhật ${job.updated}. Bấm “Kéo tin cũ” lần nữa để kéo tiếp.`, `Stopped part-way: ${job.scanned} scanned, ${job.imported} new, ${job.updated} updated. Press Pull again to continue.`)
         : T(`Xong (${job.days ? `${job.days} ngày` : 'tất cả'}): đã quét ${job.scanned} cuộc trên Meta, thêm ${job.imported} cuộc mới, cập nhật ${job.updated} cuộc.`, `Done (${job.days ? `${job.days} days` : 'all'}): ${job.scanned} scanned on Meta, ${job.imported} new, ${job.updated} updated.`)}</span>}
       {(job?.error || err) && <span style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{job?.error || err}</span>}

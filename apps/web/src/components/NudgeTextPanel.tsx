@@ -79,7 +79,7 @@ export function NudgeTextPanel(p: {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--c334155)' }}>
           <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <span style={{ fontSize: 16, fontWeight: 800 }}>{L(vi, 'Sửa câu nhắc lại tự động', 'Edit the automatic follow-up')}</span>
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Chỉ áp dụng cho tiệm của bạn', 'Your salon only')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Chỉ áp dụng cho tiệm của bạn', 'Your salon only')}</span>
           </span>
           <button type="button" aria-label={L(vi, 'Đóng', 'Close')} onClick={onClose}
             style={{ width: 40, height: 40, borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 18, lineHeight: 1 }}>×</button>
@@ -94,7 +94,7 @@ export function NudgeTextPanel(p: {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span style={sectionLabel}>{L(vi, 'BOT ĐÃ GỬI', 'THE BOT SENT')}</span>
-            <span style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--ink-bad)', textDecoration: 'line-through' }}>“{p.reply}”</span>
+            <span style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ink-bad)', textDecoration: 'line-through' }}>“{p.reply}”</span>
           </div>
 
           {!p.canEdit && (
@@ -115,7 +115,7 @@ export function NudgeTextPanel(p: {
           </ul>
 
           {err && <div role="alert" style={{ fontSize: 13, color: 'var(--ink-bad)', lineHeight: 1.5 }}>{err}</div>}
-          {done && <div role="status" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink-good)' }}>✓ {done}</div>}
+          {done && <div role="status" style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-good)' }}>✓ {done}</div>}
         </div>
 
         <div style={{ borderTop: '1px solid var(--c334155)', padding: '12px 16px', display: 'flex', gap: 10, flexWrap: 'wrap' }}>

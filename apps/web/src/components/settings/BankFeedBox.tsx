@@ -51,7 +51,7 @@ export function BankFeedBox({ vi, token }: { vi: boolean; token: string | null }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, borderRadius: 14, background: C.raised }}>
       <b>{L('Tự xác nhận tiền về (SePay / Casso)', 'Confirm transfers automatically (SePay / Casso)')}</b>
-      <span style={{ fontSize: 12.5, color: C.muted }}>
+      <span style={{ fontSize: 12, color: C.muted }}>
         {feed?.configured
           ? L(`Đã nối ${feed.provider === 'casso' ? 'Casso' : 'SePay'}${feed.lastAt ? ` · lần nhận gần nhất ${new Date(feed.lastAt).toLocaleString('vi-VN')}` : ' · chưa nhận giao dịch nào'}.`, `Connected to ${feed.provider === 'casso' ? 'Casso' : 'SePay'}${feed.lastAt ? ` · last ${new Date(feed.lastAt).toLocaleString()}` : ' · nothing received yet'}.`)
           : L('Chưa nối. Không nối vẫn dùng được VietQR, thu ngân tự kiểm tra app ngân hàng.', 'Not connected. VietQR still works; the cashier checks the banking app.')}
@@ -64,17 +64,17 @@ export function BankFeedBox({ vi, token }: { vi: boolean; token: string | null }
       </button>
       {url && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 12.5, color: C.muted, fontWeight: 600 }}>{L('Địa chỉ webhook', 'Webhook URL')}</span>
-          <span style={{ display: 'flex', gap: 6 }}><input readOnly value={url} style={{ ...field, flex: 1, fontSize: 12.5 }} /><button type="button" onClick={() => copy(url)} style={btn}>{L('Chép', 'Copy')}</button></span>
+          <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{L('Địa chỉ webhook', 'Webhook URL')}</span>
+          <span style={{ display: 'flex', gap: 6 }}><input readOnly value={url} style={{ ...field, flex: 1, fontSize: 12 }} /><button type="button" onClick={() => copy(url)} style={btn}>{L('Chép', 'Copy')}</button></span>
         </label>
       )}
       {made && (
         <>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 12.5, color: 'var(--ink-warn)', fontWeight: 700 }}>{L('Khoá bí mật (chỉ hiện một lần, chép ngay)', 'Secret (shown once, copy it now)')}</span>
+            <span style={{ fontSize: 12, color: 'var(--ink-warn)', fontWeight: 700 }}>{L('Khoá bí mật (chỉ hiện một lần, chép ngay)', 'Secret (shown once, copy it now)')}</span>
             <span style={{ display: 'flex', gap: 6 }}><input readOnly value={made.secret} style={{ ...field, flex: 1, fontFamily: 'monospace' }} /><button type="button" onClick={() => copy(made.secret)} style={btn}>{L('Chép', 'Copy')}</button></span>
           </label>
-          <span style={{ fontSize: 12.5, whiteSpace: 'pre-line' }}>
+          <span style={{ fontSize: 12, whiteSpace: 'pre-line' }}>
             {made.provider === 'casso'
               ? L('Casso › Webhook: dán địa chỉ trên, dán khoá vào ô “Khoá bảo mật / secure token”. Lưu và bấm gửi thử.', 'Casso › Webhook: paste the URL, and the secret as the “secure token”. Save and send a test.')
               : L('SePay › Tích hợp WebHooks › Thêm: dán địa chỉ trên, chọn chứng thực “API Key”, dán khoá vào ô API Key, chỉ nhận tiền vào. Lưu và bấm gửi thử.', 'SePay › WebHooks › Add: paste the URL, pick “API Key” authentication, paste the secret as the key, money in only. Save and send a test.')}

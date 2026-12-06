@@ -12,7 +12,7 @@ export interface FbSettings {
 export interface SettingsView { settings: FbSettings; people: { id: string; name: string; role: string }[]; googleConnected: boolean }
 
 const optBox = { display: 'flex', alignItems: 'center', gap: 14, padding: '12px 14px', border: `1px solid ${C.line}`, borderRadius: 12 } as const;
-const selStyle = { height: 36, padding: '0 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 13.5, fontWeight: 600, background: C.card, color: C.ink, fontFamily: 'inherit', maxWidth: '100%' } as const;
+const selStyle = { height: 36, padding: '0 10px', border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 14, fontWeight: 600, background: C.card, color: C.ink, fontFamily: 'inherit', maxWidth: '100%' } as const;
 const secStyle = { ...cardStyle, padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 } as const;
 const h3 = { margin: 0, fontSize: 16, fontWeight: 700, color: C.ink } as const;
 
@@ -21,7 +21,7 @@ function Opt({ title, sub, children }: { title: ReactNode; sub?: ReactNode; chil
     <div style={{ ...optBox, flexWrap: 'wrap' }}>
       <div style={{ flex: 1, minWidth: 180 }}>
         <b style={{ color: C.ink, fontSize: 14 }}>{title}</b>
-        {sub && <div style={{ fontSize: 12.5, color: C.muted, marginTop: 1 }}>{sub}</div>}
+        {sub && <div style={{ fontSize: 12, color: C.muted, marginTop: 1 }}>{sub}</div>}
       </div>
       {children}
     </div>
@@ -139,7 +139,7 @@ export function FeedbackSettings({ view, draft, setDraft, lang, readOnly }: {
                 style={{ padding: '7px 12px', borderRadius: 999, border: `1px dashed ${C.acc2}`, fontSize: 13, fontWeight: 600, background: C.card, color: C.accInk }}>+ {L('Thêm lý do', 'Add a reason')}</button>
             ))}
           </div>
-          <div style={{ fontSize: 12.5, color: C.muted }}>{L('Khách thấy bằng ngôn ngữ của mình (tiếng Anh cho tiệm ở Mỹ, tiếng Việt ở Việt Nam).', 'Customers see these in their own language (English for US salons, Vietnamese in Vietnam).')}</div>
+          <div style={{ fontSize: 12, color: C.muted }}>{L('Khách thấy bằng ngôn ngữ của mình (tiếng Anh cho tiệm ở Mỹ, tiếng Việt ở Việt Nam).', 'Customers see these in their own language (English for US salons, Vietnamese in Vietnam).')}</div>
           <Opt title={L('Xin ảnh', 'Ask for a photo')} sub={L('Không bắt buộc với khách.', 'Optional for the customer.')}>
             <Toggle on={s.askPhoto} onChange={(v) => set('askPhoto', v)} />
           </Opt>
@@ -153,7 +153,7 @@ export function FeedbackSettings({ view, draft, setDraft, lang, readOnly }: {
               <Avatar name={p.name} size={30} seed={p.id} initials={p.name.trim()[0]?.toUpperCase()} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ color: C.ink, fontSize: 14 }}>{p.name} ({p.role === 'Owner' ? L('Chủ tiệm', 'Owner') : L('Quản lý', 'Manager')})</b>
-                <div style={{ fontSize: 12.5, color: C.muted }}>{L('Thông báo điện thoại', 'Phone alert')}</div>
+                <div style={{ fontSize: 12, color: C.muted }}>{L('Thông báo điện thoại', 'Phone alert')}</div>
               </div>
               <Toggle on={alertOn(p.id)} onChange={(v) => toggleAlert(p.id, v)} />
             </div>

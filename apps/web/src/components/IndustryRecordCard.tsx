@@ -78,12 +78,12 @@ export function IndustryRecordCard({ token, customerId, values, vi, onSaved }: {
                 value={form[f.key] ?? ''} onChange={(e) => setForm((x) => ({ ...x, [f.key]: e.target.value.slice(0, 300) }))} />
             )}
             {f.key === 'recallMonths' && (
-              <span style={{ display: 'block', fontSize: 11.5, color: 'var(--c64748b)', marginTop: 4 }}>
+              <span style={{ display: 'block', fontSize: 12, color: 'var(--c64748b)', marginTop: 4 }}>
                 {vi ? 'Tự gửi nhắc tái khám khi đến hạn — bật "Nhắc quay lại" ở Cài đặt → Nhắc lịch.' : 'A check-up reminder is sent when due — turn on "Rebooking reminder" in Settings → Reminders.'}
               </span>
             )}
             {f.key === 'nextStep' && (
-              <span style={{ display: 'block', fontSize: 11.5, color: 'var(--c64748b)', marginTop: 4 }}>
+              <span style={{ display: 'block', fontSize: 12, color: 'var(--c64748b)', marginTop: 4 }}>
                 {vi ? 'Đến ngày này, khách hiện ở mục "Cần gọi lại" và cả nhóm nhận thông báo buổi sáng.' : 'On this day the lead shows under "Call-backs due" and the team gets a morning push.'}
               </span>
             )}
@@ -92,7 +92,7 @@ export function IndustryRecordCard({ token, customerId, values, vi, onSaved }: {
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
         <button type="button" onClick={save} disabled={busy || !dirty} style={{ ...ui.primaryBtn, opacity: busy || !dirty ? 0.5 : 1 }}>{busy ? '…' : (vi ? 'Lưu hồ sơ' : 'Save record')}</button>
-        {msg && <span style={{ fontSize: 12.5, color: msg.startsWith('✓') ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg}</span>}
+        {msg && <span style={{ fontSize: 12, color: msg.startsWith('✓') ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg}</span>}
       </div>
     </div>
   );

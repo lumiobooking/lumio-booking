@@ -110,7 +110,7 @@ export function KnowledgeGapsBox({ token, vi, onTaught }: {
           </span>
         )}
       </div>
-      <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '6px 0 12px', lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '6px 0 12px', lineHeight: 1.5 }}>
         {L('Khách hỏi mà bot không có thông tin để trả lời, hoặc nhân viên đã phải tự trả lời. Bạn trả lời một lần — bot sẽ biết và tự trả lời cho mọi khách sau.',
           'Questions the bot had no information for, or that a staff member answered by hand. Answer once and the bot answers every customer after that.')}
       </p>
@@ -133,16 +133,16 @@ export function KnowledgeGapsBox({ token, vi, onTaught }: {
                     <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>“{g.question}”</span>
                     <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{L(`Khách hỏi ${g.count} lần`, `Asked ${g.count}×`)} · {L('lần cuối', 'last')} {ago(g.lastAt, vi)}</span>
                   </span>
-                  {staffSaid && <span style={{ fontSize: 11.5, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'rgba(34,197,94,.14)', color: 'var(--ink-good)', whiteSpace: 'nowrap' }}>{L('Có câu nhân viên', 'Staff answered')}</span>}
+                  {staffSaid && <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'rgba(34,197,94,.14)', color: 'var(--ink-good)', whiteSpace: 'nowrap' }}>{L('Có câu nhân viên', 'Staff answered')}</span>}
                   <span aria-hidden style={{ color: 'var(--c94a3b8)' }}>{isOpen ? '▾' : '▸'}</span>
                 </button>
                 {isOpen && (
                   <div style={{ padding: '0 12px 12px' }}>
                     {staffSaid && (
-                      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap', fontSize: 12.5, color: 'var(--ccbd5e1)', background: 'var(--c1e293b)', borderRadius: 8, padding: '8px 10px', marginBottom: 8, lineHeight: 1.5 }}>
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap', fontSize: 12, color: 'var(--ccbd5e1)', background: 'var(--c1e293b)', borderRadius: 8, padding: '8px 10px', marginBottom: 8, lineHeight: 1.5 }}>
                         <span style={{ flex: '1 1 240px', minWidth: 0 }}>{L('Nhân viên đã trả lời:', 'A staff member replied:')} “{staffSaid}”</span>
                         <button type="button" onClick={() => setDrafts((d) => ({ ...d, [g.id]: staffSaid.slice(0, 1000) }))}
-                          style={{ border: 0, background: 'transparent', padding: 0, color: 'var(--ink-link)', fontWeight: 600, fontSize: 12.5, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}>
+                          style={{ border: 0, background: 'transparent', padding: 0, color: 'var(--ink-link)', fontWeight: 600, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit' }}>
                           {L('Dùng câu này', 'Use this')}
                         </button>
                       </div>
@@ -175,30 +175,30 @@ export function KnowledgeGapsBox({ token, vi, onTaught }: {
             );
           })}
           {n > shown && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 12px', borderTop: '1px solid var(--line)', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 12px', borderTop: '1px solid var(--line)', fontSize: 12, color: 'var(--c94a3b8)' }}>
               <span>{L(`Đang xem ${shown} / ${n}`, `Showing ${shown} of ${n}`)}</span>
-              <button type="button" onClick={() => setShown((v) => v + 8)} style={{ border: 0, background: 'transparent', padding: 0, color: 'var(--ink-link)', fontWeight: 600, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{L('Xem thêm', 'Show more')}</button>
+              <button type="button" onClick={() => setShown((v) => v + 8)} style={{ border: 0, background: 'transparent', padding: 0, color: 'var(--ink-link)', fontWeight: 600, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{L('Xem thêm', 'Show more')}</button>
             </div>
           )}
         </div>
       )}
 
-      {error && <div style={{ marginTop: 10, fontSize: 12.5, color: 'var(--ink-bad)' }}>{error}</div>}
+      {error && <div style={{ marginTop: 10, fontSize: 12, color: 'var(--ink-bad)' }}>{error}</div>}
 
       {answered.length > 0 && (
         <div style={{ marginTop: 14 }}>
           <button type="button" onClick={() => setShowDone((v) => !v)}
-            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--c94a3b8)', fontSize: 12.5, cursor: 'pointer' }}>
+            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--c94a3b8)', fontSize: 12, cursor: 'pointer' }}>
             {showDone ? '▾' : '▸'} {L(`Đã dạy bot (${answered.length})`, `Taught to the bot (${answered.length})`)}
           </button>
           {showDone && (
             <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
               {answered.map((g) => (
-                <div key={g.id} style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
+                <div key={g.id} style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
                   <span style={{ color: 'var(--ink-good)' }}>✓</span> “{g.question}” → {g.answer}
                 </div>
               ))}
-              <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+              <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                 {L('Sửa hoặc tắt các câu này ở mục Thông tin cho bot bên dưới.', 'Edit or switch these off in the bot facts below.')}
               </div>
             </div>

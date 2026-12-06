@@ -70,7 +70,7 @@ export default function InvoicePage() {
           <div style={{ fontSize: 13, color: 'var(--c64748b)', marginTop: 2 }}>Invoice · {inv.number}</div>
         </div>
         <span style={{
-          fontSize: 12.5, fontWeight: 600, padding: '5px 12px', borderRadius: 999,
+          fontSize: 12, fontWeight: 600, padding: '5px 12px', borderRadius: 999,
           background: paid ? '#dcfce7' : voided ? 'var(--cf1f5f9)' : 'var(--cfef3c7)',
           color: paid ? '#15803d' : voided ? 'var(--c64748b)' : '#b45309',
         }}>
@@ -82,14 +82,14 @@ export default function InvoicePage() {
         <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--c0f172a)' }}>{title}</div>
         {inv.salonName && <div style={{ fontSize: 14, color: 'var(--c475569)', marginTop: 2 }}>{inv.salonName}</div>}
         <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', marginTop: 12, fontSize: 13, color: 'var(--c64748b)' }}>
-          <div><div style={{ color: 'var(--c94a3b8)', fontSize: 11.5 }}>Issued</div>{fmt(inv.createdAt)}</div>
-          <div><div style={{ color: 'var(--c94a3b8)', fontSize: 11.5 }}>Due</div>{fmt(inv.dueDate)}</div>
-          {inv.periodStart && <div><div style={{ color: 'var(--c94a3b8)', fontSize: 11.5 }}>Period</div>{fmt(inv.periodStart)} – {fmt(inv.periodEnd)}</div>}
-          {paid && <div><div style={{ color: 'var(--c94a3b8)', fontSize: 11.5 }}>Paid</div>{fmt(inv.paidAt)}</div>}
+          <div><div style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>Issued</div>{fmt(inv.createdAt)}</div>
+          <div><div style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>Due</div>{fmt(inv.dueDate)}</div>
+          {inv.periodStart && <div><div style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>Period</div>{fmt(inv.periodStart)} – {fmt(inv.periodEnd)}</div>}
+          {paid && <div><div style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>Paid</div>{fmt(inv.paidAt)}</div>}
         </div>
       </div>
 
-      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 18, fontSize: 14.5 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 18, fontSize: 14 }}>
         <tbody>
           {inv.lineItems.map((li, i) => (
             <tr key={i}>
@@ -104,10 +104,10 @@ export default function InvoicePage() {
         </tbody>
       </table>
 
-      {err && <div style={{ marginTop: 16, background: '#fef2f2', color: '#b91c1c', padding: '10px 14px', borderRadius: 8, fontSize: 13.5 }}>{err}</div>}
+      {err && <div style={{ marginTop: 16, background: '#fef2f2', color: '#b91c1c', padding: '10px 14px', borderRadius: 8, fontSize: 14 }}>{err}</div>}
 
       {paid ? (
-        <div style={{ marginTop: 22, background: '#f0fdf4', border: '1px solid var(--cbbf7d0)', color: '#166534', padding: '14px 16px', borderRadius: 10, fontSize: 14.5, fontWeight: 600 }}>
+        <div style={{ marginTop: 22, background: '#f0fdf4', border: '1px solid var(--cbbf7d0)', color: '#166534', padding: '14px 16px', borderRadius: 10, fontSize: 14, fontWeight: 600 }}>
           ✓ This invoice has been paid. Thank you! · Cảm ơn bạn đã thanh toán.
         </div>
       ) : voided ? (

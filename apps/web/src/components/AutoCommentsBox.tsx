@@ -51,10 +51,10 @@ const chip = (on: boolean, color = '#6366f1'): CSSProperties => ({
   border: `1px solid ${on ? color : 'var(--c334155)'}`, background: on ? `${color}22` : 'transparent', color: on ? 'var(--ce2e8f0)' : 'var(--c64748b)',
 });
 const box: CSSProperties = { marginTop: 8, padding: 10, borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)' };
-const ta: CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: 8, fontSize: 12.5, lineHeight: 1.5, fontFamily: 'inherit', border: '1px solid var(--c334155)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', resize: 'vertical' };
-const small: CSSProperties = { fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.5 };
-const btn: CSSProperties = { minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' };
-const num: CSSProperties = { width: 56, padding: '5px 7px', borderRadius: 7, border: '1px solid var(--c334155)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', fontSize: 12.5, fontFamily: 'inherit' };
+const ta: CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '7px 10px', borderRadius: 8, fontSize: 12, lineHeight: 1.5, fontFamily: 'inherit', border: '1px solid var(--c334155)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', resize: 'vertical' };
+const small: CSSProperties = { fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 };
+const btn: CSSProperties = { minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' };
+const num: CSSProperties = { width: 56, padding: '5px 7px', borderRadius: 7, border: '1px solid var(--c334155)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', fontSize: 12, fontFamily: 'inherit' };
 
 function ChannelChips({ value, onChange, avail, vi }: { value: CommentChannel[]; onChange: (v: CommentChannel[]) => void; avail: { facebook: boolean; instagram: boolean }; vi: boolean }) {
   const toggle = (c: CommentChannel) => {
@@ -97,7 +97,7 @@ export function AutoCommentsSettings({ token, vi, initial, onSaved, onClose }: {
   return (
     <div style={box}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
           <input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
           💬 {T('Tự bình luận sau khi đăng', 'Comment under every post after it goes live')}
         </label>
@@ -209,12 +209,12 @@ export function PostCommentsPicker({ view, value, onChange, vi, onOpenSettings }
               display: 'grid', gridTemplateColumns: '28px minmax(0, 1fr) auto 32px', gap: 10, alignItems: 'center',
               padding: '8px 10px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c111827)',
             }}>
-              <span style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontWeight: 700, fontSize: 12.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+              <span style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontWeight: 700, fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
               <textarea
                 value={it.text}
                 rows={Math.min(4, Math.max(1, Math.ceil((it.text.length || 1) / 70)))}
                 onChange={(e) => onChange({ items: value.items!.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })}
-                style={{ ...ta, fontSize: 13.5, padding: '9px 11px', resize: 'none' }}
+                style={{ ...ta, fontSize: 14, padding: '9px 11px', resize: 'none' }}
                 placeholder={T('Nội dung bình luận…', 'Comment text…')}
               />
               <ChannelChips value={it.channels} onChange={(channels) => onChange({ items: value.items!.map((x, j) => (j === i ? { ...x, channels } : x)) })} avail={view.channels} vi={vi} />
@@ -222,7 +222,7 @@ export function PostCommentsPicker({ view, value, onChange, vi, onOpenSettings }
             </div>
           ))}
           {value.items.length < 8 && (
-            <button type="button" onClick={() => onChange({ items: [...value.items!, { text: '', channels: ['facebook', 'instagram'] }] })} style={{ ...btn, alignSelf: 'flex-start', minHeight: 26, fontSize: 11.5 }}>＋ {T('Thêm', 'Add')}</button>
+            <button type="button" onClick={() => onChange({ items: [...value.items!, { text: '', channels: ['facebook', 'instagram'] }] })} style={{ ...btn, alignSelf: 'flex-start', minHeight: 26, fontSize: 12 }}>＋ {T('Thêm', 'Add')}</button>
           )}
           <div style={small}>{T('Có thể dùng các ô', 'Placeholders work here too')}: <code style={{ fontSize: 11 }}>%booking_url% %promo% %phone% %address%</code></div>
         </div>
@@ -259,7 +259,7 @@ export function CommentOutcome({ log, vi, onRetry, busy }: { log: CommentJob[] |
             </div>
           ))}
           {failed.length > 0 && onRetry && (
-            <button type="button" disabled={busy} onClick={onRetry} style={{ ...btn, alignSelf: 'flex-start', minHeight: 26, fontSize: 11.5, marginTop: 4 }}>↻ {T('Gửi lại bình luận lỗi', 'Retry failed comments')}</button>
+            <button type="button" disabled={busy} onClick={onRetry} style={{ ...btn, alignSelf: 'flex-start', minHeight: 26, fontSize: 12, marginTop: 4 }}>↻ {T('Gửi lại bình luận lỗi', 'Retry failed comments')}</button>
           )}
         </div>
       )}

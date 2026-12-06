@@ -243,7 +243,7 @@ type SaveFn = (path: string, body: unknown, label: string) => void;
 function Card({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
     <div style={ui.card}>
-      <h2 style={{ fontSize: 17, margin: '0 0 2px' }}>{title}</h2>
+      <h2 style={{ fontSize: 16, margin: '0 0 2px' }}>{title}</h2>
       {desc && <p style={{ color: 'var(--c94a3b8)', margin: '0 0 14px', fontSize: 13 }}>{desc}</p>}
       {children}
     </div>
@@ -347,7 +347,7 @@ function CompanySection({ data, onSave }: { data: SettingsData; onSave: SaveFn }
           </select>
         </Field>
       </div>
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, marginTop: 8 }}>{t('se.co.countryHint')}</p>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 8 }}>{t('se.co.countryHint')}</p>
       {applied && (
         <p style={{ color: '#34d399', fontSize: 12, marginTop: 6 }}>✓ {t('se.co.countryApplied')}</p>
       )}
@@ -436,7 +436,7 @@ function DaysOffSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }
     setDays([...new Set([...days, ...more])].sort()); setFrom(''); setTo(''); setErr(null);
   }
   const ranges = groupRanges(days);
-  const lbl: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5, fontWeight: 600, color: 'var(--c94a3b8)' };
+  const lbl: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)' };
   return (
     <Card title={t('se.do.title')} desc={t('se.do.desc')}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
@@ -457,7 +457,7 @@ function DaysOffSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }
         </label>
         <button style={{ ...ui.primaryBtn, padding: '9px 14px', opacity: from ? 1 : 0.5 }} disabled={!from} onClick={add}>{t('se.do.add')}</button>
       </div>
-      {err && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)', marginTop: 6 }}>{err}</div>}
+      {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 6 }}>{err}</div>}
       <button style={{ ...ui.primaryBtn, marginTop: 16 }} onClick={() => onSave('booking', { daysOff: days }, 'Days off')}>{t('se.do.save')}</button>
     </Card>
   );
@@ -495,7 +495,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
         const dead = days >= 1 && lead >= days * 24;
         const leadTxt = lead >= 24 ? (vi ? `${lead} giờ (≈ ${Math.round((lead / 24) * 10) / 10} ngày)` : `${lead} hours (≈ ${Math.round((lead / 24) * 10) / 10} days)`) : (vi ? `${lead} giờ` : `${lead} hours`);
         return (
-          <div role={dead ? 'alert' : undefined} style={{ fontSize: 12.5, marginTop: 8, lineHeight: 1.5, padding: dead ? '8px 12px' : 0, borderRadius: 8,
+          <div role={dead ? 'alert' : undefined} style={{ fontSize: 12, marginTop: 8, lineHeight: 1.5, padding: dead ? '8px 12px' : 0, borderRadius: 8,
             color: dead ? 'var(--cfca5a5)' : 'var(--c94a3b8)', background: dead ? 'rgba(239,68,68,.1)' : 'transparent', border: dead ? '1px solid #7f1d1d' : 'none' }}>
             {dead
               ? (vi ? `⚠️ Với "tối thiểu ${leadTxt} trước" và "tối đa ${days} ngày trước", khách KHÔNG đặt được giờ nào. Giảm số giờ (vd 1–2) hoặc tăng số ngày. Lưu ý ô này tính bằng GIỜ, không phải phút.` : `⚠️ With "at least ${leadTxt} before" and "at most ${days} days ahead", customers can't book any time. Lower the hours (e.g. 1–2) or raise the days. This box is in HOURS, not minutes.`)
@@ -516,7 +516,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
           here. An appointment with money already paid on it never takes this
           path whatever these say: the refund goes to a person. */}
       <div style={{ marginTop: 18, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{t('se.ru.selfTitle')}</div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '3px 0 10px', lineHeight: 1.55 }}>{t('se.ru.selfHint')}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '3px 0 10px', lineHeight: 1.55 }}>{t('se.ru.selfHint')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 12 }}>
         <div>
           <Toggle on={f.selfRescheduleEnabled !== false} onChange={(v) => setF({ ...f, selfRescheduleEnabled: v })} label={t('se.ru.selfMove')} />
@@ -560,7 +560,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
           <option value="soonest">{lang === 'vi' ? 'Hiện giờ trống gần nhất' : 'Show the next opening time'}</option>
           <option value="off">{lang === 'vi' ? 'Không hiện gì' : 'Show nothing'}</option>
         </select>
-        <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '10px 0 0', lineHeight: 1.55 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '10px 0 0', lineHeight: 1.55 }}>
           {(f.soonestBar ?? 'hours') === 'hours'
             ? (lang === 'vi'
                 ? 'Hiện đúng khung giờ bạn đã nhập ở mục Giờ mở cửa — ví dụ "Hôm nay mở cửa 9:00 AM – 5:00 PM". Không thể sai, và không tiết lộ tiệm đang vắng hay đông.'
@@ -605,7 +605,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
             </label>
           )}
         </div>
-        <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '10px 0 0', lineHeight: 1.55 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '10px 0 0', lineHeight: 1.55 }}>
           {(f.smartSlots ?? 'auto') === 'off'
             ? (lang === 'vi'
                 ? 'Trang đặt lịch hiện mọi giờ trống như bình thường.'
@@ -621,7 +621,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
         <input type="checkbox" checked={f.proofPopup !== false} onChange={(e) => setF({ ...f, proofPopup: e.target.checked })} style={{ marginTop: 3, width: 18, height: 18 }} />
         <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{lang === 'vi' ? 'Popup khách đã đặt trên trang đặt lịch' : 'Booking-page popup: recent clients'}</span>
-          <span style={{ fontSize: 12.5, color: 'var(--c64748b)', lineHeight: 1.55 }}>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.55 }}>
             {lang === 'vi'
               ? 'Hiện nhỏ ở góc màn hình ngay khi khách vào (sau 2 giây, mỗi lần 4 giây, nghỉ 2 giây, xoay vòng liên tục trong lúc khách chọn): "Lisa booked Acrylic Full set" — lấy ngẫu nhiên trong 10 lượt khách thật gần nhất, chỉ tên (không họ, không số điện thoại), không ghi giờ, không ghi số lượng; và 1 câu review 5★ gần đây nếu có. Không hiện ở bước Xác nhận.'
               : 'A small corner popup right away (after 2 s, 4 s each, rotating while the customer chooses): "Lisa booked Acrylic Full set" — picked at random from your last 10 real clients, first name only (no surname or phone), no time, no count; plus a recent 5★ review line if there is one. Never on the confirm step.'}
@@ -632,7 +632,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
       <div style={{ marginTop: 16, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{lang === 'vi' ? 'Xác nhận lịch hẹn' : 'Confirming bookings'}</div>
       <div style={{ marginTop: 8, padding: '12px 14px', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c0f172a)' }}>
         <Toggle on={f.autoConfirm !== false} onChange={(v) => setF({ ...f, autoConfirm: v })} label={lang === 'vi' ? 'Tự động xác nhận lịch khách đặt' : 'Confirm customer bookings automatically'} />
-        <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '8px 0 0', lineHeight: 1.55 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '8px 0 0', lineHeight: 1.55 }}>
           {f.autoConfirm !== false
             ? (lang === 'vi'
                 ? 'ĐANG BẬT (khuyên dùng) — lịch khách tự đặt qua trang đặt lịch, website, Messenger/Instagram và AI Hotline được XÁC NHẬN ngay, không phải vào “Cần xác nhận” bấm từng lịch. Lịch mới vẫn hiện ở “Mới đặt” để tiệm biết. Khách check-in thì lịch chuyển sang “Đã đến”.'
@@ -649,7 +649,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
       <div style={{ marginTop: 16, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{t('se.ru.assignment')}</div>
       <div style={{ marginTop: 8, padding: '12px 14px', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c0f172a)' }}>
         <Toggle on={f.assignmentMode === 'auto'} onChange={(v) => setF({ ...f, assignmentMode: v ? 'auto' : 'none' })} label={t('se.ru.autoTitle')} />
-        <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '8px 0 0', lineHeight: 1.55 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '8px 0 0', lineHeight: 1.55 }}>
           {f.assignmentMode === 'auto'
             ? (lang === 'vi'
                 ? 'ĐANG BẬT — hệ thống tự chọn thợ đang rảnh (xoay vòng công bằng theo kỹ năng, lịch làm và khối lượng việc) cho MỌI lịch đặt: website, Messenger và AI Hotline.'
@@ -660,7 +660,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
         </p>
         <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
           <Toggle on={f.staffMustAccept === true} onChange={(v) => setF({ ...f, staffMustAccept: v })} label={lang === 'vi' ? 'Thợ phải bấm “Nhận lịch” trong app' : 'Technicians must tap “Accept” in the app'} />
-          <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '8px 0 0', lineHeight: 1.55 }}>
+          <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '8px 0 0', lineHeight: 1.55 }}>
             {f.staffMustAccept
               ? (lang === 'vi'
                   ? 'ĐANG BẬT — thợ không bấm Nhận trong 30 phút thì lịch chuyển cho thợ rảnh kế tiếp. Không còn ai rảnh thì lịch VẪN giữ thợ cũ. Chỉ bật khi cả tiệm dùng app nhân viên.'
@@ -675,7 +675,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
       <div style={{ marginTop: 16, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{t('se.ru.group')}</div>
       <div style={{ marginTop: 8, padding: '12px 14px', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c0f172a)' }}>
         <Toggle on={f.groupPolicy === 'flexible'} onChange={(v) => setF({ ...f, groupPolicy: v ? 'flexible' : 'strict' })} label={t('se.ru.groupFlex')} />
-        <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '8px 0 0', lineHeight: 1.55 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '8px 0 0', lineHeight: 1.55 }}>
           {f.groupPolicy === 'flexible'
             ? (lang === 'vi'
                 ? 'LINH ĐỘNG — nhóm đông hơn số thợ vẫn đặt được: khách được báo trước là tiệm phục vụ theo lượt, tiệm tự xếp thợ. Giữ doanh thu nhóm đông.'
@@ -766,7 +766,7 @@ function PaymentsSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
               <VietQrSetup key={data.pos?.bankAccount ? `${data.pos.bankAccount.bin}-${data.pos.bankAccount.accountNo}` : 'none'} shopName={data.company?.name ?? ''} pos={data.pos} methods={(data.pos?.resolvedPaymentMethods ?? []).filter((m) => m !== 'CASH' && m !== 'CARD')} vi={lang === 'vi'} onSave={onSave} />
               <div style={{ marginTop: 14 }}>
                 <BankFeedBox vi={lang === 'vi'} token={token ?? null} />
-                <p style={{ margin: '6px 2px 0', fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+                <p style={{ margin: '6px 2px 0', fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
                   {lang === 'vi' ? 'Nối rồi thì tiền khách chuyển với mã bill (LM…) hiện ngay trên quầy thu ngân, và tiền cọc với mã gửi trong chat (LB…) hiện cạnh cuộc trò chuyện trong Hộp thư.' : 'Once connected, transfers with a bill code (LM…) show on the till, and chat deposit codes (LB…) show beside the conversation in the Inbox.'}
                 </p>
               </div>
@@ -858,7 +858,7 @@ function PaymentsSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
         {/* These keys name the salon's card channel for the till; they never
             took a customer's card online. Deposits and "pay now" run only
             through a live connection on the Card terminals page. */}
-        <div style={{ background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 8, padding: '9px 12px', fontSize: 12.5, color: 'var(--ccbd5e1)', margin: '0 0 10px', lineHeight: 1.5 }}>
+        <div style={{ background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 8, padding: '9px 12px', fontSize: 12, color: 'var(--ccbd5e1)', margin: '0 0 10px', lineHeight: 1.5 }}>
           {t('se.pay.onlineWhere')} <a href="/salon/payment-terminals" style={{ color: 'var(--ink-link)', fontWeight: 700 }}>{t('se.dep.connect')} →</a>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -976,7 +976,7 @@ function TipsConfig({ data, onSave }: { data: SettingsData; onSave: SaveFn }) {
         </label>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{ind(lang === 'vi' ? 'Hỏi khách tiền tip' : 'Ask the customer for a tip')}</div>
       </div>
-      <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 8px', lineHeight: 1.5, maxWidth: 640 }}>
+      <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 8px', lineHeight: 1.5, maxWidth: 640 }}>
         {lang === 'vi'
           ? 'Tắt thì màn hình khách, màn hình cảm ơn (mã QR tip) và ô ghi tip ở quầy đều ẩn đi — không phải để 0%, mà là không hỏi. Chọn quốc gia Việt Nam sẽ tự tắt; tiệm phục vụ khách nước ngoài có thể bật lại. Không ảnh hưởng tip đã ghi trước đó.'
           : 'When off, the customer screen, the thank-you QR and the counter tip box all disappear — not set to 0%, simply not asked. Picking Vietnam turns this off automatically; a salon serving tourists can turn it back on. Tips already recorded are untouched.'}
@@ -1004,7 +1004,7 @@ function ShiftConfig({ data, onSave }: { data: SettingsData; onSave: SaveFn }) {
         </label>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{lang === 'vi' ? 'Bắt buộc vào ca trước khi thu tiền' : 'Require an open shift before taking payment'}</div>
       </div>
-      <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 8px', lineHeight: 1.5, maxWidth: 640 }}>
+      <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 8px', lineHeight: 1.5, maxWidth: 640 }}>
         {lang === 'vi'
           ? 'Ca thu ngân luôn dùng được từ POS (menu ⋯ → Ca thu ngân): vào ca với tiền lẻ đầu ca, ghi thu/chi tiền mặt, chốt ca đếm két, in phiếu bàn giao. Bật mục này thì thu ngân phải vào ca rồi mới bấm thanh toán được; đơn lưu tạm lúc mất mạng vẫn đồng bộ bình thường. Xem lại các ca ở "Lịch sử ca thu ngân".'
           : 'Shifts are always available from the POS (⋯ menu → Cashier shift): open with a counted float, log cash in/out, count the drawer at close, print the hand-over sheet. With this on, the cashier must open a shift before charging; sales saved while offline still sync normally. Past shifts are under "Shift history".'}
@@ -1031,7 +1031,7 @@ function TaxConfig({ data, onSave }: { data: SettingsData; onSave: SaveFn }) {
         </label>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{ind(vi ? 'Thu VAT / thuế trên dịch vụ' : 'Charge VAT / tax on services')}</div>
       </div>
-      <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 8px', lineHeight: 1.5, maxWidth: 640 }}>
+      <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 8px', lineHeight: 1.5, maxWidth: 640 }}>
         {vi
           ? 'Mặc định TẮT (nhiều nơi dịch vụ nail không chịu thuế). Bật nếu tiệm phải thu VAT của khách trên dịch vụ: giá dịch vụ giữ nguyên, khi tính tiền hệ thống cộng thêm % này và in rõ dòng "Thuế VAT" trên hoá đơn. Không tính trên tiền tip.'
           : 'OFF by default (nail services are tax-exempt in many places). Turn on if the salon must charge tax on services: prices stay as listed, and at checkout the % is added and printed as its own line. Never on the tip.'}
@@ -1068,7 +1068,7 @@ function CardSurcharge({ data, onSave }: { data: SettingsData; onSave: SaveFn })
         </label>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{ind(lang === 'vi' ? 'Phụ phí khi khách trả bằng thẻ (giá Cash/Card)' : 'Card surcharge (Cash/Card pricing)')}</div>
       </div>
-      <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 8px', lineHeight: 1.5, maxWidth: 640 }}>
+      <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 8px', lineHeight: 1.5, maxWidth: 640 }}>
         {lang === 'vi'
           ? 'Mặc định TẮT. Bật thì menu chỉ nhập MỘT giá (giá tiền mặt); khi khách chọn trả thẻ (tại quầy hoặc đặt cọc online) hệ thống tự cộng % này và HIỆN RÕ cho khách trên hoá đơn + màn hình khách. Không cộng vào tiền tip. Ví dụ 3% → dịch vụ $55 → $56.65 khi trả thẻ.'
           : 'OFF by default. When on, enter ONE menu price (the cash price); if the customer pays by card (at the counter or an online deposit) the system adds this % and SHOWS it clearly on the bill + customer screen. Never added to the tip. E.g. 3% → a $55 service → $56.65 on card.'}
@@ -1315,7 +1315,7 @@ function DepositSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }
       {/* The client may pay the whole visit instead (api bookings/pay-in-full.ts). */}
       <div style={{ marginTop: 14, opacity: f.enabled ? 1 : 0.5 }}>
         <Toggle on={f.allowPayInFull === true} onChange={(v) => setF({ ...f, allowPayInFull: v })} label={t('se.dep.payFull')} />
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.55 }}>{t('se.dep.payFullDesc')}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.55 }}>{t('se.dep.payFullDesc')}</div>
         {f.allowPayInFull === true && (
           <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>{t('se.dep.fullLate')}</div>
@@ -1329,16 +1329,16 @@ function DepositSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }
           </div>
         )}
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 8, lineHeight: 1.55 }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 8, lineHeight: 1.55 }}>
         {f.hours > 0 ? t('se.dep.ruleText').replace('{h}', String(f.hours)) : t('se.dep.ruleAny')}
         {' '}{f.hold > 0 ? t('se.dep.holdText').replace('{m}', String(f.hold)) : t('se.dep.holdNeverText')}
       </div>
       {online.length === 0 ? (
-        <div style={{ background: 'var(--wash-amber-3)', color: 'var(--cfde68a)', padding: '10px 12px', borderRadius: 8, fontSize: 12.5, marginTop: 12, lineHeight: 1.55 }}>
+        <div style={{ background: 'var(--wash-amber-3)', color: 'var(--cfde68a)', padding: '10px 12px', borderRadius: 8, fontSize: 12, marginTop: 12, lineHeight: 1.55 }}>
           {t('se.dep.warn')} <a href="/salon/payment-terminals" style={{ color: 'var(--ink-link)', fontWeight: 700 }}>{t('se.dep.connect')} →</a>
         </div>
       ) : (
-        <div style={{ fontSize: 12.5, color: 'var(--ink-good)', marginTop: 12, fontWeight: 600 }}>
+        <div style={{ fontSize: 12, color: 'var(--ink-good)', marginTop: 12, fontWeight: 600 }}>
           ✓ {t('se.dep.via')} {(f.prov ? [f.prov] : online.slice(0, 1)).map((p) => PNAME[p] ?? p).join(', ')}
         </div>
       )}
@@ -1419,7 +1419,7 @@ function StaffPrivacyCard({ data, onSave }: { data: SettingsData; onSave: SaveFn
               <input type="radio" name="staff-privacy" checked={on} onChange={() => setMode(o.id)} style={{ marginTop: 3, width: 17, height: 17, accentColor: '#6366f1', flexShrink: 0 }} />
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                 <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{o.title}</span>
-                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{o.desc}</span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{o.desc}</span>
               </span>
             </label>
           );
@@ -1571,7 +1571,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
       <div style={{ marginTop: 10 }}>
         <Toggle on={f.manageLink} onChange={(v) => setF({ ...f, manageLink: v })}
           label={lang === 'vi' ? 'Gửi link xem / đổi / huỷ lịch cho khách' : 'Send the customer a view / change / cancel link'} />
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>
           {lang === 'vi'
             ? 'Tắt (mặc định): email và SMS xác nhận, nhắc lịch chỉ báo đặt lịch thành công với tên tiệm, địa chỉ, dịch vụ, thợ, ngày giờ — khách muốn đổi thì gọi tiệm.'
             : 'Off (default): the confirmation and reminder only say the booking is made, with salon, address, service, technician, date and time — to change it, the customer calls the salon.'}
@@ -1819,7 +1819,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
 
           {/* The bot's Zalo connection moved to the bot's own page. This line
               stays so anyone who learned the old place is sent on, not lost. */}
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '14px 0 0', lineHeight: 1.5 }}>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '14px 0 0', lineHeight: 1.5 }}>
             Bot trả lời tin nhắn qua <b>Zalo OA</b> được kết nối ở mục <a href="/salon/messenger" style={{ color: 'var(--ink-link)' }}>Bot trả lời tin nhắn →</a> (ngay dưới phần kết nối Facebook).
           </p>
         </div>
@@ -1929,15 +1929,15 @@ function BotPhotoField({ label, hint, value, token, lang, onChange }: { label: s
         <input ref={ref} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPick} />
         {show && (
           <button type="button" onClick={() => onChange('')}
-            style={{ background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, whiteSpace: 'nowrap', flexShrink: 0, cursor: 'pointer' }}>
+            style={{ background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 8, padding: '8px 12px', fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0, cursor: 'pointer' }}>
             {lang === 'vi' ? 'Xoá' : 'Remove'}
           </button>
         )}
-        <input style={{ ...ui.input, fontSize: 12.5, flex: '1 1 200px', minWidth: 160 }} value={value}
+        <input style={{ ...ui.input, fontSize: 12, flex: '1 1 200px', minWidth: 160 }} value={value}
           onChange={(e) => onChange(e.target.value)} placeholder={lang === 'vi' ? 'hoặc dán URL https://…/anh.jpg' : 'or paste https://…/photo.jpg'} />
       </div>
       {err && <div style={{ color: 'var(--cf87171)', fontSize: 12, marginTop: 4 }}>{err}</div>}
-      <div style={{ color: 'var(--c64748b)', fontSize: 11.5, marginTop: 6 }}>{hint}</div>
+      <div style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 6 }}>{hint}</div>
     </Field>
   );
 }
@@ -1986,7 +1986,7 @@ function ButtonColors({ vi, accent, f, set }: {
       )}
       {/* Live sample, on the booking page's own white background. */}
       <div style={{ marginTop: 12, padding: 14, borderRadius: 12, background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>{vi ? 'XEM TRƯỚC — khách sẽ thấy' : 'PREVIEW — what customers see'}</div>
+        <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{vi ? 'XEM TRƯỚC — khách sẽ thấy' : 'PREVIEW — what customers see'}</div>
         <button type="button" style={{ alignSelf: 'stretch', maxWidth: 360, padding: '14px 18px', borderRadius: 999, border: 'none', fontWeight: 700, fontSize: 15, color: look.ink, background: `linear-gradient(120deg, ${look.bg}, ${look.dark})`, cursor: 'default' }}>
           {vi ? 'Đặt lịch ngay' : 'Book now'} →
         </button>
@@ -2100,11 +2100,11 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
             <input ref={logoRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPickLogo} />
             {logoShow && (
               <button type="button" onClick={() => setF({ ...f, logoUrl: '' })}
-                style={{ background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, whiteSpace: 'nowrap', flexShrink: 0, cursor: 'pointer' }}>
+                style={{ background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 8, padding: '8px 12px', fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0, cursor: 'pointer' }}>
                 {lang === 'vi' ? 'Xoá' : 'Remove'}
               </button>
             )}
-            <input style={{ ...ui.input, fontSize: 12.5, flex: '1 1 200px', minWidth: 160 }} value={logoShow.startsWith('data:') ? '' : (f.logoUrl || '')}
+            <input style={{ ...ui.input, fontSize: 12, flex: '1 1 200px', minWidth: 160 }} value={logoShow.startsWith('data:') ? '' : (f.logoUrl || '')}
               onChange={(e) => setF({ ...f, logoUrl: e.target.value })} placeholder={lang === 'vi' ? 'hoặc dán URL https://…/logo.png' : 'or paste https://…/logo.png'} />
           </div>
           {logoErr && <div style={{ color: 'var(--cf87171)', fontSize: 12, marginTop: 4 }}>{logoErr}</div>}
@@ -2116,7 +2116,7 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
               <span style={{ fontSize: 12, color: 'var(--ce2e8f0)', width: 40, textAlign: 'right' }}>{f.logoScale ?? 100}%</span>
             </div>
           )}
-          <div style={{ color: 'var(--c64748b)', fontSize: 11.5, marginTop: 6 }}>{lang === 'vi' ? 'Logo giữ nguyên như file tải lên. Khung nền trắng; kéo thanh trên để logo tràn kín khung (che viền).' : 'The logo is kept exactly as uploaded. White frame; drag the slider to make it fill the frame edge-to-edge.'}</div>
+          <div style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 6 }}>{lang === 'vi' ? 'Logo giữ nguyên như file tải lên. Khung nền trắng; kéo thanh trên để logo tràn kín khung (che viền).' : 'The logo is kept exactly as uploaded. White frame; drag the slider to make it fill the frame edge-to-edge.'}</div>
         </Field>
       </div>
 
@@ -2136,15 +2136,15 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
             <input ref={welcomeRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={onPickWelcome} />
             {welcomeShow && (
               <button type="button" onClick={() => setF({ ...f, welcomeImageUrl: '' })}
-                style={{ background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, whiteSpace: 'nowrap', flexShrink: 0, cursor: 'pointer' }}>
+                style={{ background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 8, padding: '8px 12px', fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0, cursor: 'pointer' }}>
                 {lang === 'vi' ? 'Xoá' : 'Remove'}
               </button>
             )}
-            <input style={{ ...ui.input, fontSize: 12.5, flex: '1 1 200px', minWidth: 160 }} value={welcomeShow.startsWith('data:') ? '' : (f.welcomeImageUrl || '')}
+            <input style={{ ...ui.input, fontSize: 12, flex: '1 1 200px', minWidth: 160 }} value={welcomeShow.startsWith('data:') ? '' : (f.welcomeImageUrl || '')}
               onChange={(e) => setF({ ...f, welcomeImageUrl: e.target.value })} placeholder={lang === 'vi' ? 'hoặc dán URL https://…/anh.jpg' : 'or paste https://…/photo.jpg'} />
           </div>
           {wErr && <div style={{ color: 'var(--cf87171)', fontSize: 12, marginTop: 4 }}>{wErr}</div>}
-          <div style={{ color: 'var(--c64748b)', fontSize: 11.5, marginTop: 6 }}>{ind(lang === 'vi' ? 'Ảnh ngang, đẹp nhất ~16:9 (vd bàn tay/nail sang trọng). Hiện làm nền màn chào khách kèm logo + chữ "Welcome". Để trống thì dùng màn chào mặc định.' : 'Landscape image, best ~16:9 (e.g. an elegant nail/hand shot). Becomes the welcome-screen background with your logo + a "Welcome" title. Leave blank for the default welcome screen.')}</div>
+          <div style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 6 }}>{ind(lang === 'vi' ? 'Ảnh ngang, đẹp nhất ~16:9 (vd bàn tay/nail sang trọng). Hiện làm nền màn chào khách kèm logo + chữ "Welcome". Để trống thì dùng màn chào mặc định.' : 'Landscape image, best ~16:9 (e.g. an elegant nail/hand shot). Becomes the welcome-screen background with your logo + a "Welcome" title. Leave blank for the default welcome screen.')}</div>
         </Field>
       </div>
 
@@ -2158,7 +2158,7 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
             <option value="review">{lang === 'vi' ? 'Đánh giá Google' : 'Google review'}</option>
             <option value="both">{lang === 'vi' ? 'Đổi qua lại mỗi 8 giây' : 'Alternate every 8 seconds'}</option>
           </select>
-          <div style={{ color: 'var(--c64748b)', fontSize: 11.5, marginTop: 6 }}>{lang === 'vi' ? 'Khi có người đang dùng iPad, khách sau quét QR để tự check-in tại ghế. Khách cũ còn thấy QR đánh giá Google ở màn “đã check-in” nếu tiệm bật chương trình đánh giá.' : 'While someone is at the iPad, the next customer scans to check in from their seat. Returning customers also see the Google review QR on the “checked in” screen when your review program is on.'}</div>
+          <div style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 6 }}>{lang === 'vi' ? 'Khi có người đang dùng iPad, khách sau quét QR để tự check-in tại ghế. Khách cũ còn thấy QR đánh giá Google ở màn “đã check-in” nếu tiệm bật chương trình đánh giá.' : 'While someone is at the iPad, the next customer scans to check in from their seat. Returning customers also see the Google review QR on the “checked in” screen when your review program is on.'}</div>
         </Field>
       </div>
 
@@ -2200,7 +2200,7 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
             </Field>
           </div>
         )}
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 6, lineHeight: 1.55 }}>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 6, lineHeight: 1.55 }}>
           {lang === 'vi'
             ? 'Nhập tay: dùng để hiện đúng số sao Google của tiệm (Lumio không tự kéo review từ Google). Hãy nhập số thật của tiệm.'
             : 'Manual lets you show your real Google rating (Lumio does not pull Google reviews automatically). Enter your true numbers.'}
@@ -2216,15 +2216,15 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
               {logoOk
                 // eslint-disable-next-line @next/next/no-img-element
                 ? <img src={logoShow} alt="logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: 3 }} />
-                : <span style={{ fontSize: 17 }}>🏪</span>}
+                : <span style={{ fontSize: 16 }}>🏪</span>}
             </span>
             <span style={{ color: '#fff', fontWeight: 700, fontSize: 16, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>{data.company?.name || 'Your salon'}</span>
             {(f.ratingMode ?? 'auto') === 'manual' && (f.ratingCount ?? 0) > 0 && (
-              <span style={{ marginLeft: 'auto', background: 'rgba(255,255,255,0.18)', color: '#fff', borderRadius: 999, padding: '5px 10px', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap' }}>★ {f.ratingValue ?? 0} · {f.ratingCount ?? 0}</span>
+              <span style={{ marginLeft: 'auto', background: 'rgba(255,255,255,0.18)', color: '#fff', borderRadius: 999, padding: '5px 10px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>★ {f.ratingValue ?? 0} · {f.ratingCount ?? 0}</span>
             )}
           </div>
         </div>
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 6, lineHeight: 1.55 }}>{t('se.br.logoHelp')}</div>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 6, lineHeight: 1.55 }}>{t('se.br.logoHelp')}</div>
       </div>
 
       <button style={{ ...ui.primaryBtn, marginTop: 16 }} onClick={() => onSave('branding', f, 'Branding')}>{t('se.br.save')}</button>

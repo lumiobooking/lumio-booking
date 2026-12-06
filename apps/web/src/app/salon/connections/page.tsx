@@ -104,7 +104,7 @@ function Inner() {
                   return (
                     <div key={it.key} style={{ background: 'var(--c111a2c)', border: `1px solid ${it.state === 'error' ? 'var(--c7f1d1d)' : 'var(--c1e293b)'}`, borderRadius: 12, padding: '12px 14px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <span style={{ background: st.bg, color: st.color, border: `1px solid ${st.color}`, borderRadius: 999, padding: '2px 10px', fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}>{T(st.vi, st.en)}</span>
+                        <span style={{ background: st.bg, color: st.color, border: `1px solid ${st.color}`, borderRadius: 999, padding: '2px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{T(st.vi, st.en)}</span>
                         <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--cf1f5f9)' }}>{it.name}</span>
                         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
                           {it.testPath && (
@@ -121,8 +121,8 @@ function Inner() {
                           {it.lastActivity && <span> · {T('hoạt động gần nhất', 'last activity')}: {fmtInTz(it.lastActivity, { dateStyle: 'short', timeStyle: 'short' })}</span>}
                         </div>
                       )}
-                      {t === 'ok' && <div style={{ fontSize: 12.5, color: 'var(--ink-good)', marginTop: 6 }}>✓ {T('Kiểm tra thành công — kết nối đang hoạt động.', 'Test passed — the connection works.')} {testMsg[it.key]}</div>}
-                      {t === 'fail' && <div style={{ fontSize: 12.5, color: 'var(--cf87171)', marginTop: 6 }}>✗ {T('Kiểm tra thất bại', 'Test failed')}{testMsg[it.key] ? `: ${testMsg[it.key]}` : ''} — {T('bấm Quản lý để sửa.', 'open Manage to fix.')}</div>}
+                      {t === 'ok' && <div style={{ fontSize: 12, color: 'var(--ink-good)', marginTop: 6 }}>✓ {T('Kiểm tra thành công — kết nối đang hoạt động.', 'Test passed — the connection works.')} {testMsg[it.key]}</div>}
+                      {t === 'fail' && <div style={{ fontSize: 12, color: 'var(--cf87171)', marginTop: 6 }}>✗ {T('Kiểm tra thất bại', 'Test failed')}{testMsg[it.key] ? `: ${testMsg[it.key]}` : ''} — {T('bấm Quản lý để sửa.', 'open Manage to fix.')}</div>}
                     </div>
                   );
                 })}
@@ -140,4 +140,4 @@ function Inner() {
   );
 }
 
-const mini: CSSProperties = { padding: '5px 12px', borderRadius: 7, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12.5, cursor: 'pointer' };
+const mini: CSSProperties = { padding: '5px 12px', borderRadius: 7, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, cursor: 'pointer' };

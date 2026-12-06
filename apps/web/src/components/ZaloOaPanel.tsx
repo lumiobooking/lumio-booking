@@ -104,14 +104,14 @@ export function ZaloOaPanel({ token, embedded }: { token: string | null; embedde
   return (
     <div style={embedded ? { marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--line)' } : { ...ui.card, marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 600, fontSize: 15.5, color: 'var(--ce2e8f0)' }}>
+        <div style={{ fontWeight: 600, fontSize: 16, color: 'var(--ce2e8f0)' }}>
           Kết nối Zalo OA
         </div>
         {st.connected
           ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-good)' }}>● Đã kết nối{st.oaName ? ` · ${st.oaName}` : ''}{st.oaid ? ` · OA ${st.oaid}` : ''}</span>
           : <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>chưa kết nối</span>}
         {st.connected && (
-          <button onClick={() => setOpen((o) => !o)} style={{ marginLeft: 'auto', background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 8, padding: '5px 10px', fontSize: 12.5, cursor: 'pointer' }}>
+          <button onClick={() => setOpen((o) => !o)} style={{ marginLeft: 'auto', background: 'transparent', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 8, padding: '5px 10px', fontSize: 12, cursor: 'pointer' }}>
             {open ? 'Đóng' : 'Cập nhật / đổi token'}
           </button>
         )}
@@ -122,7 +122,7 @@ export function ZaloOaPanel({ token, embedded }: { token: string | null; embedde
       </p>
       {/* Zalo's paywall, said before anyone connects: the free tiers have no
           Open API, so a bot on them hears every message and may answer none. */}
-      <p style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', margin: '0 0 12px', lineHeight: 1.55, padding: '7px 10px', borderRadius: 8, background: 'rgba(251,191,36,.08)', border: '1px solid rgba(251,191,36,.25)' }}>
+      <p style={{ fontSize: 12, color: 'var(--ccbd5e1)', margin: '0 0 12px', lineHeight: 1.55, padding: '7px 10px', borderRadius: 8, background: 'rgba(251,191,36,.08)', border: '1px solid rgba(251,191,36,.25)' }}>
         <b>Điều kiện của Zalo:</b> OA phải <b>đã xác thực</b> và dùng gói <b>Tăng trưởng</b> hoặc <b>Toàn diện</b> — gói Cơ bản/Tiêu chuẩn không cho gửi tin qua API: bot nhận được tin nhưng Zalo chặn câu trả lời (lỗi -224).
         Nâng gói tại oa.zalo.me → Quản lý → Quản lý gói &amp; DV.
       </p>
@@ -130,7 +130,7 @@ export function ZaloOaPanel({ token, embedded }: { token: string | null; embedde
       {/* Connected and answering are two different facts. This line is the
           second one: what the last event from Zalo did on its way in. */}
       {st.connected && (
-        <div style={{ fontSize: 12.5, lineHeight: 1.6, marginBottom: 12, padding: '8px 11px', borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--line)', color: 'var(--ccbd5e1)' }}>
+        <div style={{ fontSize: 12, lineHeight: 1.6, marginBottom: 12, padding: '8px 11px', borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--line)', color: 'var(--ccbd5e1)' }}>
           <b style={{ color: 'var(--c94a3b8)' }}>Webhook gần nhất:</b>{' '}
           {st.lastWebhook ? (
             <>
@@ -180,11 +180,11 @@ export function ZaloOaPanel({ token, embedded }: { token: string | null; embedde
           <button
             onClick={startOauth}
             disabled={zMsg.kind === 'busy'}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 18px', borderRadius: 10, border: 'none', background: '#0068ff', color: '#fff', cursor: 'pointer', fontSize: 14.5, fontWeight: 700 }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 18px', borderRadius: 10, border: 'none', background: '#0068ff', color: '#fff', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
           >
             <span style={{ fontSize: 16 }}>Z</span>{zMsg.kind === 'busy' ? 'Đang mở Zalo…' : (st.connected ? 'Kết nối lại Zalo OA' : 'Kết nối Zalo OA')}
           </button>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 8, lineHeight: 1.55 }}>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 8, lineHeight: 1.55 }}>
             Zalo sẽ hỏi đăng nhập bằng tài khoản <b>quản trị OA</b> của tiệm → chọn OA → bấm <b>Đồng ý</b>. Không cần dán mã hay token gì cả.
           </div>
           {zMsg.kind === 'err' && <p style={{ color: 'var(--ink-bad)', fontSize: 13, margin: '6px 0 0' }}>{zMsg.text}</p>}
@@ -197,13 +197,13 @@ export function ZaloOaPanel({ token, embedded }: { token: string | null; embedde
       {showForm && (!st.oauthReady || advanced) && (
         <>
           {!st.oauthReady && (
-            <div style={{ fontSize: 12.5, color: 'var(--ink-warn)', marginBottom: 10, lineHeight: 1.6 }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginBottom: 10, lineHeight: 1.6 }}>
               Kết nối một nút chưa bật. Server <code>{st.apiHost || '?'}</code> chưa thấy biến:{' '}
               <code>{(st.oauthMissing?.length ? st.oauthMissing : ['ZALO_APP_ID', 'ZALO_APP_SECRET']).join(', ')}</code>
               {' '}— thêm vào Render → service có đúng tên miền đó → Environment → Save, rồi tải lại trang này. Tạm thời có thể nhập thủ công bên dưới.
             </div>
           )}
-          <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginBottom: 12 }}>
+          <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6, marginBottom: 12 }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>Lấy 6 giá trị ở đâu — làm theo thứ tự:</div>
             <ol style={{ margin: 0, paddingLeft: 18 }}>
               <li><b>developers.zalo.me</b> → Tạo ứng dụng (loại Official Account) → lấy <b>App ID</b> và <b>App Secret Key</b>.</li>
@@ -211,7 +211,7 @@ export function ZaloOaPanel({ token, embedded }: { token: string | null; embedde
               <li>App → <b>Webhook</b>: dán URL bên dưới, tick sự kiện <i>user_send_text</i>, lấy <b>OA Secret Key</b>.</li>
               <li>App → <b>Công cụ khai thác API</b> (API Explorer) → chọn OA → lấy <b>Access token</b> và <b>Refresh token</b>.</li>
             </ol>
-            <div style={{ marginTop: 6 }}>URL webhook: <code style={{ fontSize: 11.5, wordBreak: 'break-all', color: 'var(--ink-link)' }}>{`${apiBase}/public/zalo/webhook`}</code></div>
+            <div style={{ marginTop: 6 }}>URL webhook: <code style={{ fontSize: 12, wordBreak: 'break-all', color: 'var(--ink-link)' }}>{`${apiBase}/public/zalo/webhook`}</code></div>
           </div>
           {/* Chrome read this grid as a login form and filled App ID with the
               person's email and the secret with their password. The names

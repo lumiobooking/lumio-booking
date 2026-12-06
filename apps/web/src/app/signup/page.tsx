@@ -78,7 +78,7 @@ export default function SignupPage() {
   const upd = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'linear-gradient(180deg,#eef2ff,#fff 40%)', color: INK, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}>
+    <div style={{ minHeight: '100dvh', background: 'linear-gradient(180deg,#eef2ff,#fff 40%)', color: INK, fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}>
       <div style={{ maxWidth: 980, margin: '0 auto', padding: '28px 24px' }}>
         <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: 20, fontWeight: 700, color: INK, textDecoration: 'none' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -118,7 +118,7 @@ export default function SignupPage() {
           <button type="submit" disabled={submitting || !plan || (!plan?.providers.stripe && !plan?.providers.paypal)} style={{ ...primaryBtn, width: '100%', padding: 14, fontSize: 16, marginTop: 22, opacity: submitting ? 0.7 : 1 }}>
             {submitting ? 'Redirecting to secure checkout…' : 'Continue to secure checkout →'}
           </button>
-          <p style={{ color: '#94a3b8', fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>
+          <p style={{ color: '#94a3b8', fontSize: 12, marginTop: 12, textAlign: 'center' }}>
             You'll be redirected to {provider === 'paypal' ? 'PayPal' : 'Stripe'} to finish securely. Already have an account? <Link href="/login" style={{ color: INDIGO }}>Sign in</Link>
           </p>
         </form>
@@ -153,7 +153,7 @@ export default function SignupPage() {
               </div>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {plan.features.slice(0, 6).map((f) => (
-                  <li key={f} style={{ display: 'flex', gap: 8, fontSize: 13.5, color: '#334155' }}><span style={{ color: '#16a34a', fontWeight: 700 }}>✓</span> {f}</li>
+                  <li key={f} style={{ display: 'flex', gap: 8, fontSize: 14, color: '#334155' }}><span style={{ color: '#16a34a', fontWeight: 700 }}>✓</span> {f}</li>
                 ))}
               </ul>
             </>

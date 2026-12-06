@@ -103,7 +103,7 @@ export function OnboardingReport({ token }: { token: string | null }) {
     catch { /* a browser that refuses the clipboard is not worth a red box */ }
   };
 
-  if (err) return <div style={{ ...ui.card, padding: 16, color: 'var(--ink-bad)', fontSize: 13.5 }}>{err}</div>;
+  if (err) return <div style={{ ...ui.card, padding: 16, color: 'var(--ink-bad)', fontSize: 14 }}>{err}</div>;
   if (!r) return <div style={{ fontSize: 13, color: 'var(--c64748b)', padding: '18px 0' }}>Đang dựng bản đánh giá…</div>;
 
   // Every list below is iterated. A server on an older shape must produce a
@@ -134,7 +134,7 @@ export function OnboardingReport({ token }: { token: string | null }) {
         <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)', display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap', justifyContent: 'space-between' }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{r.shopName}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--c64748b)', marginTop: 2 }}>{r.trade} · {r.where}</div>
+            <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>{r.trade} · {r.where}</div>
           </div>
           <button
             onClick={() => copy(asText(r))}
@@ -162,8 +162,8 @@ export function OnboardingReport({ token }: { token: string | null }) {
             {known.map((k, i) => (
               <div key={i} style={{ padding: '10px 12px', borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--line)' }}>
                 <div style={{ fontSize: 11, letterSpacing: 0.3, textTransform: 'uppercase', color: 'var(--c64748b)' }}>{k.label}</div>
-                <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.55, marginTop: 3 }}>{k.value}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--ink-good)', marginTop: 4 }}>↳ {k.source}</div>
+                <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.55, marginTop: 3 }}>{k.value}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-good)', marginTop: 4 }}>↳ {k.source}</div>
               </div>
             ))}
           </div>
@@ -178,9 +178,9 @@ export function OnboardingReport({ token }: { token: string | null }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
           {gaps.map((u, i) => (
             <div key={i} style={{ padding: '11px 12px', borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--c334155)' }}>
-              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-warn)', lineHeight: 1.4 }}>{u.label}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 5 }}>{u.cost}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 6, paddingLeft: 10, borderLeft: '2px solid #38bdf8' }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)', lineHeight: 1.4 }}>{u.label}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 5 }}>{u.cost}</div>
+              <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 6, paddingLeft: 10, borderLeft: '2px solid #38bdf8' }}>
                 <b style={{ color: 'var(--ink-sky)' }}>Cách mở:</b> {u.unlock}
               </div>
             </div>
@@ -198,7 +198,7 @@ export function OnboardingReport({ token }: { token: string | null }) {
           ].map((x) => (
             <div key={x.l} style={{ flex: '1 1 100px', padding: '10px 12px', borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--line)' }}>
               <div style={{ fontFamily: mono, fontSize: 22, fontWeight: 600, color: x.c }}>{x.n}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>{x.l}</div>
+              <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>{x.l}</div>
             </div>
           ))}
         </div>
@@ -210,7 +210,7 @@ export function OnboardingReport({ token }: { token: string | null }) {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {terms.map((k, i) => (
             <span key={i} style={{
-              fontFamily: mono, fontSize: 11.5, color: 'var(--ce2e8f0)',
+              fontFamily: mono, fontSize: 12, color: 'var(--ce2e8f0)',
               background: 'rgba(56,189,248,.12)', border: '1px solid #38bdf8',
               borderRadius: 6, padding: '3px 8px',
             }}>{k}</span>
@@ -224,18 +224,18 @@ export function OnboardingReport({ token }: { token: string | null }) {
           {weeks.map((w) => (
             <div key={w.week} style={{ padding: '11px 12px', borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--line)' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ca5b4fc)' }}>Tuần {w.week} — {w.focus}</span>
-                <span style={{ fontFamily: mono, fontSize: 11.5, color: 'var(--c64748b)' }}>{w.minutes} phút</span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ca5b4fc)' }}>Tuần {w.week} — {w.focus}</span>
+                <span style={{ fontFamily: mono, fontSize: 12, color: 'var(--c64748b)' }}>{w.minutes} phút</span>
               </div>
               {w.tasks.length === 0 ? (
-                <div style={{ fontSize: 12.5, color: 'var(--c64748b)', marginTop: 6 }}>Hết việc một lần — từ tuần này là các việc lặp lại.</div>
+                <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 6 }}>Hết việc một lần — từ tuần này là các việc lặp lại.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 8 }}>
                   {w.tasks.map((t) => (
                     <div key={t.id} style={{ fontSize: 13, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
                       <span style={{ color: t.track === 'map' ? 'var(--ink-link)' : 'var(--ink-sky)', marginRight: 6 }}>{t.track === 'map' ? '📍' : '🔍'}</span>
                       {t.title}
-                      <span style={{ fontSize: 11.5, color: 'var(--c64748b)', marginLeft: 6 }}>≈{t.minutes}p</span>
+                      <span style={{ fontSize: 12, color: 'var(--c64748b)', marginLeft: 6 }}>≈{t.minutes}p</span>
                     </div>
                   ))}
                 </div>
@@ -252,7 +252,7 @@ export function OnboardingReport({ token }: { token: string | null }) {
 
       <div style={{
         ...ui.card, padding: 14, borderColor: '#f59e0b', background: 'rgba(245,158,11,.07)',
-        fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.65,
+        fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.65,
       }}>
         <b style={{ color: 'var(--ink-warn)' }}>Bản này không phải audit đầy đủ.</b> {r.caveat}
       </div>

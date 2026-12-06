@@ -76,11 +76,11 @@ function Promotions() {
             <button type="button" onClick={() => void save()} disabled={busy || !dirty} style={{ ...ui.primaryBtn, opacity: busy || !dirty ? 0.6 : 1 }}>
               {busy ? L('Đang lưu…', 'Saving…') : L('Lưu', 'Save')}
             </button>
-            {dirty && <span style={{ fontSize: 12.5, color: 'var(--ink-warn)' }}>{L('Chưa lưu', 'Not saved yet')}</span>}
+            {dirty && <span style={{ fontSize: 12, color: 'var(--ink-warn)' }}>{L('Chưa lưu', 'Not saved yet')}</span>}
           </div>
         </div>
       )}
-      {msg && <div style={{ marginTop: 10, fontSize: 13.5, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</div>}
+      {msg && <div style={{ marginTop: 10, fontSize: 14, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</div>}
     </section>
   );
 }

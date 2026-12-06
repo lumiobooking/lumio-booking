@@ -259,7 +259,7 @@ function Inner() {
     <section>
       <h1 style={{ fontSize: 24, margin: '0 0 4px' }}>{L.title}</h1>
       <p style={{ color: 'var(--c94a3b8)', marginTop: 0, fontSize: 14 }}>{L.sub}</p>
-      <p style={{ color: 'var(--c64748b)', fontSize: 12.5, marginTop: 6, lineHeight: 1.5, maxWidth: 760 }}>{L.manualNote}</p>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 6, lineHeight: 1.5, maxWidth: 760 }}>{L.manualNote}</p>
 
       {error && <div style={ui.banner}>{error}</div>}
       {msg && <div style={{ ...ui.banner, borderColor: '#22c55e', color: 'var(--c86efac)' }}>{msg}</div>}
@@ -355,7 +355,7 @@ function Inner() {
             {provider === 'helcim' && hsign?.available && !hsign.connected && (
               <div style={{ border: '1px solid #0a80f5', background: 'rgba(10,128,245,0.08)', borderRadius: 10, padding: 12, marginBottom: 12, lineHeight: 1.5 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--ce2e8f0)' }}>{vi ? 'Chưa có tài khoản Helcim? Đăng ký qua Lumio' : "No Helcim account yet? Sign up through Lumio"}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '4px 0 8px' }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '4px 0 8px' }}>
                   {vi ? 'Điền hồ sơ của tiệm trên trang Helcim. Khi Helcim duyệt, tài khoản tự kết nối vào Lumio — không cần copy API key.' : "Fill in your salon's application on Helcim's page. Once Helcim approves it, the account connects to Lumio by itself — no API key to copy."}
                   {hsign.signup && hsign.signup.status !== 'link' && <><br /><b>{vi ? 'Trạng thái' : 'Status'}:</b> {hsign.signup.status}</>}
                 </div>
@@ -396,7 +396,7 @@ function Inner() {
                 <label style={label}>{provider === 'dejavoo' ? L.authKey : provider === 'clover' ? (vi ? 'Ecommerce private token' : 'Ecommerce private token') : provider === 'paypal' ? 'Secret' : L.secret}</label>
                 {/* new-password + a non-login name: a browser's password manager must never fill the owner's login in here. */}
                 <input style={input} type="password" name={`${provider}-api-key`} value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={provider === 'stripe' ? 'rk_live_…' : provider === 'mock' ? 'mock_test' : provider === 'helcim' ? 'Helcim API token' : provider === 'dejavoo' ? (vi ? 'Token 10 ký tự từ iPOSpays' : '10-character token from iPOSpays') : ''} autoComplete="new-password" data-1p-ignore="true" data-lpignore="true" spellCheck={false} />
-                {keyHint && <div style={{ fontSize: 12.5, color: 'var(--ink-warn)', marginTop: 6, lineHeight: 1.5 }}>{keyHint}</div>}
+                {keyHint && <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginTop: 6, lineHeight: 1.5 }}>{keyHint}</div>}
                 {meta.fields.includes('currency') && (
                   <>
                     <label style={label}>{L.currency}</label>
@@ -432,7 +432,7 @@ function Inner() {
                       <input type="checkbox" checked={amountIncludesTip} onChange={(e) => setAmountIncludesTip(e.target.checked)} style={{ marginTop: 3 }} />
                       <span>
                         <span style={{ color: 'var(--ce2e8f0)', fontSize: 13, fontWeight: 600 }}>{L.tipInAmount}</span>
-                        <span style={{ display: 'block', color: 'var(--c94a3b8)', fontSize: 11.5, lineHeight: 1.5, marginTop: 3 }}>{L.tipInAmountHelp}</span>
+                        <span style={{ display: 'block', color: 'var(--c94a3b8)', fontSize: 12, lineHeight: 1.5, marginTop: 3 }}>{L.tipInAmountHelp}</span>
                       </span>
                     </label>
                   </div>
@@ -524,7 +524,7 @@ function Readers({ provider, token, L, vi }: { provider: string; token: string |
       )}
       <div style={{ marginTop: 10, padding: 14, borderRadius: 12, border: '1.5px dashed #6366f1', background: 'var(--c1e1b4b)' }}>
         <strong style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{vi ? '＋ Thêm máy cà thẻ' : '＋ Add a card reader'}</strong>
-        <ol style={{ margin: '6px 0 10px', paddingLeft: 18, fontSize: 12.5, lineHeight: 1.55, color: 'var(--ccbd5e1)' }}>
+        <ol style={{ margin: '6px 0 10px', paddingLeft: 18, fontSize: 12, lineHeight: 1.55, color: 'var(--ccbd5e1)' }}>
           {how.steps.map((x, i) => <li key={i}>{x}</li>)}
         </ol>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>

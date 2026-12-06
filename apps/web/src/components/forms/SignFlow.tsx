@@ -142,7 +142,7 @@ export function SignFlow({ token, embedded, onFinished, onSaved, finishedExtra, 
     <div ref={top} style={{ scrollMarginTop: 12 }}>
       {head}
       {saved && (
-        <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: '#dcfce7', border: '1px solid #86efac', color: '#14532d', borderRadius: 12, padding: '10px 12px', marginBottom: 14, fontSize: 14.5, lineHeight: 1.45 }}>
+        <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: '#dcfce7', border: '1px solid #86efac', color: '#14532d', borderRadius: 12, padding: '10px 12px', marginBottom: 14, fontSize: 14, lineHeight: 1.45 }}>
           <span style={{ fontSize: 18, lineHeight: 1.2 }}>✓</span>
           <span>
             <b>{vi ? `Đã lưu “${saved}”.` : `“${saved}” is saved.`}</b>{' '}
@@ -152,7 +152,7 @@ export function SignFlow({ token, embedded, onFinished, onSaved, finishedExtra, 
       )}
       <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 6px', color: INK }}>{tpl.title}</h1>
       {ctx.previous?.[current!.kind] && (
-        <div role="status" style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#312e81', borderRadius: 12, padding: '10px 12px', margin: '0 0 12px', fontSize: 14.5, lineHeight: 1.45 }}>
+        <div role="status" style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#312e81', borderRadius: 12, padding: '10px 12px', margin: '0 0 12px', fontSize: 14, lineHeight: 1.45 }}>
           {vi
             ? `Đã điền sẵn theo lần trước (${new Date(ctx.previous[current!.kind].at).toLocaleDateString('vi-VN')}). Bạn chỉ cần xem lại, sửa nếu có thay đổi và ký.`
             : `Filled in from your last visit (${new Date(ctx.previous[current!.kind].at).toLocaleDateString('en-US')}). Just check, change anything that's different, and sign.`}

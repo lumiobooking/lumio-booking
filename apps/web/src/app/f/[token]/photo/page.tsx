@@ -47,7 +47,7 @@ export default function FeedbackPhotoPage() {
   const closed = ctx && (!ctx.askPhoto || ctx.expired || ctx.answered === 'HAPPY' || (ctx.hasPhoto && state !== 'done'));
 
   return (
-    <div style={{ minHeight: '100dvh', background: C.page, color: C.ink, fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', display: 'flex', flexDirection: 'column', padding: '40px 22px calc(24px + env(safe-area-inset-bottom, 0px))', boxSizing: 'border-box', colorScheme: 'light' }}>
+    <div style={{ minHeight: '100dvh', background: C.page, color: C.ink, fontFamily: 'var(--font-app), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', display: 'flex', flexDirection: 'column', padding: '40px 22px calc(24px + env(safe-area-inset-bottom, 0px))', boxSizing: 'border-box', colorScheme: 'light' }}>
       {missing && <p style={{ textAlign: 'center', color: C.muted, marginTop: 120 }}>This link is no longer valid.</p>}
       {!missing && !ctx && <p style={{ textAlign: 'center', color: C.faint, marginTop: 120 }}>…</p>}
       {ctx && (
@@ -75,7 +75,7 @@ export default function FeedbackPhotoPage() {
           ) : (
             <>
               <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 28, marginTop: 14, lineHeight: 1.15 }}>{L('Gửi ảnh cho chủ tiệm', 'Add a photo for the owner')}</div>
-              <p style={{ fontSize: 15.5, lineHeight: 1.55, color: C.muted, margin: '10px 0 0' }}>
+              <p style={{ fontSize: 16, lineHeight: 1.55, color: C.muted, margin: '10px 0 0' }}>
                 {L('Chụp chỗ chưa ổn (móng bị bong, sơn lem…). Ảnh chỉ gửi tới chủ tiệm. Không bắt buộc.', 'Snap what wasn’t right — a chip, a smudge. It goes only to the owner. Optional.')}
               </p>
               <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={(e) => pick(e.target.files?.[0])} />
@@ -86,7 +86,7 @@ export default function FeedbackPhotoPage() {
                   ? <img src={preview} alt="" style={{ width: '100%', maxHeight: 320, objectFit: 'cover', opacity: state === 'busy' ? 0.6 : 1 }} />
                   : <>
                       <span style={{ width: 64, height: 64, borderRadius: 20, background: `${accent}14`, color: accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>📷</span>
-                      <b style={{ fontSize: 17 }}>{L('Chụp hoặc chọn ảnh', 'Take or choose a photo')}</b>
+                      <b style={{ fontSize: 16 }}>{L('Chụp hoặc chọn ảnh', 'Take or choose a photo')}</b>
                     </>}
               </button>
               {state === 'busy' && <p style={{ textAlign: 'center', color: C.muted, marginTop: 14 }}>{L('Đang gửi ảnh…', 'Sending your photo…')}</p>}

@@ -1417,7 +1417,7 @@ export function InboxView() {
   }, [v2, draft, note, composerMode, openDetailId]);
 
   const pill = (tone: string, text: string) => (
-    <span style={{ background: TONE[tone].bg, color: TONE[tone].fg, borderRadius: 999, padding: '2px 8px', fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}>{text}</span>
+    <span style={{ background: TONE[tone].bg, color: TONE[tone].fg, borderRadius: 999, padding: '2px 8px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{text}</span>
   );
 
   // ─── The list, in the order the mockup draws it ──────────────────────────
@@ -1439,14 +1439,14 @@ export function InboxView() {
       const w = r.waitingMinutes ?? 0;
       const long = w >= 60;
       const txt = w >= 60 ? (vi ? `chờ ${Math.floor(w / 60)} giờ${w % 60 ? ` ${w % 60} phút` : ''}` : `waiting ${Math.floor(w / 60)}h${w % 60 ? ` ${w % 60}m` : ''}`) : (vi ? `chờ ${w} phút` : `waiting ${w} min`);
-      return <span style={{ height: 20, padding: '0 7px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', background: long ? 'var(--wash-red)' : 'var(--wash-amber-3)', color: long ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>{txt}</span>;
+      return <span style={{ height: 20, padding: '0 7px', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', background: long ? 'var(--wash-red)' : 'var(--wash-amber-3)', color: long ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>{txt}</span>;
     }
     const fu = followUpState(r.followUpAt);
     if (fu !== 'none') {
-      return <span style={{ height: 20, padding: '0 7px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', background: fu === 'overdue' ? 'var(--wash-red)' : 'var(--c1e1b4b)', color: fu === 'overdue' ? 'var(--ink-bad)' : 'var(--ca5b4fc)' }}>{vi ? 'Theo dõi' : 'Follow up'} · {followUpLabel(r.followUpAt, new Date())}</span>;
+      return <span style={{ height: 20, padding: '0 7px', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', background: fu === 'overdue' ? 'var(--wash-red)' : 'var(--c1e1b4b)', color: fu === 'overdue' ? 'var(--ink-bad)' : 'var(--ca5b4fc)' }}>{vi ? 'Theo dõi' : 'Follow up'} · {followUpLabel(r.followUpAt, new Date())}</span>;
     }
-    if (st === 'human') return <span style={{ height: 20, padding: '0 7px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', background: 'var(--c312e81)', color: 'var(--cc7d2fe)' }}>{r.assignedName ? (vi ? `${r.assignedName} giữ` : `${r.assignedName} holding`) : (vi ? 'người thật giữ' : 'a person holds it')}</span>;
-    if (st === 'done') return <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>✓ {vi ? 'đã xong' : 'done'}</span>;
+    if (st === 'human') return <span style={{ height: 20, padding: '0 7px', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', background: 'var(--c312e81)', color: 'var(--cc7d2fe)' }}>{r.assignedName ? (vi ? `${r.assignedName} giữ` : `${r.assignedName} holding`) : (vi ? 'người thật giữ' : 'a person holds it')}</span>;
+    if (st === 'done') return <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>✓ {vi ? 'đã xong' : 'done'}</span>;
     // The bot has it: nothing for a person to do, so the row says nothing.
     // Stamping "bot đang xử lý" on every row was the loudest thing in the list
     // and the least useful.
@@ -1457,7 +1457,7 @@ export function InboxView() {
   const pileChip = (r: InboxRow) => {
     const l = pileLabel(r, vi);
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 12.5, fontWeight: 600, color: PILE_INK[l.tone], whiteSpace: 'nowrap' }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 12, fontWeight: 600, color: PILE_INK[l.tone], whiteSpace: 'nowrap' }}>
         {(l.tone === 'bad' || l.tone === 'warn') && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: l.tone === 'bad' ? '#dc2626' : '#d97706', flexShrink: 0 }} />}
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.text}</span>
         {closingInHours(r) !== null && <span style={{ flexShrink: 0, color: 'var(--ink-bad)', fontWeight: 700 }}>· {vi ? `còn ${closingInHours(r)}h để nhắn` : `${closingInHours(r)}h left to message`}</span>}
@@ -1468,7 +1468,7 @@ export function InboxView() {
   const followChip = (r: InboxRow) => {
     const fu = followUpState(r.followUpAt);
     if (fu === 'none') return null;
-    return <span style={{ height: 20, padding: '0 7px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap', background: fu === 'overdue' ? 'var(--wash-red)' : 'var(--c1e1b4b)', color: fu === 'overdue' ? 'var(--ink-bad)' : 'var(--ca5b4fc)' }}>{fu === 'upcoming' ? (vi ? 'Đã hẹn theo dõi' : 'Follow-up set') : (vi ? `Theo dõi: ${followUpLabel(r.followUpAt, new Date()).toLowerCase()}` : `Follow-up: ${fu}`)}</span>;
+    return <span style={{ height: 20, padding: '0 7px', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap', background: fu === 'overdue' ? 'var(--wash-red)' : 'var(--c1e1b4b)', color: fu === 'overdue' ? 'var(--ink-bad)' : 'var(--ca5b4fc)' }}>{fu === 'upcoming' ? (vi ? 'Đã hẹn theo dõi' : 'Follow-up set') : (vi ? `Theo dõi: ${followUpLabel(r.followUpAt, new Date()).toLowerCase()}` : `Follow-up: ${fu}`)}</span>;
   };
   const rowView = (r: InboxRow) => {
     const on = r.id === openId;
@@ -1483,14 +1483,14 @@ export function InboxView() {
         <Avatar row={r} size={44} token={token} vi={vi} />
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ fontSize: 14.5, fontWeight: r.unread ? 800 : 600, flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '-0.01em' }}>{displayName(r, vi)}</span>
-            <span title={fmtInTz(r.lastMessageAt || r.updatedAt, { dateStyle: 'full', timeStyle: 'short' })} style={{ fontSize: 11.5, color: r.unread ? 'var(--ca5b4fc)' : 'var(--c64748b)', fontWeight: r.unread ? 700 : 500, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{listStampLabel(r.lastMessageAt || r.updatedAt, vi)}</span>
+            <span style={{ fontSize: 14, fontWeight: r.unread ? 800 : 600, flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: '-0.01em' }}>{displayName(r, vi)}</span>
+            <span title={fmtInTz(r.lastMessageAt || r.updatedAt, { dateStyle: 'full', timeStyle: 'short' })} style={{ fontSize: 12, color: r.unread ? 'var(--ca5b4fc)' : 'var(--c64748b)', fontWeight: r.unread ? 700 : 500, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{listStampLabel(r.lastMessageAt || r.updatedAt, vi)}</span>
           </span>
           {(() => {
             const ev = systemEventOf(r.lastText);
             return (
               <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4, color: ev ? 'var(--c64748b)' : r.unread ? 'var(--ce2e8f0)' : 'var(--c94a3b8)', fontWeight: r.unread && !ev ? 500 : 400, fontStyle: ev ? 'italic' : 'normal', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4, color: ev ? 'var(--c64748b)' : r.unread ? 'var(--ce2e8f0)' : 'var(--c94a3b8)', fontWeight: r.unread && !ev ? 500 : 400, fontStyle: ev ? 'italic' : 'normal', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {r.prospectPhone || r.prospectEmail ? <b style={{ color: 'var(--ink-warn)', fontWeight: 700 }}>{r.prospectPhone ? `📞 ${r.prospectPhone}` : ''}{r.prospectPhone && r.prospectEmail ? ' · ' : ''}{r.prospectEmail ? `✉️ ${r.prospectEmail}` : ''}{r.assignedName ? ` · ${r.assignedName}` : (vi ? ' · chưa ai giữ' : ' · unheld')} — </b> : null}
                   {ev ? systemEventLabel(ev, vi) : (r.lastText || (vi ? '(chưa có tin nhắn)' : '(no message yet)'))}
                 </span>
@@ -1515,7 +1515,7 @@ export function InboxView() {
             if (!chip && !lab.length && !page && !turnMark && !mineMark) return v2 ? pileChip(r) : null;
             return (<>
               {v2 && pileChip(r)}
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, minWidth: 0, marginTop: 2, overflow: 'hidden' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, minWidth: 0, marginTop: 2, overflow: 'hidden' }}>
                 {mineMark}
                 {turnMark}
                 {chip}
@@ -1541,7 +1541,7 @@ export function InboxView() {
     const on = filter === key;
     return (
       <button key={key} onClick={() => setFilter(key)} style={{ height: 36, boxSizing: 'border-box', padding: '0 10px', borderRadius: 9, border: 'none', display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', width: '100%',
-        background: on ? 'var(--c1e1b4b)' : 'transparent', color: on ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: on ? 700 : 500 }}>
+        background: on ? 'var(--c1e1b4b)' : 'transparent', color: on ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)', fontSize: 14, fontWeight: on ? 700 : 500 }}>
         <span style={{ width: 16, display: 'inline-flex', justifyContent: 'center', color: on ? 'var(--ca5b4fc)' : 'var(--c94a3b8)' }}>{icon}</span>
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{filterName(key)}</span>
         {count}
@@ -1549,7 +1549,7 @@ export function InboxView() {
     );
   };
   const railCount = (n: number) => <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{n}</span>;
-  const hotCount = (n: number) => <span style={{ minWidth: 22, height: 20, padding: '0 6px', borderRadius: 999, background: '#d97706', color: '#fff', fontSize: 11.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>;
+  const hotCount = (n: number) => <span style={{ minWidth: 22, height: 20, padding: '0 6px', borderRadius: 999, background: '#d97706', color: '#fff', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>;
   const svg = (d: React.ReactNode, w = 2) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
 
   // ─── The views + channels column (desktop) ────────────────────────────────
@@ -1572,7 +1572,7 @@ export function InboxView() {
     const on = queue === key && !prospectMode;
     return (
       <button key={key} onClick={() => { setProspectMode(false); setQueue(key); }} aria-pressed={on && !prospectMode} style={{ minHeight: 38, boxSizing: 'border-box', padding: '0 10px', borderRadius: 9, border: 'none', display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', width: '100%',
-        background: on ? 'var(--c1e1b4b)' : 'transparent', color: on ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: on ? 700 : 500 }}>
+        background: on ? 'var(--c1e1b4b)' : 'transparent', color: on ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)', fontSize: 14, fontWeight: on ? 700 : 500 }}>
         <span style={{ width: 16, display: 'inline-flex', justifyContent: 'center', color: on ? 'var(--ca5b4fc)' : 'var(--c94a3b8)' }}>{QUEUE_ICON[key]}</span>
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{queueName(key)}</span>
         {count}
@@ -1604,7 +1604,7 @@ export function InboxView() {
       {queueItem('done', railCount(counts.done))}
       {queueItem('all', railCount(!prospectMode && !query.trim() && source === 'any' && total != null ? Math.max(counts.all, total) : counts.all))}
       <button type="button" onClick={toggleProspects} aria-pressed={prospectMode} style={{ minHeight: 38, boxSizing: 'border-box', padding: '0 10px', borderRadius: 9, border: 'none', display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', width: '100%',
-        background: prospectMode ? 'var(--c1e1b4b)' : 'transparent', color: prospectMode ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: prospectMode ? 700 : 500 }}>
+        background: prospectMode ? 'var(--c1e1b4b)' : 'transparent', color: prospectMode ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)', fontSize: 14, fontWeight: prospectMode ? 700 : 500 }}>
         <span style={{ width: 16, display: 'inline-flex', justifyContent: 'center' }}>📞</span>
         <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? 'Khách tiềm năng' : 'Prospects'}</span>
         {prospectCount != null && railCount(prospectCount)}
@@ -1634,7 +1634,7 @@ export function InboxView() {
         return (
           <button key={src.key} onClick={() => setSource(on ? 'any' : src.key)} title={src.label} style={{ height: 44, boxSizing: 'border-box', padding: '0 10px', borderRadius: 9, border: 'none', display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', width: '100%',
             background: on ? 'var(--c1e1b4b)' : 'transparent', color: 'var(--ce2e8f0)' }}>
-            <span style={{ width: 24, height: 24, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, fontWeight: 700, ...onHue(brand.bg) }}>{channelLetter(src.channel)}</span>
+            <span style={{ width: 24, height: 24, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, ...onHue(brand.bg) }}>{channelLetter(src.channel)}</span>
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
               <span style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: on ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)' }}>{src.label}</span>
               <span style={{ fontSize: 11, color: 'var(--c64748b)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{brand.name}{channelOf(src.channel) === 'messenger' ? ' · Fanpage' : channelOf(src.channel) === 'zalo' ? ' · Official Account' : ''}</span>
@@ -1654,7 +1654,7 @@ export function InboxView() {
           <div style={{ display: v2 ? 'none' : 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ width: 9, height: 9, borderRadius: '50%', background: turns.settings.botFirst ? '#16a34a' : 'var(--c64748b)', flexShrink: 0 }} />
             <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25, minWidth: 0 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{turns.settings.botFirst ? (vi ? 'Bot trả lời trước' : 'Bot answers first') : (vi ? 'Người thật trả lời trước' : 'People answer first')}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{turns.settings.botFirst ? (vi ? 'Bot trả lời trước' : 'Bot answers first') : (vi ? 'Người thật trả lời trước' : 'People answer first')}</span>
               <span style={{ fontSize: 11, color: 'var(--c64748b)' }}>{turns.settings.botFirst ? (vi ? 'bàn giao khi khách cần người thật' : 'hands over when a person is needed') : (vi ? 'bot chỉ phụ' : 'the bot only assists')}</span>
             </span>
           </div>
@@ -1677,10 +1677,10 @@ export function InboxView() {
     return (
       <button key={key} onClick={() => setFilter(key)} aria-pressed={on} aria-label={`${filterName(key)}${badge && badge.n ? ` · ${badge.n}` : ''}`} title={filterName(key)}
         style={{ position: 'relative', width: 58, minHeight: 52, boxSizing: 'border-box', padding: '6px 2px', borderRadius: 14, border: 'none', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
-          background: on ? 'var(--c1e1b4b)' : 'transparent', color: on ? 'var(--ca5b4fc)' : 'var(--c94a3b8)', fontSize: 10.5, fontWeight: 700, lineHeight: 1.1 }}>
+          background: on ? 'var(--c1e1b4b)' : 'transparent', color: on ? 'var(--ca5b4fc)' : 'var(--c94a3b8)', fontSize: 11, fontWeight: 700, lineHeight: 1.1 }}>
         <span style={{ display: 'flex' }}>{icon}</span>
         <span style={{ maxWidth: 56, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-        {badge && badge.n > 0 && <span style={{ position: 'absolute', top: 3, right: 5, minWidth: 18, height: 18, boxSizing: 'border-box', padding: '0 5px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...onHue(badge.bg) }}>{badge.n}</span>}
+        {badge && badge.n > 0 && <span style={{ position: 'absolute', top: 3, right: 5, minWidth: 18, height: 18, boxSizing: 'border-box', padding: '0 5px', borderRadius: 999, fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...onHue(badge.bg) }}>{badge.n}</span>}
       </button>
     );
   };
@@ -1689,10 +1689,10 @@ export function InboxView() {
     return (
       <button key={key} onClick={() => setQueue(key)} aria-pressed={on} aria-label={`${queueName(key)}${badge && badge.n ? ` · ${badge.n}` : ''}`} title={queueName(key)}
         style={{ position: 'relative', width: 62, minHeight: 52, boxSizing: 'border-box', padding: '6px 2px', borderRadius: 14, border: 'none', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
-          background: on ? 'var(--c1e1b4b)' : 'transparent', color: on ? 'var(--ca5b4fc)' : 'var(--c94a3b8)', fontSize: 10.5, fontWeight: 700, lineHeight: 1.1 }}>
+          background: on ? 'var(--c1e1b4b)' : 'transparent', color: on ? 'var(--ca5b4fc)' : 'var(--c94a3b8)', fontSize: 11, fontWeight: 700, lineHeight: 1.1 }}>
         <span style={{ display: 'flex' }}>{QUEUE_ICON[key]}</span>
         <span style={{ maxWidth: 60, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-        {badge && badge.n > 0 && <span style={{ position: 'absolute', top: 3, right: 5, minWidth: 18, height: 18, boxSizing: 'border-box', padding: '0 5px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...onHue(badge.bg) }}>{badge.n}</span>}
+        {badge && badge.n > 0 && <span style={{ position: 'absolute', top: 3, right: 5, minWidth: 18, height: 18, boxSizing: 'border-box', padding: '0 5px', borderRadius: 999, fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...onHue(badge.bg) }}>{badge.n}</span>}
       </button>
     );
   };
@@ -1743,7 +1743,7 @@ export function InboxView() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {/* rt211: the staff app already says "Tin nhắn" above — no second title eating the screen. */}
             <span style={{ fontSize: 22, fontWeight: 700, flex: 1, letterSpacing: -0.2, color: 'var(--cf1f5f9)' }}>{inSalonPortal() ? (vi ? 'Hộp thư' : 'Inbox') : ''}</span>
-            {v2 && <span title={aiLine} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: aiLive ? 'var(--ink-good)' : 'var(--c64748b)', whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: aiLive ? '#16a34a' : 'var(--c64748b)' }} />{aiLive ? (vi ? 'AI đang bật' : 'AI on') : !uiCfg.aiOn ? (vi ? 'AI đang tắt' : 'AI off') : (vi ? 'AI chỉ phụ' : 'AI assists')}</span>}
+            {v2 && <span title={aiLine} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: aiLive ? 'var(--ink-good)' : 'var(--c64748b)', whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: aiLive ? '#16a34a' : 'var(--c64748b)' }} />{aiLive ? (vi ? 'AI đang bật' : 'AI on') : !uiCfg.aiOn ? (vi ? 'AI đang tắt' : 'AI off') : (vi ? 'AI chỉ phụ' : 'AI assists')}</span>}
             {!v2 && waiting > 0 && <span style={{ height: 26, padding: '0 9px', borderRadius: 999, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center' }}>{waiting} {vi ? 'đang chờ' : 'waiting'}</span>}
             {unreadCount > 0 && (
               <button onClick={() => void markAllRead()} disabled={busy} aria-label={vi ? 'Đánh dấu đã đọc tất cả' : 'Mark all read'} title={vi ? `Đánh dấu đã đọc tất cả (${unreadCount})` : `Mark all read (${unreadCount})`}
@@ -1756,7 +1756,7 @@ export function InboxView() {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c64748b)" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label={ind(vi ? 'Tìm khách' : 'Search')}
               placeholder={vi ? 'Tìm tên, số điện thoại, nội dung…' : 'Search name, phone, message…'}
-              style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', fontSize: narrow ? 16 : 13.5, color: 'var(--ce2e8f0)', fontFamily: 'inherit' }} />
+              style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', fontSize: narrow ? 16 : 14, color: 'var(--ce2e8f0)', fontFamily: 'inherit' }} />
           </label>
           <button type="button" onClick={toggleProspects} aria-pressed={prospectMode} title={vi ? 'Khách tiềm năng: đã để lại số điện thoại nhưng chưa đặt' : 'Prospects: left a phone, never booked'}
             style={{ height: narrow ? 42 : 38, padding: '0 12px', borderRadius: 10, flexShrink: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap',
@@ -1777,20 +1777,20 @@ export function InboxView() {
             <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
               {([30, 90, 365] as const).map((d) => (
                 <button key={d} type="button" onClick={() => setProspectDays(d)} aria-pressed={prospectDays === d}
-                  style={{ height: 32, padding: '0 11px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600,
+                  style={{ height: 32, padding: '0 11px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 600,
                     border: `1px solid ${prospectDays === d ? '#4f46e5' : 'var(--c334155)'}`, background: prospectDays === d ? 'var(--c1e1b4b)' : 'transparent', color: prospectDays === d ? 'var(--ca5b4fc)' : 'var(--ccbd5e1)' }}>
                   {d === 365 ? (vi ? '1 năm' : '1 year') : `${d} ${vi ? 'ngày' : 'days'}`}
                 </button>
               ))}
               {mayEditNudge && (prospects?.some((r) => !r.assignedUserId) ?? false) && (
                 <button type="button" onClick={() => void giveOutProspects()} disabled={busy}
-                  style={{ height: 32, padding: '0 12px', borderRadius: 9, border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, background: '#2563eb', color: '#ffffff', opacity: busy ? 0.6 : 1 }}>
+                  style={{ height: 32, padding: '0 12px', borderRadius: 9, border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, background: '#2563eb', color: '#ffffff', opacity: busy ? 0.6 : 1 }}>
                   {vi ? `Chia ${prospects!.filter((r) => !r.assignedUserId).length} khách chưa ai giữ cho nhân viên` : 'Give unheld ones to the team'}
                 </button>
               )}
             </span>
-            {prospectMsg && <span style={{ fontSize: 12.5, color: 'var(--ink-good)', fontWeight: 600 }}>{prospectMsg}</span>}
-            {mayEditNudge && <a href="/salon/messenger#leads" style={{ fontSize: 12.5, color: 'var(--ca5b4fc)', fontWeight: 600 }}>{vi ? '📊 Xem bảng thống kê đầy đủ (SĐT, email, người giữ) →' : 'Full board →'}</a>}
+            {prospectMsg && <span style={{ fontSize: 12, color: 'var(--ink-good)', fontWeight: 600 }}>{prospectMsg}</span>}
+            {mayEditNudge && <a href="/salon/messenger#leads" style={{ fontSize: 12, color: 'var(--ca5b4fc)', fontWeight: 600 }}>{vi ? '📊 Xem bảng thống kê đầy đủ (SĐT, email, người giữ) →' : 'Full board →'}</a>}
           </div>
         )}
         {v2 ? (narrow ? (
@@ -1799,7 +1799,7 @@ export function InboxView() {
               const on = queue === q;
               const n = q === 'needs' ? counts.needs : q === 'ai' ? counts.ai : q === 'followup' ? counts.followup : q === 'closing' ? counts.closing : q === 'mine' ? counts.mine : q === 'done' ? counts.done : q === 'all' ? counts.all : counts.spam;
               return (
-                <button key={q} onClick={() => setQueue(q)} aria-pressed={on} style={{ flexShrink: 0, minHeight: 44, padding: '0 14px', borderRadius: 999, fontSize: 13.5, fontWeight: on ? 700 : 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8,
+                <button key={q} onClick={() => setQueue(q)} aria-pressed={on} style={{ flexShrink: 0, minHeight: 44, padding: '0 14px', borderRadius: 999, fontSize: 14, fontWeight: on ? 700 : 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8,
                   border: `1px solid ${on ? '#4f46e5' : 'var(--c334155)'}`, background: on ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: on ? 'var(--ca5b4fc)' : 'var(--ccbd5e1)' }}>
                   {q === 'followup' ? (vi ? 'Theo dõi' : 'Follow-up') : q === 'mine' ? (vi ? 'Của tôi' : 'Mine') : q === 'done' ? (vi ? 'Xong' : 'Done') : queueName(q)}
                   {q === 'needs'
@@ -1830,7 +1830,7 @@ export function InboxView() {
         )}
         {(narrow || compact) && sources.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c94a3b8)' }}>
-            <select value={source} onChange={(e) => setSource(e.target.value)} aria-label={vi ? 'Kênh' : 'Channel'} style={{ ...ui.input, width: 'auto', maxWidth: 220, padding: '6px 8px', fontSize: 12.5, borderRadius: 999 }}>
+            <select value={source} onChange={(e) => setSource(e.target.value)} aria-label={vi ? 'Kênh' : 'Channel'} style={{ ...ui.input, width: 'auto', maxWidth: 220, padding: '6px 8px', fontSize: 12, borderRadius: 999 }}>
               <option value="any">{vi ? `Tất cả kênh · ${sources.length} tài khoản` : `All channels · ${sources.length} accounts`}</option>
               {sources.map((s) => <option key={s.key} value={s.key}>{channelBrand(s.channel).name} · {s.label}{s.waiting ? ` · ${s.waiting} ${vi ? 'chờ' : 'waiting'}` : ''}</option>)}
             </select>
@@ -1903,7 +1903,7 @@ export function InboxView() {
         {filter !== 'waiting' && restRows.slice(0, Math.max(0, drawCap - waitingRows.length)).map(rowView)}
         </>)}
         {loaded && !prospectMode && (total !== null || searching) && (
-          <span style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--c64748b)', padding: '6px 0 2px' }}>
+          <span style={{ textAlign: 'center', fontSize: 12, color: 'var(--c64748b)', padding: '6px 0 2px' }}>
             {searching
               ? (vi ? 'Đang tìm trong toàn bộ hội thoại…' : 'Searching every conversation…')
               : query.trim()
@@ -1921,7 +1921,7 @@ export function InboxView() {
             {moreState === 'loading' ? (vi ? 'Đang tải…' : 'Loading…') : (vi ? 'Tải thêm hội thoại cũ hơn' : 'Load older conversations')}
           </button>
         )}
-        {moreState === 'end' && rows.length > 0 && <span style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--c64748b)', padding: '8px 0 12px' }}>{vi ? 'Đã hiện toàn bộ hội thoại.' : 'That is every conversation.'}</span>}
+        {moreState === 'end' && rows.length > 0 && <span style={{ textAlign: 'center', fontSize: 12, color: 'var(--c64748b)', padding: '8px 0 12px' }}>{vi ? 'Đã hiện toàn bộ hội thoại.' : 'That is every conversation.'}</span>}
       </div>
     </div>
   );
@@ -1961,7 +1961,7 @@ export function InboxView() {
               <Box n={dueCount} label={vi ? 'cần theo dõi hôm nay' : 'follow-ups due'} tone={dueCount > 0 ? 'warn' : 'calm'} sub={vi ? 'đã hẹn quay lại' : 'you said you would come back'} />
               <Box n={unreadCount} label={vi ? 'chưa đọc' : 'unread'} tone="calm" sub={vi ? 'trong toàn bộ hộp thư' : 'across the inbox'} />
             </div>
-            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c64748b)', textAlign: 'center', lineHeight: 1.6, maxWidth: 380 }}>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--c64748b)', textAlign: 'center', lineHeight: 1.6, maxWidth: 380 }}>
               {waiting > 0 ? (v2 ? (vi ? 'Bấm “Cần trả lời” để xem đúng những người này, chờ lâu nhất ở trên.' : 'Tap “Needs a reply” to see exactly those, longest wait first.') : (vi ? 'Bấm "Đang chờ người thật" bên trái để xem đúng những người này trước.' : 'Tap “Waiting for a person” on the left to see exactly those first.'))
                 : rows.length === 0 ? (vi ? 'Chưa có hội thoại nào. Khi khách nhắn vào Page hoặc Instagram, hội thoại sẽ mở sẵn ở đây.' : 'No conversations yet. When a customer writes to the Page or Instagram, the conversation opens here.')
                 : (vi ? 'Không có hội thoại nào khớp bộ lọc bên trái.' : 'Nothing matches the filters on the left.')}
@@ -2004,13 +2004,13 @@ export function InboxView() {
         const botButton = (
           <span title={statusText} style={{ height: pillH, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '0 3px 0 11px', borderRadius: 999, background: statusTone.bg, flexShrink: 0 }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: statusTone.dot, flexShrink: 0 }} />
-            {(narrow || wide) && <span style={{ fontSize: 12.5, fontWeight: 700, color: statusTone.fg, whiteSpace: 'nowrap', maxWidth: 170, overflow: 'hidden', textOverflow: 'ellipsis' }}>{statusText}</span>}
+            {(narrow || wide) && <span style={{ fontSize: 12, fontWeight: 700, color: statusTone.fg, whiteSpace: 'nowrap', maxWidth: 170, overflow: 'hidden', textOverflow: 'ellipsis' }}>{statusText}</span>}
             {botOff
               ? <span style={{ width: 4 }} />
               : takeover
-              ? <button disabled={busy} onClick={() => void act('handoff', { handoff: true })} title={vi ? 'Tôi nhận — bot ngừng trả lời' : 'Take over — the bot stops replying'} style={{ height: pillH - 6, padding: '0 12px', borderRadius: 999, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{vi ? 'Tôi nhận' : 'Take over'}</button>
+              ? <button disabled={busy} onClick={() => void act('handoff', { handoff: true })} title={vi ? 'Tôi nhận — bot ngừng trả lời' : 'Take over — the bot stops replying'} style={{ height: pillH - 6, padding: '0 12px', borderRadius: 999, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{vi ? 'Tôi nhận' : 'Take over'}</button>
               : <button disabled={busy} onClick={() => void act('handoff', { handoff: !held })} title={held ? (vi ? 'Để bot trả lời lại' : 'Let the bot reply again') : (vi ? 'Tôi nhận — bot ngừng trả lời' : 'Take over — the bot stops replying')}
-                  style={{ height: pillH - 6, padding: '0 12px', borderRadius: 999, border: 'none', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', boxShadow: '0 1px 2px rgba(15,42,82,.18)' }}>
+                  style={{ height: pillH - 6, padding: '0 12px', borderRadius: 999, border: 'none', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', boxShadow: '0 1px 2px rgba(15,42,82,.18)' }}>
                   {held ? (vi ? 'Trả bot' : 'To bot') : (vi ? 'Tôi nhận' : 'Take over')}
                 </button>}
           </span>
@@ -2033,8 +2033,8 @@ export function InboxView() {
           </div>
         );
         const doneBtn = !isSpamRow(detail) && (state !== 'done'
-          ? <button type="button" disabled={busy} onClick={() => void act('status', { status: 'done' })} style={{ minHeight: narrow ? 50 : 40, padding: '0 16px', borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>{vi ? 'Xong' : 'Done'}</button>
-          : <button type="button" disabled={busy} onClick={() => void act('status', { status: 'open' })} style={{ minHeight: narrow ? 50 : 40, padding: '0 16px', borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>{vi ? 'Mở lại' : 'Reopen'}</button>);
+          ? <button type="button" disabled={busy} onClick={() => void act('status', { status: 'done' })} style={{ minHeight: narrow ? 50 : 40, padding: '0 16px', borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>{vi ? 'Xong' : 'Done'}</button>
+          : <button type="button" disabled={busy} onClick={() => void act('status', { status: 'open' })} style={{ minHeight: narrow ? 50 : 40, padding: '0 16px', borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>{vi ? 'Mở lại' : 'Reopen'}</button>);
         const iconBtn: React.CSSProperties = { width: narrow ? 44 : 40, height: narrow ? 44 : 40, borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontFamily: 'inherit' };
         const moreBtn = (
           <div style={{ position: 'relative', flexShrink: 0 }}>
@@ -2050,7 +2050,7 @@ export function InboxView() {
                     : [{ k: 'spam', label: vi ? 'Chuyển vào Spam' : 'Move to Spam', run: () => act('status', { status: 'spam' }) }]),
                 ].map((m) => (
                   <button key={m.k} type="button" disabled={busy} onClick={() => { setMoreOpen(false); void m.run(); }}
-                    style={{ minHeight: narrow ? 44 : 38, padding: '0 12px', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 500, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{m.label}</button>
+                    style={{ minHeight: narrow ? 44 : 38, padding: '0 12px', borderRadius: 8, border: 'none', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 500, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{m.label}</button>
                 ))}
               </div>
             )}
@@ -2060,7 +2060,7 @@ export function InboxView() {
           <div onClick={() => (narrow ? setShowInfo(true) : void renameThread())} title={narrow ? (vi ? 'Thông tin khách' : 'Customer info') : (vi ? 'Bấm để đặt tên khách' : 'Click to set the name')}
             style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3, cursor: 'pointer' }}>
             <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName(detail, vi)}</span>
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {channelBrand(detail.channel).name}{detail.pageName && !narrow ? <> · {detail.pageName}</> : null}
               {since && <> · {narrow ? (vi ? 'nhắn' : 'wrote') : ind(vi ? 'khách nhắn' : 'wrote')} <strong style={{ color: pile.pile === 'needs' ? 'var(--ink-warn)' : 'var(--ccbd5e1)', fontWeight: 600 }}>{since}</strong></>}
             </span>
@@ -2107,7 +2107,7 @@ export function InboxView() {
         // ---- v2 composer: one row of suggestions, a box that grows, one row of buttons ----
         const noteMode = composerMode === 'note';
         const salesPage = (detail.pageKind ?? uiCfg.pageKind) === 'sales';
-        const chipBase: React.CSSProperties = { flexShrink: 0, minHeight: narrow ? 36 : 30, padding: '0 12px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: narrow ? 13 : 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis' };
+        const chipBase: React.CSSProperties = { flexShrink: 0, minHeight: narrow ? 36 : 30, padding: '0 12px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: narrow ? 13 : 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis' };
         const chipHot: React.CSSProperties = { ...chipBase, border: '1px solid #6366f1', background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontWeight: 700 };
         const drafting = !!briefHere?.loading;
         const canDraft = !notice.blocked && detail.history.some((h) => h.role === 'user');
@@ -2116,14 +2116,14 @@ export function InboxView() {
             title={vi ? 'AI đọc cuộc trò chuyện và soạn sẵn một câu trả lời vào ô bên trên. Chưa gửi gì — đọc lại rồi mới bấm Gửi.' : 'The AI reads the conversation and drafts a reply into the box. Nothing is sent.'}
             style={{ ...chipHot, ...(narrow ? {} : { minHeight: 38, borderRadius: 10 }) }}>{drafting ? (vi ? 'AI đang soạn…' : 'Drafting…') : (vi ? 'AI soạn nháp' : 'AI draft')}</button>
         );
-        const toolBtn: React.CSSProperties = { minHeight: 38, padding: '0 12px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 6 };
-        const boxStyle: React.CSSProperties = { display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 44, maxHeight: 168, padding: '11px 14px', borderRadius: 14, outline: 'none', resize: 'none', overflowY: 'auto', fontFamily: 'inherit', fontSize: narrow ? 16 : 14.5, lineHeight: 1.4, color: 'var(--ce2e8f0)' };
+        const toolBtn: React.CSSProperties = { minHeight: 38, padding: '0 12px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 6 };
+        const boxStyle: React.CSSProperties = { display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 44, maxHeight: 168, padding: '11px 14px', borderRadius: 14, outline: 'none', resize: 'none', overflowY: 'auto', fontFamily: 'inherit', fontSize: narrow ? 16 : 14, lineHeight: 1.4, color: 'var(--ce2e8f0)' };
         const cannedAll = detail.canned ?? [];
         const composerV2 = (
           <div style={{ flexShrink: 0, boxSizing: 'border-box', background: noteMode ? 'var(--wash-amber)' : 'var(--c0f172a)', borderTop: `1px solid ${noteMode ? 'var(--c7c5c22)' : 'var(--line)'}`, padding: narrow ? '8px 12px calc(12px + env(safe-area-inset-bottom))' : '10px 18px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {!noteMode && !notice.blocked && (
               <div className="no-bar" style={{ display: 'flex', gap: 6, alignItems: 'center', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                {narrow ? draftBtn : <span style={{ color: 'var(--c64748b)', fontSize: 12.5, fontWeight: 600, flexShrink: 0 }}>{vi ? 'Gợi ý' : 'Suggested'}</span>}
+                {narrow ? draftBtn : <span style={{ color: 'var(--c64748b)', fontSize: 12, fontWeight: 600, flexShrink: 0 }}>{vi ? 'Gợi ý' : 'Suggested'}</span>}
                 {!salesPage && detail.bookingUrl && (
                   <button type="button" title={detail.bookingUrl} onClick={() => { const url = String(detail.bookingUrl); setDraft((d) => (d.includes(url) ? d : d.trim() ? `${d.trim()} ${url}` : url)); window.setTimeout(() => draftRef.current?.focus(), 0); }} style={chipHot}>{vi ? 'Link đặt lịch' : 'Booking link'}</button>
                 )}
@@ -2140,7 +2140,7 @@ export function InboxView() {
               </div>
             )}
             {noteMode && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 600, color: 'var(--ink-warn)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: 'var(--ink-warn)' }}>
                 <span style={{ flex: 1, minWidth: 0 }}>{ind(vi ? 'Ghi chú nội bộ — khách không thấy' : 'Internal note — the customer never sees it')}</span>
                 {narrow && <button type="button" onClick={() => setComposerMode('reply')} style={{ ...chipBase, minHeight: 36 }}>{vi ? 'Quay lại trả lời' : 'Back to reply'}</button>}
               </div>
@@ -2221,7 +2221,7 @@ export function InboxView() {
             {briefHere?.data?.reply && !notice.blocked && (
               <button type="button" onClick={() => { const r = briefHere.data!.reply; setComposerMode('reply'); setDraft(r); window.setTimeout(() => draftRef.current?.focus(), 0); }}
                 title={vi ? 'Đưa câu AI gợi ý vào ô trả lời — đọc lại, sửa rồi mới bấm Gửi' : 'Put the AI’s suggestion in the reply box — read and edit before sending'}
-                style={{ minHeight: narrow ? 40 : 32, padding: '0 12px', borderRadius: 999, border: '1px solid #6366f1', background: 'var(--c0f172a)', color: 'var(--ca5b4fc)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>{vi ? 'Gợi ý câu trả lời' : 'Suggest a reply'}</button>
+                style={{ minHeight: narrow ? 40 : 32, padding: '0 12px', borderRadius: 999, border: '1px solid #6366f1', background: 'var(--c0f172a)', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>{vi ? 'Gợi ý câu trả lời' : 'Suggest a reply'}</button>
             )}
           </div>
         );
@@ -2240,7 +2240,7 @@ export function InboxView() {
               <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {displayName(detail, vi)}{!detail.senderName && !narrow && <span style={{ color: 'var(--c64748b)', fontWeight: 400, fontSize: 12 }}> ✎</span>}{narrow && <span style={{ color: 'var(--c64748b)', fontWeight: 500 }}> ›</span>}
               </span>
-              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {channelBrand(detail.channel).name}{detail.pageName ? <> · <strong style={{ color: 'var(--ccbd5e1)', fontWeight: 600 }}>{detail.pageName}</strong></> : null}
                 {since && <> · {ind(vi ? 'khách nhắn' : 'wrote')} <strong style={{ color: state === 'unclaimed' ? 'var(--ink-warn)' : 'var(--ccbd5e1)', fontWeight: 600 }}>{since}</strong></>}
               </span>
@@ -2305,12 +2305,12 @@ export function InboxView() {
                 <strong>{ind(vi ? 'Khách đang chờ người thật' : 'The customer is waiting for a person')}{typeof detail.waitingMinutes === 'number' ? ` · ${detail.waitingMinutes} ${vi ? 'phút' : 'min'}` : ''}</strong>
                 {!narrow && <> · {vi ? 'bot đã bàn giao' : 'the bot handed over'}</>}
               </span>
-              <button onClick={() => { setComposerMode('reply'); window.setTimeout(() => draftRef.current?.focus(), 0); }} style={{ height: 34, padding: '0 14px', borderRadius: 10, border: 'none', background: '#b45309', color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>{vi ? 'Trả lời ngay' : 'Reply now'}</button>
+              <button onClick={() => { setComposerMode('reply'); window.setTimeout(() => draftRef.current?.focus(), 0); }} style={{ height: 34, padding: '0 14px', borderRadius: 10, border: 'none', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>{vi ? 'Trả lời ngay' : 'Reply now'}</button>
             </div>
           )}
 
           {!narrow && notice.text && (
-            <div style={{ flexShrink: 0, boxSizing: 'border-box', margin: '10px 18px 0', padding: '8px 12px', borderRadius: 10, fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 8, lineHeight: 1.4,
+            <div style={{ flexShrink: 0, boxSizing: 'border-box', margin: '10px 18px 0', padding: '8px 12px', borderRadius: 10, fontSize: 12, display: 'flex', alignItems: 'center', gap: 8, lineHeight: 1.4,
               background: notice.blocked || noticeTone === 'red' ? 'var(--wash-red)' : 'var(--wash-amber-3)', color: notice.blocked || noticeTone === 'red' ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
               <span>{notice.text}</span>
@@ -2320,7 +2320,7 @@ export function InboxView() {
           {notice.blocked && detail && nativeInboxUrl(detail) && (
             <div style={{ flexShrink: 0, margin: narrow ? '8px 12px 0' : '8px 18px 0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
               <a href={nativeInboxUrl(detail)!} target="_blank" rel="noopener noreferrer"
-                style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700, textDecoration: 'none', background: '#1877f2', color: '#fff' }}>
+                style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 700, textDecoration: 'none', background: '#1877f2', color: '#fff' }}>
                 {vi ? 'Nhắn trong Business Suite ↗' : 'Reply in Business Suite ↗'}
               </a>
               <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{vi ? 'Mở đúng hội thoại này trên Facebook để nhắn tay — Meta cho phép, không giới hạn ngày.' : 'Opens this conversation on Facebook to reply by hand — Meta allows it, no day limit.'}</span>
@@ -2333,7 +2333,7 @@ export function InboxView() {
             style={{ flex: '1 1 0%', overflowY: 'auto', WebkitOverflowScrolling: 'touch', minHeight: 0, padding: narrow ? '10px 12px' : '14px 18px 8px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ marginTop: 'auto' }} aria-hidden="true" />
             {isSpamRow(detail) && (
-              <div style={{ alignSelf: 'center', textAlign: 'center', fontSize: 11.5, color: 'var(--c94a3b8)', background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 8, padding: '6px 12px' }}>
+              <div style={{ alignSelf: 'center', textAlign: 'center', fontSize: 12, color: 'var(--c94a3b8)', background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 8, padding: '6px 12px' }}>
                 {vi ? 'Hội thoại này đang ở Spam — bot không trả lời. Không có gì bị xoá.' : 'This conversation is in Spam — the bot does not reply. Nothing was deleted.'}
               </div>
             )}
@@ -2346,9 +2346,9 @@ export function InboxView() {
               </div>
             )}
             {detail.historySource === 'local' && (
-              <div style={{ alignSelf: 'center', textAlign: 'center', fontSize: 11.5, color: 'var(--c94a3b8)', background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 8, padding: '6px 12px' }}>
+              <div style={{ alignSelf: 'center', textAlign: 'center', fontSize: 12, color: 'var(--c94a3b8)', background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 8, padding: '6px 12px' }}>
                 {vi ? 'Chỉ đang hiện các tin gần nhất — chưa tải được toàn bộ lịch sử từ Meta.' : 'Showing recent messages only — Meta did not return the full history.'}
-                <button onClick={() => void loadThread(detail.id)} style={{ marginLeft: 8, background: 'none', border: 'none', color: 'var(--ca5b4fc)', fontWeight: 600, cursor: 'pointer', fontSize: 11.5, fontFamily: 'inherit' }}>{vi ? 'Thử lại' : 'Retry'}</button>
+                <button onClick={() => void loadThread(detail.id)} style={{ marginLeft: 8, background: 'none', border: 'none', color: 'var(--ca5b4fc)', fontWeight: 600, cursor: 'pointer', fontSize: 12, fontFamily: 'inherit' }}>{vi ? 'Thử lại' : 'Retry'}</button>
               </div>
             )}
             {detail.historySource === 'partial' && detail.history.length === 0 && (
@@ -2366,10 +2366,10 @@ export function InboxView() {
               return (
                 <Fragment key={i}>
                   {newDay && (
-                    <span style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 600, color: 'var(--c64748b)', padding: '2px 10px', borderRadius: 999, background: 'var(--raised)', border: '1px solid var(--line)', whiteSpace: 'nowrap', margin: '4px 0' }}>{dayDividerLabel(t.at as string, vi)}</span>
+                    <span style={{ alignSelf: 'center', fontSize: 12, fontWeight: 600, color: 'var(--c64748b)', padding: '2px 10px', borderRadius: 999, background: 'var(--raised)', border: '1px solid var(--line)', whiteSpace: 'nowrap', margin: '4px 0' }}>{dayDividerLabel(t.at as string, vi)}</span>
                   )}
                   {tookOver && (
-                    <span style={{ alignSelf: 'center', maxWidth: '92%', padding: '6px 12px', borderRadius: 12, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)', fontSize: 12.5, fontWeight: 600, textAlign: 'center' }}>
+                    <span style={{ alignSelf: 'center', maxWidth: '92%', padding: '6px 12px', borderRadius: 12, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)', fontSize: 12, fontWeight: 600, textAlign: 'center' }}>
                       {vi ? `${t.by || 'Nhân viên'} trả lời thay AI${t.at ? ` từ ${bubbleStampLabel(t.at, vi)}` : ''}` : `${t.by || 'Staff'} took over from the AI${t.at ? ` at ${bubbleStampLabel(t.at, vi)}` : ''}`}
                     </span>
                   )}
@@ -2405,31 +2405,31 @@ export function InboxView() {
                           // follows the surface.
                           color: mine && t.manual ? '#f8fafc' : 'var(--ce2e8f0)',
                           border: mine ? (t.manual ? '1px solid transparent' : '1px solid var(--c3730a3)') : '1px solid var(--line)',
-                          fontSize: narrow ? 14.5 : 14, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+                          fontSize: narrow ? 14 : 14, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
                         }}><Linkified text={t.content} /></div>
                       )}
                       {mine && (t.failed || t.undelivered) && (
                         // Said out loud: a reply on this screen that never reached
                         // Messenger is how a salon believes its bot answered while
                         // the customer was left waiting.
-                        <span role="alert" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink-bad)', padding: '0 4px', maxWidth: 360, textAlign: 'right', lineHeight: 1.35 }}>
+                        <span role="alert" style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-bad)', padding: '0 4px', maxWidth: 360, textAlign: 'right', lineHeight: 1.35 }}>
                           ⚠ {t.failed
                             ? (vi ? `Chưa gửi tới khách — ${t.sendError || 'Meta từ chối tin nhắn.'}` : `Not delivered — ${t.sendError || 'Meta refused the message.'}`)
                             : (vi ? 'Không thấy tin này trên Messenger — có thể khách chưa nhận được.' : 'Not found on Messenger — the customer may not have received it.')}
                         </span>
                       )}
                       {mine && !t.failed && t.lateAt && (
-                        <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink-good)', padding: '0 4px', maxWidth: 360, textAlign: 'right', lineHeight: 1.35 }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-good)', padding: '0 4px', maxWidth: 360, textAlign: 'right', lineHeight: 1.35 }}>
                           ✓ {vi ? `Meta từ chối lần đầu — bot tự gửi lại được lúc ${bubbleStampLabel(t.lateAt, vi)}.` : `Meta refused it at first — the bot resent it at ${bubbleStampLabel(t.lateAt, vi)}.`}
                         </span>
                       )}
                       <span style={{ fontSize: 11, color: 'var(--c64748b)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5, padding: '0 4px' }}>
                         {mine && !t.manual && <span style={{ width: 14, height: 14, borderRadius: 4, background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 8, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>AI</span>}
-                        {who}{mine && t.nudge && <span title={vi ? 'Tin nhắc tự động khi khách im lặng' : 'Sent automatically after the customer went quiet'} style={{ marginLeft: 2, padding: '0 6px', borderRadius: 999, border: '1px solid var(--c475569)', fontSize: 10.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>{vi ? 'Nhắc lại tự động' : 'Auto follow-up'}</span>}{t.at ? <span title={fmtInTz(t.at, { dateStyle: 'full', timeStyle: 'short' })}> · {bubbleStampLabel(t.at, vi)}</span> : null}{v2 && mine && !t.manual && !t.source && t.tookSec ? <span> · {vi ? `trả lời sau ${t.tookSec} giây` : `answered in ${t.tookSec}s`}</span> : null}
+                        {who}{mine && t.nudge && <span title={vi ? 'Tin nhắc tự động khi khách im lặng' : 'Sent automatically after the customer went quiet'} style={{ marginLeft: 2, padding: '0 6px', borderRadius: 999, border: '1px solid var(--c475569)', fontSize: 11, fontWeight: 600, color: 'var(--c94a3b8)' }}>{vi ? 'Nhắc lại tự động' : 'Auto follow-up'}</span>}{t.at ? <span title={fmtInTz(t.at, { dateStyle: 'full', timeStyle: 'short' })}> · {bubbleStampLabel(t.at, vi)}</span> : null}{v2 && mine && !t.manual && !t.source && t.tookSec ? <span> · {vi ? `trả lời sau ${t.tookSec} giây` : `answered in ${t.tookSec}s`}</span> : null}
                         {mine && !t.manual && !t.source && t.why && (t.why.refs.length > 0 || whyUnsourced(t)) && (
                           <button type="button" onClick={() => setWhyOpen(whyOpen === i ? null : i)} aria-expanded={whyOpen === i}
                             title={vi ? 'Vì sao AI trả lời vậy?' : 'Why did the AI say this?'}
-                            style={{ marginLeft: 4, minHeight: 26, padding: '0 8px', borderRadius: 7, border: `1px solid ${whyUnsourced(t) ? 'var(--ink-warn)' : 'var(--c475569)'}`, background: 'transparent', color: whyUnsourced(t) ? 'var(--ink-warn)' : 'var(--ccbd5e1)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                            style={{ marginLeft: 4, minHeight: 26, padding: '0 8px', borderRadius: 7, border: `1px solid ${whyUnsourced(t) ? 'var(--ink-warn)' : 'var(--c475569)'}`, background: 'transparent', color: whyUnsourced(t) ? 'var(--ink-warn)' : 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                             {t.why.refs.some((r) => r.label === 'price-watch') ? (vi ? 'Giá chưa thấy nguồn' : 'Price not sourced') : whyUnsourced(t) ? (vi ? 'Chưa thấy nguồn' : 'No source found') : `${vi ? 'Nguồn' : 'Sources'} · ${t.why.refs.length}`}
                           </button>
                         )}
@@ -2439,7 +2439,7 @@ export function InboxView() {
                             while (qi >= 0 && detail.history[qi].role !== 'user') qi -= 1;
                             setTeach({ index: qi >= 0 ? qi : i, question: qi >= 0 ? detail.history[qi].content : '', reply: t.content, nudge: !!t.nudge });
                           }} title={t.nudge ? (vi ? 'Sửa câu nhắc lại tự động' : 'Edit the automatic follow-up') : (vi ? 'AI trả lời sai? Dạy AI câu đúng' : 'Wrong reply? Teach the AI')}
-                            style={{ marginLeft: 4, minHeight: 26, padding: '0 8px', borderRadius: 7, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            style={{ marginLeft: 4, minHeight: 26, padding: '0 8px', borderRadius: 7, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                             ✎ {vi ? 'Sửa' : 'Fix'}
                           </button>
                         )}
@@ -2449,23 +2449,23 @@ export function InboxView() {
                         // is a match with the reply's own numbers and words, said as such.
                         <div role="region" aria-label={vi ? 'Nguồn của câu trả lời' : 'Sources of this reply'}
                           style={{ maxWidth: 420, width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 12, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', display: 'grid', gap: 8, textAlign: 'left' }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{vi ? 'Vì sao AI trả lời vậy?' : 'Why did the AI say this?'}</div>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{vi ? 'Vì sao AI trả lời vậy?' : 'Why did the AI say this?'}</div>
                           {t.why.refs.map((r, ri) => (
                             <div key={ri} style={{ display: 'grid', gap: 2 }}>
                               <span style={{ fontSize: 11, fontWeight: 700, color: r.kind === 'guard' ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>{(WHY_KIND[r.kind] ?? WHY_KIND.tool)[vi ? 0 : 1]}</span>
                               <span style={{ fontSize: 13, color: 'var(--ce2e8f0)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
                                 {r.kind === 'tool' ? (WHY_TOOL[r.label]?.[vi ? 0 : 1] ?? r.label) : r.kind === 'guard' ? (WHY_GUARD[r.label]?.[vi ? 0 : 1] ?? r.label) : r.label}
                               </span>
-                              {r.snippet && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.45, borderLeft: '2px solid var(--c475569)', paddingLeft: 8, overflowWrap: 'anywhere' }}>{r.snippet}</span>}
+                              {r.snippet && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45, borderLeft: '2px solid var(--c475569)', paddingLeft: 8, overflowWrap: 'anywhere' }}>{r.snippet}</span>}
                             </div>
                           ))}
                           {whyUnsourced(t) && (
-                            <div style={{ fontSize: 12.5, color: 'var(--ink-warn)', lineHeight: 1.45 }}>
+                            <div style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.45 }}>
                               {vi ? 'Câu này có con số nhưng không khớp ghi chú, tài liệu hay lần tra cứu nào. Nếu sai, bấm “Sửa” để dạy AI câu đúng.' : 'This reply states a number that matches no note, document or lookup. If it is wrong, press “Fix” to teach the AI.'}
                             </div>
                           )}
                           {t.why.refs.some((r) => r.kind === 'fact' || r.kind === 'doc') && (
-                            <div style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.4 }}>
+                            <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.4 }}>
                               {vi ? 'Ghi chú / tài liệu ở trên là dòng khớp nhất với câu trả lời. Sai ở đâu thì sửa đúng dòng đó trong trang AI.' : 'The note / document above is the line that best matches the reply. Fix that line on the AI page if it is wrong.'}
                             </div>
                           )}
@@ -2537,13 +2537,13 @@ export function InboxView() {
                         setBrief((b) => (b && b.id === id ? { id, err: e instanceof Error ? e.message : 'Failed' } : b));
                       }
                     }}
-                      style={{ minHeight: 30, padding: '0 12px', borderRadius: 999, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ink-link)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      style={{ minHeight: 30, padding: '0 12px', borderRadius: 999, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                       {vi ? 'Tóm tắt & gợi ý trả lời' : 'Summary & suggested reply'}
                     </button>
                     {brief?.id === detail.id && brief.err && <span role="alert" style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{brief.err}</span>}
                   </div>
                 )}
-                {brief?.id === detail.id && brief.loading && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{vi ? 'AI đang đọc cuộc trò chuyện…' : 'The AI is reading the conversation…'}</div>}
+                {brief?.id === detail.id && brief.loading && <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{vi ? 'AI đang đọc cuộc trò chuyện…' : 'The AI is reading the conversation…'}</div>}
                 {brief?.id === detail.id && brief.data && (
                   <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--c0b1220)', border: '1px solid var(--c334155)', display: 'grid', gap: 6 }}>
                     {([[vi ? 'Khách muốn' : 'Customer wants', brief.data.want], [vi ? 'Đã làm' : 'Already done', brief.data.done], [vi ? 'Còn thiếu' : 'Still open', brief.data.missing]] as [string, string][]).map(([k, v]) => (
@@ -2558,42 +2558,42 @@ export function InboxView() {
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                       {brief.data.reply && (
                         <button type="button" onClick={() => { const r = brief.data!.reply; setDraft(r); setBrief(null); window.setTimeout(() => draftRef.current?.focus(), 0); }}
-                          style={{ minHeight: 30, padding: '0 12px', borderRadius: 8, border: '1px solid #6366f1', background: 'var(--c312e81)', color: 'var(--ce2e8f0)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          style={{ minHeight: 30, padding: '0 12px', borderRadius: 8, border: '1px solid #6366f1', background: 'var(--c312e81)', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
                           {vi ? 'Đưa vào ô trả lời' : 'Put in the reply box'}
                         </button>
                       )}
                       <button type="button" onClick={() => setBrief(null)}
-                        style={{ minHeight: 30, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        style={{ minHeight: 30, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                         {vi ? 'Đóng' : 'Close'}
                       </button>
-                      <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{vi ? 'Chưa gửi gì cho khách — đọc lại, sửa rồi mới bấm Gửi. Chỗ “[…]” là thông tin AI không có.' : 'Nothing was sent — read, edit, then press Send. “[…]” marks a fact the AI does not have.'}</span>
+                      <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{vi ? 'Chưa gửi gì cho khách — đọc lại, sửa rồi mới bấm Gửi. Chỗ “[…]” là thông tin AI không có.' : 'Nothing was sent — read, edit, then press Send. “[…]” marks a fact the AI does not have.'}</span>
                     </div>
                   </div>
                 )}
               </div>
             )}
             {composerMode === 'reply' && !notice.blocked && (suggestions.length > 0 || ASKS.length > 0) && (
-              <div className="no-bar" style={{ display: 'flex', gap: 6, alignItems: 'center', padding: narrow ? '8px 12px 0' : '8px 10px 0', fontSize: 12.5, ...(narrow ? { overflowX: 'auto' as const, WebkitOverflowScrolling: 'touch' as const, flexWrap: 'nowrap' as const } : { flexWrap: 'wrap' as const }) }}>
+              <div className="no-bar" style={{ display: 'flex', gap: 6, alignItems: 'center', padding: narrow ? '8px 12px 0' : '8px 10px 0', fontSize: 12, ...(narrow ? { overflowX: 'auto' as const, WebkitOverflowScrolling: 'touch' as const, flexWrap: 'nowrap' as const } : { flexWrap: 'wrap' as const }) }}>
                 <span style={{ color: 'var(--c64748b)', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>⚡{!narrow && ` ${vi ? 'Gợi ý:' : 'Suggested:'}`}</span>
                 {detail.bookingUrl && (
                   // Puts the link IN the box, never sends it: the person adds a
                   // word or two, in the customer's language, and presses Gửi.
                   <button title={detail.bookingUrl} onClick={() => { const url = String(detail.bookingUrl); setDraft((d) => (d.includes(url) ? d : d.trim() ? `${d.trim()} ${url}` : url)); window.setTimeout(() => draftRef.current?.focus(), 0); }}
-                    style={{ height: 28, padding: '0 10px', borderRadius: 999, border: '1px solid #6366f1', background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    style={{ height: 28, padding: '0 10px', borderRadius: 999, border: '1px solid #6366f1', background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" /></svg>{vi ? 'Link đặt lịch' : 'Booking link'}
                   </button>
                 )}
                 {(allCanned ? (detail.canned ?? []) : suggestions).map((q, qi) => (
                   <button key={q.label} title={q.text} onClick={() => setDraft((d) => (d.trim() ? `${d.trim()}\n${q.text}` : q.text))}
                     style={qi === 0 && !allCanned
-                      ? { height: 28, padding: '0 10px', borderRadius: 999, border: '1px solid #6366f1', background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis' }
-                      : { height: 28, padding: '0 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.label}</button>
+                      ? { height: 28, padding: '0 10px', borderRadius: 999, border: '1px solid #6366f1', background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis' }
+                      : { height: 28, padding: '0 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.label}</button>
                 ))}
                 {ASKS.map((a) => (
                   <button key={a.k} title={vi ? a.vi : a.en} onClick={() => setDraft((d) => { const t = vi ? a.vi : a.en; return d.trim() ? `${d.trim()} ${t}` : t; })}
-                    style={{ height: 28, padding: '0 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit' }}>{vi ? a.viLabel : a.enLabel}</button>
+                    style={{ height: 28, padding: '0 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit' }}>{vi ? a.viLabel : a.enLabel}</button>
                 ))}
-                {(detail.canned?.length ?? 0) > suggestions.length && <button onClick={() => setAllCanned((v) => !v)} style={{ height: 28, padding: '0 10px', borderRadius: 999, border: '1px dashed var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit' }}>
+                {(detail.canned?.length ?? 0) > suggestions.length && <button onClick={() => setAllCanned((v) => !v)} style={{ height: 28, padding: '0 10px', borderRadius: 999, border: '1px dashed var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0, fontFamily: 'inherit' }}>
                   {allCanned ? (vi ? 'Thu gọn ▴' : 'Fewer ▴') : `${vi ? 'Mẫu của tiệm' : 'Salon replies'} (${detail.canned?.length ?? 0}) ▾`}
                 </button>}
               </div>
@@ -2642,20 +2642,20 @@ export function InboxView() {
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" /></svg>
                   </button>
                 : <button disabled={busy || !note.trim()} onClick={() => void addNote()} aria-label={vi ? 'Lưu ghi chú' : 'Save note'}
-                    style={{ height: 40, padding: '0 14px', borderRadius: 10, border: 'none', flexShrink: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit', background: !note.trim() ? 'var(--c334155)' : '#d97706', color: !note.trim() ? 'var(--c94a3b8)' : 'var(--cf8fafc)' }}>{vi ? 'Lưu' : 'Save'}</button>)}
+                    style={{ height: 40, padding: '0 14px', borderRadius: 10, border: 'none', flexShrink: 0, cursor: 'pointer', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', background: !note.trim() ? 'var(--c334155)' : '#d97706', color: !note.trim() ? 'var(--c94a3b8)' : 'var(--cf8fafc)' }}>{vi ? 'Lưu' : 'Save'}</button>)}
             </div>
             {!narrow && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px 8px' }}>
                 {composerMode === 'reply' && inSalonPortal() && (
-                  <button onClick={() => { void bookFor(detail); }} style={{ height: 34, padding: '0 10px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  <button onClick={() => { void bookFor(detail); }} style={{ height: 34, padding: '0 10px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 }}>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" /></svg>{ind(vi ? 'Đặt lịch cho khách' : 'Book this customer')}
                   </button>
                 )}
-                {composerMode === 'reply' && wide && <span style={{ fontSize: 11.5, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>{vi ? 'Enter gửi · Shift+Enter xuống dòng' : 'Enter sends · Shift+Enter for a new line'}</span>}
+                {composerMode === 'reply' && wide && <span style={{ fontSize: 12, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>{vi ? 'Enter gửi · Shift+Enter xuống dòng' : 'Enter sends · Shift+Enter for a new line'}</span>}
                 <span style={{ flex: 1 }} />
                 {composerMode === 'reply'
-                  ? <button disabled={notice.blocked || busy || !draft.trim()} onClick={() => void send()} style={{ height: 36, padding: '0 18px', borderRadius: 10, border: 'none', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: '#4f46e5', color: '#fff', opacity: (notice.blocked || !draft.trim()) ? 0.5 : 1 }}>{vi ? 'Gửi' : 'Send'}</button>
-                  : <button disabled={busy || !note.trim()} onClick={() => void addNote()} style={{ height: 36, padding: '0 18px', borderRadius: 10, border: 'none', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: '#d97706', color: '#fff', opacity: !note.trim() ? 0.5 : 1 }}>{vi ? 'Lưu ghi chú' : 'Save note'}</button>}
+                  ? <button disabled={notice.blocked || busy || !draft.trim()} onClick={() => void send()} style={{ height: 36, padding: '0 18px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: '#4f46e5', color: '#fff', opacity: (notice.blocked || !draft.trim()) ? 0.5 : 1 }}>{vi ? 'Gửi' : 'Send'}</button>
+                  : <button disabled={busy || !note.trim()} onClick={() => void addNote()} style={{ height: 36, padding: '0 18px', borderRadius: 10, border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: '#d97706', color: '#fff', opacity: !note.trim() ? 0.5 : 1 }}>{vi ? 'Lưu ghi chú' : 'Save note'}</button>}
               </div>
             )}
           </div>
@@ -2669,7 +2669,7 @@ export function InboxView() {
   const infoHead = (text: string, right?: React.ReactNode) => (
     <span style={{ display: 'flex', alignItems: 'center', fontSize: 11, fontWeight: 700, letterSpacing: 0.8, color: 'var(--c64748b)', textTransform: 'uppercase' }}>{text}<span style={{ flex: 1 }} />{right}</span>
   );
-  const softBtn: React.CSSProperties = { height: narrow ? 40 : 32, padding: '0 10px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: narrow ? 13 : 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
+  const softBtn: React.CSSProperties = { height: narrow ? 40 : 32, padding: '0 10px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: narrow ? 13 : 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
   const info = (
     <>
     {narrow && showInfo && !!openId && <div onClick={() => setShowInfo(false)} aria-hidden="true" style={{ position: 'fixed', inset: 0, zIndex: 59, background: 'rgba(15,23,42,.45)' }} />}
@@ -2692,7 +2692,7 @@ export function InboxView() {
         </div>
       )}
       {!detail ? (
-        <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: 0, lineHeight: 1.5 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: 0, lineHeight: 1.5 }}>
           {ind(vi ? 'Chọn một hội thoại để xem khách là ai với tiệm: lịch hẹn, thợ quen, nhãn, hẹn theo dõi và ghi chú nội bộ.' : 'Pick a conversation to see who this is to the salon: appointments, usual tech, labels, follow-up and the team’s notes.')}
         </p>
       ) : (() => {
@@ -2722,10 +2722,10 @@ export function InboxView() {
                   <input autoFocus value={leadEdit.value} disabled={busy} maxLength={field === 'phone' ? 40 : field === 'city' ? 80 : 160} inputMode={field === 'phone' ? 'tel' : undefined} aria-label={label}
                     onChange={(e) => setLeadEdit({ field, value: e.target.value })} onBlur={commit}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } else if (e.key === 'Escape') setLeadEdit(null); }}
-                    style={{ ...ui.input, width: '100%', boxSizing: 'border-box', fontSize: narrow ? 16 : 13.5, padding: '7px 10px' }} />
+                    style={{ ...ui.input, width: '100%', boxSizing: 'border-box', fontSize: narrow ? 16 : 14, padding: '7px 10px' }} />
                 ) : (
                   <button type="button" onClick={() => setLeadEdit({ field, value: String(value ?? '') })} title={vi ? 'Bấm để sửa' : 'Click to edit'}
-                    style={{ width: '100%', minHeight: narrow ? 40 : 32, padding: '4px 8px', margin: '0 -8px', borderRadius: 8, border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13.5, lineHeight: 1.4, fontWeight: value ? 600 : 500, color: value ? 'var(--ce2e8f0)' : 'var(--ink-link)', overflowWrap: 'anywhere' }}>{value || hint}</button>
+                    style={{ width: '100%', minHeight: narrow ? 40 : 32, padding: '4px 8px', margin: '0 -8px', borderRadius: 8, border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, lineHeight: 1.4, fontWeight: value ? 600 : 500, color: value ? 'var(--ce2e8f0)' : 'var(--ink-link)', overflowWrap: 'anywhere' }}>{value || hint}</button>
                 )}
               </dd>
             </Fragment>
@@ -2736,8 +2736,8 @@ export function InboxView() {
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <Avatar row={detail} size={52} token={token} vi={vi} />
               <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.3, minWidth: 0, gap: 2 }}>
-                <span onClick={() => void renameThread()} title={vi ? 'Bấm để đặt tên' : 'Click to set the name'} style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--cf1f5f9)', cursor: 'text', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lead?.name || displayName(detail, vi)}</span>
-                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? 'Khách tiềm năng' : 'Lead'}{fromAd ? (vi ? ' · từ quảng cáo' : ' · from an ad') : ''}</span>
+                <span onClick={() => void renameThread()} title={vi ? 'Bấm để đặt tên' : 'Click to set the name'} style={{ fontSize: 16, fontWeight: 800, color: 'var(--cf1f5f9)', cursor: 'text', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lead?.name || displayName(detail, vi)}</span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? 'Khách tiềm năng' : 'Lead'}{fromAd ? (vi ? ' · từ quảng cáo' : ' · from an ad') : ''}</span>
               </span>
             </div>
             {lead && (
@@ -2748,12 +2748,12 @@ export function InboxView() {
                     const on = stageNow === st.k;
                     return (
                       <button key={st.k} type="button" disabled={busy} aria-pressed={on} onClick={() => { if (!on) void saveLead({ status: st.k }); }}
-                        style={{ minHeight: narrow ? 44 : 34, padding: '0 4px', borderRadius: 9, border: `1px solid ${on ? '#4f46e5' : 'var(--c334155)'}`, background: on ? '#4f46e5' : 'var(--c0f172a)', color: on ? '#fff' : 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: on ? 700 : 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? st.vi : st.en}</button>
+                        style={{ minHeight: narrow ? 44 : 34, padding: '0 4px', borderRadius: 9, border: `1px solid ${on ? '#4f46e5' : 'var(--c334155)'}`, background: on ? '#4f46e5' : 'var(--c0f172a)', color: on ? '#fff' : 'var(--ccbd5e1)', fontSize: 12, fontWeight: on ? 700 : 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? st.vi : st.en}</button>
                     );
                   })}
                 </div>
                 <button type="button" disabled={busy} onClick={() => void saveLead({ status: lead.status === 'LOST' ? 'NEW' : 'LOST' })}
-                  style={{ alignSelf: 'flex-start', minHeight: narrow ? 40 : 28, padding: 0, border: 'none', background: 'transparent', color: lead.status === 'LOST' ? 'var(--ink-bad)' : 'var(--c64748b)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>
+                  style={{ alignSelf: 'flex-start', minHeight: narrow ? 40 : 28, padding: 0, border: 'none', background: 'transparent', color: lead.status === 'LOST' ? 'var(--ink-bad)' : 'var(--c64748b)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>
                   {lead.status === 'LOST' ? (vi ? 'Đã đánh dấu “không quan tâm” — bấm để mở lại' : 'Marked “not interested” — click to reopen') : (vi ? 'Khách không quan tâm' : 'Not interested')}
                 </button>
               </div>
@@ -2810,8 +2810,8 @@ export function InboxView() {
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <Avatar row={detail} size={52} token={token} vi={vi} />
               <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.3, minWidth: 0, gap: 2 }}>
-                <span onClick={() => void renameThread()} title={vi ? 'Bấm để đặt tên' : 'Click to set the name'} style={{ fontSize: 16.5, fontWeight: 800, color: 'var(--cf1f5f9)', cursor: 'text', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fullName || displayName(detail, vi)}</span>
-                <span style={{ fontSize: 12.5, color: cust ? 'var(--ink-good)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cust ? (vi ? `Đã nối hồ sơ Lumio · đến ${cust.visits ?? 0} lần` : `Linked in Lumio · ${cust.visits ?? 0} visits`) : (vi ? 'Chưa nối với hồ sơ khách ở Lumio' : 'Not linked to a customer record yet')}</span>
+                <span onClick={() => void renameThread()} title={vi ? 'Bấm để đặt tên' : 'Click to set the name'} style={{ fontSize: 16, fontWeight: 800, color: 'var(--cf1f5f9)', cursor: 'text', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fullName || displayName(detail, vi)}</span>
+                <span style={{ fontSize: 12, color: cust ? 'var(--ink-good)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cust ? (vi ? `Đã nối hồ sơ Lumio · đến ${cust.visits ?? 0} lần` : `Linked in Lumio · ${cust.visits ?? 0} visits`) : (vi ? 'Chưa nối với hồ sơ khách ở Lumio' : 'Not linked to a customer record yet')}</span>
               </span>
             </div>
             {inSalonPortal() && (
@@ -2834,20 +2834,20 @@ export function InboxView() {
             {cust && (upcoming ? (
               <div style={{ boxSizing: 'border-box', padding: '9px 11px', borderRadius: 12, background: 'var(--c0b1220)', border: '1px solid var(--line)' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, marginBottom: 3 }}>
-                  <span style={{ fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--c64748b)', fontWeight: 700 }}>{vi ? 'Lịch tới' : 'Next visit'}</span>
+                  <span style={{ fontSize: 11, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--c64748b)', fontWeight: 700 }}>{vi ? 'Lịch tới' : 'Next visit'}</span>
                   {upcoming.status && pill(apptTone(upcoming.status), apptStatusLabel(upcoming.status, vi))}
                 </div>
                 <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{fmtInTz(upcoming.startTime, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</p>
-                <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--c94a3b8)' }}>{[upcoming.service?.name, upcoming.assignedStaff?.firstName && `${ind(vi ? 'thợ' : 'with')} ${upcoming.assignedStaff.firstName}`].filter(Boolean).join(' · ') || (vi ? 'chưa rõ dịch vụ' : 'service not set')}</p>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--c94a3b8)' }}>{[upcoming.service?.name, upcoming.assignedStaff?.firstName && `${ind(vi ? 'thợ' : 'with')} ${upcoming.assignedStaff.firstName}`].filter(Boolean).join(' · ') || (vi ? 'chưa rõ dịch vụ' : 'service not set')}</p>
               </div>
             ) : (
-              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c64748b)' }}>{ind(vi ? 'Chưa có lịch hẹn sắp tới.' : 'No upcoming appointment.')}</p>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--c64748b)' }}>{ind(vi ? 'Chưa có lịch hẹn sắp tới.' : 'No upcoming appointment.')}</p>
             ))}
             {past.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--c64748b)', fontWeight: 700 }}>{vi ? 'Đã làm gần đây' : 'Recent visits'}</span>
+                <span style={{ fontSize: 11, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--c64748b)', fontWeight: 700 }}>{vi ? 'Đã làm gần đây' : 'Recent visits'}</span>
                 {past.map((a) => (
-                  <div key={a.id} style={{ display: 'flex', gap: 8, fontSize: 12.5, lineHeight: 1.45 }}>
+                  <div key={a.id} style={{ display: 'flex', gap: 8, fontSize: 12, lineHeight: 1.45 }}>
                     <span style={{ color: 'var(--c64748b)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{fmtInTz(a.startTime, { day: '2-digit', month: '2-digit' })}</span>
                     <span style={{ color: 'var(--c94a3b8)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[a.service?.name, a.assignedStaff?.firstName].filter(Boolean).join(' · ') || (vi ? 'lịch hẹn' : 'appointment')}</span>
                   </div>
@@ -2861,7 +2861,7 @@ export function InboxView() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--line)', padding: '14px 0 16px', order: v2 ? 3 : undefined }}>
             {infoHead(vi ? 'Nhãn' : 'Labels', (
-              <button onClick={() => setShowLabelForm((v) => !v)} style={{ height: 24, padding: '0 8px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ca5b4fc)', fontSize: 11.5, fontWeight: 600, letterSpacing: 0, cursor: 'pointer', fontFamily: 'inherit', textTransform: 'none' }}>{showLabelForm ? (vi ? 'Đóng' : 'Close') : `＋ ${vi ? 'Nhãn' : 'Label'}`}</button>
+              <button onClick={() => setShowLabelForm((v) => !v)} style={{ height: 24, padding: '0 8px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600, letterSpacing: 0, cursor: 'pointer', fontFamily: 'inherit', textTransform: 'none' }}>{showLabelForm ? (vi ? 'Đóng' : 'Close') : `＋ ${vi ? 'Nhãn' : 'Label'}`}</button>
             ))}
             {showLabelForm && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -2870,11 +2870,11 @@ export function InboxView() {
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   {LABEL_COLORS.map((c) => <button key={c} onClick={() => setNewColor(c)} aria-label={c} style={{ width: 22, height: 22, borderRadius: '50%', background: c, cursor: 'pointer', border: newColor === c ? '2px solid var(--ce2e8f0)' : '2px solid transparent' }} />)}
                   <span style={{ flex: 1 }} />
-                  <button onClick={() => void createLabel()} disabled={busy || !newLabel.trim()} style={{ ...ui.primaryBtn, fontSize: 12.5, padding: '6px 12px' }}>{vi ? 'Tạo' : 'Create'}</button>
+                  <button onClick={() => void createLabel()} disabled={busy || !newLabel.trim()} style={{ ...ui.primaryBtn, fontSize: 12, padding: '6px 12px' }}>{vi ? 'Tạo' : 'Create'}</button>
                 </div>
               </div>
             )}
-            {!labels.length && !showLabelForm && <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>{ind(vi ? 'Chưa có nhãn. Tạo theo cách tiệm bán hàng: "Đã báo giá", "Chờ chốt", "Không quan tâm".' : 'No labels yet. Create the stages your salon actually uses.')}</p>}
+            {!labels.length && !showLabelForm && <p style={{ margin: 0, fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5 }}>{ind(vi ? 'Chưa có nhãn. Tạo theo cách tiệm bán hàng: "Đã báo giá", "Chờ chốt", "Không quan tâm".' : 'No labels yet. Create the stages your salon actually uses.')}</p>}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {labels.map((l) => {
                 const on = (detail.labels ?? []).some((x) => x.id === l.id);
@@ -2888,7 +2888,7 @@ export function InboxView() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--line)', padding: '14px 0 16px', order: v2 ? 2 : undefined }}>
             {infoHead(vi ? 'Hẹn theo dõi' : 'Follow-up', followUpState(detail.followUpAt) !== 'none' ? (
-              <span style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: followUpState(detail.followUpAt) === 'overdue' ? 'var(--ink-bad)' : 'var(--ca5b4fc)' }}>{followUpLabel(detail.followUpAt, new Date())}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: followUpState(detail.followUpAt) === 'overdue' ? 'var(--ink-bad)' : 'var(--ca5b4fc)' }}>{followUpLabel(detail.followUpAt, new Date())}</span>
             ) : undefined)}
             <div style={{ display: 'flex', gap: 6 }}>
               {([[1, vi ? 'Mai 10:00' : 'Tomorrow'], [3, vi ? '3 ngày' : '3 days'], [7, vi ? '1 tuần' : '1 week']] as [number, string][]).map(([days, label]) => (
@@ -2896,7 +2896,7 @@ export function InboxView() {
               ))}
               {detail.followUpAt && <button onClick={() => void setFollowUp('')} disabled={busy} title={vi ? 'Xoá hẹn' : 'Clear'} style={{ ...softBtn, width: narrow ? 40 : 32, padding: 0, color: 'var(--ink-bad)' }}>✕</button>}
             </div>
-            <DateTimeField value={toLocalInput(detail.followUpAt)} onChange={(v) => void setFollowUp(v)} disabled={busy} ariaLabel={vi ? 'Ngày giờ theo dõi' : 'Follow-up date and time'} style={{ fontSize: 12.5, padding: '6px 10px' }} />
+            <DateTimeField value={toLocalInput(detail.followUpAt)} onChange={(v) => void setFollowUp(v)} disabled={busy} ariaLabel={vi ? 'Ngày giờ theo dõi' : 'Follow-up date and time'} style={{ fontSize: 12, padding: '6px 10px' }} />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--line)', padding: '14px 0 16px', order: v2 ? 4 : undefined }}>
@@ -2904,10 +2904,10 @@ export function InboxView() {
             <textarea value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void addNote(); } }}
               placeholder={vi ? 'Nhập ghi chú (Enter để lưu)' : 'Add a note (Enter to save)'} rows={2} aria-label={vi ? 'Ghi chú nội bộ' : 'Internal note'}
               style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 10, border: '1px solid var(--c78350f)', background: 'var(--wash-amber)', fontSize: narrow ? 16 : 13, color: 'var(--ce2e8f0)', resize: 'none', outline: 'none', fontFamily: 'inherit' }} />
-            {!detail.notes?.length && <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c64748b)' }}>{vi ? 'Chưa có ghi chú nào.' : 'No notes yet.'}</p>}
+            {!detail.notes?.length && <p style={{ margin: 0, fontSize: 12, color: 'var(--c64748b)' }}>{vi ? 'Chưa có ghi chú nào.' : 'No notes yet.'}</p>}
             {detail.notes?.map((n) => (
-              <div key={n.id} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 10px', borderRadius: 10, background: 'var(--c0b1220)', border: '1px solid var(--line)', fontSize: 12.5, lineHeight: 1.45 }}>
-                <span style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11.5, color: 'var(--c64748b)' }}>
+              <div key={n.id} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 10px', borderRadius: 10, background: 'var(--c0b1220)', border: '1px solid var(--line)', fontSize: 12, lineHeight: 1.45 }}>
+                <span style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--c64748b)' }}>
                   <strong style={{ color: 'var(--ccbd5e1)' }}>{n.authorName}</strong><span>·</span><span>{fmtInTz(n.createdAt, { dateStyle: 'short', timeStyle: 'short' })}</span>
 {mayRecord &&                   <button onClick={() => void apiFetch(`/messenger/threads/${detail.id}/notes/${n.id}/delete`, { method: 'POST', token: token! }).then(() => loadThread(detail.id))} title={vi ? 'Xoá ghi chú' : 'Delete note'} aria-label={vi ? 'Xoá ghi chú' : 'Delete note'}
                     style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--c64748b)', cursor: 'pointer', fontSize: 13, padding: 0, fontFamily: 'inherit' }}>×</button>}
@@ -2925,7 +2925,7 @@ export function InboxView() {
                   const on = a.userId === detail.assignedUserId;
                   return (
                     <button key={a.userId} disabled={busy || !mayAssign} onClick={() => void assignTo(on ? '' : a.userId)} title={on ? (vi ? 'Bỏ giao' : 'Unassign') : (vi ? 'Giao cho người này' : 'Assign to this person')}
-                      style={{ height: narrow ? 36 : 32, padding: '0 10px 0 4px', borderRadius: 999, border: `1px solid ${on ? '#6366f1' : 'var(--c334155)'}`, background: on ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: on ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)', fontSize: 12.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit' }}>
+                      style={{ height: narrow ? 36 : 32, padding: '0 10px 0 4px', borderRadius: 999, border: `1px solid ${on ? '#6366f1' : 'var(--c334155)'}`, background: on ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: on ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontFamily: 'inherit' }}>
                       <span style={{ width: 24, height: 24, borderRadius: '50%', fontSize: 10, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...onHue(on ? '#4f46e5' : '#0f766e') }}>{initialsOf(a.name).slice(0, 1)}</span>{a.name}{a.userId === turns.me?.userId ? (vi ? ' (tôi)' : ' (me)') : ''}
                     </button>
                   );
@@ -2946,7 +2946,7 @@ export function InboxView() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10, flexWrap: 'wrap', minWidth: 0 }}>
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--cf1f5f9)', letterSpacing: -0.2 }}>{vi ? 'Hộp thư' : 'Inbox'}</h1>
           {v2 && loaded && (
-            <span style={{ minHeight: 28, padding: '0 11px', borderRadius: 999, fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap',
+            <span style={{ minHeight: 28, padding: '0 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap',
               background: counts.needs > 0 ? (counts.longest >= 60 ? 'var(--wash-red)' : 'var(--wash-amber-3)') : 'var(--c064e3b)', color: counts.needs > 0 ? (counts.longest >= 60 ? 'var(--ink-bad)' : 'var(--ink-warn)') : 'var(--ink-good)' }}>
               {counts.needs > 0
                 ? (vi ? `${counts.needs} khách đang chờ người trả lời · lâu nhất ${waitText(counts.longest, true)}` : `${counts.needs} waiting for a person · longest ${waitText(counts.longest, false)}`)
@@ -2954,25 +2954,25 @@ export function InboxView() {
             </span>
           )}
           {v2 && <span style={{ fontSize: 13, color: 'var(--c94a3b8)', display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: aiLive ? '#16a34a' : 'var(--c64748b)' }} />{aiLine}</span>}
-          {!v2 && unreadCount > 0 && <span style={{ height: 26, padding: '0 10px', borderRadius: 999, background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 12.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: '#4f46e5' }} />{unreadCount} {vi ? 'chưa đọc' : 'unread'}</span>}
-          {!v2 && waiting > 0 && <span style={{ height: 26, padding: '0 10px', borderRadius: 999, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)', fontSize: 12.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: '#d97706' }} />{waiting} {ind(vi ? 'khách đang chờ người thật' : 'waiting for a person')}</span>}
+          {!v2 && unreadCount > 0 && <span style={{ height: 26, padding: '0 10px', borderRadius: 999, background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: '#4f46e5' }} />{unreadCount} {vi ? 'chưa đọc' : 'unread'}</span>}
+          {!v2 && waiting > 0 && <span style={{ height: 26, padding: '0 10px', borderRadius: 999, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: '#d97706' }} />{waiting} {ind(vi ? 'khách đang chờ người thật' : 'waiting for a person')}</span>}
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             {!loaded ? (
-              <span style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>{vi ? 'Đang tải…' : 'Loading…'}</span>
+              <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{vi ? 'Đang tải…' : 'Loading…'}</span>
             ) : sources.length === 0 ? (
-              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{vi ? 'Chưa có hội thoại nào. Page đã nối mà vẫn trống? Mở Marketing → Messenger bot để xem Facebook có gửi sự kiện về không, hoặc nhập hội thoại gần đây từ Page.' : 'No conversations yet. Page connected but still empty? Open Marketing → Messenger bot to see whether Facebook is delivering events, or import the Page’s recent conversations.'}</span>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{vi ? 'Chưa có hội thoại nào. Page đã nối mà vẫn trống? Mở Marketing → Messenger bot để xem Facebook có gửi sự kiện về không, hoặc nhập hội thoại gần đây từ Page.' : 'No conversations yet. Page connected but still empty? Open Marketing → Messenger bot to see whether Facebook is delivering events, or import the Page’s recent conversations.'}</span>
             ) : (<>
               <span style={{ display: 'flex', alignItems: 'center' }}>
                 {sources.slice(0, 6).map((src, i) => (
-                  <span key={src.key} title={src.label} style={{ width: 26, height: 26, borderRadius: '50%', fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--c0b1120)', marginLeft: i ? -8 : 0, ...onHue(channelBrand(src.channel).bg) }}>{channelLetter(src.channel)}</span>
+                  <span key={src.key} title={src.label} style={{ width: 26, height: 26, borderRadius: '50%', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--c0b1120)', marginLeft: i ? -8 : 0, ...onHue(channelBrand(src.channel).bg) }}>{channelLetter(src.channel)}</span>
                 ))}
               </span>
               <span style={{ fontSize: 13, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{new Set(sources.map((s) => channelOf(s.channel))).size} {vi ? 'kênh' : 'channels'} · {sources.length} {vi ? 'tài khoản' : 'accounts'}</span>
             </>)}
-            {inSalonPortal() && authUser?.role !== 'STAFF' && <a href="/salon/messenger#turns" style={{ height: 36, padding: '0 14px', borderRadius: 10, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', whiteSpace: 'nowrap' }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: turnsOn ? 'var(--ink-good)' : 'var(--c94a3b8)' }} />{vi ? (turnsOn ? 'Chia turn: bật' : 'Chia turn: tắt') : (turnsOn ? 'Turns: on' : 'Turns: off')}</a>}
+            {inSalonPortal() && authUser?.role !== 'STAFF' && <a href="/salon/messenger#turns" style={{ height: 36, padding: '0 14px', borderRadius: 10, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', whiteSpace: 'nowrap' }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: turnsOn ? 'var(--ink-good)' : 'var(--c94a3b8)' }} />{vi ? (turnsOn ? 'Chia turn: bật' : 'Chia turn: tắt') : (turnsOn ? 'Turns: on' : 'Turns: off')}</a>}
             {inSalonPortal() && authUser?.role !== 'STAFF' && <AnswersOnlyQuick vi={vi} />}
-            {v2 && inSalonPortal() && authUser?.role !== 'STAFF' && <a href="/salon/ai" style={{ height: 36, padding: '0 14px', borderRadius: 10, border: '1px solid #6366f1', background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 13.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap' }}>{vi ? 'Quản lý AI' : 'Manage the AI'}</a>}
-            {inSalonPortal() && <a href="/salon/channels" style={{ height: 36, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap' }}>＋ {vi ? 'Kết nối kênh' : 'Connect a channel'}</a>}
+            {v2 && inSalonPortal() && authUser?.role !== 'STAFF' && <a href="/salon/ai" style={{ height: 36, padding: '0 14px', borderRadius: 10, border: '1px solid #6366f1', background: 'var(--c1e1b4b)', color: 'var(--ca5b4fc)', fontSize: 14, fontWeight: 700, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap' }}>{vi ? 'Quản lý AI' : 'Manage the AI'}</a>}
+            {inSalonPortal() && <a href="/salon/channels" style={{ height: 36, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', whiteSpace: 'nowrap' }}>＋ {vi ? 'Kết nối kênh' : 'Connect a channel'}</a>}
           </div>
         </div>
       )}

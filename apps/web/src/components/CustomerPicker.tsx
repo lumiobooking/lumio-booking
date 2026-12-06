@@ -147,7 +147,7 @@ export function CustomerPicker({ token, vi, value, onChange, allowAnonymous = fa
             {h.noShows > 0 && <Tag tone={risky ? 'warn' : 'muted'}>{L(`không đến ${h.noShows} lần`, `${h.noShows} no-show${h.noShows > 1 ? 's' : ''}`)}</Tag>}
             {(row.loyaltyPoints ?? 0) >= 100 && <Tag tone="muted">★ {row.loyaltyPoints} {L('điểm', 'pts')}</Tag>}
           </div>
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 5, fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 5, fontSize: 12, color: 'var(--c94a3b8)' }}>
             {row.phone && <span>📞 <b style={{ color: 'var(--ccbd5e1)', fontWeight: 600 }}>{row.phone}</b></span>}
             {lastAt && <span>{L('lần cuối', 'last')} <b style={{ color: 'var(--ccbd5e1)', fontWeight: 600 }}>{lastAt}</b></span>}
             {h.favoriteStaff && <span>{L('thợ quen', 'usual tech')} <b style={{ color: 'var(--ccbd5e1)', fontWeight: 600 }}>{h.favoriteStaff.name}</b></span>}
@@ -156,7 +156,7 @@ export function CustomerPicker({ token, vi, value, onChange, allowAnonymous = fa
           {/* rt258: every visit, one tap away — how many times, what was done, by whom. */}
           <VisitHistory token={token} customerId={row.id} visits={h.visits} vi={vi} />
           {(h.last?.services.length || row.notes) ? (
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {h.last?.services.length ? <>{L('Lần trước', 'Last time')}: <b style={{ color: 'var(--ccbd5e1)', fontWeight: 600 }}>{h.last.services.map((s) => s.name).join(' + ')}</b>{h.last.staff ? ` · ${h.last.staff.name}` : ''}</> : null}
               {row.notes ? <span> · {L('Ghi chú', 'Note')}: {row.notes}</span> : null}
             </div>
@@ -245,7 +245,7 @@ export function CustomerPicker({ token, vi, value, onChange, allowAnonymous = fa
               </button>
             );
           })}
-          {!busy && rows.length === 0 && <div style={{ padding: '8px 10px', fontSize: 12.5, color: 'var(--c64748b)' }}>{L('Không có khách cũ nào khớp.', 'No returning customer matches.')}</div>}
+          {!busy && rows.length === 0 && <div style={{ padding: '8px 10px', fontSize: 12, color: 'var(--c64748b)' }}>{L('Không có khách cũ nào khớp.', 'No returning customer matches.')}</div>}
           <div style={{ height: 1, background: 'var(--c334155)', margin: '4px 0' }} />
           <button type="button" onMouseDown={(e) => { e.preventDefault(); startNew(); }} onMouseEnter={() => setHi(rows.length)}
             style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '8px 10px', borderRadius: 9, border: 0, cursor: 'pointer', background: hi === rows.length ? 'var(--wash-blue)' : 'transparent', fontFamily: 'inherit' }}>
@@ -298,7 +298,7 @@ export function VisitHistory({ token, customerId, visits, vi }: { token: string;
           {!err && !data && <div style={{ padding: 10, fontSize: 13, color: 'var(--c94a3b8)' }}>…</div>}
           {data && (
             <>
-              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', padding: '8px 10px', background: 'var(--c0f172a)', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', padding: '8px 10px', background: 'var(--c0f172a)', fontSize: 12, color: 'var(--c94a3b8)' }}>
                 <span>{L('Đã đến', 'Visits')} <b style={{ color: 'var(--ce2e8f0)' }}>{data.visits}</b></span>
                 {data.noShows > 0 && <span>{L('Không đến', 'No-shows')} <b style={{ color: 'var(--ink-warn)' }}>{data.noShows}</b></span>}
                 {data.upcoming > 0 && <span>{L('Lịch sắp tới', 'Upcoming')} <b style={{ color: 'var(--ce2e8f0)' }}>{data.upcoming}</b></span>}
@@ -357,8 +357,8 @@ function Tag({ tone, children }: { tone: 'good' | 'warn' | 'blue' | 'muted'; chi
     : tone === 'warn' ? { bg: 'var(--wash-amber-3)', ink: 'var(--ink-warn)' }
     : tone === 'blue' ? { bg: 'var(--wash-blue)', ink: 'var(--ink-sky)' }
     : { bg: 'var(--c1e293b)', ink: 'var(--c94a3b8)' };
-  return <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, background: look.bg, color: look.ink, whiteSpace: 'nowrap' }}>{children}</span>;
+  return <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: look.bg, color: look.ink, whiteSpace: 'nowrap' }}>{children}</span>;
 }
 
-const ghost: React.CSSProperties = { height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 };
-const link: React.CSSProperties = { border: 0, background: 'transparent', color: 'var(--ink-link)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: 0 };
+const ghost: React.CSSProperties = { height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flexShrink: 0 };
+const link: React.CSSProperties = { border: 0, background: 'transparent', color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: 0 };

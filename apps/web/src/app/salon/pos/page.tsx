@@ -1760,7 +1760,7 @@ function Register() {
       ) : layout === 'wide' && !tightTop ? (
         <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2, minWidth: 0 }}>
           <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{salonName || t('po.title')}</span>
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{L('Quầy thu ngân', 'Checkout')}{user?.firstName ? ` · ${L('Thu ngân', 'Cashier')}: ${user.firstName}` : ''}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{L('Quầy thu ngân', 'Checkout')}{user?.firstName ? ` · ${L('Thu ngân', 'Cashier')}: ${user.firstName}` : ''}</span>
         </div>
       ) : (
         <span style={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 6, whiteSpace: 'nowrap', overflow: 'hidden' }}>
@@ -1840,7 +1840,7 @@ function Register() {
       </span>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {noTech.slice(0, 6).map((l) => (
-          <label key={l.uid} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13.5, fontWeight: 500, color: 'var(--cf1f5f9)' }}>
+          <label key={l.uid} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 500, color: 'var(--cf1f5f9)' }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name}</span>
             <select
               value=""
@@ -1902,7 +1902,7 @@ function Register() {
               <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.3 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nm}</span>
                 {layout !== 'phone' && layout !== 'dock' && (
-                  <span style={{ fontSize: 12.5, color: w.awaitingPayment ? 'var(--ink-good)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.awaitingPayment ? `${L('Chờ trả tiền', 'Ready to pay')} · ` : ''}{w.what}</span>
+                  <span style={{ fontSize: 12, color: w.awaitingPayment ? 'var(--ink-good)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.awaitingPayment ? `${L('Chờ trả tiền', 'Ready to pay')} · ` : ''}{w.what}</span>
                 )}
               </span>
             </button>
@@ -1975,11 +1975,11 @@ function Register() {
         {img
           ? <img src={img} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} style={{ width: layout === 'phone' ? 40 : 48, height: layout === 'phone' ? 40 : 48, flexShrink: 0, borderRadius: 10, objectFit: 'cover', background: 'var(--c1e293b)' }} />
           : dot && <span style={{ width: 8, height: 8, marginTop: 7, flexShrink: 0, borderRadius: '50%', background: dot }} />}
-        <span style={{ fontSize: layout === 'phone' ? 14.5 : 15, fontWeight: 600, lineHeight: 1.3, color: 'var(--cf1f5f9)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{niceName(name)}</span>
+        <span style={{ fontSize: layout === 'phone' ? 14 : 15, fontWeight: 600, lineHeight: 1.3, color: 'var(--cf1f5f9)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{niceName(name)}</span>
       </span>
       <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6, minWidth: 0 }}>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta}</span>
-        <span style={{ flexShrink: 0, fontSize: layout === 'phone' ? 16 : 17, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap' }}>{price}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta}</span>
+        <span style={{ flexShrink: 0, fontSize: layout === 'phone' ? 16 : 18, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap' }}>{price}</span>
       </span>
       {count > 0 && (
         <span style={{ position: 'absolute', top: -8, right: -8, minWidth: 26, height: 26, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: '#4f46e5', color: '#fff', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--c0b1120)' }}>{count}</span>
@@ -1991,7 +1991,7 @@ function Register() {
       // No menu price: never "$0" on the tile — it is quoted at the chair.
       return free
         ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-good)' }}>{L('Miễn phí', 'Free')}</span>
-        : <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-warn)' }}>{L('Giá tại tiệm', 'Price at salon')}</span>;
+        : <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)' }}>{L('Giá tại tiệm', 'Price at salon')}</span>;
     }
     const netC = salePrice({ priceCents: cents, discountPercent: disc, discountCents: discCents });
     const d = netC < cents ? 1 : 0;
@@ -2031,7 +2031,7 @@ function Register() {
           <span style={{ width: compactRow ? 40 : 44, height: compactRow ? 40 : 44, flexShrink: 0, borderRadius: '50%', background: 'rgba(219,39,119,.14)', color: 'var(--ce2e8f0)', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{initials(custName || '?')}</span>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
             <span style={{ fontSize: compactRow ? 15 : 16, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{custName || t('po.custAttached')}</span>
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[custPhone, loyalty.enabled && customerId ? `${customerPoints} ${L('điểm', 'points')}` : ''].filter(Boolean).join(' · ') || (walkInId ? L('Khách tại tiệm', 'In the salon') : '')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[custPhone, loyalty.enabled && customerId ? `${customerPoints} ${L('điểm', 'points')}` : ''].filter(Boolean).join(' · ') || (walkInId ? L('Khách tại tiệm', 'In the salon') : '')}</span>
           </div>
           <button type="button" onClick={() => { setCustomerId(null); setCustomerLabel(null); setBookingCustomer(null); setCustomerPoints(0); setRedeemInput(''); }} style={{ height: 36, padding: '0 12px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--c0f172a)', fontSize: 13, fontWeight: 600, color: 'var(--ccbd5e1)', cursor: 'pointer' }}>{L('Đổi', 'Change')}</button>
         </div>
@@ -2075,14 +2075,14 @@ function Register() {
       <div key={l.uid} style={{ borderBottom: '1px solid var(--line)', padding: dense ? '10px 4px' : '12px 8px' }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button type="button" onClick={() => setEditUid(open ? null : l.uid)} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', cursor: 'pointer', fontSize: dense ? 14.5 : 15, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.35 }}>
-              {l.isAddon && <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ce0e7ff)', background: 'var(--c1e1b4b)', borderRadius: 5, padding: '1px 6px', marginRight: 6, verticalAlign: 'middle' }}>{t('po.addonBadge')}</span>}
+            <button type="button" onClick={() => setEditUid(open ? null : l.uid)} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', cursor: 'pointer', fontSize: dense ? 14 : 15, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.35 }}>
+              {l.isAddon && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ce0e7ff)', background: 'var(--c1e1b4b)', borderRadius: 5, padding: '1px 6px', marginRight: 6, verticalAlign: 'middle' }}>{t('po.addonBadge')}</span>}
               {niceName(l.name)}{l.quantity > 1 ? <span style={{ color: 'var(--c94a3b8)', fontWeight: 600 }}> × {l.quantity}</span> : null}
             </button>
             {(l.kind === 'SERVICE' && staff.length > 0) && (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
                 {techChip(l)}
-                {!dense && (() => { const sv = services.find((x) => x.id === l.refId); return sv && sv.durationMinutes > 0 ? <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{sv.durationMinutes} {L('phút', 'min')}</span> : null; })()}
+                {!dense && (() => { const sv = services.find((x) => x.id === l.refId); return sv && sv.durationMinutes > 0 ? <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{sv.durationMinutes} {L('phút', 'min')}</span> : null; })()}
               </div>
             )}
             {l.kind === 'SERVICE' && !l.isAddon && (() => {
@@ -2093,7 +2093,7 @@ function Register() {
                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)' }}>{L('Thêm:', 'Add-on:')}</span>
                   {sug.slice(0, 6).map((a) => (
                     <button key={a.id} type="button" onClick={() => addAddon(a, l.staffMemberId, l.uid)}
-                      style={{ height: 30, padding: '0 11px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                      style={{ height: 30, padding: '0 11px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                       + {a.askAtBooking ? `${a.name}?` : a.name} · {fmt(a.priceCents)}
                     </button>
                   ))}
@@ -2165,7 +2165,7 @@ function Register() {
         </div>
       )}
       {adj === 'promo' && (promo ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--ink-good)', fontWeight: 600 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--ink-good)', fontWeight: 600 }}>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{promo.code} · {promo.label}</span>
           <button type="button" onClick={() => { setPromo(null); setPromoInput(''); setPromoErr(null); }} style={smallBtn}>{L('Bỏ', 'Remove')}</button>
         </div>
@@ -2175,10 +2175,10 @@ function Register() {
           <button type="button" disabled={!promoInput.trim() || promoBusy} onClick={applyPromo} style={{ height: 40, padding: '0 14px', borderRadius: 10, border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 600, cursor: 'pointer', opacity: !promoInput.trim() || promoBusy ? 0.5 : 1 }}>{promoBusy ? '…' : t('po.promoApply')}</button>
         </div>
       ))}
-      {adj === 'promo' && promoErr && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)' }}>{promoErr}</div>}
-      {adj === 'promo' && promo && !promo.appliesDiscount && <div style={{ fontSize: 12.5, color: 'var(--ink-warn)' }}>{t('po.promoGift')}</div>}
+      {adj === 'promo' && promoErr && <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{promoErr}</div>}
+      {adj === 'promo' && promo && !promo.appliesDiscount && <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>{t('po.promoGift')}</div>}
       {adj === 'gift' && (giftCard ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--ccbd5e1)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--ccbd5e1)' }}>
           <span style={{ flex: 1 }}>{giftCard.code} · {fmt(money.giftApplied)}</span>
           <button type="button" onClick={() => setGiftCard(null)} style={smallBtn}>{t('po.gcRemove')}</button>
         </div>
@@ -2210,7 +2210,7 @@ function Register() {
         <span style={{ fontSize: big > 28 ? 16 : 15, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{dualPrice ? L('Tổng · tiền mặt', 'Total · cash') : t('po.total')}</span>
         <span style={{ fontSize: big, fontWeight: 700, letterSpacing: -0.5, color: 'var(--cf1f5f9)' }}>{fmt(cashDue)}</span>
       </div>
-      {dualPrice && <div style={{ ...totRow, fontSize: 13.5 }}><span>{L(`Trả thẻ (+${cardSurchargePct}%)`, `By card (+${cardSurchargePct}%)`)}</span><b style={{ color: 'var(--ccbd5e1)' }}>{fmt(cardDue)}</b></div>}
+      {dualPrice && <div style={{ ...totRow, fontSize: 14 }}><span>{L(`Trả thẻ (+${cardSurchargePct}%)`, `By card (+${cardSurchargePct}%)`)}</span><b style={{ color: 'var(--ccbd5e1)' }}>{fmt(cardDue)}</b></div>}
     </div>
   );
 
@@ -2229,8 +2229,8 @@ function Register() {
 
   const payBtn = (h: number, label?: string) => (
     <button type="button" onClick={goPay} disabled={cart.length === 0} style={cart.length
-      ? { flex: 1, height: h, borderRadius: 14, border: 'none', background: '#4f46e5', color: '#fff', fontSize: h >= 60 ? 18 : 17, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }
-      : { flex: 1, height: h, borderRadius: 14, border: 'none', background: '#a5b4fc', color: '#fff', fontSize: h >= 60 ? 18 : 17, fontWeight: 700, cursor: 'default', whiteSpace: 'nowrap' }}>
+      ? { flex: 1, height: h, borderRadius: 14, border: 'none', background: '#4f46e5', color: '#fff', fontSize: h >= 60 ? 18 : 16, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }
+      : { flex: 1, height: h, borderRadius: 14, border: 'none', background: '#a5b4fc', color: '#fff', fontSize: h >= 60 ? 18 : 16, fontWeight: 700, cursor: 'default', whiteSpace: 'nowrap' }}>
       {label ?? `${L('Thanh toán', 'Charge')} · ${fmt(cashDue)}`}
     </button>
   );
@@ -2301,7 +2301,7 @@ function Register() {
       {custRow(true)}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 16px', display: 'flex', flexDirection: 'column' }}>
         {cart.length === 0 ? emptyBill : cart.map((l) => lineRow(l, false))}
-        {cart.length > 0 && <span style={{ display: 'block', padding: '10px 0', fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Chạm vào một dòng để sửa giá, số lượng hoặc xoá.', 'Tap a line to change its price, quantity or remove it.')}</span>}
+        {cart.length > 0 && <span style={{ display: 'block', padding: '10px 0', fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Chạm vào một dòng để sửa giá, số lượng hoặc xoá.', 'Tap a line to change its price, quantity or remove it.')}</span>}
       </div>
       <div style={{ padding: '10px 16px 0', borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
         {adjButtons}
@@ -2363,7 +2363,7 @@ function Register() {
   const short = money.tenderedCents > 0 && money.tenderedCents < money.due;
   const changeBox = (
     <div style={{ marginTop: payNarrow ? 0 : 'auto', flexShrink: 0, padding: payNarrow ? '10px 14px' : tightTop ? '14px 16px' : '18px 20px', borderRadius: 14, background: short ? 'rgba(245,158,11,.12)' : 'var(--c052e16)', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-      <span style={{ fontSize: payNarrow || tightTop ? 15 : 17, fontWeight: 700, color: short ? 'var(--ink-warn)' : 'var(--ink-good)' }}>{short ? L('Còn thiếu', 'Still owed') : L('Tiền thừa trả khách', 'Change due')}</span>
+      <span style={{ fontSize: payNarrow || tightTop ? 15 : 16, fontWeight: 700, color: short ? 'var(--ink-warn)' : 'var(--ink-good)' }}>{short ? L('Còn thiếu', 'Still owed') : L('Tiền thừa trả khách', 'Change due')}</span>
       <span style={{ fontSize: payNarrow ? 26 : tightTop ? 30 : 40, fontWeight: 700, whiteSpace: 'nowrap', color: short ? 'var(--ink-warn)' : 'var(--ink-good)' }}>{fmt(short ? money.due - money.tenderedCents : money.change)}</span>
     </div>
   );
@@ -2394,7 +2394,7 @@ function Register() {
       </div>
       <div style={{ width: payNarrow ? '100%' : tightTop ? 240 : 330, flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: keyRow, gap: payNarrow ? 6 : 10, alignContent: 'start' }}>
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'back'].map((k) => (
-          <button key={k} type="button" onClick={() => keypad(k)} aria-label={k === 'back' ? L('Xoá một số', 'Delete a digit') : undefined} style={{ borderRadius: payNarrow ? 12 : 14, border: payNarrow ? 'none' : '1px solid var(--line)', background: 'var(--c1e293b)', fontSize: payNarrow ? 21 : 24, fontWeight: 600, color: 'var(--cf1f5f9)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button key={k} type="button" onClick={() => keypad(k)} aria-label={k === 'back' ? L('Xoá một số', 'Delete a digit') : undefined} style={{ borderRadius: payNarrow ? 12 : 14, border: payNarrow ? 'none' : '1px solid var(--line)', background: 'var(--c1e293b)', fontSize: payNarrow ? 20 : 24, fontWeight: 600, color: 'var(--cf1f5f9)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {k === 'back' ? <IcoBackspace /> : k}
           </button>
         ))}
@@ -2483,7 +2483,7 @@ function Register() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: payNarrow ? 12 : 16, borderRadius: 14, background: 'var(--c1e293b)', border: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', flexShrink: 0 }}>Tip</span>
-        <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', textAlign: 'right' }}>{L('Khách chọn trên màn hình khách, hoặc bấm ở đây', 'The client picks it on their screen, or tap here')}</span>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)', textAlign: 'right' }}>{L('Khách chọn trên màn hình khách, hoặc bấm ở đây', 'The client picks it on their screen, or tap here')}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
         {tipOptions.map((o) => {
@@ -2500,7 +2500,7 @@ function Register() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 2 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', flexShrink: 0, whiteSpace: 'nowrap' }}>{L('Chia tip theo thợ', 'Tip by technician')}</span>
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', textAlign: 'right' }}>{L('Tự chia theo giá dịch vụ · sửa được', 'Split by service value · editable')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)', textAlign: 'right' }}>{L('Tự chia theo giá dịch vụ · sửa được', 'Split by service value · editable')}</span>
           </div>
           {techsOnBill.map((sid) => {
             const st = sid ? staff.find((x) => x.id === sid) : null;
@@ -2522,7 +2522,7 @@ function Register() {
 
   const directTip = tipTechs.length > 0 && (
     <details style={{ borderRadius: 14, background: 'var(--c1e293b)', padding: '10px 14px' }}>
-      <summary style={{ cursor: 'pointer', fontSize: 13.5, fontWeight: 600, color: 'var(--ccbd5e1)' }}>{t('po.tipTitle')}</summary>
+      <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600, color: 'var(--ccbd5e1)' }}>{t('po.tipTitle')}</summary>
       <div style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '8px 0' }}>{t('po.tipQrAfterNote')}</div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         {tipTechs.map((s2) => (
@@ -2547,7 +2547,7 @@ function Register() {
   );
   const completeLabel = submitting ? t('po.processing') : `${L('Hoàn tất · Thu', 'Complete · Take')} ${fmt(money.due)}`;
   const completeBtn = (h: number, w?: number) => (
-    <button type="button" onClick={pay} disabled={submitting || cart.length === 0} style={{ width: w ?? '100%', height: h, borderRadius: 14, border: 'none', background: '#4f46e5', color: '#fff', fontSize: h >= 64 ? 19 : 17, fontWeight: 700, cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1, whiteSpace: 'nowrap' }}>{completeLabel}</button>
+    <button type="button" onClick={pay} disabled={submitting || cart.length === 0} style={{ width: w ?? '100%', height: h, borderRadius: 14, border: 'none', background: '#4f46e5', color: '#fff', fontSize: h >= 64 ? 18 : 16, fontWeight: 700, cursor: submitting ? 'default' : 'pointer', opacity: submitting ? 0.7 : 1, whiteSpace: 'nowrap' }}>{completeLabel}</button>
   );
   const methodBody = money.due === 0
     ? <div style={{ padding: 16, borderRadius: 14, background: 'var(--c052e16)', color: 'var(--ink-good)', fontWeight: 600 }}>{L('Thẻ quà đã trả đủ — bấm Hoàn tất.', 'The gift card covers it — press Complete.')}</div>
@@ -2573,7 +2573,7 @@ function Register() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: payNarrow ? 'center' : 'flex-start', textAlign: payNarrow ? 'center' : 'left' }}>
       <span style={sectionLabel}>{L('CẦN THU', 'AMOUNT DUE')}</span>
       <span style={{ fontSize: payNarrow ? 40 : 52, fontWeight: 700, letterSpacing: -1, lineHeight: 1.1, color: 'var(--cf1f5f9)' }}>{fmt(money.due)}</span>
-      <span style={{ fontSize: payNarrow ? 12.5 : 14, color: 'var(--c94a3b8)' }}>
+      <span style={{ fontSize: payNarrow ? 12 : 14, color: 'var(--c94a3b8)' }}>
         {`${L('Dịch vụ', 'Services')} ${fmt(money.subtotal - money.discount - money.redeemDiscount + money.tax)}`}
         {money.tip > 0 && ` + tip ${fmt(money.tip)}`}
         {money.cardSurcharge > 0 && ` + ${L('phí thẻ', 'card fee')} ${fmt(money.cardSurcharge)}`}
@@ -2648,7 +2648,7 @@ function Register() {
           <span style={{ fontSize: 16, color: 'var(--c94a3b8)' }}>
             {done.method}{done.changeCents > 0 && <> · {L('Trả lại khách', 'Change')} <b style={{ color: 'var(--ink-good)' }}>{fmt(done.changeCents)}</b></>} · {L('Đơn', 'Order')} {done.label}
           </span>
-          {done.offline && <span style={{ fontSize: 13.5, color: 'var(--ink-warn)' }}>{t('po.savedOffline')}</span>}
+          {done.offline && <span style={{ fontSize: 14, color: 'var(--ink-warn)' }}>{t('po.savedOffline')}</span>}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span style={sectionLabel}>{L('HOÁ ĐƠN CHO KHÁCH', 'RECEIPT')}</span>
@@ -2664,10 +2664,10 @@ function Register() {
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 14px', borderRadius: 12, background: 'var(--c052e16)', border: '1px solid var(--line)' }}>
               <span style={{ color: 'var(--ink-good)', display: 'flex' }}><IcoCheck /></span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{fmtInTz(nextVisit.startTime, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{nextVisit.staffName ? ` · ${nextVisit.staffName}` : ''}</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{fmtInTz(nextVisit.startTime, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{nextVisit.staffName ? ` · ${nextVisit.staffName}` : ''}</div>
                 <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{nextVisit.serviceNames.filter(Boolean).join(', ')} · {L('Đã gửi xác nhận cho khách nếu có số điện thoại.', 'Confirmation sent to the customer if a mobile is on file.')}</div>
               </div>
-              <a href={`/salon/bookings`} style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ca5b4fc)', textDecoration: 'none', whiteSpace: 'nowrap' }}>{L('Xem lịch', 'Open')}</a>
+              <a href={`/salon/bookings`} style={{ fontSize: 14, fontWeight: 600, color: 'var(--ca5b4fc)', textDecoration: 'none', whiteSpace: 'nowrap' }}>{L('Xem lịch', 'Open')}</a>
             </div>
           ) : (
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -2681,7 +2681,7 @@ function Register() {
           {/* A split party: the next person is waiting to pay — back to the sheet, not to an empty till. */}
           {partyGroupId && (
             <button type="button" onClick={() => { const gid = partyGroupId; newBill(); setPartyGroupId(gid); setPartyRefresh((n) => n + 1); setPartyOpen(true); }}
-              style={{ flex: 1, height: 60, borderRadius: 14, border: '1px solid rgba(99,102,241,0.45)', background: 'rgba(99,102,241,0.18)', color: 'var(--cc7d2fe)', fontSize: 17, fontWeight: 700, cursor: 'pointer' }}>
+              style={{ flex: 1, height: 60, borderRadius: 14, border: '1px solid rgba(99,102,241,0.45)', background: 'rgba(99,102,241,0.18)', color: 'var(--cc7d2fe)', fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>
               👥 {L('Tiếp tục nhóm', 'Back to the party')}
             </button>
           )}
@@ -2747,7 +2747,7 @@ function Register() {
       {cardStuck && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.94)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: 24 }}>
           <div style={{ maxWidth: 460, background: 'var(--c0f172a)', border: '1px solid #f59e0b', borderRadius: 14, padding: 22 }}>
-            <div style={{ color: 'var(--ink-warn)', fontWeight: 600, fontSize: 17 }}>{t('po.cardUnknownTitle')}</div>
+            <div style={{ color: 'var(--ink-warn)', fontWeight: 600, fontSize: 16 }}>{t('po.cardUnknownTitle')}</div>
             <p style={{ color: 'var(--ce2e8f0)', fontSize: 14, lineHeight: 1.6, marginTop: 10 }}>{t('po.cardUnknownBody')}</p>
             {cardStuck.note && <p style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>{cardStuck.note}</p>}
             <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
@@ -2856,8 +2856,8 @@ const STAFF_COLORS = ['#be185d', '#0e7490', '#6d28d9', '#c2410c', '#1d4ed8', '#0
 
 const sectionLabel: React.CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: 0.8, color: 'var(--c94a3b8)' };
 const noticeBox: React.CSSProperties = { padding: '10px 14px', borderRadius: 10, fontSize: 14, fontWeight: 600, flexShrink: 0 };
-const menuItem: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 12px', borderRadius: 10, border: 'none', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14.5, fontWeight: 600, textAlign: 'left', cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
-const smallBtn: React.CSSProperties = { height: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
+const menuItem: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 12px', borderRadius: 10, border: 'none', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, textAlign: 'left', cursor: 'pointer', textDecoration: 'none', fontFamily: 'inherit' };
+const smallBtn: React.CSSProperties = { height: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
 const adjInput: React.CSSProperties = { flex: 1, minWidth: 0, height: 40, boxSizing: 'border-box', padding: '0 12px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 16, fontWeight: 600, textAlign: 'right', fontFamily: 'inherit' };
 const totRow: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, color: 'var(--c94a3b8)' };
 const adjBtn = (on: boolean): React.CSSProperties => ({ height: 36, flexShrink: 0, padding: '0 12px', borderRadius: 9, border: on ? '1px solid #4f46e5' : '1px dashed var(--c475569)', background: on ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: on ? 'var(--ce0e7ff)' : 'var(--ccbd5e1)', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' });
@@ -2891,7 +2891,7 @@ function IpadPairPanel({ session, onRotate, onClose, t }: {
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 16, padding: 22, width: 'min(94vw, 430px)', color: 'var(--ce2e8f0)', boxShadow: '0 30px 80px rgba(0,0,0,0.5)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-          <h3 style={{ margin: 0, fontSize: 17 }}>📱 {t('po.ipadTitle')}</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}>📱 {t('po.ipadTitle')}</h3>
           <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
         <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{t('po.ipadStep')}</p>
@@ -2910,7 +2910,7 @@ function IpadPairPanel({ session, onRotate, onClose, t }: {
           <button onClick={() => { if (pairUrl) { navigator.clipboard?.writeText(pairUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); } }} style={{ ...ghost, padding: '8px 14px', fontSize: 13 }}>{copied ? '✓' : t('po.ipadCopyLink')}</button>
           <button onClick={onRotate} style={{ ...ghost, padding: '8px 14px', fontSize: 13 }}>{t('po.ipadNewCode')}</button>
         </div>
-        <p style={{ margin: '14px 0 0', fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>{t('po.ipadNote')}</p>
+        <p style={{ margin: '14px 0 0', fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5 }}>{t('po.ipadNote')}</p>
       </div>
     </div>
   );
@@ -2964,7 +2964,7 @@ function groupAddons(addons: Addon[]): { service: string; items: Addon[] }[] {
 const payTab = (active: boolean): React.CSSProperties => ({
   height: 46, padding: '0 6px', borderRadius: 9, border: 'none', cursor: 'pointer',
   background: active ? '#6366f1' : 'transparent', color: active ? '#fff' : 'var(--ccbd5e1)',
-  fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+  fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
 });
 const tabBtn = (active: boolean): React.CSSProperties => ({
@@ -3112,7 +3112,7 @@ function CustomerBox({ token, t, customerId, customerLabel, customerPoints, onPi
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.4, color: 'var(--ink-good)' }}>{t('po.custExisting')}</div>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{hitLabel(known)}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>⭐ {t('po.custPoints').replace('{n}', String(known.loyaltyPoints ?? 0))} · {t('po.custExistingSub')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>⭐ {t('po.custPoints').replace('{n}', String(known.loyaltyPoints ?? 0))} · {t('po.custExistingSub')}</div>
             </div>
             <button type="button" onClick={() => { onPick(known.id, hitLabel(known), known.loyaltyPoints ?? 0); setAdding(false); setKnown(null); setNf({ firstName: '', phone: '', email: '', birthDate: '' }); setQ(''); setErr(null); }}
               style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 13, background: '#16a34a' }}>{t('po.custUseThis')}</button>

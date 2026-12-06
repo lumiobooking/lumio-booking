@@ -140,7 +140,7 @@ export function GoogleDriveCard({ token, onSaveClient }: {
         <>
           {st && !st.clientReady && (
             <div style={{ marginBottom: 12 }}>
-              <div style={{ fontSize: 12.5, color: 'var(--cfde68a)', marginBottom: 8, lineHeight: 1.6 }}>
+              <div style={{ fontSize: 12, color: 'var(--cfde68a)', marginBottom: 8, lineHeight: 1.6 }}>
                 Chưa có Google Client ID/Secret. Nếu Render đã có <code style={code}>GOOGLE_CLIENT_ID</code> / <code style={code}>GOOGLE_CLIENT_SECRET</code>
                 (hoặc <code style={code}>GBP_CLIENT_ID</code> / <code style={code}>GBP_CLIENT_SECRET</code> của Google Business Profile) thì không cần điền — tải lại trang.
                 Không thì dán vào đây:
@@ -182,6 +182,6 @@ const card: React.CSSProperties = { background: 'var(--c1e293b)', border: '1px s
 const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14, marginBottom: 0 };
 const primaryBtn: React.CSSProperties = { padding: '9px 16px', borderRadius: 8, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 600, fontSize: 14, cursor: 'pointer' };
 const ghost: React.CSSProperties = { padding: '7px 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer', textDecoration: 'none', display: 'inline-block' };
-const code: React.CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 6, padding: '2px 6px', fontFamily: 'ui-monospace, monospace', fontSize: 11.5, color: 'var(--ca5b4fc)' };
+const code: React.CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 6, padding: '2px 6px', fontFamily: 'ui-monospace, monospace', fontSize: 12, color: 'var(--ca5b4fc)' };
 const hintBox: React.CSSProperties = { marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--c334155)' };
 const codeBox: React.CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 6, padding: '6px 10px', fontSize: 12, color: 'var(--ccbd5e1)', overflowX: 'auto', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, monospace' };

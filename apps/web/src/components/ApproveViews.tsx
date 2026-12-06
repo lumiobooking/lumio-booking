@@ -97,10 +97,10 @@ export function RoundDone({ vi, mobile, rows, todo, onSend, onClose }: {
       }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
           <span style={{ width: 64, height: 64, borderRadius: 999, background: 'var(--c14532d)', color: 'var(--c86efac)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, fontWeight: 800 }}>✓</span>
-          <div style={{ fontSize: 21, fontWeight: 800, color: 'var(--ce2e8f0)' }}>
+          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--ce2e8f0)' }}>
             {open === 0 ? T('Xong rồi chị ơi!', 'All done!') : T(`Xong ${ok + fixed}/${rows.length} bài`, `${ok + fixed} of ${rows.length} done`)}
           </div>
-          <div style={{ fontSize: 13.5, color: 'var(--c94a3b8)' }}>
+          <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>
             {[
               ok ? T(`${ok} bài đã duyệt`, `${ok} approved`) : '',
               fixed ? T(`${fixed} bài gửi Lumio sửa`, `${fixed} sent back to Lumio`) : '',
@@ -113,7 +113,7 @@ export function RoundDone({ vi, mobile, rows, todo, onSend, onClose }: {
           {rows.map((r, i) => (
             <div key={r.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 0', borderTop: i ? '1px solid var(--c334155)' : 'none' }}>
               <PostThumb media={r.media} w={44} h={44} radius={10} vi={vi} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.35 }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.35 }}>
                 <b style={{ display: 'block', color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.title || T('(bài chỉ có ảnh)', '(media only)')}</b>
                 {r.result === 'fixed'
                   ? <span style={{ color: 'var(--ink-warn)', fontWeight: 700 }}>{T('Góp ý', 'Note')}: {r.tag}</span>
@@ -126,11 +126,11 @@ export function RoundDone({ vi, mobile, rows, todo, onSend, onClose }: {
 
         {todo && (
           <div style={{ background: 'var(--c1e293b)', border: '1px solid #f59e0b', borderRadius: 16, padding: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4 }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4 }}>
               <b style={{ display: 'block', color: 'var(--ce2e8f0)' }}>{T('Còn 1 việc của tiệm', 'One thing left for you')}</b>
               <span style={{ color: 'var(--c94a3b8)' }}>{todo}</span>
             </span>
-            <button onClick={onSend} style={{ flexShrink: 0, minHeight: 44, padding: '0 14px', borderRadius: 12, border: 'none', background: '#c2410c', color: '#fff', fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: 'pointer' }}>📷 {T('Gửi ảnh/clip', 'Send')}</button>
+            <button onClick={onSend} style={{ flexShrink: 0, minHeight: 44, padding: '0 14px', borderRadius: 12, border: 'none', background: '#c2410c', color: '#fff', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>📷 {T('Gửi ảnh/clip', 'Send')}</button>
           </div>
         )}
 

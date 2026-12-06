@@ -48,7 +48,7 @@ export function NewCustomerForm({ vi, isOwner, onClose, onCreated }: { vi: boole
   const field = (label: string, input: React.ReactNode, hint?: string) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <span style={ui.label}>{label}</span>{input}
-      {hint && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{hint}</span>}
+      {hint && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{hint}</span>}
     </label>
   );
 
@@ -57,7 +57,7 @@ export function NewCustomerForm({ vi, isOwner, onClose, onCreated }: { vi: boole
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{L('Thêm khách', 'Add a client')}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{L('Cần tên và số điện thoại (hoặc email). Trùng số điện thoại thì hệ thống dùng lại hồ sơ cũ, không tạo thêm.', 'Name plus a phone (or email). A known phone number reuses the existing record instead of making a twin.')}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{L('Cần tên và số điện thoại (hoặc email). Trùng số điện thoại thì hệ thống dùng lại hồ sơ cũ, không tạo thêm.', 'Name plus a phone (or email). A known phone number reuses the existing record instead of making a twin.')}</div>
         </div>
         <button type="button" onClick={onClose} style={{ ...ui.input, width: 'auto', cursor: 'pointer', marginLeft: 'auto', padding: '6px 12px' }}>{L('Đóng', 'Close')}</button>
       </div>
@@ -87,7 +87,7 @@ export function NewCustomerForm({ vi, isOwner, onClose, onCreated }: { vi: boole
       {err && <div style={ui.banner}>{err}</div>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button type="button" onClick={save} disabled={busy || !canSave} style={{ ...ui.primaryBtn, opacity: canSave ? 1 : 0.5 }}>{busy ? L('Đang lưu…', 'Saving…') : L('Lưu khách', 'Save client')}</button>
-        {!canSave && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Nhập tên và số điện thoại hoặc email.', 'Enter a name and a phone or email.')}</span>}
+        {!canSave && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Nhập tên và số điện thoại hoặc email.', 'Enter a name and a phone or email.')}</span>}
       </div>
     </div>
   );

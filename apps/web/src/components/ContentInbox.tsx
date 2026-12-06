@@ -139,7 +139,7 @@ export function ContentInbox({ token }: { token: string | null }) {
       key={k}
       onClick={() => { setFilter(k); setOpen(null); }}
       style={{
-        padding: '6px 13px', borderRadius: 999, cursor: 'pointer', fontSize: 12.5, whiteSpace: 'nowrap',
+        padding: '6px 13px', borderRadius: 999, cursor: 'pointer', fontSize: 12, whiteSpace: 'nowrap',
         fontWeight: filter === k ? 700 : 500,
         border: `1px solid ${filter === k ? '#6366f1' : 'var(--c334155)'}`,
         background: filter === k ? '#6366f1' : 'transparent',
@@ -156,7 +156,7 @@ export function ContentInbox({ token }: { token: string | null }) {
       background: 'var(--c0f172a)',
     }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 4 }}>
-        <h2 style={{ fontSize: 17, margin: 0, color: 'var(--ce2e8f0)' }}>💬 Trao đổi với các tiệm</h2>
+        <h2 style={{ fontSize: 16, margin: 0, color: 'var(--ce2e8f0)' }}>💬 Trao đổi với các tiệm</h2>
         {waiting > 0 && (
           <span style={{
             fontSize: 12, fontWeight: 600, padding: '2px 9px', borderRadius: 20,
@@ -164,7 +164,7 @@ export function ContentInbox({ token }: { token: string | null }) {
           }}>{waiting} đang chờ mình</span>
         )}
       </div>
-      <p style={{ fontSize: 12.5, color: 'var(--c64748b)', margin: '0 0 12px', lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12, color: 'var(--c64748b)', margin: '0 0 12px', lineHeight: 1.5 }}>
         Sắp theo tiệm chờ lâu nhất, không phải theo tin mới nhất — tin bị bỏ quên ba ngày mới là tin đắt tiền.
       </p>
 
@@ -196,20 +196,20 @@ export function ContentInbox({ token }: { token: string | null }) {
               >
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{t.salonName}</span>
-                  <span style={{ fontSize: 11.5, color: 'var(--ca5b4fc)' }}>{SUBJECT_LABEL(t.subject)}</span>
+                  <span style={{ fontSize: 12, color: 'var(--ca5b4fc)' }}>{SUBJECT_LABEL(t.subject)}</span>
                   {t.unread > 0 && (
                     <span style={{
-                      fontSize: 10.5, fontWeight: 600, minWidth: 18, height: 18, borderRadius: 20,
+                      fontSize: 11, fontWeight: 600, minWidth: 18, height: 18, borderRadius: 20,
                       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                       background: '#ef4444', color: '#ffffff', padding: '0 5px',
                     }}>{t.unread}</span>
                   )}
-                  <span style={{ fontSize: 11.5, color: 'var(--c64748b)', marginLeft: 'auto' }}>
+                  <span style={{ fontSize: 12, color: 'var(--c64748b)', marginLeft: 'auto' }}>
                     {waitedFor(t.lastMessageAt)}
                   </span>
                 </div>
                 {t.preview && (
-                  <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.5 }}>
                     {t.preview}
                   </div>
                 )}
@@ -232,18 +232,18 @@ export function ContentInbox({ token }: { token: string | null }) {
                 onClick={() => setOpen(null)}
                 style={{
                   border: '1px solid var(--c334155)', background: 'transparent', cursor: 'pointer',
-                  color: 'var(--c94a3b8)', borderRadius: 8, padding: '4px 10px', fontSize: 12.5,
+                  color: 'var(--c94a3b8)', borderRadius: 8, padding: '4px 10px', fontSize: 12,
                 }}
               >← Danh sách</button>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{open.salonName}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--ca5b4fc)' }}>{SUBJECT_LABEL(open.subject)}</div>
+                <div style={{ fontSize: 12, color: 'var(--ca5b4fc)' }}>{SUBJECT_LABEL(open.subject)}</div>
               </div>
               <button
                 onClick={() => setState({ resolved: !open.resolvedAt })}
                 style={{
                   marginLeft: 'auto', cursor: 'pointer', borderRadius: 8, padding: '5px 11px',
-                  fontSize: 12.5, fontWeight: 600,
+                  fontSize: 12, fontWeight: 600,
                   border: '1px solid #22c55e', background: 'transparent', color: 'var(--ink-good)',
                 }}
               >{open.resolvedAt
@@ -257,7 +257,7 @@ export function ContentInbox({ token }: { token: string | null }) {
                 stops publishing. */}
             {open.subject.startsWith('post:') && !open.resolvedAt && (
               <div style={{
-                padding: '7px 12px', fontSize: 11.5, lineHeight: 1.5,
+                padding: '7px 12px', fontSize: 12, lineHeight: 1.5,
                 color: 'var(--cfca5a5)', background: 'var(--c450a0a)',
                 borderBottom: '1px solid var(--c334155)',
               }}>
@@ -267,18 +267,18 @@ export function ContentInbox({ token }: { token: string | null }) {
 
             <div style={{ maxHeight: 380, overflowY: 'auto', padding: '12px 14px' }}>
               {msgs.length === 0 && (
-                <div style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>Chưa có tin nhắn.</div>
+                <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>Chưa có tin nhắn.</div>
               )}
               {msgs.map((m) => {
                 const mine = m.side === 'lumio';
                 return (
                   <div key={m.id} style={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start', marginBottom: 8 }}>
                     <div style={{ maxWidth: '85%' }}>
-                      <div style={{ fontSize: 10.5, color: 'var(--c64748b)', marginBottom: 2, textAlign: mine ? 'right' : 'left' }}>
+                      <div style={{ fontSize: 11, color: 'var(--c64748b)', marginBottom: 2, textAlign: mine ? 'right' : 'left' }}>
                         {m.authorName} · {fmtInTz(m.createdAt, { dateStyle: 'short', timeStyle: 'short' })}
                       </div>
                       <div style={{
-                        fontSize: 13.5, lineHeight: 1.55, padding: '8px 11px', borderRadius: 12,
+                        fontSize: 14, lineHeight: 1.55, padding: '8px 11px', borderRadius: 12,
                         whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                         background: mine ? '#6366f1' : 'var(--c1e293b)',
                         color: mine ? 'var(--cf8fafc)' : 'var(--ce2e8f0)',

@@ -121,7 +121,7 @@ function Kitchen() {
       <div style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 16, padding: '10px 12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: '1 1 180px', minWidth: 0 }}>
           <div style={{ fontWeight: 800, fontSize: 18, color: C.strong }}>{L('Màn hình bếp', 'Kitchen screen')}</div>
-          <div style={{ fontSize: 12.5, color: C.muted }}>{L(`${tickets.length} phiếu đang làm · chạm món khi xong`, `${tickets.length} tickets cooking · tap a dish when it is done`)}</div>
+          <div style={{ fontSize: 12, color: C.muted }}>{L(`${tickets.length} phiếu đang làm · chạm món khi xong`, `${tickets.length} tickets cooking · tap a dish when it is done`)}</div>
         </div>
         <button type="button" onClick={() => pickStation('')} style={chip(!station)}>{L('Tất cả', 'All')}</button>
         {(board?.stations ?? []).map((s) => <button key={s.key} type="button" onClick={() => pickStation(s.key)} style={chip(station === s.key)}>{s.name}</button>)}
@@ -147,7 +147,7 @@ function Kitchen() {
           return (
             <article key={t.key} aria-label={t.label} style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               <header style={{ ...head, padding: '8px 12px', display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <b style={{ fontSize: 19, flex: 1, minWidth: 0 }}>{t.takeaway ? t.label : `${L('Bàn', 'Table')} ${t.label}`}</b>
+                <b style={{ fontSize: 18, flex: 1, minWidth: 0 }}>{t.takeaway ? t.label : `${L('Bàn', 'Table')} ${t.label}`}</b>
                 <span style={{ fontWeight: 800, fontSize: 16 }}>{mins}′</span>
               </header>
               <div style={{ padding: '4px 12px', fontSize: 12, color: C.muted, display: 'flex', justifyContent: 'space-between', gap: 6 }}>
@@ -166,9 +166,9 @@ function Kitchen() {
                         <span style={{ flex: 1, minWidth: 0 }}>
                           <b style={{ fontSize: 16, textDecoration: voided || done ? 'line-through' : undefined }}>{l.name}</b>
                           {!station && <span style={{ fontSize: 11, color: C.muted }}> · {stationName(l.station)}</span>}
-                          {l.options.length > 0 && <><br /><span style={{ fontSize: 13.5 }}>+ {l.options.join(', ')}</span></>}
-                          {l.note && <><br /><span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink-warn)' }}>“{l.note}”</span></>}
-                          {voided && <><br /><span style={{ fontSize: 12.5, fontWeight: 800 }}>{L('HUỶ', 'CANCELLED')}{l.voidReason ? ` · ${l.voidReason}` : ''}</span></>}
+                          {l.options.length > 0 && <><br /><span style={{ fontSize: 14 }}>+ {l.options.join(', ')}</span></>}
+                          {l.note && <><br /><span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-warn)' }}>“{l.note}”</span></>}
+                          {voided && <><br /><span style={{ fontSize: 12, fontWeight: 800 }}>{L('HUỶ', 'CANCELLED')}{l.voidReason ? ` · ${l.voidReason}` : ''}</span></>}
                         </span>
                         {done && !voided && <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-good)' }}>✓</span>}
                       </button>
@@ -229,7 +229,7 @@ function SoldOut({ token, vi, onClose }: { token: string | null; vi: boolean; on
       <div role="dialog" aria-label={L('Báo hết món', 'Sold out')} onClick={(e) => e.stopPropagation()}
         style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 16, width: 'min(520px, 96vw)', maxHeight: '90vh', overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10, color: C.text }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <b style={{ flex: 1, fontSize: 17, color: C.strong }}>{L('Báo hết món', 'Sold out')}</b>
+          <b style={{ flex: 1, fontSize: 16, color: C.strong }}>{L('Báo hết món', 'Sold out')}</b>
           <button type="button" aria-label={L('Đóng', 'Close')} onClick={onClose} style={{ ...btn, width: 44, padding: 0, fontSize: 18 }}>×</button>
         </div>
         <span style={{ fontSize: 13, color: C.muted }}>{L('Món báo hết bị khoá ngay trên máy thu ngân, điện thoại phục vụ và QR của khách.', 'A sold-out dish is locked at once on the till, the servers’ phones and the guests’ QR menu.')}</span>
@@ -240,7 +240,7 @@ function SoldOut({ token, vi, onClose }: { token: string | null; vi: boolean; on
         {list.map((d) => (
           <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: `1px solid ${C.line}`, minHeight: 44 }}>
             <span style={{ flex: 1, fontWeight: 600, textDecoration: d.soldOut ? 'line-through' : undefined }}>{d.name}</span>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: d.soldOut ? 'var(--ink-bad)' : 'var(--ink-good)' }}>{d.soldOut ? L('Hết', 'Sold out') : L('Còn', 'Available')}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: d.soldOut ? 'var(--ink-bad)' : 'var(--ink-good)' }}>{d.soldOut ? L('Hết', 'Sold out') : L('Còn', 'Available')}</span>
             <input type="checkbox" checked={d.soldOut} disabled={busy} onChange={() => void toggle(d)} style={{ width: 24, height: 24 }} />
           </label>
         ))}

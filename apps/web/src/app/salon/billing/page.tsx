@@ -147,7 +147,7 @@ function Inner() {
         <div style={{ ...ui.card, marginBottom: 18 }}>
           <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{t('bl.currentPlan')}</div>
           <div style={{ fontSize: 22, fontWeight: 600 }}>{current?.planName ?? sum?.planName ?? '—'}</div>
-          <p style={{ fontSize: 13.5, color: 'var(--c94a3b8)', lineHeight: 1.55, margin: '10px 0 0' }}>
+          <p style={{ fontSize: 14, color: 'var(--c94a3b8)', lineHeight: 1.55, margin: '10px 0 0' }}>
             {lang === 'vi'
               ? 'Gói dịch vụ và thanh toán được quản lý trên trang web Lumio Booking (đăng nhập bằng tài khoản này). Ứng dụng này dùng để vận hành tiệm.'
               : 'Plans and payments are managed on the Lumio Booking website (sign in with this same account). This app is for running the salon.'}
@@ -166,11 +166,11 @@ function Inner() {
               Stripe mints a portal link; PayPal's automatic payments are
               managed in the payer's own PayPal account. */}
           {savedCard ? (
-            <span style={{ fontSize: 12.5, color: 'var(--c4ade80)', maxWidth: 260, lineHeight: 1.5 }}>
+            <span style={{ fontSize: 12, color: 'var(--c4ade80)', maxWidth: 260, lineHeight: 1.5 }}>
               ✓ {lang === 'vi' ? 'Tự động thanh toán bằng thẻ đã lưu' : 'Paying automatically with the saved card'}{cardView?.label ? ` · ${cardView.label}` : ''}
             </span>
           ) : !hasCard ? (
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', maxWidth: 260, lineHeight: 1.5 }}>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)', maxWidth: 260, lineHeight: 1.5 }}>
               {lang === 'vi' ? 'Chưa có thẻ — thêm thẻ ở khung "Thẻ thanh toán" bên dưới.' : 'No card on file — add one in the "Payment card" box below.'}
             </span>
           ) : sum?.subscription?.provider === 'paypal' ? (
@@ -253,7 +253,7 @@ function Inner() {
                       disabled={busy} style={{ ...ui.primaryBtn, width: '100%' }}>
                       {busy ? t('bl.opening') : (lang === 'vi' ? '💳 Thêm thẻ — tự động thanh toán' : '💳 Add a card — pay automatically')}
                     </button>
-                    <p style={{ fontSize: 11.5, color: 'var(--c94a3b8)', margin: '8px 0 0', lineHeight: 1.5, textAlign: 'center' }}>
+                    <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '8px 0 0', lineHeight: 1.5, textAlign: 'center' }}>
                       {cardView?.formGateway
                         ? (lang === 'vi' ? 'Gói hiện tại của bạn. Nhập thẻ ngay trong trang, tự trừ hàng tháng; phí phát sinh trừ cùng thẻ.' : 'Your current plan. Enter the card right here; charged monthly, usage charges on the same card.')
                         : (lang === 'vi' ? `Gói hiện tại của bạn. ${provider === 'stripe' ? 'Nhập thẻ (Stripe)' : 'Qua PayPal — thẻ hoặc tài khoản PayPal'}, tự trừ hàng tháng; phí phát sinh trừ cùng chỗ.` : `Your current plan. ${provider === 'stripe' ? 'Enter a card (Stripe)' : 'Via PayPal — card or PayPal account'}, charged monthly; usage charges are taken the same way.`)}
@@ -273,7 +273,7 @@ function Inner() {
                         both are on, so a salon that prefers PayPal can take it.
                         Nothing here knows which gateways exist: the server says. */}
                     {canPay && (
-                      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 6, textAlign: 'center', lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6, textAlign: 'center', lineHeight: 1.5 }}>
                         {savedCard
                           ? (lang === 'vi' ? 'Đổi gói ngay, trừ vào thẻ đã lưu — không cần nhập lại thẻ' : 'Switch in place, charged to the saved card — no checkout')
                           : provider === 'stripe'
@@ -290,7 +290,7 @@ function Inner() {
                       </div>
                     )}
                     {(isUpgrade || isDowngrade) && (
-                      <p style={{ fontSize: 11.5, color: 'var(--c94a3b8)', margin: '8px 0 0', lineHeight: 1.5, textAlign: 'center' }}>
+                      <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '8px 0 0', lineHeight: 1.5, textAlign: 'center' }}>
                         {isUpgrade
                           ? (lang === 'vi'
                               ? `Hiệu lực ngay — chỉ tính thêm phần chênh lệch cho ${remainDays} ngày còn lại của kỳ này${prorateNow > 0 ? ` (~${money(prorateNow, p.currency)})` : ''}.`
@@ -349,7 +349,7 @@ function InvoicesList({ token, lang }: { token: string; lang: Lang }) {
               <div style={{ fontSize: 15, fontWeight: 600 }}>
                 {iv.type === 'RENEWAL' ? t('bl.invRenewal') : iv.type === 'TOPUP' ? (lang === 'vi' ? 'Nạp trước phí phát sinh' : 'Usage credit (prepaid)') : t('bl.invOverage')} · <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>#{iv.number}</span>
               </div>
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 3 }}>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3 }}>
                 {invMoney(iv.totalCents, iv.currency)} · {fmtInvDate(iv.createdAt)}
                 {' · '}<span style={{ color: paid ? 'var(--c4ade80)' : void_ ? 'var(--c94a3b8)' : 'var(--ink-warn)', fontWeight: 600 }}>
                   {paid ? t('bl.invPaid') : void_ ? t('bl.invVoid') : t('bl.invDue')}

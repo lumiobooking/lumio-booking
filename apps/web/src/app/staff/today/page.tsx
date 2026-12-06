@@ -270,7 +270,7 @@ function Inner() {
                 {day && day.queue > 0 ? L(vi, ` · ${day.queue} khách đang chờ.`, ` · ${day.queue} waiting.`) : ''}
               </div>
               {day?.freeRank && day.freeRank > 1 && (day.techs ?? []).length > 0 && (
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 6, lineHeight: 1.5 }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6, lineHeight: 1.5 }}>
                   {L(vi, 'Vì sao: ', 'Why: ')}
                   {(day.techs ?? []).filter((t) => !t.me && !t.busy && !t.onBreak && t.inRotation !== false && t.rank < ((day.techs ?? []).find((x) => x.me)?.rank ?? 99))
                     .map((t) => `${t.name} ${t.turns % 1 === 0 ? t.turns : t.turns.toFixed(1)} ${vi ? 'tua' : ''}`.trim()).join(' · ')}

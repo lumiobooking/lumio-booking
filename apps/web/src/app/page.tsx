@@ -90,13 +90,13 @@ const COMPARE: [string, [string, string, string, string][]][] = [
 const cCell = (v: string) => v === '✓'
   ? <span style={{ color: INK, fontWeight: 700 }} aria-label="Included">✓</span>
   : v === '—' ? <span style={{ color: '#94a3b8' }} aria-label="Not included">—</span>
-  : <span style={{ color: INK, fontSize: 13.5 }}>{v}</span>;
+  : <span style={{ color: INK, fontSize: 14 }}>{v}</span>;
 
 function ComparisonTable() {
   const th: CSSProperties = { padding: '12px 14px', fontSize: 14, fontWeight: 700, textAlign: 'center', borderBottom: `1px solid ${INK}` };
   const cat: CSSProperties = { padding: '18px 14px 8px', fontSize: 13, fontWeight: 700, letterSpacing: 0.5, color: MUTED, textTransform: 'uppercase' };
-  const feat: CSSProperties = { padding: '10px 14px', fontSize: 14.5, color: '#334155', borderBottom: `1px solid ${LINE}` };
-  const val: CSSProperties = { padding: '10px 14px', fontSize: 14.5, textAlign: 'center', borderBottom: `1px solid ${LINE}` };
+  const feat: CSSProperties = { padding: '10px 14px', fontSize: 14, color: '#334155', borderBottom: `1px solid ${LINE}` };
+  const val: CSSProperties = { padding: '10px 14px', fontSize: 14, textAlign: 'center', borderBottom: `1px solid ${LINE}` };
   return (
     <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
@@ -216,7 +216,7 @@ export default function HomePage() {
   const pad = mobile ? 20 : 32;
   const wrap: CSSProperties = { maxWidth: 1200, margin: '0 auto', paddingLeft: pad, paddingRight: pad, boxSizing: 'border-box' };
   const h2: CSSProperties = { margin: 0, fontSize: mobile ? 28 : 38, lineHeight: 1.15, fontWeight: 700, letterSpacing: mobile ? -0.5 : -0.8, color: INK };
-  const lead: CSSProperties = { margin: 0, fontSize: mobile ? 16.5 : 18, color: BODY, lineHeight: 1.6 };
+  const lead: CSSProperties = { margin: 0, fontSize: mobile ? 16 : 18, color: BODY, lineHeight: 1.6 };
   const sectionY = mobile ? 64 : 104;
   const navLinks: [string, string][] = [['Product', '/#product'], ['For clients', '/#clients'], ['Pricing', '/#pricing'], ['Company', '/company'], ['Support', '/support']];
 
@@ -225,7 +225,7 @@ export default function HomePage() {
       {/* ---------------- Nav ---------------- */}
       <header style={{ position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 50, background: '#ffffff', borderBottom: `1px solid ${LINE}` }}>
         <nav aria-label="Main" style={{ ...wrap, minHeight: mobile ? 64 : 72, display: 'flex', alignItems: 'center', gap: mobile ? 12 : 32 }}>
-          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: mobile ? 17 : 18, fontWeight: 700, color: INK, textDecoration: 'none', letterSpacing: -0.2 }}>
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: mobile ? 16 : 18, fontWeight: 700, color: INK, textDecoration: 'none', letterSpacing: -0.2 }}>
             <Mark size={mobile ? 26 : 28} />Lumio Booking
           </Link>
           {!mobile && (
@@ -269,7 +269,7 @@ export default function HomePage() {
           <h1 style={{ margin: 0, fontSize: mobile ? 33 : 52, lineHeight: 1.08, fontWeight: 700, letterSpacing: mobile ? -0.8 : -1.4 }}>
             Online booking and front-desk software for nail and beauty salons.
           </h1>
-          <p style={{ ...lead, fontSize: mobile ? 16.5 : 19, maxWidth: 560 }}>
+          <p style={{ ...lead, fontSize: mobile ? 16 : 18, maxWidth: 560 }}>
             Each salon gets its own booking page, one calendar for the whole team, checkout at the front desk, and automatic
             appointment reminders. Lumio Booking is used by independent salons in the United States and Canada.
           </p>
@@ -312,7 +312,7 @@ export default function HomePage() {
           {FEATURES.map((f) => (
             <div key={f.title} style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: `1px solid ${INK}`, paddingTop: 20 }}>
               <Icon>{f.icon}</Icon>
-              <h3 style={{ margin: 0, fontSize: mobile ? 17 : 19, fontWeight: 700 }}>{f.title}</h3>
+              <h3 style={{ margin: 0, fontSize: mobile ? 16 : 18, fontWeight: 700 }}>{f.title}</h3>
               <p style={{ margin: 0, color: BODY, fontSize: mobile ? 15 : 16 }}>{f.desc}</p>
             </div>
           ))}
@@ -428,7 +428,7 @@ export default function HomePage() {
         <div style={{ ...wrap, paddingTop: mobile ? 40 : 64, paddingBottom: 32, display: 'flex', flexDirection: 'column', gap: mobile ? 28 : 40 }}>
           <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(5, minmax(0, 1fr))', gap: mobile ? 28 : 32, fontSize: 15 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, gridColumn: mobile ? '1 / -1' : undefined }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#f8fafc', fontWeight: 700, fontSize: 17 }}><Mark size={26} />Lumio Booking</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#f8fafc', fontWeight: 700, fontSize: 16 }}><Mark size={26} />Lumio Booking</span>
               <span style={{ color: '#94a3b8', fontSize: 14 }}>Booking and point-of-sale software for salons.</span>
             </div>
             <FooterCol title="Product" links={[['Features', '/#product'], ['Pricing', '/#pricing'], ['Sign in', '/login'], ['Start free trial', '/signup']]} />
@@ -472,7 +472,7 @@ function PlanCard({ name, tag, hi, price, per, note, bullets, href }: { name: st
           <span style={{ fontSize: 40, fontWeight: 700, letterSpacing: -1 }}>{price}</span>
           <span style={{ color: MUTED }}>{per}</span>
         </div>
-        {note && <div style={{ fontSize: 13.5, color: MUTED }}>{note}</div>}
+        {note && <div style={{ fontSize: 14, color: MUTED }}>{note}</div>}
       </div>
       <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8, color: '#334155', fontSize: 15 }}>
         {bullets.map((b) => <li key={b}>{b}</li>)}
@@ -522,7 +522,7 @@ function BookingPreview({ mobile }: { mobile: boolean }) {
       </div>
       <div style={{ padding: '20px 24px 24px' }}>
         <div style={{ minHeight: 48, borderRadius: 8, background: BRAND, color: '#f8fafc', display: 'grid', placeItems: 'center', fontWeight: 600 }}>Book appointment · $49</div>
-        <div style={{ marginTop: 10, fontSize: 12.5, color: MUTED, textAlign: 'center' }}>Free cancellation up to 24 hours before · salon policy</div>
+        <div style={{ marginTop: 10, fontSize: 12, color: MUTED, textAlign: 'center' }}>Free cancellation up to 24 hours before · salon policy</div>
       </div>
     </div>
   );

@@ -113,8 +113,8 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
   const reviewCount = (data?.lines ?? []).filter((l) => l.needsReview && !l.voided).length;
 
   const tile: CSSProperties = { ...ui.card, padding: '12px 15px', display: 'flex', flexDirection: 'column', gap: 2 };
-  const cap: CSSProperties = { fontSize: 11.5, fontWeight: 800, letterSpacing: '.04em', color: 'var(--c94a3b8)' };
-  const segBase: CSSProperties = { padding: '7px 11px', borderRadius: 8, border: 'none', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' };
+  const cap: CSSProperties = { fontSize: 12, fontWeight: 800, letterSpacing: '.04em', color: 'var(--c94a3b8)' };
+  const segBase: CSSProperties = { padding: '7px 11px', borderRadius: 8, border: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' };
   const seg = (on: boolean): CSSProperties => (on
     ? { ...segBase, background: '#4f46e5', color: '#fff' }
     : { ...segBase, background: 'transparent', color: 'var(--c94a3b8)' });
@@ -137,7 +137,7 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
           <button key={f.id || 'all'} type="button" onClick={() => setFundId(f.id)}
             style={{ textAlign: 'left', padding: '7px 14px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', border: fundId === f.id ? '2px solid #6366f1' : '1px solid var(--c334155)', background: fundId === f.id ? 'rgba(99,102,241,.14)' : 'transparent', color: 'var(--ce2e8f0)' }}>
             <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{f.name}</span>
-            <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{L('hôm nay', 'today')} {fmt(f.bal)}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('hôm nay', 'today')} {fmt(f.bal)}</span>
           </button>
         ))}
       </div>
@@ -145,12 +145,12 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
       {err && <div style={ui.banner}>{err}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 10 }}>
-        <div style={tile}><span style={cap}>{L('TỒN ĐẦU KỲ', 'OPENING')} · {range.from}</span><span style={{ fontSize: 21, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{data ? fmt(data.openingCents) : '…'}</span></div>
-        <div style={tile}><span style={cap}>{L('TỔNG THU', 'MONEY IN')}</span><span style={{ fontSize: 21, fontWeight: 800, color: 'var(--ink-good)' }}>{data ? `+${fmt(data.inCents)}` : '…'}</span></div>
-        <div style={tile}><span style={cap}>{L('TỔNG CHI', 'MONEY OUT')}</span><span style={{ fontSize: 21, fontWeight: 800, color: 'var(--ink-warn)' }}>{data ? `−${fmt(data.outCents)}` : '…'}</span>
-          {data && !fundId && data.transferCents > 0 && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{L('chuyển giữa quỹ', 'moved between funds')} {fmt(data.transferCents)} {L('không tính', 'not counted')}</span>}
+        <div style={tile}><span style={cap}>{L('TỒN ĐẦU KỲ', 'OPENING')} · {range.from}</span><span style={{ fontSize: 20, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{data ? fmt(data.openingCents) : '…'}</span></div>
+        <div style={tile}><span style={cap}>{L('TỔNG THU', 'MONEY IN')}</span><span style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink-good)' }}>{data ? `+${fmt(data.inCents)}` : '…'}</span></div>
+        <div style={tile}><span style={cap}>{L('TỔNG CHI', 'MONEY OUT')}</span><span style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink-warn)' }}>{data ? `−${fmt(data.outCents)}` : '…'}</span>
+          {data && !fundId && data.transferCents > 0 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('chuyển giữa quỹ', 'moved between funds')} {fmt(data.transferCents)} {L('không tính', 'not counted')}</span>}
         </div>
-        <div style={{ ...tile, border: '1px solid var(--ink-sky)' }}><span style={cap}>{L('TỒN CUỐI KỲ', 'CLOSING')} · {range.to}</span><span style={{ fontSize: 21, fontWeight: 800, color: 'var(--ink-sky)' }}>{data ? fmt(data.closingCents) : '…'}</span><span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>= {L('đầu kỳ + thu − chi', 'opening + in − out')}</span></div>
+        <div style={{ ...tile, border: '1px solid var(--ink-sky)' }}><span style={cap}>{L('TỒN CUỐI KỲ', 'CLOSING')} · {range.to}</span><span style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink-sky)' }}>{data ? fmt(data.closingCents) : '…'}</span><span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>= {L('đầu kỳ + thu − chi', 'opening + in − out')}</span></div>
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -177,7 +177,7 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
                 const t = dayTotal(day);
                 return (
                   <Fragment key={day}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 14px', background: 'var(--c0f172a)', borderTop: '1px solid var(--line)', fontSize: 12.5, fontWeight: 800, color: 'var(--ce2e8f0)', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 14px', background: 'var(--c0f172a)', borderTop: '1px solid var(--line)', fontSize: 12, fontWeight: 800, color: 'var(--ce2e8f0)', flexWrap: 'wrap' }}>
                       <span style={{ textTransform: 'capitalize' }}>{dayName(day)}</span>
                       {t && <span style={{ color: 'var(--c94a3b8)', fontWeight: 700 }}>{L('thu', 'in')} <span style={{ color: 'var(--ink-good)' }}>+{fmt(t.inCents)}</span> · {L('chi', 'out')} <span style={{ color: 'var(--ink-warn)' }}>−{fmt(t.outCents)}</span></span>}
                     </div>
@@ -198,7 +198,7 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
                       );
                       const classifySel = l.id.startsWith('mv:') && !l.id.endsWith(':bank') && !l.voided && (
                         <select value={l.categoryId ?? ''} onChange={(e) => void classify(l, e.target.value)} aria-label={L('Chi cho việc gì', 'What it was for')}
-                          style={{ ...ui.input, width: 'auto', maxWidth: 220, height: 32, padding: '0 8px', fontSize: 12.5, borderColor: l.needsReview ? 'var(--ink-warn)' : 'var(--c475569)' }}>
+                          style={{ ...ui.input, width: 'auto', maxWidth: 220, height: 32, padding: '0 8px', fontSize: 12, borderColor: l.needsReview ? 'var(--ink-warn)' : 'var(--c475569)' }}>
                           <option value="">{L('— Chưa phân loại —', '— Unclassified —')}</option>
                           {(l.direction === 'OUT' ? outCats : inCats).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
@@ -208,10 +208,10 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
                           {isMobile ? (
                             <div style={{ padding: '10px 14px', borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--ce2e8f0)' }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                                <span style={{ fontWeight: 700, fontSize: 13.5, ...struck }}>{label}</span>{amount}
+                                <span style={{ fontWeight: 700, fontSize: 14, ...struck }}>{label}</span>{amount}
                               </div>
                               <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{fmtInTz(l.at, { hour: 'numeric', minute: '2-digit' })} · {fundLabel(fundOf(l.fundId), L)} · {sourceLabel(l.source, L)}{l.code ? ` · ${l.code}` : ''}{l.balanceCents !== null ? ` · ${L('tồn', 'bal.')} ${fmt(l.balanceCents)}` : ''}</div>
-                              {detail && <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)' }}>{detail}</div>}
+                              {detail && <div style={{ fontSize: 12, color: 'var(--ccbd5e1)' }}>{detail}</div>}
                               {l.voided && <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>{L('Đã huỷ', 'Voided')}{l.voided.by ? ` · ${l.voided.by}` : ''}: {l.voided.reason}</div>}
                               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>{classifySel}{actions}</div>
                             </div>
@@ -219,14 +219,14 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
                             <div style={{ display: 'grid', gridTemplateColumns: '108px 56px minmax(0,1.2fr) minmax(0,1.8fr) 130px 110px 100px 100px minmax(120px,auto)', gap: 10, padding: '9px 14px', borderTop: '1px solid var(--line)', alignItems: 'center', fontSize: 13, color: 'var(--ce2e8f0)', background: l.needsReview ? 'rgba(245,158,11,.06)' : 'transparent' }}>
                               <span style={{ fontWeight: 700, fontSize: 12, ...struck }}>{l.code ?? '—'}</span>
                               <span style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>{l.source === 'SALES' ? L('cả ngày', 'all day') : fmtInTz(l.at, { hour: 'numeric', minute: '2-digit' })}</span>
-                              <span style={{ fontWeight: 700, ...struck }}>{label}{!l.countsInPl && l.source !== 'SALES' && l.source !== 'REFUND' && l.source !== 'TRANSFER' ? <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: 'var(--c94a3b8)' }}>{L('ngoài lãi lỗ', 'off P&L')}</span> : null}</span>
+                              <span style={{ fontWeight: 700, ...struck }}>{label}{!l.countsInPl && l.source !== 'SALES' && l.source !== 'REFUND' && l.source !== 'TRANSFER' ? <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)' }}>{L('ngoài lãi lỗ', 'off P&L')}</span> : null}</span>
                               <span style={{ minWidth: 0 }}>
                                 <span style={{ color: 'var(--ccbd5e1)', ...struck }}>{detail || '—'}</span>
                                 {l.createdByName && <span style={{ color: 'var(--c94a3b8)', fontSize: 12 }}> · {l.createdByName}</span>}
                                 {l.voided && <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-warn)' }}>{L('Đã huỷ', 'Voided')}{l.voided.by ? ` · ${l.voided.by}` : ''}: {l.voided.reason}</span>}
                                 {classifySel && <span style={{ display: 'block', marginTop: 4 }}>{classifySel}</span>}
                               </span>
-                              <span style={{ fontSize: 12.5 }}>{fundLabel(fundOf(l.fundId), L)}</span>
+                              <span style={{ fontSize: 12 }}>{fundLabel(fundOf(l.fundId), L)}</span>
                               <span><span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 6, border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', fontWeight: 700, whiteSpace: 'nowrap' }}>{sourceLabel(l.source, L)}{l.locked ? ' 🔒' : ''}</span></span>
                               <span style={{ textAlign: 'right' }}>{amount}</span>
                               <span style={{ textAlign: 'right', fontWeight: 700 }}>{l.balanceCents === null ? '—' : fmt(l.balanceCents)}</span>
@@ -234,7 +234,7 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
                             </div>
                           )}
                           {open === l.id && (
-                            <div style={{ padding: '6px 14px 10px 40px', background: 'var(--c0f172a)', fontSize: 12.5, color: 'var(--ccbd5e1)' }}>
+                            <div style={{ padding: '6px 14px 10px 40px', background: 'var(--c0f172a)', fontSize: 12, color: 'var(--ccbd5e1)' }}>
                               {!bills[l.id] ? L('Đang tải…', 'Loading…') : bills[l.id].map((b) => (
                                 <div key={b.id} style={{ display: 'flex', gap: 10, padding: '3px 0' }}>
                                   <span style={{ width: 64, color: 'var(--c94a3b8)' }}>{fmtInTz(b.at, { hour: 'numeric', minute: '2-digit' })}</span>
@@ -254,7 +254,7 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
           </div>
         )}
 
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
         {L('🔒 Dòng tự động: sửa ở chỗ gốc (bill, ca thu ngân, bảng lương, kho). Phiếu gõ tay: sửa trong ngày lập, sau đó chỉ huỷ được — phiếu huỷ vẫn ở lại sổ.', '🔒 Automatic lines are corrected where they were made (bill, cashier shift, payroll, inventory). Typed vouchers can be edited on their day, then only voided — a voided voucher stays in the book.')}
       </div>
 

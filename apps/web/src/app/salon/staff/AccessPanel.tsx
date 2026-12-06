@@ -127,7 +127,7 @@ export function RoleMatrix({ vi, presets }: { vi: boolean; presets: Record<Role,
         {roles.map((r) => (
           <div key={r} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', background: 'var(--c0f172a)' }}>
             <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--cf1f5f9)' }}>{ROLE_TEXT[r].emoji} {vi ? ROLE_TEXT[r].vi : ROLE_TEXT[r].en}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.45 }}>{vi ? ROLE_TEXT[r].whoVi : ROLE_TEXT[r].whoEn}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.45 }}>{vi ? ROLE_TEXT[r].whoVi : ROLE_TEXT[r].whoEn}</div>
           </div>
         ))}
       </div>
@@ -160,7 +160,7 @@ export function RoleMatrix({ vi, presets }: { vi: boolean; presets: Record<Role,
           </tbody>
         </table>
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
         {vi ? 'Đây là quyền mặc định. Bạn có thể bật/tắt thêm từng mục cho từng người trong mục "Tài khoản & quyền" khi sửa nhân viên.' : 'These are the defaults. Adjust any person in "Account & access" when editing them.'}
       </div>
     </div>
@@ -188,8 +188,8 @@ export function PermissionChecklist({ vi, role, presets, custom, onChange }: {
         <span style={{ ...ui.label, marginBottom: 0 }}>{vi ? 'Được vào những mục' : 'Can open'}</span>
         {differs ? (
           <>
-            <span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--c78350f)', color: 'var(--cfcd34d)' }}>{vi ? 'Đã tuỳ chỉnh' : 'Customised'}</span>
-            <button type="button" onClick={() => onChange(null)} style={{ background: 'none', border: 'none', color: 'var(--ink-link)', fontSize: 12.5, cursor: 'pointer', padding: 0 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--c78350f)', color: 'var(--cfcd34d)' }}>{vi ? 'Đã tuỳ chỉnh' : 'Customised'}</span>
+            <button type="button" onClick={() => onChange(null)} style={{ background: 'none', border: 'none', color: 'var(--ink-link)', fontSize: 12, cursor: 'pointer', padding: 0 }}>
               {vi ? 'Về mặc định của vai trò' : "Back to the role's default"}
             </button>
           </>
@@ -198,7 +198,7 @@ export function PermissionChecklist({ vi, role, presets, custom, onChange }: {
         )}
       </div>
       {role === 'TECHNICIAN' && current.length === 0 && (
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
           {ind(vi ? 'Thợ không vào trang quản lý — họ dùng app thợ (lịch, khách và thu nhập của chính mình). Tick bên dưới nếu thợ này kiêm thêm việc, ví dụ tính tiền.' : 'Technicians use the tech app (their own schedule, clients and earnings). Tick below if this person also helps out, e.g. at checkout.')}
         </div>
       )}
@@ -212,7 +212,7 @@ export function PermissionChecklist({ vi, role, presets, custom, onChange }: {
                 <label key={it.cap} style={{ display: 'flex', alignItems: 'flex-start', gap: 9, padding: '6px 0', cursor: 'pointer' }}>
                   <input type="checkbox" checked={on} onChange={() => toggle(it.cap)} style={{ marginTop: 3 }} />
                   <span style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 13.5, color: 'var(--ce2e8f0)', fontWeight: 600 }}>{vi ? it.vi : it.en}</span>
+                    <span style={{ display: 'block', fontSize: 14, color: 'var(--ce2e8f0)', fontWeight: 600 }}>{vi ? it.vi : it.en}</span>
                     {(vi ? it.hintVi : it.hintEn) && <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)' }}>{vi ? it.hintVi : it.hintEn}</span>}
                   </span>
                 </label>
@@ -264,7 +264,7 @@ export function LoginSection({ vi, token, staffId, defaultEmail, login, onChange
             {busy === 'create' ? '…' : L('Tạo tài khoản', 'Create login')}
           </button>
         </div>
-        {msg && <div style={{ fontSize: 12.5, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</div>}
+        {msg && <div style={{ fontSize: 12, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</div>}
       </div>
     );
   }
@@ -300,7 +300,7 @@ export function LoginSection({ vi, token, staffId, defaultEmail, login, onChange
           {L('Khoá đăng nhập không xoá nhân viên, lịch hay lương — chỉ không cho vào hệ thống.', 'Switching sign-in off keeps the person, their bookings and pay — it only stops them signing in.')}
         </div>
       </div>
-      {msg && <div style={{ fontSize: 12.5, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</div>}
+      {msg && <div style={{ fontSize: 12, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</div>}
     </div>
   );
 }
@@ -309,7 +309,7 @@ export function LoginSection({ vi, token, staffId, defaultEmail, login, onChange
 export function AccessBlock({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{title}</div>
+      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{title}</div>
       {children}
     </div>
   );

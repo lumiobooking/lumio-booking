@@ -756,7 +756,7 @@ export default function AgencyPage() {
                         <span style={{ fontSize: 14, fontWeight: 700, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.salon}</span>
                         <span style={{ fontSize: 12, color: C.warn, fontWeight: 600, whiteSpace: 'nowrap' }}>{groupSummary(g)}</span>
                       </div>
-                      <div style={{ fontSize: 12.5, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 1 }}>
+                      <div style={{ fontSize: 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 1 }}>
                         {g.fromShop ? '📤 ' : ''}{g.headline}
                       </div>
                     </div>
@@ -792,7 +792,7 @@ export default function AgencyPage() {
                 display: 'flex', alignItems: 'center', gap: 7, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: filtering ? C.link : C.ink2,
               }}>
                 <Icon name="filter" size={17} color={filtering ? C.link : C.body} />Lọc
-                {filtering && <span style={{ position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 999, background: '#6366f1', color: '#ffffff', fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px', boxSizing: 'border-box' }}>{activeGroups(filters).length}</span>}
+                {filtering && <span style={{ position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 999, background: '#6366f1', color: '#ffffff', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px', boxSizing: 'border-box' }}>{activeGroups(filters).length}</span>}
               </button>
               {canAssign && <PickButton picking={picking} onClick={() => { setPicking((v) => !v); setChosen(new Set()); }} compact />}
             </div>
@@ -818,7 +818,7 @@ export default function AgencyPage() {
               <button key={x.key} role="tab" aria-selected={on} type="button" onClick={() => { setTab(x.key); setQ(''); }}
                 style={{
                   flex: phone ? '1 0 auto' : '0 0 auto', height: 44, padding: phone ? '0 5px' : '0 4px', border: 0, background: 'transparent',
-                  borderBottom: `2px solid ${on ? '#6366f1' : 'transparent'}`, fontFamily: 'inherit', fontSize: phone ? 13.5 : 14, fontWeight: on ? 700 : 500,
+                  borderBottom: `2px solid ${on ? '#6366f1' : 'transparent'}`, fontFamily: 'inherit', fontSize: phone ? 14 : 14, fontWeight: on ? 700 : 500,
                   color: on ? C.ink : C.sub, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap',
                 }}>
                 {x.label}
@@ -905,7 +905,7 @@ export default function AgencyPage() {
             </button>
           )}
           {needle && (
-            <div style={{ fontSize: 12.5, color: C.muted }}>Đang tìm trong tất cả các nhóm — {shown.length} tiệm khớp.</div>
+            <div style={{ fontSize: 12, color: C.muted }}>Đang tìm trong tất cả các nhóm — {shown.length} tiệm khớp.</div>
           )}
         </div>
 
@@ -926,7 +926,7 @@ export default function AgencyPage() {
               <div style={{ display: 'grid', gridTemplateColumns: picking ? `28px ${COLS}` : COLS, columnGap: 14, alignItems: 'center', height: 40, padding: '0 14px 0 18px', background: C.soft, borderBottom: `1px solid ${C.line}` }}>
                 {picking && <span />}
                 {['Tiệm', 'Bước tiếp', 'Booking tháng này', 'Hiệu quả', 'Ads', 'Gói', 'Nhóm', 'Trạng thái', ''].map((h) => (
-                  <span key={h || 'act'} style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.5, color: C.muted, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{h}</span>
+                  <span key={h || 'act'} style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, color: C.muted, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{h}</span>
                 ))}
               </div>
               {sections.map((s) => s.rows.length > 0 && (
@@ -975,7 +975,7 @@ export default function AgencyPage() {
               value=""
               disabled={assigning}
               onChange={(e) => { if (e.target.value) void assignMany(e.target.value === '_none' ? '' : e.target.value); }}
-              style={{ background: C.soft, border: '1px solid #6366f1', color: C.ink2, borderRadius: 8, padding: '8px 10px', fontSize: phone ? 16 : 13.5, fontWeight: 600 }}
+              style={{ background: C.soft, border: '1px solid #6366f1', color: C.ink2, borderRadius: 8, padding: '8px 10px', fontSize: phone ? 16 : 14, fontWeight: 600 }}
             >
               <option value="">— chọn nhóm —</option>
               {(board?.teams ?? []).filter((x) => x.team).map((x) => <option key={x.team} value={x.team}>{x.team}</option>)}
@@ -1046,7 +1046,7 @@ const screen: React.CSSProperties = { minHeight: '100dvh', display: 'grid', plac
 const linkBtn: React.CSSProperties = { border: 0, background: 'transparent', padding: 0, fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: 'var(--ink-link)', cursor: 'pointer', whiteSpace: 'nowrap' };
 const benchLink: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 8, height: 38, padding: '0 14px', borderRadius: 10, flexShrink: 0,
-  border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', textDecoration: 'none', fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap',
+  border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', textDecoration: 'none', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap',
 };
 const alertLine: React.CSSProperties = {
   width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 12,
@@ -1166,10 +1166,10 @@ function rowShell(p: RowProps): React.HTMLAttributes<HTMLDivElement> & { style: 
 function Tags({ t, fresh }: { t: TenantRow; fresh: boolean }) {
   return (
     <>
-      {fresh && <span style={{ fontSize: 9.5, fontWeight: 800, color: C.good, border: '1px solid rgba(34,197,94,.6)', borderRadius: 999, padding: '1px 6px', flexShrink: 0 }}>MỚI</span>}
+      {fresh && <span style={{ fontSize: 10, fontWeight: 800, color: C.good, border: '1px solid rgba(34,197,94,.6)', borderRadius: 999, padding: '1px 6px', flexShrink: 0 }}>MỚI</span>}
       {t.status === 'SUSPENDED' && (
         <span title="Tài khoản tiệm đang bị khoá đăng nhập — mở lại ở Super Admin"
-          style={{ fontSize: 9.5, fontWeight: 800, color: C.bad, border: '1px solid #ef4444', borderRadius: 999, padding: '1px 6px', flexShrink: 0 }}>KHOÁ</span>
+          style={{ fontSize: 10, fontWeight: 800, color: C.bad, border: '1px solid #ef4444', borderRadius: 999, padding: '1px 6px', flexShrink: 0 }}>KHOÁ</span>
       )}
     </>
   );
@@ -1242,7 +1242,7 @@ function EnterBtn({ p }: { p: RowProps }) {
   return (
     <button type="button" disabled={suspended} title={suspended ? 'Tiệm đang bị khoá — mở lại ở Super Admin' : 'Vào tiệm — mở phiên setup 8 tiếng'}
       onClick={(e) => { e.stopPropagation(); p.onEnter(); }}
-      style={{ flexShrink: 0, height: 22, padding: '0 8px', borderRadius: 999, border: `1px solid ${suspended ? C.line : '#6366f1'}`, background: 'transparent', color: suspended ? C.muted : C.link, fontFamily: 'inherit', fontSize: 11.5, fontWeight: 700, cursor: suspended ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
+      style={{ flexShrink: 0, height: 22, padding: '0 8px', borderRadius: 999, border: `1px solid ${suspended ? C.line : '#6366f1'}`, background: 'transparent', color: suspended ? C.muted : C.link, fontFamily: 'inherit', fontSize: 12, fontWeight: 700, cursor: suspended ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
       {p.opening ? '…' : 'Vào ↗'}
     </button>
   );
@@ -1310,7 +1310,7 @@ function TabletRow(p: RowProps) {
         {t.notes?.top && <span style={{ display: 'flex', minWidth: 0 }}><NoteStrip notes={t.notes} onOpen={p.onNotes} size={12.5} /></span>}
         {(p.notice || (t.heldPosts ?? 0) > 0) && waitLine}
         <PulseWords pulse={t.pulse} />
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
           {joinSep([
             <NextPicker key="n" next={t.workNext} onChange={p.onNext} size="sm" disabled={p.picking} />,
             <PackageText key="p" pkg={p.pkg} size={12.5} />,
@@ -1351,7 +1351,7 @@ function PhoneRow(p: RowProps) {
         {t.notes?.top && <span style={{ display: 'flex', minWidth: 0 }}><NoteStrip notes={t.notes} onOpen={p.onNotes} size={12.5} wrap /></span>}
         {(p.notice || (t.heldPosts ?? 0) > 0) && <WaitLine t={t} notice={p.notice} onEnter={p.onEnter} size={12.5} />}
         <span style={{ display: 'flex', minWidth: 0, overflow: 'hidden' }}><PulseWords pulse={t.pulse} size={12} /></span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
           {joinSep([
             <span key="m" style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.4, color: C.muted }}>{marketOf(t)}</span>,
             <PackageText key="p" pkg={p.pkg} size={12.5} />,

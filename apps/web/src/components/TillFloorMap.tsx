@@ -93,8 +93,8 @@ export function TillFloorMap({ tables, layout, view, selectedId, phone, vi, onSe
                 <span style={{ width: p.w, height: p.h, boxSizing: 'border-box', borderRadius: p.round ? '50%' : 16, background: c.fill, border: `2px solid ${c.line}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, padding: '0 6px', boxShadow: on || v.picked || over === p.id ? `0 0 0 4px #ffffff, 0 0 0 7px ${over === p.id ? '#16a34a' : '#4f46e5'}` : v.state === 'free' ? 'none' : '0 4px 12px rgba(15,23,42,.08)', position: 'relative' }}>
                   {v.picked && <span aria-hidden style={{ position: 'absolute', top: -10, right: -10, width: 26, height: 26, borderRadius: '50%', background: '#4f46e5', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 15, fontWeight: 800, boxShadow: '0 0 0 3px #fff' }}>✓</span>}
                   {v.joined && !v.picked && <span aria-hidden title={vi ? 'Bàn ghép' : 'Joined tables'} style={{ position: 'absolute', top: -9, left: -9, minWidth: 24, height: 24, borderRadius: 12, background: '#0f766e', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, boxShadow: '0 0 0 3px #fff' }}>🔗</span>}
-                  <b style={{ fontSize: 19, lineHeight: 1.1, color: c.text, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.label}</b>
-                  <span style={{ fontSize: 11.5, fontWeight: 700, color: c.sub, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.sub}</span>
+                  <b style={{ fontSize: 18, lineHeight: 1.1, color: c.text, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.label}</b>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: c.sub, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.sub}</span>
                 </span>
                 {chairs(p.bottom)}
               </button>

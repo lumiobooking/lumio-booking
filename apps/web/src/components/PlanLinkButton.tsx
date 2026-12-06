@@ -76,11 +76,11 @@ export function PlanLinkButton({ token, vi, salonName, label }: { token: string 
                 {busy ? T('Đang tạo…', 'Making…') : T('Tạo link mới', 'Make a new link')}
               </button>
             )}
-            {msg && <div role="status" style={{ fontSize: 12.5, color: 'var(--ink-good)' }}>{msg}</div>}
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
+            {msg && <div role="status" style={{ fontSize: 12, color: 'var(--ink-good)' }}>{msg}</div>}
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
               {T('Khách mở là thấy lịch tháng của riêng tiệm này, không cần tài khoản.', "The client opens it and sees this salon's month only — no account needed.")}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5, color: 'var(--ccbd5e1)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--ccbd5e1)' }}>
               <span>✓ {T('Xem: một lịch tháng gồm ý tưởng trong Plan và các bài đã lên lịch / đã đăng.', 'Sees: one month — the ideas in the Plan and the scheduled / posted posts.')}</span>
               <span>✓ {T('Làm được: duyệt ý tưởng, duyệt bài, hoặc bấm Cần sửa và ghi góp ý.', 'Can: approve an idea, approve a post, or ask for a change with a note.')}</span>
               <span>✕ {T('Không sửa, không xoá, không dời bài, không thấy tiệm khác.', 'Cannot edit, delete or move a post, or see another salon.')}</span>
@@ -88,7 +88,7 @@ export function PlanLinkButton({ token, vi, salonName, label }: { token: string 
             {link && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: '1px solid var(--c1f2937)', paddingTop: 10 }}>
                 <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T(`Hiệu lực 30 ngày · hết hạn ${until}`, `Valid 30 days · expires ${until}`)}</span>
-                <button type="button" disabled={busy} onClick={() => void revoke()} style={{ marginLeft: 'auto', fontFamily: 'inherit', background: 'none', border: 'none', padding: '6px 0', minHeight: 32, color: 'var(--ink-bad)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>
+                <button type="button" disabled={busy} onClick={() => void revoke()} style={{ marginLeft: 'auto', fontFamily: 'inherit', background: 'none', border: 'none', padding: '6px 0', minHeight: 32, color: 'var(--ink-bad)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
                   {armed ? T('Bấm lần nữa để huỷ', 'Tap again to revoke') : T('Huỷ link này', 'Revoke this link')}
                 </button>
               </div>

@@ -209,15 +209,15 @@ export function PlanSheet({
         {p && <span style={{ position: 'absolute', left: 0, top: 10, bottom: 10, width: 4, borderRadius: 4, background: p.bg }} />}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, whiteSpace: 'nowrap' }}>
-          {isMobile && <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: d.today ? 'var(--ink-link)' : 'var(--c64748b)', flexShrink: 0 }}>{L.wd}</span>}
+          {isMobile && <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: d.today ? 'var(--ink-link)' : 'var(--c64748b)', flexShrink: 0 }}>{L.wd}</span>}
           {/* today: the number in a filled ring, which needs no word and cannot wrap */}
           <span style={{
             flexShrink: 0, fontSize: compact ? 14 : 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums', lineHeight: 1,
             color: d.today ? '#ffffff' : has ? 'var(--cf1f5f9)' : 'var(--c94a3b8)',
             ...(d.today ? { background: '#6366f1', borderRadius: 999, minWidth: compact ? 24 : 26, height: compact ? 24 : 26, display: 'inline-grid', placeItems: 'center', padding: '0 5px', marginLeft: -3 } : {}),
           }} title={d.today ? T('Hôm nay', 'Today') : undefined}>{L.d}</span>
-          {d.today && !compact && <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--ink-link)', textTransform: 'uppercase', letterSpacing: .4, flexShrink: 0 }}>{T('hôm nay', 'today')}</span>}
-          {p && !compact && <span style={{ marginLeft: 'auto', fontSize: 9.5, fontWeight: 700, letterSpacing: .4, textTransform: 'uppercase', padding: '2px 6px', borderRadius: 4, background: p.bg, color: p.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{vi ? p.vi : p.en}</span>}
+          {d.today && !compact && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-link)', textTransform: 'uppercase', letterSpacing: .4, flexShrink: 0 }}>{T('hôm nay', 'today')}</span>}
+          {p && !compact && <span style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, letterSpacing: .4, textTransform: 'uppercase', padding: '2px 6px', borderRadius: 4, background: p.bg, color: p.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{vi ? p.vi : p.en}</span>}
           {p && compact && <span title={vi ? p.vi : p.en} style={{ marginLeft: 'auto', width: 10, height: 10, borderRadius: 3, background: p.bg, flexShrink: 0 }} />}
         </div>
 
@@ -227,7 +227,7 @@ export function PlanSheet({
               {e.topic || <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{T('(chưa có chủ đề)', '(no topic yet)')}</span>}
             </div>
             {e.detail && !isMobile && !compact && (
-              <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>{e.detail}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>{e.detail}</div>
             )}
             <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: compact ? 4 : 5, flexWrap: 'wrap', minWidth: 0 }}>
               {e.format && <span title={formatOf(e.format, formats)?.[vi ? 'vi' : 'en']} style={{ fontSize: 11, color: 'var(--c94a3b8)', fontWeight: 600, whiteSpace: 'nowrap' }}>{iconOf(e.format)}{compact ? '' : ` ${formatOf(e.format, formats)?.[vi ? 'vi' : 'en'] ?? ''}`}</span>}
@@ -236,15 +236,15 @@ export function PlanSheet({
               </span>
               {e.mediaUrl && <span title={T('Có link ảnh', 'Has a media link')} style={{ fontSize: 11 }}>🔗</span>}
               {st ? (
-                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 10.5, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: st.bg, color: st.ink, whiteSpace: 'nowrap' }}>{st.icon} {post!.status === 'scheduled' || post!.status === 'posted' ? hm : (vi ? st.vi : st.en)}</span>
+                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: st.bg, color: st.ink, whiteSpace: 'nowrap' }}>{st.icon} {post!.status === 'scheduled' || post!.status === 'posted' ? hm : (vi ? st.vi : st.en)}</span>
               ) : e.postId && postsKnown === false ? (
-                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 10.5, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: STATUS.scheduled.bg, color: STATUS.scheduled.ink, whiteSpace: 'nowrap' }}>🗓️ {compact ? T('lên lịch', 'set') : T('đã lên lịch', 'scheduled')}</span>
+                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: STATUS.scheduled.bg, color: STATUS.scheduled.ink, whiteSpace: 'nowrap' }}>🗓️ {compact ? T('lên lịch', 'set') : T('đã lên lịch', 'scheduled')}</span>
               ) : e.postId ? (
-                <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--c64748b)' }}>{T('bài đã xoá', 'post deleted')}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)' }}>{T('bài đã xoá', 'post deleted')}</span>
               ) : entryReady(e) ? (
-                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 10.5, fontWeight: 600, color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>● {compact ? T('chờ lịch', 'to set') : T('chờ lên lịch', 'to schedule')}</span>
+                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 600, color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>● {compact ? T('chờ lịch', 'to set') : T('chờ lên lịch', 'to schedule')}</span>
               ) : (
-                <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>○ {T('đang soạn', 'drafting')}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>○ {T('đang soạn', 'drafting')}</span>
               )}
             </div>
             {/* the salon's own answer for this day's idea, from its plan link */}
@@ -252,7 +252,7 @@ export function PlanSheet({
               <div
                 title={e.client.state === 'change' ? e.client.note : undefined}
                 style={{
-                  fontSize: 10.5, fontWeight: 700, lineHeight: 1.3, borderRadius: 6, padding: '2px 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                  fontSize: 11, fontWeight: 700, lineHeight: 1.3, borderRadius: 6, padding: '2px 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                   ...(e.client.state === 'approved'
                     ? { color: 'var(--ink-good)', background: 'rgba(34,197,94,.12)' }
                     : { color: 'var(--ink-warn)', background: 'rgba(249,115,22,.14)' }),
@@ -284,7 +284,7 @@ export function PlanSheet({
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
-        <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--cf1f5f9)', letterSpacing: -.2 }}>🗓️ {T('Plan', 'Plan')} {monthTitle(month, vi)}</div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', letterSpacing: -.2 }}>🗓️ {T('Plan', 'Plan')} {monthTitle(month, vi)}</div>
         {months && onMonth && months.length > 1 && (
           <div style={{ display: 'flex', gap: 4 }}>
             {months.map((m) => (
@@ -309,7 +309,7 @@ export function PlanSheet({
         {!isMobile && (
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             {pillars.filter((p) => !p.hidden || Object.values(entries).some((e) => e.pillar === p.id)).map((p) => (
-              <span key={p.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: 'var(--c94a3b8)' }}>
+              <span key={p.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--c94a3b8)' }}>
                 <span style={{ width: 8, height: 8, borderRadius: 2, background: p.bg, display: 'inline-block' }} />{vi ? p.vi : p.en}
               </span>
             ))}
@@ -317,14 +317,14 @@ export function PlanSheet({
         )}
       </div>
       {canEdit && (
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 10 }}>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 10 }}>
           {T('Bấm vào ngày để soạn · kéo thả để dời ngày · tự lưu · xong thì "Lên lịch đăng"', 'Tap a day to write · drag to move it · saves itself · then "Schedule"')}
           {moving && <span style={{ marginLeft: 8, color: 'var(--ink-link)' }}>{T('Đang dời…', 'Moving…')}</span>}
           {moveErr && <span style={{ marginLeft: 8, color: 'var(--ink-bad)' }}>{moveErr}</span>}
         </div>
       )}
       {!canEdit && (
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 10 }}>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 10 }}>
           {T('Bấm vào ngày để đọc nội dung dự kiến · ngày có 🗓️ là bài đã lên lịch, tiệm sẽ được hỏi duyệt trước khi đăng', 'Tap a day to read what is planned · 🗓️ means the post is scheduled; you will be asked to approve it before it goes out')}
         </div>
       )}
@@ -399,10 +399,10 @@ export function PlanSheet({
 // ---------------------------------------------------------------------------
 
 const field: CSSProperties = {
-  width: '100%', boxSizing: 'border-box', minHeight: 38, padding: '9px 11px', borderRadius: 9, fontSize: 13.5, fontFamily: 'inherit',
+  width: '100%', boxSizing: 'border-box', minHeight: 38, padding: '9px 11px', borderRadius: 9, fontSize: 14, fontFamily: 'inherit',
   border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', outline: 'none', lineHeight: 1.5,
 };
-const labelStyle: CSSProperties = { fontSize: 10.5, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: 'var(--c94a3b8)', marginBottom: 6 };
+const labelStyle: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: 'var(--c94a3b8)', marginBottom: 6 };
 const editLink: CSSProperties = { marginLeft: 'auto', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, fontWeight: 600, textTransform: 'none', letterSpacing: 0, color: 'var(--ink-link)' };
 
 function DayPanel({
@@ -511,7 +511,7 @@ function DayPanel({
       <div style={{ ...panel, background: 'var(--c111827)', boxShadow: '-12px 0 40px rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {entry.client && (
           <div style={{
-            padding: '9px 14px', fontSize: 12.5, lineHeight: 1.5, borderBottom: '1px solid var(--line)',
+            padding: '9px 14px', fontSize: 12, lineHeight: 1.5, borderBottom: '1px solid var(--line)',
             ...(entry.client.state === 'approved' ? { background: 'rgba(34,197,94,.12)', color: 'var(--ink-good)' } : { background: 'rgba(249,115,22,.14)', color: 'var(--ink-warn)' }),
           }}>
             {entry.client.state === 'approved'
@@ -541,7 +541,7 @@ function DayPanel({
               <span style={{ fontSize: 18 }}>{st.icon}</span>
               <span style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>{vi ? st.vi : st.en} · {instantToWall(post.scheduledAt, tz).slice(11, 16)}</div>
-                <div style={{ fontSize: 11.5, opacity: .85 }}>{T('Bấm để xem bài, sửa giờ hoặc đăng ngay', 'Tap to open the post, move it or post now')}</div>
+                <div style={{ fontSize: 12, opacity: .85 }}>{T('Bấm để xem bài, sửa giờ hoặc đăng ngay', 'Tap to open the post, move it or post now')}</div>
               </span>
             </button>
           ) : null}
@@ -549,8 +549,8 @@ function DayPanel({
           {onIdeas && (
             <div style={{ borderRadius: 10, border: '1px dashed var(--c334155)', padding: '10px 12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{T('Bí ý tưởng cho ngày này?', 'Stuck for this day?')}</span>
-                <button type="button" disabled={ideasBusy} onClick={() => void askIdeas(false)} style={{ minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid #f59e0b', background: 'rgba(245,158,11,.12)', color: 'var(--cfde68a)', fontSize: 12.5, fontWeight: 700, cursor: ideasBusy ? 'wait' : 'pointer', fontFamily: 'inherit' }}>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bí ý tưởng cho ngày này?', 'Stuck for this day?')}</span>
+                <button type="button" disabled={ideasBusy} onClick={() => void askIdeas(false)} style={{ minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid #f59e0b', background: 'rgba(245,158,11,.12)', color: 'var(--cfde68a)', fontSize: 12, fontWeight: 700, cursor: ideasBusy ? 'wait' : 'pointer', fontFamily: 'inherit' }}>
                   {ideasBusy ? T('💡 Đang nghĩ… (10–20 giây)', '💡 Thinking… (10–20 s)') : ideas ? T('💡 Xem lại gợi ý', '💡 Show ideas') : T('💡 Gợi ý 3 ý tưởng', '💡 Suggest 3 ideas')}
                 </button>
                 {ideas && !ideasBusy && (
@@ -563,7 +563,7 @@ function DayPanel({
               {ideas && (
                 <div style={{ marginTop: 8, display: 'grid', gap: 8 }}>
                   {(!ideas.basis.trade || !ideas.basis.city) && (
-                    <div style={{ fontSize: 11.5, color: 'var(--ink-warn)' }}>
+                    <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>
                       ⚠ {T(`Tiệm chưa khai báo ${[!ideas.basis.trade ? 'ngành nghề' : '', !ideas.basis.city ? 'khu vực' : ''].filter(Boolean).join(' và ')} — gợi ý sẽ chung chung. Bổ sung ở Hồ sơ tiệm rồi bấm "Gợi ý lại".`, `This shop has not declared its ${[!ideas.basis.trade ? 'trade' : '', !ideas.basis.city ? 'area' : ''].filter(Boolean).join(' and ')} — ideas will be generic. Fill the business profile, then "Again".`)}
                     </div>
                   )}
@@ -572,9 +572,9 @@ function DayPanel({
                     <div key={i.id} style={{ borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', padding: '9px 11px', display: 'grid', gap: 4 }}>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{i.rank}. {i.title}{i.formatName ? <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>{i.formatName}</span> : null}</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{i.rank}. {i.title}{i.formatName ? <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: 'var(--c94a3b8)' }}>{i.formatName}</span> : null}</div>
                           {i.hook && <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', marginTop: 2 }}>{i.hook}</div>}
-                          {i.shotList && <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 2 }}>🎬 {i.shotList}</div>}
+                          {i.shotList && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>🎬 {i.shotList}</div>}
                           {i.reason && <div style={{ fontSize: 11, color: 'var(--c64748b)', marginTop: 2 }}>{T('Vì', 'Why')}: {i.reason}</div>}
                         </div>
                         <button type="button" onClick={() => applyIdea(i)} style={{ flex: '0 0 auto', minHeight: 30, padding: '0 10px', borderRadius: 8, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Dùng ý này', 'Use it')}</button>
@@ -599,7 +599,7 @@ function DayPanel({
           <div>
             <div style={labelStyle}>{T('Chủ đề', 'Topic')}</div>
             {canEdit ? (
-              <input value={local.topic} placeholder={T('Một dòng: bài này nói về gì', 'One line: what the post is about')} onFocus={() => { typingRef.current = true; }} onChange={(e) => set({ topic: e.target.value })} onBlur={() => { typingRef.current = false; void commit({ topic: localRef.current.topic }); }} style={{ ...field, fontWeight: 600, fontSize: 14.5 }} />
+              <input value={local.topic} placeholder={T('Một dòng: bài này nói về gì', 'One line: what the post is about')} onFocus={() => { typingRef.current = true; }} onChange={(e) => set({ topic: e.target.value })} onBlur={() => { typingRef.current = false; void commit({ topic: localRef.current.topic }); }} style={{ ...field, fontWeight: 600, fontSize: 14 }} />
             ) : <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.4 }}>{local.topic || '—'}</div>}
           </div>
 
@@ -609,15 +609,15 @@ function DayPanel({
               {canEdit && <span style={{ marginLeft: 'auto', fontWeight: 600, textTransform: 'none', letterSpacing: 0 }}>{local.detail.length}</span>}
             </div>
             {canEdit ? (
-              <textarea value={local.detail} rows={isMobile ? 7 : 10} placeholder={T('Caption sẵn sàng để đăng — câu mở, nội dung, kêu gọi hành động', 'A caption ready to post — hook, body, call to action')} onFocus={() => { typingRef.current = true; }} onChange={(e) => set({ detail: e.target.value })} onBlur={() => { typingRef.current = false; void commit({ detail: localRef.current.detail }); }} style={{ ...field, resize: 'vertical', fontSize: 13.5 }} />
-            ) : <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{local.detail || '—'}</div>}
+              <textarea value={local.detail} rows={isMobile ? 7 : 10} placeholder={T('Caption sẵn sàng để đăng — câu mở, nội dung, kêu gọi hành động', 'A caption ready to post — hook, body, call to action')} onFocus={() => { typingRef.current = true; }} onChange={(e) => set({ detail: e.target.value })} onBlur={() => { typingRef.current = false; void commit({ detail: localRef.current.detail }); }} style={{ ...field, resize: 'vertical', fontSize: 14 }} />
+            ) : <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{local.detail || '—'}</div>}
           </div>
 
           <div>
             <div style={labelStyle}>{T('Link ảnh / clip', 'Picture / clip link')}</div>
             <div style={{ display: 'flex', gap: 6 }}>
               {canEdit ? (
-                <input value={local.mediaUrl} placeholder={T('Dán link Drive, ảnh hoặc clip', 'Paste a Drive, picture or clip link')} onFocus={() => { typingRef.current = true; }} onChange={(e) => set({ mediaUrl: e.target.value })} onBlur={() => { typingRef.current = false; void commit({ mediaUrl: localRef.current.mediaUrl }); }} style={{ ...field, fontSize: 12.5, minWidth: 0 }} />
+                <input value={local.mediaUrl} placeholder={T('Dán link Drive, ảnh hoặc clip', 'Paste a Drive, picture or clip link')} onFocus={() => { typingRef.current = true; }} onChange={(e) => set({ mediaUrl: e.target.value })} onBlur={() => { typingRef.current = false; void commit({ mediaUrl: localRef.current.mediaUrl }); }} style={{ ...field, fontSize: 12, minWidth: 0 }} />
               ) : <div style={{ fontSize: 13, color: 'var(--c94a3b8)', wordBreak: 'break-all', flex: 1 }}>{local.mediaUrl || '—'}</div>}
               {/^https?:\/\//i.test(local.mediaUrl) && (
                 <a href={local.mediaUrl} target="_blank" rel="noreferrer" style={{ flex: '0 0 auto', width: 38, height: 38, borderRadius: 9, border: '1px solid var(--c334155)', display: 'grid', placeItems: 'center', color: 'var(--ink-link)', textDecoration: 'none' }}>↗</a>
@@ -657,7 +657,7 @@ function DayPanel({
         {canEdit && (
           <div style={{ padding: '10px 14px', borderTop: '1px solid var(--line)', background: 'var(--c0f172a)', display: 'grid', gap: 8 }}>
             {!post && !ready && (
-              <div style={{ fontSize: 11.5, color: 'var(--ink-warn)' }}>{T(`Để lên lịch cần thêm: ${missing.join(' · ')}`, `To schedule, add: ${missing.join(' · ')}`)}</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>{T(`Để lên lịch cần thêm: ${missing.join(' · ')}`, `To schedule, add: ${missing.join(' · ')}`)}</div>
             )}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               {moveTargets && moveTargets.length > 0 && (
@@ -699,7 +699,7 @@ function DayPanel({
                 </button>
               )}
             </div>
-            {entry.updatedBy && <div style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{T('Sửa lần cuối', 'Last edited')}: {entry.updatedBy}</div>}
+            {entry.updatedBy && <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{T('Sửa lần cuối', 'Last edited')}: {entry.updatedBy}</div>}
           </div>
         )}
       </div>

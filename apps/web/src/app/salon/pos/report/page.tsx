@@ -125,7 +125,7 @@ function Inner() {
         </>
       )}
       {/* The same technicians, the same dates: their visits, reviews, points and latest clients. */}
-      <h2 style={{ fontSize: 17, margin: '26px 0 12px' }}>{lang === 'vi' ? 'Xếp hạng, đánh giá & khách gần đây' : 'Ranking, reviews & recent clients'}</h2>
+      <h2 style={{ fontSize: 16, margin: '26px 0 12px' }}>{lang === 'vi' ? 'Xếp hạng, đánh giá & khách gần đây' : 'Ranking, reviews & recent clients'}</h2>
       <StaffPerformance range={range} />
     </section>
   );

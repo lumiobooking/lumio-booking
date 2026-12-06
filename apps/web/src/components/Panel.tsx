@@ -48,15 +48,15 @@ export class Panel extends Component<Props, State> {
         border: '1px solid #ef4444', background: 'rgba(239,68,68,.08)',
         borderRadius: 12, padding: 16, color: 'var(--ce2e8f0)',
       }}>
-        <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-bad)' }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-bad)' }}>
           Phần “{this.props.name}” không hiển thị được
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 5 }}>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 5 }}>
           Các phần khác của trang vẫn dùng bình thường. Thường gặp nhất là giao diện vừa cập nhật
           xong mà máy chủ chưa xong — đợi vài phút rồi tải lại. Nếu vẫn vậy, chụp màn hình này gửi đội Lumio.
         </div>
         <pre style={{
-          whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 11.5, lineHeight: 1.5,
+          whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 12, lineHeight: 1.5,
           background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 9,
           padding: 11, marginTop: 11, maxHeight: 160, overflow: 'auto', color: 'var(--ink-warn)',
         }}>{String(error.message || error)}</pre>

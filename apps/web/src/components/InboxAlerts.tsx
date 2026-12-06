@@ -253,7 +253,7 @@ export function InboxAlerts({ href = '/staff/inbox', label = 'Inbox', compact = 
           title={vi ? 'Trình duyệt đang chặn âm thanh cho tới khi bạn bấm vào trang' : 'The browser blocks sound until the page is clicked'}
           style={{
             padding: '8px 10px', borderRadius: 8, border: '1px solid var(--ink-warn)',
-            background: 'rgba(245,158,11,0.14)', color: 'var(--ink-warn)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
+            background: 'rgba(245,158,11,0.14)', color: 'var(--ink-warn)', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
           }}>🔔 {compact ? '' : (vi ? 'Bấm để bật chuông' : 'Click to enable sound')}</button>
       ) : sharedSound ? null : (
       <button onClick={toggleMute} title={muted ? (vi ? 'Bật tiếng' : 'Unmute') : (vi ? 'Tắt tiếng' : 'Mute')}

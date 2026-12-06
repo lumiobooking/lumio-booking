@@ -281,7 +281,7 @@ function AdminReviewQr({ slug, enabled, hasGoogle }: { slug: string; enabled: bo
       </div>
       <div style={{ minWidth: 220, flex: 1 }}>
         <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)' }}>🔗 Salon review QR — test &amp; front desk</div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '5px 0 10px', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '5px 0 10px', lineHeight: 1.5 }}>
           Scan to test the customer flow, or print it for the counter. Not tied to a specific tech.
           {!enabled && <span style={{ color: 'var(--ink-warn)' }}> Turn the program ON above to use it.</span>}
           {enabled && !hasGoogle && <span style={{ color: 'var(--ink-warn)' }}> Add your Place ID / review link above so it opens Google.</span>}
@@ -289,7 +289,7 @@ function AdminReviewQr({ slug, enabled, hasGoogle }: { slug: string; enabled: bo
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <a href={url} target="_blank" rel="noopener noreferrer" style={{ ...miniBtn, textDecoration: 'none', display: 'inline-block' }}>Open ↗</a>
           <button onClick={copy} style={{ ...miniBtn, ...(copied ? { background: '#16a34a', color: '#fff', borderColor: '#16a34a' } : {}) }}>{copied ? '✓ Copied' : 'Copy link'}</button>
-          <code style={{ fontSize: 11.5, color: 'var(--c64748b)', wordBreak: 'break-all' }}>{url}</code>
+          <code style={{ fontSize: 12, color: 'var(--c64748b)', wordBreak: 'break-all' }}>{url}</code>
         </div>
       </div>
     </div>
@@ -374,7 +374,7 @@ function SettingsCard({ token, initial, onSaved }: { token: string; initial: Rev
           <Toggle on={f.postVisitEnabled} onChange={(v) => setF({ ...f, postVisitEnabled: v })} />
           <span style={{ fontWeight: 600, color: 'var(--ce2e8f0)' }}>{ind(lang === 'vi' ? '🤖 Tự xin review khi khách đang làm' : '🤖 Auto review request (mid-visit)')}</span>
         </div>
-        <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.6 }}>
+        <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 12px', lineHeight: 1.6 }}>
           {lang === 'vi'
             ? 'Sau khi khách check-in một lúc (đang ngồi làm, lúc hong móng) hệ thống tự gửi SMS + email cảm ơn kèm nút đánh giá Google — thợ/chủ không phải đi xin. Gửi 1 lần mỗi lượt. Cần điền Google Place ID ở dưới.'
             : 'A while after check-in (while the customer is still in the chair) the system auto-sends a thank-you SMS + email with a one-tap Google review button — no staff has to ask. Once per visit. Needs the Google Place ID below.'}
@@ -386,10 +386,10 @@ function SettingsCard({ token, initial, onSaved }: { token: string; initial: Rev
             <input style={ui.input} type="number" min={0} value={f.postVisitCooldownDays} onChange={(e) => setF({ ...f, postVisitCooldownDays: e.target.value })} disabled={!f.postVisitEnabled} /></label>
         </div>
         <div style={{ display: 'flex', gap: 16, marginTop: 10, flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={f.postVisitSms} onChange={(e) => setF({ ...f, postVisitSms: e.target.checked })} disabled={!f.postVisitEnabled} /> SMS</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={f.postVisitEmail} onChange={(e) => setF({ ...f, postVisitEmail: e.target.checked })} disabled={!f.postVisitEnabled} /> Email</label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}><input type="checkbox" checked={f.postVisitSms} onChange={(e) => setF({ ...f, postVisitSms: e.target.checked })} disabled={!f.postVisitEnabled} /> SMS</label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}><input type="checkbox" checked={f.postVisitEmail} onChange={(e) => setF({ ...f, postVisitEmail: e.target.checked })} disabled={!f.postVisitEnabled} /> Email</label>
         </div>
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '10px 0 0', lineHeight: 1.5 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '10px 0 0', lineHeight: 1.5 }}>
           {lang === 'vi' ? 'Khuyên: 25 phút (giữa buổi). SMS mở nhanh nhất. Link nhảy thẳng vào app đánh giá Google.' : 'Tip: 25 min (mid-service). SMS opens fastest. The link jumps straight into the Google review app.'}
         </p>
       </div>
@@ -398,12 +398,12 @@ function SettingsCard({ token, initial, onSaved }: { token: string; initial: Rev
         <button type="button" onClick={() => setF({ ...f, reviewMode: 'direct' })}
           style={modeCard(f.reviewMode === 'direct')}>
           <div style={{ fontWeight: 600 }}>{t('rv.modeDirect')}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{t('rv.modeDirectDesc')}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{t('rv.modeDirectDesc')}</div>
         </button>
         <button type="button" onClick={() => setF({ ...f, reviewMode: 'rate_first' })}
           style={modeCard(f.reviewMode === 'rate_first')}>
           <div style={{ fontWeight: 600 }}>{t('rv.modeRate')}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{t('rv.modeRateDesc')}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{t('rv.modeRateDesc')}</div>
         </button>
       </div>
 

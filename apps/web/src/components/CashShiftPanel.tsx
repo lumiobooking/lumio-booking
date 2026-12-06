@@ -165,7 +165,7 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', borderBottom: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L('Ca thu ngân', 'Cashier shift')}</span>
-        {shift && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Mở lúc', 'Opened')} {fmtInTz(shift.openedAt, { hour: 'numeric', minute: '2-digit' })}{shift.openedByName ? ` · ${shift.openedByName}` : ''} · {L('Đầu ca', 'Float')} {fmt(shift.openingCents)}</span>}
+        {shift && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Mở lúc', 'Opened')} {fmtInTz(shift.openedAt, { hour: 'numeric', minute: '2-digit' })}{shift.openedByName ? ` · ${shift.openedByName}` : ''} · {L('Đầu ca', 'Float')} {fmt(shift.openingCents)}</span>}
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         {onHistory && <button type="button" onClick={onHistory} style={ghost}>{L('Lịch sử ca', 'History')}</button>}
@@ -193,7 +193,7 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
   } else if (!shift) {
     body = (
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(245,158,11,.12)', color: 'var(--ink-warn)', fontSize: 13.5, lineHeight: 1.45 }}>
+        <div style={{ padding: '10px 12px', borderRadius: 10, background: 'rgba(245,158,11,.12)', color: 'var(--ink-warn)', fontSize: 14, lineHeight: 1.45 }}>
           {L('Chưa có ca nào đang mở.', 'No shift is open.')} {st.requireShift ? L('Tiệm yêu cầu vào ca trước khi thu tiền.', 'This salon requires a shift before taking payment.') : L('Vào ca để theo dõi tiền mặt trong két.', 'Open one to track the cash drawer.')}
         </div>
         <label style={lab}>{L('Tiền mặt đầu ca (tiền lẻ để thối)', 'Opening float (cash in the drawer now)')}
@@ -207,7 +207,7 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
         <label style={lab}>{L('Ghi chú (không bắt buộc)', 'Note (optional)')}
           <input value={openNote} onChange={(e) => setOpenNote(e.target.value)} placeholder={L('VD: ca sáng, Lan nhận két từ Minh', 'e.g. morning shift, Lan takes over from Minh')} style={inp} />
         </label>
-        {cashierName && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Người mở ca', 'Opened by')}: {cashierName}</div>}
+        {cashierName && <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Người mở ca', 'Opened by')}: {cashierName}</div>}
         <button type="button" disabled={busy} onClick={() => void open()} style={{ ...ui.primaryBtn, padding: '12px 14px', fontSize: 15 }}>{L('Vào ca', 'Open shift')}</button>
       </div>
     );
@@ -252,7 +252,7 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
               <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Chỉ sửa được khi ca còn mở. Mỗi lần sửa ghi nhật ký (cũ → mới, ai sửa); phiếu chốt ca tính theo số mới.', 'Only while the shift is open. Each change is logged (old → new, who); the close sheet uses the new figures.')}</span>
             </div>
           ) : (
-            <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--ce2e8f0)' }}>
+            <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--ce2e8f0)' }}>
               <span style={{ width: 60, fontWeight: 700, color: m.kind === 'IN' ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{m.kind === 'IN' ? '+' : '−'}{fmt(m.amountCents)}</span>
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.reason}</span>
               <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{fmtInTz(m.at, { hour: 'numeric', minute: '2-digit' })}{m.byName ? ` · ${m.byName}` : ''}</span>
@@ -286,7 +286,7 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
         <DayCheckCard token={token} vi={vi} currency={currency} />
 
         {(s.openChecks?.count ?? 0) > 0 && (
-          <div role="alert" style={{ padding: 12, borderRadius: 12, border: '1px solid #ea580c', background: 'var(--c451a03)', color: 'var(--cfde68a)', fontWeight: 700, fontSize: 13.5 }}>
+          <div role="alert" style={{ padding: 12, borderRadius: 12, border: '1px solid #ea580c', background: 'var(--c451a03)', color: 'var(--cfde68a)', fontWeight: 700, fontSize: 14 }}>
             {L(`Còn ${s.openChecks!.count} bill chưa thanh toán (${s.openChecks!.labels.join(', ')}) · ${fmt(s.openChecks!.totalCents)}. Tiền các bill này chưa vào ca: thu xong rồi chốt, hoặc ghi chú bàn giao cho ca sau.`, `${s.openChecks!.count} bills still open (${s.openChecks!.labels.join(', ')}) · ${fmt(s.openChecks!.totalCents)}. Their money is not in this shift: take it first, or hand them over in the note.`)}
           </div>
         )}
@@ -317,7 +317,7 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
               <label style={lab}>{L('Tiền đầu ca đúng', 'Correct opening float')}
                 <input inputMode="decimal" value={fx.amount} onChange={(e) => setFx({ ...fx, amount: e.target.value })} style={inp} />
               </label>
-              {tinyFloat(fx.amount, currency) && <span style={{ fontSize: 12.5, color: 'var(--ink-warn)', fontWeight: 600 }}>{L(`Chỉ ${fx.amount} ₫ — nhớ gõ đủ số 0 (VD 840000).`, `Only ${fx.amount} ₫ — type all the zeros (e.g. 840000).`)}</span>}
+              {tinyFloat(fx.amount, currency) && <span style={{ fontSize: 12, color: 'var(--ink-warn)', fontWeight: 600 }}>{L(`Chỉ ${fx.amount} ₫ — nhớ gõ đủ số 0 (VD 840000).`, `Only ${fx.amount} ₫ — type all the zeros (e.g. 840000).`)}</span>}
               <label style={lab}>{L('Lý do', 'Reason')}
                 <input value={fx.reason} onChange={(e) => setFx({ ...fx, reason: e.target.value })} placeholder={L('VD: gõ thiếu số 0', 'e.g. missed the zeros')} style={inp} />
               </label>
@@ -409,7 +409,7 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.7)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ ...ui.card, width: 'min(560px, 96vw)', maxHeight: '90vh', overflowY: 'auto', padding: 0 }}>
         {head}
-        {err && <div style={{ margin: '12px 14px 0', padding: '9px 12px', borderRadius: 9, background: 'rgba(239,68,68,.10)', color: 'var(--ink-bad)', fontSize: 13.5, fontWeight: 600 }}>{err}</div>}
+        {err && <div style={{ margin: '12px 14px 0', padding: '9px 12px', borderRadius: 9, background: 'rgba(239,68,68,.10)', color: 'var(--ink-bad)', fontSize: 14, fontWeight: 600 }}>{err}</div>}
         {body}
       </div>
     </div>
@@ -421,7 +421,7 @@ export function ShiftSheet({ shift, summary, vi, fmt }: { shift: ShiftView; summ
   const L = (v: string, e: string) => ind(vi ? v : e);
   const tenders = Object.entries(summary.byTender ?? {}).filter(([, v]) => v > 0);
   return (
-    <div style={{ borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c0f172a)', padding: 12, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13.5, color: 'var(--ce2e8f0)' }}>
+    <div style={{ borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c0f172a)', padding: 12, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, color: 'var(--ce2e8f0)' }}>
       <Row k={L('Mở ca', 'Opened')} v={`${fmtInTz(shift.openedAt, { day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit' })}${shift.openedByName ? ` · ${shift.openedByName}` : ''}`} />
       {shift.closedAt && <Row k={L('Chốt ca', 'Closed')} v={`${fmtInTz(shift.closedAt, { day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit' })}${shift.closedByName ? ` · ${shift.closedByName}` : ''}`} />}
       {summary.witnessName && <Row k={L('Người kiểm két', 'Checked by')} v={summary.witnessName} />}
@@ -449,7 +449,7 @@ export function ShiftSheet({ shift, summary, vi, fmt }: { shift: ShiftView; summ
           {summary.movements.map((m) => <Row key={m.id} k={`${fmtInTz(m.at, { hour: 'numeric', minute: '2-digit' })} · ${m.reason ?? ''}${m.byName ? ` (${m.byName})` : ''}`} v={`${m.kind === 'IN' ? '+' : '−'}${fmt(m.amountCents)}`} />)}
         </>
       )}
-      {shift.closeNote && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{L('Ghi chú', 'Note')}: {shift.closeNote}</div>}
+      {shift.closeNote && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{L('Ghi chú', 'Note')}: {shift.closeNote}</div>}
     </div>
   );
 }
@@ -494,15 +494,15 @@ function signed(c: number, fmt: (c: number) => string) { return c < 0 ? `−${fm
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', fontWeight: 600 }}>{label}</span>
-      <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--cf1f5f9)', fontVariantNumeric: 'tabular-nums' }}>{value}</span>
-      {sub && <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{sub}</span>}
+      <span style={{ fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 600 }}>{label}</span>
+      <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', fontVariantNumeric: 'tabular-nums' }}>{value}</span>
+      {sub && <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{sub}</span>}
     </div>
   );
 }
 function Row({ k, v, strong, color }: { k: string; v: string; strong?: boolean; color?: string }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: strong ? 15 : 13.5, fontWeight: strong ? 700 : 500, color: color ?? (strong ? 'var(--cf1f5f9)' : 'var(--ccbd5e1)'), whiteSpace: 'pre' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: strong ? 15 : 14, fontWeight: strong ? 700 : 500, color: color ?? (strong ? 'var(--cf1f5f9)' : 'var(--ccbd5e1)'), whiteSpace: 'pre' }}>
       <span style={{ whiteSpace: 'normal' }}>{k}</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{v}</span>
     </div>
   );
@@ -514,12 +514,12 @@ export function tinyFloat(v: string, currency: string): boolean {
   return currency === 'VND' && n > 0 && n < 1000;
 }
 
-const lab: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, color: 'var(--ccbd5e1)', fontWeight: 600 };
+const lab: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: 'var(--ccbd5e1)', fontWeight: 600 };
 const inp: React.CSSProperties = { ...ui.input, height: 44, fontSize: 15 };
 const ghost: React.CSSProperties = { height: 40, padding: '0 12px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 const card: React.CSSProperties = { padding: 14, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--c0f172a)', display: 'flex', flexDirection: 'column', gap: 10 };
 const cardTitle: React.CSSProperties = { fontSize: 15, fontWeight: 700, color: 'var(--ce2e8f0)' };
-const secLabel: React.CSSProperties = { fontSize: 11.5, fontWeight: 700, letterSpacing: 0.8, color: 'var(--c94a3b8)' };
+const secLabel: React.CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: 0.8, color: 'var(--c94a3b8)' };
 
 export function useShiftState(token: string | null) {
   const [state, setState] = useState<ShiftState | null>(null);

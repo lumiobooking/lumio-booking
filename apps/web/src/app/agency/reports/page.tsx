@@ -104,7 +104,7 @@ export default function AgencyReportsPage() {
       </div>
       {error && <div style={{ color: 'var(--ink-bad)', marginBottom: 10 }}>{error}</div>}
       {t && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, fontSize: 12.5 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, fontSize: 12 }}>
           {(['todo', 'bad', 'sent', 'all'] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)} style={{ background: filter === f ? '#6366f1' : 'var(--c1e293b)', color: filter === f ? '#fff' : 'var(--ce2e8f0)', border: '1px solid var(--line)', borderRadius: 999, padding: '4px 12px', cursor: 'pointer' }}>
               {f === 'todo' ? `Cần làm (${(board?.rows ?? []).filter((r) => r.state !== 'sent' && r.state !== 'collecting').length})`
@@ -130,7 +130,7 @@ export default function AgencyReportsPage() {
               <span style={{ fontSize: 12, fontWeight: 700, color: STATE_COLOR[r.state] }}>{STATE_LABEL[r.state]}</span>
               <div style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{NEXT[r.nextAction]}{r.autoSendDue ? ' (hôm nay)' : ''}{r.report?.sentAt ? ` · ${when(r.report.sentAt)}` : ''}</div>
             </div>
-            <div style={{ fontSize: 11.5 }}>
+            <div style={{ fontSize: 12 }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <span style={{ color: dot(r.health.worst), fontSize: 10 }}>●</span>
                 <span style={{ color: 'var(--ce2e8f0)' }}>
@@ -140,7 +140,7 @@ export default function AgencyReportsPage() {
               {r.health.bad.length > 0 && <div style={{ color: 'var(--ink-bad)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.health.bad.join(' | ')}>{r.health.bad[0]}</div>}
               {r.guardStray > 0 && <div style={{ color: 'var(--ink-warn)' }}>AI viết {r.guardStray} số không có trong dữ liệu — cần sửa</div>}
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
               {r.posts} bài{r.measuredAt ? ` · đo ${when(r.measuredAt)}` : ''}{r.queued ? ` · ${r.queued} chờ đọc` : ''}
             </div>
             <button onClick={() => open(r)} disabled={busy === r.tenantId} style={{ background: '#6366f1', color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' }}>

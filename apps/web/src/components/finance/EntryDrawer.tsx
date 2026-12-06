@@ -68,7 +68,7 @@ export function EntryDrawer({ token, L, currency, today, funds, categories, init
     border: on ? '2px solid #6366f1' : `1px ${dashed ? 'dashed' : 'solid'} var(--c475569)`,
     background: on ? 'rgba(99,102,241,.16)' : 'transparent', color: 'var(--ce2e8f0)',
   }) as const;
-  const label = { fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)' } as const;
+  const label = { fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' } as const;
 
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.6)', zIndex: 300, display: 'flex', justifyContent: 'flex-end' }}>
@@ -121,13 +121,13 @@ export function EntryDrawer({ token, L, currency, today, funds, categories, init
               {activeFunds.map((f) => (
                 <button key={f.id} type="button" onClick={() => setFundId(f.id)}
                   style={{ textAlign: 'left', padding: '9px 12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', border: fundId === f.id ? '2px solid #6366f1' : '1px solid var(--c475569)', background: fundId === f.id ? 'rgba(99,102,241,.14)' : 'transparent', color: 'var(--ce2e8f0)' }}>
-                  <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{fundLabel(f, L)}</span>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>{fundLabel(f, L)}</span>
                   <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('còn', 'holds')} {formatPrice(f.balanceCents, currency)}</span>
                 </button>
               ))}
             </div>
             {fund?.kind === 'CASH' && direction === 'OUT' && (
-              <div style={{ fontSize: 12.5, color: 'var(--ink-warn)', lineHeight: 1.5 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.5 }}>
                 {L('Lấy tiền trong ngăn kéo khi đang mở ca? Ghi ở POS → Ca thu ngân để tiền đếm cuối ca khớp. Phiếu ở đây dành cho tiền mặt két riêng.', 'Taking it from the open drawer? Log it at POS → Cashier shift so the count matches. This voucher is for cash kept outside the drawer.')}
               </div>
             )}
@@ -143,7 +143,7 @@ export function EntryDrawer({ token, L, currency, today, funds, categories, init
               <input type="date" value={day} max={today} min={fund?.openingDate} onChange={(e) => setDay(e.target.value)} style={ui.input} />
             </label>
           </div>
-          {tooEarly && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)' }}>{L(`Sổ của quỹ này bắt đầu từ ${fund?.openingDate}.`, `This fund's books start on ${fund?.openingDate}.`)}</div>}
+          {tooEarly && <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{L(`Sổ của quỹ này bắt đầu từ ${fund?.openingDate}.`, `This fund's books start on ${fund?.openingDate}.`)}</div>}
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={label}>{L('Ghi chú', 'Note')}</span>
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} style={ui.input} />
@@ -152,7 +152,7 @@ export function EntryDrawer({ token, L, currency, today, funds, categories, init
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, border: '1px solid var(--c334155)', opacity: nonPl ? 0.6 : 1 }}>
             <input type="checkbox" checked={!nonPl && !offPl} disabled={nonPl || !cat} onChange={(e) => setOffPl(!e.target.checked)} style={{ width: 18, height: 18 }} />
             <span style={{ flex: 1 }}>
-              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L('Tính vào lãi lỗ', 'Counts on profit & loss')}</span>
+              <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L('Tính vào lãi lỗ', 'Counts on profit & loss')}</span>
               <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{nonPl ? L('Loại này không phải thu / chi kinh doanh — chỉ có trong sổ quỹ.', 'Not business income or cost — cash book only.') : L('Tắt cho tiền không phải chi phí kinh doanh của tiệm.', 'Turn off for money that is not a business cost.')}</span>
             </span>
           </label>

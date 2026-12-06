@@ -50,7 +50,7 @@ export function IndustryPicker() {
   return (
     <div style={{ ...ui.card, marginBottom: 16 }}>
       <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)' }}>🏷️ {vi ? 'Ngành nghề' : 'Line of business'}</div>
-      <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '4px 0 10px', lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '4px 0 10px', lineHeight: 1.5 }}>
         {vi
           ? 'Đổi thuật ngữ trên toàn bộ màn hình và ẩn các mục không hợp ngành. Dữ liệu (lịch hẹn, khách, dịch vụ) giữ nguyên.'
           : 'Changes the words on every screen and hides screens that do not fit. Your data (bookings, clients, services) stays as it is.'}
@@ -68,7 +68,7 @@ export function IndustryPicker() {
         </button>
       </div>
       <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 8 }}>{vi ? 'Ví dụ: ' : 'e.g. '}{sample(pick)}</div>
-      {err && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)', marginTop: 8 }}>{err}</div>}
+      {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 8 }}>{err}</div>}
     </div>
   );
 }

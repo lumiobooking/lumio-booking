@@ -173,10 +173,10 @@ export function InboxPanel({ token, vi, mobile, tab, setTab, onOpen, onClose, on
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {!big && <span aria-hidden="true" style={{ width: 34, height: 34, flexShrink: 0, borderRadius: '50%', background: `color-mix(in srgb, ${hue} 18%, transparent)`, color: hue, fontWeight: 700, fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i.customer.charAt(0).toUpperCase()}</span>}
           <button type="button" onClick={() => onOpen(i.id)} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1, background: 'transparent', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--ce2e8f0)' }}>
-            <span style={{ fontSize: big ? 14.5 : 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: cancelled ? 'line-through' : 'none' }}>
+            <span style={{ fontSize: big ? 14 : 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: cancelled ? 'line-through' : 'none' }}>
               <b>{i.customer}</b> <span style={{ color: 'var(--c94a3b8)' }}>· {i.service}{i.extra > 0 ? ` +${i.extra}` : ''}</span>
             </span>
-            <span style={{ fontSize: big ? 13 : 12.5, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ fontSize: big ? 13 : 12, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {line2}{cancelled ? (isUnpaidHold(i) ? L(vi, ' — chưa cọc, giờ đã nhả', ' — deposit not paid, time released') : L(vi, ' — giờ này đã trống', ' — that time is free now')) : ''}
             </span>
           </button>
@@ -202,7 +202,7 @@ export function InboxPanel({ token, vi, mobile, tab, setTab, onOpen, onClose, on
           </div>
         )}
         {!needs && <span style={{ fontSize: 12, color: 'var(--c64748b)', paddingLeft: big ? 0 : 44 }}>{cancelled ? L(vi, 'Huỷ ', 'Cancelled ') : L(vi, 'Đặt ', 'Booked ')}{agoLabel(i.at, vi)}</span>}
-        {err && err.id === i.id && <span role="alert" style={{ fontSize: 12.5, color: 'var(--ink-bad)', paddingLeft: big ? 0 : 44 }}>{err.msg}</span>}
+        {err && err.id === i.id && <span role="alert" style={{ fontSize: 12, color: 'var(--ink-bad)', paddingLeft: big ? 0 : 44 }}>{err.msg}</span>}
       </div>
     );
   };
@@ -214,9 +214,9 @@ export function InboxPanel({ token, vi, mobile, tab, setTab, onOpen, onClose, on
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', padding: big ? '4px 16px 10px' : '14px 16px 10px', gap: 10, flexShrink: 0 }}>
-        <b style={{ flex: 1, fontSize: big ? 17 : 16, color: 'var(--cf1f5f9)' }}>{L(vi, 'Thông báo', 'Notifications')}</b>
+        <b style={{ flex: 1, fontSize: big ? 16 : 16, color: 'var(--cf1f5f9)' }}>{L(vi, 'Thông báo', 'Notifications')}</b>
         {big ? <MiniSound vi={vi} /> : null}
-        <button type="button" onClick={onSeen} style={{ background: 'transparent', border: 0, color: 'var(--ink-link)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{L(vi, 'Đánh dấu đã xem', 'Mark as seen')}</button>
+        <button type="button" onClick={onSeen} style={{ background: 'transparent', border: 0, color: 'var(--ink-link)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{L(vi, 'Đánh dấu đã xem', 'Mark as seen')}</button>
         {big && <button type="button" onClick={onClose} aria-label={L(vi, 'Đóng', 'Close')} style={{ background: 'transparent', border: 0, color: 'var(--c94a3b8)', fontSize: 24, lineHeight: 1, cursor: 'pointer' }}>×</button>}
       </div>
       <div role="tablist" style={{ display: 'flex', gap: 6, padding: '0 12px 10px', borderBottom: '1px solid var(--line)', flexShrink: 0 }}>
@@ -226,11 +226,11 @@ export function InboxPanel({ token, vi, mobile, tab, setTab, onOpen, onClose, on
       </div>
       <div style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
         {list.length === 0
-          ? <p style={{ color: 'var(--c64748b)', fontSize: 13.5, padding: '26px 16px', textAlign: 'center', margin: 0 }}>{empty}</p>
+          ? <p style={{ color: 'var(--c64748b)', fontSize: 14, padding: '26px 16px', textAlign: 'center', margin: 0 }}>{empty}</p>
           : list.map(row)}
       </div>
       {others > 0 && (
-        <button type="button" onClick={onAll} style={{ flexShrink: 0, border: 0, borderTop: '1px solid var(--line)', background: 'transparent', padding: '9px 16px', textAlign: 'left', fontSize: 12.5, color: 'var(--ccbd5e1)', cursor: 'pointer', fontFamily: 'inherit' }}>
+        <button type="button" onClick={onAll} style={{ flexShrink: 0, border: 0, borderTop: '1px solid var(--line)', background: 'transparent', padding: '9px 16px', textAlign: 'left', fontSize: 12, color: 'var(--ccbd5e1)', cursor: 'pointer', fontFamily: 'inherit' }}>
           {L(vi, `+${others} thông báo khác (thanh toán, bài đăng…)`, `+${others} other notifications (payments, posts…)`)}
         </button>
       )}
@@ -290,7 +290,7 @@ function Toast({ t, vi, mobile, token, onClose, onOpen, onChanged }: { t: ToastI
       {t.tab === 'fresh' ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 11, fontWeight: 800, color: look.chipInk, background: look.chipBg, borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>{vi ? look.vi : look.en}</span>
-          <button type="button" onClick={() => { onOpen(i.id); onClose(); }} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 0, padding: 0, color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 13.5, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <button type="button" onClick={() => { onOpen(i.id); onClose(); }} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'transparent', border: 0, padding: 0, color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <b>{i.customer}</b> · {i.service} · {whenLabel(i.startTime, vi)}
           </button>
           <button type="button" onClick={onClose} aria-label={L(vi, 'Đóng', 'Close')} style={{ background: 'transparent', border: 0, color: 'var(--c94a3b8)', fontSize: 18, lineHeight: 1, cursor: 'pointer' }}>×</button>
@@ -303,7 +303,7 @@ function Toast({ t, vi, mobile, token, onClose, onOpen, onChanged }: { t: ToastI
             <span style={{ flex: 1 }} />
             <button type="button" onClick={onClose} aria-label={L(vi, 'Đóng', 'Close')} style={{ background: 'transparent', border: 0, color: 'var(--c94a3b8)', fontSize: 18, lineHeight: 1, cursor: 'pointer' }}>×</button>
           </div>
-          <span style={{ fontSize: 14.5 }}>{who} {t.tab === 'cancelled' ? (isUnpaidHold(i) ? L(vi, 'chưa trả cọc', 'did not pay the deposit for') : L(vi, 'huỷ', 'cancelled')) : L(vi, 'vừa đặt', 'just booked')} {svc}</span>
+          <span style={{ fontSize: 14 }}>{who} {t.tab === 'cancelled' ? (isUnpaidHold(i) ? L(vi, 'chưa trả cọc', 'did not pay the deposit for') : L(vi, 'huỷ', 'cancelled')) : L(vi, 'vừa đặt', 'just booked')} {svc}</span>
           <span style={{ fontSize: 13, color: 'var(--ccbd5e1)' }}>{line2}{t.tab === 'cancelled' ? (isUnpaidHold(i) ? L(vi, ' — giờ đã nhả, không phải khách huỷ', ' — time released; the customer did not cancel') : L(vi, ' — giờ này đã trống', ' — that time is free now')) : ''}</span>
           {t.tab === 'needs' && (
             <div style={{ display: 'flex', gap: 8 }}>
@@ -313,7 +313,7 @@ function Toast({ t, vi, mobile, token, onClose, onOpen, onChanged }: { t: ToastI
                 style={{ height: mobile ? 42 : 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{L(vi, 'Xem lịch', 'Open')}</button>
             </div>
           )}
-          {err && <span role="alert" style={{ fontSize: 12.5, color: 'var(--ink-bad)' }}>{err.msg}</span>}
+          {err && <span role="alert" style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{err.msg}</span>}
         </>
       )}
       <span aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${pct}%`, background: look.edge, transition: 'width .1s linear' }} />

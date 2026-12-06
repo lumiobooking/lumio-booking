@@ -152,9 +152,9 @@ export function PostReview({ api, vi, onCount }: {
       {/* header: the one number that matters, first */}
       <div style={{ padding: '4px 2px 14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <h1 style={{ fontSize: 19, margin: 0 }}>📋 {T('Bài sắp đăng', 'Upcoming posts')}</h1>
+          <h1 style={{ fontSize: 18, margin: 0 }}>📋 {T('Bài sắp đăng', 'Upcoming posts')}</h1>
           {feed.waiting > 0 && (
-            <span style={{ background: '#451a03', border: '1px solid #92400e', color: '#fcd34d', fontSize: 12.5, fontWeight: 600, padding: '3px 10px', borderRadius: 20 }}>
+            <span style={{ background: '#451a03', border: '1px solid #92400e', color: '#fcd34d', fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 20 }}>
               {T(`${feed.waiting} bài chờ bạn duyệt`, `${feed.waiting} awaiting your review`)}
             </span>
           )}
@@ -183,7 +183,7 @@ export function PostReview({ api, vi, onCount }: {
       {/* history, folded */}
       {posted.length > 0 && (
         <div style={{ marginTop: 22 }}>
-          <button onClick={() => setShowPosted((s) => !s)} style={{ font: 'inherit', fontSize: 13.5, fontWeight: 600, color: 'var(--c94a3b8)', background: 'none', border: 'none', cursor: 'pointer', padding: '10px 2px', minHeight: 44 }}>
+          <button onClick={() => setShowPosted((s) => !s)} style={{ font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--c94a3b8)', background: 'none', border: 'none', cursor: 'pointer', padding: '10px 2px', minHeight: 44 }}>
             {showPosted ? '▾' : '▸'} {T(`Đã đăng gần đây (${posted.length})`, `Recently posted (${posted.length})`)}
           </button>
           {showPosted && posted.map((p) => <Row key={p.id} p={p} onOpen={() => setOpenId(p.id)} fmtTime={(iso) => `${fmtDay(iso)} · ${fmtTime(iso)}`} T={T} />)}
@@ -242,7 +242,7 @@ function ReviewVideo({ url, square, T }: { url: string; square: boolean; T: (v: 
       />
       {(state === 'loading' || state === 'error') && (
         <div style={{ position: 'absolute', left: 8, right: 8, top: 8, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-          <span style={{ background: 'rgba(0,0,0,.72)', color: '#fff', fontSize: 12.5, padding: '6px 11px', borderRadius: 999, lineHeight: 1.35, textAlign: 'center' }}>
+          <span style={{ background: 'rgba(0,0,0,.72)', color: '#fff', fontSize: 12, padding: '6px 11px', borderRadius: 999, lineHeight: 1.35, textAlign: 'center' }}>
             {state === 'error'
               ? T('Trình duyệt không phát được video này — bấm "Mở video" bên dưới.', 'This browser could not play the clip — use "Open video" below.')
               : T(`Đang tải video… ${secs}s — video dài có thể mất một lúc`, `Loading video… ${secs}s — long clips can take a while`)}
@@ -250,7 +250,7 @@ function ReviewVideo({ url, square, T }: { url: string; square: boolean; T: (v: 
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '6px 8px', background: '#000' }}>
-        <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#fff', fontSize: 12.5, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2 }}>
+        <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#fff', fontSize: 12, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2 }}>
           ↗ {T('Mở video', 'Open video')}
         </a>
       </div>
@@ -344,12 +344,12 @@ function Row({ p, onOpen, fmtTime, T }: { p: ReviewPost; onOpen: () => void; fmt
       </div>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: 'flex', gap: 7, alignItems: 'center', marginBottom: 3, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12.5, fontWeight: 700 }}>{fmtTime(p.scheduledAt)}</span>
+          <span style={{ fontSize: 12, fontWeight: 700 }}>{fmtTime(p.scheduledAt)}</span>
           <span style={{ fontSize: 11, fontWeight: 600, background: st.bg, border: `1px solid ${st.bd}`, color: st.fg, padding: '1px 8px', borderRadius: 20, whiteSpace: 'nowrap' }}>
             {st.dot} {T(st.vi, st.en)}
           </span>
         </div>
-        <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {p.message.split('\n')[0] || T('(bài chỉ có ảnh)', '(media only)')}
         </div>
       </div>
@@ -387,7 +387,7 @@ export function PostThumb({ media, w = '100%', h = '100%', radius = 10, badge = 
               onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />)
         : <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 18 }}>📝</span>}
-      {badge && label && <span style={{ position: 'absolute', left: 6, bottom: 6, fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: 'rgba(2,6,23,.72)', color: '#fff' }}>{label}</span>}
+      {badge && label && <span style={{ position: 'absolute', left: 6, bottom: 6, fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: 'rgba(2,6,23,.72)', color: '#fff' }}>{label}</span>}
     </span>
   );
 }
@@ -671,7 +671,7 @@ function Detail(props: {
         <div style={{ display: 'flex', background: 'var(--c151f38)', border: '1px solid var(--c334155)', borderRadius: 10, padding: 3, marginBottom: 12 }}>
           {(['facebook', 'instagram'] as const).map((m) => (
             <button key={m} onClick={() => setMode(m)} style={{
-              flex: 1, font: 'inherit', fontSize: 13.5, fontWeight: 600, minHeight: 40, border: 'none', borderRadius: 8, cursor: 'pointer',
+              flex: 1, font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 40, border: 'none', borderRadius: 8, cursor: 'pointer',
               background: mode === m ? 'var(--c6366f1, #6366f1)' : 'transparent',
               color: mode === m ? '#fff' : 'var(--c94a3b8)',
             }}>
@@ -688,7 +688,7 @@ function Detail(props: {
             <div style={{
               width: mode === 'facebook' ? 40 : 32, height: mode === 'facebook' ? 40 : 32, borderRadius: '50%', flexShrink: 0,
               background: 'linear-gradient(135deg,#6366f1,#a855f7)', color: '#fff', display: 'grid', placeItems: 'center',
-              fontWeight: 700, fontSize: mode === 'facebook' ? 17 : 14,
+              fontWeight: 700, fontSize: mode === 'facebook' ? 16 : 14,
               outline: mode === 'instagram' ? '2px solid #e1306c' : 'none', outlineOffset: 2,
             }}>
               {(feedMeta.pageName || 'L').slice(0, 1).toUpperCase()}
@@ -704,7 +704,7 @@ function Detail(props: {
           </div>
 
           {mode === 'facebook' && p.message && (
-            <div style={{ padding: '8px 13px 10px', fontSize: 14.5, lineHeight: 1.45, whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
+            <div style={{ padding: '8px 13px 10px', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
               {expanded || p.message.length <= fold ? p.message : <>{p.message.slice(0, fold).trimEnd()}… <span onClick={() => setExpanded(true)} style={{ color: '#65676b', fontWeight: 600, cursor: 'pointer' }}>{T('Xem thêm', 'See more')}</span></>}
             </div>
           )}
@@ -721,14 +721,14 @@ function Detail(props: {
           )}
 
           {mode === 'facebook' ? (
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 13px', color: '#65676b', fontSize: 13.5, borderTop: '1px solid #e4e6eb' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 13px', color: '#65676b', fontSize: 14, borderTop: '1px solid #e4e6eb' }}>
               <span>👍 {T('Thích', 'Like')}</span><span>💬 {T('Bình luận', 'Comment')}</span><span>↗ {T('Chia sẻ', 'Share')}</span>
             </div>
           ) : (
             <>
               <div style={{ display: 'flex', gap: 14, padding: '10px 13px 2px', fontSize: 20 }}><span>♡</span><span>💬</span><span>➤</span></div>
               {p.message && (
-                <div style={{ padding: '4px 13px 12px', fontSize: 13.5, lineHeight: 1.45, wordBreak: 'break-word' }}>
+                <div style={{ padding: '4px 13px 12px', fontSize: 14, lineHeight: 1.45, wordBreak: 'break-word' }}>
                   <b>{feedMeta.igUsername || feedMeta.pageName}</b>{' '}
                   {expanded || lines[0].length <= fold ? <span style={{ whiteSpace: 'pre-line' }}>{p.message}</span> : <>{lines[0].slice(0, fold).trimEnd()}… <span onClick={() => setExpanded(true)} style={{ color: '#65676b', fontWeight: 600, cursor: 'pointer' }}>{T('thêm', 'more')}</span></>}
                 </div>
@@ -743,7 +743,7 @@ function Detail(props: {
       {p.clientStatus === 'posted' && (
         <div style={{ marginTop: 12, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {p.links.filter((l) => l.url).map((l) => (
-            <a key={l.channel} href={l.url!} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--c60a5fa, #60a5fa)', textDecoration: 'none', padding: '10px 4px', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
+            <a key={l.channel} href={l.url!} target="_blank" rel="noopener noreferrer" style={{ fontSize: 14, fontWeight: 600, color: 'var(--c60a5fa, #60a5fa)', textDecoration: 'none', padding: '10px 4px', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>
               🔗 {T('Xem bài trên', 'View on')} {l.channel === 'facebook' ? 'Facebook' : 'Instagram'}
             </a>
           ))}
@@ -758,7 +758,7 @@ function Detail(props: {
       ? { display: 'flex', flexDirection: 'column', gap: 12 }
       : { marginTop: 14, background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 16, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
       {!inSheet && (
-        <div style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--ce2e8f0)' }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ce2e8f0)' }}>
           {canFix ? T('Chưa ưng? Bấm một ô, Lumio sửa giúp', 'Not quite? Tap one, Lumio fixes it') : `💬 ${T('Nhắn Lumio', 'Message Lumio')}`}
         </div>
       )}
@@ -774,7 +774,7 @@ function Detail(props: {
           })}
         </div>
       )}
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)' }}>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' }}>
         {canFix ? (fix ? T('Nói thêm cho Lumio (không bắt buộc)', 'Anything to add? (optional)') : T('Hoặc nhắn Lumio', 'Or write to Lumio')) : T('Góp ý cho bài đã đăng', 'A note about this post')}
         <span style={{ display: 'flex', gap: 8 }}>
           <input
@@ -827,8 +827,8 @@ function Detail(props: {
           <div style={{ width: 30, height: 30, borderRadius: '50%', flexShrink: 0, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: m.side === 'lumio' ? '#6366f1' : '#d97706' }}>
             {(m.authorName || '?').slice(0, 1).toUpperCase()}
           </div>
-          <div style={{ background: m.side === 'lumio' ? 'var(--c1e1b4b)' : 'var(--c1e293b)', border: `1px solid ${m.side === 'lumio' ? '#312e81' : 'var(--c334155)'}`, borderRadius: 10, padding: '8px 12px', fontSize: 13.5, lineHeight: 1.5, minWidth: 0, wordBreak: 'break-word' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--c94a3b8)', marginBottom: 2 }}>{m.authorName}</div>
+          <div style={{ background: m.side === 'lumio' ? 'var(--c1e1b4b)' : 'var(--c1e293b)', border: `1px solid ${m.side === 'lumio' ? '#312e81' : 'var(--c334155)'}`, borderRadius: 10, padding: '8px 12px', fontSize: 14, lineHeight: 1.5, minWidth: 0, wordBreak: 'break-word' }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)', marginBottom: 2 }}>{m.authorName}</div>
             <div style={{ whiteSpace: 'pre-line', wordBreak: 'break-word' }}><Linkified text={m.body} /></div>
           </div>
         </div>
@@ -857,11 +857,11 @@ function Detail(props: {
   const decision = (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={{ background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 16, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.6, color: 'var(--c94a3b8)' }}>{p.clientStatus === 'posted' ? T('BÀI NÀY ĐÃ ĐĂNG', 'THIS POST WENT OUT') : T('BÀI NÀY SẼ ĐĂNG', 'THIS POST GOES OUT')}</div>
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.6, color: 'var(--c94a3b8)' }}>{p.clientStatus === 'posted' ? T('BÀI NÀY ĐÃ ĐĂNG', 'THIS POST WENT OUT') : T('BÀI NÀY SẼ ĐĂNG', 'THIS POST GOES OUT')}</div>
         <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--ce2e8f0)', lineHeight: 1.25 }}>{fmtDay(p.scheduledAt)} · {fmtTime(p.scheduledAt)}</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {p.channels.filter((c) => c === 'facebook' || c === 'instagram').map((c) => (
-            <span key={c} style={{ padding: '5px 10px', borderRadius: 999, background: 'var(--c334155)', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 12.5 }}>{c === 'facebook' ? 'Facebook' : 'Instagram'}</span>
+            <span key={c} style={{ padding: '5px 10px', borderRadius: 999, background: 'var(--c334155)', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 12 }}>{c === 'facebook' ? 'Facebook' : 'Instagram'}</span>
           ))}
         </div>
       </div>
@@ -869,7 +869,7 @@ function Detail(props: {
       {showApprove ? (
         <>
           <button onClick={doApprove} disabled={busy} style={{ ...approveBig, marginTop: 14, opacity: busy ? 0.6 : 1 }}>✓ {T('Duyệt bài này', 'Approve this post')}</button>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', textAlign: 'center', marginTop: 8 }}>{T('Lumio tự đăng đúng giờ. Chị không cần làm gì thêm.', 'Lumio posts it on time. Nothing else to do.')}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', textAlign: 'center', marginTop: 8 }}>{T('Lumio tự đăng đúng giờ. Chị không cần làm gì thêm.', 'Lumio posts it on time. Nothing else to do.')}</div>
         </>
       ) : p.clientStatus !== 'posted' && (
         <div style={{ marginTop: 14, textAlign: 'center', fontSize: 14, fontWeight: 700, color: 'var(--ink-good)', padding: '12px 0' }}>
@@ -879,7 +879,7 @@ function Detail(props: {
       {fixCard(false)}
       {thread}
       {queue && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 12, color: 'var(--c94a3b8)', marginTop: 14 }}>
           <span>{T('Phím tắt', 'Shortcuts')}: <b>A</b> {T('duyệt', 'approve')} · <b>→</b> {T('bài sau', 'next')} · <b>←</b> {T('bài trước', 'back')}</span>
           {queue.onSkip && <button onClick={queue.onSkip} style={linkish}>{T('Bỏ qua, xem bài sau →', 'Skip, next post →')}</button>}
         </div>
@@ -906,14 +906,14 @@ function Detail(props: {
         </button>
         {queue ? (
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--ce2e8f0)' }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ce2e8f0)' }}>
               {T(`Bài ${queue.index + 1} / ${queue.total} chờ chị duyệt`, `Post ${queue.index + 1} of ${queue.total} to review`)}
             </div>
-            {phone && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{T('Đăng', 'Goes out')} {fmtDay(p.scheduledAt)} · {fmtTime(p.scheduledAt)}</div>}
+            {phone && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{T('Đăng', 'Goes out')} {fmtDay(p.scheduledAt)} · {fmtTime(p.scheduledAt)}</div>}
             {progress}
           </div>
         ) : (
-          <span style={{ marginLeft: 'auto', fontSize: 11.5, fontWeight: 600, background: st.bg, border: `1px solid ${st.bd}`, color: st.fg, padding: '3px 10px', borderRadius: 20 }}>
+          <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, background: st.bg, border: `1px solid ${st.bd}`, color: st.fg, padding: '3px 10px', borderRadius: 20 }}>
             {st.dot} {T(st.vi, st.en)}
           </span>
         )}
@@ -935,7 +935,7 @@ function Detail(props: {
             </div>
             {queue && queue.items.length > 1 && (
               <div style={{ maxWidth: 1020, margin: '18px auto 0', background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 16, padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center', overflowX: 'auto' }}>
-                <span style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: 0.6, color: 'var(--c94a3b8)', flexShrink: 0 }}>{T('HÀNG CHỜ', 'QUEUE')}</span>
+                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.6, color: 'var(--c94a3b8)', flexShrink: 0 }}>{T('HÀNG CHỜ', 'QUEUE')}</span>
                 {queue.items.map((it) => {
                   const on = it.id === p.id;
                   return (
@@ -984,7 +984,7 @@ function Detail(props: {
                   </button>
                 )}
                 {phone && (
-                  <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--c64748b)', marginTop: 6 }}>
+                  <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--c64748b)', marginTop: 6 }}>
                     {queue?.onSkip ? T('Hoặc vuốt bài sang phải để duyệt · sang trái để xem bài sau', 'Or swipe right to approve · left for the next post') : T('Hoặc vuốt bài sang phải để duyệt', 'Or swipe the post right to approve')}
                   </div>
                 )}
@@ -1017,7 +1017,7 @@ function Detail(props: {
               <PostThumb media={p.media} w={44} h={44} radius={10} vi={vi} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <b style={{ display: 'block', fontSize: 16, color: 'var(--ce2e8f0)' }}>{T('Chị muốn sửa gì?', 'What should change?')}</b>
-                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{fmtDay(p.scheduledAt)} · {fmtTime(p.scheduledAt)}</span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{fmtDay(p.scheduledAt)} · {fmtTime(p.scheduledAt)}</span>
               </span>
               <button onClick={() => setFixOpen(false)} aria-label={T('Đóng', 'Close')} style={{ width: 40, height: 40, borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c1e293b)', color: 'var(--ce2e8f0)', fontSize: 16, cursor: 'pointer' }}>✕</button>
             </div>
@@ -1030,8 +1030,8 @@ function Detail(props: {
       {askName && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 210, background: 'rgba(2,6,23,.8)', display: 'grid', placeItems: 'center', padding: 20 }}>
           <div style={{ background: 'var(--c151f38)', border: '1px solid var(--c334155)', borderRadius: 14, padding: 20, width: '100%', maxWidth: 340 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 700, marginBottom: 4 }}>{T('Ai đang duyệt vậy ạ?', 'Who is reviewing?')}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginBottom: 12, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>{T('Ai đang duyệt vậy ạ?', 'Who is reviewing?')}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 12, lineHeight: 1.5 }}>
               {T('Chỉ hỏi một lần — để team biết ai đã xem và duyệt bài.', 'Asked once — so the team knows who reviewed.')}
             </div>
             <input
@@ -1059,7 +1059,7 @@ function Detail(props: {
 
 /* Each state of a button is its own literal object: a white label sits on the
    same line as the accent it is white on, so the theme lint can see it. */
-const BTN: React.CSSProperties = { fontFamily: 'inherit', cursor: 'pointer', borderRadius: 12, fontSize: 13.5, fontWeight: 700, minHeight: 48, padding: '0 10px', boxSizing: 'border-box' };
+const BTN: React.CSSProperties = { fontFamily: 'inherit', cursor: 'pointer', borderRadius: 12, fontSize: 14, fontWeight: 700, minHeight: 48, padding: '0 10px', boxSizing: 'border-box' };
 const fixOff: React.CSSProperties = { ...BTN, background: 'var(--c0f172a)', border: '1px solid var(--c475569)', color: 'var(--ce2e8f0)' };
 const fixStop: React.CSSProperties = { ...BTN, background: 'var(--c0f172a)', border: '1px solid var(--c475569)', color: 'var(--ink-bad)' };
 const fixOn: React.CSSProperties = { ...BTN, background: 'var(--c451a03)', border: '2px solid #f59e0b', color: 'var(--cfcd34d)', fontWeight: 800 };
@@ -1067,7 +1067,7 @@ const sendReady: React.CSSProperties = { ...BTN, border: 'none', fontSize: 15, f
 const sendIdle: React.CSSProperties = { ...BTN, border: '1px solid var(--c334155)', fontSize: 15, fontWeight: 800, background: 'var(--c1e293b)', color: 'var(--c64748b)', cursor: 'default' };
 const approveBig: React.CSSProperties = { ...BTN, minHeight: 60, borderRadius: 16, border: 'none', fontSize: 18, fontWeight: 800, background: '#16a34a', color: '#fff' };
 const approveWide: React.CSSProperties = { ...BTN, width: '100%', minHeight: 52, border: 'none', fontSize: 16, background: '#22c55e', color: '#fff' };
-const approvePhone: React.CSSProperties = { ...BTN, flex: 2, minHeight: 56, borderRadius: 16, border: 'none', fontSize: 17, fontWeight: 800, background: '#16a34a', color: '#fff' };
+const approvePhone: React.CSSProperties = { ...BTN, flex: 2, minHeight: 56, borderRadius: 16, border: 'none', fontSize: 16, fontWeight: 800, background: '#16a34a', color: '#fff' };
 const needsFixBtn: React.CSSProperties = { ...BTN, flex: 1, minHeight: 56, borderRadius: 16, border: '1.5px solid #f59e0b', fontSize: 15, fontWeight: 800, background: 'var(--c451a03)', color: 'var(--cfcd34d)' };
 const linkish: React.CSSProperties = { background: 'none', border: 'none', padding: '8px 2px', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, color: 'var(--ca5b4fc)', cursor: 'pointer', minHeight: 36 };
 const allArmedBtn: React.CSSProperties = { ...BTN, minHeight: 38, fontSize: 13, border: 'none', background: '#16a34a', color: '#fff' };
@@ -1075,7 +1075,7 @@ const queueOff: React.CSSProperties = { display: 'flex', gap: 8, alignItems: 'ce
 const queueOn: React.CSSProperties = { ...queueOff, border: '2px solid #7c3aed', background: 'var(--c1e1b4b)' };
 const iconBtn: React.CSSProperties = { width: 48, minHeight: 48, flexShrink: 0, borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c1e293b)', color: 'var(--ce2e8f0)', fontSize: 18, cursor: 'pointer', fontFamily: 'inherit' };
 const iconBtnOn: React.CSSProperties = { ...iconBtn, border: '2px solid #ef4444', background: 'var(--c450a0a)' };
-const shotChip: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, padding: '4px 4px 4px 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)' };
+const shotChip: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, padding: '4px 4px 4px 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)' };
 const shotX: React.CSSProperties = { width: 26, height: 26, borderRadius: 999, border: 'none', background: 'var(--c334155)', color: 'var(--ce2e8f0)', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit' };
 const SWIPE_AT = 110;
 const SWIPE_TAG: React.CSSProperties = { position: 'absolute', top: 64, zIndex: 3, padding: '8px 14px', borderRadius: 12, fontSize: 15, fontWeight: 800, pointerEvents: 'none', boxShadow: '0 10px 24px rgba(0,0,0,.35)' };

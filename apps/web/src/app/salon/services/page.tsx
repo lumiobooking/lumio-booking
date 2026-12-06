@@ -259,7 +259,7 @@ function ServicesInner() {
         </div>
       )}
       {notice && (
-        <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', margin: '0 0 12px', padding: '10px 14px', borderRadius: 12, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 13.5, lineHeight: 1.45 }}>
+        <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', margin: '0 0 12px', padding: '10px 14px', borderRadius: 12, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 14, lineHeight: 1.45 }}>
           <span style={{ flex: 1 }}>{notice}</span>
           <button type="button" onClick={() => setNotice(null)} aria-label="OK" style={{ border: 0, background: 'transparent', color: 'inherit', fontSize: 16, cursor: 'pointer' }}>✕</button>
         </div>
@@ -276,7 +276,7 @@ function ServicesInner() {
 
       {tab === 'services' && (<>
       {unpricedCount > 0 && (
-        <div role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px', padding: '12px 14px', borderRadius: 12, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 13.5, lineHeight: 1.45 }}>
+        <div role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px', padding: '12px 14px', borderRadius: 12, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 14, lineHeight: 1.45 }}>
           <span style={{ flex: '1 1 260px' }}>
             <b>{lang === 'vi' ? `${unpricedCount} dịch vụ chưa có giá` : `${unpricedCount} services have no price`}</b>
             {' — '}{lang === 'vi' ? 'khách thấy “Price at salon” (không còn hiện $0.00). Dịch vụ không giá cũng không lên nút Đặt lịch trên Google.' : 'customers see “Price at salon” (no more $0.00). Unpriced services are not sent to Google booking.'}
@@ -484,7 +484,7 @@ function SharedAddonsCard({ token, categories, currency, fmt, vi }: {
           <span>{L('Luôn hỏi khách trước khi đặt lịch (vd "Có làm design không?") — bot điện thoại / chat và trang đặt lịch sẽ hỏi; khách chọn có thì lịch tự cộng thêm phút, thợ không bị trễ khách sau.', 'Always ask before booking (e.g. "Would you like a design?") — the phone/chat bot and the booking page ask; a yes adds the minutes so the next client is not late.')}</span>
         </label>
         {form.ask && (
-          <div style={{ flexBasis: '100%', order: 5, fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5, padding: '8px 10px', borderRadius: 8, background: 'var(--c0f172a)', border: '1px solid var(--c334155)' }}>
+          <div style={{ flexBasis: '100%', order: 5, fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, padding: '8px 10px', borderRadius: 8, background: 'var(--c0f172a)', border: '1px solid var(--c334155)' }}>
             {L(`Cách chạy: khách đặt bất kỳ dịch vụ nào trong nhóm đã chọn → bot / trang đặt lịch hỏi "Có làm ${form.name.trim() || 'design'} không?" → khách nói có → "${form.name.trim() || 'Design'}" vào lịch, lịch dài thêm ${parseInt(form.duration, 10) || 0} phút và + ${fmt(toMinorUnits(form.price, currency))}; khách nói không → đặt như thường. Ví dụ Glow: Design · chọn MANICURE, FULL SET, FILL-IN, DIPPING POWDER · 20 phút · $10.`,
                `How it runs: the client books any service in the chosen groups → the bot / booking page asks "Would you like ${form.name.trim() || 'a design'}?" → yes → "${form.name.trim() || 'Design'}" is added to the booking, ${parseInt(form.duration, 10) || 0} more minutes and + ${fmt(toMinorUnits(form.price, currency))}; no → booked as usual.`)}
           </div>
@@ -641,7 +641,7 @@ function PageTabs({ tab, onTab, counts, vi, isMobile }: {
               background: 'transparent', border: 'none', borderBottom: `2px solid ${on ? '#6366f1' : 'transparent'}`, marginBottom: -1,
               color: on ? 'var(--ce2e8f0)' : 'var(--c94a3b8)', fontSize: isMobile ? 13 : 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
             {it.label}
-            <span style={{ minWidth: 18, padding: isMobile ? '0 6px' : '1px 7px', borderRadius: 999, fontSize: isMobile ? 11 : 11.5, fontWeight: 700, lineHeight: '18px',
+            <span style={{ minWidth: 18, padding: isMobile ? '0 6px' : '1px 7px', borderRadius: 999, fontSize: isMobile ? 11 : 12, fontWeight: 700, lineHeight: '18px',
               background: it.hot ? '#16a34a' : on ? '#6366f1' : 'var(--c334155)', color: it.hot || on ? '#ffffff' : 'var(--ccbd5e1)' }}>
               {it.count}
             </span>
@@ -704,7 +704,7 @@ function PromoBoard({ token, categories, promos, sel, onSel, onSaved, vi }: {
   return (
     <div>
       {runningToday.length > 0 && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 10, background: '#dcfce7', color: '#166534', fontSize: 13.5, fontWeight: 600 }}>
+        <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 10, background: '#dcfce7', color: '#166534', fontSize: 14, fontWeight: 600 }}>
           🎉 {vi ? 'Đang chạy hôm nay:' : 'Running today:'} {runningToday.map((r) => `${r.label || (vi ? 'Giảm giá' : 'Sale')} −${r.percent}% (${audienceLabel(audienceOf(r), vi)})`).join(' · ')}
         </div>
       )}
@@ -726,13 +726,13 @@ function PromoBoard({ token, categories, promos, sel, onSel, onSaved, vi }: {
             <button key={k} type="button" onClick={() => pick(k)} aria-pressed={active}
               style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6, padding: 12, borderRadius: 12, cursor: 'pointer', minWidth: 0,
                 background: active ? 'var(--c312e81)' : 'var(--c1e293b)', border: `1px solid ${active ? '#6366f1' : 'var(--c334155)'}`, color: 'var(--ce2e8f0)' }}>
-              <span style={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.3 }}>{title[k]}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.3 }}>{title[k]}</span>
               <span style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: 700, borderRadius: 999, padding: '1px 8px', border: '1px solid currentColor',
                 color: on ? (upcoming ? 'var(--ink-warn)' : 'var(--ink-good)') : 'var(--c94a3b8)' }}>
                 {on ? (upcoming ? (vi ? '◷ Sắp chạy' : '◷ Scheduled') : (vi ? '● Đang bật' : '● On')) : ended ? (vi ? 'Đã kết thúc' : 'Ended') : (vi ? 'Đang tắt' : 'Off')}
               </span>
               {on && (
-                <span style={{ alignSelf: 'flex-start', fontSize: 11.5, fontWeight: 700, borderRadius: 999, padding: '2px 9px', background: 'var(--wash-blue)', color: 'var(--ink-link)' }}>
+                <span style={{ alignSelf: 'flex-start', fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '2px 9px', background: 'var(--wash-blue)', color: 'var(--ink-link)' }}>
                   {vi ? 'Áp dụng: ' : 'For: '}{audText}
                 </span>
               )}
@@ -797,7 +797,7 @@ function DragHint({ saved, lang }: { saved: string; lang: string }) {
         : (lang === 'vi' ? 'Giữ chuột vào ⠿ ở đầu dòng rồi kéo lên/xuống để đổi thứ tự. Tự lưu.' : 'Hold ⠿ at the start of a row and drag. Saves itself.');
   return (
     <div style={{
-      fontSize: 12.5, marginBottom: 8, padding: '7px 11px', borderRadius: 8,
+      fontSize: 12, marginBottom: 8, padding: '7px 11px', borderRadius: 8,
       background: saved === 'saved' ? 'var(--c14532d)' : 'var(--c1e293b)',
       color: saved === 'saved' ? 'var(--ink-good)' : saved === 'error' ? 'var(--cfca5a5)' : 'var(--c94a3b8)',
       border: '1px solid var(--c334155)',
@@ -832,7 +832,7 @@ function FragmentRow({ service: s, token, categories, staff, catName, fmt, onTog
             title={lang === 'vi' ? 'Giữ và kéo để đổi thứ tự' : 'Hold and drag to reorder'}
             style={{
               display: 'inline-block', color: dragging ? 'var(--ink-link)' : 'var(--c64748b)',
-              fontSize: 17, cursor: 'grab', padding: '6px 4px',
+              fontSize: 16, cursor: 'grab', padding: '6px 4px',
               touchAction: 'none', userSelect: 'none',
             }}
           >⠿</span>
@@ -853,7 +853,7 @@ function FragmentRow({ service: s, token, categories, staff, catName, fmt, onTog
           {onSale(s) ? (
             <SalePriceText priceCents={s.priceCents} discountPercent={s.discountPercent} discountCents={s.discountCents} money={fmt} />
           ) : (
-            <>{!(s.priceCents > 0) ? <NoPriceTag s={s} vi={lang === 'vi'} /> : fmt(s.priceCents)}{s.priceFrom && s.priceCents > 0 ? <span title={lang === 'vi' ? 'Giá từ (trở lên)' : 'From price (and up)'} style={{ color: 'var(--c94a3b8)', fontWeight: 600 }}>+</span> : null}{s.walkInOnly ? <span title={t('sv.walkInOnlyHelp')} style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: 'var(--ink-warn)', border: '1px solid var(--line)', borderRadius: 6, padding: '1px 5px', whiteSpace: 'nowrap' }}>{t('sv.walkInOnlyBadge')}</span> : null}</>
+            <>{!(s.priceCents > 0) ? <NoPriceTag s={s} vi={lang === 'vi'} /> : fmt(s.priceCents)}{s.priceFrom && s.priceCents > 0 ? <span title={lang === 'vi' ? 'Giá từ (trở lên)' : 'From price (and up)'} style={{ color: 'var(--c94a3b8)', fontWeight: 600 }}>+</span> : null}{s.walkInOnly ? <span title={t('sv.walkInOnlyHelp')} style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--ink-warn)', border: '1px solid var(--line)', borderRadius: 6, padding: '1px 5px', whiteSpace: 'nowrap' }}>{t('sv.walkInOnlyBadge')}</span> : null}</>
           )}
         </td>
         <td style={{ ...ui.td, whiteSpace: 'nowrap' }}>
@@ -1159,7 +1159,7 @@ function AddonsPanel({ serviceId, token, fmt, currency = 'USD' }: { serviceId: s
             </div>
           ))}
           {addons.some((a) => a.shared) && (
-            <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+            <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>
               {lang === 'vi' ? '🔗 Món dùng chung sửa ở tab Danh mục → Tuỳ chọn thêm dùng chung.' : '🔗 Shared add-ons are edited under Categories → Shared add-ons.'}
             </div>
           )}
@@ -1179,7 +1179,7 @@ function AddonsPanel({ serviceId, token, fmt, currency = 'USD' }: { serviceId: s
           <input style={ui.input} type="number" min={0} step={priceInputStep(currency)} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
         </div>
         <button type="submit" style={{ ...ui.primaryBtn, padding: '9px 14px' }}>{t('sv.add')}</button>
-        <label style={{ flexBasis: '100%', display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.4 }}>
+        <label style={{ flexBasis: '100%', display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.4 }}>
           <input type="checkbox" checked={form.ask} onChange={(e) => setForm({ ...form, ask: e.target.checked })} style={{ marginTop: 2 }} />
           <span>{lang === 'vi' ? 'Luôn hỏi khách trước khi đặt lịch (vd "Có làm design không?") — khách chọn có thì lịch tự cộng thêm phút.' : 'Always ask before booking (e.g. "Would you like a design?") — a yes adds the minutes to the appointment.'}</span>
         </label>
@@ -1384,8 +1384,8 @@ function ImageField({ value, onChange, token }: { value: string; onChange: (v: s
         value={show.startsWith('data:') ? '' : value}
         placeholder={t('sv.imgOrPaste')}
         onChange={(e) => onChange(e.target.value)} />
-      {err && <div style={{ fontSize: 11.5, color: 'var(--cf87171)', marginTop: 5 }}>{err}</div>}
-      <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 5 }}>{t('sv.fImageHelp')}</div>
+      {err && <div style={{ fontSize: 12, color: 'var(--cf87171)', marginTop: 5 }}>{err}</div>}
+      <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 5 }}>{t('sv.fImageHelp')}</div>
     </div>
   );
 }
@@ -1962,7 +1962,7 @@ function BulkServiceEdit({ ids, services, categories, currency, token, vi, onDon
           {T('Xem trước', 'Preview')}: {picked.slice(0, 3).map((s) => `${s.name} ${fromMinorUnits(s.priceCents, currency)} → ${fromMinorUnits(newPrice(s.priceCents), currency)}`).join(' · ')}{picked.length > 3 ? ' …' : ''}
         </div>
       )}
-      {msg && <div style={{ fontSize: 12.5, color: 'var(--ink-bad)', marginTop: 8 }}>{msg}</div>}
+      {msg && <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 8 }}>{msg}</div>}
     </div>
   );
 }
@@ -2007,7 +2007,7 @@ function PriceKindPicker({ vi, price, priceFrom, isFree, currency, onChange }: {
       <div role="radiogroup" aria-label={L('Cách tính giá', 'How it is priced')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {kinds.map(([k, label]) => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => pick(k)}
-            style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: kind === k ? 700 : 600,
+            style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: kind === k ? 700 : 600,
               border: kind === k ? '1.5px solid #6366f1' : '1px solid var(--c475569)', background: kind === k ? 'rgba(99,102,241,0.14)' : 'transparent', color: kind === k ? 'var(--ca5b4fc)' : 'var(--ccbd5e1)' }}>
             {label}
           </button>
@@ -2026,7 +2026,7 @@ function NoPriceTag({ s, vi }: { s: Service; vi: boolean }) {
   return s.isFree
     ? <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-good)' }}>{vi ? 'Miễn phí' : 'Free'}</span>
     : <span title={vi ? 'Khách thấy “Price at salon”. Bấm Sửa để nhập giá.' : 'Customers see “Price at salon”. Edit to set a price.'}
-        style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-warn)', background: 'var(--wash-amber)', borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>
+        style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)', background: 'var(--wash-amber)', borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>
         {vi ? 'Chưa có giá' : 'No price'}
       </span>;
 }

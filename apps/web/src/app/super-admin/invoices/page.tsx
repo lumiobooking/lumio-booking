@@ -51,7 +51,7 @@ export default function AdminInvoicesPage() {
   }
 
   const badge = (s: Row['status']) => (
-    <span style={{ fontSize: 11.5, fontWeight: 600, padding: '3px 9px', borderRadius: 999,
+    <span style={{ fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 999,
       background: s === 'PAID' ? 'var(--c064e3b)' : s === 'VOID' ? 'var(--c334155)' : 'var(--c78350f)',
       color: s === 'PAID' ? '#a7f3d0' : s === 'VOID' ? 'var(--ccbd5e1)' : 'var(--cfde68a)' }}>
       {s === 'PAID' ? 'Paid' : s === 'VOID' ? 'Void' : 'Open'}
@@ -82,7 +82,7 @@ export default function AdminInvoicesPage() {
         ) : (
           <>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, minWidth: 720 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 720 }}>
               <thead>
                 <tr style={{ color: 'var(--c94a3b8)', textAlign: 'left' }}>
                   <th style={th}>Invoice</th><th style={th}>Salon</th><th style={th}>Type</th>
@@ -133,5 +133,5 @@ const th: CSSProperties = { padding: '6px 10px', fontWeight: 600 };
 const td: CSSProperties = { padding: '10px 10px', color: 'var(--ce2e8f0)', verticalAlign: 'middle' };
 const ghost: CSSProperties = { padding: '9px 14px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, cursor: 'pointer', textDecoration: 'none' };
 const primary: CSSProperties = { padding: '9px 14px', borderRadius: 8, border: 'none', background: '#6366f1', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
-const mini: CSSProperties = { marginLeft: 8, padding: '5px 10px', borderRadius: 6, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12.5, cursor: 'pointer' };
-const miniLink: CSSProperties = { marginLeft: 8, padding: '5px 10px', borderRadius: 6, border: '1px solid var(--c334155)', color: 'var(--ca5b4fc)', fontSize: 12.5, textDecoration: 'none' };
+const mini: CSSProperties = { marginLeft: 8, padding: '5px 10px', borderRadius: 6, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, cursor: 'pointer' };
+const miniLink: CSSProperties = { marginLeft: 8, padding: '5px 10px', borderRadius: 6, border: '1px solid var(--c334155)', color: 'var(--ca5b4fc)', fontSize: 12, textDecoration: 'none' };

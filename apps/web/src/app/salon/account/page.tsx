@@ -125,7 +125,7 @@ function Inner() {
             <input style={ui.input} type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
           </label>
         ) : (
-          <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--c94a3b8)' }}>{lang === 'vi' ? 'Đặt mật khẩu lần đầu — sau đó bạn cũng đăng nhập được bằng mật khẩu này.' : 'Set your first password — you can then also sign in with it.'}</p>
+          <p style={{ margin: '12px 0 0', fontSize: 12, color: 'var(--c94a3b8)' }}>{lang === 'vi' ? 'Đặt mật khẩu lần đầu — sau đó bạn cũng đăng nhập được bằng mật khẩu này.' : 'Set your first password — you can then also sign in with it.'}</p>
         )}
 
         <button type="submit" disabled={busy} style={{ ...ui.primaryBtn, marginTop: 16 }}>{busy ? t('ac.saving') : t('ac.save')}</button>
@@ -176,7 +176,7 @@ function DeleteAccount() {
            'Your login is deleted permanently and cannot be recovered. The salon\'s bookings and payments stay, as they are the business\'s records. If you are the salon\'s only admin, add another admin first or contact support@lumiobooking.com to close the salon.')}
       </p>
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} style={{ background: 'transparent', border: '1px solid #ef4444', color: 'var(--ink-bad)', borderRadius: 8, padding: '9px 14px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>
+        <button type="button" onClick={() => setOpen(true)} style={{ background: 'transparent', border: '1px solid #ef4444', color: 'var(--ink-bad)', borderRadius: 8, padding: '9px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
           {L('Tôi muốn xoá tài khoản…', 'I want to delete my account…')}
         </button>
       ) : (
@@ -322,7 +322,7 @@ function TeamApprovalPins() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name} · {roleLabel(p.role)}</div>
-              <div style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>{p.set
+              <div style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{p.set
                 ? <span style={{ color: 'var(--ink-good)' }}>{L('Đã có PIN', 'PIN set')}</span>
                 : p.role === 'OWNER' ? <span style={{ color: 'var(--ink-bad)' }}>{L('Chưa đặt · đang dùng 0000', 'Not set · using 0000')}</span>
                 : <span style={{ color: 'var(--ink-warn)' }}>{L('Chưa đặt PIN', 'No PIN')}</span>}</div>
@@ -400,7 +400,7 @@ function TeamLoginPasswords() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name} · {p.role === 'OWNER' ? L('Chủ', 'Owner') : L('Nhân viên', 'Staff')}{p.active ? '' : ` · ${L('đã tắt', 'off')}`}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.email}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.email}</div>
             </div>
             <button type="button" onClick={() => { setOpen(open === p.id ? null : p.id); setPw(''); setAgain(''); setErr(null); }} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer', whiteSpace: 'nowrap' }}>{L('Đổi mật khẩu', 'Change password')}</button>
           </div>

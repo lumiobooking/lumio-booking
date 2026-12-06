@@ -185,7 +185,7 @@ function Inner() {
         {gbpLink && (
           <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 8, padding: '9px 12px', fontFamily: 'monospace', fontSize: 12, color: 'var(--ca5b4fc)', wordBreak: 'break-all', marginBottom: 10 }}>{gbpLink}</div>
         )}
-        <ol style={{ color: 'var(--ccbd5e1)', fontSize: 13.5, lineHeight: 1.9, margin: '8px 0 12px', paddingLeft: 20 }}>
+        <ol style={{ color: 'var(--ccbd5e1)', fontSize: 14, lineHeight: 1.9, margin: '8px 0 12px', paddingLeft: 20 }}>
           <li>{lang === 'vi' ? 'Mở Google Business Profile của tiệm (nút dưới), đăng nhập tài khoản sở hữu hồ sơ.' : 'Open the salon\'s Google Business Profile (button below); sign in with the owning account.'}</li>
           <li>{lang === 'vi' ? 'Edit profile → Bookings / Appointment links.' : 'Edit profile → Bookings / Appointment links.'}</li>
           <li>{ind(lang === 'vi' ? 'Add appointment link → dán ĐÚNG link /gbp ở trên (đừng dán link thường — sẽ mất định danh nguồn Google) → Save.' : 'Add appointment link → paste the /gbp link above (not the plain link — you would lose Google attribution) → Save.')}</li>
@@ -200,7 +200,7 @@ function Inner() {
             {lang === 'vi' ? 'Mở Google Business Profile ↗' : 'Open Google Business Profile ↗'}
           </a>
         </div>
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, marginTop: 10, lineHeight: 1.5 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 10, lineHeight: 1.5 }}>
           {lang === 'vi'
             ? '⚠️ Nếu tiệm đang dùng provider khác (Booksy/Vagaro…), Google có thể ưu tiên cái đó — gỡ liên kết provider cũ để link Lumio hiện. Hồ sơ Google phải đã được xác minh (verified).'
             : '⚠️ If the salon already uses another provider (Booksy/Vagaro…), Google may prefer it — remove the old provider link so the Lumio link shows. The Google profile must be verified.'}
@@ -340,7 +340,7 @@ function Inner() {
       </p>
       <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '10px 14px', marginTop: 12, maxWidth: 640 }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ccbd5e1)', marginBottom: 4 }}>{ind(lang === 'vi' ? '⚡ Tiệm mới? Import mẫu GTM dựng sẵn (2 phút)' : '⚡ New salon? Import the ready-made GTM template (2 min)')}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
           {lang === 'vi'
             ? 'Tải file mẫu → GTM Admin → Import Container → chọn file → Merge → sửa MỘT biến "CONST - GA4 Measurement ID" thành G-ID của tiệm → Publish. Có sẵn: Google Tag nền, purchase (booking) và click_call — khỏi tạo tay từng biến/trigger/tag.'
             : 'Download → GTM Admin → Import Container → choose file → Merge → edit ONE variable "CONST - GA4 Measurement ID" to the salon\'s G-ID → Publish. Includes the base Google Tag, purchase (booking) and click_call — no manual variables/triggers/tags.'}

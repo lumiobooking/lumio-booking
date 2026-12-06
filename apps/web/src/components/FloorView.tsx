@@ -345,7 +345,7 @@ function QuickBill({ vi, services, currency, onClose, onCreate }: {
   const content = (
     <div onClick={onClose} style={overlay}>
       <div onClick={(e) => e.stopPropagation()} style={{ ...ui.card, width: 'min(460px, 96vw)', padding: 18 }}>
-        <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--ce2e8f0)', marginBottom: 4 }}>{vi ? 'Lên bill nhanh' : 'Quick bill'}</div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)', marginBottom: 4 }}>{vi ? 'Lên bill nhanh' : 'Quick bill'}</div>
         <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '0 0 14px' }}>{ind(vi ? 'Hệ thống tự chọn ghế trống + thợ tới lượt. Đổi sau bằng cách kéo trên sơ đồ.' : 'Auto-picks a free chair + the up-next tech. Drag on the floor to change.')}</p>
         <label style={{ display: 'block', marginBottom: 10 }}><span style={ui.label}>{ind(vi ? 'Tên khách (tuỳ chọn)' : 'Customer (optional)')}</span>
           <input style={ui.input} value={name} placeholder="Walk-in" onChange={(e) => setName(e.target.value)} /></label>
@@ -383,7 +383,7 @@ function TicketSheet({ vi, w, stations, staff, services, currency, onClose, onAd
       <div onClick={(e) => e.stopPropagation()} style={{ ...ui.card, width: 'min(540px, 96vw)', maxHeight: '88vh', overflowY: 'auto', padding: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--line)' }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{w.customerName || 'Walk-in'}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{w.customerName || 'Walk-in'}</div>
             <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{ind(vi ? 'Thợ' : 'Tech')} <strong style={{ color: 'var(--ccbd5e1)' }}>{fullName(w.assignedStaff) || '—'}</strong></div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

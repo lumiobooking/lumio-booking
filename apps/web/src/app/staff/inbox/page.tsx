@@ -21,7 +21,7 @@ export default function StaffInboxPage() {
     // rt214: still asking — never flash "not allowed" at someone who is.
     return (
       <StaffShell title="Tin nhắn" wide>
-        <div style={{ textAlign: 'center', padding: '80px 16px', fontSize: 13.5, color: 'var(--c94a3b8)' }}>Đang mở tin nhắn…</div>
+        <div style={{ textAlign: 'center', padding: '80px 16px', fontSize: 14, color: 'var(--c94a3b8)' }}>Đang mở tin nhắn…</div>
       </StaffShell>
     );
   }
@@ -36,8 +36,8 @@ export default function StaffInboxPage() {
     <StaffShell title="Inbox" wide>
       <div style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center', background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 14, padding: '36px 28px' }}>
         <div style={{ fontSize: 34, marginBottom: 10 }}>💬</div>
-        <h2 style={{ margin: '0 0 10px', fontSize: 19, color: 'var(--cf8fafc)' }}>Bạn chưa được giao trả lời tin nhắn</h2>
-        <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.65, color: 'var(--c94a3b8)' }}>
+        <h2 style={{ margin: '0 0 10px', fontSize: 18, color: 'var(--cf8fafc)' }}>Bạn chưa được giao trả lời tin nhắn</h2>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: 'var(--c94a3b8)' }}>
           Nhờ chủ tiệm vào <b>Hộp thư → Chia turn</b> và <b>tích tên bạn</b> (hoặc đổi vai trò sang <b>Tư vấn tin nhắn</b>). Sau đó mở lại trang này.
         </p>
       </div>

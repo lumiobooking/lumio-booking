@@ -26,7 +26,7 @@ export function FormModal({ title, onClose, children }: { title: string; onClose
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}
         style={{ width: 'min(620px, 100%)', background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 16, boxShadow: '0 20px 60px rgba(0,0,0,0.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--line)' }}>
-          <div style={{ flex: 1, fontSize: 17, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{title}</div>
+          <div style={{ flex: 1, fontSize: 16, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{title}</div>
           <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', fontSize: 26, lineHeight: 1, cursor: 'pointer' }}>×</button>
         </div>
         <div style={{ padding: 16 }}>{children}</div>

@@ -661,7 +661,7 @@ function checkCircle(small: boolean): CSSProperties {
 const page: CSSProperties = {
   position: 'fixed', inset: 0, background: 'radial-gradient(1100px 550px at 12% -8%, var(--ce0e7ff) 0%, rgba(224,231,255,0) 55%), radial-gradient(900px 480px at 108% 6%, #ede9fe 0%, rgba(237,233,254,0) 52%), linear-gradient(160deg, var(--cf8fafc) 0%, #eef2ff 100%)',
   display: 'flex', flexDirection: 'column', padding: '2.5vw',
-  fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', overflow: 'hidden',
+  fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif', overflow: 'hidden',
 };
 const contentArea: CSSProperties = { flex: 1, minHeight: 0, width: '100%', overflowY: 'auto' };
 const scrollInner: CSSProperties = { minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'safe center', padding: '0.5rem 0', boxSizing: 'border-box' };

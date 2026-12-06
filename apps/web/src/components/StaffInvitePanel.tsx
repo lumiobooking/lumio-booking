@@ -60,43 +60,43 @@ export function StaffInvitePanel({ token, vi, defaultRole = 'CHAT' }: { token: s
   return (
     <div style={box}>
       <div>
-        <b style={{ fontSize: 14.5, color: 'var(--ce2e8f0)' }}>🔗 {L('Mời nhân viên bằng link', 'Invite by link')}</b>
-        <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+        <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>🔗 {L('Mời nhân viên bằng link', 'Invite by link')}</b>
+        <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
           {L('Tạo link, gửi qua Zalo. Nhân viên mở link, bấm “Đăng nhập với Facebook” hoặc “Vào bằng số điện thoại” (tự đặt mật khẩu) là vào tiệm — anh không phải tạo tài khoản.', 'Make a link and send it on Zalo. They open it and use Facebook or their phone number (with their own password) — no account for you to create.')}
         </p>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <select value={role} onChange={(e) => setRole(e.target.value)} style={{ height: 36, borderRadius: 9, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', padding: '0 8px', fontSize: 13.5, fontFamily: 'inherit' }} aria-label={L('Vai trò', 'Role')}>
+        <select value={role} onChange={(e) => setRole(e.target.value)} style={{ height: 36, borderRadius: 9, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', padding: '0 8px', fontSize: 14, fontFamily: 'inherit' }} aria-label={L('Vai trò', 'Role')}>
           {ROLES.map((r) => <option key={r.v} value={r.v}>{vi ? r.vi : r.en}</option>)}
         </select>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--ccbd5e1)' }}>
           {L('Cho', 'For')}
-          <select value={uses} onChange={(e) => setUses(Number(e.target.value))} style={{ height: 36, borderRadius: 9, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', padding: '0 8px', fontSize: 13.5, fontFamily: 'inherit' }}>
+          <select value={uses} onChange={(e) => setUses(Number(e.target.value))} style={{ height: 36, borderRadius: 9, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', padding: '0 8px', fontSize: 14, fontFamily: 'inherit' }}>
             {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           {L('người · hạn 7 ngày', 'people · 7 days')}
         </label>
-        <button type="button" onClick={() => void make()} disabled={busy} style={{ height: 36, padding: '0 14px', borderRadius: 9, border: '1px solid var(--ink-link)', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
+        <button type="button" onClick={() => void make()} disabled={busy} style={{ height: 36, padding: '0 14px', borderRadius: 9, border: '1px solid var(--ink-link)', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
           {busy ? '…' : L('Tạo link mời', 'Make invite link')}
         </button>
       </div>
       {hint && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{vi ? hint.hintVi : hint.hintEn}</span>}
       {link && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px', borderRadius: 10, background: 'var(--wash-blue)' }}>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-link)' }}>{L('Link chỉ hiện một lần — chép và gửi ngay:', 'Shown once — copy and send it now:')}</span>
-          <code style={{ fontSize: 12.5, wordBreak: 'break-all', color: 'var(--ce2e8f0)' }}>{link}</code>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-link)' }}>{L('Link chỉ hiện một lần — chép và gửi ngay:', 'Shown once — copy and send it now:')}</span>
+          <code style={{ fontSize: 12, wordBreak: 'break-all', color: 'var(--ce2e8f0)' }}>{link}</code>
           <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" onClick={() => void copy()} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{copied ? L('✓ Đã chép', '✓ Copied') : L('Chép link', 'Copy link')}</button>
-            <button type="button" onClick={() => { void navigator.clipboard.writeText(shareText).then(() => setCopied(true)).catch(() => undefined); }} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{L('Chép kèm lời nhắn Zalo', 'Copy with a message')}</button>
+            <button type="button" onClick={() => void copy()} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{copied ? L('✓ Đã chép', '✓ Copied') : L('Chép link', 'Copy link')}</button>
+            <button type="button" onClick={() => { void navigator.clipboard.writeText(shareText).then(() => setCopied(true)).catch(() => undefined); }} style={{ height: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{L('Chép kèm lời nhắn Zalo', 'Copy with a message')}</button>
           </span>
         </div>
       )}
-      {err && <span style={{ fontSize: 12.5, color: 'var(--ink-bad)' }}>{err}</span>}
+      {err && <span style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{err}</span>}
       {list.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' }}>{L('Link đã tạo', 'Links made')}</span>
           {list.slice(0, 8).map((i) => (
-            <div key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--ccbd5e1)', padding: '4px 0', borderTop: '1px solid var(--line)' }}>
+            <div key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: 'var(--ccbd5e1)', padding: '4px 0', borderTop: '1px solid var(--line)' }}>
               <span>{i.roleLabel}</span>
               <span style={{ color: 'var(--c94a3b8)' }}>· {i.uses}/{i.maxUses} {L('người đã vào', 'joined')} · {new Date(i.createdAt).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}</span>
               <span style={{ fontWeight: 700, color: i.status === 'open' ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>{vi ? STATUS[i.status][0] : STATUS[i.status][1]}</span>

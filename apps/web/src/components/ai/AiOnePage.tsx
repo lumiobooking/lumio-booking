@@ -62,7 +62,7 @@ export function AiTop({ vi, ov, voice, ready, tiles, onGo }: {
                 </span>
                 {r.state === 'connect'
                   ? <Link href={r.href} style={{ ...smallBtn, minHeight: 32 }}>{stateText(r.state)}</Link>
-                  : <span style={{ fontSize: 12.5, fontWeight: 700, color: r.state === 'on' ? 'var(--ink-good)' : 'var(--ink-warn)', whiteSpace: 'nowrap' }}>{stateText(r.state)}</span>}
+                  : <span style={{ fontSize: 12, fontWeight: 700, color: r.state === 'on' ? 'var(--ink-good)' : 'var(--ink-warn)', whiteSpace: 'nowrap' }}>{stateText(r.state)}</span>}
               </div>
             ))}
           </div>
@@ -77,7 +77,7 @@ export function AiTop({ vi, ov, voice, ready, tiles, onGo }: {
             {ready.map((r, i) => (
               <div key={r.k} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: '4px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
                 <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, background: r.ok ? 'var(--c064e3b)' : 'var(--wash-amber-3)', color: r.ok ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{r.ok ? '✓' : '!'}</span>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.4, color: r.ok ? 'var(--c94a3b8)' : 'var(--ce2e8f0)', fontWeight: r.ok ? 400 : 600, overflowWrap: 'anywhere' }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.4, color: r.ok ? 'var(--c94a3b8)' : 'var(--ce2e8f0)', fontWeight: r.ok ? 400 : 600, overflowWrap: 'anywhere' }}>
                   <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{r.ok ? L(vi, 'Đạt: ', 'OK: ') : L(vi, 'Cần làm: ', 'To do: ')}</span>{vi ? r.vi : r.en}
                 </span>
                 {!r.ok && r.go && (r.go === 'channels'
@@ -92,7 +92,7 @@ export function AiTop({ vi, ov, voice, ready, tiles, onGo }: {
       <section aria-label={L(vi, 'Số liệu', 'Numbers')} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
         {tiles.map((t) => (
           <div key={t.k} style={{ ...card, padding: '12px 14px' }}>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{vi ? t.vi : t.en}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{vi ? t.vi : t.en}</div>
             <div style={{ fontSize: 24, fontWeight: 800, marginTop: 4, fontVariantNumeric: 'tabular-nums', color: t.tone === 'warn' ? 'var(--ink-warn)' : t.tone === 'good' ? 'var(--ink-good)' : 'var(--cf1f5f9)' }}>{vi ? t.value : t.value.replace(' giây', 's')}</div>
             {(t.subVi || t.subEn) && <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>{vi ? t.subVi : t.subEn}</div>}
           </div>
@@ -114,10 +114,10 @@ export function AiStepBar({ vi, step, subs, onPick }: { vi: boolean; step: AiSte
           <button key={s.id} type="button" role="tab" aria-selected={on} onClick={() => onPick(s.id)}
             style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 60, padding: '8px 12px', borderRadius: 14, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', minWidth: 0,
               border: `1px solid ${on ? '#6366f1' : 'var(--line)'}`, background: on ? 'var(--c1e1b4b)' : 'var(--c0f172a)' }}>
-            <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13.5, fontWeight: 800, background: on ? '#4f46e5' : 'var(--c1e293b)', color: on ? '#fff' : 'var(--c94a3b8)' }}>{i + 1}</span>
+            <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800, background: on ? '#4f46e5' : 'var(--c1e293b)', color: on ? '#fff' : 'var(--c94a3b8)' }}>{i + 1}</span>
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.3 }}>
               <span style={{ fontSize: 15, fontWeight: 700, color: on ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)' }}>{vi ? s.vi : s.en}</span>
-              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subs[s.id]}</span>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subs[s.id]}</span>
             </span>
           </button>
         );
@@ -136,12 +136,12 @@ export function AiWatch({ vi, ov }: { vi: boolean; ov: AiOverview }) {
       <section style={card}>
         <p style={eyebrow}>{L(vi, `${n.conversations} cuộc trò chuyện đi tới đâu · ${n.days} ngày`, `Where ${n.conversations} conversations went · ${n.days} days`)}</p>
         {rows.length === 0
-          ? <p style={{ fontSize: 13.5, color: 'var(--c94a3b8)', margin: '10px 0 0' }}>{L(vi, 'Chưa có cuộc trò chuyện nào trong khoảng này.', 'No conversations in this period yet.')}</p>
+          ? <p style={{ fontSize: 14, color: 'var(--c94a3b8)', margin: '10px 0 0' }}>{L(vi, 'Chưa có cuộc trò chuyện nào trong khoảng này.', 'No conversations in this period yet.')}</p>
           : (
             <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
               {rows.map((r) => (
                 <div key={r.k} style={{ display: 'grid', gap: 4 }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13.5, color: 'var(--ce2e8f0)' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 14, color: 'var(--ce2e8f0)' }}>
                     <span style={{ flex: 1, minWidth: 0 }}>{vi ? r.vi : r.en}</span>
                     <strong style={{ fontVariantNumeric: 'tabular-nums' }}>{r.n}</strong>
                   </div>

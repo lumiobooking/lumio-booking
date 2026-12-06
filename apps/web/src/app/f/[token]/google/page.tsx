@@ -27,12 +27,12 @@ export default function GoogleHop() {
   }, [token]);
 
   return (
-    <main style={{ minHeight: '100dvh', background: '#faf9f7', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'system-ui, -apple-system, sans-serif', color: '#1c1917', textAlign: 'center' }}>
+    <main style={{ minHeight: '100dvh', background: '#faf9f7', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'var(--font-app), system-ui, -apple-system, sans-serif', color: '#1c1917', textAlign: 'center' }}>
       <div style={{ width: '100%', maxWidth: 360 }}>
         <div style={{ color: '#f5b301', fontSize: 30, letterSpacing: 6 }}>★★★★★</div>
-        <p style={{ fontSize: 17, lineHeight: 1.5, color: '#44403c', margin: '14px 0 22px' }}>{failed ? 'This link isn’t valid any more.' : 'Thank you! One tap opens Google — you’re already signed in.'}</p>
+        <p style={{ fontSize: 16, lineHeight: 1.5, color: '#44403c', margin: '14px 0 22px' }}>{failed ? 'This link isn’t valid any more.' : 'Thank you! One tap opens Google — you’re already signed in.'}</p>
         {url && (
-          <a href={appDeepLink(url)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 58, borderRadius: 999, background: '#4285f4', color: '#fff', fontWeight: 700, fontSize: 17.5, textDecoration: 'none' }}>
+          <a href={appDeepLink(url)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 58, borderRadius: 999, background: '#4285f4', color: '#fff', fontWeight: 700, fontSize: 18, textDecoration: 'none' }}>
             Write a Google review
           </a>
         )}

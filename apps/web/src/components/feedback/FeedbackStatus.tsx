@@ -125,7 +125,7 @@ export function FeedbackStatus({ token, req, lang }: { token: string; req: Req; 
       }}>
         <span style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: dot, boxShadow: tone === 'ask' ? '0 0 0 5px rgba(165,180,252,.18)' : 'none' }} />
         <div style={{ flex: 1, minWidth: 180 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{title}</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{title}</div>
           <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 2 }}>{sub}</div>
           {err && <div style={{ fontSize: 13, color: 'var(--ink-bad)', marginTop: 4 }}>{err}</div>}
         </div>

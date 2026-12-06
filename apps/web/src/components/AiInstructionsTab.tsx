@@ -115,7 +115,7 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-        <p style={{ flex: '1 1 320px', margin: 0, fontSize: 13.5, lineHeight: 1.55, color: 'var(--c94a3b8)' }}>
+        <p style={{ flex: '1 1 320px', margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--c94a3b8)' }}>
           {L(vi, 'Dặn ngắn thôi — AI hiểu ý bạn, áp dụng cho mọi khách, mọi kênh, trước mọi thứ khác. Câu trả lời trái lời dặn bị chặn và viết lại trước khi tới khách.',
             'Keep it short — the AI works out what you mean and applies it to every customer and channel, before anything else. A reply that breaks one is stopped and rewritten before it is sent.')}
         </p>
@@ -128,7 +128,7 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
           { id: 'gaps', label: L(vi, 'AI chưa biết trả lời', 'Unanswered questions'), count: gaps?.length, tone: 'warn' },
         ]} />
 
-      {err && <div role="alert" style={{ borderRadius: 10, padding: '10px 12px', background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 13.5 }}>{err}</div>}
+      {err && <div role="alert" style={{ borderRadius: 10, padding: '10px 12px', background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 14 }}>{err}</div>}
       {!data && !err && <div style={{ color: 'var(--c94a3b8)' }}>{L(vi, 'Đang tải…', 'Loading…')}</div>}
 
       {data && page === 'rules' && (
@@ -140,8 +140,8 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
               [String(data.stats.blocked), L(vi, 'câu sai đã chặn', 'wrong replies stopped'), data.stats.blocked ? 'warn' : ''],
             ].map(([n, t, tone]) => (
               <span key={t} style={{ display: 'inline-flex', alignItems: 'baseline', gap: 6, padding: '8px 14px', borderRadius: 10, background: tone ? 'var(--wash-amber)' : 'var(--raised)', border: '1px solid var(--line)' }}>
-                <b style={{ fontSize: 17, color: tone ? 'var(--ink-warn)' : 'var(--ce2e8f0)' }}>{n}</b>
-                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{t}</span>
+                <b style={{ fontSize: 16, color: tone ? 'var(--ink-warn)' : 'var(--ce2e8f0)' }}>{n}</b>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{t}</span>
               </span>
             ))}
           </div>
@@ -172,7 +172,7 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
 
       {data && page === 'gaps' && (
         <>
-          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: 'var(--c94a3b8)' }}>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--c94a3b8)' }}>
             {L(vi, 'Khách đã hỏi mà AI phải nói “để em hỏi lại”. Trả lời một lần — AI dùng cho mọi khách sau. Câu không cần trả lời thì bấm “Bỏ qua”.',
               'Customers asked and the AI had to say “let me check”. Answer once — the AI uses it for everyone after. Press “Skip” for questions that need no answer.')}
           </p>
@@ -186,13 +186,13 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
                   <article key={g.id} style={{ background: 'var(--c1e293b)', border: '1px solid var(--line)', borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                       <span aria-hidden style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 999, background: 'var(--wash-amber-3)', color: 'var(--ink-warn)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>?</span>
-                      <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, lineHeight: 1.5, color: 'var(--ce2e8f0)', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={g.question}>“{g.question}”</span>
+                      <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, lineHeight: 1.5, color: 'var(--ce2e8f0)', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }} title={g.question}>“{g.question}”</span>
                       <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 999, padding: '3px 9px' }}>{L(vi, `hỏi ${g.count} lần`, `asked ${g.count}×`)}</span>
                     </div>
                     {g.suggestedAnswer && !text && canEdit && (
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginLeft: 40, fontSize: 13, color: 'var(--c94a3b8)' }}>
                         <span style={{ flex: '1 1 240px', minWidth: 0 }}>{L(vi, 'Nhân viên đã trả lời: ', 'Staff replied: ')}<i style={{ color: 'var(--ccbd5e1)' }}>“{g.suggestedAnswer}”</i></span>
-                        <button type="button" onClick={() => setGapText({ ...gapText, [g.id]: g.suggestedAnswer ?? '' })} style={{ ...ghostBtn, minHeight: 32, fontSize: 12.5, padding: '0 10px' }}>{L(vi, 'Dùng câu này', 'Use it')}</button>
+                        <button type="button" onClick={() => setGapText({ ...gapText, [g.id]: g.suggestedAnswer ?? '' })} style={{ ...ghostBtn, minHeight: 32, fontSize: 12, padding: '0 10px' }}>{L(vi, 'Dùng câu này', 'Use it')}</button>
                       </div>
                     )}
                     {canEdit && (
@@ -240,22 +240,22 @@ function InstructionCard({ i, vi, canEdit, chans, busy, confirming, onToggle, on
       <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.04em', color: k.ink, background: k.bg, border: `1px solid ${k.ink}`, borderRadius: 6, padding: '2px 8px' }}>{L(vi, k.vi, k.en)}</span>
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{verbatim ? `${L(vi, 'Nguyên văn', 'Word for word')} · ` : ''}{chans}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{verbatim ? `${L(vi, 'Nguyên văn', 'Word for word')} · ` : ''}{chans}</span>
           {!i.on && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' }}>· {L(vi, 'Đang tắt', 'Off')}</span>}
         </div>
         {i.triggers.length > 0 && (
           <span style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{i.kind === 'answer' ? L(vi, 'Khi khách hỏi: ', 'When asked: ') : L(vi, 'Khi khách nói về: ', 'When about: ')}<span style={{ color: 'var(--ccbd5e1)' }}>{i.triggers.map((t) => `“${t}”`).join(' · ')}</span></span>
         )}
-        <span style={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.45, color: 'var(--ce2e8f0)', overflowWrap: 'anywhere' }}>{i.text}</span>
+        <span style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.45, color: 'var(--ce2e8f0)', overflowWrap: 'anywhere' }}>{i.text}</span>
         {i.meaningNote ? (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', borderRadius: 10, background: 'var(--wash-blue)', fontSize: 13.5, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '9px 12px', borderRadius: 10, background: 'var(--wash-blue)', fontSize: 14, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>
             <span aria-hidden style={{ color: 'var(--ink-link)', fontWeight: 800 }}>✦</span>
             <span><b style={{ color: 'var(--ink-link)' }}>{L(vi, 'AI hiểu là: ', 'The AI reads it as: ')}</b>{i.meaningNote}</span>
           </div>
         ) : !verbatim && i.on ? (
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>✦ {L(vi, 'AI đang đọc lời dặn này — mở “Sửa / Thử” để xem AI hiểu thế nào.', 'The AI is reading this one — open “Edit / Try” to see how it understood it.')}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>✦ {L(vi, 'AI đang đọc lời dặn này — mở “Sửa / Thử” để xem AI hiểu thế nào.', 'The AI is reading this one — open “Edit / Try” to see how it understood it.')}</span>
         ) : null}
-        <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
           {L(vi, `Đã làm theo ${i.usedCount} lần`, `Followed ${i.usedCount}×`)}
           {i.blockedCount ? <b style={{ color: 'var(--ink-warn)' }}>{L(vi, ` · chặn ${i.blockedCount} câu sai`, ` · stopped ${i.blockedCount} wrong`)}</b> : null}
           {i.words?.avoid?.length ? <span title={L(vi, 'Hệ thống tự tìm các từ này trong mỗi câu trước khi gửi', 'The system looks for these words in every reply before it is sent')}>{L(vi, ` · từ bị cấm: ${i.words.avoid.map((w) => `“${w}”`).join(', ')}`, ` · forbidden words: ${i.words.avoid.map((w) => `“${w}”`).join(', ')}`)}</span> : null}
@@ -268,7 +268,7 @@ function InstructionCard({ i, vi, canEdit, chans, busy, confirming, onToggle, on
           </div>
         ) : null}
         {i.lastBlockedDraft ? (
-          <details style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+          <details style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
             <summary style={{ cursor: 'pointer' }}>{L(vi, 'Xem câu bị chặn gần nhất', 'See the last reply it stopped')}{i.lastBlockedAt ? ` (${new Date(i.lastBlockedAt).toLocaleString(vi ? 'vi-VN' : 'en-US')})` : ''}</summary>
             <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'var(--wash-blue)', color: 'var(--ccbd5e1)', overflowWrap: 'anywhere' }}>{i.lastBlockedDraft}</div>
           </details>

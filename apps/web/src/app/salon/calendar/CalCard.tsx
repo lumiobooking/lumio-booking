@@ -126,7 +126,7 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
 
   if (tier === 1) {
     return (
-      <span style={{ ...one, display: 'block', width: '100%', fontSize: lg ? 13.5 : 12, lineHeight: lg ? '20px' : '16px', color: look.main }}>
+      <span style={{ ...one, display: 'block', width: '100%', fontSize: lg ? 14 : 12, lineHeight: lg ? '20px' : '16px', color: look.main }}>
         <span style={{ fontWeight: 700, color: look.ink }}>{f.start}</span>{' '}
         <span style={{ fontWeight: 700, textDecoration: strike }}>{who}</span>
         <span style={{ color: look.sub }}>{f.phone ? ` · ${f.phone}` : ''}{f.service ? ` · ${f.service}` : ''}</span>
@@ -175,7 +175,7 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
 export function CardColorSwitch({ mode, set, vi, compact }: { mode: CardColorMode; set: (m: CardColorMode) => void; vi: boolean; compact?: boolean }) {
   const btn = (m: CardColorMode, label: string) => (
     <button type="button" aria-pressed={mode === m} onClick={() => set(m)}
-      style={{ height: compact ? 30 : 32, padding: '0 10px', border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: mode === m ? 700 : 600,
+      style={{ height: compact ? 30 : 32, padding: '0 10px', border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: mode === m ? 700 : 600,
         background: mode === m ? '#4f46e5' : 'transparent', color: mode === m ? '#fff' : 'var(--ccbd5e1)' }}>{label}</button>
   );
   return (

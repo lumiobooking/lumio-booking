@@ -174,7 +174,7 @@ export default function UsageFeesPage() {
       </div>
 
       <div style={{ overflowX: 'auto', border: '1px solid var(--c1f2937)', borderRadius: 12 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, minWidth: 980 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 980 }}>
           <thead>
             <tr style={{ background: 'var(--c0f172a)', color: 'var(--c94a3b8)', textAlign: 'left' }}>
               <th style={th}>Tiệm</th><th style={th}>Gói</th>
@@ -271,7 +271,7 @@ export default function UsageFeesPage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ border: '1px solid var(--c1f2937)', borderRadius: 12, padding: '12px 14px', background: 'var(--c111827)' }}>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
       <div style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>{value}</div>
     </div>
   );
@@ -301,7 +301,7 @@ function gateCell(g: GateRow | undefined, cur: string) {
   if (g.blocked?.length) {
     return (
       <span style={{ color: 'var(--cf87171)', fontWeight: 600 }} title={g.blocked.map((b) => `${KIND[b.kind]}: ${REASON[b.reason] ?? b.reason}`).join(' · ')}>
-        ⏸ {g.blocked.map((b) => KIND[b.kind]).join(', ')}<div style={{ fontSize: 11.5, fontWeight: 400 }}>{REASON[g.blocked[0].reason] ?? g.blocked[0].reason}</div>
+        ⏸ {g.blocked.map((b) => KIND[b.kind]).join(', ')}<div style={{ fontSize: 12, fontWeight: 400 }}>{REASON[g.blocked[0].reason] ?? g.blocked[0].reason}</div>
       </span>
     );
   }

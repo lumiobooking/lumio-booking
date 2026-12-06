@@ -604,7 +604,7 @@ export default function CheckInKiosk() {
         <div style={{ ...panel, maxWidth: 520, textAlign: 'center', padding: 'clamp(28px, 6vw, 44px)' }}>
           <Monogram accent={accent} size={72} />
           <h1 style={{ ...titleStyle, fontSize: 32, margin: '18px 0 8px' }}>Connect this tablet</h1>
-          <p style={{ color: C.muted, fontSize: 17, lineHeight: 1.55, margin: '0 0 26px' }}>
+          <p style={{ color: C.muted, fontSize: 16, lineHeight: 1.55, margin: '0 0 26px' }}>
             Enter the 6-character shop code from the salon dashboard. You only do this once.
           </p>
           <input
@@ -827,8 +827,8 @@ export default function CheckInKiosk() {
                   style={{ width: 'clamp(92px, 15vh, 120px)', height: 'auto', aspectRatio: '1 / 1', display: 'block', flexShrink: 0 }} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                   <span style={{ ...eyebrow, color: accent }}>{qrKind === 'checkin' ? 'Skip the line' : 'Loved your visit?'}</span>
-                  <b style={{ fontSize: 17, lineHeight: 1.2, color: C.ink }}>{qrKind === 'checkin' ? 'Check in on your phone' : 'Review us on Google'}</b>
-                  <span style={{ fontSize: 13.5, lineHeight: 1.4, color: C.ink2 }}>{qrKind === 'checkin' ? 'Point your camera here.' : 'Takes a minute — thank you!'}</span>
+                  <b style={{ fontSize: 16, lineHeight: 1.2, color: C.ink }}>{qrKind === 'checkin' ? 'Check in on your phone' : 'Review us on Google'}</b>
+                  <span style={{ fontSize: 14, lineHeight: 1.4, color: C.ink2 }}>{qrKind === 'checkin' ? 'Point your camera here.' : 'Takes a minute — thank you!'}</span>
                 </span>
               </section>
             )}
@@ -848,7 +848,7 @@ export default function CheckInKiosk() {
                   <img src={qrSrc(qrUrl, 240)} alt={qrKind === 'checkin' ? 'QR code to check in on your phone' : 'QR code to review us on Google'} style={{ width: 84, height: 84, flexShrink: 0, display: 'block' }} />
                   <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
                     <span style={{ ...eyebrow, color: accent }}>{qrKind === 'checkin' ? 'Skip the line' : 'Loved your visit?'}</span>
-                    <b style={{ fontSize: 17, color: C.ink }}>{qrKind === 'checkin' ? 'Check in on your phone' : 'Review us on Google'}</b>
+                    <b style={{ fontSize: 16, color: C.ink }}>{qrKind === 'checkin' ? 'Check in on your phone' : 'Review us on Google'}</b>
                   </span>
                 </div>
               )}
@@ -883,7 +883,7 @@ export default function CheckInKiosk() {
                   </button>
                 </div>
                 <button type="button" onClick={() => { setDigits(''); setLookup(null); setNameField('first'); setStep('name'); }}
-                  style={{ alignSelf: 'center', minHeight: 48, border: 'none', background: 'transparent', color: C.ink2, fontSize: 17, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 4, cursor: 'pointer' }}>
+                  style={{ alignSelf: 'center', minHeight: 48, border: 'none', background: 'transparent', color: C.ink2, fontSize: 16, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 4, cursor: 'pointer' }}>
                   No mobile number? Check in with your name
                 </button>
                 {menu.promo && menu.promo.percent > 0 && <div className="ck-promo-m"><OfferCard menu={menu} accent={accent} light /></div>}
@@ -1040,7 +1040,7 @@ export default function CheckInKiosk() {
   const actionBtn = step === 'birthday' ? (
     <button type="button" onClick={() => setStep('services')} style={{ ...primary(accent), flex: '0 1 280px' }}>Continue</button>
   ) : group && who < people.length - 1 ? (
-    <button type="button" onClick={() => { setWho(who + 1); setCat(null); }} style={{ ...primary(accent), flex: '1 1 260px', minHeight: 64, fontSize: 19 }}>
+    <button type="button" onClick={() => { setWho(who + 1); setCat(null); }} style={{ ...primary(accent), flex: '1 1 260px', minHeight: 64, fontSize: 18 }}>
       Next: {people[who + 1].name} →
     </button>
   ) : (
@@ -1072,7 +1072,7 @@ export default function CheckInKiosk() {
               </div>
               {bMonth === null ? (
                 <>
-                  <span style={{ fontSize: 17, fontWeight: 700, color: C.ink2 }}>1 · Tap your month</span>
+                  <span style={{ fontSize: 16, fontWeight: 700, color: C.ink2 }}>1 · Tap your month</span>
                   <div className="ck-months">
                     {MONTHS.map((m, i) => (
                       <button key={m} type="button" className="ck-big" onClick={() => { setBMonth(i); setBDay(null); }}>{m}</button>
@@ -1082,7 +1082,7 @@ export default function CheckInKiosk() {
               ) : (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 17, fontWeight: 700, color: C.ink2 }}>2 · Tap the day in</span>
+                    <span style={{ fontSize: 16, fontWeight: 700, color: C.ink2 }}>2 · Tap the day in</span>
                     <b style={{ fontSize: 'clamp(20px, 2.4vw, 26px)', color: accent }}>{MONTHS[bMonth]}</b>
                     <span style={{ flex: 1 }} />
                     <button type="button" onClick={() => { setBMonth(null); setBDay(null); }} style={{ ...ghostBtn, minHeight: 48, padding: '8px 16px' }}>Change month</button>
@@ -1131,7 +1131,7 @@ export default function CheckInKiosk() {
               )}
               {!appt && lastVisit && lastList.length > 0 && who === 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 12px 10px 18px', borderRadius: 16, border: `1.5px solid ${C.line}`, background: C.card, marginBottom: 12, flexWrap: 'wrap' }}>
-                  <span style={{ flex: '1 1 260px', fontSize: 15.5, color: C.ink2, lineHeight: 1.4 }}>
+                  <span style={{ flex: '1 1 260px', fontSize: 16, color: C.ink2, lineHeight: 1.4 }}>
                     <b style={{ color: C.ink }}>Same as last time?</b> {lastList.map((s) => s.name).join(' + ')}{lastVisit.staffName ? ` with ${lastVisit.staffName}` : ''} · {dateOf(lastVisit.at)}
                   </span>
                   <button type="button" onClick={() => setPicked(lastList.map((s) => s.id))}
@@ -1240,7 +1240,7 @@ export default function CheckInKiosk() {
                       <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 'auto', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 'clamp(16px, 2.4vh, 18px)', fontWeight: 800, color: C.price, fontVariantNumeric: 'tabular-nums' }}>{money(payCents(s))}</span>
                         {onSale(s) && <span style={{ fontSize: 14, color: C.muted, textDecoration: 'line-through' }}>{money(s.priceCents)}</span>}
-                        {mins(s.durationMinutes) && <span style={{ fontSize: 14.5, color: C.ink2 }}>· {mins(s.durationMinutes)}</span>}
+                        {mins(s.durationMinutes) && <span style={{ fontSize: 14, color: C.ink2 }}>· {mins(s.durationMinutes)}</span>}
                       </span>
                     </button>
                   );
@@ -1324,7 +1324,7 @@ export default function CheckInKiosk() {
         {/* Bottom bar: birthday always; services until the right column takes over */}
         <footer className={`ck-foot${step === 'services' ? ' ck-foot-svc' : ''}`}>
           {step === 'birthday' && (
-            <span style={{ flex: '1 1 200px', fontSize: 17, fontWeight: 700, color: C.ink }}>
+            <span style={{ flex: '1 1 200px', fontSize: 16, fontWeight: 700, color: C.ink }}>
               {bMonth !== null && bDay !== null ? `Birthday: ${MONTHS[bMonth]} ${bDay}` : 'You can skip this'}
             </span>
           )}
@@ -1459,9 +1459,9 @@ function StillThere({ seconds, name, canSave, accent, busy, onHere, onSaveNow, o
         </span>
         <button type="button" onClick={onHere} style={{ ...primary(accent), width: '100%', minHeight: 72, fontSize: 22, borderRadius: 20 }}>I&rsquo;m still here</button>
         {canSave ? (
-          <button type="button" disabled={busy} onClick={onSaveNow} className="ck-textbtn" style={{ fontSize: 17 }}>{busy ? 'Saving…' : 'Save my spot now'}</button>
+          <button type="button" disabled={busy} onClick={onSaveNow} className="ck-textbtn" style={{ fontSize: 16 }}>{busy ? 'Saving…' : 'Save my spot now'}</button>
         ) : (
-          <button type="button" onClick={onStartOver} className="ck-textbtn" style={{ fontSize: 17 }}>Start over</button>
+          <button type="button" onClick={onStartOver} className="ck-textbtn" style={{ fontSize: 16 }}>Start over</button>
         )}
       </section>
     </div>
@@ -1544,7 +1544,7 @@ function OfferCard({ menu, accent, light }: { menu: Menu; accent: string; light?
       ...(light ? { background: `${accent}0d`, border: `1px solid ${accent}40`, color: C.ink } : { background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.24)', color: '#fff' }),
     }}>
       <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.14em', color: light ? accent : 'rgba(255,255,255,0.9)' }}>TODAY</span>
-      <b style={{ fontSize: 17, lineHeight: 1.3 }}>{p.percent}% off {p.scope === 'all' ? 'every service' : p.scope.toLowerCase()}</b>
+      <b style={{ fontSize: 16, lineHeight: 1.3 }}>{p.percent}% off {p.scope === 'all' ? 'every service' : p.scope.toLowerCase()}</b>
       <span style={{ fontSize: 14, opacity: 0.92, lineHeight: 1.4 }}>{p.label ? `${p.label} · ` : ''}Applied automatically at the till.</span>
     </div>
   );
@@ -1728,13 +1728,13 @@ const panel: CSSProperties = {
 const bigInput: CSSProperties = {
   width: '100%', boxSizing: 'border-box', padding: '0 18px', borderRadius: 16,
   border: `1.5px solid ${C.line}`, background: C.field, color: C.ink,
-  fontSize: 17, minHeight: 56, fontFamily: 'inherit',
+  fontSize: 16, minHeight: 56, fontFamily: 'inherit',
 };
 const pill: CSSProperties = {
   border: `1.5px solid ${C.line}`, background: C.card, color: C.ink2,
-  borderRadius: 999, padding: '14px 22px', fontSize: 17, fontWeight: 600, cursor: 'pointer', minHeight: 54,
+  borderRadius: 999, padding: '14px 22px', fontSize: 16, fontWeight: 600, cursor: 'pointer', minHeight: 54,
 };
-const badge: CSSProperties = { alignSelf: 'flex-start', borderRadius: 999, padding: '3px 9px', fontSize: 11.5, fontWeight: 700, letterSpacing: '0.02em' };
+const badge: CSSProperties = { alignSelf: 'flex-start', borderRadius: 999, padding: '3px 9px', fontSize: 12, fontWeight: 700, letterSpacing: '0.02em' };
 function TagIcon({ color, size }: { color: string; size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden>
@@ -1778,7 +1778,7 @@ const ghostBtn: CSSProperties = {
 };
 const primary = (accent: string): CSSProperties => ({
   border: 'none', background: accent, color: '#fff', borderRadius: 999,
-  padding: '14px 32px', fontSize: 17, fontWeight: 800, cursor: 'pointer', minHeight: 56, letterSpacing: '0',
+  padding: '14px 32px', fontSize: 16, fontWeight: 800, cursor: 'pointer', minHeight: 56, letterSpacing: '0',
   boxShadow: `0 10px 24px ${accent}40`,
 });
 const titleStyle: CSSProperties = { fontFamily: FONT, fontWeight: 800, color: C.ink, letterSpacing: '-0.02em', lineHeight: 1.15 };

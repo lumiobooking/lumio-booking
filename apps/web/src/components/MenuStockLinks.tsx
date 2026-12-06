@@ -37,7 +37,7 @@ export function MenuStockLinks({ vi, dishName, initial, supplies, onClose, onSav
           <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Mỗi phần bán ra lấy bao nhiêu vật tư trong kho. Thanh toán bill là kho tự trừ; huỷ bill thì trả lại.', 'What one serving takes from the stockroom. Paying the bill takes it; a voided bill puts it back.')}</span>
         </div>
         {supplies.length === 0 ? (
-          <div style={{ fontSize: 13.5, color: 'var(--ink-warn)' }}>
+          <div style={{ fontSize: 14, color: 'var(--ink-warn)' }}>
             {L('Kho vật tư chưa có gì. Tạo vật tư trước ở ', 'No supplies yet. Add them first in ')}
             <Link href="/salon/inventory" style={{ color: 'var(--ink-link)', fontWeight: 700 }}>{L('Sản phẩm & kho › Kho vật tư', 'Products & stock › Supplies')}</Link>.
           </div>

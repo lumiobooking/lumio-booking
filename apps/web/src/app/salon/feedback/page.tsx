@@ -131,7 +131,7 @@ function Inner() {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
             <div style={{ minWidth: 0 }}>
               <h1 style={{ fontSize: 26, fontWeight: 800, margin: 0, letterSpacing: '-.01em', color: C.ink }}>{L('Phản hồi của khách', 'Customer feedback')}</h1>
-              <div style={{ color: C.muted, fontSize: 14.5, marginTop: 4 }}>{lead}</div>
+              <div style={{ color: C.muted, fontSize: 14, marginTop: 4 }}>{lead}</div>
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               {(tab === 'overview' || tab === 'staff') && (
@@ -162,16 +162,16 @@ function Inner() {
               const on = t.key === tab;
               return (
                 <button key={t.key} type="button" role="tab" aria-selected={on} className="fb-tab" onClick={() => go({ tab: t.key === 'overview' ? null : t.key })}
-                  style={{ padding: '10px 14px', fontSize: 14.5, fontWeight: 600, color: on ? C.accInk : C.muted, borderBottom: `2px solid ${on ? C.acc : 'transparent'}`, marginBottom: -1, display: 'flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}>
+                  style={{ padding: '10px 14px', fontSize: 14, fontWeight: 600, color: on ? C.accInk : C.muted, borderBottom: `2px solid ${on ? C.acc : 'transparent'}`, marginBottom: -1, display: 'flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap' }}>
                   {t.label}
-                  {t.n ? <span style={{ fontSize: 11.5, fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: C.badBg, color: C.bad }}>{L(`${t.n} mở`, `${t.n} open`)}</span> : null}
+                  {t.n ? <span style={{ fontSize: 12, fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: C.badBg, color: C.bad }}>{L(`${t.n} mở`, `${t.n} open`)}</span> : null}
                 </button>
               );
             })}
           </div>
           {view && !view.settings.enabled && tab !== 'settings' && (
             <div style={{ ...cardStyle, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: C.accLine, background: C.accSoft }}>
-              <span style={{ flex: 1, minWidth: 220, fontSize: 13.5, color: C.ink2 }}>
+              <span style={{ flex: 1, minWidth: 220, fontSize: 14, color: C.ink2 }}>
                 <b style={{ color: C.accInk }}>✦ {L('Chưa bật', 'Not switched on yet')}</b> — {L('quầy thu ngân chưa hỏi khách sau khi thanh toán. Bật trong Cài đặt là chạy ngay.', 'the till isn’t asking customers after they pay. Turn it on in Settings and it starts with the next sale.')}
               </span>
               <Btn small onClick={() => go({ tab: 'settings' })}>{L('Mở cài đặt', 'Open settings')}</Btn>

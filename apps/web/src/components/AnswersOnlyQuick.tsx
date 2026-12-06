@@ -41,7 +41,7 @@ export function AnswersOnlyQuick({ vi }: { vi: boolean }) {
     : (vi ? 'AI đang tự trả lời. Bấm để chỉ gửi câu trả lời đã lưu (AI không tự viết).' : 'The AI writes its own replies. Tap for saved answers only.');
   return (
     <button type="button" role="switch" aria-checked={on} disabled={!canEdit || busy} onClick={flip} title={err ?? title}
-      style={{ height: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${on ? 'var(--ink-good)' : 'var(--line-strong)'}`, background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', cursor: canEdit ? 'pointer' : 'default', opacity: busy ? 0.6 : 1 }}>
+      style={{ height: 36, padding: '0 14px', borderRadius: 10, border: `1px solid ${on ? 'var(--ink-good)' : 'var(--line-strong)'}`, background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', cursor: canEdit ? 'pointer' : 'default', opacity: busy ? 0.6 : 1 }}>
       <span style={{ width: 8, height: 8, borderRadius: '50%', background: on ? 'var(--ink-good)' : 'var(--c94a3b8)' }} />
       {vi ? (on ? 'Chỉ câu đã lưu: bật' : 'Chỉ câu đã lưu: tắt') : (on ? 'Saved answers only: on' : 'Saved answers only: off')}
     </button>

@@ -7,7 +7,7 @@ const INDIGO = '#6366f1';
 
 export default function WelcomePage() {
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg,#4f46e5,#7c3aed)', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}>
+    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg,#4f46e5,#7c3aed)', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}>
       <div style={{ background: '#fff', borderRadius: 24, padding: '44px 36px', maxWidth: 520, textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}>
         <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#dcfce7', display: 'grid', placeItems: 'center', margin: '0 auto 20px', fontSize: 36 }}>🎉</div>
         <h1 style={{ fontSize: 28, margin: 0, color: INK, letterSpacing: -0.5 }}>Welcome to Lumio Booking!</h1>

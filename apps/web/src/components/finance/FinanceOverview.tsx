@@ -46,8 +46,8 @@ export function FinanceOverview({ fx }: { fx: FinanceCtx }) {
   const pendingCount = pending ? pending.payroll.length + pending.stock.length + pending.recurring.length + (pending.drawerToReview.count ? 1 : 0) : 0;
 
   const tile: CSSProperties = { ...ui.card, padding: '13px 15px', display: 'flex', flexDirection: 'column', gap: 2 };
-  const cap: CSSProperties = { fontSize: 11.5, fontWeight: 800, letterSpacing: '.04em', color: 'var(--c94a3b8)' };
-  const big: CSSProperties = { fontSize: 23, fontWeight: 800 };
+  const cap: CSSProperties = { fontSize: 12, fontWeight: 800, letterSpacing: '.04em', color: 'var(--c94a3b8)' };
+  const big: CSSProperties = { fontSize: 22, fontWeight: 800 };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -128,7 +128,7 @@ export function FinanceOverview({ fx }: { fx: FinanceCtx }) {
   );
 }
 
-const rowStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 10, background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13.5, flexWrap: 'wrap' };
+const rowStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 10, background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14, flexWrap: 'wrap' };
 const sub: CSSProperties = { display: 'block', fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 500 };
 const smallBtn: CSSProperties = { ...ui.primaryBtn, padding: '0 12px', height: 36 };
 
@@ -168,7 +168,7 @@ function Statement({ fx, cur, prev }: { fx: FinanceCtx; cur: Pnl; prev: Pnl | nu
             {s.rows.map((r) => (
               <div key={r.key}>
                 {row(pnlRowLabel(r, L), r.cents, { neg: true, prev: prevOf(s.group, r.key), tint: r.budgetCents && r.cents > r.budgetCents ? 'var(--ink-bad)' : undefined })}
-                {r.budgetCents ? <div style={{ padding: '0 16px 6px', fontSize: 11.5, color: r.cents > r.budgetCents ? 'var(--ink-bad)' : 'var(--c94a3b8)' }}>{L('Ngân sách', 'Budget')} {fmt(r.budgetCents)} · {Math.round((r.cents / r.budgetCents) * 100)}%</div> : null}
+                {r.budgetCents ? <div style={{ padding: '0 16px 6px', fontSize: 12, color: r.cents > r.budgetCents ? 'var(--ink-bad)' : 'var(--c94a3b8)' }}>{L('Ngân sách', 'Budget')} {fmt(r.budgetCents)} · {Math.round((r.cents / r.budgetCents) * 100)}%</div> : null}
               </div>
             ))}
           </div>
@@ -218,7 +218,7 @@ function Trend({ fx, points }: { fx: FinanceCtx; points: TrendPoint[] | null }) 
     <div style={{ ...ui.card, padding: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <b style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>{L('Thu – chi 6 tháng', 'Income vs costs, 6 months')}</b>
-        <span style={{ display: 'flex', gap: 10, fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+        <span style={{ display: 'flex', gap: 10, fontSize: 12, color: 'var(--c94a3b8)' }}>
           <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: '#38bdf8' }} /> {L('Thu', 'Income')}</span>
           <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: '#f59e0b' }} /> {L('Chi', 'Costs')}</span>
         </span>

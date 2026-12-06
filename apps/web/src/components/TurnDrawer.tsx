@@ -102,8 +102,8 @@ export function TurnDrawer({ vi, isOwner, onClose }: { vi: boolean; isOwner: boo
       <div onClick={(e) => e.stopPropagation()} style={{ width: 'min(560px, 100%)', height: '100%', overflowY: 'auto', background: 'var(--c0b1120)', borderLeft: '1px solid var(--line)', padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--cf1f5f9)' }}>{L('Tua hôm nay', 'Turns today')}{data ? ` · ${data.day}` : ''}</div>
-            {data && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2, lineHeight: 1.4 }}>{rulesLine(data.rules, vi)}</div>}
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--cf1f5f9)' }}>{L('Tua hôm nay', 'Turns today')}{data ? ` · ${data.day}` : ''}</div>
+            {data && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2, lineHeight: 1.4 }}>{rulesLine(data.rules, vi)}</div>}
           </div>
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
             <a href="/turns-tv" target="_blank" rel="noreferrer" title={L('Mở bảng tua cho TV phòng nghỉ', 'Open the break-room TV board')} style={{ ...ui.input, width: 'auto', padding: '6px 10px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>📺</a>
@@ -116,7 +116,7 @@ export function TurnDrawer({ vi, isOwner, onClose }: { vi: boolean; isOwner: boo
 
         {showRules && rules && (
           <div style={{ padding: 12, borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c111827)', display: 'grid', gap: 10 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{L('Quy tắc chia tua của tiệm', 'How this salon shares turns')}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{L('Quy tắc chia tua của tiệm', 'How this salon shares turns')}</div>
             <label><span style={ui.label}>{L('Ai đi trước', 'Who goes first')}</span>
               <select value={rules.mode} onChange={(e) => setRules({ ...rules, mode: e.target.value as TurnRules['mode'] })} style={ui.input}>
                 <option value="COUNT">{L('Ít tua nhất (mỗi dịch vụ tính theo giá trị tua của nó)', 'Fewest turns (each service by its turn value)')}</option>
@@ -198,7 +198,7 @@ export function TurnDrawer({ vi, isOwner, onClose }: { vi: boolean; isOwner: boo
                 })}
               </div>
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{L('Đổi quy tắc có hiệu lực ngay cho hôm nay; lịch sử tua các ngày trước không đổi.', 'A change applies to today at once; earlier days are not recomputed.')}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{L('Đổi quy tắc có hiệu lực ngay cho hôm nay; lịch sử tua các ngày trước không đổi.', 'A change applies to today at once; earlier days are not recomputed.')}</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" onClick={saveRules} disabled={busy} style={ui.primaryBtn}>{busy ? '…' : L('Lưu quy tắc', 'Save rules')}</button>
               <button type="button" onClick={() => setShowRules(false)} style={{ ...ui.input, width: 'auto', cursor: 'pointer' }}>{L('Huỷ', 'Cancel')}</button>
@@ -210,12 +210,12 @@ export function TurnDrawer({ vi, isOwner, onClose }: { vi: boolean; isOwner: boo
           <div style={{ display: 'grid', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <button type="button" onClick={() => setReportFrom(shiftDay(report?.from ?? data?.day ?? new Date().toISOString().slice(0, 10), -7))} style={{ ...ui.input, width: 'auto', cursor: 'pointer', padding: '4px 10px' }}>‹</button>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--cf1f5f9)', flex: 1, textAlign: 'center' }}>{report ? `${report.from} → ${report.to}` : '…'}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', flex: 1, textAlign: 'center' }}>{report ? `${report.from} → ${report.to}` : '…'}</div>
               <button type="button" disabled={!report || (data ? report.to >= data.day : false)} onClick={() => setReportFrom(shiftDay(report!.from, 7))} style={{ ...ui.input, width: 'auto', cursor: 'pointer', padding: '4px 10px' }}>›</button>
             </div>
             {report && report.techs.length === 0 && <div style={{ color: 'var(--c64748b)', fontSize: 13 }}>{L('Tuần này chưa có tua nào.', 'No turns this week.')}</div>}
             {report && report.techs.length > 0 && (
-              <div style={{ borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c111827)', overflow: 'hidden', fontSize: 12.5 }}>
+              <div style={{ borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c111827)', overflow: 'hidden', fontSize: 12 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.6fr 0.8fr 0.7fr 0.5fr 0.5fr', gap: 6, padding: '8px 12px', color: 'var(--c94a3b8)', fontSize: 11, fontWeight: 700, borderBottom: '1px solid var(--line)' }}>
                   <span>{L('Thợ', 'Tech')}</span><span style={{ textAlign: 'right' }}>{L('Tua', 'Turns')}</span><span style={{ textAlign: 'right' }}>{L('Tiền DV', 'Service $')}</span><span style={{ textAlign: 'right' }}>{L('$/tua', '$/turn')}</span><span style={{ textAlign: 'right' }}>{L('Request', 'Req.')}</span><span style={{ textAlign: 'right' }}>{L('Bỏ qua', 'Skips')}</span>
                 </div>
@@ -249,12 +249,12 @@ export function TurnDrawer({ vi, isOwner, onClose }: { vi: boolean; isOwner: boo
             <div key={t.id} style={{ borderRadius: 12, border: `1px solid ${t.rank === 1 ? '#22c55e' : 'var(--line)'}`, background: 'var(--c111827)', overflow: 'hidden' }}>
               <button type="button" onClick={() => setOpen(isOpen ? null : t.id)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'transparent', border: 'none', color: 'var(--cf1f5f9)', cursor: 'pointer', textAlign: 'left' }}>
                 <span style={{ ...RANK_BADGE, background: t.rank === 1 ? '#15803d' : t.busy || t.onBreak ? '#475569' : '#4f46e5' }}>{t.rank ?? '·'}</span>
-                <span style={{ fontWeight: 700, flex: 1 }}>{t.name}{t.inRotation === false ? <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--c94a3b8)', marginLeft: 8 }}>{L('chỉ khách request', 'requests only')}</span> : t.onBreak ? <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--c94a3b8)', marginLeft: 8 }}>☕ {L('tạm nghỉ', 'on break')}{t.breakSince ? ` ${time(t.breakSince)}` : ''}</span> : t.busy ? <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink-warn)', marginLeft: 8 }}>{L('đang làm', 'serving')}</span> : t.rank === 1 ? <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink-good)', marginLeft: 8 }}>{L('tới lượt', 'next up')}</span> : null}</span>
+                <span style={{ fontWeight: 700, flex: 1 }}>{t.name}{t.inRotation === false ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)', marginLeft: 8 }}>{L('chỉ khách request', 'requests only')}</span> : t.onBreak ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)', marginLeft: 8 }}>☕ {L('tạm nghỉ', 'on break')}{t.breakSince ? ` ${time(t.breakSince)}` : ''}</span> : t.busy ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-warn)', marginLeft: 8 }}>{L('đang làm', 'serving')}</span> : t.rank === 1 ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-good)', marginLeft: 8 }}>{L('tới lượt', 'next up')}</span> : null}</span>
                 <span style={{ fontSize: 18, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{fmtTurns(t.turns)} <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--c94a3b8)' }}>{L('tua', 'turns')}</span></span>
                 {money && <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)', fontVariantNumeric: 'tabular-nums' }}>{formatPrice(t.moneyCents, cur)}</span>}
               </button>
               {isOpen && (
-                <div style={{ padding: '0 12px 12px', fontSize: 12.5, color: 'var(--ccbd5e1)' }}>
+                <div style={{ padding: '0 12px 12px', fontSize: 12, color: 'var(--ccbd5e1)' }}>
                   <div style={{ color: 'var(--c94a3b8)', marginBottom: 6 }}>
                     {L('Walk-in / request', 'Walk-in / request')} {fmtTurns(t.fromLegs)} · {L('Lịch hẹn', 'Bookings')} {fmtTurns(t.fromAppointments)} · {L('Chỉnh tay', 'By hand')} {t.fromAdjustments > 0 ? '+' : ''}{fmtTurns(t.fromAdjustments)}{t.fromLate ? ` · ${L('Đi trễ', 'Late')} +${fmtTurns(t.fromLate)}` : ''}{t.fromBoost ? ` · ${L('Thợ mới', 'New')} ${fmtTurns(t.fromBoost)}` : ''}
                     {t.lastDoneAt ? ` · ${L('xong khách lúc', 'last finished')} ${time(t.lastDoneAt)}` : ''}{t.clockInAt ? ` · ${L('vào ca', 'clocked in')} ${time(t.clockInAt)}` : ''}
@@ -290,7 +290,7 @@ export function TurnDrawer({ vi, isOwner, onClose }: { vi: boolean; isOwner: boo
             </div>
           );
         })}
-        {view === 'today' && <div style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.45 }}>
+        {view === 'today' && <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.45 }}>
           {L('Thứ tự là cách máy sẽ giao khách tiếp theo nếu mọi người đều rảnh. Bấm vào một thợ để xem từng tua và chỉnh tay (chủ tiệm).', 'The order is how the next clients would be handed out if everyone were free. Tap a technician for every turn and corrections (owner).')}
         </div>}
       </div>

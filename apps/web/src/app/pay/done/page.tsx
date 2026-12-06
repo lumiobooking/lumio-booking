@@ -37,7 +37,7 @@ export default function PayDonePage() {
   }, []);
 
   return (
-    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#f4f6fa', padding: 20, fontFamily: 'system-ui, sans-serif' }}>
+    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#f4f6fa', padding: 20, fontFamily: 'var(--font-app), system-ui, sans-serif' }}>
       <div style={{ background: '#fff', borderRadius: 18, padding: 28, maxWidth: 420, width: '100%', textAlign: 'center', boxShadow: '0 20px 50px -30px rgba(15,23,42,.5)', color: '#0f172a' }}>
         <div style={{ fontSize: 44 }}>{state === 'paid' ? '✅' : state === 'checking' ? '⏳' : '🧾'}</div>
         <h1 style={{ fontSize: 20, margin: '10px 0 6px' }}>

@@ -294,7 +294,7 @@ export function WeekPlanBoard({
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={label}>{T('KẾ HOẠCH TUẦN', 'WEEKLY PLAN')}</div>
-          <div style={{ fontSize: 19, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.3 }}>
+          <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.3 }}>
             {meta?.label ?? T('Tuần này', 'This week')}
             {dates.length > 1 && (
               <span style={{ fontWeight: 500, color: 'var(--c64748b)', fontSize: 15 }}>
@@ -308,7 +308,7 @@ export function WeekPlanBoard({
           <div
             title={[salonName, salonCity, week.trade].filter(Boolean).join(' · ')}
             style={{
-              fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2,
+              fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2,
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             }}
           >
@@ -337,7 +337,7 @@ export function WeekPlanBoard({
       </div>
 
       {canEdit && dayTab === -1 && (
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 8, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 8, lineHeight: 1.5 }}>
           ✎ {T('Bấm vào chữ để sửa ngay tại chỗ — tự lưu khi bấm ra ngoài.',
                'Click any line to edit it in place — saved when you click away.')}
         </div>
@@ -357,7 +357,7 @@ export function WeekPlanBoard({
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--cf1f5f9)' }}>
             {doneJobs}/{jobCount} {T('việc xong', jobCount === 1 ? 'job done' : 'jobs done')}
           </div>
-          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>
+          <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
             {leftJobs === 0
               ? T('Xong hết tuần này', 'Nothing left this week')
               : `${T('Còn', 'Still to do')} ${leftJobs} ${T('việc', leftJobs === 1 ? 'job' : 'jobs')}`}
@@ -381,8 +381,8 @@ export function WeekPlanBoard({
               background: 'var(--c0f172a)', border: '1px solid var(--line)',
               borderRadius: 10, padding: '10px 12px', minWidth: 0,
             }}>
-              <span style={{ fontSize: 19, fontWeight: 700, color: 'var(--ca5b4fc)', lineHeight: 1.1, flex: '0 0 auto' }}>{t.target}</span>
-              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.4, minWidth: 0 }}>
+              <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--ca5b4fc)', lineHeight: 1.1, flex: '0 0 auto' }}>{t.target}</span>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.4, minWidth: 0 }}>
                 {t.unit ? `${t.unit} — ` : ''}{t.label}
               </span>
             </div>
@@ -416,7 +416,7 @@ export function WeekPlanBoard({
               }}
             >
               <div style={{ fontSize: 13, fontWeight: 600, color: on ? '#ffffff' : 'var(--ce2e8f0)' }}>{d.label}</div>
-              <div style={{ fontSize: 11.5, color: on ? 'var(--cc7d2fe)' : 'var(--c64748b)', marginTop: 1 }}>
+              <div style={{ fontSize: 12, color: on ? 'var(--cc7d2fe)' : 'var(--c64748b)', marginTop: 1 }}>
                 {dates[di] ? dm(dates[di]) : ''}{isToday ? ` · ${T('hôm nay', 'today')}` : ''}
               </div>
               {/* "0/2" is a score, not an instruction. A person who has never
@@ -442,7 +442,7 @@ export function WeekPlanBoard({
             border: `1px solid ${dayTab === -1 ? '#6366f1' : 'var(--line)'}`,
             background: dayTab === -1 ? 'var(--c312e81)' : 'transparent',
             color: dayTab === -1 ? '#ffffff' : 'var(--c94a3b8)',
-            borderRadius: 10, padding: '9px 12px', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap',
+            borderRadius: 10, padding: '9px 12px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
           }}
         >
           {T('Cả tuần', 'Whole week')}
@@ -479,7 +479,7 @@ export function WeekPlanBoard({
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ca5b4fc)" strokeWidth="1.8" strokeLinecap="round" style={{ flex: '0 0 auto', marginTop: 1 }}>
               <circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" />
             </svg>
-            <div style={{ fontSize: 12.5, color: 'var(--cc7d2fe)', lineHeight: 1.6 }}>
+            <div style={{ fontSize: 12, color: 'var(--cc7d2fe)', lineHeight: 1.6 }}>
               {T('Làm lần lượt từ việc số 1. Mỗi việc đã có sẵn các bước ở ngay bên dưới — làm xong bước nào thì tích ô vuông của bước đó.',
                  'Work down from job 1. Each job already has its steps written underneath — tick each box as you finish that step.')}
             </div>
@@ -508,8 +508,8 @@ export function WeekPlanBoard({
               {dayTab === -1 && (
                 <div style={{ flex: '0 0 74px' }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: isToday ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)' }}>{d.label}</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{dates[di] ? dm(dates[di]) : ''}</div>
-                  {isToday && <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--ca5b4fc)', letterSpacing: '.4px' }}>{T('HÔM NAY', 'TODAY')}</div>}
+                  <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>{dates[di] ? dm(dates[di]) : ''}</div>
+                  {isToday && <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--ca5b4fc)', letterSpacing: '.4px' }}>{T('HÔM NAY', 'TODAY')}</div>}
                 </div>
               )}
 
@@ -601,7 +601,7 @@ export function WeekPlanBoard({
                   }}>{j.who === 'salon' ? T('tiệm', 'shop') : T('bên em', 'us')}</span>
                   {j.text}{j.when && <span style={{ color: 'var(--c64748b)' }}> · {j.when}</span>}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.45 }}>{j.why}</div>
+                <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.45 }}>{j.why}</div>
               </div>
             </div>
           ))}
@@ -616,7 +616,7 @@ export function WeekPlanBoard({
           >
             ↺ {T('Bỏ bản sửa, dùng lại bản hệ thống', 'Discard edits, use the system’s week')}
           </button>
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5 }}>
             {T('Chữ bạn gõ hiện y như vậy ở cả bản tiếng Anh; câu bạn không đụng tới giữ nguyên cả hai thứ tiếng.',
                'Text you type reads the same on both sides; lines you leave alone keep both languages.')}
           </span>
@@ -644,7 +644,7 @@ export function WeekPlanBoard({
                       <span style={{ flex: '0 0 auto', color: 'var(--ink-faint)', paddingTop: 1 }}>▢</span>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.45 }}>{l.label}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{l.detail}</div>
+                        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{l.detail}</div>
                       </div>
                     </div>
                   ))}
@@ -654,7 +654,7 @@ export function WeekPlanBoard({
             {!!week.targets?.length && (
               <div>
                 <div style={label}>{T('MỤC TIÊU TUẦN NÀY', 'THIS WEEK’S TARGETS')}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--c64748b)', margin: '2px 0 7px', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 12, color: 'var(--c64748b)', margin: '2px 0 7px', lineHeight: 1.5 }}>
                   {T('Chỉ những con số đếm được — tuần sau đối chiếu lại ở phần "Các tuần đã qua".',
                      'Countable only — next week’s archive checks them against what happened.')}
                 </div>
@@ -664,8 +664,8 @@ export function WeekPlanBoard({
                     borderTop: i === 0 ? 'none' : '1px solid var(--line)',
                   }}>
                     <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--ca5b4fc)', lineHeight: 1, minWidth: 26 }}>{t.target}</span>
-                    <span style={{ fontSize: 11.5, color: 'var(--c64748b)', minWidth: 44 }}>{t.unit}</span>
-                    <span style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.4 }}>{t.label}</span>
+                    <span style={{ fontSize: 12, color: 'var(--c64748b)', minWidth: 44 }}>{t.unit}</span>
+                    <span style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.4 }}>{t.label}</span>
                   </div>
                 ))}
               </div>
@@ -715,7 +715,7 @@ export function WeekPlanBoard({
                         height: '100%', background: '#6366f1',
                       }} />
                     </div>
-                    <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                    <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                       {week.stage.progress.done}/{week.stage.progress.need} {week.stage.progress.label}
                     </span>
                   </div>
@@ -755,7 +755,7 @@ export function WeekPlanBoard({
                 <div style={{ fontSize: 13, color: 'var(--ce2e8f0)' }}>
                   • {s.label} <span style={{ color: 'var(--ink-warn)', fontSize: 12 }}>· {s.when}</span>
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.45 }}>{s.why}</div>
+                <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.45 }}>{s.why}</div>
               </div>
             ))}
           </Section>
@@ -790,7 +790,7 @@ function JobRow({
 
   return (
     <div style={{ display: 'flex', gap: 9, marginBottom: index < total - 1 ? 9 : 0 }}>
-      <span style={{ flex: '0 0 16px', fontSize: 11.5, color: 'var(--ink-faint)', paddingTop: 3, textAlign: 'right' }}>{index + 1}</span>
+      <span style={{ flex: '0 0 16px', fontSize: 12, color: 'var(--ink-faint)', paddingTop: 3, textAlign: 'right' }}>{index + 1}</span>
       <div style={{ minWidth: 0, flex: 1 }}>
         {/* the line */}
         {/* ONE CHARACTER PER LINE.
@@ -816,7 +816,7 @@ function JobRow({
             <span style={{ flex: '0 0 auto', paddingTop: 1 }}>{ICON(job.kind)}</span>
           )}
           <div style={{ minWidth: 0, flex: '1 1 200px' }}>
-            <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.5, fontWeight: 500, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
+            <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.5, fontWeight: 500, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'baseline' }}>
               <Inline
                 value={job.text} canEdit={canEdit} strong autoFocus={isNew}
                 placeholder={T('Việc cần làm — ngắn, đọc được trên điện thoại lúc 7 giờ sáng', 'The job — short, readable on a phone at 7am')}
@@ -882,7 +882,7 @@ function JobRow({
                         title={on ? T('Bỏ tích', 'Untick') : T('Đã làm', 'Done')}
                         style={{ ...tickBox, background: on ? '#22c55e' : 'transparent', borderColor: on ? '#22c55e' : 'var(--c475569)', color: on ? '#052e16' : 'transparent' }}
                       >✓</button>
-                      <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 1.5, color: on ? 'var(--c64748b)' : 'var(--ce2e8f0)', textDecoration: on ? 'line-through' : 'none' }}>
+                      <div style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 1.5, color: on ? 'var(--c64748b)' : 'var(--ce2e8f0)', textDecoration: on ? 'line-through' : 'none' }}>
                         <Inline
                           value={st} canEdit={canEdit} multiline
                           onCommit={(v) => patchBrief({ steps: steps.map((x, k) => (k === i ? v : x)).filter((x) => x.trim()) })}
@@ -897,7 +897,7 @@ function JobRow({
                 {canEdit && (
                   <button
                     onClick={() => patchBrief({ steps: [...steps, T('Bước mới — bấm để sửa', 'New step — click to edit')] })}
-                    style={{ ...btn, fontSize: 11.5, padding: '3px 8px', color: 'var(--c94a3b8)', marginTop: 3 }}
+                    style={{ ...btn, fontSize: 12, padding: '3px 8px', color: 'var(--c94a3b8)', marginTop: 3 }}
                   >+ {T('Thêm bước', 'Add a step')}</button>
                 )}
 
@@ -953,7 +953,7 @@ function JobRow({
                             flex: '0 0 auto', width: 14, height: 14, marginTop: 2, borderRadius: 4,
                             border: '1.5px solid var(--c475569)',
                           }} />
-                          <span style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.45 }}>{line}</span>
+                          <span style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.45 }}>{line}</span>
                         </div>
                       ))}
                     </div>
@@ -984,11 +984,11 @@ function SheetBlock({ label: l, copy, vi, children }: { label: string; copy?: st
         {copy && (
           <button
             onClick={() => { navigator.clipboard?.writeText(copy).then(() => { setOk(true); setTimeout(() => setOk(false), 1500); }).catch(() => undefined); }}
-            style={{ ...btn, fontSize: 10.5, padding: '1px 7px', color: ok ? 'var(--ink-good)' : 'var(--c94a3b8)' }}
+            style={{ ...btn, fontSize: 11, padding: '1px 7px', color: ok ? 'var(--ink-good)' : 'var(--c94a3b8)' }}
           >{ok ? (vi ? '✓ Đã chép' : '✓ Copied') : (vi ? 'Sao chép' : 'Copy')}</button>
         )}
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', lineHeight: 1.55, whiteSpace: 'pre-wrap', marginTop: 2 }}>{children}</div>
+      <div style={{ fontSize: 12, color: 'var(--ce2e8f0)', lineHeight: 1.55, whiteSpace: 'pre-wrap', marginTop: 2 }}>{children}</div>
     </div>
   );
 }
@@ -1098,9 +1098,9 @@ function OfferCard({ offer, vi, currencySign, onSave }: {
           {modeBtn('custom', T('Team tự đặt', 'Set by the team'))}
           {modeBtn('off', T('Không chạy ưu đãi', 'No offer'))}
         </div>
-        {saved && <span style={{ fontSize: 11.5, color: 'var(--ink-good)' }}>✓ {T('Đã lưu', 'Saved')}</span>}
+        {saved && <span style={{ fontSize: 12, color: 'var(--ink-good)' }}>✓ {T('Đã lưu', 'Saved')}</span>}
       </div>
-      <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 5, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 5, lineHeight: 1.5 }}>
         {o.mode === 'auto' && T('Con số và khung giờ lấy từ sổ đặt lịch của tiệm — khung trống nhất, giảm vừa đủ theo biên lợi nhuận.',
           'Number and slot come from the salon’s book — the emptiest block, discounted only as far as the margin allows.')}
         {o.mode === 'off' && T('Tuần này không có việc ưu đãi trong lịch; story đếm ngược cũng bỏ.',
@@ -1226,7 +1226,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   return (
     <div style={{ marginTop: 16, borderTop: '1px solid var(--c334155)', paddingTop: 12 }}>
       <div style={label}>{title}</div>
-      {hint && <div style={{ fontSize: 11.5, color: 'var(--c64748b)', margin: '2px 0 6px' }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 12, color: 'var(--c64748b)', margin: '2px 0 6px' }}>{hint}</div>}
       <div style={{ marginTop: 4 }}>{children}</div>
     </div>
   );
@@ -1237,15 +1237,15 @@ const card: React.CSSProperties = {
   borderRadius: 12, padding: 18, marginBottom: 14,
 };
 const label: React.CSSProperties = {
-  fontSize: 10.5, fontWeight: 600, letterSpacing: '.7px',
+  fontSize: 11, fontWeight: 600, letterSpacing: '.7px',
   textTransform: 'uppercase', color: 'var(--c64748b)',
 };
 const pill: React.CSSProperties = {
-  fontSize: 11.5, fontWeight: 600, padding: '3px 10px', borderRadius: 20,
+  fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 20,
   border: '1px solid', whiteSpace: 'nowrap',
 };
 const btn: React.CSSProperties = {
-  padding: '7px 13px', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, fontWeight: 600,
+  padding: '7px 13px', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600,
   border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)',
 };
 const mini: React.CSSProperties = {
@@ -1261,7 +1261,7 @@ const kindSelect: React.CSSProperties = {
   ...input, width: 'auto', padding: '2px 4px', fontSize: 12, flex: '0 0 auto', maxWidth: 130,
 };
 const sheetToggle: React.CSSProperties = {
-  background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', fontSize: 11.5, fontWeight: 600,
+  background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, fontWeight: 600,
 };
 const sheet: React.CSSProperties = {
   marginTop: 6, padding: '8px 10px', borderRadius: 9, background: 'var(--c0f172a)', border: '1px solid var(--line)',

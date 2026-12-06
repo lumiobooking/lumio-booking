@@ -110,11 +110,11 @@ export function MobileTabBar() {
       {tabs.map((t) => {
         const active = t.exact ? pathname === t.href : pathname === t.href || pathname.startsWith(t.href + '/');
         return (
-          <Link key={t.href} href={t.href} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '9px 2px 11px', textDecoration: 'none', color: active ? 'var(--c818cf8)' : 'var(--c94a3b8)', fontSize: 10.5, fontWeight: 600 }}>
+          <Link key={t.href} href={t.href} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '9px 2px 11px', textDecoration: 'none', color: active ? 'var(--c818cf8)' : 'var(--c94a3b8)', fontSize: 11, fontWeight: 600 }}>
             <span style={{ position: 'relative', lineHeight: 0 }}>
               <Icon d={t.icon} active={active} />
               {t.badge && unread > 0 && !onAlerts && (
-                <span style={{ position: 'absolute', top: -6, right: -9, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 999, background: '#ef4444', color: '#fff', fontSize: 9.5, fontWeight: 700, display: 'grid', placeItems: 'center', border: '1.5px solid var(--c111827)' }}>{unread > 9 ? '9+' : unread}</span>
+                <span style={{ position: 'absolute', top: -6, right: -9, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 999, background: '#ef4444', color: '#fff', fontSize: 10, fontWeight: 700, display: 'grid', placeItems: 'center', border: '1.5px solid var(--c111827)' }}>{unread > 9 ? '9+' : unread}</span>
               )}
             </span>
             {t.label}

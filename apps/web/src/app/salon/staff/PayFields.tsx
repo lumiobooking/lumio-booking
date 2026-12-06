@@ -134,9 +134,9 @@ export function PayFields({ value, onChange, vi, defaultCheckPercent }: {
 
   const field = (label: string, hint: string | null, input: React.ReactNode) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ccbd5e1)' }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ccbd5e1)' }}>{label}</span>
       {input}
-      {hint && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{hint}</span>}
+      {hint && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{hint}</span>}
     </label>
   );
   const unitInput = (val: string, on: (v: string) => void, unit: string, opts: { pre?: boolean; step?: string; max?: number } = {}) => (
@@ -213,7 +213,7 @@ export function PayFields({ value, onChange, vi, defaultCheckPercent }: {
         {f.checkPercent !== '' && (
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 96 }}>{unitInput(f.checkPercent, (v) => set({ checkPercent: v }), '%', { max: 100 })}</span>
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(`check · ${100 - int(f.checkPercent)}% tiền mặt`, `check · ${100 - int(f.checkPercent)}% cash`)}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`check · ${100 - int(f.checkPercent)}% tiền mặt`, `check · ${100 - int(f.checkPercent)}% cash`)}</span>
           </span>
         )}
       </div>

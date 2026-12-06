@@ -50,7 +50,7 @@ export function PhotoWaiting({ token, threadId, vi, suggest, onSent, onError, di
   const payRows = pay.map((r) => {
     const l = payLine(r, vi);
     return (
-      <div key={r.code} role="status" style={{ padding: '7px 10px', borderRadius: 10, border: '1px solid var(--line)', fontSize: 12.5, fontWeight: 700,
+      <div key={r.code} role="status" style={{ padding: '7px 10px', borderRadius: 10, border: '1px solid var(--line)', fontSize: 12, fontWeight: 700,
         background: l.tone === 'ok' ? 'var(--wash-green, var(--wash-blue))' : l.tone === 'warn' ? 'var(--wash-amber-3)' : 'var(--wash-blue)',
         color: l.tone === 'ok' ? 'var(--ink-good)' : l.tone === 'warn' ? 'var(--ink-warn)' : 'var(--ink-link)' }}>💳 {l.text}</div>
     );
@@ -104,10 +104,10 @@ export function SaveToLibrary({ token, threadId, url, vi }: { token: string | nu
     try { await apiFetch(`/messenger/threads/${threadId}/save-photo`, { method: 'POST', token, body: { url, kind: 'result' } }); setState('done'); }
     catch (e) { setMsg(String(e).replace(/^Error:\s*/, '').slice(0, 120)); setState('err'); }
   };
-  if (state === 'done') return <span style={{ fontSize: 11.5, color: 'var(--ink-good)', fontWeight: 700 }}>{L(vi, '✓ Đã lưu — cần khách đồng ý mới dùng', '✓ Saved — needs consent before use')}</span>;
+  if (state === 'done') return <span style={{ fontSize: 12, color: 'var(--ink-good)', fontWeight: 700 }}>{L(vi, '✓ Đã lưu — cần khách đồng ý mới dùng', '✓ Saved — needs consent before use')}</span>;
   return (
     <button type="button" disabled={state === 'busy'} onClick={() => void save()} title={state === 'err' ? msg : L(vi, 'Lưu ảnh này vào Thư viện ảnh gửi khách (AI không dùng tới khi khách đồng ý)', 'Keep this picture in the photo library (locked until the customer agrees)')}
-      style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5, fontWeight: 700, color: state === 'err' ? 'var(--ink-bad)' : 'var(--ink-link)' }}>
+      style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: state === 'err' ? 'var(--ink-bad)' : 'var(--ink-link)' }}>
       {state === 'busy' ? L(vi, 'Đang lưu…', 'Saving…') : state === 'err' ? L(vi, 'Không lưu được', 'Not saved') : L(vi, '＋ Lưu vào thư viện', '＋ Save to library')}
     </button>
   );
@@ -122,9 +122,9 @@ function PayTab({ token, threadId, vi, disabled, onSent, onError }: { token: str
     if (!token) return;
     apiFetch<PayPanel>(`/messenger/threads/${threadId}/pay-qr`, { token }).then((x) => { setP(x); if (x.suggestedCents) setAmount(String(x.suggestedCents)); }).catch(() => setP(null));
   }, [token, threadId]);
-  if (!p) return <div style={{ padding: 16, fontSize: 13.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Đang tải…', 'Loading…')}</div>;
+  if (!p) return <div style={{ padding: 16, fontSize: 14, color: 'var(--c94a3b8)' }}>{L(vi, 'Đang tải…', 'Loading…')}</div>;
   if (!p.available) return (
-    <div style={{ padding: '14px 8px', fontSize: 13.5, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
+    <div style={{ padding: '14px 8px', fontSize: 14, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
       {L(vi, 'Chưa gửi được QR: tiệm chưa có tài khoản ngân hàng nhận tiền (VietQR). Chủ tiệm điền ở Cài đặt › Thu ngân (POS).', 'No QR yet: the salon has no VietQR bank account. The owner adds it under Settings › POS.')}
     </div>
   );
@@ -141,7 +141,7 @@ function PayTab({ token, threadId, vi, disabled, onSent, onError }: { token: str
         {L(vi, 'Nhận vào', 'Paid to')}: <b style={{ color: 'var(--ce2e8f0)' }}>{p.bank?.name} {p.bank?.accountNo}</b>{p.bank?.accountName ? ` · ${p.bank.accountName}` : ''}
         {p.appointment && <><br />{L(vi, 'Lịch hẹn', 'Booking')}: <b style={{ color: 'var(--ce2e8f0)' }}>{p.appointment.service ?? ''} · {new Date(p.appointment.startTime).toLocaleString(vi ? 'vi-VN' : 'en-US', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</b></>}
       </div>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)' }}>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' }}>
         {L(vi, 'Số tiền cọc (đồng)', 'Deposit (VND)')}
         <input inputMode="numeric" value={amount ? Number(amount.replace(/\D/g, '') || 0).toLocaleString('vi-VN') : ''} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))}
           style={{ minHeight: 42, padding: '0 12px', borderRadius: 10, border: '1px solid var(--line-strong)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 16, fontWeight: 700, fontFamily: 'inherit' }} />
@@ -221,7 +221,7 @@ export function PhotoPicker({ token, threadId, vi, narrow, suggest, onClose, onS
         {narrow && <div aria-hidden style={{ width: 40, height: 5, borderRadius: 3, background: 'var(--line-strong)', margin: '0 auto' }} />}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <b style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>{L(vi, 'Gửi ảnh', 'Send a photo')}</b>
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{picked.length ? L(vi, `đã chọn ${picked.length}/3`, `${picked.length}/3 picked`) : ''}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{picked.length ? L(vi, `đã chọn ${picked.length}/3`, `${picked.length}/3 picked`) : ''}</span>
         </div>
         <div role="tablist" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {tabBtn('suggest', L(vi, 'Gợi ý', 'Suggested'))}
@@ -230,7 +230,7 @@ export function PhotoPicker({ token, threadId, vi, narrow, suggest, onClose, onS
         </div>
         {tab === 'pay' && <PayTab token={token} threadId={threadId} vi={vi} disabled={disabled} onSent={() => { onSent(); onClose(); }} onError={onError} />}
         {tab === 'suggest' && suggest?.lastText ? (
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{L(vi, 'Theo câu khách hỏi: ', 'From what the customer asked: ')}<b style={{ color: 'var(--ce2e8f0)' }}>“{suggest.lastText}”</b></div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{L(vi, 'Theo câu khách hỏi: ', 'From what the customer asked: ')}<b style={{ color: 'var(--ce2e8f0)' }}>“{suggest.lastText}”</b></div>
         ) : null}
         {tab === 'library' && (
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L(vi, 'Tìm: french, nude, bảng giá…', 'Find: french, nude, price…')} aria-label={L(vi, 'Tìm ảnh', 'Find a photo')}
@@ -238,7 +238,7 @@ export function PhotoPicker({ token, threadId, vi, narrow, suggest, onClose, onS
         )}
         {tab !== 'pay' && <div style={{ overflowY: 'auto', minHeight: 120 }}>
           {list.length === 0 ? (
-            <div style={{ padding: '20px 8px', textAlign: 'center', fontSize: 13.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+            <div style={{ padding: '20px 8px', textAlign: 'center', fontSize: 14, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
               {(suggest?.total ?? 0) === 0
                 ? L(vi, 'Thư viện ảnh còn trống. Chủ tiệm thêm ảnh ở Trợ lý AI › Ảnh gửi khách.', 'The photo library is empty. The owner adds photos under AI › Photos for customers.')
                 : tab === 'library' && !lib ? L(vi, 'Đang tải…', 'Loading…') : L(vi, 'Không có ảnh khớp.', 'No matching photos.')}
@@ -266,11 +266,11 @@ export function PhotoPicker({ token, threadId, vi, narrow, suggest, onClose, onS
         </div>}
         {tab !== 'pay' && <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" disabled={disabled} onClick={() => { onUpload(); onClose(); }}
-            style={{ flex: 1, minHeight: 42, borderRadius: 12, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+            style={{ flex: 1, minHeight: 42, borderRadius: 12, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
             {L(vi, 'Ảnh từ máy', 'From this device')}
           </button>
           <button type="button" disabled={busy || disabled || !picked.length} onClick={() => void send()}
-            style={{ flex: 1.4, minHeight: 42, borderRadius: 12, border: 0, background: '#4f46e5', color: '#fff', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit', opacity: busy || disabled || !picked.length ? 0.55 : 1 }}>
+            style={{ flex: 1.4, minHeight: 42, borderRadius: 12, border: 0, background: '#4f46e5', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', opacity: busy || disabled || !picked.length ? 0.55 : 1 }}>
             {busy ? L(vi, 'Đang gửi…', 'Sending…') : picked.length ? L(vi, `Gửi ${picked.length} ảnh`, `Send ${picked.length}`) : L(vi, 'Chọn ảnh để gửi', 'Pick photos')}
           </button>
         </div>}

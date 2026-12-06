@@ -404,14 +404,14 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
     <div style={{ marginBottom: 14 }}>
       <label style={ui.label}>{label}</label>
       {node}
-      {hint && <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '5px 0 0', lineHeight: 1.5 }}>{hint}</p>}
+      {hint && <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '5px 0 0', lineHeight: 1.5 }}>{hint}</p>}
     </div>
   );
 
   return (
     <div>
       {error && <div style={ui.banner}>{error}</div>}
-      {ok && <div style={{ ...ui.card, marginBottom: 14, borderColor: '#16a34a', color: 'var(--c86efac)', fontSize: 13.5 }}>{ok}</div>}
+      {ok && <div style={{ ...ui.card, marginBottom: 14, borderColor: '#16a34a', color: 'var(--c86efac)', fontSize: 14 }}>{ok}</div>}
 
       {/* Four jobs, four screens. Trying to do all of it on one page is what made the
           old layout unreadable. */}
@@ -427,7 +427,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
           return (
             <button key={k} onClick={() => setTab(k)}
               style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 16px', borderRadius: 10, cursor: 'pointer',
-                fontSize: 13.5, fontWeight: 600,
+                fontSize: 14, fontWeight: 600,
                 border: on ? '1px solid #6366f1' : '1px solid var(--c334155)',
                 background: on ? '#6366f1' : 'transparent', color: on ? '#fff' : 'var(--ccbd5e1)' }}>
               {label}
@@ -474,7 +474,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                 <div style={{ padding: 10, display: 'grid', gap: 8 }}>
                   {mine.length > 0 && (
                     <>
-                      <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--cfbbf24)', textTransform: 'uppercase', letterSpacing: 0.5, padding: '2px 2px 0' }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--cfbbf24)', textTransform: 'uppercase', letterSpacing: 0.5, padding: '2px 2px 0' }}>
                         {t('⭐ Mẫu của tôi (đã lưu trong hệ thống)', '⭐ My templates (saved)')}
                       </div>
                       {mine.map((tpl) => (
@@ -496,7 +496,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                         </div>
                       ))}
                       <div style={{ height: 1, background: 'var(--line)', margin: '6px 0' }} />
-                      <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.5, padding: '2px 2px 0' }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.5, padding: '2px 2px 0' }}>
                         {t('Mẫu có sẵn của Lumio', 'Built-in templates')}
                       </div>
                     </>
@@ -514,10 +514,10 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                           border: on ? '1px solid #6366f1' : '1px solid var(--line)',
                           background: on ? 'rgba(99,102,241,0.12)' : 'var(--c0f172a)' }}>
                         <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 5 }}>{p.label}</span>
-                        <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
                           <b style={{ color: 'var(--ca5b4fc)' }}>{t('Mục tiêu:', 'Goal:')}</b> {p.goal}
                         </span>
-                        <span style={{ display: 'block', fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 3 }}>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 3 }}>
                           <b style={{ color: 'var(--cfbbf24)' }}>{t('Gửi cho:', 'Send to:')}</b> {p.who}
                         </span>
                       </button>
@@ -556,7 +556,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
               <textarea value={d.body} onChange={(e) => setD({ ...d, body: e.target.value })} rows={10}
                 style={{ ...ui.input, width: '100%', resize: 'vertical', lineHeight: 1.6, fontFamily: 'ui-monospace, monospace', fontSize: 13,
                   border: bodyOver ? '1px solid #ef4444' : undefined }} />
-              <div style={{ textAlign: 'right', fontSize: 11.5, marginTop: 4, color: bodyOver ? 'var(--ink-bad)' : 'var(--c64748b)', fontWeight: bodyOver ? 700 : 400 }}>
+              <div style={{ textAlign: 'right', fontSize: 12, marginTop: 4, color: bodyOver ? 'var(--ink-bad)' : 'var(--c64748b)', fontWeight: bodyOver ? 700 : 400 }}>
                 {d.body.length.toLocaleString()} / {BODY_MAX.toLocaleString()}
                 {bodyOver && ' — ' + t('Nội dung quá dài, hệ thống sẽ không gửi. Anh chị cắt bớt giúp em.', 'Too long — this will not send. Please trim it.')}
               </div>
@@ -662,7 +662,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
               </button>
             </div>
           )}
-          <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '10px 0 0', lineHeight: 1.55 }}>
+          <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '10px 0 0', lineHeight: 1.55 }}>
             {t('Mỗi email đều có nút "Unsubscribe". Ai đã huỷ nhận thì lần sau hệ thống tự bỏ qua — luật email marketing ở Mỹ/Canada bắt buộc điều này.',
                'Every email carries an unsubscribe link. Anyone who opts out is skipped on every future send — US/Canada email law requires it.')}
           </p>
@@ -705,7 +705,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 6 }}>
             {t('Nhập danh sách khách hàng', 'Import your list')}
           </div>
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 10px', lineHeight: 1.6 }}>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 10px', lineHeight: 1.6 }}>
             {t('Mỗi dòng một người. Có tên thì email sẽ chào đúng tên — mở mail cao hơn hẳn. Cả bốn kiểu dưới đây đều được:',
                'One person per line. With a name, the email greets them properly — which lifts open rates a lot. All four forms work:')}
           </p>
@@ -723,7 +723,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
             style={{ ...ui.primaryBtn, opacity: busy || !importText.trim() ? 0.5 : 1 }}>
             {t('Nhập vào danh bạ', 'Import into contacts')}
           </button>
-          <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '8px 0 0' }}>
+          <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '8px 0 0' }}>
             {t('Người đã có trong danh bạ sẽ được cập nhật tên, không bị nhân đôi. Xuất CSV từ Excel rồi dán thẳng vào đây cũng được.',
                'Existing people are updated, never duplicated. You can export a CSV from Excel and paste it straight in.')}
           </p>
@@ -734,7 +734,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 6 }}>
             {t('💬 Đánh dấu người đã phản hồi', '💬 Mark people who replied')}
           </div>
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 10px', lineHeight: 1.65 }}>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 10px', lineHeight: 1.65 }}>
             {t('Dán email của những người đã trả lời thư, hoặc đã gọi điện cho anh chị. Hệ thống sẽ NGỪNG gửi nhắc tự động cho họ ngay lập tức — một lá thư máy rơi vào hộp thư của người vừa nói chuyện với anh chị hôm qua là cách nhanh nhất để mất họ.',
                'Paste the addresses of anyone who replied — or who phoned you. The follow-up stops for them immediately. An automated “just checking in” landing after a real conversation is the fastest way to lose a prospect.')}
           </p>
@@ -768,7 +768,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
             const on = cFilter === k;
             return (
               <button key={k} onClick={() => { setCFilter(k); setPicked(new Set()); }}
-                style={{ padding: '7px 14px', borderRadius: 999, cursor: 'pointer', fontSize: 12.5, fontWeight: 600,
+                style={{ padding: '7px 14px', borderRadius: 999, cursor: 'pointer', fontSize: 12, fontWeight: 600,
                   border: `1px solid ${on ? col : 'var(--c334155)'}`, background: on ? col : 'transparent', color: on ? 'var(--c0b1120)' : 'var(--ccbd5e1)' }}>
                 {label}
               </button>
@@ -789,29 +789,29 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
               setOk(t(`Đã đưa ${rows.length} người vào ô người nhận. Chọn mẫu, xem trước, gửi thử, rồi gửi thật.`,
                       `${rows.length} people loaded into the composer.`));
             }}
-            style={{ ...ui.primaryBtn, width: '100%', marginBottom: 12, background: '#16a34a', padding: '13px', fontSize: 14.5 }}>
+            style={{ ...ui.primaryBtn, width: '100%', marginBottom: 12, background: '#16a34a', padding: '13px', fontSize: 14 }}>
             {t(`✉️ Soạn thư gửi cả nhóm này (${visibleContacts.filter((c) => !c.unsubscribed && !c.replied).length} người) →`,
                `✉️ Write to this whole group (${visibleContacts.filter((c) => !c.unsubscribed && !c.replied).length}) →`)}
           </button>
         )}
 
         {visibleContacts.length === 0 ? (
-          <div style={{ ...ui.card, color: 'var(--c64748b)', fontSize: 13.5 }}>{t('Chưa có ai trong nhóm này.', 'Nobody in this group yet.')}</div>
+          <div style={{ ...ui.card, color: 'var(--c64748b)', fontSize: 14 }}>{t('Chưa có ai trong nhóm này.', 'Nobody in this group yet.')}</div>
         ) : (
           <div style={{ ...ui.card, padding: 0, overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--c0f172a)', borderBottom: '1px solid var(--line)' }}>
               <input type="checkbox" checked={allPicked} onChange={toggleAll}
                 style={{ width: 16, height: 16, accentColor: '#6366f1', cursor: 'pointer', flexShrink: 0 }} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 {t('Người nhận', 'Person')}
               </span>
-              <span style={{ width: 62, textAlign: 'center', fontSize: 11.5, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase' }}>
+              <span style={{ width: 62, textAlign: 'center', fontSize: 12, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase' }}>
                 {t('Số lần', 'Sends')}
               </span>
-              <span style={{ width: 170, fontSize: 11.5, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase' }}>
+              <span style={{ width: 170, fontSize: 12, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase' }}>
                 {t('Lần cuối', 'Last')}
               </span>
-              <span style={{ width: 108, textAlign: 'center', fontSize: 11.5, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase' }}>
+              <span style={{ width: 108, textAlign: 'center', fontSize: 12, fontWeight: 600, color: 'var(--c64748b)', textTransform: 'uppercase' }}>
                 {t('Phản hồi', 'Replied')}
               </span>
             </div>
@@ -835,18 +835,18 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                         <input value={c.name ?? ''} onChange={(e) => renameContact(c, e.target.value)}
                           placeholder={t('+ thêm tên', '+ add a name')}
                           style={{ width: 130, flexShrink: 0, background: 'transparent', border: '1px solid transparent', borderRadius: 6,
-                            padding: '2px 6px', color: c.name ? 'var(--ce2e8f0)' : 'var(--c64748b)', fontSize: 13.5, fontWeight: c.name ? 700 : 400 }} />
+                            padding: '2px 6px', color: c.name ? 'var(--ce2e8f0)' : 'var(--c64748b)', fontSize: 14, fontWeight: c.name ? 700 : 400 }} />
                         <span style={{ minWidth: 0, fontSize: 13, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {c.email}
                         </span>
                       </span>
                       {c.lastError && !c.unsubscribed && (
-                        <span title={c.lastError} style={{ display: 'block', fontSize: 11.5, color: 'var(--cf87171)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <span title={c.lastError} style={{ display: 'block', fontSize: 12, color: 'var(--cf87171)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {c.lastError}
                         </span>
                       )}
                     </span>
-                    <span style={{ width: 62, textAlign: 'center', flexShrink: 0, fontSize: 12.5, fontWeight: 700, color: c.sends > 2 ? 'var(--ink-warn)' : c.sends ? 'var(--ccbd5e1)' : 'var(--c475569)' }}>
+                    <span style={{ width: 62, textAlign: 'center', flexShrink: 0, fontSize: 12, fontWeight: 700, color: c.sends > 2 ? 'var(--ink-warn)' : c.sends ? 'var(--ccbd5e1)' : 'var(--c475569)' }}>
                       {c.sends}×
                     </span>
                     <span style={{ width: 170, flexShrink: 0, minWidth: 0 }}>
@@ -860,7 +860,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                     <span style={{ width: 108, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
                       <button onClick={() => markReplied(c, !c.replied)} disabled={c.unsubscribed}
                         title={t('Khách đã trả lời / đã gọi điện — hệ thống sẽ ngừng gửi nhắc tự động', 'They answered — the automation will stop chasing them')}
-                        style={{ padding: '5px 10px', borderRadius: 999, cursor: c.unsubscribed ? 'not-allowed' : 'pointer', fontSize: 11.5, fontWeight: 600,
+                        style={{ padding: '5px 10px', borderRadius: 999, cursor: c.unsubscribed ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 600,
                           border: `1px solid ${c.replied ? '#fbbf24' : 'var(--c334155)'}`,
                           background: c.replied ? 'rgba(251,191,36,0.15)' : 'transparent',
                           color: c.replied ? 'var(--ink-warn)' : 'var(--c64748b)', whiteSpace: 'nowrap' }}>
@@ -902,7 +902,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                 {t('Tự động gửi nhắc lại', 'Automatic follow-up')}
               </span>
             </label>
-            <span style={{ fontSize: 12.5, fontWeight: 700, padding: '3px 10px', borderRadius: 999,
+            <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999,
               background: auto.enabled ? '#16a34a' : 'var(--c334155)', color: auto.enabled ? '#fff' : 'var(--c94a3b8)' }}>
               {auto.enabled ? t('ĐANG BẬT', 'ON') : t('ĐANG TẮT', 'OFF')}
             </span>
@@ -914,15 +914,15 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12, marginTop: 14 }}>
             <div style={{ ...ui.card, padding: 12, background: 'var(--c0f172a)' }}>
-              <div style={{ fontSize: 11.5, color: 'var(--c64748b)', fontWeight: 600, textTransform: 'uppercase' }}>{t('Đang chờ gửi', 'Due now')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c64748b)', fontWeight: 600, textTransform: 'uppercase' }}>{t('Đang chờ gửi', 'Due now')}</div>
               <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--ca5b4fc)', marginTop: 4 }}>{auto.dueNow}</div>
             </div>
             <div style={{ ...ui.card, padding: 12, background: 'var(--c0f172a)' }}>
-              <div style={{ fontSize: 11.5, color: 'var(--c64748b)', fontWeight: 600, textTransform: 'uppercase' }}>{t('Đã gửi tự động', 'Sent so far')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c64748b)', fontWeight: 600, textTransform: 'uppercase' }}>{t('Đã gửi tự động', 'Sent so far')}</div>
               <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--c4ade80)', marginTop: 4 }}>{auto.sentTotal}</div>
             </div>
             <div style={{ ...ui.card, padding: 12, background: 'var(--c0f172a)' }}>
-              <div style={{ fontSize: 11.5, color: 'var(--c64748b)', fontWeight: 600, textTransform: 'uppercase' }}>{t('Chạy lần cuối', 'Last run')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c64748b)', fontWeight: 600, textTransform: 'uppercase' }}>{t('Chạy lần cuối', 'Last run')}</div>
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ccbd5e1)', marginTop: 6 }}>
                 {auto.lastRunAt ? fmtInTz(auto.lastRunAt, { dateStyle: 'short', timeStyle: 'short' }) : t('chưa chạy', 'never')}
               </div>
@@ -940,7 +940,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                   const on = auto.everyDays === n;
                   return (
                     <button key={n} onClick={() => saveAuto({ everyDays: n })} disabled={busy}
-                      style={{ padding: '7px 12px', borderRadius: 999, cursor: 'pointer', fontSize: 12.5, fontWeight: 600,
+                      style={{ padding: '7px 12px', borderRadius: 999, cursor: 'pointer', fontSize: 12, fontWeight: 600,
                         border: on ? '1px solid #6366f1' : '1px solid var(--c334155)',
                         background: on ? '#6366f1' : 'transparent', color: on ? '#fff' : 'var(--ccbd5e1)' }}>
                       {n} {t('ngày', 'days')}
@@ -955,7 +955,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                 onChange={(e) => setAuto({ ...auto, dailyCap: Number(e.target.value) })}
                 onBlur={() => saveAuto({ dailyCap: auto.dailyCap })}
                 style={{ ...ui.input, width: '100%' }} />
-              <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '4px 0 0' }}>
+              <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '4px 0 0' }}>
                 {t('Gói Brevo miễn phí chỉ cho 300 mail/ngày — để 100 là an toàn.', 'The free Brevo plan allows 300/day — 100 is a safe cap.')}
               </p>
             </div>
@@ -966,13 +966,13 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 4 }}>
             {t(`Chuỗi thư (${auto.steps.length}/5)`, `The sequence (${auto.steps.length}/5)`)}
           </div>
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: '0 0 12px', lineHeight: 1.6 }}>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 12px', lineHeight: 1.6 }}>
             {t('Lá thứ 1 gửi cho người mới. Ai im lặng thì lá thứ 2 gửi sau đó — và phải là NỘI DUNG KHÁC. Gửi lại y hệt lá cũ là cách nhanh nhất để bị bấm spam.',
                'Letter 1 goes to a new contact. If they stay silent, letter 2 follows — and it must say something DIFFERENT. Resending the same letter is the fastest way to get marked as spam.')}
           </p>
 
           {auto.steps.length === 0 ? (
-            <div style={{ padding: '20px 16px', borderRadius: 10, border: '1px dashed var(--c334155)', textAlign: 'center', color: 'var(--c64748b)', fontSize: 13.5 }}>
+            <div style={{ padding: '20px 16px', borderRadius: 10, border: '1px dashed var(--c334155)', textAlign: 'center', color: 'var(--c64748b)', fontSize: 14 }}>
               {t('Chưa có lá thư nào. Sang tab “Soạn & gửi”, chọn một mẫu, rồi bấm “Dùng lá thư này cho chuỗi gửi tự động”.',
                  'No letters yet. Go to Compose, pick a template, then click “Add this letter to the follow-up sequence”.')}
             </div>
@@ -984,10 +984,10 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                   <span style={{ width: 26, height: 26, borderRadius: '50%', flexShrink: 0, background: '#6366f1', color: '#fff',
                     display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700 }}>{i + 1}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {st.subject}
                     </span>
-                    <span style={{ display: 'block', fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>
+                    <span style={{ display: 'block', fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
                       {i === 0
                         ? t('Gửi ngay khi thêm người mới vào danh bạ', 'Sent as soon as a new contact is added')
                         : t(`Gửi ${auto.everyDays} ngày sau lá ${i}, nếu vẫn im lặng`, `Sent ${auto.everyDays} days after letter ${i}, if still silent`)}
@@ -1011,7 +1011,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
           </div>
 
           <div style={{ marginTop: 14, padding: '12px 14px', borderRadius: 10, background: 'rgba(251,191,36,0.10)', border: '1px solid #b45309' }}>
-            <p style={{ color: 'var(--cfde68a)', fontSize: 12.5, margin: 0, lineHeight: 1.65 }}>
+            <p style={{ color: 'var(--cfde68a)', fontSize: 12, margin: 0, lineHeight: 1.65 }}>
               <b>{t('Luật vàng:', 'The rule that matters:')}</b>{' '}
               {t('Ai đã trả lời anh chị, hoặc đã gọi điện, thì vào tab Danh bạ bấm “Đánh dấu” — hệ thống sẽ KHÔNG bao giờ gửi nhắc tự động cho họ nữa. Một lá thư tự động rơi vào hộp thư của người vừa gọi cho anh chị hôm qua là cách nhanh nhất để mất họ.',
                  'The moment someone replies or calls you, open Contacts and mark them. The robot will never chase them again. An automated “just checking in” landing after a real conversation is the fastest way to lose a prospect.')}
@@ -1029,7 +1029,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
           {t('Mọi lần gửi đều được lưu: gửi cho ai, lúc nào, tới nơi hay lỗi.', 'Every send is kept: who it went to, when, and whether it landed.')}
         </p>
         {list.length === 0 ? (
-          <div style={{ ...ui.card, color: 'var(--c64748b)', fontSize: 13.5 }}>{t('Chưa gửi chiến dịch nào.', 'No campaigns sent yet.')}</div>
+          <div style={{ ...ui.card, color: 'var(--c64748b)', fontSize: 14 }}>{t('Chưa gửi chiến dịch nào.', 'No campaigns sent yet.')}</div>
         ) : (
           <div style={{ display: 'grid', gap: 8 }}>
             {list.map((c) => {
@@ -1040,7 +1040,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                 }}
                   style={{ ...ui.card, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', cursor: 'pointer', width: '100%' }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {c.subject}
                     </span>
                     <span style={{ display: 'block', fontSize: 12, color: 'var(--c64748b)', marginTop: 3 }}>
@@ -1073,7 +1073,7 @@ function CampaignSheet({ c, vi, onClose }: { c: CampaignDetail; vi: boolean; onC
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(2,6,23,0.75)', display: 'grid', placeItems: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ ...ui.card, width: '100%', maxWidth: 880, maxHeight: '86vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 12 }}>
-          <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{c.subject}</span>
+          <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{c.subject}</span>
           <button onClick={onClose} style={{ background: 'none', border: 0, color: 'var(--c94a3b8)', fontSize: 22, cursor: 'pointer' }}>&times;</button>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -1092,7 +1092,7 @@ function CampaignSheet({ c, vi, onClose }: { c: CampaignDetail; vi: boolean; onC
                 return (
                   <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, background: 'var(--c0f172a)', border: '1px solid var(--line)' }}>
                     <span style={{ width: 7, height: 7, borderRadius: '50%', background: col, flexShrink: 0 }} />
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.email}</span>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.email}</span>
                     {r.error && <span title={r.error} style={{ fontSize: 11, color: 'var(--cf87171)', flexShrink: 0 }}>{t('lỗi', 'failed')}</span>}
                   </div>
                 );

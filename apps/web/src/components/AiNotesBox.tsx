@@ -47,7 +47,7 @@ export function AiNotesBox({ token, vi }: { token: string | null; vi: boolean })
           {L('Hotline · Messenger · Instagram · Web chat · Zalo', 'Hotline · Messenger · Instagram · Web chat · Zalo')}
         </span>
       </div>
-      <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '0 0 10px', lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '0 0 10px', lineHeight: 1.5 }}>
         {L('Đặc thù riêng của tiệm, viết như dặn một lễ tân mới. Mọi trợ lý AI đều đọc trước khi trả lời khách. Ghi chú riêng từng kênh ở bên dưới chỉ áp dụng cho kênh đó.',
           "What makes this salon different, written as you would brief a new receptionist. Every AI assistant reads it before replying. The per-channel notes below apply to that channel only.")}
       </p>

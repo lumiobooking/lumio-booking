@@ -173,10 +173,10 @@ function Inner() {
   const bulk = useBulkSelect(shownIds);
   const catRow = (on: boolean): React.CSSProperties => ({
     display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', padding: '8px 10px', borderRadius: 8, border: 'none',
-    background: on ? 'rgba(99,102,241,.16)' : 'transparent', color: on ? 'var(--ink-link)' : 'var(--ccbd5e1)', fontSize: 13.5, fontWeight: on ? 700 : 500, cursor: 'pointer',
+    background: on ? 'rgba(99,102,241,.16)' : 'transparent', color: on ? 'var(--ink-link)' : 'var(--ccbd5e1)', fontSize: 14, fontWeight: on ? 700 : 500, cursor: 'pointer',
   });
   const countPill = (n: number, on: boolean) => (
-    <span style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 11.5, fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: on ? '#6366f1' : 'var(--c1e293b)', color: on ? '#fff' : 'var(--c94a3b8)' }}>{n}</span>
+    <span style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 12, fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: on ? '#6366f1' : 'var(--c1e293b)', color: on ? '#fff' : 'var(--c94a3b8)' }}>{n}</span>
   );
   // Picking a category on the left also writes it in the new-dish box, where the owner can see and clear it.
   const pickCat = (c: string) => { setActiveCat(c); setQ(''); setForm((f) => ({ ...f, category: realCat(c) })); };
@@ -204,7 +204,7 @@ function Inner() {
           <button onClick={clearAll} disabled={busy} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #ef4444', background: 'transparent', color: 'var(--cf87171)', fontSize: 13, cursor: 'pointer' }}>
             {lang === 'vi' ? `Xoá tất cả ${items.length} món` : `Delete all ${items.length} items`}
           </button>
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', marginLeft: 10 }}>{lang === 'vi' ? 'dùng khi import nhầm file' : 'use if you imported the wrong file'}</span>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)', marginLeft: 10 }}>{lang === 'vi' ? 'dùng khi import nhầm file' : 'use if you imported the wrong file'}</span>
         </div>
       )}
 
@@ -245,7 +245,7 @@ function Inner() {
           )}
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={vi ? `🔍 Tìm trong ${items.length} món…` : `🔍 Search ${items.length} dishes…`}
             style={{ ...ui.input, flex: '1 1 220px', maxWidth: narrow ? undefined : 360 }} />
-          {query && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{shownGroups.reduce((n, [, l]) => n + l.length, 0)} {vi ? 'món khớp' : 'match'}</span>}
+          {query && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{shownGroups.reduce((n, [, l]) => n + l.length, 0)} {vi ? 'món khớp' : 'match'}</span>}
         </div>
       )}
 
@@ -281,7 +281,7 @@ function Inner() {
         <div key={cat} style={{ marginTop: 4 }}>
           {showHeads && <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--c818cf8)', textTransform: 'uppercase', letterSpacing: 0.4, margin: '14px 0 6px' }}>{catLabel(cat, vi)} <span style={{ color: 'var(--ink-faint)' }}>· {list.length}</span></div>}
           {list.length === 0 && <div style={{ fontSize: 13, color: 'var(--c94a3b8)', padding: '10px 0' }}>{vi ? `“${cat}” chưa có món. Thêm món ở ô bên trên — món mới tự vào danh mục đang chọn.` : `“${cat}” has no dishes yet. Add one above — it goes into the selected category.`}</div>}
-          {!showHeads && <div style={{ fontSize: 17, fontWeight: 700, margin: '4px 0 8px' }}>{cat} <span style={{ fontSize: 13, color: 'var(--c94a3b8)', fontWeight: 500 }}>· {list.length} {vi ? 'món' : 'dishes'}</span></div>}
+          {!showHeads && <div style={{ fontSize: 16, fontWeight: 700, margin: '4px 0 8px' }}>{cat} <span style={{ fontSize: 13, color: 'var(--c94a3b8)', fontWeight: 500 }}>· {list.length} {vi ? 'món' : 'dishes'}</span></div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {list.map((it) => (
               <div key={it.id} style={{ ...ui.card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: 10, opacity: it.isActive ? 1 : 0.5, borderColor: bulk.has(it.id) ? '#4338ca' : undefined, background: bulk.has(it.id) ? 'var(--c1e1b4b)' : undefined }}>

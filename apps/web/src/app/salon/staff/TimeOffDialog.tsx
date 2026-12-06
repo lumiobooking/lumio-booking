@@ -57,8 +57,8 @@ export function Modal({ title, sub, onClose, children, footer, width = 520 }: { 
         }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '16px 18px 10px' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{title}</div>
-            {sub && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 3 }}>{sub}</div>}
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{title}</div>
+            {sub && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3 }}>{sub}</div>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close" style={{ width: 36, height: 36, border: 0, borderRadius: 10, background: 'transparent', color: 'var(--c94a3b8)', cursor: 'pointer', fontSize: 20, lineHeight: 1 }}>×</button>
         </div>
@@ -72,12 +72,12 @@ export function Modal({ title, sub, onClose, children, footer, width = 520 }: { 
 export const btnPrimary: CSSProperties = { height: 42, padding: '0 18px', borderRadius: 11, border: '1px solid #4f46e5', background: '#4f46e5', color: '#fff', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' };
 export const btnGhost: CSSProperties = { height: 42, padding: '0 16px', borderRadius: 11, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
 const pill = (on: boolean): CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', gap: 7, height: 38, padding: '0 12px 0 5px', borderRadius: 999, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+  display: 'inline-flex', alignItems: 'center', gap: 7, height: 38, padding: '0 12px 0 5px', borderRadius: 999, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer',
   border: `1.5px solid ${on ? '#6366f1' : 'var(--c334155)'}`, background: on ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: on ? 'var(--c818cf8)' : 'var(--ccbd5e1)',
 });
-const chip: CSSProperties = { height: 30, padding: '0 11px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0b1322)', color: 'var(--ccbd5e1)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' };
+const chip: CSSProperties = { height: 30, padding: '0 11px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'var(--c0b1322)', color: 'var(--ccbd5e1)', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
 const field: CSSProperties = { width: '100%', boxSizing: 'border-box', height: 42, padding: '0 11px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0b1322)', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 15 };
-const lab: CSSProperties = { display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)', marginBottom: 7, letterSpacing: '0.02em' };
+const lab: CSSProperties = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', marginBottom: 7, letterSpacing: '0.02em' };
 
 /** What an approved day off does, in one breath. */
 function Effects({ vi }: { vi: boolean }) {
@@ -100,11 +100,11 @@ function Applied({ vi, title, inside, day, onClose }: { vi: boolean; title: stri
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 12, padding: '8px 0 4px' }}>
       <span aria-hidden="true" style={{ width: 56, height: 56, borderRadius: '50%', background: '#16a34a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, fontWeight: 800 }}>✓</span>
-      <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{L('Đã lưu và áp dụng', 'Saved and applied')}</div>
+      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{L('Đã lưu và áp dụng', 'Saved and applied')}</div>
       <div style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{title}</div>
       <div style={{ width: '100%', textAlign: 'left', padding: 12, borderRadius: 12, background: 'var(--c0b1322)', border: '1px solid var(--line)' }}><Effects vi={vi} /></div>
       {inside > 0 && (
-        <div role="status" style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', padding: '10px 12px', borderRadius: 12, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 13.5, fontWeight: 600 }}>
+        <div role="status" style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', padding: '10px 12px', borderRadius: 12, background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontSize: 14, fontWeight: 600 }}>
           ⚠ {L(`Có ${inside} lịch hẹn đã đặt trước nằm trong giờ nghỉ. Lịch vẫn giữ — hãy dời sang thợ khác hoặc báo khách.`, `${inside} booking(s) made earlier sit inside this time off. They are kept — move them to another technician or tell the customers.`)}
         </div>
       )}
@@ -208,7 +208,7 @@ export function TimeOffDialog({ vi, staff, today, row, onClose, onSaved }: {
             {kinds.map((x) => (
               <button key={x.k} type="button" aria-pressed={kind === x.k} onClick={() => setKind(x.k)}
                 style={{ height: 58, borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-                  border: `1.5px solid ${kind === x.k ? '#6366f1' : 'var(--c334155)'}`, background: kind === x.k ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: kind === x.k ? 'var(--c818cf8)' : 'var(--ccbd5e1)', fontSize: 13.5, fontWeight: 700 }}>
+                  border: `1.5px solid ${kind === x.k ? '#6366f1' : 'var(--c334155)'}`, background: kind === x.k ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: kind === x.k ? 'var(--c818cf8)' : 'var(--ccbd5e1)', fontSize: 14, fontWeight: 700 }}>
                 <span aria-hidden="true" style={{ fontSize: 18 }}>{x.i}</span>{x.t}
               </button>
             ))}
@@ -255,11 +255,11 @@ export function TimeOffDialog({ vi, staff, today, row, onClose, onSaved }: {
         <div style={{ padding: 14, borderRadius: 14, border: '1px solid var(--c3730a3)', background: 'var(--c1e1b4b)', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Avatar id={who === 'ALL' ? null : who} name={whoName} size={34} />
-            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{sentence}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{sentence}</div>
           </div>
           {!pending && <Effects vi={vi} />}
         </div>
-        {err && <div role="alert" style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 13.5, fontWeight: 600 }}>{err}</div>}
+        {err && <div role="alert" style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 14, fontWeight: 600 }}>{err}</div>}
       </div>
     </Modal>
   );
@@ -303,7 +303,7 @@ export function DecideDialog({ vi, row, today, decision, onClose, onSaved }: {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, background: 'var(--c0b1322)', border: '1px solid var(--line)' }}>
           <Avatar id={row.staffId} name={row.name} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{sentence}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{sentence}</div>
             {row.reason && <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 2 }}>“{row.reason}”</div>}
           </div>
         </div>
@@ -311,7 +311,7 @@ export function DecideDialog({ vi, row, today, decision, onClose, onSaved }: {
         <label><span style={lab}>{L('GHI CHÚ CHO THỢ (KHÔNG BẮT BUỘC)', 'NOTE TO THE TECHNICIAN (OPTIONAL)')}</span>
           <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={approve ? L('VD: nhớ bàn giao khách quen', 'e.g. hand over your regulars') : L('VD: hôm đó tiệm đông, đổi ngày khác nhé', 'e.g. busy day, could you pick another?')} style={field} />
         </label>
-        {err && <div role="alert" style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 13.5, fontWeight: 600 }}>{err}</div>}
+        {err && <div role="alert" style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 14, fontWeight: 600 }}>{err}</div>}
       </div>
     </Modal>
   );
@@ -330,7 +330,7 @@ export function ConfirmDialog({ vi, title, text, danger, onClose, onConfirm }: {
           style={{ ...btnPrimary, background: '#dc2626', borderColor: '#dc2626', opacity: busy ? 0.6 : 1 }}>{busy ? '…' : danger}</button>
       </>}>
       <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>{text}</div>
-      {err && <div role="alert" style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 13.5, fontWeight: 600 }}>{err}</div>}
+      {err && <div role="alert" style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 14, fontWeight: 600 }}>{err}</div>}
     </Modal>
   );
 }

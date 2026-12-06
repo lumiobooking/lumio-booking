@@ -37,7 +37,7 @@ export function Card({ children, style, tone }: { children: ReactNode; style?: C
 export function H2({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 6 }}>
-      <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: C.ink, ...one }}>{children}</h2>
+      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: C.ink, ...one }}>{children}</h2>
       {right}
     </div>
   );

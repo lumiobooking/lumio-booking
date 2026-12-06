@@ -59,11 +59,11 @@ export function TurnTeamPanel({ token, vi, agents, canEdit, weighted, statsOnly 
     if (!token || !canEdit) return;
     try { const r = await apiFetch<{ team: Team; sources: Source[] }>('/messenger/turns/team', { method: 'POST', token, body: next }); setTeam(r.team); setMsg(T('Đã lưu', 'Saved')); } catch (e) { setMsg(String(e)); }
   };
-  if (!team && !statsOnly) return <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{msg ?? T('Đang tải…', 'Loading…')}</div>;
+  if (!team && !statsOnly) return <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{msg ?? T('Đang tải…', 'Loading…')}</div>;
   const mem = (id: string): Member => team?.members[id] ?? { group: 'A', weight: 1, sources: [] };
   const setMem = (id: string, patch: Partial<Member>) => { if (team) void save({ ...team, members: { ...team.members, [id]: { ...mem(id), ...patch } } }); };
   const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ccbd5e1)', flexWrap: 'wrap' };
-  const chip = (on: boolean): CSSProperties => ({ height: 26, padding: '0 9px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, cursor: canEdit ? 'pointer' : 'default', fontFamily: 'inherit', border: on ? '1px solid #4f46e5' : '1px solid var(--line-strong)', background: on ? '#4f46e5' : 'transparent', color: on ? '#fff' : 'var(--ccbd5e1)' });
+  const chip = (on: boolean): CSSProperties => ({ height: 26, padding: '0 9px', borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: canEdit ? 'pointer' : 'default', fontFamily: 'inherit', border: on ? '1px solid #4f46e5' : '1px solid var(--line-strong)', background: on ? '#4f46e5' : 'transparent', color: on ? '#fff' : 'var(--ccbd5e1)' });
   const totalW = agents.reduce((s, a) => s + (mem(a.userId).weight || 0), 0) || 1;
 
   return (
@@ -93,7 +93,7 @@ export function TurnTeamPanel({ token, vi, agents, canEdit, weighted, statsOnly 
                 </div>
                 {sources.length > 1 && (
                   <div style={{ ...row, gap: 4 }}>
-                    <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{T('Nhận khách từ:', 'Takes customers from:')}</span>
+                    <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Nhận khách từ:', 'Takes customers from:')}</span>
                     <button type="button" disabled={!canEdit} onClick={() => setMem(a.userId, { sources: [] })} style={chip(!m.sources.length)}>{T('Tất cả', 'All')}</button>
                     {sources.map((src) => {
                       const on = m.sources.includes(src.key);
@@ -105,7 +105,7 @@ export function TurnTeamPanel({ token, vi, agents, canEdit, weighted, statsOnly 
             );
           })}
         </div>
-        {weighted && <p style={{ fontSize: 11.5, color: 'var(--c64748b)', margin: '6px 0 0' }}>{T('Khách mới đến người đang thiếu nhất so với tỉ lệ của mình trong ngày. Tỉ lệ 0 = không nhận turn tự động.', 'A new customer goes to whoever is furthest below their share today. 0 = no automatic turns.')}</p>}
+        {weighted && <p style={{ fontSize: 12, color: 'var(--c64748b)', margin: '6px 0 0' }}>{T('Khách mới đến người đang thiếu nhất so với tỉ lệ của mình trong ngày. Tỉ lệ 0 = không nhận turn tự động.', 'A new customer goes to whoever is furthest below their share today. 0 = no automatic turns.')}</p>}
       </div>
 
       {/* Inbox permissions and the owner's options */}
@@ -120,7 +120,7 @@ export function TurnTeamPanel({ token, vi, agents, canEdit, weighted, statsOnly 
           <label style={row}>{T('Chi phí quảng cáo cho mỗi khách nhắn tin', 'Ad cost per messaging customer')}
             <input type="number" min={0} disabled={!canEdit} value={team.adCostCents || ''} placeholder="0"
               onChange={(e) => setTeam({ ...team, adCostCents: Math.max(0, Number(e.target.value) || 0) })} onBlur={() => void save(team)} style={{ ...ui.input, width: 120, padding: '4px 8px' }} />
-            <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{T('(để ước tính tiền bị phí; 0 = không tính)', '(to estimate money lost; 0 = off)')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('(để ước tính tiền bị phí; 0 = không tính)', '(to estimate money lost; 0 = off)')}</span>
           </label>
         </div>
         {msg && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6 }}>{msg}</div>}
@@ -136,13 +136,13 @@ export function TurnTeamPanel({ token, vi, agents, canEdit, weighted, statsOnly 
           </span>
         </div>
         {board && board.adWaiting > 0 && (
-          <div role="status" style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 12.5, fontWeight: 700, margin: '6px 0' }}>
+          <div role="status" style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--wash-red)', color: 'var(--ink-bad)', fontSize: 12, fontWeight: 700, margin: '6px 0' }}>
             {T(`${board.adWaiting}/${board.adCustomers} khách quảng cáo phải chờ quá ${board.adLimitMins} phút`, `${board.adWaiting}/${board.adCustomers} ad customers waited over ${board.adLimitMins} min`)}
             {board.adMoneyCents != null ? T(` · ước tính ~${board.adMoneyCents.toLocaleString('vi-VN')} tiền quảng cáo bị phí`, ` · ~${board.adMoneyCents.toLocaleString()} in ad spend at risk`) : ''}
           </div>
         )}
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 800, fontSize: 12.5 }}>
+          <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 800, fontSize: 12 }}>
             <thead><tr style={{ color: 'var(--c94a3b8)', textAlign: 'left' }}>
               {[T('Nhân viên', 'Person'), T('Nhận', 'Turns'), T('Trả lời đầu', 'First answer'), T('Đúng hạn', 'On time'), T('Bỏ turn', 'Let go'), T('Không mở', 'Not opened'), T('Không trả lời', 'No reply'), T('Từ chối', 'Declined'), T('Có SĐT/khách', 'With customer'), T('Đã đặt lịch', 'Booked')].map((h) => <th key={h} style={{ padding: '6px 8px', borderBottom: '1px solid var(--line)', fontWeight: 700 }}>{h}</th>)}
             </tr></thead>
@@ -181,13 +181,13 @@ export function TurnTeamPanel({ token, vi, agents, canEdit, weighted, statsOnly 
               <option value="">{T('Tất cả nhân viên', 'Everyone')}</option>
               {agents.map((a) => <option key={a.userId} value={a.userId}>{a.name}</option>)}
             </select>
-            {misses.waitedTooLong != null && misses.waitedTooLong > 0 && <span style={{ fontSize: 12.5, color: 'var(--ink-bad)', fontWeight: 700 }}>{T(`🚨 ${misses.waitedTooLong} lần khách chờ quá lâu không ai trả lời`, `🚨 ${misses.waitedTooLong} customers waited too long`)}</span>}
+            {misses.waitedTooLong != null && misses.waitedTooLong > 0 && <span style={{ fontSize: 12, color: 'var(--ink-bad)', fontWeight: 700 }}>{T(`🚨 ${misses.waitedTooLong} lần khách chờ quá lâu không ai trả lời`, `🚨 ${misses.waitedTooLong} customers waited too long`)}</span>}
           </div>
         )}
         {misses && misses.totals.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '6px 0' }}>
             {misses.totals.map((p) => (
-              <span key={p.personId} style={{ padding: '6px 10px', borderRadius: 10, border: '1px solid var(--line)', fontSize: 12.5, color: 'var(--ccbd5e1)' }}>
+              <span key={p.personId} style={{ padding: '6px 10px', borderRadius: 10, border: '1px solid var(--line)', fontSize: 12, color: 'var(--ccbd5e1)' }}>
                 <b style={{ color: 'var(--ce2e8f0)' }}>{p.person}</b>{T(` · bỏ ${p.total} turn`, ` · let go ${p.total}`)}
                 <span style={{ color: 'var(--c94a3b8)' }}>{T(` (không mở ${p.notOpened} · không trả lời ${p.notReplied} · từ chối ${p.skipped}${p.fromAd ? ` · ${p.fromAd} khách QC` : ''})`, ` (not opened ${p.notOpened} · no reply ${p.notReplied} · skipped ${p.skipped})`)}</span>
               </span>
@@ -195,7 +195,7 @@ export function TurnTeamPanel({ token, vi, agents, canEdit, weighted, statsOnly 
           </div>
         )}
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 640, fontSize: 12.5 }}>
+          <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 640, fontSize: 12 }}>
             <thead><tr style={{ color: 'var(--c94a3b8)', textAlign: 'left' }}>
               {[T('Lúc', 'When'), T('Khách', 'Customer'), T('Nhân viên bỏ', 'Let go by'), T('Lý do', 'Why'), T('Giữ', 'Held'), T('Chuyển cho', 'Passed to')].map((h) => <th key={h} style={{ padding: '6px 8px', borderBottom: '1px solid var(--line)', fontWeight: 700 }}>{h}</th>)}
             </tr></thead>

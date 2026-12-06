@@ -76,7 +76,7 @@ const small = (primary = false): CSSProperties => ({ ...btn(primary, 32), paddin
 
 function AssignPick({ b, staff, onAction, vi, compact }: { b: ListBooking; staff: StaffOpt[]; onAction: Act; vi: boolean; compact?: boolean }) {
   return (
-    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 3, color: C.indigoText, fontSize: compact ? 12 : 12.5, fontWeight: 600, cursor: 'pointer' }}
+    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 3, color: C.indigoText, fontSize: compact ? 12 : 12, fontWeight: 600, cursor: 'pointer' }}
       onClick={(e) => e.stopPropagation()}>
       {ind(vi ? 'Giao thợ' : 'Assign')}<Icon name="down" size={13} />
       <select aria-label={ind(vi ? 'Giao thợ' : 'Assign a technician')} value="" onChange={(e) => { if (e.target.value) onAction(b.id, 'assign', { staffId: e.target.value }); }}
@@ -112,7 +112,7 @@ function StaffCell({ b, staff, onAction, vi, small: sm }: { b: ListBooking; staf
   return (
     <><Avatar id={null} name="?" size={size} />
       <span style={{ display: 'flex', flexDirection: sm ? 'row' : 'column', gap: sm ? 6 : 0, alignItems: sm ? 'center' : 'flex-start', lineHeight: 1.25 }}>
-        <span style={{ fontSize: sm ? 12 : 12.5, color: 'var(--ink-warn)', fontWeight: 600 }}>{ind(vi ? 'Chưa có thợ' : 'Unassigned')}</span>
+        <span style={{ fontSize: sm ? 12 : 12, color: 'var(--ink-warn)', fontWeight: 600 }}>{ind(vi ? 'Chưa có thợ' : 'Unassigned')}</span>
         {isOpen(b.status) && <AssignPick b={b} staff={staff} onAction={onAction} vi={vi} compact={sm} />}
       </span></>
   );
@@ -132,8 +132,8 @@ function Row({ b, now, tz, fmtT, vi, staff, onOpen, onAction, onCtx, narrow }: {
       style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', minHeight: 62, boxSizing: 'border-box', borderBottom: `1px solid ${C.line}`, cursor: 'pointer',
         background: k === 'late' ? 'var(--wash-amber)' : 'transparent', opacity: k === 'noshow' || k === 'cancelled' ? 0.62 : 1 }}>
       <div style={{ width: narrow ? 74 : 86, flexShrink: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
-        <span style={{ fontSize: 13.5, fontWeight: 700, color: past ? C.muted : C.ink, whiteSpace: 'nowrap' }}>{fmtT(b.startTime)}</span>
-        <span style={{ fontSize: 11.5, color: C.muted, whiteSpace: 'nowrap' }}>{late !== null && k === 'late' ? (vi ? `trễ ${late}′` : `${late}m late`) : `– ${fmtT(b.endTime)}`}</span>
+        <span style={{ fontSize: 14, fontWeight: 700, color: past ? C.muted : C.ink, whiteSpace: 'nowrap' }}>{fmtT(b.startTime)}</span>
+        <span style={{ fontSize: 12, color: C.muted, whiteSpace: 'nowrap' }}>{late !== null && k === 'late' ? (vi ? `trễ ${late}′` : `${late}m late`) : `– ${fmtT(b.endTime)}`}</span>
       </div>
       <span style={{ width: 4, alignSelf: 'stretch', borderRadius: 3, background: ST[k].bar, flexShrink: 0, margin: '2px 0' }} />
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3, lineHeight: 1.3 }}>
@@ -142,7 +142,7 @@ function Row({ b, now, tz, fmtT, vi, staff, onOpen, onAction, onCtx, narrow }: {
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
           <span style={{ flexShrink: 0, display: 'inline-flex' }}><SrcPill b={b} vi={vi} /></span>
-          <span style={{ fontSize: 12.5, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svcText(b, vi)}</span>
+          <span style={{ fontSize: 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svcText(b, vi)}</span>
         </span>
         {narrow && <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 1 }}><StaffCell b={b} staff={staff} onAction={onAction} vi={vi} small /></span>}
       </div>
@@ -187,17 +187,17 @@ function PhoneRow({ b, now, fmtT, vi, staff, onOpen, onAction, onCtx }: {
     <div role="button" tabIndex={0} onClick={() => onOpen(b)} onContextMenu={(e) => { e.preventDefault(); onCtx(b, e.clientX, e.clientY); }}
       style={{ display: 'flex', gap: 10, padding: '11px 14px', borderBottom: `1px solid ${C.line}`, cursor: 'pointer', background: k === 'late' ? 'var(--wash-amber)' : 'transparent', opacity: k === 'noshow' || k === 'cancelled' ? 0.62 : 1 }}>
       <div style={{ width: 62, flexShrink: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
-        <span style={{ fontSize: 13.5, fontWeight: 700, color: past ? C.muted : C.ink, whiteSpace: 'nowrap' }}>{fmtT(b.startTime)}</span>
+        <span style={{ fontSize: 14, fontWeight: 700, color: past ? C.muted : C.ink, whiteSpace: 'nowrap' }}>{fmtT(b.startTime)}</span>
         <span style={{ fontSize: 11, color: C.muted, whiteSpace: 'nowrap' }}>{late !== null && k === 'late' ? (vi ? `trễ ${late}′` : `${late}m late`) : `– ${fmtT(b.endTime)}`}</span>
       </div>
       <span style={{ width: 4, borderRadius: 3, background: ST[k].bar, flexShrink: 0 }} />
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, color: past ? C.muted : C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: k === 'cancelled' ? 'line-through' : 'none' }}>{clientName(b)}</span>
+          <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: past ? C.muted : C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: k === 'cancelled' ? 'line-through' : 'none' }}>{clientName(b)}</span>
           <span style={{ fontSize: 14, fontWeight: 700, color: past ? C.muted : C.ink }}>{formatPrice(b.priceCents, b.currency)}</span>
         </div>
-        <span style={{ fontSize: 12.5, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svcText(b, vi)}</span>
-        {b.customer?.phone && <span style={{ fontSize: 12.5, color: C.sub, whiteSpace: 'nowrap' }}>{fmtPhone(b.customer.phone)}</span>}
+        <span style={{ fontSize: 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svcText(b, vi)}</span>
+        {b.customer?.phone && <span style={{ fontSize: 12, color: C.sub, whiteSpace: 'nowrap' }}>{fmtPhone(b.customer.phone)}</span>}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 1, flexWrap: 'wrap' }}>
           <span style={{ flexShrink: 0, display: 'inline-flex' }}><SrcPill b={b} vi={vi} /></span>
           {b.assignedStaff
@@ -228,7 +228,7 @@ function Card({ title, action, children }: { title: string; action?: React.React
   return (
     <section style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, color: C.ink }}>{title}</h3>
+        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: C.ink }}>{title}</h3>
         {action && <span style={{ marginLeft: 'auto' }}>{action}</span>}
       </div>
       {children}
@@ -239,14 +239,14 @@ function Card({ title, action, children }: { title: string; action?: React.React
 function Kpi({ label, value, tone, sub }: { label: string; value: string; tone?: string; sub?: string }) {
   return (
     <div style={{ background: C.soft, borderRadius: 11, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-      <span style={{ fontSize: 11.5, color: C.muted, fontWeight: 500 }}>{label}</span>
+      <span style={{ fontSize: 12, color: C.muted, fontWeight: 500 }}>{label}</span>
       <span style={{ fontSize: 20, fontWeight: 700, color: tone ?? C.ink, letterSpacing: -0.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</span>
       {sub && <span style={{ fontSize: 11, color: C.muted }}>{sub}</span>}
     </div>
   );
 }
 
-const linkBtn: CSSProperties = { border: 0, background: 'transparent', padding: 0, color: C.indigoText, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
+const linkBtn: CSSProperties = { border: 0, background: 'transparent', padding: 0, color: C.indigoText, fontFamily: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
 
 export interface ListViewProps {
   /** Every booking of the day (search applied, filters not): the numbers. */
@@ -300,7 +300,7 @@ export function ListView(p: ListViewProps) {
   const list = (
     <div>
       {earlier.length > 0 && (
-        <button type="button" onClick={() => setShowEarlier((v) => !v)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', border: 0, borderBottom: `1px solid ${C.line}`, background: C.soft, color: C.sub, fontFamily: 'inherit', fontSize: 12.5, cursor: 'pointer', textAlign: 'left' }}>
+        <button type="button" onClick={() => setShowEarlier((v) => !v)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', border: 0, borderBottom: `1px solid ${C.line}`, background: C.soft, color: C.sub, fontFamily: 'inherit', fontSize: 12, cursor: 'pointer', textAlign: 'left' }}>
           <Icon name="check" size={15} color="#8b5cf6" />
           <span style={{ flex: 1, minWidth: 0 }}>
             <b style={{ color: C.ink2 }}>{L('Đã qua hôm nay', 'Earlier today')}</b>
@@ -317,7 +317,7 @@ export function ListView(p: ListViewProps) {
         return (
           <div key={g.p}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: isMobile ? '8px 14px' : '9px 16px', background: C.soft, borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 2 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.7, color: C.sub, textTransform: 'uppercase' }}>{periods[g.p]}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.7, color: C.sub, textTransform: 'uppercase' }}>{periods[g.p]}</span>
               <span style={{ fontSize: 12, color: C.muted }}>{g.items.length} · {ranges[g.p]}</span>
               {done.length > 0 && <span style={{ marginLeft: 'auto', fontSize: 12, color: C.muted }}>{done.length} {L('xong', 'done')} · {money(done.reduce((s, b) => s + b.priceCents, 0))}</span>}
             </div>
@@ -361,7 +361,7 @@ export function ListView(p: ListViewProps) {
           {hiddenCancelled > 0 && <span style={{ fontSize: 13, color: C.muted }}>· {hiddenCancelled} {L('lịch huỷ đang ẩn', 'cancelled hidden')}</span>}
           {(sum.cancelled > 0 || showCancelled) && (
             <button type="button" aria-pressed={showCancelled} onClick={() => setShowCancelled((v) => !v)}
-              style={{ marginLeft: 'auto', height: 28, padding: '0 10px', borderRadius: 999, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', ...(showCancelled ? { background: C.indigoSoft, border: `1px solid ${C.indigoLine}`, color: C.indigoText } : { background: 'transparent', border: `1px solid ${C.border}`, color: C.sub }) }}>
+              style={{ marginLeft: 'auto', height: 28, padding: '0 10px', borderRadius: 999, fontFamily: 'inherit', fontSize: 12, fontWeight: 500, cursor: 'pointer', ...(showCancelled ? { background: C.indigoSoft, border: `1px solid ${C.indigoLine}`, color: C.indigoText } : { background: 'transparent', border: `1px solid ${C.border}`, color: C.sub }) }}>
               {showCancelled ? L('Ẩn lịch huỷ', 'Hide cancelled') : L('Xem lịch huỷ', 'Show cancelled')}
             </button>
           )}
@@ -370,12 +370,12 @@ export function ListView(p: ListViewProps) {
       <SourceTabs f={f} set={setF} counts={tabCounts} total={live.length} vi={vi} scroll={isMobile} label={!isMobile} pad={isMobile ? '10px 14px' : '10px 16px'} />
       <ActiveChips f={f} set={setF} staff={staff} vi={vi} pad={isMobile ? '8px 14px' : '10px 16px'} />
       {isMobile && hiddenCancelled > 0 && (
-        <button type="button" onClick={() => setShowCancelled(true)} style={{ width: '100%', border: 0, borderBottom: `1px solid ${C.line}`, background: 'transparent', padding: '8px 14px', textAlign: 'left', fontFamily: 'inherit', fontSize: 12.5, color: C.muted, cursor: 'pointer' }}>
+        <button type="button" onClick={() => setShowCancelled(true)} style={{ width: '100%', border: 0, borderBottom: `1px solid ${C.line}`, background: 'transparent', padding: '8px 14px', textAlign: 'left', fontFamily: 'inherit', fontSize: 12, color: C.muted, cursor: 'pointer' }}>
           {hiddenCancelled} {L('lịch huỷ đang ẩn', 'cancelled hidden')} · <span style={{ color: C.indigoText, fontWeight: 600 }}>{L('Xem', 'Show')}</span>
         </button>
       )}
       {activeFilterCount(f) > 0 && (
-        <div style={{ padding: isMobile ? '8px 14px' : '8px 16px', fontSize: 12.5, color: C.sub, borderBottom: `1px solid ${C.line}` }}>
+        <div style={{ padding: isMobile ? '8px 14px' : '8px 16px', fontSize: 12, color: C.sub, borderBottom: `1px solid ${C.line}` }}>
           {shown.length} / {live.length} {L('lịch', 'bookings')} · <b style={{ color: 'var(--ink-good)' }}>{money(shown.filter((b) => !isGone(b.status)).reduce((s, b) => s + b.priceCents, 0))}</b>
         </div>
       )}
@@ -425,8 +425,8 @@ export function ListView(p: ListViewProps) {
         [L('Cần xử lý', 'Needs attention'), String(sum.attention.total), sum.attention.total ? 'var(--cfed7aa)' : C.ink],
       ].map(([l, v, c]) => (
         <div key={l} style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12, padding: '9px 12px' }}>
-          <span style={{ display: 'block', fontSize: 11.5, color: C.muted }}>{l}</span>
-          <span style={{ display: 'block', fontSize: 19, fontWeight: 700, color: c }}>{v}</span>
+          <span style={{ display: 'block', fontSize: 12, color: C.muted }}>{l}</span>
+          <span style={{ display: 'block', fontSize: 18, fontWeight: 700, color: c }}>{v}</span>
         </div>
       ))}
     </div>
@@ -503,7 +503,7 @@ export function ListView(p: ListViewProps) {
             style={{ display: 'flex', alignItems: 'center', gap: 10, border: 0, background: on ? C.indigoSoft : 'transparent', borderRadius: 8, padding: '3px 4px', margin: '-3px -4px', fontFamily: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
             <span style={{ width: 26, height: 26, borderRadius: '50%', background: `${meta.color}22`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: meta.color }} /></span>
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ display: 'flex', fontSize: 12.5 }}><span style={{ fontWeight: 600, color: C.ink2 }}>{vi ? meta.labelVi : meta.labelEn}</span><span style={{ marginLeft: 'auto', color: C.muted }}>{count} · {pct}%</span></span>
+              <span style={{ display: 'flex', fontSize: 12 }}><span style={{ fontWeight: 600, color: C.ink2 }}>{vi ? meta.labelVi : meta.labelEn}</span><span style={{ marginLeft: 'auto', color: C.muted }}>{count} · {pct}%</span></span>
               <span style={{ display: 'block', height: 6, borderRadius: 3, background: C.chip, overflow: 'hidden' }}><span style={{ display: 'block', width: `${pct}%`, height: '100%', background: meta.color, borderRadius: 3 }} /></span>
             </span>
           </button>
@@ -515,7 +515,7 @@ export function ListView(p: ListViewProps) {
     <span style={{ display: 'inline-flex', background: C.chip, borderRadius: 8, padding: 2 }}>
       {(['day', 'month'] as const).map((k) => (
         <button key={k} type="button" aria-pressed={srcScope === k} onClick={() => setSrcScope(k)}
-          style={{ border: 0, borderRadius: 6, padding: '3px 9px', fontFamily: 'inherit', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', background: srcScope === k ? C.panel : 'transparent', color: srcScope === k ? C.ink : C.sub }}>
+          style={{ border: 0, borderRadius: 6, padding: '3px 9px', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: srcScope === k ? C.panel : 'transparent', color: srcScope === k ? C.ink : C.sub }}>
           {k === 'day' ? L('Ngày', 'Day') : L('Tháng', 'Month')}
         </button>
       ))}
@@ -542,7 +542,7 @@ export function ListView(p: ListViewProps) {
           <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: off ? 0.6 : 1 }}>
             <Avatar id={s.id} name={s.name} size={26} />
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <div style={{ display: 'flex', fontSize: 12.5, gap: 6 }}>
+              <div style={{ display: 'flex', fontSize: 12, gap: 6 }}>
                 <span style={{ fontWeight: 600, color: C.ink2 }}>{s.name}</span>
                 <span style={{ marginLeft: 'auto', color: C.muted, whiteSpace: 'nowrap' }}>{off ? L('Nghỉ hôm nay', 'Off today') : `${fmtDur(booked) || '0m'} ${L('đã đặt', 'booked')}`}</span>
               </div>

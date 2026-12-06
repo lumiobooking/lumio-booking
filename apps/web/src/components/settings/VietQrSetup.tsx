@@ -62,10 +62,10 @@ export function VietQrSetup({ shopName, pos, methods, vi, onSave }: {
   });
   const step = (n: number, title: string, hint?: string) => (
     <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 10 }}>
-      <span style={{ width: 24, height: 24, borderRadius: 999, background: ACCENT, color: '#fff', fontSize: 12.5, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{n}</span>
+      <span style={{ width: 24, height: 24, borderRadius: 999, background: ACCENT, color: '#fff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{n}</span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{title}</b>
-        {hint && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{hint}</span>}
+        {hint && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{hint}</span>}
       </span>
     </div>
   );
@@ -112,14 +112,14 @@ export function VietQrSetup({ shopName, pos, methods, vi, onSave }: {
             {step(3, L('Tên chủ tài khoản', 'Account holder'), L('Gõ có dấu cũng được — hệ thống tự đổi thành chữ in hoa không dấu như ngân hàng.', 'Type it any way — it becomes capitals without accents, as banks show it.'))}
             <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onBlur={() => setName(plainUpper(name))}
               placeholder={L('Nguyễn Văn A', 'NGUYEN VAN A')} aria-label={L('Tên chủ tài khoản', 'Account holder')} style={ui.input} />
-            {name && plainUpper(name) !== name && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Sẽ hiện', 'Shown as')}: <b>{plainUpper(name)}</b></span>}
+            {name && plainUpper(name) !== name && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Sẽ hiện', 'Shown as')}: <b>{plainUpper(name)}</b></span>}
           </div>
 
           <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
             <input type="checkbox" checked={printQr} onChange={(e) => setPrintQr(e.target.checked)} style={{ width: 18, height: 18, marginTop: 2, accentColor: ACCENT }} />
             <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{L('In mã QR lên phiếu tạm tính', 'Print the QR on the guest check')}</b>
-              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Mỗi bill in ra có mã QR riêng: đúng số tiền, nội dung là mã bill (VD: LM57) để đối soát. Màn hình thu ngân luôn hiện mã.', 'Each printed bill has its own QR: the exact amount, with the bill code (e.g. LM57) as the note. The till screen always shows it.')}</span>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Mỗi bill in ra có mã QR riêng: đúng số tiền, nội dung là mã bill (VD: LM57) để đối soát. Màn hình thu ngân luôn hiện mã.', 'Each printed bill has its own QR: the exact amount, with the bill code (e.g. LM57) as the note. The till screen always shows it.')}</span>
             </span>
           </label>
 
@@ -133,7 +133,7 @@ export function VietQrSetup({ shopName, pos, methods, vi, onSave }: {
                 {L('Bỏ tài khoản', 'Remove account')}
               </button>
             )}
-            {!dirty && start && <span style={{ fontSize: 12.5, color: 'var(--ink-good)' }}>✓ {L('Đang dùng tài khoản này', 'This account is in use')}</span>}
+            {!dirty && start && <span style={{ fontSize: 12, color: 'var(--ink-good)' }}>✓ {L('Đang dùng tài khoản này', 'This account is in use')}</span>}
           </div>
         </div>
 
@@ -156,7 +156,7 @@ export function VietQrSetup({ shopName, pos, methods, vi, onSave }: {
                 <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0' }}>
                   {qr
                     ? <img src={qr} alt={L('Mã VietQR mẫu', 'Sample VietQR')} style={{ width: 168, height: 168 }} />
-                    : <div style={{ width: 168, height: 168, borderRadius: 8, background: '#f3f4f6', color: '#9ca3af', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 14, fontFamily: 'system-ui, sans-serif', fontSize: 12 }}>{L('Chọn ngân hàng và nhập số tài khoản để thấy mã QR', 'Pick the bank and type the account number to see the QR')}</div>}
+                    : <div style={{ width: 168, height: 168, borderRadius: 8, background: '#f3f4f6', color: '#9ca3af', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 14, fontFamily: 'var(--font-app), system-ui, sans-serif', fontSize: 12 }}>{L('Chọn ngân hàng và nhập số tài khoản để thấy mã QR', 'Pick the bank and type the account number to see the QR')}</div>}
                 </div>
                 {account && (
                   <div style={{ textAlign: 'center' }}>
@@ -196,7 +196,7 @@ function WalletQrs({ wallets, details, vi, onSave }: { wallets: string[]; detail
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 260px' }}>
           <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{L('Ví MoMo · ZaloPay', 'MoMo · ZaloPay')}</b>
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Không cần cài riêng: app MoMo, ZaloPay và mọi app ngân hàng đều quét được mã VietQR ở trên.', 'Nothing to set up: MoMo, ZaloPay and every banking app scan the VietQR above.')}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Không cần cài riêng: app MoMo, ZaloPay và mọi app ngân hàng đều quét được mã VietQR ở trên.', 'Nothing to set up: MoMo, ZaloPay and every banking app scan the VietQR above.')}</span>
         </span>
         <button type="button" onClick={() => setOpen((v) => !v)} style={{ background: 'transparent', border: 'none', color: ACCENT, fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
           {open ? L('Ẩn', 'Hide') : L('Dùng mã QR riêng của ví', 'Use the wallet’s own QR')}
@@ -224,12 +224,12 @@ function WalletQr({ method, detail, vi, onSave }: { method: string; detail: { in
   }
   return (
     <div style={{ display: 'flex', gap: 12, padding: 12, borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)' }}>
-      <label style={{ width: 96, height: 96, flexShrink: 0, borderRadius: 10, border: '1.5px dashed var(--c475569)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden', textAlign: 'center', fontSize: 11.5, color: '#64748b', padding: img ? 0 : 6 }}>
+      <label style={{ width: 96, height: 96, flexShrink: 0, borderRadius: 10, border: '1.5px dashed var(--c475569)', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden', textAlign: 'center', fontSize: 12, color: '#64748b', padding: img ? 0 : 6 }}>
         <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={(e) => void pick(e.target.files?.[0])} />
         {img ? <img src={img} alt={`${label} QR`} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : L('Bấm để chọn ảnh mã QR', 'Tap to add the QR picture')}
       </label>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
-        <b style={{ fontSize: 13.5, color: 'var(--ce2e8f0)' }}>{label}</b>
+        <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{label}</b>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={120} placeholder={L('SĐT ví · tên chủ ví (tuỳ chọn)', 'Wallet phone · name (optional)')} style={{ ...ui.input, padding: '7px 9px', fontSize: 13 }} />
         {err && <span style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{err}</span>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

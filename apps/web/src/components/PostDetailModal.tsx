@@ -119,7 +119,7 @@ export function PostDetailModal({
   const live = post.status === 'posted' || post.status === 'publishing';
 
   const Row = ({ k, v }: { k: string; v: ReactNode }) => (
-    <div style={{ display: 'grid', gridTemplateColumns: '112px 1fr', gap: 8, fontSize: 12.5, lineHeight: 1.5 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '112px 1fr', gap: 8, fontSize: 12, lineHeight: 1.5 }}>
       <span style={{ color: 'var(--ink-faint)', fontSize: 11, letterSpacing: .4, textTransform: 'uppercase', fontWeight: 600, paddingTop: 2 }}>{k}</span>
       <span style={{ color: 'var(--ccbd5e1)', minWidth: 0, wordBreak: 'break-word' }}>{v}</span>
     </div>
@@ -144,7 +144,7 @@ export function PostDetailModal({
             see; it is the first thing the person checking should see too. */}
         <div style={{ background: 'var(--c0f172a)', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: mobile ? 200 : 360, maxHeight: mobile ? '38vh' : '94vh', position: 'relative' }}>
           {post.mediaPurged ? (
-            <div style={{ color: 'var(--c64748b)', fontSize: 12.5, textAlign: 'center', padding: 20 }}>{T('File đã được dọn sau khi đăng — bài trên trang vẫn còn.', 'Files were cleaned up after publishing — the post itself is still live.')}</div>
+            <div style={{ color: 'var(--c64748b)', fontSize: 12, textAlign: 'center', padding: 20 }}>{T('File đã được dọn sau khi đăng — bài trên trang vẫn còn.', 'Files were cleaned up after publishing — the post itself is still live.')}</div>
           ) : cover ? (
             cover.kind === 'video'
               ? <video src={cover.url} controls style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
@@ -176,7 +176,7 @@ export function PostDetailModal({
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>{fmtWall(salonWall, vi)}</div>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
               {T('giờ tiệm', 'salon time')}{salonTz ? ` · ${salonTz}` : ''}
               {!sameZone && <> · <span style={{ color: 'var(--ccbd5e1)' }}>{fmtWall(viewerWall, vi)}</span> {T('giờ máy anh', 'your time')}</>}
             </div>
@@ -189,7 +189,7 @@ export function PostDetailModal({
               </span>
             ))}
             {post.channels.includes('google') && post.google && (
-              <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', alignSelf: 'center' }}>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', alignSelf: 'center' }}>
                 {T('nút', 'button')}: {post.google.button === 'none' ? T('không', 'none') : post.google.button}
               </span>
             )}
@@ -197,7 +197,7 @@ export function PostDetailModal({
 
           {/* The caption: the only thing allowed to scroll, inside its own box,
               so a long one cannot push the buttons off the screen. */}
-          <div style={{ flex: '1 1 auto', minHeight: 60, maxHeight: mobile ? 140 : 300, overflowY: 'auto', padding: '10px 12px', borderRadius: 10, background: 'var(--c1e293b)', border: '1px solid var(--c334155)', fontSize: 13.5, lineHeight: 1.6, color: 'var(--ce2e8f0)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+          <div style={{ flex: '1 1 auto', minHeight: 60, maxHeight: mobile ? 140 : 300, overflowY: 'auto', padding: '10px 12px', borderRadius: 10, background: 'var(--c1e293b)', border: '1px solid var(--c334155)', fontSize: 14, lineHeight: 1.6, color: 'var(--ce2e8f0)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
             {post.message}
           </div>
 
@@ -225,7 +225,7 @@ export function PostDetailModal({
                               ? T('bài riêng tư, mở trang tài khoản', 'private post — open the profile')
                               : T('xem bài', 'view the post')} ↗
                           </a>
-                          {r.note && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>ⓘ {r.note}</span>}
+                          {r.note && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>ⓘ {r.note}</span>}
                         </span>
                       );
                     }
@@ -244,7 +244,7 @@ export function PostDetailModal({
               <Row k={T('Bình luận', 'Comments')} v={
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   {post.commentLog!.map((j, i) => (
-                    <span key={i} style={{ display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 12.5 }}>
+                    <span key={i} style={{ display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 12 }}>
                       <span style={{ flexShrink: 0, color: j.status === 'posted' ? 'var(--ink-good)' : j.status === 'failed' ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
                         {j.status === 'posted' ? '✓' : j.status === 'failed' ? '✕' : '◷'} {j.channel === 'facebook' ? 'f' : '◎'}
                       </span>
@@ -260,7 +260,7 @@ export function PostDetailModal({
               <Row k={T('Lỗi cũ', 'Old error')} v={
                 <span>
                   <span style={{ color: 'var(--ink-good)', fontWeight: 600 }}>✓ {T('Đã xử lý rồi — kết nối Facebook đang hoạt động. Bấm "Post now" để đăng lại.', 'Fixed since — the Facebook connection works now. Press “Post now” to post it.')}</span>
-                  {post.lastError && <span style={{ display: 'block', marginTop: 4, fontSize: 11.5, opacity: 0.6 }}>{T('Lần thử trước', 'Earlier try')}: {post.lastError}</span>}
+                  {post.lastError && <span style={{ display: 'block', marginTop: 4, fontSize: 12, opacity: 0.6 }}>{T('Lần thử trước', 'Earlier try')}: {post.lastError}</span>}
                 </span>
               } />
             )}
@@ -269,7 +269,7 @@ export function PostDetailModal({
                 <span style={{ color: 'var(--ink-bad)' }}>
                   {post.fix ?? post.lastError}
                   {/* rt268: Meta's own words under the explanation — the one string that says exactly what failed. */}
-                  {post.fix && post.lastError && <span style={{ display: 'block', marginTop: 4, fontSize: 11.5, opacity: 0.65, color: 'var(--ink-2, inherit)', wordBreak: 'break-word' }}>{T('Nguyên văn từ nền tảng', 'Platform message')}: {post.lastError}</span>}
+                  {post.fix && post.lastError && <span style={{ display: 'block', marginTop: 4, fontSize: 12, opacity: 0.65, color: 'var(--ink-2, inherit)', wordBreak: 'break-word' }}>{T('Nguyên văn từ nền tảng', 'Platform message')}: {post.lastError}</span>}
                 </span>
               } />
             )}

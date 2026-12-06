@@ -125,8 +125,8 @@ function monthsText(weeks: unknown): string {
 function Mismatch({ what }: { what: string }) {
   return (
     <div style={{ ...ui.card, padding: 16, borderColor: '#f59e0b' }}>
-      <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink-warn)' }}>Chưa hiển thị được {what}</div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.65, marginTop: 6 }}>
+      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)' }}>Chưa hiển thị được {what}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.65, marginTop: 6 }}>
         Máy chủ đang trả về dữ liệu theo phiên bản cũ hơn màn hình này — thường là vì bản cập nhật
         vừa lên và phần máy chủ còn đang chạy. Đợi vài phút rồi tải lại trang.
       </div>
@@ -192,26 +192,26 @@ function TaskRow({
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
           {showTrack && (
-            <span style={{ fontSize: 11.5, color: TRACK_META[t.track].accent, whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 12, color: TRACK_META[t.track].accent, whiteSpace: 'nowrap' }}>
               {TRACK_META[t.track].icon}
             </span>
           )}
           <span style={{
-            fontSize: 14.5, fontWeight: 600, lineHeight: 1.4, color: 'var(--ce2e8f0)',
+            fontSize: 14, fontWeight: 600, lineHeight: 1.4, color: 'var(--ce2e8f0)',
             textDecoration: collapsed && !t.recurring ? 'line-through' : 'none',
           }}>{t.title}</span>
           {t.auto && (
-            <span style={{ fontSize: 10.5, fontWeight: 600, color: tone.fg, border: `1px solid ${tone.fg}`, borderRadius: 20, padding: '1px 7px', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: tone.fg, border: `1px solid ${tone.fg}`, borderRadius: 20, padding: '1px 7px', whiteSpace: 'nowrap' }}>
               {t.state === 'unknown' ? 'chưa đo được' : 'hệ thống tự xác nhận'}
             </span>
           )}
           {t.recurring && (
-            <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--ink-sky)', border: '1px solid #38bdf8', borderRadius: 20, padding: '1px 7px', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-sky)', border: '1px solid #38bdf8', borderRadius: 20, padding: '1px 7px', whiteSpace: 'nowrap' }}>
               🔁 {CADENCE_LABEL[t.cadence]}
             </span>
           )}
           {!t.auto && t.minutes ? (
-            <span style={{ fontSize: 11.5, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>≈{t.minutes}p</span>
+            <span style={{ fontSize: 12, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>≈{t.minutes}p</span>
           ) : null}
         </div>
 
@@ -224,7 +224,7 @@ function TaskRow({
             {t.who && (
               <div style={{ marginTop: 6 }}>
                 <span style={{
-                  fontSize: 10.5, fontWeight: 700, letterSpacing: .4, padding: '1px 7px', borderRadius: 999,
+                  fontSize: 11, fontWeight: 700, letterSpacing: .4, padding: '1px 7px', borderRadius: 999,
                   textTransform: 'uppercase',
                   background: t.who === 'salon' ? 'rgba(245,158,11,.16)' : 'rgba(99,102,241,.18)',
                   color: t.who === 'salon' ? 'var(--ink-warn)' : 'var(--ink-link)',
@@ -237,18 +237,18 @@ function TaskRow({
                 spend the shop's money without being told to. */}
             {t.needs && (
               <div style={{
-                fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.5, marginTop: 6,
+                fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.5, marginTop: 6,
                 padding: '6px 9px', borderRadius: 8, background: 'rgba(245,158,11,.10)',
                 border: '1px solid rgba(245,158,11,.35)',
               }}>
                 <b style={{ color: 'var(--ink-warn)' }}>Cần tiệm cung cấp:</b> {t.needs}
               </div>
             )}
-            <div style={{ fontSize: 12.5, color: 'var(--c64748b)', lineHeight: 1.55, marginTop: 5 }}>{t.why}</div>
+            <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.55, marginTop: 5 }}>{t.why}</div>
           </>
         )}
         {collapsed && t.at && (
-          <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 3 }}>
+          <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 3 }}>
             {t.recurring ? 'Đã làm kỳ này' : 'Xong'} {new Date(t.at).toLocaleDateString('vi-VN')}{t.by ? ` · ${t.by}` : ''}
           </div>
         )}
@@ -287,15 +287,15 @@ function KeywordPanel({ plan }: { plan: KeywordPlan }) {
           <div key={i} style={{ padding: '11px 12px', borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--c334155)' }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
               <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.4 }}>{t.title}</span>
-              <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--ink-sky)', border: '1px solid #38bdf8', borderRadius: 20, padding: '1px 7px', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-sky)', border: '1px solid #38bdf8', borderRadius: 20, padding: '1px 7px', whiteSpace: 'nowrap' }}>
                 {KIND_LABEL[t.kind] ?? t.kind}
               </span>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 5 }}>{t.why}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 5 }}>{t.why}</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {t.targets.map((k, j) => (
                 <span key={j} style={{
-                  fontFamily: mono, fontSize: 11.5, color: j === 0 ? 'var(--ce2e8f0)' : 'var(--c94a3b8)',
+                  fontFamily: mono, fontSize: 12, color: j === 0 ? 'var(--ce2e8f0)' : 'var(--c94a3b8)',
                   background: j === 0 ? 'rgba(56,189,248,.14)' : 'var(--c1e293b)',
                   border: `1px solid ${j === 0 ? '#38bdf8' : 'var(--c334155)'}`,
                   borderRadius: 6, padding: '3px 8px',
@@ -313,7 +313,7 @@ function KeywordPanel({ plan }: { plan: KeywordPlan }) {
         onClick={() => setShowAds(!showAds)}
         style={{
           marginTop: 14, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
-          fontFamily: 'inherit', fontSize: 12.5, color: 'var(--ink-sky)', fontWeight: 600,
+          fontFamily: 'inherit', fontSize: 12, color: 'var(--ink-sky)', fontWeight: 600,
         }}
       >
         {showAds ? '▾' : '▸'} Nhóm từ khoá chạy quảng cáo ({plan.adGroups.length} nhóm)
@@ -324,9 +324,9 @@ function KeywordPanel({ plan }: { plan: KeywordPlan }) {
           {plan.adGroups.map((g, i) => (
             <div key={i} style={{ padding: '11px 12px', borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--c334155)' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>
                   {g.name}
-                  <span style={{ fontSize: 11.5, color: 'var(--c64748b)', fontWeight: 500, marginLeft: 8 }}>
+                  <span style={{ fontSize: 12, color: 'var(--c64748b)', fontWeight: 500, marginLeft: 8 }}>
                     {INTENT_LABEL[g.intent] ?? g.intent}
                   </span>
                 </span>
@@ -335,7 +335,7 @@ function KeywordPanel({ plan }: { plan: KeywordPlan }) {
                   style={{
                     background: 'transparent', border: '1px solid var(--c334155)', borderRadius: 7,
                     padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit',
-                    fontSize: 11.5, color: copied === `g${i}` ? '#22c55e' : 'var(--c94a3b8)',
+                    fontSize: 12, color: copied === `g${i}` ? '#22c55e' : 'var(--c94a3b8)',
                   }}
                 >{copied === `g${i}` ? '✓ đã chép' : 'chép'}</button>
               </div>
@@ -343,7 +343,7 @@ function KeywordPanel({ plan }: { plan: KeywordPlan }) {
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                 {g.keywords.map((k, j) => (
                   <span key={j} style={{
-                    fontFamily: mono, fontSize: 11.5, color: 'var(--c94a3b8)',
+                    fontFamily: mono, fontSize: 12, color: 'var(--c94a3b8)',
                     background: 'var(--c1e293b)', border: '1px solid var(--c334155)',
                     borderRadius: 6, padding: '3px 8px',
                   }}>{k}</span>
@@ -387,7 +387,7 @@ export function SeoRoadmap({ token }: { token: string | null }) {
     finally { setBusy(null); }
   };
 
-  if (err) return <div style={{ ...ui.card, padding: 16, color: 'var(--ink-bad)', fontSize: 13.5 }}>{err}</div>;
+  if (err) return <div style={{ ...ui.card, padding: 16, color: 'var(--ink-bad)', fontSize: 14 }}>{err}</div>;
   if (!data) return <div style={{ fontSize: 13, color: 'var(--c64748b)', padding: '18px 0' }}>Đang tải…</div>;
 
   // The one shape check on this screen. Everything below indexes into
@@ -408,7 +408,7 @@ export function SeoRoadmap({ token }: { token: string | null }) {
         <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)' }}>
           {due.length ? `⚡ Việc đến hạn — ${due.length} việc` : '✓ Không còn việc đến hạn'}
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--c64748b)', lineHeight: 1.6, marginTop: 5 }}>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.6, marginTop: 5 }}>
           {due.length
             ? 'Việc lặp lại của kỳ này xếp trước, rồi tới việc mới của từng nhánh. Làm hết chỗ này là hôm nay xong — phần còn lại chưa tới hạn.'
             : 'Cả hai nhánh đều không có việc quá hạn. Tuần sau các việc lặp lại sẽ tự bật lại.'}
@@ -449,7 +449,7 @@ export function SeoRoadmap({ token }: { token: string | null }) {
             );
           })}
         </div>
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 7, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 7, lineHeight: 1.5 }}>
           Chọn sai mức là chọn sai cả lộ trình lẫn lời hứa thời gian. Mở Google Maps, tìm từ khoá chính, đếm tiệm cùng ngành trong 5 dặm.
         </div>
       </div>
@@ -473,7 +473,7 @@ export function SeoRoadmap({ token }: { token: string | null }) {
               }}
             >
               <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                <span style={{ fontSize: 14.5, fontWeight: 600, color: on ? 'var(--ce2e8f0)' : 'var(--c94a3b8)' }}>
+                <span style={{ fontSize: 14, fontWeight: 600, color: on ? 'var(--ce2e8f0)' : 'var(--c94a3b8)' }}>
                   {m.icon} {m.label}
                 </span>
                 <span style={{ fontFamily: mono, fontSize: 12, fontWeight: 600, color: on ? m.accent : 'var(--c64748b)' }}>
@@ -481,7 +481,7 @@ export function SeoRoadmap({ token }: { token: string | null }) {
                 </span>
               </span>
               <span style={{ display: 'block', marginTop: 9 }}><Bar pct={p} color={on ? '#22c55e' : 'var(--c334155)'} /></span>
-              <span style={{ display: 'block', fontSize: 11.5, color: 'var(--c64748b)', marginTop: 6 }}>
+              <span style={{ display: 'block', fontSize: 12, color: 'var(--c64748b)', marginTop: 6 }}>
                 {monthsText(t.weeksToGoal)}
               </span>
             </button>
@@ -491,15 +491,15 @@ export function SeoRoadmap({ token }: { token: string | null }) {
 
       <div style={{ ...ui.card, padding: 16, marginBottom: 12, borderColor: meta.accent }}>
         <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{meta.icon} {meta.label}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 5 }}>{meta.blurb}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6, marginTop: 5 }}>{meta.blurb}</div>
         <div style={{ margin: '11px 0 4px' }}><Bar pct={pct} color="#22c55e" /></div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 8 }}>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 8 }}>
           {cur.done}/{cur.total} · {pct}% · {monthsText(cur.weeksToGoal)}
         </div>
 
         {cur.next ? (
           <div style={{ marginTop: 13, padding: '13px 14px', borderRadius: 10, background: 'var(--c0f172a)', border: `1px solid ${meta.accent}` }}>
-            <div style={{ fontSize: 10.5, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 4 }}>
+            <div style={{ fontSize: 11, letterSpacing: 0.5, textTransform: 'uppercase', color: 'var(--c64748b)', marginBottom: 4 }}>
               Bước tiếp theo của nhánh này
             </div>
             <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.4 }}>{cur.next.title}</div>
@@ -509,7 +509,7 @@ export function SeoRoadmap({ token }: { token: string | null }) {
             ) : null}
           </div>
         ) : (
-          <div style={{ marginTop: 13, padding: '13px 14px', borderRadius: 10, background: 'rgba(34,197,94,.1)', border: '1px solid #22c55e', fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.6 }}>
+          <div style={{ marginTop: 13, padding: '13px 14px', borderRadius: 10, background: 'rgba(34,197,94,.1)', border: '1px solid #22c55e', fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.6 }}>
             ✓ Hết việc trong nhánh này. Từ đây là giai đoạn giữ hạng — đo mỗi tháng và đừng để đứt nhịp.
           </div>
         )}
@@ -539,13 +539,13 @@ export function SeoRoadmap({ token }: { token: string | null }) {
                 borderRadius: 7, minWidth: 30, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
               }}>{finished ? '✓' : p.n}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 15.5, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.3 }}>{p.title}</span>
+                <span style={{ display: 'block', fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', lineHeight: 1.3 }}>{p.title}</span>
                 <span style={{ display: 'block', fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
                   {p.total === 0 ? 'Không cần ở mức cạnh tranh này'
                     : p.weeksLeft ? `dự kiến ${p.weeksLeft[0]}–${p.weeksLeft[1]} tuần` : 'xong'}
                 </span>
               </span>
-              <span style={{ fontFamily: mono, fontSize: 12.5, fontWeight: 600, color: finished ? 'var(--ink-good)' : 'var(--c94a3b8)', flexShrink: 0, paddingTop: 4 }}>
+              <span style={{ fontFamily: mono, fontSize: 12, fontWeight: 600, color: finished ? 'var(--ink-good)' : 'var(--c94a3b8)', flexShrink: 0, paddingTop: 4 }}>
                 {p.done}/{p.total} {shown ? '▾' : '▸'}
               </span>
             </button>
@@ -555,7 +555,7 @@ export function SeoRoadmap({ token }: { token: string | null }) {
                 <div style={{ paddingLeft: 42, margin: '0 0 14px' }}>
                   <div style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>{p.goal}</div>
                   {p.target && (
-                    <div style={{ fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 7, paddingLeft: 10, borderLeft: '2px solid #22c55e' }}>
+                    <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 7, paddingLeft: 10, borderLeft: '2px solid #22c55e' }}>
                       <b style={{ color: 'var(--ink-good)' }}>Xong giai đoạn khi:</b> {p.target}
                     </div>
                   )}

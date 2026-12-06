@@ -219,7 +219,7 @@ export function PayrollRun({ vi }: { vi: boolean }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 14px', borderRadius: 12, border: '1px solid var(--line)',
         background: data.frozen ? 'var(--c052e16)' : 'var(--c111827)' }}>
         <span style={{ width: 10, height: 10, borderRadius: '50%', background: data.frozen ? '#16a34a' : data.running ? '#f59e0b' : '#6366f1', flexShrink: 0 }} />
-        <span style={{ flex: 1, minWidth: 220, fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.45 }}>
+        <span style={{ flex: 1, minWidth: 220, fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.45 }}>
           {data.frozen
             ? <><b style={{ color: 'var(--ink-good)' }}>{L('Đã chốt', 'Closed')}</b> {data.run?.finalizedAt ? L(`ngày ${new Date(data.run.finalizedAt).toLocaleDateString('vi-VN')}`, `on ${new Date(data.run.finalizedAt).toLocaleDateString('en-US')}`) : ''} — {L('đây là số đã trả, sửa đơn cũ cũng không làm thay đổi.', 'this is what was paid; editing old tickets will not change it.')}</>
             : data.running
@@ -254,7 +254,7 @@ export function PayrollRun({ vi }: { vi: boolean }) {
       )}
 
       {/* People */}
-      {slips.length === 0 ? <p style={{ color: 'var(--c94a3b8)', fontSize: 13.5 }}>{L('Chưa có thợ hoặc doanh thu trong kỳ này.', 'No staff or sales in this period.')}</p> : isMobile ? (
+      {slips.length === 0 ? <p style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{L('Chưa có thợ hoặc doanh thu trong kỳ này.', 'No staff or sales in this period.')}</p> : isMobile ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {slips.map((s) => (
             <div key={s.staffId} style={{ borderRadius: 14, border: '1px solid var(--line)', background: 'var(--c111827)', padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -264,9 +264,9 @@ export function PayrollRun({ vi }: { vi: boolean }) {
                   <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{s.name}</span>
                   <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)' }}>{payTypeName(s.payType, vi)} · {s.visits} {L('lượt', 'visits')}</span>
                 </span>
-                <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--ink-good)' }}>{money(s.netPayCents)}</span>
+                <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-good)' }}>{money(s.netPayCents)}</span>
               </button>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--c94a3b8)' }}>
                 <span>{L('Lương', 'Earn')} <b style={{ color: 'var(--ce2e8f0)' }}>{money(s.earningsCents)}</b></span>
                 <span>Tip <b style={{ color: 'var(--ce2e8f0)' }}>{money(s.tipsNetCents)}</b></span>
                 <span>Check <b style={{ color: 'var(--ce2e8f0)' }}>{money(s.checkCents)}</b></span>
@@ -310,7 +310,7 @@ export function PayrollRun({ vi }: { vi: boolean }) {
                     <td style={tdR}>{money(s.tipsNetCents)}</td>
                     <td style={{ ...tdR, color: s.adjustmentsCents < 0 ? 'var(--ink-bad)' : s.adjustmentsCents > 0 ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>{s.adjustmentsCents ? (s.adjustmentsCents > 0 ? '+' : '−') + money(Math.abs(s.adjustmentsCents)) : '—'}</td>
                     <td style={{ ...tdR, fontWeight: 800, fontSize: 15, color: 'var(--ink-good)' }}>{money(s.netPayCents)}</td>
-                    <td style={{ ...tdR, fontSize: 12.5, color: 'var(--ccbd5e1)' }}>{money(s.checkCents)}<br /><span style={{ color: 'var(--c94a3b8)' }}>{money(s.cashCents)}</span></td>
+                    <td style={{ ...tdR, fontSize: 12, color: 'var(--ccbd5e1)' }}>{money(s.checkCents)}<br /><span style={{ color: 'var(--c94a3b8)' }}>{money(s.cashCents)}</span></td>
                     <td style={{ ...td, textAlign: 'right', width: 46, paddingLeft: 0 }}>
                       <button type="button" onClick={() => setOpen(open === s.staffId ? null : s.staffId)} aria-expanded={open === s.staffId}
                         aria-label={open === s.staffId ? L(`Đóng chi tiết ${s.name}`, `Close ${s.name}`) : L(`Chi tiết ${s.name}`, `Details for ${s.name}`)} title={L('Chi tiết & điều chỉnh', 'Details & corrections')}
@@ -334,7 +334,7 @@ export function PayrollRun({ vi }: { vi: boolean }) {
                 <td style={tdR}>{money(tot.tipsNetCents)}</td>
                 <td style={tdR}>{tot.adjustmentsCents ? money(tot.adjustmentsCents) : '—'}</td>
                 <td style={{ ...tdR, fontWeight: 800, color: 'var(--ink-good)' }}>{money(tot.netPayCents)}</td>
-                <td style={{ ...tdR, fontSize: 12.5, color: 'var(--ccbd5e1)' }}>{money(tot.checkCents)}<br /><span style={{ color: 'var(--c94a3b8)' }}>{money(tot.cashCents)}</span></td>
+                <td style={{ ...tdR, fontSize: 12, color: 'var(--ccbd5e1)' }}>{money(tot.checkCents)}<br /><span style={{ color: 'var(--c94a3b8)' }}>{money(tot.cashCents)}</span></td>
                 <td />
               </tr>
             </tbody>
@@ -381,7 +381,7 @@ function SlipDetail({ s, vi, frozen, period, onSave, onPrint }: {
   });
 
   const line = (label: ReactNode, value: string, opts: { minus?: boolean; strong?: boolean; muted?: boolean } = {}) => (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderBottom: '1px solid var(--line)', fontSize: 13.5 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderBottom: '1px solid var(--line)', fontSize: 14 }}>
       <span style={{ color: opts.muted ? 'var(--c94a3b8)' : 'var(--ccbd5e1)' }}>{label}</span>
       <span style={{ fontWeight: opts.strong ? 800 : 600, color: opts.minus ? 'var(--ink-bad)' : opts.strong ? 'var(--ink-good)' : 'var(--ce2e8f0)', whiteSpace: 'nowrap' }}>{opts.minus ? '− ' : ''}{value}</span>
     </div>
@@ -494,7 +494,7 @@ function SettingsPanel({ vi, value, onSaved }: { vi: boolean; value: Settings; o
   const lab = (label: string, input: ReactNode, hint?: string) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
       <span style={detailLabel}>{label}</span>{input}
-      {hint && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{hint}</span>}
+      {hint && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{hint}</span>}
     </label>
   );
   return (
@@ -553,7 +553,7 @@ function SettingsPanel({ vi, value, onSaved }: { vi: boolean; value: Settings; o
 function Tile({ label, value, accent, sub, strong, span }: { label: string; value: string; accent: string; sub?: string; strong?: boolean; span?: boolean }) {
   return (
     <div style={{ borderRadius: 14, border: '1px solid var(--line)', background: 'var(--c111827)', padding: '14px 16px', boxShadow: `inset 3px 0 0 ${accent}`, minWidth: 0, gridColumn: span ? '1 / -1' : undefined }}>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>{label}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)' }}>{label}</div>
       <div style={{ fontSize: strong ? 28 : 22, fontWeight: 800, marginTop: 4, color: strong ? 'var(--ink-good)' : 'var(--cf1f5f9)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
       {sub && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
     </div>
@@ -570,12 +570,12 @@ function escapeHtml(s: string) {
 }
 
 const ghostBtn: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
-const th: CSSProperties = { padding: '10px 12px', fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)', textAlign: 'left', lineHeight: 1.25, verticalAlign: 'bottom' };
+const th: CSSProperties = { padding: '10px 12px', fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', textAlign: 'left', lineHeight: 1.25, verticalAlign: 'bottom' };
 const thR: CSSProperties = { ...th, textAlign: 'right' };
 const td: CSSProperties = { padding: '12px 12px', color: 'var(--ce2e8f0)', verticalAlign: 'middle' };
 const tdR: CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 const detailHead: CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: 'var(--c94a3b8)', marginBottom: 6 };
-const detailLabel: CSSProperties = { fontSize: 12.5, fontWeight: 600, color: 'var(--ccbd5e1)' };
+const detailLabel: CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--ccbd5e1)' };
 
 
 /**
@@ -620,19 +620,19 @@ function UnassignedFix({ vi, token, from, to, frozen, summary, money, onChanged 
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(245,158,11,.4)', background: 'rgba(245,158,11,.10)', fontSize: 13.5, color: 'var(--ink-warn)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(245,158,11,.4)', background: 'rgba(245,158,11,.10)', fontSize: 14, color: 'var(--ink-warn)' }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <b>⚠</b>
         <span style={{ flex: 1 }}>{summary}</span>
-        <button type="button" onClick={() => setOpen((v) => !v)} style={{ background: 'none', border: '1px solid rgba(245,158,11,.5)', borderRadius: 8, padding: '5px 10px', color: 'var(--ink-warn)', fontWeight: 600, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+        <button type="button" onClick={() => setOpen((v) => !v)} style={{ background: 'none', border: '1px solid rgba(245,158,11,.5)', borderRadius: 8, padding: '5px 10px', color: 'var(--ink-warn)', fontWeight: 600, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
           {open ? L('Thu gọn', 'Hide') : frozen ? L('Xem các dòng', 'Show lines') : L('Gán thợ ngay', 'Credit a technician')}
         </button>
       </div>
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {err && <div style={{ color: 'var(--ink-bad)', fontSize: 12.5 }}>{err}</div>}
-          {rows === null && <div style={{ color: 'var(--c94a3b8)', fontSize: 12.5 }}>{L('Đang tải…', 'Loading…')}</div>}
-          {rows?.length === 0 && <div style={{ color: 'var(--c94a3b8)', fontSize: 12.5 }}>{L('Không còn dòng nào chưa gán trong kỳ này.', 'Nothing left unassigned in this period.')}</div>}
+          {err && <div style={{ color: 'var(--ink-bad)', fontSize: 12 }}>{err}</div>}
+          {rows === null && <div style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>{L('Đang tải…', 'Loading…')}</div>}
+          {rows?.length === 0 && <div style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>{L('Không còn dòng nào chưa gán trong kỳ này.', 'Nothing left unassigned in this period.')}</div>}
           {rows?.map((o) => o.items.map((it) => (
             <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 8, background: 'var(--c0f172a)', border: '1px solid var(--line)', color: 'var(--ce2e8f0)', fontSize: 13 }}>
               <span style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{o.day.slice(5)} · #{o.orderNumber}</span>

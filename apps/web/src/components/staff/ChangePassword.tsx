@@ -34,7 +34,7 @@ export function ChangePassword({ vi }: { vi: boolean }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{L(vi, 'Mật khẩu', 'Password')}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{user?.email}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{user?.email}</div>
         </div>
         {!open && <button type="button" onClick={() => { setOpen(true); setMsg(null); }} style={{ ...st.ghost, height: 40 }}>{L(vi, 'Đổi', 'Change')}</button>}
       </div>

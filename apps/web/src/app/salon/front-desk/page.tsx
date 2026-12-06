@@ -158,15 +158,15 @@ function FrontDesk() {
   const head = (title: string, n: number, tone: string) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', borderBottom: '1px solid var(--line)' }}>
       <span style={{ width: 9, height: 9, borderRadius: '50%', background: tone, flexShrink: 0 }} />
-      <span style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--cf1f5f9)', flex: 1 }}>{title}</span>
+      <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--cf1f5f9)', flex: 1 }}>{title}</span>
       <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--c94a3b8)' }}>{n}</span>
     </div>
   );
   const row: React.CSSProperties = { padding: '11px 14px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: 10 };
   const empty = (s: string) => <div style={{ padding: '18px 14px', fontSize: 13, color: 'var(--c64748b)' }}>{s}</div>;
   const name: React.CSSProperties = { fontWeight: 600, fontSize: 14, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-  const sub: React.CSSProperties = { fontSize: 12.5, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-  const smallBtn: React.CSSProperties = { ...ui.primaryBtn, padding: '7px 12px', fontSize: 12.5, whiteSpace: 'nowrap', textDecoration: 'none', flexShrink: 0 };
+  const sub: React.CSSProperties = { fontSize: 12, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+  const smallBtn: React.CSSProperties = { ...ui.primaryBtn, padding: '7px 12px', fontSize: 12, whiteSpace: 'nowrap', textDecoration: 'none', flexShrink: 0 };
 
   /** One booking: its time (salon clock), how soon / how late, who, and check-in. */
   const bookedRow = (b: Booked) => {
@@ -179,7 +179,7 @@ function FrontDesk() {
     return (
       <div key={b.id} style={{ ...row, ...(hot ? { background: 'rgba(34,197,94,0.08)', boxShadow: 'inset 3px 0 0 #22c55e' } : null) }}>
         <span style={{ width: 66, flexShrink: 0 }}>
-          <span style={{ display: 'block', fontWeight: 700, fontSize: 13.5, color: st.kind === 'late' ? 'var(--ink-warn)' : 'var(--ce2e8f0)' }}>{time(b.startTime)}</span>
+          <span style={{ display: 'block', fontWeight: 700, fontSize: 14, color: st.kind === 'late' ? 'var(--ink-warn)' : 'var(--ce2e8f0)' }}>{time(b.startTime)}</span>
           <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: tone, whiteSpace: 'nowrap' }}>{when}</span>
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
@@ -209,7 +209,7 @@ function FrontDesk() {
     <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
         <h2 style={{ fontSize: 20, margin: 0 }}>{L('Quầy lễ tân', 'Front desk')}</h2>
-        <span style={{ fontSize: 13.5, color: 'var(--c94a3b8)', textTransform: 'capitalize' }}>{today}</span>
+        <span style={{ fontSize: 14, color: 'var(--c94a3b8)', textTransform: 'capitalize' }}>{today}</span>
         <span style={{ flex: 1 }} />
         {walkinsPage && <a href="/salon/walkins" style={{ fontSize: 13, color: 'var(--ink-link)', textDecoration: 'none' }}>{L('Mở bảng Walk-ins & xoay tua →', 'Open Walk-ins & turns →')}</a>}
       </div>
@@ -227,7 +227,7 @@ function FrontDesk() {
             <span style={{ fontSize: 24 }} aria-hidden>{a.icon}</span>
             <span style={{ minWidth: 0 }}>
               <span style={{ display: 'block', fontWeight: 700, fontSize: 15, color: 'var(--cf1f5f9)' }}>{a.t}</span>
-              <span style={{ display: 'block', fontSize: 12.5, color: 'var(--c94a3b8)' }}>{a.d}</span>
+              <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)' }}>{a.d}</span>
             </span>
           </a>
         ))}
@@ -238,7 +238,7 @@ function FrontDesk() {
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>{L(`Thợ rảnh ${free.length}/${board!.staff.length}`, `Free techs ${free.length}/${board!.staff.length}`)}</span>
           {board!.staff.map((s) => (
             <span key={s.id} title={s.busy && s.busyFor ? L(`rảnh trong ~${s.busyFor} phút`, `free in ~${s.busyFor} min`) : ''}
-              style={{ fontSize: 12.5, fontWeight: 600, padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap',
+              style={{ fontSize: 12, fontWeight: 600, padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap',
                 border: `1px solid ${s.busy ? 'var(--line)' : 'var(--c166534)'}`,
                 background: s.busy ? 'transparent' : 'var(--c14532d)', color: s.busy ? 'var(--c94a3b8)' : 'var(--cbbf7d0)' }}>
               {s.nextUp ? '★ ' : ''}{s.name}{s.busy ? (s.busyFor ? ` · ${s.busyFor}′` : ` · ${L('bận', 'busy')}`) : ''}
@@ -277,7 +277,7 @@ function FrontDesk() {
                 {w.customerId && <RecordAlertChip warnings={alerts.get(w.customerId)} vi={vi} />}
                 <PartyChip group={w.group} />
                 <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: m >= 20 ? 'var(--ink-bad)' : m >= 10 ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>{minutesText(m, vi)}</span>
+                  <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: m >= 20 ? 'var(--ink-bad)' : m >= 10 ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>{minutesText(m, vi)}</span>
                   <span style={{ display: 'block', fontSize: 11, color: 'var(--c64748b)' }}>{cameIn(w)}</span>
                 </span>
               </a>
@@ -303,7 +303,7 @@ function FrontDesk() {
                 </span>
               )}
               <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                <span style={{ display: 'block', fontSize: 12.5, color: 'var(--c94a3b8)' }} title={L('Đã làm được', 'In the chair for')}>{minutesText(minsSince(w.assignedAt ?? w.createdAt, now), vi)}</span>
+                <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)' }} title={L('Đã làm được', 'In the chair for')}>{minutesText(minsSince(w.assignedAt ?? w.createdAt, now), vi)}</span>
                 <span style={{ display: 'block', fontSize: 11, color: 'var(--c64748b)' }}>{cameIn(w)}</span>
               </span>
               {may('pos') && <a href={checkoutHref(w)} style={{ ...smallBtn, background: 'var(--c334155)', color: 'var(--ce2e8f0)' }}>{L('Tính tiền', 'Check out')}</a>}
@@ -331,13 +331,13 @@ function FrontDesk() {
           {unpaid.length > 0 && (
             <div style={{ borderTop: '1px solid var(--line)' }}>
               <button type="button" onClick={() => setShowUnpaid((v) => !v)} aria-expanded={showUnpaid}
-                style={{ width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: '10px 14px', cursor: 'pointer', fontSize: 12.5, color: 'var(--c94a3b8)', display: 'flex', gap: 6 }}>
+                style={{ width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: '10px 14px', cursor: 'pointer', fontSize: 12, color: 'var(--c94a3b8)', display: 'flex', gap: 6 }}>
                 <span style={{ flex: 1 }}>{showUnpaid ? '▾' : '▸'} {L('Chưa tính tiền ngày trước', 'Unpaid from earlier days')}</span>
                 <b>{unpaid.length}</b>
               </button>
               {showUnpaid && (
                 <>
-                  <div style={{ padding: '0 14px 8px', fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>
+                  <div style={{ padding: '0 14px 8px', fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5 }}>
                     {L('Sang ngày mới, khách chưa tính tiền tự rời cột trên (không ghi doanh thu). Danh sách giữ 7 ngày để tính bù nếu cần.', 'When the day changes, unpaid guests leave the column above (no sale recorded). Kept here for 7 days in case they still need checking out.')}
                   </div>
                   {unpaid.map((w) => (

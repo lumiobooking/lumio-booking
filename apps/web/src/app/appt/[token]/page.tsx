@@ -78,7 +78,7 @@ export default function ApptPage() {
               {s.deposit && <Row label="Paid" value={money(s.deposit.paidCents, s.deposit.currency)} />}
             </div>
             {s.deposit && !done && s.canAct && (
-              <p style={{ fontSize: 12.5, lineHeight: 1.55, textAlign: 'center', margin: '-6px 0 16px', color: s.deposit.refundable ? '#166534' : '#9a3412' }}>
+              <p style={{ fontSize: 12, lineHeight: 1.55, textAlign: 'center', margin: '-6px 0 16px', color: s.deposit.refundable ? '#166534' : '#9a3412' }}>
                 {s.deposit.refundable
                   ? `Free cancellation until ${s.deposit.deadline} — your payment goes back to your card.`
                   : `Cancelling now: the deposit is not refunded (the salon asks for ${s.deposit.refundHours} hours' notice).`}
@@ -173,10 +173,10 @@ function ReferCard({ r, salon }: { r: NonNullable<Summary['referral']>; salon: s
   );
 }
 
-const wrap: React.CSSProperties = { minHeight: '100dvh', background: 'linear-gradient(160deg,#eef2ff,var(--cf8fafc) 55%)', display: 'grid', placeItems: 'center', padding: 16, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' };
+const wrap: React.CSSProperties = { minHeight: '100dvh', background: 'linear-gradient(160deg,#eef2ff,var(--cf8fafc) 55%)', display: 'grid', placeItems: 'center', padding: 16, fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif' };
 const card: React.CSSProperties = { width: '100%', maxWidth: 380, background: '#fff', borderRadius: 22, padding: '26px 22px', boxShadow: '0 12px 40px rgba(15,23,42,0.12)' };
 const btn: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '13px', borderRadius: 12, border: 'none', fontSize: 15, fontWeight: 600, cursor: 'pointer', marginBottom: 10 };
 const referCard: React.CSSProperties = { background: '#eef2ff', border: '1px solid var(--cc7d2fe)', borderRadius: 14, padding: 16, marginTop: 16 };
 const referInput: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '9px 11px', borderRadius: 9, border: '1px solid var(--cc7d2fe)', background: '#fff', color: 'var(--c334155)', fontSize: 13 };
-const shareBtn: React.CSSProperties = { flex: 1, minWidth: 84, boxSizing: 'border-box', textAlign: 'center', padding: '10px', borderRadius: 9, fontSize: 13.5, fontWeight: 600, textDecoration: 'none', border: 'none' };
+const shareBtn: React.CSSProperties = { flex: 1, minWidth: 84, boxSizing: 'border-box', textAlign: 'center', padding: '10px', borderRadius: 9, fontSize: 14, fontWeight: 600, textDecoration: 'none', border: 'none' };
 const shareGhost: React.CSSProperties = { background: '#fff', color: '#4338ca', border: '1px solid var(--cc7d2fe)' };

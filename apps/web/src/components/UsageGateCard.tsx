@@ -118,7 +118,7 @@ export function UsageGateCard({ onChanged }: { onChanged?: () => void }) {
   return (
     <div className="card noprint" style={{ ...card, borderColor: isBlocked ? '#f87171' : 'var(--line)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' }}>
-        <h3 style={{ margin: 0, fontSize: 16.5 }}>{t('title')}</h3>
+        <h3 style={{ margin: 0, fontSize: 16 }}>{t('title')}</h3>
         <span style={{ ...pill, background: isBlocked ? 'rgba(239,68,68,.15)' : 'rgba(34,197,94,.14)', color: isBlocked ? 'var(--cf87171)' : 'var(--c4ade80)' }}>
           {isBlocked ? t('paused') : t('allOpen')}
         </span>
@@ -128,7 +128,7 @@ export function UsageGateCard({ onChanged }: { onChanged?: () => void }) {
       {isBlocked && (
         <div style={alert}>
           {v.blocked.map((b) => (
-            <div key={b.kind} style={{ fontSize: 13.5, lineHeight: 1.5 }}>⏸ <b>{t(`kind_${b.kind}` as keyof typeof T)}</b> — {t(`r_${b.reason}` as keyof typeof T)}</div>
+            <div key={b.kind} style={{ fontSize: 14, lineHeight: 1.5 }}>⏸ <b>{t(`kind_${b.kind}` as keyof typeof T)}</b> — {t(`r_${b.reason}` as keyof typeof T)}</div>
           ))}
         </div>
       )}
@@ -143,7 +143,7 @@ export function UsageGateCard({ onChanged }: { onChanged?: () => void }) {
 
       {v.unpaid.length > 0 && (
         <div style={{ marginTop: 12 }}>
-          <div style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 6 }}>{t('unpaidTitle')}</div>
+          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{t('unpaidTitle')}</div>
           {v.unpaid.map((u) => (
             <div key={u.number} style={rowLine}>
               <span>{u.number}{u.periodStart ? ` · ${u.periodStart}` : ''}</span>
@@ -158,14 +158,14 @@ export function UsageGateCard({ onChanged }: { onChanged?: () => void }) {
 
       {!v.exempt && !v.trial && (
         <div style={{ marginTop: 14 }}>
-          <div style={{ fontWeight: 600, fontSize: 13.5 }}>{t('topup')}</div>
-          <p style={{ margin: '4px 0 8px', fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{t('topupHint')}</p>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>{t('topup')}</div>
+          <p style={{ margin: '4px 0 8px', fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{t('topupHint')}</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {v.choices.map((c) => (
               <button key={c} disabled={busy !== null} onClick={() => topUp(c)} style={btn}>{busy === c ? '…' : `+ ${money(c, cur)}`}</button>
             ))}
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 6 }}>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6 }}>
             {v.hasPaymentMethod ? `${t('chargeTo')}: ${v.paymentLabel ?? 'card / PayPal'}` : t('noMethod')}
           </div>
           {msg && (
@@ -175,7 +175,7 @@ export function UsageGateCard({ onChanged }: { onChanged?: () => void }) {
           )}
 
           {v.hasPaymentMethod && (
-            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 12, fontSize: 13.5, cursor: 'pointer' }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 12, fontSize: 14, cursor: 'pointer' }}>
               <input type="checkbox" checked={v.autoTopUp.enabled} onChange={(e) => saveAuto(e.target.checked, v.autoTopUp.amountCents)} style={{ marginTop: 3 }} />
               <span>
                 {t('auto')}{' '}
@@ -189,7 +189,7 @@ export function UsageGateCard({ onChanged }: { onChanged?: () => void }) {
 
           {v.topups.length > 0 && (
             <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginBottom: 4 }}>{t('history')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 4 }}>{t('history')}</div>
               {v.topups.slice(0, 5).map((x) => (
                 <div key={x.number} style={rowLine}>
                   <span>{x.number} · {(x.paidAt ?? x.createdAt).slice(0, 10)}</span>
@@ -230,7 +230,7 @@ export function UsageGateBanner() {
   if (!blocked.length) return null;
   const kinds = blocked.map((b) => T[`kind_${b.kind}` as keyof typeof T][g]).join(', ');
   return (
-    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', background: 'rgba(239,68,68,.12)', border: '1px solid #f87171', color: 'var(--ce2e8f0)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 13.5 }}>
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', background: 'rgba(239,68,68,.12)', border: '1px solid #f87171', color: 'var(--ce2e8f0)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 14 }}>
       <span>⏸ <b>{T.banner[g]}</b>: {kinds}</span>
       <Link href="/salon/billing?tab=usage" style={{ color: 'var(--cfca5a5)', fontWeight: 600 }}>{T.bannerGo[g]}</Link>
     </div>
@@ -241,16 +241,16 @@ function Tile({ label, value, strong }: { label: string; value: string; strong?:
   return (
     <div style={{ background: 'var(--c0b1220, rgba(15,23,42,.5))', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', minWidth: 0 }}>
       <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
-      <div style={{ fontSize: 19, fontWeight: 700, marginTop: 2, color: strong ? 'var(--cf87171)' : 'var(--ce2e8f0)' }}>{value}</div>
+      <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2, color: strong ? 'var(--cf87171)' : 'var(--ce2e8f0)' }}>{value}</div>
     </div>
   );
 }
 
 const card: CSSProperties = { background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 14, padding: '16px 18px', margin: '12px 0 16px' };
-const pill: CSSProperties = { fontSize: 12.5, fontWeight: 700, padding: '3px 10px', borderRadius: 999 };
+const pill: CSSProperties = { fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999 };
 const alert: CSSProperties = { background: 'rgba(239,68,68,.10)', border: '1px solid rgba(248,113,113,.5)', borderRadius: 10, padding: '8px 12px', marginBottom: 12 };
 const tiles: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 };
 const rowLine: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, padding: '5px 0', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' };
-const btn: CSSProperties = { background: '#4f46e5', color: '#fff', border: 0, borderRadius: 8, padding: '8px 14px', fontWeight: 600, fontSize: 13.5, cursor: 'pointer' };
-const btnSmall: CSSProperties = { background: '#4f46e5', color: '#fff', borderRadius: 7, padding: '4px 10px', fontWeight: 600, fontSize: 12.5, textDecoration: 'none' };
+const btn: CSSProperties = { background: '#4f46e5', color: '#fff', border: 0, borderRadius: 8, padding: '8px 14px', fontWeight: 600, fontSize: 14, cursor: 'pointer' };
+const btnSmall: CSSProperties = { background: '#4f46e5', color: '#fff', borderRadius: 7, padding: '4px 10px', fontWeight: 600, fontSize: 12, textDecoration: 'none' };
 const sel: CSSProperties = { background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', border: '1px solid var(--line)', borderRadius: 6, padding: '2px 6px', fontSize: 13 };

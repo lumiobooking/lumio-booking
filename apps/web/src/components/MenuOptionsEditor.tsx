@@ -46,7 +46,7 @@ export function MenuOptionsEditor({ vi, currency, dishName, initial, onClose, on
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div role="dialog" aria-label={L('Tuỳ chọn món', 'Dish options')} onClick={(e) => e.stopPropagation()} style={{ ...ui.card, width: 'min(620px, 96vw)', maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <b style={{ flex: 1, fontSize: 17, color: 'var(--ce2e8f0)' }}>{L('Tuỳ chọn', 'Options')} · {dishName}</b>
+          <b style={{ flex: 1, fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Tuỳ chọn', 'Options')} · {dishName}</b>
           <button type="button" aria-label={L('Đóng', 'Close')} onClick={onClose} style={{ ...ghost, fontSize: 16 }}>×</button>
         </div>
         <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Ví dụ: “Cỡ tô” bắt buộc chọn 1 (Thường / Lớn +15.000), “Thêm” tối đa 3 (Trứng +10.000). Khi gọi món, máy sẽ hỏi các tuỳ chọn này và in lên phiếu bếp.', 'E.g. “Size”, required, pick 1 (Regular / Large +$2), “Extras”, up to 3 (Egg +$1). The till asks for these when the dish is ordered and prints them on the kitchen ticket.')}</div>

@@ -269,7 +269,7 @@ function Inner() {
         </div>
         {v2 && ov && (ov.channels.messenger.length > 0 || ov.channels.instagram.length > 0 || ov.channels.zalo.length > 0) && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 36, padding: '0 12px', borderRadius: 999, fontSize: 13.5, fontWeight: 700, background: ov.aiOn ? 'var(--c064e3b)' : 'var(--wash-amber-3)', color: ov.aiOn ? 'var(--ink-good)' : 'var(--ink-warn)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 36, padding: '0 12px', borderRadius: 999, fontSize: 14, fontWeight: 700, background: ov.aiOn ? 'var(--c064e3b)' : 'var(--wash-amber-3)', color: ov.aiOn ? 'var(--ink-good)' : 'var(--ink-warn)' }}>
               <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: ov.aiOn ? '#16a34a' : '#d97706' }} />{ov.aiOn ? L(vi, 'AI đang bật', 'The AI is on') : L(vi, 'AI đang tạm dừng', 'The AI is paused')}
             </span>
             {canEdit && <button type="button" disabled={aiBusy} onClick={() => void toggleAi()} style={{ ...ghost, minHeight: 44, opacity: aiBusy ? 0.6 : 1 }}>{aiBusy ? '…' : ov.aiOn ? L(vi, 'Tạm dừng AI', 'Pause the AI') : L(vi, 'Bật lại AI', 'Switch the AI back on')}</button>}
@@ -302,7 +302,7 @@ function Inner() {
               const on = tab === t;
               return (
                 <button key={t} type="button" role="tab" aria-selected={on} onClick={() => setTab(t)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: 999, border: `1px solid ${on ? '#6366f1' : 'var(--line-strong)'}`, background: on ? 'var(--wash-blue)' : 'transparent', color: on ? 'var(--ink-link)' : 'var(--ccbd5e1)', fontSize: 13.5, fontWeight: on ? 700 : 600, fontFamily: 'inherit', cursor: 'pointer' }}>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 14px', borderRadius: 999, border: `1px solid ${on ? '#6366f1' : 'var(--line-strong)'}`, background: on ? 'var(--wash-blue)' : 'transparent', color: on ? 'var(--ink-link)' : 'var(--ccbd5e1)', fontSize: 14, fontWeight: on ? 700 : 600, fontFamily: 'inherit', cursor: 'pointer' }}>
                   <span aria-hidden>{TAB_ICON[t]}</span>{tabLabel[t]}
                 </button>
               );
@@ -313,7 +313,7 @@ function Inner() {
           <div style={{ minWidth: 0, marginTop: 16 }}>
             {activeTabs.length > 1 && <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--ce2e8f0)', margin: '0 0 4px' }}>{tabLabel[tab]}</h2>}
             {tab !== 'home' && tab !== 'learn' && (
-            <p style={{ fontSize: 12.5, fontWeight: 700, margin: '0 0 14px', color: tab === 'chat' ? 'var(--c38bdf8)' : tab === 'voice' ? 'var(--cfbbf24)' : 'var(--ca5b4fc)' }}>
+            <p style={{ fontSize: 12, fontWeight: 700, margin: '0 0 14px', color: tab === 'chat' ? 'var(--c38bdf8)' : tab === 'voice' ? 'var(--cfbbf24)' : 'var(--ca5b4fc)' }}>
               {tab === 'chat' ? L(vi, 'Dùng cho: Messenger · Instagram · Zalo · chat web', 'Used by: Messenger · Instagram · Zalo · web chat')
                 : tab === 'voice' ? L(vi, 'Dùng cho: Hotline', 'Used by: the hotline')
                   : tab === 'overview' || tab === 'sandbox' || tab === 'sim' ? L(vi, 'Kiểm tra AI đang làm gì', 'Check what the AI is doing')
@@ -413,7 +413,7 @@ function Home({ token, vi, view, toTeach, onGo }: { token: string | null; vi: bo
             <div key={st.title} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', border: '1px solid var(--line)', borderRadius: 12, padding: '10px 12px' }}>
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{st.title}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.45, marginTop: 2 }}>{st.sub}</div>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45, marginTop: 2 }}>{st.sub}</div>
               </div>
               {st.href
                 ? <Link href={st.href} style={{ ...(st.primary ? ui.primaryBtn : ghost), textDecoration: 'none', minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{st.action}</Link>
@@ -465,7 +465,7 @@ function Simulations({ token, vi, canEdit }: { token: string | null; vi: boolean
           {run && (
             <span style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>
               <b style={{ fontSize: 20, color: run.passed === run.total ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{run.passed}/{run.total}</b> {L(vi, 'đạt', 'passed')}
-              <span style={{ color: 'var(--c94a3b8)', fontSize: 12.5 }}> · {fmtWhen(run.at, vi)}</span>
+              <span style={{ color: 'var(--c94a3b8)', fontSize: 12 }}> · {fmtWhen(run.at, vi)}</span>
             </span>
           )}
           {loaded && !run && !busy && <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(vi, 'Chưa chạy lần nào.', 'Never run yet.')}</span>}
@@ -487,21 +487,21 @@ function Simulations({ token, vi, canEdit }: { token: string | null; vi: boolean
                   style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, padding: '8px 12px', border: 0, background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
                   <span style={{ fontSize: 12, fontWeight: 800, minWidth: 54, color: x.pass ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{x.pass ? L(vi, 'ĐẠT', 'PASS') : L(vi, 'TRƯỢT', 'FAIL')}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{x.title} <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--c94a3b8)' }}>· {SIM_LANG[x.lang] ?? x.lang}</span></span>
-                    {!x.pass && <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ccbd5e1)', marginTop: 2, lineHeight: 1.45 }}>{x.why}</span>}
+                    <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{x.title} <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' }}>· {SIM_LANG[x.lang] ?? x.lang}</span></span>
+                    {!x.pass && <span style={{ display: 'block', fontSize: 12, color: 'var(--ccbd5e1)', marginTop: 2, lineHeight: 1.45 }}>{x.why}</span>}
                   </span>
-                  {back && <span style={{ fontSize: 11.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ink-warn)', color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>{L(vi, 'Lần trước đạt', 'Passed before')}</span>}
+                  {back && <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--ink-warn)', color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>{L(vi, 'Lần trước đạt', 'Passed before')}</span>}
                   <span aria-hidden style={{ color: 'var(--c94a3b8)' }}>{isOpen ? '▾' : '▸'}</span>
                 </button>
                 {isOpen && (
                   <div style={{ padding: '0 12px 12px', display: 'grid', gap: 8 }}>
                     {x.customer.map((c, ci) => (
-                      <div key={ci} style={{ justifySelf: 'start', maxWidth: '85%', padding: '8px 12px', borderRadius: '14px 14px 14px 4px', background: 'var(--raised)', border: '1px solid var(--line)', fontSize: 13.5, color: 'var(--ce2e8f0)', overflowWrap: 'anywhere' }}>{c}</div>
+                      <div key={ci} style={{ justifySelf: 'start', maxWidth: '85%', padding: '8px 12px', borderRadius: '14px 14px 14px 4px', background: 'var(--raised)', border: '1px solid var(--line)', fontSize: 14, color: 'var(--ce2e8f0)', overflowWrap: 'anywhere' }}>{c}</div>
                     ))}
-                    {x.customer.length > 1 && <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{L(vi, 'Câu AI trả lời tin cuối:', 'The AI’s reply to the last message:')}</div>}
-                    <div style={{ justifySelf: 'end', maxWidth: '85%', padding: '8px 12px', borderRadius: '14px 14px 4px 14px', background: 'var(--c1e1b4b)', border: '1px solid var(--c3730a3)', fontSize: 13.5, color: 'var(--ce2e8f0)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{x.reply || '—'}</div>
-                    <div style={{ fontSize: 12.5, color: x.pass ? 'var(--ink-good)' : 'var(--ink-warn)', lineHeight: 1.45 }}>{x.why}</div>
-                    {x.pass && x.note && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{L(vi, 'Gợi ý: ', 'Suggestion: ')}{x.note}</div>}
+                    {x.customer.length > 1 && <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>{L(vi, 'Câu AI trả lời tin cuối:', 'The AI’s reply to the last message:')}</div>}
+                    <div style={{ justifySelf: 'end', maxWidth: '85%', padding: '8px 12px', borderRadius: '14px 14px 4px 14px', background: 'var(--c1e1b4b)', border: '1px solid var(--c3730a3)', fontSize: 14, color: 'var(--ce2e8f0)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{x.reply || '—'}</div>
+                    <div style={{ fontSize: 12, color: x.pass ? 'var(--ink-good)' : 'var(--ink-warn)', lineHeight: 1.45 }}>{x.why}</div>
+                    {x.pass && x.note && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{L(vi, 'Gợi ý: ', 'Suggestion: ')}{x.note}</div>}
                   </div>
                 )}
               </div>
@@ -541,7 +541,7 @@ function Learn({ token, vi, canEdit, onChanged }: { token: string | null; vi: bo
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)', flex: '1 1 240px' }}>{L(vi, `${open.length} ghi chú cũ nói khác tài liệu mới`, `${open.length} old notes disagree with the documents`)}</div>
             {canEdit && <button type="button" onClick={turnOff} disabled={busy} style={{ ...ui.primaryBtn, minHeight: 44, opacity: busy ? 0.6 : 1 }}>{busy ? '…' : L(vi, `Tắt ${open.length} ghi chú cũ`, `Turn off ${open.length} old notes`)}</button>}
           </div>
-          <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '6px 0 10px', lineHeight: 1.5 }}>
+          <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '6px 0 10px', lineHeight: 1.5 }}>
             {L(vi, 'AI vẫn trả lời theo tài liệu (link) mới, nhưng ghi chú cũ làm AI dễ nhầm. Tắt ghi chú cũ không xoá nó — bật lại được ở thẻ Kiến thức.', 'The AI follows the documents (links), but an old note makes mistakes more likely. Turning a note off does not delete it — switch it back on under Knowledge.')}
           </p>
           <div style={{ display: 'grid', gap: 8 }}>
@@ -549,42 +549,42 @@ function Learn({ token, vi, canEdit, onChanged }: { token: string | null; vi: bo
               <div key={i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 8 }}>
                 <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px' }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)' }}>{L(vi, 'GHI CHÚ CŨ', 'OLD NOTE')}{c.label ? ` · ${c.label}` : ''}</div>
-                  <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', marginTop: 2, overflowWrap: 'anywhere' }}>{c.old}</div>
+                  <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', marginTop: 2, overflowWrap: 'anywhere' }}>{c.old}</div>
                 </div>
                 <div style={{ border: '1px solid var(--ink-good)', borderRadius: 10, padding: '8px 10px' }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-good)' }}>{L(vi, 'TÀI LIỆU MỚI (LINK)', 'THE DOCUMENT (LINK)')}</div>
-                  <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', marginTop: 2, overflowWrap: 'anywhere' }}>{c.doc}</div>
+                  <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', marginTop: 2, overflowWrap: 'anywhere' }}>{c.doc}</div>
                 </div>
               </div>
             ))}
           </div>
-          {t?.at && <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 8 }}>{L(vi, `Tìm thấy ở lần Kiểm tra AI ${fmtWhen(t.at, vi)}. Chạy lại ở Kiến thức › Học từ link để cập nhật.`, `Found by the AI check of ${fmtWhen(t.at, vi)}. Run it again under Knowledge › Learn from links to refresh.`)}</div>}
+          {t?.at && <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 8 }}>{L(vi, `Tìm thấy ở lần Kiểm tra AI ${fmtWhen(t.at, vi)}. Chạy lại ở Kiến thức › Học từ link để cập nhật.`, `Found by the AI check of ${fmtWhen(t.at, vi)}. Run it again under Knowledge › Learn from links to refresh.`)}</div>}
         </div>
       )}
       {(t?.ruleConflicts ?? []).length > 0 && (
         <div style={{ ...ui.card, borderColor: 'var(--ink-warn)', marginBottom: 16 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{L(vi, `${(t?.ruleConflicts ?? []).length} chỗ dặn dò đang mâu thuẫn`, `${(t?.ruleConflicts ?? []).length} instructions that conflict`)}</div>
-          <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '6px 0 10px', lineHeight: 1.5 }}>
+          <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '6px 0 10px', lineHeight: 1.5 }}>
             {L(vi, 'Hai dặn dò không thể cùng làm theo thì AI bị chặn rồi viết lại, khách chờ lâu hơn. Mở thẻ Dặn dò, sửa hoặc tắt một trong hai, rồi chạy lại Kiểm tra AI.', 'When two instructions cannot both be followed, the AI is blocked and writes again, and the customer waits longer. Open Instructions, edit or switch off one of the two, then run the AI check again.')}
           </p>
           <div style={{ display: 'grid', gap: 10 }}>
             {(t?.ruleConflicts ?? []).map((c, i) => (
-              <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px', display: 'grid', gap: 4, fontSize: 13.5, lineHeight: 1.45, minWidth: 0 }}>
+              <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px', display: 'grid', gap: 4, fontSize: 14, lineHeight: 1.45, minWidth: 0 }}>
                 <div style={{ color: 'var(--ce2e8f0)', overflowWrap: 'anywhere' }}><b style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{L(vi, 'DẶN DÒ', 'INSTRUCTION')} </b>{c.a}</div>
                 <div style={{ color: 'var(--ce2e8f0)', overflowWrap: 'anywhere' }}><b style={{ fontSize: 11, color: c.b ? 'var(--c94a3b8)' : 'var(--ink-good)' }}>{c.b ? L(vi, 'DẶN DÒ KHÁC', 'ANOTHER INSTRUCTION') : L(vi, 'TÀI LIỆU (LINK)', 'THE DOCUMENT (LINK)')} </b>{c.b || c.doc}</div>
-                {c.why && <div style={{ color: 'var(--ink-warn)', fontSize: 12.5, overflowWrap: 'anywhere' }}>{c.why}</div>}
+                {c.why && <div style={{ color: 'var(--ink-warn)', fontSize: 12, overflowWrap: 'anywhere' }}>{c.why}</div>}
               </div>
             ))}
           </div>
         </div>
       )}
       {note && <div role="status" style={{ ...ui.banner, marginBottom: 12 }}>{note}</div>}
-      <p style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', margin: '0 0 12px', lineHeight: 1.5 }}>
+      <p style={{ fontSize: 14, color: 'var(--ccbd5e1)', margin: '0 0 12px', lineHeight: 1.5 }}>
         {L(vi, 'Mở một câu, bấm “AI soạn giúp” để AI soạn từ câu nhân viên đã trả lời hoặc từ ghi chú, tài liệu của tiệm. Đọc lại rồi bấm “Lưu cho bot”: AI biết ngay từ tin nhắn kế tiếp.',
           'Open a question and press “Draft with AI”: it drafts from the staff reply or the salon’s own notes and documents. Read it, then press “Teach the bot” — the AI knows it from the next message.')}
       </p>
       <KnowledgeGapsBox token={token} vi={vi} onTaught={onChanged} />
-      <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: 0, lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: 0, lineHeight: 1.5 }}>
         {L(vi, 'Mỗi tiệm chỉ học từ cuộc trò chuyện của chính tiệm mình. Câu đã dạy xem và sửa ở thẻ Kiến thức › Lời dặn của chủ tiệm.', 'Each salon learns only from its own conversations. What was taught is listed under Knowledge › Owner’s instructions.')}
       </p>
     </div>
@@ -764,7 +764,7 @@ function KnowledgeTestCard({ vi, canEdit, token, hasLinks }: { vi: boolean; canE
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 260px', minWidth: 0 }}>
           <b style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>🧪 {L(vi, 'Kiểm tra AI', 'Test the AI')}</b>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
             {L(vi, `Hệ thống tự soạn ${12} câu hỏi như khách thật từ bảng giá và ghi chú của tiệm, hỏi AI, rồi chấm từng câu. Cũng tìm ghi chú cũ đang nói khác link. Không gửi gì cho khách.`,
               'Writes 12 real-customer questions from your documents and notes, asks the AI, grades every answer, and finds old notes that contradict the links. Nothing is sent to customers.')}
           </div>
@@ -777,7 +777,7 @@ function KnowledgeTestCard({ vi, canEdit, token, hasLinks }: { vi: boolean; canE
       {t && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Lần kiểm tra gần nhất:', 'Last test:')} {new Date(t.at).toLocaleString(vi ? 'vi-VN' : 'en-US')}</span>}
       {t && t.conflicts.length > 0 && (
         <div style={{ border: '1px solid var(--ink-warn)', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <b style={{ fontSize: 13.5, color: 'var(--ink-warn)' }}>⚠ {L(vi, `${t.conflicts.length} ghi chú cũ đang nói khác link — AI vẫn theo link, nhưng nên tắt dòng cũ ở tab "Câu hỏi thường gặp" (hoặc trang Messenger › Bot facts):`, `${t.conflicts.length} old notes contradict the links — the AI follows the links, but turn the old lines off under FAQ (or Messenger › Bot facts):`)}</b>
+          <b style={{ fontSize: 14, color: 'var(--ink-warn)' }}>⚠ {L(vi, `${t.conflicts.length} ghi chú cũ đang nói khác link — AI vẫn theo link, nhưng nên tắt dòng cũ ở tab "Câu hỏi thường gặp" (hoặc trang Messenger › Bot facts):`, `${t.conflicts.length} old notes contradict the links — the AI follows the links, but turn the old lines off under FAQ (or Messenger › Bot facts):`)}</b>
           {t.conflicts.map((c, i) => <span key={i} style={{ fontSize: 13, color: 'var(--ccbd5e1)', opacity: c.off ? 0.55 : 1 }}>{c.off ? '✓ ' + L(vi, 'Đã tắt · ', 'Off · ') : '• '}<s>{c.old}</s> → <b>{c.doc}</b> <span style={{ color: 'var(--c94a3b8)' }}>({c.why})</span></span>)}
           {canEdit && openConflicts.length > 0 && <button type="button" disabled={busy} onClick={() => void turnOff()} style={{ ...kitPrimary, alignSelf: 'flex-start' }}>{L(vi, `Tắt ${openConflicts.length} ghi chú cũ đang sai`, `Turn off ${openConflicts.length} wrong old notes`)}</button>}
           {canEdit && openConflicts.length > 0 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Chỉ tắt, không xoá — muốn dùng lại thì bật lên ở tab Câu hỏi thường gặp.', 'Only switched off, not deleted — switch back on under FAQ any time.')}</span>}
@@ -786,7 +786,7 @@ function KnowledgeTestCard({ vi, canEdit, token, hasLinks }: { vi: boolean; canE
       {fails.map((x, i) => <Row key={`f${i}`} x={x} />)}
       {passes.length > 0 && <button type="button" onClick={() => setShowPass(!showPass)} style={{ ...kitGhost, alignSelf: 'flex-start' }}>{showPass ? L(vi, 'Ẩn câu đúng', 'Hide correct') : L(vi, `Xem ${passes.length} câu đúng`, `Show ${passes.length} correct`)}</button>}
       {showPass && passes.map((x, i) => <Row key={`p${i}`} x={x} />)}
-      {t && fails.length > 0 && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, 'Câu sai thường do: link thiếu thông tin đó, ghi chú cũ nói khác, hoặc Lời dặn của chủ tiệm chặn (vd: không báo giá). Sửa xong bấm Kiểm tra lại.', 'Wrong answers usually come from: the link lacks that fact, an old note says otherwise, or an owner rule blocks it (e.g. no prices). Fix, then test again.')}</span>}
+      {t && fails.length > 0 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Câu sai thường do: link thiếu thông tin đó, ghi chú cũ nói khác, hoặc Lời dặn của chủ tiệm chặn (vd: không báo giá). Sửa xong bấm Kiểm tra lại.', 'Wrong answers usually come from: the link lacks that fact, an old note says otherwise, or an owner rule blocks it (e.g. no prices). Fix, then test again.')}</span>}
     </div>
   );
 }
@@ -816,7 +816,7 @@ function LinkSources({ vi, canEdit, token, onCount }: { vi: boolean; canEdit: bo
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(vi ? 'vi-VN' : 'en-US', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
+      <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.55 }}>
         {L(vi, 'Dán link bảng giá, menu, chính sách hoặc link dữ liệu (JSON). Nội dung trong link là dữ liệu AI học; phần "Quy tắc / Lưu ý / dành cho AI" trong link là lệnh AI bắt buộc làm theo. AI đọc ngay và tự đọc lại mỗi ngày — bạn chỉ cần sửa trang gốc, không phải nhập lại ở đây. Khi link nói khác ghi chú cũ, AI theo link. Mỗi câu trả lời có giá tiền đều được hệ thống đối chiếu với link trước khi gửi — giá không có trong link sẽ bị chặn.',
           'Paste a link to a price list, menu, policy or a data feed (JSON). The content is what the AI learns; a "Rules / Notes / for AI" section in it is orders the AI must follow. The AI reads it now and again every day — change the page itself, nothing to retype here. When the link disagrees with older notes, the AI follows the link. Every reply with a price is checked against the links before it is sent — a figure not in them is blocked.')}
       </div>
@@ -836,21 +836,21 @@ function LinkSources({ vi, canEdit, token, onCount }: { vi: boolean; canEdit: bo
       {items?.map((x) => (
         <div key={x.id} style={{ border: '1px solid var(--line)', borderRadius: 14, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, opacity: x.on ? 1 : 0.6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <b style={{ fontSize: 14.5, color: 'var(--ce2e8f0)', flex: '1 1 200px', minWidth: 0 }}>{x.error && !x.chars ? '⚠️' : '✅'} {x.label}</b>
+            <b style={{ fontSize: 14, color: 'var(--ce2e8f0)', flex: '1 1 200px', minWidth: 0 }}>{x.error && !x.chars ? '⚠️' : '✅'} {x.label}</b>
             {canEdit && <Switch on={x.on} disabled={!!busy} onChange={() => void run(`on-${x.id}`, () => apiFetch('/ai-brain/sources/' + x.id, { method: 'PATCH', token, body: { on: !x.on } }))} label={L(vi, 'Đang dùng', 'In use')} />}
           </div>
-          <a href={x.url} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: 'var(--ink-link)', wordBreak: 'break-all' }}>{x.url}</a>
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+          <a href={x.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: 'var(--ink-link)', wordBreak: 'break-all' }}>{x.url}</a>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
             {x.fetchedAt ? L(vi, `Đọc trọn lúc ${when(x.fetchedAt)} · ${x.chars.toLocaleString()} chữ${x.summary ? ` · ${x.summary.lines} dòng · ${x.summary.sections.length} mục` : ''} · tự đọc lại mỗi ngày`, `Read in full ${when(x.fetchedAt)} · ${x.chars.toLocaleString()} characters${x.summary ? ` · ${x.summary.lines} lines · ${x.summary.sections.length} sections` : ''} · re-read daily`) : L(vi, 'Chưa đọc được lần nào', 'Not read yet')}
           </span>
-          {!!x.summary?.sections.length && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{x.summary.sections.slice(0, 24).map((h, i) => <span key={i} style={{ fontSize: 11.5, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ccbd5e1)' }}>{h}</span>)}{x.summary.sections.length > 24 && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>+{x.summary.sections.length - 24}</span>}</div>}
+          {!!x.summary?.sections.length && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{x.summary.sections.slice(0, 24).map((h, i) => <span key={i} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ccbd5e1)' }}>{h}</span>)}{x.summary.sections.length > 24 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>+{x.summary.sections.length - 24}</span>}</div>}
           {!!x.rules?.length && (
             <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <b style={{ fontSize: 13, color: 'var(--ce2e8f0)' }}>📏 {L(vi, `${x.rules.length} quy tắc trong link — AI BẮT BUỘC làm theo, mỗi câu trả lời đều được kiểm tra trước khi gửi:`, `${x.rules.length} rules in this link — the AI MUST follow them; every reply is checked before it is sent:`)}</b>
-              {x.rules.map((r, i) => <span key={i} style={{ fontSize: 12.5, color: 'var(--ccbd5e1)' }}>• {r}</span>)}
+              {x.rules.map((r, i) => <span key={i} style={{ fontSize: 12, color: 'var(--ccbd5e1)' }}>• {r}</span>)}
             </div>
           )}
-          {x.error && <span style={{ fontSize: 12.5, color: 'var(--ink-warn)' }}>⚠ {x.error}{x.chars ? L(vi, ' — AI vẫn dùng bản đọc được lần trước.', ' — the AI keeps using the last good read.') : ''}</span>}
+          {x.error && <span style={{ fontSize: 12, color: 'var(--ink-warn)' }}>⚠ {x.error}{x.chars ? L(vi, ' — AI vẫn dùng bản đọc được lần trước.', ' — the AI keeps using the last good read.') : ''}</span>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" onClick={() => setShow(show === x.id ? null : x.id)} style={kitGhost}>{show === x.id ? L(vi, 'Ẩn', 'Hide') : L(vi, 'Xem AI đọc được gì', 'What the AI read')}</button>
             {canEdit && <button type="button" disabled={!!busy} onClick={() => void run(`r-${x.id}`, () => apiFetch('/ai-brain/sources/' + x.id + '/refresh', { method: 'POST', token }))} style={kitGhost}>{busy === `r-${x.id}` ? L(vi, 'Đang đọc…', 'Reading…') : `↻ ${L(vi, 'Đọc lại ngay', 'Read again now')}`}</button>}
@@ -899,7 +899,7 @@ function Knowledge({ brain, patch, vi, canEdit, token, pageConnected }: { brain:
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--c94a3b8)' }}>
         <span style={{ fontWeight: 700, marginRight: 4 }}>{L(vi, 'AI tự đọc, không cần nhập lại:', 'Read by itself, nothing to retype:')}</span>
         {[L(vi, 'Dịch vụ & giá', 'Services & prices'), L(vi, 'Giờ mở cửa', 'Hours'), L(vi, 'Thợ & kỹ năng', 'Staff & skills'), L(vi, 'Khuyến mãi', 'Promotions'), L(vi, 'Địa chỉ, SĐT, chính sách huỷ', 'Address, phone, cancellation')].map((t) => (
           <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, background: 'var(--raised)', border: '1px solid var(--line)', color: 'var(--ccbd5e1)', fontWeight: 600 }}><span aria-hidden style={{ color: 'var(--ink-good)' }}>✓</span>{t}</span>
@@ -917,7 +917,7 @@ function Knowledge({ brain, patch, vi, canEdit, token, pageConnected }: { brain:
             <Search id="faq-find" value={q} onChange={(v) => { setQ(v); setOpen(null); }} label={L(vi, 'Tìm', 'Find')} placeholder={L(vi, 'Tìm chủ đề hoặc nội dung…', 'Find a topic or text…')} />
             {canEdit && facts.length < 80 && <button type="button" onClick={addFact} style={kitPrimary}>+ {L(vi, 'Thêm điều AI cần biết', 'Add a fact')}</button>}
           </div>
-          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{L(vi, 'Mỗi dòng là một điều AI nói với khách — hotline lẫn mọi kênh chat. Bấm vào một dòng để sửa.', 'Each row is something the AI tells customers — on the hotline and every chat. Click a row to edit it.')}</p>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{L(vi, 'Mỗi dòng là một điều AI nói với khách — hotline lẫn mọi kênh chat. Bấm vào một dòng để sửa.', 'Each row is something the AI tells customers — on the hotline and every chat. Click a row to edit it.')}</p>
           {!facts.length ? <Empty>{L(vi, 'Chưa có gì. Thêm giá gói, chính sách, câu khách hay hỏi…', 'Nothing yet. Add packages, policies, frequent questions…')}</Empty>
             : !rows.length ? <Empty>{L(vi, 'Không có dòng nào khớp.', 'Nothing matches.')}</Empty>
               : (
@@ -931,7 +931,7 @@ function Knowledge({ brain, patch, vi, canEdit, token, pageConnected }: { brain:
                           <Switch on={x.on} disabled={!canEdit} onChange={() => setFact(i, 'on', !x.on)} label={L(vi, `Bật “${x.label || 'dòng mới'}”`, `“${x.label || 'new row'}” on`)} />
                           <button type="button" onClick={() => setOpen(isOpen ? null : i)} aria-expanded={isOpen}
                             style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, background: 'transparent', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
-                            <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{x.label || <i style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{L(vi, 'Dòng mới — điền chủ đề', 'New row — add a topic')}</i>}</span>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{x.label || <i style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{L(vi, 'Dòng mới — điền chủ đề', 'New row — add a topic')}</i>}</span>
                             {!isOpen && <span style={{ fontSize: 13, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.value}</span>}
                           </button>
                           {chip && <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, padding: '3px 9px', borderRadius: 999, background: chip.bg, color: chip.ink }}>{chip.t}</span>}
@@ -940,11 +940,11 @@ function Knowledge({ brain, patch, vi, canEdit, token, pageConnected }: { brain:
                         </div>
                         {isOpen && (
                           <div style={{ padding: '0 14px 14px 70px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                            <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12.5, color: 'var(--c94a3b8)', fontWeight: 600 }}>
+                            <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 600 }}>
                               {L(vi, 'Chủ đề', 'Topic')}
                               <input value={x.label} disabled={!canEdit} maxLength={80} autoFocus={!x.label} placeholder={L(vi, 'VD: Gói Social Care $45/th', 'e.g. Social Care $45/mo')} onChange={(e) => setFact(i, 'label', e.target.value)} style={{ ...f.input, fontWeight: 700 }} />
                             </label>
-                            <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12.5, color: 'var(--c94a3b8)', fontWeight: 600 }}>
+                            <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 600 }}>
                               {L(vi, 'AI nói với khách', 'What the AI tells customers')}
                               <textarea value={x.value} disabled={!canEdit} rows={4} maxLength={600} onChange={(e) => setFact(i, 'value', e.target.value)} style={{ ...f.input, resize: 'vertical', lineHeight: 1.55 }} />
                             </label>
@@ -961,7 +961,7 @@ function Knowledge({ brain, patch, vi, canEdit, token, pageConnected }: { brain:
                             {canEdit && (
                               <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
                                 <button type="button" onClick={() => removeFact(i)} style={{ ...kitGhost, color: 'var(--ink-bad)' }}>{L(vi, 'Xoá dòng này', 'Remove this row')}</button>
-                                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', alignSelf: 'center' }}>{L(vi, 'Nhớ bấm “Lưu — áp dụng cho mọi kênh” ở trên.', 'Remember “Save — apply to every channel” at the top.')}</span>
+                                <span style={{ fontSize: 12, color: 'var(--c94a3b8)', alignSelf: 'center' }}>{L(vi, 'Nhớ bấm “Lưu — áp dụng cho mọi kênh” ở trên.', 'Remember “Save — apply to every channel” at the top.')}</span>
                               </div>
                             )}
                           </div>
@@ -1272,7 +1272,7 @@ function BotTurn({ m, last, busy, onPick }: { m: { content: string; text?: strin
                 <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{c.name}</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: '#818cf8' }}>{c.price}</div>
               </div>
-              {!!c.points?.length && <div style={{ padding: '8px 12px', fontSize: 12.5, lineHeight: 1.5, color: 'var(--ccbd5e1)', whiteSpace: 'pre-line' }}>{c.points.join('\n')}</div>}
+              {!!c.points?.length && <div style={{ padding: '8px 12px', fontSize: 12, lineHeight: 1.5, color: 'var(--ccbd5e1)', whiteSpace: 'pre-line' }}>{c.points.join('\n')}</div>}
               <div style={{ borderTop: '1px solid var(--line)', padding: 8, textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#818cf8' }}>Xem đủ quyền lợi</div>
               <div style={{ borderTop: '1px solid var(--line)', padding: 8, textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#818cf8' }}>So với gói khác</div>
             </div>
@@ -1466,8 +1466,8 @@ function KnowledgeImport({ token, vi, pageConnected, patch }: { token: string | 
   }
   return (
     <div style={{ marginTop: 10, padding: 12, border: '1px solid var(--line)', borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{L(vi, 'AI đọc rồi đề xuất từng dòng — bạn tick dòng đúng, bấm Thêm, rồi Lưu.', 'The AI reads it and proposes rows — tick the right ones, Add, then Save.')}</div>
-      <div style={{ fontSize: 12.5, color: 'var(--ink-warn)', lineHeight: 1.5 }}>{L(vi, '💡 Bảng giá, menu dài hoặc hay thay đổi: dùng tab "🔗 Học từ link" ở trên — AI đọc TRỌN tài liệu và tự cập nhật mỗi ngày. Ô này chỉ tóm tắt vài dòng.', '💡 Long or changing price lists and menus: use the "🔗 Learn from links" tab above — the AI reads the WHOLE document and updates daily. This box only summarises a few rows.')}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{L(vi, 'AI đọc rồi đề xuất từng dòng — bạn tick dòng đúng, bấm Thêm, rồi Lưu.', 'The AI reads it and proposes rows — tick the right ones, Add, then Save.')}</div>
+      <div style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.5 }}>{L(vi, '💡 Bảng giá, menu dài hoặc hay thay đổi: dùng tab "🔗 Học từ link" ở trên — AI đọc TRỌN tài liệu và tự cập nhật mỗi ngày. Ô này chỉ tóm tắt vài dòng.', '💡 Long or changing price lists and menus: use the "🔗 Learn from links" tab above — the AI reads the WHOLE document and updates daily. This box only summarises a few rows.')}</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" aria-label={L(vi, 'Địa chỉ website', 'Website address')} style={{ ...ui.input, flex: '1 1 200px' }} />
         <button type="button" disabled={!!busy || !url.trim()} onClick={() => void run('website')} style={{ ...ui.primaryBtn, opacity: busy || !url.trim() ? 0.6 : 1 }}>{busy === 'website' ? '…' : L(vi, 'Đọc website', 'Read website')}</button>
@@ -1560,7 +1560,7 @@ function AnswersOnlySwitch({ brain, patch, vi, canEdit }: { brain: Brain; patch:
             'Bật lên: bot Messenger / Instagram / Zalo / web chỉ gửi ĐÚNG MỘT câu trả lời đã lưu, nguyên văn từng chữ, khi câu khách hỏi khớp rõ với câu đó (phải có từ riêng của câu đó, vd. "SMP", "plasma", "eyeliner" — chữ chung như "giá", "bao nhiêu" không đủ). Không khớp, hoặc khớp ngang nhau 2 câu → bot im, tin nhắn chờ nhân viên trả lời và câu hỏi được đưa vào mục "Chưa có câu trả lời". Không ghép câu, không sửa chữ, không tự viết, không nhắn nhắc lại.',
             'On: the Messenger / Instagram / Zalo / web bot sends EXACTLY ONE saved answer, word for word, when the question clearly matches it (it must name what is specific to that answer, e.g. "SMP", "plasma", "eyeliner" — common words like "price" are not enough). No match, or two answers matching equally → the bot stays silent, the message waits for staff, and the question goes to "Unanswered questions". No merging, no rewording, no writing of its own, no follow-ups.')}
         </div>
-        {on && <div style={{ fontSize: 12.5, marginTop: 6, color: 'var(--c4ade80)' }}>{L(vi, 'Đang bật — đặt lịch, gửi ảnh và mọi câu tự viết của AI trong chat đều tắt. Điện thoại AI Hotline không bị ảnh hưởng.', 'On — booking, photo sending and every AI-written chat reply are off. The AI Hotline is not affected.')}</div>}
+        {on && <div style={{ fontSize: 12, marginTop: 6, color: 'var(--c4ade80)' }}>{L(vi, 'Đang bật — đặt lịch, gửi ảnh và mọi câu tự viết của AI trong chat đều tắt. Điện thoại AI Hotline không bị ảnh hưởng.', 'On — booking, photo sending and every AI-written chat reply are off. The AI Hotline is not affected.')}</div>}
       </div>
       <button type="button" role="switch" aria-checked={on} disabled={!canEdit} onClick={flip}
         style={{ ...ui.primaryBtn, minHeight: 44, padding: '10px 16px', opacity: canEdit ? 1 : 0.6, background: on ? undefined : 'var(--c475569)', color: on ? undefined : 'var(--cf1f5f9)' }}>
@@ -1586,7 +1586,7 @@ function AutoPhotoSwitch({ brain, patch, vi, canEdit }: { brain: Brain; patch: (
             'Khi khách hỏi xem mẫu, bảng giá hay địa chỉ tiệm trên Messenger / Instagram, AI tự chọn tối đa 3 ảnh hợp nhất trong thư viện bên dưới (theo nhãn: Mẫu, Bảng giá, Tiệm…) và gửi trước câu trả lời. Ảnh đã gửi cho khách đó sẽ không gửi lại.',
             'When a customer asks to see designs, the price list or where the salon is on Messenger / Instagram, the AI picks up to 3 best-matching pictures from the library below (by label: Designs, Price list, Salon…) and sends them before its reply. A picture already sent to that customer is not sent again.')}
         </div>
-        {!on && <div style={{ fontSize: 12.5, marginTop: 6, color: 'var(--cfbbf24)' }}>{L(vi, 'Đang tắt: AI chỉ trả lời bằng chữ. Nhân viên vẫn gửi ảnh bằng nút ảnh cạnh ô trả lời trong Hộp thư.', 'Off: the AI answers in words only. Staff can still send pictures with the photo button by the reply box in the Inbox.')}</div>}
+        {!on && <div style={{ fontSize: 12, marginTop: 6, color: 'var(--cfbbf24)' }}>{L(vi, 'Đang tắt: AI chỉ trả lời bằng chữ. Nhân viên vẫn gửi ảnh bằng nút ảnh cạnh ô trả lời trong Hộp thư.', 'Off: the AI answers in words only. Staff can still send pictures with the photo button by the reply box in the Inbox.')}</div>}
       </div>
       <button type="button" role="switch" aria-checked={on} disabled={!canEdit} onClick={flip}
         style={{ ...ui.primaryBtn, minHeight: 44, padding: '10px 16px', opacity: canEdit ? 1 : 0.6, background: on ? undefined : 'var(--c475569)', color: on ? undefined : 'var(--cf1f5f9)' }}>

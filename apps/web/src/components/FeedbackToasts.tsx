@@ -63,7 +63,7 @@ export function FeedbackToasts() {
           display: 'flex', alignItems: 'center', gap: 8,
           background: TONE[t.kind].bg, color: TONE[t.kind].fg,
           border: `1px solid ${TONE[t.kind].fg}33`,
-          borderRadius: 999, padding: '9px 18px', fontSize: 13.5, fontWeight: 600,
+          borderRadius: 999, padding: '9px 18px', fontSize: 14, fontWeight: 600,
           boxShadow: '0 8px 26px rgba(0,0,0,.35)',
           animation: 'lumio-toast-in .18s ease-out',
           maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',

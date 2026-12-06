@@ -73,12 +73,12 @@ export function GoalsCard({ token, vi }: { token: string | null; vi: boolean }) 
         <button type="button" onClick={edit} style={{ ...st.ghost, height: 36, padding: '0 12px', fontSize: 13 }}>{data.progress.length ? L(vi, 'Sửa', 'Edit') : L(vi, 'Đặt mục tiêu', 'Set goals')}</button>
       </div>
       {data.progress.length === 0 ? (
-        <div style={{ fontSize: 13.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 14, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
           {L(vi, 'Đặt mục tiêu doanh thu hoặc số khách cho tuần / tháng. Chỉ mình bạn thấy.', 'Set a sales or client target for the week / month. Only you can see it.')}
         </div>
       ) : data.progress.map((p) => (
         <div key={p.key}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, color: 'var(--ccbd5e1)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--ccbd5e1)' }}>
             <span>{label(p.key)}</span>
             <span style={{ fontWeight: 700, color: p.done ? 'var(--ink-good)' : 'var(--ce2e8f0)', fontVariantNumeric: 'tabular-nums' }}>{fmt(p.key, p.actual)} / {fmt(p.key, p.target)}</span>
           </div>

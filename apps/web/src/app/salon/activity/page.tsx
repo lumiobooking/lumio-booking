@@ -161,14 +161,14 @@ function Inner() {
                       </svg>
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 14.5, color: 'var(--cf1f5f9)', lineHeight: 1.35 }}><b style={{ fontWeight: 600 }}>{i.customer}</b> {i.type === 'report' ? reportText(i.detail)
+                      <div style={{ fontSize: 14, color: 'var(--cf1f5f9)', lineHeight: 1.35 }}><b style={{ fontWeight: 600 }}>{i.customer}</b> {i.type === 'report' ? reportText(i.detail)
                         : i.type === 'postFailed' ? <span style={{ color: 'var(--cfca5a5)' }}>— {L('bài chưa đăng được', 'was not published')}</span>
                         : i.type === 'postReview' ? <span style={{ color: '#c4b5fd' }}>— {L('đã sửa xong, mời bạn duyệt lại', 'updated — please review again')}</span>
                           : `${verb(i.type)} ${i.detail}`}</div>
                       {i.type === 'postFailed' && (
-                        <div style={{ fontSize: 12.5, color: 'var(--cfca5a5)', marginTop: 2, lineHeight: 1.45 }}>{i.detail}</div>
+                        <div style={{ fontSize: 12, color: 'var(--cfca5a5)', marginTop: 2, lineHeight: 1.45 }}>{i.detail}</div>
                       )}
-                      {(i.when || i.type === 'payment') && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{i.when ? whenText(i.when) : L('Đã thanh toán', 'Paid')}</div>}
+                      {(i.when || i.type === 'payment') && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{i.when ? whenText(i.when) : L('Đã thanh toán', 'Paid')}</div>}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
                       <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{rel(i.at)}</span>

@@ -90,16 +90,16 @@ function Inner() {
             {rows.map((r) => (
               <button key={r.id} type="button" onClick={() => void show(r.id)} style={{ ...ui.card, padding: 14, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 4, fontFamily: 'inherit' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{fmtInTz(r.openedAt, { day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit' })} → {r.closedAt ? fmtInTz(r.closedAt, { hour: 'numeric', minute: '2-digit' }) : L('đang mở', 'open')}</span>
-                  <span style={{ fontSize: 13.5, fontWeight: 700, color: varianceColor(r.varianceCents) }}>{varianceText(r.varianceCents)}</span>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{fmtInTz(r.openedAt, { day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit' })} → {r.closedAt ? fmtInTz(r.closedAt, { hour: 'numeric', minute: '2-digit' }) : L('đang mở', 'open')}</span>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: varianceColor(r.varianceCents) }}>{varianceText(r.varianceCents)}</span>
                 </div>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{r.openedByName || '—'}{r.closedByName ? ` → ${r.closedByName}` : ''} · {r.orders ?? '…'} {L('đơn', 'sales')} · {L('tiền mặt', 'cash')} {r.cashCents !== null ? fmt(r.cashCents) : '…'}</div>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{r.openedByName || '—'}{r.closedByName ? ` → ${r.closedByName}` : ''} · {r.orders ?? '…'} {L('đơn', 'sales')} · {L('tiền mặt', 'cash')} {r.cashCents !== null ? fmt(r.cashCents) : '…'}</div>
               </button>
             ))}
           </div>
         ) : (
           <div style={{ ...ui.card, padding: 0, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--line)' }}>
                   <th style={ui.th}>{L('Mở ca', 'Opened')}</th>

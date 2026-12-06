@@ -66,7 +66,7 @@ export function DeleteBillsDialog({ vi, token, bills, onClose, onDone }: {
   if (failed) {
     return (
       <EditDialog open title={L('Một số bill chưa xoá được', 'Some bills were not deleted')} onClose={onDone} width={480}>
-        <p style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', marginTop: 0 }}>
+        <p style={{ fontSize: 14, color: 'var(--ccbd5e1)', marginTop: 0 }}>
           {L(`Đã xoá ${bills.length - failed.length} bill. Những bill dưới đây được giữ lại:`, `${bills.length - failed.length} deleted. These were kept:`)}
         </p>
         {failed.map((f) => <div key={f.no} style={{ fontSize: 13, padding: '6px 0', borderTop: '1px solid var(--c334155)' }}><b>#{f.no}</b> — <span style={{ color: 'var(--ink-warn)' }}>{f.error}</span></div>)}
@@ -102,18 +102,18 @@ export function DeleteBillsDialog({ vi, token, bills, onClose, onDone }: {
       <span style={ui.label}>{L('Lý do xoá', 'Why')} <span style={{ color: 'var(--ink-bad)' }}>*</span></span>
       <div style={{ display: 'grid', gap: 6, marginBottom: 8 }}>
         {REASONS.map((r) => (
-          <label key={r.k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
+          <label key={r.k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
             <input type="radio" name="del-reason" checked={reason === r.k} onChange={() => setReason(r.k)} /> {vi ? r.vi : r.en}
           </label>
         ))}
       </div>
       <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder={L('Ghi chú (bắt buộc nếu chọn Lý do khác)', 'Note (required for Other)')} style={ui.input} />
 
-      <div style={{ fontSize: 12.5, color: 'var(--ink-warn)', background: 'var(--wash-amber)', borderRadius: 10, padding: '9px 11px', margin: '4px 0 10px', lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, color: 'var(--ink-warn)', background: 'var(--wash-amber)', borderRadius: 10, padding: '9px 11px', margin: '4px 0 10px', lineHeight: 1.5 }}>
         {L('Bill bị xoá không còn tính doanh thu, tip, hoa hồng. Hàng bán được trả lại kho, thẻ quà tặng và điểm thưởng được hoàn, lịch hẹn mở lại. Bill nằm trong Thùng rác và khôi phục được. Bill thuộc kỳ lương đã chốt sẽ không xoá.',
           'Deleted bills stop counting for revenue, tips and commission. Stock, gift-card money and points are put back; the booking reopens. Bills go to the Trash and can be restored. Bills inside a closed payroll are kept.')}
       </div>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13.5, color: 'var(--ce2e8f0)', cursor: 'pointer', marginBottom: 12 }}>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, color: 'var(--ce2e8f0)', cursor: 'pointer', marginBottom: 12 }}>
         <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} style={{ marginTop: 3 }} />
         <span>{L(`Tôi chắc chắn muốn xoá ${bills.length} bill này.`, `I am sure I want to delete these ${bills.length} bill(s).`)}</span>
       </label>

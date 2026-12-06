@@ -63,7 +63,7 @@ export function VoicePicker({ vi, language, voices, value, onChange }: {
         const chosenHere = picked.find((id) => voices.some((v) => v.id === id && (english(lg) ? english(v.lang) : v.lang === lg)));
         return (
           <div key={lg} style={{ marginBottom: 10 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)', marginBottom: 6 }}>{LANG_NAME[lg][L]}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', marginBottom: 6 }}>{LANG_NAME[lg][L]}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(230px, 100%), 1fr))', gap: 8 }}>
               {list.map((v) => {
                 // Nothing picked for this language yet: the default shows as chosen (in the first English group only).
@@ -76,7 +76,7 @@ export function VoicePicker({ vi, language, voices, value, onChange }: {
                     }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                       <span style={{ fontSize: 15 }}>{v.gender === 'female' ? '👩' : '👨'}</span>
-                      <span style={{ fontSize: 11.5, fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: on ? '#6366f1' : 'var(--raised)', color: on ? '#fff' : 'var(--c94a3b8)' }}>{AGE[L][v.age]}</span>
+                      <span style={{ fontSize: 12, fontWeight: 700, padding: '1px 7px', borderRadius: 999, background: on ? '#6366f1' : 'var(--raised)', color: on ? '#fff' : 'var(--c94a3b8)' }}>{AGE[L][v.age]}</span>
                       {v.isDefault && <span style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{vi ? 'mặc định' : 'default'}</span>}
                       {on && <span style={{ marginLeft: 'auto', fontSize: 13, color: 'var(--ink-good)' }}>✓</span>}
                     </div>

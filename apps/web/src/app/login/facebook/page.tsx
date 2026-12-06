@@ -42,7 +42,7 @@ export default function FacebookBack() {
         {!err && !choose && <p style={{ margin: 0, color: C.muted }}>Đang đăng nhập…</p>}
         {choose && (
           <>
-            <h1 style={{ fontSize: 19, margin: 0 }}>Bạn muốn vào tiệm nào?</h1>
+            <h1 style={{ fontSize: 18, margin: 0 }}>Bạn muốn vào tiệm nào?</h1>
             {choose.map((c) => (
               <button key={c.i} type="button" onClick={() => void finish(ticket, c.i)} style={{ height: 48, borderRadius: 12, border: `1px solid ${C.blue}`, background: 'transparent', color: C.blue, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{c.salon || 'Tiệm'}</button>
             ))}

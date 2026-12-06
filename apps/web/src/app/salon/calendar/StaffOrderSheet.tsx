@@ -71,8 +71,8 @@ export function StaffOrderSheet({ staff, hidden: hidden0, vi, mobile, onClose, o
         style={{ width: mobile ? '100%' : 440, maxHeight: mobile ? '88vh' : '86vh', boxSizing: 'border-box', background: 'var(--c111827)', color: 'var(--ce2e8f0)', borderRadius: mobile ? '18px 18px 0 0' : 16, boxShadow: '0 24px 60px rgba(15,23,42,0.3)', display: 'flex', flexDirection: 'column', overflow: 'hidden', paddingBottom: mobile ? 'env(safe-area-inset-bottom, 0px)' : 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 18px 6px' }}>
           <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <b style={{ fontSize: 17, color: 'var(--cf1f5f9)' }}>{L('Sắp xếp thợ', 'Arrange technicians')}</b>
-            <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Kéo để đổi thứ tự cột trên lịch. Tắt để ẩn khỏi lịch.', 'Drag to change the order of the columns. Switch off to hide from the calendar.')}</span>
+            <b style={{ fontSize: 16, color: 'var(--cf1f5f9)' }}>{L('Sắp xếp thợ', 'Arrange technicians')}</b>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Kéo để đổi thứ tự cột trên lịch. Tắt để ẩn khỏi lịch.', 'Drag to change the order of the columns. Switch off to hide from the calendar.')}</span>
           </span>
           <button type="button" onClick={onClose} aria-label={L('Đóng', 'Close')} style={{ background: 'transparent', border: 0, color: 'var(--c94a3b8)', fontSize: 24, lineHeight: 1, cursor: 'pointer' }}>×</button>
         </div>
@@ -99,8 +99,8 @@ export function StaffOrderSheet({ staff, hidden: hidden0, vi, mobile, onClose, o
                   ? <img src={s.avatar} alt="" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
                   : <span style={{ width: 32, height: 32, borderRadius: '50%', background: off ? 'var(--c475569)' : s.hue, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>{s.name.charAt(0).toUpperCase()}</span>}
                 <span onPointerDown={(e) => down(e, id)} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', cursor: 'grab', touchAction: 'none', userSelect: 'none' }}>
-                  <b style={{ fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}{dragging ? <span style={{ fontSize: 12, color: '#7c3aed', fontWeight: 600 }}> · {L('đang kéo', 'moving')}</span> : null}</b>
-                  {off && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{L('Ẩn trên lịch — vẫn nhận khách', 'Hidden on the calendar — still takes bookings')}</span>}
+                  <b style={{ fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}{dragging ? <span style={{ fontSize: 12, color: '#7c3aed', fontWeight: 600 }}> · {L('đang kéo', 'moving')}</span> : null}</b>
+                  {off && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Ẩn trên lịch — vẫn nhận khách', 'Hidden on the calendar — still takes bookings')}</span>}
                 </span>
                 <button type="button" role="switch" aria-checked={!off} onClick={() => toggle(id)} aria-label={off ? L(`Hiện ${s.name} trên lịch`, `Show ${s.name}`) : L(`Ẩn ${s.name} khỏi lịch`, `Hide ${s.name}`)}
                   style={{ width: 44, height: 26, flexShrink: 0, borderRadius: 999, border: 0, padding: 0, background: off ? 'var(--c475569)' : '#4f46e5', position: 'relative', cursor: 'pointer' }}>
@@ -111,11 +111,11 @@ export function StaffOrderSheet({ staff, hidden: hidden0, vi, mobile, onClose, o
           })}
         </div>
 
-        <div style={{ padding: '6px 18px 4px', display: 'flex', gap: 8, fontSize: 12.5, flexWrap: 'wrap' }}>
+        <div style={{ padding: '6px 18px 4px', display: 'flex', gap: 8, fontSize: 12, flexWrap: 'wrap' }}>
           <span style={{ color: 'var(--c94a3b8)' }}>{L('Sắp nhanh:', 'Quick sort:')}</span>
-          <button type="button" onClick={sortAZ} style={{ background: 'transparent', border: 0, padding: 0, color: 'var(--ink-link)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5 }}>A → Z</button>
+          <button type="button" onClick={sortAZ} style={{ background: 'transparent', border: 0, padding: 0, color: 'var(--ink-link)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>A → Z</button>
           <span style={{ color: 'var(--c64748b)' }}>·</span>
-          <button type="button" onClick={sortBusy} style={{ background: 'transparent', border: 0, padding: 0, color: 'var(--ink-link)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5 }}>{L('Ai nhiều hẹn trước', 'Busiest first')}</button>
+          <button type="button" onClick={sortBusy} style={{ background: 'transparent', border: 0, padding: 0, color: 'var(--ink-link)', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12 }}>{L('Ai nhiều hẹn trước', 'Busiest first')}</button>
         </div>
         {err && <div role="alert" style={{ margin: '6px 18px 0', fontSize: 13, color: 'var(--ink-bad)' }}>{err}</div>}
         <div style={{ padding: '12px 18px 16px', display: 'flex', gap: 10, borderTop: '1px solid var(--line)', marginTop: 10 }}>

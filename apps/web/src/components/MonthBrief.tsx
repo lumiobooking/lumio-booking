@@ -50,17 +50,17 @@ export function MonthBriefView({ brief, vi, salonName }: { brief: MonthBriefData
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .7, textTransform: 'uppercase', color: 'var(--ink-link)' }}>
         {T('Kế hoạch', 'Plan')} · {monthLabel(brief.month, vi)}
       </div>
-      {salonName && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{salonName}</div>}
+      {salonName && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{salonName}</div>}
       <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
         {parts.map((p) => (
           <div key={p.k}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--c94a3b8)', letterSpacing: .3, marginBottom: 3 }}>{p.icon} {vi ? p.vi : p.en}</div>
-            <div style={{ fontSize: p.k === 'focus' ? 17 : 14.5, fontWeight: p.k === 'focus' ? 800 : 500, color: 'var(--cf1f5f9)', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{brief[p.k]}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', letterSpacing: .3, marginBottom: 3 }}>{p.icon} {vi ? p.vi : p.en}</div>
+            <div style={{ fontSize: p.k === 'focus' ? 16 : 14, fontWeight: p.k === 'focus' ? 800 : 500, color: 'var(--cf1f5f9)', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{brief[p.k]}</div>
           </div>
         ))}
         {brief.needs.length > 0 && (
           <div style={{ marginTop: 2, padding: '11px 12px', borderRadius: 10, background: 'var(--wash-amber)', border: '1px solid var(--line-strong)' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-warn)', letterSpacing: .3, marginBottom: 6 }}>🤝 {T('Tiệm cần hỗ trợ / cung cấp', 'What we need from you')}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)', letterSpacing: .3, marginBottom: 6 }}>🤝 {T('Tiệm cần hỗ trợ / cung cấp', 'What we need from you')}</div>
             <div style={{ display: 'grid', gap: 6 }}>
               {brief.needs.map((n, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.45 }}>
@@ -100,7 +100,7 @@ export function MonthBriefEditor({
   const dirty = draft.focus !== brief.focus || draft.goals !== brief.goals || draft.direction !== brief.direction || draft.needsText !== brief.needs.join('\n');
   const filled = Boolean(brief.focus && brief.goals && brief.needs.length);
 
-  const field = { width: '100%', boxSizing: 'border-box' as const, padding: '9px 11px', borderRadius: 9, fontSize: 13.5, fontFamily: 'inherit', lineHeight: 1.5, background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', border: '1px solid var(--c334155)', resize: 'vertical' as const };
+  const field = { width: '100%', boxSizing: 'border-box' as const, padding: '9px 11px', borderRadius: 9, fontSize: 14, fontFamily: 'inherit', lineHeight: 1.5, background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', border: '1px solid var(--c334155)', resize: 'vertical' as const };
 
   return (
     <div style={{ borderRadius: 14, border: `1px solid ${filled ? 'var(--c334155)' : '#f59e0b'}`, background: 'var(--c0f172a)', padding: '12px 14px', marginBottom: 12 }}>
@@ -122,9 +122,9 @@ export function MonthBriefEditor({
 
       {!open ? (
         <div style={{ marginTop: 8, display: 'grid', gap: 4 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.4 }}>{brief.focus || T('(chưa có trọng tâm)', '(no focus yet)')}</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.4 }}>{brief.focus || T('(chưa có trọng tâm)', '(no focus yet)')}</div>
           {brief.goals && <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>🏁 {brief.goals}</div>}
-          {brief.needs.length > 0 && <div style={{ fontSize: 12.5, color: 'var(--ink-warn)' }}>🤝 {T('Tiệm cần cung cấp', 'Shop supplies')}: {brief.needs.join(' · ')}</div>}
+          {brief.needs.length > 0 && <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>🤝 {T('Tiệm cần cung cấp', 'Shop supplies')}: {brief.needs.join(' · ')}</div>}
         </div>
       ) : (
         <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
@@ -152,7 +152,7 @@ export function MonthBriefEditor({
                 {busy ? T('Đang lưu…', 'Saving…') : T('Lưu · tiệm thấy ngay', 'Save · shop sees it now')}
               </button>
             )}
-            {brief.updatedAt && <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{T('Cập nhật', 'Updated')} {new Date(brief.updatedAt).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}</span>}
+            {brief.updatedAt && <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{T('Cập nhật', 'Updated')} {new Date(brief.updatedAt).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}</span>}
           </div>
         </div>
       )}

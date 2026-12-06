@@ -15,7 +15,7 @@ import { useAuth } from '../../lib/auth';
 function Kpi({ label, value, accent, big }: { label: string; value: string; accent: string; big?: boolean }) {
   return (
     <div style={{ background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 14, padding: '14px 16px', boxShadow: `inset 3px 0 0 ${accent}` }}>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>{label}</div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)' }}>{label}</div>
       <div style={{ fontSize: big ? 28 : 22, fontWeight: 800, marginTop: 4, color: big ? 'var(--ink-good)' : 'var(--cf1f5f9)', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
     </div>
   );
@@ -109,7 +109,7 @@ export function StaffPerformance({ range: shared }: { range?: { from: string; to
 
   const sortChip = (k: typeof sortKey, label: string) => (
     <button onClick={() => setSortKey(k)} style={{
-      padding: '6px 13px', borderRadius: 999, cursor: 'pointer', fontSize: 12.5, fontWeight: 600,
+      padding: '6px 13px', borderRadius: 999, cursor: 'pointer', fontSize: 12, fontWeight: 600,
       border: `1px solid ${sortKey === k ? '#6366f1' : 'var(--c334155)'}`,
       background: sortKey === k ? 'rgba(99,102,241,0.15)' : 'transparent', color: sortKey === k ? 'var(--cc7d2fe)' : 'var(--c94a3b8)',
     }}>{label}</button>
@@ -119,7 +119,7 @@ export function StaffPerformance({ range: shared }: { range?: { from: string; to
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', alignSelf: 'center' }}>{t('pf.sortBy')}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)', alignSelf: 'center' }}>{t('pf.sortBy')}</span>
           {sortChip('revenue', t('pf.sRevenue'))}
           {sortChip('completed', t('pf.sVisits'))}
           {sortChip('tips', t('pf.sTips'))}
@@ -154,7 +154,7 @@ export function StaffPerformance({ range: shared }: { range?: { from: string; to
                   <MRow label={t('pf.cTop')}>{r.topService ? `${r.topService.name} ×${r.topService.count}` : '—'}</MRow>
                   {r.recent.length > 0 && (
                     <div style={{ marginTop: 6 }}>
-                      <button onClick={() => setOpen(open === r.staffId ? null : r.staffId)} style={{ background: 'none', border: 'none', color: 'var(--c818cf8)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
+                      <button onClick={() => setOpen(open === r.staffId ? null : r.staffId)} style={{ background: 'none', border: 'none', color: 'var(--c818cf8)', fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
                         {open === r.staffId ? t('pf.hideCustomers') : `${t('pf.showCustomers')} (${r.recent.length})`}
                       </button>
                       {open === r.staffId && <RecentList recent={r.recent} />}
@@ -229,7 +229,7 @@ function RecentList({ recent }: { recent: { name: string; date: string; service:
   const t = (k: string) => tr(k, lang);
   return (
     <div>
-      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 6, fontWeight: 600 }}>{t('pf.recentTitle')}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 6, fontWeight: 600 }}>{t('pf.recentTitle')}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
         {recent.map((x, i) => (
           <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, borderBottom: '1px solid var(--line)', paddingBottom: 5 }}>

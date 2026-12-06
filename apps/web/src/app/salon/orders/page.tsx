@@ -165,8 +165,8 @@ function Inner() {
   const kpi = (label: string, value: string, sub: React.ReactNode, tone?: string) => (
     <div style={{ background: 'var(--c111827)', border: '1px solid var(--c334155)', borderRadius: 12, padding: '10px 13px', minWidth: 0 }}>
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.05em', color: 'var(--c94a3b8)', textTransform: 'uppercase' }}>{label}</div>
-      <div style={{ fontSize: 19, fontWeight: 800, color: tone ?? 'var(--cf8fafc)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>
+      <div style={{ fontSize: 18, fontWeight: 800, color: tone ?? 'var(--cf8fafc)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>
     </div>
   );
   const vs = (cur: number, prev: number | undefined, invert = false) => (pk ? <><Delta cur={cur} prev={prev} vi={vi} invert={invert} /> {L('so với', 'vs')} {cmpText}</> : null);
@@ -177,7 +177,7 @@ function Inner() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
         <div>
           <h1 style={{ fontSize: 22, margin: 0 }}>{L('Bill bán hàng', 'Sales')}</h1>
-          <p style={{ color: 'var(--c94a3b8)', margin: '4px 0 0', fontSize: 13.5 }}>{L('Bấm một bill để xem chi tiết, in lại, hoàn tiền hoặc huỷ.', 'Open a bill to see it all, reprint, refund or void it.')}</p>
+          <p style={{ color: 'var(--c94a3b8)', margin: '4px 0 0', fontSize: 14 }}>{L('Bấm một bill để xem chi tiết, in lại, hoàn tiền hoặc huỷ.', 'Open a bill to see it all, reprint, refund or void it.')}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {user?.role === 'SALON_ADMIN' && <button type="button" onClick={() => setImportOpen(true)} style={ghost}>⇪ {L('Nhập doanh thu cũ', 'Import past sales')}</button>}
@@ -229,7 +229,7 @@ function Inner() {
       {canPick && bulk.count > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 12px', marginBottom: 10, borderRadius: 10, background: 'var(--c1e1b4b)', border: '1px solid #4338ca' }}>
           <span style={{ fontSize: 13, color: 'var(--cc7d2fe)', fontWeight: 600 }}>{L(`Đã chọn ${bulk.count} bill`, `${bulk.count} selected`)}</span>
-          <button type="button" onClick={() => setDeleteOpen(true)} style={{ fontSize: 12.5, fontWeight: 700, padding: '6px 14px', borderRadius: 8, border: '1px solid #b91c1c', background: '#dc2626', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>🗑 {L('Xoá bill đã chọn', 'Delete selected')}</button>
+          <button type="button" onClick={() => setDeleteOpen(true)} style={{ fontSize: 12, fontWeight: 700, padding: '6px 14px', borderRadius: 8, border: '1px solid #b91c1c', background: '#dc2626', color: '#fff', cursor: 'pointer', fontFamily: 'inherit' }}>🗑 {L('Xoá bill đã chọn', 'Delete selected')}</button>
           <button type="button" onClick={bulk.clear} style={{ ...ghost, height: 30, fontSize: 12 }}>{L('Bỏ chọn', 'Clear')}</button>
         </div>
       )}
@@ -257,7 +257,7 @@ function Inner() {
         </>
       ) : (
         <div style={{ border: '1px solid var(--c334155)', borderRadius: 12, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead><tr style={{ background: 'var(--c1e293b)' }}>
               {canPick && <th style={{ ...ui.th, width: 34 }}><BulkAllBox on={bulk.allOn} onChange={bulk.toggleAll} /></th>}
               <th style={ui.th}>{L('Số bill', 'Bill')}</th><th style={ui.th}>{L('Lúc', 'When')}</th><th style={ui.th}>{L('Khách', 'Client')}</th>

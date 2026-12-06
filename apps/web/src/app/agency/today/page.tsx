@@ -116,18 +116,18 @@ export default function TodayPage() {
     <div style={{ minHeight: '100vh', background: 'var(--c0b1220)', color: 'var(--ce2e8f0)', padding: '22px 18px 60px' }}>
       <div style={{ maxWidth: 940, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
-          <h1 style={{ fontSize: 23, margin: 0, fontWeight: 700 }}>🛠 Việc hôm nay</h1>
+          <h1 style={{ fontSize: 22, margin: 0, fontWeight: 700 }}>🛠 Việc hôm nay</h1>
           <Link href="/agency" style={{ fontSize: 13, color: 'var(--ink-link)', textDecoration: 'none' }}>← Danh sách tiệm</Link>
-          <span style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--c64748b)' }}>
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--c64748b)' }}>
             {who(board?.me ?? null) || user?.email} · {board?.today}
           </span>
         </div>
-        <p style={{ color: 'var(--c94a3b8)', fontSize: 13.5, margin: '0 0 14px', lineHeight: 1.6 }}>
+        <p style={{ color: 'var(--c94a3b8)', fontSize: 14, margin: '0 0 14px', lineHeight: 1.6 }}>
           Toàn bộ việc của Lumio ở mọi tiệm, gộp theo loại để làm một lô. Bấm <b>Nhận</b> là tên bạn hiện lên dòng đó —
           bạn kia thấy ngay, không ai làm trùng. Một bạn nghỉ thì bạn còn lại gỡ việc về được.
         </p>
 
-        {error && <div style={{ background: 'var(--c7f1d1d)', color: 'var(--cfecaca)', padding: '10px 14px', borderRadius: 8, fontSize: 13.5, marginBottom: 12 }}>{error}</div>}
+        {error && <div style={{ background: 'var(--c7f1d1d)', color: 'var(--cfecaca)', padding: '10px 14px', borderRadius: 8, fontSize: 14, marginBottom: 12 }}>{error}</div>}
 
         {/* The four numbers that decide what a person does next. */}
         {c && (
@@ -158,7 +158,7 @@ export default function TodayPage() {
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-warn)' }}>
               📞 Gọi tiệm — {board.chase.length} tiệm đang nợ ảnh/clip
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 3 }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginTop: 3 }}>
               Chưa có nguyên liệu thì mấy việc bên dưới không làm được. Đây là cuộc gọi, không phải việc.
             </div>
             <div style={{ marginTop: 9, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -167,12 +167,12 @@ export default function TodayPage() {
                   display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap',
                   padding: '7px 10px', borderRadius: 8, background: 'var(--c0f172a)', border: '1px solid var(--line-strong)',
                 }}>
-                  <Link href={`/agency/${cs.slug}`} style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-link)', textDecoration: 'none' }}>
+                  <Link href={`/agency/${cs.slug}`} style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-link)', textDecoration: 'none' }}>
                     {cs.salon}
                   </Link>
-                  <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{cs.jobs} việc đang kẹt</span>
+                  <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{cs.jobs} việc đang kẹt</span>
                   <span style={{
-                    marginLeft: 'auto', fontSize: 11.5, fontWeight: 700, padding: '2px 9px', borderRadius: 999,
+                    marginLeft: 'auto', fontSize: 12, fontWeight: 700, padding: '2px 9px', borderRadius: 999,
                     background: cs.waitingDays >= 3 ? 'rgba(239,68,68,.18)' : 'rgba(245,158,11,.18)',
                     color: cs.waitingDays >= 3 ? 'var(--ink-bad)' : 'var(--ink-warn)',
                   }}>chờ {cs.waitingDays} ngày</span>
@@ -208,8 +208,8 @@ export default function TodayPage() {
         {groups.map((g) => (
           <section key={g.kind} style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 7 }}>
-              <span style={{ fontSize: 17 }}>{ICON[g.kind] ?? '•'}</span>
-              <h2 style={{ fontSize: 15.5, margin: 0, fontWeight: 700 }}>{g.label}</h2>
+              <span style={{ fontSize: 16 }}>{ICON[g.kind] ?? '•'}</span>
+              <h2 style={{ fontSize: 16, margin: 0, fontWeight: 700 }}>{g.label}</h2>
               <span style={{ fontSize: 12, fontWeight: 700, background: 'var(--c1f2937)', color: 'var(--c94a3b8)', borderRadius: 999, padding: '2px 9px' }}>{g.jobs.length}</span>
             </div>
             <div style={{ border: '1px solid var(--c1f2937)', borderRadius: 12, overflow: 'hidden' }}>
@@ -226,8 +226,8 @@ export default function TodayPage() {
                       }} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-warn)' }}>{j.salon}</span>
-                          <span style={{ fontSize: 11.5, color: j.lateDays > 0 ? 'var(--ink-bad)' : 'var(--c64748b)' }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)' }}>{j.salon}</span>
+                          <span style={{ fontSize: 12, color: j.lateDays > 0 ? 'var(--ink-bad)' : 'var(--c64748b)' }}>
                             {j.lateDays > 0 ? `trễ ${j.lateDays} ngày` : j.lateDays === 0 ? 'hôm nay' : `còn ${-j.lateDays} ngày`}
                           </span>
                           {j.by && (
@@ -238,7 +238,7 @@ export default function TodayPage() {
                             }}>{mine ? 'TÔI' : who(j.by).toUpperCase()} · {ago(j.heldAt)}</span>
                           )}
                         </div>
-                        <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 2 }}>{j.text}</div>
+                        <div style={{ fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.5, marginTop: 2 }}>{j.text}</div>
                         {!!j.steps.length && (
                           <button
                             onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}
@@ -246,7 +246,7 @@ export default function TodayPage() {
                           >Bản làm việc ({j.steps.length}) {open[key] ? '↑' : '→'}</button>
                         )}
                         {open[key] && (
-                          <ol style={{ margin: '3px 0 0', paddingLeft: 18, fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.65 }}>
+                          <ol style={{ margin: '3px 0 0', paddingLeft: 18, fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.65 }}>
                             {j.steps.map((s, k) => <li key={k}>{s}</li>)}
                           </ol>
                         )}
@@ -258,7 +258,7 @@ export default function TodayPage() {
                         <a
                           href={`/agency?open=${encodeURIComponent(j.tenantId)}`}
                           title="Mở tiệm này"
-                          style={{ color: 'var(--c64748b)', textDecoration: 'none', fontSize: 17, padding: '0 2px' }}
+                          style={{ color: 'var(--c64748b)', textDecoration: 'none', fontSize: 16, padding: '0 2px' }}
                         >›</a>
                       </div>
                     </div>
@@ -278,7 +278,7 @@ function Tally({ n, label, tone }: { n: number; label: string; tone: 'bad' | 'wa
   return (
     <div style={{ border: '1px solid var(--c1f2937)', background: 'var(--c111827)', borderRadius: 10, padding: '7px 13px', minWidth: 92 }}>
       <div style={{ fontSize: 20, fontWeight: 700, color: col, lineHeight: 1.1 }}>{n}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
     </div>
   );
 }
@@ -290,7 +290,7 @@ function Btn({ children, onClick, busy, tone }: { children: React.ReactNode; onC
       ? { background: 'transparent', color: 'var(--ink-good)', border: '1px solid rgba(34,197,94,.4)' }
       : { background: 'transparent', color: 'var(--c94a3b8)', border: '1px solid var(--c334155)' };
   return (
-    <button onClick={onClick} disabled={busy} style={{ ...style, borderRadius: 8, padding: '6px 11px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.5 : 1, whiteSpace: 'nowrap' }}>
+    <button onClick={onClick} disabled={busy} style={{ ...style, borderRadius: 8, padding: '6px 11px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.5 : 1, whiteSpace: 'nowrap' }}>
       {busy ? '…' : children}
     </button>
   );

@@ -277,7 +277,7 @@ export function UsageCostsPanel() {
       `}</style>
 
       <div className="noprint" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
-        <p className="muted" style={{ color: 'var(--c94a3b8)', margin: 0, fontSize: 13.5, maxWidth: 540 }}>{t('subtitle')}</p>
+        <p className="muted" style={{ color: 'var(--c94a3b8)', margin: 0, fontSize: 14, maxWidth: 540 }}>{t('subtitle')}</p>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={load} style={btnGhost}>↻ {t('refresh')}</button>
           <button onClick={() => window.print()} style={btnGhost}>🖨 {t('print')}</button>
@@ -293,7 +293,7 @@ export function UsageCostsPanel() {
         <div className="heavy" style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.05, margin: '4px 0 6px' }}>
           {money(sum.totals.projectedGrandTotalCents, cur)}
         </div>
-        <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)' }} className="muted">
+        <div style={{ fontSize: 14, color: 'var(--ccbd5e1)' }} className="muted">
           {t('soFar')}: <strong style={{ color: 'var(--ce2e8f0)' }} className="heavy">{money(sum.totals.grandTotalCents, cur)}</strong>
           {' · '}{daysLeft} {t('daysLeft')} ({month})
         </div>
@@ -307,7 +307,7 @@ export function UsageCostsPanel() {
       {/* ITEMIZED STATEMENT */}
       <div className="card" style={card}>
         <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginBottom: 2 }} className="muted">{t('billFor')}</div>
-        <div style={{ fontSize: 19, fontWeight: 700, marginBottom: 2 }}>{month}</div>
+        <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 2 }}>{month}</div>
         {asOf && <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 14 }} className="muted">{t('asOf')} {asOf}</div>}
 
         <div style={sectionHead}>{t('fixed')}</div>
@@ -386,7 +386,7 @@ export function UsageCostsPanel() {
               : `AI Hotline is free until ${sum.hotline.freeUntil}. From then: ${money(sum.hotline.monthlyListCents ?? 0, cur)}/month${sum.hotline.includedMinutes > 0 ? ` with ${n(sum.hotline.includedMinutes)} minutes` : ''}, extra minutes ${minRate}.`) : undefined}
           />
         ) : (
-          <div style={{ ...rowWrap, color: 'var(--c64748b)', fontSize: 13.5 }} className="muted">{t('hotOff')}</div>
+          <div style={{ ...rowWrap, color: 'var(--c64748b)', fontSize: 14 }} className="muted">{t('hotOff')}</div>
         )}
 
         {/* The chatbot. Absent entirely on an older server, and shown as "not
@@ -407,7 +407,7 @@ export function UsageCostsPanel() {
             ]}
           />
         ) : (
-          <div style={{ ...rowWrap, color: 'var(--c64748b)', fontSize: 13.5 }} className="muted">{t('chatOff')}</div>
+          <div style={{ ...rowWrap, color: 'var(--c64748b)', fontSize: 14 }} className="muted">{t('chatOff')}</div>
         )) : null}
 
         <Row label={t('subOver')} amount={money(sum.totals.overageCents, cur)} subtotal />
@@ -415,7 +415,7 @@ export function UsageCostsPanel() {
         <div style={{ borderTop: '2px solid var(--c334155)', marginTop: 14, paddingTop: 12 }}>
           <Row label={t('grandNow')} amount={money(sum.totals.grandTotalCents, cur)} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 8 }}>
-            <span style={{ fontSize: 15.5, fontWeight: 700 }}>{t('grandProj')}</span>
+            <span style={{ fontSize: 16, fontWeight: 700 }}>{t('grandProj')}</span>
             <span className="heavy" style={{ fontSize: 26, fontWeight: 700, color: 'var(--c818cf8)' }}>{money(sum.totals.projectedGrandTotalCents, cur)}</span>
           </div>
         </div>
@@ -424,7 +424,7 @@ export function UsageCostsPanel() {
       {/* HOW IT'S CALCULATED */}
       <div className="card" style={{ ...card, background: 'var(--c0f172a)' }}>
         <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>💡 {t('howTitle')}</div>
-        <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5, color: 'var(--ccbd5e1)' }} className="muted">
+        <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: 'var(--ccbd5e1)' }} className="muted">
           <li>{fill(t('howPlan'), { sms: smsIncLabel, min: minIncLabel })}</li>
           <li>{fill(t(smsWording === 'free' ? 'howSmsFree' : smsWording === 'unset' ? 'howSmsUnset' : 'howSms'), { sms: smsIncLabel, rate: smsRate })}</li>
           {startDate && <li>{fill(t('notYetLine'), { date: startDate, amt: money(wouldBe, cur) })}</li>}
@@ -449,7 +449,7 @@ export function UsageCostsPanel() {
 function Row({ label, amount, subtotal }: { label: string; amount: string; subtotal?: boolean }) {
   return (
     <div style={{ ...rowWrap, borderTop: subtotal ? '1px solid var(--c334155)' : 'none', marginTop: subtotal ? 8 : 0, paddingTop: subtotal ? 10 : 8 }}>
-      <span style={{ fontSize: 14.5, color: subtotal ? 'var(--ce2e8f0)' : 'var(--ccbd5e1)', fontWeight: subtotal ? 700 : 500 }} className={subtotal ? '' : 'muted'}>{label}</span>
+      <span style={{ fontSize: 14, color: subtotal ? 'var(--ce2e8f0)' : 'var(--ccbd5e1)', fontWeight: subtotal ? 700 : 500 }} className={subtotal ? '' : 'muted'}>{label}</span>
       <span style={{ fontSize: 15, fontWeight: subtotal ? 800 : 600 }}>{amount}</span>
     </div>
   );
@@ -476,7 +476,7 @@ function Meter({ title, lines, amount, over, notYet, wouldBe, hint, foot, t, chi
               : <span style={{ fontSize: 16, fontWeight: 700 }}>{amount}</span>}
         </span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, max-content) minmax(0, 1fr)', columnGap: 14, rowGap: 3, marginTop: 6, fontSize: 13.5 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, max-content) minmax(0, 1fr)', columnGap: 14, rowGap: 3, marginTop: 6, fontSize: 14 }}>
         {lines.map(([k, v]) => (
           <div key={k} style={{ display: 'contents' }}>
             <span style={{ color: 'var(--c94a3b8)' }} className="muted">{k}</span>

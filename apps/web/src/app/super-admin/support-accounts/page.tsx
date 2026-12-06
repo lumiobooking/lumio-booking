@@ -279,7 +279,7 @@ export default function SupportAccountsPage() {
       <div style={{ maxWidth: 820, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h1 style={{ fontSize: 22, margin: 0 }}>Support accounts</h1><MarketBadge /></div>
-          <a href="/super-admin/tenants" style={{ marginLeft: 'auto', color: 'var(--c818cf8)', fontSize: 13.5, textDecoration: 'none' }}>← Tenants</a>
+          <a href="/super-admin/tenants" style={{ marginLeft: 'auto', color: 'var(--c818cf8)', fontSize: 14, textDecoration: 'none' }}>← Tenants</a>
         </div>
         <p style={{ color: 'var(--c94a3b8)', fontSize: 14, margin: '0 0 18px' }}>
           Setup staff log in with these and enter salons from the <b>/agency</b> page. They cannot touch plans, billing or tenant management.
@@ -307,7 +307,7 @@ export default function SupportAccountsPage() {
               An account created wide and narrowed later is an account that
               was wide for as long as nobody got round to it. */}
           <div style={{ gridColumn: '1 / -1', marginTop: 4 }}>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginBottom: 7 }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 7 }}>
               Bạn này được xem gì trong tiệm của khách?
             </div>
             <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))' }}>
@@ -325,13 +325,13 @@ export default function SupportAccountsPage() {
                       boxShadow: on ? `0 0 0 2px ${l.tone}33` : 'none',
                     }}
                   >
-                    <div style={{ fontSize: 13.5, fontWeight: 600, color: on ? l.tone : 'var(--ce2e8f0)' }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: on ? l.tone : 'var(--ce2e8f0)' }}>
                       {on ? '● ' : '○ '}{l.label}
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 4 }}>
+                    <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, marginTop: 4 }}>
                       Thấy: {l.sees}
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5, marginTop: 2 }}>
+                    <div style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5, marginTop: 2 }}>
                       Ẩn: {l.hides}
                     </div>
                   </button>
@@ -356,7 +356,7 @@ export default function SupportAccountsPage() {
                 <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--cfecaca)' }}>
                   Xoá hẳn {`${a.firstName ?? ''} ${a.lastName ?? ''}`.trim() || a.email}?
                 </div>
-                <div style={{ fontSize: 12.5, color: 'var(--cfca5a5)', lineHeight: 1.55 }}>
+                <div style={{ fontSize: 12, color: 'var(--cfca5a5)', lineHeight: 1.55 }}>
                   {a.email} — không khôi phục được. Lịch sử làm việc và nhật ký vẫn giữ nguyên tên bạn ấy;
                   phiên đang mở trong tiệm sẽ đứt trong vòng 10 giây. Chỉ muốn tạm ngưng thì bấm <b>Disable</b>.
                 </div>
@@ -374,8 +374,8 @@ export default function SupportAccountsPage() {
             <div key={a.id}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderBottom: editing === a.id ? 'none' : '1px solid var(--c1f2937)', background: 'var(--c111827)' }}>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontWeight: 600, fontSize: 14.5 }}>{`${a.firstName ?? ''} ${a.lastName ?? ''}`.trim() || a.email}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>{`${a.firstName ?? ''} ${a.lastName ?? ''}`.trim() || a.email}</div>
+                <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>
                   {a.email}{a.lastLoginAt ? ` · last login ${new Date(a.lastLoginAt).toLocaleDateString(uiLocale())}` : ' · never logged in'}
                 </div>
               </div>
@@ -393,7 +393,7 @@ export default function SupportAccountsPage() {
                 style={{
                   width: 104, background: 'var(--c0f172a)', color: a.supportTeam ? 'var(--ink-link)' : 'var(--c64748b)',
                   border: `1px solid ${a.supportTeam ? '#6366f1' : 'var(--c334155)'}`, borderRadius: 8,
-                  padding: '6px 9px', fontSize: 12.5, fontWeight: 600,
+                  padding: '6px 9px', fontSize: 12, fontWeight: 600,
                 }}
               />
               <select
@@ -410,7 +410,7 @@ export default function SupportAccountsPage() {
                   // saying "Setup" next to a half-empty menu reads as a bug.
                   color: custom(a).length ? 'var(--c64748b)' : LEVEL(a.supportLevel).tone,
                   border: `1px solid ${custom(a).length ? 'var(--c334155)' : LEVEL(a.supportLevel).tone}`,
-                  borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
+                  borderRadius: 8, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
                   opacity: custom(a).length ? 0.6 : 1,
                 }}
               >
@@ -432,12 +432,12 @@ export default function SupportAccountsPage() {
                   background: custom(a).length ? 'var(--c312e81)' : 'transparent',
                   border: `1px solid ${custom(a).length ? '#6366f1' : 'var(--c334155)'}`,
                   color: custom(a).length ? 'var(--ink-link)' : 'var(--c94a3b8)',
-                  borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
+                  borderRadius: 8, padding: '6px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
                 }}
               >
                 {custom(a).length ? `Riêng · ${custom(a).length}` : 'Tuỳ chỉnh'}{editing === a.id ? ' ▴' : ' ▾'}
               </button>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: a.isActive ? 'var(--ink-good)' : 'var(--ink-bad)' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: a.isActive ? 'var(--ink-good)' : 'var(--ink-bad)' }}>
                 {a.isActive ? 'ACTIVE' : 'DISABLED'}
               </span>
               <button onClick={() => toggle(a)} disabled={busy === a.id}
@@ -466,7 +466,7 @@ export default function SupportAccountsPage() {
                 </div>
                 {/* Said before the field, not after: an owner who learns this
                     afterwards has already locked somebody out mid-shift. */}
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 10 }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55, marginBottom: 10 }}>
                   Bạn ấy sẽ bị đăng xuất khỏi mọi thiết bị và phải đăng nhập lại bằng mật khẩu này.
                   Lumio không gửi mật khẩu đi đâu cả — anh tự báo cho bạn ấy.
                 </div>
@@ -478,7 +478,7 @@ export default function SupportAccountsPage() {
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); savePassword(a); } }}
                     placeholder="Mật khẩu mới (từ 8 ký tự)"
                     autoComplete="off"
-                    style={{ flex: '1 1 240px', minWidth: 0, background: 'var(--c0b1120)', border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', borderRadius: 8, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit' }}
+                    style={{ flex: '1 1 240px', minWidth: 0, background: 'var(--c0b1120)', border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', borderRadius: 8, padding: '9px 12px', fontSize: 14, fontFamily: 'inherit' }}
                   />
                   <button
                     onClick={() => savePassword(a)}
@@ -509,7 +509,7 @@ export default function SupportAccountsPage() {
                 </div>
 
                 {catalog.length === 0 ? (
-                  <div style={{ fontSize: 12.5, color: 'var(--cfca5a5)', lineHeight: 1.6 }}>
+                  <div style={{ fontSize: 12, color: 'var(--cfca5a5)', lineHeight: 1.6 }}>
                     API chưa trả về danh sách mục (bản API đang chạy cũ hơn màn hình này).
                     Deploy lại API rồi mở lại — mức quyền ở trên vẫn dùng được bình thường.
                   </div>
@@ -520,7 +520,7 @@ export default function SupportAccountsPage() {
                       if (!group.length) return null;
                       return (
                         <div key={title} style={{ marginBottom: 12 }}>
-                          <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: .3, textTransform: 'uppercase', color: priv ? 'var(--ink-bad)' : 'var(--c64748b)', marginBottom: 7 }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: .3, textTransform: 'uppercase', color: priv ? 'var(--ink-bad)' : 'var(--c64748b)', marginBottom: 7 }}>
                             {title}
                           </div>
                           <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fill, minmax(min(210px, 100%), 1fr))' }}>
@@ -531,7 +531,7 @@ export default function SupportAccountsPage() {
                                   key={c.id}
                                   style={{
                                     display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer',
-                                    fontSize: 12.5, lineHeight: 1.4, padding: '7px 10px', borderRadius: 8,
+                                    fontSize: 12, lineHeight: 1.4, padding: '7px 10px', borderRadius: 8,
                                     background: on ? 'var(--c111827)' : 'transparent',
                                     border: `1px solid ${on ? (priv ? '#b45309' : '#6366f1') : 'var(--c1f2937)'}`,
                                     color: on ? 'var(--ce2e8f0)' : 'var(--c94a3b8)',

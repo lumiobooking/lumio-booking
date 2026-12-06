@@ -199,7 +199,7 @@ export default function TablePage() {
     );
   }
   const initials = data.restaurant.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '·';
-  const chip = (on: boolean): CSSProperties => ({ minHeight: 40, padding: '0 15px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0, fontWeight: 700, fontSize: 13.5, fontFamily: 'inherit', cursor: 'pointer', border: on ? 'none' : `1px solid ${P.line}`, background: on ? A : P.card, color: on ? '#ffffff' : P.ink });
+  const chip = (on: boolean): CSSProperties => ({ minHeight: 40, padding: '0 15px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0, fontWeight: 700, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', border: on ? 'none' : `1px solid ${P.line}`, background: on ? A : P.card, color: on ? '#ffffff' : P.ink });
 
   return (
     <main style={shell}>
@@ -210,11 +210,11 @@ export default function TablePage() {
               ? <img src={data.logoUrl} alt="" style={{ width: 44, height: 44, borderRadius: 14, objectFit: 'cover', flexShrink: 0, background: P.card, border: `1px solid ${P.line}` }} />
               : <span aria-hidden style={{ width: 44, height: 44, borderRadius: 14, background: P.dark, color: '#fbbf24', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 15, flexShrink: 0 }}>{initials}</span>}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <h1 style={{ margin: 0, fontSize: 17, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{data.restaurant}</h1>
-              <div style={{ fontSize: 12.5, color: P.soft }}>{orderedCount ? t.orderedCount(orderedCount) : t.menu}</div>
+              <h1 style={{ margin: 0, fontSize: 16, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{data.restaurant}</h1>
+              <div style={{ fontSize: 12, color: P.soft }}>{orderedCount ? t.orderedCount(orderedCount) : t.menu}</div>
             </div>
             <span style={{ fontSize: 13, fontWeight: 800, color: A, background: `color-mix(in srgb, ${A} 12%, #ffffff)`, borderRadius: 999, padding: '6px 12px', whiteSpace: 'nowrap' }}>{t.table} {data.table}</span>
-            <button type="button" onClick={() => setLang(vi ? 'en' : 'vi')} aria-label={vi ? 'English' : 'Tiếng Việt'} style={{ ...btn, minHeight: 36, padding: '0 10px', fontSize: 12.5, borderRadius: 10 }}>{vi ? 'EN' : 'VI'}</button>
+            <button type="button" onClick={() => setLang(vi ? 'en' : 'vi')} aria-label={vi ? 'English' : 'Tiếng Việt'} style={{ ...btn, minHeight: 36, padding: '0 10px', fontSize: 12, borderRadius: 10 }}>{vi ? 'EN' : 'VI'}</button>
           </div>
           <div role="tablist" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6 }}>
             {(['menu', 'ordered'] as const).map((k) => (
@@ -224,7 +224,7 @@ export default function TablePage() {
               </button>
             ))}
             <button type="button" onClick={() => setShowHelp(true)} aria-label={t.callStaff}
-              style={{ minHeight: 40, borderRadius: 12, border: `1px solid ${P.line}`, background: P.card, color: P.ink, fontWeight: 700, fontSize: 13.5, fontFamily: 'inherit', cursor: 'pointer', padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              style={{ minHeight: 40, borderRadius: 12, border: `1px solid ${P.line}`, background: P.card, color: P.ink, fontWeight: 700, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 003.4 0"></path></svg>
               {t.callStaff}
             </button>
@@ -257,7 +257,7 @@ export default function TablePage() {
           <>
             {sections.map((sec) => (
               <section key={sec.title || '_'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {sec.title && <h2 style={{ margin: '8px 0 0', fontSize: 16, fontWeight: 800 }}>{sec.title} <span style={{ fontSize: 12.5, fontWeight: 600, color: P.soft }}>· {sec.items.length}</span></h2>}
+                {sec.title && <h2 style={{ margin: '8px 0 0', fontSize: 16, fontWeight: 800 }}>{sec.title} <span style={{ fontSize: 12, fontWeight: 600, color: P.soft }}>· {sec.items.length}</span></h2>}
                 {sec.items.map((d) => {
                   const n = d.options.length ? 0 : quickQty(cart, d.id);
                   return (
@@ -267,8 +267,8 @@ export default function TablePage() {
                         <Thumb d={d} size={76} />
                         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
                           <b style={{ fontSize: 15, lineHeight: 1.3 }}>{d.name}</b>
-                          {d.description && <span style={{ fontSize: 12.5, color: P.soft, lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.description}</span>}
-                          <span style={{ fontWeight: 800, fontSize: 14.5, color: d.soldOut ? P.bad : P.ink }}>{d.soldOut ? t.soldOut : <>{d.origPriceCents ? <s style={{ fontWeight: 500, fontSize: 12.5, color: P.soft, marginRight: 5 }}>{fmt(d.origPriceCents)}</s> : null}{fmt(d.priceCents)}</>}{d.options.length > 0 && !d.soldOut && <span style={{ fontSize: 11.5, fontWeight: 600, color: P.soft }}> · {t.optional.toLowerCase()}</span>}</span>
+                          {d.description && <span style={{ fontSize: 12, color: P.soft, lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.description}</span>}
+                          <span style={{ fontWeight: 800, fontSize: 14, color: d.soldOut ? P.bad : P.ink }}>{d.soldOut ? t.soldOut : <>{d.origPriceCents ? <s style={{ fontWeight: 500, fontSize: 12, color: P.soft, marginRight: 5 }}>{fmt(d.origPriceCents)}</s> : null}{fmt(d.priceCents)}</>}{d.options.length > 0 && !d.soldOut && <span style={{ fontSize: 12, fontWeight: 600, color: P.soft }}> · {t.optional.toLowerCase()}</span>}</span>
                         </span>
                       </button>
                       {!d.soldOut && (n > 0
@@ -295,7 +295,7 @@ export default function TablePage() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <b style={{ minWidth: 30 }}>{o.quantity}×</b>
                         <span style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{o.name}</span>
-                        <span style={{ fontSize: 11.5, fontWeight: 800, color: g.fg, background: g.bg, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{t.status[o.status]}</span>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: g.fg, background: g.bg, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{t.status[o.status]}</span>
                       </div>
                       <div aria-hidden style={{ display: 'flex', gap: 4, margin: '9px 0 0 40px' }}>
                         {[0, 1, 2, 3].map((s) => <span key={s} style={{ flex: 1, height: 5, borderRadius: 3, background: s <= g.step ? g.bar : '#e6e8f0' }} />)}
@@ -324,7 +324,7 @@ export default function TablePage() {
             style={{ width: '100%', maxWidth: 572, margin: '0 auto', minHeight: 60, borderRadius: 18, border: 'none', background: P.dark, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px 0 16px', fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 12px 28px rgba(15,23,42,.28)' }}>
             <span style={{ minWidth: 30, height: 30, borderRadius: 10, background: A, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14, padding: '0 6px', boxSizing: 'border-box' }}>{total.count}</span>
             <b style={{ fontSize: 15 }}>{t.view}</b>
-            <span style={{ marginLeft: 'auto', background: '#ffffff', color: P.ink, borderRadius: 12, padding: '10px 14px', fontWeight: 800, fontSize: 14.5 }}>{fmt(total.cents)}</span>
+            <span style={{ marginLeft: 'auto', background: '#ffffff', color: P.ink, borderRadius: 12, padding: '10px 14px', fontWeight: 800, fontSize: 14 }}>{fmt(total.cents)}</span>
           </button>
         </div>
       )}
@@ -335,7 +335,7 @@ export default function TablePage() {
         <Sheet title={t.help} onClose={() => setShowHelp(false)} t={t}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {([['staff', t.callStaff], ['bill', t.bill], ['water', t.water], ['cutlery', t.cutlery]] as const).map(([k, label]) => (
-              <button key={k} type="button" disabled={busy} onClick={() => void callStaff(k)} style={{ ...btn, minHeight: 64, fontSize: 15.5, ...(k === 'bill' ? { background: P.dark, color: '#ffffff', border: 'none' } : {}) }}>{label}</button>
+              <button key={k} type="button" disabled={busy} onClick={() => void callStaff(k)} style={{ ...btn, minHeight: 64, fontSize: 16, ...(k === 'bill' ? { background: P.dark, color: '#ffffff', border: 'none' } : {}) }}>{label}</button>
             ))}
           </div>
         </Sheet>
@@ -357,8 +357,8 @@ export default function TablePage() {
                 <div key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid #f1f2f7' }}>
                   <Thumb d={{ name: c.name, imageUrl: d?.imageUrl ?? null }} size={52} radius={12} />
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <b style={{ fontSize: 14.5 }}>{c.name}</b>
-                    {(c.optionNames.length > 0 || c.note) && <span style={{ display: 'block', fontSize: 12.5, color: P.soft }}>{[...c.optionNames, ...(c.note ? [`“${c.note}”`] : [])].join(' · ')}</span>}
+                    <b style={{ fontSize: 14 }}>{c.name}</b>
+                    {(c.optionNames.length > 0 || c.note) && <span style={{ display: 'block', fontSize: 12, color: P.soft }}>{[...c.optionNames, ...(c.note ? [`“${c.note}”`] : [])].join(' · ')}</span>}
                     <b style={{ display: 'block', fontSize: 14, marginTop: 2 }}>{fmt(c.quantity * c.unitPriceCents)}</b>
                   </span>
                   <Stepper qty={c.quantity} accent={A} t={t} onLess={() => bump(c.key, -1)} onMore={() => bump(c.key, 1)} />
@@ -369,8 +369,8 @@ export default function TablePage() {
           </div>
           <div style={{ background: P.card, border: `1px solid ${P.line}`, borderRadius: 18, padding: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: P.soft }}><span>{t.total} · {total.count} {t.items}</span><span>{fmt(total.cents)}</span></div>
-            {data.totalCents > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 17 }}><span>{t.tableTotal}</span><span>{fmt(data.totalCents + total.cents)}</span></div>}
-            <span style={{ fontSize: 12.5, color: P.soft }}>{data.mode === 'confirm' ? `${t.confirmHint} ` : ''}{t.payLater}</span>
+            {data.totalCents > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16 }}><span>{t.tableTotal}</span><span>{fmt(data.totalCents + total.cents)}</span></div>}
+            <span style={{ fontSize: 12, color: P.soft }}>{data.mode === 'confirm' ? `${t.confirmHint} ` : ''}{t.payLater}</span>
           </div>
         </Sheet>
       )}
@@ -437,8 +437,8 @@ function DishSheet({ dish, t, fmt, accent, onClose, onAdd }: {
       {dish.options.map((g) => (
         <fieldset key={g.id} style={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <legend style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: 0, marginBottom: 8 }}>
-            <b style={{ fontSize: 15.5 }}>{g.name}</b>
-            <span style={{ fontSize: 11.5, fontWeight: 700, borderRadius: 6, padding: '2px 8px', ...(g.required ? { color: '#9a3412', background: '#fff4e5' } : { color: P.soft, background: '#eef0f5' }) }}>
+            <b style={{ fontSize: 16 }}>{g.name}</b>
+            <span style={{ fontSize: 12, fontWeight: 700, borderRadius: 6, padding: '2px 8px', ...(g.required ? { color: '#9a3412', background: '#fff4e5' } : { color: P.soft, background: '#eef0f5' }) }}>
               {g.required ? t.required : t.optional} · {g.max === 1 ? t.pick1 : t.upTo(g.max)}
             </span>
           </legend>
@@ -449,8 +449,8 @@ function DishSheet({ dish, t, fmt, accent, onClose, onAdd }: {
                 style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 52, padding: '0 14px', borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: P.ink,
                   border: on ? `2px solid ${accent}` : `1px solid ${P.line}`, background: on ? `color-mix(in srgb, ${accent} 7%, #ffffff)` : P.card }}>
                 <span aria-hidden style={{ width: 20, height: 20, flexShrink: 0, borderRadius: g.max === 1 ? 999 : 6, border: on ? `6px solid ${accent}` : '2px solid #cbd5e1', boxSizing: 'border-box', background: '#ffffff' }} />
-                <span style={{ flex: 1, fontWeight: 600, fontSize: 14.5 }}>{c.name}</span>
-                <span style={{ fontSize: 13.5, fontWeight: 600, color: P.soft }}>{c.priceCents ? `+${fmt(c.priceCents)}` : ''}</span>
+                <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{c.name}</span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: P.soft }}>{c.priceCents ? `+${fmt(c.priceCents)}` : ''}</span>
               </button>
             );
           })}

@@ -122,10 +122,10 @@ export default function ContentConsolePage() {
         style={{
           display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, padding: '11px 14px',
           borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)',
-          color: 'var(--ce2e8f0)', textDecoration: 'none', fontSize: 13.5,
+          color: 'var(--ce2e8f0)', textDecoration: 'none', fontSize: 14,
         }}
       >
-        <span style={{ fontSize: 17 }}>📊</span>
+        <span style={{ fontSize: 16 }}>📊</span>
         <span style={{ flex: 1 }}>
           <b>API đang tốn vào đâu</b>
           <span style={{ display: 'block', fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
@@ -193,7 +193,7 @@ export default function ContentConsolePage() {
 
                   {r.gaps.map((g) => (
                     <div key={g.key} style={{
-                      fontSize: 12.5, lineHeight: 1.55, padding: '5px 9px', borderRadius: 7, marginBottom: 5,
+                      fontSize: 12, lineHeight: 1.55, padding: '5px 9px', borderRadius: 7, marginBottom: 5,
                       background: g.severity === 'blocking' ? 'var(--c450a0a)' : 'var(--c1e293b)',
                       color: g.severity === 'blocking' ? 'var(--cfca5a5)' : 'var(--c94a3b8)',
                     }}>
@@ -241,7 +241,7 @@ export default function ContentConsolePage() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{n.title}</div>
               <div style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{n.body}</div>
-              {n.expiresAt && <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 3 }}>Hết hạn {new Date(n.expiresAt).toLocaleDateString('vi-VN')}</div>}
+              {n.expiresAt && <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 3 }}>Hết hạn {new Date(n.expiresAt).toLocaleDateString('vi-VN')}</div>}
             </div>
             <button style={ghost} onClick={() => run(`dn${n.id}`, () => apiFetch(`/admin/content/notes/${n.id}`, { method: 'DELETE', token }), 'Đã gỡ')}>Gỡ</button>
           </div>
@@ -281,11 +281,11 @@ export default function ContentConsolePage() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>
                   <b>{f.name}</b>
-                  <span style={{ marginLeft: 8, fontSize: 11.5, color: f.heat === 'hot' ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{HEAT_LABEL[f.heat] ?? f.heat}</span>
-                  {f.lengthSec ? <span style={{ marginLeft: 8, fontSize: 11.5, color: 'var(--c64748b)' }}>~{f.lengthSec}s</span> : null}
+                  <span style={{ marginLeft: 8, fontSize: 12, color: f.heat === 'hot' ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{HEAT_LABEL[f.heat] ?? f.heat}</span>
+                  {f.lengthSec ? <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--c64748b)' }}>~{f.lengthSec}s</span> : null}
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{f.summary}</div>
-                {f.hookGuide && <div style={{ fontSize: 12.5, color: 'var(--c64748b)', marginTop: 2 }}>Hook: {f.hookGuide}</div>}
+                {f.hookGuide && <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>Hook: {f.hookGuide}</div>}
               </div>
               <button style={ghost} onClick={() => run(`df${f.id}`, () => apiFetch(`/admin/content/formats/${f.id}`, { method: 'DELETE', token }), 'Đã ẩn định dạng')}>Ẩn</button>
             </div>
@@ -312,7 +312,7 @@ export default function ContentConsolePage() {
           <div key={`${g.tenantId}|${g.forDate}`} style={{ border: '1px solid var(--c334155)', borderRadius: 10, padding: 12, marginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
               <b style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>{g.tenantName}</b>
-              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{g.forDate}</span>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{g.forDate}</span>
               <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
                 <button style={ghost} disabled={busy === `d${g.tenantId}`}
                   onClick={() => run(`d${g.tenantId}`, () => apiFetch('/admin/content/discard', { method: 'POST', token, body: { ids: g.ideas.map((i) => i.id) } }), 'Đã bỏ bản nháp')}>
@@ -329,10 +329,10 @@ export default function ContentConsolePage() {
                 <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 2 }}>
                   #{i.rank}{i.formatName ? ` · ${i.formatName}` : ''}{i.bestTime ? ` · ${i.bestTime}` : ''}
                 </div>
-                <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{i.title}</div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{i.title}</div>
                 {i.hook && <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', marginTop: 3 }}>Hook: {i.hook}</div>}
                 {i.shotList && <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 2 }}>Quay: {i.shotList}</div>}
-                {i.caption && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4, whiteSpace: 'pre-wrap' }}>{i.caption}{i.hashtags ? `\n${i.hashtags}` : ''}</div>}
+                {i.caption && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, whiteSpace: 'pre-wrap' }}>{i.caption}{i.hashtags ? `\n${i.hashtags}` : ''}</div>}
                 {i.reason && <div style={{ fontSize: 12, color: 'var(--c93c5fd)', marginTop: 4 }}>Vì sao: {i.reason}</div>}
               </div>
             ))}
@@ -345,12 +345,12 @@ export default function ContentConsolePage() {
 
 const wrap: React.CSSProperties = { maxWidth: 940, margin: '0 auto', padding: '28px 20px 60px', color: 'var(--ce2e8f0)' };
 const card: React.CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 12, padding: 18, marginBottom: 18 };
-const h2: React.CSSProperties = { fontSize: 17, margin: '0 0 4px' };
-const hint: React.CSSProperties = { fontSize: 12.5, color: 'var(--c64748b)', margin: '0 0 12px', lineHeight: 1.55 };
-const inp: React.CSSProperties = { padding: '8px 11px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', fontSize: 13.5, width: '100%' };
-const primary: React.CSSProperties = { padding: '8px 14px', borderRadius: 8, border: 'none', background: '#6366f1', color: '#fff', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' };
+const h2: React.CSSProperties = { fontSize: 16, margin: '0 0 4px' };
+const hint: React.CSSProperties = { fontSize: 12, color: 'var(--c64748b)', margin: '0 0 12px', lineHeight: 1.55 };
+const inp: React.CSSProperties = { padding: '8px 11px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', fontSize: 14, width: '100%' };
+const primary: React.CSSProperties = { padding: '8px 14px', borderRadius: 8, border: 'none', background: '#6366f1', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
 const ghost: React.CSSProperties = { padding: '7px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13, cursor: 'pointer' };
-const banner: React.CSSProperties = { border: '1px solid', borderRadius: 8, padding: '9px 13px', marginBottom: 14, fontSize: 13.5 };
+const banner: React.CSSProperties = { border: '1px solid', borderRadius: 8, padding: '9px 13px', marginBottom: 14, fontSize: 14 };
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (

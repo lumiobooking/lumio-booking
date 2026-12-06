@@ -183,7 +183,7 @@ export function TableDayView({ date, items, tz, isMobile, onOpen, today, onChang
           {activeTables.map((tb) => (
             <button key={tb.id} onClick={() => setFocus(focus === tb.id ? null : tb.id)} style={chip(focus === tb.id)}>{tb.name}</button>
           ))}
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', marginLeft: 6 }}>{t('cal.dragTableHint')}</span>
+          <span style={{ fontSize: 12, color: 'var(--c64748b)', marginLeft: 6 }}>{t('cal.dragTableHint')}</span>
         </div>
       )}
 
@@ -220,8 +220,8 @@ export function TableDayView({ date, items, tz, isMobile, onOpen, today, onChang
                       {un ? '?' : (c.seats ?? '')}
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                      <div style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{un ? c.items.length + ' ' + t('cal.reservations') : (c.seats ?? '?') + ' ' + t('cal.seats')}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{un ? c.items.length + ' ' + t('cal.reservations') : (c.seats ?? '?') + ' ' + t('cal.seats')}</div>
                     </div>
                   </div>
                   <div style={{ position: 'relative', height: total }}>
@@ -240,8 +240,8 @@ export function TableDayView({ date, items, tz, isMobile, onOpen, today, onChang
                           onClick={() => onOpen(b)} title={`${fmtT(b.startTime)} · ${b.customer?.firstName ?? ''} · ${b.partySize ?? 1}p`}
                           style={{ position: 'absolute', top: topPx, height: h, left: `calc(${col * w}% + 3px)`, width: `calc(${w}% - 6px)`, boxSizing: 'border-box', background: dim ? 'var(--c18202f)' : `${cc}22`, border: `1px solid ${cc}66`, borderRadius: 8, padding: '3px 7px', overflow: 'hidden', cursor: dim ? 'pointer' : 'grab', opacity: dim ? 0.7 : dragId === b.id ? 0.4 : 1 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 4 }}>
-                            <span style={{ fontSize: 10.5, fontWeight: 600, color: cc, whiteSpace: 'nowrap' }}>{fmtT(b.startTime)}</span>
-                            <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--ce2e8f0)', background: 'var(--c334155)', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }}>{b.partySize ?? 1}p</span>
+                            <span style={{ fontSize: 11, fontWeight: 600, color: cc, whiteSpace: 'nowrap' }}>{fmtT(b.startTime)}</span>
+                            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ce2e8f0)', background: 'var(--c334155)', borderRadius: 4, padding: '0 5px', whiteSpace: 'nowrap' }}>{b.partySize ?? 1}p</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                             <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: b.status === 'CANCELLED' ? 'line-through' : 'none' }}>

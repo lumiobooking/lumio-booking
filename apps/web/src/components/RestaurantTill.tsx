@@ -113,7 +113,7 @@ function Modal({ title, vi, onClose, children, width = 460 }: { title: string; v
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()} style={{ ...card, width: `min(${width}px, 96vw)`, maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: `1px solid ${C.line}` }}>
-          <b style={{ flex: 1, fontSize: 17, color: C.strong }}>{title}</b>
+          <b style={{ flex: 1, fontSize: 16, color: C.strong }}>{title}</b>
           <button type="button" aria-label={vi ? 'Đóng' : 'Close'} onClick={onClose} style={{ ...btn, width: 44, padding: 0, fontSize: 18 }}>×</button>
         </div>
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>{children}</div>
@@ -464,9 +464,9 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
         return (
           <button key={key} type="button" onClick={onClick} aria-label={`${label} · ${L(`cùng bill với ${join.primaryName}`, `same bill as ${join.primaryName}`)}`}
             style={{ ...TILE[st], minWidth: 0, overflow: 'hidden', opacity: 0.72, minHeight: phone ? 100 : 114, borderRadius: 16, padding: '11px 13px', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'stretch', gap: 6, boxSizing: 'border-box', boxShadow: 'none', ...place }}>
-            <b style={{ fontSize: phone ? 19 : 21, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</b>
+            <b style={{ fontSize: phone ? 18 : 20, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</b>
             <span style={{ alignSelf: 'flex-start', fontSize: 12, fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: 'rgba(127,127,127,.16)', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🔗 {L(`Ghép ${join.count} bàn`, `${join.count} tables`)} · #{join.number}</span>
-            <span style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>← {L(`cùng bill với ${join.primaryName}`, `same bill as ${join.primaryName}`)}</span>
+            <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>← {L(`cùng bill với ${join.primaryName}`, `same bill as ${join.primaryName}`)}</span>
           </button>
         );
       }
@@ -483,14 +483,14 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
         <button key={key} type="button" onClick={onClick} aria-label={`${label} · ${stateText(st, cs)}`}
           style={{ ...TILE[st], minWidth: 0, overflow: 'hidden', minHeight: phone ? 100 : 114, borderRadius: 16, padding: '11px 13px', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'stretch', gap: 6, boxSizing: 'border-box', ...(st === 'free' ? { boxShadow: 'none' } : { boxShadow: '0 2px 8px rgba(15,23,42,.06)' }), ...place }}>
           <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-            <b style={{ fontSize: phone ? 19 : 21, lineHeight: 1.1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</b>
+            <b style={{ fontSize: phone ? 18 : 20, lineHeight: 1.1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</b>
             {first && <span style={{ fontSize: 12, fontWeight: 800, padding: '2px 8px', borderRadius: 999, ...(tone === 'late' ? { background: '#b91c1c', color: '#fff' } : tone === 'warn' ? { background: '#f59e0b', color: '#1c1917' } : { background: solid ? 'rgba(255,255,255,.2)' : 'rgba(127,127,127,.14)' }) }}>{mins}′</span>}
           </span>
           <span style={{ alignSelf: 'flex-start', fontSize: 12, fontWeight: 700, padding: '3px 9px', borderRadius: 999, background: solid ? 'rgba(255,255,255,.22)' : st === 'free' ? 'rgba(127,127,127,.12)' : 'rgba(127,127,127,.16)', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stateText(st, cs)}</span>
           {joinChip && <span style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{joinChip}</span>}
-          <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6, fontSize: 12.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6, fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
             <span style={{ opacity: 0.85, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub}</span>
-            {total > 0 && <b style={{ fontSize: 13.5, whiteSpace: 'nowrap' }}>{fmt(total)}</b>}
+            {total > 0 && <b style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{fmt(total)}</b>}
           </span>
         </button>
       );
@@ -535,10 +535,10 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
           <div style={{ padding: sheet ? '0 0 12px' : '16px 16px 12px', borderBottom: `1px solid ${C.line}`, display: 'flex', flexDirection: 'column', gap: 7 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <b style={{ fontSize: 22, color: C.strong, flex: 1 }}>{tableTitle(cs.length === 1 && c0.tableIds.length > 1 ? c0.tables : t.name, vi)}</b>
-              {c0 && <span style={{ fontSize: 12.5, fontWeight: 800, borderRadius: 999, padding: '3px 9px', ...(tone === 'late' ? { background: '#dc2626', color: '#fff' } : tone === 'warn' ? { background: '#fef3c7', color: '#92400e' } : { background: C.raised, color: C.muted }) }}>{mins}′</span>}
+              {c0 && <span style={{ fontSize: 12, fontWeight: 800, borderRadius: 999, padding: '3px 9px', ...(tone === 'late' ? { background: '#dc2626', color: '#fff' } : tone === 'warn' ? { background: '#fef3c7', color: '#92400e' } : { background: C.raised, color: C.muted }) }}>{mins}′</span>}
               <button type="button" aria-label={L('Đóng', 'Close')} onClick={() => setSelId(null)} style={{ ...btn, width: 40, minHeight: 40, padding: 0, fontSize: 18 }}>×</button>
             </div>
-            <span style={{ alignSelf: 'flex-start', fontSize: 12.5, fontWeight: 800, borderRadius: 999, padding: '3px 10px', background: col.fill, color: col.text, border: `1.5px solid ${col.line}` }}>{stateText(st, cs)}</span>
+            <span style={{ alignSelf: 'flex-start', fontSize: 12, fontWeight: 800, borderRadius: 999, padding: '3px 10px', background: col.fill, color: col.text, border: `1.5px solid ${col.line}` }}>{stateText(st, cs)}</span>
             <span style={{ fontSize: 13, color: C.muted }}>
               {[t.area || null, c0 ? `${cs.reduce((n, c) => n + c.guests, 0)} ${L('khách', 'guests')}` : L(`${t.seats} ghế`, `${t.seats} seats`), c0?.serverName ?? null, c0 ? `Bill #${c0.number}` : null].filter(Boolean).join(' · ')}
             </span>
@@ -548,7 +548,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
               <span style={{ fontSize: 14, fontWeight: 700 }}>{L('Mở bàn — bao nhiêu khách?', 'Open the table — how many guests?')}</span>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
                 {Array.from({ length: Math.max(8, Math.min(12, t.seats + 2)) }, (_, i) => i + 1).map((n) => (
-                  <button key={n} type="button" disabled={busy} onClick={() => { setSelId(null); void openTable(t, n); }} style={{ ...btn, minHeight: 50, fontSize: 17, ...(n === t.seats ? { borderColor: '#4f46e5', color: '#4f46e5' } : {}) }}>{n}</button>
+                  <button key={n} type="button" disabled={busy} onClick={() => { setSelId(null); void openTable(t, n); }} style={{ ...btn, minHeight: 50, fontSize: 16, ...(n === t.seats ? { borderColor: '#4f46e5', color: '#4f46e5' } : {}) }}>{n}</button>
                 ))}
               </div>
             </div>
@@ -570,7 +570,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
                 {lines.slice(0, 6).map((l) => (
                   <div key={l.id} style={{ display: 'flex', gap: 8, padding: '9px 0', borderBottom: `1px solid ${C.line}`, fontSize: 14 }}>
                     <b style={{ width: 24, color: C.muted }}>{l.quantity}</b>
-                    <span style={{ flex: 1, minWidth: 0 }}>{l.name}{l.state === 'UNSENT' && <span style={{ marginLeft: 6, fontSize: 11.5, fontWeight: 800, color: '#ea580c' }}>{L('chưa báo', 'new')}</span>}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>{l.name}{l.state === 'UNSENT' && <span style={{ marginLeft: 6, fontSize: 12, fontWeight: 800, color: '#ea580c' }}>{L('chưa báo', 'new')}</span>}</span>
                     <b>{fmt(l.quantity * l.unitPriceCents)}</b>
                   </div>
                 ))}
@@ -583,7 +583,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
               <div style={{ padding: sheet ? '10px 0 0' : '12px 16px 16px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: sheet ? 'none' : `1px solid ${C.line}` }}>
                 {c0.callReason && <button type="button" disabled={busy} onClick={() => void clearCall(c0.id)} style={{ ...btn, minHeight: 44 }}>{L('Đã xem lời gọi', 'Seen the call')}</button>}
                 {canPay && c0.itemCount > 0 && (
-                  <button type="button" disabled={busy} onClick={() => { payAfterOpen.current = c0.id; setSelId(null); openBill(c0); }} style={{ ...primary, minHeight: 52, fontSize: 15.5 }}>{L('Thanh toán', 'Take payment')} · {fmt(c0.subtotalCents)}</button>
+                  <button type="button" disabled={busy} onClick={() => { payAfterOpen.current = c0.id; setSelId(null); openBill(c0); }} style={{ ...primary, minHeight: 52, fontSize: 16 }}>{L('Thanh toán', 'Take payment')} · {fmt(c0.subtotalCents)}</button>
                 )}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
                   <button type="button" onClick={() => { setSelId(null); openBill(c0); }} style={soft}>{c0.unsentCount > 0 ? L('Mở bill · báo bếp', 'Open · send') : L('Gọi thêm món', 'Add dishes')}</button>
@@ -609,7 +609,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
               <span title={c.tables} style={{ ...TILE[state], minWidth: 42, maxWidth: 110, height: 42, padding: '0 8px', boxSizing: 'border-box', borderRadius: 12, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.takeaway ? L('MV', 'TG') : c.tableIds.length > 1 ? `🔗 ${tableNum(tablesSorted.find((x) => c.tableIds.includes(x.id))?.name ?? '')} +${c.tableIds.length - 1}` : shortTables(c.tables)}</span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <b style={{ fontSize: 14 }}>{stateText(state, [c])}</b>
-                <span style={{ fontSize: 12.5, color: C.muted }}>{fmt(c.subtotalCents)}{c.callAt || c.payRequestedAt ? ` · ${minutesOpen(c.callAt ?? c.payRequestedAt ?? c.openedAt, now)}′` : ''}</span>
+                <span style={{ fontSize: 12, color: C.muted }}>{fmt(c.subtotalCents)}{c.callAt || c.payRequestedAt ? ` · ${minutesOpen(c.callAt ?? c.payRequestedAt ?? c.openedAt, now)}′` : ''}</span>
               </span>
               <span aria-hidden style={{ color: C.muted, fontSize: 18 }}>›</span>
             </button>
@@ -646,7 +646,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
               const on = floorFilter === k;
               return (
                 <button key={k} type="button" aria-pressed={on} onClick={() => setFloorFilter(k)}
-                  style={{ minHeight: 38, padding: '0 12px', flexShrink: 0, borderRadius: 999, border: `1px solid ${on ? C.strong : C.border}`, background: on ? C.strong : C.panel, color: on ? C.panel : C.text, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
+                  style={{ minHeight: 38, padding: '0 12px', flexShrink: 0, borderRadius: 999, border: `1px solid ${on ? C.strong : C.border}`, background: on ? C.strong : C.panel, color: on ? C.panel : C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer' }}>
                   {label}
                   <span style={{ fontSize: 12, fontWeight: 800, borderRadius: 999, padding: '1px 7px', background: k === 'todo' && counts.todo > 0 ? '#be185d' : on ? 'rgba(127,127,127,.35)' : C.raised, color: k === 'todo' && counts.todo > 0 ? '#fff' : on ? C.panel : C.muted }}>{counts[k]}</span>
                 </button>
@@ -655,7 +655,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
             {/* Areas: one compact picker instead of a second row of chips (the tables are already grouped by area). */}
             {areas.filter(Boolean).length > 1 && (
               <select value={area} onChange={(e) => setArea(e.target.value)} aria-label={L('Khu vực', 'Area')}
-                style={{ minHeight: 38, flexShrink: 0, padding: '0 10px', borderRadius: 999, border: `1px solid ${area ? '#4f46e5' : C.border}`, background: C.panel, color: area ? '#4f46e5' : C.text, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700 }}>
+                style={{ minHeight: 38, flexShrink: 0, padding: '0 10px', borderRadius: 999, border: `1px solid ${area ? '#4f46e5' : C.border}`, background: C.panel, color: area ? '#4f46e5' : C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 700 }}>
                 <option value="">{L('Mọi khu', 'All areas')}</option>
                 {areas.filter(Boolean).map((a0) => <option key={a0} value={a0}>{a0}</option>)}
               </select>
@@ -666,14 +666,14 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
               </span>
             )}
             <button type="button" aria-pressed={joinMode} onClick={() => { setJoinMode((v) => !v); setJoinIds([]); setSelId(null); }}
-              style={{ minHeight: 38, padding: '0 13px', flexShrink: 0, borderRadius: 999, border: `1.5px solid ${joinMode ? '#4f46e5' : C.border}`, background: joinMode ? '#4f46e5' : C.panel, color: joinMode ? '#fff' : C.text, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 800, cursor: 'pointer' }}>
+              style={{ minHeight: 38, padding: '0 13px', flexShrink: 0, borderRadius: 999, border: `1.5px solid ${joinMode ? '#4f46e5' : C.border}`, background: joinMode ? '#4f46e5' : C.panel, color: joinMode ? '#fff' : C.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
               🔗 {joinMode ? L('Đang chọn bàn ghép…', 'Picking tables…') : L('Ghép bàn', 'Join tables')}
             </button>
             {floor && (
               <div role="group" aria-label={L('Kiểu xem', 'View')} style={{ display: 'flex', flexShrink: 0, gap: 2, padding: 3, borderRadius: 11, border: `1px solid ${C.border}`, background: C.panel, marginLeft: stats ? 0 : 'auto' }}>
                 {(['map', 'grid'] as const).map((v) => (
                   <button key={v} type="button" aria-pressed={floorView === v} onClick={() => pickView(v)}
-                    style={{ minHeight: 32, padding: '0 11px', borderRadius: 8, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap', flexShrink: 0, background: floorView === v ? '#4f46e5' : 'transparent', color: floorView === v ? '#fff' : C.text }}>
+                    style={{ minHeight: 32, padding: '0 11px', borderRadius: 8, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', flexShrink: 0, background: floorView === v ? '#4f46e5' : 'transparent', color: floorView === v ? '#fff' : C.text }}>
                     {v === 'map' ? L('Sơ đồ', 'Map') : L('Theo khu', 'By area')}
                   </button>
                 ))}
@@ -720,7 +720,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
                     joined: cs.length === 1 && cs[0].tableIds.length > 1,
                   };
                 }}
-                footer={isOwner ? <a href="/salon/tables?view=map" style={{ position: 'absolute', right: 16, bottom: 10, fontSize: 12.5, fontWeight: 700, color: '#64748b' }}>{L('Sắp xếp sơ đồ bàn ›', 'Arrange the floor ›')}</a> : null} />
+                footer={isOwner ? <a href="/salon/tables?view=map" style={{ position: 'absolute', right: 16, bottom: 10, fontSize: 12, fontWeight: 700, color: '#64748b' }}>{L('Sắp xếp sơ đồ bàn ›', 'Arrange the floor ›')}</a> : null} />
             )}
             {floorView === 'grid' && shownGroups.map((g) => (
               <section key={g || '_'} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -764,7 +764,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
             <div role="region" aria-label={L('Ghép bàn', 'Join tables')} style={{ position: 'sticky', bottom: 10, zIndex: 30, ...card, padding: '12px 14px', border: '2px solid #4f46e5', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <b style={{ fontSize: 16, color: C.strong }}>{picked.length ? `🔗 ${L('Bàn', 'Tables')} ${picked.map((t) => t.name.replace(/^(Bàn|Table)\s*/i, '')).join(' + ')}` : L('Chạm vào các bàn TRỐNG muốn ghép', 'Tap the FREE tables to join')}</b>
-                <span style={{ fontSize: 12.5, color: C.muted }}>{picked.length ? L(`${picked.length} bàn · ${seats} ghế · một bill chung`, `${picked.length} tables · ${seats} seats · one bill`) : L('Chọn 2–6 bàn. Bàn đang có khách: kéo thả lên bàn kia để gộp.', 'Pick 2–6 tables. Tables with guests: drag one onto the other to join.')}</span>
+                <span style={{ fontSize: 12, color: C.muted }}>{picked.length ? L(`${picked.length} bàn · ${seats} ghế · một bill chung`, `${picked.length} tables · ${seats} seats · one bill`) : L('Chọn 2–6 bàn. Bàn đang có khách: kéo thả lên bàn kia để gộp.', 'Pick 2–6 tables. Tables with guests: drag one onto the other to join.')}</span>
               </span>
               <button type="button" onClick={() => { setJoinMode(false); setJoinIds([]); }} style={{ ...btn, minHeight: 48 }}>{L('Thôi', 'Cancel')}</button>
               <button type="button" disabled={picked.length < 2 || busy} onClick={() => setJoinAsk(true)} style={{ ...primary, minHeight: 48, fontSize: 15, opacity: picked.length < 2 ? 0.5 : 1 }}>{L('Mở bàn ghép', 'Open joined tables')}{picked.length >= 2 ? ` (${picked.length})` : ''}</button>
@@ -777,7 +777,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
             <Modal vi={vi} title={L('Bàn ghép — bao nhiêu khách?', 'Joined tables — how many guests?')} onClose={() => setJoinAsk(false)}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 8 }}>
                 {Array.from({ length: Math.min(40, Math.max(10, seats + 4)) }, (_, i) => i + 1).map((n) => (
-                  <button key={n} type="button" disabled={busy} onClick={() => void openTables(joinIds, n)} style={{ ...btn, minHeight: 50, fontSize: 17, ...(n === seats ? { borderColor: '#4f46e5', color: '#4f46e5' } : {}) }}>{n}</button>
+                  <button key={n} type="button" disabled={busy} onClick={() => void openTables(joinIds, n)} style={{ ...btn, minHeight: 50, fontSize: 16, ...(n === seats ? { borderColor: '#4f46e5', color: '#4f46e5' } : {}) }}>{n}</button>
                 ))}
               </div>
             </Modal>
@@ -789,7 +789,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
             <span style={{ color: C.muted }}>{L('Bao nhiêu khách?', 'How many guests?')}</span>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
               {Array.from({ length: Math.max(8, Math.min(16, openFor.seats + 2)) }, (_, i) => i + 1).map((n) => (
-                <button key={n} type="button" disabled={busy} onClick={() => void openTable(openFor, n)} style={{ ...btn, minHeight: 52, fontSize: 17, ...(n === openFor.seats ? { borderColor: '#4f46e5' } : {}) }}>{n}</button>
+                <button key={n} type="button" disabled={busy} onClick={() => void openTable(openFor, n)} style={{ ...btn, minHeight: 52, fontSize: 16, ...(n === openFor.seats ? { borderColor: '#4f46e5' } : {}) }}>{n}</button>
               ))}
             </div>
           </Modal>
@@ -858,12 +858,12 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
                 : <span aria-hidden style={{ width: '100%', height: 78, background: tint.bg, color: tint.fg, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 26, opacity: d.soldOut ? 0.5 : 1 }}>{(d.name.trim()[0] ?? '·').toUpperCase()}</span>)}
               {inBill > 0 && <span style={{ position: 'absolute', top: 6, right: 6, minWidth: 26, height: 26, padding: '0 7px', boxSizing: 'border-box', borderRadius: 999, background: '#4f46e5', color: '#fff', fontWeight: 800, fontSize: 13, display: 'grid', placeItems: 'center', boxShadow: '0 2px 6px rgba(15,23,42,.25)' }}>×{inBill}</span>}
               <span style={{ padding: 10, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 6, flex: 1, width: '100%', boxSizing: 'border-box' }}>
-              <b style={{ fontSize: 14.5, lineHeight: 1.3, textDecoration: d.soldOut ? 'line-through' : undefined }}>{d.name}</b>
+              <b style={{ fontSize: 14, lineHeight: 1.3, textDecoration: d.soldOut ? 'line-through' : undefined }}>{d.name}</b>
               <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                 {d.soldOut
-                  ? <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--ink-bad)' }}>{L('HẾT MÓN', 'SOLD OUT')}</span>
-                  : <span style={{ fontSize: 11.5, fontWeight: 700, color: C.muted }}>{d.options.length ? L('Tuỳ chọn', 'Options') : ''}</span>}
-                <b style={{ fontSize: 13.5 }}>{d.origPriceCents ? <s style={{ color: C.muted, fontWeight: 500, marginRight: 4 }}>{fmt(d.origPriceCents)}</s> : null}{fmt(d.priceCents)}</b>
+                  ? <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-bad)' }}>{L('HẾT MÓN', 'SOLD OUT')}</span>
+                  : <span style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>{d.options.length ? L('Tuỳ chọn', 'Options') : ''}</span>}
+                <b style={{ fontSize: 14 }}>{d.origPriceCents ? <s style={{ color: C.muted, fontWeight: 500, marginRight: 4 }}>{fmt(d.origPriceCents)}</s> : null}{fmt(d.priceCents)}</b>
               </span>
               </span>
             </button>
@@ -877,8 +877,8 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
           <div key={sec.key} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {sec.title && (
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '6px 4px 0' }}>
-                <b style={{ fontSize: 15.5, color: C.strong }}>{sec.title}</b>
-                <span style={{ fontSize: 12.5, color: C.muted }}>{sec.items.length} {L('món', 'dishes')}</span>
+                <b style={{ fontSize: 16, color: C.strong }}>{sec.title}</b>
+                <span style={{ fontSize: 12, color: C.muted }}>{sec.items.length} {L('món', 'dishes')}</span>
               </div>
             )}
             <div style={{ ...card, borderRadius: 16, padding: '0 14px', display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${mobile ? 240 : 280}px, 1fr))`, columnGap: 28 }}>
@@ -887,13 +887,13 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
                 return (
                   <button key={d.id} type="button" disabled={busy || d.soldOut} onClick={() => void addDish(d)} aria-label={`${d.name} · ${fmt(d.priceCents)}${inBill ? ` · ${L('đã gọi', 'in bill')} ${inBill}` : ''}`}
                     style={{ minHeight: 56, display: 'flex', alignItems: 'center', gap: 12, padding: '8px 2px', border: 'none', borderBottom: `1px solid ${C.line}`, background: 'transparent', color: d.soldOut ? C.muted : C.text, textAlign: 'left', fontFamily: 'inherit', cursor: d.soldOut ? 'not-allowed' : 'pointer', fontVariantNumeric: 'tabular-nums' }}>
-                    {inBill > 0 && <span style={{ minWidth: 24, height: 24, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: '#4f46e5', color: '#fff', fontSize: 12.5, fontWeight: 800, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{inBill}</span>}
+                    {inBill > 0 && <span style={{ minWidth: 24, height: 24, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: '#4f46e5', color: '#fff', fontSize: 12, fontWeight: 800, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{inBill}</span>}
                     <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                       <span style={{ fontSize: 15, fontWeight: inBill ? 700 : 600, lineHeight: 1.35, textDecoration: d.soldOut ? 'line-through' : undefined }}>{d.name}</span>
                       {(d.soldOut || d.options.length > 0) && <span style={{ fontSize: 12, fontWeight: 700, color: d.soldOut ? 'var(--ink-bad)' : C.muted }}>{d.soldOut ? L('Hết món', 'Sold out') : L('Có tuỳ chọn', 'Has options')}</span>}
                     </span>
                     <span style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', color: d.soldOut ? C.muted : C.strong }}>{d.origPriceCents ? <s style={{ fontSize: 12, color: C.muted, fontWeight: 500, marginRight: 4 }}>{priceText(d.origPriceCents)}</s> : null}{priceText(d.priceCents)}</span>
-                    {mobile && !d.soldOut && <span aria-hidden style={{ width: 32, height: 32, borderRadius: '50%', background: inBill ? '#4f46e5' : 'var(--c1e1b4b)', color: inBill ? '#fff' : '#818cf8', display: 'grid', placeItems: 'center', fontSize: 19, fontWeight: 700, flexShrink: 0 }}>+</span>}
+                    {mobile && !d.soldOut && <span aria-hidden style={{ width: 32, height: 32, borderRadius: '50%', background: inBill ? '#4f46e5' : 'var(--c1e1b4b)', color: inBill ? '#fff' : '#818cf8', display: 'grid', placeItems: 'center', fontSize: 18, fontWeight: 700, flexShrink: 0 }}>+</span>}
                   </button>
                 );
               })}
@@ -910,7 +910,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
         <button key={x.k || '_all'} type="button" onClick={() => setCat(x.k)} aria-pressed={cat === x.k}
           style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 44, padding: '0 10px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', fontSize: 14, fontWeight: cat === x.k ? 800 : 600, background: cat === x.k ? 'var(--c1e1b4b)' : 'transparent', color: cat === x.k ? 'var(--ce0e7ff)' : C.text }}>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
-          <span style={{ fontSize: 11.5, fontWeight: 800, borderRadius: 999, padding: '1px 8px', background: cat === x.k ? '#4f46e5' : C.raised, color: cat === x.k ? '#fff' : C.muted }}>{x.n}</span>
+          <span style={{ fontSize: 12, fontWeight: 800, borderRadius: 999, padding: '1px 8px', background: cat === x.k ? '#4f46e5' : C.raised, color: cat === x.k ? '#fff' : C.muted }}>{x.n}</span>
         </button>
       ))}
     </nav>
@@ -926,9 +926,9 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
       ...(phone ? {} : { position: 'sticky', top: 80, alignSelf: 'flex-start' }),
     }}>
       <div style={{ padding: '12px 14px', borderBottom: `1px solid ${C.line}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 12.5, letterSpacing: '.06em', color: C.muted }}>BILL #{check.number} · {check.itemCount} {L('MÓN', 'ITEMS')}</b>
-        {check.changedAfterPrebill && <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-warn)' }}>{L('Sửa sau tạm tính', 'Changed after check printed')}</span>}
-        {check.payRequestedAt && <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-bad)' }}>{L('Khách gọi thanh toán', 'Wants to pay')}</span>}
+        <b style={{ fontSize: 12, letterSpacing: '.06em', color: C.muted }}>BILL #{check.number} · {check.itemCount} {L('MÓN', 'ITEMS')}</b>
+        {check.changedAfterPrebill && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)' }}>{L('Sửa sau tạm tính', 'Changed after check printed')}</span>}
+        {check.payRequestedAt && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-bad)' }}>{L('Khách gọi thanh toán', 'Wants to pay')}</span>}
       </div>
       <div style={{ flex: 1, overflowY: phone ? 'visible' : 'auto', overscrollBehavior: 'contain', padding: 12, display: 'flex', flexDirection: 'column', gap: 12, minHeight: phone ? 120 : 160 }}>
         {check.callReason && (
@@ -943,7 +943,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
             {pending.map((l) => (
               <div key={l.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
                 <b style={{ minWidth: 26 }}>{l.quantity}×</b>
-                <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: C.strong }}>{l.name}</b>{lineText(l) && <><br /><span style={{ fontSize: 12.5, color: C.muted }}>{lineText(l)}</span></>}</span>
+                <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: C.strong }}>{l.name}</b>{lineText(l) && <><br /><span style={{ fontSize: 12, color: C.muted }}>{lineText(l)}</span></>}</span>
                 <span style={{ fontWeight: 700 }}>{fmt(l.quantity * l.unitPriceCents)}</span>
               </div>
             ))}
@@ -965,15 +965,15 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <b style={{ color: C.strong }}>{l.name}</b>
-                    {l.source === 'QR' && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 800, padding: '1px 6px', borderRadius: 6, border: `1px solid ${C.border}` }}>QR</span>}
-                    {(l.options ?? []).length > 0 && <span style={{ display: 'block', fontSize: 12.5, color: C.text }}>{(l.options ?? []).join(' · ')}</span>}
+                    {l.source === 'QR' && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, border: `1px solid ${C.border}` }}>QR</span>}
+                    {(l.options ?? []).length > 0 && <span style={{ display: 'block', fontSize: 12, color: C.text }}>{(l.options ?? []).join(' · ')}</span>}
                   </span>
                   <b style={{ whiteSpace: 'nowrap' }}>{fmt(l.quantity * l.unitPriceCents)}</b>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ flex: 1, minWidth: 0, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => setNoteLine(l)} style={{ border: 0, background: 'none', padding: 0, color: 'var(--ink-link)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>{l.note ? `“${l.note}”` : L('+ Ghi chú', '+ Note')}</button>
-                    <button type="button" aria-pressed={!!l.held} disabled={busy} onClick={() => void toggleHold(l)} style={{ border: 0, background: 'none', padding: 0, color: l.held ? 'var(--ink-warn)' : 'var(--ink-link)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{l.held ? L('⏸ Đang giữ · bỏ giữ', '⏸ Held · release') : L('Giữ, gọi sau', 'Hold')}</button>
+                    <button type="button" onClick={() => setNoteLine(l)} style={{ border: 0, background: 'none', padding: 0, color: 'var(--ink-link)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>{l.note ? `“${l.note}”` : L('+ Ghi chú', '+ Note')}</button>
+                    <button type="button" aria-pressed={!!l.held} disabled={busy} onClick={() => void toggleHold(l)} style={{ border: 0, background: 'none', padding: 0, color: l.held ? 'var(--ink-warn)' : 'var(--ink-link)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{l.held ? L('⏸ Đang giữ · bỏ giữ', '⏸ Held · release') : L('Giữ, gọi sau', 'Hold')}</button>
                   </span>
                   {l.quantity > 1 && <span style={{ fontSize: 12, color: C.muted, whiteSpace: 'nowrap' }}>{fmt(l.unitPriceCents)}</span>}
                   <span style={{ display: 'inline-flex', alignItems: 'center', borderRadius: 10, border: `1px solid ${C.border}`, background: C.panel }}>
@@ -987,7 +987,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
           </section>
         ) : (
           <section key={g.key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: '.04em', color: C.muted }}>
+            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.04em', color: C.muted }}>
               {L('ĐÃ BÁO BẾP', 'SENT')}{g.batch ? ` · ${L('LẦN', 'ROUND')} ${g.batch}` : ''}{g.sentAt ? ` · ${new Date(g.sentAt).toLocaleTimeString(vi ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' })}` : ''}{g.by ? ` · ${g.by}` : ''}
             </div>
             {g.lines.map((l) => (
@@ -995,10 +995,10 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
                 <b style={{ minWidth: 26, textDecoration: l.state === 'VOID' ? 'line-through' : undefined }}>{l.quantity}×</b>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b style={{ textDecoration: l.state === 'VOID' ? 'line-through' : undefined }}>{l.name}</b>
-                  {lineText(l) && <><br /><span style={{ fontSize: 12.5, color: C.muted }}>{lineText(l)}</span></>}
-                  {l.state === 'VOID' && <><br /><span style={{ fontSize: 12.5, color: 'var(--ink-bad)', fontWeight: 600 }}>{L('Đã huỷ', 'Cancelled')}{l.voidReason ? ` · ${l.voidReason}` : ''}</span></>}
+                  {lineText(l) && <><br /><span style={{ fontSize: 12, color: C.muted }}>{lineText(l)}</span></>}
+                  {l.state === 'VOID' && <><br /><span style={{ fontSize: 12, color: 'var(--ink-bad)', fontWeight: 600 }}>{L('Đã huỷ', 'Cancelled')}{l.voidReason ? ` · ${l.voidReason}` : ''}</span></>}
                 </span>
-                {l.state === 'SENT' && l.readyAt && <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--ink-good)' }}>✓ {L('Bếp xong', 'Ready')}</span>}
+                {l.state === 'SENT' && l.readyAt && <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-good)' }}>✓ {L('Bếp xong', 'Ready')}</span>}
                 <span style={{ fontWeight: 700, textDecoration: l.state === 'VOID' ? 'line-through' : undefined }}>{fmt(l.quantity * l.unitPriceCents)}</span>
                 {l.state === 'SENT' && <button type="button" aria-label={L('Huỷ món', 'Cancel dish')} onClick={() => setVoidLine(l)} style={{ ...btn, width: 40, minHeight: 40, padding: 0 }}>⋯</button>}
               </div>
@@ -1015,11 +1015,11 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
         {check.promo && row(`${check.promo.name} −${check.promo.percent}%`, `−${fmt(check.promo.cents)}`, { color: 'var(--ink-good)' })}
         {(check.discountCents ?? 0) > 0 && row(`${L('Giảm giá', 'Discount')}${check.discountNote ? ` (${check.discountNote})` : ''}`, `−${fmt(check.discountCents ?? 0)}`, { color: 'var(--ink-good)' })}
         {taxCents > 0 && row(`${L('Thuế', 'Tax')} ${taxRate}%`, fmt(taxCents))}
-        {(check.vatCents ?? 0) > 0 && row(`${L('Đã gồm VAT', 'Incl. VAT')} ${check.vatPercent ?? 0}%`, fmt(check.vatCents ?? 0), { fontSize: 12.5 })}
+        {(check.vatCents ?? 0) > 0 && row(`${L('Đã gồm VAT', 'Incl. VAT')} ${check.vatPercent ?? 0}%`, fmt(check.vatCents ?? 0), { fontSize: 12 })}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><b style={{ fontSize: 16 }}>{L('Tổng', 'Total')}</b><b style={{ fontSize: 26, color: C.strong }}>{fmt(dueCents)}</b></div>
         {bankPaid > 0 && row(L('Đã nhận chuyển khoản', 'Bank transfer received'), fmt(bankPaid), { color: 'var(--ink-good)', fontWeight: 800 })}
         <button type="button" disabled={busy || unsent === 0} onClick={() => void send()}
-          style={{ ...btn, minHeight: 52, border: 'none', fontSize: 15.5, ...(unsent > 0 ? { background: '#ea580c', color: '#fff' } : { opacity: 0.55 }) }}>
+          style={{ ...btn, minHeight: 52, border: 'none', fontSize: 16, ...(unsent > 0 ? { background: '#ea580c', color: '#fff' } : { opacity: 0.55 }) }}>
           {unsent > 0 ? L(`Báo bếp · ${unsent} món mới`, `Send to kitchen · ${unsent} new`) : L('Không có món mới', 'Nothing new to send')}
         </button>
         {held > 0 && (
@@ -1048,7 +1048,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
         <button type="button" onClick={backToFloor} aria-label={L('Về sơ đồ bàn', 'Back to tables')} style={phone ? { ...btn, width: 44, padding: 0, fontSize: 20 } : btn}>‹{phone ? '' : ` ${L('Sơ đồ bàn', 'Tables')}`}</button>
         <div style={{ flex: phone ? '1 1 0' : '1 1 160px', minWidth: 0 }}>
           <div style={{ fontWeight: 800, fontSize: 18, color: C.strong }}>{check.takeaway ? check.tables : tableTitle(check.tables, vi)}</div>
-          <div style={{ fontSize: 12.5, color: C.muted }}>{L('Mở', 'Opened')} {new Date(check.openedAt).toLocaleTimeString(vi ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' })} · {minutesOpen(check.openedAt, now)}′{check.serverName ? ` · ${check.serverName}` : ''}</div>
+          <div style={{ fontSize: 12, color: C.muted }}>{L('Mở', 'Opened')} {new Date(check.openedAt).toLocaleTimeString(vi ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' })} · {minutesOpen(check.openedAt, now)}′{check.serverName ? ` · ${check.serverName}` : ''}</div>
         </div>
         {/* On a phone the five table actions fold behind one button — they
             took two rows above the order. */}
@@ -1124,7 +1124,7 @@ export function RestaurantTill({ onQuickSale }: { onQuickSale: () => void }) {
         <Modal vi={vi} title={L(`Chuyển ${check.tables} sang bàn…`, `Move ${check.tables} to…`)} onClose={() => setShowMove(false)}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))', gap: 8 }}>
             {tablesSorted.filter((t) => !checksByTable.has(t.id)).map((t) => (
-              <button key={t.id} type="button" disabled={busy} onClick={async () => { const c = await call<CheckView>(`/restaurant/checks/${check.id}/move`, 'POST', { tableIds: [t.id] }); setShowMove(false); if (c) { setCheck(c); say(true, L(`Đã chuyển sang ${t.name}.`, `Moved to ${t.name}.`)); void loadFloor(); } }} style={{ ...btn, minHeight: 56 }}>{t.name}<br /><span style={{ fontSize: 11.5, color: C.muted }}>{t.seats} {L('ghế', 'seats')}</span></button>
+              <button key={t.id} type="button" disabled={busy} onClick={async () => { const c = await call<CheckView>(`/restaurant/checks/${check.id}/move`, 'POST', { tableIds: [t.id] }); setShowMove(false); if (c) { setCheck(c); say(true, L(`Đã chuyển sang ${t.name}.`, `Moved to ${t.name}.`)); void loadFloor(); } }} style={{ ...btn, minHeight: 56 }}>{t.name}<br /><span style={{ fontSize: 12, color: C.muted }}>{t.seats} {L('ghế', 'seats')}</span></button>
             ))}
           </div>
           {tablesSorted.every((t) => checksByTable.has(t.id)) && <p style={{ color: C.muted }}>{L('Không còn bàn trống.', 'No free table.')}</p>}
@@ -1211,8 +1211,8 @@ function TillHeader({ vi, cashier, shiftOpen, failed, canPay, compact, busyTable
       <div style={{ ...card, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: 17, color: C.strong }}>{L('Sơ đồ bàn', 'Tables')}</div>
-            <div style={{ fontSize: 12.5, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontWeight: 800, fontSize: 16, color: C.strong }}>{L('Sơ đồ bàn', 'Tables')}</div>
+            <div style={{ fontSize: 12, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {cashier || (canPay ? L('Quầy thu ngân', 'Checkout') : L('Phục vụ', 'Server'))}{busyTables ? ` · ${L(`${busyTables} bill đang mở`, `${busyTables} open`)}` : ''}
               {canPay && !shiftOpen ? <b style={{ color: 'var(--ink-warn)' }}> · {L('chưa mở ca', 'no shift')}</b> : null}
             </div>
@@ -1229,8 +1229,8 @@ function TillHeader({ vi, cashier, shiftOpen, failed, canPay, compact, busyTable
   return (
     <div style={{ ...card, padding: '10px 12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
       <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-        <div style={{ fontWeight: 800, fontSize: 17, color: C.strong }}>{L('Sơ đồ bàn', 'Tables')}</div>
-        <div style={{ fontSize: 12.5, color: C.muted }}>{canPay ? L('Quầy thu ngân', 'Checkout') : L('Phục vụ', 'Server')}{cashier ? ` · ${cashier}` : ''}</div>
+        <div style={{ fontWeight: 800, fontSize: 16, color: C.strong }}>{L('Sơ đồ bàn', 'Tables')}</div>
+        <div style={{ fontSize: 12, color: C.muted }}>{canPay ? L('Quầy thu ngân', 'Checkout') : L('Phục vụ', 'Server')}{cashier ? ` · ${cashier}` : ''}</div>
       </div>
       {shiftBtn}
       {failedBtn}
@@ -1326,7 +1326,7 @@ function SoldOutModal({ vi, menu, busy, onToggle, onClose }: { vi: boolean; menu
       {list.map((d) => (
         <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: `1px solid ${C.line}` }}>
           <span style={{ flex: 1, fontWeight: 600, textDecoration: d.soldOut ? 'line-through' : undefined }}>{d.name}</span>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: d.soldOut ? 'var(--ink-bad)' : 'var(--ink-good)' }}>{d.soldOut ? L('Hết', 'Sold out') : L('Còn', 'Available')}</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: d.soldOut ? 'var(--ink-bad)' : 'var(--ink-good)' }}>{d.soldOut ? L('Hết', 'Sold out') : L('Còn', 'Available')}</span>
           <input type="checkbox" checked={d.soldOut} disabled={busy} onChange={() => onToggle(d)} style={{ width: 22, height: 22 }} />
         </label>
       ))}
@@ -1345,7 +1345,7 @@ function SplitModal({ vi, check, fmt, busy, onClose, onSplit }: { vi: boolean; c
     <Modal vi={vi} title={L('Tách bill: chọn món sang bill mới', 'Split: pick dishes for a new bill')} onClose={onClose} width={520}>
       {lines.map((l) => (
         <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ flex: 1, minWidth: 0 }}><b>{l.name}</b>{(l.options ?? []).length ? <span style={{ color: C.muted }}> · {(l.options ?? []).join(', ')}</span> : null}<br /><span style={{ fontSize: 12.5, color: C.muted }}>{l.quantity} × {fmt(l.unitPriceCents)}</span></span>
+          <span style={{ flex: 1, minWidth: 0 }}><b>{l.name}</b>{(l.options ?? []).length ? <span style={{ color: C.muted }}> · {(l.options ?? []).join(', ')}</span> : null}<br /><span style={{ fontSize: 12, color: C.muted }}>{l.quantity} × {fmt(l.unitPriceCents)}</span></span>
           <span style={{ display: 'inline-flex', alignItems: 'center', borderRadius: 10, border: `1px solid ${C.border}` }}>
             <button type="button" aria-label={L('Bớt', 'Less')} onClick={() => setTake((t) => ({ ...t, [l.id]: Math.max(0, (t[l.id] ?? 0) - 1) }))} style={{ width: 40, height: 40, border: 0, background: 'none', color: C.text, fontSize: 18, fontWeight: 800 }}>−</button>
             <b style={{ minWidth: 24, textAlign: 'center' }}>{take[l.id] ?? 0}</b>
@@ -1413,7 +1413,7 @@ function QtyPad({ vi, line, onClose, onSave }: { vi: boolean; line: CheckLine; o
   return (
     <Modal vi={vi} title={`${L('Số lượng', 'Quantity')} · ${line.name}`} onClose={onClose} width={340}>
       <div style={{ textAlign: 'center', fontSize: 40, fontWeight: 800, color: C.strong, lineHeight: 1.1 }}>{n}</div>
-      {n === 0 && <div style={{ textAlign: 'center', fontSize: 12.5, color: 'var(--ink-bad)' }}>{L('0 = bỏ món này khỏi bill', '0 = remove this dish')}</div>}
+      {n === 0 && <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--ink-bad)' }}>{L('0 = bỏ món này khỏi bill', '0 = remove this dish')}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
         {['7', '8', '9', '4', '5', '6', '1', '2', '3'].map((d) => <button key={d} type="button" onClick={() => key(d)} style={big}>{d}</button>)}
         <button type="button" aria-label={L('Xoá số', 'Backspace')} onClick={() => { setTxt((t) => t.slice(0, -1) || '0'); setFresh(false); }} style={big}>⌫</button>
@@ -1448,7 +1448,7 @@ function MergeConfirm({ vi, fmt, busy, into, from, onClose, onConfirm }: {
       {row(into.tables, into.itemCount, into.subtotalCents)}
       <div style={{ textAlign: 'center', color: C.muted, fontSize: 18 }}>↓</div>
       {row(L('Bill chung', 'One bill'), from.itemCount + into.itemCount, from.subtotalCents + into.subtotalCents, true)}
-      <span style={{ fontSize: 12.5, color: C.muted }}>{L('Món đã báo bếp giữ nguyên, bếp không làm lại. Muốn trả riêng sau này: mở bill → Tách bill.', 'Dishes already sent stay as they are. To pay separately later: open the bill → Split.')}</span>
+      <span style={{ fontSize: 12, color: C.muted }}>{L('Món đã báo bếp giữ nguyên, bếp không làm lại. Muốn trả riêng sau này: mở bill → Tách bill.', 'Dishes already sent stay as they are. To pay separately later: open the bill → Split.')}</span>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button type="button" onClick={onClose} style={{ ...btn, minHeight: 48 }}>{L('Thôi', 'Cancel')}</button>
         <button type="button" disabled={busy} onClick={onConfirm} style={{ ...primary, minHeight: 48, fontSize: 15 }}>🔗 {L('Gộp bàn', 'Join tables')}</button>
@@ -1475,7 +1475,7 @@ function AddTablesModal({ vi, busy, current, max, free, onClose, onConfirm }: {
             <button key={t.id} type="button" aria-pressed={on} disabled={!on && ids.length >= max}
               onClick={() => setIds((x) => (on ? x.filter((y) => y !== t.id) : [...x, t.id]))}
               style={{ ...btn, minHeight: 58, ...(on ? { border: '2px solid #4f46e5', background: 'rgba(79,70,229,.10)', color: '#4f46e5' } : {}) }}>
-              {on ? '✓ ' : ''}{t.name}<br /><span style={{ fontSize: 11.5, color: C.muted }}>{t.seats} {L('ghế', 'seats')}</span>
+              {on ? '✓ ' : ''}{t.name}<br /><span style={{ fontSize: 12, color: C.muted }}>{t.seats} {L('ghế', 'seats')}</span>
             </button>
           );
         })}
@@ -1496,7 +1496,7 @@ function NoteModal({ vi, line, onClose, onSave }: { vi: boolean; line: CheckLine
         {quick.map((x) => <button key={x} type="button" onClick={() => setNote((n) => (n ? `${n}, ${x}` : x))} style={chip(false)}>{x}</button>)}
       </div>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 12.5, color: C.muted, fontWeight: 600 }}>{L('Ghi chú cho bếp (không tính tiền)', 'Note for the kitchen (free)')}</span>
+        <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{L('Ghi chú cho bếp (không tính tiền)', 'Note for the kitchen (free)')}</span>
         <input value={note} maxLength={140} onChange={(e) => setNote(e.target.value)} style={field} />
       </label>
       <button type="button" onClick={() => onSave(note)} style={{ ...primary, minHeight: 50 }}>{L('Lưu', 'Save')}</button>
@@ -1513,7 +1513,7 @@ function VoidModal({ vi, line, needPin, busy, fmt, onClose, onConfirm }: { vi: b
   const ok = reason.trim().length >= 2 && (!needPin || pin.trim().length >= 4);
   return (
     <Modal vi={vi} title={L('Huỷ món đã báo bếp', 'Cancel a sent dish')} onClose={onClose}>
-      <b style={{ fontSize: 17 }}>{line.quantity}× {line.name}</b>
+      <b style={{ fontSize: 16 }}>{line.quantity}× {line.name}</b>
       {line.quantity > 1 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span>{L('Huỷ', 'Cancel')}</span>
@@ -1533,7 +1533,7 @@ function VoidModal({ vi, line, needPin, busy, fmt, onClose, onConfirm }: { vi: b
       {needPin && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={{ fontWeight: 700 }}>{L('PIN quản lý', 'Manager PIN')}</span>
-          <span style={{ fontSize: 12.5, color: C.muted }}>{L('Bạn không có quyền huỷ món. Quản lý nhập PIN tại đây.', 'You cannot cancel dishes yourself. A manager types their PIN here.')}</span>
+          <span style={{ fontSize: 12, color: C.muted }}>{L('Bạn không có quyền huỷ món. Quản lý nhập PIN tại đây.', 'You cannot cancel dishes yourself. A manager types their PIN here.')}</span>
           <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} style={{ ...field, minHeight: 48, fontSize: 18, letterSpacing: '.3em' }} />
         </label>
       )}
@@ -1580,7 +1580,7 @@ function PrebillCutModal({ vi, line, to, count, needPin, busy, fmt, onClose, onC
       <input value={reason} maxLength={140} onChange={(e) => setReason(e.target.value)} placeholder={L('Hoặc gõ lý do khác', 'Or type another reason')} aria-label={L('Lý do', 'Reason')} style={field} />
       {needPin && <input type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} placeholder={L('PIN quản lý', 'Manager PIN')} aria-label={L('PIN quản lý', 'Manager PIN')} style={{ ...field, minHeight: 48, fontSize: 18 }} />}
       <button type="button" disabled={!ok || busy} onClick={() => onConfirm(reason.trim(), pin.trim())} style={{ ...btn, minHeight: 52, border: 'none', background: '#b45309', color: '#fff', opacity: ok ? 1 : 0.5 }}>{L('Bớt món', 'Take off')}</button>
-      <span style={{ fontSize: 12.5, color: C.muted }}>{L('Nhớ in lại tạm tính cho khách sau khi bớt.', 'Reprint the guest check after this.')}</span>
+      <span style={{ fontSize: 12, color: C.muted }}>{L('Nhớ in lại tạm tính cho khách sau khi bớt.', 'Reprint the guest check after this.')}</span>
     </Modal>
   );
 }
@@ -1592,11 +1592,11 @@ function PrintsModal({ vi, jobs, onClose, onRetry }: { vi: boolean; jobs: Failed
       {jobs.length === 0 && <span style={{ color: C.muted }}>{L('Không có phiếu lỗi.', 'Nothing failed.')}</span>}
       {jobs.map((j) => (
         <div key={j.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, background: C.raised }}>
-          <span style={{ flex: 1, minWidth: 0 }}><b>{j.title || j.id}</b><br /><span style={{ fontSize: 12.5, color: C.muted }}>{j.error || ''}</span></span>
+          <span style={{ flex: 1, minWidth: 0 }}><b>{j.title || j.id}</b><br /><span style={{ fontSize: 12, color: C.muted }}>{j.error || ''}</span></span>
           <button type="button" onClick={() => onRetry(j.id)} style={btn}>{L('In lại', 'Retry')}</button>
         </div>
       ))}
-      <span style={{ fontSize: 12.5, color: C.muted }}>{L('Kiểm tra máy in còn giấy và máy tính in đang bật.', 'Check the printer has paper and the printing computer is on.')} <a href="/salon/settings?tab=receipt">{L('Xem máy in', 'Printers')}</a></span>
+      <span style={{ fontSize: 12, color: C.muted }}>{L('Kiểm tra máy in còn giấy và máy tính in đang bật.', 'Check the printer has paper and the printing computer is on.')} <a href="/salon/settings?tab=receipt">{L('Xem máy in', 'Printers')}</a></span>
     </Modal>
   );
 }
@@ -1624,7 +1624,7 @@ export function PriceRulesEditor({ vi, rules, onChange, sel }: { vi: boolean; ru
   return (
     <>
       <b>{L('Giảm giá sự kiện & phụ thu ngày lễ', 'Event discounts & holiday surcharges')}</b>
-      <span style={{ fontSize: 12.5, color: C.muted }}>
+      <span style={{ fontSize: 12, color: C.muted }}>
         {L('Tự áp dụng theo ngày, tính % trên tiền món, in thành dòng riêng trên tạm tính và hoá đơn. Trùng ngày thì lấy mức lớn nhất (không cộng dồn). Giảm thêm cho từng bill: nhập ở màn Thanh toán.',
           'Applied by date as a % of the dishes, printed as its own line on the guest check and receipt. Overlapping rules of a kind do not stack — the larger applies. Extra discount for one bill: type it at payment.')}
       </span>
@@ -1741,8 +1741,8 @@ function SettingsModal({ vi, token, settings, categories, onClose, onSaved }: { 
         </select>
       </label>
       <b>{L('Ai được thu tiền', 'Who may take payment')}</b>
-      <span style={{ fontSize: 12.5, color: C.muted }}>{L('Không chọn ai = mọi người có quyền Thu ngân đều thu được. Chọn người thì những người khác (phục vụ) chỉ gọi món và bấm “Yêu cầu thanh toán”.', 'Pick nobody = everyone with checkout access can take payment. Pick people and everyone else (servers) can only order and “Ask to pay”.')}</span>
-      {people.length === 0 && <span style={{ fontSize: 12.5, color: C.muted }}>{L('Chưa có nhân viên có tài khoản đăng nhập.', 'No staff logins yet.')}</span>}
+      <span style={{ fontSize: 12, color: C.muted }}>{L('Không chọn ai = mọi người có quyền Thu ngân đều thu được. Chọn người thì những người khác (phục vụ) chỉ gọi món và bấm “Yêu cầu thanh toán”.', 'Pick nobody = everyone with checkout access can take payment. Pick people and everyone else (servers) can only order and “Ask to pay”.')}</span>
+      {people.length === 0 && <span style={{ fontSize: 12, color: C.muted }}>{L('Chưa có nhân viên có tài khoản đăng nhập.', 'No staff logins yet.')}</span>}
       {people.map((p) => (
         <label key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <span>{p.name}</span>
@@ -1755,7 +1755,7 @@ function SettingsModal({ vi, token, settings, categories, onClose, onSaved }: { 
         <option value="confirm">{L('Bật · nhân viên xác nhận rồi mới báo bếp (khuyên dùng)', 'On · staff accept before the kitchen sees it (recommended)')}</option>
         <option value="auto">{L('Bật · món khách gọi vào bếp ngay', 'On · straight to the kitchen')}</option>
       </select>
-      <span style={{ fontSize: 12.5, color: C.muted }}>{L('In mã QR cho từng bàn ở mục Bàn › Mã QR gọi món. Khách còn bấm được “Gọi nhân viên” và “Xin thanh toán”.', 'Print each table’s QR under Tables › QR codes. Guests can also tap “Call staff” and “The bill”.')} <a href="/salon/tables?view=qr">{L('Mở Mã QR', 'Open QR codes')}</a></span>
+      <span style={{ fontSize: 12, color: C.muted }}>{L('In mã QR cho từng bàn ở mục Bàn › Mã QR gọi món. Khách còn bấm được “Gọi nhân viên” và “Xin thanh toán”.', 'Print each table’s QR under Tables › QR codes. Guests can also tap “Call staff” and “The bill”.')} <a href="/salon/tables?view=qr">{L('Mở Mã QR', 'Open QR codes')}</a></span>
 
       <b>{L('Phí phục vụ & VAT', 'Service charge & VAT')}</b>
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -1769,22 +1769,22 @@ function SettingsModal({ vi, token, settings, categories, onClose, onSaved }: { 
         </select>
       </label>
       {toggle('vatIncluded', L('Giá món đã gồm VAT', 'Menu prices include VAT'))}
-      <span style={{ fontSize: 12.5, color: C.muted }}>{L('Giá đã gồm VAT: bill in dòng “Đã gồm VAT”. Giá chưa gồm VAT: thuế cộng thêm theo thuế suất ở Cài đặt › Thu ngân.', 'Prices include VAT: the bill prints “Incl. VAT”. Prices without VAT: tax is added at the rate set under Settings › Checkout.')}</span>
+      <span style={{ fontSize: 12, color: C.muted }}>{L('Giá đã gồm VAT: bill in dòng “Đã gồm VAT”. Giá chưa gồm VAT: thuế cộng thêm theo thuế suất ở Cài đặt › Thu ngân.', 'Prices include VAT: the bill prints “Incl. VAT”. Prices without VAT: tax is added at the rate set under Settings › Checkout.')}</span>
 
       <b>{L('Giảm giá sự kiện & phụ thu ngày lễ', 'Event discounts & holiday surcharges')}</b>
-      <span style={{ fontSize: 12.5, color: C.muted }}>
+      <span style={{ fontSize: 12, color: C.muted }}>
         {L(`${(s.priceRules ?? []).length} mục đang cài.`, `${(s.priceRules ?? []).length} set up.`)} <a href="/salon/promotions">{L('Mở mục Giảm giá & phụ thu ›', 'Open Discounts & surcharges ›')}</a>
       </span>
 
       <b>{L('Tài khoản nhận chuyển khoản (VietQR)', 'Bank account for transfers (VietQR)')}</b>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 12, borderRadius: 14, background: C.raised, flexWrap: 'wrap' }}>
         {bankQr && <img src={bankQr} alt="VietQR" style={{ width: 84, height: 84, background: '#fff', borderRadius: 10, padding: 4 }} />}
-        <span style={{ flex: '1 1 180px', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 13.5 }}>
+        <span style={{ flex: '1 1 180px', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 14 }}>
           {settings.bank ? (
             <>
               <b style={{ color: C.strong }}>{VN_BANKS.find((b) => b.bin === settings.bank?.bin)?.name ?? `BIN ${settings.bank.bin}`} · {settings.bank.accountNo}</b>
               {settings.bank.accountName && <span>{settings.bank.accountName}</span>}
-              <span style={{ color: C.muted, fontSize: 12.5 }}>{L('Phiếu tạm tính và màn hình thu ngân tự tạo mã VietQR đúng số tiền, nội dung là mã bill (VD: LM57).', 'The guest check and the till make a VietQR for the exact amount, with the bill code (e.g. LM57) as the note.')}</span>
+              <span style={{ color: C.muted, fontSize: 12 }}>{L('Phiếu tạm tính và màn hình thu ngân tự tạo mã VietQR đúng số tiền, nội dung là mã bill (VD: LM57).', 'The guest check and the till make a VietQR for the exact amount, with the bill code (e.g. LM57) as the note.')}</span>
             </>
           ) : (
             <span style={{ color: C.muted }}>{L('Chưa có tài khoản. Nhập ngân hàng và số tài khoản một lần, hệ thống tự tạo mã QR cho từng bill.', 'No account yet. Enter the bank and account number once; every bill gets its own QR.')}</span>
@@ -1794,7 +1794,7 @@ function SettingsModal({ vi, token, settings, categories, onClose, onSaved }: { 
       </div>
       <BankFeedBox vi={vi} token={token} />
 
-      <div style={{ fontSize: 12.5, color: C.muted }}>{L('Máy in: kết nối và chọn máy in cho Quầy / Bếp / Bar ở', 'Printers: connect them and pick one for the counter / kitchen / bar under')} <a href="/salon/settings?tab=receipt">{L('Cài đặt › Hoá đơn in › Máy in', 'Settings › Printed receipt › Printers')}</a>.</div>
+      <div style={{ fontSize: 12, color: C.muted }}>{L('Máy in: kết nối và chọn máy in cho Quầy / Bếp / Bar ở', 'Printers: connect them and pick one for the counter / kitchen / bar under')} <a href="/salon/settings?tab=receipt">{L('Cài đặt › Hoá đơn in › Máy in', 'Settings › Printed receipt › Printers')}</a>.</div>
       {err && <span style={{ color: 'var(--ink-bad)' }}>{err}</span>}
       <button type="button" onClick={() => void save()} style={{ ...primary, minHeight: 50 }}>{L('Lưu', 'Save')}</button>
     </Modal>
@@ -1856,7 +1856,7 @@ function BillDiscount({ vi, token, check, currency, fmt, onSaved }: {
         ))}
       </div>
       <input value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} placeholder={L('Lý do (in trên bill), vd: Khách quen', 'Reason (printed), e.g. Regular guest')} aria-label={L('Lý do giảm', 'Reason')} style={{ ...field, minHeight: 40 }} />
-      {check.preBilledAt && <span style={{ fontSize: 12.5, color: 'var(--ink-warn)', fontWeight: 700 }}>{L('Đã in tạm tính: giảm xong nhớ in lại để mã QR đúng số tiền.', 'A guest check was printed: reprint it after this so the QR is right.')}</span>}
+      {check.preBilledAt && <span style={{ fontSize: 12, color: 'var(--ink-warn)', fontWeight: 700 }}>{L('Đã in tạm tính: giảm xong nhớ in lại để mã QR đúng số tiền.', 'A guest check was printed: reprint it after this so the QR is right.')}</span>}
       {err && <span role="alert" style={{ fontSize: 13, color: 'var(--ink-bad)', fontWeight: 700 }}>{err}</span>}
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" disabled={busy || cents <= 0} onClick={() => void save(cents)} style={{ ...primary, minHeight: 42, flex: 1, opacity: cents > 0 ? 1 : 0.55 }}>
@@ -2011,7 +2011,7 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
 
   const invField = (k: keyof InvoiceInfo, label: string, mode?: 'numeric' | 'email') => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span style={{ fontSize: 12.5, color: C.muted, fontWeight: 600 }}>{label}</span>
+      <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{label}</span>
       <input value={inv[k]} inputMode={mode} maxLength={k === 'taxCode' ? 20 : 200} onChange={(e) => setInv({ ...inv, [k]: e.target.value })} style={field} />
     </label>
   );
@@ -2027,13 +2027,13 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
         <b style={{ fontSize: 30, color: C.strong }}>{fmt(dueCents)}</b>
       </div>
       {(check.surcharge || check.promo) && (
-        <span style={{ fontSize: 12.5, color: C.muted }}>
+        <span style={{ fontSize: 12, color: C.muted }}>
           {[check.surcharge ? `${check.surcharge.name} +${check.surcharge.percent}% ${fmt(check.surcharge.cents)}` : '', check.promo ? `${check.promo.name} −${check.promo.percent}% −${fmt(check.promo.cents)}` : ''].filter(Boolean).join(' · ')}
         </span>
       )}
       {/* Discount typed at the till: an amount or a %, with quick picks. */}
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: 10, borderRadius: 12, background: C.raised }}>
-        <b style={{ fontSize: 13.5, marginRight: 4 }}>{L('Giảm giá', 'Discount')}</b>
+        <b style={{ fontSize: 14, marginRight: 4 }}>{L('Giảm giá', 'Discount')}</b>
         <input value={discRaw} inputMode="decimal" onChange={(e) => setDiscRaw(e.target.value)} placeholder={discMode === 'percent' ? '10' : (currency || '').toUpperCase() === 'VND' ? '50.000' : '5.00'}
           aria-label={L('Số giảm', 'Discount amount')} style={{ ...field, width: 110, minHeight: 40 }} />
         <div role="group" aria-label={L('Kiểu giảm', 'Discount type')} style={{ display: 'flex', borderRadius: 10, overflow: 'hidden', border: `1px solid ${C.border}` }}>
@@ -2055,7 +2055,7 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
         )}
       </div>
       {((check.serviceCents ?? 0) > 0 || taxCents > 0 || (check.vatCents ?? 0) > 0) && (
-        <span style={{ fontSize: 12.5, color: C.muted }}>
+        <span style={{ fontSize: 12, color: C.muted }}>
           {[
             (check.serviceCents ?? 0) > 0 ? `${L('Phí phục vụ', 'Service')} ${check.serviceChargePercent ?? 0}% ${fmt(check.serviceCents ?? 0)}` : '',
             taxCents > 0 ? `${L('Thuế', 'Tax')} ${fmt(taxCents)}` : '',
@@ -2071,14 +2071,14 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
       )}
       {check.changedAfterPrebill && !!check.preBilledAt && bankPaid === 0 && (
         <div role="alert" style={{ padding: 12, borderRadius: 12, background: '#fff7ed', border: '1.5px solid #f59e0b', color: '#92400e', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ flex: '1 1 220px', fontSize: 13.5, fontWeight: 700 }}>{L('Bill đã đổi sau khi in tạm tính: mã QR trên phiếu cũ sai số tiền. In phiếu mới trước khi khách quét.', 'The bill changed after the guest check was printed: the QR on the old slip has the wrong amount. Print a new one first.')}</span>
+          <span style={{ flex: '1 1 220px', fontSize: 14, fontWeight: 700 }}>{L('Bill đã đổi sau khi in tạm tính: mã QR trên phiếu cũ sai số tiền. In phiếu mới trước khi khách quét.', 'The bill changed after the guest check was printed: the QR on the old slip has the wrong amount. Print a new one first.')}</span>
           {onPrebill && <button type="button" onClick={onPrebill} style={{ ...btn, minHeight: 40 }}>{L('In lại tạm tính', 'Reprint check')}</button>}
         </div>
       )}
       {overCents > 0 && (
         <div role="alert" style={{ padding: 12, borderRadius: 12, background: '#fff1f2', border: '2px solid #e11d48', color: '#9f1239', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <b style={{ fontSize: 15 }}>{L(`Khách đã chuyển dư ${fmt(overCents)}`, `The guest transferred ${fmt(overCents)} too much`)}</b>
-          <span style={{ fontSize: 13.5 }}>{L(`Ngân hàng đã nhận ${fmt(bankPaid)}, bill sau giảm giá còn ${fmt(dueCents)}. Chọn một cách:`, `The bank got ${fmt(bankPaid)}; after the discount the bill is ${fmt(dueCents)}. Choose:`)}</span>
+          <span style={{ fontSize: 14 }}>{L(`Ngân hàng đã nhận ${fmt(bankPaid)}, bill sau giảm giá còn ${fmt(dueCents)}. Chọn một cách:`, `The bank got ${fmt(bankPaid)}; after the discount the bill is ${fmt(dueCents)}. Choose:`)}</span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" disabled={busy || dropBusy || shiftRequired} onClick={() => void pay()} style={{ ...btn, minHeight: 46, border: 'none', background: '#e11d48', color: '#fff' }}>
               {L(`Trả lại tiền mặt ${fmt(overCents)} & đóng bill`, `Give ${fmt(overCents)} back in cash & close`)}
@@ -2089,7 +2089,7 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
       )}
       {manual > 0 && !!check.preBilledAt && bankPaid === 0 && (
         <div role="alert" style={{ padding: 12, borderRadius: 12, background: '#fff7ed', border: '1.5px solid #f59e0b', color: '#92400e', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ flex: '1 1 220px', fontSize: 13.5, fontWeight: 700 }}>{L(`Phiếu tạm tính khách đang cầm chưa có giảm giá này. Nếu khách chuyển khoản, đưa vào bill và in lại tạm tính để mã QR đúng số tiền.`, 'The guest check the guest holds does not have this discount. If the guest pays by transfer, put it on the bill and reprint so the QR asks for the right amount.')}</span>
+          <span style={{ flex: '1 1 220px', fontSize: 14, fontWeight: 700 }}>{L(`Phiếu tạm tính khách đang cầm chưa có giảm giá này. Nếu khách chuyển khoản, đưa vào bill và in lại tạm tính để mã QR đúng số tiền.`, 'The guest check the guest holds does not have this discount. If the guest pays by transfer, put it on the bill and reprint so the QR asks for the right amount.')}</span>
           <button type="button" disabled={dropBusy} onClick={() => void moveToBill()} style={{ ...btn, minHeight: 40 }}>{L('Đưa vào bill & in lại', 'Put on bill & reprint')}</button>
         </div>
       )}
@@ -2116,7 +2116,7 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
           {parts[0].method === 'CASH' && (
             <>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 12.5, color: C.muted, fontWeight: 600 }}>{L('Khách đưa', 'Cash given')}</span>
+                <span style={{ fontSize: 12, color: C.muted, fontWeight: 600 }}>{L('Khách đưa', 'Cash given')}</span>
                 <input inputMode="decimal" value={parts[0].amount} onChange={(e) => setPart(0, { amount: e.target.value })} placeholder={fmt(owed)} style={{ ...field, minHeight: 50, fontSize: 20, fontWeight: 700 }} />
               </label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -2129,7 +2129,7 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
               lines={bankLines} note={dynQr ? check.payCode : null} waiting={watch} onBig={() => setBigQr(true)} />
           )}
           {!bigSrc && parts[0].method !== 'CASH' && parts[0].method !== 'CARD' && (
-            <div style={{ padding: 12, borderRadius: 14, background: C.raised, fontSize: 13.5, color: C.muted }}>
+            <div style={{ padding: 12, borderRadius: 14, background: C.raised, fontSize: 14, color: C.muted }}>
               {info.instructions
                 ? <span style={{ whiteSpace: 'pre-line', color: C.strong }}>{info.instructions}</span>
                 : <>{L('Chưa có mã QR. Thêm tài khoản ngân hàng ở', 'No QR yet. Add the bank account under')} <a href="/salon/settings?tab=payments">{L('Cài đặt › Thanh toán', 'Settings › Payments')}</a>.</>}
@@ -2149,11 +2149,11 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
         <button type="button" onClick={() => setParts((xs) => [...xs, { method: first, amount: '' }])} style={chip(false)}>+ {L('Trả nhiều cách', 'Split tender')}</button>
-        <span style={{ fontSize: 12.5, color: C.muted }}>{L('Chia đều:', 'Split evenly:')}</span>
+        <span style={{ fontSize: 12, color: C.muted }}>{L('Chia đều:', 'Split evenly:')}</span>
         {[2, 3, 4, 5, 6].map((n) => <button key={n} type="button" onClick={() => splitEven(n)} style={chip(!single && parts.length === n)}>{n}</button>)}
         {!single && <button type="button" onClick={() => setParts([{ method: first, amount: '' }])} style={chip(false)}>{L('Một lần', 'One payment')}</button>}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 17 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16 }}>
         <span>{short ? L('Còn thiếu', 'Still due') : L('Tiền thối', 'Change')}</span>
         <span style={{ color: short ? 'var(--ink-bad)' : 'var(--ink-good)' }}>{short ? fmt(owed - tendered) : fmt(change)}</span>
       </div>

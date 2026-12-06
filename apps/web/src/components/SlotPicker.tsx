@@ -172,7 +172,7 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
           );
         })}
       </div>
-      <span style={{ fontSize: 11.5, color: T.muted }}>{vi ? 'Ngày mờ = đã qua hoặc tiệm nghỉ' : 'Faint = past, or the salon is closed'}</span>
+      <span style={{ fontSize: 12, color: T.muted }}>{vi ? 'Ngày mờ = đã qua hoặc tiệm nghỉ' : 'Faint = past, or the salon is closed'}</span>
     </div>
   );
 
@@ -191,7 +191,7 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
     return (
       <button key={s.min} type="button" onClick={() => onChange(wallOf(day, s.min))} aria-pressed={on} title={tip}
         style={{
-          height: 36, borderRadius: 9, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+          height: 36, borderRadius: 9, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, boxSizing: 'border-box',
           background: on ? '#6366f1' : dead ? 'transparent' : T.panel,
           border: `1px ${s.outside && !on ? 'dashed' : 'solid'} ${on ? '#6366f1' : dead && !s.outside ? 'transparent' : T.border}`,
@@ -222,7 +222,7 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
   );
 
   const legend = (
-    <span style={{ display: 'inline-flex', gap: 12, fontSize: 11.5, color: T.sub, alignItems: 'center', whiteSpace: 'nowrap' }}>
+    <span style={{ display: 'inline-flex', gap: 12, fontSize: 12, color: T.sub, alignItems: 'center', whiteSpace: 'nowrap' }}>
       <span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}><Dot color="#22c55e" />{vi ? '≥2 thợ' : '≥2 free'}</span>
       <span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}><Dot color="#f59e0b" />{vi ? '1 thợ' : '1 free'}</span>
       <span style={{ color: T.faint }}><s>{vi ? 'hết / đã qua' : 'full / past'}</s></span>
@@ -248,7 +248,7 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
   // rt273: shown right above the times, not below the panel where nobody saw it.
   const widerBtn = outside.length > 0 ? (
     <button type="button" onClick={() => setWider((v) => !v)} aria-pressed={wider}
-      style={{ ...linkBtn, fontSize: 12.5, fontWeight: 700 }}>
+      style={{ ...linkBtn, fontSize: 12, fontWeight: 700 }}>
       {wider ? (vi ? '− Chỉ giờ mở cửa' : '− Opening hours only') : (vi ? '+ Sớm / muộn hơn giờ mở cửa' : '+ Earlier / later than opening hours')}
     </button>
   ) : null;
@@ -326,7 +326,7 @@ export function SlotPicker({ value, onChange, rules, salonTz, vi, isOwner, minut
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 13.5, fontWeight: 700, color: T.ink }}>{fmtDayShort(day, vi)} · {vi ? 'chọn giờ' : 'pick a time'}</span>
+              <span style={{ fontSize: 14, fontWeight: 700, color: T.ink }}>{fmtDayShort(day, vi)} · {vi ? 'chọn giờ' : 'pick a time'}</span>
               {widerBtn}
             </span>
             {legend}
@@ -364,5 +364,5 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 const linkBtn: React.CSSProperties = {
-  border: 0, background: 'transparent', padding: '2px 0', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-link)', cursor: 'pointer',
+  border: 0, background: 'transparent', padding: '2px 0', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--ink-link)', cursor: 'pointer',
 };

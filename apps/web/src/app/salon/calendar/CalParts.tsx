@@ -83,7 +83,7 @@ export function Icon({ name, size = 16, color = 'currentColor', sw = 2 }: { name
 export function StatusChip({ k, vi, small }: { k: ListKey; vi: boolean; small?: boolean }) {
   const m = ST[k];
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: small ? '2px 8px' : '3px 9px', borderRadius: 999, background: `${m.bar}1f`, color: m.text, fontSize: small ? 11 : 11.5, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: small ? '2px 8px' : '3px 9px', borderRadius: 999, background: `${m.bar}1f`, color: m.text, fontSize: small ? 11 : 12, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: m.bar }} />{vi ? m.vi : m.en}
     </span>
   );
@@ -104,7 +104,7 @@ export function Avatar({ id, name, size = 24 }: { id: string | null; name: strin
 
 export const btn = (primary = false, h = 36): CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, height: h, padding: '0 14px', borderRadius: 10,
-  fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', boxSizing: 'border-box', flexShrink: 0, cursor: 'pointer', textDecoration: 'none',
+  fontFamily: 'inherit', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', boxSizing: 'border-box', flexShrink: 0, cursor: 'pointer', textDecoration: 'none',
   ...(primary ? { ...onIndigo, border: '1px solid #4f46e5' } : { background: C.panel, color: C.ink2, border: `1px solid ${C.border}` }),
 });
 
@@ -113,7 +113,7 @@ export function IconBtn({ name, label, onClick, size = 36, badge, active }: { na
     <button type="button" aria-label={label} title={label} onClick={onClick}
       style={{ position: 'relative', width: size, height: size, padding: 0, borderRadius: 10, background: active ? C.indigoSoft : C.panel, border: `1px solid ${active ? C.indigoLine : C.border}`, color: active ? C.indigoText : C.sub, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: 'pointer', boxSizing: 'border-box' }}>
       <Icon name={name} size={17} />
-      {!!badge && <span style={{ position: 'absolute', top: -5, right: -5, minWidth: 17, height: 17, padding: '0 4px', boxSizing: 'border-box', borderRadius: 999, ...onIndigo, fontSize: 10.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badge}</span>}
+      {!!badge && <span style={{ position: 'absolute', top: -5, right: -5, minWidth: 17, height: 17, padding: '0 4px', boxSizing: 'border-box', borderRadius: 999, ...onIndigo, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{badge}</span>}
     </button>
   );
 }
@@ -125,7 +125,7 @@ export function Seg<T extends string>({ items, value, onChange, full, h = 36 }: 
         const on = it.key === value;
         return (
           <button key={it.key} type="button" role="tab" aria-selected={on} onClick={() => onChange(it.key)}
-            style={{ flex: full ? 1 : undefined, height: h - 8, padding: '0 14px', border: 0, borderRadius: 8, fontFamily: 'inherit', fontSize: 13.5, fontWeight: on ? 600 : 500, whiteSpace: 'nowrap', cursor: 'pointer',
+            style={{ flex: full ? 1 : undefined, height: h - 8, padding: '0 14px', border: 0, borderRadius: 8, fontFamily: 'inherit', fontSize: 14, fontWeight: on ? 600 : 500, whiteSpace: 'nowrap', cursor: 'pointer',
               background: on ? C.panel : 'transparent', color: on ? C.ink : C.sub, boxShadow: on ? '0 1px 2px rgba(16,31,54,.14)' : 'none' }}>
             {it.label}
           </button>
@@ -172,8 +172,8 @@ export function Sheet({ open, onClose, title, sub, children, footer, tall }: { o
         <div style={{ padding: '10px 16px 8px', display: 'flex', flexDirection: 'column', gap: 10, flexShrink: 0 }}>
           <span style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, background: C.border }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 17, fontWeight: 700, color: C.ink }}>{title}</span>
-            {sub && <span style={{ fontSize: 12.5, color: C.muted }}>{sub}</span>}
+            <span style={{ fontSize: 16, fontWeight: 700, color: C.ink }}>{title}</span>
+            {sub && <span style={{ fontSize: 12, color: C.muted }}>{sub}</span>}
             <button type="button" onClick={onClose} aria-label="Close" style={{ marginLeft: 'auto', width: 40, height: 40, border: 0, background: 'transparent', color: C.muted, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={22} /></button>
           </div>
         </div>
@@ -239,7 +239,7 @@ function DayCell({ d, info, selected, isToday, vi, onPick, compact, solid, short
       style={{ position: 'relative', flex: 1, minWidth: 0, boxSizing: 'border-box', border: 0, borderRadius: 11, padding: compact ? '6px 2px 7px' : '7px 4px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: compact ? 4 : 5, cursor: 'pointer', fontFamily: 'inherit',
         ...(filled ? onIndigo : { background: selected ? C.indigoSoft : 'transparent', boxShadow: selected ? `inset 0 0 0 1.5px ${C.indigo}` : isToday ? `inset 0 0 0 2px ${C.indigo}` : 'none' }) }}>
       {isToday && !filled && <span style={{ position: 'absolute', top: 3, right: 3, width: 5, height: 5, borderRadius: '50%', background: C.indigo }} />}
-      <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: 0.3, textTransform: 'uppercase', color: filled ? 'inherit' : selected ? C.indigoText : C.muted }}>{(vi ? DOW_VI : DOW_EN)[d.getDay()]}</span>
+      <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.3, textTransform: 'uppercase', color: filled ? 'inherit' : selected ? C.indigoText : C.muted }}>{(vi ? DOW_VI : DOW_EN)[d.getDay()]}</span>
       <span style={{ fontSize: compact ? 16 : 16, fontWeight: 700, lineHeight: 1, color: filled ? 'inherit' : selected ? C.indigoText : tone }}>{d.getDate()}</span>
       {!compact && (
         <span style={{ fontSize: 10, fontWeight: 600, color: selected ? C.indigoText : C.muted, whiteSpace: 'nowrap' }}>
@@ -286,7 +286,7 @@ export function MonthPicker({ month, selected, today, info, vi, onPick, onMonth 
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {quick.map(([l, d]) => (
-          <button key={l} type="button" onClick={() => onPick(d)} style={{ height: 30, padding: '0 11px', borderRadius: 999, border: `1px solid ${C.border}`, background: C.panel, color: C.body, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap' }}>{l}</button>
+          <button key={l} type="button" onClick={() => onPick(d)} style={{ height: 30, padding: '0 11px', borderRadius: 999, border: `1px solid ${C.border}`, background: C.panel, color: C.body, fontFamily: 'inherit', fontSize: 12, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap' }}>{l}</button>
         ))}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 2 }}>
@@ -301,13 +301,13 @@ export function MonthPicker({ month, selected, today, info, vi, onPick, onMonth 
             <button key={d.toDateString()} type="button" onClick={() => onPick(d)} aria-pressed={on}
               style={{ height: 42, border: 0, borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 0,
                 ...(on ? onIndigo : { background: 'transparent', boxShadow: isT ? `inset 0 0 0 1.5px ${C.indigo}` : 'none' }) }}>
-              <span style={{ fontSize: 13.5, fontWeight: on || isT ? 700 : 500, color: on ? 'inherit' : inf.closed ? C.muted : past ? C.muted : C.ink, textDecoration: inf.closed ? 'line-through' : 'none' }}>{d.getDate()}</span>
+              <span style={{ fontSize: 14, fontWeight: on || isT ? 700 : 500, color: on ? 'inherit' : inf.closed ? C.muted : past ? C.muted : C.ink, textDecoration: inf.closed ? 'line-through' : 'none' }}>{d.getDate()}</span>
               <span style={{ width: 18, height: 3, borderRadius: 2, opacity: past && !on ? 0.5 : 1, background: on ? 'rgba(255,255,255,.9)' : inf.closed || inf.load === null || inf.count === 0 ? 'transparent' : LOAD_COLOR[loadLevel(inf.load)] }} />
             </button>
           );
         })}
       </div>
-      <div style={{ display: 'flex', gap: 12, fontSize: 11.5, color: C.muted, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 12, fontSize: 12, color: C.muted, alignItems: 'center', flexWrap: 'wrap' }}>
         {(['light', 'busy', 'full'] as const).map((k) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <span style={{ width: 14, height: 3, borderRadius: 2, background: LOAD_COLOR[k] }} />
@@ -340,8 +340,8 @@ function CheckRow({ lead, label, count, on, onClick }: { lead: ReactNode; label:
         {on && <Icon name="check" size={13} sw={3} />}
       </span>
       {lead}
-      <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: on ? 600 : 500, color: C.ink2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
-      <span style={{ fontSize: 12.5, color: C.muted, fontVariantNumeric: 'tabular-nums' }}>{count}</span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: on ? 600 : 500, color: C.ink2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+      <span style={{ fontSize: 12, color: C.muted, fontVariantNumeric: 'tabular-nums' }}>{count}</span>
     </button>
   );
 }
@@ -350,8 +350,8 @@ function Group({ title, note, children }: { title: string; note?: string; childr
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', padding: '0 10px 6px' }}>
-        <span style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 0.6, color: C.sub, textTransform: 'uppercase' }}>{title}</span>
-        {note && <span style={{ marginLeft: 'auto', fontSize: 11.5, color: C.muted }}>{note}</span>}
+        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.6, color: C.sub, textTransform: 'uppercase' }}>{title}</span>
+        {note && <span style={{ marginLeft: 'auto', fontSize: 12, color: C.muted }}>{note}</span>}
       </div>
       {children}
     </div>
@@ -371,7 +371,7 @@ export function PresetChips({ f, set, counts, vi }: { f: CalFilters; set: (f: Ca
         const on = f.preset === p;
         return (
           <button key={p} type="button" aria-pressed={on} onClick={() => set({ ...f, preset: on ? null : p })}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 12px', borderRadius: 999, fontFamily: 'inherit', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap',
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 12px', borderRadius: 999, fontFamily: 'inherit', cursor: 'pointer', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
               ...(on ? { ...onIndigo, border: '1px solid #4f46e5' } : { background: C.panel, color: C.ink2, border: `1px solid ${C.border}` }) }}>
             {presetLabel(p, vi)}
             <span style={{ color: on ? 'inherit' : PRESET_LABEL[p][2], fontWeight: 700 }}>{counts.presets[p]}</span>
@@ -388,7 +388,7 @@ export function FilterBody({ f, set, counts, staff, vi, columns }: { f: CalFilte
   const srcKeys = SOURCE_ORDER.filter((k) => (counts.sources[k] ?? 0) > 0 || f.sources.includes(k));
   const source = (
     <Group title={L('Nguồn', 'Source')}>
-      {srcKeys.length === 0 && <span style={{ fontSize: 12.5, color: C.muted, padding: '4px 10px' }}>{L('Chưa có lịch nào', 'No bookings yet')}</span>}
+      {srcKeys.length === 0 && <span style={{ fontSize: 12, color: C.muted, padding: '4px 10px' }}>{L('Chưa có lịch nào', 'No bookings yet')}</span>}
       {srcKeys.map((k) => <CheckRow key={k} lead={srcGlyph(k)} label={vi ? SOURCE_META[k].labelVi : SOURCE_META[k].labelEn} count={counts.sources[k] ?? 0} on={f.sources.includes(k)} onClick={() => set({ ...f, sources: toggle(f.sources, k) })} />)}
     </Group>
   );
@@ -443,11 +443,11 @@ export function ActiveChips({ f, set, staff, vi, pad = '10px 16px', rounded }: {
       <span style={{ fontSize: 12, fontWeight: 600, color: C.indigoText, marginRight: 2 }}>{vi ? 'Đang lọc:' : 'Filtered:'}</span>
       {chips.map((c) => (
         <button key={c.key} type="button" onClick={c.drop} aria-label={`${vi ? 'Bỏ' : 'Remove'}`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 6px 0 9px', borderRadius: 999, background: C.panel, border: `1px solid ${C.indigoLine}`, color: C.ink2, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 6px 0 9px', borderRadius: 999, background: C.panel, border: `1px solid ${C.indigoLine}`, color: C.ink2, fontFamily: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
           {c.label}<Icon name="x" size={14} color="var(--c64748b)" />
         </button>
       ))}
-      <button type="button" onClick={() => set(NO_FILTERS)} style={{ marginLeft: 'auto', border: 0, background: 'transparent', color: C.indigoText, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>{vi ? 'Bỏ lọc' : 'Clear all'}</button>
+      <button type="button" onClick={() => set(NO_FILTERS)} style={{ marginLeft: 'auto', border: 0, background: 'transparent', color: C.indigoText, fontFamily: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{vi ? 'Bỏ lọc' : 'Clear all'}</button>
     </div>
   );
 }
@@ -457,7 +457,7 @@ export function SourceTabs({ f, set, counts, total, vi, scroll, label = true, pa
   const keys = SOURCE_ORDER.filter((k) => (counts.sources[k] ?? 0) > 0 || f.sources.includes(k));
   if (!keys.length) return null;
   const tab = (on: boolean): CSSProperties => ({
-    display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 11px 0 9px', borderRadius: 999, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0, cursor: 'pointer',
+    display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 11px 0 9px', borderRadius: 999, fontFamily: 'inherit', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0, cursor: 'pointer',
     ...(on ? { background: C.ink, color: C.panel, border: `1px solid ${C.ink}` } : { background: C.panel, color: C.body, border: `1px solid ${C.border}` }),
   });
   const all = f.sources.length === 0;

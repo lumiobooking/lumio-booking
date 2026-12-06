@@ -68,7 +68,7 @@ export function SignForm({ tpl, initial, palette, vi, defaultName, nameLabel, su
       </div>
       {err && <div ref={alertRef} role="alert" style={{ marginTop: 12, padding: '10px 12px', borderRadius: 10, background: p.badWash, color: p.bad, fontSize: 14, fontWeight: 600 }}>{err}</div>}
       <button type="button" disabled={busy} onClick={submit}
-        style={{ marginTop: 14, width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: p.accent, color: p.onAccent, fontSize: 17, fontWeight: 800, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.7 : 1 }}>
+        style={{ marginTop: 14, width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: p.accent, color: p.onAccent, fontSize: 16, fontWeight: 800, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.7 : 1 }}>
         {busy ? (vi ? 'Đang gửi…' : 'Sending…') : submitLabel}
       </button>
     </div>

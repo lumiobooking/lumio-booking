@@ -74,7 +74,7 @@ export function ClientCard({ bookingId, token, vi }: { bookingId: string; token:
 
       {/* habits */}
       {!card.firstVisit && (card.favourites.length > 0 || card.preferredStaff) && (
-        <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
+        <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
           {card.favourites.length > 0 && <span>{L(vi, 'Hay làm', 'Usually')}: {card.favourites.map((f) => `${f.name}${f.count > 1 ? ` ×${f.count}` : ''}`).join(', ')}</span>}
           {card.preferredStaff && <span>{card.favourites.length ? ' · ' : ''}{L(vi, `thường với ${card.preferredStaff.name}`, `usually with ${card.preferredStaff.name}`)}</span>}
         </div>
@@ -89,13 +89,13 @@ export function ClientCard({ bookingId, token, vi }: { bookingId: string; token:
           {more && (
             <div style={{ border: '1px solid var(--line)', borderRadius: 12, overflow: 'hidden' }}>
               {card.recent.map((r, i) => (
-                <div key={i} style={{ display: 'flex', gap: 8, padding: '8px 12px', borderBottom: i < card.recent.length - 1 ? '1px solid var(--line)' : 'none', fontSize: 13.5 }}>
+                <div key={i} style={{ display: 'flex', gap: 8, padding: '8px 12px', borderBottom: i < card.recent.length - 1 ? '1px solid var(--line)' : 'none', fontSize: 14 }}>
                   <span style={{ color: 'var(--c94a3b8)', minWidth: 44 }}>{day(r.at)}</span>
                   <span style={{ flex: 1, color: 'var(--ce2e8f0)' }}>{r.services.join(', ') || '—'}</span>
                   <span style={{ color: r.withMe ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>{r.withMe ? L(vi, 'bạn', 'you') : (r.staff ?? '')}</span>
                 </div>
               ))}
-              {card.pastVisits > 0 && <div style={{ padding: '8px 12px', fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, `+ ${card.pastVisits} lần ở hệ thống cũ`, `+ ${card.pastVisits} visits in the old system`)}</div>}
+              {card.pastVisits > 0 && <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, `+ ${card.pastVisits} lần ở hệ thống cũ`, `+ ${card.pastVisits} visits in the old system`)}</div>}
             </div>
           )}
         </div>

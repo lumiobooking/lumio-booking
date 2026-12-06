@@ -141,7 +141,7 @@ export function FeedbackCases({ token, lang, staffId, search, selectedId, onSele
             );
           })}
         </div>
-        <div style={{ padding: '14px 16px', borderTop: `1px solid ${C.line}`, fontSize: 12.5, color: C.muted, lineHeight: 1.45 }}>
+        <div style={{ padding: '14px 16px', borderTop: `1px solid ${C.line}`, fontSize: 12, color: C.muted, lineHeight: 1.45 }}>
           {L('Chủ tiệm & quản lý nhận thông báo điện thoại ngay khi có ca mới.', 'Owner & managers get a phone alert the moment a case opens.')}
         </div>
       </div>
@@ -154,8 +154,8 @@ export function FeedbackCases({ token, lang, staffId, search, selectedId, onSele
               <div style={{ display: 'flex', gap: 14, alignItems: 'center', minWidth: 0, flex: '1 1 260px' }}>
                 <Avatar name={detail.customer.name} size={52} seed={detail.id} />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 21, fontWeight: 800, color: C.ink }}>{detail.customer.name}</div>
-                  <div style={{ color: C.muted, fontSize: 13.5, marginTop: 3, lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: C.ink }}>{detail.customer.name}</div>
+                  <div style={{ color: C.muted, fontSize: 14, marginTop: 3, lineHeight: 1.45 }}>
                     {[
                       detail.customer.phone,
                       detail.customer.wantsContact ? <b key="w" style={{ color: C.ink2 }}>{L('muốn được gọi lại', 'wants a call back')}</b> : L('không cần gọi lại', 'no call wanted'),
@@ -180,7 +180,7 @@ export function FeedbackCases({ token, lang, staffId, search, selectedId, onSele
                   <div key={i} style={{ display: 'contents' }}>
                     {i > 0 && <span style={{ height: 2, flex: 1, minWidth: 16, background: i <= statusIdx ? C.acc : C.line }} />}
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', color: nowStep ? C.accInk : done ? C.ink2 : C.faint }}>
-                      <span style={{ width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, border: `1.5px solid ${done ? C.acc : nowStep ? C.acc : C.line}`, background: done ? C.acc : C.card, color: done ? '#fff' : nowStep ? C.accInk : C.faint, boxShadow: nowStep ? `0 0 0 4px ${C.accSoft}` : 'none' }}>{done ? '✓' : i + 1}</span>
+                      <span style={{ width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, border: `1.5px solid ${done ? C.acc : nowStep ? C.acc : C.line}`, background: done ? C.acc : C.card, color: done ? '#fff' : nowStep ? C.accInk : C.faint, boxShadow: nowStep ? `0 0 0 4px ${C.accSoft}` : 'none' }}>{done ? '✓' : i + 1}</span>
                       {label}
                     </span>
                   </div>
@@ -193,7 +193,7 @@ export function FeedbackCases({ token, lang, staffId, search, selectedId, onSele
                 <div style={{ ...lblStyle, marginBottom: 10 }}>{L('Khách nói gì', 'What they said')}</div>
                 {detail.feedback.reasons.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>{detail.feedback.reasons.map((r) => <Chip key={r} bad>{reasonText(r, lang)}</Chip>)}</div>}
                 {detail.feedback.comment ? <div style={{ fontSize: 15, lineHeight: 1.5, color: C.ink }}>“{detail.feedback.comment}”</div>
-                  : <div style={{ fontSize: 13.5, color: C.muted }}>{L('Khách không viết thêm.', 'No comment written.')}</div>}
+                  : <div style={{ fontSize: 14, color: C.muted }}>{L('Khách không viết thêm.', 'No comment written.')}</div>}
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 12 }}>
                   {detail.feedback.photoUrl && (
                     <a href={detail.feedback.photoUrl} target="_blank" rel="noreferrer">
@@ -201,7 +201,7 @@ export function FeedbackCases({ token, lang, staffId, search, selectedId, onSele
                       <img src={detail.feedback.photoUrl} alt="" style={{ width: 56, height: 56, borderRadius: 10, objectFit: 'cover', display: 'block' }} />
                     </a>
                   )}
-                  <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 12, color: C.muted, lineHeight: 1.5 }}>
                     {detail.feedback.photoUrl ? L('1 ảnh · ', '1 photo · ') : ''}{detail.service ?? L('Dịch vụ', 'Visit')}{detail.staffName ? <> {L('với', 'with')} <b style={{ color: C.ink2 }}>{detail.staffName}</b></> : null}<br />
                     {fmtInTz(detail.visitAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {sourceText(detail.source)}
                   </div>
@@ -211,7 +211,7 @@ export function FeedbackCases({ token, lang, staffId, search, selectedId, onSele
                 <div style={{ ...lblStyle, color: C.accInk, marginBottom: 10 }}>✦ {L('Gợi ý cách xử lý', 'Suggested fix')}</div>
                 <div style={{ fontSize: 14, lineHeight: 1.55, color: C.ink2 }}>{detail.suggestion.advice}</div>
                 <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} aria-label={L('Tin nhắn gửi khách', 'Message to the customer')}
-                  style={{ marginTop: 10, width: '100%', boxSizing: 'border-box', padding: 12, borderRadius: 10, background: C.card, border: `1px solid ${C.line}`, fontSize: 13.5, lineHeight: 1.5, color: C.ink2, fontFamily: 'inherit', resize: 'vertical' }} />
+                  style={{ marginTop: 10, width: '100%', boxSizing: 'border-box', padding: 12, borderRadius: 10, background: C.card, border: `1px solid ${C.line}`, fontSize: 14, lineHeight: 1.5, color: C.ink2, fontFamily: 'inherit', resize: 'vertical' }} />
               </div>
             </div>
 
@@ -231,13 +231,13 @@ export function FeedbackCases({ token, lang, staffId, search, selectedId, onSele
               <div>
                 <div style={{ ...lblStyle, marginBottom: 6 }}>{L('Diễn biến', 'Timeline')}</div>
                 {detail.events.map((e) => (
-                  <div key={e.id} style={{ display: 'flex', gap: 12, fontSize: 13.5, padding: '7px 0', color: C.ink2 }}>
+                  <div key={e.id} style={{ display: 'flex', gap: 12, fontSize: 14, padding: '7px 0', color: C.ink2 }}>
                     <span style={{ width: 64, color: C.faint, flexShrink: 0 }}>{fmtInTz(e.createdAt, { hour: 'numeric', minute: '2-digit' })}</span>
                     <span>{eventText(e)}</span>
                   </div>
                 ))}
                 {(detail.status === 'NEW' || detail.status === 'IN_PROGRESS') && (
-                  <div style={{ display: 'flex', gap: 12, fontSize: 13.5, padding: '7px 0', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: 12, fontSize: 14, padding: '7px 0', alignItems: 'center' }}>
                     <span style={{ width: 64, color: C.faint, flexShrink: 0 }}>—</span>
                     <span style={{ color: C.faint }}>{L(`Tiếp theo: liên hệ ${first}`, `Next: contact ${first}`)}</span>
                     {detail.status === 'NEW' && <Btn small disabled={!!busy} onClick={() => act('take')} style={{ marginLeft: 'auto' }}>{L('Tôi nhận ca này', 'I’ll take it')}</Btn>}
@@ -248,7 +248,7 @@ export function FeedbackCases({ token, lang, staffId, search, selectedId, onSele
                 <div style={{ ...lblStyle, marginBottom: 8 }}>{L('Ghi chú nội bộ', 'Internal note')}</div>
                 <textarea value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note.trim() && note.trim() !== (detail.note ?? '').trim()) void act('note', { text: note }); }}
                   placeholder={L('Chỉ chủ tiệm & quản lý thấy…', 'Only owners and managers see this…')} rows={3}
-                  style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 12, padding: '11px 13px', fontSize: 13.5, color: C.ink2, minHeight: 64, background: C.card, fontFamily: 'inherit', resize: 'vertical' }} />
+                  style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 12, padding: '11px 13px', fontSize: 14, color: C.ink2, minHeight: 64, background: C.card, fontFamily: 'inherit', resize: 'vertical' }} />
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
                   {detail.status === 'RESOLVED' ? (
                     <Btn disabled={!!busy} onClick={() => act('reopen')}>{L('Mở lại', 'Reopen')}</Btn>

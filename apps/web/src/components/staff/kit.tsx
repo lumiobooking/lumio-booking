@@ -71,7 +71,7 @@ export const st = {
   } as CSSProperties,
   done: {
     height: 56, borderRadius: 16, border: 'none', background: '#15803d', color: '#fff',
-    fontSize: 17, fontWeight: 800, cursor: 'pointer', padding: '0 18px',
+    fontSize: 16, fontWeight: 800, cursor: 'pointer', padding: '0 18px',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
   } as CSSProperties,
   ghost: {

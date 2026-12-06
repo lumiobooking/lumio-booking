@@ -123,7 +123,7 @@ export function PinterestCard({ token }: { token: string | null }) {
           </button>
         )}
         {st && !st.appReady && (
-          <span style={{ fontSize: 12.5, color: 'var(--cfde68a)' }}>
+          <span style={{ fontSize: 12, color: 'var(--cfde68a)' }}>
             Chưa có <code style={code}>PINTEREST_APP_ID</code> / <code style={code}>PINTEREST_APP_SECRET</code> trên Render (service API).
           </span>
         )}
@@ -152,6 +152,6 @@ export function PinterestCard({ token }: { token: string | null }) {
 const card: CSSProperties = { background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 14, padding: 20, marginBottom: 18 };
 const primaryBtn: CSSProperties = { padding: '9px 16px', borderRadius: 8, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 600, fontSize: 14, cursor: 'pointer' };
 const ghost: CSSProperties = { padding: '7px 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer', textDecoration: 'none', display: 'inline-block', fontFamily: 'inherit' };
-const code: CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 6, padding: '2px 6px', fontFamily: 'ui-monospace, monospace', fontSize: 11.5, color: 'var(--ca5b4fc)' };
+const code: CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 6, padding: '2px 6px', fontFamily: 'ui-monospace, monospace', fontSize: 12, color: 'var(--ca5b4fc)' };
 const hintBox: CSSProperties = { marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--c334155)' };
 const codeBox: CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 6, padding: '6px 10px', fontSize: 12, color: 'var(--ccbd5e1)', overflowX: 'auto', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, monospace' };

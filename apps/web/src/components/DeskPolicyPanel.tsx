@@ -50,8 +50,8 @@ export function DeskPolicyPanel({ vi, canEdit, onClose, onSaved }: { vi: boolean
         style={{ width: 'min(560px, 100vw)', height: '100%', overflowY: 'auto', background: 'var(--c111827)', borderLeft: '1px solid var(--line)', padding: '18px 20px 24px', boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <div style={{ flex: 1 }}>
-            <h3 style={{ margin: 0, fontSize: 19, color: 'var(--cf8fafc)' }}>{L('Quy tắc quầy', 'Desk rules')}</h3>
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.45 }}>
+            <h3 style={{ margin: 0, fontSize: 18, color: 'var(--cf8fafc)' }}>{L('Quy tắc quầy', 'Desk rules')}</h3>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.45 }}>
               {L('Tất cả mặc định tắt. Quy tắc chia tua (ai tới lượt) giữ nguyên, sửa ở "Chi tiết tua · quy tắc".', 'All off by default. Turn rules (who goes next) stay as they are — see "Turn details · rules".')}
             </div>
           </div>
@@ -116,7 +116,7 @@ function Switch({ on, label, onChange, canEdit }: { on: boolean; label: string; 
 }
 function Num({ value, min, max, label, unit, onChange, canEdit }: { value: number; min: number; max: number; label: string; unit: string; onChange: (v: number) => void; canEdit: boolean }) {
   return (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c94a3b8)' }}>
       <input type="number" min={min} max={max} value={value} disabled={!canEdit} aria-label={label}
         onChange={(e) => onChange(Math.min(max, Math.max(min, Math.round(Number(e.target.value) || min))))}
         style={{ width: 64, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 8, color: 'var(--ce2e8f0)', fontSize: 13, padding: '6px 8px', textAlign: 'right' }} />
@@ -129,7 +129,7 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 14, alignItems: 'center', padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{title}</div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 3, lineHeight: 1.45 }}>{hint}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3, lineHeight: 1.45 }}>{hint}</div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>{children}</div>
     </div>
@@ -137,4 +137,4 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
 }
 
 
-const hint: CSSProperties = { fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 14 };
+const hint: CSSProperties = { fontSize: 12, color: 'var(--c94a3b8)', marginTop: 14 };

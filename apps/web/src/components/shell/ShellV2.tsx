@@ -142,7 +142,7 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
     <button type="button" onClick={() => setPalette(true)} aria-label={L('Tìm kiếm', 'Search')} title="Ctrl K"
       style={wide ? {
         display: 'flex', alignItems: 'center', gap: 8, width: 'clamp(200px, 24vw, 320px)', height: 40, padding: '0 12px', borderRadius: 11,
-        border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--c94a3b8)', fontSize: 13.5, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden',
+        border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--c94a3b8)', fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden',
       } : iconBtn}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       {wide && <><span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{L('Tìm khách, dịch vụ, mã bill…', 'Search clients, services, bills…')}</span>
@@ -179,7 +179,7 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
     const b = badges[item.href] ?? 0;
     return (
       <Link key={item.href} href={go(item)} className="sn-item" aria-current={on ? 'page' : undefined}
-        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: big ? '12px 12px' : '9px 11px', minHeight: big ? 46 : undefined, borderRadius: 10, textDecoration: 'none', fontSize: big ? 15 : 13.5, lineHeight: 1.2,
+        style={{ display: 'flex', alignItems: 'center', gap: 10, padding: big ? '12px 12px' : '9px 11px', minHeight: big ? 46 : undefined, borderRadius: 10, textDecoration: 'none', fontSize: big ? 15 : 14, lineHeight: 1.2,
           background: on ? '#4f46e5' : 'transparent', color: on ? '#ffffff' : 'var(--ccbd5e1)', fontWeight: on ? 700 : 500 }}>
         <span style={{ color: on ? '#ffffff' : 'var(--c94a3b8)', display: 'grid', placeItems: 'center', width: 20 }}><NavIcon name={item.icon} /></span>
         <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(item.href)}</span>
@@ -195,7 +195,7 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
     return (
       <nav aria-label={ind(vi ? s.vi : s.en)} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {main.map((i) => navLink(i, big))}
-        {rest.length > 0 && <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 1.2, textTransform: 'uppercase', color: 'var(--c64748b)', padding: '14px 11px 4px' }}>{L('Ít dùng hơn', 'Less used')}</div>}
+        {rest.length > 0 && <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1.2, textTransform: 'uppercase', color: 'var(--c64748b)', padding: '14px 11px 4px' }}>{L('Ít dùng hơn', 'Less used')}</div>}
         {rest.map((i) => navLink(i, big))}
       </nav>
     );
@@ -210,7 +210,7 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
         : { position: 'sticky', top: 0, height: '100dvh' }),
     }}>
       <div style={{ padding: '0 6px 10px' }}>
-        <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--cf8fafc)' }}>{ind(vi ? s.vi : s.en)}</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--cf8fafc)' }}>{ind(vi ? s.vi : s.en)}</div>
         <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{ind(vi ? s.viDesc : s.enDesc)}</div>
       </div>
       {s.id === 'ops' && branchSwitcher}
@@ -221,7 +221,7 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
           <span style={{ width: 32, height: 32, borderRadius: '50%', background: '#4f46e5', color: '#fff', fontWeight: 700, fontSize: 12, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{initials(salonName || email)}</span>
           <span style={{ minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--cf1f5f9)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{salonName || 'Lumio'}</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--c94a3b8)' }}><MarketBadge compact /></span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c94a3b8)' }}><MarketBadge compact /></span>
           </span>
         </div>
       </div>
@@ -233,12 +233,12 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
       <div onClick={() => setMe(false)} style={{ position: 'fixed', inset: 0, zIndex: 76 }} />
       <div role="menu" style={{ position: 'fixed', zIndex: 77, width: 260, background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 14, boxShadow: '0 18px 48px rgba(0,0,0,0.3)', padding: 8,
         ...(anchor === 'rail' ? { left: 80, bottom: 16 } : { right: 12, top: 'calc(64px + env(safe-area-inset-top, 0px))' }) }}>
-        <div style={{ padding: '6px 10px 10px', fontSize: 12.5, color: 'var(--c94a3b8)', wordBreak: 'break-all' }}>{email}</div>
+        <div style={{ padding: '6px 10px 10px', fontSize: 12, color: 'var(--c94a3b8)', wordBreak: 'break-all' }}>{email}</div>
         <Link href="/salon/account" className="sn-item" style={menuRow}>{tr('shell.myAccount', lang)}</Link>
         <div style={{ display: 'flex', gap: 6, padding: '8px 10px' }}>
           {(['vi', 'en'] as const).map((l) => (
             <button key={l} type="button" onClick={() => setLang(l)}
-              style={{ flex: 1, padding: '7px 0', borderRadius: 8, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', border: `1px solid ${lang === l ? '#6366f1' : 'var(--c334155)'}`, background: lang === l ? '#6366f1' : 'transparent', color: lang === l ? '#fff' : 'var(--c94a3b8)' }}>
+              style={{ flex: 1, padding: '7px 0', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', border: `1px solid ${lang === l ? '#6366f1' : 'var(--c334155)'}`, background: lang === l ? '#6366f1' : 'transparent', color: lang === l ? '#fff' : 'var(--c94a3b8)' }}>
               {l === 'vi' ? 'Tiếng Việt' : 'English'}
             </button>
           ))}
@@ -298,7 +298,7 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
                 <button type="button" onClick={() => setSheet(false)} aria-label={L('Đóng', 'Close')} style={iconBtn}>✕</button>
               </div>
               <div style={{ padding: '0 14px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', flex: 1 }}>{L('Ngôn ngữ', 'Language')}</span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)', flex: 1 }}>{L('Ngôn ngữ', 'Language')}</span>
                 {langToggle}
               </div>
               {/* Light / dark on the phone too — it was only in the desktop top bar. */}
@@ -397,7 +397,7 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
             <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {hereSection ? (vi ? hereSection.vi : hereSection.en) : 'Lumio'}
             </div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--cf8fafc)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pageTitle}</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--cf8fafc)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pageTitle}</div>
           </div>
           {!tablet && <BookingSoundToggle vi={vi} />}
           {searchButton(!tablet)}

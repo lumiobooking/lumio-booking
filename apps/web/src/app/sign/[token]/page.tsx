@@ -32,7 +32,7 @@ export default function SignPage() {
   const onFinished = useCallback(() => setFinished(true), []);
 
   return (
-    <main style={{ minHeight: '100dvh', background: PAGE_BG, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif', color: INK }}>
+    <main style={{ minHeight: '100dvh', background: PAGE_BG, fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif', color: INK }}>
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '20px 16px 48px' }}>
         {token && (
           <SignFlow token={token} onFinished={onFinished}

@@ -117,12 +117,12 @@ export function CustomerEditForm({ token, vi, customer, onSaved, onCancel }: {
       <label><span style={ui.label}>{L('Ghi chú / dị ứng', 'Notes / allergies')}</span>
         <input style={ui.input} value={f.notes} onChange={(e) => set('notes', e.target.value)} maxLength={2000} placeholder={L('vd: dị ứng acetone', 'e.g. allergic to acetone')} /></label>
       {twin && (
-        <div style={{ fontSize: 12.5, padding: '8px 10px', borderRadius: 10, background: 'var(--wash-amber)', color: 'var(--ink-warn)' }}>
+        <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 10, background: 'var(--wash-amber)', color: 'var(--ink-warn)' }}>
           ⚠ {L('Số này đang thuộc hồ sơ', 'This number already belongs to')} <b>{twin.name}</b>. <Link href={`/salon/customers/${twin.id}`} style={{ color: 'var(--ink-link)', fontWeight: 700 }}>{L('Mở hồ sơ đó', 'Open that profile')} ↗</Link>
           {canMerge && <>{' · '}<button type="button" disabled={busy} onClick={() => void mergeTwin()} style={{ border: 'none', background: 'transparent', padding: 0, color: 'var(--ink-link)', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>{L('Gộp vào hồ sơ này', 'Merge into this one')}</button></>}
         </div>
       )}
-      {merged && <div style={{ fontSize: 12.5, color: 'var(--ink-good)' }}>✓ {L(`Đã gộp "${merged}" vào hồ sơ này.`, `"${merged}" merged into this profile.`)}</div>}
+      {merged && <div style={{ fontSize: 12, color: 'var(--ink-good)' }}>✓ {L(`Đã gộp "${merged}" vào hồ sơ này.`, `"${merged}" merged into this profile.`)}</div>}
       {err && <div style={ui.banner}>{err}</div>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button type="button" onClick={onCancel} style={{ height: 34, padding: '0 14px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{L('Thôi', 'Cancel')}</button>

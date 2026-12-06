@@ -173,8 +173,8 @@ function Inner() {
 
   const card: React.CSSProperties = { boxSizing: 'border-box', padding: phone ? '14px 16px' : tablet ? '14px 16px' : '18px 20px', borderRadius: 16, background: 'var(--c0f172a)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', minWidth: 0 };
   const label: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: 'var(--c94a3b8)' };
-  const h2: React.CSSProperties = { fontSize: 15.5, fontWeight: 700, color: 'var(--cf1f5f9)', margin: 0 };
-  const sub: React.CSSProperties = { fontSize: 12.5, color: 'var(--c94a3b8)' };
+  const h2: React.CSSProperties = { fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', margin: 0 };
+  const sub: React.CSSProperties = { fontSize: 12, color: 'var(--c94a3b8)' };
   const link: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: 'var(--ink-link)', textDecoration: 'none', whiteSpace: 'nowrap' };
 
   if (error && !home) return <section><div style={ui.banner}>{error}</div></section>;
@@ -198,8 +198,8 @@ function Inner() {
     <div style={{ height: phone ? 38 : 40, boxSizing: 'border-box', padding: 4, borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--line)', display: 'flex', gap: 2, flexShrink: 0 }}>
       {([['today', L('Hôm nay', 'Today')], ['week', L('Tuần này', 'This week')], ['month', L('Tháng này', 'This month')], ['custom', L('Chọn ngày', 'Pick dates')]] as [Period, string][]).map(([p, lbl]) => (
         <button key={p} type="button" onClick={() => pick(p)} style={p === period
-          ? { height: '100%', flex: phone ? 1 : undefined, padding: phone ? 0 : '0 14px', borderRadius: 7, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }
-          : { height: '100%', flex: phone ? 1 : undefined, padding: phone ? 0 : '0 14px', borderRadius: 7, border: 'none', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{lbl}</button>
+          ? { height: '100%', flex: phone ? 1 : undefined, padding: phone ? 0 : '0 14px', borderRadius: 7, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }
+          : { height: '100%', flex: phone ? 1 : undefined, padding: phone ? 0 : '0 14px', borderRadius: 7, border: 'none', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{lbl}</button>
       ))}
     </div>
   );
@@ -270,7 +270,7 @@ function Inner() {
   const liveStat = (n: number, text: string, href: string, tone?: 'warn' | 'good') => (
     <a href={href} style={{ display: 'flex', flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'flex-start' : 'baseline', gap: phone ? 0 : 6, textDecoration: 'none', minWidth: 0 }}>
       <span style={{ fontSize: phone ? 20 : 20, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: tone === 'warn' && n > 0 ? 'var(--ink-warn)' : tone === 'good' && n > 0 ? 'var(--ink-good)' : 'var(--cf1f5f9)' }}>{n}</span>
-      <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: phone ? 'normal' : 'nowrap', lineHeight: 1.25 }}>{text}</span>
+      <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: phone ? 'normal' : 'nowrap', lineHeight: 1.25 }}>{text}</span>
     </a>
   );
   const liveStrip = fl ? (
@@ -308,7 +308,7 @@ function Inner() {
         <a key={q.key} href={q.href} style={{ boxSizing: 'border-box', display: 'flex', flexDirection: phone ? 'column' : 'row', alignItems: 'center', gap: phone ? 6 : 10, minWidth: 0, minHeight: phone ? 76 : 58, padding: phone ? '10px 4px' : '10px 14px', borderRadius: 14, background: 'var(--c0f172a)', border: '1px solid var(--line)', textDecoration: 'none', textAlign: phone ? 'center' : 'left' }}>
           <span aria-hidden="true" style={{ width: phone ? 32 : 36, height: phone ? 32 : 36, flexShrink: 0, borderRadius: 10, display: 'grid', placeItems: 'center', background: '#4f46e5', color: '#fff' }}><NavIcon name={q.icon} size={phone ? 16 : 18} /></span>
           <span style={{ minWidth: 0, flex: phone ? undefined : 1, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-            <span style={phone ? { fontSize: 12.5, fontWeight: 700, color: 'var(--cf1f5f9)' } : { fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.title}</span>
+            <span style={phone ? { fontSize: 12, fontWeight: 700, color: 'var(--cf1f5f9)' } : { fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.title}</span>
             {!phone && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.sub}</span>}
           </span>
           {!phone && !tablet && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c94a3b8)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>}
@@ -335,11 +335,11 @@ function Inner() {
           : null;
     return (
       <div key={r.staffId} style={{ display: 'flex', alignItems: 'center', gap: phone ? 10 : 12, padding: '9px 0', borderTop: '1px solid var(--line)' }}>
-        <span style={{ ...(c ? onHue(hue(i)) : { background: 'var(--c1e293b)', color: 'var(--ccbd5e1)' }), width: phone ? 32 : 34, height: phone ? 32 : 34, flexShrink: 0, borderRadius: '50%', fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{initial(r.name)}</span>
+        <span style={{ ...(c ? onHue(hue(i)) : { background: 'var(--c1e293b)', color: 'var(--ccbd5e1)' }), width: phone ? 32 : 34, height: phone ? 32 : 34, flexShrink: 0, borderRadius: '50%', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{initial(r.name)}</span>
         {!phone && <span style={{ width: tablet ? 72 : 96, flexShrink: 0, fontSize: 14, fontWeight: 600, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name.split(' ')[0]}</span>}
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-          <span style={{ fontSize: phone ? 13.5 : 14, fontWeight: 600, color: c ? 'var(--cf1f5f9)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{phone ? `${r.name.split(' ')[0]} · ${main}` : main}</span>
-          <span style={{ fontSize: 12.5, color: status.color, fontWeight: c?.awaitingPayment ? 600 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status.text}</span>
+          <span style={{ fontSize: phone ? 14 : 14, fontWeight: 600, color: c ? 'var(--cf1f5f9)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{phone ? `${r.name.split(' ')[0]} · ${main}` : main}</span>
+          <span style={{ fontSize: 12, color: status.color, fontWeight: c?.awaitingPayment ? 600 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status.text}</span>
         </span>
         {!tablet && <span style={{ width: 120, flexShrink: 0, height: 6, borderRadius: 999, background: 'var(--c1e293b)', overflow: 'hidden', display: 'flex' }}><span style={{ width: `${status.bar}%`, background: status.barColor }} /></span>}
         {(!phone || c?.awaitingPayment) && action}
@@ -401,7 +401,7 @@ function Inner() {
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
         <h2 style={h2}>{L('Doanh thu 30 ngày', 'Revenue, 30 days')}</h2>
         <span style={{ fontSize: 20, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{moneyShort(total30)}</span>
-        {(() => { const d = delta(total30, prev30); return d === null ? null : <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--c94a3b8)' }}>{deltaPill(d)}{!phone && L('so với 30 ngày trước', 'vs the 30 days before')}</span>; })()}
+        {(() => { const d = delta(total30, prev30); return d === null ? null : <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--c94a3b8)' }}>{deltaPill(d)}{!phone && L('so với 30 ngày trước', 'vs the 30 days before')}</span>; })()}
         {!phone && <span style={{ marginLeft: 'auto', ...sub, display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: '#4f46e5' }} />{L('Ngày này', 'This day')}{prevAvgDay > 0 && <><span style={{ width: 18, borderTop: '2px dashed var(--c94a3b8)', marginLeft: 8 }} />{L('TB 30 ngày trước', 'Avg, 30 days before')} {moneyShort(Math.round(prevAvgDay))}/{L('ngày', 'day')}</>}</span>}
       </div>
       {series30.length === 0 ? <p style={{ ...sub, margin: 0 }}>{t('db.noData')}</p> : (
@@ -413,7 +413,7 @@ function Inner() {
           <div style={{ position: 'absolute', left: 52, right: 0, top: 0, bottom: 22, display: 'flex', alignItems: 'flex-end', gap: phone ? 2 : 5 }}>
             {series30.map((s, i) => <span key={s.date} title={`${s.date}: ${money(s.revenueCents)} · ${s.bookings} ${L('lịch', 'bookings')}`} style={{ flex: 1, height: `${(s.revenueCents / niceMax) * 100}%`, minHeight: s.revenueCents > 0 ? 2 : 0, borderRadius: '3px 3px 0 0', background: '#4f46e5', opacity: i === series30.length - 1 ? 1 : 0.55 }} />)}
           </div>
-          <div style={{ position: 'absolute', left: 52, right: 0, bottom: 0, display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+          <div style={{ position: 'absolute', left: 52, right: 0, bottom: 0, display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--c94a3b8)' }}>
             {[0, 7, 14, 21].map((i) => series30[i] ? <span key={i}>{shortDate(series30[i].date)}</span> : null)}
             <span>{L('Hôm nay', 'Today')}</span>
           </div>
@@ -429,9 +429,9 @@ function Inner() {
     return top.map((r, i) => (
       <div key={r.name} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         {withAvatar && <span style={{ ...onHue(hue(i)), width: 26, height: 26, flexShrink: 0, borderRadius: '50%', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{initial(r.name)}</span>}
-        <span style={{ flexBasis: withAvatar ? 70 : 150, flexShrink: 0, fontSize: 13.5, fontWeight: 600, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{withAvatar ? r.name.split(' ')[0] : r.name}</span>
+        <span style={{ flexBasis: withAvatar ? 70 : 150, flexShrink: 0, fontSize: 14, fontWeight: 600, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{withAvatar ? r.name.split(' ')[0] : r.name}</span>
         <span style={{ flex: 1, height: 8, borderRadius: 999, background: 'var(--c1e293b)', overflow: 'hidden', display: 'flex' }}><span style={{ width: `${((by === 'revenue' ? r.revenueCents : r.bookings) / max) * 100}%`, background: '#4f46e5', opacity: withAvatar ? 1 : 0.55 }} /></span>
-        <span style={{ width: 64, flexShrink: 0, textAlign: 'right', fontSize: 13.5, fontWeight: 600, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap' }}>{by === 'revenue' ? moneyShort(r.revenueCents) : `${r.bookings} ${L('lần', 'x')}`}</span>
+        <span style={{ width: 64, flexShrink: 0, textAlign: 'right', fontSize: 14, fontWeight: 600, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap' }}>{by === 'revenue' ? moneyShort(r.revenueCents) : `${r.bookings} ${L('lần', 'x')}`}</span>
       </div>
     ));
   };
@@ -537,7 +537,7 @@ function SourcesPanel({ rows, vi, hint }: { rows: { source: string | null; utmSo
   if (!counts.length) return <p style={{ color: 'var(--c94a3b8)', fontSize: 14, margin: 0 }}>{ind(vi ? 'Chưa có lịch hẹn trong khoảng này.' : 'No bookings in this range.')}</p>;
   return (
     <div>
-      <p style={{ color: 'var(--c64748b)', fontSize: 12.5, margin: '0 0 10px' }}>{hint}</p>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '0 0 10px' }}>{hint}</p>
       {counts.map(({ meta, count }) => {
         const pct = Math.round((count / total) * 100);
         return (
@@ -548,7 +548,7 @@ function SourcesPanel({ rows, vi, hint }: { rows: { source: string | null; utmSo
             <div style={{ flex: 1, height: 8, background: 'var(--c1e293b)', borderRadius: 4, overflow: 'hidden' }}>
               <div style={{ width: `${pct}%`, height: '100%', background: meta.color, borderRadius: 4 }} />
             </div>
-            <span style={{ flex: '0 0 44px', textAlign: 'right', fontSize: 12.5, color: 'var(--c94a3b8)' }}>{pct}%</span>
+            <span style={{ flex: '0 0 44px', textAlign: 'right', fontSize: 12, color: 'var(--c94a3b8)' }}>{pct}%</span>
           </div>
         );
       })}
@@ -625,5 +625,5 @@ const dateInput: React.CSSProperties = {
   border: '1px solid var(--line)',
   background: 'var(--c0f172a)',
   color: 'var(--ce2e8f0)',
-  fontSize: 13.5,
+  fontSize: 14,
 };

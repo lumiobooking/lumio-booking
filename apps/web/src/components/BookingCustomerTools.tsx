@@ -50,7 +50,7 @@ export function CustomerNoteBox({ token, customerId, vi }: { token: string; cust
   return (
     <div style={{ margin: '10px 0 4px', padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(245,158,11,0.45)', background: 'var(--wash-amber)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ flex: 1, fontSize: 12.5, fontWeight: 700, color: 'var(--ink-warn)' }}>📝 {L('Ghi chú về khách', 'Client note')} <span style={{ fontWeight: 500, opacity: 0.85 }}>· {L('chỉ salon thấy', 'only the salon sees this')}</span></span>
+        <span style={{ flex: 1, fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)' }}>📝 {L('Ghi chú về khách', 'Client note')} <span style={{ fontWeight: 500, opacity: 0.85 }}>· {L('chỉ salon thấy', 'only the salon sees this')}</span></span>
         {!editing && (
           <button type="button" onClick={() => { setDraft(note ?? ''); setEditing(true); }}
             style={{ background: 'transparent', border: '1px solid var(--line-strong)', borderRadius: 8, color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, padding: '3px 8px', cursor: 'pointer' }}>
@@ -63,7 +63,7 @@ export function CustomerNoteBox({ token, customerId, vi }: { token: string; cust
           <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} rows={3} autoFocus
             placeholder={L('vd: 8-9-10 3D, curl C, wispy 13 · dị ứng keo · thích thợ Amy', 'e.g. 8-9-10 3D, curl C, wispy 13 · glue allergy · prefers Amy')}
             style={{ ...ui.input, width: '100%', boxSizing: 'border-box', marginTop: 8, resize: 'vertical', fontFamily: 'inherit' }} />
-          {err && <div style={{ color: 'var(--ink-bad)', fontSize: 12.5, marginTop: 6 }}>{err}</div>}
+          {err && <div style={{ color: 'var(--ink-bad)', fontSize: 12, marginTop: 6 }}>{err}</div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button type="button" onClick={save} disabled={busy} style={{ ...ui.primaryBtn, padding: '7px 14px', opacity: busy ? 0.6 : 1 }}>{busy ? '…' : L('Lưu ghi chú', 'Save note')}</button>
             <button type="button" onClick={() => setEditing(false)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer' }}>{L('Huỷ', 'Cancel')}</button>
@@ -107,7 +107,7 @@ export function SwitchCustomer({ token, bookingId, vi, onDone, onCancel }: {
     <div style={{ margin: '8px 0 12px', padding: 12, borderRadius: 12, border: '1px solid var(--c334155)', background: 'var(--c0f172a)' }}>
       <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ce2e8f0)', marginBottom: 8 }}>🔍 {L('Lịch này của khách khác? Tìm hoặc tạo khách mới', 'Booking for someone else? Find a client or add a new one')}</div>
       <CustomerPicker token={token} vi={vi} value={value} autoFocus onChange={(v, r) => { setValue(v); setRow(r); }} />
-      {err && <div style={{ color: 'var(--ink-bad)', fontSize: 12.5, marginTop: 8 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--ink-bad)', fontSize: 12, marginTop: 8 }}>{err}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
         <button type="button" onClick={save} disabled={!ready || busy} style={{ ...ui.primaryBtn, padding: '8px 14px', opacity: !ready || busy ? 0.55 : 1 }}>
           {busy ? '…' : row ? L('Chuyển lịch sang khách này', 'Move booking to this client') : L('Tạo khách mới cho lịch này', 'Create client for this booking')}

@@ -95,7 +95,7 @@ export function useRangeDrag(opts: { enabled: boolean; onDone: (col: string, r: 
 export function RangeBox({ top, height, label }: { top: number; height: number; label: string }) {
   return (
     <div aria-hidden="true" style={{ position: 'absolute', left: 2, right: 2, top, height: Math.max(14, height), zIndex: 4, boxSizing: 'border-box', borderRadius: 8, border: '2px solid #7c3aed', background: 'rgba(124,58,237,0.16)', pointerEvents: 'none', display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-      <span style={{ marginTop: 3, padding: '2px 8px', borderRadius: 999, background: '#7c3aed', color: '#fff', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{label}</span>
+      <span style={{ marginTop: 3, padding: '2px 8px', borderRadius: 999, background: '#7c3aed', color: '#fff', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{label}</span>
     </div>
   );
 }

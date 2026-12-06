@@ -50,8 +50,8 @@ export function LeadBoard({ leads, stages, vi, onMove }: { leads: BoardLead[]; s
                   <div key={l.id} draggable onDragStart={() => setDrag(l.id)} onDragEnd={() => { setDrag(null); setOver(null); }}
                     style={{ padding: '8px 9px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', cursor: 'grab', opacity: busy === l.id || drag === l.id ? 0.5 : 1 }}>
                     <a href={`/salon/customers/${l.id}`} onClick={(e) => onClientLink(e, l.id)} style={{ display: 'block', fontWeight: 600, fontSize: 13, color: 'var(--c818cf8)', textDecoration: 'none' }}>{l.firstName} {l.lastName ?? ''}</a>
-                    {sub && <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 2 }}>{String(sub)}</div>}
-                    {f.nextStep && <div style={{ fontSize: 11.5, color: 'var(--ink-warn)', marginTop: 2 }}>📞 {String(f.nextStep)}</div>}
+                    {sub && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{String(sub)}</div>}
+                    {f.nextStep && <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginTop: 2 }}>📞 {String(f.nextStep)}</div>}
                     <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
                       {prev && prev.v && <button type="button" aria-label={vi ? `Chuyển về ${prev.vi}` : `Move to ${prev.en}`} disabled={busy === l.id} onClick={() => move(l.id, prev.v)} style={mini}>‹</button>}
                       {l.phone && <a href={`tel:${l.phone}`} style={{ ...mini, textDecoration: 'none', flex: 1, textAlign: 'center' }}>{l.phone}</a>}

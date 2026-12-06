@@ -329,11 +329,11 @@ function GiftCardEditor({ token, card, vi, onClose, onSaved }: { token: string; 
               <button type="button" disabled={busy || !cents || !reason.trim()} onClick={() => void adjust()} style={{ ...ui.primaryBtn, minHeight: 42, opacity: cents && reason.trim() ? 1 : 0.5 }}>
                 {cents ? `${mode === 'plus' ? L('Nạp thêm', 'Add') : L('Trừ bớt', 'Take off')} ${formatPrice(cents, card.currency)}` : L('Nhập số tiền', 'Enter an amount')}
               </button>
-              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Mọi thay đổi số dư được ghi vào lịch sử thẻ kèm người làm và lý do.', 'Every balance change is kept in the card history with who and why.')}</span>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Mọi thay đổi số dư được ghi vào lịch sử thẻ kèm người làm và lý do.', 'Every balance change is kept in the card history with who and why.')}</span>
             </div>
           )}
-          {err && <span role="alert" style={{ color: 'var(--ink-bad)', fontWeight: 600, fontSize: 13.5 }}>{err}</span>}
-          {ok && <span role="status" style={{ color: 'var(--ink-good)', fontWeight: 600, fontSize: 13.5 }}>{ok}</span>}
+          {err && <span role="alert" style={{ color: 'var(--ink-bad)', fontWeight: 600, fontSize: 14 }}>{err}</span>}
+          {ok && <span role="status" style={{ color: 'var(--ink-good)', fontWeight: 600, fontSize: 14 }}>{ok}</span>}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <b style={{ fontSize: 14 }}>{L('Lịch sử', 'History')}</b>

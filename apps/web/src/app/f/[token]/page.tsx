@@ -21,7 +21,7 @@ export default function FeedbackPage() {
 
   if (missing) {
     return (
-      <main style={{ minHeight: '100dvh', background: '#faf9f7', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'system-ui, sans-serif', color: '#6f6a64', textAlign: 'center' }}>
+      <main style={{ minHeight: '100dvh', background: '#faf9f7', display: 'grid', placeItems: 'center', padding: 24, fontFamily: 'var(--font-app), system-ui, sans-serif', color: '#6f6a64', textAlign: 'center' }}>
         <div><div style={{ fontSize: 40 }}>💅</div><p style={{ fontSize: 16, lineHeight: 1.5 }}>This link isn’t valid any more.<br />Thank you for visiting!</p></div>
       </main>
     );

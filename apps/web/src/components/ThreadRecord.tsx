@@ -63,7 +63,7 @@ export function ThreadRecord({ token, threadId, vi, onClose }: { token: string |
       <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 720, maxHeight: '88vh', display: 'flex', flexDirection: 'column', background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 16, overflow: 'hidden' }}>
         <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <b style={{ fontSize: 15.5, color: 'var(--ce2e8f0)', flex: 1 }}>🗂 {L('Lịch sử lưu trữ', 'Permanent record')}{data?.customer ? ` · ${data.customer}` : ''}</b>
+            <b style={{ fontSize: 16, color: 'var(--ce2e8f0)', flex: 1 }}>🗂 {L('Lịch sử lưu trữ', 'Permanent record')}{data?.customer ? ` · ${data.customer}` : ''}</b>
             <button type="button" onClick={onClose} aria-label={L('Đóng', 'Close')} style={{ border: 0, background: 'transparent', color: 'var(--c94a3b8)', fontSize: 20, cursor: 'pointer' }}>×</button>
           </div>
           <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{L('Lumio giữ lại mọi tin nhắn và thao tác — kể cả khi tin bị xoá hoặc ẩn trên Messenger. Không ai xoá được mục này. Chỉ chủ tiệm xem được.', 'Lumio keeps every message and action — even when deleted or hidden on Messenger. Nobody can delete this. Owner only.')}</span>
@@ -78,10 +78,10 @@ export function ThreadRecord({ token, threadId, vi, onClose }: { token: string |
           {err && <span style={{ color: 'var(--ink-bad)', fontSize: 13 }}>{err}</span>}
           {data && tab === 'msgs' && msgs.map((m, i) => (
             <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--line)', background: m.role === 'customer' ? 'transparent' : 'var(--wash-blue)' }}>
-              <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                 <b style={{ color: m.role === 'staff' ? 'var(--ink-link)' : 'var(--ccbd5e1)' }}>{vi ? ROLE[m.role][0] : ROLE[m.role][1]}{m.byName ? ` · ${m.byName}` : ''}</b> · {fmt(m.at)}{m.failed ? <b style={{ color: 'var(--ink-bad)' }}> · {L('không gửi được', 'not delivered')}</b> : null}
               </span>
-              <span style={{ fontSize: 13.5, color: 'var(--ce2e8f0)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content || (m.images?.length ? L(`[${m.images.length} ảnh]`, `[${m.images.length} photo(s)]`) : '')}</span>
+              <span style={{ fontSize: 14, color: 'var(--ce2e8f0)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.content || (m.images?.length ? L(`[${m.images.length} ảnh]`, `[${m.images.length} photo(s)]`) : '')}</span>
             </div>
           ))}
           {data && tab === 'acts' && acts.map((a, i) => (

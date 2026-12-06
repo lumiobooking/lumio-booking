@@ -79,7 +79,7 @@ export function StateChip({ o, vi }: { o: { status: string; refundedCents?: numb
     open: { bg: 'rgba(99,102,241,.15)', ink: 'var(--ink-link)', label: vi ? 'Đang mở' : 'Open' },
   };
   const l = look[s];
-  return <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: 999, background: l.bg, color: l.ink, fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{l.label}</span>;
+  return <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: 999, background: l.bg, color: l.ink, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{l.label}</span>;
 }
 
 export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClient, staff, onClose, onChanged }: {
@@ -207,11 +207,11 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 21, fontWeight: 800, color: 'var(--cf8fafc)' }}>{L('Bill', 'Bill')} #{d?.orderNumber ?? '…'}</span>
+              <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--cf8fafc)' }}>{L('Bill', 'Bill')} #{d?.orderNumber ?? '…'}</span>
               {d && <StateChip o={d} vi={vi} />}
             </div>
             {d && (
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>
                 {when(d.paidAt ?? d.createdAt)}
                 {d.cashierName ? ` · ${L('Thu ngân', 'Cashier')}: ${d.cashierName}` : ''}
                 {d.appointments.length > 0 && ` · ${L('Từ lịch hẹn', 'From booking')} ${d.appointments.map((a) => fmtInTz(a.startTime, { hour: 'numeric', minute: '2-digit' })).join(', ')}`}
@@ -235,7 +235,7 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 700, color: 'var(--cf8fafc)' }}>{`${d.customer.firstName} ${d.customer.lastName ?? ''}`.trim()}</div>
-                      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+                      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                         {[d.customer.phone, d.customer.email].filter(Boolean).join(' · ')}
                         {d.customer.visits > 0 ? ` · ${d.customer.visits} ${L('bill', 'bills')} · ${L('đã chi', 'spent')} ${money(d.customer.spentCents)}` : ''}
                       </div>
@@ -259,21 +259,21 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
               </div>
               <div style={{ border: '1px solid var(--c334155)', borderRadius: 12, overflow: 'hidden' }}>
                 {d.items.map((l, i) => (
-                  <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 12px', borderTop: i ? '1px solid var(--c1f2937)' : 'none', fontSize: 13.5 }}>
+                  <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 12px', borderTop: i ? '1px solid var(--c1f2937)' : 'none', fontSize: 14 }}>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ color: 'var(--ce2e8f0)', fontWeight: 600 }}>{l.quantity > 1 ? `${l.quantity}× ` : ''}{l.name}</span>
                       {l.tipCents > 0 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}> · tip {money(l.tipCents)}</span>}
                     </span>
                     {l.kind === 'SERVICE' && (techEdit ? (
-                      <select value={techEdit[l.id] ?? ''} onChange={(e) => setTechEdit({ ...techEdit, [l.id]: e.target.value })} style={{ ...ui.input, width: 150, padding: '5px 8px', fontSize: 12.5, marginBottom: 0 }}>
+                      <select value={techEdit[l.id] ?? ''} onChange={(e) => setTechEdit({ ...techEdit, [l.id]: e.target.value })} style={{ ...ui.input, width: 150, padding: '5px 8px', fontSize: 12, marginBottom: 0 }}>
                         <option value="">{L('— Chưa giao thợ —', '— No technician —')}</option>
                         {staff.filter((s) => s.isActive !== false || s.id === l.staffMemberId).map((s) => <option key={s.id} value={s.id}>{`${s.firstName} ${s.lastName ?? ''}`.trim()}</option>)}
                       </select>
-                    ) : <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>👤 {techName(l.staffMemberId)}</span>)}
+                    ) : <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>👤 {techName(l.staffMemberId)}</span>)}
                     {techEdit && (
                       <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--c94a3b8)' }}>tip
                         <input type="number" inputMode="decimal" min={0} step={priceInputStep(d.currency)} value={tipEdit[l.id] ?? ''} onChange={(e) => setTipEdit({ ...tipEdit, [l.id]: e.target.value })}
-                          style={{ ...ui.input, width: 78, padding: '5px 8px', fontSize: 12.5, marginBottom: 0 }} />
+                          style={{ ...ui.input, width: 78, padding: '5px 8px', fontSize: 12, marginBottom: 0 }} />
                       </label>
                     )}
                     <b style={{ minWidth: 76, textAlign: 'right', color: 'var(--ce2e8f0)', textDecoration: d.status === 'VOID' ? 'line-through' : 'none' }}>{money(l.lineTotalCents)}</b>
@@ -331,7 +331,7 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
                   ...(d.paidAt ? [{ at: d.paidAt, by: d.cashierName, text: <>{L('Thu', 'Paid')} {money(d.tenders.reduce((n, t) => n + t.amountCents, 0))} · {d.tenders.map((t) => payLabel(t.method, vi ? 'vi' : 'en')).join(' + ')}</> }] : []),
                   ...d.history.filter((h) => h.action !== 'order.created').map((h) => ({ at: h.at, by: h.by, text: histLabel(h) })),
                 ].sort((a, b) => a.at.localeCompare(b.at)).map((h, i) => (
-                  <div key={i} style={{ display: 'flex', gap: 10, fontSize: 12.5 }}>
+                  <div key={i} style={{ display: 'flex', gap: 10, fontSize: 12 }}>
                     <span style={{ flex: '0 0 auto', color: 'var(--c94a3b8)', minWidth: 92 }}>{fmtInTz(h.at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
                     <span style={{ color: 'var(--ccbd5e1)' }}>{h.by ? <b style={{ color: 'var(--ce2e8f0)' }}>{h.by} · </b> : null}{h.text}</span>
                   </div>
@@ -356,7 +356,7 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
       {d && dialog === 'refund' && <RefundDialog d={d} token={token} vi={vi} needPin={!canMoveMoney} onClose={() => setDialog(null)} onDone={() => { setDialog(null); void load(); onChanged(); }} />}
       {d && dialog === 'delete' && (
         <Modal title={<span style={{ color: 'var(--ink-bad)' }}>{L('Xoá bill nháp', 'Delete draft')} #{d.orderNumber}</span>} onClose={() => setDialog(null)}>
-          <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
+          <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
             {L(`Bill nháp #${d.orderNumber} (${formatPrice(d.totalCents, d.currency)}) chưa thu đồng nào sẽ bị xoá. Bill vào Thùng rác và khôi phục được.`, `Draft #${d.orderNumber} (${formatPrice(d.totalCents, d.currency)}) took no money and will be deleted. It goes to the Trash and can be restored.`)}
           </div>
           {/* rt301: deleting a bill always takes a PIN — the owner's own included. */}
@@ -388,7 +388,7 @@ function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => 
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(15,23,42,.5)' }} />
       <div role="dialog" aria-modal="true" style={{ position: 'fixed', zIndex: 91, left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 480, maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', background: 'var(--c111827)', border: '1px solid var(--c334155)', borderRadius: 16, boxShadow: '0 24px 60px rgba(0,0,0,.4)', padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <b style={{ flex: 1, fontSize: 17, color: 'var(--cf8fafc)' }}>{title}</b>
+          <b style={{ flex: 1, fontSize: 16, color: 'var(--cf8fafc)' }}>{title}</b>
           <button type="button" onClick={onClose} style={{ ...ghost, width: 32, padding: 0 }}>✕</button>
         </div>
         {children}
@@ -455,7 +455,7 @@ function RefundDialog({ d, token, vi, needPin, onClose, onDone }: { d: OrderDeta
 
   return (
     <Modal title={<>↩ {L('Hoàn tiền', 'Refund')} · {L('Bill', 'Bill')} #{d.orderNumber}</>} onClose={onClose}>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
         {L('Hoàn tiền là một khoản riêng gắn vào bill này, ghi vào doanh thu ngày hoàn. Bill không bị xoá.', 'A refund is its own entry on this bill, counted on the day it goes back. The bill is not deleted.')}
       </div>
       <div style={sec}>{L('CHỌN DÒNG CẦN HOÀN (TUỲ CHỌN)', 'LINES TO REFUND (OPTIONAL)')}</div>
@@ -469,7 +469,7 @@ function RefundDialog({ d, token, vi, needPin, onClose, onDone }: { d: OrderDeta
         );
       })}
       {lines.length > 0 && d.items.some((l) => lines.includes(l.id) && l.tipCents > 0) && (
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, color: 'var(--ccbd5e1)' }}>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, color: 'var(--ccbd5e1)' }}>
           <input type="checkbox" checked={withTip} onChange={(e) => setWithTip(e.target.checked)} /> {L('Hoàn cả tip của các dòng này', 'Refund the tips on these lines too')}
         </label>
       )}
@@ -486,7 +486,7 @@ function RefundDialog({ d, token, vi, needPin, onClose, onDone }: { d: OrderDeta
         {REFUND_REASONS.map((r) => <Choice key={r.k} on={reason === r.k} onClick={() => setReason(r.k)}>{vi ? r.vi : r.en}</Choice>)}
       </div>
       <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={L('Ghi chú (vd: phần vẽ bị lem)', 'Note (e.g. the art smudged)')} style={ui.input} />
-      {full && <div style={{ fontSize: 12.5, padding: '8px 10px', borderRadius: 10, background: 'var(--wash-amber)', color: 'var(--ink-warn)' }}>{L('Hoàn toàn bộ: bill chuyển sang "Đã hoàn tiền", doanh số & tip của thợ trên bill này không còn tính.', 'Full refund: the bill becomes "Refunded" and its technicians’ sales and tips stop counting.')}</div>}
+      {full && <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 10, background: 'var(--wash-amber)', color: 'var(--ink-warn)' }}>{L('Hoàn toàn bộ: bill chuyển sang "Đã hoàn tiền", doanh số & tip của thợ trên bill này không còn tính.', 'Full refund: the bill becomes "Refunded" and its technicians’ sales and tips stop counting.')}</div>}
       {!full && cents > 0 && <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{lines.length
         ? L('Doanh số & tip của thợ trên các dòng đã chọn bị trừ theo số tiền hoàn, vào ngày hoàn.', 'The technicians on the chosen lines lose the refunded sale and tip, on the day of the refund.')
         : L('Không chọn dòng: số tiền hoàn được chia theo tỉ lệ các dòng, trừ vào doanh số thợ ngày hoàn.', 'No line chosen: the refund is split over the lines and comes off the technicians’ sales on the day of the refund.')}</div>}
@@ -522,7 +522,7 @@ function VoidDialog({ d, token, vi, needPin, onClose, onDone }: { d: OrderDetail
   }
   return (
     <Modal title={<span style={{ color: 'var(--ink-bad)' }}>{L('Huỷ bill', 'Void bill')} #{d.orderNumber}</span>} onClose={onClose}>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Dùng khi bill sai từ đầu (bấm nhầm, trùng). Đã làm dịch vụ và khách lấy lại tiền → dùng Hoàn tiền.', 'For a bill that was wrong from the start (mistake, duplicate). Service done and money given back → use Refund.')}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Dùng khi bill sai từ đầu (bấm nhầm, trùng). Đã làm dịch vụ và khách lấy lại tiền → dùng Hoàn tiền.', 'For a bill that was wrong from the start (mistake, duplicate). Service done and money given back → use Refund.')}</div>
       <div style={{ ...box, fontSize: 13, color: 'var(--ce2e8f0)', display: 'flex', justifyContent: 'space-between' }}>
         <span>{d.items.map((l) => l.name).join(', ')}</span><b>{formatPrice(d.totalCents, d.currency)}</b>
       </div>
@@ -530,7 +530,7 @@ function VoidDialog({ d, token, vi, needPin, onClose, onDone }: { d: OrderDetail
       {VOID_REASONS.map((r) => <Choice key={r.k} on={reason === r.k} onClick={() => setReason(r.k)}>{vi ? r.vi : r.en}</Choice>)}
       <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={L('Ghi chú', 'Note')} style={ui.input} />
       {needPin && <PinField value={pin} onChange={setPin} vi={vi} />}
-      <div style={{ fontSize: 12.5, padding: '8px 10px', borderRadius: 10, background: 'var(--wash-red)', color: 'var(--ink-bad)' }}>
+      <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 10, background: 'var(--wash-red)', color: 'var(--ink-bad)' }}>
         {L('Bill không bị xoá: vẫn ở danh sách với nhãn "Đã huỷ", không tính doanh thu, tip, hoa hồng. Lịch hẹn gốc mở lại để thu lại đúng.', 'The bill is not deleted: it stays in the list as "Voided" and stops counting for revenue, tips and commission. Its booking reopens so it can be charged correctly.')}
       </div>
       {err && <div style={ui.banner}>{err}</div>}
@@ -539,7 +539,7 @@ function VoidDialog({ d, token, vi, needPin, onClose, onDone }: { d: OrderDetail
           <b style={{ fontSize: 14, color: 'var(--ink-bad)' }}>
             {L(`Xác nhận huỷ bill #${d.orderNumber} · ${formatPrice(d.totalCents, d.currency)}?`, `Void bill #${d.orderNumber} · ${formatPrice(d.totalCents, d.currency)}?`)}
           </b>
-          <span style={{ fontSize: 12.5, color: 'var(--ccbd5e1)' }}>{L('Lý do', 'Reason')}: {VOID_REASONS.find((r) => r.k === reason)?.[vi ? 'vi' : 'en'] ?? reason}{note ? ` · ${note}` : ''}</span>
+          <span style={{ fontSize: 12, color: 'var(--ccbd5e1)' }}>{L('Lý do', 'Reason')}: {VOID_REASONS.find((r) => r.k === reason)?.[vi ? 'vi' : 'en'] ?? reason}{note ? ` · ${note}` : ''}</span>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" onClick={() => setSure(false)} style={ghost}>{L('Quay lại', 'Back')}</button>
             <button type="button" disabled={busy} onClick={() => void submit()} style={ui.dangerBtn}>{busy ? '…' : L('Đồng ý huỷ bill', 'Yes, void it')}</button>
@@ -600,7 +600,7 @@ function ReopenDialog({ d, token, vi, needPin, onClose }: { d: OrderDetail; toke
       <div style={sec}>{L('LÝ DO (BẮT BUỘC)', 'REASON (REQUIRED)')}</div>
       {REOPEN_REASONS.map((r) => <Choice key={r.k} on={reason === r.k} onClick={() => setReason(r.k)}>{vi ? r.vi : r.en}</Choice>)}
       {needPin && <PinField value={pin} onChange={setPin} vi={vi} />}
-      <div style={{ fontSize: 12.5, padding: '8px 10px', borderRadius: 10, background: 'var(--wash-indigo, rgba(79,70,229,.12))', color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, padding: '8px 10px', borderRadius: 10, background: 'var(--wash-indigo, rgba(79,70,229,.12))', color: 'var(--ccbd5e1)', lineHeight: 1.5 }}>
         {L(`Bill #${d.orderNumber} chuyển "Đã huỷ" (không tính doanh thu). Bill bàn #${d.tableCheck?.number ?? ''} mở lại trên máy tính tiền với đủ món như cũ — món đã báo bếp không báo lại. Sửa xong bấm Thanh toán, hệ thống ra số bill mới. Nếu bàn đã có khách mới, bill mở thành bill mang về.`,
           `Bill #${d.orderNumber} becomes "Voided" (no revenue). Table bill #${d.tableCheck?.number ?? ''} opens again on the till with every dish — sent dishes are not sent again. Fix it and press Pay; it gets a new bill number. If the table has new guests, it opens as a takeaway bill.`)}
       </div>

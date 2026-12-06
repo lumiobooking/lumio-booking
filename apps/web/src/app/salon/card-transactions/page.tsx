@@ -151,7 +151,7 @@ function Inner() {
         {t.unresolved && (
           <div style={{ marginTop: 10, background: 'var(--c1e293b)', borderLeft: '3px solid #f59e0b', borderRadius: 6, padding: 10 }}>
             <div style={{ color: 'var(--cfbbf24)', fontWeight: 600, fontSize: 13 }}>{L.unresolvedTitle}</div>
-            <div style={{ color: 'var(--ccbd5e1)', fontSize: 12.5, marginTop: 4, lineHeight: 1.5 }}>{L.unresolvedBody}</div>
+            <div style={{ color: 'var(--ccbd5e1)', fontSize: 12, marginTop: 4, lineHeight: 1.5 }}>{L.unresolvedBody}</div>
           </div>
         )}
 

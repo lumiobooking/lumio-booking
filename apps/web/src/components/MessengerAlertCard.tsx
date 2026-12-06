@@ -30,7 +30,7 @@ export function MessengerAlertCard({ token, vi }: { token: string | null; vi: bo
   useEffect(() => { if (mine?.linked) setCode(null); }, [mine?.linked]);
 
   if (!mine || !mine.page) return null;
-  const box = { padding: '9px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c0b1220)', fontSize: 12.5, color: 'var(--ccbd5e1)', display: 'flex', flexDirection: 'column' as const, gap: 6 };
+  const box = { padding: '9px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c0b1220)', fontSize: 12, color: 'var(--ccbd5e1)', display: 'flex', flexDirection: 'column' as const, gap: 6 };
   const link = { color: 'var(--ink-link)', fontWeight: 700, textDecoration: 'none' };
 
   const getCode = async () => {
@@ -55,7 +55,7 @@ export function MessengerAlertCard({ token, vi }: { token: string | null; vi: bo
         {!code ? (
           <>
             <span>{L('Liên kết Messenger của bạn một lần, rồi mỗi đầu ca nhắn “vào ca” cho Fanpage.', 'Link your Messenger once, then send “vào ca” to the Page at the start of each shift.')}</span>
-            <button type="button" onClick={() => void getCode()} style={{ height: 32, borderRadius: 9, border: 0, background: '#0866ff', color: '#fff', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{L('Lấy mã liên kết', 'Get a link code')}</button>
+            <button type="button" onClick={() => void getCode()} style={{ height: 32, borderRadius: 9, border: 0, background: '#0866ff', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{L('Lấy mã liên kết', 'Get a link code')}</button>
           </>
         ) : (
           <>
@@ -65,7 +65,7 @@ export function MessengerAlertCard({ token, vi }: { token: string | null; vi: bo
               <button type="button" onClick={() => void copy(code.text)} style={{ height: 30, padding: '0 10px', borderRadius: 8, border: '1px solid var(--line-strong)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{copied ? L('Đã chép', 'Copied') : L('Chép', 'Copy')}</button>
             </span>
             {code.page && <a href={code.page.link} target="_blank" rel="noreferrer" style={link}>{L('Mở Messenger của Fanpage →', 'Open the Page in Messenger →')}</a>}
-            <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{L('Đang chờ bạn nhắn…', 'Waiting for your message…')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Đang chờ bạn nhắn…', 'Waiting for your message…')}</span>
           </>
         )}
       </div>

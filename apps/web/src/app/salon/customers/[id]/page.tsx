@@ -163,8 +163,8 @@ function Inner() {
         const part = p.usualPart ? (vi ? { morning: 'buổi sáng', afternoon: 'buổi chiều', evening: 'buổi tối' }[p.usualPart] : `${p.usualPart}s`) : '';
         const chip = (label: string, value: string) => (
           <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '8px 12px', minWidth: 0 }}>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{label}</div>
-            <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{value}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{value}</div>
           </div>
         );
         return (

@@ -61,7 +61,7 @@ export function WebChatPanel({ token }: { token: string | null }) {
   return (
     <div style={{ ...ui.card, marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 600, fontSize: 15.5, color: 'var(--ce2e8f0)' }}>
+        <div style={{ fontWeight: 600, fontSize: 16, color: 'var(--ce2e8f0)' }}>
           🌐 {T('Chat trên website của tiệm', 'Chat on your website')}
         </div>
         {st.enabled
@@ -81,7 +81,7 @@ export function WebChatPanel({ token }: { token: string | null }) {
       </p>
 
       {msg && (
-        <div style={{ fontSize: 12.5, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)', marginBottom: 10 }}>{msg.text}</div>
+        <div style={{ fontSize: 12, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)', marginBottom: 10 }}>{msg.text}</div>
       )}
 
       {st.enabled && (
@@ -131,7 +131,7 @@ export function WebChatPanel({ token }: { token: string | null }) {
                 onChange={(e) => setDraft({ ...draft, offsetY: Number(e.target.value) })}
                 style={{ width: '100%', accentColor: draft.color }}
               />
-              <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
                 {T('Nâng lên khi nút bị che bởi nút "Lên đầu trang", thanh cookie hay nút đặt lịch dính đáy.',
                    'Raise it when a back-to-top arrow, a cookie bar or a sticky booking button covers it.')}
               </div>
@@ -146,7 +146,7 @@ export function WebChatPanel({ token }: { token: string | null }) {
                 onChange={(e) => setDraft({ ...draft, size: Number(e.target.value) })}
                 style={{ width: '100%', accentColor: draft.color }}
               />
-              <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
                 {T('Mặc định 58px. Nhỏ hơn cho trang gọn, lớn hơn cho trang nhiều nội dung.',
                    'Default 58px. Smaller for a quiet page, larger for a busy one.')}
               </div>
@@ -158,7 +158,7 @@ export function WebChatPanel({ token }: { token: string | null }) {
             position: 'relative', height: 132, marginTop: 12, borderRadius: 10, overflow: 'hidden',
             background: 'var(--c0f172a)', border: '1px dashed var(--c334155)',
           }}>
-            <div style={{ position: 'absolute', top: 8, left: 10, fontSize: 11.5, color: 'var(--c64748b)' }}>
+            <div style={{ position: 'absolute', top: 8, left: 10, fontSize: 12, color: 'var(--c64748b)' }}>
               {T('Xem thử — góc dưới trang web của tiệm', 'Preview — the corner of the salon’s site')}
             </div>
             <div

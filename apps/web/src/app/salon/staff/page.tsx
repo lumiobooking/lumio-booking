@@ -112,7 +112,7 @@ function RolePicker({
       </div>
       {/* The front desk, servers and the kitchen are never technicians (api staff/bookable-role.ts): no switch to offer. */}
       {FRONT_ONLY_ROLES.includes(role) ? (
-        <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, marginTop: 12, lineHeight: 1.5 }}>
+        <p style={{ color: 'var(--c94a3b8)', fontSize: 12, marginTop: 12, lineHeight: 1.5 }}>
           {lang === 'vi' ? 'Tài khoản này chỉ làm việc quầy — không nhận khách, không hiện trong danh sách chọn thợ.' : 'This account works the desk only — never booked, never listed as a technician.'}
         </p>
       ) : (
@@ -730,12 +730,12 @@ function StaffEditPanel({
     { id: 'tips', label: L('Tip trực tiếp', 'Direct tips') },
   ];
   const section: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 14 };
-  const fieldLabel: React.CSSProperties = { fontSize: 12.5, fontWeight: 600, color: 'var(--ccbd5e1)' };
+  const fieldLabel: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--ccbd5e1)' };
   const field = (label: React.ReactNode, input: React.ReactNode, hint?: string) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
       <span style={fieldLabel}>{label}</span>
       {input}
-      {hint && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{hint}</span>}
+      {hint && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{hint}</span>}
     </label>
   );
 
@@ -746,9 +746,9 @@ function StaffEditPanel({
         <Avatar url={form.avatarUrl || null} name={form.firstName} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{form.firstName} {form.lastName}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{paySummary(payBody(pay), vi)}</div>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{paySummary(payBody(pay), vi)}</div>
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
           <HourToggle on={form.isActive} onChange={(v) => up('isActive', v)} />
           {form.isActive ? L('Đang làm việc', 'Active') : L('Đã nghỉ', 'Inactive')}
         </label>
@@ -757,7 +757,7 @@ function StaffEditPanel({
       <div role="tablist" aria-label={L('Mục cài đặt thợ', 'Staff settings')} style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 12, background: 'var(--c111827)', border: '1px solid var(--line)', overflowX: 'auto' }}>
         {tabs.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}
-            style={{ flex: '1 0 auto', padding: '8px 14px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap',
+            style={{ flex: '1 0 auto', padding: '8px 14px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap',
               background: tab === x.id ? '#4f46e5' : 'transparent', color: tab === x.id ? '#fff' : 'var(--ccbd5e1)' }}>{x.label}</button>
         ))}
       </div>
@@ -790,7 +790,7 @@ function StaffEditPanel({
             />
             {form.staffRole !== 'CHAT' && <PermissionChecklist vi={vi} role={form.staffRole} presets={presets} custom={perms} onChange={(v) => { setPerms(v); setSaved(false); }} />}
             {accessChanged && member.user && (
-              <div style={{ fontSize: 12.5, color: 'var(--ink-warn)', lineHeight: 1.45 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.45 }}>
                 {L('Khi lưu, người này sẽ được đăng xuất để quyền mới áp dụng ngay. Họ chỉ cần đăng nhập lại.', 'When you save, this person is signed out so the new access applies at once. They just sign in again.')}
               </div>
             )}
@@ -806,7 +806,7 @@ function StaffEditPanel({
               <SkillPicker all={services} ids={skillIds} set={(v) => { setSkillIds(v); setSaved(false); }} />
             </div>
           ) : (
-            <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: 0 }}>{t('st.skillsTechOnly')}</p>
+            <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: 0 }}>{t('st.skillsTechOnly')}</p>
           )}
           <div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 6 }}>
@@ -818,7 +818,7 @@ function StaffEditPanel({
                 const label = DAY_LABEL[lang][d.dow] ?? '';
                 return (
                   <div key={d.dow} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '7px 0', borderBottom: '1px solid var(--line)' }}>
-                    <span style={{ width: 40, fontSize: 13.5, color: 'var(--ccbd5e1)', paddingTop: 5 }}>{label}</span>
+                    <span style={{ width: 40, fontSize: 14, color: 'var(--ccbd5e1)', paddingTop: 5 }}>{label}</span>
                     <div style={{ paddingTop: 3 }}>
                       <HourToggle on={d.enabled} onChange={(v) => updDay(d.dow, { enabled: v })} />
                     </div>
@@ -873,7 +873,7 @@ function StaffEditPanel({
 
       {tab === 'tips' && (
         <div style={section}>
-          <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, margin: 0 }}>{t('st.tipHint')}</p>
+          <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: 0 }}>{t('st.tipHint')}</p>
           <QrPicker value={form.tipQrUrl} onChange={(v) => up('tipQrUrl', v)} />
           <div style={{ maxWidth: 360 }}>
             {field(t('st.tipHandle'), <input style={ui.input} value={form.tipHandle} onChange={(e) => up('tipHandle', e.target.value)} placeholder={t('st.tipHandlePh')} />)}
@@ -1253,7 +1253,7 @@ function SkillsCell({ m, total, serviceName, t }: {
       {open && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 7, maxWidth: 560 }}>
           {m.staffServices.map((ss) => (
-            <span key={ss.serviceId} style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 6, padding: '2px 7px', fontSize: 11.5 }}>
+            <span key={ss.serviceId} style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 6, padding: '2px 7px', fontSize: 12 }}>
               {serviceName(ss.serviceId)}
             </span>
           ))}

@@ -71,7 +71,7 @@ export function SquarePosSync({ token, vi }: { token: string | null; vi: boolean
   if (!s) return err ? <div style={{ marginTop: 14, color: 'var(--cfca5a5)', fontSize: 13 }}>{err}</div> : null;
 
   const box: CSSProperties = { marginTop: 16, padding: 16, borderRadius: 12, border: '1.5px solid #6366f1', background: 'var(--c1e1b4b)' };
-  const small: CSSProperties = { fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55 };
+  const small: CSSProperties = { fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55 };
 
   return (
     <div style={box}>

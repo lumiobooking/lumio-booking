@@ -34,7 +34,7 @@ export function DisplayFeedback({ token, salonName, salonLogo, paidLine, tipFoot
   if (!ctx) return null;
   const accent = ctx.accentColor || '#6366f1';
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#faf9f7', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', color: '#1c1917' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#faf9f7', display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-app), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', color: '#1c1917' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 'clamp(8px, 1.8vh, 20px) 34px clamp(8px, 1.8vh, 20px) 68px', borderBottom: '1px solid #e7e3dd', background: '#fff', flexShrink: 0 }}>
         {salonLogo || ctx.logoUrl
           // eslint-disable-next-line @next/next/no-img-element

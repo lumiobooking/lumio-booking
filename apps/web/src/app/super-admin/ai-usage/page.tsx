@@ -104,7 +104,7 @@ export default function AiUsagePage() {
           </button>
         ))}
         <button onClick={() => void load()} style={ghost}>{busy ? 'Đang tải…' : '↻ Tải lại'}</button>
-        {r && <span style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>{r.from} → {r.to} · giờ UTC</span>}
+        {r && <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{r.from} → {r.to} · giờ UTC</span>}
       </div>
 
       {err && <div style={{ ...banner, borderColor: '#ef4444', color: 'var(--cfca5a5)' }}>{err}</div>}
@@ -188,7 +188,7 @@ export default function AiUsagePage() {
                     <tr key={f.feature}>
                       <td style={td}>
                         <div style={{ fontWeight: 600, color: 'var(--ce2e8f0)' }}>{f.label.vi}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 2 }}>
+                        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>
                           {f.automatic ? '⏱ tự động theo lịch' : '👤 do người bấm'}
                           {f.errors > 0 && <> · <span style={{ color: 'var(--cfca5a5)' }}>{num(f.errors)} lỗi</span></>}
                           {f.estimated && <> · giá ước tính</>}
@@ -247,7 +247,7 @@ export default function AiUsagePage() {
                           <tr key={`${t.tenantId}-d`}>
                             <td colSpan={4} style={{ ...td, background: 'var(--c111827)' }}>
                               {t.features.map((f) => (
-                                <div key={f.feature} style={{ display: 'flex', gap: 10, fontSize: 12.5, padding: '3px 0', color: 'var(--c94a3b8)' }}>
+                                <div key={f.feature} style={{ display: 'flex', gap: 10, fontSize: 12, padding: '3px 0', color: 'var(--c94a3b8)' }}>
                                   <span style={{ flex: 1 }}>{r.features.find((x) => x.feature === f.feature)?.label.vi ?? f.feature}</span>
                                   <span>{num(f.calls)} lượt</span>
                                   <span style={{ minWidth: 76, textAlign: 'right', color: 'var(--ce2e8f0)' }}>{usd(f.usd)}</span>
@@ -289,7 +289,7 @@ export default function AiUsagePage() {
             <h2 style={h2}>Từng ngày</h2>
             <div style={{ display: 'grid', gap: 5, marginTop: 8 }}>
               {r.days.map((d) => (
-                <div key={d.day} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+                <div key={d.day} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
                   <span style={{ width: 86, color: 'var(--c94a3b8)', fontVariantNumeric: 'tabular-nums' }}>{d.day}</span>
                   <div style={{ flex: 1, height: 14, background: 'var(--c1e293b)', borderRadius: 4, overflow: 'hidden' }}>
                     <div style={{ width: `${Math.round((d.usd / maxDay) * 100)}%`, height: '100%', background: '#6366f1' }} />
@@ -309,9 +309,9 @@ export default function AiUsagePage() {
 function Stat({ label, value, sub, big }: { label: string; value: string; sub?: string; big?: boolean }) {
   return (
     <div>
-      <div style={{ fontSize: 11.5, color: 'var(--c64748b)', letterSpacing: .3 }}>{label}</div>
+      <div style={{ fontSize: 12, color: 'var(--c64748b)', letterSpacing: .3 }}>{label}</div>
       <div style={{ fontSize: big ? 26 : 20, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.25 }}>{value}</div>
-      {sub && <div style={{ fontSize: 11.5, color: 'var(--cfde68a)' }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 12, color: 'var(--cfde68a)' }}>{sub}</div>}
     </div>
   );
 }
@@ -325,7 +325,7 @@ function Bar({ left, right }: { left: { label: string; usd: number; fill: string
         <div style={{ width: `${p}%`, background: left.fill }} />
         <div style={{ width: `${100 - p}%`, background: right.fill }} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, fontSize: 12.5 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, fontSize: 12 }}>
         <span style={{ color: 'var(--cfde68a)' }}>⏱ {left.label}: <b>{usd(left.usd)}</b> ({p}%)</span>
         <span style={{ color: 'var(--ca5b4fc)' }}>👤 {right.label}: <b>{usd(right.usd)}</b> ({100 - p}%)</span>
       </div>
@@ -335,14 +335,14 @@ function Bar({ left, right }: { left: { label: string; usd: number; fill: string
 
 const wrap: React.CSSProperties = { maxWidth: 1040, margin: '0 auto', padding: '28px 20px 60px', color: 'var(--ce2e8f0)' };
 const card: React.CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 12, padding: 18, marginBottom: 18 };
-const h2: React.CSSProperties = { fontSize: 17, margin: '0 0 4px' };
-const hint: React.CSSProperties = { fontSize: 12.5, color: 'var(--c64748b)', margin: '0 0 12px', lineHeight: 1.55 };
-const banner: React.CSSProperties = { border: '1px solid', borderRadius: 8, padding: '9px 13px', marginBottom: 14, fontSize: 13.5 };
+const h2: React.CSSProperties = { fontSize: 16, margin: '0 0 4px' };
+const hint: React.CSSProperties = { fontSize: 12, color: 'var(--c64748b)', margin: '0 0 12px', lineHeight: 1.55 };
+const banner: React.CSSProperties = { border: '1px solid', borderRadius: 8, padding: '9px 13px', marginBottom: 14, fontSize: 14 };
 const chip: React.CSSProperties = { padding: '6px 13px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' };
 const chipOn: React.CSSProperties = { ...chip, border: '1px solid #6366f1', background: 'rgba(99,102,241,.16)', color: 'var(--ink-link)', fontWeight: 600 };
 const ghost: React.CSSProperties = { padding: '6px 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' };
 const table: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: 13 };
-const th: React.CSSProperties = { textAlign: 'left', padding: '7px 8px', borderBottom: '1px solid var(--c334155)', color: 'var(--c64748b)', fontSize: 11.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: .4 };
+const th: React.CSSProperties = { textAlign: 'left', padding: '7px 8px', borderBottom: '1px solid var(--c334155)', color: 'var(--c64748b)', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: .4 };
 const thR: React.CSSProperties = { ...th, textAlign: 'right' };
 const td: React.CSSProperties = { padding: '8px', borderBottom: '1px solid var(--line)', verticalAlign: 'top' };
 const tdR: React.CSSProperties = { ...td, textAlign: 'right', color: 'var(--c94a3b8)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };

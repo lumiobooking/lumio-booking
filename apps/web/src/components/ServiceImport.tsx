@@ -142,13 +142,13 @@ export function ServiceImport({ token, currency = 'USD', vi, existingNames, exis
     <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 10 }}>
       <span style={{ flexShrink: 0, width: 24, height: 24, borderRadius: 12, background: '#6366f1', color: '#fff', fontSize: 13, fontWeight: 700, display: 'grid', placeItems: 'center' }}>{n}</span>
       <div>
-        <div style={{ fontWeight: 600, fontSize: 14.5 }}>{title}</div>
-        <div style={{ color: 'var(--c94a3b8)', fontSize: 12.5, marginTop: 2, lineHeight: 1.45 }}>{sub}</div>
+        <div style={{ fontWeight: 600, fontSize: 14 }}>{title}</div>
+        <div style={{ color: 'var(--c94a3b8)', fontSize: 12, marginTop: 2, lineHeight: 1.45 }}>{sub}</div>
       </div>
     </div>
   );
   const pill = (text: string, color: string, border: string) => (
-    <span style={{ fontSize: 12.5, fontWeight: 600, color, border: `1px solid ${border}`, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{text}</span>
+    <span style={{ fontSize: 12, fontWeight: 600, color, border: `1px solid ${border}`, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{text}</span>
   );
   const ghostBtn = { ...ui.primaryBtn, background: 'transparent', border: '1px solid var(--c475569)', color: 'var(--ce2e8f0)' };
 
@@ -219,7 +219,7 @@ export function ServiceImport({ token, currency = 'USD', vi, existingNames, exis
           {showPaste && (
             <textarea value={paste} onChange={(e) => readPaste(e.target.value)} rows={7}
               placeholder={L('Dán các ô copy từ Excel / Google Sheets (có dòng tiêu đề)\n\nhoặc kiểu nhanh:\n# Acrylic\nFull set | 55+ | 75\nFill | 40 | 45', 'Paste cells copied from Excel / Google Sheets (with the heading row)\n\nor the quick format:\n# Acrylic\nFull Set | 55+ | 75\nFill | 40 | 45')}
-              style={{ marginTop: 8, width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c475569)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', fontSize: 13.5, fontFamily: 'ui-monospace, Menlo, monospace', resize: 'vertical' }} />
+              style={{ marginTop: 8, width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c475569)', background: 'var(--c111827)', color: 'var(--ce2e8f0)', fontSize: 14, fontFamily: 'ui-monospace, Menlo, monospace', resize: 'vertical' }} />
           )}
         </div>
       </div>
@@ -240,7 +240,7 @@ export function ServiceImport({ token, currency = 'USD', vi, existingNames, exis
             {counts.skip > 0 && pill(`↷ ${counts.skip} ${L('bỏ qua', 'skipped')}`, 'var(--ink-warn)', '#92400e')}
             {counts.bad > 0 && pill(`✗ ${counts.bad} ${L('lỗi', 'errors')}`, 'var(--ink-bad)', '#7f1d1d')}
             {(counts.skip > 0 || counts.bad > 0) && (
-              <label style={{ fontSize: 12.5, color: 'var(--c94a3b8)', display: 'inline-flex', gap: 6, alignItems: 'center', marginLeft: 'auto', cursor: 'pointer' }}>
+              <label style={{ fontSize: 12, color: 'var(--c94a3b8)', display: 'inline-flex', gap: 6, alignItems: 'center', marginLeft: 'auto', cursor: 'pointer' }}>
                 <input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> {L('Chỉ xem dòng có vấn đề', 'Only rows with issues')}
               </label>
             )}
@@ -259,7 +259,7 @@ export function ServiceImport({ token, currency = 'USD', vi, existingNames, exis
                   <tr key={`${r.line}-${r.name}`} style={{ borderBottom: '1px solid var(--c1f2937)', background: r.status === 'error' ? 'rgba(239,68,68,.07)' : r.status === 'duplicate' ? 'rgba(245,158,11,.05)' : 'transparent' }}>
                     <td style={{ padding: '7px 10px', color: 'var(--c64748b)' }}>{r.line}</td>
                     <td style={{ padding: '7px 10px', color: 'var(--c94a3b8)' }}>{r.category || '—'}</td>
-                    <td style={{ padding: '7px 10px', fontWeight: 600 }}>{r.name || <i style={{ color: 'var(--c64748b)' }}>{L('(trống)', '(blank)')}</i>}{r.kind === 'addon' && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: 'var(--ink-sky)', border: '1px solid var(--line)', borderRadius: 6, padding: '1px 5px' }}>{L('tuỳ chọn', 'add-on')}{r.askAtBooking ? ` · ${L('hỏi khi đặt', 'asked')}` : ''}{!r.category ? ` · ${L('cả menu', 'all')}` : ''}</span>}{r.walkInOnly && <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: 'var(--ink-warn)', border: '1px solid var(--line)', borderRadius: 6, padding: '1px 5px' }}>walk-in</span>}{r.kind === 'service' && r.turnValue !== undefined && r.turnValue !== 1 && <span style={{ marginLeft: 6, fontSize: 10.5, color: 'var(--c94a3b8)' }}>{r.turnValue} {L('tua', 'turn')}</span>}</td>
+                    <td style={{ padding: '7px 10px', fontWeight: 600 }}>{r.name || <i style={{ color: 'var(--c64748b)' }}>{L('(trống)', '(blank)')}</i>}{r.kind === 'addon' && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--ink-sky)', border: '1px solid var(--line)', borderRadius: 6, padding: '1px 5px' }}>{L('tuỳ chọn', 'add-on')}{r.askAtBooking ? ` · ${L('hỏi khi đặt', 'asked')}` : ''}{!r.category ? ` · ${L('cả menu', 'all')}` : ''}</span>}{r.walkInOnly && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--ink-warn)', border: '1px solid var(--line)', borderRadius: 6, padding: '1px 5px' }}>walk-in</span>}{r.kind === 'service' && r.turnValue !== undefined && r.turnValue !== 1 && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--c94a3b8)' }}>{r.turnValue} {L('tua', 'turn')}</span>}</td>
                     <td style={{ padding: '7px 10px', whiteSpace: 'nowrap' }}>{r.status === 'error' && !r.priceCents ? '—' : `${r.priceFrom ? L('từ ', 'from ') : ''}${formatPrice(r.priceCents, currency)}`}</td>
                     <td style={{ padding: '7px 10px', whiteSpace: 'nowrap', color: 'var(--c94a3b8)' }}>{r.durationMinutes} {L('phút', 'min')}</td>
                     <td style={{ padding: '7px 10px', whiteSpace: 'nowrap', fontWeight: 600, color: r.status === 'new' ? 'var(--ink-good)' : r.status === 'update' ? 'var(--ink-link)' : r.status === 'same' ? 'var(--c94a3b8)' : r.status === 'duplicate' ? 'var(--ink-warn)' : 'var(--ink-bad)' }}>
@@ -276,9 +276,9 @@ export function ServiceImport({ token, currency = 'USD', vi, existingNames, exis
             </button>
             <button type="button" onClick={clear} style={ghostBtn}>{L('Chọn file khác', 'Choose another file')}</button>
             {counts.bad > 0 && !result && (
-              <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Dòng lỗi sẽ không được nhập — sửa trong file rồi tải lên lại.', 'Rows with errors are not imported — fix them in the file and upload again.')}</span>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Dòng lỗi sẽ không được nhập — sửa trong file rồi tải lên lại.', 'Rows with errors are not imported — fix them in the file and upload again.')}</span>
             )}
-            {result && <span style={{ fontSize: 13.5, fontWeight: 600, color: result.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{result.text}</span>}
+            {result && <span style={{ fontSize: 14, fontWeight: 600, color: result.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{result.text}</span>}
           </div>
         </div>
       )}

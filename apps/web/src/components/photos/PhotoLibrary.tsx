@@ -21,7 +21,7 @@ import {
 import { Empty, L, Search, SubTabs, Switch, ghostBtn, primaryBtn } from '../ai/aiKit';
 
 const card: CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 14, padding: 10, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 };
-const chip: CSSProperties = { fontSize: 11.5, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--wash-blue)', color: 'var(--ink-link)', border: '1px solid var(--line)' };
+const chip: CSSProperties = { fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--wash-blue)', color: 'var(--ink-link)', border: '1px solid var(--line)' };
 const field: CSSProperties = { width: '100%', boxSizing: 'border-box', minHeight: 40, padding: '0 10px', borderRadius: 9, border: '1px solid var(--line-strong)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14, fontFamily: 'inherit' };
 const tone = (t: 'bad' | 'warn' | null): CSSProperties => (t === 'bad'
   ? { background: 'var(--wash-red)', color: 'var(--ink-bad)', border: '1px solid var(--line)' }
@@ -102,23 +102,23 @@ export function PhotoLibrary({ token, vi, canEdit }: { token: string | null; vi:
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
+      <p style={{ margin: 0, fontSize: 14, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
         {L(vi, 'AI chỉ gửi ảnh trong thư viện này, chọn theo loại, dịch vụ và nhãn (kiểu, màu, độ dài) — không theo chữ trong bài đăng. Ảnh có mặt người, số điện thoại hay tên tiệm khác bị khoá tới khi anh/chị xác nhận.',
           'The AI only sends pictures from this library, chosen by kind, service and labels (style, colour, length) — never by the words in a post. Pictures with a face, a phone number or another shop’s name stay locked until you confirm.')}
       </p>
-      <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
+      <p style={{ margin: 0, fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
         {L(vi, 'Trang bán dịch vụ (như agency): thêm ảnh loại “Mẫu” cho sản phẩm của mình — mẫu website, bài đăng, thiết kế, hồ sơ Google Maps — và ghi nhãn đúng thứ khách sẽ hỏi (website, bài đăng, logo, nail, nhà hàng…). Khách hỏi “cho xem mẫu” là AI gửi tối đa 3 ảnh khớp rồi xin tên tiệm và số điện thoại.',
           'Pages that sell a service (like an agency): add “Sample” pictures of your work — websites, posts, designs, Google Maps profiles — labelled with what customers will ask for (website, post, logo, nail, restaurant…). When someone asks to see examples, the AI sends up to 3 matching pictures, then asks for their shop and phone.')}
       </p>
       <SubTabs label={L(vi, 'Thư viện ảnh', 'Photo library')} value={page} onChange={setPage}
         tabs={[{ id: 'library', label: L(vi, 'Thư viện', 'Library'), count: data.items.length }, { id: 'rules', label: L(vi, 'Cài đặt gửi ảnh', 'Sending rules') }]} />
 
-      {err && <div role="alert" style={{ ...tone('bad'), padding: '10px 12px', borderRadius: 10, fontSize: 13.5 }}>{err}</div>}
+      {err && <div role="alert" style={{ ...tone('bad'), padding: '10px 12px', borderRadius: 10, fontSize: 14 }}>{err}</div>}
 
       {page === 'rules' ? <Rules rules={data.rules} vi={vi} canEdit={canEdit} onChange={saveRules} /> : (
         <>
           {(w.priceStale + w.flagged + w.pending + w.expired) > 0 && (
-            <div style={{ ...tone('warn'), padding: '10px 12px', borderRadius: 10, fontSize: 13.5, lineHeight: 1.5 }}>
+            <div style={{ ...tone('warn'), padding: '10px 12px', borderRadius: 10, fontSize: 14, lineHeight: 1.5 }}>
               <b>{L(vi, 'Cần anh/chị xem: ', 'Needs you: ')}</b>
               {[
                 w.priceStale ? L(vi, `${w.priceStale} ảnh bảng giá cũ hơn giá trong hệ thống — AI đang gửi giá bằng chữ`, `${w.priceStale} price list older than today’s prices — the AI gives prices in words`) : '',
@@ -159,7 +159,7 @@ export function PhotoLibrary({ token, vi, canEdit }: { token: string | null; vi:
             })}
           </div>
           {filter !== 'all' && filter !== 'review' && canEdit && (
-            <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L(vi, `Ảnh thêm lúc này được xếp vào “${kindLabel(filter, true)}”.`, `Photos added now go under “${kindLabel(filter, false)}”.`)}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, `Ảnh thêm lúc này được xếp vào “${kindLabel(filter, true)}”.`, `Photos added now go under “${kindLabel(filter, false)}”.`)}</div>
           )}
 
           {items.length === 0 ? (
@@ -194,7 +194,7 @@ function Card({ i, vi, canEdit, busy, onPatch, onEdit }: { i: LibraryItem; vi: b
         {i.serviceName && <span style={chip}>{i.serviceName}</span>}
         {i.tags.slice(0, 4).map((tg) => <span key={tg} style={chip}>{tg}</span>)}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12.5, fontWeight: 600, color: 'var(--c94a3b8)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)' }}>
         {L(vi, 'AI được gửi', 'AI may send')}
         <Switch on={i.aiAllowed} disabled={!canEdit || busy} onChange={() => onPatch(i.id, { aiAllowed: !i.aiAllowed })} label={L(vi, 'AI được gửi ảnh này', 'The AI may send this photo')} />
       </div>
@@ -202,7 +202,7 @@ function Card({ i, vi, canEdit, busy, onPatch, onEdit }: { i: LibraryItem; vi: b
       {canEdit && i.status === 'pending' && <button type="button" disabled={busy} onClick={() => onPatch(i.id, { status: 'ready' })} style={{ ...ghostBtn, minHeight: 34 }}>{L(vi, 'Duyệt cho dùng', 'Approve')}</button>}
       {canEdit && (i.blocked === 'flagged' || i.blocked === 'no_consent') && <button type="button" disabled={busy} onClick={() => onPatch(i.id, { consent: true })} style={{ ...ghostBtn, minHeight: 34 }}>{L(vi, 'Khách đã đồng ý', 'Customer agreed')}</button>}
       {canEdit && i.blocked === 'price_stale' && <button type="button" disabled={busy} onClick={() => onPatch(i.id, { priceChecked: true })} style={{ ...ghostBtn, minHeight: 34 }}>{L(vi, 'Giá trên ảnh đã đúng', 'Prices on it are right')}</button>}
-      <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+      <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
         {i.sentCount ? L(vi, `Đã gửi ${i.sentCount} lần`, `Sent ${i.sentCount}×`) : L(vi, 'Chưa gửi lần nào', 'Not sent yet')}
         {i.expiresAt ? ` · ${L(vi, 'hết hạn', 'ends')} ${new Date(i.expiresAt).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}` : ''}
       </span>
@@ -229,7 +229,7 @@ function Editor({ item, services, vi, canEdit, busy, onClose, onPatch, onRemove 
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   const save = () => onPatch(item.id, { title, kind, serviceId: serviceId || null, tags: parseTags(tags), expiresAt: expires ? `${expires}T23:59:00` : null });
-  const lab: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)' };
+  const lab: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' };
   return (
     <div role="dialog" aria-modal="true" aria-label={L(vi, 'Sửa ảnh', 'Edit photo')} onClick={onClose}
       style={{ position: 'fixed', inset: 0, background: 'rgba(2,6,23,.55)', zIndex: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
@@ -265,7 +265,7 @@ function Editor({ item, services, vi, canEdit, busy, onClose, onPatch, onRemove 
           <input type="date" value={expires} disabled={!canEdit} onChange={(e) => setExpires(e.target.value)} style={field} />
         </label>
         {canEdit && (
-          <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 13.5, color: 'var(--ce2e8f0)' }}>
+          <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14, color: 'var(--ce2e8f0)' }}>
             <input type="checkbox" checked={item.consent} disabled={busy} onChange={() => onPatch(item.id, { consent: !item.consent })} style={{ width: 18, height: 18 }} />
             {L(vi, 'Khách trong ảnh đã đồng ý cho tiệm dùng ảnh', 'The customer in the photo agreed to its use')}
           </label>
@@ -293,7 +293,7 @@ function Rules({ rules, vi, canEdit, onChange }: { rules: PhotoRules; vi: boolea
         const on = o.v === value;
         return (
           <button key={String(o.v)} type="button" role="radio" aria-checked={on} disabled={!canEdit || o.disabled} onClick={() => set(o.v)}
-            style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: 0, cursor: canEdit ? 'pointer' : 'default', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap',
+            style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: 0, cursor: canEdit ? 'pointer' : 'default', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap',
               background: on ? '#4f46e5' : 'transparent', color: on ? '#fff' : 'var(--ce2e8f0)', opacity: o.disabled ? 0.4 : 1 }}>{o.label}</button>
         );
       })}
@@ -303,7 +303,7 @@ function Rules({ rules, vi, canEdit, onChange }: { rules: PhotoRules; vi: boolea
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '12px 0', borderBottom: '1px solid var(--line)' }}>
       <div style={{ minWidth: 0, flex: '1 1 220px' }}>
         <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{title}</b>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{hint}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{hint}</div>
       </div>
       {control}
     </div>
@@ -315,7 +315,7 @@ function Rules({ rules, vi, canEdit, onChange }: { rules: PhotoRules; vi: boolea
         {PHOTO_KINDS.map((k) => row(kindLabel(k, vi), kindHint(k, vi),
           seg(rules.modes[k], (['auto', 'approve', 'off'] as const).map((m) => ({ v: m, label: modeLabel(m, vi), disabled: !modesFor(k).includes(m) })),
             (m) => onChange({ ...rules, modes: { ...rules.modes, [k]: m } }), kindLabel(k, vi))))}
-        <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '10px 0 0', lineHeight: 1.5 }}>
+        <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '10px 0 0', lineHeight: 1.5 }}>
           {L(vi, '“Nhân viên duyệt”: AI báo khách là tiệm sẽ gửi ảnh ngay, và ảnh hiện trong Hộp thư để nhân viên bấm gửi.', '“Staff approves”: the AI tells the customer the salon will send the pictures, and they wait in the Inbox for one tap.')}
         </p>
       </div>
@@ -327,7 +327,7 @@ function Rules({ rules, vi, canEdit, onChange }: { rules: PhotoRules; vi: boolea
           seg(rules.max, [1, 2, 3].map((v) => ({ v: v as 1 | 2 | 3, label: String(v) })), (v) => onChange({ ...rules, max: v }), L(vi, 'Số ảnh', 'Pictures')))}
         {row(L(vi, 'Không có ảnh mẫu khớp', 'No matching sample'), L(vi, 'AI trả lời bằng chữ và…', 'The AI answers in words and…'),
           seg(rules.whenNone, [{ v: 'notify' as const, label: L(vi, 'Báo nhân viên', 'Tell the team') }, { v: 'quiet' as const, label: L(vi, 'Im lặng', 'Nothing more') }], (v) => onChange({ ...rules, whenNone: v }), L(vi, 'Khi không có ảnh', 'When none')))}
-        <p style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '10px 0 0', lineHeight: 1.5 }}>
+        <p style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '10px 0 0', lineHeight: 1.5 }}>
           {L(vi, 'Luôn luôn: không gửi lại ảnh đã gửi trong cùng cuộc chat, không gửi khuyến mãi hết hạn, không gửi bảng giá cũ hơn giá trong hệ thống, không gửi ảnh có mặt khách khi chưa có đồng ý.',
             'Always: no picture twice in one chat, no expired promotions, no price list older than today’s prices, no customer’s face without consent.')}
         </p>

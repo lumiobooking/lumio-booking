@@ -368,7 +368,7 @@ function Inner() {
         <Kpi label={T('Chi phí / khách mới', 'Cost / new customer')} value={showBlended && b?.costPerNewCustomerCents != null ? money(b.costPerNewCustomerCents) : '—'} hint={showBlended ? undefined : T('cần nhập chi phí', 'enter spend')} />
         <Kpi label={T('Doanh thu / chi phí (ROAS)', 'Revenue ÷ spend (ROAS)')} value={showBlended && b?.revenuePerSpend != null ? `${b.revenuePerSpend}×` : '—'} accent="#22c55e" hint={showBlended ? undefined : T('cần nhập chi phí', 'enter spend')} />
       </div>
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '-6px 0 16px', lineHeight: 1.5 }}>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '-6px 0 16px', lineHeight: 1.5 }}>
         {T('Chỉ số tổng hợp (blended): tổng chi ÷ kết quả thật. Chưa tách được "quảng cáo nào ra booking nào" — phần đó cần gắn UTM (Giai đoạn 2).',
            'Blended metrics: total spend ÷ real outcome. We cannot yet attribute a specific ad to a specific booking — that needs UTM (Phase 2).')}
       </p>
@@ -386,10 +386,10 @@ function Inner() {
       {/* TikTok manual entry — until the TikTok API is connected */}
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={cardTitle}>{T('TikTok — nhập số liệu tay', 'TikTok — manual numbers')}</div>
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '2px 0 10px', lineHeight: 1.5 }}>{T('Nhập số của CẢ THÁNG (đầu tháng → cuối tháng). Hệ thống tự so với tháng trước và AI phân tích. Dùng tạm khi chưa duyệt API TikTok — nối API xong sẽ tự thay số.', 'Enter WHOLE-MONTH totals (1st to last day). The system compares vs last month and AI analyses. Use until the TikTok API is approved — connecting the API later replaces these.')}</p>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '2px 0 10px', lineHeight: 1.5 }}>{T('Nhập số của CẢ THÁNG (đầu tháng → cuối tháng). Hệ thống tự so với tháng trước và AI phân tích. Dùng tạm khi chưa duyệt API TikTok — nối API xong sẽ tự thay số.', 'Enter WHOLE-MONTH totals (1st to last day). The system compares vs last month and AI analyses. Use until the TikTok API is approved — connecting the API later replaces these.')}</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
           {(([['followers', T('Follower (tổng)', 'Followers (total)')], ['newFollowers', T('Follower mới', 'New followers')], ['views', T('Tổng lượt xem', 'Total views')], ['engagement', T('Tổng tương tác', 'Total engagement')], ['postsCount', T('Số video đăng', 'Videos posted')]]) as [keyof typeof tt, string][]).map(([k, label]) => (
-            <label key={k} style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{label}
+            <label key={k} style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}
               <input type="number" inputMode="numeric" value={tt[k]} onChange={(e) => setTt({ ...tt, [k]: e.target.value })} style={{ ...inp, marginTop: 4 }} />
             </label>
           ))}
@@ -412,7 +412,7 @@ function Inner() {
             );
           })()}
         </div>
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '2px 0 10px', lineHeight: 1.5 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '2px 0 10px', lineHeight: 1.5 }}>
           {data?.gbp?.reviews && data.gbp.reviews.manual !== true
             ? T('Số này tự tính từ các đánh giá Google đã đồng bộ trong mục "Google reviews" (điểm trung bình, tổng số, review mới trong tháng, review ≤2★). Chỉ nhập tay nếu muốn ghi đè.',
                 'These figures are computed from the Google reviews already synced in "Google reviews" (average rating, total, new this month, ≤2★). Type below only to override.')
@@ -421,7 +421,7 @@ function Inner() {
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
           {(([['rating', T('Điểm trung bình (vd 4.8)', 'Avg rating (e.g. 4.8)')], ['totalReviews', T('Tổng số review', 'Total reviews')], ['newReviews', T('Review mới trong tháng', 'New reviews this month')], ['badReviews', T('Review xấu (≤2★)', 'Bad reviews (≤2★)')]]) as [keyof typeof gr, string][]).map(([k, label]) => (
-            <label key={k} style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{label}
+            <label key={k} style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}
               <input type="number" inputMode="decimal" value={gr[k]} onChange={(e) => setGr({ ...gr, [k]: e.target.value })} style={{ ...inp, marginTop: 4 }} />
             </label>
           ))}
@@ -447,7 +447,7 @@ function Inner() {
             {T('Thêm reach / click / lead', 'Add reach / clicks / leads')}
           </label>
         </div>
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '2px 0 10px' }}>{T('Chỉ cần nhập chi phí. Kênh nào không chạy thì để trống. Quảng cáo Facebook đã kết nối thì số tự điền khi đồng bộ.', 'Just enter spend. Leave channels you did not run blank. Connected Facebook ads fill in on sync.')}</p>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '2px 0 10px' }}>{T('Chỉ cần nhập chi phí. Kênh nào không chạy thì để trống. Quảng cáo Facebook đã kết nối thì số tự điền khi đồng bộ.', 'Just enter spend. Leave channels you did not run blank. Connected Facebook ads fill in on sync.')}</p>
 
         {/* What the system says this salon SHOULD spend.
             Sits beside the field and is never typed into it: a recommendation
@@ -457,7 +457,7 @@ function Inner() {
         {!budget && budgetErr && (
           <div style={{
             border: '1px solid #f59e0b', background: 'rgba(245,158,11,.08)', borderRadius: 11,
-            padding: '10px 13px', marginBottom: 12, fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.6,
+            padding: '10px 13px', marginBottom: 12, fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6,
           }}>
             {T('Chưa lấy được đề xuất ngân sách', 'Could not load the budget suggestion')} —{' '}
             <span style={{ fontFamily: 'ui-monospace, monospace', color: 'var(--ink-warn)' }}>{budgetErr}</span>
@@ -465,7 +465,7 @@ function Inner() {
         )}
         {budget && (
           <details style={{ marginBottom: 12 }}>
-          <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-link)' }}>
+          <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--ink-link)' }}>
             💡 {T('Đề xuất ngân sách', 'Suggested budget')}{budget.ceilingCents ? `: ${budget.daily}/${T('ngày', 'day')}` : ''}
           </summary>
           <div style={{
@@ -491,7 +491,7 @@ function Inner() {
                 </div>
               </>
             ) : (
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>{T(budget.why, budget.whyEn)}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>{T(budget.why, budget.whyEn)}</div>
             )}
             <div style={{ fontSize: 11, color: 'var(--c64748b)', lineHeight: 1.55, marginTop: 7, borderTop: '1px solid var(--c1f2937)', paddingTop: 6 }}>
               {T('Đây là số NÊN chi. Ô bên dưới là số ĐÃ chi thật — lấy từ Google Ads / Meta Ads Manager, đừng chép con số đề xuất vào, vì màn hình của khách tính "mỗi khách tốn bao nhiêu" từ đúng ô đó.',
@@ -588,7 +588,7 @@ function AutoReportCard({ auto, vi, T, onOpen }: { auto: AutoStatus; vi: boolean
           {auto.enabled ? T('ĐANG BẬT', 'ON') : T('ĐANG TẮT', 'OFF')}
         </span>
       </div>
-      <p style={{ fontSize: 11.5, color: 'var(--c64748b)', margin: '0 0 10px', lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12, color: 'var(--c64748b)', margin: '0 0 10px', lineHeight: 1.5 }}>
         {auto.enabled
           ? T('Đầu tháng hệ thống tự kéo số từ các kênh đã kết nối, viết nháp báo cáo của tháng vừa kết thúc và gửi email báo cho quản lý. Nháp luôn ở trạng thái Chờ duyệt — không có gì đến tay khách trước khi bạn bấm Duyệt.',
               'At the start of each month the system pulls numbers from connected channels, drafts the report for the month that just ended and emails the salon admins. Drafts always stay In review — nothing reaches a client until you approve.')
@@ -596,14 +596,14 @@ function AutoReportCard({ auto, vi, T, onOpen }: { auto: AutoStatus; vi: boolean
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {auto.months.map((m) => (
-          <div key={m.month} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--ccbd5e1)', borderTop: '1px solid var(--line)', paddingTop: 6 }}>
+          <div key={m.month} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12, color: 'var(--ccbd5e1)', borderTop: '1px solid var(--line)', paddingTop: 6 }}>
             <span style={{ minWidth: 120, fontWeight: 600 }}>{m.label}</span>
             {statusChip(m.status)}
-            <span style={{ color: 'var(--c64748b)', fontSize: 11.5 }}>
+            <span style={{ color: 'var(--c64748b)', fontSize: 12 }}>
               {m.status ? T('nháp ngày ', 'drafted ') + fmtDate(m.createdAt) : T('không có dữ liệu để viết báo cáo', 'no activity to report on')}
               {m.approvedAt ? T(' · duyệt ', ' · approved ') + fmtDate(m.approvedAt) : ''}
             </span>
-            {m.status && <button onClick={() => onOpen(m.month)} style={{ marginLeft: 'auto', background: 'none', border: '1px solid var(--c334155)', color: 'var(--ca5b4fc)', borderRadius: 999, padding: '3px 11px', fontSize: 11.5, cursor: 'pointer', fontWeight: 600 }}>{T('Mở', 'Open')}</button>}
+            {m.status && <button onClick={() => onOpen(m.month)} style={{ marginLeft: 'auto', background: 'none', border: '1px solid var(--c334155)', color: 'var(--ca5b4fc)', borderRadius: 999, padding: '3px 11px', fontSize: 12, cursor: 'pointer', fontWeight: 600 }}>{T('Mở', 'Open')}</button>}
           </div>
         ))}
       </div>
@@ -678,7 +678,7 @@ function ReportEditor({ report, vi, T, busy, onGenerate, onSave, onApprove, onSe
       )}
       {report.content._aiUnavailable && <div style={{ ...ui.banner, background: 'var(--wash-amber-3)', borderColor: '#b45309', color: 'var(--cfde68a)', marginBottom: 12 }}>{T('AI không viết được nháp: ', 'AI could not draft: ')}<b>{report.content._aiError || 'unknown'}</b>{T(' — nhập nhận xét tay bên dưới.', ' — write the notes manually below.')}</div>}
 
-      <p style={{ fontSize: 11.5, color: 'var(--c64748b)', margin: '0 0 10px' }}>{T('AI đã điền sẵn — chỉ sửa nếu cần rồi bấm Duyệt. Đang sửa bản ', 'AI filled this in — edit only if needed, then Approve. Editing the ')}<b style={{ color: 'var(--ca5b4fc)' }}>{vi ? 'Tiếng Việt' : 'English'}</b>{T('; bấm VI/EN ở góc trên để sửa bản kia.', ' version; use VI/EN at the top to edit the other.')}</p>
+      <p style={{ fontSize: 12, color: 'var(--c64748b)', margin: '0 0 10px' }}>{T('AI đã điền sẵn — chỉ sửa nếu cần rồi bấm Duyệt. Đang sửa bản ', 'AI filled this in — edit only if needed, then Approve. Editing the ')}<b style={{ color: 'var(--ca5b4fc)' }}>{vi ? 'Tiếng Việt' : 'English'}</b>{T('; bấm VI/EN ở góc trên để sửa bản kia.', ' version; use VI/EN at the top to edit the other.')}</p>
 
       <div style={{ background: 'var(--c0f172a)', border: '1px solid #4f46e5', borderRadius: 8, padding: 10, marginBottom: 12 }}>
         <label style={{ ...lbl, color: 'var(--ca5b4fc)', fontWeight: 600 }}>{T('★ Điều quan trọng nhất tháng này (khách đọc đầu tiên)', '★ The one most important message (client reads first)')}</label>
@@ -1141,7 +1141,7 @@ function openPrint(data: Monthly | null, c: Content, vi: boolean, money: (n: num
   @media screen{.sheet{margin:10px auto;border:1px solid #dbe2ee;border-radius:10px}}
   .sheet:last-of-type{page-break-after:auto}
   .head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
-  .kick{font-size:10.5px;font-weight:700;letter-spacing:2.2px;color: #4f46e5;text-transform:uppercase}
+  .kick{font-size:11px;font-weight:700;letter-spacing:2.2px;color: #4f46e5;text-transform:uppercase}
   .rule{height:3px;border-radius:2px;background:linear-gradient(90deg,#4f46e5,#e1306c 55%,#f59e0b);margin:8px 0 1px;flex-shrink:0}
   .chip{display:inline-grid;place-items:center;min-width:44px;height:34px;border-radius:9px;font-weight:700;font-size:15px;padding:0 10px}
   .grid{display:grid;gap:10px;margin-top:10px;break-inside:avoid}
@@ -1160,10 +1160,10 @@ function openPrint(data: Monthly | null, c: Content, vi: boolean, money: (n: num
   /* Type scale — print sizes, not screen sizes. Every size comes from here. */
   .t-title{font-size:27px;font-weight:700;color: #0b1f3a;letter-spacing:.2px;line-height:1.3;padding:1px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .t-num  {font-size:24px;font-weight:700;line-height:1.12}
-  .t-num2 {font-size:19px;font-weight:700;line-height:1.15}
+  .t-num2 {font-size:18px;font-weight:700;line-height:1.15}
   .t-h2   {font-size:16px;font-weight:700}
   .t-h3   {font-size:13px;font-weight:700;letter-spacing:.3px}
-  .t-body {font-size:12.5px;font-weight:400}
+  .t-body {font-size:12px;font-weight:400}
   .t-cap  {font-size:11px;font-weight:400}
   .muted{color: #7a8ba6;line-height:1.5}
   .empty{color: #8496b0;background:#f7f9fc;border:1px dashed #dde4ef;border-radius:10px;padding:14px 12px;text-align:center;font-size:12px}
@@ -1303,7 +1303,7 @@ interface SyncAllResult { month: string; synced: number; reviews: boolean; at: s
 function StepTitle({ n, text }: { n: number; text: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 10px' }}>
-      <span style={{ width: 24, height: 24, borderRadius: 999, background: '#6366f1', color: '#fff', fontSize: 12.5, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>
+      <span style={{ width: 24, height: 24, borderRadius: 999, background: '#6366f1', color: '#fff', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>
       <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{text}</span>
     </div>
   );
@@ -1350,11 +1350,11 @@ function DataSources({ token, vi, month, syncRes, onSyncAll, syncing, reviews, o
           {syncing ? T('Đang đồng bộ…', 'Syncing…') : T('🔄 Đồng bộ tất cả', '🔄 Sync everything')}
         </button>
       </div>
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '0 0 8px', lineHeight: 1.5 }}>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '0 0 8px', lineHeight: 1.5 }}>
         {T('Kết nối 1 lần ở ', 'Connect once under ')}<a href="/salon/channels" style={{ color: 'var(--ink-link)' }}>{T('Kết nối kênh social', 'Social channels')}</a>
         {T(' — báo cáo tự dùng các kết nối đó và tự đồng bộ mỗi ngày. Kênh chưa kết nối sẽ được bỏ qua.', ' — the report uses those connections and syncs every day on its own. Channels that are not connected are skipped.')}
       </p>
-      {chs === null && <div style={{ fontSize: 12.5, color: 'var(--c64748b)' }}>…</div>}
+      {chs === null && <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>…</div>}
       {rows.map((c) => {
         const l = lineOf(c.platform);
         const err = l?.state === 'error' ? l.message : (!l && c.status === 'ERROR' ? c.lastError : null);
@@ -1362,8 +1362,8 @@ function DataSources({ token, vi, month, syncRes, onSyncAll, syncing, reviews, o
         return (
           <div key={c.platform} style={{ borderTop: '1px solid var(--line)', padding: '8px 0', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, color: 'var(--ce2e8f0)' }}>{NAME[c.platform] ? T(NAME[c.platform][0], NAME[c.platform][1]) : c.label}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 1 }}>
+              <div style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{NAME[c.platform] ? T(NAME[c.platform][0], NAME[c.platform][1]) : c.label}</div>
+              <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 1 }}>
                 {c.connected
                   ? <>{c.accountName || c.externalAccountId}{c.keyHint?.startsWith('LINKED:') ? T(' · dùng kết nối ở Kết nối kênh social', ' · using the Social channels connection') : ''}{c.lastSyncedAt ? ' · ' + T('đồng bộ ', 'synced ') + fmtInTz(c.lastSyncedAt, { dateStyle: 'short', timeStyle: 'short' }) : ''}</>
                   : optionalAds
@@ -1372,7 +1372,7 @@ function DataSources({ token, vi, month, syncRes, onSyncAll, syncing, reviews, o
                       ? T('Chưa kết nối — nhập số tay ở mục bên dưới, hoặc bỏ qua.', 'Not connected — type the numbers in below, or skip it.')
                       : <>{T('Chưa kết nối — ', 'Not connected — ')}<a href="/salon/channels" style={{ color: 'var(--ink-link)' }}>{T('kết nối ở đây →', 'connect here →')}</a></>}
               </div>
-              {err && <div style={{ fontSize: 11.5, color: 'var(--ink-bad)', marginTop: 2 }}>⚠ {err}</div>}
+              {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', marginTop: 2 }}>⚠ {err}</div>}
             </div>
             {l?.state === 'synced' ? pill('#22c55e', T('✓ vừa đồng bộ', '✓ synced'))
               : l?.state === 'error' ? pill('#ef4444', T('lỗi', 'error'))
@@ -1382,9 +1382,9 @@ function DataSources({ token, vi, month, syncRes, onSyncAll, syncing, reviews, o
         );
       })}
       <div style={{ borderTop: '1px solid var(--line)', padding: '8px 0 0', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ flex: '1 1 260px', fontSize: 13.5, color: 'var(--ce2e8f0)' }}>
+        <div style={{ flex: '1 1 260px', fontSize: 14, color: 'var(--ce2e8f0)' }}>
           {T('Đánh giá Google', 'Google reviews')}
-          <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>
+          <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>
             {reviews ? `${reviews.rating ?? '—'}★ · ${reviews.count ?? '—'} ${T('đánh giá', 'reviews')}${reviews.newThisMonth != null ? ` · ${reviews.newThisMonth} ${T('mới', 'new')}` : ''}` : T('Tự lấy từ mục Đánh giá Google khi đã kết nối.', 'Taken from Google reviews once connected.')}
           </div>
         </div>
@@ -1436,7 +1436,7 @@ function ChannelsSection({ token, vi, month, onSynced, bare }: { token: string |
   return (
     <div style={bare ? undefined : { ...ui.card, marginBottom: 16 }}>
       {!bare && <div style={cardTitle}>{T('Kênh kết nối (tự đồng bộ chi phí)', 'Connected channels (auto-sync spend)')}</div>}
-      <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '4px 0 12px', lineHeight: 1.5 }}>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '4px 0 12px', lineHeight: 1.5 }}>
         {T('Chỉ cần ID tài khoản (act_… / locations/…) — token để trống nếu Lumio đã cấu hình token chung của agency trên server. Dán token riêng chỉ khi tiệm tự quản lý quảng cáo.', 'Just the account ID (act_… / locations/…) — leave the token blank if the agency-wide token is configured on the server. Paste a token only when the salon runs its own ads.')}
       </p>
       {err && <div style={{ ...ui.banner, marginBottom: 10 }}>{err}</div>}
@@ -1446,15 +1446,15 @@ function ChannelsSection({ token, vi, month, onSynced, bare }: { token: string |
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 14, color: 'var(--ce2e8f0)', display: 'flex', alignItems: 'center', gap: 8 }}>
               {c.label}
-              {!c.enabled && <span style={{ fontSize: 10.5, color: 'var(--c94a3b8)', border: '1px solid var(--c334155)', borderRadius: 999, padding: '1px 8px' }}>{T('sắp có', 'coming soon')}</span>}
-              {c.connected && !c.keyHint?.startsWith('LINKED:') && <span style={{ fontSize: 10.5, color: 'var(--ink-good)', border: '1px solid #22c55e', borderRadius: 999, padding: '1px 8px' }}>{T('đã kết nối', 'connected')}</span>}
+              {!c.enabled && <span style={{ fontSize: 11, color: 'var(--c94a3b8)', border: '1px solid var(--c334155)', borderRadius: 999, padding: '1px 8px' }}>{T('sắp có', 'coming soon')}</span>}
+              {c.connected && !c.keyHint?.startsWith('LINKED:') && <span style={{ fontSize: 11, color: 'var(--ink-good)', border: '1px solid #22c55e', borderRadius: 999, padding: '1px 8px' }}>{T('đã kết nối', 'connected')}</span>}
               {/* A linked channel explains itself. A bare green tick reads as
                   "somebody set this up here"; this one says which existing
                   connection it is riding on, so nobody hunts for settings that
                   do not exist on this page. */}
-              {c.keyHint === 'LINKED:messenger' && <span style={{ fontSize: 10.5, color: 'var(--c6ee7b7)', border: '1px solid var(--c166534)', background: 'var(--c052e16)', borderRadius: 999, padding: '1px 8px' }}>{T('✓ tự dùng kết nối Messenger AI', '✓ using the Messenger AI connection')}</span>}
-              {c.keyHint === 'LINKED:google-reviews' && <span style={{ fontSize: 10.5, color: 'var(--c6ee7b7)', border: '1px solid var(--c166534)', background: 'var(--c052e16)', borderRadius: 999, padding: '1px 8px' }}>{T('✓ tự dùng kết nối Google Reviews', '✓ using the Google Reviews connection')}</span>}
-              {c.status === 'ERROR' && <span style={{ fontSize: 10.5, color: 'var(--cf87171)', border: '1px solid var(--cf87171)', borderRadius: 999, padding: '1px 8px' }}>{T('lỗi', 'error')}</span>}
+              {c.keyHint === 'LINKED:messenger' && <span style={{ fontSize: 11, color: 'var(--c6ee7b7)', border: '1px solid var(--c166534)', background: 'var(--c052e16)', borderRadius: 999, padding: '1px 8px' }}>{T('✓ tự dùng kết nối Messenger AI', '✓ using the Messenger AI connection')}</span>}
+              {c.keyHint === 'LINKED:google-reviews' && <span style={{ fontSize: 11, color: 'var(--c6ee7b7)', border: '1px solid var(--c166534)', background: 'var(--c052e16)', borderRadius: 999, padding: '1px 8px' }}>{T('✓ tự dùng kết nối Google Reviews', '✓ using the Google Reviews connection')}</span>}
+              {c.status === 'ERROR' && <span style={{ fontSize: 11, color: 'var(--cf87171)', border: '1px solid var(--cf87171)', borderRadius: 999, padding: '1px 8px' }}>{T('lỗi', 'error')}</span>}
             </span>
             <span style={{ display: 'flex', gap: 6 }}>
               {c.enabled && !c.connected && <button onClick={() => { setOpenP(openP === c.platform ? null : c.platform); setErr(null); setNote(null); }} style={miniBtn}>{openP === c.platform ? T('Đóng', 'Close') : T('Kết nối', 'Connect')}</button>}
@@ -1478,7 +1478,7 @@ function ChannelsSection({ token, vi, month, onSynced, bare }: { token: string |
             {c.keyHint === 'LINKED:google-reviews' && <> · {T('Quản lý ở mục', 'Managed in')} <a href="/salon/reviews-replies" style={{ color: 'var(--c818cf8)' }}>Google Reviews</a></>}
           </div>}
           {diag && diag.platform === c.platform && (
-            <div style={{ marginTop: 8, background: 'var(--c0f172a)', borderRadius: 8, padding: 10, fontSize: 11.5, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>
+            <div style={{ marginTop: 8, background: 'var(--c0f172a)', borderRadius: 8, padding: 10, fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>
               <div style={{ fontWeight: 700, color: 'var(--ce2e8f0)', marginBottom: 4 }}>{T('Meta cho phép kết nối này đọc gì — tháng', 'What Meta lets this connection read — month')} {month}</div>
               <DiagLines data={diag.data} T={T} />
               <button type="button" onClick={() => { try { navigator.clipboard.writeText(JSON.stringify(diag.data, null, 2)); setNote(T('Đã sao chép kết quả chẩn đoán.', 'Diagnosis copied.')); } catch { /* ignore */ } }} style={{ ...miniBtn, marginTop: 6 }}>{T('Sao chép', 'Copy')}</button>
@@ -1488,17 +1488,17 @@ function ChannelsSection({ token, vi, month, onSynced, bare }: { token: string |
             <div style={{ marginTop: 8, background: 'var(--c0f172a)', borderRadius: 8, padding: 10, display: 'grid', gap: 6 }}>
               <input style={inp} name="lumio-account-id" autoComplete="off" placeholder={c.platform === 'meta_social' ? 'Facebook Page ID hoặc username (vd: VinaNailsSpa)' : c.platform === 'meta' ? 'Ad Account ID (act_...)' : c.platform === 'gbp' ? 'Location ID — vd: 17202153832315858041' : c.platform === 'tiktok' ? T('Bỏ trống — TikTok nhận diện qua token', 'Leave blank — TikTok is identified by the token') : 'Account ID'} value={f.externalAccountId} onChange={(e) => setF({ ...f, externalAccountId: e.target.value })} />
               {c.platform === 'meta_social'
-                ? <div style={{ fontSize: 10.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>{T('Token do Lumio cấu hình sẵn trên server — chỉ cần Page ID/username. Instagram tự nhận từ Trang đã liên kết.', 'The token is pre-configured on the Lumio server — just the Page ID/username. Instagram is auto-detected from the linked Page.')}</div>
+                ? <div style={{ fontSize: 11, color: 'var(--c64748b)', lineHeight: 1.5 }}>{T('Token do Lumio cấu hình sẵn trên server — chỉ cần Page ID/username. Instagram tự nhận từ Trang đã liên kết.', 'The token is pre-configured on the Lumio server — just the Page ID/username. Instagram is auto-detected from the linked Page.')}</div>
                 : c.platform === 'tiktok' ? null
                 : <input style={inp} type="password" placeholder={T('Access token', 'Access token')} value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} autoComplete="off" />}
               {c.platform === 'gbp' && <>
-                <div style={{ fontSize: 10.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>{T('CHỈ cần Location ID — token Google đã cấu hình sẵn trên server (dùng chung cho mọi salon). Để trống 3 ô dưới. Chỉ điền nếu salon tự dùng tài khoản Google riêng.', 'Just the Location ID — the Google token is pre-configured on the server (shared for all salons). Leave the 3 fields below blank. Only fill them if the salon uses its own Google account.')}</div>
+                <div style={{ fontSize: 11, color: 'var(--c64748b)', lineHeight: 1.5 }}>{T('CHỈ cần Location ID — token Google đã cấu hình sẵn trên server (dùng chung cho mọi salon). Để trống 3 ô dưới. Chỉ điền nếu salon tự dùng tài khoản Google riêng.', 'Just the Location ID — the Google token is pre-configured on the server (shared for all salons). Leave the 3 fields below blank. Only fill them if the salon uses its own Google account.')}</div>
                 <input style={inp} type="password" placeholder="Refresh token" value={f.refreshToken} onChange={(e) => setF({ ...f, refreshToken: e.target.value })} autoComplete="off" />
                 <input style={inp} placeholder="OAuth Client ID" value={f.clientId} onChange={(e) => setF({ ...f, clientId: e.target.value })} />
                 <input style={inp} type="password" placeholder="OAuth Client Secret" value={f.clientSecret} onChange={(e) => setF({ ...f, clientSecret: e.target.value })} autoComplete="off" />
               </>}
               {c.platform === 'tiktok' && <>
-                <div style={{ fontSize: 10.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>{T('Dán Refresh token TikTok của salon — client key/secret đã cấu hình trên server. Ô Account ID để trống.', 'Paste the salon TikTok Refresh token — client key/secret are on the server. Leave Account ID blank.')}</div>
+                <div style={{ fontSize: 11, color: 'var(--c64748b)', lineHeight: 1.5 }}>{T('Dán Refresh token TikTok của salon — client key/secret đã cấu hình trên server. Ô Account ID để trống.', 'Paste the salon TikTok Refresh token — client key/secret are on the server. Leave Account ID blank.')}</div>
                 <input style={inp} type="password" placeholder="TikTok Refresh token" value={f.refreshToken} onChange={(e) => setF({ ...f, refreshToken: e.target.value })} autoComplete="off" />
               </>}
               <button onClick={() => connect(c.platform)} disabled={busy === c.platform || (!f.externalAccountId && !f.refreshToken && !f.token)} style={{ ...ui.primaryBtn, justifySelf: 'start' }}>{busy === c.platform ? '…' : T('Lưu & kiểm tra', 'Save & verify')}</button>
@@ -1559,12 +1559,12 @@ function LifecycleBar({ l, T, busy, onSend, onPolicy, onGenerate, onReview }: {
         <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)' }}>{idx >= 0 ? '' : l.state}</span>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-        <span style={{ fontSize: 12.5, color: 'var(--ce2e8f0)', flex: 1, minWidth: 240 }}>→ {next}</span>
+        <span style={{ fontSize: 12, color: 'var(--ce2e8f0)', flex: 1, minWidth: 240 }}>→ {next}</span>
         {(l.nextAction === 'review') && <button onClick={onReview} style={ui.primaryBtn}>{T('Xem nháp', 'Open draft')}</button>}
         {(l.nextAction === 'send' || (l.nextAction === 'auto-send' && l.report)) && <button onClick={onSend} disabled={busy === 'send'} style={ui.primaryBtn}>{busy === 'send' ? '…' : T('📨 Gửi cho tiệm', '📨 Send to salon')}</button>}
         {l.nextAction === 'generate' && <button onClick={onGenerate} disabled={busy === 'gen'} style={ui.primaryBtn}>{busy === 'gen' ? '…' : T('Tạo báo cáo', 'Generate')}</button>}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 10, fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 10, fontSize: 12, color: 'var(--c94a3b8)' }}>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
           <input type="checkbox" checked={l.policy.autoSend} onChange={(e) => onPolicy({ autoSend: e.target.checked })} />
           {T('Tự gửi cho tiệm', 'Send to salon by itself')}
@@ -1604,7 +1604,7 @@ function HealthStrip({ h, T }: { h: HealthReport; T: (v: string, e: string) => s
   const shown = h.channels.filter((c) => c.level !== 'off');
   if (!shown.length && !h.posts.total) return null;
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12, fontSize: 11.5 }}>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12, fontSize: 12 }}>
       <span style={{ color: 'var(--c64748b)', fontWeight: 600 }}>{T('Dữ liệu:', 'Data:')}</span>
       {shown.map((c) => (
         <span key={c.platform} title={text(c)} style={{ display: 'inline-flex', gap: 5, alignItems: 'center', border: '1px solid var(--line)', borderRadius: 999, padding: '2px 9px', color: 'var(--ce2e8f0)', background: 'var(--c0f172a)' }}>
@@ -1640,7 +1640,7 @@ function ContentFactsCard({ f, T }: { f: MonthFactsUi; T: (v: string, e: string)
     <div title={source} style={{ background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', minWidth: 0 }}>
       <div style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{label} <span style={{ color: 'var(--c64748b)', cursor: 'help' }}>ⓘ</span></div>
       <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--cf8fafc)', lineHeight: 1.2 }}>{v}{arrow(d)}</div>
-      {hint && <div style={{ fontSize: 10.5, color: 'var(--c64748b)', marginTop: 2 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 11, color: 'var(--c64748b)', marginTop: 2 }}>{hint}</div>}
     </div>
   );
   const toDate = f.state === 'to-date';
@@ -1679,9 +1679,9 @@ function ContentFactsCard({ f, T }: { f: MonthFactsUi; T: (v: string, e: string)
                       <span style={{ fontSize: 10, fontWeight: 700, color: pfColor(p.platform), background: 'var(--c1e293b)', borderRadius: 4, padding: '1px 6px' }}>{pfName(p.platform)}</span>
                       <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ca5b4fc)', background: 'var(--c1e293b)', borderRadius: 4, padding: '1px 6px' }}>{typeLabel(p.type)}</span>
                       <span style={{ fontSize: 11, color: 'var(--c64748b)', flexShrink: 0 }}>{fmtInTz(p.publishedAt, { month: 'short', day: 'numeric' })}</span>
-                      {p.caption && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.caption}</span>}
+                      {p.caption && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.caption}</span>}
                     </div>
-                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4, fontSize: 11.5, color: 'var(--ce2e8f0)' }}>
+                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4, fontSize: 12, color: 'var(--ce2e8f0)' }}>
                       <span><b style={{ color: 'var(--cf8fafc)' }}>{num(p.views)}</b> <span style={{ color: 'var(--c64748b)' }}>{T('lượt xem', 'views')}</span></span>
                       <span><b style={{ color: 'var(--cf8fafc)' }}>{num(p.interactions)}</b> <span style={{ color: 'var(--c64748b)' }}>{T('tương tác', 'interactions')}</span></span>
                       {p.likes != null && <span><b style={{ color: 'var(--cf8fafc)' }}>{num(p.likes)}</b> <span style={{ color: 'var(--c64748b)' }}>{T('thích', 'likes')}</span></span>}
@@ -1697,9 +1697,9 @@ function ContentFactsCard({ f, T }: { f: MonthFactsUi; T: (v: string, e: string)
         </div>
       )}
       {f.posts.total === 0 && (
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: 8 }}>{T('Chưa ghi nhận bài nào trong tháng. Bài Lumio đăng được ghi ngay; bài tiệm tự đăng xuất hiện sau lần đồng bộ kế tiếp.', 'No posts recorded this month yet. Posts Lumio publishes are recorded at once; posts made by hand appear after the next sync.')}</div>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 8 }}>{T('Chưa ghi nhận bài nào trong tháng. Bài Lumio đăng được ghi ngay; bài tiệm tự đăng xuất hiện sau lần đồng bộ kế tiếp.', 'No posts recorded this month yet. Posts Lumio publishes are recorded at once; posts made by hand appear after the next sync.')}</div>
       )}
-      <div style={{ fontSize: 10.5, color: 'var(--ink-faint)', marginTop: 8, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 8, lineHeight: 1.5 }}>
         {T('Đếm từ từng bài đã lưu (Facebook, Instagram, TikTok) theo lịch của tiệm — không phải số ước tính. Mũi tên chỉ hiện khi có số tháng trước để so.', 'Counted from each stored post (Facebook, Instagram, TikTok) on the salon’s calendar — never an estimate. An arrow appears only when last month has a number to compare with.')}
       </div>
     </div>
@@ -1722,9 +1722,9 @@ function PostRowView({ p, T }: { p: PostRow; T: (v: string, e: string) => string
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
           <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ca5b4fc)', background: 'var(--c1e293b)', borderRadius: 4, padding: '1px 6px' }}>{typeLabel}</span>
           <span style={{ fontSize: 11, color: 'var(--c64748b)', flexShrink: 0 }}>{dt}</span>
-          {p.caption && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.caption}</span>}
+          {p.caption && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.caption}</span>}
         </div>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4, fontSize: 11.5, color: 'var(--ce2e8f0)' }}>{stats.length ? stats : <span style={{ color: 'var(--c64748b)', fontSize: 11 }}>{T('chưa có số liệu', 'no metrics')}</span>}</div>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4, fontSize: 12, color: 'var(--ce2e8f0)' }}>{stats.length ? stats : <span style={{ color: 'var(--c64748b)', fontSize: 11 }}>{T('chưa có số liệu', 'no metrics')}</span>}</div>
       </div>
       {p.permalink && <a href={p.permalink} target="_blank" rel="noreferrer" style={{ color: 'var(--c818cf8)', fontSize: 11, textDecoration: 'none', flexShrink: 0 }}>{T('Xem', 'Open')} ↗</a>}
     </div>
@@ -1767,14 +1767,14 @@ function AudienceSection({ a, T }: { a: { gender?: Record<string, number>; age?:
           <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: 12, display: 'flex', gap: 14, alignItems: 'center' }}>
             <div style={{ width: 74, height: 74, borderRadius: '50%', flexShrink: 0, background: `conic-gradient(${stops})`, WebkitMask: 'radial-gradient(circle 22px at center, transparent 98%, #000 100%)', mask: 'radial-gradient(circle 22px at center, transparent 98%, #000 100%)' }} />
             <div style={{ fontSize: 12, flex: 1 }}>
-              <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 4 }}>{T('Giới tính', 'Gender')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 4 }}>{T('Giới tính', 'Gender')}</div>
               {gPct.map((x) => <div key={x.label} style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '3px 0' }}><span style={{ width: 9, height: 9, borderRadius: 2, background: x.col }} /><span style={{ color: 'var(--ccbd5e1)' }}>{x.label}</span><b style={{ color: 'var(--cf8fafc)', marginLeft: 'auto' }}>{x.pct}%</b></div>)}
             </div>
           </div>
         )}
         {ageKeys.length > 0 && (
           <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: 12 }}>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginBottom: 6 }}>{T('Độ tuổi', 'Age')}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 6 }}>{T('Độ tuổi', 'Age')}</div>
             {ageKeys.map((k) => { const pct = Math.round(((ageMap[k] || 0) / ageTotal) * 1000) / 10; return (
               <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '3px 0' }}>
                 <span style={{ width: 42, fontSize: 11, color: 'var(--c94a3b8)' }}>{k}</span>
@@ -1796,11 +1796,11 @@ function SocialCard({ s, vi, T }: { s: SocialInsight; vi: boolean; T: (v: string
   const color = isTt ? '#25f4ee' : isIg ? '#e1306c' : '#1877f2';
   const fmt = (n: number | null | undefined) => (n == null ? '—' : Number(n).toLocaleString(uiLocale()));
   const arrow = (dl?: SocialDelta | null) =>
-    dl && dl.pct != null ? <span style={{ color: dl.pct >= 0 ? 'var(--ink-good)' : 'var(--cf87171)', fontSize: 10.5, fontWeight: 600 }}>{dl.pct >= 0 ? '▲' : '▼'}{Math.abs(dl.pct)}%</span> : null;
+    dl && dl.pct != null ? <span style={{ color: dl.pct >= 0 ? 'var(--ink-good)' : 'var(--cf87171)', fontSize: 11, fontWeight: 600 }}>{dl.pct >= 0 ? '▲' : '▼'}{Math.abs(dl.pct)}%</span> : null;
   const Stat = (label: string, val: number | null, dl?: SocialDelta | null) => (
     <div key={label} style={{ textAlign: 'center', flex: 1, minWidth: 62 }}>
-      <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--cf8fafc)' }}>{fmt(val)}</div>
-      <div style={{ fontSize: 10.5, color: 'var(--c94a3b8)' }}>{label}</div>
+      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf8fafc)' }}>{fmt(val)}</div>
+      <div style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{label}</div>
       <div style={{ minHeight: 14 }}>{arrow(dl)}</div>
     </div>
   );
@@ -1830,10 +1830,10 @@ function SocialCard({ s, vi, T }: { s: SocialInsight; vi: boolean; T: (v: string
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
         <span style={{ width: 9, height: 9, borderRadius: 3, background: color, display: 'inline-block' }} />
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{name}</span>
-        {s.postsCount != null && <span title={s.postsSource === 'lumio' ? T('Đếm từ các bài Lumio đã đăng — không gồm bài tiệm tự đăng trong app TikTok', 'Counted from posts Lumio published — not those posted by hand in the TikTok app') : undefined} style={{ fontSize: 10.5, color: 'var(--c64748b)', marginLeft: 'auto' }}>{s.postsCount} {T('bài', 'posts')}{s.postsSource === 'lumio' ? T(' · qua Lumio', ' · via Lumio') : ''}</span>}
+        {s.postsCount != null && <span title={s.postsSource === 'lumio' ? T('Đếm từ các bài Lumio đã đăng — không gồm bài tiệm tự đăng trong app TikTok', 'Counted from posts Lumio published — not those posted by hand in the TikTok app') : undefined} style={{ fontSize: 11, color: 'var(--c64748b)', marginLeft: 'auto' }}>{s.postsCount} {T('bài', 'posts')}{s.postsSource === 'lumio' ? T(' · qua Lumio', ' · via Lumio') : ''}</span>}
       </div>
       {empty
-        ? <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{T('Chưa có số liệu tháng này.', 'No data for this month yet.')}</div>
+        ? <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>{T('Chưa có số liệu tháng này.', 'No data for this month yet.')}</div>
         : <>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{stats}</div>
             {engRate != null && <div style={{ fontSize: 11, color: 'var(--c94a3b8)', marginTop: 8 }}>{T('Tỉ lệ tương tác', 'Engagement rate')}: <b style={{ color: 'var(--ce2e8f0)' }}>{engRate}%</b></div>}
@@ -1867,11 +1867,11 @@ const CH_NAME: Record<string, string> = { facebook: 'Facebook', instagram: 'Inst
 
 function GbpCard({ g, T }: { g: GbpData; T: (v: string, e: string) => string }) {
   const fmt = (n: number | null | undefined) => (n == null ? '\u2014' : Number(n).toLocaleString(uiLocale()));
-  const arrow = (d?: SocialDelta | null) => (d && d.pct != null ? <span style={{ color: d.pct >= 0 ? 'var(--ink-good)' : 'var(--cf87171)', fontSize: 10.5, fontWeight: 600 }}>{d.pct >= 0 ? '\u25B2' : '\u25BC'}{Math.abs(d.pct)}%</span> : null);
+  const arrow = (d?: SocialDelta | null) => (d && d.pct != null ? <span style={{ color: d.pct >= 0 ? 'var(--ink-good)' : 'var(--cf87171)', fontSize: 11, fontWeight: 600 }}>{d.pct >= 0 ? '\u25B2' : '\u25BC'}{Math.abs(d.pct)}%</span> : null);
   const Stat = (label: string, val: number | null | undefined, d?: SocialDelta | null) => (
     <div key={label} style={{ textAlign: 'center', flex: 1, minWidth: 80 }}>
-      <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--cf8fafc)' }}>{fmt(val)}</div>
-      <div style={{ fontSize: 10.5, color: 'var(--c94a3b8)' }}>{label}</div>
+      <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf8fafc)' }}>{fmt(val)}</div>
+      <div style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{label}</div>
       <div style={{ minHeight: 14 }}>{arrow(d)}</div>
     </div>
   );
@@ -1907,7 +1907,7 @@ function GbpCard({ g, T }: { g: GbpData; T: (v: string, e: string) => string }) 
         <div>
           <div style={{ fontSize: 11, color: 'var(--c64748b)', marginBottom: 2 }}>{T('T\u1eeb kho\u00e1 kh\u00e1ch t\u00ecm', 'Top searches')}</div>
           {g.profileCheck && (g.profileCheck.shared || g.profileCheck.nameMismatch) && (
-            <div style={{ fontSize: 11.5, color: 'var(--ink-warn)', lineHeight: 1.5, margin: '2px 0 6px' }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.5, margin: '2px 0 6px' }}>
               {T(`⚠ Hồ sơ Google đang nối${g.profileCheck.locationTitle ? ` (“${g.profileCheck.locationTitle}”)` : ''} có vẻ không phải của tiệm này${g.profileCheck.shared ? ' — cùng địa điểm đang gắn cho một tiệm khác' : ''}. Từ khoá đã ẩn; số liệu Maps có thể là của doanh nghiệp khác. Vào Google Reviews → chọn lại đúng địa điểm.`,
                  `⚠ The linked Google profile${g.profileCheck.locationTitle ? ` (“${g.profileCheck.locationTitle}”)` : ''} does not look like this business${g.profileCheck.shared ? ' — the same location is linked to another salon' : ''}. Keywords hidden; Maps numbers may be another business's. Go to Google Reviews → pick the right location.`)}
             </div>
@@ -1952,7 +1952,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
     };
     const chips = [chip(T('Chi', 'Spend'), tr.spend, false), chip('Reach', tr.reach, true), chip('Click', tr.clicks, true), chip(T('Liên hệ', 'Leads'), tr.leads, true)].filter(Boolean);
     if (chips.length === 0) return null;
-    return <div style={{ marginTop: 4 }}>{chips}<span style={{ color: 'var(--ink-faint)', fontSize: 10.5 }}>{T('so tháng trước', 'vs last month')}</span></div>;
+    return <div style={{ marginTop: 4 }}>{chips}<span style={{ color: 'var(--ink-faint)', fontSize: 11 }}>{T('so tháng trước', 'vs last month')}</span></div>;
   };
 
   return (
@@ -1964,7 +1964,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
             <button onClick={onWord} disabled={wordBusy} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: wordBusy ? 'wait' : 'pointer', opacity: wordBusy ? 0.6 : 1 }}>{wordBusy ? T('Đang tạo…', 'Building…') : T('Tải Word (.docx)', 'Download Word')}</button>
             <button onClick={onPrint} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer' }}>{T('Xuất PDF / In', 'Export PDF / Print')}</button>
           </div>
-          <span style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>{T('Word: chỉnh chữ, bảng, bố cục tự do · Trong bản in: nút ✏️ sửa từng chữ trước khi gửi khách', 'Word: freely edit text & tables · Print view: ✏️ edits every word before it goes out')}</span>
+          <span style={{ fontSize: 11, color: 'var(--c64748b)' }}>{T('Word: chỉnh chữ, bảng, bố cục tự do · Trong bản in: nút ✏️ sửa từng chữ trước khi gửi khách', 'Word: freely edit text & tables · Print view: ✏️ edits every word before it goes out')}</span>
         </div>
       </div>
 
@@ -1993,14 +1993,14 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
             {[[String(o.totals.bookings), T('lượt đặt', 'bookings'), d?.bookings, false], [o.visitsTracked === false ? '—' : String(o.totals.showed), T('đã đến', 'showed'), d?.showed, false], [String(o.newCustomers), T('khách mới', 'new'), d?.newCustomers, false], [o.visitsTracked === false ? '—' : money(o.totals.revenueCents), T('doanh thu', 'revenue'), d?.revenueCents, true]].map((x, i) => (
               <div key={i} style={{ flex: 1, minWidth: 70, textAlign: 'center' }}>
-                <div style={{ fontSize: 21, fontWeight: 700, color: x[3] ? 'var(--ink-good)' : 'var(--cf8fafc)' }}>{x[0] as string}</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: x[3] ? 'var(--ink-good)' : 'var(--cf8fafc)' }}>{x[0] as string}</div>
                 <div style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{x[1] as string}</div>
                 <div>{arrow(x[2] as Delta)}</div>
               </div>
             ))}
           </div>
           {o.visitsTracked === false && (
-            <div style={{ fontSize: 11.5, color: 'var(--ink-warn)', marginTop: 6, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginTop: 6, lineHeight: 1.45 }}>
               {T('“Đã đến” và doanh thu không đo được: tiệm nhận lịch trên Lumio nhưng check-out ở máy khác. Check-in / thanh toán trên Lumio thì hai số này tự có.', '“Showed” and revenue are not measured: the salon books in Lumio but checks out on another system. Check in / pay in Lumio and both fill in.')}
             </div>
           )}
@@ -2053,7 +2053,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
             const fbI = (data.socialInsights ?? []).find((x) => x.platform === 'facebook');
             const dbg = fbI?.fbDebug;
             if (!dbg) return null;
-            return <div style={{ fontSize: 10.5, color: dbg.error ? 'var(--ink-warn)' : 'var(--c64748b)', marginTop: 6 }}>{T('Facebook: đọc được', 'Facebook: read')} <b>{dbg.count}</b> {T('bài', 'posts')}{dbg.error ? ` · ${dbg.error}` : (dbg.count === 0 ? T(' (Page chưa có bài trong tháng)', ' (no page posts this month)') : '')}</div>;
+            return <div style={{ fontSize: 11, color: dbg.error ? 'var(--ink-warn)' : 'var(--c64748b)', marginTop: 6 }}>{T('Facebook: đọc được', 'Facebook: read')} <b>{dbg.count}</b> {T('bài', 'posts')}{dbg.error ? ` · ${dbg.error}` : (dbg.count === 0 ? T(' (Page chưa có bài trong tháng)', ' (no page posts this month)') : '')}</div>;
           })()}
           {(() => {
             // Why the Instagram reach/views cells are blank, in Meta's own words.
@@ -2063,7 +2063,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
             if (!igI || (igI.reach != null && igI.views != null) || !errs.length) return null;
             const perm = errs.some((e) => /permission|\(#10\)|\(#200\)|instagram_manage_insights/i.test(e));
             return (
-              <div style={{ fontSize: 10.5, color: 'var(--ink-warn)', marginTop: 6, lineHeight: 1.5 }}>
+              <div style={{ fontSize: 11, color: 'var(--ink-warn)', marginTop: 6, lineHeight: 1.5 }}>
                 {perm
                   ? T('Instagram: thiếu quyền xem thống kê (instagram_manage_insights). Kết nối lại Facebook cho tiệm và tick đủ quyền, rồi Đồng bộ tất cả.',
                       'Instagram: the insights permission (instagram_manage_insights) is missing. Reconnect Facebook for this shop with every permission ticked, then Sync all.')
@@ -2075,7 +2075,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
               </div>
             );
           })()}
-          <div style={{ fontSize: 10.5, color: 'var(--ink-faint)', marginTop: 8, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 8, lineHeight: 1.5 }}>
             {T('Số liệu tự nhiên (không tính quảng cáo), lấy trực tiếp từ Facebook/Instagram. Ô trống nghĩa là Meta đã ngừng cung cấp chỉ số đó.',
                'Organic (non-paid) numbers pulled directly from Facebook/Instagram. A blank means Meta no longer provides that metric.')}
           </div>
@@ -2087,7 +2087,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
         <div style={pv}>
           <div style={pvL}>{T('K\u00caNH GOOGLE MAPS (BUSINESS PROFILE)', 'GOOGLE MAPS (BUSINESS PROFILE)')}</div>
           <div style={{ marginTop: 8 }}><GbpCard g={data.gbp} T={T} /></div>
-          <div style={{ fontSize: 10.5, color: 'var(--ink-faint)', marginTop: 8, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 11, color: 'var(--ink-faint)', marginTop: 8, lineHeight: 1.5 }}>
             {T('S\u1ed1 li\u1ec7u l\u1ea5y tr\u1ef1c ti\u1ebfp t\u1eeb Google Business Profile. Xu\u1ea5t PDF \u0111\u1ec3 xem deck GBP \u0111\u1ea7y \u0111\u1ee7 (xu h\u01b0\u1edbng, t\u1ef7 l\u1ec7 h\u00e0nh \u0111\u1ed9ng, \u0111\u1ec1 xu\u1ea5t, m\u1ee5c ti\u00eau).',
                'Pulled directly from Google Business Profile. Export PDF for the full GBP deck (trend, action rate, recommendations, goals).')}
           </div>
@@ -2107,7 +2107,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ background: col, color: '#04121f', borderRadius: 6, padding: '2px 8px', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>{CH_NAME[c.name] || c.name}</span>
                     <span style={{ fontSize: 11, color: col, fontWeight: 600 }}>{vLabel(c.verdict)}</span>
-                    {metrics && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', marginLeft: 'auto' }}>{metrics}</span>}
+                    {metrics && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', marginLeft: 'auto' }}>{metrics}</span>}
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--ce2e8f0)', marginTop: 5 }}>{vi ? c.vi : (c.en || c.vi)}</div>
                   {chTrendChips(c.name)}
@@ -2179,7 +2179,7 @@ const inp: CSSProperties = { background: 'var(--c111827)', border: '1px solid va
 function Fig({ n, label, accent }: { n: string; label: string; accent?: string }) {
   return (
     <div>
-      <div style={{ fontSize: 19, fontWeight: 700, color: accent ?? 'var(--cf1f5f9)', lineHeight: 1.15 }}>{n}</div>
+      <div style={{ fontSize: 18, fontWeight: 700, color: accent ?? 'var(--cf1f5f9)', lineHeight: 1.15 }}>{n}</div>
       <div style={{ fontSize: 11, color: 'var(--c94a3b8)', marginTop: 1 }}>{label}</div>
     </div>
   );

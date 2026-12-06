@@ -163,12 +163,12 @@ export function ChannelSquares({ t, size = 18 }: { t: TenantRow; size?: number }
         return (
           <span key={x.k} title={title} aria-label={title} style={{
             width: size, height: size - 2, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 5,
-            border: `1px solid ${tone.bd}`, background: tone.bg, color: tone.fg, fontSize: 9.5, fontWeight: 800,
+            border: `1px solid ${tone.bd}`, background: tone.bg, color: tone.fg, fontSize: 10, fontWeight: 800,
             opacity: x.tone === 'off' ? 0.55 : 1, flexShrink: 0,
           }}>{x.icon}</span>
         );
       })}
-      <span style={{ fontSize: 11.5, fontWeight: 600, color: ch.n === 5 ? C.good : C.sub, marginLeft: 3, whiteSpace: 'nowrap' }}>{ch.n}/5</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: ch.n === 5 ? C.good : C.sub, marginLeft: 3, whiteSpace: 'nowrap' }}>{ch.n}/5</span>
     </span>
   );
 }
@@ -209,7 +209,7 @@ export function FilterButton({ label, summary, open, onClick, onClear, h = 36, b
         height: h, padding: active ? '0 6px 0 12px' : '0 10px 0 12px', borderRadius: 10, flexShrink: 0,
         background: active ? C.indigoSoft : open ? C.raised : 'transparent',
         border: `1px solid ${open ? '#6366f1' : active ? C.indigoLine : C.border}`,
-        fontFamily: 'inherit', fontSize: 13.5, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap',
+        fontFamily: 'inherit', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap',
       }}>
       {active ? (
         <>
@@ -239,15 +239,15 @@ function OptionRow({ o, on, n, onClick }: { o: FilterOption; on: boolean; n: num
       style={{
         display: 'flex', alignItems: 'center', gap: 10, width: '100%', minHeight: 44, padding: '6px 8px', borderRadius: 10,
         border: 0, background: on ? 'rgba(99,102,241,.10)' : 'transparent', opacity: dim ? 0.42 : 1,
-        fontFamily: 'inherit', fontSize: 13.5, cursor: 'pointer', textAlign: 'left',
+        fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left',
       }}>
       <Check on={on} />
       {o.icon ? <IconTile name={o.icon} color={o.tint ?? C.sub} /> : o.lead}
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
         <span style={{ color: on ? C.ink : C.ink2, fontWeight: on ? 700 : 500 }}>{o.label}</span>
-        {o.sub && <span style={{ fontSize: 11.5, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.sub}</span>}
+        {o.sub && <span style={{ fontSize: 12, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.sub}</span>}
       </span>
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: on ? C.link : C.muted, fontVariantNumeric: 'tabular-nums' }}>{n}</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: on ? C.link : C.muted, fontVariantNumeric: 'tabular-nums' }}>{n}</span>
     </button>
   );
 }
@@ -309,7 +309,7 @@ export function FilterBar({ groups, filters, counts, onToggle, onClear, h = 36 }
       ))}
       {g && (
         <Popover anchor={btns.current[g.key] ?? null} width={g.key === 'term' ? 340 : 320} onClose={() => setOpen(null)}>
-          <div style={{ padding: '12px 14px 6px', fontSize: 11.5, fontWeight: 700, letterSpacing: 0.5, color: C.sub, textTransform: 'uppercase' }}>{g.title}</div>
+          <div style={{ padding: '12px 14px 6px', fontSize: 12, fontWeight: 700, letterSpacing: 0.5, color: C.sub, textTransform: 'uppercase' }}>{g.title}</div>
           <div style={{ padding: '0 6px 6px', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
             {g.options.map((o) => (
               <OptionRow key={o.value} o={o} on={filters[g.key].includes(o.value)} n={counts[g.key][o.value] ?? 0} onClick={() => onToggle(g.key, o.value)} />
@@ -381,7 +381,7 @@ function Toggle({ o, on, n, onClick }: { o: FilterOption; on: boolean; n: number
     }}>
       {on && <Icon name="check" size={14} color={C.link} sw={3} />}
       {o.lead}{o.label}
-      <span style={{ color: on ? C.link : C.muted, fontWeight: 600, fontSize: 12.5 }}>{n}</span>
+      <span style={{ color: on ? C.link : C.muted, fontWeight: 600, fontSize: 12 }}>{n}</span>
     </button>
   );
 }
@@ -409,7 +409,7 @@ export function FilterSheet({ groups, filters, counts, result, onToggle, onClear
         <button type="button" aria-label="Đóng" onClick={onClose} style={{ width: 44, height: 44, border: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
           <Icon name="x" size={22} color={C.body} />
         </button>
-        <span style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: 700, color: C.ink }}>Bộ lọc</span>
+        <span style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 700, color: C.ink }}>Bộ lọc</span>
         <button type="button" onClick={onClearAll} style={{ height: 44, padding: '0 10px', border: 0, background: 'transparent', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: C.link, cursor: 'pointer' }}>Xoá hết</button>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 16px 24px' }}>
@@ -419,7 +419,7 @@ export function FilterSheet({ groups, filters, counts, result, onToggle, onClear
             <section key={g.key} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 0 18px', borderTop: i ? `1px solid ${C.line}` : 'none' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                 <span style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>{g.label}</span>
-                <span style={{ marginLeft: 'auto', fontSize: 12.5, color: sum ? C.link : C.muted, fontWeight: sum ? 600 : 400, textAlign: 'right' }}>{sum || 'Tất cả'}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 12, color: sum ? C.link : C.muted, fontWeight: sum ? 600 : 400, textAlign: 'right' }}>{sum || 'Tất cả'}</span>
               </div>
               {g.kind === 'tiles' && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -442,8 +442,8 @@ export function FilterSheet({ groups, filters, counts, result, onToggle, onClear
         })}
       </div>
       <div style={{ display: 'flex', gap: 8, padding: '12px 16px', paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', borderTop: `1px solid ${C.line}`, background: C.panel }}>
-        <button type="button" onClick={onClearAll} style={{ flex: '0 0 110px', height: 46, borderRadius: 12, border: `1px solid ${C.border}`, background: 'transparent', color: C.ink2, fontFamily: 'inherit', fontSize: 14.5, fontWeight: 700, cursor: 'pointer' }}>Xoá hết</button>
-        <button type="button" onClick={onClose} style={{ flex: 1, height: 46, borderRadius: 12, border: 0, background: '#6366f1', color: '#ffffff', fontFamily: 'inherit', fontSize: 14.5, fontWeight: 700, cursor: 'pointer' }}>Xem {result} tiệm</button>
+        <button type="button" onClick={onClearAll} style={{ flex: '0 0 110px', height: 46, borderRadius: 12, border: `1px solid ${C.border}`, background: 'transparent', color: C.ink2, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Xoá hết</button>
+        <button type="button" onClick={onClose} style={{ flex: 1, height: 46, borderRadius: 12, border: 0, background: '#6366f1', color: '#ffffff', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Xem {result} tiệm</button>
       </div>
     </div>
   );
@@ -451,7 +451,7 @@ export function FilterSheet({ groups, filters, counts, result, onToggle, onClear
 
 // ---- the detail panel ------------------------------------------------------------
 
-const label: React.CSSProperties = { fontSize: 11.5, fontWeight: 700, letterSpacing: 0.6, color: C.sub, textTransform: 'uppercase' };
+const label: React.CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: 0.6, color: C.sub, textTransform: 'uppercase' };
 function field(phone: boolean): React.CSSProperties {
   return {
     width: '100%', boxSizing: 'border-box', height: 42, borderRadius: 10, border: `1px solid ${C.border}`, background: C.soft,
@@ -461,7 +461,7 @@ function field(phone: boolean): React.CSSProperties {
 function ghostBtn(extra: React.CSSProperties = {}): React.CSSProperties {
   return {
     height: 40, padding: '0 12px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.ink2, whiteSpace: 'nowrap',
-    fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...extra,
+    fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...extra,
   };
 }
 
@@ -477,7 +477,7 @@ function Step({ done, title, sub, color, last }: { done: boolean; title: string;
         {!last && <span style={{ flex: 1, width: 2, minHeight: 12, background: C.line }} />}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingBottom: last ? 0 : 10, minWidth: 0 }}>
-        <span style={{ fontSize: 13.5, fontWeight: 600, color: done ? C.ink2 : C.sub }}>{title}</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: done ? C.ink2 : C.sub }}>{title}</span>
         <span style={{ fontSize: 12, color: C.muted, overflowWrap: 'anywhere' }}>{sub}</span>
       </div>
     </div>
@@ -493,7 +493,7 @@ function MonthChips({ value, onPick }: { value: number | null; onPick: (m: numbe
         const on = value === m;
         return (
           <button key={m} type="button" onClick={() => onPick(m)} aria-pressed={on} style={{
-            height: 36, padding: '0 14px', borderRadius: 10, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+            height: 36, padding: '0 14px', borderRadius: 10, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer',
             background: on ? C.indigoSoft : 'transparent', color: on ? C.link : C.body, border: `1px solid ${on ? '#6366f1' : C.border}`,
           }}>{m} tháng</button>
         );
@@ -573,7 +573,7 @@ function TermBlock({ t, today, phone, onTerm, onRenewal }: {
         {!term && mode !== 'edit' ? (
           <button type="button" onClick={() => setMode('edit')} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 12, border: `1px dashed ${C.border}`,
-            background: 'transparent', color: C.sub, fontFamily: 'inherit', fontSize: 13.5, cursor: 'pointer', textAlign: 'left',
+            background: 'transparent', color: C.sub, fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', textAlign: 'left',
           }}>
             <Icon name="cal" size={18} color={C.sub} />
             <span style={{ flex: 1 }}>Chưa có thời hạn. <b style={{ color: C.link }}>Ghi thời hạn</b> để được báo khi sắp hết hạn.</span>
@@ -603,7 +603,7 @@ function TermBlock({ t, today, phone, onTerm, onRenewal }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Icon name={look.icon} size={18} color={look.ink} />
         <span style={{ fontSize: 15, fontWeight: 700, color: loud ? look.ink : C.ink2 }}>{termPhrase(st, today)}</span>
-        <span style={{ marginLeft: 'auto', fontSize: 12.5, color: C.body }}>{range}</span>
+        <span style={{ marginLeft: 'auto', fontSize: 12, color: C.body }}>{range}</span>
       </div>
       {pct !== null && (
         <span style={{ display: 'block', height: 6, borderRadius: 3, background: 'rgba(148,163,184,.18)', overflow: 'hidden' }}>
@@ -718,9 +718,9 @@ export function SalonPanel({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
               <span style={{ fontSize: 18, fontWeight: 800, color: C.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</span>
               <MarketChip code={marketOf(t)} />
-              {suspended && <span style={{ fontSize: 10.5, fontWeight: 700, color: C.bad, border: '1px solid #ef4444', borderRadius: 999, padding: '1px 7px' }}>KHOÁ</span>}
+              {suspended && <span style={{ fontSize: 11, fontWeight: 700, color: C.bad, border: '1px solid #ef4444', borderRadius: 999, padding: '1px 7px' }}>KHOÁ</span>}
             </div>
-            <span style={{ fontSize: 12.5, color: C.muted }}>/{t.slug}</span>
+            <span style={{ fontSize: 12, color: C.muted }}>/{t.slug}</span>
           </div>
           <button type="button" aria-label="Đóng" onClick={onClose} style={{ width: 40, height: 40, border: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', marginTop: -6 }}>
             <Icon name="x" size={22} color={C.sub} />
@@ -729,7 +729,7 @@ export function SalonPanel({
         <div style={{ flex: 1, overflowY: 'auto', padding: phone ? '0 16px 28px' : '0 20px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
           <button type="button" disabled={suspended || busy} onClick={() => onEnter(t)}
             title={suspended ? 'Tiệm đang bị khoá — mở lại ở Super Admin' : 'Mở phiên setup 8 tiếng'}
-            style={{ height: 44, borderRadius: 12, border: 0, background: '#6366f1', color: '#ffffff', fontFamily: 'inherit', fontWeight: 700, fontSize: 14.5, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: suspended ? 'default' : 'pointer', opacity: suspended || busy ? 0.5 : 1, flexShrink: 0 }}>
+            style={{ height: 44, borderRadius: 12, border: 0, background: '#6366f1', color: '#ffffff', fontFamily: 'inherit', fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: suspended ? 'default' : 'pointer', opacity: suspended || busy ? 0.5 : 1, flexShrink: 0 }}>
             <Icon name="enter" size={17} color="#ffffff" />{busy ? 'Đang mở…' : 'Vào tiệm'}
           </button>
 
@@ -740,7 +740,7 @@ export function SalonPanel({
               {notice && (
                 <button type="button" onClick={() => onEnter(t, notice.newest.link)} style={{
                   display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(239,68,68,.6)',
-                  background: 'var(--wash-red)', color: C.bad, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', textAlign: 'left',
+                  background: 'var(--wash-red)', color: C.bad, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left',
                 }}>
                   <span>{notice.held ? '✏️' : '🔔'}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>{noticeSummary(notice)} · {agoShort(notice.newest.at)}</span>
@@ -750,7 +750,7 @@ export function SalonPanel({
               {!notice && (t.heldPosts ?? 0) > 0 && (
                 <button type="button" onClick={() => onEnter(t, '/salon/content?tab=queue&work=held')} style={{
                   display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(239,68,68,.6)',
-                  background: 'var(--wash-red)', color: C.bad, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', textAlign: 'left',
+                  background: 'var(--wash-red)', color: C.bad, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left',
                 }}>✏️ <span style={{ flex: 1 }}>{t.heldPosts} bài tiệm yêu cầu sửa</span><span>Mở →</span></button>
               )}
             </div>
@@ -790,7 +790,7 @@ export function SalonPanel({
             <section style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, border: `1px solid ${C.line}` }}>
               <span style={{ fontSize: 18 }}>🤖</span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <span style={{ fontSize: 13.5, fontWeight: 600, color: C.ink2 }}>Trợ lý AI trả lời tin nhắn</span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: C.ink2 }}>Trợ lý AI trả lời tin nhắn</span>
                 <span style={{ fontSize: 12, color: C.muted }}>{t.bot === 'on' ? 'Đang bật — bot trả lời khách trên Messenger/Instagram' : 'Đang tắt — Page chỉ dùng để đăng bài'}</span>
               </span>
               <button type="button" onClick={() => onBot(t, t.bot !== 'on')} style={ghostBtn(t.bot === 'on' ? { color: C.good, borderColor: 'rgba(34,197,94,.6)' } : {})}>
@@ -857,7 +857,7 @@ export function NextPicker({ next, onChange, size = 'md', disabled }: {
       style={{
         position: 'relative', display: 'inline-flex', alignItems: 'center', gap: sm ? 4 : 5, flexShrink: 0, maxWidth: '100%',
         height: sm ? 24 : 30, padding: sm ? '0 8px' : '0 10px', borderRadius: 999, whiteSpace: 'nowrap', boxSizing: 'border-box',
-        fontSize: sm ? 11.5 : 12.5, fontWeight: 700, cursor: disabled ? 'default' : 'pointer',
+        fontSize: sm ? 12 : 12, fontWeight: 700, cursor: disabled ? 'default' : 'pointer',
         color: look ? look.fg : C.muted, background: look ? look.bg : 'transparent',
         border: `1px ${look ? 'solid' : 'dashed'} ${look ? look.bd : C.border}`,
       }}>
@@ -993,8 +993,8 @@ export function PulseTiles({ rows, onPick, compact = false }: {
       padding: compact ? '9px 12px' : '11px 14px', borderRadius: 12, border: `1px solid ${C.line}`, background: C.panel,
       fontFamily: 'inherit', cursor: pick ? 'pointer' : 'default', minWidth: 0, flex: '1 1 150px',
     }}>
-      <span style={{ fontSize: compact ? 17 : 20, fontWeight: 800, color: ink, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{head}</span>
-      <span style={{ fontSize: compact ? 11.5 : 12.5, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{sub}</span>
+      <span style={{ fontSize: compact ? 16 : 20, fontWeight: 800, color: ink, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{head}</span>
+      <span style={{ fontSize: compact ? 12 : 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{sub}</span>
     </button>
   );
   return (

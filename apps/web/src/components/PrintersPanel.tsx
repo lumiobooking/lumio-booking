@@ -25,7 +25,7 @@ interface Listing { version: string; pendingJobs: number; stations: { key: strin
 interface Installer { id: string; code: string; expiresAt: string; url: string; runLine: string; bat?: string; psLine?: string }
 
 const C = { panel: 'var(--c0f172a)', raised: 'var(--c1e293b)', line: 'var(--line)', border: 'var(--c334155)', text: 'var(--ce2e8f0)', strong: 'var(--cf1f5f9)', muted: 'var(--c94a3b8)' };
-const btn: CSSProperties = { minHeight: 40, padding: '0 14px', borderRadius: 10, border: `1px solid ${C.border}`, background: C.panel, color: C.text, fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' };
+const btn: CSSProperties = { minHeight: 40, padding: '0 14px', borderRadius: 10, border: `1px solid ${C.border}`, background: C.panel, color: C.text, fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' };
 const primary: CSSProperties = { ...btn, border: 'none', background: '#4f46e5', color: '#fff' };
 const field: CSSProperties = { minHeight: 40, borderRadius: 10, border: `1px solid ${C.border}`, padding: '0 10px', background: C.panel, color: C.text, fontSize: 14, fontFamily: 'inherit' };
 const card: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 };
@@ -84,15 +84,15 @@ export function PrintersPanel() {
   return (
     <section style={{ ...card, marginBottom: 18 }}>
       <div>
-        <b style={{ fontSize: 17, color: C.strong }}>🖨️ {L('Máy in', 'Printers')}</b>
+        <b style={{ fontSize: 16, color: C.strong }}>🖨️ {L('Máy in', 'Printers')}</b>
         <div style={{ fontSize: 13, color: C.muted, marginTop: 4 }}>
           {L('In hoá đơn, phiếu tạm tính và phiếu bếp ra máy in ở tiệm. Cần một máy tính Windows có cắm máy in (USB hoặc qua mạng). Cài một lần, không cần cài thêm phần mềm.', 'Print bills, guest checks and kitchen tickets at the shop. Needs one Windows computer with the printers (USB or network). Set up once; nothing else to install.')}
         </div>
       </div>
-      {err && <div role="alert" style={{ color: 'var(--ink-bad)', fontWeight: 700, fontSize: 13.5 }}>{err}</div>}
-      {msg && <div role="status" style={{ color: 'var(--ink-good)', fontWeight: 700, fontSize: 13.5 }}>{msg}</div>}
+      {err && <div role="alert" style={{ color: 'var(--ink-bad)', fontWeight: 700, fontSize: 14 }}>{err}</div>}
+      {msg && <div role="status" style={{ color: 'var(--ink-good)', fontWeight: 700, fontSize: 14 }}>{msg}</div>}
       {data && data.pendingJobs > 0 && !anyOnline && (
-        <div style={{ color: 'var(--ink-warn)', fontWeight: 700, fontSize: 13.5 }}>
+        <div style={{ color: 'var(--ink-warn)', fontWeight: 700, fontSize: 14 }}>
           {L(`${data.pendingJobs} phiếu đang chờ in nhưng chưa có máy tính nào đang chạy.`, `${data.pendingJobs} tickets waiting, but no computer is running.`)}
         </div>
       )}
@@ -145,7 +145,7 @@ function InstallBox({ inst, vi, busy, onNew, onClose, reconnect }: { inst: Insta
           denied", or the .bat file flashes and closes). Typed into a PowerShell
           window that is already open, the setup needs no new program. */}
       {inst.psLine && (
-        <details style={{ fontSize: 13.5 }}>
+        <details style={{ fontSize: 14 }}>
           <summary style={{ cursor: 'pointer', fontWeight: 700, color: C.strong }}>{L('Báo “Access is denied” hoặc file .bat chớp rồi tắt?', '“Access is denied”, or the .bat file flashes and closes?')}</summary>
           <ol style={{ margin: '8px 0 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <li>{L('Bấm nút Start, gõ “PowerShell”, mở “Windows PowerShell”.', 'Press Start, type “PowerShell”, open “Windows PowerShell”.')}</li>
@@ -166,7 +166,7 @@ function InstallBox({ inst, vi, busy, onNew, onClose, reconnect }: { inst: Insta
         <button type="button" disabled={busy} onClick={onNew} style={btn}>{L('Tạo mã mới', 'New code')}</button>
         <button type="button" onClick={onClose} style={btn}>{L('Đóng', 'Close')}</button>
       </div>
-      <span style={{ fontSize: 12.5, color: C.muted }}>
+      <span style={{ fontSize: 12, color: C.muted }}>
         {L(`Mã dùng một lần, hết hạn lúc ${until}. Không cần quyền quản trị; nếu Windows hỏi, bấm “Có/Run”. Đang chờ máy tính kết nối…`, `Single use, expires at ${until}. No admin rights needed; if Windows asks, press “Run”. Waiting for the computer…`)}
       </span>
     </div>
@@ -235,20 +235,20 @@ function DeviceCard({ d, stations, vi, token, onChanged }: { d: Device; stations
   return (
     <div style={{ border: `1px solid ${C.line}`, borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 10, background: C.raised }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 15.5, color: C.strong }}>💻 {d.name || 'PC'}</b>
-        <span style={{ fontSize: 12.5, fontWeight: 800, color: d.online ? 'var(--ink-good)' : 'var(--ink-bad)' }}>
+        <b style={{ fontSize: 16, color: C.strong }}>💻 {d.name || 'PC'}</b>
+        <span style={{ fontSize: 12, fontWeight: 800, color: d.online ? 'var(--ink-good)' : 'var(--ink-bad)' }}>
           ● {d.online ? L('Đang chạy', 'Running') : L(`Mất kết nối${last ? ` · lần cuối ${last}` : ''}`, `Offline${last ? ` · last ${last}` : ''}`)}
         </span>
         {d.online && !d.upToDate && <span style={{ fontSize: 12, color: C.muted }}>{L('đang tự cập nhật…', 'updating itself…')}</span>}
       </div>
-      {!d.online && <span style={{ fontSize: 12.5, color: C.muted }}>{L('Kiểm tra máy tính đã bật và có mạng. Lumio Print tự chạy lại trong vài phút; nếu vẫn chưa được, bấm “Kết nối lại”.', 'Check the computer is on and online. Lumio Print restarts itself within minutes; if it does not, press “Reconnect”.')}</span>}
+      {!d.online && <span style={{ fontSize: 12, color: C.muted }}>{L('Kiểm tra máy tính đã bật và có mạng. Lumio Print tự chạy lại trong vài phút; nếu vẫn chưa được, bấm “Kết nối lại”.', 'Check the computer is on and online. Lumio Print restarts itself within minutes; if it does not, press “Reconnect”.')}</span>}
       {!rec && (
         <button type="button" disabled={recBusy} onClick={() => void reconnect()} style={{ ...(d.online ? btn : primary), alignSelf: 'flex-start', minHeight: 40 }}>
           🔌 {L('Kết nối lại', 'Reconnect')}
         </button>
       )}
       {rec && <InstallBox inst={rec} vi={vi} busy={recBusy} reconnect={d.name || 'PC'} onNew={() => void reconnect()} onClose={() => setRec(null)} />}
-      <span style={{ fontSize: 12.5, color: d.printers.length ? C.muted : 'var(--ink-warn)' }}>
+      <span style={{ fontSize: 12, color: d.printers.length ? C.muted : 'var(--ink-warn)' }}>
         {d.printers.length ? `${L('Máy in tìm thấy', 'Printers found')}: ${d.printers.join(', ')}` : L('Chưa thấy máy in nào trên máy tính này. Cài driver máy in (hoặc dùng máy in mạng bên dưới).', 'No printer on this computer yet. Install the printer driver (or use a network printer below).')}
       </span>
       {keys.map((k) => {
@@ -256,7 +256,7 @@ function DeviceCard({ d, stations, vi, token, onChanged }: { d: Device; stations
         const v = valueOf(r);
         return (
           <div key={k} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ flex: '1 1 170px', fontWeight: 600, fontSize: 13.5 }}>{label(k)}</span>
+            <span style={{ flex: '1 1 170px', fontWeight: 600, fontSize: 14 }}>{label(k)}</span>
             <select value={v} aria-label={label(k)} onChange={(e) => set(k, routeFrom(e.target.value, r))} style={{ ...field, flex: '2 1 220px' }}>
               <option value="">{L('— Không in ở máy này', '— Not on this computer')}</option>
               <option value="default">{L('Máy in mặc định', 'Default printer')}{d.defaultPrinter ? ` (${d.defaultPrinter})` : ''}</option>
@@ -267,7 +267,7 @@ function DeviceCard({ d, stations, vi, token, onChanged }: { d: Device; stations
             {r?.host !== undefined && (
               <>
                 <input value={r.host ?? ''} placeholder="192.168.1.50" inputMode="decimal" aria-label="IP" onChange={(e) => set(k, { ...r, host: e.target.value.trim() })} style={{ ...field, width: 140 }} />
-                <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
                   <input type="checkbox" checked={!!r.beep} onChange={(e) => set(k, { ...r, beep: e.target.checked })} />{L('Kêu bíp', 'Beep')}
                 </label>
               </>

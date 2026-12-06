@@ -548,7 +548,7 @@ function Inner() {
       if (hm(tz) === hm()) return null;
       const city = tz.split('/').pop()?.replace(/_/g, ' ') ?? tz;
       return (
-        <div role="note" style={{ fontSize: 12.5, color: C.sub, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '6px 12px', marginBottom: 10 }}>
+        <div role="note" style={{ fontSize: 12, color: C.sub, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '6px 12px', marginBottom: 10 }}>
           🕐 {L(`Giờ trên lịch là giờ của tiệm (${city}, bây giờ ${hm(tz)}). Máy này đang để múi giờ khác (${hm()}).`, `Times are the salon's (${city}, now ${hm(tz)}). This device is set to another zone (${hm()}).`)}
         </div>
       );
@@ -558,7 +558,7 @@ function Inner() {
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
       {dayBlocks.map((b) => (
         <button key={b.id} type="button" onClick={() => setBlockSheet({ staffId: b.staffId })} title={L('Bấm để xem / gỡ khoá', 'Tap to view / remove')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 11px', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 11px', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--wash-amber)', color: 'var(--ink-warn)', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
           🔒 {blockLabel(b, vi)}
         </button>
       ))}
@@ -588,7 +588,7 @@ function Inner() {
   const bookedToast = justBooked && (
     <div role="status" style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(var(--tabbar-h, 0px) + 12px)', zIndex: 65, minHeight: 52, boxSizing: 'border-box', padding: '8px 8px 8px 14px', borderRadius: 14, background: '#101f36', color: '#fff', display: 'flex', alignItems: 'center', gap: 10, boxShadow: '0 12px 28px -10px rgba(2,6,23,.5)', maxWidth: 560, margin: '0 auto' }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-11" /></svg>
-      <span style={{ flex: 1, fontSize: 13.5, lineHeight: 1.35 }}>{justBooked.text}</span>
+      <span style={{ flex: 1, fontSize: 14, lineHeight: 1.35 }}>{justBooked.text}</span>
       {fresh && <button type="button" onClick={() => { setSelected(fresh); setJustBooked(null); }} style={{ height: 36, padding: '0 12px', borderRadius: 9, border: '1px solid #475569', background: 'transparent', color: '#fff', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{lang === 'vi' ? 'Mở' : 'Open'}</button>}
     </div>
   );
@@ -635,7 +635,7 @@ function Inner() {
   const filterTitle = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
       <span style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>{L('Bộ lọc', 'Filters')}</span>
-      <span style={{ fontSize: 12.5, color: C.muted }}>{mode === 'month' ? monthLabel : dateTitle} · {L('số đếm cập nhật khi bạn chọn', 'counts update as you pick')}</span>
+      <span style={{ fontSize: 12, color: C.muted }}>{mode === 'month' ? monthLabel : dateTitle} · {L('số đếm cập nhật khi bạn chọn', 'counts update as you pick')}</span>
       <button type="button" onClick={() => setFilterOpen(false)} aria-label="Close" style={{ marginLeft: 'auto', border: 0, background: 'transparent', color: C.muted, cursor: 'pointer', padding: 4 }}><Icon name="x" size={18} /></button>
     </div>
   );
@@ -648,7 +648,7 @@ function Inner() {
       <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: C.muted, pointerEvents: 'none' }}><Icon name="search" size={16} /></span>
       <input value={search} onChange={(e) => setSearch(e.target.value)} autoFocus={isMobile}
         placeholder={L('Tìm tên hoặc số điện thoại', 'Search name or phone')} aria-label={L('Tìm khách', 'Search customers')}
-        style={{ width: '100%', boxSizing: 'border-box', height: h, padding: '0 34px 0 36px', borderRadius: 10, border: `1px solid ${C.border}`, background: C.panel, color: C.ink2, fontSize: isMobile ? 16 : 13.5, fontFamily: 'inherit' }} />
+        style={{ width: '100%', boxSizing: 'border-box', height: h, padding: '0 34px 0 36px', borderRadius: 10, border: `1px solid ${C.border}`, background: C.panel, color: C.ink2, fontSize: isMobile ? 16 : 14, fontFamily: 'inherit' }} />
       {search && <button type="button" onClick={() => setSearch('')} aria-label="Clear" style={{ position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, border: 0, background: 'transparent', color: C.muted, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={15} /></button>}
     </div>
   );
@@ -693,7 +693,7 @@ function Inner() {
       )}
       {mode !== 'floor' && mode !== 'day' && nF > 0 && <div style={{ marginBottom: 10 }}><ActiveChips f={filters} set={setFilters} staff={staffList} vi={vi} pad="8px 12px" rounded /></div>}
       {mode === 'month' && (
-        <div style={{ fontSize: 13.5, color: C.sub, marginBottom: 10 }}>
+        <div style={{ fontSize: 14, color: C.sub, marginBottom: 10 }}>
           <strong style={{ color: C.ink }}>{monthCount} {t('cal.apptWord')}</strong> {L('trong tháng', 'this month')}
         </div>
       )}
@@ -747,9 +747,9 @@ function Inner() {
             <div style={{ position: 'relative' }}>
               <button type="button" data-pop-trigger onClick={openPicker} aria-expanded={dateOpen}
                 style={{ display: 'flex', alignItems: 'center', gap: 6, border: 0, background: 'transparent', padding: '0 2px', cursor: 'pointer', fontFamily: 'inherit', color: C.ink }}>
-                <span style={{ fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap', textTransform: 'capitalize', letterSpacing: -0.2 }}>{dateTitle}</span>
+                <span style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap', textTransform: 'capitalize', letterSpacing: -0.2 }}>{dateTitle}</span>
                 <Icon name="down" size={16} color="var(--c94a3b8)" />
-                {mode !== 'month' && rel(dayDate) && <span style={{ fontSize: 12.5, fontWeight: 700, color: onToday ? C.indigoText : C.sub, marginLeft: 2 }}>{rel(dayDate)}</span>}
+                {mode !== 'month' && rel(dayDate) && <span style={{ fontSize: 12, fontWeight: 700, color: onToday ? C.indigoText : C.sub, marginLeft: 2 }}>{rel(dayDate)}</span>}
               </button>
               <Popover open={dateOpen} onClose={() => setDateOpen(false)} width={360}>{picker}</Popover>
             </div>
@@ -760,7 +760,7 @@ function Inner() {
               <DayStrip days={stripDays(dayDate, wideStrip ? 14 : 7)} selected={dayDate} today={today} info={dayInfo} vi={vi} onPick={goDay} short={!railScreen && !wideStrip} />
             </>
           ) : (
-            <span style={{ marginLeft: 'auto', fontSize: 13.5, color: C.sub, paddingRight: 6 }}>
+            <span style={{ marginLeft: 'auto', fontSize: 14, color: C.sub, paddingRight: 6 }}>
               <strong style={{ color: C.ink }}>{monthCount}</strong> {t('cal.apptWord')} {L('trong tháng', 'this month')}
               {todayStats.total > 0 && <> · {t('cal.todayLabel')} <strong style={{ color: C.ink }}>{todayStats.total}</strong></>}
             </span>
@@ -827,7 +827,7 @@ function Inner() {
                   <span style={{ fontSize: 14, fontWeight: 700, color: isToday ? 'var(--c818cf8)' : 'var(--ce2e8f0)' }}>
                     {d.toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' })}{isToday ? ' · ' + t('cal.todayLabel') : ''}
                   </span>
-                  {isPast && <span style={{ fontSize: 10.5, color: 'var(--c64748b)', border: '1px solid var(--c334155)', borderRadius: 999, padding: '1px 7px' }}>{lang === 'vi' ? 'đã qua' : 'past'}</span>}
+                  {isPast && <span style={{ fontSize: 11, color: 'var(--c64748b)', border: '1px solid var(--c334155)', borderRadius: 999, padding: '1px 7px' }}>{lang === 'vi' ? 'đã qua' : 'past'}</span>}
                   <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--c64748b)' }}>{items.length}</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -840,17 +840,17 @@ function Inner() {
                         style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, padding: '8px 10px', borderRadius: 9, background: 'var(--c1e293b)', borderLeft: `3px solid ${m.color}`, cursor: 'pointer', opacity: struck ? 0.75 : 1 }}>
                         <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25, flexShrink: 0 }}>
                           <span style={{ fontWeight: 700, whiteSpace: 'nowrap', color: 'var(--cf1f5f9)', fontSize: 14 }}>{fmtT(b.startTime)}</span>
-                          <span style={{ whiteSpace: 'nowrap', color: 'var(--c94a3b8)', fontSize: 11.5 }}>– {fmtT(b.endTime)}</span>
+                          <span style={{ whiteSpace: 'nowrap', color: 'var(--c94a3b8)', fontSize: 12 }}>– {fmtT(b.endTime)}</span>
                         </span>
                         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--cf1f5f9)', fontWeight: 600, fontSize: 14, textDecoration: struck ? 'line-through' : 'none' }}>{name(b.customer)}</span>
                             <SourceDot b={b} vi={lang === 'vi'} />
                           </span>
-                          {svcLabel(b) && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c94a3b8)', fontSize: 12.5 }}>{svcLabel(b)}</span>}
-                          {b.customer?.phone && <span style={{ whiteSpace: 'nowrap', color: 'var(--c94a3b8)', fontSize: 12.5 }}>{fmtPhone(b.customer.phone)}</span>}
+                          {svcLabel(b) && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--c94a3b8)', fontSize: 12 }}>{svcLabel(b)}</span>}
+                          {b.customer?.phone && <span style={{ whiteSpace: 'nowrap', color: 'var(--c94a3b8)', fontSize: 12 }}>{fmtPhone(b.customer.phone)}</span>}
                         </span>
-                        <span style={{ flexShrink: 0, fontSize: 11.5, fontWeight: 600, color: m.color, whiteSpace: 'nowrap' }}>{t('cal.st' + m.key)}</span>
+                        <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 600, color: m.color, whiteSpace: 'nowrap' }}>{t('cal.st' + m.key)}</span>
                       </div>
                     );
                   })}
@@ -859,7 +859,7 @@ function Inner() {
             );
           })}
           {orderedMonthDays.length > monthUpcomingCount && (
-            <button type="button" onClick={() => setShowPast((v) => !v)} style={{ height: 40, borderRadius: 10, border: '1px dashed var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>
+            <button type="button" onClick={() => setShowPast((v) => !v)} style={{ height: 40, borderRadius: 10, border: '1px dashed var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
               {showPast ? (lang === 'vi' ? 'Ẩn ngày đã qua ▴' : 'Hide past days ▴') : (lang === 'vi' ? `Xem ${orderedMonthDays.length - monthUpcomingCount} ngày đã qua ▾` : `Show ${orderedMonthDays.length - monthUpcomingCount} past days ▾`)}
             </button>
           )}
@@ -873,7 +873,7 @@ function Inner() {
           const weekend = dow === 0 || dow === 6;
           const todayCol = today.getDay() === dow;
           return (
-            <div key={dow} style={{ background: 'var(--c1e293b)', textAlign: 'center', padding: '9px 0', fontSize: 11.5, letterSpacing: 0.6, textTransform: 'uppercase', color: todayCol ? 'var(--ca5b4fc)' : weekend ? 'var(--c8ea2c4)' : 'var(--c94a3b8)', fontWeight: 600 }}>{DAY_LABEL[lang][dow]}</div>
+            <div key={dow} style={{ background: 'var(--c1e293b)', textAlign: 'center', padding: '9px 0', fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: todayCol ? 'var(--ca5b4fc)' : weekend ? 'var(--c8ea2c4)' : 'var(--c94a3b8)', fontWeight: 600 }}>{DAY_LABEL[lang][dow]}</div>
           );
         })}
         {days.map((d, i) => {
@@ -888,10 +888,10 @@ function Inner() {
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
                     <span onClick={() => goDay(d)} title={t('cal.viewDay')}
-                      style={{ display: 'inline-grid', placeItems: 'center', minWidth: 22, height: 22, padding: '0 6px', borderRadius: 999, fontSize: 12.5, fontWeight: isToday ? 800 : 600, color: isToday ? '#fff' : 'var(--ccbd5e1)', background: isToday ? '#6366f1' : 'transparent', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                      style={{ display: 'inline-grid', placeItems: 'center', minWidth: 22, height: 22, padding: '0 6px', borderRadius: 999, fontSize: 12, fontWeight: isToday ? 800 : 600, color: isToday ? '#fff' : 'var(--ccbd5e1)', background: isToday ? '#6366f1' : 'transparent', cursor: 'pointer', whiteSpace: 'nowrap' }}>
                       {d.getDate()}
                     </span>
-                    {items.length > 0 && <span style={{ fontSize: 10.5, color: 'var(--c64748b)', fontWeight: 600 }}>{items.length}</span>}
+                    {items.length > 0 && <span style={{ fontSize: 11, color: 'var(--c64748b)', fontWeight: 600 }}>{items.length}</span>}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {items.slice(0, 4).map((b) => {
@@ -909,7 +909,7 @@ function Inner() {
                         </div>
                       );
                     })}
-                    {items.length > 4 && <div onClick={() => goDay(d)} style={{ fontSize: 10.5, color: 'var(--c818cf8)', cursor: 'pointer', fontWeight: 600, padding: '2px 4px 0' }}>{t('cal.more').replace('{n}', String(items.length - 4))}</div>}
+                    {items.length > 4 && <div onClick={() => goDay(d)} style={{ fontSize: 11, color: 'var(--c818cf8)', cursor: 'pointer', fontWeight: 600, padding: '2px 4px 0' }}>{t('cal.more').replace('{n}', String(items.length - 4))}</div>}
                   </div>
                 </>
               )}
@@ -932,7 +932,7 @@ function Inner() {
             {/* click-away backdrop (right-click also closes) */}
             <div onClick={close} onContextMenu={(e) => { e.preventDefault(); close(); }} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
             <div style={{ position: 'fixed', top, left, zIndex: 61, background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 10, minWidth: 190, boxShadow: '0 14px 34px rgba(0,0,0,0.55)', padding: 4 }}>
-              <div style={{ padding: '7px 12px 6px', fontSize: 11.5, color: 'var(--c94a3b8)', borderBottom: '1px solid var(--c273449)', marginBottom: 3, maxWidth: 230, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ padding: '7px 12px 6px', fontSize: 12, color: 'var(--c94a3b8)', borderBottom: '1px solid var(--c273449)', marginBottom: 3, maxWidth: 230, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {fmtT(b.startTime)} · {name(b.customer)}{svcLabel(b) ? ` · ${svcLabel(b)}` : ''}
               </div>
               <CtxItem label={`👁 ${lang === 'vi' ? 'Xem chi tiết' : 'View details'}`} onClick={() => { setSelected(b); close(); }} />
@@ -983,7 +983,7 @@ function CtxItem({ label, onClick, color }: { label: string; onClick: () => void
 
 /** The phone's view switcher: a full-width segmented control, 36px tall. */
 function segBtnPhone(active: boolean): React.CSSProperties {
-  return { flex: 1, height: 36, border: 'none', cursor: 'pointer', padding: 0, borderRadius: 8, fontSize: 13.5, fontWeight: 600, background: active ? '#4f46e5' : 'transparent', color: active ? '#fff' : 'var(--ccbd5e1)', whiteSpace: 'nowrap' };
+  return { flex: 1, height: 36, border: 'none', cursor: 'pointer', padding: 0, borderRadius: 8, fontSize: 14, fontWeight: 600, background: active ? '#4f46e5' : 'transparent', color: active ? '#fff' : 'var(--ccbd5e1)', whiteSpace: 'nowrap' };
 }
 function segBtn(active: boolean): React.CSSProperties {
   return { border: 'none', cursor: 'pointer', padding: '6px 14px', borderRadius: 6, fontSize: 13, fontWeight: 600, background: active ? '#6366f1' : 'transparent', color: active ? '#fff' : 'var(--c94a3b8)' };
@@ -1244,7 +1244,7 @@ function NoteEditor({ b, onAction, label }: { b: Booking; onAction: (id: string,
           <button type="button" onClick={() => { setText(b.notes ?? ''); setOpen(false); }} style={{ ...btn, color: 'var(--c94a3b8)' }}>{vi ? 'Huỷ' : 'Cancel'}</button>
           <button type="button" disabled={busy || text.trim() === (b.notes ?? '').trim()}
             onClick={async () => { setBusy(true); try { await onAction(b.id, 'notes', { notes: text }); } finally { setBusy(false); } }}
-            style={{ ...ui.primaryBtn, padding: '6px 14px', fontSize: 12.5, opacity: busy || text.trim() === (b.notes ?? '').trim() ? 0.5 : 1 }}>{vi ? 'Lưu ghi chú' : 'Save note'}</button>
+            style={{ ...ui.primaryBtn, padding: '6px 14px', fontSize: 12, opacity: busy || text.trim() === (b.notes ?? '').trim() ? 0.5 : 1 }}>{vi ? 'Lưu ghi chú' : 'Save note'}</button>
         </div>
       </div>
     );
@@ -1314,12 +1314,12 @@ function VisitEditor({ b, onAction }: { b: Booking; onAction: (id: string, path:
         ))}
         <button type="button" onClick={() => setMinutes(0)} style={{ ...chipBtn, opacity: minutes === 0 ? 0.4 : 1 }} disabled={minutes === 0} title={vi ? 'Về như cũ' : 'Undo'}>↺</button>
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
         {curMin} {vi ? 'phút' : 'min'}
         {minutes !== 0 && <> → <b style={{ color: minutes > 0 ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{curMin + minutes} {vi ? 'phút' : 'min'}</b> ({minutes > 0 ? '+' : '−'}{Math.abs(minutes)}m)</>}
       </div>
       {b.stretchWarning && (
-        <div role="status" style={{ fontSize: 12.5, lineHeight: 1.45, color: 'var(--ink-warn)', background: 'var(--wash-amber-3)', borderRadius: 8, padding: '7px 9px' }}>⚠ {b.stretchWarning}</div>
+        <div role="status" style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--ink-warn)', background: 'var(--wash-amber-3)', borderRadius: 8, padding: '7px 9px' }}>⚠ {b.stretchWarning}</div>
       )}
       {minutes !== 0 && priced !== 0 && (
         <>
@@ -1348,7 +1348,7 @@ function VisitEditor({ b, onAction }: { b: Booking; onAction: (id: string, path:
         >{busy ? t('cal.savingVisit') : t('cal.saveVisit')}</button>
       )}
       {isOwner && (
-        <button type="button" onClick={() => setShowPolicy((v) => !v)} style={{ ...chipBtn, alignSelf: 'flex-start', fontSize: 11.5, padding: '3px 8px' }}>
+        <button type="button" onClick={() => setShowPolicy((v) => !v)} style={{ ...chipBtn, alignSelf: 'flex-start', fontSize: 12, padding: '3px 8px' }}>
           ⚙ {vi ? 'Cách tính tiền gia hạn' : 'How extra time is charged'}
         </button>
       )}
@@ -1382,7 +1382,7 @@ function ExtensionPolicyBox({ vi, currency, onSaved }: { vi: boolean; currency: 
     } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
   };
   const opt = (k: 'prorate' | 'per15' | 'free', label: string, hint: string) => (
-    <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, color: 'var(--ccbd5e1)', cursor: 'pointer' }}>
+    <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: 'var(--ccbd5e1)', cursor: 'pointer' }}>
       <input type="radio" name="ext-mode" checked={mode === k} onChange={() => setMode(k)} style={{ marginTop: 3 }} />
       <span><b>{label}</b><br /><span style={{ color: 'var(--c94a3b8)' }}>{hint}</span></span>
     </label>
@@ -1397,7 +1397,7 @@ function ExtensionPolicyBox({ vi, currency, onSaved }: { vi: boolean; currency: 
       )}
       {opt('free', vi ? 'Không tính tiền' : 'Free', vi ? 'Chỉ kéo dài giờ trên lịch, như trước đây.' : 'Only the time on the calendar, as before.')}
       {msg && <span style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{msg}</span>}
-      <button type="button" onClick={() => void save()} style={{ ...ui.primaryBtn, padding: '7px', fontSize: 12.5 }}>{vi ? 'Lưu cách tính' : 'Save'}</button>
+      <button type="button" onClick={() => void save()} style={{ ...ui.primaryBtn, padding: '7px', fontSize: 12 }}>{vi ? 'Lưu cách tính' : 'Save'}</button>
     </div>
   );
 }
@@ -1431,15 +1431,15 @@ function QuickEdit({ b, onAction }: { b: Booking; onAction: (id: string, path: s
   const other = tech && tech !== b.assignedStaff?.id ? tech : '';
   return (
     <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c1f2937)', borderRadius: 10, padding: 10, margin: '8px 0 4px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', fontWeight: 600 }}>{vi ? 'Đổi ngày & giờ' : 'Change date & time'}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 600 }}>{vi ? 'Đổi ngày & giờ' : 'Change date & time'}</div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <DateTimeField value={when} onChange={setWhen} style={{ padding: '6px 8px' }} />
-        <button onClick={() => onAction(b.id, other ? 'move' : 'reschedule', other ? { startTime: wallToInstantISO(when), staffId: other } : { startTime: wallToInstantISO(when) })} style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12.5, whiteSpace: 'nowrap' }}>{tr('bk.move', lang)}</button>
+        <button onClick={() => onAction(b.id, other ? 'move' : 'reschedule', other ? { startTime: wallToInstantISO(when), staffId: other } : { startTime: wallToInstantISO(when) })} style={{ ...ui.primaryBtn, padding: '7px 12px', fontSize: 12, whiteSpace: 'nowrap' }}>{tr('bk.move', lang)}</button>
       </div>
       {staff.length > 1 && (
-        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--c94a3b8)' }}>
           <span style={{ whiteSpace: 'nowrap' }}>{vi ? 'Với thợ' : 'With'}</span>
-          <select value={tech} onChange={(e) => setTech(e.target.value)} aria-label={vi ? 'Thợ cho ngày giờ mới' : 'Technician for the new time'} style={{ ...ui.input, padding: '5px 7px', fontSize: 12.5, flex: 1, minWidth: 0 }}>
+          <select value={tech} onChange={(e) => setTech(e.target.value)} aria-label={vi ? 'Thợ cho ngày giờ mới' : 'Technician for the new time'} style={{ ...ui.input, padding: '5px 7px', fontSize: 12, flex: 1, minWidth: 0 }}>
             <option value="">{vi ? `Giữ ${b.assignedStaff?.firstName ?? 'thợ hiện tại'}` : `Keep ${b.assignedStaff?.firstName ?? 'the same tech'}`}</option>
             {pickerStaff(staff, [b.assignedStaff?.id]).filter((x) => x.id !== b.assignedStaff?.id).map((x) => <option key={x.id} value={x.id}>{x.firstName} {x.lastName ?? ''}</option>)}
           </select>
@@ -1485,7 +1485,7 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
     <optgroup key={g} label={g}>{xs.filter((x) => x.id !== skip).map((x) => <option key={x.id} value={x.id}>{svcLabel(x)}</option>)}</optgroup>
   ));
   const lang2 = vi ? 'vi' : 'en';
-  const lineSel: React.CSSProperties = { ...ui.input, padding: '6px 8px', fontSize: 12.5 };
+  const lineSel: React.CSSProperties = { ...ui.input, padding: '6px 8px', fontSize: 12 };
   const xBtn: React.CSSProperties = { width: 30, height: 30, flexShrink: 0, borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: 0 };
 
   const lines = (b.addons ?? []).filter((a) => a.kind === 'service');
@@ -1501,16 +1501,16 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
 
   return (
     <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c1f2937)', borderRadius: 10, padding: 10, margin: '8px 0 4px' }}>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', fontWeight: 600, marginBottom: 8 }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 600, marginBottom: 8 }}>
         {tr('cal.dServices', lang)} ({lines.length + 1})
       </div>
 
       {/* primary service — changing it re-assigns the visit's main tech
           (overlap-checked server-side, keeps CONFIRMED/ARRIVED status). */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13.5 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 14 }}>
         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {b.service?.name ?? '—'}
-          <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 600, color: 'var(--c818cf8)', border: '1px solid var(--c3730a3)', borderRadius: 6, padding: '1px 5px', verticalAlign: 'middle' }}>
+          <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: 'var(--c818cf8)', border: '1px solid var(--c3730a3)', borderRadius: 6, padding: '1px 5px', verticalAlign: 'middle' }}>
             {tr('cal.lineMain', lang)}
           </span>
         </span>
@@ -1518,7 +1518,7 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
           <select
             value={b.assignedStaff?.id ?? ''}
             onChange={(e) => { if (e.target.value) onAction(b.id, 'assign', { staffId: e.target.value }); }}
-            style={{ ...ui.input, padding: '5px 7px', fontSize: 12.5, width: 150, flexShrink: 0, ...(b.assignedStaff ? {} : { color: 'var(--ink-warn)', borderColor: 'var(--c7c5c22)' }) }}
+            style={{ ...ui.input, padding: '5px 7px', fontSize: 12, width: 150, flexShrink: 0, ...(b.assignedStaff ? {} : { color: 'var(--ink-warn)', borderColor: 'var(--c7c5c22)' }) }}
           >
             <option value="" disabled>{tr('cal.linePick', lang)}</option>
             {/* Technicians only — never the front desk (lib/bookable-staff). */}
@@ -1540,14 +1540,14 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
 
       {/* extra service lines — each with its own tech picker */}
       {lines.map((line) => (
-        <div key={line.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13.5, borderTop: '1px solid var(--c1f2937)' }}>
+        <div key={line.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 14, borderTop: '1px solid var(--c1f2937)' }}>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line.name}</span>
           {editable ? (
             <>
               <select
                 value={line.staffMemberId ?? ''}
                 onChange={(e) => onAction(b.id, 'line-staff', { serviceId: line.id, staffId: e.target.value || null })}
-                style={{ ...ui.input, padding: '5px 7px', fontSize: 12.5, width: 120, flexShrink: 0 }}
+                style={{ ...ui.input, padding: '5px 7px', fontSize: 12, width: 120, flexShrink: 0 }}
               >
                 <option value="">{tr('cal.lineWithMain', lang)}</option>
                 {pickerStaff(staff, [line.staffMemberId]).map((x) => <option key={x.id} value={x.id}>{x.firstName} {x.lastName ?? ''}</option>)}
@@ -1650,7 +1650,7 @@ function OriginChip({ b }: { b: Booking; t?: (k: string) => string }) {
   const devLabel = dm ? (dm.key === 'cal.devMobile' ? (vi ? 'Điện thoại' : 'Phone') : (vi ? 'Máy tính' : 'Computer')) : '';
   return (
     <span title={[vi ? m.labelVi : m.labelEn, devLabel].filter(Boolean).join(' · ')}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, fontSize: 10.5, fontWeight: 600,
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, fontSize: 11, fontWeight: 600,
         color: 'var(--ccbd5e1)', background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 999, padding: '1px 7px 1px 3px', whiteSpace: 'nowrap' }}>
       <SourceDot b={b} vi={vi} />
       <span>{vi ? m.labelVi : m.labelEn}</span>

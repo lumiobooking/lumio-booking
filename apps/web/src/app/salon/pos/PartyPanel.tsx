@@ -229,7 +229,7 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px 10px', flexWrap: 'wrap', borderBottom: '1px solid var(--c334155)' }}>
           <span style={{ fontSize: 13, fontWeight: 700, padding: '4px 10px', borderRadius: 999, color: 'var(--cc7d2fe)', background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(99,102,241,0.45)', whiteSpace: 'nowrap' }}>👥 {L('Nhóm', 'Party')}{party.tag ? ` ${party.tag}` : ''}</span>
           <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--cf1f5f9)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{names.join(' · ')}</span>
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{srcLabel}{party.phone ? ` · 📞 ${party.phone}${lead ? ` (${nameOf(lead, vi)})` : ''}` : ''}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{srcLabel}{party.phone ? ` · 📞 ${party.phone}${lead ? ` (${nameOf(lead, vi)})` : ''}` : ''}</span>
           <div style={{ marginLeft: 'auto', display: 'inline-flex', background: 'var(--c111827)', border: '1px solid var(--c334155)', borderRadius: 10, padding: 3 }}>
             <button type="button" style={seg(mode === 'merge')} onClick={() => setMode('merge')} disabled={paidCount > 0} title={paidCount > 0 ? L('Đã có người trả riêng', 'Someone already paid separately') : undefined}>{L('Gộp 1 bill', 'One bill')}</button>
             <button type="button" style={seg(mode === 'split')} onClick={() => setMode('split')}>{L('Tách bill', 'Split bills')}</button>
@@ -239,7 +239,7 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
 
         <div style={{ overflowY: 'auto', padding: '12px 18px 16px', display: 'flex', flexDirection: 'column', gap: 12, WebkitOverflowScrolling: 'touch' }}>
           {/* ---- the one line of guidance that matters right now ---- */}
-          <div style={{ fontSize: 12.5, color: 'var(--cc7d2fe)', background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(99,102,241,0.45)', borderRadius: 10, padding: '8px 12px', lineHeight: 1.45 }}>
+          <div style={{ fontSize: 12, color: 'var(--cc7d2fe)', background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(99,102,241,0.45)', borderRadius: 10, padding: '8px 12px', lineHeight: 1.45 }}>
             {mode === 'merge'
               ? (inChair.length
                 ? L(`${inChair.map((m) => nameOf(m, vi)).join(', ')} vẫn đang làm${inChair[0].minutesLeft != null ? ` (còn ~${inChair[0].minutesLeft}′)` : ''}. Có thể thu trước phần của người đã xong, hoặc đợi cả nhóm. Bill nhóm chỉ đóng khi mọi người đã trả.`,
@@ -267,7 +267,7 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'var(--c1e1b4b)', color: 'var(--ce0e7ff)', fontSize: 12, fontWeight: 700, display: 'grid', placeItems: 'center', flexShrink: 0 }}>{initials(nameOf(m, vi))}</span>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nameOf(m, vi)}</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nameOf(m, vi)}</div>
                       <div style={{ fontSize: 12, color: 'var(--c94a3b8)', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                         <span>{isLead ? L('Trưởng nhóm', 'Party contact') : lead ? L(`Đi cùng ${nameOf(lead, vi)}`, `With ${nameOf(lead, vi)}`) : ''}</span>
                         {m.paid
@@ -281,7 +281,7 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
 
                   {paidLines.map((it) => (
                     <div key={it.lineId} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c0f172a)', opacity: 0.6 }}>
-                      <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--cf1f5f9)' }}>{it.name}</div><div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>✓ {L('đã trả', 'paid')}{it.orderNumber ? ` · #${it.orderNumber}` : ''}</div></div>
+                      <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 600, color: 'var(--cf1f5f9)' }}>{it.name}</div><div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>✓ {L('đã trả', 'paid')}{it.orderNumber ? ` · #${it.orderNumber}` : ''}</div></div>
                       <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--c94a3b8)' }}>{fmt(it.priceCents)}</div>
                     </div>
                   ))}
@@ -293,7 +293,7 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
                           border: `1px solid ${foreign ? 'rgba(99,102,241,0.45)' : 'var(--c334155)'}`, background: foreign ? 'rgba(99,102,241,0.18)' : 'var(--c0f172a)', position: 'relative' }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.item.name}</div>
-                          <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+                          <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                             <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: techColor(e.item.staffId), marginRight: 4 }} />
                             {techName(e.item.staffId) || L('chưa có thợ', 'no technician')}{e.item.durationMinutes ? ` · ${e.item.durationMinutes}′` : ''}
                             {foreign && <em> · {L(`của ${nameOf(e.owner, vi)}, ${nameOf(m, vi)} trả`, `${nameOf(e.owner, vi)}'s, paid by ${nameOf(m, vi)}`)}</em>}
@@ -330,7 +330,7 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
                     <div style={{ padding: '8px 10px', border: '1px dashed var(--c334155)', borderRadius: 10, fontSize: 12, color: 'var(--c64748b)', textAlign: 'center' }}>{L('Chưa có dịch vụ', 'No services yet')}</div>
                   )}
 
-                  <div style={{ marginTop: 'auto', borderTop: '1px dashed var(--c334155)', paddingTop: 8, fontSize: 12.5, color: 'var(--c94a3b8)', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <div style={{ marginTop: 'auto', borderTop: '1px dashed var(--c334155)', paddingTop: 8, fontSize: 12, color: 'var(--c94a3b8)', display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {m.paid ? (
                       <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--cf1f5f9)', fontWeight: 700, fontSize: 15 }}><span>{L('Đã trả', 'Paid')}</span><span>{fmt(paidLines.reduce((s, i) => s + i.priceCents, 0))}</span></div>
                     ) : (
@@ -353,9 +353,9 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
 
           {/* ---- the salon's group programme ---- */}
           {party.groupPromo && open.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: 'var(--c94a3b8)' }}>
               <button type="button" onClick={() => setPromoOn((v) => !v)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, cursor: 'pointer', fontSize: 12, fontWeight: 700,
                   border: `1px solid ${promoOn ? 'rgba(34,197,94,0.45)' : 'var(--c334155)'}`, background: promoOn ? 'rgba(34,197,94,0.14)' : 'transparent', color: promoOn ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>
                 {promoOn ? '✓' : '○'} 🎉 {L(`Giảm nhóm −${party.groupPromo.percent}% (từ ${party.groupPromo.minSize} người)`, `Group discount −${party.groupPromo.percent}% (${party.groupPromo.minSize}+ people)`)}
               </button>
@@ -366,12 +366,12 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
 
           {/* ---- tip for the whole party ---- */}
           {tipsOn && open.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: 'var(--c94a3b8)' }}>
               <span>{mode === 'merge' ? L('Tip cả nhóm:', 'Party tip:') : L('Tip mỗi bill:', 'Tip per bill:')}</span>
               {TIP_STEPS.map((p) => (
-                <button key={p} type="button" onClick={() => setTipPct(p)} style={{ padding: '5px 10px', borderRadius: 8, border: `1px solid ${tipPct === p ? '#4f46e5' : 'var(--c334155)'}`, background: tipPct === p ? '#4f46e5' : 'transparent', color: tipPct === p ? '#fff' : 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>{p === 0 ? L('Không', 'None') : `${p}%`}</button>
+                <button key={p} type="button" onClick={() => setTipPct(p)} style={{ padding: '5px 10px', borderRadius: 8, border: `1px solid ${tipPct === p ? '#4f46e5' : 'var(--c334155)'}`, background: tipPct === p ? '#4f46e5' : 'transparent', color: tipPct === p ? '#fff' : 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{p === 0 ? L('Không', 'None') : `${p}%`}</button>
               ))}
-              <button type="button" onClick={() => setTipPct(-1)} style={{ padding: '5px 10px', borderRadius: 8, border: `1px solid ${tipPct === -1 ? '#4f46e5' : 'var(--c334155)'}`, background: tipPct === -1 ? '#4f46e5' : 'transparent', color: tipPct === -1 ? '#fff' : 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>{L('Tự nhập', 'Custom')}</button>
+              <button type="button" onClick={() => setTipPct(-1)} style={{ padding: '5px 10px', borderRadius: 8, border: `1px solid ${tipPct === -1 ? '#4f46e5' : 'var(--c334155)'}`, background: tipPct === -1 ? '#4f46e5' : 'transparent', color: tipPct === -1 ? '#fff' : 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{L('Tự nhập', 'Custom')}</button>
               {tipPct === -1 && <input value={tipCustom} onChange={(e) => setTipCustom(e.target.value)} inputMode="decimal" placeholder="0.00" style={{ width: 90, height: 30, borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', padding: '0 8px', fontSize: 13 }} />}
               {mode === 'merge' && allTip > 0 && (
                 <span style={{ marginLeft: 4 }}>→ {L('tự chia theo thợ làm từng phần', 'shared out by who did what')}: {
@@ -386,7 +386,7 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingTop: 12, borderTop: '1px solid var(--c334155)', flexWrap: 'wrap' }}>
             {mode === 'merge' ? (
               <>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                   {L('Tạm tính', 'Subtotal')} {fmt(allOpenSubtotal)}{promoSaved > 0 ? ` (${L('đã giảm nhóm', 'group discount')} −${fmt(promoSaved)})` : ''}{allTip > 0 ? ` · Tip ${fmt(allTip)}` : ''} · {L('thuế & giảm thêm ở bước sau', 'tax & extra discounts at the next step')}
                   <b style={{ display: 'block', fontSize: 22, color: 'var(--cf1f5f9)' }}>{fmt(allOpenSubtotal + allTip)}</b>
                 </div>
@@ -402,7 +402,7 @@ export function PartyPanel({ groupId, token, currency, tipsOn, lang, staff, onCl
               </>
             ) : (
               <>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
                   {L('Nhóm', 'Party')}{party.tag ? ` ${party.tag}` : ''} · {members.length} {L('hoá đơn', 'bills')} · {L('đã thu', 'paid')} {paidCount}/{members.length}
                   <b style={{ display: 'block', fontSize: 22, color: 'var(--cf1f5f9)' }}>{L('Còn phải thu', 'Still to collect')} {fmt(allOpenSubtotal)}</b>
                 </div>

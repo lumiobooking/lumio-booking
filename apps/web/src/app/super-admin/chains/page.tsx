@@ -158,7 +158,7 @@ function GroupHeader({ name, onRename, onDelete }: { name: string; onRename: (na
   }
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 10 }}>
-      <div style={{ fontSize: 17, fontWeight: 600 }}>🏢 {name}</div>
+      <div style={{ fontSize: 16, fontWeight: 600 }}>🏢 {name}</div>
       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
         <button onClick={() => { setVal(name); setEditing(true); }} style={ghost}>Sửa tên</button>
         <button onClick={onDelete} style={{ ...ghost, borderColor: 'var(--c7f1d1d)', color: 'var(--cfca5a5)' }}>Xoá</button>

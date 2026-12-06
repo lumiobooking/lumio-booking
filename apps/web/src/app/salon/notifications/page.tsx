@@ -375,7 +375,7 @@ function EmailPreview({ accent, subject, body, salon, contact }: { accent: strin
         <div style={{ fontSize: 13, color: 'var(--ce2e8f0)', fontWeight: 600 }}>{subject || t('nt.emptySubject')}</div>
       </div>
       <div style={{ background: accent, padding: '18px 22px' }}>
-        <div style={{ color: '#fff', fontSize: 17, fontWeight: 700 }}>{salon}</div>
+        <div style={{ color: '#fff', fontSize: 16, fontWeight: 700 }}>{salon}</div>
       </div>
       <div style={{ padding: 22, color: '#374151', fontSize: 14, lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: body || `<em>${t('nt.emptyBody')}</em>` }} />
       <div style={{ background: '#f9fafb', padding: '12px 22px', color: '#4b5563', fontSize: 12, borderTop: '1px solid #eef0f4' }}>
@@ -555,7 +555,7 @@ function HistoryView({ token }: { token: string | null }) {
               </td>
               <td style={ui.td}>
                 <span style={{ color: COLORS[n.status] ?? 'var(--c94a3b8)', fontWeight: 600 }}>{n.status}</span>
-                {n.status === 'FAILED' && n.error && <div style={{ color: 'var(--cf87171)', fontSize: 11.5, marginTop: 3, maxWidth: 300, whiteSpace: 'normal', lineHeight: 1.4 }}>{n.error}</div>}
+                {n.status === 'FAILED' && n.error && <div style={{ color: 'var(--cf87171)', fontSize: 12, marginTop: 3, maxWidth: 300, whiteSpace: 'normal', lineHeight: 1.4 }}>{n.error}</div>}
                 {n.status !== 'FAILED' && n.provider === 'mock' && <div style={{ color: 'var(--cfbbf24)', fontSize: 11, marginTop: 3, maxWidth: 300, whiteSpace: 'normal', lineHeight: 1.4 }}>{lang === 'vi' ? '⚠ Chưa gửi thật — chưa kết nối Twilio/email' : '⚠ Not a real send — connect Twilio/email'}</div>}
               </td>
             </tr>

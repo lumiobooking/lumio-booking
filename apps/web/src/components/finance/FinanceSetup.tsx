@@ -40,7 +40,7 @@ export function FinanceSetup({ fx }: { fx: FinanceCtx }) {
       <div style={{ ...ui.card, padding: 0, overflowX: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', flexWrap: 'wrap' }}>
           <b style={{ flex: 1, fontSize: 15, color: 'var(--ce2e8f0)' }}>{L('Chi phí định kỳ', 'Recurring costs')}</b>
-          <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Cố định ≈', 'Fixed ≈')} <b style={{ color: 'var(--ce2e8f0)' }}>{fmt(Math.round(monthly))}</b> / {L('tháng', 'month')}</span>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Cố định ≈', 'Fixed ≈')} <b style={{ color: 'var(--ce2e8f0)' }}>{fmt(Math.round(monthly))}</b> / {L('tháng', 'month')}</span>
           <button type="button" onClick={() => setEditing('new')} style={{ ...ui.primaryBtn, height: 38 }}>+ {L('Khoản định kỳ', 'Recurring cost')}</button>
         </div>
         <div style={{ minWidth: 760 }}>
@@ -53,8 +53,8 @@ export function FinanceSetup({ fx }: { fx: FinanceCtx }) {
                 <span>{cadence(r)}</span>
                 <span style={{ fontWeight: 700, color: overdue ? 'var(--ink-bad)' : 'var(--ce2e8f0)' }}>{r.nextDue}</span>
                 <span style={{ textAlign: 'right', fontWeight: 700 }}>{r.amountCents ? fmt(r.amountCents) : L('thay đổi', 'varies')}</span>
-                <span><span style={{ fontSize: 11.5, padding: '3px 8px', borderRadius: 7, fontWeight: 700, border: '1px solid var(--c334155)', color: r.mode === 'AUTO' ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{r.mode === 'AUTO' ? L('Tự lập phiếu', 'Records itself') : L('Nhắc tôi', 'Remind me')}</span>
-                  <span style={{ display: 'block', fontSize: 11.5, color: 'var(--c94a3b8)', marginTop: 3 }}>{fundLabel(funds.find((f) => f.id === r.fundId), L)}</span></span>
+                <span><span style={{ fontSize: 12, padding: '3px 8px', borderRadius: 7, fontWeight: 700, border: '1px solid var(--c334155)', color: r.mode === 'AUTO' ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{r.mode === 'AUTO' ? L('Tự lập phiếu', 'Records itself') : L('Nhắc tôi', 'Remind me')}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3 }}>{fundLabel(funds.find((f) => f.id === r.fundId), L)}</span></span>
                 <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                   {r.mode === 'REMIND' && <button type="button" onClick={() => setPaying(r)} style={sm}>{L('Đã trả', 'Paid')}</button>}
                   {r.mode === 'REMIND' && <button type="button" onClick={() => void act(() => apiFetch(`/finance/recurring/${r.id}/skip`, { method: 'POST', token }))} style={ghostSm}>{L('Bỏ kỳ này', 'Skip')}</button>}
@@ -80,9 +80,9 @@ export function FinanceSetup({ fx }: { fx: FinanceCtx }) {
   );
 }
 
-const sm: CSSProperties = { ...ui.primaryBtn, padding: '0 10px', height: 32, fontSize: 12.5 };
-const ghostSm: CSSProperties = { ...ui.primaryBtn, padding: '0 10px', height: 32, fontSize: 12.5, background: 'transparent', color: 'var(--ce2e8f0)', border: '1px solid var(--c475569)' };
-const lbl: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)' };
+const sm: CSSProperties = { ...ui.primaryBtn, padding: '0 10px', height: 32, fontSize: 12 };
+const ghostSm: CSSProperties = { ...ui.primaryBtn, padding: '0 10px', height: 32, fontSize: 12, background: 'transparent', color: 'var(--ce2e8f0)', border: '1px solid var(--c475569)' };
+const lbl: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' };
 
 function RecurringForm({ fx, rec, onClose }: { fx: FinanceCtx; rec: Recurring | null; onClose: () => void }) {
   const { token, L, currency, funds, categories, today } = fx;
@@ -137,7 +137,7 @@ function RecurringForm({ fx, rec, onClose }: { fx: FinanceCtx; rec: Recurring | 
           {(['REMIND', 'AUTO'] as const).map((m) => (
             <button key={m} type="button" disabled={m === 'AUTO' && varies} onClick={() => setMode(m)}
               style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 12, cursor: m === 'AUTO' && varies ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: m === 'AUTO' && varies ? 0.4 : 1, border: mode === m ? '2px solid #6366f1' : '1px solid var(--c475569)', background: mode === m ? 'rgba(99,102,241,.14)' : 'transparent', color: 'var(--ce2e8f0)' }}>
-              <b style={{ display: 'block', fontSize: 13.5 }}>{m === 'AUTO' ? L('Tự lập phiếu', 'Records itself') : L('Nhắc tôi', 'Remind me')}</b>
+              <b style={{ display: 'block', fontSize: 14 }}>{m === 'AUTO' ? L('Tự lập phiếu', 'Records itself') : L('Nhắc tôi', 'Remind me')}</b>
               <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{m === 'AUTO' ? L('Trả tự động, số tiền cố định', 'Paid automatically, fixed amount') : L('Hiện khi đến hạn, bấm Đã trả', 'Shows when due, press Paid')}</span>
             </button>
           ))}
@@ -176,7 +176,7 @@ function Categories({ fx, onError }: { fx: FinanceCtx; onError: (e: string | nul
         <b style={{ flex: 1, fontSize: 15, color: 'var(--ce2e8f0)' }}>{L('Loại thu chi', 'Income & expense categories')}</b>
         <button type="button" onClick={() => setAdding({ direction: 'OUT', group: 'OPS', name: '' })} style={{ ...ui.primaryBtn, height: 36 }}>+ {L('Thêm loại', 'Add category')}</button>
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Loại có 🔒 do hệ thống tự ghi: không đổi tên. Nhóm "Ngoài lãi lỗ" chỉ có trong sổ quỹ.', '🔒 categories are written by the system and keep their name. "Not on P&L" ones live in the cash book only.')}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Loại có 🔒 do hệ thống tự ghi: không đổi tên. Nhóm "Ngoài lãi lỗ" chỉ có trong sổ quỹ.', '🔒 categories are written by the system and keep their name. "Not on P&L" ones live in the cash book only.')}</div>
       {adding && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', padding: 10, borderRadius: 10, border: '1px dashed var(--c475569)' }}>
           <label style={lbl}>{L('Chiều', 'Direction')}<select value={adding.direction} onChange={(e) => setAdding({ ...adding, direction: e.target.value as 'IN' | 'OUT', group: e.target.value === 'IN' ? 'INCOME' : 'OPS' })} style={{ ...ui.input, width: 'auto' }}><option value="OUT">{L('Chi', 'Out')}</option><option value="IN">{L('Thu', 'In')}</option></select></label>
@@ -195,7 +195,7 @@ function Categories({ fx, onError }: { fx: FinanceCtx; onError: (e: string | nul
               <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', color: dir === 'IN' ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{dir === 'IN' ? L('THU', 'IN') : L('CHI', 'OUT')} · {groupLabel(g, L).toUpperCase()}</span>
               {list.map((c) => (
                 <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', borderBottom: '1px solid var(--line)', fontSize: 13, color: c.hidden ? 'var(--c94a3b8)' : 'var(--ce2e8f0)' }}>
-                  <span style={{ flex: 1, minWidth: 0, textDecoration: c.hidden ? 'line-through' : 'none' }}>{c.name}{c.system ? ' 🔒' : ''}{c.budgetCents ? <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}> · {L('ngân sách', 'budget')} {formatPrice(c.budgetCents, currency)}</span> : null}</span>
+                  <span style={{ flex: 1, minWidth: 0, textDecoration: c.hidden ? 'line-through' : 'none' }}>{c.name}{c.system ? ' 🔒' : ''}{c.budgetCents ? <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}> · {L('ngân sách', 'budget')} {formatPrice(c.budgetCents, currency)}</span> : null}</span>
                   {dir === 'OUT' && g !== 'NON_PL' && <button type="button" onClick={() => budget(c)} style={tiny}>{L('Ngân sách', 'Budget')}</button>}
                   {!c.system && <button type="button" onClick={() => rename(c)} style={tiny}>{L('Đổi tên', 'Rename')}</button>}
                   {!c.system && <button type="button" onClick={() => void save(() => apiFetch(`/finance/categories/${c.id}`, { method: 'PATCH', token, body: { hidden: !c.hidden } }))} style={tiny}>{c.hidden ? L('Hiện', 'Show') : L('Ẩn', 'Hide')}</button>}
@@ -209,7 +209,7 @@ function Categories({ fx, onError }: { fx: FinanceCtx; onError: (e: string | nul
   );
 }
 
-const tiny: CSSProperties = { background: 'none', border: '1px solid var(--c334155)', borderRadius: 7, padding: '3px 8px', color: 'var(--ink-link)', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
+const tiny: CSSProperties = { background: 'none', border: '1px solid var(--c334155)', borderRadius: 7, padding: '3px 8px', color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
 
 function Funds({ fx, onError }: { fx: FinanceCtx; onError: (e: string | null) => void }) {
   const { token, L, currency, funds, isOwner, today } = fx;
@@ -224,7 +224,7 @@ function Funds({ fx, onError }: { fx: FinanceCtx; onError: (e: string | null) =>
         <b style={{ flex: 1, fontSize: 15, color: 'var(--ce2e8f0)' }}>{L('Quỹ & số dư đầu', 'Funds & opening balances')}</b>
         {isOwner && <button type="button" onClick={() => start()} style={{ ...ui.primaryBtn, height: 36 }}>+ {L('Thêm quỹ', 'Add fund')}</button>}
       </div>
-      <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
         {L('Sổ của mỗi quỹ bắt đầu từ "ngày bắt đầu sổ" với số dư đầu bạn nhập (đếm tiền két, xem sao kê ngân hàng ngày đó). Tiền bán bằng thẻ / chuyển khoản / online vào quỹ ngân hàng mặc định.', 'Each fund\'s book starts on its start day with the opening balance you enter (count the drawer, read the bank statement that day). Card, transfer and online sales land in the default bank fund.')}
       </div>
       {funds.map((f) => (

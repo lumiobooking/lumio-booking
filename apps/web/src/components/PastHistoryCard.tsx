@@ -57,7 +57,7 @@ export function PastHistoryCard({ token, customerId, past, smsConsent, currency,
 
   const chip = (k: string, v: string) => (
     <div style={{ padding: '8px 10px', border: '1px solid var(--c334155)', borderRadius: 9 }}>
-      <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{k}</div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{k}</div>
       <div style={{ fontSize: 15, fontWeight: 700 }}>{v}</div>
     </div>
   );
@@ -94,7 +94,7 @@ export function PastHistoryCard({ token, customerId, past, smsConsent, currency,
           <button type="button" disabled={busy || !pts} onClick={() => adjust(-1)} style={{ ...ui.primaryBtn, background: '#b45309' }}>− {L('Trừ điểm', 'Remove')}</button>
         </div>
       )}
-      {msg && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 8 }}>{msg}</div>}
+      {msg && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 8 }}>{msg}</div>}
     </div>
   );
 }

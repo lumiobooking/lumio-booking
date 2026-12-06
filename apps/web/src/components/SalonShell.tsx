@@ -146,11 +146,11 @@ html[data-theme='light'] .sn-side{--sn-bg:#e8eef6;--sn-d:#c3cedd;--sn-l:#ffffff;
 .sn-mk{width:56px;height:56px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:var(--sn-bg);box-shadow:6px 6px 12px var(--sn-d),-6px -6px 12px var(--sn-l)}
 .sn-mk img{width:36px;height:36px;display:block}
 .sn-wm{display:flex;flex-direction:column;line-height:1.1;min-width:0}
-.sn-wm b{font-size:19px;font-weight:800;letter-spacing:-.3px;white-space:nowrap;color:var(--sn-text)}
+.sn-wm b{font-size:18px;font-weight:800;letter-spacing:-.3px;white-space:nowrap;color:var(--sn-text)}
 .sn-wm b span{color:#0a80f5}
 .sn-wm small{font-size:12px;font-weight:600;color:var(--sn-muted);margin-top:3px}
 .sn-nav{display:flex;flex-direction:column;gap:10px;padding:6px 6px 12px}
-.sn-band{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:0 13px;border:0;border-radius:15px;cursor:pointer;text-align:left;font:inherit;font-size:14.5px;font-weight:800;color:var(--sn-ink)!important;background:var(--sn-bg)!important;box-shadow:5px 5px 10px var(--sn-d),-5px -5px 10px var(--sn-l);white-space:nowrap;text-decoration:none;transition:box-shadow .2s,background .25s,color .2s}
+.sn-band{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:0 13px;border:0;border-radius:15px;cursor:pointer;text-align:left;font:inherit;font-size:14px;font-weight:800;color:var(--sn-ink)!important;background:var(--sn-bg)!important;box-shadow:5px 5px 10px var(--sn-d),-5px -5px 10px var(--sn-l);white-space:nowrap;text-decoration:none;transition:box-shadow .2s,background .25s,color .2s}
 .sn-band:hover{box-shadow:7px 7px 14px var(--sn-d),-7px -7px 14px var(--sn-l)}
 .sn-band .sn-chev{margin-left:auto;transition:transform .25s;flex-shrink:0}
 .sn-band .sn-count + .sn-chev{margin-left:8px}
@@ -166,7 +166,7 @@ html[data-theme='light'] .sn-side{--sn-bg:#e8eef6;--sn-d:#c3cedd;--sn-l:#ffffff;
 .sn-count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e11d48;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;letter-spacing:0;flex-shrink:0}
 .on .sn-count{background:#fff;color:#0659b8}
 .sn-lang{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px 10px}
-.sn-lang button{padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;border:0;background:transparent;color:var(--sn-muted)}
+.sn-lang button{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;border:0;background:transparent;color:var(--sn-muted)}
 .sn-lang button[aria-pressed="true"]{background:#0659b8;color:#fff}
 .sn-foot{border-top:1px solid var(--sn-line)!important}
 @media (prefers-reduced-motion:reduce){.sn-side *{transition:none!important}}
@@ -517,8 +517,8 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   const gated = (!isSupport && !canSee(pathname, isSupport, hiddenHrefs)) ? (
     <div style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center', background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 14, padding: '36px 28px' }}>
       <div style={{ fontSize: 34, marginBottom: 10 }}>🛠</div>
-      <h2 style={{ margin: '0 0 10px', fontSize: 19, color: 'var(--cf8fafc)' }}>{gateText(lang === 'vi').title}</h2>
-      <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.65, color: 'var(--c94a3b8)' }}>{gateText(lang === 'vi').body}</p>
+      <h2 style={{ margin: '0 0 10px', fontSize: 18, color: 'var(--cf8fafc)' }}>{gateText(lang === 'vi').title}</h2>
+      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: 'var(--c94a3b8)' }}>{gateText(lang === 'vi').body}</p>
     </div>
   ) : (
     <NavAccessContext.Provider value={hrefVisible}>
@@ -536,7 +536,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   );
 
   const supportBanner = user?.supportSession ? (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c312e81)', border: '1px solid #6366f1', color: 'var(--ce0e7ff)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 13.5 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c312e81)', border: '1px solid #6366f1', color: 'var(--ce0e7ff)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 14 }}>
       <span style={{ fontWeight: 600 }}>🛠 Lumio Support</span>
       <span style={{ opacity: 0.9 }}>— {tr('shell.supportIn', lang)} <b>{user.tenantName || '…'}</b></span>
       {/* The level, on the banner rather than buried in a profile page: an
@@ -553,7 +553,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
             ? `${caps.length} mục được mở riêng cho tài khoản của bạn`
             : undefined}
           style={{
-            fontSize: 11.5, fontWeight: 600, padding: '2px 9px', borderRadius: 20,
+            fontSize: 12, fontWeight: 600, padding: '2px 9px', borderRadius: 20,
             background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.25)',
           }}
         >
@@ -564,7 +564,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
       )}
       <button
         onClick={() => { leaveSupportSession(); window.location.assign('/agency'); }}
-        style={{ marginLeft: 'auto', background: '#6366f1', border: 'none', color: 'white', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
+        style={{ marginLeft: 'auto', background: '#6366f1', border: 'none', color: 'white', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
       >{tr('shell.supportLeave', lang)}</button>
     </div>
   ) : null;

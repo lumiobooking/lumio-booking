@@ -129,7 +129,7 @@ export default function ReviewPage() {
               <a href={appDeepLink(ctx.googleUrl)} onClick={logSend} style={{ ...bigBtn, background: accent, display: 'block', textAlign: 'center', textDecoration: 'none' }}>
                 ⭐ Leave a Google review
               </a>
-              <p style={{ color: 'var(--c94a3b8)', fontSize: 11.5, margin: '12px 0 0', textAlign: 'center', lineHeight: 1.4 }}>
+              <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '12px 0 0', textAlign: 'center', lineHeight: 1.4 }}>
                 Opens the Google Maps app on your phone — you&apos;re already signed in there, no password needed.
               </p>
             </>
@@ -217,7 +217,7 @@ export default function ReviewPage() {
               // offering it only to happy customers.
               <>
                 <p style={{ color: 'var(--c94a3b8)', fontSize: 13 }}>The salon will follow up with you shortly.</p>
-                <p style={{ color: 'var(--c94a3b8)', fontSize: 12.5, marginTop: 18 }}>
+                <p style={{ color: 'var(--c94a3b8)', fontSize: 12, marginTop: 18 }}>
                   You can also share your experience publicly <a href={appDeepLink(result.googleUrl)} style={{ color: 'var(--c94a3b8)' }}>on Google</a>.
                 </p>
               </>
@@ -234,8 +234,8 @@ export default function ReviewPage() {
                 <a href={appDeepLink(result.googleUrl)} onClick={copyWords} style={{ ...bigBtn, background: accent, display: 'block', textAlign: 'center', textDecoration: 'none' }}>
                   ⭐ Open Google review
                 </a>
-                {copied && <p style={{ color: '#15803d', fontSize: 12.5, fontWeight: 600, margin: '10px 0 0' }}>✓ Your words are copied — just press &amp; hold to paste on Google</p>}
-                <p style={{ color: 'var(--c94a3b8)', fontSize: 11.5, margin: '10px 0 0', lineHeight: 1.4 }}>
+                {copied && <p style={{ color: '#15803d', fontSize: 12, fontWeight: 600, margin: '10px 0 0' }}>✓ Your words are copied — just press &amp; hold to paste on Google</p>}
+                <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '10px 0 0', lineHeight: 1.4 }}>
                   Opens the Google Maps app on your phone — you&apos;re already signed in there, no password needed.
                 </p>
               </>
@@ -267,7 +267,7 @@ function appDeepLink(url: string): string {
 
 function Center({ children, accent }: { children: React.ReactNode; accent: string }) {
   return (
-    <div style={{ minHeight: '100dvh', background: `linear-gradient(160deg, ${accent}14, var(--cf8fafc) 55%)`, display: 'grid', placeItems: 'center', padding: 16, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}>
+    <div style={{ minHeight: '100dvh', background: `linear-gradient(160deg, ${accent}14, var(--cf8fafc) 55%)`, display: 'grid', placeItems: 'center', padding: 16, fontFamily: 'var(--font-app), system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}>
       {children}
     </div>
   );

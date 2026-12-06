@@ -224,7 +224,7 @@ function ChairCard({ w, services, chairs, currency, t, vi, me, techNames, busy, 
     <div style={{ ...ui.card, padding: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 12 }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 17, color: 'var(--ce2e8f0)', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--ce2e8f0)', display: 'flex', alignItems: 'center', gap: 8 }}>
             {name}
             {fresh && <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: '#16a34a', borderRadius: 999, padding: '2px 8px' }}>{vi ? 'Mới giao' : 'New'}</span>}
           </div>
@@ -305,7 +305,7 @@ function ChairCard({ w, services, chairs, currency, t, vi, me, techNames, busy, 
             <div key={it.lineId} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid var(--line)', opacity: theirs ? 0.6 : 1 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ color: 'var(--ce2e8f0)', fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.name}</div>
-                {theirs && <div style={{ color: 'var(--c94a3b8)', fontSize: 11.5 }}>{owner || (leg?.staffId ? (vi ? 'Thợ khác' : 'Another tech') : (vi ? 'Chờ thợ' : 'Waiting for a tech'))}</div>}
+                {theirs && <div style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>{owner || (leg?.staffId ? (vi ? 'Thợ khác' : 'Another tech') : (vi ? 'Chờ thợ' : 'Waiting for a tech'))}</div>}
               </div>
               <div style={{ color: 'var(--ce2e8f0)', fontSize: 15, fontWeight: 600 }}>{formatPrice(it.priceCents, currency)}</div>
               {theirs ? <span style={{ width: 26 }} /> : (

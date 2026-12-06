@@ -77,7 +77,7 @@ export default function BootstrapPage() {
           <h1 style={{ fontSize: 22, margin: 0, color: 'var(--ce2e8f0)' }}>Thiết lập lần đầu</h1>
           <MarketBadge />
         </div>
-        <p style={{ color: 'var(--c94a3b8)', fontSize: 13.5, lineHeight: 1.6, margin: '4px 0 18px' }}>
+        <p style={{ color: 'var(--c94a3b8)', fontSize: 14, lineHeight: 1.6, margin: '4px 0 18px' }}>
           Tạo tài khoản Super Admin đầu tiên cho hệ thống này. Trang này chỉ chạy được
           <strong style={{ color: 'var(--ce2e8f0)' }}> một lần</strong> — có một tài khoản rồi thì nó tự khoá vĩnh viễn.
         </p>
@@ -112,7 +112,7 @@ export default function BootstrapPage() {
         </Field>
 
         {error && (
-          <div style={{ background: 'var(--c450a0a)', border: '1px solid var(--c7f1d1d)', color: 'var(--cfca5a5)', borderRadius: 8, padding: '10px 12px', fontSize: 13.5, marginTop: 12 }}>
+          <div style={{ background: 'var(--c450a0a)', border: '1px solid var(--c7f1d1d)', color: 'var(--cfca5a5)', borderRadius: 8, padding: '10px 12px', fontSize: 14, marginTop: 12 }}>
             {error}
           </div>
         )}
@@ -121,7 +121,7 @@ export default function BootstrapPage() {
           {busy ? 'Đang tạo…' : 'Tạo tài khoản Super Admin'}
         </button>
 
-        <p style={{ color: 'var(--c64748b)', fontSize: 11.5, lineHeight: 1.6, marginTop: 14 }}>
+        <p style={{ color: 'var(--c64748b)', fontSize: 12, lineHeight: 1.6, marginTop: 14 }}>
           Mật khẩu này chỉ đi từ trình duyệt của bạn tới máy chủ của bạn. Không ai khác nhìn thấy nó,
           kể cả trong log — nên hãy lưu vào trình quản lý mật khẩu ngay, hệ thống chưa có chức năng quên mật khẩu.
         </p>

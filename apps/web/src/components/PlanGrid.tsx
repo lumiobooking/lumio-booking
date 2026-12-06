@@ -86,7 +86,7 @@ export function PlanGrid({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-          <span style={{ fontSize: mobile ? 13.5 : 14, fontWeight: 700, color: d.today ? 'var(--ink-link)' : 'var(--cf1f5f9)', fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ fontSize: mobile ? 14 : 14, fontWeight: 700, color: d.today ? 'var(--ink-link)' : 'var(--cf1f5f9)', fontVariantNumeric: 'tabular-nums' }}>
             {mobile ? `${vi ? WD_VI[mondayIndex(d.key)] : WD_EN[mondayIndex(d.key)]} ${label(d.key)}` : label(d.key)}
           </span>
           {d.today && <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: .4, color: 'var(--ink-link)', textTransform: 'uppercase' }}>{T('hôm nay', 'today')}</span>}
@@ -116,10 +116,10 @@ export function PlanGrid({
             }}
           >
             <span style={{ fontSize: 12, flex: '0 0 auto' }}>{j.done ? '✅' : (KIND_ICON[j.job.kind] ?? '•')}</span>
-            <span style={{ fontSize: 11.5, lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+            <span style={{ fontSize: 12, lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
               {j.job.text}
             </span>
-            {j.who === 'salon' && <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--ink-warn)', flex: '0 0 auto' }}>{T('tiệm', 'shop')}</span>}
+            {j.who === 'salon' && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-warn)', flex: '0 0 auto' }}>{T('tiệm', 'shop')}</span>}
           </button>
         ))}
 
@@ -158,7 +158,7 @@ export function PlanGrid({
                 onClick={() => { setOpen(null); onSchedule(j.job, d.key); }}
                 style={{
                   textAlign: 'left', padding: '6px 8px', borderRadius: 7, border: '1px solid #6366f1', background: 'rgba(99,102,241,.14)',
-                  color: 'var(--ink-link)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                  color: 'var(--ink-link)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
                 }}
               >
                 🗓️ {T('Lên lịch đăng', 'Schedule')}: {(KIND_ICON[j.job.kind] ?? '')} {j.job.text.slice(0, 40)}{j.job.text.length > 40 ? '…' : ''}
@@ -168,7 +168,7 @@ export function PlanGrid({
               <button
                 type="button"
                 onClick={() => { setOpen(null); onOpenJob(d.jobs[0].job, d.jobs[0].weekKey); }}
-                style={{ textAlign: 'left', padding: '5px 8px', borderRadius: 7, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit' }}
+                style={{ textAlign: 'left', padding: '5px 8px', borderRadius: 7, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
               >
                 📋 {T('Xem phiếu việc của ngày này', 'Open this day’s working sheet')}
               </button>
@@ -216,7 +216,7 @@ export function PlanGrid({
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 11.5, color: 'var(--c64748b)' }}>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 12, color: 'var(--c64748b)' }}>
         <span>▢ {T('viền đứt: việc trong plan', 'dashed: a plan job')}</span>
         <span>▮ {T('nền màu: bài trên lịch đăng', 'filled: a post on the schedule')}</span>
         <span>{T('Giờ hiển thị theo giờ tiệm', 'Times shown in salon time')}{tz ? ` (${tz})` : ''}</span>

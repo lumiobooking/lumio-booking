@@ -80,7 +80,7 @@ export function TerminalRequestCard({ token, vi }: { token: string | null; vi: b
       <button onClick={submit} disabled={busy} style={{ ...ui.primaryBtn, marginTop: 12, opacity: busy ? 0.6 : 1 }}>{busy ? '…' : T('Gửi & xem hướng dẫn', 'Send & see the steps')}</button>
 
       <div style={{ marginTop: 14, background: 'var(--c1e293b)', border: `1px solid ${guide.driven ? '#22c55e' : '#f59e0b'}`, borderRadius: 10, padding: 14 }}>
-        {sent && <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-good)', marginBottom: 6 }}>✓ {T('Đã gửi cho Lumio. Trong lúc chờ, tiệm làm theo các bước sau:', 'Sent to Lumio. Meanwhile, follow these steps:')}</div>}
+        {sent && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-good)', marginBottom: 6 }}>✓ {T('Đã gửi cho Lumio. Trong lúc chờ, tiệm làm theo các bước sau:', 'Sent to Lumio. Meanwhile, follow these steps:')}</div>}
         <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{guide.title}</div>
         <ol style={{ margin: '8px 0 0', paddingLeft: 20, color: 'var(--ccbd5e1)', fontSize: 13, lineHeight: 1.6 }}>
           {guide.steps.map((s, i) => <li key={i} style={{ marginBottom: 4 }}>{s}</li>)}
@@ -96,7 +96,7 @@ export function TerminalRequestCard({ token, vi }: { token: string | null; vi: b
               <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, color: r.status === 'done' ? 'var(--ink-good)' : r.status === 'sent' ? 'var(--ink-sky)' : 'var(--ink-warn)' }}>
                 {r.status === 'done' ? T('Đã xong', 'Done') : r.status === 'sent' ? T('Lumio đã trả lời', 'Lumio replied') : T('Đang xem', 'Open')}
               </span>
-              {r.reply && <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 3, whiteSpace: 'pre-line' }}>💬 {r.reply}</div>}
+              {r.reply && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3, whiteSpace: 'pre-line' }}>💬 {r.reply}</div>}
             </div>
           ))}
         </div>

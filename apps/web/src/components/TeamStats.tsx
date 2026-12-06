@@ -17,6 +17,6 @@ export function TeamStats({ token, vi }: { token: string | null; vi: boolean }) 
       .then((r) => setAgents((r?.agents ?? []).map((a) => ({ userId: a.userId, name: a.name }))))
       .catch(() => setAgents([]));
   }, [token]);
-  if (!agents) return <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{vi ? 'Đang tải…' : 'Loading…'}</div>;
+  if (!agents) return <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{vi ? 'Đang tải…' : 'Loading…'}</div>;
   return <TurnTeamPanel token={token} vi={vi} agents={agents} canEdit={false} weighted={false} statsOnly />;
 }

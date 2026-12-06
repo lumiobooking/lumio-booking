@@ -32,7 +32,7 @@ export function TurnStrip({ token, vi, threadId, dueAt, aiOn, onDone }: {
   const tone = c.tone === 'bad' ? { bg: 'var(--wash-red)', ink: 'var(--ink-bad)' } : c.tone === 'warn' ? { bg: 'var(--wash-amber-3)', ink: 'var(--ink-warn)' } : { bg: 'var(--wash-blue)', ink: 'var(--ink-link)' };
   return (
     <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 10, background: tone.bg }}>
-      <div style={{ flex: '1 1 220px', minWidth: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>
+      <div style={{ flex: '1 1 220px', minWidth: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>
         <b style={{ color: tone.ink }}>⏱ {vi ? c.text : c.text.replace('còn', 'left').replace('đang chuyển…', 'passing on…')}</b>{' · '}
         {vi
           ? (aiOn ? 'Khách đang được giao cho bạn. AI trả lời trước, nhưng bạn vẫn phải tự trả lời khách trước khi hết giờ — nếu không, khách chuyển người khác và tính là bỏ turn.' : 'Khách đang được giao cho bạn — trả lời trước khi hết giờ, nếu không khách chuyển người khác và tính là bỏ turn.')

@@ -62,7 +62,7 @@ export function AddNoteHint({ onOpen }: { onOpen: () => void }) {
   return (
     <button type="button" className="ag-addnote" onClick={(e) => { e.stopPropagation(); onOpen(); }} onKeyDown={(e) => e.stopPropagation()}
       title="Ghi chú cho cả nhóm về tiệm này"
-      style={{ border: 0, background: 'transparent', padding: 0, fontFamily: 'inherit', fontSize: 11.5, fontWeight: 600, color: NOTE_LOOK.ink, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
+      style={{ border: 0, background: 'transparent', padding: 0, fontFamily: 'inherit', fontSize: 12, fontWeight: 600, color: NOTE_LOOK.ink, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
       + ghi chú
     </button>
   );
@@ -74,7 +74,7 @@ export function PanelNotes({ notes, onOpen }: { notes: NotesSummary | null | und
     return (
       <button type="button" onClick={onOpen} style={{
         display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, border: `1px dashed ${NOTE_LOOK.edge}`,
-        background: 'transparent', color: NOTE_LOOK.ink, fontFamily: 'inherit', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', textAlign: 'left', flexShrink: 0,
+        background: 'transparent', color: NOTE_LOOK.ink, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left', flexShrink: 0,
       }}>📝 <span style={{ flex: 1 }}>Thêm ghi chú cho nhóm</span></button>
     );
   }
@@ -173,8 +173,8 @@ export function NotesDialog({ tenantId, salon, token, phone, onClose, onSummary 
       }}>
         <header style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: phone ? '14px 16px 10px' : '18px 20px 10px' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 800, color: C.ink }}>📝 Ghi chú nhóm</div>
-            <div style={{ fontSize: 12.5, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{salon} · chỉ nhóm Lumio thấy, tiệm không thấy</div>
+            <div style={{ fontSize: 16, fontWeight: 800, color: C.ink }}>📝 Ghi chú nhóm</div>
+            <div style={{ fontSize: 12, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{salon} · chỉ nhóm Lumio thấy, tiệm không thấy</div>
           </div>
           <button type="button" aria-label="Đóng" onClick={onClose} style={{ width: 36, height: 36, border: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', marginTop: -4 }}>
             <Icon name="x" size={20} color={C.sub} />
@@ -192,9 +192,9 @@ export function NotesDialog({ tenantId, salon, token, phone, onClose, onSummary 
               <input type="checkbox" checked={pin} onChange={(e) => setPin(e.target.checked)} style={{ accentColor: '#f59e0b', width: 16, height: 16, margin: 0 }} />
               📌 Ghim (quan trọng — luôn hiện đầu)
             </label>
-            <span style={{ marginLeft: 'auto', fontSize: 11.5, color: left < 100 ? C.warn : C.muted }}>{left}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 12, color: left < 100 ? C.warn : C.muted }}>{left}</span>
             <button type="button" disabled={!draft.trim() || busy === 'new' || !lists} onClick={add} title="Ctrl + Enter"
-              style={{ height: 36, padding: '0 16px', borderRadius: 10, border: 0, background: '#f59e0b', color: '#111827', fontFamily: 'inherit', fontWeight: 800, fontSize: 13.5, cursor: 'pointer', opacity: !draft.trim() || busy === 'new' ? 0.5 : 1 }}>
+              style={{ height: 36, padding: '0 16px', borderRadius: 10, border: 0, background: '#f59e0b', color: '#111827', fontFamily: 'inherit', fontWeight: 800, fontSize: 14, cursor: 'pointer', opacity: !draft.trim() || busy === 'new' ? 0.5 : 1 }}>
               {busy === 'new' ? 'Đang lưu…' : 'Lưu ghi chú'}
             </button>
           </div>
@@ -252,7 +252,7 @@ export function NotesDialog({ tenantId, salon, token, phone, onClose, onSummary 
               {showDone && lists.done.map((n) => (
                 <div key={n.id} style={{ padding: '8px 12px', borderRadius: 10, border: `1px solid ${C.line}`, display: 'flex', flexDirection: 'column', gap: 4, opacity: busy === n.id ? 0.6 : 1 }}>
                   <span style={{ fontSize: 13, color: C.sub, whiteSpace: 'pre-wrap', wordBreak: 'break-word', textDecoration: 'line-through' }}>{n.body}</span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: C.muted }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: C.muted }}>
                     {n.by ?? 'Lumio'} · xong bởi {n.doneBy ?? '—'} {n.doneAt ? `· ${ago(n.doneAt)}` : ''}
                     <button type="button" style={{ ...act(NOTE_LOOK.ink), marginLeft: 'auto' }} onClick={() => patch(n, { done: false })}>Mở lại</button>
                   </span>
@@ -267,5 +267,5 @@ export function NotesDialog({ tenantId, salon, token, phone, onClose, onSummary 
 }
 
 function act(color: string): React.CSSProperties {
-  return { border: 0, background: 'transparent', padding: 0, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, color, cursor: 'pointer', whiteSpace: 'nowrap' };
+  return { border: 0, background: 'transparent', padding: 0, fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color, cursor: 'pointer', whiteSpace: 'nowrap' };
 }

@@ -107,15 +107,15 @@ export function PushSetup({ compact = false, hideWhenReady = false }: { compact?
         : [];
 
   const card: React.CSSProperties = { boxSizing: 'border-box', padding: compact ? '10px 12px' : '10px 12px', borderRadius: 12, background: 'var(--c0f172a)', border: `1px solid ${ok ? 'var(--line)' : '#d97706'}`, display: 'flex', flexDirection: 'column', gap: 8 };
-  const btn: React.CSSProperties = { height: 34, padding: '0 12px', borderRadius: 9, border: 'none', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', background: '#4f46e5', color: '#fff' };
-  const ghost: React.CSSProperties = { height: 34, padding: '0 12px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
+  const btn: React.CSSProperties = { height: 34, padding: '0 12px', borderRadius: 9, border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', background: '#4f46e5', color: '#fff' };
+  const ghost: React.CSSProperties = { height: 34, padding: '0 12px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 
   return (
     <div style={card}>
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} style={{ display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', width: '100%' }}>
         <span style={{ width: 9, height: 9, borderRadius: '50%', background: ok ? '#16a34a' : '#d97706', flexShrink: 0 }} />
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: compact ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis' }}>{headline}</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: compact ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis' }}>{headline}</span>
           <span style={{ fontSize: 11, color: 'var(--c64748b)' }}>
             {total > 0 ? (vi ? `${total} thiết bị của bạn đang nhận` : `${total} of your devices registered`) : (vi ? 'Chưa có thiết bị nào của bạn nhận' : 'None of your devices registered')}
             {' · '}{vi ? 'báo cả khi không mở app' : 'rings with the app closed'}
@@ -126,7 +126,7 @@ export function PushSetup({ compact = false, hideWhenReady = false }: { compact?
       {open && (
         <>
           {steps.length > 0 && (
-            <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 3 }}>
               {steps.map((s, i) => <li key={i}>{s}</li>)}
             </ol>
           )}
@@ -138,7 +138,7 @@ export function PushSetup({ compact = false, hideWhenReady = false }: { compact?
             <button onClick={() => void load()} disabled={busy} style={ghost}>{vi ? 'Kiểm tra lại' : 'Re-check'}</button>
           </div>
           {ok && (
-            <span style={{ fontSize: 11.5, color: 'var(--c64748b)', lineHeight: 1.5 }}>
+            <span style={{ fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5 }}>
               {vi ? 'Không nghe chuông? Tắt "Không làm phiền / Tập trung", cho phép âm thanh thông báo của Lumio (hoặc Chrome), và trên Android tắt "Tối ưu pin" cho ứng dụng.' : 'No sound? Turn off Do Not Disturb / Focus, allow notification sound for Lumio (or Chrome), and on Android exclude the app from battery optimisation.'}
             </span>
           )}

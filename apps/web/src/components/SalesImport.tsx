@@ -176,7 +176,7 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
               <button type="button" onClick={() => check()} disabled={!rows.length || busy !== ''} style={{ ...ui.primaryBtn, opacity: rows.length ? 1 : 0.5 }}>
                 {busy === 'check' ? L('Đang kiểm tra…', 'Checking…') : L(`Kiểm tra ${rows.length} dòng`, `Check ${rows.length} rows`)}
               </button>
-              {!rows.length && gridRows.length > 0 && <span style={{ fontSize: 12.5, color: 'var(--c94a3b8)' }}>{L('Điền số tiền cho ít nhất một dòng.', 'Fill in an amount on at least one row.')}</span>}
+              {!rows.length && gridRows.length > 0 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Điền số tiền cho ít nhất một dòng.', 'Fill in an amount on at least one row.')}</span>}
             </div>
           </div>
         )}
@@ -202,7 +202,7 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
             <div style={{ fontSize: 13, fontWeight: 600, margin: '6px 0 8px' }}>{L('Cột nào là gì? (đã tự đoán — sửa nếu sai)', 'Which column is what? (guessed — fix any)')}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 8 }}>
               {SALE_FIELDS.map((f) => (
-                <label key={f.key} style={{ fontSize: 12.5 }}>
+                <label key={f.key} style={{ fontSize: 12 }}>
                   <span style={{ display: 'block', color: f.required && col(f.key) < 0 ? 'var(--ink-warn)' : 'var(--c94a3b8)', marginBottom: 3 }}>{vi ? f.vi : f.en}{f.required ? ' *' : ''}</span>
                   <select value={col(f.key)} onChange={(e) => { setMapping({ ...mapping, [f.key]: Number(e.target.value) }); setPreview(null); }} style={{ ...ui.input, padding: '6px 8px', fontSize: 13 }}>
                     <option value={-1}>{L('— không có —', '— none —')}</option>
@@ -211,13 +211,13 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
                 </label>
               ))}
             </div>
-            {col('staff') < 0 && <div style={{ fontSize: 12.5, color: 'var(--ink-warn)', marginTop: 8 }}>{L('Chưa chọn cột Thợ: doanh thu sẽ vào mục "chưa gán thợ" và không tính lương cho ai.', 'No Technician column: sales go to "unassigned" and count towards nobody’s pay.')}</div>}
+            {col('staff') < 0 && <div style={{ fontSize: 12, color: 'var(--ink-warn)', marginTop: 8 }}>{L('Chưa chọn cột Thợ: doanh thu sẽ vào mục "chưa gán thợ" và không tính lương cho ai.', 'No Technician column: sales go to "unassigned" and count towards nobody’s pay.')}</div>}
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 14 }}>
               <button type="button" onClick={() => check()} disabled={!rows.length || missing.length > 0 || busy !== ''} style={{ ...ui.primaryBtn, opacity: rows.length && !missing.length ? 1 : 0.5 }}>
                 {busy === 'check' ? L('Đang kiểm tra…', 'Checking…') : L(`Kiểm tra ${rows.length} dòng`, `Check ${rows.length} rows`)}
               </button>
-              {missing.length > 0 && <span style={{ fontSize: 12.5, color: 'var(--ink-warn)' }}>{L('Cần chọn cột: ', 'Map: ')}{missing.map((f) => (vi ? f.vi : f.en)).join(', ')}</span>}
+              {missing.length > 0 && <span style={{ fontSize: 12, color: 'var(--ink-warn)' }}>{L('Cần chọn cột: ', 'Map: ')}{missing.map((f) => (vi ? f.vi : f.en)).join(', ')}</span>}
             </div>
           </>
         )}
@@ -232,7 +232,7 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
                 [L('Từ ngày → đến ngày', 'Days'), preview.summary.firstDay ? `${preview.summary.firstDay} → ${preview.summary.lastDay}` : '—'],
               ].map(([k, v]) => (
                 <div key={k} style={{ background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px' }}>
-                  <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{k}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{k}</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--cf8fafc)' }}>{v}</div>
                 </div>
               ))}
@@ -261,7 +261,7 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
 
             {preview.summary.byStaff.length > 0 && (
               <div style={{ overflowX: 'auto', border: '1px solid var(--c334155)', borderRadius: 8, marginTop: 14 }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead><tr><th style={th}>{L('Thợ', 'Technician')}</th><th style={th}>{L('Bill', 'Bills')}</th><th style={th}>{L('Doanh thu', 'Sales')}</th><th style={th}>Tip</th></tr></thead>
                   <tbody>{preview.summary.byStaff.map((s) => (
                     <tr key={s.staffId ?? 'none'}><td style={td}>{s.staffId ? s.name : <span style={{ color: 'var(--ink-warn)' }}>{L('Chưa gán thợ', 'Unassigned')}</span>}</td><td style={td}>{s.tickets}</td><td style={td}>{money(s.salesCents)}</td><td style={td}>{money(s.tipsCents)}</td></tr>
@@ -270,7 +270,7 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
               </div>
             )}
             {preview.summary.byMonth.length > 1 && (
-              <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 8 }}>
                 {preview.summary.byMonth.map((m) => `${m.month}: ${m.tickets} bill · ${money(m.salesCents)}`).join('  |  ')}
               </div>
             )}
@@ -278,12 +278,12 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
             {preview.errorCount > 0 && (
               <details style={{ marginTop: 10 }}>
                 <summary style={{ cursor: 'pointer', color: 'var(--ink-warn)', fontSize: 13 }}>{L('Dòng sẽ bỏ qua', 'Rows that will be skipped')} ({preview.errorCount}){preview.lockedRows ? ` · ${preview.lockedRows} ${L('dòng thuộc kỳ lương đã chốt', 'in a closed payroll')}` : ''}</summary>
-                <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginTop: 4 }}>{preview.errors.slice(0, 60).map((e) => <div key={e.row}>{L('Dòng', 'Row')} {e.row + 1}: {reason(e.reason)}</div>)}</div>
+                <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>{preview.errors.slice(0, 60).map((e) => <div key={e.row}>{L('Dòng', 'Row')} {e.row + 1}: {reason(e.reason)}</div>)}</div>
               </details>
             )}
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 16 }}>
-              <label style={{ fontSize: 12.5, flex: '1 1 220px' }}>
+              <label style={{ fontSize: 12, flex: '1 1 220px' }}>
                 <span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{L('Ghi chú lần nhập (tuỳ chọn)', 'Label for this import (optional)')}</span>
                 <input style={ui.input} value={label} maxLength={60} placeholder={L('VD: Sổ tháng 9', 'e.g. Square, Sep')} onChange={(e) => setLabel(e.target.value)} />
               </label>
@@ -309,7 +309,7 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
           <div style={{ marginTop: 18, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{L('Các lần đã nhập', 'Past imports')}</div>
             {batches.map((b) => (
-              <div key={b.batch} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5, padding: '5px 0', borderBottom: '1px solid var(--line)' }}>
+              <div key={b.batch} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, padding: '5px 0', borderBottom: '1px solid var(--line)' }}>
                 <span style={{ flex: 1, minWidth: 200 }}>
                   <b>{b.label || b.batch}</b> · {b.tickets} bill · {formatPrice(b.totalCents)}
                   <span style={{ color: 'var(--c64748b)' }}> · {b.firstAt?.slice(0, 10)} → {b.lastAt?.slice(0, 10)}</span>

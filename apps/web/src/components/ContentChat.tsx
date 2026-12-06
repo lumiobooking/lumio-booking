@@ -104,7 +104,7 @@ function Bubbles({ messages, mine, empty }: {
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages.length]);
 
   if (!messages.length) {
-    return <div style={{ fontSize: 12.5, color: 'var(--c64748b)', padding: '10px 2px', lineHeight: 1.5 }}>{empty}</div>;
+    return <div style={{ fontSize: 12, color: 'var(--c64748b)', padding: '10px 2px', lineHeight: 1.5 }}>{empty}</div>;
   }
   return (
     <>
@@ -141,7 +141,7 @@ function Bubbles({ messages, mine, empty }: {
             <div style={{ maxWidth: '78%', minWidth: 0 }}>
               {opensRun && (
                 <div style={{
-                  fontSize: 10.5, marginBottom: 3, fontWeight: 600,
+                  fontSize: 11, marginBottom: 3, fontWeight: 600,
                   textAlign: isMine ? 'right' : 'left',
                   color: isMine ? 'var(--c94a3b8)' : color,
                 }}>
@@ -149,7 +149,7 @@ function Bubbles({ messages, mine, empty }: {
                 </div>
               )}
               <div style={{
-                fontSize: 13.5, lineHeight: 1.55, padding: '8px 11px', borderRadius: 12,
+                fontSize: 14, lineHeight: 1.55, padding: '8px 11px', borderRadius: 12,
                 whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                 // Mine is the one solid colour on the screen. Everyone else is
                 // a faint wash of their own colour with a matching edge, which
@@ -163,7 +163,7 @@ function Bubbles({ messages, mine, empty }: {
                 borderBottomLeftRadius: isMine ? 12 : 3,
               }}><Linkified text={m.body} /></div>
               {!opensRun && (
-                <div style={{ fontSize: 9.5, color: 'var(--c64748b)', marginTop: 2, textAlign: isMine ? 'right' : 'left' }}>
+                <div style={{ fontSize: 10, color: 'var(--c64748b)', marginTop: 2, textAlign: isMine ? 'right' : 'left' }}>
                   {timeOf(m.createdAt)}
                 </div>
               )}
@@ -333,7 +333,7 @@ export function ItemComments({ token, subject, unread, labelVi, vi, defaultOpen 
         onClick={() => setOpen((o) => !o)}
         style={{
           width: '100%', minHeight: 40, padding: '9px 13px', borderRadius: 10,
-          cursor: 'pointer', fontSize: 13.5, fontWeight: 600, textAlign: 'left',
+          cursor: 'pointer', fontSize: 14, fontWeight: 600, textAlign: 'left',
           border: `1px solid ${unread ? '#ef4444' : '#6366f1'}`,
           background: open ? '#6366f1' : 'var(--c1e1b4b)',
           color: open ? 'var(--cf8fafc)' : 'var(--ca5b4fc)',
@@ -426,10 +426,10 @@ export function TeamChatDock({ token, unread, vi, height, salonName }: {
       }}>
         <span style={{ fontSize: 15 }}>💬</span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {who.title}
           </div>
-          <div style={{ fontSize: 10.5, color: 'var(--c64748b)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 11, color: 'var(--c64748b)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {who.sub}
           </div>
         </div>
@@ -514,7 +514,7 @@ export function TeamChatWindow({ token, unread, vi }: {
             <span style={{
               minWidth: 21, height: 21,
               borderRadius: 20, background: '#ef4444', color: '#ffffff',
-              fontSize: 11.5, fontWeight: 600, display: 'flex',
+              fontSize: 12, fontWeight: 600, display: 'flex',
               alignItems: 'center', justifyContent: 'center', padding: '0 5px',
             }}>{unread > 9 ? '9+' : unread}</span>
           )}
@@ -549,7 +549,7 @@ export function TeamChatWindow({ token, unread, vi }: {
               onClick={() => setOpen(false)}
               aria-label={vi ? 'Đóng' : 'Close'}
               style={{
-                width: 36, height: 36, borderRadius: 9, cursor: 'pointer', fontSize: 17,
+                width: 36, height: 36, borderRadius: 9, cursor: 'pointer', fontSize: 16,
                 border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)',
               }}
             >✕</button>

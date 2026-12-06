@@ -215,7 +215,7 @@ export function FormEditor({ token, vi, form, services, onClose, onSaved, onDele
               {FIELD_TYPES.map((t) => (
                 <button key={t.type} type="button" title={vi ? t.hintVi : t.hintEn} disabled={d.fields.length >= 80}
                   onClick={() => setD({ ...d, fields: [...d.fields, newField(t.type, d.fields, formVi)] })}
-                  style={{ background: 'transparent', border: '1px dashed var(--line-strong)', color: 'var(--ink-link)', borderRadius: 10, padding: '7px 11px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>
+                  style={{ background: 'transparent', border: '1px dashed var(--line-strong)', color: 'var(--ink-link)', borderRadius: 10, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
                   {vi ? t.vi : t.en}
                 </button>
               ))}

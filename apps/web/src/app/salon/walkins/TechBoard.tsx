@@ -37,9 +37,9 @@ export function FloorStats({ board, vi, currency, isMobile, onLongest, onToPay }
   const tile = (n: ReactNode, label: string, sub: string, tone?: 'warn') => (
     <div style={{ background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 16, margin: 0, padding: isMobile ? '10px 12px' : '14px 16px', display: 'grid', gap: 3, minWidth: 0,
       ...(tone === 'warn' ? { border: '1px solid #f59e0b', background: 'var(--wash-amber-2)' } : null) }}>
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: tone === 'warn' ? 'var(--ink-warn)' : 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: tone === 'warn' ? 'var(--ink-warn)' : 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{label}</span>
       <span style={{ fontSize: isMobile ? 22 : 26, fontWeight: 800, lineHeight: 1.1, color: tone === 'warn' ? 'var(--ink-warn)' : 'var(--cf8fafc)', fontVariantNumeric: 'tabular-nums' }}>{n}</span>
-      <span style={{ fontSize: 11.5, color: tone === 'warn' ? 'var(--ink-warn)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
+      <span style={{ fontSize: 12, color: tone === 'warn' ? 'var(--ink-warn)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
     </div>
   );
   const total = board.staff.length;
@@ -120,16 +120,16 @@ export function TechBoard({ board, vi, currency, isMobile, onAssign, onOpen, onC
               style={{ flexShrink: 0, width: 26, height: 26, display: 'grid', placeItems: 'center', borderRadius: 8, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-bad)', fontSize: 12, lineHeight: 1, cursor: 'pointer', padding: 0 }}>✕</button>
           )}
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{names}</div>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{names}</div>
         {isBetween ? (
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-warn)', flex: '1 1 0', minWidth: 0 }}>⏸ {L('Xong phần đầu, chờ thợ', 'Part done, needs a tech')}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-warn)', flex: '1 1 0', minWidth: 0 }}>⏸ {L('Xong phần đầu, chờ thợ', 'Part done, needs a tech')}</span>
             <button type="button" onClick={() => onOpen(w.id)} style={ghostBtn}>{L('Giao phần', 'Assign part')} ›</button>
           </div>
         ) : (
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <select value={sel} onChange={(e) => setPick({ ...pick, [w.id]: e.target.value })} aria-label={L('Chọn thợ', 'Pick a tech')}
-              style={{ ...ui.input, padding: '7px 8px', fontSize: 12.5, flex: '1 1 0', minWidth: 0, width: 0, boxSizing: 'border-box' }}>
+              style={{ ...ui.input, padding: '7px 8px', fontSize: 12, flex: '1 1 0', minWidth: 0, width: 0, boxSizing: 'border-box' }}>
               <option value="">{L('Chọn thợ…', 'Pick a tech…')}</option>
               {staff.map((s) => <option key={s.id} value={s.id}>{s.name}{s.nextUp ? ' ★' : s.busy ? ' ·' : ''}</option>)}
             </select>
@@ -158,10 +158,10 @@ export function TechBoard({ board, vi, currency, isMobile, onAssign, onOpen, onC
           <PartyChip group={w.group} />
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-good)', whiteSpace: 'nowrap' }}>{formatPrice(total, currency)}</span>
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {part ? <b style={{ color: 'var(--ccbd5e1)' }}>{part} · </b> : null}{names}
         </div>
-        <div style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>▶ {mins(w.assignedAt ?? w.createdAt)}′{w.station ? ` · ${L('Ghế', 'Chair')} ${w.station}` : ''}</div>
+        <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>▶ {mins(w.assignedAt ?? w.createdAt)}′{w.station ? ` · ${L('Ghế', 'Chair')} ${w.station}` : ''}</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <a href={href} style={{ ...ui.primaryBtn, flex: 1, textAlign: 'center', textDecoration: 'none', padding: '8px 10px', fontSize: 13 }}>{L('Thu tiền', 'Checkout')}</a>
           <button type="button" onClick={() => onOpen(w.id)} style={ghostBtn}>{L('Chi tiết', 'Details')} ›</button>
@@ -178,7 +178,7 @@ export function TechBoard({ board, vi, currency, isMobile, onAssign, onOpen, onC
           <div style={colHead}>
             <div style={{ minWidth: 0, flex: 1 }}>
               <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>{L('Chờ thợ', 'Waiting')}</b>
-              <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{isMobile ? L('Bấm Giao để giao thợ', 'Tap Assign to seat') : L('Kéo thẻ sang cột thợ, hoặc bấm Giao', 'Drag onto a tech, or press Assign')}</div>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{isMobile ? L('Bấm Giao để giao thợ', 'Tap Assign to seat') : L('Kéo thẻ sang cột thợ, hoặc bấm Giao', 'Drag onto a tech, or press Assign')}</div>
             </div>
             <span style={countDot(queue.length)}>{queue.length}</span>
           </div>
@@ -204,7 +204,7 @@ export function TechBoard({ board, vi, currency, isMobile, onAssign, onOpen, onC
                     <b style={{ fontSize: 14, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</b>
                     {s.nextUp && <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--ink-good)', background: 'var(--c052e16)', borderRadius: 6, padding: '1px 6px', whiteSpace: 'nowrap' }}>{L('TỚI LƯỢT', 'UP NEXT')}</span>}
                   </div>
-                  <div style={{ fontSize: 11.5, color: s.busy ? 'var(--ink-warn)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: 12, color: s.busy ? 'var(--ink-warn)' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {s.busy ? (s.busyFor != null ? L(`Đang làm · còn ~${s.busyFor}′`, `Busy · free in ~${s.busyFor}′`) : L('Đang làm', 'Busy')) : L('Rảnh', 'Free')}
                   </div>
                 </div>
@@ -223,8 +223,8 @@ export function TechBoard({ board, vi, currency, isMobile, onAssign, onOpen, onC
 const col: CSSProperties = { background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 16, padding: 10, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, alignContent: 'start', minWidth: 0 };
 const colHead: CSSProperties = { display: 'flex', alignItems: 'center', gap: 9, padding: '2px 2px 4px', minWidth: 0 };
 const card: CSSProperties = { background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 12, padding: '10px 11px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6, minWidth: 0 };
-const emptyBox: CSSProperties = { border: '1.5px dashed var(--c334155)', borderRadius: 12, padding: '14px 10px', textAlign: 'center', fontSize: 12.5, color: 'var(--c94a3b8)' };
-const ghostBtn: CSSProperties = { padding: '7px 10px', background: 'transparent', border: '1px solid var(--c334155)', borderRadius: 8, color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 12.5, whiteSpace: 'nowrap' };
+const emptyBox: CSSProperties = { border: '1.5px dashed var(--c334155)', borderRadius: 12, padding: '14px 10px', textAlign: 'center', fontSize: 12, color: 'var(--c94a3b8)' };
+const ghostBtn: CSSProperties = { padding: '7px 10px', background: 'transparent', border: '1px solid var(--c334155)', borderRadius: 8, color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 12, whiteSpace: 'nowrap' };
 const countDot = (n: number): CSSProperties => ({
   minWidth: 24, height: 24, padding: '0 7px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
   fontSize: 12, fontWeight: 700, background: n > 0 ? '#4f46e5' : 'var(--c1e293b)', color: n > 0 ? '#ffffff' : 'var(--c64748b)', flexShrink: 0,

@@ -236,14 +236,14 @@ export default function GatewaysPage() {
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={lbl}>Reply-to — where customer replies land</label>
             <input style={inp} value={replyTo} onChange={(e) => setReplyTo(e.target.value)} placeholder="vietnguyen.lumio@gmail.com" />
-            <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: -6, marginBottom: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: -6, marginBottom: 8 }}>
               The address a customer's “Reply” goes to. Used for every Lumio email — invoices and campaigns — unless a campaign sets its own. Leave the campaign's Reply-to box empty and it uses this one.
             </div>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 8, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', marginBottom: 4 }}>
               <span style={{ fontSize: 20, fontWeight: 700, color: '#2563eb', letterSpacing: '-0.4px' }}>Lumio Agency</span>
-              <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
                 Email header. It is a text wordmark, not an image — image logos get blocked or squashed by mail clients, so the header used to look broken. Text renders the same everywhere.
               </span>
             </div>
@@ -274,11 +274,11 @@ export default function GatewaysPage() {
                   <span style={{ flexShrink: 0, fontSize: 14 }}>{r.ok ? '✅' : '❌'}</span>
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{label}</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 2 }}>{r.detail}</span>
+                    <span style={{ display: 'block', fontSize: 12, color: 'var(--ccbd5e1)', lineHeight: 1.55, marginTop: 2 }}>{r.detail}</span>
                   </span>
                 </div>
               ))}
-              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(245,158,11,0.10)', border: '1px solid #b45309', color: 'var(--cfde68a)', fontSize: 12.5, lineHeight: 1.55 }}>
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(245,158,11,0.10)', border: '1px solid #b45309', color: 'var(--cfde68a)', fontSize: 12, lineHeight: 1.55 }}>
                 <b>Next:</b> {diag.advice}
               </div>
             </div>
@@ -320,7 +320,7 @@ export default function GatewaysPage() {
             <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 8 }}>
               Two things to do once, in Brevo &amp; your DNS:
             </div>
-            <ol style={{ margin: 0, paddingLeft: 18, color: 'var(--ccbd5e1)', fontSize: 12.5, lineHeight: 1.9 }}>
+            <ol style={{ margin: 0, paddingLeft: 18, color: 'var(--ccbd5e1)', fontSize: 12, lineHeight: 1.9 }}>
               <li>
                 DNS: add an <b>MX record</b> for <code style={code}>{inDomain || 'reply.yourdomain.com'}</code> pointing to{' '}
                 <code style={code}>in.mailin.fr</code> (priority 10). Brevo shows the exact host under
@@ -352,7 +352,7 @@ export default function GatewaysPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 10 }}>
           <div style={{ gridColumn: '1 / -1' }}><label style={lbl}>Public URL of the upload folder</label>
             <input style={inp} value={stPublic} onChange={(e) => setStPublic(e.target.value)} placeholder="https://lumioagency.com/uploads" />
-            <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginTop: -6, marginBottom: 8 }}>Where the folder below is reachable on the web. A photo becomes &lt;this&gt;/&lt;salon&gt;/&lt;file&gt;.jpg.</div>
+            <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: -6, marginBottom: 8 }}>Where the folder below is reachable on the web. A photo becomes &lt;this&gt;/&lt;salon&gt;/&lt;file&gt;.jpg.</div>
           </div>
           <div><label style={lbl}>FTP host</label><input style={inp} value={stHost} onChange={(e) => setStHost(e.target.value)} placeholder="ftp.lumioagency.com" /></div>
           <div><label style={lbl}>Port</label><input style={inp} value={stPort} onChange={(e) => setStPort(e.target.value)} placeholder="21" /></div>

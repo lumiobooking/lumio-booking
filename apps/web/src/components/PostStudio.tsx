@@ -71,7 +71,7 @@ export function ChannelChips({ channels }: { channels: Channel[] }) {
         <span
           key={c}
           style={{
-            fontSize: 9.5, fontWeight: 700, letterSpacing: .3, lineHeight: 1, // rt326: 8.5px was hard to read on a phone
+            fontSize: 10, fontWeight: 700, letterSpacing: .3, lineHeight: 1, // rt326: 8.5px was hard to read on a phone
             padding: '2px 3px', borderRadius: 3,
             color: CHANNEL_COLOR[c], border: `1px solid ${CHANNEL_COLOR[c]}`,
           }}
@@ -428,7 +428,7 @@ export function MonthCalendar({
                   into a page of ghosts the moment somebody switched themes.
                   A dimmer TEXT token flips with the theme and stays legible in
                   both. */}
-              <b style={{ fontSize: big ? 14 : 10.5, color: t.alarm ? t.fg : tone === 'posted' ? 'var(--c94a3b8)' : 'var(--ce2e8f0)', flexShrink: 0 }}>
+              <b style={{ fontSize: big ? 14 : 11, color: t.alarm ? t.fg : tone === 'posted' ? 'var(--c94a3b8)' : 'var(--ce2e8f0)', flexShrink: 0 }}>
                 {fmtInTz(new Date(p.scheduledAt), { hour: '2-digit', minute: '2-digit' })}
               </b>
               <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
@@ -447,7 +447,7 @@ export function MonthCalendar({
               </span>
             </div>
             <div style={{
-              fontSize: big ? 12.5 : 9.5, lineHeight: 1.4, marginTop: big ? 3 : 1,
+              fontSize: big ? 12 : 10, lineHeight: 1.4, marginTop: big ? 3 : 1,
               color: t.alarm ? t.fg : tone === 'posted' ? 'var(--c64748b)' : 'var(--c94a3b8)',
               fontWeight: t.alarm ? 700 : 400,
               ...(big
@@ -492,7 +492,7 @@ export function MonthCalendar({
           🗑 {m.posted ? T('Xoá bản ghi khỏi lịch', 'Delete this record') : T('Xoá bài này', 'Delete this post')}
         </button>
       ) : (
-        <div style={{ padding: '8px 11px', fontSize: 11.5, color: 'var(--c94a3b8)', lineHeight: 1.5, maxWidth: 215 }}>
+        <div style={{ padding: '8px 11px', fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, maxWidth: 215 }}>
           {onTakeDown
             ? T('Bài đã đăng được giữ làm sổ ghi. “Gỡ khỏi trang” gỡ bài trên Facebook / Instagram / Google; TikTok phải xoá trong app TikTok.',
                 'A published post is kept as the record. “Take down” removes it from Facebook / Instagram / Google; TikTok must be deleted in the TikTok app.')
@@ -563,7 +563,7 @@ export function MonthCalendar({
           return (
             <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--cfecaca)', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--cfecaca)', whiteSpace: 'nowrap' }}>
                   ⚠ {g.posts.length} {T(g.posts.length > 1 ? 'bài không đăng được' : 'bài không đăng được', g.posts.length > 1 ? 'posts did not go out' : 'post did not go out')}
                 </span>
                 <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--cfecaca)', minWidth: 0, flex: '1 1 320px' }}>
@@ -587,13 +587,13 @@ export function MonthCalendar({
                     style={{
                       height: 24, padding: '0 9px', borderRadius: 20, cursor: 'pointer', fontFamily: 'inherit',
                       border: '1px solid #f87171', background: 'transparent', color: 'var(--cfecaca)',
-                      fontSize: 11.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
+                      fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
                     }}
                   >
                     {fmtInTz(new Date(p.scheduledAt), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} →
                   </button>
                 ))}
-                {g.posts.length > 12 && <span style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>+{g.posts.length - 12}</span>}
+                {g.posts.length > 12 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>+{g.posts.length - 12}</span>}
               </div>
               {open && (
                 <div style={{ fontSize: 12, lineHeight: 1.55, color: 'var(--cfecaca)', padding: '6px 10px', borderRadius: 8, background: 'rgba(0,0,0,.12)', whiteSpace: 'pre-line' }}>
@@ -604,7 +604,7 @@ export function MonthCalendar({
           );
         })}
         {failureGroups.length > 4 && (
-          <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
             {T(`…và ${failureGroups.length - 4} lý do khác`, `…and ${failureGroups.length - 4} more reasons`)}
           </div>
         )}
@@ -701,7 +701,7 @@ export function MonthCalendar({
         </div>
 
         <details style={{ marginBottom: 10 }}>
-          <summary style={{ fontSize: 11.5, color: 'var(--c94a3b8)', cursor: 'pointer', padding: '4px 0' }}>
+          <summary style={{ fontSize: 12, color: 'var(--c94a3b8)', cursor: 'pointer', padding: '4px 0' }}>
             {T('Chú thích màu', 'What the colours mean')}
           </summary>
           <div style={{ paddingTop: 7 }}>{legend}</div>
@@ -726,7 +726,7 @@ export function MonthCalendar({
                 <b style={{ fontSize: 13, color: k === today ? 'var(--ca5b4fc)' : 'var(--ce2e8f0)' }}>
                   {d.toLocaleDateString(vi ? 'vi-VN' : 'en-US', { weekday: 'short', day: 'numeric', month: 'numeric' })}
                 </b>
-                {k === today && <span style={{ fontSize: 10.5, color: 'var(--ca5b4fc)' }}>{T('hôm nay', 'today')}</span>}
+                {k === today && <span style={{ fontSize: 11, color: 'var(--ca5b4fc)' }}>{T('hôm nay', 'today')}</span>}
                 {alarmHere > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-bad)' }}>● {alarmHere}</span>}
                 <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)' }}>{mine.length}</span>
               </div>
@@ -767,7 +767,7 @@ export function MonthCalendar({
         {/* Two gestures nobody can see. Dragging a card and right-clicking one
             are both invisible affordances; a line of grey text is what turns
             them into features people actually have. */}
-        <div style={{ marginLeft: 'auto', fontSize: 11.5, color: 'var(--c64748b)', textAlign: 'right', lineHeight: 1.5 }}>
+        <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--c64748b)', textAlign: 'right', lineHeight: 1.5 }}>
           {T('Kéo bài sang ngày khác để đổi lịch', 'Drag a post to another day to move it')}
           <br />
           {T('Chuột phải vào bài để sửa hoặc xoá', 'Right-click a post to edit or delete it')}
@@ -818,7 +818,7 @@ export function MonthCalendar({
                   <span title={T('bài cần xử lý', 'posts needing attention')} style={{ fontSize: 9, fontWeight: 700, color: 'var(--ink-bad)' }}>●{alarmHere}</span>
                 )}
                 {mine.length > 0 && (
-                  <span style={{ marginLeft: 'auto', fontSize: 9.5, color: 'var(--ink-faint)' }}>{mine.length}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--ink-faint)' }}>{mine.length}</span>
                 )}
               </div>
 
@@ -830,7 +830,7 @@ export function MonthCalendar({
                   style={{
                     marginTop: 3, width: '100%', padding: '2px 4px', borderRadius: 5, cursor: 'pointer',
                     border: '1px dashed var(--c334155)', background: 'transparent',
-                    color: 'var(--c94a3b8)', fontSize: 9.5, fontFamily: 'inherit',
+                    color: 'var(--c94a3b8)', fontSize: 10, fontFamily: 'inherit',
                   }}
                 >+{hidden} {T('bài nữa', 'more')}</button>
               )}
@@ -840,7 +840,7 @@ export function MonthCalendar({
                   style={{
                     marginTop: 3, width: '100%', padding: '2px 4px', borderRadius: 5, cursor: 'pointer',
                     border: '1px dashed var(--c334155)', background: 'transparent',
-                    color: 'var(--c94a3b8)', fontSize: 9.5, fontFamily: 'inherit',
+                    color: 'var(--c94a3b8)', fontSize: 10, fontFamily: 'inherit',
                   }}
                 >{T('Thu gọn', 'Collapse')}</button>
               )}
@@ -895,7 +895,7 @@ function Tally({ n, bar, label, loud }: { n: number; bar: string; label: string;
           worth reading. */}
       <span style={{ width: 4, height: 12, borderRadius: 2, background: bar, display: 'inline-block', opacity: on ? 1 : .35 }} />
       <b style={{ fontSize: 12, color: loud && on ? 'var(--ink-bad)' : on ? 'var(--ce2e8f0)' : 'var(--c64748b)' }}>{n}</b>
-      <span style={{ fontSize: 10.5, color: on ? 'var(--c94a3b8)' : 'var(--c64748b)' }}>{label}</span>
+      <span style={{ fontSize: 11, color: on ? 'var(--c94a3b8)' : 'var(--c64748b)' }}>{label}</span>
     </span>
   );
 }
@@ -908,7 +908,7 @@ const thumbBox: React.CSSProperties = {
 const menuItem: React.CSSProperties = {
   display: 'block', width: '100%', textAlign: 'left', padding: '9px 11px',
   borderRadius: 7, border: 'none', background: 'transparent',
-  color: 'var(--ce2e8f0)', fontSize: 13.5, cursor: 'pointer',
+  color: 'var(--ce2e8f0)', fontSize: 14, cursor: 'pointer',
 };
 
 const navBtn: React.CSSProperties = {
@@ -929,7 +929,7 @@ export function IgGrid({ posts, onPick, vi }: { posts: StudioPost[]; onPick: (id
   const T = (v: string, e: string) => ind(vi ? v : e);
   if (!posts.length) {
     return (
-      <div style={{ padding: 24, textAlign: 'center', fontSize: 13.5, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
+      <div style={{ padding: 24, textAlign: 'center', fontSize: 14, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
         {T('Chưa có bài Instagram nào có ảnh. Lưới này hiện đúng những gì sẽ lên trang cá nhân.',
            'No Instagram posts with media yet. This grid shows exactly what will land on the profile.')}
       </div>
@@ -937,7 +937,7 @@ export function IgGrid({ posts, onPick, vi }: { posts: StudioPost[]; onPick: (id
   }
   return (
     <div>
-      <div style={{ fontSize: 11.5, color: 'var(--c64748b)', marginBottom: 8, lineHeight: 1.5 }}>
+      <div style={{ fontSize: 12, color: 'var(--c64748b)', marginBottom: 8, lineHeight: 1.5 }}>
         {T('Trang cá nhân Instagram sẽ trông như thế này sau khi đăng hết — mới nhất ở trên.',
            'How the Instagram profile will look once everything has published — newest first.')}
       </div>
@@ -981,7 +981,7 @@ export function IgGrid({ posts, onPick, vi }: { posts: StudioPost[]; onPick: (id
               {p.status !== 'posted' && (
                 <span style={{
                   position: 'absolute', left: 4, bottom: 4, padding: '1px 5px', borderRadius: 4,
-                  background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 9.5, fontWeight: 600,
+                  background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 10, fontWeight: 600,
                 }}>
                   {dayKeyInTz(p.scheduledAt).slice(8, 10).replace(/^0/, '')}/{dayKeyInTz(p.scheduledAt).slice(5, 7).replace(/^0/, '')}
                 </span>
@@ -1046,7 +1046,7 @@ export function PostPreview({ channel, message, media, pageName, igUsername, vi 
             {T('Cần một video MP4', 'Needs an MP4 video')}
           </div>
         )}
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '28px 12px 12px', background: 'linear-gradient(transparent, rgba(0,0,0,.75))', color: '#fff', fontSize: 11.5, lineHeight: 1.4 }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '28px 12px 12px', background: 'linear-gradient(transparent, rgba(0,0,0,.75))', color: '#fff', fontSize: 12, lineHeight: 1.4 }}>
           <div style={{ fontWeight: 600, marginBottom: 3 }}>@{(pageName ?? 'tiktok').replace(/^@/, '')}</div>
           <div style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{text}</div>
         </div>
@@ -1065,8 +1065,8 @@ export function PostPreview({ channel, message, media, pageName, igUsername, vi 
           display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--c94a3b8)',
         }}>{(name || '?').replace('@', '')[0]?.toUpperCase()}</span>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{name}</div>
-          <div style={{ fontSize: 10.5, color: 'var(--c64748b)' }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{name}</div>
+          <div style={{ fontSize: 11, color: 'var(--c64748b)' }}>
             {channel === 'facebook' ? T('Được tài trợ · Trang', 'Page') : channel === 'google' ? T('Google Maps · Cập nhật', 'Google Maps · Update') : T('Bài đăng', 'Post')}
           </div>
         </div>
@@ -1081,7 +1081,7 @@ export function PostPreview({ channel, message, media, pageName, igUsername, vi 
       )}
 
       {gNoFrame && (
-        <div style={{ margin: '0 11px 9px', padding: '7px 9px', borderRadius: 8, border: '1px dashed var(--c475569)', fontSize: 11.5, color: 'var(--ink-warn)', lineHeight: 1.45 }}>
+        <div style={{ margin: '0 11px 9px', padding: '7px 9px', borderRadius: 8, border: '1px dashed var(--c475569)', fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.45 }}>
           {T('Video này chưa có ảnh bìa nên bài Google sẽ chỉ có chữ. Xoá video rồi bấm "Tải video lên" lại để hệ thống tạo ảnh bìa.',
              'This video has no cover frame, so the Google post will be text only. Remove it and upload it again to make one.')}
         </div>
@@ -1186,10 +1186,10 @@ export function MediaList({ media, onChange, vi }: {
               : <img src={m.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11.5, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {m.url}
             </div>
-            <div style={{ fontSize: 10.5, color: i === 0 ? 'var(--ca5b4fc)' : 'var(--c64748b)' }}>
+            <div style={{ fontSize: 11, color: i === 0 ? 'var(--ca5b4fc)' : 'var(--c64748b)' }}>
               {m.kind === 'video' ? T('Video', 'Video') : T('Ảnh', 'Photo')}
               {i === 0 && ` · ${T('ảnh bìa — cái duy nhất hầu hết người ta nhìn thấy', 'cover — the one most people ever see')}`}
             </div>

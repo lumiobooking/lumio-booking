@@ -38,7 +38,7 @@ function Strip({ tabs, label, ariaLabel, param }: { tabs: NavItem[]; label: (t: 
           const sel = t.href === on;
           return (
             <Link key={t.href} href={t.href} role="tab" aria-selected={sel}
-              style={{ padding: '8px 14px', borderRadius: 9, fontSize: 13.5, fontWeight: sel ? 700 : 600, textDecoration: 'none', whiteSpace: 'nowrap',
+              style={{ padding: '8px 14px', borderRadius: 9, fontSize: 14, fontWeight: sel ? 700 : 600, textDecoration: 'none', whiteSpace: 'nowrap',
                 background: sel ? '#4f46e5' : 'transparent', color: sel ? '#fff' : 'var(--ccbd5e1)' }}>
               {label(t)}
             </Link>

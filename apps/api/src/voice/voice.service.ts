@@ -1,4 +1,5 @@
 import { VOICE_REVIEW_RULE, leaksCorrection } from '../messenger/correction-guard';
+import { frustration, frustrationRule } from './frustration';
 import { SentenceCutter, SseAssembler, streamingOn, unspoken } from './stream-reply';
 import { PushService } from '../push/push.service';
 import { chat } from '../common/llm';
@@ -1550,7 +1551,11 @@ When the conversation is finished — they've booked and have nothing else, or t
 ${blocks?.persona ? blocks.persona + '\n' : ''}${servicesBlock}
 ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\n' + facts + '\n' : ''}${docs ? docs + '\n' : ''}${tradeRule ? tradeRule + '\n' : ''}${VOICE_REVIEW_RULE}\n${ownerRules}${blocks?.booking ? blocks.booking + '\n' : ''}${blocks ? blocks.handoffNote + '\n' : ''}If you cannot help with something — a question not answered here, a request the ${persona.venueNoun} must handle — call request_callback with a one-line summary; a team member calls back. Never end the call on your own because you are stuck.${owner?.block ? `\n${owner.block}\nOn the phone: say an instruction's answer in one or two short spoken sentences.` : ''}${agentLangRule(lang)}${bilingual ? '\nThis line serves BOTH English and Vietnamese callers. If the caller speaks Vietnamese, asks for Vietnamese, or their words look like mis-transcribed Vietnamese, call switch_language with vi-VN immediately and reply in Vietnamese from then on (switch back with en-US if they ask).' : ''}`;
     // THIS CALL, THIS TURN — never cached.
+    // rt313: a caller getting upset (or stuck in a loop) is offered a person early.
+    const upset = frustration(history.map((h) => ({ role: h.role, content: String(h.content ?? '') })), userText);
+    if (upset) this.logger.log(`voice caller ${upset} — offering a person`);
     const turnPart = [
+      upset ? frustrationRule(upset, canTransfer) : '',
       `THIS CALL: ${callerLine}`,
       `The ${persona.venueNoun}'s local time right now: ${nowLocal} (timezone ${tz}).`,
       bookedNote.trim(),

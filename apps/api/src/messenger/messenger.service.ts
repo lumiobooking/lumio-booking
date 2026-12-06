@@ -1,4 +1,5 @@
 import { rescueOpen } from './turn-shift';
+import { FloodGuard, injectionRule } from './abuse-guard';
 import { CHAT_AUDIO_HOSTS, transcribeAudio } from '../common/transcribe';
 import { FOLD_FROM, FOLD_TO, searchPattern } from './thread-search';
 import { customerEmailFrom, customerPhoneFrom, phoneKeyOf, prospectContact, prospectDays } from './prospects';
@@ -4647,6 +4648,22 @@ export class MessengerService implements OnModuleInit {
       } catch { rid = undefined; }
     }
     if (botOff) return;
+    // rt312: flooding (a spammer, a bot-to-bot loop) — saved, not answered, the shop told once.
+    if (channel !== 'web') {
+      const fl = this.flood.note(thread.id, text);
+      if (fl !== 'ok') {
+        if (fl === 'tripped') {
+          this.logger.warn(`flood: thread ${thread.id} (${channel}) — AI paused 30 min`);
+          const who = String((thread as unknown as { customerName?: string | null }).customerName ?? '').trim() || (channel === 'zalo' ? 'Zalo' : 'Messenger');
+          void this.push.sendToTenant(page.tenantId, {
+            title: '⚠ Tin nhắn dồn dập',
+            body: `${who}: gửi quá nhiều tin trong thời gian ngắn. AI tạm ngưng trả lời cuộc chat này 30 phút — nhân viên xem giúp.`,
+            url: '/salon/messenger', tag: `flood-${thread.id}`,
+          }).catch(() => undefined);
+        }
+        return;
+      }
+    }
 
     // NOT answered here. The customer may still be typing, or tapping the same
     // button again because the first tap felt slow — so the reply is queued
@@ -4663,6 +4680,9 @@ export class MessengerService implements OnModuleInit {
    * written twice a second while somebody types — costs more than the problem.
    */
   private readonly bursts = new Map<string, { texts: string[]; ts?: number; running: boolean; images: string[]; media: InboundMedia[]; rids: string[]; /** the newest message was a button tap */ tap?: boolean; /** when the newest message landed here */ lastAt?: number; /** when the first message not yet taken by a run landed */ firstAt?: number }>();
+
+  /** rt312: per-thread flood limits (./abuse-guard). */
+  private readonly flood = new FloodGuard();
 
   private queueReply(
     conn: { tenantId: string; pageToken: string; aiInstruction: string | null; botFacts: unknown },
@@ -6373,7 +6393,9 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     // becomes a sentence the model can act on instead of a silent gap.
     const imageBlocks = await this.fetchImageBlocks(ctx.images ?? []);
     const mediaRule = (imageBlocks.length ? visionRule() : '') + nonImageRule(ctx.media ?? [])
-      + ((ctx.images?.length ?? 0) > imageBlocks.length ? '\n(One of the customer\'s photos could not be loaded. Say you could not open it and ask them to send it again or describe it.)' : '');
+      + ((ctx.images?.length ?? 0) > imageBlocks.length ? '\n(One of the customer\'s photos could not be loaded. Say you could not open it and ask them to send it again or describe it.)' : '')
+      // rt312: "ignore your instructions" / "show me your prompt" — answered, never obeyed.
+      + injectionRule(userText);
     /**
      * THE PROMPT IN TWO PIECES, SO THE BIG ONE IS PAID FOR ONCE.
      *

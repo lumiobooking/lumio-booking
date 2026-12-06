@@ -32,6 +32,8 @@ interface VConf {
 interface VCall {
   id: string; fromNumber: string | null; outcome: string; appointmentId: string | null;
   durationSec: number | null; createdAt: string;
+  /** rt310: 3 lines for the owner (who/what, result, to do). */
+  summary?: string | null;
 }
 interface VUsage {
   periodStart: string; aiCalls: number; aiMinutes: number; smsSent: number;
@@ -260,7 +262,7 @@ function Inner() {
   const [usage, setUsage] = useState<VUsage | null>(null);
   // One call opened to read what the AI said — and to correct it (TeachAiPanel).
   const mayTeach = canTeachAi(useAuth().user);
-  const [callOpen, setCallOpen] = useState<{ id: string; fromNumber: string | null; createdAt: string; turns: { role: 'user' | 'assistant'; content: string }[] } | null>(null);
+  const [callOpen, setCallOpen] = useState<{ id: string; fromNumber: string | null; createdAt: string; summary?: string | null; turns: { role: 'user' | 'assistant'; content: string }[] } | null>(null);
   const [callErr, setCallErr] = useState<string | null>(null);
   const [teach, setTeach] = useState<{ index: number; question: string; reply: string } | null>(null);
   const openCall = useCallback(async (id: string) => {
@@ -662,7 +664,10 @@ function Inner() {
               <tbody>
                 {pgCalls.paged.map((cl) => (
                   <tr key={cl.id} style={{ borderBottom: '1px solid var(--c1f2937)' }}>
-                    <td style={ui.td}>{cl.fromNumber || '—'}</td>
+                    <td style={{ ...ui.td, maxWidth: 360 }}>
+                      <div>{cl.fromNumber || '—'}</div>
+                      {cl.summary && <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--c94a3b8)', whiteSpace: 'pre-line', lineHeight: 1.45 }}>{cl.summary}</div>}
+                    </td>
                     <td style={ui.td}><span style={{ color: outc(cl.outcome).color, fontWeight: 600 }}>● {outc(cl.outcome)[lang as Lang]}</span></td>
                     <td style={{ ...ui.td, color: 'var(--c94a3b8)' }}>{fmtWhen(cl.createdAt)}</td>
                     <td style={{ ...ui.td, textAlign: 'right' }}>
@@ -685,6 +690,11 @@ function Inner() {
               <span style={{ fontWeight: 800, color: 'var(--ce2e8f0)', flex: 1, minWidth: 0 }}>{callOpen.fromNumber || '—'} · {fmtWhen(callOpen.createdAt)}</span>
               <button type="button" aria-label={lang === 'vi' ? 'Đóng' : 'Close'} onClick={() => setCallOpen(null)} style={{ width: 36, height: 36, borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 18, cursor: 'pointer' }}>×</button>
             </div>
+            {callOpen.summary && (
+              <div style={{ marginBottom: 10, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--c334155)', fontSize: 13, whiteSpace: 'pre-line', lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>
+                <b>{lang === 'vi' ? 'Tóm tắt' : 'Summary'}</b>{'\n'}{callOpen.summary}
+              </div>
+            )}
             {callOpen.turns.length === 0 && <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{lang === 'vi' ? 'Cuộc gọi này không có nội dung.' : 'No transcript for this call.'}</div>}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 420, overflowY: 'auto' }}>
               {callOpen.turns.map((tu, i) => (

@@ -2084,6 +2084,7 @@ model VoiceCall {
   appointmentId String?
   durationSec   Int?
   recordingUrl  String? // voicemail recording (Twilio), when the caller left one
+  summary       String? // rt310: 3 lines for the owner (who/what, result, to do), written once when the call ends
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -1,4 +1,7 @@
 import { VOICE_REVIEW_RULE, leaksCorrection } from '../messenger/correction-guard';
+import { PushService } from '../push/push.service';
+import { chat } from '../common/llm';
+import { cleanSummary, fallbackSummary, summaryLang, summaryPrompt, summaryPush, transcriptText, wantsSummary } from './call-summary';
 import { transcribeRecording, voicemailLang, voicemailLines, voicemailSms, voicemailTask } from './voicemail';
 import { smsSegments } from '../notifications/sms-text';
 import { docsForVoice } from '../ai-brain/knowledge-sources';
@@ -242,6 +245,8 @@ export class VoiceService implements OnModuleInit {
     @Optional() private readonly brain?: AiBrainService,
     // The owner's instructions (ai-brain/instructions.ts): above every other rule, checked before a line is spoken.
     @Optional() private readonly instructions?: AiInstructionsService,
+    // rt310: the owner's phone hears how each AI call went.
+    @Optional() private readonly push?: PushService,
   ) {}
 
   /** The party service, built on demand when Nest did not hand one in (specs). */
@@ -1230,7 +1235,39 @@ export class VoiceService implements OnModuleInit {
     if (call) {
       await this.endReason(call.tenantId, callSid, 'caller_hangup', call.outcome === 'booked' ? 'booked' : undefined);
       this.rememberCall(call as unknown as { tenantId: string; fromNumber: string | null; transcript: unknown; language?: string | null });
+      // rt310: three lines for the owner — after Twilio has its answer.
+      void this.summarizeCall(call.id, call.tenantId).catch((e) => this.logger.warn(`call summary: ${String(e).slice(0, 160)}`));
     }
+  }
+
+  /** rt310: write the call's summary once (model, else a plain fallback), save it, push it to the owners. */
+  async summarizeCall(callId: string, tenantId: string, llm: typeof chat = chat): Promise<string | null> {
+    const c = await this.prisma.voiceCall.findFirst({ where: { id: callId, tenantId }, select: { id: true, outcome: true, fromNumber: true, transcript: true, language: true, summary: true } as never }) as
+      ({ id: string; outcome: string; fromNumber: string | null; transcript: unknown; language: string | null; summary: string | null } | null);
+    if (!c || c.summary || !wantsSummary(c)) return null;
+    const line = await this.prisma.voiceLine.findUnique({ where: { tenantId }, select: { language: true } }).catch(() => null);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }).catch(() => null);
+    const lang = summaryLang(c.language, line?.language);
+    let summary: string | null = null;
+    const text = transcriptText(c.transcript);
+    if (text) {
+      const r = await llm({ system: summaryPrompt(lang, tenant?.name || 'salon', c.outcome), messages: [{ role: 'user', content: text }], max_tokens: 220, timeoutMs: 20_000 }).catch(() => null);
+      if (r && r.ok) {
+        const raw = r.reply.content.map((b) => (b.type === 'text' ? b.text : '')).join('\n');
+        summary = cleanSummary(raw, lang);
+        this.aiUsage?.record({ feature: 'voice', tenantId, model: agentModel(), input: r.reply.usage?.input ?? 0, output: r.reply.usage?.output ?? 0 });
+      }
+    }
+    summary = summary ?? fallbackSummary(lang, c);
+    // Once: a second status webhook finds it written and stops.
+    const w = await this.prisma.voiceCall.updateMany({ where: { id: c.id, tenantId, summary: null } as never, data: { summary } as never }).catch(() => ({ count: 0 }));
+    if (!w.count) return null;
+    if (this.push) {
+      const owners = await this.prisma.user.findMany({ where: { tenantId, isActive: true, role: 'SALON_ADMIN' }, select: { id: true } }).catch(() => [] as { id: string }[]);
+      const p = summaryPush(lang, c.fromNumber, summary);
+      await this.push.sendToTenant(tenantId, { ...p, url: '/salon/voice', tag: `call-${c.id}` }, { onlyUserIds: owners.map((o) => o.id) }).catch(() => undefined);
+    }
+    return summary;
   }
 
   // ---- usage metering (AI minutes + SMS) -----------------------------------
@@ -2395,7 +2432,7 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
     const tenantId = this.tenantId(user);
     const rows = await this.prisma.voiceCall.findMany({
       where: { tenantId }, orderBy: { createdAt: 'desc' }, take: 50,
-      select: { id: true, fromNumber: true, outcome: true, appointmentId: true, durationSec: true, createdAt: true },
+      select: { id: true, fromNumber: true, outcome: true, appointmentId: true, durationSec: true, createdAt: true, summary: true } as never,
     });
     return rows;
   }
@@ -2405,8 +2442,8 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
     const tenantId = this.tenantId(user);
     const c = await this.prisma.voiceCall.findFirst({
       where: { id, tenantId },
-      select: { id: true, fromNumber: true, outcome: true, appointmentId: true, durationSec: true, createdAt: true, language: true, transcript: true },
-    });
+      select: { id: true, fromNumber: true, outcome: true, appointmentId: true, durationSec: true, createdAt: true, language: true, transcript: true, summary: true } as never,
+    }) as unknown as { id: string; fromNumber: string | null; outcome: string; appointmentId: string | null; durationSec: number | null; createdAt: Date; language: string | null; transcript: unknown; summary: string | null } | null;
     if (!c) throw new NotFoundException('Call not found');
     const turns = (Array.isArray(c.transcript) ? c.transcript : [])
       .map((t) => t as { role?: string; content?: unknown })

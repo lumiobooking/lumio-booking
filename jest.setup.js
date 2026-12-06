@@ -64,3 +64,14 @@ beforeEach(() => {
 for (const k of Object.keys(process.env)) {
   if (/^RENDER(_|$)/.test(k) || k === 'VERCEL' || /^VERCEL_/.test(k)) delete process.env[k];
 }
+
+/**
+ * rt317: the deploy machine's own switches must not change what a test sees.
+ * Turning VOICE_RELAY_NUMBERS on in Render ("Environment updated") failed the
+ * build: the hotline tests expected the classic <Gather> engine and got the
+ * relay. Tests that want one of these set it themselves.
+ */
+for (const k of [
+  'VOICE_RELAY_NUMBERS', 'VOICE_RELAY_TTS', 'VOICE_STREAM', 'VOICE_MAX_CALL_MIN', 'VOICE_STT_MODEL',
+  'VOICE_SPEECH_MODEL', 'VOICE_SPEECH_MODEL_VI', 'VOICE_SPEECH_TIMEOUT', 'OPENAI_API_KEY', 'ANTHROPIC_HARD_MODEL', 'SMART_WAIT',
+]) delete process.env[k];

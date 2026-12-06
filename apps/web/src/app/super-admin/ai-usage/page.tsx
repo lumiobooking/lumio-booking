@@ -122,7 +122,7 @@ export default function AiUsagePage() {
       {r && r.totals.calls > 0 && (
         <>
           {/* ---- 1. the bottom line, and the half of it nobody asked for ---- */}
-          <div style={{ ...card, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+          <div style={{ ...card, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))' }}>
             <Stat label="Tổng ước tính" value={usd(r.totals.usd)} big />
             <Stat label="Trung bình / ngày" value={usd(perDay)} />
             <Stat label="Lượt gọi" value={num(r.totals.calls)} sub={r.totals.errors ? `${num(r.totals.errors)} lỗi` : undefined} />
@@ -137,7 +137,7 @@ export default function AiUsagePage() {
                 Mỗi lần Anthropic báo lỗi được đếm theo loại. Quá tải / quá nhiều yêu cầu được <b>thử lại 1 lần</b> sau ~1 giây;
                 nếu vẫn lỗi và có khóa OpenAI thì <b>chuyển sang OpenAI</b>. “Mất” là lượt không có câu trả lời nào.
               </p>
-              <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+              <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))' }}>
                 <Stat label="Cứu bằng thử lại" value={num(r.outcomes.savedByRetry)} />
                 <Stat label="Cứu bằng OpenAI" value={num(r.outcomes.savedByOpenAi)} />
                 <Stat label="Mất hẳn" value={num(r.outcomes.lost.reduce((n, x) => n + x.count, 0))} sub={r.outcomes.lost.map((x) => `${FAIL_KIND[x.kind] ?? x.kind} ${num(x.count)}`).join(' · ') || undefined} />

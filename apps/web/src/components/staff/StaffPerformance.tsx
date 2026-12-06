@@ -133,7 +133,7 @@ export function StaffPerformance({ range: shared }: { range?: { from: string; to
 
       {loading || !data ? <p style={{ color: 'var(--c94a3b8)' }}>Loading…</p> : (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 14, marginBottom: 18 }}>
             <Kpi label={t('pf.kRevenue')} value={formatPrice(data.totals.collectedCents || data.totals.serviceRevenueCents)} accent="#22c55e" big />
             <Kpi label={t('pf.kVisits')} value={String(data.totals.completed)} accent="#3b82f6" />
             <Kpi label={t('pf.kTips')} value={formatPrice(data.totals.tipsCents)} accent="#a855f7" />

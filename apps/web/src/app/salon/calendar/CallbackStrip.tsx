@@ -67,12 +67,13 @@ export function CallbackStrip({ token, vi, isMobile }: { token: string | null; v
         <span aria-hidden="true" style={{ fontSize: 18 }}>📞</span>
         <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: 'var(--ink-warn)' }}>
           {vi ? `${n} khách cần gọi lại` : `${n} ${n === 1 ? 'client needs' : 'clients need'} a call back`}
-          <span style={{ fontWeight: 500, color: 'var(--c94a3b8)' }}> · {vi ? 'AI đã hẹn nhân viên gọi lại' : 'the AI promised a call back'}</span>
+          {/* rt326: on a phone the second half made it four lines tall — it is the detail, not the news. */}
+          {!isMobile && <span style={{ fontWeight: 500, color: 'var(--c94a3b8)' }}> · {vi ? 'AI đã hẹn nhân viên gọi lại' : 'the AI promised a call back'}</span>}
         </span>
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-link)', whiteSpace: 'nowrap' }}>{open ? (vi ? 'Thu gọn' : 'Hide') : (vi ? 'Xem' : 'Show')}</span>
       </button>
       {open && (
-        <div style={{ display: 'grid', gap: 8, padding: '0 10px 10px', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(320px, 1fr))' }}>
+        <div style={{ display: 'grid', gap: 8, padding: '0 10px 10px', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))' }}>
           {list.map((c) => {
             const who = c.name || (c.phone ? fmtPhone(c.phone) : (vi ? 'Khách' : 'Client'));
             return (

@@ -139,7 +139,7 @@ function Inner() {
         </a>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14, marginBottom: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 14, marginBottom: 18 }}>
         <Kpi label={t('cu.kSpent')} value={formatPrice(c.stats.totalSpentCents, currency)} accent="#22c55e" />
         <Kpi label={t('cu.kPoints')} value={`${c.loyaltyPoints ?? 0} ${t('cu.pts')}`} accent="#eab308" />
         <Kpi label={t('cu.kVisits')} value={String(c.stats.visits ?? c.stats.completed)} accent="#3b82f6" />
@@ -170,7 +170,7 @@ function Inner() {
         return (
           <div style={{ ...ui.card, marginBottom: 18 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', marginBottom: 8 }}>✨ {ind(vi ? 'Thói quen của khách' : 'Her habits')}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 8 }}>
               {p.favourites.length > 0 && chip(ind(vi ? 'Hay làm' : 'Usually books'), p.favourites.map((f) => `${f.name} ×${f.count}`).join(', '))}
               {p.preferredStaff && chip(ind(vi ? 'Thợ quen' : 'Usual technician'), `${p.preferredStaff.name} (${p.preferredStaff.count}/${p.visits})`)}
               {(p.usualWeekday != null || part) && chip(vi ? 'Hay đến' : 'Usually comes', [p.usualWeekday != null ? days[p.usualWeekday] : '', part].filter(Boolean).join(' '))}

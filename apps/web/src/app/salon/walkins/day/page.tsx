@@ -97,13 +97,13 @@ function Inner() {
       </div>
       {error && <div style={ui.banner}>{error}</div>}
       {!data ? <div style={{ color: 'var(--c94a3b8)' }}>…</div> : (<>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 10, marginBottom: 14 }}>
           {check(counts.open === 0, counts.open ? L(`${counts.open} khách chưa xong`, `${counts.open} still open`) : L('Không còn khách đang chờ / đang làm', 'Nobody waiting or in a chair'))}
           {check(counts.unpaid === 0, counts.unpaid ? L(`${counts.unpaid} phiếu chưa tính tiền`, `${counts.unpaid} not paid`) : L('Không còn phiếu chờ tính tiền', 'Nothing waiting to pay'))}
           {check(counts.no_service === 0, counts.no_service ? L(`${counts.no_service} phiếu thiếu dịch vụ`, `${counts.no_service} without a service`) : L('Phiếu nào cũng có dịch vụ', 'Every ticket has a service'))}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10, marginBottom: 14 }}>
           {tile(String(data.totals.tickets), L('Phiếu walk-in', 'Walk-in tickets'))}
           {tile(String(data.totals.done), L('Đã xong', 'Done'))}
           {tile(formatPrice(data.totals.serviceCents, cur), L('Tiền dịch vụ', 'Service money'))}
@@ -137,7 +137,7 @@ function Inner() {
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 14, alignItems: 'start', marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: 14, alignItems: 'start', marginBottom: 14 }}>
           <div style={{ ...ui.card, padding: 0, overflowX: 'auto' }}>
             <div style={head}>{L('Tua & doanh thu theo thợ', 'Turns & money by technician')}</div>
             <table style={table}>

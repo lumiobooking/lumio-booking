@@ -81,7 +81,7 @@ export function TableQrCodes({ token, vi }: { token: string | null; vi: boolean 
       {err && <div role="alert" style={{ padding: '10px 14px', borderRadius: 12, fontWeight: 700, background: 'var(--c450a0a)', color: 'var(--cfca5a5)' }}>{err}</div>}
       {rows === null && <p style={{ color: C.muted }}>{L('Đang tải…', 'Loading…')}</p>}
       {rows && rows.length === 0 && !err && <p style={{ color: C.muted }}>{L('Chưa có bàn nào đang dùng.', 'No active tables yet.')}</p>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(190px, 100%), 1fr))', gap: 10 }}>
         {(rows ?? []).map((r) => (
           <div key={r.id} style={{ background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
             <b style={{ fontSize: 18 }}>{L('Bàn', 'Table')} {r.name}</b>

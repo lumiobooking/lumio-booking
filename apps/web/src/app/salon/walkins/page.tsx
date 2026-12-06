@@ -605,7 +605,7 @@ function Inner() {
         ) : (
           <div className={isMobile ? 'wi-strip' : undefined} style={isMobile
             ? { display: 'flex', gap: 8, overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 2, scrollbarWidth: 'none' }
-            : { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(184px, 1fr))', gap: 10 }}>
+            : { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(184px, 100%), 1fr))', gap: 10 }}>
             {turnLine(staff).map((s) => <TurnTile key={s.id} s={s} vi={vi} t={t} isMobile={isMobile} />)}
           </div>
         )}
@@ -627,7 +627,7 @@ function Inner() {
         const done = (board?.done ?? []).filter(match);
         const none = (text: string) => <div style={emptyCol}>{q ? (vi ? 'Không có ai khớp tìm kiếm.' : 'Nobody matches the search.') : text}</div>;
         return (
-          <div style={isMobile ? { display: 'grid', gap: 18 } : { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
+          <div style={isMobile ? { display: 'grid', gap: 18 } : { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
             <div style={deskCol}>
               <ColHead title={t('wi.waiting')} n={waiting.length} hint={vi ? 'theo giờ đến' : 'by arrival'} />
               {waiting.length === 0 ? none(t('wi.noWaiting')) : waiting.map((w) => (
@@ -1457,7 +1457,7 @@ function LegsPanel({ w, legs, staff, restricted, t, onLeg, onLegDone }: {
   );
 }
 
-const wiGrid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 };
+const wiGrid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10 };
 
 function SecHead({ label, extra }: { label: string; extra?: string }) {
   return (

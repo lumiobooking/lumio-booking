@@ -247,7 +247,7 @@ function Inner() {
       )}
 
       <form onSubmit={create} style={{ ...ui.card, marginBottom: 16 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
           <label>
             <span style={ui.label}>{t('in.keyName')}</span>
             <input style={ui.input} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('in.keyNamePh')} />
@@ -317,7 +317,7 @@ function Inner() {
           ? 'Dùng CÙNG một GA4/GTM với website của tiệm — mọi nguồn sẽ gom về một báo cáo. Cách hệ thống liên kết, không bao giờ đếm trùng: (1) Form NHÚNG trên website → sự kiện đặt lịch được đẩy lên GTM/GA4 CỦA WEBSITE, tính đúng phiên quảng cáo; (2) Khách mở TRỰC TIẾP trang đặt lịch (Google Maps, link bio, ads trỏ thẳng) → trang tự đo bằng ID dán ở đây, kèm nguồn (google/gbp, facebook/cpc…). Trong GA4 xem: Engagement → Events → booking_completed, thêm chiều “Session source/medium” là biết khách đặt từ đâu nhiều nhất.'
           : 'Use the SAME GA4/GTM as the salon website — every source lands in one report. How it links without double-counting: (1) the EMBEDDED form forwards booking events to the WEBSITE’s own GTM/GA4, credited to the ad session; (2) customers opening the booking page DIRECTLY (Google Maps, bio links, ads to the link) are measured here with their source (google/gbp, facebook/cpc…). In GA4: Engagement → Events → booking_completed, add “Session source/medium” to see where bookings come from.'}
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, maxWidth: 640 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12, maxWidth: 640 }}>
         <label style={{ fontSize: 13, color: 'var(--ccbd5e1)' }}>GA4 Measurement ID
           <input style={{ ...ui.input, marginTop: 4 }} value={ga4Id} onChange={(e) => setGa4Id(e.target.value)} placeholder="G-XXXXXXXXXX" />
         </label>
@@ -355,7 +355,7 @@ function Inner() {
           ? 'Dán 2 mã từ Google Ads, trang đặt lịch sẽ tự gửi 1 chuyển đổi cho mỗi lịch hẹn (kèm giá trị và mã lịch hẹn để Google không đếm trùng). Lấy mã: Google Ads → Mục tiêu → Chuyển đổi → chọn hành động chuyển đổi (vd "Đặt lịch") → Thiết lập thẻ → "Sử dụng Google Tag Manager" → copy "ID chuyển đổi" và "Nhãn chuyển đổi". Có thể dán cả chuỗi AW-…/nhãn vào ô đầu.'
           : 'Paste two values from Google Ads and the booking page sends one conversion per appointment (with value and the booking id, so Google never counts it twice). Where: Google Ads → Goals → Conversions → your conversion action (e.g. "Booking") → Tag setup → "Use Google Tag Manager" → copy "Conversion ID" and "Conversion label". You can also paste the whole AW-…/label into the first box.'}
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, maxWidth: 640 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12, maxWidth: 640 }}>
         <label style={{ fontSize: 13, color: 'var(--ccbd5e1)' }}>{lang === 'vi' ? 'Google Ads ID (ID chuyển đổi)' : 'Google Ads ID (Conversion ID)'}
           <input style={{ ...ui.input, marginTop: 4 }} value={adsId} onChange={(e) => setAdsId(e.target.value)} placeholder="AW-123456789" autoComplete="off" spellCheck={false} />
         </label>

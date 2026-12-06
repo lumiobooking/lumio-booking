@@ -62,7 +62,7 @@ export function NewCustomerForm({ vi, isOwner, onClose, onCreated }: { vi: boole
         <button type="button" onClick={onClose} style={{ ...ui.input, width: 'auto', cursor: 'pointer', marginLeft: 'auto', padding: '6px 12px' }}>{L('Đóng', 'Close')}</button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 12 }}>
         {field(L('Tên *', 'First name *'), <input value={f.firstName} onChange={set('firstName')} maxLength={80} style={ui.input} autoFocus />)}
         {field(L('Họ', 'Last name'), <input value={f.lastName} onChange={set('lastName')} maxLength={80} style={ui.input} />)}
         {field(L('Số điện thoại *', 'Phone *'), <input value={f.phone} onChange={set('phone')} inputMode="tel" maxLength={40} style={ui.input} placeholder="+1 512 555 0123" />)}
@@ -75,7 +75,7 @@ export function NewCustomerForm({ vi, isOwner, onClose, onCreated }: { vi: boole
         <div style={{ padding: 12, borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c0f172a)' }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>{L('Lịch sử ở hệ thống cũ (không bắt buộc)', 'History from the old system (optional)')}</div>
           <div style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '2px 0 10px' }}>{L('Để xem đúng tổng chi tiêu, số lần đến, chạy remarketing và giữ điểm tích luỹ cũ.', 'So lifetime spend, visits, win-back campaigns and loyalty points start from the real history.')}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12 }}>
             {field(L(`Tổng chi tiêu (${cur})`, `Total spent (${cur})`), <input value={f.spent} onChange={set('spent')} type="number" min={0} step={priceInputStep(cur)} style={ui.input} />)}
             {field(L('Số lần đến', 'Visits'), <input value={f.visits} onChange={set('visits')} type="number" min={0} step={1} style={ui.input} />)}
             {field(L('Lần đến gần nhất', 'Last visit'), <input value={f.lastVisit} onChange={set('lastVisit')} type="date" lang="en-US" style={ui.input} />)}

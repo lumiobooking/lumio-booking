@@ -180,7 +180,7 @@ export function CustomerPicker({ token, vi, value, onChange, allowAnonymous = fa
           <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{allowAnonymous ? L('để trống tên = khách vãng lai', 'blank name = passer-by') : L('tên + SĐT là đủ, còn lại điền sau', 'name + phone is enough')}</span>
           <button type="button" onClick={reset} style={ghost}>{L('Tìm lại', 'Search')}</button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
           <label><span style={ui.label}>{L('Tên', 'First name')}{!allowAnonymous && <span style={{ color: 'var(--ink-bad)' }}> *</span>}</span>
             <input style={ui.input} value={value.firstName} onChange={(e) => set('firstName', e.target.value)} placeholder={allowAnonymous ? L('Tên / Walk-in', 'Name / Walk-in') : 'Anna'} autoFocus={autoFocus} required={!allowAnonymous} /></label>
           <label><span style={ui.label}>{L('Họ', 'Last name')}</span>
@@ -189,7 +189,7 @@ export function CustomerPicker({ token, vi, value, onChange, allowAnonymous = fa
             <input style={ui.input} value={value.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+1 512 886 8189" inputMode="tel" /></label>
         </div>
         {more ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginTop: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10, marginTop: 10 }}>
             <label><span style={ui.label}>Email</span><input style={ui.input} type="email" value={value.email} onChange={(e) => set('email', e.target.value)} placeholder="anna@email.com" /></label>
             <label><span style={ui.label}>{L('Ngày sinh', 'Birthday')}</span><input style={ui.input} type="date" max={new Date().toISOString().slice(0, 10)} value={value.birthDate} onChange={(e) => set('birthDate', e.target.value)} /></label>
           </div>

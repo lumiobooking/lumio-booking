@@ -123,7 +123,7 @@ export function RoleMatrix({ vi, presets }: { vi: boolean; presets: Record<Role,
   const cell: React.CSSProperties = { padding: '7px 10px', borderTop: '1px solid var(--line)', fontSize: 13, whiteSpace: 'nowrap' };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10 }}>
         {roles.map((r) => (
           <div key={r} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', background: 'var(--c0f172a)' }}>
             <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--cf1f5f9)' }}>{ROLE_TEXT[r].emoji} {vi ? ROLE_TEXT[r].vi : ROLE_TEXT[r].en}</div>
@@ -202,7 +202,7 @@ export function PermissionChecklist({ vi, role, presets, custom, onChange }: {
           {ind(vi ? 'Thợ không vào trang quản lý — họ dùng app thợ (lịch, khách và thu nhập của chính mình). Tick bên dưới nếu thợ này kiêm thêm việc, ví dụ tính tiền.' : 'Technicians use the tech app (their own schedule, clients and earnings). Tick below if this person also helps out, e.g. at checkout.')}
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
         {groupsFor().map((g) => (
           <div key={g.id} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px', background: 'var(--c0f172a)' }}>
             <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c94a3b8)', marginBottom: 6 }}>{vi ? g.vi : g.en}</div>

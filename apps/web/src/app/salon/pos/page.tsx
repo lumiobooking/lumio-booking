@@ -2975,7 +2975,7 @@ const catBtn: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-start', textAlign: 'left', justifyContent: 'space-between',
   minHeight: 74, padding: '12px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', cursor: 'pointer', fontSize: 13,
 };
-const catGrid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(142px, 1fr))', gap: 10 };
+const catGrid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(142px, 100%), 1fr))', gap: 10 };
 const cardTitle: React.CSSProperties = { fontWeight: 600, fontSize: 13, lineHeight: 1.3, color: 'var(--cf1f5f9)' };
 const cardMeta: React.CSSProperties = { fontSize: 11, color: 'var(--c64748b)' };
 const mutedP: React.CSSProperties = { color: 'var(--c94a3b8)', fontSize: 13 };

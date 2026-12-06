@@ -327,7 +327,7 @@ function CompanySection({ data, onSave }: { data: SettingsData; onSave: SaveFn }
 
   return (
     <Card title={t('se.co.title')} desc={t('se.co.desc')}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12, alignItems: 'start' }}>
         <Field label={t('se.co.name')}><input style={ui.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label={t('se.co.tz')}><TimezonePicker value={f.timezone} onChange={(tz) => setF({ ...f, timezone: tz })} selectStyle={ui.input} /></Field>
         <Field label={t('se.co.email')}><input style={ui.input} value={f.contactEmail ?? ''} onChange={(e) => setF({ ...f, contactEmail: e.target.value })} /></Field>
@@ -469,7 +469,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
   const [f, setF] = useState(data.booking);
   return (
     <Card title={t('se.ru.title')} desc={t('se.ru.desc')}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
         <Field label={t('se.ru.slotStep')}>
           <select style={ui.input} value={f.slotStepMinutes} onChange={(e) => setF({ ...f, slotStepMinutes: Number(e.target.value) })}>
             {[10, 15, 20, 30, 60].map((m) => <option key={m} value={m}>{m} {t('se.ru.min')}</option>)}
@@ -517,7 +517,7 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
           path whatever these say: the refund goes to a person. */}
       <div style={{ marginTop: 18, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{t('se.ru.selfTitle')}</div>
       <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', margin: '3px 0 10px', lineHeight: 1.55 }}>{t('se.ru.selfHint')}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 12 }}>
         <div>
           <Toggle on={f.selfRescheduleEnabled !== false} onChange={(v) => setF({ ...f, selfRescheduleEnabled: v })} label={t('se.ru.selfMove')} />
           {f.selfRescheduleEnabled !== false && (
@@ -780,7 +780,7 @@ function PaymentsSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
   return (
     <Card title={t('se.pay.title')} desc={t('se.pay.desc')}>
       {/* --- Core: currency + price display (always visible, compact) --- */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12 }}>
         <Field label={t('se.pay.currency')}>
           <select style={ui.input} value={currency} onChange={(e) => {
             // The symbol, its side and the decimals belong to the currency:
@@ -1223,7 +1223,7 @@ function LoyaltyConfig({ data, onSave }: { data: SettingsData; onSave: SaveFn })
   return (
     <div>
       <Toggle on={enabled} onChange={setEnabled} label={t('se.lo.enable')} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginTop: 10, opacity: enabled ? 1 : 0.5 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 12, marginTop: 10, opacity: enabled ? 1 : 0.5 }}>
         <Field label={t('se.lo.earn')}><input style={ui.input} type="number" min={0} step="0.1" value={earn} onChange={(e) => setEarn(e.target.value)} /></Field>
         <Field label={t('se.lo.value')}><input style={ui.input} type="number" min={0} step="1" value={cpp} onChange={(e) => setCpp(e.target.value)} /></Field>
         <Field label={t('se.lo.minRedeem')}><input style={ui.input} type="number" min={0} value={minR} onChange={(e) => setMinR(e.target.value)} /></Field>
@@ -1272,7 +1272,7 @@ function DepositSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }
   return (
     <Card title={t('se.dep.title')} desc={t('se.dep.desc')}>
       <Toggle on={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label={t('se.dep.require')} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginTop: 12, opacity: f.enabled ? 1 : 0.5 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12, marginTop: 12, opacity: f.enabled ? 1 : 0.5 }}>
         <Field label={t('se.dep.type')}>
           <select style={ui.input} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as 'percent' | 'fixed' })}>
             <option value="percent">{t('se.dep.percentOpt')}</option>
@@ -1363,7 +1363,7 @@ function RemindersSection({ data, onSave }: { data: SettingsData; onSave: SaveFn
   return (
     <Card title={t('se.rem.title')} desc={t('se.rem.desc')}>
       <Toggle on={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label={t('se.rem.send')} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginTop: 12, opacity: f.enabled ? 1 : 0.5 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12, marginTop: 12, opacity: f.enabled ? 1 : 0.5 }}>
         <Field label={t('se.rem.first')}>
           <select style={ui.input} value={f.hoursBefore1} onChange={(e) => setF({ ...f, hoursBefore1: Number(e.target.value) })}>
             {Array.from(new Set([0, 168, 72, 48, 24, 12, 6, f.hoursBefore1])).sort((a, b) => b - a).map((h) => <option key={h} value={h}>{remLabel(h, t)}</option>)}
@@ -1445,7 +1445,7 @@ function RebookingCard({ data, onSave }: { data: SettingsData; onSave: SaveFn })
       desc={ind(lang === 'vi' ? 'Tự nhắn khách quay lại sau vài tuần — automation ra tiền nhiều nhất cho tiệm nail.' : 'Auto-nudge clients to rebook after a few weeks — the highest-ROI automation for a nail salon.')}
     >
       <Toggle on={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label={lang === 'vi' ? 'Bật nhắc quay lại' : 'Send rebooking reminders'} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginTop: 12, opacity: f.enabled ? 1 : 0.5 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12, marginTop: 12, opacity: f.enabled ? 1 : 0.5 }}>
         <Field label={lang === 'vi' ? 'Gửi sau lần ghé (ngày)' : 'Send after visit (days)'}>
           <input style={ui.input} type="number" min={1} max={120} value={f.daysAfter} onChange={(e) => setF({ ...f, daysAfter: parseInt(e.target.value, 10) || 0 })} />
         </Field>
@@ -1562,7 +1562,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
   return (
     <Card title={t('se.no.title')} desc={t('se.no.desc')}>
       <div style={{ marginTop: 0, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{t('se.no.whenBooked')}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 4, marginTop: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 4, marginTop: 6 }}>
         <Toggle on={f.emailCustomerOnBooking} onChange={(v) => setF({ ...f, emailCustomerOnBooking: v })} label={t('se.no.emailCustomer')} />
         <Toggle on={f.emailAdminOnBooking} onChange={(v) => setF({ ...f, emailAdminOnBooking: v })} label={t('se.no.emailAdmin')} />
         <Toggle on={f.smsCustomerOnBooking} onChange={(v) => setF({ ...f, smsCustomerOnBooking: v })} label={t('se.no.smsCustomer')} />
@@ -1578,7 +1578,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginTop: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12, marginTop: 12 }}>
         <Field label={t('se.no.adminEmail')}><input style={ui.input} value={f.adminEmail} onChange={(e) => setF({ ...f, adminEmail: e.target.value })} placeholder="owner@salon.com" /></Field>
         <Field label={t('se.no.adminPhone')}><input style={ui.input} value={f.adminPhone} onChange={(e) => setF({ ...f, adminPhone: e.target.value })} placeholder={dialHint} /></Field>
       </div>
@@ -1639,7 +1639,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
           </div>
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginTop: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10, marginTop: 10 }}>
         <Field label={t('se.no.senderName')}><input style={ui.input} value={f.senderName} onChange={(e) => setF({ ...f, senderName: e.target.value })} placeholder={t('se.no.senderNamePh')} /></Field>
         <Field label={t('se.no.senderEmail')}><input style={ui.input} value={f.senderEmail} onChange={(e) => setF({ ...f, senderEmail: e.target.value })} placeholder="bookings@yoursalon.com" /></Field>
       </div>
@@ -1669,7 +1669,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
       <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '2px 0 10px' }}>
         {t('se.no.gmailHelp')}
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10 }}>
         <Field label={t('se.no.clientId')}><input style={ui.input} value={gmail.clientId} onChange={(e) => setGmail({ ...gmail, clientId: e.target.value })} placeholder="…apps.googleusercontent.com" /></Field>
         <Field label={t('se.no.clientSecret')}><input style={ui.input} type="password" value={gmail.clientSecret} onChange={(e) => setGmail({ ...gmail, clientSecret: e.target.value })} placeholder={n.gmail?.connected ? t('se.no.saved') : 'GOCSPX-…'} /></Field>
       </div>
@@ -1710,7 +1710,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
       >
         {t('se.no.smtpPreset')}
       </button>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
         <Field label={t('se.no.smtpHost')}><input style={ui.input} value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} placeholder="smtp.gmail.com" /></Field>
         <Field label={t('se.no.smtpPort')}><input style={ui.input} type="number" value={smtp.port} onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })} placeholder="465" /></Field>
         <Field label={t('se.no.smtpUser')}><input style={ui.input} value={smtp.user} onChange={(e) => setSmtp({ ...smtp, user: e.target.value })} placeholder="you@yoursalon.com" /></Field>
@@ -1759,7 +1759,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
         <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '2px 0 10px' }}>
           {t('se.no.twilioHelp')}
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 10 }}>
           <Field label={t('se.no.accountSid')}><input style={ui.input} value={tw.accountSid} onChange={(e) => setTw({ ...tw, accountSid: e.target.value })} placeholder="AC…" /></Field>
           <Field label={t('se.no.authToken')}><input style={ui.input} type="password" value={tw.authToken} onChange={(e) => setTw({ ...tw, authToken: e.target.value })} placeholder={n.twilio.connected ? t('se.no.saved') : t('se.no.authToken')} /></Field>
           <Field label={t('se.no.fromNumber')}><input style={ui.input} value={tw.fromNumber} onChange={(e) => setTw({ ...tw, fromNumber: e.target.value })} placeholder={dialHint} /></Field>
@@ -1795,7 +1795,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
             Twilio KHÔNG gửi được vào Việt Nam — nhà mạng chặn tin từ đầu số chưa đăng ký, mà Twilio vẫn báo &quot;đã gửi&quot;.
             Brandname phải được nhà mạng duyệt trước khi gửi được; chưa duyệt thì eSMS trả lỗi 104 ở mọi lần gửi.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 10 }}>
             <Field label="API Key"><input style={ui.input} value={es.apiKey} onChange={(e) => setEs({ ...es, apiKey: e.target.value })} /></Field>
             <Field label="Secret Key"><input style={ui.input} type="password" value={es.secretKey} onChange={(e) => setEs({ ...es, secretKey: e.target.value })} placeholder={n.esms?.connected ? 'Đã lưu' : 'Secret Key'} /></Field>
             <Field label="Brandname"><input style={ui.input} value={es.brandname} onChange={(e) => setEs({ ...es, brandname: e.target.value })} placeholder="LUMIO" /></Field>
@@ -1811,7 +1811,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
             lỗi hoặc máy không có Zalo thì tự động chuyển về SMS, khách không bao giờ bị mất tin.
             Mẫu ZNS đăng ký qua eSMS phải dùng đúng 5 tham số: <code>customer_name, salon_name, service_name, appointment_date, appointment_time</code>.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 10 }}>
             <Field label="Zalo OA ID"><input style={ui.input} value={es.oaid} onChange={(e) => setEs({ ...es, oaid: e.target.value })} placeholder="OAID đã liên kết với eSMS" /></Field>
             <Field label="Template xác nhận lịch"><input style={ui.input} value={es.znsBookingTempId} onChange={(e) => setEs({ ...es, znsBookingTempId: e.target.value })} placeholder="TempID" /></Field>
             <Field label="Template nhắc lịch"><input style={ui.input} value={es.znsReminderTempId} onChange={(e) => setEs({ ...es, znsReminderTempId: e.target.value })} placeholder="TempID" /></Field>
@@ -1974,7 +1974,7 @@ function ButtonColors({ vi, accent, f, set }: {
       <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>
         {vi ? 'Để trống = theo màu chủ đạo, chữ trắng (như hiện tại).' : 'Leave empty = the accent colour with white text (as today).'}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 10, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12, marginTop: 10, alignItems: 'end' }}>
         {picker(vi ? 'Màu nền nút' : 'Button colour', f.buttonColor, accent, 'buttonColor', vi ? 'Theo màu chủ đạo' : 'Accent colour')}
         {picker(vi ? 'Màu chữ trên nút' : 'Button text colour', f.buttonTextColor, look.ink, 'buttonTextColor', vi ? 'Tự động (dễ đọc)' : 'Automatic (readable)')}
       </div>
@@ -2054,7 +2054,7 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
   }
   return (
     <Card title={t('se.br.title')} desc={t('se.br.desc')}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 12, alignItems: 'end' }}>
         <Field label={t('se.br.accent')}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="color" value={f.accentColor} onChange={(e) => setF({ ...f, accentColor: e.target.value })} style={{ width: 44, height: 38, border: 'none', background: 'transparent', cursor: 'pointer' }} />

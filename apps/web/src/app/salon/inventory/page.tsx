@@ -247,7 +247,7 @@ function SupplyForm({ token, item, onDone, currency = 'USD' }: { token: string; 
 
   return (
     <form onSubmit={submit} style={item ? {} : { ...ui.card, marginBottom: 16 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12 }}>
         <label><span style={ui.label}>{t('iv.fName')}</span><input style={ui.input} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
         <label><span style={ui.label}>{t('iv.fUnit')}</span><input style={ui.input} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder={t('iv.fUnitPh')} /></label>
         <label><span style={ui.label}>{t('iv.fStock')}</span><input style={ui.input} type="number" min={0} value={form.stockQty} onChange={(e) => setForm({ ...form, stockQty: e.target.value })} /></label>
@@ -301,7 +301,7 @@ function MovePanel({ token, item, dir, onDone, onCancel, currency = 'USD' }: { t
       <div style={{ fontSize: 13, fontWeight: 600, color: dir === 'IN' ? 'var(--ink-good)' : 'var(--ink-warn)', marginBottom: 10 }}>
         {dir === 'IN' ? t('iv.stockIn') : t('iv.stockOut')} — {item.name} <span style={{ color: 'var(--c64748b)', fontWeight: 400 }}>({t('iv.mNow')}: {item.stockQty} {item.unit})</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10, alignItems: 'end' }}>
         <label style={{ display: 'flex', flexDirection: 'column' }}><span style={ui.label}>{t('iv.mQty')} ({item.unit})</span>
           <input style={ui.input} type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} autoFocus /></label>
         <label style={{ display: 'flex', flexDirection: 'column' }}><span style={ui.label}>{t('iv.mReason')}</span>

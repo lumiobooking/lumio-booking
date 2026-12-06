@@ -74,11 +74,12 @@ export function PeriodFilter({ state, vi, showCompare = false }: { state: Period
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-      <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'stretch', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c111827)', height: 38 }}>
+      {/* rt326: never wider than the screen — on a 360px phone the period label stuck out 40px. */}
+      <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'stretch', border: '1px solid var(--c334155)', borderRadius: 10, background: 'var(--c111827)', height: 38, maxWidth: '100%', minWidth: 0 }}>
         <button type="button" onClick={() => state.set(shiftPeriod(period, -1, today))} aria-label={L('Kỳ trước', 'Previous period')} style={arrow}>‹</button>
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '0 12px', border: 'none', borderLeft: '1px solid var(--c334155)', borderRight: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
-          <span aria-hidden>📅</span>{label}<span style={{ fontSize: 10, color: 'var(--c94a3b8)' }}>▾</span>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="dialog" aria-expanded={open} title={label}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '0 12px', border: 'none', borderLeft: '1px solid var(--c334155)', borderRight: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', minWidth: 0, flex: '0 1 auto' }}>
+          <span aria-hidden>📅</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{label}</span><span style={{ fontSize: 10, color: 'var(--c94a3b8)' }}>▾</span>
         </button>
         <button type="button" disabled={!fwd} onClick={() => state.set(shiftPeriod(period, 1, today))} aria-label={L('Kỳ sau', 'Next period')} style={{ ...arrow, opacity: fwd ? 1 : 0.35, cursor: fwd ? 'pointer' : 'default' }}>›</button>
 
@@ -150,7 +151,7 @@ function DateBtn({ value, onChange, max, loc, aria }: { value: string; onChange:
   );
 }
 
-const arrow: CSSProperties = { width: 34, border: 'none', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 18, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
+const arrow: CSSProperties = { width: 34, flex: '0 0 34px', border: 'none', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 18, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' };
 
 /** "▲ 12%" in green / "▼ 8%" in red, or nothing to compare with. */
 export function Delta({ cur, prev, vi, invert = false }: { cur: number; prev: number | null | undefined; vi: boolean; invert?: boolean }) {

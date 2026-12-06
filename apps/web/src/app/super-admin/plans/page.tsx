@@ -105,7 +105,7 @@ export default function PlansPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><h1 style={{ fontSize: 24, margin: 0 }}>Plans</h1><MarketBadge /></div>
           <p style={{ color: 'var(--c94a3b8)', margin: '4px 0 0', fontSize: 14 }}>Define what each subscription package unlocks.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <a href="/super-admin/tenants" style={ghost}>← Salons</a>
           <button onClick={resetToStandard} disabled={seeding} style={ghost}>{seeding ? 'Working…' : '↺ Standard plans'}</button>
           <button onClick={() => { setShowForm((s) => !s); setEditId(null); }} style={primary}>{showForm ? 'Close' : '+ New plan'}</button>
@@ -222,7 +222,7 @@ function PlanForm({ token, plan, onDone }: { token: string; plan?: Plan; onDone:
 
   return (
     <form onSubmit={submit} style={plan ? {} : { background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 12, padding: 20, marginBottom: 20 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
         <Field label="Plan name"><input style={inp} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="Starter / Pro" /></Field>
         <Field label="Price $/month"><input style={inp} type="number" min={0} step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></Field>
         <Field label="Price $/year"><input style={inp} type="number" min={0} step="0.01" value={form.priceYearly} onChange={(e) => setForm({ ...form, priceYearly: e.target.value })} /></Field>

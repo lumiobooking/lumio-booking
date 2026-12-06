@@ -108,7 +108,7 @@ function Inner() {
       {error && <div style={ui.banner}>{error}</div>}
 
       {/* Headline funnel */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12, marginBottom: 18 }}>
         <Kpi label={T('Booking từ đặt lịch', 'Bookings')} value={String(tot?.bookings ?? 0)} />
         <Kpi label={T('Khách đã đến', 'Showed up')} value={String(tot?.showed ?? 0)} hint={`${pct(tot?.showed ?? 0, tot?.bookings ?? 0)}% ${T('đến', 'showed')}`} accent="var(--ink-good)" />
         <Kpi label={T('Doanh thu (từ lịch)', 'Revenue (booked)')} value={money(tot?.revenueCents ?? 0)} accent="var(--ink-good)" />
@@ -168,7 +168,7 @@ function Inner() {
       {/* Owned-channel activity */}
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={cardTitle}>{T('Hoạt động các kênh sở hữu', 'Owned-channel activity')}</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 12 }}>
           <Mini label={T('Bấm nút đánh giá', 'Review clicks')} value={data?.owned.reviewClicks ?? 0} />
           <Mini label={T('Tin nhắn Messenger', 'Messenger chats')} value={data?.owned.messengerThreads ?? 0} />
           <Mini label={T('Cuộc gọi Hotline', 'Hotline calls')} value={data?.owned.voiceCalls ?? 0} hint={`${data?.owned.voiceBooked ?? 0} ${T('ra booking', 'booked')}`} />

@@ -924,7 +924,7 @@ function Inner() {
       )}
 
       {/* Every channel on one line: account, state, one action. */}
-      <div style={{ ...ui.card, padding: 0, marginBottom: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', overflow: 'hidden' }}>
+      <div style={{ ...ui.card, padding: 0, marginBottom: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', overflow: 'hidden' }}>
         {tiles.map(({ key, ...tl }) => <StatusTile key={key} {...tl} />)}
       </div>
 
@@ -968,7 +968,7 @@ function Inner() {
             )}
           </div>
           <BotReportBox token={token} vi={lang === 'vi'} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 12 }}>
             <a href="/salon/ai" style={{ display: 'block', padding: '12px 14px', borderRadius: 12, background: 'var(--wash-blue)', border: '1px solid var(--line)', textDecoration: 'none', color: 'inherit', fontSize: 13, lineHeight: 1.45 }}>
               <b>{L('Bộ não AI', 'AI brain')}</b> — {L('tên, giọng, giá, khuyến mãi, quy tắc và ngôn ngữ dùng chung cho chat và tổng đài.', 'name, tone, prices, promotions, rules and languages shared by chat and the hotline.')} <span style={{ color: 'var(--ink-link)' }}>{L('Mở →', 'Open →')}</span>
             </a>
@@ -1531,7 +1531,7 @@ function Inner() {
         {(!c.fbConfigured || showManual) && (
           <div style={{ marginTop: c.fbConfigured ? 12 : 0, paddingTop: c.fbConfigured ? 12 : 0, borderTop: c.fbConfigured ? '1px solid var(--c334155)' : 'none' }}>
             {c.fbConfigured && <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '0 0 12px' }}>{t('advancedHint')}</p>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12 }}>
               <div>
                 <label style={ui.label}>{t('pageId')}</label>
                 <input value={c.pageId} placeholder={t('pageIdPh')} onChange={(e) => setC({ ...c, pageId: e.target.value })} style={ui.input} />
@@ -1571,7 +1571,7 @@ function Inner() {
       {c.connected && !String(c.pageId || '').startsWith('zalo:') && (
         <div style={{ ...ui.card, marginBottom: 16 }}>
           <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ce2e8f0)', marginBottom: 12 }}>{t('connDetailsTitle')}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
             <Field label={t('pageName')} value={wh?.pageName || c.pageName || '—'} />
             <Field label={t('pageIdLabel')} value={wh?.pageId || c.pageId || '—'} mono />
             <Field label={t('connStatus')} value={t('connected')} good />
@@ -1596,7 +1596,7 @@ function Inner() {
                     {lang === 'vi' ? 'Tài khoản Instagram đã kết nối' : 'Connected Instagram account'}
                   </span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10 }}>
                   <Field label="Instagram" value={igPage?.igUsername ? `@${igPage.igUsername}` : (lang === 'vi' ? '(đang lấy tên tài khoản…)' : '(fetching handle…)')} />
                   <Field label="IG ID" value={igId} mono />
                   <Field label={t('connStatus')} value={t('connected')} good />

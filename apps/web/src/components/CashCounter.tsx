@@ -22,7 +22,7 @@ export function CashCounter({ vi, currency, fmt, onTotal }: { vi: boolean; curre
       </button>
       {open && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(140px, 100%), 1fr))', gap: 6 }}>
             {notes.map((v) => (
               <label key={v} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '6px 8px', borderRadius: 10, border: '1px solid var(--line)' }}>
                 <span style={{ fontWeight: 700, color: 'var(--ce2e8f0)' }}>{fmt(v)}</span>

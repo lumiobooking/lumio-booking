@@ -275,7 +275,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
           <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '.6px', color: 'var(--c64748b)', marginBottom: 9 }}>
             {T(`TUẦN RỒI TIỆM NHẬN ĐƯỢC · ${lastWeek.label}`, `WHAT YOU GOT LAST WEEK · ${lastWeek.label}`)}
           </div>
-          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))' }}>
+          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(110px, 100%), 1fr))' }}>
             <Stat n={lastWeek.posted} label={T('bài đã đăng', 'posts published')} />
             <Stat n={lastWeek.reviews} label={T('đánh giá mới', 'new reviews')} delta={lastWeek.delta.reviews} />
             <Stat n={lastWeek.newCustomers} label={T('khách mới', 'new customers')} delta={lastWeek.delta.newCustomers} />
@@ -298,7 +298,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
           <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: '.6px', color: 'var(--c64748b)', marginBottom: 9 }}>
             {T('TIỀN QUẢNG CÁO THÁNG NÀY', 'AD MONEY THIS MONTH')}
           </div>
-          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(104px, 1fr))' }}>
+          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(104px, 100%), 1fr))' }}>
             <Stat n={`$${Math.round(ads.spendCents / 100)}`} label={T('đã chi', 'spent')} />
             <Stat n={ads.fromAds} label={T('khách mới từ quảng cáo', 'new from ads')} />
             <Stat
@@ -903,7 +903,7 @@ export function HolidayOffers({ token, vi, ideas, onError }: {
         {T('Mỗi ngày lễ một chương trình đã tính sẵn mức giảm an toàn cho tiệm. Bấm "Chạy chương trình này" là bên em dựng bài và lên lịch — tiệm chỉ cần duyệt.',
            'One programme per holiday, with a discount already kept inside what the shop can afford. Press "Run this" and the team builds and schedules it — you only approve.')}
       </p>
-      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))' }}>
         {ideas.map((i) => (
           <div key={i.key} style={{ ...card, padding: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>

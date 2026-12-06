@@ -189,7 +189,7 @@ export default function AgencyGoogleBookPage() {
           </div>
         </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10, marginBottom: 14 }}>
           <Tile label="Lần chạy cuối" value={run ? `${when(run.at)}${run.uploaded ? ' · đã upload' : ''}` : 'chưa chạy'} sub={run ? `${run.ready} tiệm vào feed · ${run.held} giữ lại${run.uploaded ? ` · ${run.sandbox ? 'SANDBOX' : 'PRODUCTION'}` : ''}${run.error ? ` · ${run.error}` : ''}${run.hint ? ` — ${run.hint}` : ''}` : 'chạy hằng đêm ~03:00 UTC khi RWG_FEED_AUTORUN=true'} tone={run?.error ? 'warn' : 'ok'} />
           <Tile label={`Upload SFTP · ${board.sandbox ? 'SANDBOX' : 'PRODUCTION'}`} value={board.sftpConfigured ? `đã cấu hình · ${board.sftp?.user ?? ''}` : 'chưa cấu hình'} sub={board.sftpConfigured ? `${board.sftp?.host}:${board.sftp?.port} · bấm “Thử kết nối SFTP” để kiểm tra` : board.sftp?.keyProblem ?? `Thiếu ${(board.sftp?.missing ?? ['RWG_SFTP_HOST', 'RWG_SFTP_USER', 'RWG_SFTP_KEY']).join(', ')} trên Render (service API) — host partnerupload.google.com, user ở Partner Portal → Feeds, khoá riêng lumio_rwg`} tone={board.sftpConfigured ? 'ok' : 'warn'} />
           <Tile label="Conversion partner id" value={WEB_PARTNER_ID || board.partnerId || 'chưa có'} sub={partnerNote(WEB_PARTNER_ID, board.partnerId, WEB_SANDBOX, Boolean(board.sandbox))} tone={WEB_PARTNER_ID && (!board.partnerId || board.partnerId === WEB_PARTNER_ID) && WEB_SANDBOX === Boolean(board.sandbox) ? 'ok' : 'warn'} />

@@ -152,7 +152,7 @@ export default function UsageFeesPage() {
       )}
 
       {data && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12, marginBottom: 14 }}>
           <Stat label="Tổng phát sinh tháng này" value={money(data.totals.usageCents)} />
           <Stat label="Tổng phải thu (gói + phát sinh)" value={money(data.totals.totalCents)} />
           <Stat label="Tiệm có phát sinh" value={`${billedCount} / ${data.rows.length}`} />
@@ -212,7 +212,7 @@ export default function UsageFeesPage() {
                   {isOpen && (
                     <tr style={{ background: 'var(--c0f172a)' }}>
                       <td colSpan={12} style={{ padding: '6px 14px 14px' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, fontSize: 13 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 12, fontSize: 13 }}>
                           <Box title="Phí gói">{r.exempt ? 'Tiệm miễn phí — không tính gói và phát sinh.' : `${r.plan ?? '—'}: ${money(r.planCents, cur)}/tháng`}</Box>
                           <Box title="SMS">{r.sms ? <>
                             Đã gửi {num(r.sms.texts)} tin = <b>{num(r.sms.parts)} phần</b><br />

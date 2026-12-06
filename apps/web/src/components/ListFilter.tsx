@@ -250,7 +250,8 @@ export function DateRangeBar({ range }: { range: DateRange }) {
           value={from}
           max={to || today}
           onChange={(e) => setFrom(e.target.value)}
-          style={{ ...dateInput, flex: '1 1 0', minWidth: 0 }}
+          className="lf-date"
+          style={{ ...dateInput, flex: '1 1 0', minWidth: 0, width: 0 }}
           aria-label="From date"
         />
         <span style={{ color: 'var(--c64748b)' }}>→</span>
@@ -260,7 +261,8 @@ export function DateRangeBar({ range }: { range: DateRange }) {
           value={to}
           min={from || undefined}
           onChange={(e) => setTo(e.target.value)}
-          style={{ ...dateInput, flex: '1 1 0', minWidth: 0 }}
+          className="lf-date"
+          style={{ ...dateInput, flex: '1 1 0', minWidth: 0, width: 0 }}
           aria-label="To date"
         />
       </div>

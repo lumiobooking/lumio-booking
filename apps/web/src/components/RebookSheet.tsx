@@ -164,7 +164,7 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Tên khách', 'Customer name')} style={ui.input} autoCapitalize="words" />
                 <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={L('Số điện thoại (để nhắn xác nhận)', 'Mobile (for the confirmation text)')} inputMode="tel" style={ui.input} />
               </div>
@@ -172,7 +172,7 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
           </div>
 
           {/* What + who does it */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 16 }}>
             <div>
               <div style={label}>{L('Dịch vụ', 'Services')} · {minutes} {L('phút', 'min')}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>

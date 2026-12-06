@@ -120,7 +120,7 @@ export default function ChainsPage() {
               {g.tenants.length === 0 && <span style={{ color: 'var(--c64748b)', fontSize: 13 }}>Chưa có chi nhánh.</span>}
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-              <select defaultValue="" onChange={(e) => { assignTenant(g.id, e.target.value); e.target.value = ''; }} style={{ ...input }}>
+              <select defaultValue="" onChange={(e) => { assignTenant(g.id, e.target.value); e.target.value = ''; }} style={{ ...input, width: '100%', maxWidth: 420, minWidth: 0 }}>
                 <option value="">+ Thêm tiệm vào chuỗi…</option>
                 {ungrouped.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
@@ -170,9 +170,9 @@ function GroupHeader({ name, onRename, onDelete }: { name: string; onRename: (na
 function LinkOwnerForm({ onLink }: { onLink: (email: string) => void }) {
   const [email, setEmail] = useState('');
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onLink(email); setEmail(''); }} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-      <input style={{ ...input, flex: 1, maxWidth: 320 }} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email đăng nhập của chủ…" />
-      <button type="submit" style={ghost}>Liên kết chủ</button>
+    <form onSubmit={(e) => { e.preventDefault(); onLink(email); setEmail(''); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+      <input style={{ ...input, flex: '1 1 200px', minWidth: 0, maxWidth: 320 }} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email đăng nhập của chủ…" />
+      <button type="submit" style={{ ...ghost, whiteSpace: 'nowrap' }}>Liên kết chủ</button>
     </form>
   );
 }

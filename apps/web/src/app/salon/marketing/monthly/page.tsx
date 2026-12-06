@@ -362,7 +362,7 @@ function Inner() {
       {mode === 'edit' && (<>
 
       {/* Blended KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12, marginBottom: 16 }}>
         <Kpi label={T('Tổng chi marketing', 'Total spend')} value={money(b?.totalSpendCents ?? 0)} />
         <Kpi label={T('Doanh thu (từ lịch)', 'Revenue (booked)')} value={data?.outcome.visitsTracked === false ? '—' : money(data?.outcome.totals.revenueCents ?? 0)} accent="#22c55e" hint={data?.outcome.visitsTracked === false ? T('tiệm check-out ngoài Lumio', 'checked out outside Lumio') : undefined} />
         <Kpi label={T('Chi phí / khách mới', 'Cost / new customer')} value={showBlended && b?.costPerNewCustomerCents != null ? money(b.costPerNewCustomerCents) : '—'} hint={showBlended ? undefined : T('cần nhập chi phí', 'enter spend')} />
@@ -387,7 +387,7 @@ function Inner() {
       <div style={{ ...ui.card, marginBottom: 16 }}>
         <div style={cardTitle}>{T('TikTok — nhập số liệu tay', 'TikTok — manual numbers')}</div>
         <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '2px 0 10px', lineHeight: 1.5 }}>{T('Nhập số của CẢ THÁNG (đầu tháng → cuối tháng). Hệ thống tự so với tháng trước và AI phân tích. Dùng tạm khi chưa duyệt API TikTok — nối API xong sẽ tự thay số.', 'Enter WHOLE-MONTH totals (1st to last day). The system compares vs last month and AI analyses. Use until the TikTok API is approved — connecting the API later replaces these.')}</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
           {(([['followers', T('Follower (tổng)', 'Followers (total)')], ['newFollowers', T('Follower mới', 'New followers')], ['views', T('Tổng lượt xem', 'Total views')], ['engagement', T('Tổng tương tác', 'Total engagement')], ['postsCount', T('Số video đăng', 'Videos posted')]]) as [keyof typeof tt, string][]).map(([k, label]) => (
             <label key={k} style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{label}
               <input type="number" inputMode="numeric" value={tt[k]} onChange={(e) => setTt({ ...tt, [k]: e.target.value })} style={{ ...inp, marginTop: 4 }} />
@@ -419,7 +419,7 @@ function Inner() {
             : T('Đang ghi đè bằng số nhập tay. Muốn quay lại số tự động: xoá trống cả 4 ô rồi bấm Lưu. Chưa kết nối đồng bộ đánh giá? Vào Reviews & rewards → Google reviews để kết nối.',
                 'Manual numbers are overriding the automatic ones. To go back to automatic: clear all four boxes and Save. Not syncing reviews yet? Connect it in Reviews & rewards → Google reviews.')}
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
           {(([['rating', T('Điểm trung bình (vd 4.8)', 'Avg rating (e.g. 4.8)')], ['totalReviews', T('Tổng số review', 'Total reviews')], ['newReviews', T('Review mới trong tháng', 'New reviews this month')], ['badReviews', T('Review xấu (≤2★)', 'Bad reviews (≤2★)')]]) as [keyof typeof gr, string][]).map(([k, label]) => (
             <label key={k} style={{ fontSize: 11.5, color: 'var(--c94a3b8)' }}>{label}
               <input type="number" inputMode="decimal" value={gr[k]} onChange={(e) => setGr({ ...gr, [k]: e.target.value })} style={{ ...inp, marginTop: 4 }} />
@@ -1655,7 +1655,7 @@ function ContentFactsCard({ f, T }: { f: MonthFactsUi; T: (v: string, e: string)
             : T('Tháng đã khép · so với tháng trước', 'Month closed · vs last month')}
         </span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginTop: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10, marginTop: 10 }}>
         {tile(T('Bài đăng', 'Posts'), String(f.posts.total), f.posts.vsPrev,
           f.posts.byPlatform.length ? f.posts.byPlatform.map((b) => `${pfName(b.platform)} ${b.posts}${b.viaLumio ? ` (${b.viaLumio} ${T('qua Lumio', 'via Lumio')})` : ''}`).join(' · ') : null)}
         {tile(T('Tương tác', 'Interactions'), num(f.interactions.total), f.interactions.vsPrev,
@@ -1762,7 +1762,7 @@ function AudienceSection({ a, T }: { a: { gender?: Record<string, number>; age?:
   return (
     <div style={{ marginTop: 12 }}>
       <div style={pvL}>{T('ĐỐI TƯỢNG INSTAGRAM', 'INSTAGRAM AUDIENCE')}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginTop: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12, marginTop: 8 }}>
         {gPct.length > 0 && (
           <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 10, padding: 12, display: 'flex', gap: 14, alignItems: 'center' }}>
             <div style={{ width: 74, height: 74, borderRadius: '50%', flexShrink: 0, background: `conic-gradient(${stops})`, WebkitMask: 'radial-gradient(circle 22px at center, transparent 98%, #000 100%)', mask: 'radial-gradient(circle 22px at center, transparent 98%, #000 100%)' }} />
@@ -1978,7 +1978,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
       )}
 
       {/* Pillar 1 + 2 */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
         <div style={pv}><div style={pvL}>① {T('ĐÃ CHI', 'SPENT')}</div><div style={pvBig}>{money(b?.totalSpendCents ?? 0)} <span style={{ fontSize: 12, verticalAlign: 'middle' }}>{arrow(d?.spendCents)}</span></div>{spendRows.length > 0 && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6 }}>{spendRows.map((x) => `${CH_NAME[x.channel] || x.channel} ${money(x.amountCents)}`).join(' · ')}</div>}{(() => {
           const tot = (k: 'reach' | 'clicks') => (data.channelTrends ?? []).reduce((a, t) => { const dl = t[k]; return { v: a.v + (dl?.value ?? 0), p: a.p + (dl?.prev ?? 0) }; }, { v: 0, p: 0 });
           const mk = (label: string, o: { v: number; p: number }) => {
@@ -2027,7 +2027,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
       {(data.socialInsights ?? []).length > 0 && (
         <div style={pv}>
           <div style={pvL}>{T('KÊNH TỰ NHIÊN — FACEBOOK / INSTAGRAM', 'ORGANIC — FACEBOOK / INSTAGRAM')}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10, marginTop: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 10, marginTop: 8 }}>
             {data.socialInsights!.map((sIns) => <SocialCard key={sIns.platform} s={sIns} vi={vi} T={T} />)}
           </div>
           {(data.socialInsights ?? []).filter((x) => (x.posts ?? []).length > 0).map((x) => {
@@ -2139,7 +2139,7 @@ function ReportView({ data, content, vi, money, onEdit, onPrint, onWord, wordBus
       )}
 
       {/* Pillar 4: work done + roadmap */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12 }}>
         <div style={pv}><div style={pvL}>④ {T('ĐÃ LÀM GÌ', 'WHAT WE DID')}</div>
           <div style={{ marginTop: 8, fontSize: 13, color: 'var(--ce2e8f0)' }}>{(data.workLog ?? []).length === 0 ? <span style={{ color: 'var(--c64748b)' }}>{T('Chưa ghi', 'None logged')}</span> : data.workLog.map((w) => <div key={w.id} style={{ margin: '4px 0' }}>✓ {w.title}</div>)}</div>
         </div>

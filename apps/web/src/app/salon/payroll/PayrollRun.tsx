@@ -389,7 +389,7 @@ function SlipDetail({ s, vi, frozen, period, onSave, onPrint }: {
   const editable = !frozen;
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 20 }}>
       <div>
         <div style={detailHead}>{L('Cách tính', 'How it adds up')}</div>
         {line(L(`Doanh thu dịch vụ (${s.serviceCount} dịch vụ, ${s.visits} lượt)`, `Service sales (${s.serviceCount} services, ${s.visits} visits)`), money(s.serviceCents))}
@@ -500,7 +500,7 @@ function SettingsPanel({ vi, value, onSaved }: { vi: boolean; value: Settings; o
   return (
     <div style={{ padding: 16, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--c111827)', display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{L('Cài đặt lương của tiệm', 'Salon payroll settings')}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 14 }}>
         {lab(L('Kỳ trả lương', 'Pay period'), (
           <select value={f.payPeriod} onChange={(e) => setF({ ...f, payPeriod: e.target.value as Settings['payPeriod'] })} style={ui.input}>
             <option value="WEEKLY">{L('Hằng tuần', 'Weekly')}</option>

@@ -308,3 +308,9 @@ a:active { opacity: 0.6; }
 .cal-src-solid > span { background: rgba(255, 255, 255, 0.22) !important; border-color: rgba(255, 255, 255, 0.45) !important; }
 .cal-src-solid > span > span:empty { background: #fff !important; }
 html[data-theme='light'] .cal-src-tint > span { filter: brightness(0.62) saturate(1.35); }
+
+/* rt326: the From → To date pair fits a 360px phone (it stuck out 12px):
+   the browser's own padding around the date and its calendar icon is trimmed. */
+.lf-date { padding-left: 6px !important; padding-right: 4px !important; font-size: 12.5px !important; }
+.lf-date::-webkit-datetime-edit { padding: 0; }
+.lf-date::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; }

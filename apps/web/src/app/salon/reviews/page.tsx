@@ -379,7 +379,7 @@ function SettingsCard({ token, initial, onSaved }: { token: string; initial: Rev
             ? 'Sau khi khách check-in một lúc (đang ngồi làm, lúc hong móng) hệ thống tự gửi SMS + email cảm ơn kèm nút đánh giá Google — thợ/chủ không phải đi xin. Gửi 1 lần mỗi lượt. Cần điền Google Place ID ở dưới.'
             : 'A while after check-in (while the customer is still in the chair) the system auto-sends a thank-you SMS + email with a one-tap Google review button — no staff has to ask. Once per visit. Needs the Google Place ID below.'}
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12 }}>
           <label><span style={ui.label}>{lang === 'vi' ? 'Gửi sau check-in (phút)' : 'Send after check-in (min)'}</span>
             <input style={ui.input} type="number" min={1} max={180} value={f.postVisitDelayMinutes} onChange={(e) => setF({ ...f, postVisitDelayMinutes: e.target.value })} disabled={!f.postVisitEnabled} /></label>
           <label><span style={ui.label}>{lang === 'vi' ? 'Không xin lại trong (ngày)' : 'Don’t re-ask within (days)'}</span>
@@ -394,7 +394,7 @@ function SettingsCard({ token, initial, onSaved }: { token: string; initial: Rev
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10, marginBottom: 12 }}>
         <button type="button" onClick={() => setF({ ...f, reviewMode: 'direct' })}
           style={modeCard(f.reviewMode === 'direct')}>
           <div style={{ fontWeight: 600 }}>{t('rv.modeDirect')}</div>
@@ -410,7 +410,7 @@ function SettingsCard({ token, initial, onSaved }: { token: string; initial: Rev
       {f.reviewMode === 'direct' && (
         <div style={{ marginBottom: 12, padding: 12, background: 'var(--c0f172a)', borderRadius: 10, border: '1px solid var(--c334155)' }}>
           <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)', marginBottom: 8 }}>{t('rv.rewardPerSend')}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12 }}>
             <label><span style={ui.label}>{t('rv.pointsPerSend')}</span><input style={ui.input} type="number" min={0} value={f.staffPointsPerSend} onChange={(e) => setF({ ...f, staffPointsPerSend: e.target.value })} /></label>
             <label><span style={ui.label}>{t('rv.deviceCooldown')}</span><input style={ui.input} type="number" min={0} value={f.sendDedupHours} onChange={(e) => setF({ ...f, sendDedupHours: e.target.value })} /></label>
             <label><span style={ui.label}>{t('rv.hardCap')}</span><input style={ui.input} type="number" min={0} value={f.sendDailyCap} onChange={(e) => setF({ ...f, sendDailyCap: e.target.value })} /></label>
@@ -457,7 +457,7 @@ function SettingsCard({ token, initial, onSaved }: { token: string; initial: Rev
         <summary style={{ cursor: 'pointer', color: 'var(--c94a3b8)', fontSize: 12 }}>{t('rv.noPlaceId')}</summary>
         <input style={{ ...ui.input, marginTop: 6 }} value={f.googleReviewUrl} onChange={(e) => setF({ ...f, googleReviewUrl: e.target.value })} placeholder={t('rv.reviewUrlPh')} />
       </details>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12 }}>
         <label><span style={ui.label}>{t('rv.staffPts')}</span><input style={ui.input} type="number" min={0} value={f.staffPointsPerFeedback} onChange={(e) => setF({ ...f, staffPointsPerFeedback: e.target.value })} /></label>
         <label><span style={ui.label}>{t('rv.bonus5')}</span><input style={ui.input} type="number" min={0} value={f.staffBonusFor5Star} onChange={(e) => setF({ ...f, staffBonusFor5Star: e.target.value })} /></label>
         <label><span style={ui.label}>{t('rv.custPts')}</span><input style={ui.input} type="number" min={0} value={f.customerPoints} onChange={(e) => setF({ ...f, customerPoints: e.target.value })} /></label>
@@ -475,7 +475,7 @@ function SettingsCard({ token, initial, onSaved }: { token: string; initial: Rev
           <Toggle on={f.requireRealVisit} onChange={(v) => setF({ ...f, requireRealVisit: v })} />
           <span style={{ fontSize: 14 }}>{t('rv.requireVisit')}</span>
         </label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12 }}>
           <label><span style={ui.label}>{t('rv.visitWindow')}</span><input style={ui.input} type="number" min={1} value={f.visitWindowHours} onChange={(e) => setF({ ...f, visitWindowHours: e.target.value })} /></label>
           <label><span style={ui.label}>{t('rv.maxRewarded')}</span><input style={ui.input} type="number" min={1} value={f.dailyCapPerStaff} onChange={(e) => setF({ ...f, dailyCapPerStaff: e.target.value })} /></label>
           <label><span style={ui.label}>{t('rv.clientCooldown')}</span><input style={ui.input} type="number" min={1} value={f.dedupDays} onChange={(e) => setF({ ...f, dedupDays: e.target.value })} /></label>

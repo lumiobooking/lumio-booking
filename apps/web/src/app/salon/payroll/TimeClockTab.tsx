@@ -99,7 +99,7 @@ export function TimeClockTab({ vi }: { vi: boolean }) {
       {err && <div style={ui.banner}>{err}</div>}
 
       {/* Totals per technician */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
         {(data?.staff ?? []).filter((t) => !who || t.staffId === who).map((t) => (
           <button type="button" key={t.staffId} onClick={() => setWho(who === t.staffId ? '' : t.staffId)}
             style={{ textAlign: 'left', cursor: 'pointer', borderRadius: 14, border: `1px solid ${who === t.staffId ? 'var(--ink-link)' : 'var(--line)'}`, background: 'var(--c111827)', padding: '12px 14px', color: 'var(--cf1f5f9)' }}>

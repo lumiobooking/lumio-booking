@@ -145,7 +145,7 @@ export function GoogleDriveCard({ token, onSaveClient }: {
                 (hoặc <code style={code}>GBP_CLIENT_ID</code> / <code style={code}>GBP_CLIENT_SECRET</code> của Google Business Profile) thì không cần điền — tải lại trang.
                 Không thì dán vào đây:
               </div>
-              <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+              <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))' }}>
                 <input style={inp} value={cid} onChange={(e) => setCid(e.target.value)} placeholder="Client ID (…apps.googleusercontent.com)" />
                 <input style={inp} value={csec} onChange={(e) => setCsec(e.target.value)} placeholder="Client secret" type="password" />
               </div>

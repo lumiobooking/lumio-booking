@@ -175,7 +175,7 @@ function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone:
 
   return (
     <form onSubmit={submit} style={{ ...ui.card, marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
         <label><span style={ui.label}>{t('gc.amount')} <span style={{ color: 'var(--ink-bad)' }}>*</span></span>
           <input style={ui.input} type="number" min={0} step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required /></label>
         <label><span style={ui.label}>{t('gc.payMethod')}</span>
@@ -195,7 +195,7 @@ function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone:
         <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '4px 0 0' }}>{t('gc.codeHint')}</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
         <label><span style={ui.label}>{t('gc.recipientName')}</span>
           <input style={ui.input} value={form.recipientName} onChange={(e) => setForm({ ...form, recipientName: e.target.value })} /></label>
         <label><span style={ui.label}>{t('gc.recipientContact')}</span>

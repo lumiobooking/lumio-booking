@@ -286,7 +286,7 @@ export function SuggestionInbox({
         {/* ---- handled: what was done with each, by whom ---- */}
         {cur === 'done' && (done.length === 0 ? <Empty text={T('Chưa có thẻ nào được cất.', 'Nothing put away yet.')} /> : (
           <>
-            <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
+            <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))' }}>
               {doneL.slice.map((s) => <DoneRow key={s.id} s={s} vi={vi} lit={flash?.id === s.id} canDelete={!!canDelete} busy={busy === s.id}
                 onDelete={() => { if (window.confirm(T(`Xoá hẳn "${s.title}"? Ghi chú và lịch sử mất; file gốc trên Drive vẫn còn.`, `Delete "${s.title}" for good? The note and history go; the Drive originals stay.`))) void act(s.id, '', 'DELETE'); }} />)}
             </div>
@@ -338,7 +338,7 @@ function DoneRow({ s, vi, lit, canDelete, busy, onDelete }: { s: TeamSuggestion;
 }
 
 function Grid({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>{children}</div>;
+  return <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(min(170px, 100%), 1fr))' }}>{children}</div>;
 }
 
 /** One card: the picture, the shop's words, who has it, and the lane's buttons. */
@@ -465,7 +465,7 @@ function DetailModal({ s, vi, onClose }: { s: TeamSuggestion; vi: boolean; onClo
         </div>
         {s.note && <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text' }}>{s.note}</div>}
         {s.media.length > 0 && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(120px, 100%), 1fr))', gap: 8 }}>
             {s.media.map((m, i) => {
               const src = m.thumbUrl ?? (m.kind === 'image' ? m.url : null);
               return (

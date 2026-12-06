@@ -156,7 +156,7 @@ export function PayFields({ value, onChange, vi, defaultCheckPercent }: {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div role="radiogroup" aria-label={L('Hình thức trả lương', 'Pay type')} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+      <div role="radiogroup" aria-label={L('Hình thức trả lương', 'Pay type')} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 10 }}>
         {cards.map((c) => {
           const on = f.payType === c.t;
           return (
@@ -173,7 +173,7 @@ export function PayFields({ value, onChange, vi, defaultCheckPercent }: {
         })}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 14 }}>
         {f.payType === 'COMMISSION' && <>
           {commissionField(L('Hoa hồng dịch vụ', 'Service commission'), L('Thợ nhận % này trên doanh thu dịch vụ (sau giảm giá)', 'Paid on service sales, after discounts'))}
           {productField}

@@ -247,7 +247,7 @@ function ProductForm({ token, product, onDone, currency = 'USD' }: { token: stri
 
   return (
     <form onSubmit={submit} style={product ? {} : { ...ui.card, marginBottom: 16 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
         <label><span style={ui.label}>{t('pd.fName')}</span><input style={ui.input} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
         <label><span style={ui.label}>{t('pd.sku')}</span><input style={ui.input} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></label>
         <label><span style={ui.label}>{t('pd.barcode')}</span><input style={ui.input} value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} placeholder={t('pd.barcodePh')} /></label>

@@ -89,7 +89,7 @@ export function AiTop({ vi, ov, voice, ready, tiles, onGo }: {
         </section>
       </div>
 
-      <section aria-label={L(vi, 'Số liệu', 'Numbers')} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+      <section aria-label={L(vi, 'Số liệu', 'Numbers')} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
         {tiles.map((t) => (
           <div key={t.k} style={{ ...card, padding: '12px 14px' }}>
             <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', lineHeight: 1.35 }}>{vi ? t.vi : t.en}</div>
@@ -107,7 +107,7 @@ export function AiStepBar({ vi, step, subs, onPick }: { vi: boolean; step: AiSte
     { id: 'teach', vi: 'Dạy', en: 'Teach' }, { id: 'try', vi: 'Thử', en: 'Try' }, { id: 'on', vi: 'Bật', en: 'Switch on' }, { id: 'watch', vi: 'Theo dõi', en: 'Watch' },
   ];
   return (
-    <div role="tablist" aria-label={L(vi, 'Bốn bước làm việc với AI', 'Four steps of working with the AI')} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, marginTop: 18 }}>
+    <div role="tablist" aria-label={L(vi, 'Bốn bước làm việc với AI', 'Four steps of working with the AI')} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 8, marginTop: 18 }}>
       {steps.map((s, i) => {
         const on = s.id === step;
         return (

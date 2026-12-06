@@ -34,7 +34,7 @@ export function CartTemplatePicker({ vi, industry, accent, value, title, hint, o
     <div>
       {/* Compact chips: picture beside the name, so 13 templates take two or
           three short rows instead of a wall of tall tiles. */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
         {list.map((t) => {
           const on = t.key === current;
           return (
@@ -53,7 +53,7 @@ export function CartTemplatePicker({ vi, industry, accent, value, title, hint, o
         })}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10, marginTop: 10 }}>
         <label style={{ fontSize: 12.5 }}>
           <span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{vi ? 'Tiêu đề (tuỳ chọn)' : 'Headline (optional)'}</span>
           <input value={title} maxLength={80} placeholder={auto.title} onChange={(e) => onChange({ cartTitle: e.target.value })}

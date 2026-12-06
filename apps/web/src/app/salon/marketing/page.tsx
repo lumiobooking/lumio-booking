@@ -194,20 +194,21 @@ function CampaignCard({ t, campKey, token, adminEmail, title, desc, sent, camp, 
       <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '2px 0 0' }}>{t('mk.placeholders')}</p>
       <p style={{ color: 'var(--c64748b)', fontSize: 11.5, margin: '2px 0 0' }}>{t('mk.offerVars')}</p>
       {camp.email && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
-          <button type="button" onClick={sendTest} disabled={testing} style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+          {/* rt326: wraps as a row on a phone — the two buttons were squeezed into 3–4 lines each. */}
+          <button type="button" onClick={sendTest} disabled={testing} style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}>
             {testing ? t('mk.testSending') : `🧪 ${t('mk.testSend')}`}
           </button>
           {suggested && (
             <button
               type="button"
               onClick={() => { if (confirm(t('mk.useSuggestedConfirm'))) onChange({ subject: suggested.subject, body: suggested.body, smsBody: suggested.smsBody }); }}
-              style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer' }}
+              style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}
             >
               ✍️ {t('mk.useSuggested')}
             </button>
           )}
-          <span style={{ fontSize: 11.5, color: 'var(--c64748b)' }}>{adminEmail ? t('mk.testHint').replace('{email}', adminEmail) : t('mk.testNoEmail')}</span>
+          <span style={{ fontSize: 11.5, color: 'var(--c64748b)', flex: '1 1 200px', minWidth: 0 }}>{adminEmail ? t('mk.testHint').replace('{email}', adminEmail) : t('mk.testNoEmail')}</span>
         </div>
       )}
     </div>

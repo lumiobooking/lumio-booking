@@ -97,7 +97,7 @@ export function WebChatPanel({ token }: { token: string | null }) {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
             <div>
               <label style={ui.label}>{T('Màu nút chat', 'Bubble colour')}</label>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -120,7 +120,7 @@ export function WebChatPanel({ token }: { token: string | null }) {
               phone — and whichever was added last wins it. Rather than pick a
               number that suits every theme, the person who set the site up
               slides ours out of the way and watches it move. */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginTop: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 12, marginTop: 12 }}>
             <div>
               <label style={ui.label}>
                 {T('Cách đáy trang', 'Distance from the bottom')} — <b style={{ color: 'var(--ce2e8f0)' }}>{draft.offsetY}px</b>

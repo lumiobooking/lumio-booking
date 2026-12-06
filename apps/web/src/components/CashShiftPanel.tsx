@@ -215,7 +215,7 @@ export function CashShiftPanel({ token, vi, currency, fmt, salonName, cashierNam
     const s = sum!;
     body = (
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(120px, 100%), 1fr))', gap: 8 }}>
           <Stat label={L('Đơn đã thu', 'Sales')} value={String(s.orders)} />
           <Stat label={L('Doanh thu', 'Revenue')} value={fmt(s.revenueCents)} />
           <Stat label={L('Tiền mặt thu', 'Cash taken')} value={fmt(s.byMethod.cashCents)} sub={s.changeCents ? `${L('thối', 'change')} −${fmt(s.changeCents)}` : undefined} />

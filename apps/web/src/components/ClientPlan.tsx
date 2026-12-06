@@ -542,7 +542,7 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
 
   /** The photo grid: what the page will look like, the waiting posts ringed in purple. */
   const photoGrid = (
-    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(3, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(176px, 1fr))', gap: isMobile ? 3 : 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(3, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(min(176px, 100%), 1fr))', gap: isMobile ? 3 : 14 }}>
       {monthItems.length === 0 && nothingHere}
       {monthItems.map((it) => {
         const st = standing(it.post, vi, fmtTime);

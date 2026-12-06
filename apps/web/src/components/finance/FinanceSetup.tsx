@@ -119,7 +119,7 @@ function RecurringForm({ fx, rec, onClose }: { fx: FinanceCtx; rec: Recurring | 
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label={L('Khoản định kỳ', 'Recurring cost')} style={{ ...ui.card, width: 'min(520px, 96vw)', maxHeight: '92vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <b style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{rec ? L('Sửa khoản định kỳ', 'Edit recurring cost') : L('Khoản định kỳ mới', 'New recurring cost')}</b>
         <label style={lbl}>{L('Tên', 'Name')}<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={L('Thuê mặt bằng', 'Rent')} style={ui.input} /></label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10 }}>
           <label style={lbl}>{L('Loại chi', 'Category')}<select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} style={ui.input}>{outCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label style={lbl}>{L('Trả từ quỹ', 'Paid from')}<select value={fundId} onChange={(e) => setFundId(e.target.value)} style={ui.input}>{funds.filter((f) => !f.archived).map((f) => <option key={f.id} value={f.id}>{fundLabel(f, L)}</option>)}</select></label>
         </div>
@@ -127,7 +127,7 @@ function RecurringForm({ fx, rec, onClose }: { fx: FinanceCtx; rec: Recurring | 
           <input type="checkbox" checked={varies} onChange={(e) => { setVaries(e.target.checked); if (e.target.checked) setMode('REMIND'); }} /> {L('Số tiền thay đổi mỗi kỳ (điện, nước…)', 'Amount changes each time (power, water…)')}
         </label>
         {!varies && <label style={lbl}>{L('Số tiền', 'Amount')}<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} style={ui.input} /></label>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10 }}>
           {!rec && <label style={lbl}>{L('Lặp', 'Repeats')}<select value={cadence} onChange={(e) => setCadence(e.target.value as Recurring['cadence'])} style={ui.input}><option value="MONTHLY">{L('Hằng tháng', 'Monthly')}</option><option value="WEEKLY">{L('Hằng tuần', 'Weekly')}</option><option value="YEARLY">{L('Hằng năm', 'Yearly')}</option></select></label>}
           {!rec && <label style={lbl}>{L('Đến hạn lần đầu', 'First due')}<input type="date" value={anchorDay} onChange={(e) => setAnchorDay(e.target.value)} style={ui.input} /></label>}
           {rec && <label style={lbl}>{L('Lần tới', 'Next due')}<input type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} style={ui.input} /></label>}
@@ -237,7 +237,7 @@ function Funds({ fx, onError }: { fx: FinanceCtx; onError: (e: string | null) =>
         </div>
       ))}
       {edit && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, padding: 12, borderRadius: 10, border: '1px dashed var(--c475569)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10, padding: 12, borderRadius: 10, border: '1px dashed var(--c475569)' }}>
           {!edit.id && <label style={lbl}>{L('Loại', 'Kind')}<select value={edit.kind} onChange={(e) => setEdit({ ...edit, kind: e.target.value as 'BANK' | 'OTHER' })} style={ui.input}><option value="BANK">{L('Ngân hàng', 'Bank')}</option><option value="OTHER">{L('Khác (ví…)', 'Other (wallet…)')}</option></select></label>}
           <label style={lbl}>{L('Tên', 'Name')}<input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} maxLength={60} style={ui.input} /></label>
           {edit.kind !== 'CASH' && <label style={lbl}>{L('4 số cuối TK', 'Last 4')}<input value={edit.last4} onChange={(e) => setEdit({ ...edit, last4: e.target.value.replace(/\D/g, '').slice(0, 4) })} style={ui.input} /></label>}

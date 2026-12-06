@@ -204,7 +204,7 @@ function Inner() {
       {view === 'revenue' && (
         <>
           {sum ? <SummaryBlock s={sum} money={money} T={T} vi={vi} cmpOn={!!range.cmp} /> : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 18 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12, marginBottom: 18 }}>
               {/* Money that came in (cash, card, transfer, online deposits) — it includes tax and the techs' tips. */}
               <Kpi label={T('Tiền thu về', 'Money collected')} value={money(k?.revenueCents ?? 0)} hint={`${T('gồm thuế & tip', 'incl. tax & tips')} · ${T('TB/hoá đơn', 'Avg/ticket')} ${money(k?.avgBookingValueCents ?? 0)}`} />
               <Kpi label={T('Lượt khách', 'Visits')} value={String(visitsTotal)} hint={`${T('đặt', 'booked')} ${booked} · ${T('vãng lai', 'walk-in')} ${walkin}`} />
@@ -262,7 +262,7 @@ function Inner() {
 
       {view === 'clients' && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12, marginBottom: 18 }}>
             <Kpi label={T('Lượt khách', 'Visits')} value={String(visitsTotal)} hint={`${T('đặt', 'booked')} ${booked} · ${T('vãng lai', 'walk-in')} ${walkin}`} />
             <Kpi label={T('Tỷ lệ no-show', 'No-show rate')} value={`${Math.round((k?.noShowRate ?? 0) * 100)}%`} hint={`${k?.noShow ?? 0} ${T('vắng', 'no-shows')}`} accent="var(--ink-warn)" />
             <Kpi label={T('Hoàn tất', 'Completion')} value={`${Math.round((k?.completionRate ?? 0) * 100)}%`} hint={`${k?.completed ?? 0} ${T('xong', 'done')}`} accent="var(--ink-good)" />
@@ -565,7 +565,7 @@ function SummaryBlock({ s, money, T, vi, cmpOn }: { s: Summary; money: (c: numbe
   );
   return (
     <>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12, marginBottom: 16 }}>
         <Kpi label={T('Doanh thu thuần', 'Net sales')} value={money(t.netCents)} accent="var(--ink-good)"
           hint={vs(t.netCents, prev.netCents) ?? T('gộp − giảm giá − hoàn', 'gross − discounts − refunds')} />
         <Kpi label={T('Tổng (có thuế & tip)', 'Total (tax & tips)')} value={money(t.totalCents)} hint={vs(t.totalCents, prev.totalCents) ?? `${T('dịch vụ', 'services')} ${money(t.serviceCents)} · ${T('sản phẩm', 'products')} ${money(t.productCents)}`} />

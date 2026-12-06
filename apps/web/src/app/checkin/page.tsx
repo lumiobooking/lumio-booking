@@ -1622,7 +1622,7 @@ const layoutCss = `
 .ck-qrimg{width:clamp(104px,17vh,138px);height:auto;aspect-ratio:1/1;display:block;flex-shrink:0;border-radius:10px}
 @media (max-width:760px),(orientation:portrait) and (max-width:1000px){
   .ck-welcome{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
-  .ck-wel-side{border-left:0;border-top:1px solid ${C.line};display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-content:start}
+  .ck-wel-side{border-left:0;border-top:1px solid ${C.line};display:grid;grid-template-columns:repeat(auto-fit, minmax(min(300px, 100%), 1fr));align-content:start}
   .ck-wel-spacer{display:none}
   .ck-wel-offer{grid-column:1 / -1}
 }

@@ -52,7 +52,7 @@ export function TerminalRequestCard({ token, vi }: { token: string | null; vi: b
         {T('Gửi tên máy và mã máy (in ở mặt sau / trong Cài đặt của máy). Lumio hiện ngay hướng dẫn để tiệm tự kết nối, và đội Lumio cũng nhận được yêu cầu.',
           'Send the machine\'s name and code (on the back or in its settings). Lumio shows the steps to connect it yourself right away, and the Lumio team gets the request too.')}
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10 }}>
         <div>
           <label style={label}>{T('Hãng máy', 'Brand')}</label>
           <select style={ui.input} value={brand} onChange={(e) => { setBrand(e.target.value as TerminalBrand); setSent(null); }}>

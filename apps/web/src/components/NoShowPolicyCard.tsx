@@ -60,7 +60,7 @@ export function NoShowPolicyCard() {
           </span>
         </span>
       </label>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
         <label><span style={ui.label}>{vi ? 'Cảnh báo lễ tân từ (lần)' : 'Warn the desk from (times)'}</span>
           <input style={ui.input} type="number" min={0} max={20} value={p.warnAt} onChange={(e) => setP({ ...p, warnAt: Math.max(0, parseInt(e.target.value, 10) || 0) })} /></label>
         <label><span style={ui.label}>{vi ? 'Tính trong (tháng gần nhất)' : 'Counted over (last months)'}</span>

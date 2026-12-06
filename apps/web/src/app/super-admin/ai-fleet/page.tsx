@@ -212,7 +212,7 @@ export default function AiFleetPage() {
       {fleet?.truncated && <div style={{ ...banner, borderColor: '#f59e0b', color: 'var(--cfde68a)' }}>Quá nhiều cuộc trò chuyện trong khoảng này — số liệu chỉ tính một phần. Chọn khoảng ngắn hơn.</div>}
 
       {t && (
-        <div style={{ ...card, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+        <div style={{ ...card, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))' }}>
           <Stat label="Khách chờ (trung vị)" value={sec(t.medianSec)} sub={t.medianSec !== null && t.medianSec > 10 ? 'mục tiêu: dưới 5 giây' : undefined} big />
           <Stat label="90% câu trả lời trong" value={sec(t.p90Sec)} />
           <Stat label="AI tự xử lý trọn cuộc" value={pct(t.selfHandledRate)} sub={`${t.conversations} cuộc trò chuyện`} />

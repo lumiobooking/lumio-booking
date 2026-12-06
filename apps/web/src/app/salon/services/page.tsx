@@ -1045,7 +1045,7 @@ function EditServicePanel({ service, token, categories, staff, onSaved }: { serv
     <form onSubmit={save} style={{ padding: 16 }}>
       <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', marginBottom: 8, fontWeight: 600 }}>{t('sv.editService')}</div>
       {error && <div style={ui.banner}>{error}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 10 }}>
         <label><span style={ui.label}>{t('sv.fName')}</span><input style={ui.input} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
         <label><span style={ui.label}>{t('sv.fDuration')}</span><input style={ui.input} type="number" min={0} value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} placeholder="30" /></label>
         <label><span style={ui.label}>{t('sv.fPrice').replace('{c}', service.currency)}</span><input style={{ ...ui.input, opacity: priceKindOf(form.price, form.priceFrom, form.isFree) === 'salon' || form.isFree ? 0.5 : 1 }} type="number" min={0} step={priceInputStep(service.currency)} value={priceKindOf(form.price, form.priceFrom, form.isFree) === 'salon' || form.isFree ? '' : form.price} placeholder={form.isFree ? (lang === 'vi' ? 'Miễn phí' : 'Free') : priceKindOf(form.price, form.priceFrom, form.isFree) === 'salon' ? (lang === 'vi' ? 'Báo giá tại tiệm' : 'At salon') : ''} disabled={priceKindOf(form.price, form.priceFrom, form.isFree) === 'salon' || form.isFree} onChange={(e) => { setForm({ ...form, price: e.target.value, isFree: false }); setSaved(false); }} required={priceKindOf(form.price, form.priceFrom, form.isFree) === 'fixed' || form.priceFrom} /></label>
@@ -1053,7 +1053,7 @@ function EditServicePanel({ service, token, categories, staff, onSaved }: { serv
           money={(c) => `${fromMinorUnits(c, service.currency)} ${service.currency}`} vi={lang === 'vi'} inputStyle={ui.input} labelStyle={ui.label}
           onChange={(k, v) => { setForm({ ...form, discountKind: k, discount: v }); setSaved(false); }} />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, marginTop: 10, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 10, marginTop: 10, alignItems: 'end' }}>
         <label><span style={ui.label}>{t('sv.fCategory')}</span>
           <select style={ui.input} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
             <option value="">{t('sv.optUncategorised')}</option>
@@ -1230,7 +1230,7 @@ function CreateServiceForm({ token, categories, staff, currency, onCreated }: { 
 
   return (
     <form onSubmit={submit} style={{ ...ui.card, marginBottom: 16 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 12 }}>
         <label>
           <span style={ui.label}>{t('sv.serviceName')}</span>
           <input
@@ -1269,7 +1269,7 @@ function CreateServiceForm({ token, categories, staff, currency, onCreated }: { 
           money={(c) => `${fromMinorUnits(c, currency)} ${currency}`} vi={lang === 'vi'} inputStyle={ui.input} labelStyle={ui.label}
           onChange={(k, v) => setForm({ ...form, discountKind: k, discount: v })} />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 12, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12, marginTop: 12, alignItems: 'end' }}>
         <label><span style={ui.label}>{t('sv.fCategory')}</span>
           <select style={ui.input} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
             <option value="">{t('sv.optUncategorised')}</option>

@@ -115,7 +115,7 @@ export function ServicePicker({ services, selected, onToggle, onSet, history, cu
         </div>
       )}
 
-      <div style={{ maxHeight, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8, paddingRight: 2 }}>
+      <div style={{ maxHeight, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))', gap: 8, paddingRight: 2 }}>
         {shown.length === 0 && <span style={{ color: 'var(--c94a3b8)', fontSize: 13, padding: '6px 2px' }}>{term ? L('Không có dịch vụ nào khớp.', 'No service matches.') : L('Chưa có dịch vụ trong nhóm này.', 'Nothing in this group yet.')}</span>}
         {shown.map((s) => {
           const on = selected.includes(s.id);

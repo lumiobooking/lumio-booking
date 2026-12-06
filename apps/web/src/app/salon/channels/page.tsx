@@ -133,7 +133,7 @@ function Inner() {
            'Facebook, Instagram, Google Business, TikTok, Zalo and website chat — connect once here, used by post scheduling, the reply bot and review replies. The owner grants access from their own device; nobody needs the shop’s passwords.')}
       </p>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14, marginTop: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 14, marginTop: 16 }}>
         {/* ---- Facebook + Instagram ---- */}
         <Card
           icon="📘" title="Facebook · Instagram"

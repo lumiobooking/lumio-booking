@@ -221,7 +221,7 @@ function FrontDesk() {
           clean; the lists open when there is something to fix. */}
       {may('pos') && <DayCheckCard token={token} vi={vi} compact />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 10 }}>
         {actions.map((a) => (
           <a key={a.href} href={a.href} style={{ ...ui.card, marginBottom: 0, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px' }}>
             <span style={{ fontSize: 24 }} aria-hidden>{a.icon}</span>
@@ -247,7 +247,7 @@ function FrontDesk() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 14, alignItems: 'start' }}>
         <div style={col}>
           {head(L('Sắp đến', 'Arriving today'), upcoming.length, '#6366f1')}
           {board && !upcoming.length && empty(L('Không còn khách hẹn nào sắp tới hôm nay.', 'No more bookings to come today.'))}

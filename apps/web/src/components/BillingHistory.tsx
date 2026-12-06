@@ -184,7 +184,7 @@ export function UsageHistoryCard({ token, lang, onPickMonth }: { token: string; 
       <div style={{ ...line, color: 'var(--c94a3b8)', marginBottom: 10 }}>{t('histSub')} <span style={{ color: 'var(--c64748b)' }}>· {t('asOf')} {fmtInTz(h.asOf, { dateStyle: 'short', timeStyle: 'short' })}</span></div>
 
       {withFees.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10, marginBottom: 12 }}>
           <Tile label={t('sixTotal')} value={money(sumTotal, cur)} />
           <Tile label={t('avg')} value={money(Math.round(sumTotal / withFees.length), cur)} />
           <Tile label={t('topCost')} value={top && top[1] > 0 ? `${top[0]} · ${money(top[1], cur)}` : (vi ? 'Không có' : 'None')} />
@@ -247,7 +247,7 @@ export function UsageHistoryCard({ token, lang, onPickMonth }: { token: string; 
                   {isOpen && f && (
                     <tr style={{ background: 'var(--c0f172a)' }}>
                       <td colSpan={8} style={{ padding: '4px 12px 14px' }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, fontSize: 13, lineHeight: 1.6 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10, fontSize: 13, lineHeight: 1.6 }}>
                           <Calc title={`${t('fPlan')}${f.plan ? ` · ${f.plan}` : ''}`}>{money(f.planCents, c)}<br /><span style={{ color: 'var(--c64748b)', fontSize: 12 }}>{t('planNote')}</span></Calc>
                           <Calc title="SMS">
                             {vi ? 'Đã gửi' : 'Sent'} {n(f.sms.texts)} {vi ? 'tin' : 'texts'} = <b>{n(f.sms.parts)} {vi ? 'phần' : 'parts'}</b>

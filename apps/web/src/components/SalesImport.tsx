@@ -200,7 +200,7 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
         {mode === 'file' && mapping && !done && (
           <>
             <div style={{ fontSize: 13, fontWeight: 600, margin: '6px 0 8px' }}>{L('Cột nào là gì? (đã tự đoán — sửa nếu sai)', 'Which column is what? (guessed — fix any)')}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 8 }}>
               {SALE_FIELDS.map((f) => (
                 <label key={f.key} style={{ fontSize: 12.5 }}>
                   <span style={{ display: 'block', color: f.required && col(f.key) < 0 ? 'var(--ink-warn)' : 'var(--c94a3b8)', marginBottom: 3 }}>{vi ? f.vi : f.en}{f.required ? ' *' : ''}</span>
@@ -224,7 +224,7 @@ export function SalesImport({ vi, onClose, onDone }: { vi: boolean; onClose: () 
 
         {preview && !done && (
           <div style={{ marginTop: 16 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
               {[
                 [L('Bill sẽ nhập', 'Bills to import'), String(preview.summary.tickets)],
                 [L('Doanh thu', 'Sales'), money(preview.summary.salesCents)],

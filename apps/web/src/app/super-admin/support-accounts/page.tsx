@@ -294,7 +294,7 @@ export default function SupportAccountsPage() {
         {error && <div style={{ background: 'var(--c7f1d1d)', color: 'var(--cfecaca)', padding: '10px 14px', borderRadius: 8, fontSize: 14, marginBottom: 12 }}>{error}</div>}
         {msg && <div style={{ background: 'var(--c14532d)', color: 'var(--cbbf7d0)', padding: '10px 14px', borderRadius: 8, fontSize: 14, marginBottom: 12 }}>{msg}</div>}
 
-        <form onSubmit={create} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, background: 'var(--c111827)', border: '1px solid var(--c1f2937)', borderRadius: 12, padding: 14, marginBottom: 18 }}>
+        <form onSubmit={create} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 8, background: 'var(--c111827)', border: '1px solid var(--c1f2937)', borderRadius: 12, padding: 14, marginBottom: 18 }}>
           <input required type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} style={input} />
           <input required type="text" placeholder="Password (min 8)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} style={input} />
           <input placeholder="First name" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} style={input} />
@@ -310,7 +310,7 @@ export default function SupportAccountsPage() {
             <div style={{ fontSize: 12.5, color: 'var(--c94a3b8)', marginBottom: 7 }}>
               Bạn này được xem gì trong tiệm của khách?
             </div>
-            <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
+            <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))' }}>
               {LEVELS.map((l) => {
                 const on = form.supportLevel === l.id;
                 return (
@@ -523,7 +523,7 @@ export default function SupportAccountsPage() {
                           <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: .3, textTransform: 'uppercase', color: priv ? 'var(--ink-bad)' : 'var(--c64748b)', marginBottom: 7 }}>
                             {title}
                           </div>
-                          <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))' }}>
+                          <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fill, minmax(min(210px, 100%), 1fr))' }}>
                             {group.map((c) => {
                               const on = draft.includes(c.id);
                               return (

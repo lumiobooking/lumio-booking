@@ -183,7 +183,7 @@ export function PlanGrid({
     <div>
       {/* Four numbers, because the grid is scanned before it is read: how much
           of the month is planned, done, actually on the schedule, and empty. */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginBottom: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(120px, 100%), 1fr))', gap: 8, marginBottom: 12 }}>
         {[
           [String(jobsTotal), T('việc trong 30 ngày', 'jobs in 30 days'), 'var(--cf1f5f9)'],
           [String(jobsDone), T('đã xong', 'done'), 'var(--ink-good)'],

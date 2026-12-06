@@ -117,7 +117,7 @@ export function EntryDrawer({ token, L, currency, today, funds, categories, init
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={label}>{direction === 'OUT' ? L('Chi từ quỹ', 'Paid from') : L('Vào quỹ', 'Into')}</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
               {activeFunds.map((f) => (
                 <button key={f.id} type="button" onClick={() => setFundId(f.id)}
                   style={{ textAlign: 'left', padding: '9px 12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', border: fundId === f.id ? '2px solid #6366f1' : '1px solid var(--c475569)', background: fundId === f.id ? 'rgba(99,102,241,.14)' : 'transparent', color: 'var(--ce2e8f0)' }}>
@@ -133,7 +133,7 @@ export function EntryDrawer({ token, L, currency, today, funds, categories, init
             )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={label}>{direction === 'OUT' ? L('Người nhận', 'Paid to') : L('Người nộp', 'Received from')}</span>
               <input value={payee} onChange={(e) => setPayee(e.target.value)} maxLength={120} style={ui.input} />

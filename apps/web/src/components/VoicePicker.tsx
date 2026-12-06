@@ -64,7 +64,7 @@ export function VoicePicker({ vi, language, voices, value, onChange }: {
         return (
           <div key={lg} style={{ marginBottom: 10 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--c94a3b8)', marginBottom: 6 }}>{LANG_NAME[lg][L]}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(230px, 100%), 1fr))', gap: 8 }}>
               {list.map((v) => {
                 // Nothing picked for this language yet: the default shows as chosen (in the first English group only).
                 const on = chosenHere ? chosenHere === v.id : Boolean(v.isDefault) && (lg === 'vi-VN' || lg === langs.find(english));

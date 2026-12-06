@@ -768,7 +768,7 @@ function StaffEditPanel({
             <span style={ui.label}>{t('st.profilePhoto')}</span>
             <AvatarPicker value={form.avatarUrl} name={form.firstName} onChange={(v) => up('avatarUrl', v)} />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 14 }}>
             {field(<>{t('st.fFirstName')} <span style={{ color: 'var(--ink-bad)' }}>*</span></>, <input style={ui.input} value={form.firstName} onChange={(e) => up('firstName', e.target.value)} required />)}
             {field(t('st.fLastName'), <input style={ui.input} value={form.lastName} onChange={(e) => up('lastName', e.target.value)} />)}
             {field(t('st.fPhone'), <input style={ui.input} type="tel" value={form.phone} onChange={(e) => up('phone', e.target.value)} />)}
@@ -955,7 +955,7 @@ function CreateStaffForm({
 
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
         <label>
           <span style={ui.label}>{t('st.fFirstName')} <span style={{ color: 'var(--ink-bad)' }}>*</span></span>
           <input
@@ -1009,7 +1009,7 @@ function CreateStaffForm({
       <div style={{ borderTop: '1px solid var(--line)', paddingTop: 14 }}>
         <span style={ui.label}>{t('st.loginOptional')}</span>
         <p style={{ color: 'var(--c94a3b8)', fontSize: 12, margin: '0 0 10px' }}>{t('st.loginHint')}</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 12 }}>
           <label>
             <span style={ui.label}>{t('st.loginEmail')}</span>
             <input style={ui.input} type="email" value={form.loginEmail} onChange={(e) => setForm({ ...form, loginEmail: e.target.value })} placeholder={t('st.loginEmailPh')} />

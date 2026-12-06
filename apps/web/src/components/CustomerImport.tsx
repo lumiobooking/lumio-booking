@@ -107,7 +107,7 @@ export function CustomerImport({ vi, onClose, onDone }: { vi: boolean; onClose: 
         {mapping && !result && (
           <>
             <div style={{ fontSize: 13, fontWeight: 600, margin: '6px 0 8px' }}>{L('Cột nào là gì? (đã tự đoán — sửa nếu sai)', 'Which column is what? (guessed — fix any)')}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 8 }}>
               {FIELDS.map((f) => (
                 <label key={f.key} style={{ fontSize: 12.5 }}>
                   <span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{vi ? f.vi : f.en}</span>
@@ -127,7 +127,7 @@ export function CustomerImport({ vi, onClose, onDone }: { vi: boolean; onClose: 
               </table>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10, marginTop: 14 }}>
               <label style={{ fontSize: 12.5 }}><span style={{ display: 'block', color: 'var(--c94a3b8)', marginBottom: 3 }}>{L('Nguồn (hệ thống cũ)', 'Source (old system)')}</span>
                 <input style={ui.input} value={source} maxLength={40} onChange={(e) => setSource(e.target.value)} /></label>
             </div>

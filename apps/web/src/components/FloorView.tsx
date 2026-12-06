@@ -208,7 +208,7 @@ export function FloorView({ token, lang }: { token: string | null; lang: string 
       {byType.map((g) => (
         <div key={g.id} style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ccbd5e1)', margin: '0 0 8px' }}>{g.name} ({g.list.length})</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(172px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(172px, 100%), 1fr))', gap: 10 }}>
             {g.list.map((st) => {
               const occ = occByStation.get(st.id);
               if (occ) {

@@ -68,7 +68,7 @@ export function PastHistoryCard({ token, customerId, past, smsConsent, currency,
         {isOwner && !edit && <button type="button" onClick={() => setEdit(true)} style={{ background: 'none', border: 'none', color: 'var(--c818cf8)', cursor: 'pointer', fontSize: 13 }}>{L('Sửa', 'Edit')}</button>}
       </div>
       {!edit ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 8 }}>
           {chip(L('Đã chi (hệ thống cũ)', 'Spent (old system)'), formatPrice(p.spentCents, currency))}
           {chip(L('Số lần ghé (cũ)', 'Visits (old)'), String(p.visits))}
           {chip(L('Lần ghé cuối (cũ)', 'Last visit (old)'), p.lastVisitAt ? new Date(p.lastVisitAt).toLocaleDateString(vi ? 'vi-VN' : 'en-US', { timeZone: 'UTC' }) : '—')}
@@ -76,7 +76,7 @@ export function PastHistoryCard({ token, customerId, past, smsConsent, currency,
           {chip(L('Đồng ý SMS quảng cáo', 'Marketing SMS consent'), smsConsent ? L('Có', 'Yes') : L('Chưa', 'Not yet'))}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 10, alignItems: 'end' }}>
           <label><span style={ui.label}>{L('Đã chi (hệ thống cũ)', 'Spent (old system)')}</span><input style={ui.input} inputMode="decimal" value={spent} onChange={(e) => setSpent(e.target.value)} /></label>
           <label><span style={ui.label}>{L('Số lần ghé (cũ)', 'Visits (old)')}</span><input style={ui.input} type="number" min={0} value={visits} onChange={(e) => setVisits(e.target.value)} /></label>
           <label><span style={ui.label}>{L('Lần ghé cuối (cũ)', 'Last visit (old)')}</span><input style={ui.input} type="date" value={last} onChange={(e) => setLast(e.target.value)} /></label>

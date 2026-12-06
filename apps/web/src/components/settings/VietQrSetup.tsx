@@ -203,7 +203,7 @@ function WalletQrs({ wallets, details, vi, onSave }: { wallets: string[]; detail
         </button>
       </div>
       {open && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 12, marginTop: 12 }}>
           {wallets.map((w) => <WalletQr key={w} method={w} detail={details[w] ?? {}} vi={vi} onSave={onSave} />)}
         </div>
       )}

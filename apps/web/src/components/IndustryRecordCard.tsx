@@ -62,7 +62,7 @@ export function IndustryRecordCard({ token, customerId, values, vi, onSaved }: {
         </div>
       )}
       <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', marginBottom: 10 }}>🗂️ {vi ? defs.title.vi : defs.title.en}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10 }}>
         {defs.fields.map((f) => (
           <label key={f.key} style={{ gridColumn: f.type === 'longtext' ? '1 / -1' : undefined }}>
             <span style={ui.label}>{f.warn ? '⚠ ' : ''}{vi ? f.vi : f.en}</span>

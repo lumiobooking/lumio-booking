@@ -167,7 +167,7 @@ export function PhotoLibrary({ token, vi, canEdit }: { token: string | null; vi:
               ? L(vi, 'Chưa có ảnh nào. Bấm “＋ Thêm ảnh” để đưa mẫu, bảng giá, ảnh mặt tiền vào — AI sẽ tự gắn nhãn, anh/chị sửa lại nếu cần.', 'No photos yet. “＋ Add photos” to add samples, the price list and the storefront — the AI labels them, you can correct.')
               : review === 0 && filter === 'review' ? L(vi, 'Không có ảnh nào cần xem. 👍', 'Nothing needs you. 👍') : L(vi, 'Không có ảnh khớp.', 'No matching photos.')}</Empty>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(180px, 100%), 1fr))', gap: 12 }}>
               {items.map((i) => <Card key={i.id} i={i} vi={vi} canEdit={canEdit} busy={busy} onPatch={patch} onEdit={() => setEdit(i)} />)}
             </div>
           )}
@@ -245,7 +245,7 @@ function Editor({ item, services, vi, canEdit, busy, onClose, onPatch, onRemove 
           </div>
         </div>
         <label style={lab}>{L(vi, 'Tên ảnh', 'Name')}<input value={title} disabled={!canEdit} onChange={(e) => setTitle(e.target.value)} maxLength={60} style={field} /></label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10 }}>
           <label style={lab}>{L(vi, 'Loại', 'Kind')}
             <select value={kind} disabled={!canEdit} onChange={(e) => setKind(e.target.value as PhotoKind)} style={field}>
               {PHOTO_KINDS.map((k) => <option key={k} value={k}>{kindLabel(k, vi)}</option>)}
@@ -309,7 +309,7 @@ function Rules({ rules, vi, canEdit, onChange }: { rules: PhotoRules; vi: boolea
     </div>
   );
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 14 }}>
       <div style={{ ...card, padding: '6px 16px 10px' }}>
         <h3 style={{ margin: '10px 0 0', fontSize: 15, color: 'var(--ce2e8f0)' }}>{L(vi, 'Mỗi loại ảnh', 'Per kind of picture')}</h3>
         {PHOTO_KINDS.map((k) => row(kindLabel(k, vi), kindHint(k, vi),

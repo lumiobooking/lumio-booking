@@ -102,7 +102,7 @@ export function CustomerEditForm({ token, vi, customer, onSaved, onCancel }: {
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Lưu vào hồ sơ khách của tiệm', 'Saved to the salon’s client record')}</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
         <label><span style={ui.label}>{L('Tên', 'First name')}<span style={{ color: 'var(--ink-bad)' }}> *</span></span>
           <input style={ui.input} value={f.firstName} onChange={(e) => set('firstName', e.target.value)} maxLength={80} autoFocus /></label>
         <label><span style={ui.label}>{L('Họ', 'Last name')}</span>

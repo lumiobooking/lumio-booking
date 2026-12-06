@@ -71,7 +71,7 @@ export function ChannelChips({ channels }: { channels: Channel[] }) {
         <span
           key={c}
           style={{
-            fontSize: 8.5, fontWeight: 700, letterSpacing: .3, lineHeight: 1,
+            fontSize: 9.5, fontWeight: 700, letterSpacing: .3, lineHeight: 1, // rt326: 8.5px was hard to read on a phone
             padding: '2px 3px', borderRadius: 3,
             color: CHANNEL_COLOR[c], border: `1px solid ${CHANNEL_COLOR[c]}`,
           }}

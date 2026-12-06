@@ -56,7 +56,7 @@ export function VisitContactEditor({ kind, id, initial, withNote, onSaved, onCan
   return (
     <div style={{ border: '1px solid var(--line-strong)', borderRadius: 12, padding: 12, margin: '0 0 12px', background: 'var(--raised)' }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ce2e8f0)', marginBottom: 8 }}>✎ {vi ? 'Sửa thông tin khách' : 'Edit client details'}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 8 }}>
         <label>{label(vi ? 'Tên *' : 'First name *')}<input value={f.firstName} maxLength={80} onChange={(e) => up('firstName', e.target.value)} style={ui.input} /></label>
         <label>{label(vi ? 'Họ' : 'Last name')}<input value={f.lastName} maxLength={80} onChange={(e) => up('lastName', e.target.value)} style={ui.input} /></label>
         <label>{label(vi ? 'Số điện thoại' : 'Phone')}<input value={f.phone} maxLength={40} inputMode="tel" onChange={(e) => up('phone', e.target.value)} style={ui.input} /></label>

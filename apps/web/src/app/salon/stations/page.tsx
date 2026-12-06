@@ -132,7 +132,7 @@ function Inner() {
       </div>
 
       {/* Quick add chairs */}
-      <form onSubmit={addBulk} style={{ ...ui.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, alignItems: 'end', marginBottom: 18 }}>
+      <form onSubmit={addBulk} style={{ ...ui.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10, alignItems: 'end', marginBottom: 18 }}>
         <label><span style={ui.label}>{vi ? 'Số lượng' : 'How many'}</span>
           <input style={ui.input} type="number" min={1} max={40} value={bulk.count} onChange={(e) => setBulk({ ...bulk, count: e.target.value })} /></label>
         <label><span style={ui.label}>{vi ? 'Loại' : 'Type'}</span>
@@ -157,7 +157,7 @@ function Inner() {
       ) : groups.map((g) => (
         <div key={g.id || 'none'} style={{ marginBottom: 18 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ccbd5e1)', margin: '0 0 8px' }}>{g.name} ({g.list.length})</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(250px, 100%), 1fr))', gap: 10 }}>
             {g.list.map((s) => (
               <div key={s.id} style={{ ...ui.card, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 8, opacity: s.isActive ? 1 : 0.5, borderColor: pick.has(s.id) ? '#4338ca' : undefined, background: pick.has(s.id) ? 'var(--c1e1b4b)' : undefined }}>
                 <BulkRowBox on={pick.has(s.id)} onChange={() => pick.toggle(s.id)} />

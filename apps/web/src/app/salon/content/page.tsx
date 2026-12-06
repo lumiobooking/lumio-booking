@@ -2826,7 +2826,7 @@ function Inner() {
                           <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.6, color: 'var(--cfcd34d)', marginBottom: 7 }}>
                             {T('TRƯỚC KHI BẤM ĐĂNG — KIỂM 4 Ý NÀY', 'BEFORE YOU POST — CHECK THESE 4')}
                           </div>
-                          <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
+                          <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))' }}>
                             {[
                               T('Clip dọc, không lọt tay người quay vào khung', 'Shot vertical, no camera hand in frame'),
                               T('Tên tiệm hiện trong 3 giây đầu', 'The salon’s name shows in the first 3 seconds'),
@@ -3646,7 +3646,7 @@ function Inner() {
                         </button>
                       )}
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 8 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(128px, 100%), 1fr))', gap: 8 }}>
                       {chips.map((c) => {
                         const on = workFilter === c.k;
                         const urgent = (c.k === 'held' || c.k === 'problem') && c.n > 0;
@@ -5192,7 +5192,7 @@ function Inner() {
                             </button>
                           )}
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8, marginBottom: 8 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 8, marginBottom: 8 }}>
                           <input
                             value={postDraft.writerName ?? ''}
                             placeholder={T('✍ Người viết content', '✍ Writer')}

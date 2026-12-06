@@ -912,7 +912,7 @@ export function EmailCampaigns({ base, vi, defaultFromName, presets = [] }: { ba
                'Every day the system sweeps the list. Anyone who has not replied, has not unsubscribed, and whose gap has passed gets the NEXT letter in the sequence — never the same one twice.')}
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 12, marginTop: 14 }}>
             <div style={{ ...ui.card, padding: 12, background: 'var(--c0f172a)' }}>
               <div style={{ fontSize: 11.5, color: 'var(--c64748b)', fontWeight: 600, textTransform: 'uppercase' }}>{t('Đang chờ gửi', 'Due now')}</div>
               <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--ca5b4fc)', marginTop: 4 }}>{auto.dueNow}</div>

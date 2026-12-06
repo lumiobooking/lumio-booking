@@ -216,7 +216,7 @@ export function ZaloOaPanel({ token, embedded }: { token: string | null; embedde
           {/* Chrome read this grid as a login form and filled App ID with the
               person's email and the secret with their password. The names
               and autocomplete values below are what stops it. */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10 }}>
             <Field label="App ID"><input style={ui.input} name="zalo-app-id" autoComplete="off" inputMode="numeric" value={f.appId} onChange={(e) => setF({ ...f, appId: e.target.value })} /></Field>
             <Field label="App Secret Key"><input style={ui.input} type="password" name="zalo-app-secret" autoComplete="new-password" value={f.appSecret} onChange={(e) => setF({ ...f, appSecret: e.target.value })} placeholder={st.connected ? 'Đã lưu' : ''} /></Field>
             <Field label="OA Secret Key (webhook)"><input style={ui.input} type="password" name="zalo-oa-secret" autoComplete="new-password" value={f.oaSecretKey} onChange={(e) => setF({ ...f, oaSecretKey: e.target.value })} placeholder={st.connected ? 'Đã lưu' : ''} /></Field>

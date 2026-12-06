@@ -97,7 +97,7 @@ export function BotReportBox({ token, vi }: { token: string | null; vi: boolean 
       </div>
       {!r ? <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Đang tải…', 'Loading…')}</div> : (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 8 }}>
             {tile(L('Cuộc trò chuyện', 'Conversations'), String(r.conversations))}
             {r.selfHandledRate != null && tile(L('AI tự xử lý', 'Handled by AI alone'), `${Math.round(r.selfHandledRate * 100)}%`, L(`${r.selfHandled ?? 0} cuộc không cần nhân viên`, `${r.selfHandled ?? 0} chats with no staff reply`), 'var(--ink-link)')}
             {tile(L('Đã chốt lịch', 'Booked'), String(r.booked), L(`tỉ lệ ${pct}`, `rate ${pct}`), 'var(--ink-good)')}
@@ -149,7 +149,7 @@ export function BotReportBox({ token, vi }: { token: string | null; vi: boolean 
                 ))}
               </div>
               {r.survey && r.survey.asked > 0 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 8 }}>
                   {tile(L('Khách hài lòng', 'Happy customers'), r.survey.happyRate == null ? '—' : `${Math.round(r.survey.happyRate * 100)}%`, L(`${r.survey.answered}/${r.survey.asked} khách trả lời`, `${r.survey.answered}/${r.survey.asked} answered`), 'var(--ink-good)')}
                   {tile(L('Hài lòng', 'Great'), String(r.survey.good))}
                   {tile(L('Bình thường', 'Okay'), String(r.survey.ok))}

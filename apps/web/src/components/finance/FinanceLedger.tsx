@@ -144,7 +144,7 @@ export function FinanceLedger({ fx }: { fx: FinanceCtx }) {
 
       {err && <div style={ui.banner}>{err}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 10 }}>
         <div style={tile}><span style={cap}>{L('TỒN ĐẦU KỲ', 'OPENING')} · {range.from}</span><span style={{ fontSize: 21, fontWeight: 800, color: 'var(--ce2e8f0)' }}>{data ? fmt(data.openingCents) : '…'}</span></div>
         <div style={tile}><span style={cap}>{L('TỔNG THU', 'MONEY IN')}</span><span style={{ fontSize: 21, fontWeight: 800, color: 'var(--ink-good)' }}>{data ? `+${fmt(data.inCents)}` : '…'}</span></div>
         <div style={tile}><span style={cap}>{L('TỔNG CHI', 'MONEY OUT')}</span><span style={{ fontSize: 21, fontWeight: 800, color: 'var(--ink-warn)' }}>{data ? `−${fmt(data.outCents)}` : '…'}</span>

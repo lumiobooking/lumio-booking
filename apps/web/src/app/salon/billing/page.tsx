@@ -182,7 +182,7 @@ function Inner() {
           )}
         </div>
 
-        <div style={{ borderTop: '1px solid var(--c334155)', marginTop: 14, paddingTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+        <div style={{ borderTop: '1px solid var(--c334155)', marginTop: 14, paddingTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 12 }}>
           {sum?.subscription ? (
             <>
               <Detail label={t('bl.dStatus')} value={statusLabel(sum.subscription.status, lang)} />
@@ -219,7 +219,7 @@ function Inner() {
       {plans.length === 0 ? (
         <p style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{t('bl.noPlans')}</p>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 16 }}>
           {plans.map((p) => {
             const isCurrent = p.name.toLowerCase() === currentName;
             const cents = yearly ? p.priceYearlyCents : p.priceMonthlyCents;

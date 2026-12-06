@@ -139,7 +139,7 @@ function Kitchen() {
           {L('Không có món nào đang chờ. Món báo bếp từ thu ngân hoặc QR sẽ hiện ở đây.', 'Nothing waiting. Dishes sent from the till or a table QR show up here.')}
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 10, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(250px, 100%), 1fr))', gap: 10, alignItems: 'start' }}>
         {tickets.map((t) => {
           const { mins, tone } = ticketTone(t.sentAt, now, late);
           const cooking = t.lines.filter((l) => l.state === 'SENT' && !l.readyAt);

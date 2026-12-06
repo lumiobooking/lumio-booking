@@ -237,7 +237,7 @@ export function SalonWorkspace({ token, vi, onCount, hidePlan, hideSend, onSend,
             {T('Quay hoặc chụp giúp bên em, rồi bấm nút gửi ngay dưới đây. Team sẽ dựng và đăng, tiệm chỉ cần duyệt.',
                'Film or photograph these, then send them with the button below. The team edits and posts; you just approve.')}
           </p>
-          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'start' }}>
+          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', alignItems: 'start' }}>
             {sugg.open.map((s) => (
               <SuggestionCard key={s.id} s={s} token={token} vi={vi} onDone={load} onError={setErr} />
             ))}

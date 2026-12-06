@@ -52,7 +52,7 @@ export function PartyDepositCard() {
         <input type="checkbox" checked={p.enabled} onChange={(e) => setP({ ...p, enabled: e.target.checked })} />
         {vi ? 'Bật đặt cọc cho bàn đông' : 'Ask a deposit from large parties'}
       </label>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, opacity: p.enabled ? 1 : 0.55 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 12, opacity: p.enabled ? 1 : 0.55 }}>
         <label><span style={ui.label}>{vi ? 'Từ số khách' : 'From party size'}</span>
           <input style={ui.input} type="number" min={2} max={100} value={p.fromParty} onChange={(e) => setP({ ...p, fromParty: Math.max(2, parseInt(e.target.value, 10) || 2) })} /></label>
         <label><span style={ui.label}>{vi ? 'Tiền cọc mỗi khách' : 'Deposit per guest'}</span>

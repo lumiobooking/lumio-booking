@@ -249,7 +249,7 @@ function Tile({ label, value, strong }: { label: string; value: string; strong?:
 const card: CSSProperties = { background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 14, padding: '16px 18px', margin: '12px 0 16px' };
 const pill: CSSProperties = { fontSize: 12.5, fontWeight: 700, padding: '3px 10px', borderRadius: 999 };
 const alert: CSSProperties = { background: 'rgba(239,68,68,.10)', border: '1px solid rgba(248,113,113,.5)', borderRadius: 10, padding: '8px 12px', marginBottom: 12 };
-const tiles: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 };
+const tiles: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 };
 const rowLine: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, padding: '5px 0', borderBottom: '1px solid var(--line)', flexWrap: 'wrap' };
 const btn: CSSProperties = { background: '#4f46e5', color: '#fff', border: 0, borderRadius: 8, padding: '8px 14px', fontWeight: 600, fontSize: 13.5, cursor: 'pointer' };
 const btnSmall: CSSProperties = { background: '#4f46e5', color: '#fff', borderRadius: 7, padding: '4px 10px', fontWeight: 600, fontSize: 12.5, textDecoration: 'none' };

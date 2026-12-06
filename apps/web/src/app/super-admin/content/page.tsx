@@ -252,7 +252,7 @@ export default function ContentConsolePage() {
       <section style={card}>
         <h2 style={h2}>Thư viện định dạng · ngành nail</h2>
         <p style={hint}>AI chỉ được chọn định dạng từ đây. Đánh dấu &quot;đang nóng&quot; cho cái muốn đẩy tuần này.</p>
-        <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', marginBottom: 10 }}>
+        <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', marginBottom: 10 }}>
           <input style={inp} placeholder="Tên định dạng — vd: Before / after" value={nf.name} onChange={(e) => setNf({ ...nf, name: e.target.value })} />
           <input style={inp} placeholder="Mô tả một dòng cho AI hiểu" value={nf.summary} onChange={(e) => setNf({ ...nf, summary: e.target.value })} />
           <input style={inp} placeholder="Hook 3 giây đầu nên làm gì" value={nf.hookGuide} onChange={(e) => setNf({ ...nf, hookGuide: e.target.value })} />

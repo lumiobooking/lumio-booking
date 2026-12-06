@@ -112,7 +112,7 @@ function Inner() {
         )}
 
         <div style={{ borderTop: '1px solid var(--c334155)', margin: '6px 0 12px', paddingTop: 12, fontSize: 13, color: 'var(--ccbd5e1)', fontWeight: 600 }}>{t('ac.changePw')}</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
           <label><span style={ui.label}>{t('ac.newPw')}</span>
             <input style={ui.input} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder={t('ac.newPwPh')} /></label>
           <label><span style={ui.label}>{t('ac.confirmPw')}</span>
@@ -251,7 +251,7 @@ function ApprovalPin() {
       </p>
       {err && <div style={ui.banner}>{err}</div>}
       {msg && <div style={{ fontSize: 13, color: 'var(--ink-good)', marginBottom: 10 }}>{msg}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 12 }}>
         <label><span style={ui.label}>{L('PIN mới (4–6 số)', 'New PIN (4–6 digits)')}</span>
           <input style={ui.input} type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
         <label><span style={ui.label}>{L('Nhập lại PIN', 'PIN again')}</span>
@@ -331,7 +331,7 @@ function TeamApprovalPins() {
           </div>
           {open === p.id && (
             <div style={{ marginTop: 10 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 10 }}>
                 <label><span style={ui.label}>{L('PIN mới (4–6 số)', 'New PIN (4–6 digits)')}</span>
                   <input style={ui.input} type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></label>
                 <label><span style={ui.label}>{L('Nhập lại PIN', 'PIN again')}</span>
@@ -406,7 +406,7 @@ function TeamLoginPasswords() {
           </div>
           {open === p.id && (
             <div style={{ marginTop: 10 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
                 <label><span style={ui.label}>{L('Mật khẩu mới (từ 8 ký tự)', 'New password (8+)')}</span>
                   <input style={ui.input} type={show ? 'text' : 'password'} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
                 <label><span style={ui.label}>{L('Nhập lại', 'Again')}</span>

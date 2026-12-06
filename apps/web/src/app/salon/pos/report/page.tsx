@@ -74,7 +74,7 @@ function Inner() {
 
       {loading || !data ? <p style={{ color: 'var(--c94a3b8)' }}>{t('sr.loading')}</p> : (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 14, marginBottom: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 14, marginBottom: 18 }}>
             <Kpi label={t('sr.kpiSales')} value={formatPrice(data.totals.revenueCents)} accent="#22c55e" />
             <Kpi label={t('sr.kpiTips')} value={formatPrice(data.totals.tipsCents)} accent="#a855f7" />
             <Kpi label={t('sr.kpiCommission')} value={formatPrice(data.totals.commissionCents)} accent="#06b6d4" />

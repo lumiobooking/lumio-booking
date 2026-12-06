@@ -546,7 +546,7 @@ function Learn({ token, vi, canEdit, onChanged }: { token: string | null; vi: bo
           </p>
           <div style={{ display: 'grid', gap: 8 }}>
             {open.map((c, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 8 }}>
                 <div style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px' }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)' }}>{L(vi, 'GHI CHÚ CŨ', 'OLD NOTE')}{c.label ? ` · ${c.label}` : ''}</div>
                   <div style={{ fontSize: 13.5, color: 'var(--ccbd5e1)', marginTop: 2, overflowWrap: 'anywhere' }}>{c.old}</div>
@@ -610,13 +610,13 @@ function Overview({ token, vi, view, onGo, onePage, sales }: { token: string | n
   return (
     <div>
       {!sales && <VoiceQualityBox token={token} vi={vi} />}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 10, marginBottom: 14 }}>
         {tile(L(vi, 'Cuộc trò chuyện AI (7 ngày)', 'AI conversations (7 days)'), h?.total ?? '…', Object.entries(h?.byChannel ?? {}).map(([c, n]) => `${n} ${CH_LABEL[c] ?? c}`).join(' · ') || '—')}
         {!sales && tile(L(vi, 'Đặt lịch thành công', 'Booked'), h?.booked ?? '…', L(vi, `${h?.bookedCount ?? 0} lịch`, `${h?.bookedCount ?? 0} appointments`), 'var(--ink-good)')}
         {tile(L(vi, 'AI kết thúc vì lỗi', 'Ended by an error'), h?.errorEnds ?? '…', L(vi, `${h?.slowTurns ?? 0} lượt trả lời chậm`, `${h?.slowTurns ?? 0} slow turns`), (h?.errorEnds ?? 0) > 0 ? 'var(--ink-bad)' : 'var(--ink-good)')}
         {tile(L(vi, 'Việc gọi lại còn mở', 'Open callbacks'), h?.openCallbacks ?? '…', L(vi, `${h?.refusedBookings ?? 0} lần quy tắc từ chối đặt`, `${h?.refusedBookings ?? 0} bookings refused by rules`), (h?.openCallbacks ?? 0) > 0 ? 'var(--ink-warn)' : undefined)}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 14 }}>
         <Card title={L(vi, 'Vì sao cuộc trò chuyện kết thúc', 'Why conversations ended')} hint={L(vi, 'Mỗi cuộc gọi, mỗi hội thoại đều ghi lý do. Không còn "cúp máy không ai biết".', 'Every call and chat records its reason. No more silent hang-ups.')}>
           {reasons.length === 0 && <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(vi, 'Chưa có dữ liệu — từ lần deploy này trở đi mới ghi.', 'No data yet — recorded from this release on.')}</div>}
           {reasons.map(([r, n]) => (
@@ -644,7 +644,7 @@ function Overview({ token, vi, view, onGo, onePage, sales }: { token: string | n
         </Card>
       </div>
       {!onePage && <Card title={L(vi, 'Các kênh đang nói bằng bộ não này', 'Channels speaking with this brain')}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
           {[
             { k: 'voice', on: view.channels.voice.provisioned && view.channels.voice.enabled, sub: view.channels.voice.number ?? L(vi, 'Chưa có số', 'No number yet'), href: '/salon/voice' },
             { k: 'messenger', on: view.channels.messenger.connected && view.channels.messenger.enabled, sub: view.channels.messenger.pageName ?? L(vi, 'Chưa nối', 'Not connected'), href: '/salon/messenger' },
@@ -677,7 +677,7 @@ function Persona({ brain, patch, vi, canEdit }: { brain: Brain; patch: (fn: (b: 
     return { ...b, languages: { ...b.languages, allowed: next.includes(b.languages.primary) ? next : [b.languages.primary, ...next] } };
   });
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 14 }}>
       <Card title={L(vi, 'Nhân cách', 'Persona')} hint={L(vi, 'Một nhân cách cho mọi kênh. Khách gọi hay nhắn đều gặp cùng một "em lễ tân".', 'One persona for every channel. Calling or texting, the customer meets the same receptionist.')}>
         <label style={f.label}>{f.L('Tên trợ lý', 'Assistant name')}</label>
         <input value={p.agentName} disabled={!canEdit} maxLength={40} onChange={(e) => setP('agentName', e.target.value)} placeholder={f.L('vd: Linh', 'e.g. Linh')} style={{ ...f.input, marginBottom: 12 }} />
@@ -977,7 +977,7 @@ function Knowledge({ brain, patch, vi, canEdit, token, pageConnected }: { brain:
       )}
 
       {page === 'rules' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 14, alignItems: 'start' }}>
           <Card title={L(vi, 'Cách tiệm vận hành — quy tắc cho AI', 'How the salon runs — rules for the assistant')} hint={L(vi, 'Viết như dặn nhân viên mới, mỗi dòng một ý. Tiếng Việt hay tiếng Anh đều được. Mọi kênh đọc.', 'Write it like briefing a new employee, one point per line, in Vietnamese or English. Every channel reads it.')}>
             <textarea value={brain.knowledge.rules} disabled={!canEdit} rows={14} maxLength={4000} onChange={(e) => patch((b) => ({ ...b, knowledge: { ...b.knowledge, rules: e.target.value } }))}
               placeholder={L(vi, '- Khách hỏi full set: báo "từ $60", rồi hỏi vẽ design hay màu trơn.\n- Kim chỉ làm pedicure.\n- Cuối tuần đông: hết chỗ thứ 7 thì mời sáng Chủ nhật.', '- Full set: quote "from $60", then ask design or solid colour.\n- Kim only does pedicures.\n- Saturdays are busy: when full, offer Sunday morning.')}
@@ -1016,7 +1016,7 @@ function Booking({ brain, patch, vi, canEdit }: { brain: Brain; patch: (fn: (b: 
     <input type="number" value={v} min={lo} max={hi} disabled={!canEdit} onChange={(e) => onChange(Math.max(lo, Math.min(hi, Number(e.target.value) || lo)))} style={{ ...f.input, width: 70, display: 'inline-block', padding: '5px 8px', margin: '0 6px' }} />
   );
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 14 }}>
       <Card title={L(vi, 'AI được làm gì với lịch', 'What the assistant may do with the book')} hint={L(vi, 'Cùng một bộ công cụ đặt lịch cho hotline và chat.', 'One set of booking tools for the hotline and every chat.')}>
         <Toggle on={b.canBook} disabled={!canEdit} onChange={(v) => setB('canBook', v)} label={L(vi, 'Đặt lịch mới', 'Book new appointments')} hint={L(vi, 'Luôn đọc lại dịch vụ, giờ, tên, 4 số cuối SĐT và chờ khách "đúng rồi" trước khi ghi lịch.', 'Always reads back service, time, name and the phone\'s last four digits, and waits for a yes.')} />
         <Toggle on={b.allowGroup} disabled={!canEdit || !b.canBook} onChange={(v) => setB('allowGroup', v)} label={L(vi, 'Đặt cho nhóm', 'Book groups')} hint={L(vi, 'Mỗi người một thợ, cùng giờ.', 'One technician each, same time.')} />
@@ -1075,7 +1075,7 @@ function ChatSection({ brain, patch, vi, canEdit, view, token }: { brain: Brain;
         <textarea value={c.extra} disabled={!canEdit} rows={3} maxLength={1500} onChange={(e) => setC('extra', e.target.value)} placeholder={f.L('vd: Trả lời ngắn, tối đa 3 câu.', 'e.g. Keep replies to three lines.')} style={{ ...f.input, resize: 'vertical' }} />
       </Card>
       <Card title={L(vi, 'Khi nhân viên đang trả lời', 'When staff are answering')} hint={L(vi, 'Nhân viên vừa nhắn trong X phút thì AI im lặng, để người thật trả lời. Y = 0 (khuyên dùng): AI không bao giờ chen vào khi nhân viên đang trực — muốn AI trả lời lại sớm thì bấm “Trả bot” trong Hộp thư. Y > 0: tin nào nhân viên để quá Y phút chưa trả lời thì AI trả lời thay.', 'While staff wrote within the last X minutes, the AI stays quiet and lets the person answer. Y = 0 (recommended): the AI never speaks over staff — press “Back to bot” in the Inbox to hand it back sooner. Y > 0: a message staff leave unanswered for Y minutes gets the AI.')}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
           <label style={{ ...f.label, display: 'flex', flexDirection: 'column', gap: 6 }}>{f.L('Nhân viên "đang trực" trong (phút) — X', 'Staff count as active for (min) — X')}
             <input type="number" min={1} max={720} value={brain.handoff.staffQuietMins} disabled={!canEdit} onChange={(e) => setH('staffQuietMins', Math.max(1, Math.min(720, Number(e.target.value) || 1)))} style={f.input} />
           </label>
@@ -1328,7 +1328,7 @@ function Sandbox({ token, vi }: { token: string | null; vi: boolean }) {
   const reasonLabel = (r: string) => labels[r]?.[vi ? 'vi' : 'en'] ?? r;
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 14 }}>
         <Card title={L(vi, 'Thử nói chuyện', 'Try a conversation')} hint={L(vi, 'Đóng vai khách để kiểm tra bộ não trước khi khách thật gặp. Không ghi lịch thật, không gửi SMS, không vào trí nhớ.', 'Play the customer to test the brain before a real one meets it. No real booking, no texts, no memory written.')}>
           <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
             <Pill on={channel === 'chat'} label={L(vi, 'Như trên chat', 'As on chat')} onClick={() => setChannel('chat')} />

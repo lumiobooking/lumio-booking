@@ -54,7 +54,7 @@ export function FinanceOverview({ fx }: { fx: FinanceCtx }) {
       <PeriodFilter state={range} vi={vi} showCompare />
       {err && <div style={ui.banner}>{err}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
         <div style={tile}>
           <span style={cap}>{L('DOANH THU THUẦN', 'NET SALES')}</span>
           <span style={{ ...big, color: 'var(--ce2e8f0)' }}>{cur ? fmt(cur.revenue.netCents) : '…'}</span>

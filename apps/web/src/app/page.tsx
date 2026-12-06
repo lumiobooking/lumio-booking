@@ -308,7 +308,7 @@ export default function HomePage() {
           <h2 style={h2}>What a salon gets</h2>
           <p style={lead}>One account covers the booking page clients see and the tools the front desk uses every day. Each salon’s data is kept separate and belongs to the salon.</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: mobile ? 28 : '48px 40px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(250px, 100%), 1fr))', gap: mobile ? 28 : '48px 40px' }}>
           {FEATURES.map((f) => (
             <div key={f.title} style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: `1px solid ${INK}`, paddingTop: 20 }}>
               <Icon>{f.icon}</Icon>
@@ -330,7 +330,7 @@ export default function HomePage() {
             <h2 style={h2}>How clients book with a Lumio salon</h2>
             <p style={lead}>Clients book directly with the salon. Lumio Booking provides the software; the salon sets its own services, prices, hours and cancellation policy.</p>
           </div>
-          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: mobile ? 24 : 32 }}>
+          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))', gap: mobile ? 24 : 32 }}>
             {STEPS.map((s, i) => (
               <li key={s.title} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontSize: 14, fontWeight: 700, color: LINK }}>{String(i + 1).padStart(2, '0')}</span>
@@ -368,7 +368,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 24, alignItems: 'stretch' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(270px, 100%), 1fr))', gap: 24, alignItems: 'stretch' }}>
           {plans.length === 0
             ? STATIC_PLANS.map((p) => (
               <PlanCard key={p.name} name={p.name} tag={p.tag} hi={p.hi}
@@ -401,7 +401,7 @@ export default function HomePage() {
 
       {/* ---------------- Company ---------------- */}
       <section id="company" style={{ borderTop: `1px solid ${LINE}` }}>
-        <div style={{ ...wrap, paddingTop: mobile ? 56 : 88, paddingBottom: mobile ? 56 : 88, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: mobile ? 32 : 48 }}>
+        <div style={{ ...wrap, paddingTop: mobile ? 56 : 88, paddingBottom: mobile ? 56 : 88, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: mobile ? 32 : 48 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <h2 style={{ ...h2, fontSize: mobile ? 24 : 30 }}>About the company</h2>
             <p style={{ margin: 0, color: BODY }}>Lumio Booking is software developed and operated by {COMPANY.legalName}, a company registered in the United States.</p>

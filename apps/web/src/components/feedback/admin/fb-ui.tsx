@@ -56,7 +56,7 @@ export const FB_CSS = `
 .fb-half{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .fb-split{display:grid;grid-template-columns:400px minmax(0,1fr);gap:14px;align-items:start}
 .fb-score{display:grid;grid-template-columns:repeat(4,1fr);flex:1;min-width:0}
-.fb-staffgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.fb-staffgrid{display:grid;grid-template-columns:repeat(auto-fill, minmax(min(260px, 100%), 1fr));gap:14px}
 .fb-row{cursor:pointer;transition:background .12s}
 .fb-row:hover{background:var(--c1e293b)}
 .fb-tab{cursor:pointer;background:none;border:none;font-family:inherit}

@@ -133,7 +133,7 @@ export function FollowUpBox({ token, vi }: { token: string | null; vi: boolean }
       </p>
 
       {on && s && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginTop: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 12, marginTop: 14 }}>
           <label style={{ display: 'grid', gap: 5 }}>
             <span style={{ ...ui.label, margin: 0 }}>{L('Nhắn lại sau khi khách im lặng', 'Follow up after quiet for')}</span>
             <select value={s.firstAfterMin} onChange={(e) => save({ firstAfterMin: Number(e.target.value) })} style={ui.input}>

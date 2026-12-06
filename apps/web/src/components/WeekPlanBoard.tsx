@@ -374,7 +374,7 @@ export function WeekPlanBoard({
           unreadable. Given their own line and normal sentence case, they read
           like what they are: three promises with numbers on them. */}
       {!!week.targets?.length && (
-        <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', marginTop: 10 }}>
+        <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', marginTop: 10 }}>
           {week.targets.slice(0, 3).map((t, i) => (
             <div key={i} style={{
               display: 'flex', alignItems: 'baseline', gap: 8,
@@ -633,7 +633,7 @@ export function WeekPlanBoard({
         {(!!week.prep?.length || !!week.targets?.length) && (
           <div style={{
             marginTop: 2,
-            display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
           }}>
             {!!week.prep?.length && (
               <div>
@@ -941,7 +941,7 @@ function JobRow({
                     <div style={{ ...label, fontSize: 10, color: 'var(--cfcd34d)' }}>
                       {T('TRƯỚC KHI BẤM ĐĂNG — KIỂM 4 Ý NÀY', 'BEFORE YOU POST — CHECK THESE 4')}
                     </div>
-                    <div style={{ marginTop: 7, display: 'grid', gap: 5, gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
+                    <div style={{ marginTop: 7, display: 'grid', gap: 5, gridTemplateColumns: 'repeat(auto-fit, minmax(min(230px, 100%), 1fr))' }}>
                       {[
                         T('Clip dọc, không lọt tay người quay vào khung', 'Shot vertical, no camera hand in frame'),
                         T('Tên tiệm hiện trong 3 giây đầu', 'The salon’s name shows in the first 3 seconds'),
@@ -1110,7 +1110,7 @@ function OfferCard({ offer, vi, currencySign, onSave }: {
       </div>
 
       {o.mode === 'custom' && openForm && (
-        <div style={{ marginTop: 10, display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+        <div style={{ marginTop: 10, display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))' }}>
           <FormField label={T('Giảm gì', 'What')}>
             <div style={{ display: 'flex', gap: 6 }}>
               <select value={o.kind} onChange={(e) => setO({ ...o, kind: e.target.value as OfferForm['kind'] })} style={{ ...input, width: 'auto' }}>

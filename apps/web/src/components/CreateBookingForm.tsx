@@ -428,7 +428,7 @@ export function CreateBookingForm({
                 );
               })}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 10, maxWidth: 680 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 10, marginTop: 10, maxWidth: 680 }}>
               {who > 0 && (
                 <label style={{ display: 'block' }}>
                   <FieldLabel raw={t('bk.guestName')} optionalWord={t('bk.optional')} />
@@ -601,4 +601,4 @@ function FieldLabel({ raw, required, optionalWord, hint }: { raw: string; requir
   );
 }
 
-const fieldGrid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 };
+const fieldGrid: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: 12 };

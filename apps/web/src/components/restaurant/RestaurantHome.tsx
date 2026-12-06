@@ -125,7 +125,7 @@ export function RestaurantHome() {
         </Link>
       </Card>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 10 }}>
         {[
           { label: L('Bàn có khách', 'Tables seated'), value: String(open.length) },
           { label: L('Tiền trên bàn', 'On open bills'), value: short(onTables) },

@@ -4420,25 +4420,22 @@ export class MessengerService implements OnModuleInit {
     const prompt = lang === 'en'
       ? `You keep the CUSTOMER PROFILE for a long-running Messenger conversation. Current profile:\n${prev || '(empty)'}\n\nOlder messages about to fall out of short-term memory:\n${lines}\n\nWrite the NEW profile: merge old + new, 120 words maximum, short bullet lines — customer name, phone, trade / business name, city, services or packages discussed, details they gave, anything still unfinished, their mood or intent. Write ONLY what actually appeared in the conversation, never an inference. Write it in ENGLISH. Return the profile itself, with no preamble.`
       : `Bạn giữ HỒ SƠ KHÁCH của một hội thoại Messenger dài hạn. Hồ sơ hiện tại:\n${prev || '(trống)'}\n\nCác tin nhắn cũ sắp bị xóa khỏi bộ nhớ ngắn hạn:\n${lines}\n\nViết lại hồ sơ MỚI: gộp cũ + mới, tối đa 120 từ, dạng gạch đầu dòng ngắn — tên khách, SĐT, ngành/tên tiệm, thành phố, gói/dịch vụ đã bàn, thông tin khách đã cung cấp, việc còn dang dở, thái độ/ý định. CHỈ ghi điều đã xuất hiện trong hội thoại, không suy diễn. Trả về đúng nội dung hồ sơ, không lời dẫn.`;
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify(forModel({
-        model: agentModel(),
-        max_tokens: 500,
-        messages: [{ role: 'user', content: prompt }],
-      })),
-      signal: AbortSignal.timeout(30_000),
-    }).catch(() => null);
-    if (!res || !res.ok) {
-      this.meter('chat-summary', null, null, false);
-      this.logger.warn(`memory distill unavailable (${res ? res.status : 'network'}) — banking turns raw`);
+    // rt318b: through common/llm (second try, other provider, failure kind
+    // counted) — it was a bare fetch and 7% came back with nothing.
+    const out = await llmChat({ system: '', messages: [{ role: 'user', content: prompt }], max_tokens: 500, timeoutMs: 30_000 }).catch(() => null);
+    this.usage?.record({
+      feature: 'chat-summary', tenantId: threadRow?.tenantId ?? null,
+      model: out?.ok ? out.reply.usage?.model ?? agentModel() : agentModel(),
+      input: out?.ok ? out.reply.usage?.input ?? 0 : 0, output: out?.ok ? out.reply.usage?.output ?? 0 : 0,
+      cacheRead: out?.ok ? out.reply.usage?.cacheRead ?? 0 : 0, cacheWrite: out?.ok ? out.reply.usage?.cacheWrite ?? 0 : 0,
+      failed: !out?.ok,
+    });
+    if (!out || !out.ok) {
+      this.logger.warn(`memory distill unavailable (${out ? `${out.kind} ${out.status ?? ''}` : 'threw'}) — banking turns raw`);
       await this.saveSummary(threadId, rawMemoryFallback(prev, dropped));
       return;
     }
-    const json = (await res.json().catch(() => ({}))) as { content?: { type?: string; text?: string }[] };
-    this.meter('chat-summary', null, json, true);
-    const text = (json.content || []).filter((c) => c.type === 'text').map((c) => c.text || '').join('').trim();
+    const text = out.reply.content.filter((c) => c.type === 'text').map((c) => (c as { text: string }).text || '').join('').trim();
     // Distillation failed (overloaded, unpaid, malformed)? The turns still do
     // not get to vanish — bank them raw.
     await this.saveSummary(threadId, text ? text.slice(0, 2000) : rawMemoryFallback(prev, dropped));

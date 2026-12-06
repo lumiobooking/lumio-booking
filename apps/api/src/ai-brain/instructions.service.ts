@@ -327,7 +327,7 @@ export class AiInstructionsService {
     let rewrite = '';
     if (needJudge.length && (process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY)) {
       const p = judgePrompt({ all: o.turn.all, check: needJudge, customer: o.customer, draft, langName: LANG_NAME[o.lang]?.en ?? 'English', voice: o.channel === 'voice', approved });
-      const out = await llmChat({ system: p.system, messages: [{ role: 'user', content: p.user }], max_tokens: 400, timeoutMs: o.timeoutMs ?? 6000 }).catch(() => null);
+      const out = await llmChat({ system: p.system, messages: [{ role: 'user', content: p.user }], max_tokens: 400, timeoutMs: o.timeoutMs ?? 6000, retry: o.channel !== 'voice' }).catch(() => null);
       if (out && out.ok) {
         this.usage?.record({
           feature: o.channel === 'voice' ? 'voice' : 'messenger', tenantId, model: out.reply.usage?.model ?? 'unknown',

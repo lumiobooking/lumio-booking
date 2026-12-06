@@ -184,6 +184,13 @@ export interface DayUsage {
   t: Record<string, Record<string, Counts>>;
   /** "0".."23" -> counts */
   h: Record<string, Counts>;
+  /**
+   * rt318b: what happened to the calls that went through common/llm —
+   * "fail:anthropic:server", "saved:retry", "saved:openai", "lost:rate-limit"
+   * -> how many. Platform-wide (no salon): it says what kind of trouble,
+   * not whose.
+   */
+  k?: Record<string, number>;
 }
 
 export const emptyDay = (d: string): DayUsage => ({ d, f: {}, t: {}, h: {} });
@@ -227,7 +234,43 @@ export function cleanDay(raw: unknown, d: string): DayUsage {
   };
   const one: Record<string, Counts> = {};
   for (const [k, c] of Object.entries((o.h ?? {}) as Record<string, unknown>)) one[k.slice(0, 2)] = cleanCounts(c);
-  return { d, f: two(o.f), t: two(o.t), h: one };
+  const k: Record<string, number> = {};
+  for (const [key, n] of Object.entries((o.k ?? {}) as Record<string, unknown>)) {
+    const v = Math.round(Number(n));
+    if (/^[a-z:-]{3,60}$/.test(key) && Number.isFinite(v) && v > 0) k[key] = v;
+  }
+  return { d, f: two(o.f), t: two(o.t), h: one, ...(Object.keys(k).length ? { k } : {}) };
+}
+
+/** rt318b: count one outcome (see DayUsage.k). Mutates and returns the day. */
+export function addOutcome(day: DayUsage, key: string): DayUsage {
+  if (!/^[a-z:-]{3,60}$/.test(key)) return day;
+  day.k = day.k ?? {};
+  day.k[key] = (day.k[key] ?? 0) + 1;
+  return day;
+}
+
+export interface OutcomeSummary {
+  /** Anthropic failures by kind, every attempt counted. */
+  failures: { kind: string; count: number }[];
+  /** Failures the customer never saw: a second try, or the other provider. */
+  savedByRetry: number;
+  savedByOpenAi: number;
+  /** Calls that came back with no answer at all, by the kind of the last failure. */
+  lost: { kind: string; count: number }[];
+}
+
+export function outcomes(day: DayUsage): OutcomeSummary {
+  const failures: Record<string, number> = {}; const lost: Record<string, number> = {};
+  let savedByRetry = 0; let savedByOpenAi = 0;
+  for (const [key, n] of Object.entries(day.k ?? {})) {
+    if (key === 'saved:retry') savedByRetry += n;
+    else if (key === 'saved:openai') savedByOpenAi += n;
+    else if (key.startsWith('fail:anthropic:')) failures[key.slice(15)] = (failures[key.slice(15)] ?? 0) + n;
+    else if (key.startsWith('lost:')) lost[key.slice(5)] = (lost[key.slice(5)] ?? 0) + n;
+  }
+  const list = (m: Record<string, number>) => Object.entries(m).map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count);
+  return { failures: list(failures), savedByRetry, savedByOpenAi, lost: list(lost) };
 }
 
 /**
@@ -245,6 +288,7 @@ export function mergeDay(a: DayUsage, b: DayUsage): DayUsage {
   twoInto(a.f, b.f);
   twoInto(a.t, b.t);
   for (const [k, c] of Object.entries(b.h)) bump(a.h, k, c);
+  for (const [k, n] of Object.entries(b.k ?? {})) { a.k = a.k ?? {}; a.k[k] = (a.k[k] ?? 0) + n; }
   return a;
 }
 

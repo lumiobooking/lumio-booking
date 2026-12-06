@@ -38,11 +38,16 @@ interface TenantRow {
   tenantId: string; name: string; calls: number; usd: number;
   features: { feature: string; calls: number; usd: number }[];
 }
+const FAIL_KIND: Record<string, string> = {
+  server: 'quá tải/5xx', 'rate-limit': 'quá nhiều yêu cầu (429)', timeout: 'quá thời gian', network: 'mạng',
+  credit: 'hết tiền', auth: 'khóa bị từ chối', 'no-key': 'thiếu khóa', model: 'sai tên model', other: 'khác (400…)',
+};
 interface Report {
   from: string; to: string;
   days: { day: string; calls: number; errors: number; tokens: number; usd: number }[];
   totals: { calls: number; errors: number; tokens: number; usd: number; estimated: boolean };
   cacheHitRate: number;
+  outcomes?: { failures: { kind: string; count: number }[]; savedByRetry: number; savedByOpenAi: number; lost: { kind: string; count: number }[] };
   features: FeatureRow[];
   tenants: TenantRow[];
   today: { hour: number; calls: number; usd: number }[];
@@ -123,6 +128,26 @@ export default function AiUsagePage() {
             <Stat label="Token" value={`${(r.totals.tokens / 1e6).toFixed(1)}M`} />
             <Stat label="Cache dùng lại" value={pct(r.cacheHitRate)} sub={r.cacheHitRate < 0.2 ? 'thấp — xem cột cache bên dưới' : undefined} />
           </div>
+
+          {r.outcomes && (r.outcomes.failures.length > 0 || r.outcomes.savedByRetry + r.outcomes.savedByOpenAi > 0) && (
+            <div style={card}>
+              <h2 style={h2}>Lỗi gọi AI — loại lỗi và đã cứu được bao nhiêu</h2>
+              <p style={hint}>
+                Mỗi lần Anthropic báo lỗi được đếm theo loại. Quá tải / quá nhiều yêu cầu được <b>thử lại 1 lần</b> sau ~1 giây;
+                nếu vẫn lỗi và có khóa OpenAI thì <b>chuyển sang OpenAI</b>. “Mất” là lượt không có câu trả lời nào.
+              </p>
+              <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+                <Stat label="Cứu bằng thử lại" value={num(r.outcomes.savedByRetry)} />
+                <Stat label="Cứu bằng OpenAI" value={num(r.outcomes.savedByOpenAi)} />
+                <Stat label="Mất hẳn" value={num(r.outcomes.lost.reduce((n, x) => n + x.count, 0))} sub={r.outcomes.lost.map((x) => `${FAIL_KIND[x.kind] ?? x.kind} ${num(x.count)}`).join(' · ') || undefined} />
+              </div>
+              {r.outcomes.failures.length > 0 && (
+                <p style={{ ...hint, marginTop: 10 }}>
+                  Lỗi Anthropic theo loại: {r.outcomes.failures.map((x) => `${FAIL_KIND[x.kind] ?? x.kind} ${num(x.count)}`).join(' · ')}
+                </p>
+              )}
+            </div>
+          )}
 
           <div style={{ ...card, borderColor: auto > manual ? '#f59e0b' : 'var(--c334155)' }}>
             <h2 style={h2}>Tự động chạy hay do người bấm?</h2>

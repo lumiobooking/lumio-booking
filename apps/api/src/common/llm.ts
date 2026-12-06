@@ -51,6 +51,12 @@ export interface ChatRequest {
   /** Anthropic model. The OpenAI side has its own env-configured model. */
   model?: string;
   timeoutMs?: number;
+  /**
+   * rt318b: one quick second try on the SAME provider after a 5xx/529 or a
+   * 429 (default on). Pass false where the caller is already late (a voice
+   * line) and would rather fall back or give up than wait.
+   */
+  retry?: boolean;
 }
 
 /** What the provider says the call consumed. Absent when it did not say. */
@@ -126,7 +132,7 @@ const resultText = (c: ToolResultBlock['content']): string =>
  *  - images are data: URLs inside a user turn.
  */
 export function toOpenAIMessages(system: string | TextBlock[], messages: ChatMessage[]): OaiMessage[] {
-  const out: OaiMessage[] = [{ role: 'system', content: systemText(system) }];
+  const out: OaiMessage[] = systemText(system).trim() ? [{ role: 'system', content: systemText(system) }] : [];
   for (const m of messages) {
     if (typeof m.content === 'string') {
       out.push({ role: m.role, content: m.content } as OaiMessage);
@@ -232,7 +238,7 @@ async function callAnthropic(req: ChatRequest, retried = false): Promise<ChatRes
       body: JSON.stringify(forModel({
         model: req.model || agentModel(),
         max_tokens: req.max_tokens,
-        system: req.system,
+        ...(systemText(req.system).trim() ? { system: req.system } : {}),
         ...(req.tools?.length ? { tools: req.tools } : {}),
         messages: req.messages,
       })),
@@ -321,11 +327,60 @@ async function callOpenAI(req: ChatRequest): Promise<ChatResult> {
  * Anthropic's — that is the account to fix first — with `fellBack: true` so
  * the log says the second door was tried.
  */
-export async function chat(req: ChatRequest, deps: { anthropic?: typeof callAnthropic; openai?: typeof callOpenAI } = {}): Promise<ChatResult> {
-  const first = await (deps.anthropic ?? callAnthropic)(req);
+export async function chat(req: ChatRequest, deps: { anthropic?: typeof callAnthropic; openai?: typeof callOpenAI; sleep?: (ms: number) => Promise<void> } = {}): Promise<ChatResult> {
+  const anthropic = deps.anthropic ?? callAnthropic;
+  let first = await anthropic(req);
   if (first.ok) return first;
-  if (!openAiEnabled() || !worthFallingBack(first.kind)) return first;
+  tell(`fail:anthropic:${first.kind}`);
+  // rt318b: "overloaded" and "too many requests" are usually gone a second
+  // later — one short wait and the same request again, before anything else.
+  if (req.retry !== false && retryWorthIt(first.kind)) {
+    await (deps.sleep ?? pause)(retryDelayMs());
+    const again = await anthropic(req);
+    if (again.ok) {
+      tell('saved:retry');
+      return { ok: true, reply: { ...again.reply, firstFailure: { kind: first.kind, status: first.status, body: first.body } } };
+    }
+    tell(`fail:anthropic:${again.kind}`);
+    first = again;
+  }
+  if (!openAiEnabled() || !worthFallingBack(first.kind)) { tell(`lost:${first.kind}`); return first; }
   const second = await (deps.openai ?? callOpenAI)(req);
-  if (second.ok) return { ok: true, reply: { ...second.reply, firstFailure: { kind: first.kind, status: first.status, body: first.body } } };
+  if (second.ok) {
+    tell('saved:openai');
+    return { ok: true, reply: { ...second.reply, firstFailure: { kind: first.kind, status: first.status, body: first.body } } };
+  }
+  tell(`fail:openai:${second.kind}`);
+  tell(`lost:${first.kind}`);
   return { ...first, fellBack: true };
+}
+
+// ---- rt318b: a second try, and what happened, counted ------------------------
+
+/** A 400 that says the model could not fetch or read an image (a private, expired or odd-format link). */
+export function imageUnreadable(status: number | null, body: string | null | undefined): boolean {
+  return status === 400 && /image|media|url/i.test(String(body ?? '')) && /(fetch|download|retriev|read|access|invalid|unsupported|could not|unable|too large)/i.test(String(body ?? ''));
+}
+
+/** Worth asking the same provider again a moment later. A timeout is not: the caller already waited. */
+export function retryWorthIt(kind: AiFailureKind): boolean {
+  return kind === 'server' || kind === 'rate-limit';
+}
+
+/** 600–1200 ms: long enough for a brief overload to pass, short enough for a person waiting on a reply. */
+export function retryDelayMs(rand: () => number = Math.random): number {
+  return 600 + Math.round(Math.max(0, Math.min(1, rand())) * 600);
+}
+
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * One listener (the usage meter, common/ai-usage.service) hears every
+ * outcome: "fail:anthropic:server", "saved:retry", "saved:openai",
+ * "lost:rate-limit". Never throws into a conversation.
+ */
+let listener: ((key: string) => void) | null = null;
+export function onChatOutcome(fn: ((key: string) => void) | null): void { listener = fn; }
+function tell(key: string): void {
+  try { listener?.(key); } catch { /* a counter must never break a reply */ }
 }

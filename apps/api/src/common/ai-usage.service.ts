@@ -2,9 +2,10 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  addCall, byFeature, byHour, byTenant, cacheHitRate, cleanDay, dayKeyUtc, emptyDay, mergeDays,
-  recentDays, totals, type AiCall, type DayUsage,
+  addCall, addOutcome, byFeature, byHour, byTenant, cacheHitRate, cleanDay, dayKeyUtc, emptyDay, mergeDays,
+  outcomes, recentDays, totals, type AiCall, type DayUsage,
 } from './ai-usage';
+import { onChatOutcome } from './llm';
 
 /**
  * THE METER. Every model call passes through here on its way to being counted.
@@ -46,12 +47,16 @@ export class AiUsageService implements OnModuleInit, OnModuleDestroy {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private readonly hear = (key: string) => this.recordOutcome(key);
+
   onModuleInit() {
+    onChatOutcome(this.hear);
     this.timer = setInterval(() => { void this.flush(); }, 60_000);
     this.timer.unref?.();
   }
 
   async onModuleDestroy() {
+    onChatOutcome(null);
     if (this.timer) clearInterval(this.timer);
     await this.flush().catch(() => undefined);
   }
@@ -82,6 +87,16 @@ export class AiUsageService implements OnModuleInit, OnModuleDestroy {
     } catch {
       /* a meter that throws is worse than a meter that misses one call */
     }
+  }
+
+  /** rt318b: what happened to one model call (common/llm chat). In memory, never throws. */
+  recordOutcome(key: string, at = new Date()): void {
+    try {
+      const day = dayKeyUtc(at);
+      const acc = this.pending.get(day) ?? emptyDay(day);
+      addOutcome(acc, key);
+      this.pending.set(day, acc);
+    } catch { /* never */ }
   }
 
   /**
@@ -157,7 +172,9 @@ export class AiUsageService implements OnModuleInit, OnModuleDestroy {
     const keys = recentDays(new Date(), n);
     const stored = await this.read(keys);
     for (const [day, live] of this.pending) {
-      if (stored.has(day)) mergeDays([stored.get(day)!, live], day);
+      // (rt318b: mergeDays returns a new day — it used to be dropped here, so
+      // the last minute on this instance never reached the screen.)
+      if (stored.has(day)) stored.set(day, mergeDays([stored.get(day)!, live], day));
     }
     const window = mergeDays(keys.map((k) => stored.get(k) ?? emptyDay(k)), keys[keys.length - 1]);
 
@@ -174,6 +191,7 @@ export class AiUsageService implements OnModuleInit, OnModuleDestroy {
       }),
       totals: totals(window),
       cacheHitRate: cacheHitRate(window),
+      outcomes: outcomes(window),
       features: byFeature(window).map((f) => ({ ...f, cacheHitRate: cacheHitRate(window, f.feature) })),
       tenants: tenants.slice(0, 60).map((t) => ({
         ...t,

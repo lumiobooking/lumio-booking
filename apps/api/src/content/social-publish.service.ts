@@ -38,6 +38,7 @@ import {
   cleanStage, statusFor, keepDriveLinks, unarchived, postFolderName, mediaFileName, type Stage, type MediaRef,
 } from './post-workflow';
 import { agentModel, forModel } from '../common/ai-model';
+import { chat as llmChat, imageUnreadable, type ContentBlock } from '../common/llm';
 
 const GRAPH = 'https://graph.facebook.com/' + (process.env.META_GRAPH_VERSION || 'v21.0');
 
@@ -1756,44 +1757,40 @@ export class SocialPublishService {
       this.prisma.setting.findFirst({ where: { tenantId, key: 'business_profile' }, select: { value: true } }).catch(() => null),
     ]);
     const prof = (profRow?.value ?? {}) as { trade?: string; whatWeDo?: string };
-    const { system, user } = gbpScreenPrompt({
-      summary, hasPhoto: Boolean(photoUrl), shopName: t?.name ?? '',
-      trade: prof.whatWeDo?.trim() || prof.trade || t?.businessType || 'SALON',
-    });
-    const content: unknown[] = [];
-    if (photoUrl) content.push({ type: 'image', source: { type: 'url', url: photoUrl } });
-    content.push({ type: 'text', text: user });
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify(forModel({
-        model: agentModel(),
-        max_tokens: 700,
-        system,
-        messages: [{ role: 'user', content }],
-      })),
-      signal: AbortSignal.timeout(45_000),
-    }).catch(() => null);
-    if (!res || !res.ok) {
-      this.usage?.record({ feature: 'gbp-screen', tenantId, model: 'unknown', input: 0, output: 0, failed: true });
-      this.log.warn(`gbp screen: model call failed for ${tenantId} (${res ? res.status : 'network'})`);
+    const trade = prof.whatWeDo?.trim() || prof.trade || t?.businessType || 'SALON';
+    // rt318b: through common/llm — a second try after an overload, the other
+    // provider after an outage, and the failure counted by its kind (it used
+    // to be one bare fetch: 9% of these came back with nothing).
+    const ask = async (withPhoto: boolean) => {
+      const { system, user } = gbpScreenPrompt({ summary, hasPhoto: withPhoto, shopName: t?.name ?? '', trade });
+      const content: ContentBlock[] = [];
+      if (withPhoto && photoUrl) content.push({ type: 'image', source: { type: 'url', url: photoUrl } });
+      content.push({ type: 'text', text: user });
+      const out = await llmChat({ system, messages: [{ role: 'user', content }], max_tokens: 700, timeoutMs: 45_000 }).catch(() => null);
+      this.usage?.record({
+        feature: 'gbp-screen', tenantId,
+        model: out?.ok ? out.reply.usage?.model ?? agentModel() : 'unknown',
+        input: out?.ok ? out.reply.usage?.input ?? 0 : 0, output: out?.ok ? out.reply.usage?.output ?? 0 : 0,
+        cacheRead: out?.ok ? out.reply.usage?.cacheRead ?? 0 : 0, cacheWrite: out?.ok ? out.reply.usage?.cacheWrite ?? 0 : 0,
+        failed: !out?.ok,
+      });
+      return out;
+    };
+    let photoRead = Boolean(photoUrl);
+    let out = await ask(photoRead);
+    // The model could not open the photo (a 400 about the image): screen the
+    // words alone rather than nothing — "could not tell" lets everything through.
+    if (out && !out.ok && photoRead && imageUnreadable(out.status, out.body)) {
+      this.log.warn(`gbp screen: photo unreadable for ${tenantId} — screening the text alone`);
+      photoRead = false;
+      out = await ask(false);
+    }
+    if (!out || !out.ok) {
+      this.log.warn(`gbp screen: model call failed for ${tenantId} (${out ? `${out.kind} ${out.status ?? ''}` : 'threw'})`);
       return null;
     }
-    const data = (await res.json().catch(() => ({}))) as {
-      content?: { type?: string; text?: string }[];
-      model?: string;
-      usage?: Record<string, number>;
-    };
-    this.usage?.record({
-      feature: 'gbp-screen', tenantId,
-      model: data.model || agentModel(),
-      input: Number(data.usage?.input_tokens ?? 0) || 0,
-      output: Number(data.usage?.output_tokens ?? 0) || 0,
-      cacheRead: Number(data.usage?.cache_read_input_tokens ?? 0) || 0,
-      cacheWrite: Number(data.usage?.cache_creation_input_tokens ?? 0) || 0,
-    });
-    const text = (data.content || []).filter((c) => c.type === 'text').map((c) => c.text || '').join('');
-    const v = parseScreenVerdict(text, Boolean(photoUrl));
+    const text = out.reply.content.filter((c) => c.type === 'text').map((c) => (c as { text: string }).text || '').join('');
+    const v = parseScreenVerdict(text, photoRead);
     if (!v) { this.log.warn(`gbp screen: unusable answer for ${tenantId}`); return null; }
     if (this.screenCache.size > 500) this.screenCache.clear();
     this.screenCache.set(hash, { at: Date.now(), v });

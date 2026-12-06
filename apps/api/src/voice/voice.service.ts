@@ -1,4 +1,5 @@
 import { VOICE_REVIEW_RULE, leaksCorrection } from '../messenger/correction-guard';
+import { transcribeRecording, voicemailLang, voicemailLines, voicemailSms, voicemailTask } from './voicemail';
 import { smsSegments } from '../notifications/sms-text';
 import { docsForVoice } from '../ai-brain/knowledge-sources';
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
@@ -540,18 +541,28 @@ export class VoiceService implements OnModuleInit {
   ): string {
     const voice = line.voice || null;
     const act = String(line.noAnswerAction || 'voicemail');
-    const msg = (line.awayMessage && line.awayMessage.trim())
-      || `Thanks for calling ${salonName}. We can't take your call right now.`;
-    if (act === 'hangup') return this.sayHangup(msg, voice);
+    // rt308: spoken in the line's language (a bilingual line: English, then Vietnamese).
+    const vm = voicemailLang(line.language);
+    const first: 'vi' | 'en' = vm === 'vi' ? 'vi' : 'en';
+    const own = line.awayMessage && line.awayMessage.trim();
+    const msg = own || voicemailLines(first).away(salonName);
+    const say = (text: string, l: 'vi' | 'en') => {
+      const v = voiceFor(l === 'vi' ? 'vi-VN' : 'en-US', voice);
+      return `<Say${this.sayAttr(v.voice)}${v.sayLanguage ? ` language="${xml(v.sayLanguage)}"` : ''}>${xml(text)}</Say>`;
+    };
+    if (act === 'hangup') return this.sayHangup(msg, voice, first === 'vi' ? 'vi-VN' : 'en-US');
     if (act === 'message') {
-      return this.sayHangup(`${msg} Please call back during our business hours. Goodbye.`, voice);
+      const tail = first === 'vi' ? ' Anh chị vui lòng gọi lại trong giờ mở cửa. Chào anh chị ạ.' : ' Please call back during our business hours. Goodbye.';
+      return this.sayHangup(`${msg}${tail}`, voice, first === 'vi' ? 'vi-VN' : 'en-US');
     }
     // voicemail (default)
     const action = `${this.apiBase()}/api/voice/voicemail`;
+    const both = vm === 'both';
     return this.twiml(
-      `<Say${this.sayAttr(voice)}>${xml(msg)} Please leave your name, number and message after the beep, and we'll call you right back.</Say>` +
+      say(`${msg} ${voicemailLines(first).prompt}`, first) +
+      (both ? say(voicemailLines('vi').prompt, 'vi') : '') +
       `<Record maxLength="120" playBeep="true" trim="trim-silence" timeout="4" action="${action}" method="POST"/>` +
-      `<Say${this.sayAttr(voice)}>We didn't get a message. Goodbye.</Say><Hangup/>`,
+      say(voicemailLines(first).noMessage, first) + `<Hangup/>`,
     );
   }
 
@@ -817,31 +828,50 @@ export class VoiceService implements OnModuleInit {
     const from = normNum(body.From);
     const to = normNum(body.To);
     const line = to ? await this.prisma.voiceLine.findFirst({ where: { lumioNumber: to } }) : null;
+    const vm = voicemailLang(line?.language);
+    const lang: 'vi' | 'en' = vm === 'vi' ? 'vi' : 'en';
 
     if (line && url) {
       if (callSid) {
         await this.prisma.voiceCall
-          .updateMany({ where: { callSid }, data: { outcome: 'voicemail', recordingUrl: `${url}.mp3` } })
+          .updateMany({ where: { callSid, tenantId: line.tenantId }, data: { outcome: 'voicemail', recordingUrl: `${url}.mp3` } })
           .catch(() => undefined);
       }
-      // Text whoever the salon nominated (falls back to the admin phone).
-      try {
-        const n = await this.settings.getNotificationSettings(line.tenantId);
-        const { dial: vmDial } = await this.localeInfo(line.tenantId);
-        const to2 = toE164(line.voicemailSms || n.adminPhone || '', vmDial);
-        if (to2) {
-          await this.notifications.send({
-            tenantId: line.tenantId,
-            channel: NotificationChannel.SMS,
-            recipient: to2,
-            body: `New voicemail from ${from || 'a caller'}: ${url}.mp3`,
-            twilio: n.twilio,
-            relatedType: 'voice',
-          });
-        }
-      } catch { /* a failed alert must never break the call */ }
+      // rt308: write it out, tell the salon what was said, leave a call-back task —
+      // after Twilio has its answer (a transcription can take a few seconds).
+      void this.voicemailFollowUp({ tenantId: line.tenantId, voicemailSms: line.voicemailSms, callSid, from, link: `${url}.mp3`, vm, lang })
+        .catch((e) => this.logger.warn(`voicemail follow-up: ${String(e).slice(0, 160)}`));
     }
-    return this.twiml(`<Say${this.sayAttr(line?.voice || null)}>Thank you. We got your message and will call you back shortly. Goodbye.</Say><Hangup/>`);
+    const v = voiceFor(lang === 'vi' ? 'vi-VN' : 'en-US', line?.voice || null);
+    return this.twiml(`<Say${this.sayAttr(v.voice)}${v.sayLanguage ? ` language="${xml(v.sayLanguage)}"` : ''}>${xml(voicemailLines(lang).thanks)}</Say><Hangup/>`);
+  }
+
+  /** rt308: transcript → call record, desk task and the owner's SMS (the SMS goes even without a transcript). */
+  private async voicemailFollowUp(o: { tenantId: string; voicemailSms: string | null; callSid: string; from: string; link: string; vm: 'vi' | 'en' | 'both'; lang: 'vi' | 'en' }): Promise<void> {
+    const text = await transcribeRecording(o.link, o.vm);
+    if (o.callSid && text) {
+      const call = await this.prisma.voiceCall.findFirst({ where: { callSid: o.callSid, tenantId: o.tenantId }, select: { id: true, transcript: true } }).catch(() => null);
+      if (call) {
+        const t = (Array.isArray(call.transcript) ? call.transcript : []) as Turn[];
+        const next = [...t, { role: 'user', content: text, meta: 'voicemail' }];
+        await this.prisma.voiceCall.updateMany({ where: { id: call.id, tenantId: o.tenantId }, data: { transcript: next as unknown as Prisma.InputJsonValue } }).catch(() => undefined);
+      }
+    }
+    await this.leaveCallback({ tenantId: o.tenantId, fromNumber: o.from || null, callSid: o.callSid || null }, 'voicemail', voicemailTask(o.lang, text)).catch(() => undefined);
+    try {
+      const n = await this.settings.getNotificationSettings(o.tenantId);
+      const { dial } = await this.localeInfo(o.tenantId);
+      const to = toE164(o.voicemailSms || n.adminPhone || '', dial);
+      if (!to) return;
+      await this.notifications.send({
+        tenantId: o.tenantId,
+        channel: NotificationChannel.SMS,
+        recipient: to,
+        body: voicemailSms({ lang: o.lang, from: o.from, text, link: o.link }),
+        twilio: n.twilio,
+        relatedType: 'voice',
+      });
+    } catch { /* a failed alert must never break anything */ }
   }
 
   /** The caller answered the bilingual menu (digits or speech). */

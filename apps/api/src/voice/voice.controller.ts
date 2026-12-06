@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { VoiceService } from './voice.service';
 import { ProvisionVoiceDto, UpdateVoiceDto, VoiceLimitsDto } from './dto/voice.dto';
@@ -29,6 +29,12 @@ export class VoiceController {
   @Get('calls')
   calls(@CurrentUser() user: AuthenticatedUser) {
     return this.svc.listCalls(user);
+  }
+
+  /** rt314: recent AI calls read for faults (claimed booking, broken promise, repeats, drops, slow, errors). */
+  @Get('quality')
+  quality(@CurrentUser() user: AuthenticatedUser, @Query('days') days?: string) {
+    return this.svc.quality(user, Number(days) || 7);
   }
 
   // One call with its transcript, for reviewing (and correcting) what the AI said.

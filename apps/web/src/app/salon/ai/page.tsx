@@ -18,6 +18,7 @@
  * ringing). Notes typed on their old boxes are moved in here once, with an
  * Undo (banner at the top). Mockup: canvas "AI — Một chỗ cài đặt".
  */
+import { VoiceQualityBox } from '../../../components/VoiceQualityBox';
 import { onClientLink } from '../../../lib/client-drawer';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -608,6 +609,7 @@ function Overview({ token, vi, view, onGo, onePage, sales }: { token: string | n
   );
   return (
     <div>
+      {!sales && <VoiceQualityBox token={token} vi={vi} />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 14 }}>
         {tile(L(vi, 'Cuộc trò chuyện AI (7 ngày)', 'AI conversations (7 days)'), h?.total ?? '…', Object.entries(h?.byChannel ?? {}).map(([c, n]) => `${n} ${CH_LABEL[c] ?? c}`).join(' · ') || '—')}
         {!sales && tile(L(vi, 'Đặt lịch thành công', 'Booked'), h?.booked ?? '…', L(vi, `${h?.bookedCount ?? 0} lịch`, `${h?.bookedCount ?? 0} appointments`), 'var(--ink-good)')}

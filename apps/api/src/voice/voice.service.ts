@@ -1,4 +1,5 @@
 import { VOICE_REVIEW_RULE, leaksCorrection } from '../messenger/correction-guard';
+import { CALL_FAULTS, FAULT_LABEL, callFaults, type CallFault } from './call-quality';
 import { frustration, frustrationRule } from './frustration';
 import { SentenceCutter, SseAssembler, streamingOn, unspoken } from './stream-reply';
 import { PushService } from '../push/push.service';
@@ -2473,6 +2474,47 @@ ${infoBlock ? infoBlock + '\n' : ''}${facts ? cap(persona.venueNoun) + ' notes:\
       select: { id: true, fromNumber: true, outcome: true, appointmentId: true, durationSec: true, createdAt: true, summary: true } as never,
     });
     return rows;
+  }
+
+  /**
+   * rt314: the last `days` of AI calls read for faults (./call-quality) —
+   * counts per fault and the calls to listen to. Only this salon's calls.
+   */
+  async quality(user: AuthenticatedUser, days = 7) {
+    const tenantId = this.tenantId(user);
+    const d = Math.min(30, Math.max(1, Math.round(Number(days) || 7)));
+    const since = new Date(Date.now() - d * 86_400_000);
+    const calls = await this.prisma.voiceCall.findMany({
+      where: { tenantId, createdAt: { gte: since }, outcome: { notIn: ['forwarded', 'voicemail'] } },
+      select: { id: true, callSid: true, fromNumber: true, outcome: true, appointmentId: true, transcript: true, createdAt: true },
+      orderBy: { createdAt: 'desc' }, take: 300,
+    });
+    const sids = calls.map((c) => c.callSid).filter((x): x is string => !!x);
+    const db = this.prisma as unknown as {
+      aiSession?: { findMany: (a: unknown) => Promise<{ id: string; externalId: string; maxTurnMs: number; endReason: string }[]> };
+      aiCallbackTask?: { findMany: (a: unknown) => Promise<{ sessionId: string | null; phone: string | null; createdAt: Date }[]> };
+    };
+    const sessions = sids.length && db.aiSession ? await db.aiSession.findMany({ where: { tenantId, channel: 'voice', externalId: { in: sids } }, select: { id: true, externalId: true, maxTurnMs: true, endReason: true } }).catch(() => []) : [];
+    const bySid = new Map(sessions.map((x) => [x.externalId, x]));
+    const tasks = db.aiCallbackTask ? await db.aiCallbackTask.findMany({ where: { tenantId, channel: 'voice', createdAt: { gte: since } }, select: { sessionId: true, phone: true, createdAt: true } }).catch(() => []) : [];
+    const taskSessions = new Set(tasks.map((t) => t.sessionId).filter(Boolean));
+    const counts = Object.fromEntries(CALL_FAULTS.map((f) => [f, 0])) as Record<CallFault, number>;
+    const examples: { callId: string; fault: CallFault; line: string; from: string | null; at: string }[] = [];
+    let withFaults = 0;
+    for (const c of calls) {
+      if (!(Array.isArray(c.transcript) && c.transcript.length)) continue;
+      const sess = c.callSid ? bySid.get(c.callSid) : undefined;
+      const hasCallback = (!!sess && taskSessions.has(sess.id))
+        || tasks.some((t) => !!c.fromNumber && t.phone === c.fromNumber && Math.abs(t.createdAt.getTime() - c.createdAt.getTime()) < 2 * 3_600_000);
+      const f = callFaults({ id: c.id, outcome: c.outcome, appointmentId: c.appointmentId, transcript: c.transcript, maxTurnMs: sess?.maxTurnMs ?? null, endReason: sess?.endReason ?? null, hasCallback });
+      if (f.length) withFaults += 1;
+      for (const x of f) {
+        counts[x.fault] += 1;
+        if (examples.length < 40) examples.push({ callId: c.id, fault: x.fault, line: x.line, from: c.fromNumber, at: c.createdAt.toISOString() });
+      }
+    }
+    const checked = calls.filter((c) => Array.isArray(c.transcript) && c.transcript.length).length;
+    return { days: d, checked, withFaults, counts, examples, labels: FAULT_LABEL };
   }
 
   /** One call of THIS salon with what was said, turn by turn. Another salon's id is simply not found. */

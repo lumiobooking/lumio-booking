@@ -89,6 +89,9 @@ export class SseAssembler {
  * (or their full-width forms) followed by a space — so never inside a number
  * ("3.5", "$45.00") — and not before it has 12 characters.
  */
+/** Words whose dot is part of the word (rt322). */
+const ABBREV = /(?:^|[\s(])(?:a\.m|p\.m|mr|mrs|ms|dr|st|ave|blvd|rd|ste|no|vs|approx|e\.g|i\.e|etc|jr|sr)\.$/i;
+
 export class SentenceCutter {
   private pending = '';
   push(delta: string): string[] {
@@ -99,6 +102,9 @@ export class SentenceCutter {
     let from = 0;
     while ((m = re.exec(this.pending))) {
       const end = m.index + 1;
+      // rt322: "9 a.m. on Saturday", "Dr. Lee", "St. Clair" — an abbreviation's
+      // dot is not the end of a sentence; cutting there put a pause mid-sentence.
+      if (ABBREV.test(this.pending.slice(Math.max(from, end - 8), end))) continue;
       const s = this.pending.slice(from, end).trim();
       if (s.length >= 12) { out.push(s); from = end; }
     }

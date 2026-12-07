@@ -4465,6 +4465,8 @@ model AvProject {
   currentVersion Int       @default(0)
   /// the approval-tray task this video's MP4 went to (ai_tasks.id)
   taskId         String?
+  /// rt340: when Ngọc last folded this video's edit requests into the salon's memory
+  learnedAt      DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -4583,4 +4585,32 @@ model AvUsage {
   @@index([tenantId, createdAt])
   @@index([projectId])
   @@map("av_usage")
+}
+
+/// rt340: music and sound effects for AI Video. A row with a tenantId is that
+/// salon's own track (it vouches for the licence); tenantId NULL is Lumio's
+/// shared library, added only by the Lumio team and read-only to salons.
+model AvLibrary {
+  id            String   @id @default(uuid())
+  tenantId      String?
+  /// music | sfx
+  kind          String
+  title         String
+  url           String
+  mime          String   @default("")
+  sizeBytes     Int      @default(0)
+  durationMs    Int      @default(0)
+  moods         String[] @default([])
+  industries    String[] @default([])
+  bpm           Int?
+  licenseSource String   @default("")
+  licenseType   String   @default("")
+  licenseUrl    String   @default("")
+  licenseNote   String   @default("")
+  active        Boolean  @default(true)
+  uploadedBy    String?
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, kind, active])
+  @@map("av_library")
 }

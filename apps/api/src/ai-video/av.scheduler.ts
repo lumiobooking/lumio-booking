@@ -32,6 +32,8 @@ export class AiVideoScheduler implements OnModuleInit, OnModuleDestroy {
     this.running = true;
     try {
       await this.svc.recoverStuck(3);
+      // rt340: approved videos teach Ngọc this salon's taste
+      await this.svc.learnFromApproved(2);
     } catch (e) {
       this.logger.warn(`tick failed: ${e instanceof Error ? e.message : e}`);
     } finally {

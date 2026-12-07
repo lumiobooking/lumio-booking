@@ -74,6 +74,31 @@ export class AiVideoController {
   @HttpCode(200)
   scenes(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.restructure(user, id, body ?? {}); }
 
+  // ---- rt340: what Ngọc remembers about this salon
+  @Get('brain')
+  brain(@CurrentUser() user: AuthenticatedUser) { return this.svc.brain(user); }
+
+  @Patch('brain')
+  editBrain(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.editBrain(user, body ?? {}); }
+
+  @Post('brain/learn')
+  @HttpCode(200)
+  learn(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.learnSample(user, body ?? {}); }
+
+  // ---- rt340: music & sound library (the salon's own + Lumio's shared)
+  @Get('library')
+  library(@CurrentUser() user: AuthenticatedUser) { return this.svc.library(user); }
+
+  @Post('library')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 26_000_000 } }))
+  addLibrary(@CurrentUser() user: AuthenticatedUser, @UploadedFile() file: Upload, @Body() body: Record<string, unknown>) { return this.svc.addLibrary(user, file, body ?? {}); }
+
+  @Patch('library/:libId')
+  editLibrary(@CurrentUser() user: AuthenticatedUser, @Param('libId') libId: string, @Body() body: Record<string, unknown>) { return this.svc.editLibrary(user, libId, body ?? {}); }
+
+  @Delete('library/:libId')
+  removeLibrary(@CurrentUser() user: AuthenticatedUser, @Param('libId') libId: string) { return this.svc.removeLibrary(user, libId); }
+
   /** The MP4 the browser encoded → media host → Ngọc's task in the approval tray. */
   @Post('projects/:id/render')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 130_000_000 } }))

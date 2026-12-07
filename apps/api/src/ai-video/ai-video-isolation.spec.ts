@@ -70,12 +70,25 @@ function expectFenced(queries: Query[], tenantId: string) {
       continue;
     }
     if (q.op === 'create') {
-      expect((q.args.data as Record<string, unknown>).tenantId).toBe(tenantId);
+      const t = (q.args.data as Record<string, unknown>).tenantId;
+      // Lumio's shared music library rows carry no tenant (added from a support session only)
+      expect(t === tenantId || (q.model === 'avLibrary' && t === null)).toBe(true);
+      continue;
+    }
+    if (q.op === 'upsert') {
+      expect(((q.args.where as Record<string, Record<string, unknown>>).tenantId_key).tenantId).toBe(tenantId);
+      expect((q.args.create as Record<string, unknown>).tenantId).toBe(tenantId);
       continue;
     }
     const ws = wheres(q.args);
     expect(ws.length).toBeGreaterThan(0);
-    for (const w of ws) expect(w.tenantId).toBe(tenantId);
+    for (const w of ws) {
+      if ('tenantId' in w) { expect(w.tenantId).toBe(tenantId); continue; }
+      // the shared library: own rows OR Lumio's (tenantId null) — never another salon's
+      const or = (w.OR ?? []) as Record<string, unknown>[];
+      expect(or.length).toBeGreaterThan(0);
+      for (const o of or) expect(o.tenantId === tenantId || o.tenantId === null).toBe(true);
+    }
   }
 }
 
@@ -158,6 +171,55 @@ describe('AI Video — every query is the caller\'s own salon', () => {
     await s.tick(OWN);
     const rest = q.filter((x) => !(x.model === 'avProject' && x.op === 'findUnique'));
     expectFenced(rest.filter((x) => !(x.model === 'avProject' && x.op === 'updateMany' && !wheres(x.args).some((w) => 'tenantId' in w) && 'lockUntil' in ((x.args.data ?? {}) as object))), A);
+  });
+});
+
+describe('AI Video — memory and music library (rt340)', () => {
+  it('memory is the salon\'s own settings row; a standing instruction is remembered', async () => {
+    const q: Query[] = [];
+    const s = svc(q);
+    const b = await s.brain(owner(A));
+    expect(b.brain.signature.length).toBeGreaterThan(10);
+    await s.editBrain(owner(A), { terms: ['Lumio Nails', 'Gel X'], notes: ['Không dùng chữ đỏ'] });
+    expectFenced(q, A);
+    const up = q.find((x) => x.model === 'setting' && x.op === 'upsert');
+    expect(((up?.args.create as Record<string, unknown>).value as Record<string, unknown>).terms).toEqual(['Lumio Nails', 'Gel X']);
+  });
+
+  it('only the owner changes memory; a manager reads it', async () => {
+    const s = svc([]);
+    await expect(s.brain(staff(A, 'MANAGER'))).resolves.toBeTruthy();
+    await expect(s.editBrain(staff(A, 'MANAGER'), { notes: ['x'] })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(s.learnSample(owner(A), { frames: ['short'] })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('the library reads own + Lumio shared rows only; an upload needs a licence and the owner\'s word', async () => {
+    const q: Query[] = [];
+    const s = svc(q);
+    await s.library(owner(A));
+    const file = { buffer: Buffer.from('ID3'.padEnd(2000, 'x')), mimetype: 'audio/mpeg', originalname: 'nhac.mp3' };
+    await expect(s.addLibrary(owner(A), file, { title: 'Vui', rights: 'true' })).rejects.toThrow(/bản quyền/);
+    await expect(s.addLibrary(owner(A), file, { title: 'Vui', licenseSource: 'Epidemic' })).rejects.toThrow(/quyền dùng/);
+    await expect(s.addLibrary(owner(A), file, { title: 'Vui', licenseSource: 'Epidemic', rights: 'true', shared: 'true' })).rejects.toBeInstanceOf(ForbiddenException);
+    (uploads as unknown as { uploadAudio: jest.Mock }).uploadAudio = jest.fn(async (t: string) => ({ url: `https://media.test/${t}/a.mp3` }));
+    const item = await s.addLibrary(owner(A), file, { title: 'Vui', licenseSource: 'Epidemic', rights: 'true', moods: 'vui, sôi động' });
+    expect(item.shared).toBe(false);
+    expect((uploads as unknown as { uploadAudio: jest.Mock }).uploadAudio).toHaveBeenCalledWith(A, expect.anything());
+    await s.editLibrary(owner(A), 'lib-1', { active: false });
+    await s.removeLibrary(owner(A), 'lib-1');
+    expectFenced(q, A);
+  });
+
+  it('a support session may add to Lumio\'s shared library; a salon never edits a shared row', async () => {
+    const q: Query[] = [];
+    const s = svc(q);
+    (uploads as unknown as { uploadAudio: jest.Mock }).uploadAudio = jest.fn(async () => ({ url: 'https://media.test/x.mp3' }));
+    const support = { ...owner(A), supportSession: true } as AuthenticatedUser;
+    const item = await s.addLibrary(support, { buffer: Buffer.from('x'.repeat(100)), mimetype: 'audio/mpeg' }, { title: 'Nhạc chung', licenseSource: 'Epidemic', rights: 'true', shared: 'true' });
+    expect(item.shared).toBe(true);
+    const q2: Query[] = [];
+    await svc(q2).editLibrary(owner(A), 'lib-1', { active: false });
+    expect((q2[0].args.where as Record<string, unknown>).tenantId).toBe(A);
   });
 });
 

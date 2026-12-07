@@ -26,6 +26,7 @@ import { useVi } from '../../../../components/office/OfficeKit';
 import type { AvAssetUrls, AvDetail, AvFootage, AvList, AvProject } from '../../../../lib/ai-video/types';
 import { AV_ASPECTS, AV_ASPECT_VI, AV_STATUS_VI, type AvAspect, type AvStatus } from '../../../../lib/ai-video/script';
 import type { AvPlayerHandle } from '../../../../components/ai-video/av-player';
+import { LibraryPanel, MemoryPanel } from '../../../../components/ai-video/AvPanels';
 
 const AvPlayer = dynamic(() => import('../../../../components/ai-video/av-player').then((m) => m.AvPlayer), {
   ssr: false,
@@ -43,7 +44,8 @@ export default function VideoPage() {
 function Inner() {
   const params = useSearchParams();
   const id = params?.get('id') ?? '';
-  return /^[0-9a-f-]{36}$/i.test(id) ? <Editor id={id} /> : <ListView />;
+  const tab = params?.get('tab') ?? '';
+  return /^[0-9a-f-]{36}$/i.test(id) ? <Editor id={id} /> : <ListView tab={tab === 'library' || tab === 'memory' ? tab : 'videos'} />;
 }
 
 // ------------------------------------------------------------------ list + new
@@ -54,7 +56,7 @@ const STATUS_TONE: Record<AvStatus, string> = {
 };
 const statusLabel = (s: AvStatus, vi: boolean) => (vi ? (s === 'ready' ? 'Chờ anh/chị xem, sửa' : s === 'in_review' ? 'Chờ duyệt' : s === 'done' ? 'Đã duyệt — trong thư viện' : AV_STATUS_VI[s]) : ({ draft: 'Draft', processing: 'AI is editing', ready: 'Ready to review', in_review: 'Awaiting approval', approved: 'Approved', done: 'Approved — in the library', failed: 'Failed — try again' } as Record<AvStatus, string>)[s]);
 
-function ListView() {
+function ListView({ tab }: { tab: 'videos' | 'library' | 'memory' }) {
   const { token } = useAuth();
   const { vi, L } = useVi();
   const router = useRouter();
@@ -93,9 +95,17 @@ function ListView() {
               'Upload phone clips: Ngọc transcribes, cuts silences and stumbles, adds captions, keyword callouts, transitions and a call-to-action card. Watch it, ask for changes in plain words, then send it for approval.')}
           </p>
         </div>
-        <button type="button" onClick={() => setCreating((v) => !v)} style={primary}>+ {L('Tạo video', 'New video')}</button>
+        {tab === 'videos' && <button type="button" onClick={() => setCreating((v) => !v)} style={primary}>+ {L('Tạo video', 'New video')}</button>}
       </div>
 
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+        {([['videos', L('Video', 'Videos')], ['library', L('Nhạc & âm thanh', 'Music & sounds')], ['memory', L('Ngọc ghi nhớ', 'Ngọc’s memory')]] as const).map(([k, t]) => (
+          <button key={k} type="button" onClick={() => router.push(k === 'videos' ? '/salon/office/video' : `/salon/office/video?tab=${k}`)} aria-pressed={tab === k} style={chip(tab === k)}>{t}</button>
+        ))}
+      </div>
+      {tab === 'library' && <LibraryPanel token={token} L={L} />}
+      {tab === 'memory' && <MemoryPanel token={token} L={L} />}
+      {tab === 'videos' && <>
       {data && (!data.ready.claude || !data.ready.stt) && (
         <div role="status" style={note}>
           {!data.ready.claude ? L('Máy chủ chưa có khoá AI (Claude) — Lumio cần bật trước khi dựng.', 'The server has no AI key yet — Lumio must switch it on first.')
@@ -133,6 +143,7 @@ function ListView() {
               </button>
             ))}
       </div>
+      </>}
     </div>
   );
 }
@@ -253,6 +264,20 @@ function Editor({ id }: { id: string }) {
     const r = await apiFetch<{ ok: boolean; error?: string }>(`/ai-video/projects/${id}/restore`, { method: 'POST', token, body: { version } });
     if (!r.ok) setMsg({ ok: false, text: r.error || '' });
   });
+  const setMusic = (assetId: string | null) => run('music', async () => {
+    const music = assetId ? { assetId, volume: 0.6, duckVolume: 0.18, fadeInMs: 400, fadeOutMs: 1500 } : null;
+    const r = await apiFetch<{ ok: boolean; error?: string }>(`/ai-video/projects/${id}/tweak`, { method: 'POST', token, body: { tweak: { music }, note: assetId ? L('Đổi nhạc nền', 'Music changed') : L('Bỏ nhạc nền', 'Music removed') } });
+    if (!r.ok) { setMsg({ ok: false, text: r.error || '' }); return; }
+    // the picture pulses with the beat: measure it here, on this device
+    const item = d.library.music.find((m) => m.id === assetId);
+    const url = abs(item?.url);
+    if (url && d.script) {
+      const { detectBeats } = await import('../../../../components/ai-video/av-beats');
+      const { buildTimeline } = await import('../../../../lib/ai-video/timeline');
+      const got = await detectBeats(url, buildTimeline(d.script).totalMs).catch(() => null);
+      if (got?.beats.length) await apiFetch(`/ai-video/projects/${id}/tweak`, { method: 'POST', token, body: { tweak: { beats: got.beats, beatPulse: true }, note: `${L('Đo nhịp nhạc', 'Beat')}: ${Math.round(got.bpm)} BPM` } });
+    }
+  });
   const exportSend = () => run('export', async () => {
     if (!d.script) return;
     playerRef.current?.pause();
@@ -278,7 +303,7 @@ function Editor({ id }: { id: string }) {
     if (!busy) return null;
     if (busy.startsWith('upload:')) { const [, n, pct] = busy.split(':'); return L(`Đang tải clip ${n} lên… ${pct}%`, `Uploading clip ${n}… ${pct}%`); }
     if (busy.startsWith('export:')) return L(`Đang xuất MP4 trên máy này… ${busy.split(':')[1]}% (để nguyên tab này)`, `Exporting the MP4 on this computer… ${busy.split(':')[1]}% (keep this tab open)`);
-    return ({ upload: L('Đang tải lên…', 'Uploading…'), send: L('Đang gửi vào Duyệt việc…', 'Sending for approval…'), chat: L('Ngọc đang sửa theo yêu cầu… (thường 20–90 giây)', 'Ngọc is making the change… (usually 20–90 s)'), review: L('Ngọc đang tự xem lại bản dựng…', 'Ngọc is reviewing the cut…'), start: L('Đang bắt đầu…', 'Starting…') } as Record<string, string>)[busy] ?? L('Đang xử lý…', 'Working…');
+    return ({ upload: L('Đang tải lên…', 'Uploading…'), send: L('Đang gửi vào Duyệt việc…', 'Sending for approval…'), chat: L('Ngọc đang sửa theo yêu cầu… (thường 20–90 giây)', 'Ngọc is making the change… (usually 20–90 s)'), review: L('Ngọc đang tự xem lại bản dựng…', 'Ngọc is reviewing the cut…'), start: L('Đang bắt đầu…', 'Starting…'), music: L('Đang đổi nhạc và đo nhịp…', 'Changing music and finding the beat…') } as Record<string, string>)[busy] ?? L('Đang xử lý…', 'Working…');
   })();
 
   const totalSec = Math.round(d.footage.reduce((n, f) => n + f.durationMs, 0) / 1000);
@@ -412,6 +437,16 @@ function Editor({ id }: { id: string }) {
                 <textarea value={ask} onChange={(e) => setAsk(e.target.value)} rows={2} maxLength={2000} placeholder={L('Ví dụ: cắt từ giây 12 đến 15, đổi chữ ở giây 5 thành “GIẢM 10%”', 'e.g. cut 12s–15s, change the text at 5s to “10% OFF”')} style={{ ...field, flex: 1, resize: 'vertical' }} />
                 <button type="button" disabled={!!busy || !ask.trim()} onClick={() => send(ask.trim())} style={{ ...primary, alignSelf: 'stretch' }}>{L('Gửi', 'Send')}</button>
               </div>
+            </div>
+
+            <div style={{ ...card, display: 'grid', gap: 8, minWidth: 0 }}>
+              <strong style={{ color: 'var(--ce2e8f0)', fontSize: 15 }}>{L('Nhạc nền', 'Music')}</strong>
+              {d.library.music.length === 0
+                ? <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Thư viện nhạc đang trống.', 'The music library is empty.')} <a href="/salon/office/video?tab=library" style={{ color: 'var(--ca5b4fc)', fontWeight: 600 }}>{L('Thêm nhạc →', 'Add music →')}</a></div>
+                : <select value={d.script.audio.music?.assetId ?? ''} disabled={!!busy} onChange={(e) => setMusic(e.target.value || null)} style={field}>
+                    <option value="">{L('— Không nhạc —', '— No music —')}</option>
+                    {d.library.music.map((m) => <option key={m.id} value={m.id}>{m.title}{m.moods.length ? ` · ${m.moods.join(', ')}` : ''}</option>)}
+                  </select>}
             </div>
 
             <div style={{ ...card, display: 'grid', gap: 6, minWidth: 0 }}>

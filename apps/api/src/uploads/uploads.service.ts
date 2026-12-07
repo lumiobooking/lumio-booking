@@ -192,6 +192,40 @@ export class UploadsService {
   }
 
   /**
+   * rt339: a music track for AI Video (MP3 / M4A / AAC / WAV / OGG, ≤ 25 MB).
+   * Same host, same per-tenant folder and the same name rule as uploadFile —
+   * the extension comes from the checked type, never from the uploaded name.
+   * Not read back through the image/video check (that one looks for a picture
+   * or a clip); the player loads it, and says so if it cannot.
+   */
+  async uploadAudio(tenantId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string }): Promise<{ url: string }> {
+    const c = await this.config();
+    if (!c) throw new BadRequestException('STORAGE_NOT_CONFIGURED');
+    const buf = file?.buffer;
+    if (!buf?.length) throw new BadRequestException('Chưa chọn được file.');
+    if (buf.length > 25_000_000) throw new BadRequestException('File nhạc nặng quá (tối đa 25 MB).');
+    const AUDIO: Record<string, string> = { mp3: 'mp3', mpeg: 'mp3', m4a: 'm4a', mp4: 'm4a', aac: 'aac', wav: 'wav', 'x-wav': 'wav', ogg: 'ogg' };
+    const byType = String(file.mimetype ?? '').toLowerCase().match(/^audio\/([a-z0-9-]+)/)?.[1];
+    const byName = String(file.originalname ?? '').toLowerCase().match(/\.(mp3|m4a|aac|wav|ogg)$/)?.[1];
+    const ext = (byType && AUDIO[byType]) || (byName && AUDIO[byName]);
+    if (!ext) throw new BadRequestException('Chỉ nhận nhạc MP3, M4A, AAC, WAV hoặc OGG.');
+    const safeTenant = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const name = `${randomUUID()}.${ext}`;
+    const client = new FtpClient(60_000);
+    try {
+      await client.access(accessOpts(c));
+      await client.ensureDir(`${c.basePath}/${safeTenant}`);
+      await client.uploadFrom(Readable.from(buf), name);
+    } catch (e) {
+      this.log.error(`FTP audio upload failed: ${e instanceof Error ? e.message : e}`);
+      throw new BadRequestException('Không tải lên được. Thử lại sau ít phút.');
+    } finally {
+      client.close();
+    }
+    return { url: `${c.publicBase}/${safeTenant}/${name}` };
+  }
+
+  /**
    * A file straight from a stream to the public host — the road for anything
    * too big to hold. Same folder, same name rule, same public-address check
    * as uploadFile; only the bytes never sit in memory together.

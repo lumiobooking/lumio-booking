@@ -50,6 +50,14 @@ export type AvRender = { id: string; version: number; sizeBytes: number; duratio
 /** Signed file addresses the player needs: footage by source id, music, sound effects, logo. */
 export type AvAssetUrls = { sources: Record<string, string>; music: string | null; sfx: Record<string, string>; logo: string | null; imageSources?: string[] };
 
+/** A track in the music & sound library (rt340): the salon's own, or Lumio's shared one. */
+export type AvLibItem = { id: string; kind: 'music' | 'sfx'; title: string; moods: string[]; industries: string[]; durationMs: number; licenseSource: string; licenseType: string; shared: boolean; active: boolean; url: string | null };
+export type AvLibrary = { canEdit: boolean; canShare: boolean; items: AvLibItem[] };
+
+/** What Ngọc remembers about this salon (rt340). */
+export type AvBrainSample = { id: string; title: string; recipe: string; createdAt: string };
+export type AvBrain = { terms: string[]; notes: string[]; samples: AvBrainSample[]; signature: string; learned: string[] };
+
 export type AvStep = { key: string; label: string; state: 'done' | 'run' | 'wait' | 'error'; note: string };
 export type AvTemplateOption = { id: string; name: string; hint: string };
 
@@ -62,6 +70,7 @@ export type AvDetail = {
   chat: AvChat[];
   renders: AvRender[];
   assets: AvAssetUrls;
+  library: { music: AvLibItem[]; sfx: AvLibItem[] };
   perms: { manage: boolean; approve: boolean; remove: boolean };
   settings: { maxFootageMb: number; maxFootageMin: number };
   steps: AvStep[];

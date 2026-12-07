@@ -13,6 +13,7 @@ import type { TWord } from './core/analyze';
 import { avSettings, checkStt, ClaudeAuthError, ClaudeBusyError, claudeConfigured, makeClaudeLlm, startStt, sttConfigured, STT_USD_PER_HOUR } from './av.providers';
 import { AV_TEMPLATES, templateOf } from './av.templates';
 import { fileHref, signFile } from './av.files';
+import { BRAIN_KEY, brainPrompt, learnFromFrames, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -120,13 +121,163 @@ export class AiVideoService {
     return rows.filter(([, v]) => v.trim()).map(([k, v]) => `- ${k}: ${v}`).join('\n');
   }
 
+  // ---------------------------------------------------------------- memory (rt340)
+
+  async getBrain(tenantId: string): Promise<AvBrain> {
+    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: BRAIN_KEY } }).catch(() => null);
+    const b = readBrain(row?.value);
+    return b.signature ? b : { ...b, signature: signatureFor(tenantId) };
+  }
+
+  private async saveBrain(tenantId: string, patch: BrainPatch): Promise<AvBrain> {
+    const next = patchBrain(await this.getBrain(tenantId), patch);
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: BRAIN_KEY } }, create: { tenantId, key: BRAIN_KEY, value: next as object }, update: { value: next as object } });
+    return next;
+  }
+
+  async brain(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    return { brain: await this.getBrain(tenantId), canEdit: user.role === UserRole.SALON_ADMIN };
+  }
+
+  async editBrain(user: AuthenticatedUser, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner can change what Ngọc remembers');
+    const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : undefined);
+    const patch: BrainPatch = {
+      ...(list(body?.terms) ? { terms: list(body.terms) } : {}),
+      ...(list(body?.notes) ? { notes: list(body.notes) } : {}),
+      ...(list(body?.learned) ? { learned: list(body.learned) } : {}),
+      ...(typeof body?.signature === 'string' ? { signature: body.signature } : {}),
+      ...(typeof body?.removeSampleId === 'string' ? { removeSampleId: body.removeSampleId } : {}),
+    };
+    const b = await this.saveBrain(tenantId, patch);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.memory_changed', resourceType: 'setting', resourceId: BRAIN_KEY, metadata: { keys: Object.keys(patch), support: !!user.supportSession } });
+    return { brain: b, canEdit: true };
+  }
+
+  /** Learn a style from a sample video: the browser sends ~12 frames, Claude writes the recipe. */
+  async learnSample(user: AuthenticatedUser, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner can teach Ngọc a style');
+    const frames = (Array.isArray(body?.frames) ? body.frames : []).map(String).filter((x) => /^[A-Za-z0-9+/=]{100,}$/.test(x) && x.length < 500_000).slice(0, 12);
+    if (frames.length < 4) throw new BadRequestException('Không đọc được đủ khung hình từ video mẫu — thử file MP4 khác.');
+    await this.assertBudget(tenantId, user);
+    const cur = await this.getBrain(tenantId);
+    if (cur.samples.length >= 8) throw new BadRequestException('Đã đủ 8 video mẫu — xoá bớt một mẫu cũ trước.');
+    const r = await learnFromFrames(avSettings().model, String(body?.title ?? '').slice(0, 120), String(body?.note ?? '').slice(0, 300), frames);
+    await this.logClaude(tenantId, null, r, user.userId, 'learn-sample');
+    const b = await this.saveBrain(tenantId, { addSample: r.sample });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.sample_learned', resourceType: 'setting', resourceId: BRAIN_KEY, metadata: { title: r.sample.title } });
+    return { brain: b, canEdit: true };
+  }
+
+  /**
+   * After the owner approves a video: Ngọc reads back the edit requests and
+   * writes down what holds for next time. Runs from the scheduler; a failure
+   * only means nothing new is remembered.
+   */
+  async learnFromApproved(limit = 2): Promise<number> {
+    const rows: Row[] = await this.db.avProject.findMany({ where: { status: 'done', learnedAt: null }, select: { id: true, tenantId: true, currentVersion: true }, orderBy: { updatedAt: 'asc' }, take: limit }).catch(() => []);
+    for (const r of rows) {
+      const tenantId: string = r.tenantId;
+      await this.db.avProject.updateMany({ where: { id: r.id, tenantId }, data: { learnedAt: new Date() } }).catch(() => undefined);
+      try {
+        const chat: Row[] = await this.db.avChat.findMany({ where: { tenantId, projectId: r.id, role: 'user' }, orderBy: { createdAt: 'asc' }, take: 40, select: { content: true } });
+        const script = await this.script(tenantId, r.id, r.currentVersion);
+        if (!script || !chat.length) continue;
+        const styles = Array.from(new Set((script.callouts ?? []).map((c) => `${c.style}/${c.position}`))).join(', ');
+        const summary = `phụ đề ${script.captions.enabled ? `${script.captions.style.preset} ở ${script.captions.style.position}${script.captions.style.uppercase ? ', viết hoa' : ''}` : 'tắt'}; ${(script.callouts ?? []).length} cụm từ khoá (${styles || 'không'}); ${script.scenes.filter((x) => (x.zoom ?? 1) > 1).length}/${script.scenes.length} cảnh phóng gần; chuyển cảnh: ${script.scenes.map((x) => x.transition ?? 'none').join(',')}; ${script.audio.sfx.length} hiệu ứng âm thanh; nhạc ${script.audio.music ? 'có' : 'không'}; màn kêu gọi ${script.cta.enabled ? `"${script.cta.headline}"` : 'tắt'}.`;
+        const out = await reflect(avSettings().model, await this.getBrain(tenantId), chat.map((m) => m.content), summary);
+        if (!out) continue;
+        await this.logClaude(tenantId, r.id, out, null, 'reflect');
+        if (out.added.length) await this.saveBrain(tenantId, { addLearned: out.added });
+      } catch (e) {
+        this.log.warn(`learn ${r.id}: ${msg(e).slice(0, 200)}`);
+      }
+    }
+    return rows.length;
+  }
+
+  // ---------------------------------------------------------------- music & sound library (rt340)
+
+  /** What this salon may use: its own tracks, plus Lumio's shared library. */
+  private async usableLibrary(tenantId: string): Promise<Row[]> {
+    return this.db.avLibrary.findMany({ where: { active: true, kind: { in: ['music', 'sfx'] }, OR: [{ tenantId }, { tenantId: null }] }, orderBy: { createdAt: 'desc' }, take: 300 }).catch(() => []);
+  }
+
+  private libItem(tenantId: string, a: Row) {
+    return { id: a.id, kind: a.kind, title: a.title, moods: a.moods ?? [], industries: a.industries ?? [], durationMs: a.durationMs, licenseSource: a.licenseSource, licenseType: a.licenseType, shared: a.tenantId === null, active: a.active, url: this.href(tenantId, a.url) };
+  }
+
+  async library(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const rows: Row[] = await this.db.avLibrary.findMany({ where: { kind: { in: ['music', 'sfx'] }, OR: [{ tenantId }, { tenantId: null, active: true }] }, orderBy: { createdAt: 'desc' }, take: 300 }).catch(() => []);
+    return { canEdit: user.role === UserRole.SALON_ADMIN, canShare: !!user.supportSession, items: rows.map((a) => this.libItem(tenantId, a)) };
+  }
+
+  /**
+   * A track the salon (or Lumio) has the right to use. The licence source is
+   * required and kept with the row. `shared` writes to Lumio's library for
+   * every salon — only a Lumio support session may do that.
+   */
+  async addLibrary(user: AuthenticatedUser, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner can add music');
+    const kind = body?.kind === 'sfx' ? 'sfx' : 'music';
+    const title = String(body?.title ?? '').trim().slice(0, 120);
+    const licenseSource = String(body?.licenseSource ?? '').trim().slice(0, 120);
+    if (!title) throw new BadRequestException('Nhập tên bài nhạc.');
+    if (!licenseSource) throw new BadRequestException('Ghi nguồn bản quyền (vd: Epidemic Sound, tự sản xuất, nhạc miễn phí bản quyền).');
+    if (String(body?.rights) !== 'true') throw new BadRequestException('Xác nhận tiệm có quyền dùng bài nhạc này trong video quảng cáo.');
+    const shared = String(body?.shared) === 'true';
+    if (shared && !user.supportSession) throw new ForbiddenException('Only the Lumio team can add to the shared library');
+    if (!file?.buffer?.length) throw new BadRequestException('Chưa chọn được file.');
+    const up = await this.uploads.uploadAudio(tenantId, file);
+    const tags = (v: unknown) => String(v ?? '').split(',').map((x) => x.trim().slice(0, 30)).filter(Boolean).slice(0, 12);
+    const row: Row = await this.db.avLibrary.create({
+      data: {
+        tenantId: shared ? null : tenantId, kind, title, url: up.url, mime: String(file.mimetype ?? '').slice(0, 60), sizeBytes: file.buffer.length,
+        durationMs: Math.min(3_600_000, Math.max(0, Math.round(Number(body?.durationMs) || 0))), moods: tags(body?.moods), industries: tags(body?.industries),
+        licenseSource, licenseType: String(body?.licenseType ?? '').slice(0, 160), licenseUrl: String(body?.licenseUrl ?? '').slice(0, 500), uploadedBy: user.userId,
+      },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.library_added', resourceType: 'av_library', resourceId: row.id, metadata: { kind, title, licenseSource, shared } });
+    return this.libItem(tenantId, row);
+  }
+
+  /** Turn off, rename or delete a track. A salon only touches its own rows; Lumio's shared rows only from a support session. */
+  private libraryWhere(user: AuthenticatedUser, tenantId: string, id: string) {
+    return user.supportSession ? { id, OR: [{ tenantId }, { tenantId: null }] } : { id, tenantId };
+  }
+
+  async editLibrary(user: AuthenticatedUser, id: string, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner can change the music library');
+    const data: Record<string, unknown> = {};
+    if (typeof body?.active === 'boolean') data.active = body.active;
+    if (typeof body?.title === 'string' && body.title.trim()) data.title = body.title.trim().slice(0, 120);
+    const r: Row = await this.db.avLibrary.updateMany({ where: this.libraryWhere(user, tenantId, String(id ?? '')), data });
+    if (!r.count) throw new NotFoundException('Không tìm thấy bài nhạc.');
+    return { ok: true };
+  }
+
+  async removeLibrary(user: AuthenticatedUser, id: string) {
+    const tenantId = this.scope(user);
+    if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner can change the music library');
+    const r: Row = await this.db.avLibrary.deleteMany({ where: this.libraryWhere(user, tenantId, String(id ?? '')) });
+    if (!r.count) throw new NotFoundException('Không tìm thấy bài nhạc.');
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.library_removed', resourceType: 'av_library', resourceId: String(id) });
+    return { ok: true };
+  }
+
   // ---------------------------------------------------------------- usage / budget
 
   private async addUsage(tenantId: string, u: { projectId: string | null; kind: 'claude' | 'stt' | 'render'; quantity: number; unit: string; costUsd: number; meta?: Record<string, unknown>; createdBy?: string | null }) {
     await this.db.avUsage.create({ data: { tenantId, projectId: u.projectId, kind: u.kind, quantity: u.quantity, unit: u.unit, costUsd: u.costUsd, meta: (u.meta ?? {}) as object, createdBy: u.createdBy ?? null } }).catch(() => undefined);
   }
 
-  private async logClaude(tenantId: string, projectId: string, r: { tokensIn: number; tokensOut: number; model: string; attempts?: number }, userId: string | null, what: string) {
+  private async logClaude(tenantId: string, projectId: string | null, r: { tokensIn: number; tokensOut: number; model: string; attempts?: number }, userId: string | null, what: string) {
     if (!r.tokensIn && !r.tokensOut) return;
     await this.addUsage(tenantId, { projectId, kind: 'claude', quantity: r.tokensIn + r.tokensOut, unit: 'tokens', costUsd: claudeCost(r.model, r.tokensIn, r.tokensOut), meta: { what, model: r.model, tokensIn: r.tokensIn, tokensOut: r.tokensOut, attempts: r.attempts ?? 1 }, createdBy: userId });
   }
@@ -256,6 +407,14 @@ export class AiVideoService {
       if (u) sources[s.id] = u;
     }
     const logoRef = script?.overlays.logo?.ref ?? brand.logoRef;
+    const lib = await this.usableLibrary(tenantId);
+    const libById = new Map(lib.map((a) => [a.id, a] as const));
+    const musicRow = script?.audio.music ? libById.get(script.audio.music.assetId) : undefined;
+    const sfxUrls: Record<string, string> = {};
+    for (const x of script?.audio.sfx ?? []) {
+      const u = this.href(tenantId, libById.get(x.assetId)?.url);
+      if (u) sfxUrls[x.assetId] = u;
+    }
     const settings = avSettings();
     return {
       project: this.projectDto(p),
@@ -268,12 +427,12 @@ export class AiVideoService {
       renders: renders.map((r) => ({ id: r.id, projectId: r.projectId, version: r.version, storagePath: '', sizeBytes: r.sizeBytes, durationMs: r.durationMs, renderer: 'browser', createdBy: r.createdBy ?? null, createdAt: new Date(r.createdAt).toISOString(), url: r.url })),
       assets: {
         sources,
-        music: null,
-        sfx: {},
+        music: this.href(tenantId, musicRow?.url),
+        sfx: sfxUrls,
         logo: this.href(tenantId, logoRef),
         imageSources: (script?.sources ?? []).filter((s) => String(byFootage.get(s.footageId)?.mime ?? '').startsWith('image/')).map((s) => s.id),
       },
-      library: { music: [], sfx: [] },
+      library: { music: lib.filter((a) => a.kind === 'music').map((a) => this.libItem(tenantId, a)), sfx: lib.filter((a) => a.kind === 'sfx').map((a) => this.libItem(tenantId, a)) },
       perms: { use: true, manage: user.role === UserRole.SALON_ADMIN, approve: user.role === UserRole.SALON_ADMIN, remove: user.role === UserRole.SALON_ADMIN, freeMotion: true, paidMedia: false },
       settings: { requireApproval: false, maxFootageMb: settings.maxFootageMb, maxFootageMin: settings.maxFootageMin },
       steps: this.steps(p, footage),
@@ -403,7 +562,10 @@ export class AiVideoService {
   private async directorBase(tenantId: string, p: Row, sources: MaterializeCtx['sources']): Promise<Omit<DirectorInput, 'mode'>> {
     const tpl = templateOf(p.template);
     const brand = this.brandFrom(p.brand);
-    const profile = await this.salonProfile(tenantId);
+    const [profile, brain, lib] = await Promise.all([this.salonProfile(tenantId), this.getBrain(tenantId), this.usableLibrary(tenantId)]);
+    const music = lib.filter((a) => a.kind === 'music');
+    const sfx = lib.filter((a) => a.kind === 'sfx');
+    const memory = brainPrompt(brain);
     const aspect = brand.aspect && brand.aspect !== '9:16'
       ? brand.aspect === '16:9'
         ? 'KHUNG HÌNH: NGANG 16:9 (YouTube / web / TV) — không có nút TikTok che bên phải; chữ đặt thoáng 2 bên, phụ đề ở dưới, chữ lớn ngắn gọn vì chiều cao thấp.'
@@ -411,10 +573,10 @@ export class AiVideoService {
       : '';
     return {
       template: { name: tpl.name, stylePrompt: tpl.stylePrompt, structure: tpl.structure },
-      brief: [aspect, String(p.brief ?? '').trim(), profile ? `HỒ SƠ TIỆM (dùng để viết chữ, câu kêu gọi cho đúng; không bịa thêm):\n${profile}` : ''].filter(Boolean).join('\n\n'),
+      brief: [aspect, String(p.brief ?? '').trim(), memory, profile ? `HỒ SƠ TIỆM (dùng để viết chữ, câu kêu gọi cho đúng; không bịa thêm):\n${profile}` : ''].filter(Boolean).join('\n\n'),
       silenceMs: tpl.pacing.silenceMs,
-      ctx: { sources, language: p.language === 'en' ? 'en' : 'vi', targetSec: Number(p.targetSec) || 30, brand, ...(brand.aspect ? { aspect: brand.aspect } : {}), library: { music: new Set<string>(), sfx: new Set<string>() } },
-      library: { music: [], sfx: [] },
+      ctx: { sources, language: p.language === 'en' ? 'en' : 'vi', targetSec: Number(p.targetSec) || 30, brand, ...(brand.aspect ? { aspect: brand.aspect } : {}), library: { music: new Set<string>(music.map((a) => a.id)), sfx: new Set<string>(sfx.map((a) => a.id)) } },
+      library: { music: music.map((a) => ({ id: a.id, title: a.title, moods: a.moods ?? [], industries: a.industries ?? [], durationMs: a.durationMs })), sfx: sfx.map((a) => ({ id: a.id, title: a.title })) },
     };
   }
 
@@ -583,7 +745,12 @@ export class AiVideoService {
       }
       const historyRows: Row[] = await this.db.avChat.findMany({ where: { tenantId, projectId: p.id }, orderBy: { createdAt: 'desc' }, take: 6 });
       const history = historyRows.reverse().map((m) => ({ role: m.role, content: m.content }));
-      if (!review) await this.chatRow(tenantId, { projectId: p.id, role: 'user', content: images.length ? `${message}\n📎 kèm ${images.length} hình tham khảo` : message, versionBefore: p.currentVersion, createdBy: user.userId });
+      if (!review) {
+        await this.chatRow(tenantId, { projectId: p.id, role: 'user', content: images.length ? `${message}\n📎 kèm ${images.length} hình tham khảo` : message, versionBefore: p.currentVersion, createdBy: user.userId });
+        // "lần sau…", "luôn…": remembered for every later video of this salon, before the edit runs
+        const keep = standingNote(message);
+        if (keep) await this.saveBrain(tenantId, { addLearned: [keep] }).catch(() => undefined);
+      }
       const footage: Row[] = await this.db.avFootage.findMany({ where: { tenantId, projectId: p.id } });
       const sources = this.sourcesOf(footage, current.sources);
       const input: DirectorInput = { mode: 'edit', ...(await this.directorBase(tenantId, p, sources)), current, request: message, history, images };
@@ -670,8 +837,10 @@ export class AiVideoService {
     const current = await this.script(tenantId, p.id, p.currentVersion);
     if (!current) return { ok: false, error: 'Không đọc được kịch bản hiện tại.' };
     const tweak = (body?.tweak && typeof body.tweak === 'object' ? body.tweak : {}) as ScriptTweak;
-    // no music library yet: only the built-in sound effects
-    if (tweak.music) return { ok: false, error: 'Thư viện nhạc chưa mở cho tiệm.' };
+    if (tweak.music) {
+      const lib = await this.usableLibrary(tenantId);
+      if (!lib.some((a) => a.kind === 'music' && a.id === tweak.music?.assetId)) return { ok: false, error: 'Bài nhạc này không có trong thư viện của tiệm.' };
+    }
     const brand = this.brandFrom(p.brand);
     if (tweak.logo && tweak.logo.ref !== brand.logoRef) return { ok: false, error: 'Logo phải lấy từ logo của tiệm.' };
     const next = applyTweak(current, tweak);

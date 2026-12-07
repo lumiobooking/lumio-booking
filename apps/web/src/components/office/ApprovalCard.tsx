@@ -16,8 +16,12 @@ import { formatPrice } from '../../lib/money';
 import { Agent, ApprovalItem, AgentBadge, timeAgo, useVi } from './OfficeKit';
 
 const SOURCE_TEXT: Record<string, [string, string]> = {
-  post: ['Bài đăng', 'Post'], review: ['Trả lời đánh giá Google', 'Google review reply'], callback: ['Cần gọi lại', 'Call back'],
-  ad_budget: ['Ngân sách quảng cáo', 'Ad budget'], media: ['Ảnh / video', 'Picture / video'], note: ['Ghi chú', 'Note'], assignment: ['Việc được giao', 'Assigned job'],
+  post: ['Bài đăng', 'Post'], postDraft: ['Bản nháp bài đăng', 'Post draft'], review: ['Trả lời đánh giá Google', 'Google review reply'], callback: ['Cần gọi lại', 'Call back'],
+  ad_budget: ['Ngân sách quảng cáo', 'Ad budget'], message: ['Tin nhắn cho khách', 'Message to clients'], media: ['Ảnh / video', 'Picture / video'], note: ['Ghi chú', 'Note'], assignment: ['Việc được giao', 'Assigned job'],
+};
+const SEGMENT: Record<string, [string, string]> = {
+  new: ['Khách mới', 'New clients'], regular: ['Khách quen', 'Regulars'], at_risk: ['Khách sắp mất (45–90 ngày)', 'Slipping (45–90 days)'],
+  lost: ['Khách lâu không quay lại (>90 ngày)', 'Lapsed (>90 days)'], all: ['Tất cả khách', 'All clients'],
 };
 const CHANNEL: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google', tiktok: 'TikTok' };
 
@@ -25,7 +29,7 @@ export function ApprovalCard({ item, agent, onDone, compact }: { item: ApprovalI
   const { token } = useAuth();
   const { vi, L } = useVi();
   const [busy, setBusy] = useState(false);
-  const kindKey = item.source === 'task' ? (item.kind ?? 'note') : item.source;
+  const kindKey = item.source === 'task' ? (item.kind === 'post' ? 'postDraft' : item.kind ?? 'note') : item.source;
   const kind = SOURCE_TEXT[kindKey]?.[vi ? 0 : 1] ?? '';
   const fresh = Date.now() - new Date(item.at).getTime() < 3 * 3600_000;
 
@@ -86,6 +90,20 @@ export function ApprovalCard({ item, agent, onDone, compact }: { item: ApprovalI
         <>
           <div style={{ marginTop: 10, color: 'var(--ce2e8f0)', fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{item.title}</div>
           {item.kind === 'ad_budget' && <Budget payload={item.payload ?? {}} />}
+          {(item.kind === 'post' || item.kind === 'message') && typeof item.payload?.draft === 'string' && (
+            <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: 'var(--c1e293b)', color: 'var(--ce2e8f0)', fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+              {item.kind === 'message' && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 4 }}>{L('Gửi cho', 'To')}: {SEGMENT[String(item.payload?.segment ?? 'all')]?.[vi ? 0 : 1] ?? ''}</div>}
+              {String(item.payload.draft)}
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6 }}>
+                {item.kind === 'post'
+                  ? L('Duyệt xong, bài vào bảng của đội dưới dạng bản nháp — chưa đăng ngay.', 'Approved, it goes on the team board as a draft — not published yet.')
+                  : L('Duyệt xong, đội Lumio gửi qua công cụ chiến dịch của tiệm.', 'Approved, the Lumio team sends it through your campaign tools.')}
+              </div>
+            </div>
+          )}
+          {item.kind === 'assignment' && typeof item.payload?.words === 'string' && (
+            <div style={{ marginTop: 6, fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Việc anh/chị giao — đội Lumio sẽ xử lý.', 'Your job — the Lumio team will handle it.')}</div>
+          )}
           {item.kind === 'media' && Array.isArray(item.payload?.media) && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {(item.payload!.media as string[]).map((u) => /\.(mp4|mov|webm)(\?|$)/i.test(u)

@@ -1,4 +1,10 @@
 import 'reflect-metadata';
+
+// The model is never called from a unit test: by default it is "unreachable".
+const llmReply: { text: string | null } = { text: null };
+jest.mock('../common/llm', () => ({
+  chat: jest.fn(async () => (llmReply.text === null ? { ok: false, status: null, body: '', kind: 'network', provider: 'anthropic', fellBack: false } : { ok: true, reply: { stop_reason: 'end_turn', content: [{ type: 'text', text: llmReply.text }], provider: 'anthropic' } })),
+}));
 import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { AiOfficeService, sourceKey } from './ai-office.service';
 import { AiOfficeController } from './ai-office.controller';
@@ -23,6 +29,10 @@ function recordingPrisma(queries: Query[], rows: Record<string, unknown[]> = {})
         queries.push({ model: name, op, args });
         if (op === 'findMany') return Promise.resolve(rows[name] ?? []);
         if (op === 'count') return Promise.resolve(0);
+        if (name === 'aiTask' && op === 'findFirst') {
+          const w = (args.where ?? {}) as Record<string, unknown>;
+          return Promise.resolve(w.tenantId === 'tenant-A' && w.id === 'own' ? { id: 'own', kind: 'post', payload: { draft: 'Noel này tiệm có mẫu mới, đặt lịch nhé.' } } : null);
+        }
         if (op === 'findUnique' || op === 'findFirst') {
           return Promise.resolve(name === 'tenant' ? { name: 'Salon A', timezone: 'America/Los_Angeles', market: 'US', businessType: 'SALON' } : null);
         }
@@ -252,3 +262,35 @@ describe('AI office — assistant profiles (rt332)', () => {
     await expect(svc([]).profile(owner('tenant-A'), 'x')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+describe('AI office — Thư turns a job into a draft (rt335)', () => {
+  afterEach(() => { llmReply.text = null; });
+
+  it('model unreachable: the job still lands in the tray, word for word, in the caller\'s salon', async () => {
+    const q: Query[] = [];
+    const r = await svc(q).assign(owner('tenant-A'), { agent: 'thu', text: 'Lên bài Noel' });
+    expect(r.drafted).toBe(false);
+    const c = q.find((x) => x.op === 'create')!;
+    expect((c.args.data as Record<string, unknown>).tenantId).toBe('tenant-A');
+    expect((c.args.data as Record<string, unknown>).status).toBe('pending');
+  });
+
+  it('a post draft goes to the tray for Mây, never straight out', async () => {
+    llmReply.text = '{"kind":"post","title":"Bài Noel","draft":"Noel này tiệm có mẫu móng đỏ nhung, đặt lịch trên trang của tiệm nhé.","segment":null,"reply":"Em đã soạn bài."}';
+    const q: Query[] = [];
+    const r = await svc(q).assign(owner('tenant-A'), { agent: 'thu', text: 'Lên bài Noel' });
+    expect(r).toEqual(expect.objectContaining({ drafted: true, kind: 'post', agent: 'may', status: 'pending' }));
+    expect(q.some((x) => x.model === 'scheduledPost')).toBe(false); // nothing on the board until approved
+    expectFenced(q, 'tenant-A');
+  });
+
+  it('approving the draft puts it on the team board as a DRAFT, in the same salon', async () => {
+    const q: Query[] = [];
+    const r = await svc(q).decide(owner('tenant-A'), 'task:own', 'approve');
+    expect(r.status).toBe('approved');
+    const post = q.find((x) => x.model === 'scheduledPost' && x.op === 'create')!;
+    expect(post.args.data).toEqual(expect.objectContaining({ tenantId: 'tenant-A', status: 'draft', stage: 'writing' }));
+    expectFenced(q, 'tenant-A');
+  });
+});
+

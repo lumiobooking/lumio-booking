@@ -6,6 +6,8 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { AiAutonomyService } from '../ai-office/ai-autonomy.service';
+import { reviewAutoMinStars } from '../ai-office/autonomy';
 import { AiUsageService } from '../common/ai-usage.service';
 import { chosenIndustry, personaFor } from '../common/business-persona';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
@@ -234,6 +236,8 @@ export class GoogleReviewsService {
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
     @Optional() private readonly usage?: AiUsageService,
+    // rt335: the AI office's "Vy" level, when the salon's office is open.
+    @Optional() private readonly autonomy?: AiAutonomyService,
   ) {}
 
   // ---- helpers -------------------------------------------------------------
@@ -1309,7 +1313,10 @@ export class GoogleReviewsService {
    * one repeated call on the next tick.
    */
   private async autoPostDue(tenantId: string, s: GbrSettings, salonName: string): Promise<number> {
-    if (s.approveFirst) return 0;
+    // rt335: with the AI office open, Vy's level decides; closed, the salon's own switch does.
+    const level = this.autonomy ? await this.autonomy.levelFor(tenantId, 'vy').catch(() => null) : null;
+    const minStars = reviewAutoMinStars(level, s.autoMinStars, !!s.approveFirst);
+    if (minStars === null) return 0;
     const cutoff = new Date(Date.now() - AUTO_REPLY_DELAY_MIN * 60_000);
     const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
 
@@ -1327,7 +1334,7 @@ export class GoogleReviewsService {
         tenantId,
         status: 'DRAFTED',
         repliedAt: null,
-        starRating: { gte: Math.max(4, s.autoMinStars) },
+        starRating: { gte: minStars },
         draftReply: { not: null },
         // A review with no create time from Google has no provable age, so it
         // waits for a person rather than being assumed old enough.

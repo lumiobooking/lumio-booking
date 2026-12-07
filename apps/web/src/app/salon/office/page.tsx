@@ -236,7 +236,8 @@ function AgentPop({ agent, canChange, onClose, onChanged }: { agent: Agent; canC
           <div style={{ fontSize: 11, color: '#6B7280' }}>{L('việc phụ trách', 'jobs')}</div>
         </div>
       </div>
-      <div style={{ display: 'flex', padding: 3, borderRadius: 10, background: '#F4F5F7', marginTop: 10 }}>
+      {!agent.controls && <div style={{ marginTop: 10, fontSize: 12, color: '#6B7280' }}>{L('Làm trực tiếp với khách, không cần chờ duyệt.', 'Works live with clients.')}</div>}
+      {agent.controls && <div style={{ display: 'flex', padding: 3, borderRadius: 10, background: '#F4F5F7', marginTop: 10 }}>
         {levels.map((lv) => (
           <button key={lv} type="button" disabled={!canChange || busy} onClick={() => set(lv)} aria-pressed={agent.autonomy === lv} style={{
             flex: 1, padding: '7px 4px', borderRadius: 8, border: 0, fontSize: 12, fontWeight: 600, cursor: canChange ? 'pointer' : 'default',
@@ -244,7 +245,7 @@ function AgentPop({ agent, canChange, onClose, onChanged }: { agent: Agent; canC
             boxShadow: agent.autonomy === lv ? '0 1px 2px rgba(16,24,40,.12)' : 'none',
           }}>{vi ? AUTONOMY_LABEL[lv].vi : AUTONOMY_LABEL[lv].en}</button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -307,8 +308,9 @@ function AssignBox({ agents, onDone }: { agents: Agent[]; onDone: () => void }) 
     if (!text.trim()) return;
     setBusy(true);
     try {
-      await apiFetch('/ai-office/assign', { method: 'POST', token, body: { agent, text } });
-      setSent(L(`Đã giao cho ${live.find((a) => a.key === agent)?.name ?? ''}.`, 'Handed over.')); setText(''); onDone();
+      const r = await apiFetch<{ drafted?: boolean; reply?: string; status?: string }>('/ai-office/assign', { method: 'POST', token, body: { agent, text } });
+      setSent(r?.reply || L(`Đã giao cho ${live.find((a) => a.key === agent)?.name ?? ''}.`, 'Handed over.'));
+      setText(''); onDone();
     } catch { /* toast */ } finally { setBusy(false); }
   };
   return (

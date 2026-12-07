@@ -112,8 +112,10 @@ function ProfileCard({ agent, industry, canChange, onChanged }: { agent: Agent; 
           <span style={{ fontSize: 13, fontWeight: 700, color: statusColor }}>● {statusText}</span>
         </div>
 
-        <div style={{ marginTop: 14, fontSize: 13, color: 'var(--c94a3b8)', fontWeight: 600 }}>{L('Mức tự làm', 'Works alone')}</div>
-        <div role="radiogroup" aria-label={L('Mức tự làm', 'Works alone')} style={{ display: 'flex', padding: 4, borderRadius: 12, background: 'var(--c1e293b)', marginTop: 6 }}>
+        {agent.controls ? (
+          <>
+            <div style={{ marginTop: 14, fontSize: 13, color: 'var(--c94a3b8)', fontWeight: 600 }}>{L('Mức tự làm', 'Works alone')} · <span style={{ fontWeight: 400 }}>{vi ? agent.controls.vi : agent.controls.en}</span></div>
+            <div role="radiogroup" aria-label={L('Mức tự làm', 'Works alone')} style={{ display: 'flex', padding: 4, borderRadius: 12, background: 'var(--c1e293b)', marginTop: 6 }}>
           {LEVELS.map((lv, i) => {
             const locked = i > max;
             const on = agent.autonomy === lv;
@@ -132,6 +134,12 @@ function ProfileCard({ agent, industry, canChange, onChanged }: { agent: Agent; 
           {max < 2 && ` ${L('Việc tiêu tiền luôn cần anh/chị duyệt.', 'Spending always needs your approval.')}`}
           {!canChange && ` ${L('Chỉ chủ tiệm đổi được mức này.', 'Only the owner can change this.')}`}
         </div>
+          </>
+        ) : (
+          <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 12, background: 'var(--c1e293b)', fontSize: 14, color: 'var(--ccbd5e1)' }}>
+            {L('Làm việc trực tiếp với khách (nghe gọi, trả lời chat, đón khách, xếp lịch, kho) — không có gì phải giữ lại chờ duyệt.', 'Works live with clients (calls, chats, desk, schedule, stock) — nothing to hold back for approval.')}
+          </div>
+        )}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
           {live && (
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--ccbd5e1)', cursor: canChange ? 'pointer' : 'default' }}>

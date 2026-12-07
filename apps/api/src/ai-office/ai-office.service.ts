@@ -1,13 +1,18 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { addDaysToKey, dayKeyTz, startOfDayTz } from '../common/salon-time';
 import {
-  AGENTS, AgentKey, Autonomy, DEFAULT_AUTONOMY, Industry, TASK_KINDS,
+  AGENTS, AgentKey, LEVEL_CONTROLS, Autonomy, DEFAULT_AUTONOMY, Industry, TASK_KINDS,
   clampAutonomy, isAgentKey, isAutonomy,
 } from './agents';
+import { AiAutonomyService } from './ai-autonomy.service';
+import { AiUsageService } from '../common/ai-usage.service';
+import { chat as llmChat } from '../common/llm';
+import { AssignDraft, assignPrompt, parseAssign } from './assignment';
+import { assignmentNeedsApproval } from './autonomy';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
@@ -51,7 +56,12 @@ const CURRENCY: Record<string, string> = { US: 'USD', CA: 'CAD', VN: 'VND' };
  */
 @Injectable()
 export class AiOfficeService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    @Optional() private readonly autonomy?: AiAutonomyService,
+    @Optional() private readonly usage?: AiUsageService,
+  ) {}
 
   private get db(): Row { return this.prisma as Row; }
 
@@ -105,6 +115,7 @@ export class AiOfficeService {
           autonomy: (isAutonomy(r?.autonomy) ? r.autonomy : DEFAULT_AUTONOMY) as Autonomy,
           on: r ? r.on !== false : true,
           today: counts[a.key] ?? null,
+          controls: LEVEL_CONTROLS[a.key] ?? null,
         };
       }),
     };
@@ -126,6 +137,7 @@ export class AiOfficeService {
       create: { tenantId, key, autonomy: data.autonomy ?? DEFAULT_AUTONOMY, on: data.on ?? true, updatedBy: user.userId },
       update: { ...data, updatedBy: user.userId },
     });
+    this.autonomy?.forget(tenantId);
     await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.agent_updated', resourceType: 'ai_agent', resourceId: row.id, metadata: { key, ...data } });
     return { key, autonomy: row.autonomy, on: row.on };
   }
@@ -228,10 +240,17 @@ export class AiOfficeService {
     if (source === 'task') {
       if (decision !== 'approve' && decision !== 'reject') throw new BadRequestException('decision must be approve or reject');
       const status = decision === 'approve' ? 'approved' : 'rejected';
+      const task: Row = await this.db.aiTask.findFirst({ where: { id, tenantId, status: 'pending' }, select: { id: true, kind: true, payload: true } }).catch(() => null);
+      if (!task) throw new NotFoundException('Task not found');
       const n = await this.db.aiTask.updateMany({ where: { id, tenantId, status: 'pending' }, data: { status, decidedBy: user.userId, decidedAt: new Date() } });
       if (!n.count) throw new NotFoundException('Task not found');
-      await this.audit.log({ tenantId, userId: user.userId, action: `ai_task.${status}`, resourceType: 'ai_task', resourceId: id });
-      return { ok: true, status };
+      let postId: string | null = null;
+      if (status === 'approved' && task.kind === 'post') {
+        const draft = String((task.payload as { draft?: unknown } | null)?.draft ?? '').trim();
+        if (draft) postId = await this.postDraftFrom(tenantId, id, draft, (await this.tenantInfo(tenantId)).timezone);
+      }
+      await this.audit.log({ tenantId, userId: user.userId, action: `ai_task.${status}`, resourceType: 'ai_task', resourceId: id, metadata: { kind: task.kind } });
+      return { ok: true, status, postId };
     }
     if (source === 'callback') {
       if (decision !== 'done') throw new BadRequestException('decision must be done');
@@ -244,17 +263,68 @@ export class AiOfficeService {
     throw new BadRequestException('Open this item on its own screen');
   }
 
-  /** The owner hands an assistant a job in plain words ("Giao việc cho Thư"). */
+  /**
+   * The owner hands a job in plain words ("Giao việc cho Thư"). Thư turns it
+   * into one draft for the right desk (assignment.ts). At "Luôn hỏi" the draft
+   * waits in the tray; looser, a post draft lands straight on the team's
+   * board. Nothing is ever posted or sent from here. If the model cannot be
+   * reached, the job still lands in the tray, word for word, for the team.
+   */
   async assign(user: AuthenticatedUser, body: { agent?: unknown; text?: unknown }) {
     const tenantId = this.scope(user);
-    const agent = isAgentKey(body?.agent) ? body.agent : 'thu';
+    const hint = isAgentKey(body?.agent) ? body.agent : 'thu';
     const text = String(body?.text ?? '').trim().slice(0, 1000);
     if (!text) throw new BadRequestException('Write what the assistant should do');
+    const info = await this.tenantInfo(tenantId);
+
+    let d: AssignDraft | null = null;
+    const p = assignPrompt({ salon: info.name, industry: info.industry, text, hint });
+    const out = await llmChat({ system: p.system, messages: [{ role: 'user', content: p.user }], max_tokens: 700, timeoutMs: 15000 }).catch(() => null);
+    if (out && out.ok) {
+      this.usage?.record({
+        feature: 'content-ideas', tenantId, model: out.reply.usage?.model ?? 'unknown',
+        input: out.reply.usage?.input ?? 0, output: out.reply.usage?.output ?? 0,
+        cacheRead: out.reply.usage?.cacheRead ?? 0, cacheWrite: out.reply.usage?.cacheWrite ?? 0, failed: false,
+      });
+      d = parseAssign(out.reply.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(' '), hint);
+    }
+
+    if (!d) {
+      const row: Row = await this.db.aiTask.create({
+        data: { tenantId, agentKey: hint, kind: 'assignment', title: text.split('\n')[0].slice(0, 140), detail: text, status: 'pending', createdBy: user.userId, payload: { from: 'owner', words: text } },
+      });
+      await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.assigned', resourceType: 'ai_task', resourceId: row.id, metadata: { agent: hint, drafted: false } });
+      return { id: row.id, agent: hint, title: row.title, drafted: false, reply: 'Thư đã ghi lại việc này, đội Lumio sẽ xử lý.' };
+    }
+
+    const thuLevel = this.autonomy ? await this.autonomy.levelFor(tenantId, 'thu').catch(() => null) : 'ask';
+    const straight = d.kind === 'post' && !assignmentNeedsApproval(thuLevel ?? 'ask');
+    const status = d.kind === 'note' ? 'done' : straight ? 'approved' : 'pending';
     const row: Row = await this.db.aiTask.create({
-      data: { tenantId, agentKey: agent, kind: 'assignment', title: text.split('\n')[0].slice(0, 140), detail: text, status: 'done', createdBy: user.userId, payload: { from: 'owner' } },
+      data: {
+        tenantId, agentKey: d.agent, kind: d.kind, title: d.title, detail: d.reply || text, status, createdBy: user.userId,
+        payload: { from: 'owner', words: text, draft: d.draft, segment: d.segment },
+        ...(status === 'approved' ? { decidedBy: user.userId, decidedAt: new Date() } : {}),
+      },
     });
-    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.assigned', resourceType: 'ai_task', resourceId: row.id, metadata: { agent } });
-    return { id: row.id, agent, title: row.title };
+    if (straight) await this.postDraftFrom(tenantId, row.id, d.draft, info.timezone);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.assigned', resourceType: 'ai_task', resourceId: row.id, metadata: { agent: d.agent, kind: d.kind, drafted: true } });
+    return { id: row.id, agent: d.agent, title: d.title, kind: d.kind, drafted: true, status, reply: d.reply };
+  }
+
+  /**
+   * An approved post draft becomes a DRAFT on the team's board — stage
+   * "writing", status "draft", tomorrow evening — so the team (and Mây's own
+   * rule) still stand between it and the salon's page.
+   */
+  private async postDraftFrom(tenantId: string, taskId: string, draft: string, tz: string) {
+    const tomorrow = addDaysToKey(dayKeyTz(new Date(), tz), 1);
+    const at = new Date(startOfDayTz(tomorrow, tz).getTime() + (19 * 60 + 30) * 60_000);
+    const post: Row = await this.db.scheduledPost.create({
+      data: { tenantId, message: draft, scheduledAt: at, status: 'draft', stage: 'writing', writerName: 'Mây (AI)', createdByName: 'Thư (AI)' },
+    }).catch(() => null);
+    if (post) await this.db.aiTask.updateMany({ where: { id: taskId, tenantId }, data: { link: `/salon/approve-posts?post=${post.id}`, payload: { postId: post.id, draft } } }).catch(() => undefined);
+    return post?.id ?? null;
   }
 
   // ------------------------------------------------------------- the brief

@@ -39,6 +39,8 @@ import {
 } from './post-workflow';
 import { agentModel } from '../common/ai-model';
 import { chat as llmChat, imageUnreadable, type ContentBlock } from '../common/llm';
+import { AiAutonomyService } from '../ai-office/ai-autonomy.service';
+import { postMayPublish } from '../ai-office/autonomy';
 
 const GRAPH = 'https://graph.facebook.com/' + (process.env.META_GRAPH_VERSION || 'v21.0');
 
@@ -146,6 +148,9 @@ export class SocialPublishService {
     // Optional for the same reason as the rest: the isolation specs build this
     // service bare, and a missing meter must never stop a post going out.
     @Optional() private readonly usage?: AiUsageService,
+    // rt335: the AI office's "Mây" level, when the salon's office is open. Optional
+    // and null-safe: absent (isolation specs) or office closed = old behaviour.
+    @Optional() private readonly autonomy?: AiAutonomyService,
     // The salon owner's phone, for "your post is ready to approve". Optional
     // like the rest; without it the screen badge is still there.
     @Optional() private readonly push?: PushService,
@@ -1416,6 +1421,13 @@ export class SocialPublishService {
     let sent = 0; let failed = 0;
     for (const p of send) {
       const full = (rows ?? []).find((r) => r.id === p.id)!;
+      // rt335: "Mây · Luôn hỏi" — a post the salon has not approved waits.
+      const level = this.autonomy ? await this.autonomy.levelFor(full.tenantId, 'may').catch(() => null) : null;
+      if (!postMayPublish(level, full.approvedAt ?? null)) {
+        const why = 'Chờ tiệm duyệt — Văn phòng AI: Mây đang ở mức "Luôn hỏi".';
+        if (full.lastError !== why) await this.posts?.update({ where: { id: full.id }, data: { lastError: why } }).catch(() => undefined);
+        continue;
+      }
       const out = await this.deliver(full).catch(() => ({ ok: false, error: 'lỗi không xác định', results: [] }));
       if (out.ok) sent += 1; else failed += 1;
     }

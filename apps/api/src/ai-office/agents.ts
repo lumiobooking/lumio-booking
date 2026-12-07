@@ -145,3 +145,16 @@ export const TASK_KINDS: Record<string, AgentKey> = {
   note: 'thu',
   assignment: 'thu',
 };
+
+/**
+ * rt335: what each assistant's level actually governs today (autonomy.ts).
+ * An assistant with none works live with customers (calls, chats, the desk)
+ * and has nothing to hold back — its card says so instead of offering a
+ * switch that would do nothing.
+ */
+export const LEVEL_CONTROLS: Partial<Record<AgentKey, { vi: string; en: string }>> = {
+  may: { vi: 'Đăng bài lên Facebook, Instagram, Google', en: 'Publishing posts to Facebook, Instagram, Google' },
+  vy: { vi: 'Tự gửi trả lời đánh giá Google', en: 'Posting Google review replies by itself' },
+  thu: { vi: 'Đưa bản nháp việc anh/chị giao lên bảng của đội', en: 'Putting drafts of your jobs on the team board' },
+};
+

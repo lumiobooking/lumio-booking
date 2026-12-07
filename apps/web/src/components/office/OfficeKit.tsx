@@ -27,6 +27,8 @@ export interface Agent {
   key: AgentKey; name: string; room: Room; color: string; status: 'live' | 'soon';
   role: string; does: string[]; href: string; maxAutonomy: Autonomy; autonomy: Autonomy; on: boolean;
   today: { n: number; label: string } | null;
+  /** rt335: what this assistant's level governs; null = it works live with customers. */
+  controls?: { vi: string; en: string } | null;
 }
 export interface Team { industry: 'salon' | 'restaurant'; canChange: boolean; agents: Agent[] }
 export interface ApprovalItem {
@@ -155,6 +157,7 @@ const ACTION_TEXT: Record<string, [string, string]> = {
   'ai_office.agent_updated': ['Đổi quyền tự làm', 'Changed what it may do alone'],
   'ai_office.assigned': ['Nhận việc mới từ chủ', 'Got a new job from the owner'],
   'ai_office.proposed': ['Gửi đề xuất cho chủ duyệt', 'Sent a proposal for approval'],
+  'ai_office.brief_sent': ['Gửi bản tin 8h cho chủ', 'Sent the 8 a.m. brief'],
   'ai_task.approved': ['Việc được duyệt', 'Task approved'],
   'ai_task.rejected': ['Việc không được duyệt', 'Task declined'],
   'ai_callback.done': ['Đã gọi lại khách', 'Called the client back'],

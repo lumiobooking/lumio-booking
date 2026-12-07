@@ -8,7 +8,7 @@ import { ui } from '../../lib/ui';
 import { formatPrice, fromMinorUnits, toMinorUnits, priceInputStep } from '../../lib/money';
 import { fmtInTz } from '../../lib/datetime';
 import { payLabel } from '../../lib/payment-methods';
-import { buildReceiptHtml, printHtml, withDefaults, type ReceiptProfile } from '../../lib/receipt';
+import { buildReceiptHtml, buildReceiptText, printHtml, withDefaults, type ReceiptProfile, type ReceiptTable } from '../../lib/receipt';
 import { useIsMobile } from '../../lib/responsive';
 import { CustomerEditForm, type EditableCustomer } from '../CustomerEditForm';
 
@@ -98,6 +98,7 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
   const [d, setD] = useState<OrderDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'refund' | 'void' | 'delete' | 'reopen' | null>(null);
   const [delPin, setDelPin] = useState('');
   const [editClient, setEditClient] = useState(false);
@@ -140,6 +141,35 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
     if (!receiptRef.current) receiptRef.current = await apiFetch<ReceiptProfile>('/pos/receipt-profile', { token }).catch(() => null);
     const p = receiptRef.current;
     const shop = p?.shop ?? { name: '', address: '', phone: '', website: '', logoUrl: '' };
+    // rt352: a restaurant table's bill reprints like the till printed it — the
+    // table, times and people, the ruled dish table — on the counter printer,
+    // once, marked as a reprint. The browser's print sheet if that fails.
+    if (d.tableCheck) {
+      setErr(null); setSent(null);
+      const slip = await apiFetch<{ table: ReceiptTable; payCode: string | null }>(`/restaurant/orders/${d.id}/slip`, { token }).catch(() => null);
+      if (slip) {
+        const design = withDefaults(p?.design);
+        const fmt = (c: number) => formatPrice(c, d.currency);
+        const data = {
+          orderNumber: d.orderNumber, when: fmtInTz(d.paidAt ?? d.createdAt, { dateStyle: 'short', timeStyle: 'short' }),
+          voided: d.status === 'VOID' || d.status === 'REFUNDED',
+          lines: d.items.map((l) => ({ qty: l.quantity, name: l.name, amountCents: l.lineTotalCents })),
+          subtotal: d.subtotalCents, discount: d.discountCents || undefined, tax: d.taxCents || undefined, total: d.totalCents,
+          paid: d.tenders.map((t) => ({ method: t.method === 'OTHER' ? 'TRANSFER' : t.method, cents: t.amountCents })),
+          change: d.changeCents || undefined, table: slip.table, payCode: slip.payCode,
+        };
+        const text = buildReceiptText(data, shop, design, fmt);
+        const mark = `${' '.repeat(design.paper === '58' ? 8 : 16)}${vi ? '*** IN LẠI ***' : '*** REPRINT ***'}`;
+        const withMark = text.replace(/\n(\[\[ROW:)/, `\n${mark}\n$1`);
+        try {
+          await apiFetch('/print-jobs', { method: 'POST', token, body: { title: `${L('In lại hoá đơn', 'Reprint')} #${d.orderNumber}`, text: withMark } });
+          setSent(L('Đã gửi ra máy in quầy.', 'Sent to the counter printer.'));
+        } catch {
+          printHtml(buildReceiptHtml(data, shop, design, fmt));
+        }
+        return;
+      }
+    }
     printHtml(buildReceiptHtml({
       orderNumber: d.orderNumber,
       when: fmtInTz(d.paidAt ?? d.createdAt, { dateStyle: 'short', timeStyle: 'short' }),
@@ -342,6 +372,7 @@ export function OrderDrawer({ id, token, vi, canMoveMoney, isOwner, canEditClien
             {/* ---- what can be done */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--c1f2937)', paddingTop: 14 }}>
               <button type="button" onClick={() => void reprint()} style={ghost}>🖨 {L('In lại', 'Reprint')}</button>
+              {sent && <span role="status" style={{ alignSelf: 'center', fontSize: 13, color: 'var(--ink-good)' }}>{sent}</span>}
               <span style={{ flex: 1 }} />
               {d.canReopen && <button type="button" onClick={() => setDialog('reopen')} style={{ ...ghost, borderColor: '#4f46e5', color: 'var(--ink-link)' }}>✏ {L('Sửa bill', 'Fix bill')}</button>}
               {d.canRefund && <button type="button" onClick={() => setDialog('refund')} style={{ ...ghost, borderColor: '#f97316', color: 'var(--ink-warn)' }}>↩ {L('Hoàn tiền', 'Refund')}</button>}

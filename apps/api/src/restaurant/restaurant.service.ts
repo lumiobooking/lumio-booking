@@ -21,7 +21,7 @@ import { SlipFacts, slipControl, slipUserIds } from './slip-facts';
 import {
   CALL_REASONS, CallReason, DEFAULT_SETTINGS, Lang, LineLike, RestaurantSettings, SETTINGS_KEY, bankCredits, checkLabel, checkTotals, chosenOf,
   cleanGuestOrder, cleanNote, cleanOptionGroups, cleanSettings, clockText, groupForSend, langFor, moneyText, optionsKey, payCodeIn, payCodeOf,
-  pickOptions, prebillText, qty, areaOf, hmText, serviceChargeOf, billOf, ymdIn, soldOutNow, stationFor, stationName, stationsCooking, ticketText, vatInside, vietQrUrl,
+  pickOptions, prebillText, qty, areaOf, hmText, dmyText, serviceChargeOf, billOf, ymdIn, soldOutNow, stationFor, stationName, stationsCooking, ticketText, vatInside, vietQrUrl,
 } from './check-logic';
 
 const LIVE = ['OPEN', 'PAYING'];
@@ -158,6 +158,7 @@ export class RestaurantService {
       table: {
         label: checkLabel(check.tableIds, names, check.number, ctx.lang), area: areaOf(check.tableIds, areas), checkNumber: check.number,
         guests: check.guests || null, openedAt: hmText(check.openedAt, ctx.tz), closedAt: hmText(closedAt, ctx.tz), server: check.serverName, cashier,
+        date: dmyText(closedAt, ctx.tz),
       },
       payCode: payCodeOf(check.number),
       control: slipControl(rows, who, ctx.tz, { ...paid, splitFrom: split?.number ?? null }),
@@ -1033,6 +1034,39 @@ export class RestaurantService {
    * makes a new bill number. A table that has new guests by now is not taken
    * over: the check comes back as a takeaway bill instead.
    */
+  /**
+   * rt352: the table facts of a paid bill, for "In lại" on Đơn hàng — so the
+   * reprint is laid out like the bill from the till (table, times, people,
+   * the ruled dish table). This restaurant's own bill only; no control block
+   * (that is printed once, on liên 2, when the bill is paid).
+   */
+  async slipForOrder(user: AuthenticatedUser, orderId: string) {
+    const tenantId = this.tenantId(user);
+    const check = await this.prisma.tableCheck.findFirst({
+      where: { tenantId, orderId },
+      select: { id: true, number: true, tableIds: true, guests: true, serverName: true, openedAt: true, closedAt: true },
+    });
+    if (!check) throw new NotFoundException('NOT_A_TABLE_BILL');
+    const order = await this.prisma.order.findFirst({ where: { id: orderId, tenantId }, select: { createdByUserId: true, paidAt: true, createdAt: true } });
+    if (!order) throw new NotFoundException('NOT_A_TABLE_BILL');
+    const [names, areas, ctx, cashier] = await Promise.all([
+      this.tableNames(tenantId), this.tableAreas(tenantId), this.context(tenantId),
+      order.createdByUserId
+        ? this.prisma.user.findFirst({ where: { id: order.createdByUserId, tenantId }, select: { firstName: true, email: true } }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    const closedAt = check.closedAt ?? order.paidAt ?? order.createdAt;
+    return {
+      table: {
+        label: checkLabel(check.tableIds, names, check.number, ctx.lang), area: areaOf(check.tableIds, areas), checkNumber: check.number,
+        guests: check.guests || null, openedAt: hmText(check.openedAt, ctx.tz), closedAt: hmText(closedAt, ctx.tz), server: check.serverName,
+        cashier: cashier ? ((cashier.firstName ?? '').trim() || (cashier.email ? cashier.email.split('@')[0] : null)) : null,
+        date: dmyText(closedAt, ctx.tz), printedAt: hmText(new Date(), ctx.tz),
+      },
+      payCode: payCodeOf(check.number),
+    };
+  }
+
   async reopenPaid(user: AuthenticatedUser, orderId: string, dto: { reason?: string; approvalPin?: string }) {
     const tenantId = this.tenantId(user);
     const reason = String(dto.reason ?? '').trim().slice(0, 120);

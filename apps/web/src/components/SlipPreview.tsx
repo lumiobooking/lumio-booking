@@ -37,6 +37,16 @@ export function SlipPreview({ text, vi, onClose, onReprint }: { text: string; vi
               </div>
             );
             const st = { fontSize: r.size === 'title' ? 19 : r.size === 'bold' ? 16 : 13.5, fontWeight: r.size === 'normal' ? 400 : 700 } as const;
+            if (r.kind === 'grid') {
+              // rt352: the ruled dish table — every cell boxed, the name wrapping in its own cell.
+              const cell = { borderRight: '1px solid #000', padding: '3px 4px', display: 'flex', alignItems: 'center', minWidth: 0, overflowWrap: 'anywhere' } as const;
+              const al = ['center', 'center', 'center', 'flex-end', 'flex-end'] as const;
+              return (
+                <div key={i} style={{ fontSize: 13, fontWeight: r.head ? 700 : 400, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 28px 38px 62px 72px', borderLeft: '1px solid #000', borderBottom: '1px solid #000', borderTop: r.head ? '1px solid #000' : undefined, marginTop: r.head ? 6 : 0 }}>
+                  {[r.text, ...(r.cells ?? [])].map((c, j) => <span key={j} style={{ ...cell, justifyContent: r.head ? 'center' : al[j], textAlign: j === 0 || r.head ? 'center' : 'right' }}>{c}</span>)}
+                </div>
+              );
+            }
             if (r.kind === 'cols') return (
               <div key={i} style={{ ...st, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 62px 28px 74px', columnGap: 4, alignItems: 'start', padding: '2px 0' }}>
                 <span>{r.text}</span>{(r.cells ?? []).map((c, j) => <span key={j} style={{ textAlign: 'right' }}>{c}</span>)}

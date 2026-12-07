@@ -150,7 +150,7 @@ export const DRAWER_KICK = Buffer.from([0x1b, 0x70, 0x00, 0x19, 0xfa, 0x1b, 0x70
  * dashed rule. `c` centred. `a` the amount of a two-column line ("2x Phở ...
  * 170.000 đ"), drawn pinned to the right edge.
  */
-export type Row = { r: 'n' | 'b' | 't' | 'h' | 's' | 'q'; t: string; a?: string; c?: true; m?: string[]; k?: string[]; x?: string[] };
+export type Row = { r: 'n' | 'b' | 't' | 'h' | 's' | 'q'; t: string; a?: string; c?: true; m?: string[]; k?: string[]; x?: string[]; g?: string[] };
 
 /**
  * rt295: "[[HEAD:BÀN 3<TAB>PHIẾU TẠM TÍNH<TAB>Bill #128]]" — the table in a
@@ -166,7 +166,16 @@ export const QRTEXT_LINE = /^\[\[QRTEXT:(.*)\]\]$/;
  * a label with its value on the right; four is a dish line. The printer draws
  * the columns; a monospace printer gets them padded (monoLines).
  */
-export const ROW_LINE = /^\[\[ROW(!?):(.*)\]\]$/;
+export const ROW_LINE = /^\[\[ROW([!+]?):(.*)\]\]$/;
+
+/**
+ * rt352: a dish in a ruled table, "[[GRID:name<TAB>qty<TAB>unit<TAB>price<TAB>amount]]"
+ * ("[[GRID!:" = the header row, bold). The agent draws every cell boxed, the
+ * name wrapping (centred) inside its own cell; a monospace printer gets the
+ * columns padded between bars (monoLines). "[[ROW+:" is a two-sided line
+ * printed large (Tổng on the paid bill).
+ */
+export const GRID_LINE = /^\[\[GRID(!?):(.*)\]\]$/;
 
 /** The text lines a monospace printer prints for a row, `cols` characters wide. */
 export function monoLines(x: Row, cols: number): string[] {
@@ -174,6 +183,27 @@ export function monoLines(x: Row, cols: number): string[] {
     const left = l.length > cols - r.length - 1 ? l.slice(0, Math.max(0, cols - r.length - 1)) : l;
     return left + ' '.repeat(Math.max(1, cols - left.length - r.length)) + r;
   };
+  if (x.g) {
+    const [q = '', u = '', p = '', a = ''] = x.g;
+    const wide = cols >= 40;
+    const ws = wide ? [3, 5, 8, 10] : [3, 0, 7, 8];
+    const nameW = cols - ws.reduce((n, w) => n + (w ? w + 1 : 0), 0) - 2;
+    const fit = (v: string, w: number, right: boolean) => (v.length > w ? v.slice(0, w) : right ? v.padStart(w) : v.padStart(Math.floor((w + v.length) / 2)).padEnd(w));
+    const words = x.t.split(/\s+/).filter(Boolean);
+    const names: string[] = [];
+    let cur = '';
+    for (const w of words) {
+      if (!cur) cur = w.slice(0, nameW);
+      else if (cur.length + 1 + w.length <= nameW) cur += ` ${w}`;
+      else { names.push(cur); cur = w.slice(0, nameW); }
+    }
+    if (cur || !names.length) names.push(cur);
+    const right = x.r !== 'b';
+    const vals = [q, u, p, a].map((v, i) => (ws[i] ? fit(v, ws[i], right && i >= 2) : null)).filter((v): v is string => v !== null);
+    const out = names.map((n, i) => `|${fit(n, nameW, false)}|${(i === 0 ? vals : vals.map((v) => ' '.repeat(v.length))).join('|')}|`);
+    const bar = `+${'-'.repeat(nameW)}+${ws.filter(Boolean).map((w) => '-'.repeat(w)).join('+')}+`;
+    return x.r === 'b' ? [bar, ...out, bar] : [...out, bar];
+  }
   if (x.k?.length) {
     const [p = '', q = '', a = ''] = x.k;
     const nums = `${p.padStart(cols >= 40 ? 9 : 8)} ${q.padStart(3)} ${a.padStart(cols >= 40 ? 10 : 9)}`;
@@ -230,7 +260,7 @@ export function baseFontSize(route: Route): number {
 export function styleRows(textIn: string, station: string | null): Row[] {
   const lines = String(textIn ?? '').replace(/\r/g, '').split('\n').map((x) => x.replace(/\s+$/, ''));
   while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
-  const cols = Math.max(32, Math.min(48, lines.reduce((m, x) => (QR_LINE.test(x) || ROW_LINE.test(x) || HEAD_LINE.test(x) || QRTEXT_LINE.test(x) ? m : Math.max(m, x.length)), 0)));
+  const cols = Math.max(32, Math.min(48, lines.reduce((m, x) => (QR_LINE.test(x) || ROW_LINE.test(x) || GRID_LINE.test(x) || HEAD_LINE.test(x) || QRTEXT_LINE.test(x) ? m : Math.max(m, x.length)), 0)));
   const kitchen = !!station && String(station).toUpperCase() !== 'COUNTER';
   let seen = false;
   const QT = '\u0000QRTEXT';
@@ -245,11 +275,17 @@ export function styleRows(textIn: string, station: string | null): Row[] {
       const [box, ...rest] = head[1].split('\t');
       return { r: 't', t: box ?? '', x: rest, c: true } as Row;
     }
+    const gridRow = GRID_LINE.exec(t);
+    if (gridRow) {
+      seen = true;
+      const [name = '', ...rest] = gridRow[2].split('\t');
+      return { r: gridRow[1] ? 'b' : 'n', t: name, g: [0, 1, 2, 3].map((i) => rest[i] ?? '') } as Row;
+    }
     const cellRow = ROW_LINE.exec(t);
     if (cellRow) {
       seen = true;
       const cells = cellRow[2].split('\t');
-      const r: Row['r'] = cellRow[1] ? 'b' : 'n';
+      const r: Row['r'] = cellRow[1] === '+' ? 't' : cellRow[1] ? 'b' : 'n';
       if (cells.length >= 3) return { r, t: cells[0], k: cells.slice(1, 4) } as Row;
       if (cells.length === 2) return { r, t: cells[0], a: cells[1] } as Row;
       return { r, t: cells[0] } as Row;
@@ -258,7 +294,10 @@ export function styleRows(textIn: string, station: string | null): Row[] {
     if (/^\s*[-=_]{8,}\s*$/.test(t)) return { r: 's', t } as Row;
     const body = t.trim();
     const lead = t.length - t.trimStart().length;
-    const centred = !!body && lead >= 2 && Math.abs(lead - (cols - lead - body.length)) <= 2;
+    // Centred for the ticket's widest line — or for the paper the builder wrote
+    // it for (32 / 48 characters): a bill whose longest line is 44 characters
+    // still has its shop name centred on 48 (rt352).
+    const centred = !!body && lead >= 2 && [cols, 32, 48].some((w) => Math.abs(lead - (w - lead - body.length)) <= 2);
     let r: Row['r'] = 'n';
     if (kitchen) {
       if (i === 0 && body) r = 'b';
@@ -317,9 +356,10 @@ export function escposBytes(rows: Row[], route: Route, opts: { kick?: boolean; d
       parts.push(Buffer.from(plain(x.x[0] ?? ''), 'latin1'), Buffer.from([0x0a, ESC, 0x45, 0x00]), Buffer.from(x.x.slice(1).map((l) => plain(l) + '\n').join(''), 'latin1'), Buffer.from([ESC, 0x61, 0x00]));
       continue;
     }
-    if (x.k?.length || (x.a && !x.t.trimEnd().endsWith(x.a))) {
+    if (x.g || x.k?.length || (x.a && !x.t.trimEnd().endsWith(x.a))) {
       const mono = monoLines(x, route.paper === 58 ? 32 : 48).map((l) => plain(l)).join('\n');
-      parts.push(Buffer.from(x.r === 'b' ? [ESC, 0x45, 0x01] : []), Buffer.from(mono, 'latin1'), Buffer.from([0x0a, ...(x.r === 'b' ? [ESC, 0x45, 0x00] : [])]));
+      const strong = x.r === 'b' || x.r === 't';
+      parts.push(Buffer.from(strong ? [ESC, 0x45, 0x01, ...(x.r === 't' ? [GS, 0x21, 0x01] : [])] : []), Buffer.from(mono, 'latin1'), Buffer.from([0x0a, ...(strong ? [ESC, 0x45, 0x00, ...(x.r === 't' ? [GS, 0x21, 0x00] : [])] : [])]));
       continue;
     }
     const t = plain(x.t);

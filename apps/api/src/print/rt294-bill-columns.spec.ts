@@ -14,13 +14,13 @@ describe('rt294 the bill in columns, like restaurant bills', () => {
     expect(text).toContain('BÀN 1');
     expect(text).not.toMatch(/BÀN BÀN/);
   });
-  it('the dishes become column rows: name | price | qty | amount', () => {
+  it('the dishes become a ruled table: name | qty | unit | price | amount (rt352)', () => {
     const rows = styleRows(text, null);
     const dish = rows.find((r) => r.t === 'Gỏi bò An Nhơn phố đặc biệt')!;
-    expect(dish.k).toEqual(['149.000', '2', '298.000']);
-    const head = rows.find((r) => r.t === 'Tên hàng')!;
+    expect(dish.g).toEqual(['2', 'Phần', '149.000', '298.000']);
+    const head = rows.find((r) => r.t === 'Mặt hàng')!;
     expect(head.r).toBe('b');
-    expect(head.k).toEqual(['Đ.Giá', 'SL', 'T.Tiền']);
+    expect(head.g).toEqual(['SL', 'ĐVT', 'Giá', 'T tiền']);
     const times = rows.find((r) => r.t === 'Giờ vào: 17:01')!;
     expect(times.a).toBe('Giờ in: 17:01 04/12');
     const total = rows.find((r) => r.t.startsWith('Tổng cộng'))!;

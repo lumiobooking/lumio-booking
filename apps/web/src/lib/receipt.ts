@@ -15,6 +15,7 @@
  * Pure (no React, no fetch) so it is tested directly in receipt.spec.ts —
  * except printHtml at the bottom, which only hands a built page to the printer.
  */
+import { slipRows } from './slip-rows';
 
 export interface ReceiptDesign {
   title: string;
@@ -106,6 +107,10 @@ export interface ReceiptTable {
   closedAt?: string | null;
   server?: string | null;
   cashier?: string | null;
+  /** rt352: "07/12/2026" — the day on the bill (Ngày). */
+  date?: string | null;
+  /** rt352: "17:06" — when this paper came out (In lúc). */
+  printedAt?: string | null;
 }
 
 type Money = (cents: number) => string;
@@ -220,47 +225,89 @@ export function cells(values: string[], bold = false): string {
 }
 
 /**
- * rt293: a restaurant's paid bill, the way restaurant bills are read: the
- * table big, times and people on two-sided lines, then the dishes in columns
- * (Tên hàng | Đ.Giá | SL | T.Tiền), then the totals with their numbers lined up.
+ * rt352: a dish line in a ruled table — "[[GRID:name<TAB>qty<TAB>unit<TAB>price<TAB>amount]]"
+ * ("[[GRID!:" = the header row). The print agent draws the cell borders and
+ * wraps the name inside its own cell; the on-screen copy reads the same marker.
+ */
+export function grid(values: string[], head = false): string {
+  return `[[GRID${head ? '!' : ''}:${values.map((v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ').replace(/\]\]/g, ']').trim()).join('\t')}]]`;
+}
+
+/** rt352: a two-sided line printed large ("Tổng" on the paid bill). */
+export function bigCells(values: string[]): string {
+  return cells(values).replace(/^\[\[ROW:/, '[[ROW+:');
+}
+
+/**
+ * rt352: the unit (ĐVT) printed beside a dish, read from its name: cans and
+ * bottles for drinks sold that way, a glass for drinks made at the bar, a
+ * portion for everything else. The API's check-logic dishUnit is the same.
+ */
+export function dishUnit(name: string, lang: 'en' | 'vi' = 'vi'): string {
+  const vi = lang === 'vi';
+  const words = String(name ?? '').toLowerCase().normalize('NFC').split(/[\s,.()/+-]+/).filter(Boolean);
+  const head = words.slice(0, 2).join(' ');
+  const has = (w: string) => words.includes(w);
+  const starts = (...xs: string[]) => xs.some((x) => head === x || head.startsWith(`${x} `) || words[0] === x);
+  if (!words.length || starts('phí', 'service')) return '';
+  if (has('lon') || has('can')) return vi ? 'Lon' : 'Can';
+  if (has('chai') || has('bottle')) return vi ? 'Chai' : 'Btl';
+  if (starts('bia', 'beer', 'coca', 'pepsi', '7up', 'sting', 'redbull', 'red bull', 'revive', 'sprite', 'fanta', 'tiger', 'heineken', 'saigon', 'larue', 'budweiser', 'nước ngọt', 'nuoc ngot')) return vi ? 'Lon' : 'Can';
+  if (starts('rượu', 'ruou', 'vang', 'wine', 'whisky', 'vodka', 'soju', 'sake', 'nước suối', 'nuoc suoi', 'lavie', 'aquafina')) return vi ? 'Chai' : 'Btl';
+  if (starts('trà', 'tra', 'cà phê', 'ca phe', 'cafe', 'coffee', 'tea', 'sinh tố', 'sinh to', 'nước', 'nuoc', 'juice', 'smoothie', 'sữa', 'sua', 'latte', 'cacao', 'matcha', 'soda', 'chanh', 'ly', 'đá')) return vi ? 'Ly' : 'Glass';
+  return vi ? 'Phần' : 'Srv';
+}
+
+/**
+ * rt293 → rt352: a restaurant's paid bill, laid out like the sales receipts
+ * restaurants already print (HÓA ĐƠN BÁN HÀNG): the shop big at the top, the
+ * table, the bill's facts two to a line (Ngày | Số, Thu ngân | In lúc, Giờ
+ * vào | Giờ ra), the dishes in a ruled table (Mặt hàng | SL | ĐVT | Giá |
+ * T tiền) whose names wrap inside their cell, then Tổng large, what the
+ * guest handed over and the change, and thanks.
  */
 function restaurantBody(data: ReceiptData, tb: ReceiptTable, shop: ReceiptShop, d: ReceiptDesign, money: Money, W: number, center: (s: string) => string): string {
   const L = receiptLabels(d.language);
   const vi = d.language === 'vi';
   const num = (c: number) => money(c).replace(/\s*đ$/, '');
   const out: string[] = [];
-  // rt295: as the approved mockup — the shop; the table in a box with the
-  // title, bill numbers (and area) beside it; times and people on two-sided
-  // lines; the dishes in columns; the totals; how it was paid; thanks.
   const h = receiptHeader(shop, d);
   out.push(center(h.name.toUpperCase()));
   if (h.address) out.push(center(`${vi ? 'ĐC' : 'Addr'}: ${h.address}`));
   if (h.phone) out.push(center(`${L.phone}: ${h.phone}`));
   for (const n of lines(d.headerNote)) out.push(center(n));
-  const title = (d.title.trim() || (vi ? 'PHIẾU TÍNH TIỀN' : 'RECEIPT')) + (data.voided ? ` · ${L.voided}` : '');
+  out.push('');
+  const title = (d.title.trim() || (vi ? 'HÓA ĐƠN BÁN HÀNG' : 'SALES RECEIPT')) + (data.voided ? ` · ${L.voided}` : '');
+  out.push(center(title.toUpperCase()));
   const box = (/^(bàn|ban|table)\b/i.test(tb.label.trim()) || /^(mang về|to go)/i.test(tb.label.trim()) ? tb.label : `${vi ? 'Bàn' : 'Table'} ${tb.label}`).toUpperCase();
-  out.push(headLine(box, [title, `${vi ? 'Số' : 'No.'} ${data.orderNumber} · ${vi ? 'Bill bàn' : 'Check'} #${tb.checkNumber}`, tb.area ?? '']));
-  out.push(cells([tb.openedAt ? `${vi ? 'Giờ vào' : 'In'}: ${tb.openedAt}` : '', tb.closedAt ? `${vi ? 'Giờ ra' : 'Out'}: ${tb.closedAt}` : (d.showDateTime ? data.when : '')]));
-  if (tb.server || tb.cashier) out.push(cells([tb.server ? `${vi ? 'Phục vụ' : 'Server'}: ${tb.server}` : '', tb.cashier ? `${vi ? 'Thu ngân' : 'Cashier'}: ${tb.cashier}` : '']));
+  out.push(center([box, (tb.area ?? '').trim()].filter(Boolean).join(' · ')));
+  const date = tb.date || (data.when.match(/\d{1,2}\/\d{1,2}\/\d{4}/)?.[0] ?? '');
+  out.push(cells([date ? `${vi ? 'Ngày' : 'Date'}: ${date}` : '', `${vi ? 'Số' : 'No.'}: ${data.orderNumber}`]));
+  const printedAt = tb.printedAt || tb.closedAt || '';
+  if (tb.cashier || printedAt) out.push(cells([tb.cashier ? `${vi ? 'Thu ngân' : 'Cashier'}: ${tb.cashier}` : '', printedAt ? `${vi ? 'In lúc' : 'Printed'}: ${printedAt}` : '']));
+  if (tb.openedAt || tb.closedAt) out.push(cells([tb.openedAt ? `${vi ? 'Giờ vào' : 'In'}: ${tb.openedAt}` : '', tb.closedAt ? `${vi ? 'Giờ ra' : 'Out'}: ${tb.closedAt}` : '']));
+  const side = [`${vi ? 'Bill bàn' : 'Check'} #${tb.checkNumber}`, tb.guests ? `${tb.guests} ${vi ? 'khách' : tb.guests === 1 ? 'guest' : 'guests'}` : ''].filter(Boolean).join(' · ');
+  out.push(cells([tb.server ? `${vi ? 'Phục vụ' : 'Server'}: ${tb.server}` : '', side]));
   if (d.showCustomer && data.customer) out.push(cells([`${L.customer}: ${data.customer}`]));
-  out.push(cells(vi ? ['Tên hàng', 'Đ.Giá', 'SL', 'T.Tiền'] : ['Item', 'Price', 'Qty', 'Amount'], true));
-  out.push('-'.repeat(W));
-  for (const l of data.lines) out.push(cells([l.name, num(Math.round(l.amountCents / Math.max(1, l.qty))), String(l.qty), num(l.amountCents)]));
-  out.push('-'.repeat(W));
-  out.push(cells([vi ? 'Tổng tiền hàng:' : 'Items:', num(data.subtotal)]));
+  out.push(grid(vi ? ['Mặt hàng', 'SL', 'ĐVT', 'Giá', 'T tiền'] : ['Item', 'Qty', 'Unit', 'Price', 'Amount'], true));
+  for (const l of data.lines) out.push(grid([l.name, String(l.qty), dishUnit(l.name, d.language), num(Math.round(l.amountCents / Math.max(1, l.qty))), num(l.amountCents)]));
   const disc = vi ? 'Chiết khấu' : 'Discount';
-  out.push(cells([data.discount && data.discountNote ? `${disc} (${data.discountNote}):` : `${disc}:`, data.discount ? `-${num(data.discount)}` : '0']));
+  if (data.discount || data.tax || data.subtotal !== data.total) out.push(cells([vi ? 'Tổng tiền hàng:' : 'Items:', num(data.subtotal)]));
+  if (data.discount) out.push(cells([data.discountNote ? `${disc} (${data.discountNote}):` : `${disc}:`, `-${num(data.discount)}`]));
   if (data.tax) out.push(cells([`${L.tax}:`, num(data.tax)]));
-  out.push(cells([vi ? 'Tổng cộng:' : 'Total:', num(data.total)], true));
-  out.push('-'.repeat(W));
-  if (d.showPayments) for (const p of data.paid ?? []) {
-    const ref = data.payCode && BANK_METHODS.has(p.method.toUpperCase()) ? ` (${data.payCode})` : '';
-    out.push(cells([`${methodLabel(p.method, d.language)}${ref}:`, num(p.cents)]));
+  out.push(bigCells([vi ? 'Tổng:' : 'Total:', num(data.total)]));
+  if (d.showPayments) {
+    const paid = data.paid ?? [];
+    const onlyCash = paid.length === 1 && paid[0].method.toUpperCase() === 'CASH';
+    for (const p of paid) {
+      const ref = data.payCode && BANK_METHODS.has(p.method.toUpperCase()) ? ` (${data.payCode})` : '';
+      out.push(cells([onlyCash ? (vi ? 'Khách đưa:' : 'Cash given:') : `${methodLabel(p.method, d.language)}${ref}:`, num(p.cents)]));
+    }
   }
-  if (data.change) out.push(cells([`${L.change}:`, num(data.change)]));
+  if (data.change) out.push(cells([vi ? 'Trả lại:' : 'Change:', num(data.change)]));
   out.push('');
   const foot = lines(d.footer);
-  for (const f of foot.length ? foot : [vi ? 'Cảm ơn quý khách và hẹn gặp lại!' : L.thanks]) out.push(center(f));
+  for (const f of foot.length ? foot : vi ? ['Cảm ơn Quý khách.', 'Hẹn gặp lại!'] : ['Thank you.', 'See you again!']) out.push(center(f));
   return out.join('\n') + '\n';
 }
 
@@ -351,8 +398,49 @@ export function receiptGroups(lines: ReceiptLine[]): { guest: string | null; lin
 const qr = (url: string, px: number) =>
   `https://api.qrserver.com/v1/create-qr-code/?size=${px * 2}x${px * 2}&margin=1&data=${encodeURIComponent(url)}`;
 
+/**
+ * rt352: a restaurant bill printed from a phone or computer: the very text the
+ * counter printer gets, drawn as HTML — the same ruled dish table, the same
+ * two-sided lines — so a reprint from Đơn hàng reads like the bill from the till.
+ */
+export function restaurantReceiptHtml(text: string, design0: Partial<ReceiptDesign>, title = 'Bill'): string {
+  const d = withDefaults(design0);
+  const big = d.fontSize === 'large';
+  const fs = big ? 15 : 13;
+  const widthMm = d.paper === '58' ? 48 : 72;
+  const body = slipRows(text).map((r) => {
+    if (r.kind === 'rule') return '<hr>';
+    if (r.kind === 'qr' || r.kind === 'head') return r.kind === 'head' ? `<div class="c t">${esc(r.text)}</div>${(r.cells ?? []).map((c) => `<div class="c">${esc(c)}</div>`).join('')}` : '';
+    const cls = r.size === 'title' ? 't' : r.size === 'bold' ? 'b' : '';
+    if (r.kind === 'grid') {
+      const tds = [r.text, ...(r.cells ?? [])].map((c, j) => `<td class="${r.head || j < 3 ? 'gc' : 'gr'}">${esc(c)}</td>`).join('');
+      return `<table class="grid${r.head ? ' gh' : ''}"><colgroup><col><col style="width:8%"><col style="width:13%"><col style="width:20%"><col style="width:21%"></colgroup><tr>${tds}</tr></table>`;
+    }
+    if (r.kind === 'cols') return `<div class="row ${cls}"><span>${esc(r.text)}</span>${(r.cells ?? []).map((c) => `<span class="n">${esc(c)}</span>`).join('')}</div>`;
+    if (r.right !== undefined) return `<div class="two ${cls}"><span>${esc(r.text)}</span><span class="n">${esc(r.right)}</span></div>`;
+    return `<div class="${r.centre ? 'c ' : ''}${cls}">${esc(r.text) || '&nbsp;'}</div>`;
+  }).join('\n');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>
+@page{size:${d.paper}mm auto;margin:0}
+*{box-sizing:border-box}
+body{font-family:Arial,Helvetica,sans-serif;width:${widthMm}mm;margin:0 auto;padding:4mm 0;color:#000;font-size:${fs}px;line-height:1.35;font-variant-numeric:tabular-nums}
+.c{text-align:center}.t{font-size:${fs + 5}px;font-weight:700}.b{font-weight:700;font-size:${fs + 1}px}
+.two{display:flex;justify-content:space-between;gap:8px}.two .n{white-space:nowrap}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px}
+table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
+table.grid{font-size:${fs - 1}px}table.grid td{border:1px solid #000;border-top:none;padding:2px 3px;vertical-align:middle;overflow-wrap:anywhere}table.grid td+td{white-space:nowrap;overflow-wrap:normal;padding:2px 2px}
+table.grid.gh{margin-top:6px}table.grid.gh td{border-top:1px solid #000;font-weight:700;text-align:center}
+td.gc{text-align:center}td.gr{text-align:right}
+hr{border:none;border-top:1px dashed #000;margin:6px 0}
+</style></head><body>
+${body}
+</body></html>`;
+}
+
 export function buildReceiptHtml(data: ReceiptData, shop: ReceiptShop, design0: Partial<ReceiptDesign>, money: Money, opts: { autoPrint?: boolean } = {}): string {
   const d = withDefaults(design0);
+  if (data.table) return restaurantReceiptHtml(buildReceiptText(data, shop, d, money), d, `${d.language === 'vi' ? 'Hoá đơn' : 'Receipt'} #${data.orderNumber}`);
   const L = receiptLabels(d.language);
   const h = receiptHeader(shop, d);
   const big = d.fontSize === 'large';

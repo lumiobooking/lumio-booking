@@ -1995,7 +1995,7 @@ function PayModal({ vi, token, check, dueCents: dueFull, taxCents, currency, fmt
           paid: tenders.map((t) => ({ method: t.method, cents: t.amountCents })), change: change || undefined,
           // rt292: the table, area, guests, times, server and cashier; the discount's
           // reason and who gave it; the transfer's reference.
-          table: r.slip?.table ?? { label: check.tables, checkNumber: check.number, guests: check.guests, server: check.serverName ?? null },
+          table: { ...(r.slip?.table ?? { label: check.tables, checkNumber: check.number, guests: check.guests, server: check.serverName ?? null }), date: r.slip?.table.date ?? new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }), printedAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false }) },
           discountNote: [check.discountNote, discountNote(check.promo ?? null, (check.discountCents ?? 0) + manual, r.slip?.table.cashier ?? null, lang, fmt)].filter(Boolean).join(' · ') || null,
           payCode: r.slip?.payCode ?? check.payCode ?? null,
         }, prof.shop, prof.design, fmt);

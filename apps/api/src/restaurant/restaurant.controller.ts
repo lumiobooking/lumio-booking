@@ -166,6 +166,10 @@ export class RestaurantController {
   @Post('checks/:id/pay')
   pay(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: PayCheckDto) { return this.svc.pay(user, id, dto); }
 
+  /** rt352: a paid table bill's facts, so "In lại" prints it like the till did. */
+  @Get('orders/:orderId/slip')
+  slipForOrder(@CurrentUser() user: AuthenticatedUser, @Param('orderId') orderId: string) { return this.svc.slipForOrder(user, orderId); }
+
   /** A paid table bill was wrong: void it (same rules as Orders › Huỷ bill) and open the table's bill again with its dishes. */
   @Post('orders/:orderId/reopen')
   @HttpCode(200)

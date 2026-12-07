@@ -85,7 +85,7 @@ describe('the guest check reads well on 58/80 mm paper', () => {
     
     expect(text).toContain('Phục vụ: Mai');
     expect(text).toContain('tây chiên sốt tiêu');
-    expect(text).toContain('\t99.000\t3\t297.000]]');
+    expect(text).toContain('[[GRID:Gân bò hầm tiêu xanh\t3\tPhần\t99.000\t297.000]]');
     expect(text).toContain('[[ROW!:Tổng cộng:\t416.000]]');
     expect(text).toContain('Số tiền: 416.000 đ');
     expect(text).not.toContain('in lần 1');

@@ -181,6 +181,9 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
   $fB = New-Object System.Drawing.Font($fam, [single]($sz * 1.15), [System.Drawing.FontStyle]::Bold)
   $fT = New-Object System.Drawing.Font($fam, [single]($sz * 1.5), [System.Drawing.FontStyle]::Bold)
   $fH = New-Object System.Drawing.Font($fam, [single]($sz * 2.1), [System.Drawing.FontStyle]::Bold)
+  $fG = New-Object System.Drawing.Font($fam, [single]($sz * 0.92))
+  $fGB = New-Object System.Drawing.Font($fam, [single]($sz * 0.92), [System.Drawing.FontStyle]::Bold)
+  $gws = $null
   $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, [single]1)
   $pen.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Dash
   $ink = [System.Drawing.Brushes]::Black
@@ -305,6 +308,77 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
     if ($role -ceq 'b') { $font = $fB }
     if ($role -ceq 't') { $font = $fT }
     if ($role -ceq 'h') { $font = $fH }
+    # rt352: a dish in a ruled table - Mat hang | SL | DVT | Gia | T tien,
+    # every cell boxed, the name wrapping (centred) inside its own cell; the
+    # header row bold and centred. On a narrow roll the unit column is left out.
+    if ($row.g) {
+      $gv = @($row.g)
+      $hdr = ($role -ceq 'b')
+      $gfont = $fG
+      if ($hdr) { $gfont = $fGB }
+      $pad = [single]([Math]::Max(2, $fN.GetHeight($g) * 0.16))
+      # The number columns are as wide as the widest value in them on this
+      # ticket (measured once), so the dish name keeps as much room as it can.
+      if ($null -eq $gws) {
+        $gws = @([single]0, [single]0, [single]0, [single]0)
+        foreach ($gr in $script:PsRows) {
+          if (-not $gr.g) { continue }
+          $gf2 = $fG
+          if ([string]$gr.r -ceq 'b') { $gf2 = $fGB }
+          $ga = @($gr.g)
+          for ($gi = 0; $gi -lt 4; $gi++) {
+            $cv = ''
+            if ($gi -lt $ga.Count) { $cv = [string]$ga[$gi] }
+            $mw = [single]($g.MeasureString($cv, $gf2).Width + $pad * 2)
+            if ($mw -gt $gws[$gi]) { $gws[$gi] = $mw }
+          }
+        }
+        # A narrow roll: the unit column goes first, then the unit price.
+        if (($W - $gws[0] - $gws[1] - $gws[2] - $gws[3]) -lt ($W * 0.28)) { $gws[1] = [single]0 }
+        if (($W - $gws[0] - $gws[1] - $gws[2] - $gws[3]) -lt ($W * 0.28)) { $gws[2] = [single]0 }
+      }
+      $gnw = [single]($W - $gws[0] - $gws[1] - $gws[2] - $gws[3])
+      if ($gnw -lt 30) { $gnw = [single]30 }
+      $sfg = New-Object System.Drawing.StringFormat
+      [void]$sfs.Add($sfg)
+      $sfg.Alignment = [System.Drawing.StringAlignment]::Center
+      $sfg.LineAlignment = [System.Drawing.StringAlignment]::Center
+      $sfr2 = New-Object System.Drawing.StringFormat
+      [void]$sfs.Add($sfr2)
+      $sfr2.Alignment = [System.Drawing.StringAlignment]::Far
+      $sfr2.LineAlignment = [System.Drawing.StringAlignment]::Center
+      $sfr2.FormatFlags = [System.Drawing.StringFormatFlags]::NoWrap
+      $measure = $text
+      if ($measure.Length -eq 0) { $measure = ' ' }
+      $gbox = New-Object System.Drawing.SizeF([single]($gnw - $pad * 2), [single]100000)
+      $gh = [single]([Math]::Max($g.MeasureString($measure, $gfont, $gbox, $sfg).Height, $gfont.GetHeight($g)) + $pad * 2)
+      if ($y -gt 0 -and ($y + $gh) -gt $Limit) { return @{ y = $y; more = $true } }
+      if ($draw) {
+        $lw = [single]([Math]::Max(1, $fN.GetHeight($g) / 14))
+        $gpen = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, $lw)
+        [void]$sfs.Add($gpen)
+        $gright = [single]($W - $lw / 2)
+        if ($hdr) { $g.DrawLine($gpen, [single]0, $y, $gright, $y) }
+        $g.DrawLine($gpen, [single]0, [single]($y + $gh), $gright, [single]($y + $gh))
+        $g.DrawLine($gpen, [single]($lw / 2), $y, [single]($lw / 2), [single]($y + $gh))
+        $g.DrawString($text, $gfont, $ink, (New-Object System.Drawing.RectangleF($pad, $y, [single]($gnw - $pad * 2), $gh)), $sfg)
+        $gx = $gnw
+        for ($gi = 0; $gi -lt 4; $gi++) {
+          if ($gws[$gi] -le 0) { continue }
+          $g.DrawLine($gpen, $gx, $y, $gx, [single]($y + $gh))
+          $cv = ''
+          if ($gi -lt $gv.Count) { $cv = [string]$gv[$gi] }
+          $cf = $sfg
+          if ((-not $hdr) -and $gi -ge 2) { $cf = $sfr2 }
+          $g.DrawString($cv, $gfont, $ink, (New-Object System.Drawing.RectangleF([single]($gx + $pad), $y, [single]($gws[$gi] - $pad * 2), $gh)), $cf)
+          $gx = [single]($gx + $gws[$gi])
+        }
+        $g.DrawLine($gpen, $gright, $y, $gright, [single]($y + $gh))
+      }
+      $y = [single]($y + $gh)
+      $script:PsIndex = $script:PsIndex + 1
+      continue
+    }
     # rt293: a bill line in columns - name | price | qty | amount. The name
     # wraps inside its own column; the numbers sit right-aligned in theirs, so
     # every price and amount lines up (the way restaurant bills are read).
@@ -376,7 +450,7 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
   return @{ y = $y; more = $false }
   } finally {
     foreach ($o in $sfs) { try { $o.Dispose() } catch {} }
-    foreach ($o in @($fN, $fB, $fT, $fH, $pen)) { try { $o.Dispose() } catch {} }
+    foreach ($o in @($fN, $fB, $fT, $fH, $fG, $fGB, $pen)) { try { $o.Dispose() } catch {} }
   }
 }
 

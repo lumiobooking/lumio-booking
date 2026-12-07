@@ -18,6 +18,8 @@ export interface AuditRow { action: string; userId: string | null; createdAt: Da
 export interface SlipTable {
   label: string; area: string | null; checkNumber: number; guests: number | null;
   openedAt: string; closedAt: string; server: string | null; cashier: string | null;
+  /** rt352: the day of the bill, "07/12/2026" (Ngày). */
+  date?: string;
 }
 
 export interface SlipControl {

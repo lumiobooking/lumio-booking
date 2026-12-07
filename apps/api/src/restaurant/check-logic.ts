@@ -393,13 +393,12 @@ export function prebillText(p: PrebillInput): string {
   if (p.count > 1) out.push(center(vi ? `*** IN LẠI LẦN ${p.count} ***` : `*** REPRINT ${p.count} ***`));
   out.push(cells([p.openedAt ? `${vi ? 'Giờ vào' : 'In'}: ${p.openedAt}` : '', `${vi ? 'Giờ in' : 'Printed'}: ${p.at}`]));
   if (p.server || p.cashier) out.push(cells([p.server ? `${vi ? 'Phục vụ' : 'Server'}: ${p.server}` : '', p.cashier ? `${vi ? 'Thu ngân' : 'Cashier'}: ${p.cashier}` : '']));
-  out.push(cells(vi ? ['Tên hàng', 'Đ.Giá', 'SL', 'T.Tiền'] : ['Item', 'Price', 'Qty', 'Amount'], true));
-  out.push(rule());
+  // rt352: the dishes in a ruled table (Mặt hàng | SL | ĐVT | Giá | T tiền), as on the paid bill.
+  out.push(grid(vi ? ['Mặt hàng', 'SL', 'ĐVT', 'Giá', 'T tiền'] : ['Item', 'Qty', 'Unit', 'Price', 'Amount'], true));
   for (const l of p.lines) {
-    out.push(cells([l.name, num(Math.round(l.amountCents / Math.max(1, l.quantity))), String(l.quantity), num(l.amountCents)]));
-    for (const o of l.options ?? []) out.push(cells([`  + ${o}`]));
+    const opts = (l.options ?? []).filter(Boolean);
+    out.push(grid([opts.length ? `${l.name} (${opts.join(', ')})` : l.name, String(l.quantity), dishUnit(l.name, p.lang), num(Math.round(l.amountCents / Math.max(1, l.quantity))), num(l.amountCents)]));
   }
-  out.push(rule());
   out.push(cells([vi ? 'Tổng tiền hàng:' : 'Items:', num(p.subtotalCents ?? (p.totalCents - (p.serviceCents ?? 0)))]));
   if (p.serviceCents) out.push(cells([`${vi ? 'Phí phục vụ' : 'Service charge'} ${p.servicePercent ?? ''}%:`, num(p.serviceCents)]));
   if (p.surcharge?.cents) out.push(cells([`${p.surcharge.name} +${p.surcharge.percent}%:`, num(p.surcharge.cents)]));
@@ -420,6 +419,31 @@ export function prebillText(p: PrebillInput): string {
   if (p.footer) out.push(...wrap(p.footer).map(center));
   out.push(center(vi ? '(Chưa phải hoá đơn)' : '(Not a receipt)'));
   return out.join('\n') + '\n\n\n';
+}
+
+/** rt352: a dish line in a ruled table — "[[GRID:name<TAB>qty<TAB>unit<TAB>price<TAB>amount]]" ('!' = the header). */
+export function grid(values: string[], head = false): string {
+  return `[[GRID${head ? '!' : ''}:${values.map((v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ').replace(/\]\]/g, ']').trim()).join('\t')}]]`;
+}
+
+/**
+ * rt352: the unit (ĐVT) printed beside a dish, read from its name: cans and
+ * bottles for drinks sold that way, a glass for drinks made at the bar, a
+ * portion for everything else. The web's receipt.ts dishUnit is the same.
+ */
+export function dishUnit(name: string, lang: Lang = 'vi'): string {
+  const vi = lang === 'vi';
+  const words = String(name ?? '').toLowerCase().normalize('NFC').split(/[\s,.()/+-]+/).filter(Boolean);
+  const head = words.slice(0, 2).join(' ');
+  const has = (w: string) => words.includes(w);
+  const starts = (...xs: string[]) => xs.some((x) => head === x || head.startsWith(`${x} `) || words[0] === x);
+  if (!words.length || starts('phí', 'service')) return '';
+  if (has('lon') || has('can')) return vi ? 'Lon' : 'Can';
+  if (has('chai') || has('bottle')) return vi ? 'Chai' : 'Btl';
+  if (starts('bia', 'beer', 'coca', 'pepsi', '7up', 'sting', 'redbull', 'red bull', 'revive', 'sprite', 'fanta', 'tiger', 'heineken', 'saigon', 'larue', 'budweiser', 'nước ngọt', 'nuoc ngot')) return vi ? 'Lon' : 'Can';
+  if (starts('rượu', 'ruou', 'vang', 'wine', 'whisky', 'vodka', 'soju', 'sake', 'nước suối', 'nuoc suoi', 'lavie', 'aquafina')) return vi ? 'Chai' : 'Btl';
+  if (starts('trà', 'tra', 'cà phê', 'ca phe', 'cafe', 'coffee', 'tea', 'sinh tố', 'sinh to', 'nước', 'nuoc', 'juice', 'smoothie', 'sữa', 'sua', 'latte', 'cacao', 'matcha', 'soda', 'chanh', 'ly', 'đá')) return vi ? 'Ly' : 'Glass';
+  return vi ? 'Phần' : 'Srv';
 }
 
 /**
@@ -475,6 +499,16 @@ export function hmText(d: Date, tz: string | null | undefined): string {
     return new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'UTC', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
   } catch {
     return d.toISOString().slice(11, 16);
+  }
+}
+
+/** rt352: "07/12/2026" in the restaurant's own time (Ngày on the paid bill). */
+export function dmyText(d: Date, tz: string | null | undefined): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: tz || 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+  } catch {
+    const x = d.toISOString();
+    return `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}`;
   }
 }
 

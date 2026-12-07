@@ -458,7 +458,7 @@ describe('one-touch printing — "Kết nối lại" and the watchdog', () => {
     expect(a).toContain('ReadWriteTimeout');
     expect(a).toContain('KeepAlive = $false');
     expect(a).toContain('AbandonedMutexException');
-    expect(a).toContain('$fN, $fB, $fT, $fH, $pen');
+    expect(a).toContain('$fN, $fB, $fT, $fH, $fG, $fGB, $pen');
     expect(a).toContain("RegisterTaskDefinition('LumioPrintWatchdog'");
     expect(a).toContain('DeleteTask(\'LumioPrintWatchdog\'');
     expect(a).toContain('if ($gone -ge 3)');

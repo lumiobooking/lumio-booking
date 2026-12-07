@@ -521,3 +521,34 @@ describe('RestaurantService.reopenPaid — fix a paid bill without keying it in 
     expect((m.pos as Row).voidOrder).not.toHaveBeenCalled();
   });
 });
+
+
+describe('rt352 RestaurantService.slipForOrder — "In lại" prints like the till', () => {
+  async function paid(m: ReturnType<typeof make>) {
+    const c = await m.svc.openCheck(user('t1'), { tableIds: ['A3'], guests: 2 });
+    await m.svc.addLine(user('t1'), c.id, { menuItemId: 'beer', quantity: 3 });
+    await m.svc.send(user('t1'), c.id);
+    await m.svc.pay(user('t1'), c.id, { tenders: [{ method: 'CASH' as never, amountCents: 90000 }] });
+    return c.id;
+  }
+  const withOrder = (m: ReturnType<typeof make>, tenantId = 't1') => {
+    const pr = (m.svc as Row).prisma as Row;
+    pr.order = { findFirst: jest.fn(async (a: Row) => (a.where.id === 'order-1' && a.where.tenantId === tenantId ? { createdByUserId: 'cashier-0001', paidAt: new Date('2026-12-07T12:30:00Z'), createdAt: new Date('2026-12-07T12:30:00Z') } : null)) };
+    return m;
+  };
+
+  it('gives the table, times, date and cashier of this restaurant\'s own bill', async () => {
+    const m = withOrder(make());
+    await paid(m);
+    const r = await m.svc.slipForOrder(user('t1'), 'order-1');
+    expect(r.table).toMatchObject({ label: expect.stringContaining('A3'), guests: 2, date: '07/12/2026', closedAt: expect.stringMatching(/^\d\d:\d\d$/) });
+    expect(r.payCode).toBeTruthy();
+  });
+
+  it('never reads another restaurant\'s bill', async () => {
+    const m = withOrder(make());
+    await paid(m);
+    await expect(m.svc.slipForOrder(user('t2'), 'order-1')).rejects.toThrow(NotFoundException);
+    await expect(m.svc.slipForOrder(user('t1'), 'order-unknown')).rejects.toThrow(NotFoundException);
+  });
+});

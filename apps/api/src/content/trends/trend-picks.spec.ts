@@ -73,4 +73,16 @@ describe('rt344 — trending samples through the plan link', () => {
     await expect(s.setStatus({ ...support, tenantId: 'tenant-B' } as AuthenticatedUser, 'p1', 'done')).rejects.toBeInstanceOf(NotFoundException);
     await expect(s.setStatus(support, 'p1', 'doing')).resolves.toEqual({ ok: true });
   });
+  it('inside the app: the login is the salon and the name; staff only look', async () => {
+    const staff = { ...owner, role: 'STAFF' } as unknown as AuthenticatedUser;
+    await expect(new TrendPicksService(db([]), trends, chat).pickForUser(staff, 'yt:abc', '')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(new TrendPicksService(db([]), trends, chat).unpickForUser(staff, 'yt:abc')).rejects.toBeInstanceOf(ForbiddenException);
+    const q: Q[] = [];
+    const s = new TrendPicksService(db(q), trends, chat);
+    await s.pickForUser({ ...owner, email: 'hang@zb.test' } as AuthenticatedUser, 'yt:abc', 'màu đỏ');
+    const up = q.find((x) => x.op === 'upsert')!;
+    expect((up.args.create as Record<string, unknown>).byName).toBe('hang');
+    fenced(q);
+    await expect(s.pickForUser({ ...owner, tenantId: 'tenant-B' } as AuthenticatedUser, 'yt:abc', '')).rejects.toBeInstanceOf(NotFoundException);
+  });
 });

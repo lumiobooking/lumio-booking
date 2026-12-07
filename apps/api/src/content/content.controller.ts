@@ -511,6 +511,24 @@ export class ContentController {
   }
 
   /** rt344: trending samples the client picked through the plan link, for the team to make. */
+  // rt344b: the same "Mẫu đang hot" inside the salon's own Duyệt bài đăng screen.
+  @Get('trend-samples')
+  trendSamples(@CurrentUser() user: AuthenticatedUser) {
+    return this.picks?.samplesForUser(user) ?? { items: [] };
+  }
+
+  @Post('trend-samples/:trendId/pick')
+  pickTrendSample(@CurrentUser() user: AuthenticatedUser, @Param('trendId') trendId: string, @Body() body: { note?: string }) {
+    if (!this.picks) throw new BadRequestException('Not available');
+    return this.picks.pickForUser(user, trendId, String(body?.note ?? ''));
+  }
+
+  @Post('trend-samples/:trendId/unpick')
+  unpickTrendSample(@CurrentUser() user: AuthenticatedUser, @Param('trendId') trendId: string) {
+    if (!this.picks) throw new BadRequestException('Not available');
+    return this.picks.unpickForUser(user, trendId);
+  }
+
   @Get('trend-picks')
   trendPicks(@CurrentUser() user: AuthenticatedUser) {
     return this.picks?.listFor(user) ?? { items: [] };

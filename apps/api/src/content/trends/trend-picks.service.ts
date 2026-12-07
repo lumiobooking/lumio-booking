@@ -46,7 +46,7 @@ export class TrendPicksService {
     return { items: cards.map((c) => ({ ...c, pick: byId.has(c.id) ? { status: byId.get(c.id).status as PickStatus, note: byId.get(c.id).note as string, by: byId.get(c.id).byName as string } : null })) };
   }
 
-  async pickFromLink(tenantId: string, trendId: string, name: string, note: string) {
+  async pickFromLink(tenantId: string, trendId: string, name: string, note: string, userId: string | null = null) {
     const who = String(name ?? '').trim().slice(0, 60);
     if (!who) throw new BadRequestException('Cho tiệm biết tên người chọn mẫu nhé.');
     const text = String(note ?? '').trim().slice(0, 500);
@@ -57,17 +57,41 @@ export class TrendPicksService {
       create: { tenantId, trendId: card.id, source: card.source, title: card.title, url: card.url, thumbUrl: card.thumbUrl, note: text, byName: who, status: 'picked' },
       update: { note: text, byName: who, status: 'picked' },
     });
-    await this.audit({ tenantId, userId: null, action: 'content.trend_picked', resourceType: 'content_trend_pick', resourceId: row.id, metadata: { by: who, source: card.source, title: card.title.slice(0, 80) } });
+    await this.audit({ tenantId, userId, action: 'content.trend_picked', resourceType: 'content_trend_pick', resourceId: row.id, metadata: { by: who, source: card.source, title: card.title.slice(0, 80) } });
     void this.chat?.alertTeam(tenantId, 'general', `Chọn mẫu để làm: ${card.title.slice(0, 80)}${text ? ` — ${text}` : ''}`, who).catch(() => undefined);
     return { ok: true, id: row.id, status: 'picked' as PickStatus };
   }
 
   /** The client changes its mind before the team starts. */
-  async unpickFromLink(tenantId: string, trendId: string) {
+  async unpickFromLink(tenantId: string, trendId: string, userId: string | null = null) {
     const r: Row = await this.db.contentTrendPick.deleteMany({ where: { tenantId, trendId: String(trendId ?? ''), status: 'picked' } });
     if (!r.count) throw new NotFoundException('Đội Lumio đã bắt đầu làm mẫu này — nhắn Lumio nếu muốn đổi.');
-    await this.audit({ tenantId, userId: null, action: 'content.trend_unpicked', resourceType: 'content_trend_pick', resourceId: String(trendId) });
+    await this.audit({ tenantId, userId, action: 'content.trend_unpicked', resourceType: 'content_trend_pick', resourceId: String(trendId) });
     return { ok: true };
+  }
+
+  // ---- the salon's own login (Duyệt bài đăng) ----------------------------------
+
+  /** The owner/manager picks from inside the app; staff accounts only look. */
+  private assertCanPick(user: AuthenticatedUser) {
+    if (user.role === UserRole.SALON_ADMIN || user.role === UserRole.SUPER_ADMIN || user.supportSession) return;
+    throw new ForbiddenException('Chủ tiệm / quản lý mới chọn mẫu được.');
+  }
+  samplesForUser(user: AuthenticatedUser) { return this.samplesForLink(this.tenantOf(user)); }
+  async pickForUser(user: AuthenticatedUser, trendId: string, note: string) {
+    this.assertCanPick(user);
+    const tenantId = this.tenantOf(user);
+    let name = '';
+    try {
+      const u: Row = await this.db.user.findUnique({ where: { id: user.userId }, select: { firstName: true, lastName: true, email: true } });
+      name = [u?.firstName, u?.lastName].filter(Boolean).join(' ').trim() || String(u?.email ?? user.email ?? '').split('@')[0];
+    } catch { name = String(user.email ?? '').split('@')[0]; }
+    if (user.supportSession) name = `Lumio (${name || 'hỗ trợ'})`;
+    return this.pickFromLink(tenantId, trendId, name || 'Chủ tiệm', note, user.userId);
+  }
+  async unpickForUser(user: AuthenticatedUser, trendId: string) {
+    this.assertCanPick(user);
+    return this.unpickFromLink(this.tenantOf(user), trendId, user.userId);
   }
 
   // ---- team side ------------------------------------------------------------

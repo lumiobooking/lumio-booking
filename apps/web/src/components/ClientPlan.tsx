@@ -9,6 +9,7 @@ import { PostReviewDetail, PostThumb, type ReviewApi, type ReviewFeed, type Revi
 import { RoundDone, StatusPill, compact, filterOf, pillWord, type Filter, type RoundRow, type Tone } from './ApproveViews';
 import { SalonWorkspace, SendAnything } from './SalonWorkspace';
 import type { LastWeek, ShopPlanSheet, ShopWeekData } from './ShopWeek';
+import { TrendSamples } from './TrendSamples';
 import { DEFAULT_TAGS, monthTitle, shiftMonth, tagViews, type PlanTags } from './plan-sheet';
 import { addDays, mondayIndex } from './plan-grid';
 
@@ -103,9 +104,11 @@ function standing(post: ReviewPost | null, vi: boolean, fmtTime: (iso: string) =
   }
 }
 
-export function ClientPlan({ token, vi, api, onWaiting }: {
+export function ClientPlan({ token, vi, api, onWaiting, canPickSamples = true }: {
   token: string | null;
   vi: boolean;
+  /** rt344b: "Mẫu đang hot" — the owner picks; staff accounts only look. */
+  canPickSamples?: boolean;
   /** The review feed's fetchers — the same object the review link uses. */
   api: ReviewApi;
   /** How many posts wait on the owner, for anything outside this screen that wants the number. */
@@ -783,6 +786,9 @@ export function ClientPlan({ token, vi, api, onWaiting }: {
       {loaded && (shownView === 'cal' ? grid : shownView === 'grid' ? photoGrid : isMobile ? agenda : listView)}
       {loaded && legend}
       {loaded && below}
+      {loaded && api.samples && api.pickSample && api.unpickSample && (
+        <TrendSamples api={{ samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample }} vi={vi} withName={(run) => run('')} canPick={canPickSamples} />
+      )}
 
       {/* One slice of the old tabs at a time, beside the calendar: the
           details of the shop's jobs, or the money, or the holidays — never

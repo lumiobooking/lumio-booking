@@ -17,6 +17,7 @@ import { SalonShell } from '../../../components/SalonShell';
 import { type ReviewApi, type ReviewFeed, type ReviewMsg } from '../../../components/PostReview';
 import { TeamChatWindow } from '../../../components/ContentChat';
 import { ClientPlan } from '../../../components/ClientPlan';
+import { PlanLinkButton } from '../../../components/PlanLinkButton';
 import { PushEnable } from '../../../components/PushEnable';
 import { useAuth } from '../../../lib/auth';
 import { apiFetch, apiUploadForm } from '../../../lib/api';
@@ -31,7 +32,8 @@ export default function ApprovePostsPage() {
 }
 
 function Inner() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const team = Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN';
   const { lang } = useLang();
   const vi = lang === 'vi';
 
@@ -57,6 +59,10 @@ function Inner() {
     },
     comment: (postId, body) => apiFetch('/content/chat', { method: 'POST', token, body: { subject: `post:${postId}`, body } }),
     // A photo with a note: the same store the "send photos/clips" box uses (tenant from the token).
+    // rt344b: the trending samples, picked from inside the app (the account is the name).
+    samples: () => apiFetch('/content/trend-samples', { token }),
+    pickSample: (id, _name, note) => apiFetch(`/content/trend-samples/${encodeURIComponent(id)}/pick`, { method: 'POST', token, body: { note } }),
+    unpickSample: (id) => apiFetch(`/content/trend-samples/${encodeURIComponent(id)}/unpick`, { method: 'POST', token }),
     upload: async (file) => {
       const form = new FormData();
       form.append('file', file);
@@ -73,7 +79,16 @@ function Inner() {
           nothing once enabled or where push is unavailable. */}
       <PushEnable about="posts" />
 
-      <ClientPlan token={token} vi={vi} api={api} />
+      {/* The Lumio team, in the shop's support session: the no-login link to
+          hand the owner, right where the posts wait (asked "link gởi khách
+          duyệt đâu" from this screen). Owners never see it. */}
+      {team && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+          <PlanLinkButton token={token} vi={vi} label={vi ? 'Link gửi khách duyệt' : 'Client approval link'} />
+        </div>
+      )}
+
+      <ClientPlan token={token} vi={vi} api={api} canPickSamples={team || user?.role === 'SALON_ADMIN'} />
 
       <TeamChatWindow token={token} unread={chatUnread} vi={vi} />
     </div>

@@ -29,7 +29,7 @@ const STATE: Record<SamplePickStatus, { vi: string; en: string; ink: string }> =
   dismissed: { vi: 'Đội Lumio bỏ qua', en: 'Skipped by the team', ink: '#94a3b8' },
 };
 
-export function TrendSamples({ api, vi, withName }: { api: SampleApi; vi: boolean; withName: (run: (name: string) => void) => void }) {
+export function TrendSamples({ api, vi, withName, canPick = true }: { api: SampleApi; vi: boolean; withName: (run: (name: string) => void) => void; /** Staff accounts look; the owner picks. */ canPick?: boolean }) {
   const T = (v: string, e: string) => ind(vi ? v : e);
   const [items, setItems] = useState<TrendSample[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export function TrendSamples({ api, vi, withName }: { api: SampleApi; vi: boolea
     setBusy(id); setMsg(null);
     try {
       await api.pickSample(id, name, note.trim());
-      setMsg(T(`Đã gửi mẫu cho đội Lumio. Cảm ơn ${name}!`, `Sent to the team. Thank you, ${name}!`));
+      setMsg(T(`Đã gửi mẫu cho đội Lumio. Cảm ơn ${name || 'anh/chị'}!`, `Sent to the team. Thank you${name ? `, ${name}` : ''}!`));
       setOpen(null); setNote('');
     } catch (e) { setMsg(e instanceof Error ? e.message : 'error'); }
     setBusy(null); void load();
@@ -94,7 +94,7 @@ export function TrendSamples({ api, vi, withName }: { api: SampleApi; vi: boolea
                 {st && <div style={{ fontSize: 12, fontWeight: 700, color: st.ink }}>● {vi ? st.vi : st.en}{s.pick?.by ? ` (${s.pick.by})` : ''}</div>}
                 {s.pick?.note && <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', overflowWrap: 'anywhere' }}>“{s.pick.note}”</div>}
                 <span style={{ flexGrow: 1 }} />
-                {isOpen ? (
+                {!canPick ? null : isOpen ? (
                   <>
                     <label htmlFor={`note-${s.id}`} style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.5, color: 'var(--c94a3b8)' }}>{T('DẶN THÊM (KHÔNG BẮT BUỘC)', 'NOTE (OPTIONAL)')}</label>
                     <textarea id={`note-${s.id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3}

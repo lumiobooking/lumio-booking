@@ -82,6 +82,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
 
   const R = industry === 'restaurant';
   const scene = useMemo(() => buildScene({ industry: R ? 'restaurant' : 'nail' }), [R]);
+  const F = scene.floor;
   const byKey = useMemo(() => new Map(live.agents.map((a) => [a.key, a])), [live.agents]);
 
   const people = useMemo(() => scene.people.map((p: Record<string, unknown>) => {
@@ -107,8 +108,8 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
   const pins = useMemo(() => {
     const pill = scene.pill;
     const out: { pos: string; text: string; st: string }[] = [];
-    if (live.waiting > 0) out.push({ pos: scene.at(40, 40, 30, ' z-index: 2000'), text: `${vi ? 'Chờ duyệt' : 'To approve'} · ${live.waiting}`, st: pill + ' background: #fff; color: #B45309; border: 1.5px solid #F59E0B; animation: ofPulse 2s infinite' });
-    if (live.lowStock > 0) out.push({ pos: scene.at(640, 300, R ? 90 : 76, ' z-index: 2000'), text: R ? (vi ? `Sắp hết ${live.lowStock} nguyên liệu` : `${live.lowStock} running low`) : (vi ? `${live.lowStock} món sắp hết` : `${live.lowStock} running low`), st: pill + ' background: #FEF3C7; color: #92400E; animation: ofBlink 2s infinite' });
+    if (live.waiting > 0) out.push({ pos: scene.at(scene.pins.owner[0], scene.pins.owner[1], scene.pins.owner[2], ' z-index: 2000'), text: `${vi ? 'Chờ duyệt' : 'To approve'} · ${live.waiting}`, st: pill + ' background: #fff; color: #B45309; border: 1.5px solid #F59E0B; animation: ofPulse 2s infinite' });
+    if (live.lowStock > 0) out.push({ pos: scene.at(scene.pins.stock[0], scene.pins.stock[1], scene.pins.stock[2], ' z-index: 2000'), text: R ? (vi ? `Sắp hết ${live.lowStock} nguyên liệu` : `${live.lowStock} running low`) : (vi ? `${live.lowStock} món sắp hết` : `${live.lowStock} running low`), st: pill + ' background: #FEF3C7; color: #92400E; animation: ofBlink 2s infinite' });
     return out;
   }, [scene, live.waiting, live.lowStock, R, vi]);
 
@@ -138,42 +139,43 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
         </div>
 
         {/* the floor, in 3D */}
-        <div style={css('position: absolute; left: 120px; top: 120px; width: 720px; height: 520px; border-radius: 4px; background: #E6DED1; transform-style: preserve-3d; transform: scale(1.02) rotateX(54deg) rotateZ(-45deg)')}>
-          <div style={css('position: absolute; left: 0; top: 520px; width: 720px; height: 16px; background: #CFC4B2; transform-origin: top; transform: rotateX(-90deg)')} />
-          <div style={css('position: absolute; left: -16px; top: 0; width: 16px; height: 520px; background: #DDD3C3; transform-origin: right; transform: rotateY(-90deg)')} />
+        <div style={css(`position: absolute; left: ${F.left}px; top: ${F.top}px; width: ${F.w}px; height: ${F.d}px; border-radius: 4px; background: #E6DED1; transform-style: preserve-3d; transform: scale(${F.k}) rotateX(54deg) rotateZ(-45deg)`)}>
+          <div style={css(`position: absolute; left: 0; top: ${F.d}px; width: ${F.w}px; height: 16px; background: #CFC4B2; transform-origin: top; transform: rotateX(-90deg)`)} />
+          <div style={css(`position: absolute; left: -16px; top: 0; width: 16px; height: ${F.d}px; background: #DDD3C3; transform-origin: right; transform: rotateY(-90deg)`)} />
           {scene.rooms.map((r: Record<string, string | number>, i: number) => (
             <Fragment key={`room-${i}`}>
               <div style={css(`position: absolute; left: ${r.x}px; top: ${r.y}px; width: ${r.w}px; height: ${r.h}px; box-sizing: border-box; border-radius: 6px; background-color: ${r.c}; background-image: ${r.pat}; background-size: ${r.size}; border: 3px solid ${r.b}`)} />
-              {steps && <div style={css(`position: absolute; left: ${r.x}px; top: ${r.y}px; width: ${r.w}px; height: ${r.h}px; box-sizing: border-box; border-radius: 6px; border: 4px solid ${r.k}; background: ${r.glow}; opacity: 0; animation: stepGlow 14s ${r.delay}s linear infinite both`)} />}
+              {steps && r.step && <div style={css(`position: absolute; left: ${r.x}px; top: ${r.y}px; width: ${r.w}px; height: ${r.h}px; box-sizing: border-box; border-radius: 6px; border: 4px solid ${r.k}; background: ${r.glow}; opacity: 0; animation: stepGlow 14s ${r.delay}s linear infinite both`)} />}
             </Fragment>
           ))}
           {scene.rugs.map((g: Record<string, string | number>, i: number) => (
             <div key={`rug-${i}`} style={css(`position: absolute; left: ${g.x}px; top: ${g.y}px; width: ${g.w}px; height: ${g.h}px; border-radius: 8px; background: ${g.c}; box-shadow: inset 0 0 0 5px ${g.e}`)} />
           ))}
-          <div style={css('position: absolute; left: 0; top: 0; width: 720px; height: 20px; background: linear-gradient(rgba(40,30,20,.12), transparent)')} />
-          <div style={css('position: absolute; left: 700px; top: 0; width: 20px; height: 520px; background: linear-gradient(90deg, transparent, rgba(40,30,20,.10))')} />
-          <div style={css('position: absolute; left: 30px; top: 0; width: 60px; height: 130px; background: linear-gradient(rgba(255,248,225,.7), rgba(255,248,225,0)); animation: ofSun 7s ease-in-out infinite')} />
-          <div style={css('position: absolute; left: 300px; top: 0; width: 60px; height: 130px; background: linear-gradient(rgba(255,248,225,.7), rgba(255,248,225,0)); animation: ofSun 7s 2s ease-in-out infinite')} />
-          <div style={css('position: absolute; left: 590px; top: 120px; width: 130px; height: 60px; background: linear-gradient(270deg, rgba(255,248,225,.7), rgba(255,248,225,0)); animation: ofSun 7s 1s ease-in-out infinite')} />
+          <div style={css(`position: absolute; left: 0; top: 0; width: ${F.w}px; height: 20px; background: linear-gradient(rgba(40,30,20,.10), transparent)`)} />
+          <div style={css(`position: absolute; left: ${F.w - 20}px; top: 0; width: 20px; height: ${F.d}px; background: linear-gradient(90deg, transparent, rgba(40,30,20,.08))`)} />
+          {scene.windowsBack.map((x: number, i: number) => (
+            <div key={`sun-${x}`} style={css(`position: absolute; left: ${x}px; top: 0; width: 60px; height: 120px; background: linear-gradient(rgba(255,248,225,.6), rgba(255,248,225,0)); animation: ofSun 7s ${i * 2}s ease-in-out infinite`)} />
+          ))}
 
           {/* back walls, windows and the salon's own sign */}
-          <div style={css('position: absolute; left: 0; top: -71px; width: 720px; height: 72px; box-sizing: border-box; background: linear-gradient(#FFFFFF, #F2F0EC); border-bottom: 6px solid #E0DAD0; transform-origin: bottom; transform: rotateX(-90deg)')}>
-            {[30, 110, 520, 610].map((x) => (
-              <div key={x} style={css(`position: absolute; left: ${x}px; top: 12px; width: 60px; height: 42px; box-sizing: border-box; border: 3px solid #fff; outline: 1px solid #D5DBE3; border-radius: 3px; background: linear-gradient(160deg, #CFE4F5, #EEF6FC 60%, #D7E8F5)`)} />
+          <div style={css(`position: absolute; left: 0; top: -${F.wall - 1}px; width: ${F.w}px; height: ${F.wall}px; box-sizing: border-box; background: linear-gradient(#FFFFFF, #F2F0EC); border-bottom: 6px solid #E0DAD0; transform-origin: bottom; transform: rotateX(-90deg)`)}>
+            {scene.windowsBack.map((x: number) => (
+              <div key={x} style={css(`position: absolute; left: ${x}px; top: 10px; width: 60px; height: 34px; box-sizing: border-box; border: 3px solid #fff; outline: 1px solid #D5DBE3; border-radius: 3px; background: linear-gradient(160deg, #CFE4F5, #EEF6FC 60%, #D7E8F5)`)} />
             ))}
-            <div style={css('position: absolute; left: 230px; top: 12px; width: 260px; height: 38px; border-radius: 6px; background: #FFFFFF; border: 1px solid #E5E7EB; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 800; letter-spacing: .14em; color: #1F2430; overflow: hidden; white-space: nowrap')}>
+            <div style={css(`position: absolute; left: ${scene.sign.x}px; top: 10px; width: ${scene.sign.w}px; height: 32px; border-radius: 6px; background: #FFFFFF; border: 1px solid #E5E7EB; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .12em; color: #1F2430; overflow: hidden; white-space: nowrap`)}>
               <span style={css('width: 16px; height: 16px; border-radius: 5px; background: #5B3FD9; flex: none')} />{brand}
             </div>
           </div>
-          <div style={css('position: absolute; left: 719px; top: 0; width: 72px; height: 520px; box-sizing: border-box; background: linear-gradient(90deg, #EAE6DF, #F7F5F1); border-left: 6px solid #DCD5CA; transform-origin: left; transform: rotateY(-90deg)')}>
-            <div style={css('position: absolute; left: 18px; top: 40px; width: 42px; height: 120px; box-sizing: border-box; border: 3px solid #fff; outline: 1px solid #D5DBE3; border-radius: 3px; background: linear-gradient(90deg, #EEF6FC, #CFE4F5)')} />
-            <div style={css('position: absolute; left: 18px; top: 300px; width: 42px; height: 120px; box-sizing: border-box; border: 3px solid #fff; outline: 1px solid #D5DBE3; border-radius: 3px; background: linear-gradient(90deg, #EEF6FC, #CFE4F5)')} />
+          <div style={css(`position: absolute; left: ${F.w - 1}px; top: 0; width: ${F.wall}px; height: ${F.d}px; box-sizing: border-box; background: linear-gradient(90deg, #EAE6DF, #F7F5F1); border-left: 6px solid #DCD5CA; transform-origin: left; transform: rotateY(-90deg)`)}>
+            {scene.windowsSide.map((y: number) => (
+              <div key={y} style={css(`position: absolute; left: 14px; top: ${y}px; width: 34px; height: 110px; box-sizing: border-box; border: 3px solid #fff; outline: 1px solid #D5DBE3; border-radius: 3px; background: linear-gradient(90deg, #EEF6FC, #CFE4F5)`)} />
+            ))}
           </div>
-          <div style={css('position: absolute; left: 0; top: -10px; width: 730px; height: 10px; background: #FFFFFF; transform: translateZ(72px); box-shadow: 0 0 0 1px #E0DAD0')} />
-          <div style={css('position: absolute; left: 720px; top: -10px; width: 10px; height: 530px; background: #FFFFFF; transform: translateZ(72px); box-shadow: 0 0 0 1px #E0DAD0')} />
+          <div style={css(`position: absolute; left: 0; top: -10px; width: ${F.w + 10}px; height: 10px; background: #FFFFFF; transform: translateZ(${F.wall}px); box-shadow: 0 0 0 1px #E0DAD0`)} />
+          <div style={css(`position: absolute; left: ${F.w}px; top: -10px; width: 10px; height: ${F.d + 10}px; background: #FFFFFF; transform: translateZ(${F.wall}px); box-shadow: 0 0 0 1px #E0DAD0`)} />
 
           {(byKey.get('ha')?.today?.n ?? 0) > 0 && (
-            <div style={css('position: absolute; left: 560px; top: 150px; width: 1px; height: 1px')}><div style={css('position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #3B82F6; box-sizing: border-box; animation: ofRipple 1.8s ease-out infinite')} /></div>
+            <div style={css(`position: absolute; left: ${scene.pins.ha[0]}px; top: ${scene.pins.ha[1]}px; width: 1px; height: 1px`)}><div style={css('position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #3B82F6; box-sizing: border-box; animation: ofRipple 1.8s ease-out infinite')} /></div>
           )}
 
           {scene.boxes.map((b: Record<string, string | number>, i: number) => (
@@ -220,7 +222,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
           {scene.signs.map((sg: Record<string, string | number>) => (
             <div key={`sign-${sg.n}`} style={css(String(sg.pos))}>
               <div style={css('position: absolute; left: 0; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; padding: 2px 8px 2px 5px; border-radius: 6px; background: rgba(255,255,255,.92); border: 1px solid #E5E7EB; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; color: #1F2430; white-space: nowrap; box-shadow: 0 2px 6px rgba(16,24,40,.10)')}>
-                <span style={css(`width: 15px; height: 15px; border-radius: 50%; background: ${sg.c}; color: #fff; font-size: 9px; font-weight: 800; letter-spacing: 0; display: flex; align-items: center; justify-content: center`)}>{sg.n}</span>{sg.t}
+                <span style={css(`width: ${sg.n ? 15 : 8}px; height: ${sg.n ? 15 : 8}px; border-radius: 50%; background: ${sg.c}; color: #fff; font-size: 9px; font-weight: 800; letter-spacing: 0; display: flex; align-items: center; justify-content: center`)}>{sg.n}</span>{sg.t}
               </div>
             </div>
           ))}

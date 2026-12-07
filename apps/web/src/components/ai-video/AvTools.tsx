@@ -24,14 +24,14 @@ type Result = { ok: boolean; error?: string };
 
 export function VoiceBox({ id, token, L, disabled, onDone }: { id: string; token: string | null; L: L; disabled: boolean; onDone: (f: AvFootage | null, err?: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [list, setList] = useState<{ ready: boolean; maxChars: number; voices: { id: string; label: string }[] } | null>(null);
+  const [list, setList] = useState<{ ready: boolean; provider?: 'gemini' | 'openai' | null; maxChars: number; voices: { id: string; label: string }[] } | null>(null);
   const [text, setText] = useState('');
   const [voice, setVoice] = useState('Sulafat');
   const [style, setStyle] = useState('giọng MC tự nhiên, ấm áp, nhấn rõ ý chính, tốc độ vừa phải');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!open || list || !token) return;
-    apiFetch<{ ready: boolean; maxChars: number; voices: { id: string; label: string }[] }>('/ai-video/voices', { token, quiet: true }).then(setList).catch(() => undefined);
+    apiFetch<{ ready: boolean; provider?: 'gemini' | 'openai' | null; maxChars: number; voices: { id: string; label: string }[] }>('/ai-video/voices', { token, quiet: true }).then(setList).catch(() => undefined);
   }, [open, list, token]);
   if (!open) return <button type="button" disabled={disabled} onClick={() => setOpen(true)} style={ghost}>🎙 {L('Không có clip? Tạo giọng đọc AI', 'No clip? Make an AI voice-over')}</button>;
   const max = list?.maxChars ?? 2500;
@@ -47,7 +47,7 @@ export function VoiceBox({ id, token, L, disabled, onDone }: { id: string; token
   };
   return (
     <div style={{ ...card, display: 'grid', gap: 8 }}>
-      <strong style={h}>{L('Giọng đọc AI', 'AI voice-over')}</strong>
+      <strong style={h}>{L('Giọng đọc AI', 'AI voice-over')}{list?.provider && <span style={{ ...sub, marginLeft: 8, fontWeight: 600 }}>· {list.provider === 'gemini' ? 'Gemini' : 'OpenAI'}</span>}</strong>
       <div style={sub}>{L('Gõ đúng lời cần đọc. Viết như đang nói; VIẾT HOA từ cần nhấn; dấu phẩy và “...” cho chỗ ngắt. Thêm ảnh hoặc clip không lời để làm hình.', 'Type exactly what should be said. CAPS for stress, commas and “...” for pauses. Add photos or silent clips for the picture.')}</div>
       {list && !list.ready && <div style={{ ...sub, color: 'var(--cfcd34d)' }}>{L('Máy chủ chưa bật giọng đọc AI — báo Lumio.', 'Voice-over is not switched on yet — ask Lumio.')}</div>}
       <label style={lab}>

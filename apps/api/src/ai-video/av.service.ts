@@ -13,7 +13,7 @@ import type { TWord } from './core/analyze';
 import { avSettings, checkStt, ClaudeAuthError, ClaudeBusyError, claudeConfigured, makeClaudeLlm, startStt, sttConfigured, STT_USD_PER_HOUR } from './av.providers';
 import { AV_TEMPLATES, templateOf } from './av.templates';
 import { fileHref, signFile } from './av.files';
-import { synthVoice, VOICE_MAX_CHARS, VOICE_NAMES, VOICES, voiceConfigured } from './av.voice';
+import { synthVoice, VOICE_MAX_CHARS, VOICE_NAMES, VOICES, voiceConfigured, voiceProvider } from './av.voice';
 import { buildTimeline } from './core/timeline';
 import { BRAIN_KEY, brainPrompt, learnFromFrames, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
 
@@ -277,7 +277,7 @@ export class AiVideoService {
 
   voices(user: AuthenticatedUser) {
     this.scope(user);
-    return { ready: voiceConfigured(), maxChars: VOICE_MAX_CHARS, voices: VOICES.map(([id, label]) => ({ id, label })) };
+    return { ready: voiceConfigured(), provider: voiceProvider(), maxChars: VOICE_MAX_CHARS, voices: VOICES.map(([id, label]) => ({ id, label })) };
   }
 
   /** The owner's words, read by an AI voice, saved as an audio-only file of this video. */

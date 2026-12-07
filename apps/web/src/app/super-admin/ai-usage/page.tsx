@@ -109,6 +109,8 @@ export default function AiUsagePage() {
 
       {err && <div style={{ ...banner, borderColor: '#ef4444', color: 'var(--cfca5a5)' }}>{err}</div>}
 
+      <Engines token={token} />
+
       {r && r.totals.calls === 0 && (
         <div style={{ ...card, borderColor: '#f59e0b' }}>
           <b style={{ color: 'var(--cfde68a)' }}>Chưa có số liệu nào trong khoảng này.</b>
@@ -346,3 +348,46 @@ const th: React.CSSProperties = { textAlign: 'left', padding: '7px 8px', borderB
 const thR: React.CSSProperties = { ...th, textAlign: 'right' };
 const td: React.CSSProperties = { padding: '8px', borderBottom: '1px solid var(--line)', verticalAlign: 'top' };
 const tdR: React.CSSProperties = { ...td, textAlign: 'right', color: 'var(--c94a3b8)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+
+interface Engine { key: string; vendor: string; name: string; state: 'on' | 'off' | 'fallback'; envKey: string; uses: { what: string; model: string; note?: string }[] }
+const STATE: Record<Engine['state'], { label: string; ink: string }> = {
+  on: { label: 'Đang dùng', ink: 'var(--ink-good)' },
+  fallback: { label: 'Dự phòng + việc riêng', ink: 'var(--ink-warn)' },
+  off: { label: 'Chưa bật', ink: 'var(--c94a3b8)' },
+};
+
+/** rt349: every AI engine the platform uses — what for, which model, switched on or not. */
+function Engines({ token }: { token: string | null }) {
+  const [list, setList] = useState<Engine[] | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ engines: Engine[] }>('/admin/ai-usage/engines', { token, quiet: true }).then((r) => setList(r.engines)).catch(() => setList([]));
+  }, [token]);
+  if (!list?.length) return null;
+  return (
+    <div style={card}>
+      <h2 style={h2}>AI đang dùng trong hệ thống</h2>
+      <p style={hint}>Đọc trực tiếp từ cấu hình máy chủ (Render). Chỉ hiện tên biến, không bao giờ hiện khóa.</p>
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
+        {list.map((e) => (
+          <div key={e.key} style={{ minWidth: 0, border: '1px solid var(--c334155)', borderRadius: 10, padding: 12, opacity: e.state === 'off' ? 0.7 : 1 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+              <b style={{ fontSize: 15 }}>{e.name}</b>
+              <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{e.vendor}</span>
+              <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: STATE[e.state].ink }}>● {STATE[e.state].label}</span>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--c64748b)', margin: '2px 0 8px', fontFamily: 'ui-monospace, monospace' }}>{e.envKey}</div>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {e.uses.map((u, i) => (
+                <div key={i} style={{ fontSize: 13, lineHeight: 1.45 }}>
+                  <div>{u.what}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', fontFamily: 'ui-monospace, monospace', overflowWrap: 'anywhere' }}>{u.model}{u.note ? <span style={{ fontFamily: 'inherit' }}> · {u.note}</span> : null}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

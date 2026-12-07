@@ -27,6 +27,10 @@ export const VOICE_NAMES = VOICES.map((v) => v[0]);
 type Json = Record<string, unknown>;
 type FetchFn = typeof fetch;
 
+/** rt349: which engine reads the voice-over: Gemini first, OpenAI as the fallback. Never the key itself. */
+export const voiceProvider = (env: Record<string, string | undefined> = process.env): 'gemini' | 'openai' | null =>
+  String(env.GEMINI_API_KEY ?? '').trim() ? 'gemini' : String(env.OPENAI_API_KEY ?? '').trim() ? 'openai' : null;
+
 export const voiceConfigured = (env: Record<string, string | undefined> = process.env) =>
   Boolean(String(env.GEMINI_API_KEY ?? '').trim() || String(env.OPENAI_API_KEY ?? '').trim());
 

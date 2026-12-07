@@ -544,7 +544,12 @@ function Invoke-RasterPrint($rows, [string]$printer, [int]$maxWidth, [string]$fo
   $script:PsFamily = Pick-Font $fontName
   $script:PsSize = $baseSize
   if ($script:PsSize -lt 6) { $script:PsSize = 10 }
-  $W = [single]($dots - 16)
+  # rt351: many 80 mm printers (XP-80C) cannot reach the first dots of the paper -
+  # the first letter of every line came out cut ("au mo hanh" for "Rau mo
+  # hanh"). Start the text 28 dots in on 80 mm paper (8 on 58 mm).
+  $left = 8
+  if ($dots -eq 576) { $left = 28 }
+  $W = [single]($dots - $left - 8)
   # Measure on a small picture, then draw on one exactly as tall as the ticket.
   $probe = New-Object System.Drawing.Bitmap(8, 8)
   $probe.SetResolution(203, 203)
@@ -563,7 +568,7 @@ function Invoke-RasterPrint($rows, [string]$printer, [int]$maxWidth, [string]$fo
       $g.PageUnit = [System.Drawing.GraphicsUnit]::Pixel
       $g.Clear([System.Drawing.Color]::White)
       $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::SingleBitPerPixelGridFit
-      $g.TranslateTransform([single]8, [single]8)
+      $g.TranslateTransform([single]$left, [single]8)
       $script:PsIndex = 0
       [void](Layout-Ticket $g $W ([single]1000000) $true)
     } finally { $g.Dispose() }

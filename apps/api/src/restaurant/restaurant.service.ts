@@ -492,7 +492,7 @@ export class RestaurantService {
           checkNumber: check.number, batch, guests: check.guests, server: check.serverName, at: clockText(now, ctx.tz, ctx.lang),
           lines: g.lines.map((l) => ({ quantity: l.quantity, name: l.name, note: l.note, options: optionsOf.get(l.id) })),
         });
-        await tx.printJob.create({ data: { tenantId, station: g.station, title: `${stationName(g.station, settings)} · ${label} · #${check.number}/${batch}`, text, createdById: user.userId } });
+        await tx.printJob.create({ data: { tenantId, station: g.station, title: `${stationName(g.station, settings)} · ${label} · #${check.number}/${batch}`, text, copies: settings.kitchenCopies, createdById: user.userId } });
       }
       return res.count;
     });

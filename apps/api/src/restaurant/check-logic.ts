@@ -24,6 +24,8 @@ export interface RestaurantSettings {
   printVoid: boolean;
   /** Print a MOVED ticket at every station still cooking for the table. */
   printMove: boolean;
+  /** rt351: how many copies of each kitchen / bar order ticket (2 = one for the cook, one for the runner). */
+  kitchenCopies: 1 | 2;
   /** Taking back a sent dish needs pos.void or a manager PIN. */
   voidNeedsApproval: boolean;
   /** The floor turns a table yellow / red after this many minutes. */
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: RestaurantSettings = {
   defaultStation: 'KITCHEN',
   printVoid: true,
   printMove: true,
+  kitchenCopies: 1,
   voidNeedsApproval: true,
   warnMinutes: 60,
   lateMinutes: 90,
@@ -130,6 +133,7 @@ export function cleanSettings(raw: unknown): RestaurantSettings {
     defaultStation: keys.has(def) ? def : list[0].key,
     printVoid: bool(r.printVoid, DEFAULT_SETTINGS.printVoid),
     printMove: bool(r.printMove, DEFAULT_SETTINGS.printMove),
+    kitchenCopies: Number(r.kitchenCopies) === 2 ? 2 : 1,
     voidNeedsApproval: bool(r.voidNeedsApproval, DEFAULT_SETTINGS.voidNeedsApproval),
     warnMinutes: warn,
     lateMinutes: late,

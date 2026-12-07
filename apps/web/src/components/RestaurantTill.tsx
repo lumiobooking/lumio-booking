@@ -47,6 +47,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 interface Station { key: string; name: string }
 interface Settings {
   stations: Station[]; byCategory: Record<string, string>; defaultStation: string; printVoid: boolean; printMove: boolean;
+  /** rt351: copies of each kitchen / bar ticket. */
+  kitchenCopies?: 1 | 2;
   voidNeedsApproval: boolean; warnMinutes: number; lateMinutes: number; soldOutReset: boolean; cashierUserIds: string[];
   qrOrdering: 'off' | 'confirm' | 'auto'; serviceChargePercent: number; vatPercent: number; vatIncluded: boolean; bank: BankAccount | null;
   /** Event / opening discounts and holiday surcharges by date. */
@@ -1720,6 +1722,13 @@ function SettingsModal({ vi, token, settings, categories, onClose, onSaved }: { 
         <span>{L('Món chưa có nhóm in ở', 'Dishes with no group go to')}</span>
         <select value={s.defaultStation} onChange={(e) => setS({ ...s, defaultStation: e.target.value })} style={sel}>
           {s.stations.map((st) => <option key={st.key} value={st.key}>{st.name}</option>)}
+        </select>
+      </label>
+      <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <span>{L('Phiếu bếp / bar in', 'Kitchen / bar tickets print')}</span>
+        <select value={String(s.kitchenCopies ?? 1)} onChange={(e) => setS({ ...s, kitchenCopies: e.target.value === '2' ? 2 : 1 })} style={sel}>
+          <option value="1">{L('1 liên', '1 copy')}</option>
+          <option value="2">{L('2 liên (bếp + chạy món)', '2 copies (cook + runner)')}</option>
         </select>
       </label>
       <b>{L('Quy tắc', 'Rules')}</b>

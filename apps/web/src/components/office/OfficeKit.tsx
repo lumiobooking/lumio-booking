@@ -45,13 +45,14 @@ export const AUTONOMY_LABEL: Record<Autonomy, { vi: string; en: string; viDesc: 
 };
 
 export const ROOM_LABEL: Record<'salon' | 'restaurant', Record<Room, { vi: string; en: string }>> = {
+  // rt346: named like departments of a company, not corners of a shop.
   salon: {
-    owner: { vi: 'Phòng chủ', en: 'Owner' }, marketing: { vi: 'Marketing', en: 'Marketing' }, phone: { vi: 'Tổng đài · CSKH', en: 'Phones · Care' },
-    front: { vi: 'Lễ tân', en: 'Front desk' }, floor: { vi: 'Khu làm móng', en: 'Service floor' }, stock: { vi: 'Kho', en: 'Stock' },
+    owner: { vi: 'Phòng CEO', en: 'CEO office' }, marketing: { vi: 'Phòng Marketing', en: 'Marketing' }, phone: { vi: 'Phòng CSKH', en: 'Customer care' },
+    front: { vi: 'Quầy tiếp đón', en: 'Reception' }, floor: { vi: 'Khu dịch vụ', en: 'Service area' }, stock: { vi: 'Phòng vật tư', en: 'Supply room' },
   },
   restaurant: {
-    owner: { vi: 'Phòng chủ', en: 'Owner' }, marketing: { vi: 'Marketing', en: 'Marketing' }, phone: { vi: 'Tổng đài · CSKH', en: 'Phones · Care' },
-    front: { vi: 'Đón khách · Thu ngân', en: 'Host · Cashier' }, floor: { vi: 'Phòng ăn', en: 'Dining room' }, stock: { vi: 'Bếp · Kho', en: 'Kitchen · Stock' },
+    owner: { vi: 'Phòng CEO', en: 'CEO office' }, marketing: { vi: 'Phòng Marketing', en: 'Marketing' }, phone: { vi: 'Phòng CSKH', en: 'Customer care' },
+    front: { vi: 'Quầy thu ngân', en: 'Host & cashier' }, floor: { vi: 'Khu bàn ăn', en: 'Dining area' }, stock: { vi: 'Bếp · Nguyên liệu', en: 'Kitchen & pantry' },
   },
 };
 

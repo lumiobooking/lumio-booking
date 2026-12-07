@@ -40,7 +40,7 @@ export interface AgentDef {
 export const AGENTS: AgentDef[] = [
   {
     key: 'thu', name: 'Thư', room: 'owner', color: '#2A9D8F', status: 'live', maxAutonomy: 'small', href: '/salon/office/brief',
-    role: { salon: 'Trợ lý chủ', restaurant: 'Trợ lý chủ' },
+    role: { salon: 'Trợ lý CEO', restaurant: 'Trợ lý CEO' },
     does: {
       salon: ['Báo cáo 8h sáng', 'Gom việc cần duyệt', 'Nhắc việc còn tồn'],
       restaurant: ['Báo cáo 8h sáng', 'Gom việc cần duyệt', 'Nhắc việc còn tồn'],
@@ -48,7 +48,7 @@ export const AGENTS: AgentDef[] = [
   },
   {
     key: 'lan', name: 'Lan', room: 'front', color: '#7A5AF8', status: 'live', maxAutonomy: 'auto', href: '/salon/front-desk',
-    role: { salon: 'Lễ tân', restaurant: 'Đặt bàn' },
+    role: { salon: 'Tiếp đón', restaurant: 'Đặt bàn' },
     does: {
       salon: ['Check-in khách', 'Thu tiền', 'Nhắc lịch hẹn'],
       restaurant: ['Nhận đặt bàn', 'Đón khách', 'Thu tiền'],
@@ -112,7 +112,7 @@ export const AGENTS: AgentDef[] = [
   },
   {
     key: 'kim', name: 'Kim', room: 'stock', color: '#10A37F', status: 'live', maxAutonomy: 'small', href: '/salon/inventory',
-    role: { salon: 'Kho', restaurant: 'Bếp, kho' },
+    role: { salon: 'Vật tư', restaurant: 'Bếp, nguyên liệu' },
     does: {
       salon: ['Tự trừ vật tư khi làm dịch vụ', 'Báo sắp hết', 'Gợi ý đặt hàng'],
       restaurant: ['Trừ nguyên liệu khi bán món', 'Báo sắp hết', 'Gợi ý đặt hàng'],

@@ -254,9 +254,9 @@ function AgentPop({ agent, canChange, onClose, onChanged }: { agent: Agent; canC
 function RoomList({ team, onPick, selected }: { team: { industry: 'salon' | 'restaurant'; agents: Agent[] }; onPick: (k: AgentKey) => void; selected: AgentKey | null }) {
   const { vi, L } = useVi();
   const groups: { title: string; rooms: Room[] }[] = [
-    { title: L('Phòng chủ', 'Owner'), rooms: ['owner'] },
-    { title: L('Tiếp khách', 'Front of house'), rooms: ['front', 'phone'] },
-    { title: L('Marketing', 'Marketing'), rooms: ['marketing'] },
+    { title: L('Phòng CEO', 'CEO office'), rooms: ['owner'] },
+    { title: L('Tiếp đón & CSKH', 'Reception & care'), rooms: ['front', 'phone'] },
+    { title: L('Phòng Marketing', 'Marketing'), rooms: ['marketing'] },
     { title: L('Vận hành', 'Operations'), rooms: ['floor', 'stock'] },
   ];
   return (

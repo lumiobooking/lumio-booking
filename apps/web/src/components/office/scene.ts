@@ -21,7 +21,7 @@ export interface SceneOpts { industry: 'nail' | 'restaurant' }
 
 export function buildScene(opts: SceneOpts) {
   const R = opts.industry === 'restaurant';
-  const FW = 840, FD = 560, K = 0.95, WALL = 56, CYS = 337;
+  const FW = 840, FD = 560, K = 0.9, WALL = 96, CYS = 360;
   const CX = FW / 2, CY = FD / 2;
   const sh = (hex, k) => { if (hex[0] !== '#') return hex; const n = parseInt(hex.slice(1), 16); const c = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return 'rgb(' + c(n >> 16) + ',' + c((n >> 8) & 255) + ',' + c(n & 255) + ')'; };
   const B = (x, y, w, d, h, c, o) => { o = o || {}; const z = o.z || 0; return { x, y, w, d, h, zt: z + h, t: o.t || c, f: o.f || sh(c, .8), s: o.s || sh(c, .9), r: o.r == null ? 2 : o.r, sx: x + 4, sy: y + 6, so: o.so == null ? (z ? 0 : .10) : o.so, edge: o.edge || sh(c, .86) }; };
@@ -33,25 +33,26 @@ export function buildScene(opts: SceneOpts) {
 
   // ------------------------------------------------------------ rooms
   const rooms = [
-    { id: 'owner', x: 0, y: 0, w: 200, h: 250, c: '#EEE6D8', b: '#E0D3BE', pat: plank, t: 'PHÒNG CHỦ', k: '#C08A4E', n: 6 },
-    { id: 'meeting', x: 208, y: 0, w: 190, h: 250, c: '#E6F1F3', b: '#C8DEE3', pat: 'none', t: 'PHÒNG HỌP', k: '#0E7490', n: 0 },
-    { id: 'marketing', x: 406, y: 0, w: 250, h: 250, c: '#F5EBF0', b: '#E8D2DD', pat: 'none', t: 'MARKETING', k: '#D9467A', n: 1 },
-    { id: 'phone', x: 664, y: 0, w: 176, h: 250, c: '#E9EFF7', b: '#D2DDEC', pat: 'none', t: 'TỔNG ĐÀI · CSKH', k: '#3B82F6', n: 2 },
-    { id: 'front', x: 0, y: 258, w: 220, h: 302, c: '#F5F2ED', b: '#E4DDD2', pat: grid, t: R ? 'ĐÓN KHÁCH · THU NGÂN' : 'LỄ TÂN', k: '#7A5AF8', n: 3 },
-    { id: 'floor', x: 228, y: 258, w: 380, h: 302, c: R ? '#F3ECE2' : '#F2F0F6', b: R ? '#E3D5C2' : '#DFD9EA', pat: R ? plank : grid, t: R ? 'PHÒNG ĂN' : 'KHU LÀM MÓNG', k: R ? '#B7791F' : '#9B7FE0', n: 4 },
-    { id: 'stock', x: 616, y: 258, w: 224, h: 302, c: R ? '#E9ECEF' : '#E8EBEF', b: '#D5DAE1', pat: grid, t: R ? 'BẾP · KHO' : 'KHO', k: '#10A37F', n: 5 },
+    { id: 'owner', x: 0, y: 0, w: 200, h: 250, c: '#EEE6D8', b: '#E0D3BE', pat: plank, t: 'PHÒNG CEO', te: 'CEO OFFICE', k: '#C08A4E', n: 6 },
+    { id: 'meeting', x: 208, y: 0, w: 190, h: 250, c: '#E6F1F3', b: '#C8DEE3', pat: 'none', t: 'PHÒNG HỌP', te: 'MEETING ROOM', k: '#0E7490', n: 0 },
+    { id: 'marketing', x: 406, y: 0, w: 250, h: 250, c: '#F5EBF0', b: '#E8D2DD', pat: 'none', t: 'PHÒNG MARKETING', te: 'MARKETING', k: '#D9467A', n: 1 },
+    { id: 'phone', x: 664, y: 0, w: 176, h: 250, c: '#E9EFF7', b: '#D2DDEC', pat: 'none', t: 'PHÒNG CSKH', te: 'CUSTOMER CARE', k: '#3B82F6', n: 2 },
+    { id: 'front', x: 0, y: 258, w: 220, h: 302, c: '#F5F2ED', b: '#E4DDD2', pat: grid, t: R ? 'QUẦY THU NGÂN' : 'QUẦY TIẾP ĐÓN', te: R ? 'HOST & CASHIER' : 'RECEPTION', k: '#7A5AF8', n: 3 },
+    { id: 'floor', x: 228, y: 258, w: 380, h: 302, c: R ? '#F3ECE2' : '#F2F0F6', b: R ? '#E3D5C2' : '#DFD9EA', pat: R ? plank : grid, t: R ? 'KHU BÀN ĂN' : 'KHU DỊCH VỤ', te: R ? 'DINING AREA' : 'SERVICE AREA', k: R ? '#B7791F' : '#9B7FE0', n: 4 },
+    { id: 'stock', x: 616, y: 258, w: 224, h: 302, c: R ? '#E9ECEF' : '#E8EBEF', b: '#D5DAE1', pat: grid, t: R ? 'BẾP · NGUYÊN LIỆU' : 'PHÒNG VẬT TƯ', te: R ? 'KITCHEN & PANTRY' : 'SUPPLY ROOM', k: '#10A37F', n: 5 },
   ];
   const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; };
   rooms.forEach((r) => { r.size = r.pat === grid ? '30px 30px' : 'auto'; r.delay = r.n ? (r.n - 1) * (14 / 6) : 0; r.glow = hexA(r.k, .16); r.step = r.n > 0; });
+  // rt346: [vi title, vi line, en title, en line]
   const STEPTXT = {
-    1: ['Kéo khách mới', 'Mây viết bài, Ngọc dựng video, Khoa chạy quảng cáo'],
-    2: [R ? 'AI nhận đặt bàn' : 'AI nhận lịch', 'Hà, Vy trả lời chat, nghe gọi 24/7'],
-    3: ['Đón khách', R ? 'Lan xếp bàn, thu tiền' : 'Lan check-in, thu tiền'],
-    4: [R ? 'Phục vụ món' : 'Làm dịch vụ', R ? 'Nhân viên phục vụ tại bàn' : 'Thợ làm móng cho khách'],
-    5: [R ? 'Bếp và kho' : 'Kho tự trừ', R ? 'Báo nguyên liệu sắp hết' : 'Trừ vật tư, báo sắp hết'],
-    6: ['Chủ duyệt', 'Duyệt việc, báo cáo 8h sáng'],
+    1: ['Kéo khách mới', 'Mây viết bài, Ngọc dựng video, Khoa chạy quảng cáo', 'New clients in', 'Mây writes, Ngọc makes video, Khoa runs ads'],
+    2: [R ? 'AI nhận đặt bàn' : 'AI nhận lịch', 'Hà, Vy trả lời chat, nghe gọi 24/7', R ? 'AI takes tables' : 'AI takes bookings', 'Hà and Vy answer chats and calls 24/7'],
+    3: ['Tiếp đón', R ? 'Lan xếp bàn, thu tiền' : 'Lan check-in, thu tiền', 'Welcome', R ? 'Lan seats guests, takes payment' : 'Lan checks in, takes payment'],
+    4: [R ? 'Phục vụ món' : 'Làm dịch vụ', R ? 'Nhân viên phục vụ tại bàn' : 'Thợ làm dịch vụ cho khách', R ? 'Serve' : 'Service', R ? 'Staff serve at the table' : 'Techs look after clients'],
+    5: [R ? 'Bếp, nguyên liệu' : 'Vật tư tự trừ', R ? 'Báo nguyên liệu sắp hết' : 'Trừ vật tư, báo sắp hết', R ? 'Kitchen stock' : 'Supplies', R ? 'Flags what runs low' : 'Counts down, flags what runs low'],
+    6: ['CEO duyệt', 'Duyệt việc, báo cáo 8h sáng', 'CEO signs off', 'Approvals, 8am report'],
   };
-  const steps = [1, 2, 3, 4, 5, 6].map((n) => { const r = rooms.find((x) => x.n === n); return { n, c: r.k, delay: r.delay, title: STEPTXT[n][0], desc: STEPTXT[n][1] }; });
+  const steps = [1, 2, 3, 4, 5, 6].map((n) => { const r = rooms.find((x) => x.n === n); return { n, c: r.k, delay: r.delay, title: STEPTXT[n][0], desc: STEPTXT[n][1], titleEn: STEPTXT[n][2], descEn: STEPTXT[n][3] }; });
   const rugs = [
     { x: 30, y: 150, w: 140, h: 60, c: '#D8BE97', e: '#E3CDAA' },
     { x: 226, y: 60, w: 154, h: 130, c: '#CFE3E8', e: '#DDECEF' },
@@ -123,16 +124,16 @@ export function buildScene(opts: SceneOpts) {
     return { ...p, body2: b2, pants, headBg: 'radial-gradient(circle at 50% 115%, ' + p.skin + ' 0 57%, ' + p.hair + ' 58%)', armL: arm('left'), armR: arm('right'), lapSt: seated ? 'width: ' + (p.bw + 3) + 'px; height: 5px; margin-top: -2px; border-radius: 3px; background: ' + pants : 'display: none', legW: seated ? 4 : (p.ai ? 6 : 5), legH: seated ? 5 : 7, pos: at(p.x, p.y, p.z, p.anim !== 'none' ? ' animation: ' + p.anim : ''), bst: p.bst + '; display: ' + (p.bubble ? 'block' : 'none'), tst: 'display: ' + (p.tag ? 'flex' : 'none') + '; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; background: rgba(255,255,255,.95); color: #1F2430; padding: 2px 6px 2px 4px; border-radius: 7px; white-space: nowrap; box-shadow: 0 1px 2px rgba(16,24,40,.14), 0 2px 8px rgba(16,24,40,.08)', lst: 'display: ' + ((p.legs || seated) ? 'flex' : 'none') + '; gap: ' + (seated ? 3 : 4) + 'px' + (seated ? '; transform: translateX(-3px)' : '') }; };
   const STAFF = '#6B7280';
   const people = [
-    ai({ x: 96, y: 134, body: '#2A9D8F', hair: '#3A2418', key: 'thu', tag: 'Thư · Trợ lý chủ', anim: 'walkT 16s ease-in-out infinite' }),
-    ai({ x: 300, y: 40, body: '#64748B', hair: '#3A2418', key: 'tu', tag: 'Tú · Báo cáo' }),
+    ai({ x: 96, y: 134, body: '#2A9D8F', hair: '#3A2418', key: 'thu', tag: 'Thư · Trợ lý CEO', anim: 'walkT 16s ease-in-out infinite' }),
+    ai({ x: 236, y: 132, body: '#64748B', hair: '#3A2418', key: 'tu', tag: 'Tú · Báo cáo' }),
     ai({ x: 440, y: 100, body: '#D9467A', hair: '#6B3A26', key: 'may', tag: 'Mây · Viết bài', anim: 'walkM 16s 8s ease-in-out infinite' }),
     ai({ x: 582, y: 70, body: '#0EA5E9', hair: '#2B1E1A', key: 'ngoc', tag: 'Ngọc · Ảnh, video' }),
     ai({ x: 560, y: 214, body: '#F59E0B', hair: '#4A2C1F', key: 'khoa', tag: 'Khoa · Quảng cáo' }),
     ai({ x: 703, y: 98, body: '#3B82F6', hair: '#4A2C1F', key: 'ha', tag: 'Hà · Tổng đài' }),
     ai({ x: 793, y: 188, body: '#E07B39', hair: '#5A3524', key: 'vy', tag: 'Vy · CSKH' }),
-    ai({ x: 110, y: 282, body: '#7A5AF8', hair: '#2B1E1A', key: 'lan', tag: R ? 'Lan · Đặt bàn' : 'Lan · Lễ tân', legs: false }),
+    ai({ x: 110, y: 282, body: '#7A5AF8', hair: '#2B1E1A', key: 'lan', tag: R ? 'Lan · Đặt bàn' : 'Lan · Tiếp đón', legs: false }),
     ai({ x: 560, y: 380, body: '#4F46E5', hair: '#2B1E1A', key: 'nam', tag: R ? 'Nam · Xếp bàn' : 'Nam · Lịch, chia tua' }),
-    ai({ x: 720, y: 400, body: '#10A37F', hair: '#2E2A26', key: 'kim', tag: 'Kim · Kho' }),
+    ai({ x: 720, y: 400, body: '#10A37F', hair: '#2E2A26', key: 'kim', tag: R ? 'Kim · Bếp, nguyên liệu' : 'Kim · Vật tư' }),
     hu({ x: 70, y: 486, z: 14, body: '#E3C3D0' }),
     hu({ x: 190, y: 600, body: '#AEB6C4', legs: true, tag: R ? 'Khách đặt bàn' : 'Khách mới', anim: 'walkB 9s ease-in-out infinite', bob: 'bob .45s ease-in-out infinite' }),
   ];
@@ -160,8 +161,8 @@ export function buildScene(opts: SceneOpts) {
     R, rooms, rugs, boxes, plants, steps, signs, people, fin, proj, at, bub,
     pill: 'padding: 2px 8px; border-radius: 7px; font-size: 9px; font-weight: 700; white-space: nowrap;',
     floor: { w: FW, d: FD, left: 480 - CX, top: CYS - CY, k: K, wall: WALL },
-    windowsBack: [40, 470, 560], windowsSide: [60, 360], sign: { x: 230, w: 200 },
-    pins: { owner: [40, 40, 30], stock: [812, 380, 80], ha: [703, 98] },
+    windowsBack: [], windowsSide: [60], sign: { x: 230, w: 200 },
+    pins: { owner: [40, 40, 30], stock: [740, 470, 40], ha: [703, 98] },
   };
 }
 

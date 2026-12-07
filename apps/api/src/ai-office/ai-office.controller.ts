@@ -46,6 +46,23 @@ export class AiOfficeController {
   @Get('brief')
   brief(@CurrentUser() user: AuthenticatedUser) { return this.svc.brief(user); }
 
+  @Post('proposals')
+  propose(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) {
+    return this.svc.propose(user, body ?? {});
+  }
+
+  @Get('marketing')
+  marketing(@CurrentUser() user: AuthenticatedUser) { return this.svc.marketing(user); }
+
+  @Get('sources')
+  sources(@CurrentUser() user: AuthenticatedUser, @Query('days') days?: string) { return this.svc.sources(user, Number(days) || 30); }
+
+  @Get('segments')
+  segments(@CurrentUser() user: AuthenticatedUser) { return this.svc.segments(user); }
+
+  @Get('strip')
+  strip(@CurrentUser() user: AuthenticatedUser, @Query('page') page?: string) { return this.svc.strip(user, String(page ?? '')); }
+
   @Get('activity')
   activity(@CurrentUser() user: AuthenticatedUser, @Query('limit') limit?: string) { return this.svc.activity(user, Number(limit) || 50); }
 }

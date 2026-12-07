@@ -23,6 +23,9 @@ export interface ApprovalItem {
   link: string | null;
   /** What can be done right here, without leaving the office. */
   actions: ('approve' | 'reject' | 'done' | 'open')[];
+  /** What the assistant proposes, for tasks: an ad budget's figures, a media draft's pictures. */
+  kind?: string;
+  payload?: Record<string, unknown>;
 }
 
 /** Audit actions the office shows as "what the team did". */
@@ -180,13 +183,14 @@ export class AiOfficeService {
       items.push({
         ref: `task:${t.id}`, source: 'task', agent: isAgentKey(t.agentKey) ? t.agentKey : (TASK_KINDS[t.kind] ?? 'thu'),
         title: t.title, detail: t.detail || '', at: new Date(t.createdAt).toISOString(), link: t.link ?? null, actions: ['approve', 'reject'],
+        kind: t.kind, payload: (t.payload && typeof t.payload === 'object') ? t.payload : {},
       });
     }
     for (const p of posts) {
       items.push({
         ref: `post:${p.id}`, source: 'post', agent: 'may',
         title: firstLine(p.message) || 'Bài đăng chờ duyệt', detail: `Lên lịch ${new Date(p.scheduledAt).toISOString()}`,
-        at: new Date(p.updatedAt).toISOString(), link: `/salon/approve-posts?post=${encodeURIComponent(p.id)}`, actions: ['open'],
+        at: new Date(p.updatedAt).toISOString(), link: `/salon/approve-posts?post=${encodeURIComponent(p.id)}`, actions: ['approve', 'open'],
       });
     }
     for (const r of reviews) {
@@ -286,6 +290,175 @@ export class AiOfficeService {
     };
   }
 
+  // --------------------------------------------------- proposals (GĐ2–3)
+
+  /**
+   * Work an assistant puts in front of the owner: an ad budget (Khoa), a
+   * picture or video (Ngọc), a post idea (Mây), a note (Thư). Written by the
+   * Lumio team in a support session, or by the owner for themselves. It does
+   * nothing until the owner approves it in the tray — and an ad budget is
+   * never spent by the software: approving it is the owner's yes to the team.
+   */
+  async propose(user: AuthenticatedUser, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner or the Lumio team can file a proposal');
+    const kind = String(body?.kind ?? '');
+    const agent = TASK_KINDS[kind];
+    if (!agent || kind === 'assignment' || kind === 'callback' || kind === 'reply') throw new BadRequestException('Unknown proposal kind');
+    const title = String(body?.title ?? '').trim().slice(0, 140);
+    if (!title) throw new BadRequestException('A proposal needs a title');
+    const detail = String(body?.detail ?? '').trim().slice(0, 2000);
+    const payload: Record<string, unknown> = {};
+    if (kind === 'ad_budget') {
+      const daily = Math.round(Number(body?.dailyCents));
+      const days = Math.round(Number(body?.days));
+      if (!Number.isFinite(daily) || daily <= 0 || daily > 10_000_000) throw new BadRequestException('dailyCents must be a positive amount');
+      if (!Number.isFinite(days) || days < 1 || days > 90) throw new BadRequestException('days must be 1–90');
+      payload.dailyCents = daily;
+      payload.days = days;
+      payload.totalCents = daily * days;
+      payload.channel = String(body?.channel ?? 'facebook').slice(0, 30);
+      payload.currency = String(body?.currency ?? '').slice(0, 3).toUpperCase() || null;
+    }
+    if (kind === 'media') {
+      const urls = (Array.isArray(body?.media) ? body.media : []).map((u) => String(u)).filter((u) => /^https:\/\//.test(u)).slice(0, 10);
+      payload.media = urls;
+    }
+    const link = typeof body?.link === 'string' && /^\/salon\//.test(body.link) ? body.link.slice(0, 300) : null;
+    const row: Row = await this.db.aiTask.create({
+      data: { tenantId, agentKey: agent, kind, title, detail, status: 'pending', payload, link, createdBy: user.userId },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.proposed', resourceType: 'ai_task', resourceId: row.id, metadata: { agent, kind, support: !!user.supportSession } });
+    return { id: row.id, agent, kind, title };
+  }
+
+  // ------------------------------------------------------- marketing room
+
+  /** The marketing team's board: posts by stage, proposals, this month's spend. */
+  async marketing(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const info = await this.tenantInfo(tenantId);
+    const now = new Date();
+    const weekAgo = new Date(now.getTime() - 7 * 86400_000);
+    const month = dayKeyTz(now, info.timezone).slice(0, 7);
+    const safe = <T>(p: Promise<T>, d: T) => p.catch(() => d);
+    const [open, posted, proposals, spend] = await Promise.all([
+      safe<Row[]>(this.db.scheduledPost.findMany({
+        where: { tenantId, status: { in: ['draft', 'scheduled', 'publishing', 'failed'] } },
+        orderBy: { scheduledAt: 'asc' }, take: 120,
+        select: { id: true, message: true, stage: true, status: true, scheduledAt: true, approvedAt: true, heldAt: true, writerName: true, designerName: true, media: true },
+      }), []),
+      safe<Row[]>(this.db.scheduledPost.findMany({
+        where: { tenantId, status: 'posted', postedAt: { gte: weekAgo } },
+        orderBy: { postedAt: 'desc' }, take: 30, select: { id: true, message: true, postedAt: true, results: true },
+      }), []),
+      safe<Row[]>(this.db.aiTask.findMany({
+        where: { tenantId, agentKey: { in: ['may', 'ngoc', 'khoa', 'tu'] } },
+        orderBy: { createdAt: 'desc' }, take: 30,
+        select: { id: true, agentKey: true, kind: true, title: true, status: true, payload: true, createdAt: true, decidedAt: true },
+      }), []),
+      safe<Row[]>(this.db.marketingSpend.findMany({ where: { tenantId, periodMonth: month }, select: { channel: true, amountCents: true, currency: true, leads: true, clicks: true } }), []),
+    ]);
+    const card = (p: Row) => ({
+      id: p.id, title: firstLine(p.message) || '—', at: p.scheduledAt ? new Date(p.scheduledAt).toISOString() : null,
+      writer: p.writerName ?? null, designer: p.designerName ?? null, media: Array.isArray(p.media) ? p.media.length : 0,
+    });
+    const future = (p: Row) => p.scheduledAt && new Date(p.scheduledAt) >= now;
+    const columns = {
+      writing: open.filter((p) => p.stage === 'writing').map(card),
+      design: open.filter((p) => p.stage === 'design').map(card),
+      approve: open.filter((p) => p.stage === 'ready' && p.status === 'scheduled' && !p.approvedAt && future(p)).map(card),
+      scheduled: open.filter((p) => p.stage === 'ready' && p.status === 'scheduled' && (p.approvedAt || p.heldAt) && future(p)).map((p) => ({ ...card(p), held: !!p.heldAt })),
+      posted: posted.map((p) => ({ id: p.id, title: firstLine(p.message) || '—', at: p.postedAt ? new Date(p.postedAt).toISOString() : null, writer: null, designer: null, media: 0 })),
+      failed: open.filter((p) => p.status === 'failed').map(card),
+    };
+    return {
+      month,
+      columns,
+      proposals: proposals.map((t) => ({ ...t, createdAt: new Date(t.createdAt).toISOString(), decidedAt: t.decidedAt ? new Date(t.decidedAt).toISOString() : null })),
+      spend: {
+        totalCents: spend.reduce((s: number, r: Row) => s + (Number(r.amountCents) || 0), 0),
+        currency: spend.find((r: Row) => r.currency)?.currency || CURRENCY[info.market] || 'USD',
+        leads: spend.reduce((s: number, r: Row) => s + (Number(r.leads) || 0), 0),
+        byChannel: spend.map((r: Row) => ({ channel: r.channel, amountCents: r.amountCents, leads: r.leads ?? null, clicks: r.clicks ?? null })),
+      },
+    };
+  }
+
+  // ------------------------------------------------------ sources (Tú)
+
+  /** Where bookings came from, from the bookings themselves. Nothing estimated. */
+  async sources(user: AuthenticatedUser, days = 30) {
+    const tenantId = this.scope(user);
+    const span = Math.max(7, Math.min(180, Number(days) || 30));
+    const from = new Date(Date.now() - span * 86400_000);
+    const rows: Row[] = await this.db.appointment.findMany({
+      where: { tenantId, createdAt: { gte: from }, status: { notIn: ['CANCELLED'] } },
+      select: { source: true, utmSource: true, customerId: true, createdAt: true },
+      take: 20000,
+    }).catch(() => []);
+    const firsts: Row[] = await this.db.customer.findMany({
+      where: { tenantId, createdAt: { gte: from } }, select: { id: true }, take: 20000,
+    }).catch(() => []);
+    const newIds = new Set(firsts.map((c) => c.id));
+    const by: Record<string, { bookings: number; newClients: Set<string> }> = {};
+    const utm: Record<string, number> = {};
+    for (const r of rows) {
+      const k = sourceKey(r.source);
+      by[k] = by[k] ?? { bookings: 0, newClients: new Set() };
+      by[k].bookings += 1;
+      if (r.customerId && newIds.has(r.customerId)) by[k].newClients.add(r.customerId);
+      if (r.utmSource) utm[String(r.utmSource).toLowerCase().slice(0, 40)] = (utm[String(r.utmSource).toLowerCase().slice(0, 40)] ?? 0) + 1;
+    }
+    return {
+      days: span,
+      total: rows.length,
+      newClients: newIds.size,
+      bySource: Object.entries(by).map(([key, v]) => ({ key, bookings: v.bookings, newClients: v.newClients.size })).sort((a, b) => b.bookings - a.bookings),
+      byCampaign: Object.entries(utm).map(([key, n]) => ({ key, bookings: n })).sort((a, b) => b.bookings - a.bookings).slice(0, 10),
+    };
+  }
+
+  // ---------------------------------------------------- segments (GĐ4)
+
+  /** The salon's clients in five plain groups, by their own visit dates. */
+  async segments(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const now = Date.now();
+    const d = (n: number) => new Date(now - n * 86400_000);
+    const safe = (p: Promise<number>) => p.catch(() => 0);
+    const [total, fresh, regular, atRisk, lost, never] = await Promise.all([
+      safe(this.db.customer.count({ where: { tenantId } })),
+      safe(this.db.customer.count({ where: { tenantId, createdAt: { gte: d(30) } } })),
+      safe(this.db.customer.count({ where: { tenantId, lastVisitAt: { gte: d(45) } } })),
+      safe(this.db.customer.count({ where: { tenantId, lastVisitAt: { lt: d(45), gte: d(90) } } })),
+      safe(this.db.customer.count({ where: { tenantId, lastVisitAt: { lt: d(90) } } })),
+      safe(this.db.customer.count({ where: { tenantId, lastVisitAt: null } })),
+    ]);
+    return {
+      total,
+      groups: [
+        { key: 'new', count: fresh, agent: 'vy' as AgentKey, href: '/salon/customers' },
+        { key: 'regular', count: regular, agent: 'vy' as AgentKey, href: '/salon/customers' },
+        { key: 'at_risk', count: atRisk, agent: 'vy' as AgentKey, href: '/salon/marketing' },
+        { key: 'lost', count: lost, agent: 'vy' as AgentKey, href: '/salon/marketing' },
+        { key: 'never', count: never, agent: 'ha' as AgentKey, href: '/salon/customers' },
+      ],
+    };
+  }
+
+  /** A one-line note for the AI strip on an ordinary screen (calendar, inbox, posts). */
+  async strip(user: AuthenticatedUser, page: string) {
+    const tenantId = this.scope(user);
+    const info = await this.tenantInfo(tenantId);
+    const counts = await this.workCounts(tenantId, info.timezone);
+    const callbacks = await this.db.aiCallbackTask.count({ where: { tenantId, doneAt: null } }).catch(() => 0);
+    if (page === 'calendar') return { agent: 'nam', items: [{ agent: 'nam', n: counts.nam?.n ?? 0, key: 'appointments' }, { agent: 'ha', n: callbacks, key: 'callbacks' }] };
+    if (page === 'inbox') return { agent: 'vy', items: [{ agent: 'vy', n: counts.vy?.n ?? 0, key: 'chats' }, { agent: 'ha', n: callbacks, key: 'callbacks' }] };
+    if (page === 'posts') return { agent: 'may', items: [{ agent: 'may', n: counts.may?.n ?? 0, key: 'toApprove' }, { agent: 'ngoc', n: counts.ngoc?.n ?? 0, key: 'design' }] };
+    throw new BadRequestException('Unknown page');
+  }
+
   // ---------------------------------------------------------- activity log
 
   async activity(user: AuthenticatedUser, limit = 50) {
@@ -321,4 +494,13 @@ export function agentOfAction(action: string, metadata: unknown): AgentKey {
   if (action.startsWith('ai_callback.')) return 'ha';
   if (action.startsWith('post.') || action.startsWith('content.')) return 'may';
   return 'thu';
+}
+
+/** Booking channels, in the words the screen uses (appointment.source). */
+export function sourceKey(src: unknown): string {
+  const v = String(src ?? '').toLowerCase();
+  if (v === 'plugin' || v === 'web' || v === 'online') return 'website';
+  if (v === 'hosted' || v === 'mobile') return 'booking_link';
+  if (['hotline', 'messenger', 'admin', 'walkin', 'instagram', 'zalo', 'google'].includes(v)) return v;
+  return v ? 'other' : 'unknown';
 }

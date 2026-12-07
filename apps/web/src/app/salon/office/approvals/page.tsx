@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
 import { apiFetch } from '../../../../lib/api';
+import { formatPrice } from '../../../../lib/money';
 import {
   AgentBadge, AgentKey, ApprovalItem, Card, PageTitle, PreviewNote, btn, timeAgo, useTeam, useVi,
 } from '../../../../components/office/OfficeKit';
@@ -45,7 +46,10 @@ function Inner() {
   const decide = async (it: ApprovalItem, decision: 'approve' | 'reject' | 'done') => {
     setBusy(it.ref);
     try {
-      await apiFetch('/ai-office/approvals/decide', { method: 'POST', token, body: { ref: it.ref, decision } });
+      // A post is approved through its own screen's rule (the same call the
+      // approve-posts page makes), never behind it.
+      if (it.source === 'post') await apiFetch(`/content/review/${encodeURIComponent(it.ref.slice(5))}/approve`, { method: 'POST', token });
+      else await apiFetch('/ai-office/approvals/decide', { method: 'POST', token, body: { ref: it.ref, decision } });
       setItems((xs) => (xs ?? []).filter((x) => x.ref !== it.ref));
     } catch { /* the toast already said why */ }
     finally { setBusy(null); }
@@ -96,6 +100,15 @@ function Inner() {
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                 <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{a ? `${a.name} · ${a.role}` : ''} · {timeAgo(it.at, vi)}</div>
                 <div style={{ color: 'var(--ce2e8f0)', fontWeight: 600, marginTop: 2, overflowWrap: 'anywhere' }}>{it.title}</div>
+                {it.kind === 'ad_budget' && <BudgetLine payload={it.payload ?? {}} />}
+                {it.kind === 'media' && Array.isArray(it.payload?.media) && (it.payload!.media as string[]).length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                    {(it.payload!.media as string[]).map((u) => /\.(mp4|mov|webm)(\?|$)/i.test(u)
+                      ? <video key={u} src={u} controls preload="metadata" style={{ width: 140, borderRadius: 8, background: '#000' }} />
+                      // eslint-disable-next-line @next/next/no-img-element
+                      : <img key={u} src={u} alt="" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8 }} />)}
+                  </div>
+                )}
                 {it.detail && <div style={{ color: 'var(--ccbd5e1)', fontSize: 14, marginTop: 4, overflowWrap: 'anywhere' }}>{it.source === 'post' ? whenText(it.detail, vi) : it.detail}</div>}
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -108,6 +121,20 @@ function Inner() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function BudgetLine({ payload }: { payload: Record<string, unknown> }) {
+  const { L } = useVi();
+  const cur = String(payload.currency || 'USD');
+  const daily = Number(payload.dailyCents) || 0;
+  const days = Number(payload.days) || 0;
+  return (
+    <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'var(--c151f38)', color: 'var(--ce2e8f0)', fontSize: 14 }}>
+      {formatPrice(daily, cur)} {L('mỗi ngày', 'a day')} × {days} {L('ngày', 'days')} = <strong>{formatPrice(daily * days, cur)}</strong>
+      {payload.channel ? <span style={{ color: 'var(--c94a3b8)' }}> · {String(payload.channel)}</span> : null}
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{L('Phần mềm không tự chi tiền. Duyệt là đồng ý để đội Lumio chạy đúng mức này.', 'The software never spends. Approving tells the Lumio team to run exactly this.')}</div>
     </div>
   );
 }

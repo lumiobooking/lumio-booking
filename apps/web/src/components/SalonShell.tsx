@@ -29,8 +29,9 @@ import { NotificationBell } from './NotificationBell';
 import { BookingSoundToggle, ConfirmPill } from './BookingInbox';
 import { useInbox } from '../lib/booking-inbox';
 import { LumioLogo } from './LumioLogo';
-import { DASHBOARD, GROUPS, ITEM_BY_HREF, SCREEN_BY_HREF, basePath, menuOwner, type NavItem } from './shell/nav-map';
+import { DASHBOARD, OFFICE, GROUPS, ITEM_BY_HREF, SCREEN_BY_HREF, basePath, menuOwner, type NavItem } from './shell/nav-map';
 import { HubTabs } from './shell/HubTabs';
+import { OfficeStrip, stripPageFor } from './office/OfficeStrip';
 import { ShellV2 } from './shell/ShellV2';
 import { hiddenHrefsFor, setUiIndustry, setUiIndustryNames, uiIndustry, type IndustryKey } from '../lib/ui-industry';
 import { ind } from '../lib/ui-industry';
@@ -530,6 +531,12 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
         const tabs = entry?.tabs?.filter(screenVisible) ?? [];
         return entry && tabs.length > 1 ? <HubTabs tabs={tabs} label={tabLabel} ariaLabel={menuLabel(entry)} /> : null;
       })()}
+      {/* rt329: the AI strip — only where the (unannounced) AI office is open to this person. */}
+      {(() => {
+        const sp = stripPageFor(pathname);
+        const lead = user?.role === 'SALON_ADMIN' || user?.staffRole === 'MANAGER';
+        return sp && lead && canSee('/salon/office', isSupport, hiddenHrefs) ? <OfficeStrip page={sp} /> : null;
+      })()}
       {children}
       <ClientDrawerHost />
     </NavAccessContext.Provider>
@@ -596,6 +603,8 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   const navList = (
     <nav className="sn-nav">
       {can(DASHBOARD.href) && renderLink(DASHBOARD, false)}
+      {/* rt329: unannounced — only where the 'aiOffice' switch is open, or in a Lumio support session. */}
+      {can(OFFICE.href) && renderLink(OFFICE, false)}
       {visibleGroups.map((grp) => {
         const hasActive = grp.items.some((it) => it.href === owner);
         // The group holding the current page is always open, so the page is

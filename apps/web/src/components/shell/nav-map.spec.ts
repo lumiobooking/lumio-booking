@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { activeHref, activeTab, DASHBOARD, GROUPS, ITEM_BY_HREF, SCREEN_BY_HREF, SECTIONS, menuOwner, sectionFor } from './nav-map';
+import { activeHref, activeTab, DASHBOARD, OFFICE, GROUPS, ITEM_BY_HREF, SCREEN_BY_HREF, SECTIONS, menuOwner, sectionFor } from './nav-map';
 
 // The drawings live in NavIcon.tsx (JSX, which this runner does not compile),
 // so their names are read from the source: `  name: <...`.
@@ -9,7 +9,7 @@ const drawn = new Set(
 );
 
 describe('menu icons', () => {
-  const items = [DASHBOARD, ...GROUPS.flatMap((g) => g.items)];
+  const items = [DASHBOARD, OFFICE, ...GROUPS.flatMap((g) => g.items)];
   it('every screen and every area has a drawing (no silent fallback)', () => {
     for (const i of Object.values(SCREEN_BY_HREF)) expect([i.href, drawn.has(i.icon)]).toEqual([i.href, true]);
     for (const s of SECTIONS) expect([s.id, drawn.has(s.icon)]).toEqual([s.id, true]);
@@ -28,7 +28,7 @@ describe('menu icons', () => {
  * lost, none twice — and always lights up the area the person is in.
  */
 describe('the new menu', () => {
-  const classic = [DASHBOARD.href, ...GROUPS.flatMap((g) => g.items.map((i) => i.href))];
+  const classic = [DASHBOARD.href, OFFICE.href, ...GROUPS.flatMap((g) => g.items.map((i) => i.href))];
   const sectioned = SECTIONS.flatMap((s) => s.hrefs);
 
   it('carries every entry of the classic sidebar, exactly once', () => {
@@ -137,9 +137,17 @@ describe('the AI office (rt329, unannounced)', () => {
     for (const s of SECTIONS.filter((x) => x.id !== 'office')) expect(s.hrefs.some((h) => h.startsWith('/salon/office'))).toBe(false);
   });
   it('lights up its own area on every office page', () => {
-    for (const p of ['/salon/office', '/salon/office/approvals', '/salon/office/brief', '/salon/office/team', '/salon/office/activity']) {
+    for (const p of ['/salon/office', '/salon/office/approvals', '/salon/office/marketing', '/salon/office/clients', '/salon/office/brief', '/salon/office/team', '/salon/office/activity']) {
       expect(sectionFor(p)).toBe('office');
     }
+  });
+});
+
+describe('the AI office in the classic sidebar (rt329)', () => {
+  it('stands on its own under the dashboard, in no group', () => {
+    expect(OFFICE.href).toBe('/salon/office');
+    for (const g of GROUPS) expect(g.items.some((i) => i.href.startsWith('/salon/office'))).toBe(false);
+    expect(ITEM_BY_HREF['/salon/office']).toBe(OFFICE);
   });
 });
 

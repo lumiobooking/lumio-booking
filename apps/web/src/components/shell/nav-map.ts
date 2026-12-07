@@ -46,6 +46,8 @@ const S = {
   // switch until launch. Lumio support sees it to build and check it.
   office: { href: '/salon/office', label: 'AI office', icon: 'office', tabKey: 'navt.officeMap' },
   officeApprovals: { href: '/salon/office/approvals', label: 'To approve', icon: 'check', tabKey: 'navt.officeApprovals' },
+  officeMarketing: { href: '/salon/office/marketing', label: 'Marketing room', icon: 'megaphone', tabKey: 'navt.officeMarketing' },
+  officeClients: { href: '/salon/office/clients', label: 'Client groups', icon: 'users', tabKey: 'navt.officeClients' },
   officeBrief: { href: '/salon/office/brief', label: '8 a.m. brief', icon: 'fileText', tabKey: 'navt.officeBrief' },
   officeTeam: { href: '/salon/office/team', label: 'Team', icon: 'userBadge', tabKey: 'navt.officeTeam' },
   officeActivity: { href: '/salon/office/activity', label: 'Activity log', icon: 'pulse', tabKey: 'navt.officeActivity' },
@@ -125,6 +127,11 @@ const hub = (hubKey: string, label: string, tabs: NavItem[]): NavItem => ({ ...t
 // of what just happened) is its second tab rather than a menu entry.
 export const DASHBOARD: NavItem = hub('nav.dashboard', 'Dashboard', [S.dashboard, S.activity]);
 
+// rt329 (unannounced): the AI office, on its own right under the dashboard in
+// the classic sidebar too — so a Lumio support session sees it at once to check
+// it. A salon whose 'aiOffice' switch is off sees nothing here.
+export const OFFICE: NavItem = hub('navh.office', 'AI office', [S.office, S.officeApprovals, S.officeMarketing, S.officeClients, S.officeBrief, S.officeTeam, S.officeActivity]);
+
 export const GROUPS: NavGroup[] = [
   { id: 'ops', label: 'Operations', items: [
     // The receptionist's home: arriving, waiting, in a chair, ready to pay.
@@ -149,8 +156,6 @@ export const GROUPS: NavGroup[] = [
     hub('navh.staff', 'Staff', [S.staff, S.stations]),
   ] },
   { id: 'growth', label: 'Marketing & AI', items: [
-    // rt329 (hidden until launch): the AI team as one office.
-    hub('navh.office', 'AI office', [S.office, S.officeApprovals, S.officeBrief, S.officeTeam, S.officeActivity]),
     hub('navh.posts', 'Posts', [S.content, S.approvePosts]),
     S.channels,
     hub('navh.campaigns', 'Campaigns', [S.marketing, S.email]),
@@ -216,7 +221,7 @@ export const SECTIONS: Section[] = [
     hrefs: ['/salon/settings', '/salon/billing', '/salon/integrations', '/salon/connections', '/salon/trash'] },
 ];
 
-const MENU_ITEMS: NavItem[] = [DASHBOARD, ...GROUPS.flatMap((g) => g.items)];
+const MENU_ITEMS: NavItem[] = [DASHBOARD, OFFICE, ...GROUPS.flatMap((g) => g.items)];
 
 /** Every menu entry, by route (a gathering entry is keyed by its first tab). */
 export const ITEM_BY_HREF: Record<string, NavItem> = Object.fromEntries(MENU_ITEMS.map((i) => [i.href, i]));

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
-import { AiOfficeService } from './ai-office.service';
+import { AiOfficeService, sourceKey } from './ai-office.service';
 import { AiOfficeController } from './ai-office.controller';
 import { AGENTS, AGENT_KEYS, clampAutonomy } from './agents';
 import { FEATURE_DEFS, OPEN_BY_DEFAULT, resolvePolicy, planFeatureDefaults } from '../feature-policy/feature-policy.constants';
@@ -181,5 +181,60 @@ describe('AI office — the team', () => {
   it('spending money never goes past "small"', () => {
     expect(clampAutonomy('khoa', 'auto')).toBe('small');
     expect(clampAutonomy('ha', 'auto')).toBe('auto');
+  });
+});
+
+describe('AI office GĐ2–4 — marketing room, proposals, sources, segments, strips', () => {
+  it('every new read is fenced by tenantId', async () => {
+    const q: Query[] = [];
+    const s = svc(q);
+    await s.marketing(owner('tenant-A'));
+    await s.sources(owner('tenant-A'), 30);
+    await s.segments(owner('tenant-A'));
+    await s.strip(owner('tenant-A'), 'calendar');
+    await s.strip(owner('tenant-A'), 'inbox');
+    await s.strip(owner('tenant-A'), 'posts');
+    expectFenced(q, 'tenant-A');
+    expect(q.some((x) => x.model === 'marketingSpend')).toBe(true);
+    expect(q.some((x) => x.model === 'customer')).toBe(true);
+  });
+
+  it('a proposal is written into the caller\'s salon only, and audited', async () => {
+    const q: Query[] = [];
+    audits.length = 0;
+    await svc(q).propose(owner('tenant-A'), { kind: 'ad_budget', title: 'Quảng cáo combo tháng 12', dailyCents: 1500, days: 14 });
+    expectFenced(q, 'tenant-A');
+    const created = q.find((x) => x.op === 'create')!;
+    expect((created.args.data as Record<string, unknown>).agentKey).toBe('khoa');
+    expect((created.args.data as Record<string, unknown>).status).toBe('pending');
+    expect((created.args.data as { payload: { totalCents: number } }).payload.totalCents).toBe(21000);
+    expect(audits).toEqual([expect.objectContaining({ tenantId: 'tenant-A', action: 'ai_office.proposed' })]);
+  });
+
+  it('an ad budget must be a real amount over 1–90 days; staff cannot file proposals', async () => {
+    const s = svc([]);
+    await expect(s.propose(owner('tenant-A'), { kind: 'ad_budget', title: 'x', dailyCents: 0, days: 7 })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.propose(owner('tenant-A'), { kind: 'ad_budget', title: 'x', dailyCents: 1000, days: 365 })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.propose(owner('tenant-A'), { kind: 'callback', title: 'x' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.propose(staff('tenant-A', 'MANAGER'), { kind: 'note', title: 'x' })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('media proposals keep only public https links', async () => {
+    const q: Query[] = [];
+    await svc(q).propose(owner('tenant-A'), { kind: 'media', title: 'Video combo', media: ['https://cdn.x/a.mp4', 'http://evil/b.jpg', 'javascript:alert(1)'] });
+    const created = q.find((x) => x.op === 'create')!;
+    expect((created.args.data as { payload: { media: string[] } }).payload.media).toEqual(['https://cdn.x/a.mp4']);
+  });
+
+  it('unknown strip page is refused', async () => {
+    await expect(svc([]).strip(owner('tenant-A'), 'pos')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('booking channels read in plain groups', () => {
+    expect(sourceKey('plugin')).toBe('website');
+    expect(sourceKey('hosted')).toBe('booking_link');
+    expect(sourceKey('hotline')).toBe('hotline');
+    expect(sourceKey(null)).toBe('unknown');
+    expect(sourceKey('weird')).toBe('other');
   });
 });

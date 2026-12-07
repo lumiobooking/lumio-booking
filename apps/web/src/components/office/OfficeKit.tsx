@@ -32,6 +32,7 @@ export interface Team { industry: 'salon' | 'restaurant'; canChange: boolean; ag
 export interface ApprovalItem {
   ref: string; source: 'task' | 'post' | 'review' | 'callback'; agent: AgentKey;
   title: string; detail: string; at: string; link: string | null; actions: ('approve' | 'reject' | 'done' | 'open')[];
+  kind?: string; payload?: Record<string, unknown>;
 }
 
 export const AUTONOMY_LABEL: Record<Autonomy, { vi: string; en: string; viDesc: string; enDesc: string }> = {

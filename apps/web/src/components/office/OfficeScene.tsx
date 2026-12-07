@@ -71,6 +71,23 @@ const WORK: Record<'salon' | 'restaurant', Record<string, [string, string]>> = {
     vy: ['Trả lời tin nhắn', 'Nhắc khách giờ đặt bàn'], lan: ['Xếp bàn cho khách', 'Thu tiền, in hoá đơn'], nam: ['Sắp xếp bàn', 'Báo bếp món mới'], kim: ['Kiểm nguyên liệu', 'Báo nguyên liệu sắp hết'],
   },
 };
+/**
+ * rt343: who sits in which room. Bubbles take turns WITHIN a room, so every
+ * room always shows one task and two bubbles never sit on each other.
+ */
+const ROOM_OF: Record<string, string> = { thu: 'owner', tu: 'meeting', may: 'mkt', ngoc: 'mkt', khoa: 'mkt', ha: 'phone', vy: 'phone', lan: 'front', nam: 'floor', kim: 'stock' };
+const BUBBLE_CYCLE = 12;
+/** Things handed from one desk to another, all day: a doc, a call, a clip, a note. */
+const HANDOFFS: Array<{ from: string; to: string; icon: string; c: string; delay: number }> = [
+  { from: 'ngoc', to: 'may', icon: '🎬', c: '#0EA5E9', delay: 0 },
+  { from: 'vy', to: 'nam', icon: '📅', c: '#E07B39', delay: 2 },
+  { from: 'ha', to: 'lan', icon: '📞', c: '#3B82F6', delay: 4 },
+  { from: 'may', to: 'thu', icon: '✍️', c: '#D9467A', delay: 6 },
+  { from: 'kim', to: 'thu', icon: '📦', c: '#10A37F', delay: 8 },
+  { from: 'khoa', to: 'tu', icon: '📊', c: '#F59E0B', delay: 10 },
+  { from: 'lan', to: 'nam', icon: '🧾', c: '#7A5AF8', delay: 12 },
+];
+
 /** A small sign of work rising from each desk now and then. */
 const SPARK: Record<string, string> = { thu: '✅', tu: '📈', may: '✍️', ngoc: '🎬', khoa: '📣', ha: '📞', vy: '💬', lan: '🧾', nam: '📅', kim: '📦' };
 /**
@@ -150,8 +167,52 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
       bst: q.bst + `; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); background: ${p.body}; color: #fff; opacity: 0`,
       lines: sleeping ? [] : (WORK[R ? 'restaurant' : 'salon'][k] ?? [act, act]),
       order: Math.max(0, order),
+      room: ROOM_OF[k] ?? k,
     };
   }), [scene, byKey, selected, R]);
+
+  // Bubble slots per room: n assistants × 2 lines share one cycle.
+  const slots = useMemo(() => {
+    const byRoom = new Map<string, string[]>();
+    for (const p of people as Array<Record<string, unknown>>) {
+      const k = p.key as string | undefined;
+      if (!k || !((p.lines as string[]) ?? []).length) continue;
+      const r = String(p.room);
+      byRoom.set(r, [...(byRoom.get(r) ?? []), k]);
+    }
+    const at: Record<string, { n: number; i: number; offset: number }> = {};
+    const sizes = new Set<number>();
+    let roomIdx = 0;
+    for (const ks of byRoom.values()) {
+      ks.forEach((k, i) => { at[k] = { n: ks.length, i, offset: roomIdx * 1.3 }; });
+      sizes.add(ks.length);
+      roomIdx += 1;
+    }
+    let kf = '';
+    for (const n of sizes) {
+      const f = 100 / (2 * n);
+      kf += `@keyframes ofSlot${n}{0%{opacity:0;transform:translate(-50%,4px)}${(f * 0.12).toFixed(2)}%,${(f * 0.88).toFixed(2)}%{opacity:1;transform:translate(-50%,0)}${f.toFixed(2)}%,100%{opacity:0;transform:translate(-50%,-4px)}}`;
+    }
+    return { at, css: kf };
+  }, [people]);
+
+  // Hand-offs between desks, from the scene's own projection.
+  const handoffs = useMemo(() => {
+    const pos = new Map<string, { x: number; y: number }>();
+    for (const p of scene.people as Array<Record<string, unknown>>) if (p.key) pos.set(p.key as string, { x: p.x as number, y: p.y as number });
+    let kf = '';
+    const list = HANDOFFS.filter((h) => pos.has(h.from) && pos.has(h.to)).map((h, i) => {
+      const a = pos.get(h.from)!;
+      const b = pos.get(h.to)!;
+      const pa = scene.proj(a.x, a.y, 40);
+      const pb = scene.proj(b.x, b.y, 40);
+      const dx = pb.sx - pa.sx;
+      const dy = pb.sy - pa.sy;
+      kf += `@keyframes hand${i}{0%{transform:translate(0,0) scale(.6);opacity:0}6%{transform:translate(0,-10px) scale(1);opacity:1}38%{transform:translate(${dx}px,${dy - 10}px) scale(1);opacity:1}46%,100%{transform:translate(${dx}px,${dy}px) scale(.6);opacity:0}}`;
+      return { ...h, i, from3: [a.x, a.y, 40] as [number, number, number] };
+    });
+    return { list, css: kf };
+  }, [scene]);
 
   // Errand walks, from the scene's own projection.
   const errands = useMemo(() => {
@@ -189,7 +250,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
     // never changes layout — a height set from the measured width would let a
     // scrollbar appearing and disappearing feed back into the measurement.
     <div ref={box} style={{ width: '100%', aspectRatio: `${STAGE_W} / ${STAGE_H}`, maxWidth: STAGE_W * 1.25, position: 'relative', overflow: 'hidden' }}>
-      <style>{KEYFRAMES + errands.css}</style>
+      <style>{KEYFRAMES + errands.css + slots.css + handoffs.css}</style>
       {ready && <div className="ofs" style={{
         width: STAGE_W, height: STAGE_H, position: 'absolute', left: 0, top: 0, transform: `scale(${scale})`, transformOrigin: '0 0',
         overflow: 'hidden', borderRadius: 18, background: 'radial-gradient(ellipse at 50% 50%, #F8F9FB 0%, #ECEFF3 70%, #E1E5EB 100%)',
@@ -204,14 +265,25 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
           <span style={css('display: flex; align-items: center; gap: 6px')}><span style={css('width: 10px; height: 10px; border-radius: 50%; background: #E3C3D0')} />{vi ? 'Khách' : 'Clients'}</span>
         </div>
 
+        {/* rt343: the salon's own name, big, over the building */}
+        {!!brand && (
+          <div style={css('position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 10px; border-radius: 14px; background: linear-gradient(135deg, #5B3FD9, #7A5AF8); color: #FFFFFF; box-shadow: 0 8px 24px rgba(91,63,217,.35); z-index: 3002; white-space: nowrap')}>
+            <span style={css('width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,.22); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800')}>{brand.slice(0, 1)}</span>
+            <span style={css('display: flex; flex-direction: column; line-height: 1.15')}>
+              <span style={css('font-size: 18px; font-weight: 800; letter-spacing: .06em')}>{brand}</span>
+              <span style={css('font-size: 11px; font-weight: 600; opacity: .9')}>{vi ? 'Văn phòng AI · đội 10 nhân viên AI' : 'AI office · a team of 10 AI staff'}</span>
+            </span>
+          </div>
+        )}
+
         {/* the floor, in 3D */}
         <div style={css(`position: absolute; left: ${F.left}px; top: ${F.top}px; width: ${F.w}px; height: ${F.d}px; border-radius: 4px; background: #E6DED1; transform-style: preserve-3d; transform: scale(${F.k}) rotateX(54deg) rotateZ(-45deg)`)}>
           <div style={css(`position: absolute; left: 0; top: ${F.d}px; width: ${F.w}px; height: 16px; background: #CFC4B2; transform-origin: top; transform: rotateX(-90deg)`)} />
           <div style={css(`position: absolute; left: -16px; top: 0; width: 16px; height: ${F.d}px; background: #DDD3C3; transform-origin: right; transform: rotateY(-90deg)`)} />
           {scene.rooms.map((r: Record<string, string | number>, i: number) => (
             <Fragment key={`room-${i}`}>
-              <div style={css(`position: absolute; left: ${r.x}px; top: ${r.y}px; width: ${r.w}px; height: ${r.h}px; box-sizing: border-box; border-radius: 6px; background-color: ${r.c}; background-image: ${r.pat}; background-size: ${r.size}; border: 3px solid ${r.b}`)} />
-              {steps && r.step && <div style={css(`position: absolute; left: ${r.x}px; top: ${r.y}px; width: ${r.w}px; height: ${r.h}px; box-sizing: border-box; border-radius: 6px; border: 4px solid ${r.k}; background: ${r.glow}; opacity: 0; animation: stepGlow 14s ${r.delay}s linear infinite both`)} />}
+              <div style={css(`position: absolute; left: ${r.x}px; top: ${r.y}px; width: ${r.w}px; height: ${r.h}px; box-sizing: border-box; border-radius: 6px; background-color: ${r.c}; background-image: ${r.pat}; background-size: ${r.size}; border: 3px solid ${r.k}55`)} />
+              {steps && r.step && <div style={css(`position: absolute; left: ${r.x}px; top: ${r.y}px; width: ${r.w}px; height: ${r.h}px; box-sizing: border-box; border-radius: 6px; border: 3px solid ${r.k}; background: ${r.glow}; opacity: 0; animation: stepGlow 14s ${r.delay}s linear infinite both; filter: saturate(.8)`)} />}
             </Fragment>
           ))}
           {scene.rugs.map((g: Record<string, string | number>, i: number) => (
@@ -287,8 +359,9 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
         <div style={css('position: absolute; left: 0; top: 0; width: 960px; height: 712px; pointer-events: none')}>
           {scene.signs.map((sg: Record<string, string | number>) => (
             <div key={`sign-${sg.n}`} style={css(String(sg.pos))}>
-              <div style={css('position: absolute; left: 0; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; padding: 2px 8px 2px 5px; border-radius: 6px; background: rgba(255,255,255,.92); border: 1px solid #E5E7EB; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; color: #1F2430; white-space: nowrap; box-shadow: 0 2px 6px rgba(16,24,40,.10)')}>
-                <span style={css(`width: ${sg.n ? 15 : 8}px; height: ${sg.n ? 15 : 8}px; border-radius: 50%; background: ${sg.c}; color: #fff; font-size: 9px; font-weight: 800; letter-spacing: 0; display: flex; align-items: center; justify-content: center`)}>{sg.n}</span>{sg.t}
+              {/* rt343: one clear colour per department — the sign wears the room's colour */}
+              <div style={css(`position: absolute; left: 0; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px 11px 4px 5px; border-radius: 999px; background: ${sg.c}; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #FFFFFF; white-space: nowrap; box-shadow: 0 3px 10px rgba(16,24,40,.18)`)}>
+                <span style={css(`width: ${sg.n ? 17 : 9}px; height: ${sg.n ? 17 : 9}px; border-radius: 50%; background: rgba(255,255,255,.28); color: #FFFFFF; font-size: 10px; font-weight: 800; letter-spacing: 0; display: flex; align-items: center; justify-content: center`)}>{sg.n}</span>{sg.t}
               </div>
             </div>
           ))}
@@ -303,7 +376,12 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
                   {k ? (
                     <div style={{ position: 'relative', width: 180, height: 20 }}>
                       {((p.lines as string[]) ?? []).map((t, j) => (
-                        <div key={j} style={{ ...css(String(p.bst)), animation: `ofTask 14s ${((p.order as number) * 1.4 + j * 7) % 14}s ease-in-out infinite` }}>{t}</div>
+                        (() => {
+                          const sl = slots.at[k];
+                          const n = sl?.n ?? 1;
+                          const delay = ((j * n + (sl?.i ?? 0)) * BUBBLE_CYCLE) / (2 * n) + (sl?.offset ?? 0);
+                          return <div key={j} style={{ ...css(String(p.bst)), animation: `ofSlot${n} ${BUBBLE_CYCLE}s ${delay.toFixed(2)}s linear infinite`, animationFillMode: 'backwards' }}>{t}</div>;
+                        })()
                       ))}
                       {SPARK[k] && ((p.lines as string[]) ?? []).length > 0 && (
                         <span aria-hidden style={{ position: 'absolute', left: '50%', top: 30, marginLeft: 22, fontSize: 14, opacity: 0, animation: `ofRise 5s ${((p.order as number) * 0.9) % 5}s ease-out infinite` }}>{SPARK[k]}</span>
@@ -341,6 +419,11 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
               <div style={css(`position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 7px; background: #fff; border: 1.5px solid ${c.c}; box-shadow: 0 4px 10px rgba(16,24,40,.18); display: flex; align-items: center; justify-content: center; opacity: 0; animation: ${c.key} 9s ${c.delay}s ease-in-out infinite`)}>
                 <span style={css(`width: 10px; height: ${c.icon === 'doc' ? 12 : 8}px; border-radius: ${c.icon === 'doc' ? 2 : 4}px; background: ${c.c}`)} />
               </div>
+            </div>
+          ))}
+          {handoffs.list.map((h) => (
+            <div key={`hand-${h.i}`} style={css(scene.at(h.from3[0], h.from3[1], h.from3[2], ' z-index: 2700'))}>
+              <div style={{ position: 'absolute', left: -13, top: -13, width: 26, height: 26, borderRadius: 8, background: '#FFFFFF', border: `2px solid ${h.c}`, boxShadow: '0 4px 10px rgba(16,24,40,.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, opacity: 0, animation: `hand${h.i} 14s ${h.delay}s ease-in-out infinite` }}>{h.icon}</div>
             </div>
           ))}
           {pins.map((o, i) => (

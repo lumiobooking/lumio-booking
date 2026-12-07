@@ -20,7 +20,7 @@ import { useIsMobile } from '../../../lib/responsive';
 import { OfficeScene } from '../../../components/office/OfficeScene';
 import { ApprovalCard } from '../../../components/office/ApprovalCard';
 import {
-  Agent, AgentBadge, AgentKey, ApprovalItem, AUTONOMY_LABEL, Autonomy, describeAction, ROOM_LABEL, Room, useTeam, useVi,
+  Agent, AgentBadge, AgentKey, ApprovalItem, AUTONOMY_LABEL, Autonomy, describeAction, ROOM_LABEL, Room, roleLabel, useTeam, useVi,
 } from '../../../components/office/OfficeKit';
 
 const VIEW_KEY = 'lumio_office_view';
@@ -221,7 +221,7 @@ function AgentPop({ agent, canChange, onClose, onChanged }: { agent: Agent; canC
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <AgentBadge agent={agent} size={36} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>{agent.name} · {agent.role}</div>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>{agent.name} · {roleLabel(agent, vi)}</div>
           <Link href={`/salon/office/team#${agent.key}`} style={{ fontSize: 12, color: '#5B3FD9' }}>{L('Xem hồ sơ', 'See profile')}</Link>
         </div>
         <button type="button" onClick={onClose} aria-label={L('Đóng', 'Close')} style={{ border: 0, background: 'transparent', fontSize: 18, cursor: 'pointer', color: '#6B7280' }}>×</button>
@@ -280,7 +280,7 @@ function RoomList({ team, onPick, selected }: { team: { industry: 'salon' | 'res
                 }}>
                   <AgentBadge agent={a} size={28} dim={!a.on || a.status !== 'live'} />
                   <span style={{ flex: 1, minWidth: 0, fontSize: 14 }}>
-                    <strong>{a.name}</strong> <span style={{ color: 'var(--c94a3b8)' }}>· {a.role}</span>
+                    <strong>{a.name}</strong> <span style={{ color: 'var(--c94a3b8)' }}>· {roleLabel(a, vi)}</span>
                   </span>
                   <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>
                     {a.status === 'soon' ? (vi ? 'sắp có' : 'coming') : a.today ? `${a.today.n} ${a.today.label}` : ''}

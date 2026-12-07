@@ -11,7 +11,7 @@
  */
 
 import { useMemo } from 'react';
-import { Agent, AgentKey, ROOM_ACCENT, ROOM_LABEL, Room } from './OfficeKit';
+import { Agent, AgentKey, ROOM_ACCENT, ROOM_LABEL, Room, roleLabel } from './OfficeKit';
 
 const P = (x: number, y: number, z = 0) => ({ x: (x - y) * 0.866, y: (x + y) * 0.5 - z });
 const pts = (a: { x: number; y: number }[]) => a.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
@@ -119,7 +119,7 @@ export function OfficeMap({ agents, industry, vi, selected, onSelect, busy }: {
       {people.map((a) => {
         const s = SEAT[a.key];
         const c = P(s.x, s.y, 30);
-        const label = `${a.name} · ${a.role}`;
+        const label = `${a.name} · ${roleLabel(a, vi)}`;
         const tw = Math.max(64, label.length * 6.4 + 16);
         const active = a.on && a.status === 'live' && (a.today?.n ?? 0) > 0;
         const sel = selected === a.key;

@@ -21,7 +21,7 @@ import { useAuth } from '../../../../lib/auth';
 import { apiFetch } from '../../../../lib/api';
 import { formatPrice } from '../../../../lib/money';
 import { useIsMobile } from '../../../../lib/responsive';
-import { Agent, AgentBadge, AgentKey, Card, btn, describeAction, useTeam, useVi } from '../../../../components/office/OfficeKit';
+import { Agent, AgentBadge, AgentKey, Card, btn, roleLabel, describeAction, useTeam, useVi } from '../../../../components/office/OfficeKit';
 
 interface PostCard { id: string; title: string; at: string | null; writer: string | null; designer: string | null; media: number; held?: boolean; channels?: string[] }
 type ColKey = 'plan' | 'writing' | 'design' | 'approve' | 'scheduled' | 'posted' | 'failed';
@@ -130,7 +130,7 @@ function Inner() {
                 <span style={{ padding: 2, borderRadius: '50%', border: `2px solid ${a.color}`, display: 'inline-flex' }}><AgentBadge agent={a} size={36} dim={a.status !== 'live'} /></span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 700, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap' }}>{a.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.role}</div>
+                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{roleLabel(a, vi)}</div>
                 </div>
                 <span style={{ flex: 'none', whiteSpace: 'nowrap', fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 6, background: 'var(--c151f38)', color: 'var(--ca5b4fc)' }}>{a.status === 'soon' ? L('AI + Lumio', 'AI + Lumio') : 'AI'}</span>
               </div>

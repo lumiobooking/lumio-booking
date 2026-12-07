@@ -17,7 +17,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { buildScene, css } from './scene';
 import { ind, onUiIndustryChange, uiIndustry } from '../../lib/ui-industry';
-import type { Agent, AgentKey } from './OfficeKit';
+import { roleLabel, type Agent, type AgentKey } from './OfficeKit';
 
 const STAGE_W = 960;
 const STAGE_H = 712;
@@ -72,6 +72,19 @@ const WORK: Record<'salon' | 'restaurant', Record<string, [string, string]>> = {
     vy: ['Trả lời tin nhắn', 'Nhắc khách giờ đặt bàn'], lan: ['Xếp bàn cho khách', 'Thu tiền, in hoá đơn'], nam: ['Sắp xếp bàn', 'Báo bếp món mới'], kim: ['Kiểm nguyên liệu', 'Báo nguyên liệu sắp hết'],
   },
 };
+const WORK_EN: Record<'salon' | 'restaurant', Record<string, [string, string]>> = {
+  salon: {
+    thu: ['Gathering approvals', 'Writing the 8am report'], tu: ['Weekly report', 'Where new clients come from'], may: ['Writing this week\'s posts', 'Scheduling posts'],
+    ngoc: ['Editing a video', 'Adding text to photos'], khoa: ['Watching the ads', 'Cost per client'], ha: ['On the phones', 'Calling back missed calls'],
+    vy: ['Answering messages', 'Reminding clients'], lan: ['Checking clients in', 'Taking payment, receipts'], nam: ['Scheduling, turns', 'Telling techs who arrived'], kim: ['Counting supplies', 'Flagging what runs low'],
+  },
+  restaurant: {
+    thu: ['Gathering approvals', 'Writing the 8am report'], tu: ['Weekly report', 'Where new guests come from'], may: ['Posting new dishes', 'Scheduling posts'],
+    ngoc: ['Editing a food video', 'Adding text to photos'], khoa: ['Watching the ads', 'Cost per guest'], ha: ['On the phones', 'Taking table bookings'],
+    vy: ['Answering messages', 'Reminding guests'], lan: ['Seating guests', 'Taking payment, receipts'], nam: ['Arranging tables', 'Sending orders to the kitchen'], kim: ['Checking ingredients', 'Flagging what runs low'],
+  },
+};
+const GUEST_EN: Record<string, string> = { 'Khách mới': 'New client', 'Khách đặt bàn': 'Guest arriving' };
 /**
  * rt343: who sits in which room. Bubbles take turns WITHIN a room, so every
  * room always shows one task and two bubbles never sit on each other.
@@ -88,6 +101,14 @@ const HANDOFFS: Array<{ from: string; to: string; icon: string; c: string; delay
   { from: 'khoa', to: 'tu', icon: '📊', c: '#F59E0B', delay: 10 },
   { from: 'lan', to: 'nam', icon: '🧾', c: '#7A5AF8', delay: 12 },
 ];
+
+/** rt348: the two task lines, in the viewer's language and the trade's words. */
+function workLines(k: string, R: boolean, vi: boolean, trade: string, act: string): string[] {
+  const set = (vi ? WORK : WORK_EN)[R ? 'restaurant' : 'salon'][k];
+  if (!set) return [act, act];
+  const turns = !R && k === 'nam' && trade !== 'NAIL';
+  return set.map((t, i) => (turns && i === 0 ? (vi ? 'Xếp lịch hẹn' : 'Scheduling') : vi ? ind(t) : t));
+}
 
 /** A small sign of work rising from each desk now and then. */
 const SPARK: Record<string, string> = { thu: '✅', tu: '📈', may: '✍️', ngoc: '🎬', khoa: '📣', ha: '📞', vy: '💬', lan: '🧾', nam: '📅', kim: '📦' };
@@ -150,11 +171,10 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
   const people = useMemo(() => scene.people.map((p: Record<string, unknown>) => {
     const k = p.key as AgentKey | undefined;
     const a = k ? byKey.get(k) : undefined;
-    if (!k) return { ...scene.fin(p), key: undefined as AgentKey | undefined, agent: undefined as Agent | undefined };
+    if (!k) return { ...scene.fin({ ...p, tag: p.tag ? (vi ? ind(String(p.tag)) : (GUEST_EN[String(p.tag)] ?? String(p.tag))) : p.tag }), key: undefined as AgentKey | undefined, agent: undefined as Agent | undefined };
     const n = a?.today?.n ?? 0;
     // rt347: "chia tua" (turns) is the nail trade's word; other trades coordinate the schedule.
-    const role = a && k === 'nam' && !R && trade !== 'NAIL' && /chia tua/i.test(a.role) ? 'Điều phối lịch' : a?.role;
-    const tag = a ? `${a.name} · ${ind(String(role))}` : ind(String(p.tag ?? ''));
+    const tag = a ? `${a.name} · ${roleLabel(a, vi, trade)}` : String(p.tag ?? '');
     const sleeping = !!a && (!a.on || a.status !== 'live');
     const ground = selected === k
       ? `position: absolute; left: -18px; top: -10px; width: 36px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 3px solid ${p.body}; background: rgba(255,255,255,.6); box-shadow: 0 0 12px ${p.body}`
@@ -170,11 +190,11 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
       tst: q.tst + (selected === k ? '; outline: 2px solid ' + p.body : '') + (sleeping ? '; opacity: .7' : ''),
       // What each one is busy with: two lines in turn, so about half the team shows a task at any moment.
       bst: q.bst + `; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); background: ${p.body}; color: #fff; opacity: 0`,
-      lines: sleeping ? [] : (WORK[R ? 'restaurant' : 'salon'][k] ?? [act, act]),
+      lines: sleeping ? [] : workLines(k, R, vi, trade, act),
       order: Math.max(0, order),
       room: ROOM_OF[k] ?? k,
     };
-  }), [scene, byKey, selected, R, trade]);
+  }), [scene, byKey, selected, R, trade, vi]);
 
   // Bubble slots per room: n assistants × 2 lines share one cycle.
   const slots = useMemo(() => {

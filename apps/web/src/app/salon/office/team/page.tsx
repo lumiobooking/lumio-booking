@@ -17,7 +17,7 @@ import { useAuth } from '../../../../lib/auth';
 import { apiFetch } from '../../../../lib/api';
 import { useIsMobile } from '../../../../lib/responsive';
 import {
-  Agent, AgentBadge, AgentKey, AUTONOMY_LABEL, Autonomy, describeAction, ROOM_LABEL, useTeam, useVi,
+  Agent, AgentBadge, AgentKey, AUTONOMY_LABEL, roleLabel, Autonomy, describeAction, ROOM_LABEL, useTeam, useVi,
 } from '../../../../components/office/OfficeKit';
 
 const LEVELS: Autonomy[] = ['ask', 'small', 'auto'];
@@ -39,7 +39,7 @@ export default function OfficeTeamPage() {
 }
 
 function Inner() {
-  const { L } = useVi();
+  const { vi, L } = useVi();
   const { team, error, reload } = useTeam();
   const phone = useIsMobile();
   const [pick, setPick] = useState<AgentKey>('may');
@@ -67,7 +67,7 @@ function Inner() {
                 <AgentBadge agent={a} size={30} dim={!a.on || a.status !== 'live'} />
                 <span style={{ minWidth: 0, whiteSpace: 'nowrap' }}>
                   <strong style={{ fontSize: 14 }}>{a.name}</strong>
-                  {!phone && <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)' }}>{a.role}</span>}
+                  {!phone && <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)' }}>{roleLabel(a, vi)}</span>}
                 </span>
               </button>
             ))}
@@ -107,7 +107,7 @@ function ProfileCard({ agent, industry, canChange, onChanged }: { agent: Agent; 
           <span style={{ padding: 3, borderRadius: '50%', border: `3px solid ${agent.color}`, display: 'inline-flex' }}><AgentBadge agent={agent} size={52} dim={!live || !agent.on} /></span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{agent.name}</div>
-            <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{agent.role} · {ROOM_LABEL[industry][agent.room][vi ? 'vi' : 'en']}</div>
+            <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{roleLabel(agent, vi)} · {ROOM_LABEL[industry][agent.room][vi ? 'vi' : 'en']}</div>
           </div>
           <span style={{ fontSize: 13, fontWeight: 700, color: statusColor }}>● {statusText}</span>
         </div>

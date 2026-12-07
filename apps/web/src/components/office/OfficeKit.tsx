@@ -13,6 +13,7 @@
  * text and do not flip.
  */
 
+import { ind, uiIndustry } from '../../lib/ui-industry';
 import { CSSProperties, ReactNode, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../lib/auth';
@@ -55,6 +56,19 @@ export const ROOM_LABEL: Record<'salon' | 'restaurant', Record<Room, { vi: strin
     front: { vi: 'Quầy thu ngân', en: 'Host & cashier' }, floor: { vi: 'Khu bàn ăn', en: 'Dining area' }, stock: { vi: 'Bếp · Nguyên liệu', en: 'Kitchen & pantry' },
   },
 };
+
+/** rt348: a role in the viewer's language, in the salon's own trade's words. */
+const ROLE_EN: Record<string, string> = {
+  'Trợ lý CEO': 'CEO assistant', 'Trợ lý chủ': 'CEO assistant', 'Tiếp đón': 'Reception', 'Lễ tân': 'Reception', 'Đặt bàn': 'Reservations',
+  'Tổng đài': 'Phone line', 'Chăm sóc khách': 'Customer care', 'Viết bài': 'Writer', 'Ảnh, video': 'Photo & video',
+  'Quảng cáo': 'Ads', 'Báo cáo': 'Reports', 'Lịch, chia tua': 'Schedule & turns', 'Điều phối lịch': 'Scheduling',
+  'Xếp bàn': 'Seating', 'Vật tư': 'Supplies', 'Kho': 'Supplies', 'Bếp, nguyên liệu': 'Kitchen stock', 'Bếp, kho': 'Kitchen stock',
+};
+export function roleLabel(a: { key: string; role: string }, vi: boolean, trade: string = uiIndustry()): string {
+  // "chia tua" (turns) is the nail trade's word; other trades coordinate the schedule.
+  const r = a.key === 'nam' && trade && trade !== 'NAIL' && /chia tua/i.test(a.role) ? 'Điều phối lịch' : a.role;
+  return vi ? ind(r) : (ROLE_EN[r] ?? r);
+}
 
 export const ROOM_ACCENT: Record<Room, string> = {
   owner: '#2A9D8F', marketing: '#D9467A', phone: '#3B82F6', front: '#7A5AF8', floor: '#B7791F', stock: '#10A37F',

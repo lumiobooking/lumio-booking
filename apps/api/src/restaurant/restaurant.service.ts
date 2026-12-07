@@ -615,9 +615,14 @@ export class RestaurantService {
         });
       }
       if (settings.printVoid) {
+        // rt354: what the table owes now, printed on the cancel slip — the old slip
+        // only listed the dish, and at a shop with one printer it read like a bill
+        // that still charged for it.
+        const after = billOf(Math.max(0, checkTotals(check.lines as LineLike[]).subtotalCents - n * line.unitPriceCents), settings, ymdIn(ctx.tz, now));
+        const left = Math.max(0, after.billCents - Math.min(Math.max(0, check.discountCents ?? 0), after.billCents));
         const text = ticketText({
           kind: 'VOID', lang: ctx.lang, stationName: stationName(line.station, settings), tables: label, takeaway: check.tableIds.length === 0,
-          checkNumber: check.number, at: clockText(now, ctx.tz, ctx.lang), reason, by, approver,
+          checkNumber: check.number, at: clockText(now, ctx.tz, ctx.lang), reason, by, approver, billLeft: moneyText(left, ctx.currency),
           lines: [{ quantity: n, name: line.name, note: line.note, options: chosenOf(line.options).map((o) => o.name), sentAt: line.sentAt ? clockText(line.sentAt, ctx.tz, ctx.lang) : null }],
         });
         await tx.printJob.create({ data: { tenantId, station: line.station, title: `VOID · ${label} · #${check.number}`, text, createdById: user.userId } });

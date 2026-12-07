@@ -261,8 +261,8 @@ export const langFor = (currency: string | null | undefined): Lang => (String(cu
 const W = 32; // fits 58 mm and 80 mm paper in the default font
 
 const L = {
-  vi: { FIRE: 'LÀM MÓN ĐANG GIỮ', NEW: 'MÓN MỚI', VOID: '*** HUỶ MÓN ***', MOVE: 'CHUYỂN BÀN', table: 'BÀN', check: 'Bill bàn', send: 'Lần gửi', guests: 'khách', server: 'PV', reason: 'Lý do', by: 'Huỷ', ok: 'Duyệt', items: 'món', sentAt: 'gửi lúc', still: 'Món đang làm ra bàn mới:', prebill: 'PHIẾU TẠM TÍNH', printed: 'in lần', total: 'TỔNG', notReceipt: 'CHƯA PHẢI HOÁ ĐƠN', cashier: 'TN' },
-  en: { FIRE: 'FIRE HELD DISHES', NEW: 'NEW ORDER', VOID: '*** CANCEL ***', MOVE: 'TABLE MOVED', table: 'TABLE', check: 'Check', send: 'Send', guests: 'guests', server: 'Server', reason: 'Reason', by: 'By', ok: 'Approved', items: 'items', sentAt: 'sent', still: 'Now cooking for the new table:', prebill: 'GUEST CHECK', printed: 'print', total: 'TOTAL', notReceipt: 'NOT A RECEIPT', cashier: 'Cashier' },
+  vi: { FIRE: 'LÀM MÓN ĐANG GIỮ', NEW: 'MÓN MỚI', VOID: '*** HUỶ MÓN ***', MOVE: 'CHUYỂN BÀN', table: 'BÀN', check: 'Bill bàn', send: 'Lần gửi', guests: 'khách', server: 'PV', reason: 'Lý do', by: 'Huỷ', ok: 'Duyệt', items: 'món', sentAt: 'gửi lúc', still: 'Món đang làm ra bàn mới:', prebill: 'PHIẾU TẠM TÍNH', printed: 'in lần', total: 'TỔNG', notReceipt: 'CHƯA PHẢI HOÁ ĐƠN', cashier: 'TN', taken: 'Đã trừ khỏi bill', left: 'Bill còn', voidNot: '(Không phải hoá đơn)' },
+  en: { FIRE: 'FIRE HELD DISHES', NEW: 'NEW ORDER', VOID: '*** CANCEL ***', MOVE: 'TABLE MOVED', table: 'TABLE', check: 'Check', send: 'Send', guests: 'guests', server: 'Server', reason: 'Reason', by: 'By', ok: 'Approved', items: 'items', sentAt: 'sent', still: 'Now cooking for the new table:', prebill: 'GUEST CHECK', printed: 'print', total: 'TOTAL', notReceipt: 'NOT A RECEIPT', cashier: 'Cashier', taken: 'Taken off the bill', left: 'Bill now', voidNot: '(Not a receipt)' },
 };
 
 const center = (t: string) => {
@@ -303,6 +303,8 @@ export interface TicketInput {
   by?: string | null;
   approver?: string | null;
   fromTables?: string | null;
+  /** rt354: on a cancel ticket — what the table's bill comes to now ("358.000 đ"). */
+  billLeft?: string | null;
 }
 
 /** A kitchen / bar ticket: big table name, quantities first, notes indented. */
@@ -311,7 +313,7 @@ export function ticketText(t: TicketInput): string {
   const out: string[] = [];
   out.push(center(`${t.stationName.toUpperCase()} · ${w[t.kind]}`));
   if (t.kind === 'MOVE') out.push(center(`${t.fromTables ?? ''} -> ${t.tables}`));
-  else out.push(center(t.takeaway ? t.tables.toUpperCase() : `${w.table} ${t.tables}`));
+  else out.push(center(tableName(t.tables, t.takeaway, w.table)));
   out.push(`${w.check} #${t.checkNumber}${(t.kind === 'NEW' || t.kind === 'FIRE') && t.batch ? ` · ${w.send} ${t.batch}` : ''}`);
   const who = [t.guests ? `${t.guests} ${w.guests}` : '', t.server ? `${w.server}: ${t.server}` : ''].filter(Boolean).join(' · ');
   if (who) out.push(who);
@@ -319,7 +321,8 @@ export function ticketText(t: TicketInput): string {
   out.push(rule());
   if (t.kind === 'MOVE') out.push(...wrap(w.still));
   for (const l of t.lines) {
-    out.push(...wrap(`${l.quantity} x ${l.name}`));
+    // rt354: a cancelled dish is printed with a minus, so nobody reads the slip as a bill for it.
+    out.push(...wrap(`${t.kind === 'VOID' ? '-' : ''}${l.quantity} x ${l.name}`));
     for (const o of l.options ?? []) out.push(...wrap(`+ ${o}`, '    '));
     if (l.note) out.push(...wrap(`- ${l.note}`, '    '));
     if (t.kind === 'VOID' && l.sentAt) out.push(`    (${w.sentAt} ${l.sentAt})`);
@@ -329,6 +332,9 @@ export function ticketText(t: TicketInput): string {
     if (t.reason) out.push(...wrap(`${w.reason}: ${t.reason}`));
     const by = [t.by ? `${w.by}: ${t.by}` : '', t.approver ? `${w.ok}: ${t.approver}` : ''].filter(Boolean).join(' · ');
     if (by) out.push(...wrap(by));
+    out.push(wrap(w.taken)[0]);
+    if (t.billLeft) out.push(twoCol(`${w.left}:`, t.billLeft));
+    out.push(center(w.voidNot));
   } else {
     out.push(center(`${t.lines.reduce((s, l) => s + l.quantity, 0)} ${w.items}`));
   }

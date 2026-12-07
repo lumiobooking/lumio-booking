@@ -552,3 +552,20 @@ describe('rt352 RestaurantService.slipForOrder — "In lại" prints like the ti
     await expect(m.svc.slipForOrder(user('t1'), 'order-unknown')).rejects.toThrow(NotFoundException);
   });
 });
+
+describe('rt354 the cancel slip says the dish is off the bill and what the table owes now', () => {
+  it('-1 x the dish, "Đã trừ khỏi bill", the bill left; never another restaurant\'s line', async () => {
+    const m = make();
+    const c = await m.svc.openCheck(user('t1'), { tableIds: ['A3'], guests: 2 });
+    await m.svc.addLine(user('t1'), c.id, { menuItemId: 'beer', quantity: 3 });
+    await m.svc.send(user('t1'), c.id);
+    const line = m.tableCheckLine.rows.find((l) => l.checkId === c.id)!;
+    await m.svc.voidLine(user('t1'), c.id, line.id, { quantity: 1, reason: 'Khách trả món', approvalPin: '1234' });
+    const slip = m.printJob.rows.filter((j) => String(j.title).startsWith('VOID')).pop()!;
+    expect(slip.text).toContain('-1 x Bia');
+    expect(slip.text).toContain('Đã trừ khỏi bill');
+    expect(slip.text).toMatch(/Bill còn:\s+60\.000/);
+    expect(slip.text).toContain('(Không phải hoá đơn)');
+    await expect(m.svc.voidLine(user('t2'), c.id, line.id, { quantity: 1, reason: 'x y' })).rejects.toThrow();
+  });
+});

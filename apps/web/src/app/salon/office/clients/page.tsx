@@ -73,6 +73,8 @@ function Inner() {
             })}
           </div>
 
+          <ClientPhotos />
+
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
             <Card>
               <strong style={{ color: 'var(--ce2e8f0)' }}>{L('Xin ảnh & đánh giá từ khách vui', 'Ask happy clients for photos & reviews')}</strong>
@@ -82,11 +84,11 @@ function Inner() {
               <Link href="/salon/reviews" style={{ ...btn(), display: 'inline-block', textDecoration: 'none' }}>{L('Mở QR & thưởng', 'Open QR & rewards')}</Link>
             </Card>
             <Card>
-              <strong style={{ color: 'var(--ce2e8f0)' }}>{L('Khách chia sẻ story', 'Client story shares')}</strong>
+              <strong style={{ color: 'var(--ce2e8f0)' }}>{L('Chia sẻ story', 'Share a story')}</strong>
               <p style={{ color: 'var(--c94a3b8)', fontSize: 14, margin: '6px 0 10px' }}>
-                {L('Khi đội Lumio làm mẫu story có tên tiệm và link đặt lịch cho khách đăng lại, mẫu sẽ nằm trong lịch đăng để anh/chị duyệt trước.', 'When the Lumio team makes a story template with your name and booking link for clients to repost, it appears in your post calendar for approval first.')}
+                {L('Một khung story 9:16 của văn phòng AI kèm tên tiệm và link đặt lịch — không lộ số liệu hay tên khách. Quay 15 giây rồi đăng.', 'A 9:16 story of your AI office with your name and booking link — no numbers or client names. Record 15 seconds and post.')}
               </p>
-              <Link href="/salon/approve-posts" style={{ ...btn(), display: 'inline-block', textDecoration: 'none' }}>{L('Mở lịch đăng', 'Open the post calendar')}</Link>
+              <Link href="/salon/office/story" style={{ ...btn(), display: 'inline-block', textDecoration: 'none' }}>{L('Làm story', 'Make a story')}</Link>
             </Card>
           </div>
         </div>
@@ -94,3 +96,63 @@ function Inner() {
     </div>
   );
 }
+
+interface Photo { id: string; url: string; rating: number; comment: string; name: string | null; at: string; used: boolean }
+
+/** rt336: photos clients sent with their after-visit feedback — handed to Mây only with the owner's word. */
+function ClientPhotos() {
+  const { token } = useAuth();
+  const { vi, L } = useVi();
+  const [items, setItems] = useState<Photo[] | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ items: Photo[] }>('/ai-office/client-photos', { token, quiet: true }).then((r) => setItems(r.items)).catch(() => setItems([]));
+  }, [token]);
+  const use = async (id: string) => {
+    setBusy(true);
+    try {
+      await apiFetch('/ai-office/client-photos/use', { method: 'POST', token, body: { feedbackId: id, consent: true } });
+      setItems((xs) => (xs ?? []).map((x) => (x.id === id ? { ...x, used: true } : x)));
+      setAsk(null); setAgreed(false);
+    } catch { /* toast */ } finally { setBusy(false); }
+  };
+  return (
+    <Card>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <strong style={{ color: 'var(--ce2e8f0)' }}>{L('Ảnh khách gửi', 'Photos from clients')}</strong>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Khách gửi kèm góp ý sau lượt · 90 ngày', 'Sent with after-visit feedback · 90 days')}</span>
+      </div>
+      {items === null && <div style={{ color: 'var(--c94a3b8)', fontSize: 14, marginTop: 8 }}>{L('Đang tải…', 'Loading…')}</div>}
+      {items && items.length === 0 && <div style={{ color: 'var(--c94a3b8)', fontSize: 14, marginTop: 8 }}>{L('Chưa có khách nào gửi ảnh. Khách gửi ảnh khi trả lời góp ý sau lượt.', 'No photos yet. Clients add one when they answer the after-visit feedback.')}</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10, marginTop: 10 }}>
+        {(items ?? []).map((p) => (
+          <div key={p.id} style={{ border: '1px solid var(--line)', borderRadius: 12, overflow: 'hidden', background: 'var(--c0f172a)' }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={p.url} alt="" style={{ display: 'block', width: '100%', aspectRatio: '1 / 1', objectFit: 'cover' }} />
+            <div style={{ padding: 8, fontSize: 12, color: 'var(--ccbd5e1)' }}>
+              <div>{'★'.repeat(Math.max(0, Math.min(5, p.rating)))} {p.name ?? ''}</div>
+              <div style={{ color: 'var(--c94a3b8)' }}>{new Date(p.at).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}</div>
+              {p.used ? (
+                <div style={{ marginTop: 6, color: 'var(--c86efac)', fontWeight: 600 }}>{L('Đã đưa cho Mây', 'Given to Mây')}</div>
+              ) : ask === p.id ? (
+                <div style={{ marginTop: 6, display: 'grid', gap: 6 }}>
+                  <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+                    <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+                    <span>{L('Khách đã đồng ý cho tiệm đăng ảnh này', 'The client agreed to have this posted')}</span>
+                  </label>
+                  <button type="button" disabled={!agreed || busy} onClick={() => use(p.id)} style={{ ...btn('primary'), padding: '6px 8px', minHeight: 30, fontSize: 12 }}>{L('Đưa cho Mây', 'Give to Mây')}</button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => { setAsk(p.id); setAgreed(false); }} style={{ ...btn(), marginTop: 6, padding: '6px 8px', minHeight: 30, fontSize: 12, width: '100%' }}>{L('Dùng cho bài đăng', 'Use in a post')}</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+

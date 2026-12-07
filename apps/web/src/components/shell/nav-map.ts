@@ -48,6 +48,7 @@ const S = {
   officeApprovals: { href: '/salon/office/approvals', label: 'To approve', icon: 'check', tabKey: 'navt.officeApprovals' },
   officeMarketing: { href: '/salon/office/marketing', label: 'Marketing room', icon: 'megaphone', tabKey: 'navt.officeMarketing' },
   officeClients: { href: '/salon/office/clients', label: 'Client groups', icon: 'users', tabKey: 'navt.officeClients' },
+  officeStory: { href: '/salon/office/story', label: 'Share a story', icon: 'share', tabKey: 'navt.officeStory' },
   officeBrief: { href: '/salon/office/brief', label: '8 a.m. brief', icon: 'fileText', tabKey: 'navt.officeBrief' },
   officeTeam: { href: '/salon/office/team', label: 'Team', icon: 'userBadge', tabKey: 'navt.officeTeam' },
   officeActivity: { href: '/salon/office/activity', label: 'Activity log', icon: 'pulse', tabKey: 'navt.officeActivity' },
@@ -130,7 +131,7 @@ export const DASHBOARD: NavItem = hub('nav.dashboard', 'Dashboard', [S.dashboard
 // rt329 (unannounced): the AI office, on its own right under the dashboard in
 // the classic sidebar too — so a Lumio support session sees it at once to check
 // it. A salon whose 'aiOffice' switch is off sees nothing here.
-export const OFFICE: NavItem = hub('navh.office', 'AI office', [S.office, S.officeApprovals, S.officeMarketing, S.officeClients, S.officeBrief, S.officeTeam, S.officeActivity]);
+export const OFFICE: NavItem = hub('navh.office', 'AI office', [S.office, S.officeApprovals, S.officeMarketing, S.officeClients, S.officeStory, S.officeBrief, S.officeTeam, S.officeActivity]);
 
 export const GROUPS: NavGroup[] = [
   { id: 'ops', label: 'Operations', items: [

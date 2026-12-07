@@ -294,3 +294,15 @@ describe('AI office — Thư turns a job into a draft (rt335)', () => {
   });
 });
 
+describe('AI office — client photos (rt336)', () => {
+  it('reads and hands over only the caller\'s own photos', async () => {
+    const q: Query[] = [];
+    await svc(q).clientPhotos(owner('tenant-A'));
+    await expect(svc(q).useClientPhoto(owner('tenant-A'), { feedbackId: 'f1', consent: true })).rejects.toBeInstanceOf(NotFoundException);
+    expectFenced(q, 'tenant-A');
+  });
+  it('never without the owner\'s word that the client agreed', async () => {
+    await expect(svc([]).useClientPhoto(owner('tenant-A'), { feedbackId: 'f1' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+

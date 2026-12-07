@@ -647,6 +647,47 @@ export class AiOfficeService {
     throw new BadRequestException('Unknown page');
   }
 
+  // --------------------------------------------------- client photos (GĐ4)
+
+  /**
+   * Photos clients sent with their after-visit feedback — the salon's own
+   * UGC, already in Lumio. The owner picks the good ones for Mây; a photo is
+   * only handed to the post team after the owner confirms the client agreed.
+   */
+  async clientPhotos(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const since = new Date(Date.now() - 90 * 86400_000);
+    const rows: Row[] = await this.db.feedback.findMany({
+      where: { tenantId, photoUrl: { not: null }, createdAt: { gte: since } },
+      orderBy: { createdAt: 'desc' }, take: 60,
+      select: { id: true, photoUrl: true, rating: true, comment: true, createdAt: true, customer: { select: { firstName: true } } },
+    }).catch(() => []);
+    const urls = rows.map((r) => String(r.photoUrl));
+    const used: Row[] = urls.length ? await this.db.mediaLibraryItem.findMany({ where: { tenantId, url: { in: urls } }, select: { url: true } }).catch(() => []) : [];
+    const usedSet = new Set(used.map((u) => u.url));
+    return {
+      items: rows.map((r) => ({
+        id: r.id, url: r.photoUrl, rating: r.rating, comment: (r.comment ?? '').slice(0, 160),
+        name: r.customer?.firstName ?? null, at: new Date(r.createdAt).toISOString(), used: usedSet.has(r.photoUrl),
+      })),
+    };
+  }
+
+  /** Hand one client photo to the post team's library, with the owner's word that the client agreed. */
+  async useClientPhoto(user: AuthenticatedUser, body: { feedbackId?: unknown; consent?: unknown }) {
+    const tenantId = this.scope(user);
+    if (body?.consent !== true) throw new BadRequestException('Confirm the client agreed to share this photo');
+    const f: Row = await this.db.feedback.findFirst({ where: { id: String(body?.feedbackId ?? ''), tenantId, photoUrl: { not: null } }, select: { id: true, photoUrl: true, rating: true } }).catch(() => null);
+    if (!f) throw new NotFoundException('Photo not found');
+    const existing: Row = await this.db.mediaLibraryItem.findFirst({ where: { tenantId, url: f.photoUrl }, select: { id: true } }).catch(() => null);
+    if (existing) return { id: existing.id, already: true };
+    const item: Row = await this.db.mediaLibraryItem.create({
+      data: { tenantId, url: f.photoUrl, kind: 'result', title: 'Ảnh khách gửi', source: 'client', consent: true, aiAllowed: true, status: 'ready', createdBy: user.userId },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.client_photo_used', resourceType: 'media_library', resourceId: item.id, metadata: { feedbackId: f.id, agent: 'may' } });
+    return { id: item.id, already: false };
+  }
+
   // ---------------------------------------------------------- activity log
 
   async activity(user: AuthenticatedUser, limit = 50) {

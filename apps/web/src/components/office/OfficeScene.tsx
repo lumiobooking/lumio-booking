@@ -61,13 +61,15 @@ export interface SceneLive {
   timeText: string;
 }
 
-export function OfficeScene({ industry, live, selected, onSelect, steps = true, vi = true }: {
+export function OfficeScene({ industry, live, selected, onSelect, steps = true, vi = true, hideNumbers = false }: {
   industry: 'salon' | 'restaurant';
   live: SceneLive;
   selected?: AgentKey | null;
   onSelect?: (k: AgentKey) => void;
   steps?: boolean;
   vi?: boolean;
+  /** Story mode: no counts, no pins — a picture to share, not a report. */
+  hideNumbers?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.5);
@@ -119,11 +121,11 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
     const out: { pos: string; text: string; st: string }[] = [];
     if (live.waiting > 0) out.push({ pos: scene.at(scene.pins.owner[0], scene.pins.owner[1], scene.pins.owner[2], ' z-index: 2000'), text: `${vi ? 'Chờ duyệt' : 'To approve'} · ${live.waiting}`, st: pill + ' background: #fff; color: #B45309; border: 1.5px solid #F59E0B; animation: ofPulse 2s infinite' });
     if (live.lowStock > 0) out.push({ pos: scene.at(scene.pins.stock[0], scene.pins.stock[1], scene.pins.stock[2], ' z-index: 2000'), text: R ? (vi ? `Sắp hết ${live.lowStock} nguyên liệu` : `${live.lowStock} running low`) : (vi ? `${live.lowStock} món sắp hết` : `${live.lowStock} running low`), st: pill + ' background: #FEF3C7; color: #92400E; animation: ofBlink 2s infinite' });
-    return out;
-  }, [scene, live.waiting, live.lowStock, R, vi]);
+    return hideNumbers ? [] : out;
+  }, [scene, live.waiting, live.lowStock, R, vi, hideNumbers]);
 
   const brand = (live.salonName || (R ? 'Lumio Bistro' : 'Lumio Nail Spa')).toUpperCase().slice(0, 22);
-  const hud = vi
+  const hud = hideNumbers ? (vi ? `Đội AI đang làm việc · ${live.timeText}` : `The AI team at work · ${live.timeText}`) : vi
     ? `Hôm nay · ${live.appointmentsToday} ${R ? 'bàn đặt' : 'lịch hẹn'} · ${live.timeText}`
     : `Today · ${live.appointmentsToday} ${R ? 'reservations' : 'bookings'} · ${live.timeText}`;
 
@@ -245,7 +247,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
                   {p.key ? <div style={css(String(p.bst))}>{String(p.bubble ?? '')}</div> : null}
                   <div {...click} style={{ ...css(String(p.tst)), position: 'relative' }}>
                     <span style={css(`width: 7px; height: 7px; border-radius: 50%; background: ${p.body}`)} />{String(p.tag ?? '')}
-                    {(p.count as number) > 0 && (
+                    {(p.count as number) > 0 && !hideNumbers && (
                       <span style={css('position: absolute; right: -8px; top: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #EF4444; color: #fff; font-size: 9.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-sizing: border-box')}>{(p.count as number) > 99 ? '99+' : String(p.count)}</span>
                     )}
                   </div>

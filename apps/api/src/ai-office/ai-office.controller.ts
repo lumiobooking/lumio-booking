@@ -66,6 +66,15 @@ export class AiOfficeController {
   @Get('strip')
   strip(@CurrentUser() user: AuthenticatedUser, @Query('page') page?: string) { return this.svc.strip(user, String(page ?? '')); }
 
+  @Get('client-photos')
+  clientPhotos(@CurrentUser() user: AuthenticatedUser) { return this.svc.clientPhotos(user); }
+
+  @Post('client-photos/use')
+  @HttpCode(200)
+  useClientPhoto(@CurrentUser() user: AuthenticatedUser, @Body() body: { feedbackId?: unknown; consent?: unknown }) {
+    return this.svc.useClientPhoto(user, body ?? {});
+  }
+
   @Get('activity')
   activity(@CurrentUser() user: AuthenticatedUser, @Query('limit') limit?: string) { return this.svc.activity(user, Number(limit) || 50); }
 }

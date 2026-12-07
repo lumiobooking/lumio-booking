@@ -157,6 +157,7 @@ const ACTION_TEXT: Record<string, [string, string]> = {
   'ai_office.agent_updated': ['Đổi quyền tự làm', 'Changed what it may do alone'],
   'ai_office.assigned': ['Nhận việc mới từ chủ', 'Got a new job from the owner'],
   'ai_office.proposed': ['Gửi đề xuất cho chủ duyệt', 'Sent a proposal for approval'],
+  'ai_office.client_photo_used': ['Nhận ảnh khách gửi để làm bài', 'Took a client photo for posts'],
   'ai_office.brief_sent': ['Gửi bản tin 8h cho chủ', 'Sent the 8 a.m. brief'],
   'ai_task.approved': ['Việc được duyệt', 'Task approved'],
   'ai_task.rejected': ['Việc không được duyệt', 'Task declined'],

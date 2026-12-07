@@ -22,6 +22,8 @@ export type AvProject = {
   brand: AvBrand;
   currentVersion: number;
   taskId: string | null;
+  /** rt342: numbers after posting */
+  stats?: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
 };

@@ -27,6 +27,7 @@ import type { AvAssetUrls, AvDetail, AvFootage, AvList, AvProject } from '../../
 import { AV_ASPECTS, AV_ASPECT_VI, AV_STATUS_VI, type AvAspect, type AvStatus } from '../../../../lib/ai-video/script';
 import type { AvPlayerHandle } from '../../../../components/ai-video/av-player';
 import { LibraryPanel, MemoryPanel } from '../../../../components/ai-video/AvPanels';
+import { EditPanel, IdeasBox, StatsBox, VoiceBox, type Idea } from '../../../../components/ai-video/AvTools';
 
 const AvPlayer = dynamic(() => import('../../../../components/ai-video/av-player').then((m) => m.AvPlayer), {
   ssr: false,
@@ -74,6 +75,13 @@ function ListView({ tab }: { tab: 'videos' | 'library' | 'memory' }) {
   }, [token]);
   useEffect(load, [load]);
 
+  const pickIdea = async (i: Idea) => {
+    try {
+      const p = await apiFetch<AvProject>('/ai-video/projects', { method: 'POST', token, body: { title: i.title, template: i.template, aspect } });
+      await apiFetch(`/ai-video/projects/${p.id}`, { method: 'PATCH', token, body: { brief: `${i.hook ? `Mở đầu: ${i.hook}\n` : ''}${i.brief}` } });
+      router.push(`/salon/office/video?id=${p.id}`);
+    } catch (e) { setErr((e as Error)?.message || 'error'); }
+  };
   const create = async () => {
     setBusy(true);
     try {
@@ -113,6 +121,7 @@ function ListView({ tab }: { tab: 'videos' | 'library' | 'memory' }) {
         </div>
       )}
       {err && <div role="alert" style={{ ...note, color: 'var(--cfca5a5)' }}>{err}</div>}
+      <IdeasBox token={token} L={L} onUse={(i: Idea) => void pickIdea(i)} />
 
       {creating && (
         <div style={{ ...card, display: 'grid', gap: 10, marginBottom: 14 }}>
@@ -303,7 +312,7 @@ function Editor({ id }: { id: string }) {
     if (!busy) return null;
     if (busy.startsWith('upload:')) { const [, n, pct] = busy.split(':'); return L(`Đang tải clip ${n} lên… ${pct}%`, `Uploading clip ${n}… ${pct}%`); }
     if (busy.startsWith('export:')) return L(`Đang xuất MP4 trên máy này… ${busy.split(':')[1]}% (để nguyên tab này)`, `Exporting the MP4 on this computer… ${busy.split(':')[1]}% (keep this tab open)`);
-    return ({ upload: L('Đang tải lên…', 'Uploading…'), send: L('Đang gửi vào Duyệt việc…', 'Sending for approval…'), chat: L('Ngọc đang sửa theo yêu cầu… (thường 20–90 giây)', 'Ngọc is making the change… (usually 20–90 s)'), review: L('Ngọc đang tự xem lại bản dựng…', 'Ngọc is reviewing the cut…'), start: L('Đang bắt đầu…', 'Starting…'), music: L('Đang đổi nhạc và đo nhịp…', 'Changing music and finding the beat…') } as Record<string, string>)[busy] ?? L('Đang xử lý…', 'Working…');
+    return ({ upload: L('Đang tải lên…', 'Uploading…'), send: L('Đang gửi vào Duyệt việc…', 'Sending for approval…'), chat: L('Ngọc đang sửa theo yêu cầu… (thường 20–90 giây)', 'Ngọc is making the change… (usually 20–90 s)'), review: L('Ngọc đang tự xem lại bản dựng…', 'Ngọc is reviewing the cut…'), start: L('Đang bắt đầu…', 'Starting…'), music: L('Đang đổi nhạc và đo nhịp…', 'Changing music and finding the beat…'), tweak: L('Đang lưu phiên bản mới…', 'Saving a new version…') } as Record<string, string>)[busy] ?? L('Đang xử lý…', 'Working…');
   })();
 
   const totalSec = Math.round(d.footage.reduce((n, f) => n + f.durationMs, 0) / 1000);
@@ -337,12 +346,13 @@ function Editor({ id }: { id: string }) {
             {d.footage.length === 0 && <div style={{ fontSize: 14, color: 'var(--c94a3b8)', padding: '8px 0' }}>{L('Chưa có file nào.', 'No files yet.')}</div>}
             {d.footage.map((f) => (
               <div key={f.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}>
-                <span aria-hidden style={{ fontSize: 18 }}>{f.mime.startsWith('image/') ? '🖼' : '🎬'}</span>
+                <span aria-hidden style={{ fontSize: 18 }}>{f.mime.startsWith('image/') ? '🖼' : f.mime.startsWith('audio/') ? '🎙' : '🎬'}</span>
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.fileName}</span>
                 <span style={{ fontSize: 13, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{f.mime.startsWith('image/') ? L('ảnh', 'photo') : `${Math.round(f.durationMs / 1000)}s`} · {Math.max(1, Math.round(f.sizeBytes / 1048576))} MB</span>
                 <button type="button" disabled={!!busy} onClick={() => removeFootage(f)} aria-label={L('Bỏ file', 'Remove')} style={{ ...link, color: 'var(--cfca5a5)' }}>✕</button>
               </div>
             ))}
+            <VoiceBox id={id} token={token} L={L} disabled={!!busy} onDone={(f, e) => { if (e) setMsg({ ok: false, text: e }); else { setMsg({ ok: true, text: L('Đã tạo giọng đọc. Thêm ảnh hoặc clip không lời làm hình, rồi bấm “Để Ngọc dựng”.', 'Voice-over ready. Add photos or silent clips, then press “Let Ngọc edit it”.') }); void load(); } }} />
           </div>
 
           <div style={{ ...card, display: 'grid', gap: 10, minWidth: 0 }}>
@@ -438,6 +448,10 @@ function Editor({ id }: { id: string }) {
                 <button type="button" disabled={!!busy || !ask.trim()} onClick={() => send(ask.trim())} style={{ ...primary, alignSelf: 'stretch' }}>{L('Gửi', 'Send')}</button>
               </div>
             </div>
+
+            <EditPanel id={id} token={token} script={d.script} L={L} vi={vi} busy={!!busy} run={(label, fn) => void run(label, fn)} />
+
+            {p.status === 'done' && <StatsBox id={id} token={token} L={L} stats={(p as unknown as { stats?: Record<string, unknown> | null }).stats ?? null} onSaved={(lessons) => { setMsg({ ok: true, text: lessons.length ? `${L('Đã lưu. Ngọc rút ra:', 'Saved. Ngọc learned:')} ${lessons.join(' · ')}` : L('Đã lưu số liệu.', 'Numbers saved.') }); void load(); }} />}
 
             <div style={{ ...card, display: 'grid', gap: 8, minWidth: 0 }}>
               <strong style={{ color: 'var(--ce2e8f0)', fontSize: 15 }}>{L('Nhạc nền', 'Music')}</strong>

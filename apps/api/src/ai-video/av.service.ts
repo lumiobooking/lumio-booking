@@ -13,6 +13,8 @@ import type { TWord } from './core/analyze';
 import { avSettings, checkStt, ClaudeAuthError, ClaudeBusyError, claudeConfigured, makeClaudeLlm, startStt, sttConfigured, STT_USD_PER_HOUR } from './av.providers';
 import { AV_TEMPLATES, templateOf } from './av.templates';
 import { fileHref, signFile } from './av.files';
+import { synthVoice, VOICE_MAX_CHARS, VOICE_NAMES, VOICES, voiceConfigured } from './av.voice';
+import { buildTimeline } from './core/timeline';
 import { BRAIN_KEY, brainPrompt, learnFromFrames, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -271,6 +273,130 @@ export class AiVideoService {
     return { ok: true };
   }
 
+  // ---------------------------------------------------------------- AI voice-over (rt342)
+
+  voices(user: AuthenticatedUser) {
+    this.scope(user);
+    return { ready: voiceConfigured(), maxChars: VOICE_MAX_CHARS, voices: VOICES.map(([id, label]) => ({ id, label })) };
+  }
+
+  /** The owner's words, read by an AI voice, saved as an audio-only file of this video. */
+  async addVoice(user: AuthenticatedUser, id: string, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    if (p.status !== 'draft' && p.status !== 'failed') throw new BadRequestException('Video đã dựng — tạo video mới nếu muốn dùng giọng đọc khác.');
+    const text = String(body?.text ?? '').trim();
+    if (text.length < 20) throw new BadRequestException('Lời đọc quá ngắn (ít nhất 20 ký tự).');
+    if (text.length > VOICE_MAX_CHARS) throw new BadRequestException(`Lời đọc tối đa ${VOICE_MAX_CHARS} ký tự.`);
+    const voice = VOICE_NAMES.includes(String(body?.voice)) ? String(body.voice) : VOICE_NAMES[0];
+    const style = String(body?.style ?? '').trim().slice(0, 200);
+    const count: number = await this.db.avFootage.count({ where: { tenantId, projectId: p.id, status: 'ready' } });
+    if (count >= 20) throw new BadRequestException('Tối đa 20 file cho 1 video.');
+    await this.assertBudget(tenantId, user);
+    const out = await synthVoice({ text, voice, style });
+    // ~25 audio tokens a second at $10 / 1M, plus the text in
+    await this.addUsage(tenantId, { projectId: p.id, kind: 'claude', quantity: Math.round(out.durationMs / 1000), unit: 'seconds', costUsd: (out.durationMs / 1000) * 25 * (10 / 1e6) + (text.length / 4) * (0.5 / 1e6), meta: { what: 'tts', voice, provider: out.provider, estimated: true }, createdBy: user.userId });
+    const up = await this.uploads.uploadAudio(tenantId, { buffer: out.wav, mimetype: 'audio/wav', originalname: 'voice.wav' });
+    const f: Row = await this.db.avFootage.create({
+      data: { tenantId, projectId: p.id, idx: count, fileName: `Giọng đọc AI — ${voice}.wav`, url: up.url, mime: 'audio/wav', sizeBytes: out.wav.length, durationMs: out.durationMs, width: 0, height: 0, uploadedBy: user.userId },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.voice_added', resourceType: 'av_project', resourceId: p.id, metadata: { voice, seconds: Math.round(out.durationMs / 1000), provider: out.provider } });
+    return this.footageDto(tenantId, f);
+  }
+
+  // ---------------------------------------------------------------- ideas (rt342)
+
+  /** 4–5 ready-to-make video ideas for this salon: its profile, memory, recent videos, photos on file and the season. */
+  async ideas(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    if (!claudeConfigured()) throw new BadRequestException('Máy chủ chưa có khoá AI — báo Lumio.');
+    await this.assertBudget(tenantId, user);
+    const [profile, brain, recent, media, info] = await Promise.all([
+      this.salonProfile(tenantId),
+      this.getBrain(tenantId),
+      this.db.avProject.findMany({ where: { tenantId }, orderBy: { createdAt: 'desc' }, take: 12, select: { title: true, brief: true } }).catch(() => []) as Promise<Row[]>,
+      this.db.mediaLibraryItem.findMany({ where: { tenantId, status: 'ready' }, orderBy: { createdAt: 'desc' }, take: 40, select: { title: true, kind: true } }).catch(() => []) as Promise<Row[]>,
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { market: true } }).catch(() => null) as Promise<Row>,
+    ]);
+    const user0 = [
+      `HÔM NAY: ${new Date().toISOString().slice(0, 10)} · THỊ TRƯỜNG: ${info?.market === 'VN' ? 'Việt Nam' : info?.market === 'CA' ? 'Canada' : 'Mỹ'}`,
+      `HỒ SƠ TIỆM:\n${profile}`,
+      brainPrompt(brain),
+      `KHO ẢNH / VIDEO CỦA TIỆM (${media.length}):\n${media.map((m) => `- ${m.kind}: ${m.title || '(không tên)'}`).join('\n') || '(trống — gợi ý cần quay gì)'}`,
+      `VIDEO ĐÃ LÀM GẦN ĐÂY:\n${recent.map((x) => `- ${x.title}${x.brief ? `: ${String(x.brief).slice(0, 120)}` : ''}`).join('\n') || '(chưa có)'}`,
+      `BỘ MẪU CÓ SẴN:\n${AV_TEMPLATES.map((t) => `- ${t.name}`).join('\n')}`,
+      'Hãy đề xuất ý tưởng (JSON).',
+    ].filter(Boolean).join('\n\n');
+    const r = await makeClaudeLlm(avSettings().fastModel, 90_000)({ system: IDEAS_SYSTEM, user: user0, schema: IDEAS_SCHEMA });
+    await this.logClaude(tenantId, null, r, user.userId, 'ideas');
+    const raw = (r.json as { ideas?: Array<Record<string, unknown>> })?.ideas ?? [];
+    const norm = (s: string) => s.toLowerCase().normalize('NFC').trim();
+    return {
+      ideas: raw.slice(0, 6).map((x) => {
+        const tplName = String(x.template ?? '');
+        const tpl = AV_TEMPLATES.find((t) => norm(t.name) === norm(tplName)) ?? AV_TEMPLATES.find((t) => norm(tplName).includes(norm(t.name).slice(0, 12))) ?? AV_TEMPLATES[0];
+        return {
+          title: String(x.title ?? '').slice(0, 120),
+          template: tpl.slug,
+          templateName: tpl.name,
+          hook: String(x.hook ?? '').slice(0, 200),
+          brief: String(x.brief ?? '').slice(0, 2000),
+          why: String(x.why ?? '').slice(0, 300),
+          shoot: String(x.shoot ?? '').slice(0, 300),
+        };
+      }).filter((i) => i.title && i.brief),
+    };
+  }
+
+  // ---------------------------------------------------------------- numbers after posting (rt342)
+
+  /**
+   * The owner types in how the posted video did. With three or more videos
+   * measured, Ngọc compares how they were cut against how they did and writes
+   * the lessons into this salon's memory.
+   */
+  async setStats(user: AuthenticatedUser, id: string, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    const n = (v: unknown, hi = 1e10) => Math.min(hi, Math.max(0, Math.round(Number(v) || 0)));
+    const stats = {
+      platform: String(body?.platform ?? '').trim().slice(0, 30),
+      url: /^https:\/\//.test(String(body?.url ?? '')) ? String(body.url).slice(0, 500) : '',
+      views: n(body?.views), watchPct: n(body?.watchPct, 100), likes: n(body?.likes), shares: n(body?.shares), comments: n(body?.comments),
+      updatedAt: new Date().toISOString(),
+    };
+    await this.db.avProject.updateMany({ where: { id: p.id, tenantId }, data: { stats } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.stats_saved', resourceType: 'av_project', resourceId: p.id, metadata: { platform: stats.platform, views: stats.views } });
+    const lessons = await this.learnFromStats(tenantId, p.id).catch(() => [] as string[]);
+    return { ok: true, stats, lessons };
+  }
+
+  private async learnFromStats(tenantId: string, projectId: string): Promise<string[]> {
+    if (!claudeConfigured()) return [];
+    const list: Row[] = ((await this.db.avProject.findMany({ where: { tenantId, currentVersion: { gt: 0 } }, orderBy: { updatedAt: 'desc' }, take: 60 }).catch(() => [])) as Row[]).filter((x) => x.stats && typeof x.stats === 'object').slice(0, 20);
+    if (list.length < 3) return [];
+    const rows: string[] = [];
+    for (const x of list) {
+      const st = x.stats as Record<string, number | string> | null;
+      const s = await this.script(tenantId, x.id, x.currentVersion).catch(() => null);
+      if (!s || !st) continue;
+      const tl = buildTimeline(s);
+      const first = (s.callouts ?? [])[0];
+      rows.push([
+        `• "${x.title}" — ${Math.round(tl.totalMs / 1000)}s · ${s.meta.montage ? 'ghép cảnh' : 'người nói'} · ${s.scenes.length} cảnh`,
+        `mở đầu: ${s.overlays.hook?.text || (first ? `${first.style} "${first.main}"` : '—')}`,
+        `${(s.callouts ?? []).length} chữ nổi bật · ${s.scenes.filter((sc) => sc.transition).length} chuyển cảnh · ${s.audio.sfx.length} SFX · màu ${s.look?.preset ?? 'gốc'} · phụ đề ${s.captions.enabled ? s.captions.style.preset : 'tắt'} · nhạc ${s.audio.music ? 'có' : 'không'}`,
+        `KẾT QUẢ (${st.platform || '?'}): ${st.views} lượt xem · xem hết ${st.watchPct}% · ${st.likes} thích · ${st.shares} chia sẻ · ${st.comments} bình luận`,
+      ].join(' | '));
+    }
+    if (rows.length < 3) return [];
+    const r = await makeClaudeLlm(avSettings().fastModel, 60_000)({ system: STATS_SYSTEM, user: `${rows.join('\n')}\n\nRút ra bài học (JSON).`, schema: STATS_SCHEMA });
+    await this.logClaude(tenantId, projectId, r, null, 'learn-stats');
+    const lessons = ((r.json as { lessons?: unknown[] })?.lessons ?? []).map((l) => `📈 ${String(l).trim()}`.slice(0, 180)).filter((l) => l.length > 6).slice(0, 5);
+    if (lessons.length) await this.saveBrain(tenantId, { addLearned: lessons });
+    return lessons;
+  }
+
   // ---------------------------------------------------------------- usage / budget
 
   private async addUsage(tenantId: string, u: { projectId: string | null; kind: 'claude' | 'stt' | 'render'; quantity: number; unit: string; costUsd: number; meta?: Record<string, unknown>; createdBy?: string | null }) {
@@ -351,7 +477,7 @@ export class AiVideoService {
       approvedBy: null,
       approvedAt: null,
       reviewNote: '',
-      stats: null,
+      stats: p.stats ?? null,
       taskId: p.taskId ?? null,
       createdAt: new Date(p.createdAt).toISOString(),
       updatedAt: new Date(p.updatedAt).toISOString(),
@@ -905,6 +1031,19 @@ export class AiVideoService {
 }
 
 // ---------------------------------------------------------------- helpers (from the agency service)
+
+const IDEAS_SYSTEM = `Bạn là trưởng nhóm nội dung video ngắn (TikTok / Reels / Shorts) cho một tiệm địa phương.
+Dựa trên hồ sơ tiệm, những gì Ngọc đã ghi nhớ về tiệm, kho ảnh / video của tiệm, các video đã làm và THỜI ĐIỂM hiện tại (mùa, lễ sắp tới ở thị trường của tiệm), hãy đề xuất 4-5 ý tưởng video KHÁC NHAU mà tiệm làm được ngay bằng điện thoại.
+Mỗi ý tưởng: tên ngắn; chọn đúng 1 bộ mẫu trong danh sách (chép nguyên tên); câu mở đầu (3 giây đầu); yêu cầu dựng viết sẵn cho Ngọc (có kịch bản chữ từng cảnh nếu là video ghép cảnh / ảnh); lý do hợp; cần quay gì (ngắn, cụ thể).
+Không lặp lại video đã làm gần đây. Không bịa giá, ưu đãi, đánh giá mà hồ sơ không có — cần thì ghi "[điền ưu đãi]". Trả JSON đúng schema, tiếng Việt.`;
+const IDEAS_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['ideas'],
+  properties: { ideas: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['title', 'template', 'hook', 'brief', 'why', 'shoot'],
+    properties: { title: { type: 'string' }, template: { type: 'string' }, hook: { type: 'string' }, brief: { type: 'string' }, why: { type: 'string' }, shoot: { type: 'string' } } } } },
+} as const;
+const STATS_SYSTEM = `Bạn là chuyên gia tăng trưởng video ngắn (TikTok / Reels / Shorts). Bạn nhận danh sách video của CÙNG một tiệm: cách dựng (độ dài, kiểu, mở đầu, số chữ nổi bật, chuyển cảnh, nhạc, màu…) và số liệu thật sau khi đăng (lượt xem, % xem hết, thích, chia sẻ).
+Hãy so video hiệu quả với video kém và rút ra 2-5 bài học CỤ THỂ, làm được bằng công cụ dựng. Chỉ kết luận điều số liệu cho thấy rõ; dữ liệu quá ít / không rõ thì nói rõ là giả thuyết. Trả JSON đúng schema, tiếng Việt, mỗi bài học ≤ 160 ký tự.`;
+const STATS_SCHEMA = { type: 'object', additionalProperties: false, required: ['lessons'], properties: { lessons: { type: 'array', items: { type: 'string' } } } } as const;
 
 const REVIEW_CHECK_SYSTEM = `Bạn là editor trưởng video ngắn dọc 9:16 (TikTok / Reels) cho tiệm địa phương. Bạn nhận các KHUNG HÌNH THẬT của bản dựng (mỗi khung ghi mốc giây) và kế hoạch dựng tóm tắt.
 Chấm theo checklist: 1) 3 giây đầu có giữ người xem không; 2) chữ / sticker / icon có che mặt người, che sản phẩm, chạm mép, nằm sau nút TikTok bên phải không; 3) hình mờ, rung, tối, lặp nhàm; 4) nhịp đổi hình có đoạn lê thê không; 5) minh hoạ có đúng ý đang nói không; 6) màu, độ nét có đồng bộ không; 7) màn kêu gọi có rõ không.

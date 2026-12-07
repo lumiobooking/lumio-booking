@@ -307,3 +307,24 @@ describe('AI Video — providers and helpers', () => {
     expect(lostContent(s(10, true), s(10, false), 'đổi chữ')).toBe(true);
   });
 });
+
+describe('AI Video — voice-over, ideas, numbers (rt342)', () => {
+  it('voice-over: refuses short text before spending, and with no key says so', async () => {
+    const s = svc([]);
+    await expect(s.addVoice(owner(A), OWN, { text: 'ngắn' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.addVoice(owner(A), OWN, { text: 'Chị em ơi, bộ móng Noel mới về rồi nè, ghé tiệm nha!' })).rejects.toThrow(/giọng đọc/);
+    await expect(s.addVoice(owner('tenant-B'), OWN, { text: 'Chị em ơi, bộ móng Noel mới về rồi nè, ghé tiệm nha!' })).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it('numbers after posting are saved on the salon\'s own video only', async () => {
+    const q: Query[] = [];
+    const s = svc(q, { status: 'done', currentVersion: 2 });
+    const r = await s.setStats(owner(A), OWN, { platform: 'tiktok', url: 'javascript:x', views: 1200, watchPct: 140 });
+    expect(r.stats.url).toBe('');
+    expect(r.stats.watchPct).toBe(100);
+    expectFenced(q, A);
+    await expect(s.setStats(owner('tenant-B'), OWN, { views: 1 })).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it('ideas need the AI key', async () => {
+    await expect(svc([]).ideas(owner(A))).rejects.toThrow(/khoá AI/);
+  });
+});

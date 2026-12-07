@@ -4467,6 +4467,8 @@ model AvProject {
   taskId         String?
   /// rt340: when Ngọc last folded this video's edit requests into the salon's memory
   learnedAt      DateTime?
+  /// rt342: numbers after posting { platform, url, views, watchPct, likes, shares, comments, updatedAt }
+  stats          Json?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

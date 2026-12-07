@@ -37,3 +37,33 @@ describe('AI Video — Ngọc\'s memory of one salon (rt340)', () => {
     expect(never).not.toHaveBeenCalled();
   });
 });
+
+import { synthVoice, wavDurationMs } from './av.voice';
+describe('AI Video — voice-over (rt342)', () => {
+  const wav = (ms: number) => {
+    const bytes = Math.round(48000 * ms / 1000);
+    const b = Buffer.alloc(44 + bytes);
+    b.write('RIFF', 0); b.writeUInt32LE(36 + bytes, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16);
+    b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(24000, 24); b.writeUInt32LE(48000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+    b.write('data', 36); b.writeUInt32LE(bytes, 40);
+    return b;
+  };
+  it('reads a WAV length', () => { expect(wavDurationMs(wav(2000))).toBe(2000); expect(wavDurationMs(Buffer.from('nope'))).toBe(0); });
+  it('Gemini first; OpenAI when Gemini fails', async () => {
+    const calls: string[] = [];
+    const f = (async (u: string) => {
+      calls.push(u);
+      if (u.includes('googleapis')) return { ok: false, status: 500, json: async () => ({ error: { message: 'down' } }) };
+      return { ok: true, status: 200, arrayBuffer: async () => wav(1500) };
+    }) as unknown as typeof fetch;
+    const r = await synthVoice({ text: 'xin chào cả nhà', voice: 'Kore', style: '' }, f, { GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o' });
+    expect(r.provider).toBe('openai');
+    expect(r.durationMs).toBe(1500);
+    expect(calls).toHaveLength(2);
+  });
+  it('no key: a clear message and no call', async () => {
+    const never = jest.fn() as unknown as typeof fetch;
+    await expect(synthVoice({ text: 'x', voice: 'Kore', style: '' }, never, {})).rejects.toThrow(/giọng đọc/);
+    expect(never).not.toHaveBeenCalled();
+  });
+});

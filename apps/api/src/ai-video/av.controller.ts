@@ -74,6 +74,21 @@ export class AiVideoController {
   @HttpCode(200)
   scenes(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.restructure(user, id, body ?? {}); }
 
+  // ---- rt342: AI voice-over, ideas, numbers after posting
+  @Get('voices')
+  voices(@CurrentUser() user: AuthenticatedUser) { return this.svc.voices(user); }
+
+  @Post('projects/:id/voice')
+  @HttpCode(200)
+  voice(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.addVoice(user, id, body ?? {}); }
+
+  @Post('ideas')
+  @HttpCode(200)
+  ideas(@CurrentUser() user: AuthenticatedUser) { return this.svc.ideas(user); }
+
+  @Patch('projects/:id/stats')
+  stats(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.setStats(user, id, body ?? {}); }
+
   // ---- rt340: what Ngọc remembers about this salon
   @Get('brain')
   brain(@CurrentUser() user: AuthenticatedUser) { return this.svc.brain(user); }

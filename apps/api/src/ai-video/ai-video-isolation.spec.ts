@@ -327,4 +327,28 @@ describe('AI Video — voice-over, ideas, numbers (rt342)', () => {
   it('ideas need the AI key', async () => {
     await expect(svc([]).ideas(owner(A))).rejects.toThrow(/khoá AI/);
   });
+
+  describe('rt350 — the agency editor door and AI vision', () => {
+    const frame = 'A'.repeat(300);
+    it('analyze: another salon\'s project / footage is not found, every query fenced', async () => {
+      const q: Query[] = [];
+      await expect(svc(q).analyze(owner(A), OTHER, { footageId: 'f1', frames: [frame], timesMs: [0] })).rejects.toBeInstanceOf(NotFoundException);
+      const q2: Query[] = [];
+      // own project, but the footage row is not ours (findFirst returns null) → not found
+      await expect(svc(q2).analyze(owner(A), OWN, { footageId: 'f-of-B', frames: [frame], timesMs: [0] })).rejects.toBeInstanceOf(NotFoundException);
+      expectFenced(q2, A);
+    });
+    it('analyze: refuses without frames', async () => {
+      await expect(svc([]).analyze(owner(A), OWN, { footageId: 'f1', frames: [], timesMs: [] })).rejects.toBeInstanceOf(BadRequestException);
+    });
+    it('act: reorder only touches this salon\'s footage; unknown / approval actions refused', async () => {
+      const q: Query[] = [];
+      await svc(q).act(owner(A), OWN, { action: 'reorder', footageIds: ['f1', 'f2'] });
+      expectFenced(q, A);
+      expect(q.filter((x) => x.model === 'avFootage' && x.op === 'updateMany').length).toBe(2);
+      await expect(svc([]).act(owner(A), OWN, { action: 'approve' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(svc([]).act(owner(A), OWN, { action: 'drop-table' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(svc([]).act(owner(A), OTHER, { action: 'reorder', footageIds: ['f1'] })).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
 });

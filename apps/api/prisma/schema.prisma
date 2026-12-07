@@ -4507,6 +4507,8 @@ model AvFootage {
   /// [{ text, startMs, endMs, conf }]
   words      Json      @default("[]")
   audioSec   Float     @default(0)
+  /// rt350: what Claude SAW in the footage (shot list, quality, text on image) — footageAnalysisSchema
+  analysis   Json?
   uploadedBy String?
   createdAt  DateTime  @default(now())
 

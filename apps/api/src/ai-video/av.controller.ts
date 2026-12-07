@@ -58,6 +58,14 @@ export class AiVideoController {
   @HttpCode(200)
   start(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.start(user, id); }
 
+  @Post('projects/:id/act')
+  @HttpCode(200)
+  act(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.act(user, id, body ?? {}); }
+
+  @Post('projects/:id/analyze')
+  @HttpCode(200)
+  analyze(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.analyze(user, id, body ?? {}); }
+
   @Post('projects/:id/chat')
   @HttpCode(200)
   chat(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.chat(user, id, body ?? {}); }

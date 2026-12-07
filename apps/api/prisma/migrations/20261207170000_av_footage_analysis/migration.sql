@@ -1,0 +1,1 @@
+ALTER TABLE "av_footage" ADD COLUMN IF NOT EXISTS "analysis" JSONB;

@@ -10,6 +10,7 @@ import { AV_ASPECTS, AV_STATUSES, parseEditScript, type AvAspect, type AvStatus,
 import { levelOfMode } from './core/clean';
 import { claudeCost } from './core/pricing';
 import type { TWord } from './core/analyze';
+import { analysisPrompt, FOOTAGE_ANALYSIS_JSON_SCHEMA, footageAnalysisSchema, VISION_SYSTEM, type FootageAnalysis } from './core/vision';
 import { avSettings, checkStt, ClaudeAuthError, ClaudeBusyError, claudeConfigured, makeClaudeLlm, startStt, sttConfigured, STT_USD_PER_HOUR } from './av.providers';
 import { AV_TEMPLATES, templateOf } from './av.templates';
 import { fileHref, signFile } from './av.files';
@@ -559,7 +560,8 @@ export class AiVideoService {
         imageSources: (script?.sources ?? []).filter((s) => String(byFootage.get(s.footageId)?.mime ?? '').startsWith('image/')).map((s) => s.id),
       },
       library: { music: lib.filter((a) => a.kind === 'music').map((a) => this.libItem(tenantId, a)), sfx: lib.filter((a) => a.kind === 'sfx').map((a) => this.libItem(tenantId, a)) },
-      perms: { use: true, manage: user.role === UserRole.SALON_ADMIN, approve: user.role === UserRole.SALON_ADMIN, remove: user.role === UserRole.SALON_ADMIN, freeMotion: true, paidMedia: false },
+      // approve: false — a video is approved in Duyệt việc once exported, not on the editor
+      perms: { use: true, manage: user.role === UserRole.SALON_ADMIN, approve: false, remove: user.role === UserRole.SALON_ADMIN, freeMotion: true, paidMedia: false },
       settings: { requireApproval: false, maxFootageMb: settings.maxFootageMb, maxFootageMin: settings.maxFootageMin },
       steps: this.steps(p, footage),
       costUsd: user.supportSession || user.role === UserRole.SUPER_ADMIN ? Number(usage?._sum?.costUsd ?? 0) : 0,
@@ -573,8 +575,99 @@ export class AiVideoService {
     return {
       id: f.id, projectId: f.projectId, idx: f.idx, fileName: f.fileName, storagePath: '', mime: f.mime, sizeBytes: f.sizeBytes,
       durationMs: f.durationMs, width: f.width, height: f.height, status: f.status, sttId: f.sttId ? 'x' : '', sttStatus: f.sttStatus,
-      analysis: null, keep: false, deleteAfter: null, createdAt: new Date(f.createdAt).toISOString(), url: this.href(tenantId, f.url),
+      analysis: f.analysis ?? null, keep: false, deleteAfter: null, createdAt: new Date(f.createdAt).toISOString(), url: this.href(tenantId, f.url),
     };
+  }
+
+  /**
+   * rt350 — the agency editor's one door for its PATCH actions
+   * (update / process / tick / reset / reorder / restore / tweak / scenes),
+   * answering with the whole detail the editor redraws from.
+   */
+  async act(user: AuthenticatedUser, id: string, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    const fail = (r: Outcome) => { if (!r.ok) throw new BadRequestException(r.error); };
+    switch (String(body.action ?? '')) {
+      case 'update':
+        await this.update(user, id, { ...body, ...(body.templateId ? { template: body.templateId } : {}) });
+        break;
+      case 'process':
+        await this.start(user, id);
+        break;
+      case 'tick':
+        if (p.status === 'processing') void this.tick(p.id).catch(() => undefined);
+        break;
+      case 'reset':
+        if (p.status === 'processing') await this.db.avProject.updateMany({ where: { id: p.id, tenantId }, data: { status: p.currentVersion > 0 ? 'ready' : 'failed', stage: '', error: p.currentVersion > 0 ? '' : 'Đã dừng — bấm Dựng lại.', lockUntil: null } });
+        break;
+      case 'reorder': {
+        const ids = (Array.isArray(body.footageIds) ? body.footageIds : []).map(String).slice(0, 200);
+        for (let i = 0; i < ids.length; i++) await this.db.avFootage.updateMany({ where: { id: ids[i], tenantId, projectId: p.id }, data: { idx: i } });
+        break;
+      }
+      case 'restore':
+        fail(await this.restore(user, id, Number(body.version) || 0));
+        break;
+      case 'tweak':
+        fail(await this.tweak(user, id, { tweak: body.tweak as ScriptTweak, note: typeof body.note === 'string' ? body.note : undefined }));
+        break;
+      case 'scenes':
+        fail(await this.restructure(user, id, { scenes: body.scenes, note: typeof body.note === 'string' ? body.note : undefined }));
+        break;
+      case 'submit': case 'approve': case 'reject':
+        throw new BadRequestException('Bấm “Xuất MP4” — video tự vào Duyệt việc để chủ tiệm duyệt.');
+      default:
+        throw new BadRequestException('Thao tác không hợp lệ.');
+    }
+    return this.detail(user, id);
+  }
+
+  /**
+   * rt350 — AI XEM FOOTAGE. The browser grabs a few small JPEG frames (the
+   * agency tool's av-vision), Claude lists the shots, quality and any text on
+   * the picture, and the cut is planned from what is IN the clip, not only from
+   * what is said in it. A massage clip with no words was being planned blind.
+   */
+  async analyze(user: AuthenticatedUser, id: string, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    const footageId = String(body.footageId ?? '');
+    const frames = (Array.isArray(body.frames) ? body.frames : []).map(String).filter((x) => x.length >= 200 && x.length <= 400_000 && /^[A-Za-z0-9+/=]+$/.test(x)).slice(0, 16);
+    const timesMs = (Array.isArray(body.timesMs) ? body.timesMs : []).map((n) => Math.max(0, Math.min(3_600_000, Number(n) || 0))).slice(0, 16);
+    if (!frames.length) throw new BadRequestException('Thiếu khung hình.');
+    const f: Row = await this.db.avFootage.findFirst({ where: { id: footageId, tenantId, projectId: p.id, status: 'ready' } });
+    if (!f) throw new NotFoundException('Không tìm thấy footage.');
+    if (!claudeConfigured()) throw new BadRequestException('Máy chủ chưa có khoá Claude — báo Lumio.');
+    await this.assertBudget(tenantId, user);
+    const image = String(f.mime).startsWith('image/');
+    const llm = makeClaudeLlm(avSettings().fastModel);
+    const prompt = [
+      `File: "${f.fileName}" — ${image ? 'ẢNH TĨNH' : `video dài ${f.durationMs}ms`} — ${f.width}×${f.height}`,
+      `Mốc thời gian của từng khung (theo thứ tự): ${frames.map((_, i) => `khung ${i + 1} @${Math.round(timesMs[i] ?? 0)}ms`).join(', ')}`,
+      'Hãy lập bảng phân cảnh (JSON).',
+    ].join('\n');
+    const res = await llm({ system: VISION_SYSTEM, user: prompt, schema: FOOTAGE_ANALYSIS_JSON_SCHEMA, images: frames });
+    const raw = (res.json ?? {}) as Record<string, unknown>;
+    const fix = (n: unknown) => Math.min(5, Math.max(1, Math.round(Number(n) || 3)));
+    const q = (raw.quality ?? {}) as Record<string, unknown>;
+    const norm = {
+      ...raw,
+      summary: String(raw.summary ?? '').slice(0, 240),
+      tags: (Array.isArray(raw.tags) ? raw.tags : []).map((t) => String(t).slice(0, 30)).slice(0, 10),
+      textOnImage: String(raw.textOnImage ?? '').slice(0, 160),
+      quality: { sharp: fix(q.sharp), light: fix(q.light), stable: fix(q.stable) },
+      shots: (Array.isArray(raw.shots) ? raw.shots : []).slice(0, 24).map((x0) => {
+        const x = (x0 ?? {}) as Record<string, unknown>;
+        const at = Math.max(0, Math.round(Number(x.atMs) || 0));
+        return { atMs: at, endMs: Math.max(at, Math.round(Number(x.endMs) || at)), desc: String(x.desc ?? '').slice(0, 100), score: fix(x.score), issue: String(x.issue ?? '').slice(0, 60) };
+      }),
+    };
+    const a = footageAnalysisSchema.safeParse(norm);
+    if (!a.success) throw new BadRequestException('AI trả kết quả xem hình chưa hợp lệ — thử lại.');
+    await this.db.avFootage.updateMany({ where: { id: f.id, tenantId }, data: { analysis: a.data as unknown as object } });
+    await this.logClaude(tenantId, p.id, res, user.userId, 'vision');
+    return { analysis: a.data };
   }
 
   /** Settings the owner can change before the first cut: title, brief, style, mode, length, language, call to action. */
@@ -714,12 +807,12 @@ export class AiVideoService {
       const byId = new Map(footage.map((f) => [f.id, f] as const));
       return ids.map((s) => {
         const f = byId.get(s.footageId);
-        return { id: s.id, footageId: s.footageId, durationMs: s.durationMs ?? f?.durationMs ?? 0, words: words(f), name: f?.fileName ?? '', audioOnly: f ? f.width === 0 && !String(f.mime).startsWith('image/') : false, image: Boolean(f && String(f.mime).startsWith('image/')), vision: '' };
+        return { id: s.id, footageId: s.footageId, durationMs: s.durationMs ?? f?.durationMs ?? 0, words: words(f), name: f?.fileName ?? '', audioOnly: f ? f.width === 0 && !String(f.mime).startsWith('image/') : false, image: Boolean(f && String(f.mime).startsWith('image/')), vision: analysisPrompt(f?.analysis as FootageAnalysis | null) };
       });
     }
     return footage.map((f, i) => {
       const image = String(f.mime).startsWith('image/');
-      return { id: `src${i + 1}`, footageId: f.id, durationMs: image ? 60_000 : f.durationMs, words: words(f), name: f.fileName, audioOnly: !image && f.width === 0, image, vision: '' };
+      return { id: `src${i + 1}`, footageId: f.id, durationMs: image ? 60_000 : f.durationMs, words: words(f), name: f.fileName, audioOnly: !image && f.width === 0, image, vision: analysisPrompt(f.analysis as FootageAnalysis | null) };
     });
   }
 

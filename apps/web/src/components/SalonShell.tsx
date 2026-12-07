@@ -263,6 +263,19 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
     if (stored === '1' || stored === '0') { setNavHidden(stored === '1'); return; }
     setNavHidden(portraitTablet || (tablet && pathname.startsWith('/salon/pos')));
   }, [tablet, portraitTablet, pathname, inboxPage]);
+  // rt350: a wide work screen (the AI Video editor) folds the menu while it is
+  // open and gives the person's own setting back when it closes — not saved.
+  useEffect(() => {
+    const onFold = (e: Event) => {
+      const fold = Boolean((e as CustomEvent<{ fold?: boolean }>).detail?.fold);
+      if (fold) { setNavHidden(true); return; }
+      let stored: string | null = null;
+      try { stored = window.localStorage.getItem('lumio_nav_hidden'); } catch { /* ignore */ }
+      setNavHidden(stored === '1' ? true : stored === '0' ? false : portraitTablet);
+    };
+    window.addEventListener('lumio-nav-fold', onFold);
+    return () => window.removeEventListener('lumio-nav-fold', onFold);
+  }, [portraitTablet]);
   const toggleNav = useCallback(() => {
     setNavHidden((v) => {
       const next = !v;

@@ -61,6 +61,7 @@ export const DEFAULT_HIDDEN: string[] = [
   '/salon/ai',                 // the AI brain both bots read
   '/salon/channels',           // connecting Facebook / TikTok / Zalo / web chat
   '/salon/integrations',       // website plugin & API keys
+  '/salon/office',             // rt329: the AI office — unannounced, hidden until launch
 ];
 
 /**

@@ -1,0 +1,324 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { StaffRole, UserRole } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
+import { addDaysToKey, dayKeyTz, startOfDayTz } from '../common/salon-time';
+import {
+  AGENTS, AgentKey, Autonomy, DEFAULT_AUTONOMY, Industry, TASK_KINDS,
+  clampAutonomy, isAgentKey, isAutonomy,
+} from './agents';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = any;
+
+export interface ApprovalItem {
+  /** source:id — the only handle the screen sends back. */
+  ref: string;
+  source: 'task' | 'post' | 'review' | 'callback';
+  agent: AgentKey;
+  title: string;
+  detail: string;
+  at: string;
+  link: string | null;
+  /** What can be done right here, without leaving the office. */
+  actions: ('approve' | 'reject' | 'done' | 'open')[];
+}
+
+/** Audit actions the office shows as "what the team did". */
+const ACTIVITY_PREFIXES = ['ai_office.', 'ai_task.', 'ai_callback.', 'ai_instruction.', 'google_review.', 'post.', 'content.'];
+
+const CURRENCY: Record<string, string> = { US: 'USD', CA: 'CAD', VN: 'VND' };
+
+/**
+ * The AI office (rt329): one place that shows the salon's AI team, the work
+ * it left for the owner, a morning brief and what it did.
+ *
+ * Every read and write is fenced by the caller's own tenantId — the office
+ * gathers from many tables (posts, reviews, callbacks, payments, stock), which
+ * is exactly where a missing fence hides, so the isolation spec records every
+ * query this service makes. Only the owner, a manager, or Lumio support (a
+ * salon-scoped session) may open it.
+ */
+@Injectable()
+export class AiOfficeService {
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+
+  private get db(): Row { return this.prisma as Row; }
+
+  /** The tenant this caller may act on, or a refusal. Owner, manager, support only. */
+  scope(user: AuthenticatedUser): string {
+    const tenantId = resolveTenantScope(user);
+    if (!tenantId) throw new NotFoundException('No tenant context');
+    if (user.role === UserRole.STAFF && user.staffRole !== StaffRole.MANAGER) {
+      throw new ForbiddenException('Only the owner or a manager can open the AI office');
+    }
+    return tenantId;
+  }
+
+  private canChange(user: AuthenticatedUser): boolean {
+    return user.role === UserRole.SALON_ADMIN;
+  }
+
+  private async tenantInfo(tenantId: string): Promise<{ name: string; timezone: string; market: string; industry: Industry }> {
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true, market: true, businessType: true } }).catch(() => null);
+    return {
+      name: t?.name ?? '',
+      timezone: t?.timezone || 'UTC',
+      market: t?.market || 'US',
+      industry: t?.businessType === 'RESTAURANT' ? 'restaurant' : 'salon',
+    };
+  }
+
+  // ------------------------------------------------------------------ team
+
+  async agents(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const info = await this.tenantInfo(tenantId);
+    const rows: Row[] = await this.db.aiAgent.findMany({ where: { tenantId } }).catch(() => []);
+    const byKey = new Map<string, Row>(rows.map((r) => [r.key, r]));
+    const counts = await this.workCounts(tenantId, info.timezone);
+    return {
+      industry: info.industry,
+      canChange: this.canChange(user),
+      agents: AGENTS.map((a) => {
+        const r = byKey.get(a.key);
+        return {
+          key: a.key,
+          name: a.name,
+          room: a.room,
+          color: a.color,
+          status: a.status,
+          role: a.role[info.industry],
+          does: a.does[info.industry],
+          href: a.href,
+          maxAutonomy: a.maxAutonomy,
+          autonomy: (isAutonomy(r?.autonomy) ? r.autonomy : DEFAULT_AUTONOMY) as Autonomy,
+          on: r ? r.on !== false : true,
+          today: counts[a.key] ?? null,
+        };
+      }),
+    };
+  }
+
+  async setAgent(user: AuthenticatedUser, key: string, body: { autonomy?: unknown; on?: unknown }) {
+    const tenantId = this.scope(user);
+    if (!this.canChange(user)) throw new ForbiddenException('Only the owner can change the team');
+    if (!isAgentKey(key)) throw new NotFoundException('Unknown assistant');
+    const data: { autonomy?: Autonomy; on?: boolean } = {};
+    if (body?.autonomy !== undefined) {
+      if (!isAutonomy(body.autonomy)) throw new BadRequestException('autonomy must be ask, small or auto');
+      data.autonomy = clampAutonomy(key, body.autonomy);
+    }
+    if (body?.on !== undefined) data.on = body.on === true;
+    if (!Object.keys(data).length) throw new BadRequestException('Nothing to change');
+    const row: Row = await this.db.aiAgent.upsert({
+      where: { tenantId_key: { tenantId, key } },
+      create: { tenantId, key, autonomy: data.autonomy ?? DEFAULT_AUTONOMY, on: data.on ?? true, updatedBy: user.userId },
+      update: { ...data, updatedBy: user.userId },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.agent_updated', resourceType: 'ai_agent', resourceId: row.id, metadata: { key, ...data } });
+    return { key, autonomy: row.autonomy, on: row.on };
+  }
+
+  /** "What each one did today" — one small number per desk, read from real work. */
+  private async workCounts(tenantId: string, tz: string): Promise<Partial<Record<AgentKey, { n: number; label: string }>>> {
+    const today = dayKeyTz(new Date(), tz);
+    const from = startOfDayTz(today, tz);
+    const to = startOfDayTz(addDaysToKey(today, 1), tz);
+    const safe = <T>(p: Promise<T>, d: T) => p.catch(() => d);
+    const [appts, arrived, calls, chats, drafted, toApprove, design, low, pending] = await Promise.all([
+      safe(this.db.appointment.count({ where: { tenantId, startTime: { gte: from, lt: to }, status: { notIn: ['CANCELLED', 'NO_SHOW'] } } }), 0),
+      safe(this.db.appointment.count({ where: { tenantId, startTime: { gte: from, lt: to }, status: { in: ['ARRIVED', 'COMPLETED'] } } }), 0),
+      safe(this.db.voiceCall.count({ where: { tenantId, createdAt: { gte: from, lt: to } } }), 0),
+      safe(this.db.messengerThread.count({ where: { tenantId, lastMessageAt: { gte: from, lt: to } } }), 0),
+      safe(this.db.googleReview.count({ where: { tenantId, status: 'DRAFTED' } }), 0),
+      safe(this.db.scheduledPost.count({ where: { tenantId, ...this.awaitingApprovalWhere() } }), 0),
+      safe(this.db.scheduledPost.count({ where: { tenantId, stage: 'design', status: { notIn: ['cancelled', 'posted'] } } }), 0),
+      safe(this.lowStock(tenantId), [] as Row[]),
+      safe(this.db.aiTask.count({ where: { tenantId, status: 'pending' } }), 0),
+    ]);
+    return {
+      thu: { n: pending + toApprove + drafted, label: 'việc chờ duyệt' },
+      lan: { n: arrived, label: 'khách đã đón' },
+      ha: { n: calls, label: 'cuộc gọi hôm nay' },
+      vy: { n: chats, label: 'cuộc chat hôm nay' },
+      may: { n: toApprove, label: 'bài chờ duyệt' },
+      ngoc: { n: design, label: 'bài đang làm hình' },
+      nam: { n: appts, label: 'lịch hôm nay' },
+      kim: { n: low.length, label: 'món sắp hết' },
+    };
+  }
+
+  private awaitingApprovalWhere() {
+    return { status: 'scheduled', stage: 'ready', approvedAt: null, heldAt: null, scheduledAt: { gte: new Date() } };
+  }
+
+  private async lowStock(tenantId: string): Promise<Row[]> {
+    const items: Row[] = await this.db.supplyItem.findMany({
+      where: { tenantId, isActive: true, lowStockThreshold: { gt: 0 } },
+      select: { id: true, name: true, stockQty: true, lowStockThreshold: true, unit: true },
+      take: 500,
+    });
+    return items.filter((i) => i.stockQty <= i.lowStockThreshold);
+  }
+
+  // ------------------------------------------------------------- approvals
+
+  /** Everything waiting on the owner, from every desk, newest first. */
+  async approvals(user: AuthenticatedUser): Promise<{ items: ApprovalItem[]; total: number }> {
+    const tenantId = this.scope(user);
+    const safe = <T>(p: Promise<T>) => p.catch(() => [] as unknown as T);
+    const [tasks, posts, reviews, callbacks] = await Promise.all([
+      safe<Row[]>(this.db.aiTask.findMany({ where: { tenantId, status: 'pending' }, orderBy: { createdAt: 'desc' }, take: 50 })),
+      safe<Row[]>(this.db.scheduledPost.findMany({ where: { tenantId, ...this.awaitingApprovalWhere() }, orderBy: { scheduledAt: 'asc' }, take: 30, select: { id: true, message: true, scheduledAt: true, updatedAt: true, channels: true } })),
+      safe<Row[]>(this.db.googleReview.findMany({ where: { tenantId, status: 'DRAFTED' }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, reviewerName: true, starRating: true, comment: true, draftReply: true, createdAt: true } })),
+      safe<Row[]>(this.db.aiCallbackTask.findMany({ where: { tenantId, doneAt: null }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, channel: true, summary: true, name: true, phone: true, createdAt: true } })),
+    ]);
+    const items: ApprovalItem[] = [];
+    for (const t of tasks) {
+      items.push({
+        ref: `task:${t.id}`, source: 'task', agent: isAgentKey(t.agentKey) ? t.agentKey : (TASK_KINDS[t.kind] ?? 'thu'),
+        title: t.title, detail: t.detail || '', at: new Date(t.createdAt).toISOString(), link: t.link ?? null, actions: ['approve', 'reject'],
+      });
+    }
+    for (const p of posts) {
+      items.push({
+        ref: `post:${p.id}`, source: 'post', agent: 'may',
+        title: firstLine(p.message) || 'Bài đăng chờ duyệt', detail: `Lên lịch ${new Date(p.scheduledAt).toISOString()}`,
+        at: new Date(p.updatedAt).toISOString(), link: `/salon/approve-posts?post=${encodeURIComponent(p.id)}`, actions: ['open'],
+      });
+    }
+    for (const r of reviews) {
+      items.push({
+        ref: `review:${r.id}`, source: 'review', agent: 'vy',
+        title: `Trả lời đánh giá ${r.starRating}★ của ${r.reviewerName || 'khách'}`, detail: (r.draftReply || '').slice(0, 200),
+        at: new Date(r.createdAt).toISOString(), link: '/salon/reviews-replies', actions: ['open'],
+      });
+    }
+    for (const c of callbacks) {
+      items.push({
+        ref: `callback:${c.id}`, source: 'callback', agent: c.channel === 'voice' ? 'ha' : 'vy',
+        title: `Gọi lại ${c.name || c.phone || 'khách'}`, detail: (c.summary || '').slice(0, 200),
+        at: new Date(c.createdAt).toISOString(), link: '/salon/calendar', actions: ['done'],
+      });
+    }
+    items.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    return { items, total: items.length };
+  }
+
+  /** Approve / reject an assistant's task, or mark a callback done — always inside the caller's salon. */
+  async decide(user: AuthenticatedUser, ref: string, decision: string) {
+    const tenantId = this.scope(user);
+    const [source, id] = String(ref ?? '').split(':');
+    if (!id) throw new BadRequestException('Bad reference');
+    if (source === 'task') {
+      if (decision !== 'approve' && decision !== 'reject') throw new BadRequestException('decision must be approve or reject');
+      const status = decision === 'approve' ? 'approved' : 'rejected';
+      const n = await this.db.aiTask.updateMany({ where: { id, tenantId, status: 'pending' }, data: { status, decidedBy: user.userId, decidedAt: new Date() } });
+      if (!n.count) throw new NotFoundException('Task not found');
+      await this.audit.log({ tenantId, userId: user.userId, action: `ai_task.${status}`, resourceType: 'ai_task', resourceId: id });
+      return { ok: true, status };
+    }
+    if (source === 'callback') {
+      if (decision !== 'done') throw new BadRequestException('decision must be done');
+      const n = await this.db.aiCallbackTask.updateMany({ where: { id, tenantId, doneAt: null }, data: { doneAt: new Date(), doneBy: user.userId } });
+      if (!n.count) throw new NotFoundException('Task not found');
+      await this.audit.log({ tenantId, userId: user.userId, action: 'ai_callback.done', resourceType: 'ai_callback_task', resourceId: id, metadata: { from: 'ai_office' } });
+      return { ok: true, status: 'done' };
+    }
+    // Posts and review replies are approved on their own screens, which own those rules.
+    throw new BadRequestException('Open this item on its own screen');
+  }
+
+  /** The owner hands an assistant a job in plain words ("Giao việc cho Thư"). */
+  async assign(user: AuthenticatedUser, body: { agent?: unknown; text?: unknown }) {
+    const tenantId = this.scope(user);
+    const agent = isAgentKey(body?.agent) ? body.agent : 'thu';
+    const text = String(body?.text ?? '').trim().slice(0, 1000);
+    if (!text) throw new BadRequestException('Write what the assistant should do');
+    const row: Row = await this.db.aiTask.create({
+      data: { tenantId, agentKey: agent, kind: 'assignment', title: text.split('\n')[0].slice(0, 140), detail: text, status: 'done', createdBy: user.userId, payload: { from: 'owner' } },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.assigned', resourceType: 'ai_task', resourceId: row.id, metadata: { agent } });
+    return { id: row.id, agent, title: row.title };
+  }
+
+  // ------------------------------------------------------------- the brief
+
+  /** The 8 a.m. brief, from real numbers only. Nothing here is guessed. */
+  async brief(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const info = await this.tenantInfo(tenantId);
+    const tz = info.timezone;
+    const today = dayKeyTz(new Date(), tz);
+    const yday = addDaysToKey(today, -1);
+    const tFrom = startOfDayTz(today, tz), tTo = startOfDayTz(addDaysToKey(today, 1), tz);
+    const yFrom = startOfDayTz(yday, tz), yTo = tFrom;
+    const safe = <T>(p: Promise<T>, d: T) => p.catch(() => d);
+    const [apptsToday, firstAppt, paid, newCustomers, calls, booked, low, approvals] = await Promise.all([
+      safe(this.db.appointment.count({ where: { tenantId, startTime: { gte: tFrom, lt: tTo }, status: { notIn: ['CANCELLED', 'NO_SHOW'] } } }), 0),
+      safe(this.db.appointment.findFirst({ where: { tenantId, startTime: { gte: tFrom, lt: tTo }, status: { notIn: ['CANCELLED', 'NO_SHOW'] } }, orderBy: { startTime: 'asc' }, select: { startTime: true } }), null as Row),
+      safe(this.db.payment.findMany({ where: { tenantId, status: 'PAID', paidAt: { gte: yFrom, lt: yTo } }, select: { amountCents: true, currency: true }, take: 5000 }), [] as Row[]),
+      safe(this.db.customer.count({ where: { tenantId, createdAt: { gte: yFrom, lt: yTo } } }), 0),
+      safe(this.db.voiceCall.count({ where: { tenantId, createdAt: { gte: yFrom, lt: yTo } } }), 0),
+      safe(this.db.voiceCall.count({ where: { tenantId, createdAt: { gte: yFrom, lt: yTo }, outcome: 'booked' } }), 0),
+      safe(this.lowStock(tenantId), [] as Row[]),
+      this.approvals(user),
+    ]);
+    const revenueCents = paid.reduce((s: number, p: Row) => s + (Number(p.amountCents) || 0), 0);
+    const currency = paid.find((p: Row) => p.currency)?.currency || CURRENCY[info.market] || 'USD';
+    return {
+      date: today,
+      yesterday: yday,
+      salon: info.name,
+      industry: info.industry,
+      timezone: tz,
+      today: { appointments: apptsToday, firstAt: firstAppt?.startTime ? new Date(firstAppt.startTime).toISOString() : null },
+      yesterdayNumbers: { revenueCents, currency, payments: paid.length, newCustomers, calls, callsBooked: booked },
+      waiting: {
+        total: approvals.total,
+        bySource: approvals.items.reduce((m: Record<string, number>, i) => { m[i.source] = (m[i.source] ?? 0) + 1; return m; }, {}),
+        top: approvals.items.slice(0, 3),
+      },
+      lowStock: low.slice(0, 5).map((i) => ({ name: i.name, qty: i.stockQty, unit: i.unit })),
+      lowStockCount: low.length,
+    };
+  }
+
+  // ---------------------------------------------------------- activity log
+
+  async activity(user: AuthenticatedUser, limit = 50) {
+    const tenantId = this.scope(user);
+    const take = Math.max(1, Math.min(100, Number(limit) || 50));
+    const rows: Row[] = await this.db.auditLog.findMany({
+      where: { tenantId, OR: ACTIVITY_PREFIXES.map((p) => ({ action: { startsWith: p } })) },
+      orderBy: { createdAt: 'desc' },
+      take,
+      select: { id: true, action: true, resourceType: true, metadata: true, createdAt: true, user: { select: { firstName: true } } },
+    }).catch(() => []);
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        action: r.action,
+        agent: agentOfAction(r.action, r.metadata),
+        who: r.user?.firstName ?? null,
+        at: new Date(r.createdAt).toISOString(),
+      })),
+    };
+  }
+}
+
+function firstLine(s: unknown): string {
+  return String(s ?? '').split('\n')[0].slice(0, 90);
+}
+
+export function agentOfAction(action: string, metadata: unknown): AgentKey {
+  const m = (metadata ?? {}) as Record<string, unknown>;
+  if (isAgentKey(m.agent)) return m.agent;
+  if (isAgentKey(m.key)) return m.key;
+  if (action.startsWith('google_review.')) return 'vy';
+  if (action.startsWith('ai_callback.')) return 'ha';
+  if (action.startsWith('post.') || action.startsWith('content.')) return 'may';
+  return 'thu';
+}

@@ -86,8 +86,9 @@ describe('gathered entries', () => {
 
   it('the menu is shorter', () => {
     const entries = [DASHBOARD, ...GROUPS.flatMap((g) => g.items)].filter((i) => !i.biz);
-    // 26 after the 2026-10-21 review, + Thu & Chi (a new job, not a duplicate).
-    expect(entries.length).toBeLessThanOrEqual(27);
+    // 26 after the 2026-10-21 review, + Thu & Chi (a new job, not a duplicate),
+    // + the AI office (rt329, its own area; hidden for salons until launch).
+    expect(entries.length).toBeLessThanOrEqual(28);
   });
 
   it('a gathering entry opens its first tab, which is the entry itself', () => {
@@ -126,3 +127,19 @@ describe('gathered entries', () => {
     expect(activeTab(ord, '/salon/pos', null)).toBeNull();
   });
 });
+
+describe('the AI office (rt329, unannounced)', () => {
+  it('is its own area holding only its own new routes — no existing screen moved', () => {
+    const office = SECTIONS.find((x) => x.id === 'office')!;
+    expect(office.hrefs).toEqual(['/salon/office']);
+    const tabs = ITEM_BY_HREF['/salon/office'].tabs!.map((t) => t.href);
+    expect(tabs.every((h) => h.startsWith('/salon/office'))).toBe(true);
+    for (const s of SECTIONS.filter((x) => x.id !== 'office')) expect(s.hrefs.some((h) => h.startsWith('/salon/office'))).toBe(false);
+  });
+  it('lights up its own area on every office page', () => {
+    for (const p of ['/salon/office', '/salon/office/approvals', '/salon/office/brief', '/salon/office/team', '/salon/office/activity']) {
+      expect(sectionFor(p)).toBe('office');
+    }
+  });
+});
+

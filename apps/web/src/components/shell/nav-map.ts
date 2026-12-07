@@ -41,6 +41,14 @@ export const basePath = (href: string) => href.split('?')[0];
 
 // Every screen once, so a tab and its menu entry can never disagree on gating.
 const S = {
+  // rt329: the AI office — unannounced. Its own area, holding only its own new
+  // routes (no existing screen moved), hidden for every salon by the 'aiOffice'
+  // switch until launch. Lumio support sees it to build and check it.
+  office: { href: '/salon/office', label: 'AI office', icon: 'office', tabKey: 'navt.officeMap' },
+  officeApprovals: { href: '/salon/office/approvals', label: 'To approve', icon: 'check', tabKey: 'navt.officeApprovals' },
+  officeBrief: { href: '/salon/office/brief', label: '8 a.m. brief', icon: 'fileText', tabKey: 'navt.officeBrief' },
+  officeTeam: { href: '/salon/office/team', label: 'Team', icon: 'userBadge', tabKey: 'navt.officeTeam' },
+  officeActivity: { href: '/salon/office/activity', label: 'Activity log', icon: 'pulse', tabKey: 'navt.officeActivity' },
   dashboard: { href: '/salon', label: 'Dashboard', icon: 'home', tabKey: 'navt.overview' },
   activity: { href: '/salon/activity', label: 'Activity', icon: 'pulse' },
   frontDesk: { href: '/salon/front-desk', label: 'Front desk', icon: 'desk' },
@@ -141,6 +149,8 @@ export const GROUPS: NavGroup[] = [
     hub('navh.staff', 'Staff', [S.staff, S.stations]),
   ] },
   { id: 'growth', label: 'Marketing & AI', items: [
+    // rt329 (hidden until launch): the AI team as one office.
+    hub('navh.office', 'AI office', [S.office, S.officeApprovals, S.officeBrief, S.officeTeam, S.officeActivity]),
     hub('navh.posts', 'Posts', [S.content, S.approvePosts]),
     S.channels,
     hub('navh.campaigns', 'Campaigns', [S.marketing, S.email]),
@@ -169,7 +179,7 @@ export const GROUPS: NavGroup[] = [
 
 // ---------------------------------------------------------------- new layout
 
-export type SectionId = 'ops' | 'clients' | 'catalog' | 'growth' | 'finance' | 'account';
+export type SectionId = 'office' | 'ops' | 'clients' | 'catalog' | 'growth' | 'finance' | 'account';
 
 export interface Section {
   id: SectionId;
@@ -188,6 +198,10 @@ export interface Section {
  * same order as GROUPS (the classic sidebar folds clients and catalog together).
  */
 export const SECTIONS: Section[] = [
+  // rt329: unannounced. A salon whose 'aiOffice' switch is off sees no item here,
+  // and an area with no visible item is not drawn — so the rail is unchanged for them.
+  { id: 'office', vi: 'Văn phòng AI', en: 'AI office', viDesc: 'Đội AI làm việc cho tiệm', enDesc: 'Your AI team at work', icon: 'office',
+    hrefs: ['/salon/office'] },
   { id: 'ops', vi: 'Vận hành', en: 'Operations', viDesc: 'Điều hành tiệm hằng ngày', enDesc: 'Run the floor day to day', icon: 'store',
     hrefs: ['/salon', '/salon/front-desk', '/salon/calendar', '/salon/walkins', '/salon/tables', '/salon/menu', '/salon/pos', '/salon/orders'] },
   { id: 'clients', vi: 'Khách hàng', en: 'Clients', viDesc: 'Khách, tin nhắn, đánh giá', enDesc: 'Clients, messages, reviews', icon: 'users',

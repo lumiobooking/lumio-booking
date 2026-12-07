@@ -83,3 +83,15 @@ describe('the wording on the door', () => {
     expect(gateText(false).title).toContain('Lumio');
   });
 });
+
+describe('the AI office (rt329, unannounced)', () => {
+  it('is hidden from salons before the server answers, and to every sub-page', () => {
+    for (const p of ['/salon/office', '/salon/office/approvals', '/salon/office/brief', '/salon/office/team', '/salon/office/activity']) {
+      expect(canSee(p, false, DEFAULT_HIDDEN)).toBe(false);
+      expect(canSee(p, true, DEFAULT_HIDDEN)).toBe(true); // Lumio support builds and checks it
+    }
+  });
+  it('does not swallow a neighbour', () => {
+    expect(canSee('/salon/offices-elsewhere', false, DEFAULT_HIDDEN)).toBe(true);
+  });
+});

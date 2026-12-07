@@ -22,6 +22,7 @@
 import { iconFor, uiIndustry } from '../lib/ui-industry';
 
 const P: Record<string, React.ReactNode> = {
+  office: <><rect x="3" y="8.5" width="18" height="12.5" rx="2.5" /><path d="M8.5 8.5V6.5a3.5 3.5 0 0 1 7 0v2" /><circle cx="9" cy="14" r="1.3" /><circle cx="15" cy="14" r="1.3" /><path d="M8.5 18h7" /></>,
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 8.8V21h13V8.8" /><path d="M9.5 21v-6h5v6" /></>,
   calendar: <><rect x="3.5" y="5" width="17" height="16" rx="2.5" /><path d="M3.5 10h17M8 2.8V7M16 2.8V7" /></>,
   calendarCheck: <><rect x="3.5" y="5" width="17" height="16" rx="2.5" /><path d="M3.5 10h17M8 2.8V7M16 2.8V7" /><path d="m8.8 15.3 2.2 2.2 4.2-4.3" /></>,

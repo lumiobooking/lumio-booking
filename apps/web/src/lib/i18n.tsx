@@ -211,11 +211,17 @@ const DICT: Record<string, { en: string; vi: string }> = {
   'navh.posts': { en: 'Posts', vi: 'Bài đăng' },
   'navh.campaigns': { en: 'Campaigns', vi: 'Chiến dịch' },
   'navh.ai': { en: 'AI assistant', vi: 'Trợ lý AI' },
+  'navh.office': { en: 'AI office', vi: 'Văn phòng AI' },
   'navh.reports': { en: 'Reports', vi: 'Báo cáo' },
   'navh.finance': { en: 'Income & expenses', vi: 'Thu & Chi' },
   'navh.settings': { en: 'Settings', vi: 'Cài đặt' },
   // … and the screens' names on their tab strip.
   'navt.overview': { en: 'Overview', vi: 'Tổng quan' },
+  'navt.officeMap': { en: 'Office', vi: 'Văn phòng' },
+  'navt.officeApprovals': { en: 'To approve', vi: 'Duyệt việc' },
+  'navt.officeBrief': { en: '8 a.m. brief', vi: 'Báo cáo 8h' },
+  'navt.officeTeam': { en: 'Team', vi: 'Đội ngũ' },
+  'navt.officeActivity': { en: 'Activity log', vi: 'Nhật ký' },
   'navt.calendar': { en: 'Calendar', vi: 'Lịch' },
   // Not "List": the Calendar's own view switch has a "List" right under this strip.
   'navt.bookingList': { en: 'All bookings', vi: 'Tất cả lịch hẹn' },

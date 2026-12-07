@@ -1,0 +1,51 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../common/tenant/tenant-context';
+import { FeaturePolicyGuard } from '../feature-policy/feature-policy.guard';
+import { RequiresFeature } from '../feature-policy/requires-feature.decorator';
+import { AiOfficeService } from './ai-office.service';
+
+/**
+ * The AI office (rt329, unannounced). Every route sits behind the 'aiOffice'
+ * switch, which ships platform-managed: a salon gets 403 until Super Admin
+ * opens it for them (the pilot) or it is launched. Lumio support sessions and
+ * Super Admin pass, so the team can build and check it inside a real salon.
+ * Tenant from the token only — no route takes a tenant id.
+ */
+@Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
+@UseGuards(FeaturePolicyGuard)
+@RequiresFeature('aiOffice')
+@Controller('ai-office')
+export class AiOfficeController {
+  constructor(private readonly svc: AiOfficeService) {}
+
+  @Get('agents')
+  agents(@CurrentUser() user: AuthenticatedUser) { return this.svc.agents(user); }
+
+  @Patch('agents/:key')
+  setAgent(@CurrentUser() user: AuthenticatedUser, @Param('key') key: string, @Body() body: { autonomy?: unknown; on?: unknown }) {
+    return this.svc.setAgent(user, key, body ?? {});
+  }
+
+  @Get('approvals')
+  approvals(@CurrentUser() user: AuthenticatedUser) { return this.svc.approvals(user); }
+
+  @Post('approvals/decide')
+  @HttpCode(200)
+  decide(@CurrentUser() user: AuthenticatedUser, @Body() body: { ref?: string; decision?: string }) {
+    return this.svc.decide(user, String(body?.ref ?? ''), String(body?.decision ?? ''));
+  }
+
+  @Post('assign')
+  assign(@CurrentUser() user: AuthenticatedUser, @Body() body: { agent?: unknown; text?: unknown }) {
+    return this.svc.assign(user, body ?? {});
+  }
+
+  @Get('brief')
+  brief(@CurrentUser() user: AuthenticatedUser) { return this.svc.brief(user); }
+
+  @Get('activity')
+  activity(@CurrentUser() user: AuthenticatedUser, @Query('limit') limit?: string) { return this.svc.activity(user, Number(limit) || 50); }
+}

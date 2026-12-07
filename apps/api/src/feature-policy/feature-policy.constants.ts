@@ -60,6 +60,9 @@ export const FEATURE_DEFS: FeatureDef[] = [
    * switch decide this one again, which is the behaviour being removed.
    */
   { key: 'postApproval', label: 'Client screen (suggestions + approval)', hrefs: ['/salon/approve-posts'], default: 'salon' },
+  // rt329: the AI office — built, NOT announced. Platform (hidden + API-blocked) for every salon until
+  // launch; Super Admin can open it per salon for the pilot. Never in a plan's opens before launch.
+  { key: 'aiOffice', label: 'AI office (unannounced)', hrefs: ['/salon/office'], default: 'platform' },
   { key: 'marketing', label: 'Marketing & campaigns', hrefs: ['/salon/marketing'], default: 'platform' },
   // Split out of 'marketing' — inherits it until someone sets it on its own.
   { key: 'marketingReport', label: 'Marketing report (monthly)', hrefs: ['/salon/marketing/monthly'], default: 'platform', fallbackKey: 'marketing' },

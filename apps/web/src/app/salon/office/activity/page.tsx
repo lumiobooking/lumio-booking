@@ -11,31 +11,9 @@ import { useEffect, useState } from 'react';
 import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
 import { apiFetch } from '../../../../lib/api';
-import { AgentBadge, AgentKey, Card, PageTitle, PreviewNote, timeAgo, useTeam, useVi } from '../../../../components/office/OfficeKit';
+import { AgentBadge, AgentKey, Card, describeAction, PageTitle, PreviewNote, timeAgo, useTeam, useVi } from '../../../../components/office/OfficeKit';
 
 interface Entry { id: string; action: string; agent: AgentKey; who: string | null; at: string }
-
-const ACTION_TEXT: Record<string, [string, string]> = {
-  'ai_office.agent_updated': ['Đổi quyền tự làm', 'Changed what it may do alone'],
-  'ai_office.assigned': ['Nhận việc mới từ chủ', 'Got a new job from the owner'],
-  'ai_task.approved': ['Việc được duyệt', 'Task approved'],
-  'ai_task.rejected': ['Việc không được duyệt', 'Task declined'],
-  'ai_callback.done': ['Đã gọi lại khách', 'Called the client back'],
-  'ai_callback.reopened': ['Mở lại việc gọi lại', 'Call-back reopened'],
-  'ai_instruction.created': ['Thêm hướng dẫn cho AI', 'New instruction for the AI'],
-  'ai_instruction.updated': ['Sửa hướng dẫn cho AI', 'Instruction edited'],
-  'ai_instruction.enabled': ['Bật hướng dẫn', 'Instruction on'],
-  'ai_instruction.disabled': ['Tắt hướng dẫn', 'Instruction off'],
-  'ai_instruction.deleted': ['Xoá hướng dẫn', 'Instruction removed'],
-};
-
-function describe(action: string, vi: boolean): string {
-  const t = ACTION_TEXT[action];
-  if (t) return vi ? t[0] : t[1];
-  if (action.startsWith('google_review.')) return vi ? 'Việc với đánh giá Google' : 'Google review work';
-  if (action.startsWith('post.') || action.startsWith('content.')) return vi ? 'Việc với bài đăng' : 'Post work';
-  return action;
-}
 
 export default function OfficeActivityPage() {
   return <SalonShell><Inner /></SalonShell>;
@@ -70,7 +48,7 @@ function Inner() {
                 <li key={e.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 14px', borderTop: i ? '1px solid var(--line)' : 'none' }}>
                   {a && <AgentBadge agent={a} size={28} />}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: 'var(--ce2e8f0)', fontSize: 14 }}>{a ? <strong>{a.name}</strong> : null} {describe(e.action, vi)}</div>
+                    <div style={{ color: 'var(--ce2e8f0)', fontSize: 14 }}>{a ? <strong>{a.name}</strong> : null} {describeAction(e.action, vi)}</div>
                     <div style={{ color: 'var(--c94a3b8)', fontSize: 12 }}>{e.who ? `${e.who} · ` : ''}{timeAgo(e.at, vi)}</div>
                   </div>
                 </li>

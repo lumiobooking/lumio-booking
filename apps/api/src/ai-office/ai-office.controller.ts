@@ -24,6 +24,9 @@ export class AiOfficeController {
   @Get('agents')
   agents(@CurrentUser() user: AuthenticatedUser) { return this.svc.agents(user); }
 
+  @Get('agents/:key/profile')
+  profile(@CurrentUser() user: AuthenticatedUser, @Param('key') key: string) { return this.svc.profile(user, key); }
+
   @Patch('agents/:key')
   setAgent(@CurrentUser() user: AuthenticatedUser, @Param('key') key: string, @Body() body: { autonomy?: unknown; on?: unknown }) {
     return this.svc.setAgent(user, key, body ?? {});

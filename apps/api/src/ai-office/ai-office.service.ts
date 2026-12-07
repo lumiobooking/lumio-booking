@@ -26,6 +26,12 @@ export interface ApprovalItem {
   /** What the assistant proposes, for tasks: an ad budget's figures, a media draft's pictures. */
   kind?: string;
   payload?: Record<string, unknown>;
+  /** The customer's own words (a review), shown above the drafted reply. */
+  quote?: string;
+  /** The post's full text and first picture, so it can be approved from here. */
+  body?: string;
+  image?: string | null;
+  channels?: string[];
 }
 
 /** Audit actions the office shows as "what the team did". */
@@ -174,7 +180,7 @@ export class AiOfficeService {
     const safe = <T>(p: Promise<T>) => p.catch(() => [] as unknown as T);
     const [tasks, posts, reviews, callbacks] = await Promise.all([
       safe<Row[]>(this.db.aiTask.findMany({ where: { tenantId, status: 'pending' }, orderBy: { createdAt: 'desc' }, take: 50 })),
-      safe<Row[]>(this.db.scheduledPost.findMany({ where: { tenantId, ...this.awaitingApprovalWhere() }, orderBy: { scheduledAt: 'asc' }, take: 30, select: { id: true, message: true, scheduledAt: true, updatedAt: true, channels: true } })),
+      safe<Row[]>(this.db.scheduledPost.findMany({ where: { tenantId, ...this.awaitingApprovalWhere() }, orderBy: { scheduledAt: 'asc' }, take: 30, select: { id: true, message: true, scheduledAt: true, updatedAt: true, channels: true, media: true, imageUrl: true } })),
       safe<Row[]>(this.db.googleReview.findMany({ where: { tenantId, status: 'DRAFTED' }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, reviewerName: true, starRating: true, comment: true, draftReply: true, createdAt: true } })),
       safe<Row[]>(this.db.aiCallbackTask.findMany({ where: { tenantId, doneAt: null }, orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, channel: true, summary: true, name: true, phone: true, createdAt: true } })),
     ]);
@@ -191,6 +197,8 @@ export class AiOfficeService {
         ref: `post:${p.id}`, source: 'post', agent: 'may',
         title: firstLine(p.message) || 'Bài đăng chờ duyệt', detail: `Lên lịch ${new Date(p.scheduledAt).toISOString()}`,
         at: new Date(p.updatedAt).toISOString(), link: `/salon/approve-posts?post=${encodeURIComponent(p.id)}`, actions: ['approve', 'open'],
+        body: String(p.message ?? '').slice(0, 600), image: firstImage(p.media, p.imageUrl),
+        channels: Array.isArray(p.channels) ? (p.channels as unknown[]).map(String).slice(0, 4) : [],
       });
     }
     for (const r of reviews) {
@@ -198,6 +206,7 @@ export class AiOfficeService {
         ref: `review:${r.id}`, source: 'review', agent: 'vy',
         title: `Trả lời đánh giá ${r.starRating}★ của ${r.reviewerName || 'khách'}`, detail: (r.draftReply || '').slice(0, 200),
         at: new Date(r.createdAt).toISOString(), link: '/salon/reviews-replies', actions: ['open'],
+        quote: String(r.comment ?? '').slice(0, 300),
       });
     }
     for (const c of callbacks) {
@@ -270,6 +279,23 @@ export class AiOfficeService {
       safe(this.lowStock(tenantId), [] as Row[]),
       this.approvals(user),
     ]);
+    // "Hôm qua đội AI đã làm": one line per desk, from yesterday's own records.
+    const [yChats, yBookedChats, yArrived, yCallbacks, yDrafted, yPosted, yTasks] = await Promise.all([
+      safe(this.db.messengerThread.count({ where: { tenantId, lastMessageAt: { gte: yFrom, lt: yTo } } }), 0),
+      safe(this.db.appointment.count({ where: { tenantId, createdAt: { gte: yFrom, lt: yTo }, source: { in: ['messenger', 'instagram', 'zalo'] } } }), 0),
+      safe(this.db.appointment.count({ where: { tenantId, startTime: { gte: yFrom, lt: yTo }, status: { in: ['ARRIVED', 'COMPLETED'] } } }), 0),
+      safe(this.db.aiCallbackTask.count({ where: { tenantId, createdAt: { gte: yFrom, lt: yTo } } }), 0),
+      safe(this.db.googleReview.count({ where: { tenantId, status: 'DRAFTED', createdAt: { gte: yFrom, lt: yTo } } }), 0),
+      safe(this.db.scheduledPost.count({ where: { tenantId, status: 'posted', postedAt: { gte: yFrom, lt: yTo } } }), 0),
+      safe(this.db.aiTask.count({ where: { tenantId, createdAt: { gte: yFrom, lt: yTo }, agentKey: { in: ['khoa', 'ngoc'] } } }), 0),
+    ]);
+    const yesterdayByAgent = [
+      { agent: 'lan', n: yArrived, key: 'arrived' },
+      { agent: 'ha', n: calls, key: 'calls', extra: booked, extra2: yCallbacks },
+      { agent: 'vy', n: yChats, key: 'chats', extra: yBookedChats, extra2: yDrafted },
+      { agent: 'may', n: yPosted, key: 'posted' },
+      { agent: 'khoa', n: yTasks, key: 'proposals' },
+    ].filter((r) => r.n > 0 || (r.extra ?? 0) > 0);
     const revenueCents = paid.reduce((s: number, p: Row) => s + (Number(p.amountCents) || 0), 0);
     const currency = paid.find((p: Row) => p.currency)?.currency || CURRENCY[info.market] || 'USD';
     return {
@@ -287,6 +313,71 @@ export class AiOfficeService {
       },
       lowStock: low.slice(0, 5).map((i) => ({ name: i.name, qty: i.stockQty, unit: i.unit })),
       lowStockCount: low.length,
+      yesterdayByAgent,
+    };
+  }
+
+  // ---------------------------------------------------------- profile
+
+  /** One assistant's card: this week's numbers, what it did today, the owner's rules it follows. */
+  async profile(user: AuthenticatedUser, key: string) {
+    const tenantId = this.scope(user);
+    if (!isAgentKey(key)) throw new NotFoundException('Unknown assistant');
+    const info = await this.tenantInfo(tenantId);
+    const today = dayKeyTz(new Date(), info.timezone);
+    const wFrom = startOfDayTz(addDaysToKey(today, -6), info.timezone);
+    const tFrom = startOfDayTz(today, info.timezone);
+    const safe = <T>(p: Promise<T>, d: T) => p.catch(() => d);
+    const c = (model: string, where: Record<string, unknown>) => safe<number>(this.db[model].count({ where: { tenantId, ...where } }), 0);
+    const week: { key: string; n: number }[] = [];
+    const push = async (k: string, p: Promise<number>) => { week.push({ key: k, n: await p }); };
+    if (key === 'may') {
+      await push('posted', c('scheduledPost', { status: 'posted', postedAt: { gte: wFrom } }));
+      await push('returned', c('scheduledPost', { heldAt: { gte: wFrom } }));
+      const views: Row[] = await safe(this.db.socialPost.findMany({ where: { tenantId, publishedAt: { gte: wFrom }, deletedAt: null }, select: { views: true }, take: 500 }), []);
+      week.push({ key: 'views', n: views.reduce((n: number, r: Row) => n + (Number(r.views) || 0), 0) });
+      await push('toApprove', c('scheduledPost', this.awaitingApprovalWhere()));
+    } else if (key === 'ha') {
+      await push('calls', c('voiceCall', { createdAt: { gte: wFrom } }));
+      await push('booked', c('voiceCall', { createdAt: { gte: wFrom }, outcome: 'booked' }));
+      await push('callbacks', c('aiCallbackTask', { doneAt: null }));
+    } else if (key === 'vy') {
+      await push('chats', c('messengerThread', { lastMessageAt: { gte: wFrom } }));
+      await push('bookedFromChat', c('appointment', { createdAt: { gte: wFrom }, source: { in: ['messenger', 'instagram', 'zalo'] } }));
+      await push('reviewsDrafted', c('googleReview', { status: 'DRAFTED' }));
+      await push('reviewsReplied', c('googleReview', { repliedAt: { gte: wFrom } }));
+    } else if (key === 'lan') {
+      await push('arrived', c('appointment', { startTime: { gte: wFrom }, status: { in: ['ARRIVED', 'COMPLETED'] } }));
+      await push('payments', c('payment', { status: 'PAID', paidAt: { gte: wFrom } }));
+      await push('newClients', c('customer', { createdAt: { gte: wFrom } }));
+    } else if (key === 'nam') {
+      await push('bookings', c('appointment', { startTime: { gte: wFrom }, status: { notIn: ['CANCELLED'] } }));
+      await push('noShows', c('appointment', { startTime: { gte: wFrom }, status: 'NO_SHOW' }));
+    } else if (key === 'kim') {
+      week.push({ key: 'low', n: (await safe(this.lowStock(tenantId), [] as Row[])).length });
+      await push('items', c('supplyItem', { isActive: true }));
+    } else if (key === 'tu') {
+      await push('bookings', c('appointment', { createdAt: { gte: wFrom } }));
+      await push('newClients', c('customer', { createdAt: { gte: wFrom } }));
+    } else if (key === 'thu') {
+      week.push({ key: 'waiting', n: (await this.approvals(user)).total });
+      await push('decided', c('aiTask', { decidedAt: { gte: wFrom } }));
+    } else {
+      await push('proposals', c('aiTask', { agentKey: key, createdAt: { gte: wFrom } }));
+      await push('approved', c('aiTask', { agentKey: key, status: 'approved', decidedAt: { gte: wFrom } }));
+    }
+    const log: Row[] = await safe(this.db.auditLog.findMany({
+      where: { tenantId, createdAt: { gte: tFrom }, OR: ACTIVITY_PREFIXES.map((p) => ({ action: { startsWith: p } })) },
+      orderBy: { createdAt: 'desc' }, take: 40, select: { id: true, action: true, metadata: true, createdAt: true },
+    }), []);
+    const rules: Row[] = ['ha', 'vy', 'lan', 'thu'].includes(key)
+      ? await safe(this.db.aiInstruction.findMany({ where: { tenantId, on: true }, orderBy: { updatedAt: 'desc' }, take: 5, select: { id: true, kind: true, text: true } }), [])
+      : [];
+    return {
+      key,
+      week,
+      today: log.filter((r) => agentOfAction(r.action, r.metadata) === key).slice(0, 10).map((r) => ({ id: r.id, action: r.action, at: new Date(r.createdAt).toISOString() })),
+      rules: rules.map((r) => ({ id: r.id, kind: r.kind, text: String(r.text ?? '').slice(0, 160) })),
     };
   }
 
@@ -346,11 +437,11 @@ export class AiOfficeService {
       safe<Row[]>(this.db.scheduledPost.findMany({
         where: { tenantId, status: { in: ['draft', 'scheduled', 'publishing', 'failed'] } },
         orderBy: { scheduledAt: 'asc' }, take: 120,
-        select: { id: true, message: true, stage: true, status: true, scheduledAt: true, approvedAt: true, heldAt: true, writerName: true, designerName: true, media: true },
+        select: { id: true, message: true, stage: true, status: true, scheduledAt: true, approvedAt: true, heldAt: true, writerName: true, designerName: true, media: true, channels: true, updatedAt: true },
       }), []),
       safe<Row[]>(this.db.scheduledPost.findMany({
         where: { tenantId, status: 'posted', postedAt: { gte: weekAgo } },
-        orderBy: { postedAt: 'desc' }, take: 30, select: { id: true, message: true, postedAt: true, results: true },
+        orderBy: { postedAt: 'desc' }, take: 30, select: { id: true, message: true, postedAt: true, results: true, channels: true },
       }), []),
       safe<Row[]>(this.db.aiTask.findMany({
         where: { tenantId, agentKey: { in: ['may', 'ngoc', 'khoa', 'tu'] } },
@@ -359,22 +450,49 @@ export class AiOfficeService {
       }), []),
       safe<Row[]>(this.db.marketingSpend.findMany({ where: { tenantId, periodMonth: month }, select: { channel: true, amountCents: true, currency: true, leads: true, clicks: true } }), []),
     ]);
+    const chans = (c: unknown) => (Array.isArray(c) ? (c as unknown[]).map(String).slice(0, 4) : []);
     const card = (p: Row) => ({
       id: p.id, title: firstLine(p.message) || '—', at: p.scheduledAt ? new Date(p.scheduledAt).toISOString() : null,
       writer: p.writerName ?? null, designer: p.designerName ?? null, media: Array.isArray(p.media) ? p.media.length : 0,
+      channels: chans(p.channels),
     });
+    // The month's results and the week's plan — real rows only.
+    const today = dayKeyTz(now, info.timezone);
+    const mFrom = startOfDayTz(`${month}-01`, info.timezone);
+    const tFrom = startOfDayTz(today, info.timezone);
+    const [ideas, social, chatsMonth, bookedMonth, todayLog] = await Promise.all([
+      safe<Row[]>(this.db.contentIdea.findMany({
+        where: { tenantId, forDate: { gte: today, lte: addDaysToKey(today, 7) }, status: { in: ['draft', 'published'] }, rank: { lte: 2 } },
+        orderBy: { forDate: 'asc' }, take: 12, select: { id: true, title: true, forDate: true },
+      }), []),
+      safe<Row[]>(this.db.socialPost.findMany({ where: { tenantId, periodMonth: month, deletedAt: null }, select: { views: true }, take: 2000 }), []),
+      safe(this.db.messengerThread.count({ where: { tenantId, createdAt: { gte: mFrom } } }), 0),
+      safe(this.db.appointment.count({ where: { tenantId, createdAt: { gte: mFrom }, status: { notIn: ['CANCELLED'] }, OR: [{ source: { in: ['messenger', 'instagram', 'zalo'] } }, { utmSource: { not: null } }] } }), 0),
+      safe<Row[]>(this.db.auditLog.findMany({
+        where: { tenantId, createdAt: { gte: tFrom }, OR: ['ai_office.', 'ai_task.', 'post.', 'content.', 'google_review.'].map((p) => ({ action: { startsWith: p } })) },
+        orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, action: true, metadata: true, createdAt: true },
+      }), []),
+    ]);
     const future = (p: Row) => p.scheduledAt && new Date(p.scheduledAt) >= now;
     const columns = {
+      plan: ideas.map((i) => ({ id: i.id, title: String(i.title ?? '').slice(0, 90), at: i.forDate, writer: null, designer: null, media: 0, channels: [] as string[] })),
       writing: open.filter((p) => p.stage === 'writing').map(card),
       design: open.filter((p) => p.stage === 'design').map(card),
       approve: open.filter((p) => p.stage === 'ready' && p.status === 'scheduled' && !p.approvedAt && future(p)).map(card),
       scheduled: open.filter((p) => p.stage === 'ready' && p.status === 'scheduled' && (p.approvedAt || p.heldAt) && future(p)).map((p) => ({ ...card(p), held: !!p.heldAt })),
-      posted: posted.map((p) => ({ id: p.id, title: firstLine(p.message) || '—', at: p.postedAt ? new Date(p.postedAt).toISOString() : null, writer: null, designer: null, media: 0 })),
+      posted: posted.map((p) => ({ id: p.id, title: firstLine(p.message) || '—', at: p.postedAt ? new Date(p.postedAt).toISOString() : null, writer: null, designer: null, media: 0, channels: chans(p.channels) })),
       failed: open.filter((p) => p.status === 'failed').map(card),
     };
     return {
       month,
       columns,
+      results: {
+        posts: social.length,
+        views: social.reduce((n: number, r: Row) => n + (Number(r.views) || 0), 0),
+        chats: chatsMonth,
+        bookings: bookedMonth,
+      },
+      today: todayLog.map((r) => ({ id: r.id, action: r.action, agent: agentOfAction(r.action, r.metadata), at: new Date(r.createdAt).toISOString() })),
       proposals: proposals.map((t) => ({ ...t, createdAt: new Date(t.createdAt).toISOString(), decidedAt: t.decidedAt ? new Date(t.decidedAt).toISOString() : null })),
       spend: {
         totalCents: spend.reduce((s: number, r: Row) => s + (Number(r.amountCents) || 0), 0),
@@ -480,6 +598,13 @@ export class AiOfficeService {
       })),
     };
   }
+}
+
+function firstImage(media: unknown, legacy: unknown): string | null {
+  const list = Array.isArray(media) ? (media as { url?: unknown; kind?: unknown }[]) : [];
+  const img = list.find((m) => m && m.kind !== 'video' && typeof m.url === 'string');
+  if (img) return String(img.url);
+  return typeof legacy === 'string' && legacy ? legacy : null;
 }
 
 function firstLine(s: unknown): string {

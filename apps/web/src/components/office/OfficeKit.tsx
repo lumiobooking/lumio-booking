@@ -33,6 +33,7 @@ export interface ApprovalItem {
   ref: string; source: 'task' | 'post' | 'review' | 'callback'; agent: AgentKey;
   title: string; detail: string; at: string; link: string | null; actions: ('approve' | 'reject' | 'done' | 'open')[];
   kind?: string; payload?: Record<string, unknown>;
+  quote?: string; body?: string; image?: string | null; channels?: string[];
 }
 
 export const AUTONOMY_LABEL: Record<Autonomy, { vi: string; en: string; viDesc: string; enDesc: string }> = {
@@ -148,3 +149,27 @@ export const btn = (kind: 'primary' | 'ghost' | 'danger' = 'ghost'): CSSProperti
   background: kind === 'primary' ? '#4f46e5' : kind === 'danger' ? '#b91c1c' : 'transparent',
   color: kind === 'ghost' ? 'var(--ce2e8f0)' : '#fff',
 });
+
+/** An audit action in the owner's words (activity log, "Vừa xong"). */
+const ACTION_TEXT: Record<string, [string, string]> = {
+  'ai_office.agent_updated': ['Đổi quyền tự làm', 'Changed what it may do alone'],
+  'ai_office.assigned': ['Nhận việc mới từ chủ', 'Got a new job from the owner'],
+  'ai_office.proposed': ['Gửi đề xuất cho chủ duyệt', 'Sent a proposal for approval'],
+  'ai_task.approved': ['Việc được duyệt', 'Task approved'],
+  'ai_task.rejected': ['Việc không được duyệt', 'Task declined'],
+  'ai_callback.done': ['Đã gọi lại khách', 'Called the client back'],
+  'ai_callback.reopened': ['Mở lại việc gọi lại', 'Call-back reopened'],
+  'ai_instruction.created': ['Thêm hướng dẫn cho AI', 'New instruction for the AI'],
+  'ai_instruction.updated': ['Sửa hướng dẫn cho AI', 'Instruction edited'],
+  'ai_instruction.enabled': ['Bật hướng dẫn', 'Instruction on'],
+  'ai_instruction.disabled': ['Tắt hướng dẫn', 'Instruction off'],
+  'ai_instruction.deleted': ['Xoá hướng dẫn', 'Instruction removed'],
+};
+
+export function describeAction(action: string, vi: boolean): string {
+  const t = ACTION_TEXT[action];
+  if (t) return vi ? t[0] : t[1];
+  if (action.startsWith('google_review.')) return vi ? 'Việc với đánh giá Google' : 'Google review work';
+  if (action.startsWith('post.') || action.startsWith('content.')) return vi ? 'Việc với bài đăng' : 'Post work';
+  return action;
+}

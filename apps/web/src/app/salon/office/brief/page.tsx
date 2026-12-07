@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * Văn phòng AI › Báo cáo 8h (rt329, unannounced).
+ * Văn phòng AI › Bản tin 8h (rt332: built to the mockup's "Bản tin 8h sáng").
  *
- * Thư's morning note: today's bookings, yesterday's money and new clients,
- * what the phones did, what is waiting, what is running low. Every number is
- * read from the salon's own records; a zero is shown as a zero, never padded.
+ * Thư's note in three blocks: a greeting with today's numbers, what needs a
+ * decision today (each with its button), and what each desk did yesterday.
+ * Every number is the salon's own; a desk with nothing yesterday is left out.
  */
 
 import { useEffect, useState } from 'react';
@@ -14,7 +14,7 @@ import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
 import { apiFetch } from '../../../../lib/api';
 import { formatPrice } from '../../../../lib/money';
-import { AgentBadge, ApprovalItem, Card, PageTitle, PreviewNote, useTeam, useVi } from '../../../../components/office/OfficeKit';
+import { AgentBadge, AgentKey, ApprovalItem, useTeam, useVi } from '../../../../components/office/OfficeKit';
 
 interface Brief {
   date: string; yesterday: string; salon: string; industry: 'salon' | 'restaurant'; timezone: string;
@@ -23,11 +23,14 @@ interface Brief {
   waiting: { total: number; bySource: Record<string, number>; top: ApprovalItem[] };
   lowStock: { name: string; qty: number; unit: string }[];
   lowStockCount: number;
+  yesterdayByAgent?: { agent: AgentKey; n: number; key: string; extra?: number; extra2?: number }[];
 }
 
 export default function OfficeBriefPage() {
   return <SalonShell><Inner /></SalonShell>;
 }
+
+const card = { border: '1px solid var(--line)', borderRadius: 16, padding: 16, background: 'var(--c111827)' } as const;
 
 function Inner() {
   const { token } = useAuth();
@@ -41,78 +44,90 @@ function Inner() {
     apiFetch<Brief>('/ai-office/brief', { token, quiet: true }).then(setB).catch((e) => setError(e instanceof Error ? e.message : 'Failed'));
   }, [token]);
 
-  const thu = team?.agents.find((a) => a.key === 'thu');
-  const restaurant = b?.industry === 'restaurant';
-  const dateText = b ? new Date(`${b.date}T12:00:00Z`).toLocaleDateString(vi ? 'vi-VN' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+  const agentOf = (k: AgentKey) => team?.agents.find((a) => a.key === k);
+  const thu = agentOf('thu');
+  const R = b?.industry === 'restaurant';
+  const dateText = b ? new Date(`${b.date}T12:00:00Z`).toLocaleDateString(vi ? 'vi-VN' : 'en-US', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : '';
   const firstAt = b?.today.firstAt ? new Date(b.today.firstAt).toLocaleTimeString(vi ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit', timeZone: b.timezone }) : null;
 
-  return (
-    <div style={{ maxWidth: 820, margin: '0 auto' }}>
-      <PreviewNote />
-      <PageTitle title={L('Báo cáo 8h sáng', '8 a.m. brief')} sub={dateText} />
-      {error && <Card style={{ color: 'var(--cfecaca)' }}>{error}</Card>}
-      {!b && !error && <Card style={{ color: 'var(--c94a3b8)' }}>{L('Thư đang soạn báo cáo…', 'Thư is writing the brief…')}</Card>}
-      {b && (
-        <div style={{ display: 'grid', gap: 12 }}>
-          <Card style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-            {thu && <AgentBadge agent={thu} size={40} />}
-            <div style={{ minWidth: 0, color: 'var(--ce2e8f0)', lineHeight: 1.6 }}>
-              <div style={{ fontWeight: 600 }}>{L(`Chào buổi sáng${b.salon ? `, ${b.salon}` : ''}.`, `Good morning${b.salon ? `, ${b.salon}` : ''}.`)}</div>
-              <div style={{ color: 'var(--ccbd5e1)' }}>
-                {b.today.appointments > 0
-                  ? L(`Hôm nay có ${b.today.appointments} ${restaurant ? 'bàn đặt trước' : 'lịch hẹn'}${firstAt ? `, sớm nhất lúc ${firstAt}` : ''}.`,
-                    `${b.today.appointments} ${restaurant ? 'reservations' : 'appointments'} today${firstAt ? `, first at ${firstAt}` : ''}.`)
-                  : L(`Hôm nay chưa có ${restaurant ? 'bàn đặt trước' : 'lịch hẹn'} nào.`, `No ${restaurant ? 'reservations' : 'appointments'} yet today.`)}
-                {' '}
-                {b.waiting.total > 0
-                  ? L(`Có ${b.waiting.total} việc chờ anh/chị duyệt.`, `${b.waiting.total} things wait for you.`)
-                  : L('Không có việc nào chờ duyệt.', 'Nothing waits for you.')}
-              </div>
-            </div>
-          </Card>
+  const line = (r: NonNullable<Brief['yesterdayByAgent']>[number]): string => {
+    switch (r.key) {
+      case 'arrived': return L(`đón ${r.n} khách`, `checked in ${r.n} clients`);
+      case 'calls': return L(`nghe ${r.n} cuộc gọi, đặt ${r.extra ?? 0} ${R ? 'bàn' : 'lịch'}${r.extra2 ? `, ${r.extra2} khách chờ gọi lại` : ''}`, `answered ${r.n} calls, booked ${r.extra ?? 0}${r.extra2 ? `, ${r.extra2} to call back` : ''}`);
+      case 'chats': return L(`trả lời ${r.n} cuộc chat${r.extra ? `, đặt ${r.extra} ${R ? 'bàn' : 'lịch'}` : ''}${r.extra2 ? `, soạn ${r.extra2} trả lời đánh giá` : ''}`, `answered ${r.n} chats${r.extra ? `, booked ${r.extra}` : ''}${r.extra2 ? `, drafted ${r.extra2} review replies` : ''}`);
+      case 'posted': return L(`đăng ${r.n} bài`, `posted ${r.n}`);
+      case 'proposals': return L(`gửi ${r.n} đề xuất`, `sent ${r.n} proposals`);
+      default: return String(r.n);
+    }
+  };
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
-            <Stat label={L('Doanh thu hôm qua', 'Yesterday’s sales')} value={formatPrice(b.yesterdayNumbers.revenueCents, b.yesterdayNumbers.currency)} sub={L(`${b.yesterdayNumbers.payments} lần thanh toán`, `${b.yesterdayNumbers.payments} payments`)} />
-            <Stat label={L('Khách mới hôm qua', 'New clients yesterday')} value={String(b.yesterdayNumbers.newCustomers)} />
-            <Stat label={L('Cuộc gọi hôm qua', 'Calls yesterday')} value={String(b.yesterdayNumbers.calls)} sub={L(`${b.yesterdayNumbers.callsBooked} cuộc đặt được ${restaurant ? 'bàn' : 'lịch'}`, `${b.yesterdayNumbers.callsBooked} booked`)} />
-            <Stat label={L('Sắp hết hàng', 'Running low')} value={String(b.lowStockCount)} warn={b.lowStockCount > 0} />
+  return (
+    <div style={{ maxWidth: 760, margin: '0 auto', display: 'grid', gap: 14 }}>
+      <div>
+        <h1 style={{ margin: 0, fontSize: 22, color: 'var(--ce2e8f0)' }}>{L('Bản tin 8h sáng', '8 a.m. brief')}</h1>
+        <p style={{ margin: '4px 0 0', color: 'var(--c94a3b8)', fontSize: 14 }}>{dateText}{thu ? ` · ${L('Thư gửi', 'from Thư')}` : ''}</p>
+      </div>
+      {error && <div style={{ color: 'var(--cfecaca)' }}>{error}</div>}
+      {!b && !error && <div style={{ color: 'var(--c94a3b8)' }}>{L('Thư đang soạn bản tin…', 'Thư is writing the brief…')}</div>}
+
+      {b && (
+        <>
+          <div style={{ ...card, background: 'var(--c151f38)', borderColor: '#c7d2fe', display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+            {thu && <AgentBadge agent={thu} size={44} />}
+            <div style={{ color: 'var(--ce2e8f0)', fontSize: 16, lineHeight: 1.6, minWidth: 0 }}>
+              {L('Chào buổi sáng. ', 'Good morning. ')}
+              {L('Hôm qua tiệm có ', 'Yesterday: ')}<strong>{formatPrice(b.yesterdayNumbers.revenueCents, b.yesterdayNumbers.currency)}</strong>
+              {L(` từ ${b.yesterdayNumbers.payments} lần thanh toán, `, ` from ${b.yesterdayNumbers.payments} payments, `)}
+              <strong>{b.yesterdayNumbers.newCustomers}</strong>{L(' khách mới', ' new clients')}
+              {b.yesterdayNumbers.calls > 0 && <>{L(', AI nghe ', ', AI answered ')}<strong>{b.yesterdayNumbers.calls}</strong>{L(' cuộc gọi', ' calls')}</>}.{' '}
+              {L('Hôm nay có ', 'Today: ')}<strong>{b.today.appointments}</strong>{R ? L(' bàn đặt', ' reservations') : L(' lịch', ' bookings')}
+              {firstAt ? L(`, sớm nhất ${firstAt}`, `, first at ${firstAt}`) : ''}
+              {L(' và ', ' and ')}<strong>{b.waiting.total}</strong>{L(' việc cần anh/chị quyết.', ' things for you to decide.')}
+            </div>
           </div>
 
-          <Card>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-              <strong style={{ color: 'var(--ce2e8f0)' }}>{L('Việc chờ duyệt', 'Waiting for you')}</strong>
-              <Link href="/salon/office/approvals" style={{ color: '#818cf8', fontSize: 14 }}>{L('Xem tất cả', 'See all')}</Link>
-            </div>
-            {b.waiting.top.length === 0
-              ? <div style={{ color: 'var(--c94a3b8)', marginTop: 8, fontSize: 14 }}>{L('Không có.', 'None.')}</div>
-              : (
-                <ul style={{ margin: '8px 0 0', paddingLeft: 18, color: 'var(--ccbd5e1)', fontSize: 14, lineHeight: 1.7 }}>
-                  {b.waiting.top.map((i) => <li key={i.ref} style={{ overflowWrap: 'anywhere' }}>{i.title}</li>)}
-                </ul>
+          <div style={card}>
+            <h2 style={{ margin: '0 0 10px', fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Cần quyết hôm nay', 'To decide today')}</h2>
+            {b.waiting.top.length === 0 && b.lowStock.length === 0 && <div style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{L('Không có việc nào.', 'Nothing today.')}</div>}
+            <div style={{ display: 'grid', gap: 8 }}>
+              {b.waiting.top.map((i) => (
+                <div key={i.ref} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: '#F59E0B', flex: 'none' }} />
+                  <span style={{ flex: 1, minWidth: 0, color: 'var(--ce2e8f0)', fontSize: 15, overflowWrap: 'anywhere' }}>{i.title}</span>
+                  <Link href="/salon/office/approvals" style={pill}>{L('Duyệt', 'Approve')}</Link>
+                </div>
+              ))}
+              {b.lowStockCount > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: '#3B82F6', flex: 'none' }} />
+                  <span style={{ flex: 1, minWidth: 0, color: 'var(--ce2e8f0)', fontSize: 15 }}>
+                    {L(`Kho sắp hết ${b.lowStockCount} món`, `${b.lowStockCount} supplies running low`)}: {b.lowStock.map((s) => s.name).join(', ')}
+                  </span>
+                  <Link href="/salon/inventory" style={pill}>{L('Xem', 'View')}</Link>
+                </div>
               )}
-          </Card>
+            </div>
+          </div>
 
-          {b.lowStock.length > 0 && (
-            <Card>
-              <strong style={{ color: 'var(--ce2e8f0)' }}>{L('Kim báo sắp hết', 'Kim: running low')}</strong>
-              <ul style={{ margin: '8px 0 0', paddingLeft: 18, color: 'var(--ccbd5e1)', fontSize: 14, lineHeight: 1.7 }}>
-                {b.lowStock.map((s) => <li key={s.name}>{s.name} — {L('còn', 'left')} {s.qty} {s.unit}</li>)}
-              </ul>
-              <Link href="/salon/inventory" style={{ color: '#818cf8', fontSize: 14, display: 'inline-block', marginTop: 6 }}>{L('Mở kho', 'Open stock')}</Link>
-            </Card>
-          )}
-        </div>
+          <div style={card}>
+            <h2 style={{ margin: '0 0 10px', fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Hôm qua đội AI đã làm', 'What the team did yesterday')}</h2>
+            {(b.yesterdayByAgent ?? []).length === 0 && <div style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>{L('Hôm qua chưa có việc nào được ghi lại.', 'Nothing recorded yesterday.')}</div>}
+            <div style={{ display: 'grid', gap: 10 }}>
+              {(b.yesterdayByAgent ?? []).map((r) => {
+                const a = agentOf(r.agent);
+                return (
+                  <div key={r.agent} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, color: 'var(--ce2e8f0)' }}>
+                    {a && <AgentBadge agent={a} size={26} />}
+                    <span><strong>{a?.name}</strong> {line(r)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
-  return (
-    <Card style={{ padding: 14 }}>
-      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 700, color: warn ? 'var(--cfde68a)' : 'var(--ce2e8f0)', marginTop: 4 }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>{sub}</div>}
-    </Card>
-  );
-}
+const pill = { padding: '6px 14px', borderRadius: 10, background: 'var(--c151f38)', color: 'var(--ca5b4fc)', fontWeight: 700, fontSize: 14, textDecoration: 'none', flex: 'none' } as const;

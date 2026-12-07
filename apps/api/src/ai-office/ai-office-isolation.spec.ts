@@ -238,3 +238,17 @@ describe('AI office GĐ2–4 — marketing room, proposals, sources, segments, s
     expect(sourceKey('weird')).toBe('other');
   });
 });
+
+describe('AI office — assistant profiles (rt332)', () => {
+  it('every profile read is fenced by tenantId, for every assistant', async () => {
+    for (const k of ['thu', 'lan', 'ha', 'vy', 'may', 'ngoc', 'khoa', 'tu', 'nam', 'kim']) {
+      const q: Query[] = [];
+      const r = await svc(q).profile(owner('tenant-A'), k);
+      expect(r.key).toBe(k);
+      expectFenced(q, 'tenant-A');
+    }
+  });
+  it('unknown assistant → 404', async () => {
+    await expect(svc([]).profile(owner('tenant-A'), 'x')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});

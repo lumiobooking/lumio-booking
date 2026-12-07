@@ -17,7 +17,7 @@
  * Pure: no React, no data. The live parts are applied in OfficeScene.tsx.
  */
 
-export interface SceneOpts { industry: 'nail' | 'restaurant' }
+export interface SceneOpts { industry: 'nail' | 'restaurant'; /** rt347: the salon's own trade, for the service-area furniture (NAIL, HAIR, SPA, …). */ trade?: string }
 
 export function buildScene(opts: SceneOpts) {
   const R = opts.industry === 'restaurant';
@@ -94,15 +94,56 @@ export function buildScene(opts: SceneOpts) {
     });
     boxes.push(B(800, 290, 30, 180, 30, '#B4BCC6', { f: 'linear-gradient(90deg, #9AA3AF, #B4BCC6)' }), B(640, 290, 40, 44, 74, '#E5E7EB'), B(650, 480, 36, 36, 22, '#D7B98A'));
   } else {
-    // three manicure tables, two pedicure chairs, a polish wall — with floor left between them
-    [252, 362, 472].forEach((x) => {
-      boxes.push(...legs(x, 300, 64, 34, 20, METAL), B(x, 300, 64, 34, 3, '#FFFFFF', { z: 20, so: .12, r: 3 }),
-        B(x + 6, 305, 4, 4, 7, '#E06D94', { z: 23, r: 2 }), B(x + 12, 305, 4, 4, 7, '#8B6CF0', { z: 23, r: 2 }),
-        B(x + 24, 279, 16, 16, 3, CH, { z: 9, r: 8 }), B(x + 30, 285, 4, 4, 9, METAL, { so: 0 }),
-        B(x + 18, 346, 30, 24, 12, LAV, { r: 6 }), B(x + 18, 366, 30, 6, 26, sh(LAV, .94), { r: 4 }));
-    });
-    [292, 412].forEach((x) => { boxes.push(B(x, 450, 56, 46, 14, '#A39DB8', { r: 6 }), B(x + 5, 458, 46, 36, 10, LAV, { z: 14, r: 8 }), B(x + 5, 450, 46, 8, 36, LAV, { z: 14, r: 6 }), B(x + 12, 502, 30, 14, 7, '#FFFFFF', { r: 7, t: 'radial-gradient(ellipse at 50% 50%, #BFE3F0 0 60%, #FFFFFF 62%)' })); });
-    boxes.push(B(560, 430, 34, 70, 50, '#F6E9F0', { r: 3, s: 'repeating-linear-gradient(0deg, #E06D94 0 6px, #F6E9F0 6px 10px, #8B6CF0 10px 16px, #F6E9F0 16px 20px, #E8A33D 20px 26px, #F6E9F0 26px 32px)' }));
+    const T = String(opts.trade || 'NAIL').toUpperCase();
+    const MIRROR = 'linear-gradient(160deg, #E6F0F8, #B9CCDD 55%, #E9F1F7)';
+    if (T === 'HAIR') {
+      // three styling stations (counter, mirror, chair), two backwash basins, a product wall
+      [252, 362, 472].forEach((x) => {
+        boxes.push(B(x + 4, 290, 58, 12, 22, W, { r: 2 }), B(x + 14, 290, 38, 3, 44, '#CBD5E1', { z: 22, f: MIRROR, r: 2 }),
+          B(x + 8, 292, 6, 6, 5, '#E06D94', { z: 22, r: 2 }), B(x + 50, 292, 6, 6, 7, '#8B6CF0', { z: 22, r: 2 }),
+          B(x + 29, 334, 8, 8, 8, METAL, { so: .08 }), B(x + 21, 324, 24, 24, 6, CH, { z: 8, r: 9 }), B(x + 21, 346, 24, 5, 20, CH, { z: 12, r: 4 }));
+      });
+      [292, 412].forEach((x) => { boxes.push(B(x + 10, 446, 36, 20, 24, '#F3F4F6', { r: 4 }), B(x + 15, 448, 26, 14, 3, '#94A3B8', { z: 24, r: 7 }), B(x + 4, 468, 48, 30, 12, CH, { r: 6 }), B(x + 4, 492, 48, 6, 24, CH, { r: 4 })); });
+      boxes.push(B(560, 430, 34, 70, 50, '#F5F0E8', { r: 3, s: 'repeating-linear-gradient(0deg, #2F3440 0 10px, #F5F0E8 10px 13px, #C08A4E 13px 23px, #F5F0E8 23px 26px)' }));
+    } else if (T === 'SPA' || T === 'MASSAGE' || T === 'LASH') {
+      // three treatment beds with pillow and towel, two loungers, a towel cabinet (lash: a lamp by each bed)
+      const SHEET = T === 'LASH' ? '#FCE7F3' : '#FFFFFF';
+      [252, 362, 472].forEach((x) => {
+        boxes.push(B(x - 2, 296, 70, 34, 20, SHEET, { r: 6, f: 'linear-gradient(#E5E7EB, #CBD5E1)', s: 'linear-gradient(90deg, #CBD5E1, #E5E7EB)' }),
+          B(x + 2, 300, 14, 26, 6, '#F1F5F9', { z: 20, r: 6 }), B(x + 40, 298, 24, 30, 3, T === 'MASSAGE' ? '#A7C4B5' : '#C7D2FE', { z: 20, r: 3 }));
+        if (T === 'LASH') boxes.push(B(x + 4, 340, 3, 3, 48, METAL, { so: .06 }), B(x - 2, 334, 16, 16, 3, '#F9FAFB', { z: 48, r: 8 }));
+        else boxes.push(B(x + 66, 302, 14, 14, 18, OAK, { r: 3 }), B(x + 69, 305, 6, 6, 6, '#F2C14E', { z: 18, r: 3 }));
+      });
+      [292, 412].forEach((x) => { boxes.push(B(x, 456, 56, 32, 12, SAGE, { r: 8 }), B(x + 4, 458, 48, 28, 5, '#A9C4B2', { z: 12, r: 10 }), B(x, 456, 12, 32, 26, SAGE, { r: 6 })); });
+      boxes.push(B(560, 430, 34, 70, 50, '#F8F5EF', { r: 3, s: 'repeating-linear-gradient(0deg, #FFFFFF 0 7px, #E9E1D4 7px 9px, #D8C7AE 9px 16px, #E9E1D4 16px 18px)' }));
+    } else if (T === 'DENTAL') {
+      // three dental chairs with a lamp each, a waiting bench, a supply cabinet
+      [252, 362, 472].forEach((x) => {
+        boxes.push(B(x + 22, 306, 22, 22, 10, METAL, { so: .1 }), B(x + 2, 306, 62, 24, 8, '#7DD3FC', { z: 10, r: 8 }), B(x + 2, 306, 14, 24, 14, '#38BDF8', { z: 12, r: 6 }),
+          B(x + 66, 296, 3, 3, 50, METAL, { so: 0 }), B(x + 40, 294, 26, 10, 4, '#F8FAFC', { z: 50, r: 4 }),
+          B(x + 52, 336, 18, 12, 3, '#E5E7EB', { z: 22, r: 2 }), B(x + 58, 340, 4, 4, 22, METAL, { so: 0 }));
+      });
+      [292, 412].forEach((x) => { boxes.push(B(x, 460, 60, 24, 12, '#94A3B8', { r: 6 }), B(x, 478, 60, 6, 24, '#94A3B8', { r: 4 })); });
+      boxes.push(B(560, 430, 34, 70, 50, '#FFFFFF', { r: 3, s: 'repeating-linear-gradient(0deg, #FFFFFF 0 14px, #BAE6FD 14px 16px)' }));
+    } else if (T === 'REAL_ESTATE' || T === 'SERVICE') {
+      // three consult desks with two chairs each, two sofas, a brochure rack
+      [252, 362, 472].forEach((x) => {
+        boxes.push(...desk(x, 296, 64, 34), B(x + 18, 300, 30, 20, 2, '#C9CDD4', { z: 23, r: 2 }), B(x + 18, 298, 30, 2, 16, '#C9CDD4', { z: 25, f: SCREEN, r: 1 }),
+          ...chair(x + 20, 350, LAV), ...chair(x + 46, 350, LAV));
+      });
+      [292, 412].forEach((x) => { boxes.push(...sofa(x, 450, 56, SAGE, '#A9C4B2')); });
+      boxes.push(B(560, 430, 34, 70, 50, '#F1F5F9', { r: 3, s: 'repeating-linear-gradient(0deg, #F1F5F9 0 8px, #7DA7F0 8px 18px, #F1F5F9 18px 22px, #F2C14E 22px 32px)' }));
+    } else {
+      // three manicure tables, two pedicure chairs, a polish wall — with floor left between them
+      [252, 362, 472].forEach((x) => {
+        boxes.push(...legs(x, 300, 64, 34, 20, METAL), B(x, 300, 64, 34, 3, '#FFFFFF', { z: 20, so: .12, r: 3 }),
+          B(x + 6, 305, 4, 4, 7, '#E06D94', { z: 23, r: 2 }), B(x + 12, 305, 4, 4, 7, '#8B6CF0', { z: 23, r: 2 }),
+          B(x + 24, 279, 16, 16, 3, CH, { z: 9, r: 8 }), B(x + 30, 285, 4, 4, 9, METAL, { so: 0 }),
+          B(x + 18, 346, 30, 24, 12, LAV, { r: 6 }), B(x + 18, 366, 30, 6, 26, sh(LAV, .94), { r: 4 }));
+      });
+      [292, 412].forEach((x) => { boxes.push(B(x, 450, 56, 46, 14, '#A39DB8', { r: 6 }), B(x + 5, 458, 46, 36, 10, LAV, { z: 14, r: 8 }), B(x + 5, 450, 46, 8, 36, LAV, { z: 14, r: 6 }), B(x + 12, 502, 30, 14, 7, '#FFFFFF', { r: 7, t: 'radial-gradient(ellipse at 50% 50%, #BFE3F0 0 60%, #FFFFFF 62%)' })); });
+      boxes.push(B(560, 430, 34, 70, 50, '#F6E9F0', { r: 3, s: 'repeating-linear-gradient(0deg, #E06D94 0 6px, #F6E9F0 6px 10px, #8B6CF0 10px 16px, #F6E9F0 16px 20px, #E8A33D 20px 26px, #F6E9F0 26px 32px)' }));
+    }
     // stock: one shelf, one cabinet, a few boxes
     const COLS = ['#E06D94', '#7DA7F0', '#F2C14E', '#9BC98A'];
     boxes.push(...[[800, 290], [826, 290], [800, 470], [826, 470]].map(([x, y]) => B(x, y, 3, 3, 64, METAL, { so: 0 })), ...[2, 30, 58].map((z) => B(800, 290, 30, 184, 2, '#CDD2DA', { z, so: z ? 0 : .10 })));
@@ -140,9 +181,26 @@ export function buildScene(opts: SceneOpts) {
   if (R) {
     people.push(hu({ x: 252, y: 324, z: 12, body: '#E3C3D0' }), hu({ x: 422, y: 324, z: 12, body: '#C6D3E6' }), hu({ x: 422, y: 454, z: 12, body: '#E6D7AE', hair: '#8A5A3B' }), hu({ x: 520, y: 330, body: STAFF, legs: true }));
   } else {
-    [252, 362, 472].forEach((x, i) => people.push(hu({ x: x + 32, y: 287, body: STAFF, hair: i === 1 ? '#6B3A26' : '#3A2A22' })));
-    [252, 472].forEach((x, i) => people.push(hu({ x: x + 33, y: 356, z: 14, body: ['#E3C3D0', '#E6D7AE'][i] })));
-    people.push(hu({ x: 320, y: 470, z: 22, body: '#CBE0D2' }));
+    const T = String(opts.trade || 'NAIL').toUpperCase();
+    if (T === 'HAIR') {
+      // a stylist behind each chair, two clients in chairs, one at the basin
+      [252, 362, 472].forEach((x, i) => people.push(hu({ x: x + 52, y: 340, body: STAFF, legs: true, hair: i === 1 ? '#6B3A26' : '#3A2A22' })));
+      [252, 472].forEach((x, i) => people.push(hu({ x: x + 33, y: 336, z: 14, body: ['#E3C3D0', '#E6D7AE'][i] })));
+      people.push(hu({ x: 320, y: 480, z: 12, body: '#CBE0D2' }));
+    } else if (T === 'SPA' || T === 'MASSAGE' || T === 'LASH' || T === 'DENTAL') {
+      // one therapist / doctor beside each bed or chair, two clients resting
+      [252, 362, 472].forEach((x, i) => people.push(hu({ x: x + 32, y: 346, body: T === 'DENTAL' ? '#60A5FA' : STAFF, legs: true, hair: i === 1 ? '#6B3A26' : '#3A2A22' })));
+      [252, 472].forEach((x, i) => people.push(hu({ x: x + 22, y: 314, z: T === 'DENTAL' ? 18 : 20, body: ['#E3C3D0', '#E6D7AE'][i] })));
+      people.push(hu({ x: 320, y: 470, z: T === 'DENTAL' ? 12 : 14, body: '#CBE0D2' }));
+    } else if (T === 'REAL_ESTATE' || T === 'SERVICE') {
+      [252, 362, 472].forEach((x, i) => people.push(hu({ x: x + 32, y: 287, body: STAFF, hair: i === 1 ? '#6B3A26' : '#3A2A22' })));
+      [252, 472].forEach((x, i) => people.push(hu({ x: x + 20, y: 350, z: 13, body: ['#E3C3D0', '#E6D7AE'][i] })));
+      people.push(hu({ x: 320, y: 470, z: 14, body: '#CBE0D2' }));
+    } else {
+      [252, 362, 472].forEach((x, i) => people.push(hu({ x: x + 32, y: 287, body: STAFF, hair: i === 1 ? '#6B3A26' : '#3A2A22' })));
+      [252, 472].forEach((x, i) => people.push(hu({ x: x + 33, y: 356, z: 14, body: ['#E3C3D0', '#E6D7AE'][i] })));
+      people.push(hu({ x: 320, y: 470, z: 22, body: '#CBE0D2' }));
+    }
   }
   const acts = {
     thu: 'Gom việc chờ duyệt', tu: 'Tổng hợp báo cáo tuần', may: 'Viết bài tuần này', ngoc: 'Dựng video từ ảnh tiệm',

@@ -16,7 +16,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { buildScene, css } from './scene';
-import { ind } from '../../lib/ui-industry';
+import { ind, onUiIndustryChange, uiIndustry } from '../../lib/ui-industry';
 import type { Agent, AgentKey } from './OfficeKit';
 
 const STAGE_W = 960;
@@ -141,7 +141,9 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
   }, []);
 
   const R = industry === 'restaurant';
-  const scene = useMemo(() => buildScene({ industry: R ? 'restaurant' : 'nail' }), [R]);
+  const [trade, setTrade] = useState(() => uiIndustry());
+  useEffect(() => onUiIndustryChange(() => setTrade(uiIndustry())), []);
+  const scene = useMemo(() => buildScene({ industry: R ? 'restaurant' : 'nail', trade }), [R, trade]);
   const F = scene.floor;
   const byKey = useMemo(() => new Map(live.agents.map((a) => [a.key, a])), [live.agents]);
 
@@ -150,7 +152,9 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
     const a = k ? byKey.get(k) : undefined;
     if (!k) return { ...scene.fin(p), key: undefined as AgentKey | undefined, agent: undefined as Agent | undefined };
     const n = a?.today?.n ?? 0;
-    const tag = a ? `${a.name} · ${a.role}` : (p.tag as string);
+    // rt347: "chia tua" (turns) is the nail trade's word; other trades coordinate the schedule.
+    const role = a && k === 'nam' && !R && trade !== 'NAIL' && /chia tua/i.test(a.role) ? 'Điều phối lịch' : a?.role;
+    const tag = a ? `${a.name} · ${ind(String(role))}` : ind(String(p.tag ?? ''));
     const sleeping = !!a && (!a.on || a.status !== 'live');
     const ground = selected === k
       ? `position: absolute; left: -18px; top: -10px; width: 36px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 3px solid ${p.body}; background: rgba(255,255,255,.6); box-shadow: 0 0 12px ${p.body}`
@@ -170,7 +174,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
       order: Math.max(0, order),
       room: ROOM_OF[k] ?? k,
     };
-  }), [scene, byKey, selected, R]);
+  }), [scene, byKey, selected, R, trade]);
 
   // Bubble slots per room: n assistants × 2 lines share one cycle.
   const slots = useMemo(() => {

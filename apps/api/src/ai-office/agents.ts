@@ -79,11 +79,11 @@ export const AGENTS: AgentDef[] = [
     },
   },
   {
-    key: 'ngoc', name: 'Ngọc', room: 'marketing', color: '#0EA5E9', status: 'soon', maxAutonomy: 'small', href: '/salon/approve-posts',
+    key: 'ngoc', name: 'Ngọc', room: 'marketing', color: '#0EA5E9', status: 'live', maxAutonomy: 'small', href: '/salon/office/studio',
     role: { salon: 'Ảnh, video', restaurant: 'Ảnh, video' },
     does: {
-      salon: ['Dựng video từ ảnh của tiệm', 'Làm ảnh bài đăng', 'Xuất bản CapCut'],
-      restaurant: ['Dựng video món ăn', 'Làm ảnh thực đơn', 'Xuất bản CapCut'],
+      salon: ['Làm ảnh bài đăng từ ảnh của tiệm', 'Dựng video dọc 9:16 từ ảnh', 'Tải về để sửa thêm trong CapCut'],
+      restaurant: ['Làm ảnh món, thực đơn từ ảnh của quán', 'Dựng video dọc 9:16 từ ảnh', 'Tải về để sửa thêm trong CapCut'],
     },
   },
   {

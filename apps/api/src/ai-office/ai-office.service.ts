@@ -245,6 +245,14 @@ export class AiOfficeService {
       const n = await this.db.aiTask.updateMany({ where: { id, tenantId, status: 'pending' }, data: { status, decidedBy: user.userId, decidedAt: new Date() } });
       if (!n.count) throw new NotFoundException('Task not found');
       let postId: string | null = null;
+      if (status === 'approved' && task.kind === 'media') {
+        // Ngọc's pictures and clips, approved: into the post team's library for Mây.
+        const urls = ((task.payload as { media?: unknown } | null)?.media as unknown[] | undefined ?? []).map(String).filter((u) => /^https:\/\//.test(u)).slice(0, 10);
+        for (const url of urls) {
+          const has: Row = await this.db.mediaLibraryItem.findFirst({ where: { tenantId, url }, select: { id: true } }).catch(() => null);
+          if (!has) await this.db.mediaLibraryItem.create({ data: { tenantId, url, kind: 'promo', title: 'Ngọc (AI) dựng', source: 'ngoc', consent: true, aiAllowed: true, status: 'ready', createdBy: user.userId } }).catch(() => undefined);
+        }
+      }
       if (status === 'approved' && task.kind === 'post') {
         const draft = String((task.payload as { draft?: unknown } | null)?.draft ?? '').trim();
         if (draft) postId = await this.postDraftFrom(tenantId, id, draft, (await this.tenantInfo(tenantId)).timezone);

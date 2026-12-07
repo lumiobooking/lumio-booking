@@ -103,6 +103,28 @@ export class UploadsController {
   }
 
   /**
+   * rt337: a finished picture for a post — what Ngọc (the AI office's image
+   * desk) draws in the browser from the salon's own photos. Like post-video,
+   * it goes to the public host, because Meta's servers must fetch it.
+   */
+  @Roles(UserRole.SALON_ADMIN)
+  @Post('post-image')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15_000_000 } }))
+  async postImage(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined,
+    @Body() body: { phash?: string },
+  ) {
+    const tenantId = resolveTenantScope(user);
+    if (!tenantId) throw new BadRequestException('No salon in scope.');
+    if (!file) throw new BadRequestException('Chưa chọn được file.');
+    const declared = String(file.mimetype ?? '');
+    const byName = /\.(png|jpe?g|webp)$/i.test(String(file.originalname ?? ''));
+    if (!declared.startsWith('image/') && !byName) throw new BadRequestException('Chỉ nhận ảnh (PNG/JPG/WebP).');
+    return this.uploads.uploadFile(tenantId, file, guardCtx(user, body?.phash));
+  }
+
+  /**
    * A Google Drive link → a file on the public host, in the background.
    * For the clip that is too big to upload from the browser: the server
    * pulls it from Drive and streams it to hosting; the screen polls.

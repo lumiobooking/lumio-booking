@@ -137,7 +137,7 @@ describe('the AI office (rt329, unannounced)', () => {
     for (const s of SECTIONS.filter((x) => x.id !== 'office')) expect(s.hrefs.some((h) => h.startsWith('/salon/office'))).toBe(false);
   });
   it('lights up its own area on every office page', () => {
-    for (const p of ['/salon/office', '/salon/office/approvals', '/salon/office/marketing', '/salon/office/clients', '/salon/office/story', '/salon/office/brief', '/salon/office/team', '/salon/office/activity']) {
+    for (const p of ['/salon/office', '/salon/office/approvals', '/salon/office/marketing', '/salon/office/studio', '/salon/office/clients', '/salon/office/story', '/salon/office/brief', '/salon/office/team', '/salon/office/activity']) {
       expect(sectionFor(p)).toBe('office');
     }
   });

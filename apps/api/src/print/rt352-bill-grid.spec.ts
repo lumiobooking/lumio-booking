@@ -11,6 +11,13 @@ const text = [
   '[[ROW+:Tổng:\t139.000]]',
 ].join('\n');
 
+describe('rt352c dotted rules between the sections', () => {
+  it('a row of dots is a rule; the agent draws it dotted', () => {
+    expect(styleRows('Quán\n' + '.'.repeat(48) + '\nx', null)[1]).toMatchObject({ r: 's' });
+    expect(agentScript()).toContain("if ($text.Trim().StartsWith('.')) {");
+  });
+});
+
 describe('rt352 the paid bill like a HÓA ĐƠN BÁN HÀNG', () => {
   const rows = styleRows(text, null);
   it('dish lines become ruled-table rows; the header is bold; Tổng is large', () => {
@@ -21,7 +28,9 @@ describe('rt352 the paid bill like a HÓA ĐƠN BÁN HÀNG', () => {
     expect(dish.k).toBeUndefined();
     const total = rows.find((r) => r.t === 'Tổng:')!;
     expect(total).toMatchObject({ r: 't', a: '139.000' });
-    expect(rows.find((r) => r.t.trim() === 'HÓA ĐƠN BÁN HÀNG')?.r).toBe('t');
+    expect(rows.find((r) => r.t.trim() === 'HÓA ĐƠN BÁN HÀNG')).toMatchObject({ r: 't', z: 1.3 });
+    expect(rows[0]).toMatchObject({ r: 't' });
+    expect(rows[0].z).toBeUndefined();
   });
   it('a monospace printer gets the table between bars, inside the paper, the amount on the first line', () => {
     for (const cols of [48, 32]) {
@@ -38,6 +47,10 @@ describe('rt352 the paid bill like a HÓA ĐƠN BÁN HÀNG', () => {
   it('the agent draws the grid and stays plain ASCII', () => {
     const ps = agentScript();
     expect(ps).toContain('if ($row.g) {');
+    // rt352b: names break into even lines; titles shrink to stay on one line.
+    expect(ps).toContain('function Balance-Lines');
+    expect(ps).toContain('$text = Balance-Lines $g $text $gfont');
+    expect(ps).toContain('if ($row.z) { $tz = [single]$row.z }');
     expect([...ps].every((c) => c.charCodeAt(0) < 128)).toBe(true);
   });
   it('the guest check uses the same ruled table', () => {

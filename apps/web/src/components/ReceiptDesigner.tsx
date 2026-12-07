@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ui, formatPrice, isZeroDecimalCurrency } from '../lib/ui';
 import { useLang } from '../lib/i18n';
 import { useIsMobile } from '../lib/responsive';
@@ -8,7 +8,9 @@ import {
   buildReceiptHtml, buildReceiptText, DEFAULT_RECEIPT_DESIGN, missingHeader, printHtml, receiptLabels, withDefaults,
   type ReceiptData, type ReceiptDesign, type ReceiptShop,
 } from '../lib/receipt';
-import { ind } from '../lib/ui-industry';
+import { ind, uiIndustry } from '../lib/ui-industry';
+import { apiFetch } from '../lib/api';
+import { useAuth } from '../lib/auth';
 
 /**
  * Settings → Hoá đơn in. The owner shapes the paper their customers take
@@ -58,8 +60,28 @@ export function ReceiptDesigner({ shop, design, currency, onSave, onOpenCompany 
     };
   }, [currency, d.language, shop.bookingSlug]);
 
-  const html = useMemo(() => buildReceiptHtml(sample, shop, d, money), [sample, shop, d, currency]); // eslint-disable-line react-hooks/exhaustive-deps
-  const text = useMemo(() => buildReceiptText(sample, shop, d, money), [sample, shop, d, currency]); // eslint-disable-line react-hooks/exhaustive-deps
+  // rt352: a restaurant sees its own bill — the table, the ruled dish table.
+  const food = ['RESTAURANT', 'FAST_FOOD', 'CAFE'].includes(uiIndustry());
+  const foodSample = useMemo<ReceiptData>(() => {
+    const amt = (usd: number) => (isZeroDecimalCurrency(currency) ? Math.round((usd * 6250) / 1000) * 1000 : usd * 100);
+    const vi2 = d.language === 'vi';
+    const now = new Date();
+    const hm = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return {
+      orderNumber: 1042, when: now.toLocaleString('vi-VN'),
+      lines: [
+        { qty: 1, name: vi2 ? 'Lươn nướng muối ớt' : 'Grilled eel, chili salt', amountCents: amt(22) },
+        { qty: 2, name: vi2 ? 'Mắt cá ngừ đại dương hầm thuốc bắc' : 'Tuna eye stewed with herbs', amountCents: amt(32) },
+        { qty: 6, name: vi2 ? 'Bia Tiger' : 'Tiger beer', amountCents: amt(24) },
+        { qty: 2, name: vi2 ? 'Trà đá' : 'Iced tea', amountCents: amt(2) },
+      ],
+      subtotal: amt(80), total: amt(80), paid: [{ method: 'CASH', cents: amt(100) }], change: amt(20),
+      table: { label: vi2 ? 'Bàn 02' : 'Table 02', area: vi2 ? 'Sân vườn' : 'Garden', checkNumber: 88, guests: 4, openedAt: '18:40', closedAt: hm, date: now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }), printedAt: hm, server: 'Lan', cashier: 'Minh' },
+    };
+  }, [currency, d.language]);
+  const shown = food ? foodSample : sample;
+  const html = useMemo(() => buildReceiptHtml(shown, shop, d, money), [shown, shop, d, currency]); // eslint-disable-line react-hooks/exhaustive-deps
+  const text = useMemo(() => buildReceiptText(shown, shop, d, money), [shown, shop, d, currency]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save() {
     setSaving(true);
@@ -98,6 +120,7 @@ export function ReceiptDesigner({ shop, design, currency, onSave, onOpenCompany 
           options={[{ v: '80', t: '80 mm' }, { v: '58', t: '58 mm' }]} />
         <Seg label={L('Số liên in ở quầy', 'Copies at the counter')} value={d.copies ?? '1'} onChange={(v) => set('copies', v)}
           options={[{ v: '1', t: L('1 liên', '1 copy') }, { v: '2', t: L('2 liên (khách + lưu)', '2 copies (customer + shop)') }]} />
+        {food && <KitchenCopies vi={vi} />}
         <Seg label={L('Cỡ chữ', 'Text size')} value={d.fontSize} onChange={(v) => set('fontSize', v)}
           options={[{ v: 'normal', t: L('Thường', 'Normal') }, { v: 'large', t: L('Lớn', 'Large') }]} />
         <Seg label={L('Ngôn ngữ trên bill', 'Bill language')} value={d.language} onChange={(v) => set('language', v)}
@@ -149,7 +172,7 @@ export function ReceiptDesigner({ shop, design, currency, onSave, onOpenCompany 
         ))}
       </div>
       <Paper widthPx={d.paper === '58' ? 230 : 320}>
-        {view === 'paper'
+        {view === 'paper' || food
           ? <PreviewFrame html={html} />
           : <pre style={{ margin: 0, padding: '14px 10px', fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: d.paper === '58' ? 10.6 : 10.1, lineHeight: 1.35, color: '#111111', background: '#ffffff', whiteSpace: 'pre', overflowX: 'auto' }}>{text}</pre>}
       </Paper>
@@ -290,5 +313,41 @@ function PreviewFrame({ html }: { html: string }) {
   return (
     <iframe ref={ref} title="receipt-preview" srcDoc={html} sandbox="allow-same-origin" onLoad={fit}
       style={{ display: 'block', width: '100%', height: h, border: 0, background: '#ffffff' }} />
+  );
+}
+
+/**
+ * rt352: kitchen / bar tickets, 1 or 2 copies (the second for the runner) —
+ * the restaurant's own setting (rt351), here beside the bill's copies so the
+ * owner finds every "how many copies" in one place. Saved at once.
+ */
+function KitchenCopies({ vi }: { vi: boolean }) {
+  const { token } = useAuth();
+  const L = (v: string, e: string) => (vi ? v : e);
+  const [all, setAll] = useState<Record<string, unknown> | null>(null);
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    apiFetch<Record<string, unknown>>('/restaurant/settings', { token }).then((r) => { if (live) setAll(r); }).catch(() => { if (live) setState('error'); });
+    return () => { live = false; };
+  }, [token]);
+  const value = all?.kitchenCopies === 2 ? '2' : '1';
+  async function pick(v: '1' | '2') {
+    if (!all || !token || v === value) return;
+    const next = { ...all, kitchenCopies: v === '2' ? 2 : 1 };
+    setAll(next); setState('saving');
+    try { setAll(await apiFetch<Record<string, unknown>>('/restaurant/settings', { method: 'PATCH', token, body: { settings: next } })); setState('saved'); }
+    catch { setAll(all); setState('error'); }
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <Seg label={L('Số liên phiếu bếp / bar', 'Kitchen / bar ticket copies')} value={value} onChange={(v) => void pick(v as '1' | '2')}
+        options={[{ v: '1', t: L('1 liên', '1 copy') }, { v: '2', t: L('2 liên (bếp + chạy món)', '2 copies (kitchen + runner)') }]} />
+      <span style={{ fontSize: 11.5, color: state === 'error' ? 'var(--ink-bad)' : 'var(--c64748b)' }}>
+        {state === 'saving' ? L('Đang lưu…', 'Saving…') : state === 'saved' ? L('Đã lưu · áp dụng từ lần gửi bếp tiếp theo', 'Saved · applies from the next send')
+          : state === 'error' ? L('Chưa lưu được — thử lại', 'Could not save — try again') : L('Lưu ngay khi chọn · phiếu tạm tính luôn 1 liên', 'Saved as you pick · guest checks are always 1 copy')}
+      </span>
+    </div>
   );
 }

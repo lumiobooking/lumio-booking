@@ -162,6 +162,53 @@ function Pick-Font([string]$name) {
   return 'Arial'
 }
 
+# rt352: words into lines no wider than $w (a word longer than $w keeps a line of its own).
+function Wrap-Greedy($g, $words, $font, [single]$w) {
+  $out = New-Object System.Collections.ArrayList
+  $cur = ''
+  foreach ($wd in $words) {
+    if ($cur.Length -eq 0) { $cur = [string]$wd; continue }
+    $nx = $cur + ' ' + $wd
+    if ($g.MeasureString($nx, $font).Width -le $w) { $cur = $nx } else { [void]$out.Add($cur); $cur = [string]$wd }
+  }
+  if ($cur.Length -gt 0) { [void]$out.Add($cur) }
+  return ,($out.ToArray())
+}
+
+# rt352: a dish name that does not fit its cell is broken into even lines
+# ("Mat ca ngu dai duong / ham thuoc bac"), never one word left alone below.
+function Balance-Lines($g, [string]$s, $font, [single]$w) {
+  $s = $s.Trim()
+  if ($s.Length -eq 0 -or $g.MeasureString($s, $font).Width -le $w) { return $s }
+  $words = @($s -split '\s+')
+  $lines = Wrap-Greedy $g $words $font $w
+  $n = $lines.Count
+  if ($n -lt 2) { return $s }
+  $total = [single]$g.MeasureString($s, $font).Width
+  $best = $lines
+  $target = [single][Math]::Min($w, ($total / $n) * 1.02)
+  while ($target -lt $w) {
+    $try = Wrap-Greedy $g $words $font $target
+    if ($try.Count -le $n) { $best = $try; break }
+    $target = [single]($target + $w * 0.04)
+  }
+  # One short word left alone on the last line takes the word before it down.
+  $arr = New-Object System.Collections.ArrayList
+  foreach ($bl in $best) { [void]$arr.Add([string]$bl) }
+  $k = $arr.Count - 1
+  if ($k -ge 1 -and ([string]$arr[$k]) -notmatch ' ') {
+    $pw = @(([string]$arr[$k - 1]) -split ' ')
+    if ($pw.Count -ge 2) {
+      $cand = [string]$pw[$pw.Count - 1] + ' ' + [string]$arr[$k]
+      if ($g.MeasureString($cand, $font).Width -le $w) {
+        $arr[$k - 1] = ($pw[0..($pw.Count - 2)] -join ' ')
+        $arr[$k] = $cand
+      }
+    }
+  }
+  return ($arr.ToArray() -join [string][char]10)
+}
+
 # Draws one ticket like the bill designer's preview: a normal font, the shop
 # name and title large, rules as dashed lines, centred lines centred, amounts
 # pinned to the right edge, the total bold, the table huge on kitchen tickets.
@@ -181,8 +228,8 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
   $fB = New-Object System.Drawing.Font($fam, [single]($sz * 1.15), [System.Drawing.FontStyle]::Bold)
   $fT = New-Object System.Drawing.Font($fam, [single]($sz * 1.5), [System.Drawing.FontStyle]::Bold)
   $fH = New-Object System.Drawing.Font($fam, [single]($sz * 2.1), [System.Drawing.FontStyle]::Bold)
-  $fG = New-Object System.Drawing.Font($fam, [single]($sz * 0.92))
-  $fGB = New-Object System.Drawing.Font($fam, [single]($sz * 0.92), [System.Drawing.FontStyle]::Bold)
+  $fG = New-Object System.Drawing.Font($fam, [single]($sz * 0.82))
+  $fGB = New-Object System.Drawing.Font($fam, [single]($sz * 0.82), [System.Drawing.FontStyle]::Bold)
   $gws = $null
   $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, [single]1)
   $pen.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Dash
@@ -299,7 +346,15 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
       $h = [single]($fN.GetHeight($g) * 0.8)
       if ($y -gt 0 -and ($y + $h) -gt $Limit) { return @{ y = $y; more = $true } }
       $mid = [single]($y + $h / 2)
-      if ($draw) { $g.DrawLine($pen, [single]0, $mid, $W, $mid) }
+      if ($draw) {
+        # rt352c: a row of dots is a dotted rule between the sections of a bill.
+        if ($text.Trim().StartsWith('.')) {
+          $dpen = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, [single]([Math]::Max(1, $fN.GetHeight($g) / 13)))
+          [void]$sfs.Add($dpen)
+          $dpen.DashPattern = [single[]]@(1.2, 2.2)
+          $g.DrawLine($dpen, [single]0, $mid, $W, $mid)
+        } else { $g.DrawLine($pen, [single]0, $mid, $W, $mid) }
+      }
       $y = [single]($y + $h)
       $script:PsIndex = $script:PsIndex + 1
       continue
@@ -308,6 +363,22 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
     if ($role -ceq 'b') { $font = $fB }
     if ($role -ceq 't') { $font = $fT }
     if ($role -ceq 'h') { $font = $fH }
+    # rt352: a title keeps to one line: the shop name (1.5x) or a smaller title
+    # (row.z) is made a little smaller until it fits, instead of breaking.
+    if ($role -ceq 't') {
+      $tz = [single]1.5
+      if ($row.z) { $tz = [single]$row.z }
+      $tsz = [single]($sz * $tz)
+      $tmin = [single]($tsz * 0.66)
+      $tt = $text.Trim()
+      $font = New-Object System.Drawing.Font($fam, $tsz, [System.Drawing.FontStyle]::Bold)
+      [void]$sfs.Add($font)
+      while ($row.c -and $tsz -gt $tmin -and $g.MeasureString($tt, $font).Width -gt ($W - 2)) {
+        $tsz = [single]($tsz * 0.94)
+        $font = New-Object System.Drawing.Font($fam, $tsz, [System.Drawing.FontStyle]::Bold)
+        [void]$sfs.Add($font)
+      }
+    }
     # rt352: a dish in a ruled table - Mat hang | SL | DVT | Gia | T tien,
     # every cell boxed, the name wrapping (centred) inside its own cell; the
     # header row bold and centred. On a narrow roll the unit column is left out.
@@ -316,7 +387,7 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
       $hdr = ($role -ceq 'b')
       $gfont = $fG
       if ($hdr) { $gfont = $fGB }
-      $pad = [single]([Math]::Max(2, $fN.GetHeight($g) * 0.16))
+      $pad = [single]([Math]::Max(2, $fN.GetHeight($g) * 0.12))
       # The number columns are as wide as the widest value in them on this
       # ticket (measured once), so the dish name keeps as much room as it can.
       if ($null -eq $gws) {
@@ -348,11 +419,16 @@ function Layout-Ticket($g, [single]$W, [single]$Limit, [bool]$draw) {
       $sfr2.Alignment = [System.Drawing.StringAlignment]::Far
       $sfr2.LineAlignment = [System.Drawing.StringAlignment]::Center
       $sfr2.FormatFlags = [System.Drawing.StringFormatFlags]::NoWrap
+      $text = Balance-Lines $g $text $gfont ([single]($gnw - $pad * 2 - 3))
       $measure = $text
       if ($measure.Length -eq 0) { $measure = ' ' }
       $gbox = New-Object System.Drawing.SizeF([single]($gnw - $pad * 2), [single]100000)
       $gh = [single]([Math]::Max($g.MeasureString($measure, $gfont, $gbox, $sfg).Height, $gfont.GetHeight($g)) + $pad * 2)
-      if ($y -gt 0 -and ($y + $gh) -gt $Limit) { return @{ y = $y; more = $true } }
+      # A little air above the table.
+      $gtop = [single]0
+      if ($hdr) { $gtop = [single]($pad * 2) }
+      if ($y -gt 0 -and ($y + $gtop + $gh) -gt $Limit) { return @{ y = $y; more = $true } }
+      $y = [single]($y + $gtop)
       if ($draw) {
         $lw = [single]([Math]::Max(1, $fN.GetHeight($g) / 14))
         $gpen = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, $lw)

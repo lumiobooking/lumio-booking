@@ -150,7 +150,7 @@ export const DRAWER_KICK = Buffer.from([0x1b, 0x70, 0x00, 0x19, 0xfa, 0x1b, 0x70
  * dashed rule. `c` centred. `a` the amount of a two-column line ("2x Phở ...
  * 170.000 đ"), drawn pinned to the right edge.
  */
-export type Row = { r: 'n' | 'b' | 't' | 'h' | 's' | 'q'; t: string; a?: string; c?: true; m?: string[]; k?: string[]; x?: string[]; g?: string[] };
+export type Row = { r: 'n' | 'b' | 't' | 'h' | 's' | 'q'; t: string; a?: string; c?: true; m?: string[]; k?: string[]; x?: string[]; g?: string[]; z?: number };
 
 /**
  * rt295: "[[HEAD:BÀN 3<TAB>PHIẾU TẠM TÍNH<TAB>Bill #128]]" — the table in a
@@ -291,7 +291,7 @@ export function styleRows(textIn: string, station: string | null): Row[] {
       return { r, t: cells[0] } as Row;
     }
     if (QR_LINE.test(t)) return { r: 'n', t: '' } as Row;
-    if (/^\s*[-=_]{8,}\s*$/.test(t)) return { r: 's', t } as Row;
+    if (/^\s*([-=_]{8,}|\.{8,})\s*$/.test(t)) return { r: 's', t } as Row;
     const body = t.trim();
     const lead = t.length - t.trimStart().length;
     // Centred for the ticket's widest line — or for the paper the builder wrote
@@ -299,15 +299,22 @@ export function styleRows(textIn: string, station: string | null): Row[] {
     // still has its shop name centred on 48 (rt352).
     const centred = !!body && lead >= 2 && [cols, 32, 48].some((w) => Math.abs(lead - (w - lead - body.length)) <= 2);
     let r: Row['r'] = 'n';
+    let z: number | undefined;
     if (kitchen) {
       if (i === 0 && body) r = 'b';
       else if (i === 1 && body) r = 'h';
       else if (/^\d+\s*x\s/i.test(body) || /^\s+[-+]\s/.test(t)) r = 'b';
     } else if (!seen && body) r = 't';
-    else if (centred && /^(HOÁ ĐƠN|HÓA ĐƠN|PHIẾU TÍNH TIỀN|PHIẾU TẠM TÍNH|TẠM TÍNH|PHIẾU THU|RECEIPT|GUEST CHECK|BÀN |TABLE |MANG VỀ)/i.test(body)) r = 't';
+    else if (centred && /^(HOÁ ĐƠN|HÓA ĐƠN|PHIẾU TÍNH TIỀN|PHIẾU TẠM TÍNH|TẠM TÍNH|PHIẾU THU|RECEIPT|SALES RECEIPT|GUEST CHECK|BÀN |TABLE |MANG VỀ)/i.test(body)) {
+      r = 't';
+      // rt352: titles under the shop name are a step smaller (HÓA ĐƠN 1.3x, the table 1.2x).
+      z = /^(BÀN |TABLE |MANG VỀ)/i.test(body) ? 1.2 : 1.3;
+    }
     else if (/^(TỔNG|TONG|TOTAL|PHẢI TRẢ|PHAI TRA|CHƯA PHẢI HOÁ ĐƠN|CHƯA PHẢI HÓA ĐƠN|NOT A RECEIPT|\*\*\* IN LẠI|\*\*\* REPRINT|KIỂM SOÁT|CONTROL)/i.test(body)) r = 'b';
     if (body) seen = true;
     const row: Row = { r, t };
+    if (z) row.z = z;
+    // rt352: titles under the shop name are a step smaller (HÓA ĐƠN 1.3x, the table 1.2x).
     if (centred || r === 'h') { row.c = true; return row; }
     const m = TWO_COL.exec(t);
     if (m && m[2].length <= 22 && /\d/.test(m[2]) && m[1].trim()) row.a = m[2];

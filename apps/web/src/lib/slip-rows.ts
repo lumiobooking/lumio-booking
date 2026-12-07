@@ -58,7 +58,8 @@ function slipRowsRaw(text: string): SlipRow[] {
       if (cells.length >= 3) return { kind: 'cols' as const, text: cells[0], cells: cells.slice(1, 4), size };
       return { kind: 'line' as const, text: cells[0] ?? '', right: cells[1], size };
     }
-    if (/^\s*[-=_]{8,}\s*$/.test(l)) return { kind: 'rule' as const, text: '' };
+    // rt352c: a row of dots is a dotted rule between the bill's sections.
+    if (/^\s*([-=_]{8,}|\.{8,})\s*$/.test(l)) return { kind: 'rule' as const, text: l.trim().startsWith('.') ? '.' : '' };
     const body = l.trim();
     const lead = l.length - l.trimStart().length;
     const centre = !!body && lead >= 2 && [cols, 32, 48].some((w) => Math.abs(lead - (w - lead - body.length)) <= 2);

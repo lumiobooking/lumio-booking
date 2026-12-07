@@ -18,6 +18,8 @@ describe('rt352 one cash payment reads Khách đưa / Trả lại', () => {
     expect(text).toContain('[[ROW+:Tổng:\t55.000]]');
     expect(text).toContain('[[ROW:Khách đưa:\t100.000]]');
     expect(text).toContain('[[ROW:Trả lại:\t45.000]]');
+    // rt352c: dotted rules: under the shop, before and after Tổng, after the payment.
+    expect(text.split('\n').filter((l) => /^\.{48}$/.test(l))).toHaveLength(4);
     expect(text).toContain('[[ROW:Thu ngân: Minh\tIn lúc: 19:31]]');
   });
 });

@@ -276,7 +276,9 @@ function restaurantBody(data: ReceiptData, tb: ReceiptTable, shop: ReceiptShop, 
   if (h.address) out.push(center(`${vi ? 'ĐC' : 'Addr'}: ${h.address}`));
   if (h.phone) out.push(center(`${L.phone}: ${h.phone}`));
   for (const n of lines(d.headerNote)) out.push(center(n));
-  out.push('');
+  // rt352c: dotted rules between the sections (shop | bill | totals | paid | thanks).
+  const dots = '.'.repeat(W);
+  out.push(dots);
   const title = (d.title.trim() || (vi ? 'HÓA ĐƠN BÁN HÀNG' : 'SALES RECEIPT')) + (data.voided ? ` · ${L.voided}` : '');
   out.push(center(title.toUpperCase()));
   const box = (/^(bàn|ban|table)\b/i.test(tb.label.trim()) || /^(mang về|to go)/i.test(tb.label.trim()) ? tb.label : `${vi ? 'Bàn' : 'Table'} ${tb.label}`).toUpperCase();
@@ -286,16 +288,19 @@ function restaurantBody(data: ReceiptData, tb: ReceiptTable, shop: ReceiptShop, 
   const printedAt = tb.printedAt || tb.closedAt || '';
   if (tb.cashier || printedAt) out.push(cells([tb.cashier ? `${vi ? 'Thu ngân' : 'Cashier'}: ${tb.cashier}` : '', printedAt ? `${vi ? 'In lúc' : 'Printed'}: ${printedAt}` : '']));
   if (tb.openedAt || tb.closedAt) out.push(cells([tb.openedAt ? `${vi ? 'Giờ vào' : 'In'}: ${tb.openedAt}` : '', tb.closedAt ? `${vi ? 'Giờ ra' : 'Out'}: ${tb.closedAt}` : '']));
-  const side = [`${vi ? 'Bill bàn' : 'Check'} #${tb.checkNumber}`, tb.guests ? `${tb.guests} ${vi ? 'khách' : tb.guests === 1 ? 'guest' : 'guests'}` : ''].filter(Boolean).join(' · ');
+  const side = [W >= 40 ? `${vi ? 'Bill bàn' : 'Check'} #${tb.checkNumber}` : `#${tb.checkNumber}`, tb.guests ? `${tb.guests} ${vi ? 'khách' : tb.guests === 1 ? 'guest' : 'guests'}` : ''].filter(Boolean).join(' · ');
   out.push(cells([tb.server ? `${vi ? 'Phục vụ' : 'Server'}: ${tb.server}` : '', side]));
   if (d.showCustomer && data.customer) out.push(cells([`${L.customer}: ${data.customer}`]));
   out.push(grid(vi ? ['Mặt hàng', 'SL', 'ĐVT', 'Giá', 'T tiền'] : ['Item', 'Qty', 'Unit', 'Price', 'Amount'], true));
   for (const l of data.lines) out.push(grid([l.name, String(l.qty), dishUnit(l.name, d.language), num(Math.round(l.amountCents / Math.max(1, l.qty))), num(l.amountCents)]));
   const disc = vi ? 'Chiết khấu' : 'Discount';
-  if (data.discount || data.tax || data.subtotal !== data.total) out.push(cells([vi ? 'Tổng tiền hàng:' : 'Items:', num(data.subtotal)]));
+  const sums = data.discount || data.tax || data.subtotal !== data.total;
+  if (sums) out.push(cells([vi ? 'Tổng tiền hàng:' : 'Items:', num(data.subtotal)]));
   if (data.discount) out.push(cells([data.discountNote ? `${disc} (${data.discountNote}):` : `${disc}:`, `-${num(data.discount)}`]));
   if (data.tax) out.push(cells([`${L.tax}:`, num(data.tax)]));
+  out.push(dots);
   out.push(bigCells([vi ? 'Tổng:' : 'Total:', num(data.total)]));
+  out.push(dots);
   if (d.showPayments) {
     const paid = data.paid ?? [];
     const onlyCash = paid.length === 1 && paid[0].method.toUpperCase() === 'CASH';
@@ -305,7 +310,7 @@ function restaurantBody(data: ReceiptData, tb: ReceiptTable, shop: ReceiptShop, 
     }
   }
   if (data.change) out.push(cells([vi ? 'Trả lại:' : 'Change:', num(data.change)]));
-  out.push('');
+  if ((d.showPayments && (data.paid ?? []).length > 0) || data.change) out.push(dots);
   const foot = lines(d.footer);
   for (const f of foot.length ? foot : vi ? ['Cảm ơn Quý khách.', 'Hẹn gặp lại!'] : ['Thank you.', 'See you again!']) out.push(center(f));
   return out.join('\n') + '\n';
@@ -408,13 +413,15 @@ export function restaurantReceiptHtml(text: string, design0: Partial<ReceiptDesi
   const big = d.fontSize === 'large';
   const fs = big ? 15 : 13;
   const widthMm = d.paper === '58' ? 48 : 72;
+  let titles = 0;
   const body = slipRows(text).map((r) => {
-    if (r.kind === 'rule') return '<hr>';
+    if (r.kind === 'rule') return r.text === '.' ? '<hr class="dot">' : '<hr>';
     if (r.kind === 'qr' || r.kind === 'head') return r.kind === 'head' ? `<div class="c t">${esc(r.text)}</div>${(r.cells ?? []).map((c) => `<div class="c">${esc(c)}</div>`).join('')}` : '';
-    const cls = r.size === 'title' ? 't' : r.size === 'bold' ? 'b' : '';
+    // The shop name the largest; HÓA ĐƠN and the table a step smaller (as on paper).
+    const cls = r.size === 'title' ? (r.right === undefined && titles++ > 0 ? 't2' : 't') : r.size === 'bold' ? 'b' : '';
     if (r.kind === 'grid') {
       const tds = [r.text, ...(r.cells ?? [])].map((c, j) => `<td class="${r.head || j < 3 ? 'gc' : 'gr'}">${esc(c)}</td>`).join('');
-      return `<table class="grid${r.head ? ' gh' : ''}"><colgroup><col><col style="width:8%"><col style="width:13%"><col style="width:20%"><col style="width:21%"></colgroup><tr>${tds}</tr></table>`;
+      return `<table class="grid${r.head ? ' gh' : ''}"><colgroup><col><col style="width:7%"><col style="width:12%"><col style="width:18%"><col style="width:19%"></colgroup><tr>${tds}</tr></table>`;
     }
     if (r.kind === 'cols') return `<div class="row ${cls}"><span>${esc(r.text)}</span>${(r.cells ?? []).map((c) => `<span class="n">${esc(c)}</span>`).join('')}</div>`;
     if (r.right !== undefined) return `<div class="two ${cls}"><span>${esc(r.text)}</span><span class="n">${esc(r.right)}</span></div>`;
@@ -425,14 +432,14 @@ export function restaurantReceiptHtml(text: string, design0: Partial<ReceiptDesi
 @page{size:${d.paper}mm auto;margin:0}
 *{box-sizing:border-box}
 body{font-family:Arial,Helvetica,sans-serif;width:${widthMm}mm;margin:0 auto;padding:4mm 0;color:#000;font-size:${fs}px;line-height:1.35;font-variant-numeric:tabular-nums}
-.c{text-align:center}.t{font-size:${fs + 5}px;font-weight:700}.b{font-weight:700;font-size:${fs + 1}px}
+.c{text-align:center}.t{font-size:${fs + 5}px;font-weight:700;text-wrap:balance}.t2{font-size:${fs + 3}px;font-weight:700;text-wrap:balance}.b{font-weight:700;font-size:${fs + 1}px}
 .two{display:flex;justify-content:space-between;gap:8px}.two .n{white-space:nowrap}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px}
 table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
-table.grid{font-size:${fs - 1}px}table.grid td{border:1px solid #000;border-top:none;padding:2px 3px;vertical-align:middle;overflow-wrap:anywhere}table.grid td+td{white-space:nowrap;overflow-wrap:normal;padding:2px 2px}
+table.grid{font-size:${fs - 2}px}table.grid td{border:1px solid #000;border-top:none;padding:2px 3px;vertical-align:middle;overflow-wrap:break-word;text-wrap:balance}table.grid td+td{white-space:nowrap;overflow-wrap:normal;padding:2px 2px}
 table.grid.gh{margin-top:6px}table.grid.gh td{border-top:1px solid #000;font-weight:700;text-align:center}
 td.gc{text-align:center}td.gr{text-align:right}
-hr{border:none;border-top:1px dashed #000;margin:6px 0}
+hr{border:none;border-top:1px dashed #000;margin:6px 0}hr.dot{border-top:2px dotted #000;margin:7px 0}
 </style></head><body>
 ${body}
 </body></html>`;

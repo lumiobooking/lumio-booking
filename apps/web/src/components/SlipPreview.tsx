@@ -23,7 +23,7 @@ export function SlipPreview({ text, vi, onClose, onReprint }: { text: string; vi
         </div>
         <div style={{ overflowY: 'auto', background: '#ffffff', color: '#000000', borderRadius: 6, padding: '18px 16px 24px', fontFamily: 'Arial, Helvetica, sans-serif', fontSize: 13.5, lineHeight: 1.4, boxShadow: '0 12px 32px rgba(0,0,0,.3)', fontVariantNumeric: 'tabular-nums' }}>
           {slipRows(text).map((r, i) => {
-            if (r.kind === 'rule') return <div key={i} style={{ borderTop: '1px dashed #000', margin: '6px 0' }} />;
+            if (r.kind === 'rule') return <div key={i} style={{ borderTop: r.text === '.' ? '2px dotted #000' : '1px dashed #000', margin: '6px 0' }} />;
             if (r.kind === 'qr') return (
               <div key={i} style={{ display: 'flex', justifyContent: r.side?.length ? 'flex-start' : 'center', alignItems: 'center', gap: 12, margin: '6px 0' }}>
                 <img src={qrDataUrl(r.text, 190)} alt={L('Mã QR chuyển khoản', 'Transfer QR')} style={{ width: r.side?.length ? 130 : 190, height: r.side?.length ? 130 : 190, flexShrink: 0 }} />

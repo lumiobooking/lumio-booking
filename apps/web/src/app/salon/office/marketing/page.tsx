@@ -33,6 +33,12 @@ interface Board {
   results?: { posts: number; views: number; chats: number; bookings: number };
   today?: { id: string; action: string; agent: AgentKey; at: string }[];
 }
+interface Ads {
+  connected: boolean; account: string | null; error: string | null; currency: string;
+  approved: { dailyCents: number; until: string; title: string } | null;
+  campaigns: { id: string; name: string; status: string; spend7dCents: number; spendYesterdayCents: number; clicks7d: number; results7d: number }[];
+  findings: { kind: string; campaign: string | null; text: string }[];
+}
 interface Sources { days: number; total: number; newClients: number; bySource: { key: string; bookings: number; newClients: number }[]; byCampaign: { key: string; bookings: number }[] }
 
 const COLS: { key: ColKey; agent: AgentKey; c: string; vi: [string, string]; en: [string, string] }[] = [
@@ -66,6 +72,7 @@ function Inner() {
   const narrow = useIsMobile(1500);
   const [board, setBoard] = useState<Board | null>(null);
   const [src, setSrc] = useState<Sources | null>(null);
+  const [ads, setAds] = useState<Ads | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -76,6 +83,7 @@ function Inner() {
         apiFetch<Sources>('/ai-office/sources?days=30', { token, quiet: true }).catch(() => null),
       ]);
       setBoard(b); setSrc(s); setError(null);
+      apiFetch<Ads>('/ai-office/ads', { token, quiet: true }).then(setAds).catch(() => setAds(null));
     } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); }
   }, [token]);
   useEffect(() => { load(); }, [load]);
@@ -241,6 +249,8 @@ function Inner() {
         </div>
       </div>
 
+      <AdsPanel ads={ads} khoa={agent('khoa')} />
+
       {isSupport && <ProposeForm currency={board.spend.currency} onDone={load} />}
     </div>
   );
@@ -322,3 +332,63 @@ function ProposeForm({ currency, onDone }: { currency: string; onDone: () => voi
 
 /** A step's number on its own colour (which does not flip with the theme). */
 const STEP_DOT = { width: 18, height: 18, borderRadius: '50%', color: '#fff', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' } as const;
+
+/** rt338: Khoa's desk — the salon's own Meta ad account, read-only, against the approved budget. */
+function AdsPanel({ ads, khoa }: { ads: Ads | null; khoa?: Agent }) {
+  const { vi, L } = useVi();
+  if (!ads) return null;
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 16, background: 'var(--c111827)', padding: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {khoa && <AgentBadge agent={khoa} size={26} />}
+        <h2 style={{ margin: 0, fontSize: 18, color: 'var(--ce2e8f0)', flex: 1 }}>{L('Quảng cáo — Khoa theo dõi', 'Ads — watched by Khoa')}</h2>
+        {ads.account && <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{ads.account}</span>}
+      </div>
+      <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 4 }}>
+        {ads.approved
+          ? L(`Ngân sách đã duyệt: ${formatPrice(ads.approved.dailyCents, ads.currency)}/ngày đến ${new Date(ads.approved.until + 'T12:00:00Z').toLocaleDateString('vi-VN', { timeZone: 'UTC' })}`, `Approved: ${formatPrice(ads.approved.dailyCents, ads.currency)}/day until ${ads.approved.until}`)
+          : L('Chưa có ngân sách nào được duyệt.', 'No approved budget yet.')}
+        {' · '}{L('Khoa chỉ đọc số, không tự chi tiền hay sửa quảng cáo.', 'Khoa only reads — never spends or edits ads.')}
+      </div>
+      {!ads.connected && <div style={{ marginTop: 10, fontSize: 14, color: 'var(--ccbd5e1)' }}>{L('Chưa kết nối tài khoản quảng cáo Meta. Đội Lumio kết nối trong Marketing › Kênh để Khoa đọc được số.', 'No Meta ad account connected yet. The Lumio team connects it under Marketing › Channels.')}</div>}
+      {ads.error && <div style={{ marginTop: 10, fontSize: 14, color: 'var(--cfecaca)' }}>{L('Không đọc được tài khoản quảng cáo', 'Could not read the ad account')}: {ads.error}</div>}
+      {ads.findings.length > 0 && (
+        <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
+          {ads.findings.map((f, i) => (
+            <div key={i} style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--c451a03)', color: 'var(--cfde68a)', fontSize: 14 }}>⚠ {f.text}</div>
+          ))}
+        </div>
+      )}
+      {ads.campaigns.length > 0 && (
+        <div style={{ overflowX: 'auto', marginTop: 10 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 560 }}>
+            <thead>
+              <tr style={{ color: 'var(--c94a3b8)', textAlign: 'left' }}>
+                <th style={{ padding: '6px 8px', fontWeight: 600 }}>{L('Chiến dịch', 'Campaign')}</th>
+                <th style={{ padding: '6px 8px', fontWeight: 600 }}>{L('Trạng thái', 'Status')}</th>
+                <th style={{ padding: '6px 8px', fontWeight: 600, textAlign: 'right' }}>{L('Chi 7 ngày', '7-day spend')}</th>
+                <th style={{ padding: '6px 8px', fontWeight: 600, textAlign: 'right' }}>{L('Hôm qua', 'Yesterday')}</th>
+                <th style={{ padding: '6px 8px', fontWeight: 600, textAlign: 'right' }}>{L('Lượt bấm', 'Clicks')}</th>
+                <th style={{ padding: '6px 8px', fontWeight: 600, textAlign: 'right' }}>{L('Tin nhắn / khách', 'Messages / leads')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ads.campaigns.map((c) => (
+                <tr key={c.id} style={{ borderTop: '1px solid var(--line)', color: 'var(--ce2e8f0)' }}>
+                  <td style={{ padding: '8px', overflowWrap: 'anywhere' }}>{c.name}</td>
+                  <td style={{ padding: '8px', color: c.status === 'ACTIVE' ? 'var(--c86efac)' : 'var(--c94a3b8)' }}>{c.status === 'ACTIVE' ? L('Đang chạy', 'Running') : c.status === 'PAUSED' ? L('Tạm dừng', 'Paused') : c.status}</td>
+                  <td style={{ padding: '8px', textAlign: 'right' }}>{formatPrice(c.spend7dCents, ads.currency)}</td>
+                  <td style={{ padding: '8px', textAlign: 'right' }}>{formatPrice(c.spendYesterdayCents, ads.currency)}</td>
+                  <td style={{ padding: '8px', textAlign: 'right' }}>{c.clicks7d.toLocaleString(vi ? 'vi-VN' : 'en-US')}</td>
+                  <td style={{ padding: '8px', textAlign: 'right', fontWeight: 700 }}>{c.results7d}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {ads.connected && !ads.error && ads.campaigns.length === 0 && <div style={{ marginTop: 10, fontSize: 14, color: 'var(--c94a3b8)' }}>{L('7 ngày qua chưa có chiến dịch nào chạy.', 'No campaigns ran in the last 7 days.')}</div>}
+    </div>
+  );
+}
+

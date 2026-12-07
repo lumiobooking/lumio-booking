@@ -44,6 +44,7 @@ import { FeedbackModule } from './feedback/feedback.module';
 import { ClientFormsModule } from './client-forms/client-forms.module';
 import { AiBrainModule } from './ai-brain/ai-brain.module';
 import { AiOfficeModule } from './ai-office/ai-office.module';
+import { AiVideoModule } from './ai-video/av.module';
 import { WaitlistModule } from './waitlist/waitlist.module';
 import { WalkinsModule } from './walkins/walkins.module';
 import { CampaignsModule } from './campaigns/campaigns.module';
@@ -124,6 +125,7 @@ import { AiUsageModule } from './common/ai-usage.module';
     ClientFormsModule,
     AiBrainModule,
     AiOfficeModule,
+    AiVideoModule,
     // Waitlist: fill slots freed by cancellations.
     WaitlistModule,
     // Walk-in queue + fair turn rotation ("lượt").

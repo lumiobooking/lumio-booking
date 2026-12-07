@@ -71,6 +71,8 @@ export class AiOfficeScheduler implements OnModuleInit, OnModuleDestroy {
           const b = await this.office.brief(system);
           const msg = briefPush(b, true); // owners read the app in Vietnamese
           await this.push.sendToTenant(t.id, { ...msg, url: '/salon/office/brief', tag: `ai-brief-${due}` }, { onlyUserIds: owners.map((o) => o.id) });
+          // Khoa's daily look at the ad account, with the brief: findings go to the tray.
+          await this.office.adsAlerts(t.id).catch(() => 0);
           await this.audit.log({ tenantId: t.id, userId: null, action: 'ai_office.brief_sent', resourceType: 'ai_office', metadata: { day: due, agent: 'thu' } });
           sent++;
         } catch (e) {

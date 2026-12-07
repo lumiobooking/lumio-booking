@@ -66,6 +66,9 @@ export class AiOfficeController {
   @Get('strip')
   strip(@CurrentUser() user: AuthenticatedUser, @Query('page') page?: string) { return this.svc.strip(user, String(page ?? '')); }
 
+  @Get('ads')
+  ads(@CurrentUser() user: AuthenticatedUser) { return this.svc.ads(user); }
+
   @Get('client-photos')
   clientPhotos(@CurrentUser() user: AuthenticatedUser) { return this.svc.clientPhotos(user); }
 

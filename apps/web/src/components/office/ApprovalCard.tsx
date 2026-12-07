@@ -17,7 +17,7 @@ import { Agent, ApprovalItem, AgentBadge, timeAgo, useVi } from './OfficeKit';
 
 const SOURCE_TEXT: Record<string, [string, string]> = {
   post: ['Bài đăng', 'Post'], postDraft: ['Bản nháp bài đăng', 'Post draft'], review: ['Trả lời đánh giá Google', 'Google review reply'], callback: ['Cần gọi lại', 'Call back'],
-  ad_budget: ['Ngân sách quảng cáo', 'Ad budget'], message: ['Tin nhắn cho khách', 'Message to clients'], media: ['Ảnh / video', 'Picture / video'], note: ['Ghi chú', 'Note'], assignment: ['Việc được giao', 'Assigned job'],
+  ad_budget: ['Ngân sách quảng cáo', 'Ad budget'], message: ['Tin nhắn cho khách', 'Message to clients'], ads_alert: ['Báo về quảng cáo', 'Ad alert'], media: ['Ảnh / video', 'Picture / video'], note: ['Ghi chú', 'Note'], assignment: ['Việc được giao', 'Assigned job'],
 };
 const SEGMENT: Record<string, [string, string]> = {
   new: ['Khách mới', 'New clients'], regular: ['Khách quen', 'Regulars'], at_risk: ['Khách sắp mất (45–90 ngày)', 'Slipping (45–90 days)'],
@@ -126,7 +126,11 @@ export function ApprovalCard({ item, agent, onDone, compact }: { item: ApprovalI
           <button type="button" disabled={busy} onClick={() => act('done')} style={primary}>{L('Đã gọi xong', 'Called')}</button>
           {item.link && <Link href={item.link} style={ghost}>{L('Mở lịch', 'Calendar')}</Link>}
         </>}
-        {item.source === 'task' && <>
+        {item.source === 'task' && item.kind === 'ads_alert' && <>
+          <button type="button" disabled={busy} onClick={() => act('approve')} style={primary}>{L('Đã xem', 'Seen')}</button>
+          {item.link && <Link href={item.link} style={ghost}>{L('Xem quảng cáo', 'View ads')}</Link>}
+        </>}
+        {item.source === 'task' && item.kind !== 'ads_alert' && <>
           <button type="button" disabled={busy} onClick={() => act('approve')} style={primary}>{L('Duyệt', 'Approve')}</button>
           <button type="button" disabled={busy} onClick={() => act('reject')} style={ghost}>{L('Trả lại', 'Send back')}</button>
         </>}

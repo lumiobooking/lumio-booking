@@ -1,0 +1,775 @@
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { StaffRole, UserRole } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { UploadsService } from '../uploads/uploads.service';
+import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
+import { conceptText, runConcept, runDirector, runDirectorPatch, REVIEW_REQUEST, type DirectorInput, type DirectorResult, type LlmJson } from './core/director';
+import { applyTweak, materialize, scriptToPlan, type MaterializeCtx, type ScriptTweak } from './core/materialize';
+import { AV_ASPECTS, AV_STATUSES, parseEditScript, type AvAspect, type AvStatus, type EditScript } from './core/script';
+import { levelOfMode } from './core/clean';
+import { claudeCost } from './core/pricing';
+import type { TWord } from './core/analyze';
+import { avSettings, checkStt, ClaudeAuthError, ClaudeBusyError, claudeConfigured, makeClaudeLlm, startStt, sttConfigured, STT_USD_PER_HOUR } from './av.providers';
+import { AV_TEMPLATES, templateOf } from './av.templates';
+import { fileHref, signFile } from './av.files';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = any;
+
+export type AvBrand = { name: string; primary: string; secondary: string; font: string; logoRef: string | null; phone: string; address: string; cta: string; aspect?: AvAspect };
+const EMPTY_BRAND: AvBrand = { name: '', primary: '#1E77D8', secondary: '#FDE047', font: 'Be Vietnam Pro', logoRef: null, phone: '', address: '', cta: '' };
+
+const DAY = 86_400_000;
+const DIRECTOR_TIMEOUT_MS = 200_000;
+const RETRY_WINDOW_MS = 40_000;
+const EDITABLE: ReadonlyArray<AvStatus> = ['ready', 'in_review', 'approved', 'done'];
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const HEX = /^#[0-9a-f]{6}$/i;
+const MEDIA_MIME: Record<string, string> = { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+export type Outcome = { ok: true } | { ok: false; error: string };
+
+/**
+ * AI Video (rt339) — Ngọc's video desk, ported from Lumio AI Audit Automation.
+ *
+ * The flow is the agency tool's, unchanged in spirit:
+ *   footage → AssemblyAI word timings → Claude (concept, then edit plan)
+ *   → a checked EditScript, saved as version 1 → chat edits = new versions
+ *   → the browser plays and encodes the MP4 → the MP4 goes to the owner's
+ *   approval tray (ai_tasks kind 'media') → approved → media library.
+ *
+ * Multi-tenant: every row carries tenantId, every read and write below is
+ * fenced by the caller's tenant (from the token, never from the request),
+ * and the background tick re-reads the tenant from the project row itself.
+ * Footage goes to the salon's own folder on its media host; the player reads
+ * it back through signed, expiring, single-file tokens (av.files.ts).
+ */
+@Injectable()
+export class AiVideoService {
+  private readonly log = new Logger('AiVideo');
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly uploads: UploadsService,
+  ) {}
+
+  private get db(): Row { return this.prisma as Row; }
+
+  /** Tenant from the token; owner, manager or Lumio support (salon-scoped session). */
+  scope(user: AuthenticatedUser): string {
+    const tenantId = resolveTenantScope(user);
+    if (!tenantId) throw new NotFoundException('No tenant context');
+    if (user.role === UserRole.STAFF && user.staffRole !== StaffRole.MANAGER) {
+      throw new ForbiddenException('Only the owner or a manager can use the video desk');
+    }
+    return tenantId;
+  }
+
+  private async project(tenantId: string, id: string): Promise<Row> {
+    if (!/^[0-9a-f-]{36}$/i.test(String(id ?? ''))) throw new NotFoundException('Không tìm thấy video.');
+    const p: Row = await this.db.avProject.findFirst({ where: { id, tenantId } });
+    if (!p) throw new NotFoundException('Không tìm thấy video.');
+    return p;
+  }
+
+  // ---------------------------------------------------------------- brand
+
+  private async brandOf(tenantId: string, cta: string, aspect?: AvAspect): Promise<AvBrand> {
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, contactPhone: true, city: true, region: true, branding: true } }).catch(() => null);
+    const b = (t?.branding ?? {}) as { logoUrl?: unknown; accentColor?: unknown };
+    const accent = typeof b.accentColor === 'string' && HEX.test(b.accentColor) ? b.accentColor : EMPTY_BRAND.primary;
+    return {
+      ...EMPTY_BRAND,
+      name: String(t?.name ?? '').slice(0, 120),
+      primary: accent,
+      logoRef: typeof b.logoUrl === 'string' && /^https:\/\//.test(b.logoUrl) ? b.logoUrl : null,
+      phone: String(t?.contactPhone ?? '').slice(0, 40),
+      address: [t?.city, t?.region].filter(Boolean).join(', ').slice(0, 200),
+      cta: cta.slice(0, 120),
+      ...(aspect && aspect !== '9:16' ? { aspect } : {}),
+    };
+  }
+
+  private brandFrom(v: unknown): AvBrand {
+    const b = (v && typeof v === 'object' ? v : {}) as Partial<AvBrand>;
+    return {
+      name: typeof b.name === 'string' ? b.name : '',
+      primary: typeof b.primary === 'string' && HEX.test(b.primary) ? b.primary : EMPTY_BRAND.primary,
+      secondary: typeof b.secondary === 'string' && HEX.test(b.secondary) ? b.secondary : EMPTY_BRAND.secondary,
+      font: typeof b.font === 'string' && b.font ? b.font : EMPTY_BRAND.font,
+      logoRef: typeof b.logoRef === 'string' && b.logoRef ? b.logoRef : null,
+      phone: typeof b.phone === 'string' ? b.phone : '',
+      address: typeof b.address === 'string' ? b.address : '',
+      cta: typeof b.cta === 'string' ? b.cta : '',
+      ...(b.aspect === '16:9' || b.aspect === '1:1' ? { aspect: b.aspect } : {}),
+    };
+  }
+
+  /** What the AI knows about the salon, for words and the call to action. Never contact details beyond the public phone. */
+  private async salonProfile(tenantId: string): Promise<string> {
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, businessType: true, city: true, region: true } }).catch(() => null);
+    const services: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true }, take: 25 }).catch(() => []);
+    const rows: Array<[string, string]> = [
+      ['Tiệm', String(t?.name ?? '')],
+      ['Ngành', t?.businessType === 'RESTAURANT' ? 'nhà hàng' : 'tiệm làm đẹp (nail / spa)'],
+      ['Khu vực', [t?.city, t?.region].filter(Boolean).join(', ')],
+      ['Dịch vụ / món (viết đúng tên)', services.map((s) => s.name).filter(Boolean).join(', ').slice(0, 600)],
+    ];
+    return rows.filter(([, v]) => v.trim()).map(([k, v]) => `- ${k}: ${v}`).join('\n');
+  }
+
+  // ---------------------------------------------------------------- usage / budget
+
+  private async addUsage(tenantId: string, u: { projectId: string | null; kind: 'claude' | 'stt' | 'render'; quantity: number; unit: string; costUsd: number; meta?: Record<string, unknown>; createdBy?: string | null }) {
+    await this.db.avUsage.create({ data: { tenantId, projectId: u.projectId, kind: u.kind, quantity: u.quantity, unit: u.unit, costUsd: u.costUsd, meta: (u.meta ?? {}) as object, createdBy: u.createdBy ?? null } }).catch(() => undefined);
+  }
+
+  private async logClaude(tenantId: string, projectId: string, r: { tokensIn: number; tokensOut: number; model: string; attempts?: number }, userId: string | null, what: string) {
+    if (!r.tokensIn && !r.tokensOut) return;
+    await this.addUsage(tenantId, { projectId, kind: 'claude', quantity: r.tokensIn + r.tokensOut, unit: 'tokens', costUsd: claudeCost(r.model, r.tokensIn, r.tokensOut), meta: { what, model: r.model, tokensIn: r.tokensIn, tokensOut: r.tokensOut, attempts: r.attempts ?? 1 }, createdBy: userId });
+  }
+
+  /** The salon's AI spend in the last 24 hours, against the cap. Lumio support is never blocked. */
+  private async assertBudget(tenantId: string, user: AuthenticatedUser): Promise<void> {
+    if (user.supportSession || user.role === UserRole.SUPER_ADMIN) return;
+    const cap = avSettings().dailySalonBudgetUsd;
+    if (!cap) return;
+    const agg: Row = await this.db.avUsage.aggregate({ where: { tenantId, createdAt: { gte: new Date(Date.now() - DAY) } }, _sum: { costUsd: true } }).catch(() => null);
+    const spent = Number(agg?._sum?.costUsd ?? 0);
+    if (spent >= cap) throw new BadRequestException(`Hôm nay tiệm đã dùng hết hạn mức AI làm video ($${spent.toFixed(2)} / $${cap}). Thử lại sau 24 giờ.`);
+  }
+
+  // ---------------------------------------------------------------- list / create
+
+  async list(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const rows: Row[] = await this.db.avProject.findMany({ where: { tenantId }, orderBy: { updatedAt: 'desc' }, take: 100 });
+    return {
+      ready: { stt: sttConfigured(), claude: claudeConfigured() },
+      templates: AV_TEMPLATES.map((t) => ({ id: t.slug, name: t.name, hint: t.stylePrompt.replace(/\s+/g, ' ').slice(0, 140) })),
+      items: rows.map((p) => this.projectDto(p)),
+    };
+  }
+
+  async create(user: AuthenticatedUser, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    const title = String(body?.title ?? '').trim().slice(0, 200) || 'Video mới';
+    const brief = String(body?.brief ?? '').trim().slice(0, 2000);
+    const template = AV_TEMPLATES.some((t) => t.slug === body?.template) ? String(body.template) : AV_TEMPLATES[0].slug;
+    const mode = ['talking_head', 'clean_tight', 'clean_normal'].includes(String(body?.mode)) ? String(body.mode) : 'talking_head';
+    const language = body?.language === 'en' ? 'en' : 'vi';
+    const targetSec = Math.min(180, Math.max(10, Math.round(Number(body?.targetSec) || 30)));
+    const aspect = (AV_ASPECTS as readonly string[]).includes(String(body?.aspect)) ? (String(body.aspect) as AvAspect) : '9:16';
+    const brand = await this.brandOf(tenantId, String(body?.cta ?? ''), aspect);
+    const p: Row = await this.db.avProject.create({ data: { tenantId, title, brief, template, mode, language, targetSec, brand: brand as object, ownerUserId: user.userId } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.created', resourceType: 'av_project', resourceId: p.id, metadata: { template, mode, support: !!user.supportSession } });
+    return this.projectDto(p);
+  }
+
+  async remove(user: AuthenticatedUser, id: string) {
+    const tenantId = this.scope(user);
+    if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner can delete a video');
+    const p = await this.project(tenantId, id);
+    await this.db.avProject.deleteMany({ where: { id: p.id, tenantId } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.deleted', resourceType: 'av_project', resourceId: p.id, metadata: { title: p.title } });
+    return { ok: true };
+  }
+
+  private projectDto(p: Row) {
+    return {
+      id: p.id,
+      title: p.title,
+      mode: p.mode,
+      pmProjectId: null,
+      clientName: '',
+      templateId: p.template || null,
+      ownerUserId: p.ownerUserId ?? null,
+      assigneeUserId: null,
+      status: ((AV_STATUSES as readonly string[]).includes(p.status) ? p.status : 'draft') as AvStatus,
+      stage: p.stage ?? '',
+      error: p.error ?? '',
+      brief: p.brief ?? '',
+      targetSec: Number(p.targetSec) || 30,
+      language: p.language === 'en' ? 'en' : 'vi',
+      brand: this.brandFrom(p.brand),
+      currentVersion: Number(p.currentVersion) || 0,
+      submittedBy: null,
+      submittedAt: null,
+      approvedBy: null,
+      approvedAt: null,
+      reviewNote: '',
+      stats: null,
+      taskId: p.taskId ?? null,
+      createdAt: new Date(p.createdAt).toISOString(),
+      updatedAt: new Date(p.updatedAt).toISOString(),
+    };
+  }
+
+  // ---------------------------------------------------------------- detail
+
+  private href(tenantId: string, url: string | null | undefined): string | null {
+    if (!url || !/^https:\/\//.test(url)) return null;
+    try { return fileHref('', signFile(tenantId, url)); } catch { return null; }
+  }
+
+  private async script(tenantId: string, projectId: string, version: number): Promise<EditScript | null> {
+    if (version <= 0) return null;
+    const v: Row = await this.db.avVersion.findFirst({ where: { tenantId, projectId, version } });
+    if (!v) return null;
+    const r = parseEditScript(v.script);
+    return r.ok ? r.script : null;
+  }
+
+  private steps(p: Row, footage: Row[]) {
+    const ready = footage.filter((f) => f.status === 'ready');
+    const sttDone = ready.length > 0 && ready.every((f) => f.sttStatus === 'done');
+    const failed = p.status === 'failed';
+    const processing = p.status === 'processing';
+    const hasScript = p.currentVersion > 0;
+    const stt = sttDone ? 'done' : failed && !hasScript ? 'error' : processing ? 'run' : 'wait';
+    const plan = hasScript ? 'done' : failed && sttDone ? 'error' : processing && (sttDone || p.stage === 'planning') ? 'run' : 'wait';
+    return [
+      { key: 'upload', label: 'Tải footage', state: ready.length ? 'done' : 'wait', note: ready.length ? `${ready.length} file` : '' },
+      { key: 'stt', label: 'Tách lời nói (mốc từng từ)', state: stt, note: ready.length ? `${ready.filter((f) => f.sttStatus === 'done').length}/${ready.length} file` : '' },
+      { key: 'plan', label: 'AI cắt im lặng, nói vấp & lập kịch bản', state: plan, note: hasScript ? `phiên bản ${p.currentVersion}` : '' },
+    ];
+  }
+
+  async detail(user: AuthenticatedUser, id: string) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    const [footage, versions, chat, renders, usage] = await Promise.all([
+      this.db.avFootage.findMany({ where: { tenantId, projectId: p.id, status: { not: 'deleted' } }, orderBy: { idx: 'asc' } }) as Promise<Row[]>,
+      this.db.avVersion.findMany({ where: { tenantId, projectId: p.id }, orderBy: { version: 'desc' }, take: 60, select: { version: true, source: true, note: true, parentVersion: true, createdBy: true, createdAt: true } }) as Promise<Row[]>,
+      this.db.avChat.findMany({ where: { tenantId, projectId: p.id }, orderBy: { createdAt: 'asc' }, take: 200 }) as Promise<Row[]>,
+      this.db.avRender.findMany({ where: { tenantId, projectId: p.id }, orderBy: { createdAt: 'desc' }, take: 20 }) as Promise<Row[]>,
+      this.db.avUsage.aggregate({ where: { tenantId, projectId: p.id }, _sum: { costUsd: true } }).catch(() => null) as Promise<Row>,
+    ]);
+    const script = await this.script(tenantId, p.id, p.currentVersion);
+    const byFootage = new Map(footage.map((f) => [f.id, f] as const));
+    const brand = this.brandFrom(p.brand);
+    const sources: Record<string, string> = {};
+    for (const s of script?.sources ?? []) {
+      const u = this.href(tenantId, byFootage.get(s.footageId)?.url);
+      if (u) sources[s.id] = u;
+    }
+    const logoRef = script?.overlays.logo?.ref ?? brand.logoRef;
+    const settings = avSettings();
+    return {
+      project: this.projectDto(p),
+      users: [],
+      templateName: templateOf(p.template).name,
+      footage: footage.map((f) => this.footageDto(tenantId, f)),
+      script,
+      versions: versions.map((v) => ({ version: v.version, source: v.source, note: v.note, parentVersion: v.parentVersion ?? null, createdBy: v.createdBy ?? null, createdAt: new Date(v.createdAt).toISOString() })),
+      chat: chat.map((m) => ({ id: m.id, role: m.role, content: m.content, versionBefore: m.versionBefore ?? null, versionAfter: m.versionAfter ?? null, status: m.status, error: m.error, createdBy: m.createdBy ?? null, createdAt: new Date(m.createdAt).toISOString() })),
+      renders: renders.map((r) => ({ id: r.id, projectId: r.projectId, version: r.version, storagePath: '', sizeBytes: r.sizeBytes, durationMs: r.durationMs, renderer: 'browser', createdBy: r.createdBy ?? null, createdAt: new Date(r.createdAt).toISOString(), url: r.url })),
+      assets: {
+        sources,
+        music: null,
+        sfx: {},
+        logo: this.href(tenantId, logoRef),
+        imageSources: (script?.sources ?? []).filter((s) => String(byFootage.get(s.footageId)?.mime ?? '').startsWith('image/')).map((s) => s.id),
+      },
+      library: { music: [], sfx: [] },
+      perms: { use: true, manage: user.role === UserRole.SALON_ADMIN, approve: user.role === UserRole.SALON_ADMIN, remove: user.role === UserRole.SALON_ADMIN, freeMotion: true, paidMedia: false },
+      settings: { requireApproval: false, maxFootageMb: settings.maxFootageMb, maxFootageMin: settings.maxFootageMin },
+      steps: this.steps(p, footage),
+      costUsd: user.supportSession || user.role === UserRole.SUPER_ADMIN ? Number(usage?._sum?.costUsd ?? 0) : 0,
+      costParts: [],
+      templates: p.status === 'draft' || p.status === 'failed' ? AV_TEMPLATES.map((t) => ({ id: t.slug, name: t.name, hint: t.stylePrompt.replace(/\s+/g, ' ').slice(0, 140) })) : [],
+      ready: { stt: sttConfigured(), claude: claudeConfigured() },
+    };
+  }
+
+  private footageDto(tenantId: string, f: Row) {
+    return {
+      id: f.id, projectId: f.projectId, idx: f.idx, fileName: f.fileName, storagePath: '', mime: f.mime, sizeBytes: f.sizeBytes,
+      durationMs: f.durationMs, width: f.width, height: f.height, status: f.status, sttId: f.sttId ? 'x' : '', sttStatus: f.sttStatus,
+      analysis: null, keep: false, deleteAfter: null, createdAt: new Date(f.createdAt).toISOString(), url: this.href(tenantId, f.url),
+    };
+  }
+
+  /** Settings the owner can change before the first cut: title, brief, style, mode, length, language, call to action. */
+  async update(user: AuthenticatedUser, id: string, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    const data: Record<string, unknown> = {};
+    if (typeof body?.title === 'string') data.title = body.title.trim().slice(0, 200) || p.title;
+    if (typeof body?.brief === 'string') data.brief = body.brief.trim().slice(0, 2000);
+    if (p.status === 'draft' || p.status === 'failed') {
+      if (AV_TEMPLATES.some((t) => t.slug === body?.template)) data.template = String(body.template);
+      if (['talking_head', 'clean_tight', 'clean_normal'].includes(String(body?.mode))) data.mode = String(body.mode);
+      if (body?.language === 'vi' || body?.language === 'en') data.language = body.language;
+      if (body?.targetSec !== undefined) data.targetSec = Math.min(180, Math.max(10, Math.round(Number(body.targetSec) || 30)));
+      const brand = this.brandFrom(p.brand);
+      if (typeof body?.cta === 'string') brand.cta = body.cta.trim().slice(0, 120);
+      if ((AV_ASPECTS as readonly string[]).includes(String(body?.aspect))) {
+        if (body.aspect === '9:16') delete brand.aspect;
+        else brand.aspect = body.aspect as AvAspect;
+      }
+      data.brand = brand as object;
+    }
+    if (!Object.keys(data).length) return this.projectDto(p);
+    await this.db.avProject.updateMany({ where: { id: p.id, tenantId }, data });
+    return this.projectDto(await this.project(tenantId, p.id));
+  }
+
+  // ---------------------------------------------------------------- footage
+
+  async addFootage(user: AuthenticatedUser, id: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, meta: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    if (p.status !== 'draft' && p.status !== 'failed') throw new BadRequestException('Video đã dựng — tạo video mới nếu muốn dùng footage khác.');
+    if (!file?.buffer?.length) throw new BadRequestException('Chưa chọn được file.');
+    const name = String(file.originalname ?? '').slice(0, 200) || 'clip.mp4';
+    const ext = (name.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? '').toLowerCase();
+    const mime = MEDIA_MIME[ext] ?? (String(file.mimetype ?? '').startsWith('video/') || String(file.mimetype ?? '').startsWith('image/') ? String(file.mimetype) : '');
+    if (!mime) throw new BadRequestException('Chỉ nhận clip MP4, MOV, M4V, WEBM hoặc ảnh JPG, PNG, WEBP.');
+    const existing: Row[] = await this.db.avFootage.findMany({ where: { tenantId, projectId: p.id, status: 'ready' }, select: { id: true, sizeBytes: true } });
+    if (existing.length >= 20) throw new BadRequestException('Tối đa 20 file footage cho 1 video.');
+    const settings = avSettings();
+    const used = existing.reduce((n, f) => n + Number(f.sizeBytes || 0), 0);
+    if (used + file.buffer.length > settings.maxFootageMb * 1024 * 1024) throw new BadRequestException(`Tổng footage vượt ${settings.maxFootageMb} MB cho 1 video.`);
+    const up = await this.uploads.uploadFile(tenantId, { buffer: file.buffer, mimetype: mime, originalname: name });
+    const n = (k: string, hi: number) => Math.min(hi, Math.max(0, Math.round(Number(meta?.[k]) || 0)));
+    const f: Row = await this.db.avFootage.create({
+      data: {
+        tenantId, projectId: p.id, idx: existing.length, fileName: name, url: up.url, mime, sizeBytes: file.buffer.length,
+        durationMs: mime.startsWith('image/') ? 0 : n('durationMs', 3_600_000), width: n('width', 10000), height: n('height', 10000), uploadedBy: user.userId,
+      },
+    });
+    await this.db.avProject.updateMany({ where: { id: p.id, tenantId }, data: { updatedAt: new Date() } });
+    return this.footageDto(tenantId, f);
+  }
+
+  async removeFootage(user: AuthenticatedUser, id: string, footageId: string) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    if (p.status !== 'draft' && p.status !== 'failed') throw new BadRequestException('Video đã dựng — không xoá footage được nữa.');
+    const r: Row = await this.db.avFootage.updateMany({ where: { id: String(footageId ?? ''), tenantId, projectId: p.id }, data: { status: 'deleted' } });
+    if (!r.count) throw new NotFoundException('Không tìm thấy footage.');
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------- processing
+
+  async start(user: AuthenticatedUser, id: string) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    if (p.status !== 'draft' && p.status !== 'failed') throw new BadRequestException('Video đang dựng hoặc đã dựng xong.');
+    if (!claudeConfigured()) throw new BadRequestException('Máy chủ chưa có khoá Claude — báo Lumio.');
+    await this.assertBudget(tenantId, user);
+    const settings = avSettings();
+    const footage: Row[] = await this.db.avFootage.findMany({ where: { tenantId, projectId: p.id, status: 'ready' } });
+    if (!footage.length) throw new BadRequestException('Chưa có footage nào tải xong.');
+    const clips = footage.filter((f) => !String(f.mime).startsWith('image/'));
+    if (clips.some((f) => f.durationMs < 500)) throw new BadRequestException('Có file không đọc được thời lượng — xoá file đó và tải lại (MP4 / MOV).');
+    if (clips.length && !sttConfigured()) throw new BadRequestException('Máy chủ chưa bật tách lời (AssemblyAI) — báo Lumio. Video chỉ có ảnh thì dựng được ngay.');
+    const totalMs = clips.reduce((n, f) => n + f.durationMs, 0);
+    if (totalMs > settings.maxFootageMin * 60_000) throw new BadRequestException(`Tổng footage dài ${Math.round(totalMs / 60_000)} phút — tối đa ${settings.maxFootageMin} phút mỗi video.`);
+    await this.db.avFootage.updateMany({ where: { tenantId, projectId: p.id, sttStatus: 'error' }, data: { sttId: '', sttStatus: '' } });
+    await this.db.avProject.updateMany({ where: { id: p.id, tenantId }, data: { status: 'processing', stage: 'transcribing', error: '' } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.started', resourceType: 'av_project', resourceId: p.id, metadata: { files: footage.length } });
+    void this.tick(p.id).catch(() => undefined);
+    return { ok: true };
+  }
+
+  /** Short lock on one project so two ticks never run the same step twice. */
+  private async lock(id: string, seconds: number): Promise<Date | null> {
+    const now = new Date();
+    const until = new Date(now.getTime() + seconds * 1000 + Math.floor(Math.random() * 997));
+    const r: Row = await this.db.avProject.updateMany({ where: { id, OR: [{ lockUntil: null }, { lockUntil: { lt: now } }] }, data: { lockUntil: until } });
+    return r.count ? until : null;
+  }
+  private async extend(id: string, held: Date, seconds: number): Promise<Date> {
+    const until = new Date(Date.now() + seconds * 1000);
+    const r: Row = await this.db.avProject.updateMany({ where: { id, lockUntil: held }, data: { lockUntil: until } });
+    return r.count ? until : held;
+  }
+  private async unlock(id: string, held: Date | null) {
+    if (held) await this.db.avProject.updateMany({ where: { id, lockUntil: held }, data: { lockUntil: null } }).catch(() => undefined);
+  }
+
+  /** Videos left "processing" with nobody working on them (a deploy, a restart): pick them up again. */
+  async recoverStuck(limit = 3): Promise<number> {
+    const rows: Row[] = await this.db.avProject.findMany({ where: { status: 'processing', OR: [{ lockUntil: null }, { lockUntil: { lt: new Date() } }] }, select: { id: true }, orderBy: { updatedAt: 'asc' }, take: limit }).catch(() => []);
+    for (const r of rows) await this.tick(r.id).catch(() => undefined);
+    return rows.length;
+  }
+
+  private async directorBase(tenantId: string, p: Row, sources: MaterializeCtx['sources']): Promise<Omit<DirectorInput, 'mode'>> {
+    const tpl = templateOf(p.template);
+    const brand = this.brandFrom(p.brand);
+    const profile = await this.salonProfile(tenantId);
+    const aspect = brand.aspect && brand.aspect !== '9:16'
+      ? brand.aspect === '16:9'
+        ? 'KHUNG HÌNH: NGANG 16:9 (YouTube / web / TV) — không có nút TikTok che bên phải; chữ đặt thoáng 2 bên, phụ đề ở dưới, chữ lớn ngắn gọn vì chiều cao thấp.'
+        : 'KHUNG HÌNH: VUÔNG 1:1 (bài đăng Facebook / Instagram) — chữ gọn, đặt giữa khung, tránh mép trên / dưới.'
+      : '';
+    return {
+      template: { name: tpl.name, stylePrompt: tpl.stylePrompt, structure: tpl.structure },
+      brief: [aspect, String(p.brief ?? '').trim(), profile ? `HỒ SƠ TIỆM (dùng để viết chữ, câu kêu gọi cho đúng; không bịa thêm):\n${profile}` : ''].filter(Boolean).join('\n\n'),
+      silenceMs: tpl.pacing.silenceMs,
+      ctx: { sources, language: p.language === 'en' ? 'en' : 'vi', targetSec: Number(p.targetSec) || 30, brand, ...(brand.aspect ? { aspect: brand.aspect } : {}), library: { music: new Set<string>(), sfx: new Set<string>() } },
+      library: { music: [], sfx: [] },
+    };
+  }
+
+  private sourcesOf(footage: Row[], ids?: Array<{ id: string; footageId: string; durationMs?: number }>): MaterializeCtx['sources'] {
+    const words = (f: Row | undefined): TWord[] => (Array.isArray(f?.words) ? f.words : [])
+      .filter((w: Row) => w && typeof w.text === 'string' && Number.isFinite(w.startMs) && Number.isFinite(w.endMs))
+      .map((w: Row) => ({ text: String(w.text), startMs: Number(w.startMs), endMs: Number(w.endMs) }));
+    if (ids) {
+      const byId = new Map(footage.map((f) => [f.id, f] as const));
+      return ids.map((s) => {
+        const f = byId.get(s.footageId);
+        return { id: s.id, footageId: s.footageId, durationMs: s.durationMs ?? f?.durationMs ?? 0, words: words(f), name: f?.fileName ?? '', audioOnly: f ? f.width === 0 && !String(f.mime).startsWith('image/') : false, image: Boolean(f && String(f.mime).startsWith('image/')), vision: '' };
+      });
+    }
+    return footage.map((f, i) => {
+      const image = String(f.mime).startsWith('image/');
+      return { id: `src${i + 1}`, footageId: f.id, durationMs: image ? 60_000 : f.durationMs, words: words(f), name: f.fileName, audioOnly: !image && f.width === 0, image, vision: '' };
+    });
+  }
+
+  private async chatRow(tenantId: string, m: { projectId: string; role: 'user' | 'assistant'; content: string; versionBefore?: number | null; versionAfter?: number | null; status?: 'ok' | 'error'; error?: string; tokensIn?: number; tokensOut?: number; createdBy?: string | null }) {
+    await this.db.avChat.create({ data: { tenantId, projectId: m.projectId, role: m.role, content: m.content.slice(0, 8000), versionBefore: m.versionBefore ?? null, versionAfter: m.versionAfter ?? null, status: m.status ?? 'ok', error: (m.error ?? '').slice(0, 2000), tokensIn: m.tokensIn ?? 0, tokensOut: m.tokensOut ?? 0, createdBy: m.createdBy ?? null } });
+  }
+
+  /** A checked script becomes the next version. A script that fails the schema is never saved. */
+  private async saveVersion(tenantId: string, projectId: string, script: EditScript, meta: { source: 'ai' | 'chat' | 'manual' | 'restore'; note: string; parentVersion: number | null; createdBy: string | null }): Promise<number> {
+    const checked = parseEditScript(script);
+    if (!checked.ok) throw new Error(`Kịch bản dựng không hợp lệ — không lưu: ${checked.issues.join('; ')}`);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const last: Row = await this.db.avVersion.findFirst({ where: { tenantId, projectId }, orderBy: { version: 'desc' }, select: { version: true } });
+      const version = (Number(last?.version) || 0) + 1;
+      try {
+        await this.db.avVersion.create({ data: { tenantId, projectId, version, script: checked.script as object, source: meta.source, note: meta.note.slice(0, 1000), parentVersion: meta.parentVersion, createdBy: meta.createdBy } });
+        await this.db.avProject.updateMany({ where: { id: projectId, tenantId }, data: { currentVersion: version } });
+        return version;
+      } catch (e) {
+        if (!/unique|P2002/i.test(msg(e))) throw e;
+      }
+    }
+    throw new Error('Không lưu được phiên bản (nhiều người đang sửa cùng lúc) — thử lại.');
+  }
+
+  /**
+   * One background pass (safe to call many times, the lock keeps it single):
+   * send footage to speech-to-text → collect results → once every clip has
+   * words, the AI director plans the cut → version 1.
+   */
+  async tick(projectId: string): Promise<void> {
+    const p0: Row = await this.db.avProject.findUnique({ where: { id: projectId } }).catch(() => null);
+    if (!p0 || p0.status !== 'processing') return;
+    const tenantId: string = p0.tenantId;
+    let held = await this.lock(projectId, 90);
+    if (!held) return;
+    try {
+      const p: Row = await this.db.avProject.findFirst({ where: { id: projectId, tenantId } });
+      const footage: Row[] = await this.db.avFootage.findMany({ where: { tenantId, projectId, status: 'ready' }, orderBy: { idx: 'asc' } });
+      if (!footage.length) throw new Error('Chưa có footage nào tải xong.');
+      for (const f of footage) {
+        if (!String(f.mime).startsWith('image/') || f.sttStatus === 'done') continue;
+        await this.db.avFootage.updateMany({ where: { id: f.id, tenantId }, data: { sttStatus: 'done' } });
+        f.sttStatus = 'done';
+      }
+      const language: 'vi' | 'en' = p.language === 'en' ? 'en' : 'vi';
+      for (const f of footage.filter((x) => !x.sttId && !String(x.mime).startsWith('image/'))) {
+        const r = await startStt(f.url, language);
+        await this.db.avFootage.updateMany({ where: { id: f.id, tenantId }, data: { sttId: r.id, sttModel: r.model, sttStatus: 'processing' } });
+        f.sttId = r.id;
+        f.sttStatus = 'processing';
+      }
+      for (const f of footage) {
+        if (f.sttStatus !== 'processing') continue;
+        const r = await checkStt(f.sttId);
+        if (r.status === 'processing') continue;
+        if (r.status === 'error') {
+          // a clip with no voice (the room, the work) is a visual, not a failure
+          if (f.width > 0 && /no audio|audio stream|no spoken|does not appear to contain audio/i.test(r.error)) {
+            await this.db.avFootage.updateMany({ where: { id: f.id, tenantId }, data: { sttStatus: 'done' } });
+            f.sttStatus = 'done';
+            continue;
+          }
+          await this.db.avFootage.updateMany({ where: { id: f.id, tenantId }, data: { sttStatus: 'error' } });
+          throw new Error(`Không tách được lời của "${f.fileName}": ${r.error}`);
+        }
+        await this.db.avFootage.updateMany({ where: { id: f.id, tenantId }, data: { sttStatus: 'done', transcript: r.text.slice(0, 60_000), words: r.words as object, audioSec: r.audioSec, language: r.language === 'vi' || r.language === 'en' ? r.language : language } });
+        f.sttStatus = 'done';
+        f.words = r.words;
+        const sec = r.audioSec || f.durationMs / 1000;
+        await this.addUsage(tenantId, { projectId, kind: 'stt', quantity: Math.round((sec / 60) * 100) / 100, unit: 'minutes', costUsd: (sec / 3600) * STT_USD_PER_HOUR, meta: { footageId: f.id } });
+      }
+      if (footage.some((f) => f.sttStatus !== 'done')) return;
+
+      held = await this.extend(projectId, held, 280);
+      await this.db.avProject.updateMany({ where: { id: projectId, tenantId }, data: { stage: 'planning' } });
+      const sources = this.sourcesOf(footage);
+      if (!sources.some((s) => s.words.length) && !sources.some((s) => !s.audioOnly)) throw new Error('Không có lời nói và cũng không có hình nào để dựng. Hãy tải thêm clip / ảnh.');
+      if (sources.every((s) => s.audioOnly)) throw new Error('Chỉ có file tiếng, chưa có clip / ảnh nào làm hình. Hãy tải thêm clip hoặc ảnh rồi bấm Dựng lại.');
+      const settings = avSettings();
+      const base0 = await this.directorBase(tenantId, p, sources);
+      const clean = levelOfMode(p.mode);
+      const base = clean ? { ...base0, ctx: { ...base0.ctx, clean, targetSec: Math.min(900, Math.max(10, Math.round(footage.reduce((n, f) => n + (String(f.mime).startsWith('image/') ? 0 : f.durationMs), 0) / 1000))) } } : base0;
+      const t0 = Date.now();
+      const idea = await runConcept({ mode: 'initial', ...base }, makeClaudeLlm(settings.fastModel, 40_000));
+      if (idea) {
+        await this.logClaude(tenantId, projectId, idea, null, 'concept');
+        await this.chatRow(tenantId, { projectId, role: 'assistant', content: `💡 Ý tưởng của Ngọc:\n${conceptText(idea.concept)}`, tokensIn: idea.tokensIn, tokensOut: idea.tokensOut });
+      }
+      let res = await runDirector({ mode: 'initial', ...base, ...(idea ? { concept: conceptText(idea.concept) } : {}) }, makeClaudeLlm(settings.model, Math.max(60_000, Math.min(DIRECTOR_TIMEOUT_MS, 250_000 - (Date.now() - t0)))), 2, RETRY_WINDOW_MS);
+      await this.logClaude(tenantId, projectId, res, p.ownerUserId, 'initial');
+      if (!res.ok && res.issues.some((x) => /QUÁ DÀI|cắt giữa chừng/i.test(x)) && Date.now() - t0 < 225_000) {
+        const compact = 'BẮT BUỘC VIẾT GỌN (lần trước quá dài nên bị cắt): scenes ≤ 10, mỗi cảnh ≤ 4 clips, callouts ≤ 6, sfx ≤ 8, stickers ≤ 4, subtitles2 ≤ 20 phần tử (gộp theo câu), captionFixes ≤ 10, dropRanges ≤ 20, label ≤ 40 ký tự, notes ≤ 200 ký tự. Không lặp, không liệt kê từng từ.';
+        const again = await runDirector({ mode: 'initial', ...base, concept: `${idea ? `${conceptText(idea.concept)}\n\n` : ''}${compact}` }, makeClaudeLlm(settings.fastModel, Math.max(40_000, 275_000 - (Date.now() - t0))), 1, 0).catch(() => null);
+        if (again) {
+          await this.logClaude(tenantId, projectId, again, p.ownerUserId, 'initial');
+          if (again.ok) res = again;
+        }
+      }
+      if (!res.ok) throw new Error(`AI chưa lập được kịch bản hợp lệ sau ${res.attempts} lần thử: ${res.issues.slice(0, 4).join('; ')}`);
+      const version = await this.saveVersion(tenantId, projectId, res.script, { source: 'ai', note: 'Ngọc dựng lần đầu', parentVersion: null, createdBy: p.ownerUserId ?? null });
+      await this.chatRow(tenantId, { projectId, role: 'assistant', content: res.script.notes || 'Đã dựng xong bản đầu tiên.', versionAfter: version, tokensIn: res.tokensIn, tokensOut: res.tokensOut });
+      await this.db.avProject.updateMany({ where: { id: projectId, tenantId }, data: { status: 'ready', stage: '', error: '' } });
+    } catch (e) {
+      const text = e instanceof ClaudeAuthError ? 'Khoá Claude trên máy chủ không hợp lệ — báo Lumio.' : e instanceof ClaudeBusyError ? 'Máy chủ AI đang quá tải — bấm Dựng lại sau vài phút.' : msg(e);
+      this.log.warn(`tick ${projectId}: ${msg(e).slice(0, 300)}`);
+      await this.db.avProject.updateMany({ where: { id: projectId, tenantId }, data: { status: 'failed', stage: '', error: text.slice(0, 900) } }).catch(() => undefined);
+    } finally {
+      await this.unlock(projectId, held);
+    }
+  }
+
+  // ---------------------------------------------------------------- chat / restore / tweak / restructure
+
+  private async afterChange(tenantId: string, p: Row) {
+    if (p.status !== 'ready') await this.db.avProject.updateMany({ where: { id: p.id, tenantId }, data: { status: 'ready' } });
+  }
+
+  async chat(user: AuthenticatedUser, id: string, body: Record<string, unknown>): Promise<Outcome> {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    const review = body?.review === true;
+    const request = String(body?.message ?? '').trim().slice(0, 2000);
+    let images = (Array.isArray(body?.images) ? body.images : []).map(String).filter((s) => /^[A-Za-z0-9+/=]{100,}$/.test(s) && s.length < 700_000).slice(0, 8);
+    if (!request && !review) throw new BadRequestException('Nhập yêu cầu sửa.');
+    if (!EDITABLE.includes(p.status) || p.currentVersion <= 0) return { ok: false, error: 'Video chưa có kịch bản dựng để sửa.' };
+    await this.assertBudget(tenantId, user);
+    const held = await this.lock(p.id, 280);
+    if (!held) return { ok: false, error: 'Đang có một lượt sửa khác chạy — đợi vài giây rồi gửi lại.' };
+    const deadline = Date.now() + 265_000;
+    const left = () => deadline - Date.now();
+    const tmo = (max: number) => Math.max(20_000, Math.min(max, left() - 15_000));
+    let message = review ? `${REVIEW_REQUEST}\n${request}` : request;
+    try {
+      const current = await this.script(tenantId, p.id, p.currentVersion);
+      if (!current) return { ok: false, error: 'Không đọc được kịch bản hiện tại.' };
+      const settings = avSettings();
+      if (review && images.length) {
+        const chk = await this.reviewCheck(current, images, request).catch(() => null);
+        if (chk) {
+          await this.logClaude(tenantId, p.id, chk.res, user.userId, 'review-check');
+          if (chk.pass) {
+            await this.chatRow(tenantId, { projectId: p.id, role: 'assistant', content: '🔍 Ngọc tự duyệt bản dựng: đạt, không cần sửa.', versionBefore: p.currentVersion, tokensIn: chk.res.tokensIn, tokensOut: chk.res.tokensOut });
+            return { ok: true };
+          }
+          message = `TỰ DUYỆT — editor trưởng đã xem khung hình THẬT của bản dựng và thấy các lỗi sau. Sửa ĐÚNG các lỗi này trong JSON, giữ nguyên mọi phần khác:\n${chk.issues.map((x) => `- ${x}`).join('\n')}\nnotes: liệt kê ngắn những gì đã sửa.`;
+          images = [];
+        }
+      }
+      const historyRows: Row[] = await this.db.avChat.findMany({ where: { tenantId, projectId: p.id }, orderBy: { createdAt: 'desc' }, take: 6 });
+      const history = historyRows.reverse().map((m) => ({ role: m.role, content: m.content }));
+      if (!review) await this.chatRow(tenantId, { projectId: p.id, role: 'user', content: images.length ? `${message}\n📎 kèm ${images.length} hình tham khảo` : message, versionBefore: p.currentVersion, createdBy: user.userId });
+      const footage: Row[] = await this.db.avFootage.findMany({ where: { tenantId, projectId: p.id } });
+      const sources = this.sourcesOf(footage, current.sources);
+      const input: DirectorInput = { mode: 'edit', ...(await this.directorBase(tenantId, p, sources)), current, request: message, history, images };
+      const small = settings.chatFast && isSmallEdit(message, images.length, review);
+      const heavy = Boolean(current.meta.clean) || current.scenes.reduce((n, sc) => n + sc.clips.length, 0) > 60;
+      const rebuild = !heavy && !review && /(dựng lại|làm lại|toàn bộ|viết lại|đổi hết|kịch bản mới|theo xu hướng|redo|rebuild|from scratch)/i.test(message);
+      const llm = (m: string, t: number): LlmJson => makeClaudeLlm(m, t);
+      let res: DirectorResult | null = null;
+      const patched = rebuild ? null : await runDirectorPatch(input, small ? llm(settings.fastModel, tmo(90_000)) : llm(settings.model, tmo(110_000))).catch(() => null);
+      if (patched) {
+        await this.logClaude(tenantId, p.id, patched, user.userId, small ? 'chat-fast' : review ? 'review' : 'chat');
+        if (patched.ok && !lostContent(current, patched.script, message)) res = patched;
+      }
+      if (!res && heavy && small && left() > 60_000) {
+        const again = await runDirectorPatch(input, llm(settings.model, tmo(110_000))).catch(() => null);
+        if (again) {
+          await this.logClaude(tenantId, p.id, again, user.userId, 'chat');
+          if (again.ok && !lostContent(current, again.script, message)) res = again;
+        }
+      }
+      if (!res && !heavy && small && left() > 120_000) {
+        const quick = await runDirector(input, llm(settings.fastModel, tmo(70_000)), 1, 0).catch(() => null);
+        if (quick) {
+          await this.logClaude(tenantId, p.id, quick, user.userId, 'chat-fast');
+          if (quick.ok && !lostContent(current, quick.script, message)) res = quick;
+        }
+      }
+      if (!res && !heavy && left() > 40_000) {
+        res = await runDirector(input, llm(settings.model, tmo(DIRECTOR_TIMEOUT_MS)), 2, Math.min(RETRY_WINDOW_MS, Math.max(0, left() - 120_000)));
+        await this.logClaude(tenantId, p.id, res, user.userId, review ? 'review' : 'chat');
+      }
+      if (!res) res = heavy ? { ok: false, issues: ['Video nhiều đoạn cắt: AI chỉ sửa được từng việc nhỏ.'], attempts: 1, tokensIn: 0, tokensOut: 0, model: '' } : { ok: false, issues: ['AI trả lời quá lâu (hết thời gian của 1 lượt sửa).'], attempts: 1, tokensIn: 0, tokensOut: 0, model: '' };
+      if (res.ok && !review && !rebuild && lostContent(current, res.script, message)) res = { ok: false, issues: ['AI làm mất nhiều nội dung không được yêu cầu bỏ — không lưu.'], attempts: res.attempts, tokensIn: res.tokensIn, tokensOut: res.tokensOut, model: res.model };
+      if (!res.ok) {
+        await this.chatRow(tenantId, { projectId: p.id, role: 'assistant', content: `Chưa sửa được — kịch bản giữ nguyên. ${chatFailHint(res.issues.join('; '))}`, versionBefore: p.currentVersion, status: 'error', error: res.issues.join('; '), tokensIn: res.tokensIn, tokensOut: res.tokensOut });
+        return { ok: false, error: 'AI chưa sửa được — kịch bản giữ nguyên.' };
+      }
+      if (review && JSON.stringify(scriptToPlan(res.script)) === JSON.stringify(scriptToPlan(current))) {
+        await this.chatRow(tenantId, { projectId: p.id, role: 'assistant', content: `🔍 Ngọc tự duyệt bản dựng: ${res.script.notes || 'đạt, không cần sửa.'}`, versionBefore: p.currentVersion, tokensIn: res.tokensIn, tokensOut: res.tokensOut });
+        return { ok: true };
+      }
+      const version = await this.saveVersion(tenantId, p.id, res.script, { source: 'chat', note: review ? 'Ngọc tự duyệt & sửa' : message.slice(0, 300), parentVersion: p.currentVersion, createdBy: user.userId });
+      await this.chatRow(tenantId, { projectId: p.id, role: 'assistant', content: (review ? '🔍 Ngọc tự duyệt & sửa: ' : '') + (res.script.notes || 'Đã sửa theo yêu cầu.'), versionBefore: p.currentVersion, versionAfter: version, tokensIn: res.tokensIn, tokensOut: res.tokensOut });
+      await this.afterChange(tenantId, p);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: msg(e) };
+    } finally {
+      await this.unlock(p.id, held);
+    }
+  }
+
+  private async reviewCheck(current: EditScript, images: string[], note: string) {
+    const settings = avSettings();
+    const plan = JSON.stringify(scriptToPlan(current));
+    const res = await makeClaudeLlm(settings.fastModel, 40_000)({
+      system: REVIEW_CHECK_SYSTEM,
+      user: `${note ? `${note}\n\n` : ''}KẾ HOẠCH DỰNG HIỆN TẠI (tóm tắt):\n${plan.length > 9000 ? `${plan.slice(0, 9000)}…` : plan}\n\nChấm bản dựng (JSON).`,
+      schema: REVIEW_CHECK_SCHEMA,
+      images,
+    });
+    const j = res.json as { pass?: unknown; issues?: unknown };
+    const issues = (Array.isArray(j.issues) ? j.issues : []).map((x) => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 8);
+    return { pass: j.pass === true || !issues.length, issues, res };
+  }
+
+  async restore(user: AuthenticatedUser, id: string, version: number): Promise<Outcome> {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    if (!EDITABLE.includes(p.status)) return { ok: false, error: 'Video chưa sẵn sàng để sửa.' };
+    if (version === p.currentVersion) return { ok: false, error: 'Đang ở phiên bản này rồi.' };
+    const script = await this.script(tenantId, p.id, Math.round(Number(version) || 0));
+    if (!script) return { ok: false, error: `Không tìm thấy phiên bản ${version}.` };
+    const v = await this.saveVersion(tenantId, p.id, script, { source: 'restore', note: `Quay về phiên bản ${version}`, parentVersion: p.currentVersion, createdBy: user.userId });
+    await this.chatRow(tenantId, { projectId: p.id, role: 'assistant', content: `↶ Đã quay về phiên bản ${version}.`, versionBefore: p.currentVersion, versionAfter: v, createdBy: user.userId });
+    await this.afterChange(tenantId, p);
+    return { ok: true };
+  }
+
+  async tweak(user: AuthenticatedUser, id: string, body: { tweak?: ScriptTweak; note?: string }): Promise<Outcome> {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    if (!EDITABLE.includes(p.status) || p.currentVersion <= 0) return { ok: false, error: 'Video chưa có kịch bản dựng để sửa.' };
+    const current = await this.script(tenantId, p.id, p.currentVersion);
+    if (!current) return { ok: false, error: 'Không đọc được kịch bản hiện tại.' };
+    const tweak = (body?.tweak && typeof body.tweak === 'object' ? body.tweak : {}) as ScriptTweak;
+    // no music library yet: only the built-in sound effects
+    if (tweak.music) return { ok: false, error: 'Thư viện nhạc chưa mở cho tiệm.' };
+    const brand = this.brandFrom(p.brand);
+    if (tweak.logo && tweak.logo.ref !== brand.logoRef) return { ok: false, error: 'Logo phải lấy từ logo của tiệm.' };
+    const next = applyTweak(current, tweak);
+    if (!next.ok) return { ok: false, error: `Giá trị không hợp lệ: ${next.issues.slice(0, 3).join('; ')}` };
+    await this.saveVersion(tenantId, p.id, next.script, { source: 'manual', note: String(body?.note ?? '').slice(0, 300), parentVersion: p.currentVersion, createdBy: user.userId });
+    await this.afterChange(tenantId, p);
+    return { ok: true };
+  }
+
+  async restructure(user: AuthenticatedUser, id: string, body: { scenes?: unknown; note?: string }): Promise<Outcome> {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    if (!EDITABLE.includes(p.status) || p.currentVersion <= 0) return { ok: false, error: 'Video chưa có kịch bản dựng để sửa.' };
+    const current = await this.script(tenantId, p.id, p.currentVersion);
+    if (!current) return { ok: false, error: 'Không đọc được kịch bản hiện tại.' };
+    if (!Array.isArray(body?.scenes)) return { ok: false, error: 'Thiếu danh sách cảnh.' };
+    const footage: Row[] = await this.db.avFootage.findMany({ where: { tenantId, projectId: p.id } });
+    const base = await this.directorBase(tenantId, p, this.sourcesOf(footage, current.sources));
+    const note = String(body?.note ?? '').slice(0, 300);
+    const plan = scriptToPlan({ ...current, scenes: body.scenes as EditScript['scenes'] });
+    const next = materialize({ ...plan, notes: note }, { ...base.ctx, base: current });
+    if (!next.ok) return { ok: false, error: `Thao tác không hợp lệ: ${next.issues.slice(0, 3).join('; ')}` };
+    await this.saveVersion(tenantId, p.id, next.script, { source: 'manual', note, parentVersion: p.currentVersion, createdBy: user.userId });
+    await this.afterChange(tenantId, p);
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------- export → approval tray
+
+  /**
+   * The MP4 the browser encoded. It goes to the salon's public media host
+   * (Meta, TikTok fetch from there), is recorded as a render, and becomes a
+   * 'media' task from Ngọc in the owner's approval tray. Nothing is posted:
+   * approving only files it in the media library for Mây.
+   */
+  async addRender(user: AuthenticatedUser, id: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, meta: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    const p = await this.project(tenantId, id);
+    if (!EDITABLE.includes(p.status) || p.currentVersion <= 0) throw new BadRequestException('Video chưa có bản dựng để xuất.');
+    const version = Math.round(Number(meta?.version) || 0);
+    if (version !== p.currentVersion) throw new BadRequestException('Kịch bản đã đổi — tải lại trang rồi xuất lại.');
+    if (!file?.buffer?.length) throw new BadRequestException('Chưa nhận được file MP4.');
+    const isWebm = /webm/i.test(String(file.mimetype ?? '')) || /\.webm$/i.test(String(file.originalname ?? ''));
+    const up = await this.uploads.uploadFile(tenantId, { buffer: file.buffer, mimetype: isWebm ? 'video/webm' : 'video/mp4', originalname: isWebm ? 'video.webm' : 'video.mp4' });
+    const durationMs = Math.min(900_000, Math.max(0, Math.round(Number(meta?.durationMs) || 0)));
+    await this.db.avRender.create({ data: { tenantId, projectId: p.id, version, url: up.url, sizeBytes: file.buffer.length, durationMs, createdBy: user.userId } });
+    await this.addUsage(tenantId, { projectId: p.id, kind: 'render', quantity: 1, unit: 'renders', costUsd: 0, meta: { version }, createdBy: user.userId });
+    const task: Row = await this.db.aiTask.create({
+      data: {
+        tenantId, agentKey: 'ngoc', kind: 'media', status: 'pending',
+        title: `Video: ${String(p.title || 'Video mới').slice(0, 120)}`,
+        detail: `Ngọc dựng bằng AI · ${Math.round(durationMs / 1000)} giây · phiên bản ${version}. Duyệt thì video vào thư viện cho Mây đăng.`,
+        payload: { media: [up.url], avProjectId: p.id, version },
+        link: `/salon/office/video?id=${p.id}`,
+        createdBy: user.userId,
+      },
+    });
+    await this.db.avProject.updateMany({ where: { id: p.id, tenantId }, data: { status: 'in_review', taskId: task.id } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.exported', resourceType: 'av_project', resourceId: p.id, metadata: { version, taskId: task.id, support: !!user.supportSession } });
+    return { ok: true, url: up.url, taskId: task.id };
+  }
+}
+
+// ---------------------------------------------------------------- helpers (from the agency service)
+
+const REVIEW_CHECK_SYSTEM = `Bạn là editor trưởng video ngắn dọc 9:16 (TikTok / Reels) cho tiệm địa phương. Bạn nhận các KHUNG HÌNH THẬT của bản dựng (mỗi khung ghi mốc giây) và kế hoạch dựng tóm tắt.
+Chấm theo checklist: 1) 3 giây đầu có giữ người xem không; 2) chữ / sticker / icon có che mặt người, che sản phẩm, chạm mép, nằm sau nút TikTok bên phải không; 3) hình mờ, rung, tối, lặp nhàm; 4) nhịp đổi hình có đoạn lê thê không; 5) minh hoạ có đúng ý đang nói không; 6) màu, độ nét có đồng bộ không; 7) màn kêu gọi có rõ không.
+CHỈ báo lỗi THẬT nhìn thấy rõ, mỗi lỗi 1 câu cụ thể: giây nào, cái gì sai, nên sửa thế nào. Không bắt bẻ chuyện khẩu vị. Không có lỗi rõ -> pass = true, issues = []. Viết tiếng Việt.`;
+const REVIEW_CHECK_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['pass', 'issues'],
+  properties: { pass: { type: 'boolean' }, issues: { type: 'array', items: { type: 'string' } } },
+} as const;
+
+export function chatFailHint(raw: string): string {
+  if (/quá lâu|hết .*giây|hết thời gian|abort/i.test(raw)) return 'AI phản hồi quá lâu. Gửi lại yêu cầu, hoặc tách thành 2-3 yêu cầu nhỏ.';
+  if (/cắt giữa chừng|quá dài/i.test(raw)) return 'Yêu cầu khiến kịch bản quá dài. Tách thành vài yêu cầu nhỏ (mỗi lần 1 việc).';
+  if (/credit|balance|từ chối khoá|api key|khoá claude/i.test(raw)) return 'Tài khoản AI của Lumio đang có sự cố — báo Lumio.';
+  if (/overloaded|quá tải|529|rate limit/i.test(raw)) return 'Máy chủ AI đang quá tải — thử lại sau vài phút.';
+  if (/nhiều đoạn cắt/i.test(raw)) return 'Video này có rất nhiều đoạn cắt nên AI chỉ sửa từng việc nhỏ. Hãy gửi 1 yêu cầu mỗi lần (vd: “thêm chữ ‘GIẢM 10%’ ở giây 5”); cắt / xén đoạn thì làm trực tiếp trên timeline.';
+  if (/mất nhiều nội dung/i.test(raw)) return 'AI định viết lại cả video và làm mất cảnh / chữ / nhạc — bản cũ được giữ nguyên. Hãy yêu cầu từng việc nhỏ, nói rõ chỗ cần đổi.';
+  return 'Hãy nói cụ thể hơn (vd: “cắt từ giây 12 đến giây 15”, “đổi chữ ở giây 5 thành …”).';
+}
+
+export function isSmallEdit(text: string, images: number, review: boolean): boolean {
+  if (review || images > 0) return false;
+  const t = text.trim();
+  if (t.length > 240) return false;
+  return !/(dựng lại|làm lại|toàn bộ|tất cả cảnh|ý tưởng|kịch bản mới|viết lại|đổi hết|sáng tạo|redo|rebuild|from scratch)/i.test(t);
+}
+
+export function lostContent(before: EditScript, after: EditScript, text: string): boolean {
+  if (/(bỏ|xoá|xóa|tắt|gỡ|remove|delete|ngắn lại|rút gọn|cắt bớt)/i.test(text)) return false;
+  const clips = (s: EditScript) => s.scenes.reduce((n, sc) => n + sc.clips.length, 0);
+  if (clips(after) < clips(before) * 0.7) return true;
+  if ((after.callouts?.length ?? 0) < (before.callouts?.length ?? 0) * 0.6) return true;
+  if (before.audio.music && !after.audio.music) return true;
+  if (before.captions.enabled && !after.captions.enabled) return true;
+  return false;
+}

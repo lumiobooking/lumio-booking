@@ -306,3 +306,18 @@ describe('AI office — client photos (rt336)', () => {
   });
 });
 
+describe('AI office — Khoa reads only the caller\'s ad account (rt338)', () => {
+  it('every read names the caller\'s salon; no account = nothing invented', async () => {
+    const q: Query[] = [];
+    const r = await svc(q).ads(owner('tenant-A'));
+    expect(r.connected).toBe(false);
+    expect(r.campaigns).toEqual([]);
+    expect(q.length).toBeGreaterThan(0);
+    for (const x of q) expect(JSON.stringify(x.args)).toContain('tenant-A');
+    expect(q.some((x) => JSON.stringify(x.args).includes('tenant-B'))).toBe(false);
+  });
+  it('an ads alert cannot be filed by hand', async () => {
+    await expect(svc([]).propose(owner('tenant-A'), { kind: 'ads_alert', title: 'x' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+

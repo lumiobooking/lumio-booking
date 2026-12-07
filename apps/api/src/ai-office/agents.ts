@@ -87,11 +87,11 @@ export const AGENTS: AgentDef[] = [
     },
   },
   {
-    key: 'khoa', name: 'Khoa', room: 'marketing', color: '#F59E0B', status: 'soon', maxAutonomy: 'small', href: '/salon/marketing',
+    key: 'khoa', name: 'Khoa', room: 'marketing', color: '#F59E0B', status: 'live', maxAutonomy: 'small', href: '/salon/office/marketing',
     role: { salon: 'Quảng cáo', restaurant: 'Quảng cáo' },
     does: {
-      salon: ['Đề xuất chiến dịch', 'Xin duyệt ngân sách', 'Báo kết quả theo tuần'],
-      restaurant: ['Đề xuất chiến dịch', 'Xin duyệt ngân sách', 'Báo kết quả theo tuần'],
+      salon: ['Xin duyệt ngân sách quảng cáo', 'Theo dõi chi tiêu với ngân sách đã duyệt', 'Báo khi quảng cáo chưa ra khách'],
+      restaurant: ['Xin duyệt ngân sách quảng cáo', 'Theo dõi chi tiêu với ngân sách đã duyệt', 'Báo khi quảng cáo chưa ra khách'],
     },
   },
   {
@@ -139,6 +139,7 @@ export const TASK_KINDS: Record<string, AgentKey> = {
   post: 'may',
   media: 'ngoc',
   ad_budget: 'khoa',
+  ads_alert: 'khoa',
   reply: 'vy',
   callback: 'ha',
   stock: 'kim',

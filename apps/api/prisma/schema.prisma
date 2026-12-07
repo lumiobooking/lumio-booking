@@ -370,6 +370,7 @@ model Tenant {
   chatAssignmentLogs ChatAssignmentLog[]
   aiAgents        AiAgent[]
   aiTasks         AiTask[]
+  avProjects      AvProject[]
 }
 
 /// Billing subscription history for a tenant.
@@ -4432,4 +4433,154 @@ model AiTask {
   @@index([tenantId, status, createdAt])
   @@index([tenantId, agentKey])
   @@map("ai_tasks")
+}
+
+// ===========================================================================
+// rt339: AI Video (Ngọc's video desk) — ported from Lumio AI Audit Automation.
+// Talking-head / montage clip → transcript (word timings) → Claude writes an
+// edit script (JSON) → the browser plays and renders the MP4. Every row is
+// the salon's own: tenantId on each table, every query fenced by it.
+// ===========================================================================
+
+model AvProject {
+  id             String    @id @default(uuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title          String    @default("")
+  /// talking_head | clean_tight | clean_normal
+  mode           String    @default("talking_head")
+  /// built-in style template slug (ai-video/av.templates.ts)
+  template       String    @default("")
+  ownerUserId    String?
+  /// draft | processing | ready | in_review | approved | done | failed
+  status         String    @default("draft")
+  /// '' | transcribing | planning
+  stage          String    @default("")
+  lockUntil      DateTime?
+  error          String    @default("")
+  brief          String    @default("")
+  targetSec      Int       @default(30)
+  language       String    @default("vi")
+  brand          Json      @default("{}")
+  currentVersion Int       @default(0)
+  /// the approval-tray task this video's MP4 went to (ai_tasks.id)
+  taskId         String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  footage  AvFootage[]
+  versions AvVersion[]
+  chat     AvChat[]
+  renders  AvRender[]
+
+  @@index([tenantId, updatedAt])
+  @@index([status, lockUntil])
+  @@map("av_projects")
+}
+
+model AvFootage {
+  id         String    @id @default(uuid())
+  tenantId   String
+  projectId  String
+  project    AvProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  idx        Int       @default(0)
+  fileName   String    @default("")
+  /// public https address on the salon's media host
+  url        String    @default("")
+  mime       String    @default("")
+  sizeBytes  Int       @default(0)
+  durationMs Int       @default(0)
+  width      Int       @default(0)
+  height     Int       @default(0)
+  /// ready | deleted
+  status     String    @default("ready")
+  sttId      String    @default("")
+  /// '' | processing | done | error
+  sttStatus  String    @default("")
+  sttModel   String    @default("")
+  language   String    @default("")
+  transcript String    @default("")
+  /// [{ text, startMs, endMs, conf }]
+  words      Json      @default("[]")
+  audioSec   Float     @default(0)
+  uploadedBy String?
+  createdAt  DateTime  @default(now())
+
+  @@index([tenantId, projectId, idx])
+  @@map("av_footage")
+}
+
+model AvVersion {
+  id            String    @id @default(uuid())
+  tenantId      String
+  projectId     String
+  project       AvProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version       Int
+  script        Json
+  /// ai | chat | manual | restore
+  source        String    @default("ai")
+  parentVersion Int?
+  note          String    @default("")
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+
+  @@unique([projectId, version])
+  @@index([tenantId, projectId])
+  @@map("av_versions")
+}
+
+model AvChat {
+  id            String    @id @default(uuid())
+  tenantId      String
+  projectId     String
+  project       AvProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// user | assistant
+  role          String
+  content       String    @default("")
+  versionBefore Int?
+  versionAfter  Int?
+  /// ok | error
+  status        String    @default("ok")
+  error         String    @default("")
+  tokensIn      Int       @default(0)
+  tokensOut     Int       @default(0)
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+
+  @@index([tenantId, projectId, createdAt])
+  @@map("av_chat")
+}
+
+model AvRender {
+  id         String    @id @default(uuid())
+  tenantId   String
+  projectId  String
+  project    AvProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version    Int       @default(0)
+  url        String    @default("")
+  sizeBytes  Int       @default(0)
+  durationMs Int       @default(0)
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([tenantId, projectId, createdAt])
+  @@map("av_renders")
+}
+
+model AvUsage {
+  id        String   @id @default(uuid())
+  tenantId  String
+  projectId String?
+  /// claude | stt | render
+  kind      String
+  quantity  Float    @default(0)
+  unit      String   @default("")
+  costUsd   Float    @default(0)
+  meta      Json     @default("{}")
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([projectId])
+  @@map("av_usage")
 }

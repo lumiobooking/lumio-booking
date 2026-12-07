@@ -13,6 +13,9 @@ import { AiUsageService } from '../common/ai-usage.service';
 import { chat as llmChat } from '../common/llm';
 import { AssignDraft, assignPrompt, parseAssign } from './assignment';
 import { assignmentNeedsApproval } from './autonomy';
+import { CampaignStat, Finding, adFindings, currentApproved, mergeCampaigns } from './ads-watch';
+import { decryptSecret } from '../payments-hub/crypto.util';
+import { getJson } from '../marketing/connectors/social-connector.interface';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
@@ -253,6 +256,11 @@ export class AiOfficeService {
           if (!has) await this.db.mediaLibraryItem.create({ data: { tenantId, url, kind: 'promo', title: 'Ngọc (AI) dựng', source: 'ngoc', consent: true, aiAllowed: true, status: 'ready', createdBy: user.userId } }).catch(() => undefined);
         }
       }
+      // rt339: a video from Ngọc's AI Video desk follows its task — approved or sent back.
+      const avProjectId = (task.payload as { avProjectId?: unknown } | null)?.avProjectId;
+      if (task.kind === 'media' && typeof avProjectId === 'string') {
+        await this.db.avProject?.updateMany({ where: { id: avProjectId, tenantId, taskId: id }, data: { status: status === 'approved' ? 'done' : 'ready' } }).catch(() => undefined);
+      }
       if (status === 'approved' && task.kind === 'post') {
         const draft = String((task.payload as { draft?: unknown } | null)?.draft ?? '').trim();
         if (draft) postId = await this.postDraftFrom(tenantId, id, draft, (await this.tenantInfo(tenantId)).timezone);
@@ -473,7 +481,7 @@ export class AiOfficeService {
     if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner or the Lumio team can file a proposal');
     const kind = String(body?.kind ?? '');
     const agent = TASK_KINDS[kind];
-    if (!agent || kind === 'assignment' || kind === 'callback' || kind === 'reply') throw new BadRequestException('Unknown proposal kind');
+    if (!agent || kind === 'assignment' || kind === 'callback' || kind === 'reply' || kind === 'ads_alert') throw new BadRequestException('Unknown proposal kind');
     const title = String(body?.title ?? '').trim().slice(0, 140);
     if (!title) throw new BadRequestException('A proposal needs a title');
     const detail = String(body?.detail ?? '').trim().slice(0, 2000);
@@ -653,6 +661,78 @@ export class AiOfficeService {
     if (page === 'inbox') return { agent: 'vy', items: [{ agent: 'vy', n: counts.vy?.n ?? 0, key: 'chats' }, { agent: 'ha', n: callbacks, key: 'callbacks' }] };
     if (page === 'posts') return { agent: 'may', items: [{ agent: 'may', n: counts.may?.n ?? 0, key: 'toApprove' }, { agent: 'ngoc', n: counts.ngoc?.n ?? 0, key: 'design' }] };
     throw new BadRequestException('Unknown page');
+  }
+
+  // ------------------------------------------------------------ Khoa (ads)
+
+  private adsCache = new Map<string, { at: number; value: unknown }>();
+
+  /**
+   * Khoa's desk: the salon's own Meta ad account, read-only — this week's
+   * campaigns against the budget the owner approved, and what is wrong.
+   * Never spends, never edits a campaign. Cached ten minutes per salon.
+   */
+  async ads(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    return this.adsFor(tenantId);
+  }
+
+  async adsFor(tenantId: string, now = Date.now()) {
+    const hit = this.adsCache.get(tenantId);
+    if (hit && now - hit.at < 10 * 60_000) return hit.value as Awaited<ReturnType<AiOfficeService['adsRead']>>;
+    const value = await this.adsRead(tenantId);
+    this.adsCache.set(tenantId, { at: now, value });
+    if (this.adsCache.size > 2000) this.adsCache.clear();
+    return value;
+  }
+
+  private async adsRead(tenantId: string) {
+    const info = await this.tenantInfo(tenantId);
+    const today = dayKeyTz(new Date(), info.timezone);
+    const tasks: Row[] = await this.db.aiTask.findMany({
+      where: { tenantId, kind: 'ad_budget', status: 'approved' }, orderBy: { decidedAt: 'desc' }, take: 5,
+      select: { title: true, payload: true, decidedAt: true },
+    }).catch(() => []);
+    const approved = currentApproved(tasks, (d) => dayKeyTz(d, info.timezone));
+    const conn: Row = await this.db.marketingChannelConnection.findUnique({ where: { tenantId_platform: { tenantId, platform: 'meta' } } }).catch(() => null);
+    const base = { approved, currency: CURRENCY[info.market] || 'USD' };
+    if (!conn?.credentialEnc || !conn.externalAccountId || conn.status === 'REVOKED') {
+      return { ...base, connected: false, account: null, campaigns: [] as CampaignStat[], findings: [] as Finding[], error: null as string | null };
+    }
+    let token = '';
+    try { token = (JSON.parse(decryptSecret(conn.credentialEnc)) as { token?: string }).token ?? ''; } catch { token = ''; }
+    if (!token) return { ...base, connected: false, account: conn.accountName ?? null, campaigns: [] as CampaignStat[], findings: [] as Finding[], error: null as string | null };
+    const id = String(conn.externalAccountId).trim();
+    const act = id.startsWith('act_') ? id : `act_${id}`;
+    const G = 'https://graph.facebook.com/' + (process.env.META_GRAPH_VERSION || 'v21.0');
+    const q = (path: string) => getJson(`${G}/${act}/${path}&access_token=${encodeURIComponent(token)}`).catch(() => ({ ok: false, status: 0, json: null }));
+    const [week, yest, three, list] = await Promise.all([
+      q('insights?level=campaign&fields=campaign_id,campaign_name,spend,clicks,actions&date_preset=last_7d&limit=50'),
+      q('insights?level=campaign&fields=campaign_id,campaign_name,spend&date_preset=yesterday&limit=50'),
+      q('insights?level=campaign&fields=campaign_id,campaign_name,spend&date_preset=last_3d&limit=50'),
+      q('campaigns?fields=id,name,effective_status&limit=50'),
+    ]);
+    if (!week.ok && !list.ok) {
+      const msg = String((week.json as { error?: { message?: string } } | null)?.error?.message ?? 'Không đọc được tài khoản quảng cáo.').slice(0, 200);
+      return { ...base, connected: true, account: conn.accountName ?? null, campaigns: [] as CampaignStat[], findings: [] as Finding[], error: msg };
+    }
+    const campaigns = mergeCampaigns(week.json, yest.json, three.json, list.json);
+    return { ...base, connected: true, account: conn.accountName ?? null, campaigns, findings: adFindings(campaigns, approved, today), error: null as string | null };
+  }
+
+  /** Once a day (the scheduler): what Khoa found goes to the owner's tray. */
+  async adsAlerts(tenantId: string): Promise<number> {
+    const r = await this.adsFor(tenantId, Date.now() + 11 * 60_000); // fresh read
+    let n = 0;
+    for (const f of r.findings) {
+      const title = f.kind === 'overspend' ? 'Quảng cáo chi vượt ngân sách đã duyệt' : f.kind === 'idle' ? 'Quảng cáo chưa chạy dù đã duyệt ngân sách' : `Chiến dịch chưa ra khách: ${f.campaign ?? ''}`.slice(0, 140);
+      const since = new Date(Date.now() - 20 * 3600_000);
+      const dup: Row = await this.db.aiTask.findFirst({ where: { tenantId, kind: 'ads_alert', title, createdAt: { gte: since } }, select: { id: true } }).catch(() => null);
+      if (dup) continue;
+      await this.db.aiTask.create({ data: { tenantId, agentKey: 'khoa', kind: 'ads_alert', title, detail: f.text, status: 'pending', payload: { finding: f.kind, amountCents: f.amountCents ?? null, currency: r.currency }, link: '/salon/office/marketing' } }).catch(() => undefined);
+      n++;
+    }
+    return n;
   }
 
   // --------------------------------------------------- client photos (GĐ4)

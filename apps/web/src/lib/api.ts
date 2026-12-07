@@ -285,6 +285,8 @@ export function apiUploadForm<T = unknown>(
   token: string | null,
   onProgress?: (loaded: number, total: number) => void,
   signal?: AbortSignal,
+  /** rt339: a 100 MB clip on shop wifi needs longer than the default two minutes. */
+  timeoutMs = 120_000,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(new ApiError('cancelled', 0, null)); return; }
@@ -305,7 +307,7 @@ export function apiUploadForm<T = unknown>(
     };
     xhr.onerror = () => reject(new ApiError('Mất kết nối khi đang tải lên', 0, null));
     xhr.ontimeout = () => reject(new ApiError('Mạng chậm quá, thử lại', 0, null));
-    xhr.timeout = 120_000;
+    xhr.timeout = timeoutMs;
     xhr.send(form);
   });
 }

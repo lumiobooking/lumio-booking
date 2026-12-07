@@ -80,6 +80,7 @@ const P: Record<string, React.ReactNode> = {
   userBadge: <><circle cx="10" cy="8" r="3.3" /><path d="M3.8 19.5c0-3.2 2.8-5.4 6.2-5.4 1.2 0 2.3.3 3.2.7" /><rect x="14.5" y="13.5" width="6.5" height="7" rx="1.3" /><path d="M16.5 16.4h2.5M16.5 18.4h1.6" /></>,
   // Marketing & AI
   wand: <><path d="m4 20 10.5-10.5" /><path d="m12.8 7.8 3.4 3.4" /><path d="M17.5 3v3M16 4.5h3M20.5 9.5v2.2M19.4 10.6h2.2M9.5 3.5v2M8.5 4.5h2" /></>,
+  film: <><rect x="3" y="5" width="14" height="14" rx="2.5" /><path d="m17 10 4-2.5v9L17 14" /><path d="m8.5 9.5 3.5 2.5-3.5 2.5z" /></>,
   share: <><circle cx="6.5" cy="12" r="2.5" /><circle cx="17.5" cy="6" r="2.5" /><circle cx="17.5" cy="18" r="2.5" /><path d="m8.7 10.8 6.6-3.6M8.7 13.2l6.6 3.6" /></>,
   docCheck: <><path d="M6.5 3h8L19 7.5V21h-12.5V3Z" /><path d="M14 3v5h5" /><path d="m9.3 14.6 2 2 3.8-4.1" /></>,
   formSign: <><rect x="5" y="4.5" width="14" height="16.5" rx="2" /><path d="M9 4.5V3h6v1.5" /><path d="M8.5 10h7M8.5 13.2h4.5" /><path d="M8.3 17.8c1-1.4 1.9-1.4 2.4-.3.4.9 1.1.9 1.8-.1l.9-1" /></>,

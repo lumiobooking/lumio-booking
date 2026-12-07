@@ -136,7 +136,8 @@ function Inner() {
   return (
     <div style={{ maxWidth: 1180, margin: '0 auto' }}>
       <h1 style={{ margin: '0 0 4px', fontSize: 22, color: 'var(--ce2e8f0)' }}>{L('Ảnh, video — bàn của Ngọc', 'Pictures & clips — Ngọc’s desk')}</h1>
-      <p style={{ margin: '0 0 14px', color: 'var(--c94a3b8)', fontSize: 14 }}>{L('Chọn ảnh thật của tiệm, Ngọc ghép chữ thành ảnh bài đăng hoặc video dọc. Làm xong gửi anh/chị duyệt.', 'Pick your own photos; Ngọc adds the words for a post picture or a vertical clip, then sends it for your approval.')}</p>
+      <p style={{ margin: '0 0 14px', color: 'var(--c94a3b8)', fontSize: 14 }}>{L('Chọn ảnh thật của tiệm, Ngọc ghép chữ thành ảnh bài đăng hoặc video dọc. Làm xong gửi anh/chị duyệt.', 'Pick your own photos; Ngọc adds the words for a post picture or a vertical clip, then sends it for your approval.')}
+        {' '}<a href="/salon/office/video" style={{ color: 'var(--ca5b4fc)', fontWeight: 600 }}>{L('Có clip quay bằng điện thoại? Để Ngọc dựng bằng AI →', 'Have phone clips? Let Ngọc edit them with AI →')}</a></p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 18, alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 12, minWidth: 0 }}>

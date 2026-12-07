@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AiUsageService } from './ai-usage.service';
-import { aiEngines } from './ai-engines';
+import { aiEngines, aiFeatures } from './ai-engines';
 
 /**
  * "Why is the balance going down when nobody is using it?" — answered here.
@@ -18,7 +18,7 @@ export class AiUsageController {
   /** rt349: every AI engine the platform uses, its models and whether it is switched on. */
   @Get('engines')
   engines() {
-    return { engines: aiEngines() };
+    return { engines: aiEngines(), features: aiFeatures() };
   }
 
   @Get()

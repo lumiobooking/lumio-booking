@@ -20,7 +20,7 @@ import { AdminBack } from '../../../components/AdminBack';
  *   4. which HOUR of today, so a 7am spike is visible as a spike.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../../lib/auth';
 import { apiFetch } from '../../../lib/api';
 
@@ -109,7 +109,7 @@ export default function AiUsagePage() {
 
       {err && <div style={{ ...banner, borderColor: '#ef4444', color: 'var(--cfca5a5)' }}>{err}</div>}
 
-      <Engines token={token} />
+      <Engines token={token} usage={r?.features ?? null} days={days} />
 
       {r && r.totals.calls === 0 && (
         <div style={{ ...card, borderColor: '#f59e0b' }}>
@@ -349,45 +349,91 @@ const thR: React.CSSProperties = { ...th, textAlign: 'right' };
 const td: React.CSSProperties = { padding: '8px', borderBottom: '1px solid var(--line)', verticalAlign: 'top' };
 const tdR: React.CSSProperties = { ...td, textAlign: 'right', color: 'var(--c94a3b8)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
-interface Engine { key: string; vendor: string; name: string; state: 'on' | 'off' | 'fallback'; envKey: string; uses: { what: string; model: string; note?: string }[] }
+interface Engine { key: string; vendor: string; name: string; kind?: 'ai' | 'data'; state: 'on' | 'off' | 'fallback'; envKey: string; uses: { what: string; model: string; note?: string }[] }
+interface FeatureInfo { group: string; name: string; engines: string[]; run: 'live' | 'auto' | 'button'; when: string; usage?: string; on: boolean; off?: string }
 const STATE: Record<Engine['state'], { label: string; ink: string }> = {
   on: { label: 'Đang dùng', ink: 'var(--ink-good)' },
   fallback: { label: 'Dự phòng + việc riêng', ink: 'var(--ink-warn)' },
   off: { label: 'Chưa bật', ink: 'var(--c94a3b8)' },
 };
+const RUN: Record<FeatureInfo['run'], string> = { live: 'Trực tiếp', auto: 'Tự động', button: 'Khi bấm' };
 
-/** rt349: every AI engine the platform uses — what for, which model, switched on or not. */
-function Engines({ token }: { token: string | null }) {
-  const [list, setList] = useState<Engine[] | null>(null);
+/** rt349: every AI engine and every AI feature the platform runs — what for, which model, switched on or not. */
+function Engines({ token, usage, days }: { token: string | null; usage: { feature: string; calls: number }[] | null; days: number }) {
+  const [data, setData] = useState<{ engines: Engine[]; features: FeatureInfo[] } | null>(null);
   useEffect(() => {
     if (!token) return;
-    apiFetch<{ engines: Engine[] }>('/admin/ai-usage/engines', { token, quiet: true }).then((r) => setList(r.engines)).catch(() => setList([]));
+    apiFetch<{ engines: Engine[]; features?: FeatureInfo[] }>('/admin/ai-usage/engines', { token, quiet: true })
+      .then((r) => setData({ engines: r.engines ?? [], features: r.features ?? [] })).catch(() => setData(null));
   }, [token]);
-  if (!list?.length) return null;
-  return (
-    <div style={card}>
-      <h2 style={h2}>AI đang dùng trong hệ thống</h2>
-      <p style={hint}>Đọc trực tiếp từ cấu hình máy chủ (Render). Chỉ hiện tên biến, không bao giờ hiện khóa.</p>
-      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
-        {list.map((e) => (
-          <div key={e.key} style={{ minWidth: 0, border: '1px solid var(--c334155)', borderRadius: 10, padding: 12, opacity: e.state === 'off' ? 0.7 : 1 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-              <b style={{ fontSize: 15 }}>{e.name}</b>
-              <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{e.vendor}</span>
-              <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: STATE[e.state].ink }}>● {STATE[e.state].label}</span>
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--c64748b)', margin: '2px 0 8px', fontFamily: 'ui-monospace, monospace' }}>{e.envKey}</div>
-            <div style={{ display: 'grid', gap: 6 }}>
-              {e.uses.map((u, i) => (
-                <div key={i} style={{ fontSize: 13, lineHeight: 1.45 }}>
-                  <div>{u.what}</div>
-                  <div style={{ fontSize: 12, color: 'var(--c94a3b8)', fontFamily: 'ui-monospace, monospace', overflowWrap: 'anywhere' }}>{u.model}{u.note ? <span style={{ fontFamily: 'inherit' }}> · {u.note}</span> : null}</div>
-                </div>
-              ))}
-            </div>
+  if (!data) return null;
+  const nameOf = new Map(data.engines.map((e) => [e.key, e.name]));
+  const calls = new Map((usage ?? []).map((u) => [u.feature, u.calls]));
+  const groups = [...new Set(data.features.map((f) => f.group))];
+  const ai = data.engines.filter((e) => e.kind !== 'data');
+  const src = data.engines.filter((e) => e.kind === 'data');
+  const onCount = data.features.filter((f) => f.on).length;
+  const card1 = (e: Engine) => (
+    <div key={e.key} style={{ minWidth: 0, border: '1px solid var(--c334155)', borderRadius: 10, padding: 12, opacity: e.state === 'off' ? 0.7 : 1 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+        <b style={{ fontSize: 15 }}>{e.name}</b>
+        <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{e.vendor}</span>
+        <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: STATE[e.state].ink }}>● {STATE[e.state].label}</span>
+      </div>
+      <div style={{ fontSize: 11, color: 'var(--c64748b)', margin: '2px 0 8px', fontFamily: 'ui-monospace, monospace' }}>{e.envKey}</div>
+      <div style={{ display: 'grid', gap: 6 }}>
+        {e.uses.map((u, i) => (
+          <div key={i} style={{ fontSize: 13, lineHeight: 1.45 }}>
+            <div>{u.what}</div>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', fontFamily: 'ui-monospace, monospace', overflowWrap: 'anywhere' }}>{u.model}{u.note ? <span style={{ fontFamily: 'inherit' }}> · {u.note}</span> : null}</div>
           </div>
         ))}
       </div>
     </div>
   );
+  return (
+    <>
+      <div style={card}>
+        <h2 style={h2}>Tính năng AI đang vận hành ({onCount}/{data.features.length} bật)</h2>
+        <p style={hint}>Mọi chỗ hệ thống dùng AI hoặc nguồn dữ liệu cho AI. “Bật” = máy chủ có đủ khóa; mỗi tiệm vẫn tự bật / tắt phần của mình. Cột lượt gọi là {days} ngày qua, chỉ có ở mục có bộ đếm riêng.</p>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 640 }}>
+            <thead>
+              <tr style={{ textAlign: 'left', color: 'var(--c94a3b8)', fontSize: 12 }}>
+                <th style={eth}>Tính năng</th><th style={eth}>AI / nguồn</th><th style={eth}>Chạy</th><th style={{ ...eth, textAlign: 'right' }}>Lượt gọi</th><th style={eth}>Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((g) => (
+                <Fragment key={g}>
+                  <tr><td colSpan={5} style={{ padding: '12px 6px 4px', fontWeight: 800, fontSize: 12, letterSpacing: 0.4, color: 'var(--c94a3b8)' }}>{g.toUpperCase()}</td></tr>
+                  {data.features.filter((f) => f.group === g).map((f) => (
+                    <tr key={f.name} style={{ borderTop: '1px solid var(--line)' }}>
+                      <td style={etd}>{f.name}<div style={{ fontSize: 11, color: 'var(--c64748b)' }}>{f.when}</div></td>
+                      <td style={etd}>{f.engines.map((k) => nameOf.get(k) ?? k).join(' + ')}</td>
+                      <td style={etd}>{RUN[f.run]}</td>
+                      <td style={{ ...etd, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{f.usage ? (calls.get(f.usage) ?? 0).toLocaleString('vi-VN') : '—'}</td>
+                      <td style={{ ...etd, color: f.on ? 'var(--ink-good)' : 'var(--c94a3b8)', fontWeight: 700, whiteSpace: 'nowrap' }}>{f.on ? '● Bật' : `○ ${f.off ?? 'Tắt'}`}</td>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div style={card}>
+        <h2 style={h2}>AI đang dùng trong hệ thống</h2>
+        <p style={hint}>Đọc trực tiếp từ cấu hình máy chủ (Render). Chỉ hiện tên biến, không bao giờ hiện khóa.</p>
+        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>{ai.map(card1)}</div>
+        {src.length > 0 && (<>
+          <h2 style={{ ...h2, marginTop: 18 }}>Nguồn dữ liệu cho AI</h2>
+          <p style={hint}>Không phải AI ngôn ngữ — là nơi hệ thống kéo trend, từ khoá và số liệu quảng cáo cho AI đọc.</p>
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>{src.map(card1)}</div>
+        </>)}
+      </div>
+    </>
+  );
 }
+const eth: React.CSSProperties = { padding: '6px', fontWeight: 600 };
+const etd: React.CSSProperties = { padding: '7px 6px', verticalAlign: 'top' };

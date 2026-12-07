@@ -38,6 +38,11 @@ const KEYFRAMES = `
 @keyframes ofBlink{50%{opacity:.45}}
 @keyframes ofSun{50%{opacity:.55}}
 @keyframes stepGlow{0%{opacity:0}1%,15%{opacity:1}17%,100%{opacity:0}}
+@keyframes ofTask{0%{opacity:0;transform:translate(-50%,4px)}3%,31%{opacity:1;transform:translate(-50%,0)}35%,100%{opacity:0;transform:translate(-50%,-4px)}}
+@keyframes ofArmL{0%{transform:rotate(10deg)}100%{transform:rotate(-16deg)}}
+@keyframes ofArmR{0%{transform:rotate(-10deg)}100%{transform:rotate(16deg)}}
+@keyframes ofRise{0%{opacity:0;transform:translateY(6px) scale(.7)}12%{opacity:1;transform:translateY(0) scale(1)}55%{opacity:1}80%,100%{opacity:0;transform:translateY(-26px) scale(.9)}}
+@keyframes ofLook{0%,40%{transform:translateX(0)}50%,70%{transform:translateX(1.5px)}80%,100%{transform:translateX(0)}}
 @keyframes stepCard{0%{background:#FFFFFF;border-color:#E5E7EB}1%,15%{background:#F1EDFF;border-color:#7A5AF8}17%,100%{background:#FFFFFF;border-color:#E5E7EB}}
 
 .ofs *{box-sizing:content-box}
@@ -48,6 +53,36 @@ const KEYFRAMES = `
 
 /** The mockup's keyframe names, renamed where they would clash with the app's. */
 const anim = (s: string) => s.replace(/\bbob\b/g, 'ofBob').replace(/\bpulse\b/g, 'ofPulse').replace(/\bblink\b/g, 'ofBlink').replace(/\bsun\b/g, 'ofSun').replace(/\bripple\b/g, 'ofRipple');
+
+/**
+ * What each assistant is busy with — two lines each, taking turns, so the
+ * room always has several people visibly at work (rt341: "ngồi im" read as
+ * idle). Words only, no numbers: the picture never claims a count.
+ */
+const WORK: Record<'salon' | 'restaurant', Record<string, [string, string]>> = {
+  salon: {
+    thu: ['Gom việc chờ duyệt', 'Soạn báo cáo 8h'], tu: ['Tổng hợp báo cáo tuần', 'Xem nguồn khách mới'], may: ['Viết bài tuần này', 'Lên lịch đăng bài'],
+    ngoc: ['Dựng video từ clip', 'Ghép chữ lên ảnh'], khoa: ['Theo dõi quảng cáo', 'Soi chi phí mỗi khách'], ha: ['Trực tổng đài', 'Gọi lại khách nhỡ'],
+    vy: ['Trả lời tin nhắn', 'Nhắc khách lịch hẹn'], lan: ['Đón khách, check-in', 'Thu tiền, in hoá đơn'], nam: ['Xếp lịch, chia tua', 'Báo thợ khách tới'], kim: ['Kiểm kho vật tư', 'Báo món sắp hết'],
+  },
+  restaurant: {
+    thu: ['Gom việc chờ duyệt', 'Soạn báo cáo 8h'], tu: ['Tổng hợp báo cáo tuần', 'Xem nguồn khách mới'], may: ['Viết bài món mới', 'Lên lịch đăng bài'],
+    ngoc: ['Dựng video món ăn', 'Ghép chữ lên ảnh'], khoa: ['Theo dõi quảng cáo', 'Soi chi phí mỗi khách'], ha: ['Trực tổng đài', 'Nhận đặt bàn qua điện thoại'],
+    vy: ['Trả lời tin nhắn', 'Nhắc khách giờ đặt bàn'], lan: ['Xếp bàn cho khách', 'Thu tiền, in hoá đơn'], nam: ['Sắp xếp bàn', 'Báo bếp món mới'], kim: ['Kiểm nguyên liệu', 'Báo nguyên liệu sắp hết'],
+  },
+};
+/** A small sign of work rising from each desk now and then. */
+const SPARK: Record<string, string> = { thu: '✅', tu: '📈', may: '✍️', ngoc: '🎬', khoa: '📣', ha: '📞', vy: '💬', lan: '🧾', nam: '📅', kim: '📦' };
+/**
+ * Short errands so the room moves: each assistant walks to a colleague (or the
+ * floor) and back, on its own clock. World coordinates of the place visited;
+ * Thư and Mây keep the mockup's own walks.
+ */
+const ERRANDS: Record<string, { to: [number, number]; dur: number; delay: number }> = {
+  ngoc: { to: [470, 112], dur: 19, delay: 2 }, khoa: { to: [585, 98], dur: 21, delay: 7 }, ha: { to: [770, 172], dur: 23, delay: 11 },
+  vy: { to: [722, 120], dur: 20, delay: 15 }, tu: { to: [330, 120], dur: 22, delay: 5 }, lan: { to: [170, 330], dur: 18, delay: 9 },
+  nam: { to: [470, 330], dur: 17, delay: 3 }, kim: { to: [790, 350], dur: 19, delay: 13 },
+};
 
 export interface SceneLive {
   agents: Agent[];
@@ -111,10 +146,30 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
       agent: a,
       count: n,
       tst: q.tst + (selected === k ? '; outline: 2px solid ' + p.body : '') + (sleeping ? '; opacity: .7' : ''),
-      // What each one is busy with, two or three at a time, in turn.
-      bst: q.bst + `; background: ${p.body}; color: #fff; opacity: 0; animation: ofBubble 20s ${Math.max(0, order) * 2}s ease-in-out infinite`,
+      // What each one is busy with: two lines in turn, so about half the team shows a task at any moment.
+      bst: q.bst + `; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); background: ${p.body}; color: #fff; opacity: 0`,
+      lines: sleeping ? [] : (WORK[R ? 'restaurant' : 'salon'][k] ?? [act, act]),
+      order: Math.max(0, order),
     };
-  }), [scene, byKey, selected]);
+  }), [scene, byKey, selected, R]);
+
+  // Errand walks, from the scene's own projection.
+  const errands = useMemo(() => {
+    const out: Record<string, string> = {};
+    let kf = '';
+    for (const p of scene.people as Array<Record<string, unknown>>) {
+      const k = p.key as string | undefined;
+      const e = k ? ERRANDS[k] : undefined;
+      if (!k || !e || (p.anim as string) !== 'none') continue;
+      const a = scene.proj(p.x as number, p.y as number, 0);
+      const b = scene.proj(e.to[0], e.to[1], 0);
+      const dx = b.sx - a.sx;
+      const dy = b.sy - a.sy;
+      kf += `@keyframes err_${k}{0%,58%{transform:translate(0,0)}66%,80%{transform:translate(${dx}px,${dy}px)}88%,100%{transform:translate(0,0)}}`;
+      out[k] = `err_${k} ${e.dur}s ${e.delay}s ease-in-out infinite`;
+    }
+    return { css: kf, by: out };
+  }, [scene]);
 
   const pins = useMemo(() => {
     const pill = scene.pill;
@@ -134,7 +189,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
     // never changes layout — a height set from the measured width would let a
     // scrollbar appearing and disappearing feed back into the measurement.
     <div ref={box} style={{ width: '100%', aspectRatio: `${STAGE_W} / ${STAGE_H}`, maxWidth: STAGE_W * 1.25, position: 'relative', overflow: 'hidden' }}>
-      <style>{KEYFRAMES}</style>
+      <style>{KEYFRAMES + errands.css}</style>
       {ready && <div className="ofs" style={{
         width: STAGE_W, height: STAGE_H, position: 'absolute', left: 0, top: 0, transform: `scale(${scale})`, transformOrigin: '0 0',
         overflow: 'hidden', borderRadius: 18, background: 'radial-gradient(ellipse at 50% 50%, #F8F9FB 0%, #ECEFF3 70%, #E1E5EB 100%)',
@@ -242,9 +297,19 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
             const click = k && onSelect ? { role: 'button', tabIndex: 0, className: 'ofs-person', 'aria-label': String(p.tag), onClick: () => onSelect(k), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(k); } } } : {};
             return (
               <div key={`p-${i}`} style={css(anim(String(p.pos)))}>
+                <div style={{ position: 'absolute', left: 0, top: 0, ...(k && errands.by[k] ? { animation: errands.by[k] } : {}) }}>
                 <div style={css(anim(String(p.ground)))} />
                 <div style={css('position: absolute; left: -90px; bottom: 0; width: 180px; display: flex; flex-direction: column; align-items: center; gap: 3px')}>
-                  {p.key ? <div style={css(String(p.bst))}>{String(p.bubble ?? '')}</div> : null}
+                  {k ? (
+                    <div style={{ position: 'relative', width: 180, height: 20 }}>
+                      {((p.lines as string[]) ?? []).map((t, j) => (
+                        <div key={j} style={{ ...css(String(p.bst)), animation: `ofTask 14s ${((p.order as number) * 1.4 + j * 7) % 14}s ease-in-out infinite` }}>{t}</div>
+                      ))}
+                      {SPARK[k] && ((p.lines as string[]) ?? []).length > 0 && (
+                        <span aria-hidden style={{ position: 'absolute', left: '50%', top: 30, marginLeft: 22, fontSize: 14, opacity: 0, animation: `ofRise 5s ${((p.order as number) * 0.9) % 5}s ease-out infinite` }}>{SPARK[k]}</span>
+                      )}
+                    </div>
+                  ) : null}
                   <div {...click} style={{ ...css(String(p.tst)), position: 'relative' }}>
                     <span style={css(`width: 7px; height: 7px; border-radius: 50%; background: ${p.body}`)} />{String(p.tag ?? '')}
                     {(p.count as number) > 0 && !hideNumbers && (
@@ -255,7 +320,10 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
                     <div style={css(`width: ${p.hs}px; height: ${p.hs}px; border-radius: 50%; background: ${p.headBg}; box-shadow: 0 1px 2px rgba(0,0,0,.18)`)} />
                     <div style={css(`width: 6px; height: 3px; background: ${p.skin}`)} />
                     <div style={css(`position: relative; width: ${p.bw}px; height: ${p.bh}px; border-radius: 12px 12px 6px 6px; background: linear-gradient(90deg, ${p.body}, ${p.body2}); box-shadow: inset -4px 0 0 rgba(0,0,0,.07)`)}>
-                      <div style={css(String(p.armL))} /><div style={css(String(p.armR))} /><div style={css(String(p.collar))} />
+                      {/* busy hands: typing, writing, handing things over */}
+                      <div style={k || p.body === '#6B7280' ? { ...css(String(p.armL)), animation: `ofArmL ${0.32 + ((i * 7) % 5) * 0.05}s ${(i % 4) * 0.1}s ease-in-out infinite alternate` } : css(String(p.armL))} />
+                      <div style={k || p.body === '#6B7280' ? { ...css(String(p.armR)), animation: `ofArmR ${0.36 + ((i * 3) % 5) * 0.05}s ${(i % 3) * 0.12}s ease-in-out infinite alternate` } : css(String(p.armR))} />
+                      <div style={css(String(p.collar))} />
                     </div>
                     <div style={css(String(p.lapSt))} />
                     <div style={css(String(p.lst))}>
@@ -263,6 +331,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
                       <div style={css(`width: ${p.legW}px; height: ${p.legH}px; border-radius: 0 0 3px 3px; background: ${p.pants}`)} />
                     </div>
                   </div>
+                </div>
                 </div>
               </div>
             );

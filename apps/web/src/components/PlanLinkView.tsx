@@ -27,6 +27,7 @@ import { useIsMobile } from '../lib/responsive';
 import { ind } from '../lib/ui-industry';
 import { byDayOf, countsOf, dayKeyAsDate, dayKeyIn, monthCells, openingMonthWithIdeas, shiftYm, type PlanStatus } from '../lib/plan-link';
 import { NAME_KEY, PostReviewDetail, PostThumb, type PlanIdea, type ReviewApi, type ReviewFeed, type ReviewPost } from './PostReview';
+import { TrendSamples } from './TrendSamples';
 
 const TONE: Record<PlanStatus, { bar: string; ink: string; wash: string; vi: string; en: string }> = {
   wait: { bar: '#d97706', ink: 'var(--ink-warn)', wash: 'rgba(217,119,6,.13)', vi: 'Duyệt bài', en: 'Approve the post' },
@@ -377,6 +378,9 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
       {header}
       {note && <div role="status" style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 10, fontSize: 14, background: 'var(--c151f38)', border: '1px solid var(--c334155)' }}>{note}</div>}
       {phone ? list : grid}
+      {api.samples && api.pickSample && api.unpickSample && (
+        <TrendSamples api={{ samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample }} vi={vi} withName={withName} />
+      )}
 
       {open && (
         <>

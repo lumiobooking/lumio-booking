@@ -4616,3 +4616,26 @@ model AvLibrary {
   @@index([tenantId, kind, active])
   @@map("av_library")
 }
+
+/// rt344: a trending video / picture the CLIENT picked through the plan link
+/// ("làm mẫu này cho tiệm"). The salon's own; the team makes it and posts it.
+model ContentTrendPick {
+  id        String   @id @default(uuid())
+  tenantId  String
+  /// the trend card's id in the feed at the time it was picked
+  trendId   String
+  source    String   @default("")
+  title     String   @default("")
+  url       String   @default("")
+  thumbUrl  String?
+  note      String   @default("")
+  byName    String   @default("")
+  /// picked | doing | done | dismissed
+  status    String   @default("picked")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, trendId])
+  @@index([tenantId, status, createdAt])
+  @@map("content_trend_picks")
+}

@@ -21,6 +21,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linkified } from './Linkified';
+import type { SampleApi } from './TrendSamples';
 import { ind } from '../lib/ui-industry';
 
 export interface ReviewPost {
@@ -77,6 +78,10 @@ export interface ReviewApi {
   changeIdea?: (day: string, body: string, name: string) => Promise<unknown>;
   /** Logged-in door only: store a photo she attaches to a note, return its address. */
   upload?: (file: File) => Promise<string>;
+  /** rt344, the plan link only: trending samples the salon can pick for the team to make. */
+  samples?: SampleApi['samples'];
+  pickSample?: SampleApi['pickSample'];
+  unpickSample?: SampleApi['unpickSample'];
 }
 
 export const NAME_KEY = 'lumio_review_name';

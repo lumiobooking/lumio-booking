@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Optional, Param, Patch, Post, Query } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { ContentService } from './content.service';
 import { ContentChatService } from './content-chat.service';
@@ -6,6 +6,7 @@ import { SocialPublishService } from './social-publish.service';
 import { ContentAdminService } from './content-admin.service';
 import { TrendFeedService } from './trends/trend-feed.service';
 import { PostReviewService } from './post-review.service';
+import { TrendPicksService } from './trends/trend-picks.service';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Caps } from '../auth/decorators/caps.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -35,6 +36,7 @@ export class ContentController {
     private readonly trends: TrendFeedService,
     private readonly review: PostReviewService,
     private readonly suggestions: SuggestionsService,
+    @Optional() private readonly picks?: TrendPicksService,
   ) {}
 
   // ---- the salon's approval screen (the logged-in door) --------------------
@@ -506,6 +508,18 @@ export class ContentController {
   @Get('trends')
   trendFeed(@CurrentUser() user: AuthenticatedUser) {
     return this.trends.feedFor(user);
+  }
+
+  /** rt344: trending samples the client picked through the plan link, for the team to make. */
+  @Get('trend-picks')
+  trendPicks(@CurrentUser() user: AuthenticatedUser) {
+    return this.picks?.listFor(user) ?? { items: [] };
+  }
+
+  @Patch('trend-picks/:id')
+  setTrendPick(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { status?: string }) {
+    if (!this.picks) throw new BadRequestException('Not available');
+    return this.picks.setStatus(user, id, body?.status);
   }
 
   /** Pull again now, forced. Support/Super Admin only — the service refuses anyone else. */

@@ -596,6 +596,29 @@ export class TrendFeedService {
   async feedFor(user: AuthenticatedUser) {
     const tenantId = resolveTenantScope(user);
     if (!tenantId) return null;
+    return this.feedForTenant(tenantId);
+  }
+
+  /**
+   * rt344: the trend cards for the client's plan link. Only what a client
+   * needs to choose a sample — picture, title, source, how fast it moves,
+   * whether it matches a service the salon sells. No team notes, no tools,
+   * no keyword strips. Tenant from the verified link token only.
+   */
+  async samplesForTenant(tenantId: string): Promise<Array<{ id: string; source: string; title: string; url: string; thumbUrl: string | null; durationSec: number | null; countLabel: string | null; perDayLabel: string | null; ageLabel: string | null; matchesService: string | null }>> {
+    const feed = await this.feedForTenant(tenantId).catch(() => null) as unknown as { items?: Array<Record<string, unknown>> } | null;
+    return (feed?.items ?? [])
+      .filter((c) => c.source === 'youtube' || c.source === 'instagram')
+      .slice(0, 12)
+      .map((c) => ({
+        id: String(c.id), source: String(c.source), title: String(c.title ?? '').slice(0, 160), url: String(c.url ?? ''),
+        thumbUrl: typeof c.thumbUrl === 'string' ? c.thumbUrl : null, durationSec: typeof c.durationSec === 'number' ? c.durationSec : null,
+        countLabel: (c.countLabel as string | null) ?? null, perDayLabel: (c.perDayLabel as string | null) ?? null, ageLabel: (c.ageLabel as string | null) ?? null,
+        matchesService: (c.matchesService as string | null) ?? null,
+      }));
+  }
+
+  async feedForTenant(tenantId: string) {
     const ctx = await this.content.gather(tenantId);
     const scope = this.scopeFor(tenantId, ctx);
 

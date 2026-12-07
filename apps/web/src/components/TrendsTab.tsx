@@ -212,6 +212,11 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
           </div>,
         )}
 
+        {/* rt344: what the salon picked on its plan link, for the team to make. */}
+        {onSendToSalon && token && (
+          <ClientPicks token={token} vi={vi} feedItems={feed?.items ?? []} onMakePost={onMakePost} />
+        )}
+
         {/* filter + legend */}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
           {([['all', T('Tất cả', 'All sources')], ['youtube', 'YouTube'], ['instagram', 'Instagram']] as const).map(([k, label]) => (
@@ -567,5 +572,78 @@ export function TrendsTab({ token, vi, isMobile, extraLinks, onMakePost, onSendT
       )}
       </>)}
     </>
+  );
+}
+
+interface ClientPick { id: string; trendId: string; source: string; title: string; url: string; thumbUrl: string | null; note: string; by: string; status: 'picked' | 'doing' | 'done' | 'dismissed'; at: string }
+
+/** rt344 — samples the salon picked through its plan link ("Làm mẫu này cho tiệm"). */
+function ClientPicks({ token, vi, feedItems, onMakePost }: { token: string; vi: boolean; feedItems: TrendCard[]; onMakePost: (card: TrendCard) => void }) {
+  const T = (v: string, e: string) => ind(vi ? v : e);
+  const [items, setItems] = useState<ClientPick[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try { setItems((await apiFetch<{ items: ClientPick[] }>('/content/trend-picks', { token })).items ?? []); } catch { /* the box just stays empty */ }
+  }, [token]);
+  useEffect(() => { void load(); }, [load]);
+  if (!items.length) return null;
+
+  const set = async (id: string, status: ClientPick['status']) => {
+    setBusy(id); setErr(null);
+    try { await apiFetch(`/content/trend-picks/${id}`, { method: 'PATCH', token, body: { status } }); await load(); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'error'); }
+    setBusy(null);
+  };
+  const make = (p: ClientPick) => {
+    const known = feedItems.find((c) => c.id === p.trendId);
+    onMakePost(known ?? {
+      id: p.trendId, source: p.source === 'instagram' ? 'instagram' : 'youtube', title: p.title, url: p.url, thumbUrl: p.thumbUrl,
+      count: null, growthPct: null, breakout: false, publishedAt: null, durationSec: null, via: null, matchesService: null, matchesEvent: null,
+      countLabel: null, perDayLabel: null, growthLabel: null, ageLabel: null,
+    });
+    if (p.status === 'picked') void set(p.id, 'doing');
+  };
+  const TONE: Record<ClientPick['status'], { vi: string; en: string; ink: string }> = {
+    picked: { vi: 'Mới chọn', en: 'New', ink: '#8b5cf6' },
+    doing: { vi: 'Đang làm', en: 'In progress', ink: 'var(--ink-warn)' },
+    done: { vi: 'Xong', en: 'Done', ink: 'var(--ink-good)' },
+    dismissed: { vi: 'Bỏ', en: 'Skipped', ink: '#94a3b8' },
+  };
+  const waiting = items.filter((p) => p.status === 'picked').length;
+  const small: React.CSSProperties = { fontFamily: 'inherit', cursor: 'pointer', height: 32, padding: '0 10px', borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' };
+
+  return (
+    <div style={{ margin: '4px 0 14px', padding: 12, borderRadius: 12, border: '1px solid #7c3aed', background: 'var(--c0f172a)' }}>
+      <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 2 }}>
+        ✋ {T(`Khách đã chọn mẫu (${items.length})`, `The salon picked (${items.length})`)}
+        {waiting > 0 && <span style={{ marginLeft: 8, fontSize: 12, color: '#8b5cf6' }}>{T(`${waiting} mẫu mới`, `${waiting} new`)}</span>}
+      </div>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginBottom: 8 }}>
+        {T('Tiệm chọn từ mục "Mẫu đang hot" trong link kế hoạch. Làm bài theo mẫu, bài xong vẫn qua link để tiệm duyệt trước khi đăng.', 'Picked by the salon from "Trending now" on its plan link. Make the post; it still goes back through the link for their yes before posting.')}
+      </div>
+      {err && <div role="alert" style={{ fontSize: 12, color: 'var(--ink-bad)', marginBottom: 6 }}>{err}</div>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {items.map((p) => (
+          <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+            {p.thumbUrl && <img src={p.thumbUrl} alt="" style={{ width: 44, height: 58, objectFit: 'cover', borderRadius: 6, flex: '0 0 auto' }} />}
+            <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+              <a href={p.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, fontWeight: 700, color: 'var(--ce2e8f0)', textDecoration: 'none', overflowWrap: 'anywhere' }}>{p.title}</a>
+              <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
+                <span style={{ color: TONE[p.status].ink, fontWeight: 700 }}>● {vi ? TONE[p.status].vi : TONE[p.status].en}</span>
+                {p.by && <> · {p.by}</>} · {timeAgo(p.at, vi)}
+              </div>
+              {p.note && <div style={{ fontSize: 12, color: 'var(--ccbd5e1)', overflowWrap: 'anywhere' }}>“{p.note}”</div>}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {p.status !== 'done' && <button disabled={busy !== null} onClick={() => make(p)} style={{ ...small, border: 'none', background: '#7c3aed', color: '#fff' }}>{T('Làm bài', 'Make post')}</button>}
+              {p.status !== 'done' && <button disabled={busy !== null} onClick={() => void set(p.id, 'done')} style={{ ...small, border: '1px solid #22c55e', background: 'transparent', color: 'var(--ink-good)' }}>{T('Đã đăng xong', 'Mark done')}</button>}
+              {p.status === 'done' && <button disabled={busy !== null} onClick={() => void set(p.id, 'doing')} style={{ ...small, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)' }}>{T('Mở lại', 'Reopen')}</button>}
+              <button disabled={busy !== null} onClick={() => void set(p.id, 'dismissed')} style={{ ...small, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--c94a3b8)' }}>{T('Bỏ', 'Skip')}</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

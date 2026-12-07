@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, NotFoundException, Param, P
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
 import { PostReviewService } from './post-review.service';
+import { TrendPicksService } from './trends/trend-picks.service';
 
 /**
  * The group-chat door: everything the salon's review LINK can reach.
@@ -18,7 +19,7 @@ import { PostReviewService } from './post-review.service';
 @Public()
 @Controller('public/review')
 export class PublicReviewController {
-  constructor(private readonly review: PostReviewService) {}
+  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService) {}
 
   private async tenantOf(token: string): Promise<string> {
     const tenantId = await this.review.resolveToken(String(token ?? ''));
@@ -78,5 +79,25 @@ export class PublicReviewController {
     @Body() body: { name?: string; body?: string },
   ) {
     return this.review.addComment(await this.tenantOf(token), postId, String(body?.name ?? ''), String(body?.body ?? ''));
+  }
+
+  // ---- rt344: trending samples the client can pick for the team to make ----
+
+  @Get(':token/samples')
+  @RateLimit(30, 60_000)
+  async samples(@Param('token') token: string) {
+    return this.picks.samplesForLink(await this.tenantOf(token));
+  }
+
+  @Post(':token/samples/:trendId/pick')
+  @RateLimit(20, 60_000)
+  async pick(@Param('token') token: string, @Param('trendId') trendId: string, @Body() body: { name?: string; note?: string }) {
+    return this.picks.pickFromLink(await this.tenantOf(token), trendId, String(body?.name ?? ''), String(body?.note ?? ''));
+  }
+
+  @Post(':token/samples/:trendId/unpick')
+  @RateLimit(20, 60_000)
+  async unpick(@Param('token') token: string, @Param('trendId') trendId: string) {
+    return this.picks.unpickFromLink(await this.tenantOf(token), trendId);
   }
 }

@@ -14,6 +14,7 @@ import { UploadsService } from '../uploads/uploads.service';
 import { ContentController, ContentAdminController } from './content.controller';
 import { ContentScheduler } from './content.scheduler';
 import { TrendFeedService } from './trends/trend-feed.service';
+import { TrendPicksService } from './trends/trend-picks.service';
 import { PinterestConnectService } from './trends/pinterest-connect.service';
 import { PinterestController } from './trends/pinterest.controller';
 import { SuggestionsService } from './suggestions.service';
@@ -27,7 +28,7 @@ import { MessengerModule } from '../messenger/messenger.module';
   imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, PushModule, MessengerModule],
   controllers: [ContentController, ContentAdminController, PublicReviewController, PinterestController],
   providers: [
-    ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, PinterestConnectService, PostReviewService,
+    ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     PlacesService,
     // The compiler checks here that UploadsService really satisfies the port,

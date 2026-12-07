@@ -28,6 +28,11 @@ const KEYFRAMES = `
 @keyframes walkB{0%{transform:translate(0,0);opacity:0}8%{opacity:1}40%,82%{transform:translate(-180px,-106px);opacity:1}94%,100%{transform:translate(-180px,-106px);opacity:0}}
 @keyframes walkC{0%,18%{transform:translate(0,0)}42%,68%{transform:translate(58px,34px)}92%,100%{transform:translate(0,0)}}
 @keyframes walkD{0%,15%{transform:translate(0,0)}40%,60%{transform:translate(-79px,-47px)}85%,100%{transform:translate(0,0)}}
+@keyframes walkT{0%,18%{transform:translate(0,0)}36%,62%{transform:translate(114px,-55px)}80%,100%{transform:translate(0,0)}}
+@keyframes walkM{0%,18%{transform:translate(0,0)}36%,62%{transform:translate(-40px,63px)}80%,100%{transform:translate(0,0)}}
+@keyframes ofBubble{0%{opacity:0;transform:translateY(4px)}3%,22%{opacity:1;transform:translateY(0)}26%,100%{opacity:0;transform:translateY(-4px)}}
+@keyframes docMO{0%,8%{transform:translate(0,0);opacity:0}14%{opacity:1}52%{transform:translate(-228px,126px);opacity:1}60%,100%{transform:translate(-228px,126px);opacity:0}}
+@keyframes docLH{0%,8%{transform:translate(0,0);opacity:0}14%{opacity:1}52%{transform:translate(275px,-307px);opacity:1}60%,100%{transform:translate(275px,-307px);opacity:0}}
 @keyframes ofPulse{0%,100%{box-shadow:0 0 0 0 rgba(217,119,6,.5)}50%{box-shadow:0 0 0 7px rgba(217,119,6,0)}}
 @keyframes halo{50%{opacity:.45;transform:scale(1.15)}}
 @keyframes ofBlink{50%{opacity:.45}}
@@ -95,13 +100,17 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
     const ground = selected === k
       ? `position: absolute; left: -18px; top: -10px; width: 36px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 3px solid ${p.body}; background: rgba(255,255,255,.6); box-shadow: 0 0 12px ${p.body}`
       : (p.ground as string);
-    const q = scene.fin({ ...p, tag, ground, bubble: '' });
+    const act = (scene.acts as Record<string, string>)[k] ?? '';
+    const q = scene.fin({ ...p, tag, ground, bubble: sleeping ? '' : act });
+    const order = ['thu', 'ha', 'may', 'lan', 'vy', 'ngoc', 'nam', 'tu', 'kim', 'khoa'].indexOf(k);
     return {
       ...q,
       key: k,
       agent: a,
       count: n,
       tst: q.tst + (selected === k ? '; outline: 2px solid ' + p.body : '') + (sleeping ? '; opacity: .7' : ''),
+      // What each one is busy with, two or three at a time, in turn.
+      bst: q.bst + `; background: ${p.body}; color: #fff; opacity: 0; animation: ofBubble 20s ${Math.max(0, order) * 2}s ease-in-out infinite`,
     };
   }), [scene, byKey, selected]);
 
@@ -233,6 +242,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
               <div key={`p-${i}`} style={css(anim(String(p.pos)))}>
                 <div style={css(anim(String(p.ground)))} />
                 <div style={css('position: absolute; left: -90px; bottom: 0; width: 180px; display: flex; flex-direction: column; align-items: center; gap: 3px')}>
+                  {p.key ? <div style={css(String(p.bst))}>{String(p.bubble ?? '')}</div> : null}
                   <div {...click} style={{ ...css(String(p.tst)), position: 'relative' }}>
                     <span style={css(`width: 7px; height: 7px; border-radius: 50%; background: ${p.body}`)} />{String(p.tag ?? '')}
                     {(p.count as number) > 0 && (
@@ -255,6 +265,13 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
               </div>
             );
           })}
+          {(scene.couriers as { from: number[]; key: string; icon: string; c: string; delay: number }[]).map((c) => (
+            <div key={c.key} style={css(scene.at(c.from[0], c.from[1], c.from[2], ' z-index: 2600'))}>
+              <div style={css(`position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 7px; background: #fff; border: 1.5px solid ${c.c}; box-shadow: 0 4px 10px rgba(16,24,40,.18); display: flex; align-items: center; justify-content: center; opacity: 0; animation: ${c.key} 9s ${c.delay}s ease-in-out infinite`)}>
+                <span style={css(`width: 10px; height: ${c.icon === 'doc' ? 12 : 8}px; border-radius: ${c.icon === 'doc' ? 2 : 4}px; background: ${c.c}`)} />
+              </div>
+            </div>
+          ))}
           {pins.map((o, i) => (
             <div key={`pin-${i}`} style={css(o.pos)}><div style={css('position: absolute; left: -80px; bottom: 0; width: 160px; display: flex; justify-content: center')}><div style={css(o.st)}>{o.text}</div></div></div>
           ))}

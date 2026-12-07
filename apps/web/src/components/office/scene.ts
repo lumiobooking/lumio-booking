@@ -6,7 +6,8 @@
  * "less cluttered, smaller people and furniture, don't fill every inch, and
  * add the missing meeting room":
  *
- *   - a larger floor plan (840 × 560) drawn smaller (K = 0.84), so there is
+ *   - a larger floor plan (840 × 560), drawn to fill the stage edge to edge
+ *     (K = 0.95; rt334, "the office floats in too much empty space"), so there is
  *     floor between the furniture;
  *   - seven rooms: owner · MEETING ROOM (new) · marketing · phones, then
  *     front desk · service floor · stock;
@@ -20,7 +21,7 @@ export interface SceneOpts { industry: 'nail' | 'restaurant' }
 
 export function buildScene(opts: SceneOpts) {
   const R = opts.industry === 'restaurant';
-  const FW = 840, FD = 560, K = 0.84, WALL = 56;
+  const FW = 840, FD = 560, K = 0.95, WALL = 56, CYS = 337;
   const CX = FW / 2, CY = FD / 2;
   const sh = (hex, k) => { if (hex[0] !== '#') return hex; const n = parseInt(hex.slice(1), 16); const c = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return 'rgb(' + c(n >> 16) + ',' + c((n >> 8) & 255) + ',' + c(n & 255) + ')'; };
   const B = (x, y, w, d, h, c, o) => { o = o || {}; const z = o.z || 0; return { x, y, w, d, h, zt: z + h, t: o.t || c, f: o.f || sh(c, .8), s: o.s || sh(c, .9), r: o.r == null ? 2 : o.r, sx: x + 4, sy: y + 6, so: o.so == null ? (z ? 0 : .10) : o.so, edge: o.edge || sh(c, .86) }; };
@@ -32,12 +33,12 @@ export function buildScene(opts: SceneOpts) {
 
   // ------------------------------------------------------------ rooms
   const rooms = [
-    { id: 'owner', x: 0, y: 0, w: 200, h: 250, c: '#EFE2CC', b: '#E2CFB0', pat: plank, t: 'PHÒNG CHỦ', k: '#C08A4E', n: 6 },
+    { id: 'owner', x: 0, y: 0, w: 200, h: 250, c: '#EEE6D8', b: '#E0D3BE', pat: plank, t: 'PHÒNG CHỦ', k: '#C08A4E', n: 6 },
     { id: 'meeting', x: 208, y: 0, w: 190, h: 250, c: '#E6F1F3', b: '#C8DEE3', pat: 'none', t: 'PHÒNG HỌP', k: '#0E7490', n: 0 },
-    { id: 'marketing', x: 406, y: 0, w: 250, h: 250, c: '#F8E6EE', b: '#EBCAD8', pat: 'none', t: 'MARKETING', k: '#D9467A', n: 1 },
-    { id: 'phone', x: 664, y: 0, w: 176, h: 250, c: '#E4EDF9', b: '#C9DAF1', pat: 'none', t: 'TỔNG ĐÀI · CSKH', k: '#3B82F6', n: 2 },
+    { id: 'marketing', x: 406, y: 0, w: 250, h: 250, c: '#F5EBF0', b: '#E8D2DD', pat: 'none', t: 'MARKETING', k: '#D9467A', n: 1 },
+    { id: 'phone', x: 664, y: 0, w: 176, h: 250, c: '#E9EFF7', b: '#D2DDEC', pat: 'none', t: 'TỔNG ĐÀI · CSKH', k: '#3B82F6', n: 2 },
     { id: 'front', x: 0, y: 258, w: 220, h: 302, c: '#F5F2ED', b: '#E4DDD2', pat: grid, t: R ? 'ĐÓN KHÁCH · THU NGÂN' : 'LỄ TÂN', k: '#7A5AF8', n: 3 },
-    { id: 'floor', x: 228, y: 258, w: 380, h: 302, c: R ? '#F4ECE1' : '#F4F0F8', b: R ? '#E6D6C0' : '#E1D8EE', pat: R ? plank : grid, t: R ? 'PHÒNG ĂN' : 'KHU LÀM MÓNG', k: R ? '#B7791F' : '#9B7FE0', n: 4 },
+    { id: 'floor', x: 228, y: 258, w: 380, h: 302, c: R ? '#F3ECE2' : '#F2F0F6', b: R ? '#E3D5C2' : '#DFD9EA', pat: R ? plank : grid, t: R ? 'PHÒNG ĂN' : 'KHU LÀM MÓNG', k: R ? '#B7791F' : '#9B7FE0', n: 4 },
     { id: 'stock', x: 616, y: 258, w: 224, h: 302, c: R ? '#E9ECEF' : '#E8EBEF', b: '#D5DAE1', pat: grid, t: R ? 'BẾP · KHO' : 'KHO', k: '#10A37F', n: 5 },
   ];
   const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; };
@@ -110,21 +111,21 @@ export function buildScene(opts: SceneOpts) {
   const plants = [{ x: 16, y: 236 }, { x: 822, y: 236 }, { x: 214, y: 540 }];
 
   // ------------------------------------------------------------ projection
-  const proj = (x, y, z) => { const X = x - CX, Y = y - CY; const x1 = .70711 * (X + Y), y1 = .70711 * (Y - X); return { sx: Math.round(480 + K * x1), sy: Math.round(372 + K * (y1 * .58779 - (z || 0) * .80902)) }; };
+  const proj = (x, y, z) => { const X = x - CX, Y = y - CY; const x1 = .70711 * (X + Y), y1 = .70711 * (Y - X); return { sx: Math.round(480 + K * x1), sy: Math.round(CYS + K * (y1 * .58779 - (z || 0) * .80902)) }; };
   const at = (x, y, z, extra) => { const q = proj(x, y, z); return 'position: absolute; left: ' + q.sx + 'px; top: ' + q.sy + 'px; z-index: ' + Math.round(x + y + (z || 0)) + ';' + (extra || ''); };
   const signs = rooms.map((r) => ({ n: r.n || '', t: r.t, c: r.k, pos: at(r.x + r.w / 2, r.y + r.h - 14, 0, ' z-index: 1500') }));
 
   // ------------------------------------------------------------ people (smaller)
   const bub = 'border-radius: 8px; padding: 3px 7px; font-size: 10px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 8px rgba(16,24,40,.16);';
-  const ai = (o) => ({ ai: true, z: 0, anim: 'none', bob: 'bob 2.6s ease-in-out infinite', hs: 17, hairW: 7, bw: 21, bh: 17, skin: '#F2CBA8', legs: true, bubble: '', bst: bub + ' background: #fff; color: #1F2430', ground: 'position: absolute; left: -13px; top: -7px; width: 26px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid ' + o.body + '; background: rgba(255,255,255,.35); box-shadow: 0 0 6px ' + o.body + '; animation: halo 2.6s ease-in-out infinite', collar: 'position: absolute; left: 50%; top: 0; width: 7px; height: 4px; margin-left: -3.5px; border-radius: 0 0 5px 5px; background: rgba(255,255,255,.85)', ...o });
-  const hu = (o) => ai({ ai: false, bob: 'bob 3.4s ease-in-out infinite', hs: 13, hairW: 5, bw: 16, bh: 13, skin: '#EBC3A0', hair: '#3A2A22', legs: false, ground: 'position: absolute; left: -8px; top: -4px; width: 16px; height: 8px; border-radius: 50%; background: rgba(30,25,20,.14)', collar: 'display: none', ...o });
+  const ai = (o) => ({ ai: true, z: 0, anim: 'none', bob: 'bob 2.6s ease-in-out infinite', hs: 19, hairW: 7, bw: 23, bh: 19, skin: '#F2CBA8', legs: true, bubble: '', bst: bub + ' background: #fff; color: #1F2430', ground: 'position: absolute; left: -13px; top: -7px; width: 26px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid ' + o.body + '; background: rgba(255,255,255,.35); box-shadow: 0 0 6px ' + o.body + '; animation: halo 2.6s ease-in-out infinite', collar: 'position: absolute; left: 50%; top: 0; width: 7px; height: 4px; margin-left: -3.5px; border-radius: 0 0 5px 5px; background: rgba(255,255,255,.85)', ...o });
+  const hu = (o) => ai({ ai: false, bob: 'bob 3.4s ease-in-out infinite', hs: 14, hairW: 5, bw: 18, bh: 14, skin: '#EBC3A0', hair: '#3A2A22', legs: false, ground: 'position: absolute; left: -8px; top: -4px; width: 16px; height: 8px; border-radius: 50%; background: rgba(30,25,20,.14)', collar: 'display: none', ...o });
   const fin = (p) => { const seated = !p.ai && p.z > 0; const b2 = p.body2 || sh(p.body, .86); const pants = p.pants || '#3F4552'; const arm = (side) => 'position: absolute; ' + side + ': -3px; top: 3px; width: 4px; height: ' + Math.max(8, p.bh - 4) + 'px; border-radius: 3px; background: linear-gradient(' + b2 + ' 0 68%, ' + p.skin + ' 68%); transform-origin: top; transform: rotate(' + (side === 'left' ? (seated ? 28 : 8) : (seated ? -28 : -8)) + 'deg)';
     return { ...p, body2: b2, pants, headBg: 'radial-gradient(circle at 50% 115%, ' + p.skin + ' 0 57%, ' + p.hair + ' 58%)', armL: arm('left'), armR: arm('right'), lapSt: seated ? 'width: ' + (p.bw + 3) + 'px; height: 5px; margin-top: -2px; border-radius: 3px; background: ' + pants : 'display: none', legW: seated ? 4 : (p.ai ? 6 : 5), legH: seated ? 5 : 7, pos: at(p.x, p.y, p.z, p.anim !== 'none' ? ' animation: ' + p.anim : ''), bst: p.bst + '; display: ' + (p.bubble ? 'block' : 'none'), tst: 'display: ' + (p.tag ? 'flex' : 'none') + '; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; background: rgba(255,255,255,.95); color: #1F2430; padding: 2px 6px 2px 4px; border-radius: 7px; white-space: nowrap; box-shadow: 0 1px 2px rgba(16,24,40,.14), 0 2px 8px rgba(16,24,40,.08)', lst: 'display: ' + ((p.legs || seated) ? 'flex' : 'none') + '; gap: ' + (seated ? 3 : 4) + 'px' + (seated ? '; transform: translateX(-3px)' : '') }; };
   const STAFF = '#6B7280';
   const people = [
-    ai({ x: 96, y: 134, body: '#2A9D8F', hair: '#3A2418', key: 'thu', tag: 'Thư · Trợ lý chủ' }),
+    ai({ x: 96, y: 134, body: '#2A9D8F', hair: '#3A2418', key: 'thu', tag: 'Thư · Trợ lý chủ', anim: 'walkT 16s ease-in-out infinite' }),
     ai({ x: 300, y: 40, body: '#64748B', hair: '#3A2418', key: 'tu', tag: 'Tú · Báo cáo' }),
-    ai({ x: 440, y: 100, body: '#D9467A', hair: '#6B3A26', key: 'may', tag: 'Mây · Viết bài' }),
+    ai({ x: 440, y: 100, body: '#D9467A', hair: '#6B3A26', key: 'may', tag: 'Mây · Viết bài', anim: 'walkM 16s 8s ease-in-out infinite' }),
     ai({ x: 582, y: 70, body: '#0EA5E9', hair: '#2B1E1A', key: 'ngoc', tag: 'Ngọc · Ảnh, video' }),
     ai({ x: 560, y: 214, body: '#F59E0B', hair: '#4A2C1F', key: 'khoa', tag: 'Khoa · Quảng cáo' }),
     ai({ x: 703, y: 98, body: '#3B82F6', hair: '#4A2C1F', key: 'ha', tag: 'Hà · Tổng đài' }),
@@ -133,7 +134,7 @@ export function buildScene(opts: SceneOpts) {
     ai({ x: 560, y: 380, body: '#4F46E5', hair: '#2B1E1A', key: 'nam', tag: R ? 'Nam · Xếp bàn' : 'Nam · Lịch, chia tua' }),
     ai({ x: 720, y: 400, body: '#10A37F', hair: '#2E2A26', key: 'kim', tag: 'Kim · Kho' }),
     hu({ x: 70, y: 486, z: 14, body: '#E3C3D0' }),
-    hu({ x: 170, y: 640, body: '#AEB6C4', legs: true, tag: R ? 'Khách đặt bàn' : 'Khách mới', anim: 'walkB 9s ease-in-out infinite', bob: 'bob .45s ease-in-out infinite' }),
+    hu({ x: 190, y: 600, body: '#AEB6C4', legs: true, tag: R ? 'Khách đặt bàn' : 'Khách mới', anim: 'walkB 9s ease-in-out infinite', bob: 'bob .45s ease-in-out infinite' }),
   ];
   if (R) {
     people.push(hu({ x: 252, y: 324, z: 12, body: '#E3C3D0' }), hu({ x: 422, y: 324, z: 12, body: '#C6D3E6' }), hu({ x: 422, y: 454, z: 12, body: '#E6D7AE', hair: '#8A5A3B' }), hu({ x: 520, y: 330, body: STAFF, legs: true }));
@@ -142,10 +143,23 @@ export function buildScene(opts: SceneOpts) {
     [252, 472].forEach((x, i) => people.push(hu({ x: x + 33, y: 356, z: 14, body: ['#E3C3D0', '#E6D7AE'][i] })));
     people.push(hu({ x: 320, y: 470, z: 22, body: '#CBE0D2' }));
   }
+  const acts = {
+    thu: 'Gom việc chờ duyệt', tu: 'Tổng hợp báo cáo tuần', may: 'Viết bài tuần này', ngoc: 'Dựng video từ ảnh tiệm',
+    khoa: 'Theo dõi quảng cáo', ha: 'Trực tổng đài', vy: 'Trả lời tin nhắn', lan: R ? 'Xếp bàn cho khách' : 'Đón khách, thu tiền',
+    nam: R ? 'Sắp xếp bàn' : 'Xếp lịch, chia tua', kim: R ? 'Kiểm nguyên liệu' : 'Kiểm kho vật tư',
+  };
+  // a document carried from marketing to the owner's desk, and a call from the front desk to the phones
+  const couriers = [
+    { from: [440, 100, 40], key: 'docMO', icon: 'doc', c: '#D9467A', delay: 0 },
+    { from: [110, 282, 40], key: 'docLH', icon: 'chat', c: '#3B82F6', delay: 3 },
+  ];
+  // the meeting room's wall screen
+  const screen = proj(302, 6, 46);
   return {
+    acts, couriers, screen,
     R, rooms, rugs, boxes, plants, steps, signs, people, fin, proj, at, bub,
     pill: 'padding: 2px 8px; border-radius: 7px; font-size: 9px; font-weight: 700; white-space: nowrap;',
-    floor: { w: FW, d: FD, left: 480 - CX, top: 372 - CY, k: K, wall: WALL },
+    floor: { w: FW, d: FD, left: 480 - CX, top: CYS - CY, k: K, wall: WALL },
     windowsBack: [40, 470, 560], windowsSide: [60, 360], sign: { x: 230, w: 200 },
     pins: { owner: [40, 40, 30], stock: [812, 380, 80], ha: [703, 98] },
   };

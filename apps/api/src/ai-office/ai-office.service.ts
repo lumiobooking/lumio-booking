@@ -11,7 +11,8 @@ import {
 import { AiAutonomyService } from './ai-autonomy.service';
 import { AiUsageService } from '../common/ai-usage.service';
 import { chat as llmChat } from '../common/llm';
-import { AssignDraft, assignPrompt, parseAssign } from './assignment';
+import { AssignDraft, agentFromSpeech, assignPrompt, parseAssign } from './assignment';
+import { transcribeBytes } from '../common/transcribe';
 import { assignmentNeedsApproval } from './autonomy';
 import { CampaignStat, Finding, adFindings, currentApproved, mergeCampaigns } from './ads-watch';
 import { decryptSecret } from '../payments-hub/crypto.util';
@@ -286,6 +287,37 @@ export class AiOfficeService {
    * board. Nothing is ever posted or sent from here. If the model cannot be
    * reached, the job still lands in the tray, word for word, for the team.
    */
+  /** rt353: recent voice commands per person (a small brake on a stuck mic or a loop). */
+  private readonly heard = new Map<string, number[]>();
+
+  /**
+   * rt353: a job said out loud. The browser records it; this turns it into
+   * text (OpenAI speech-to-text, the platform key) and, when it opens with an
+   * assistant's name, picks that assistant. Nothing is assigned here: the
+   * owner sees the words in the job box and sends them (or fixes them first).
+   */
+  async voiceCommand(user: AuthenticatedUser, body: { audio?: unknown; mime?: unknown; lang?: unknown }, env: Record<string, string | undefined> = process.env) {
+    const tenantId = this.scope(user);
+    const b64 = String(body?.audio ?? '').replace(/^data:[^,]*,/, '');
+    if (!b64) throw new BadRequestException('NO_AUDIO');
+    if (b64.length > 4_200_000) throw new BadRequestException('AUDIO_TOO_LONG');
+    const now = Date.now();
+    const key = `${tenantId}:${user.userId}`;
+    const recent = (this.heard.get(key) ?? []).filter((t) => now - t < 10 * 60_000);
+    if (recent.length >= 30) throw new BadRequestException('TOO_MANY_VOICE_COMMANDS');
+    recent.push(now); this.heard.set(key, recent);
+    if (!String(env.OPENAI_API_KEY ?? '').trim()) return { text: null, agent: null, reason: 'NO_SPEECH_ENGINE' };
+    const mime = String(body?.mime ?? 'audio/webm').slice(0, 60);
+    const lang = body?.lang === 'en' ? 'en' : 'vi';
+    const audio = Buffer.from(b64, 'base64');
+    const names = AGENTS.map((a) => a.name).join(', ');
+    const heard = await transcribeBytes(new Uint8Array(audio), mime, { language: lang, prompt: `Văn phòng AI của tiệm. Nhân viên: ${names}. Giao việc: đăng bài, nhắn khách, khuyến mãi, lịch hẹn.` }, env);
+    if (!heard) return { text: null, agent: null, reason: 'NOT_HEARD' };
+    const picked = agentFromSpeech(heard, AGENTS.filter((a) => a.status === 'live').map((a) => ({ key: a.key, name: a.name })));
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_office.voice_command', resourceType: 'ai_office', metadata: { chars: heard.length, agent: picked.agent } });
+    return { text: picked.text, agent: picked.agent, reason: null };
+  }
+
   async assign(user: AuthenticatedUser, body: { agent?: unknown; text?: unknown }) {
     const tenantId = this.scope(user);
     const hint = isAgentKey(body?.agent) ? body.agent : 'thu';

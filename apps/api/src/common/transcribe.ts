@@ -42,11 +42,35 @@ export async function transcribeAudio(
     const type = String(rec.headers?.get('content-type') ?? '').toLowerCase().split(';')[0].trim();
     const audio = await rec.arrayBuffer();
     if (audio.byteLength < 1_000 || audio.byteLength > AUDIO_MAX_BYTES) return null;
-    const name = o.fileName || FILE_OF[type] || 'audio.mp4';
+    return await transcribeBytes(audio, type, { language: o.language, fileName: o.fileName }, env, fetchFn);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * rt353: speech already in hand (a voice command recorded in the browser) →
+ * text. Same key, model and limits as above; null on any failure.
+ */
+export async function transcribeBytes(
+  audio: ArrayBuffer | Uint8Array,
+  type: string,
+  o: { language?: 'vi' | 'en' | null; fileName?: string; prompt?: string } = {},
+  env: Record<string, string | undefined> = process.env,
+  fetchFn: FetchLike = fetch as unknown as FetchLike,
+): Promise<string | null> {
+  const key = String(env.OPENAI_API_KEY ?? '').trim();
+  if (!key) return null;
+  try {
+    const size = audio.byteLength;
+    if (size < 1_000 || size > AUDIO_MAX_BYTES) return null;
+    const mime = String(type ?? '').toLowerCase().split(';')[0].trim();
+    const name = o.fileName || FILE_OF[mime] || 'audio.mp4';
     const form = new FormData();
-    form.append('file', new Blob([audio], { type: type || 'audio/mpeg' }), name);
+    form.append('file', new Blob([audio as ArrayBuffer], { type: mime || 'audio/mpeg' }), name);
     form.append('model', String(env.VOICE_STT_MODEL ?? '').trim() || 'gpt-4o-mini-transcribe');
     if (o.language) form.append('language', o.language);
+    if (o.prompt) form.append('prompt', o.prompt.slice(0, 400));
     const r = await fetchFn('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(45_000),
     });

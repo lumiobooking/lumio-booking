@@ -19,6 +19,7 @@ import { apiFetch } from '../../../lib/api';
 import { useIsMobile } from '../../../lib/responsive';
 import { OfficeScene } from '../../../components/office/OfficeScene';
 import { ApprovalCard } from '../../../components/office/ApprovalCard';
+import { useVoiceCommand } from '../../../components/office/useVoiceCommand';
 import {
   Agent, AgentBadge, AgentKey, ApprovalItem, AUTONOMY_LABEL, Autonomy, describeAction, ROOM_LABEL, Room, roleLabel, useTeam, useVi,
 } from '../../../components/office/OfficeKit';
@@ -297,12 +298,18 @@ function RoomList({ team, onPick, selected }: { team: { industry: 'salon' | 'res
 
 function AssignBox({ agents, onDone }: { agents: Agent[]; onDone: () => void }) {
   const { token } = useAuth();
-  const { L } = useVi();
+  const { vi, L } = useVi();
   const [agent, setAgent] = useState<AgentKey>('thu');
   const [text, setText] = useState('');
   const [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const live = useMemo(() => agents.filter((a) => a.status === 'live'), [agents]);
+  // rt353: say the job; the words land in the box to read and send.
+  const voice = useVoiceCommand(token ?? null, vi, (words, who) => {
+    setText(words); setSent(null);
+    if (who && live.some((a) => a.key === who)) setAgent(who as AgentKey);
+  });
+  const listening = voice.state === 'listening';
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
@@ -316,17 +323,31 @@ function AssignBox({ agents, onDone }: { agents: Agent[]; onDone: () => void }) 
   return (
     <form onSubmit={submit} style={{ border: '1px solid var(--line)', borderRadius: 14, padding: 8, background: 'var(--c111827)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6 }}>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-        <select value={agent} onChange={(e) => setAgent(e.target.value as AgentKey)} aria-label={L('Giao cho', 'Hand to')} style={{ border: 0, background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13, maxWidth: 120 }}>
-          {live.map((a) => <option key={a.key} value={a.key}>{L('Giao cho', 'To')} {a.name}</option>)}
+        <select value={agent} onChange={(e) => setAgent(e.target.value as AgentKey)} aria-label={L('Giao cho', 'Hand to')} style={{ border: 0, background: 'transparent', color: 'var(--c94a3b8)', fontSize: 13, maxWidth: 84, flexShrink: 0 }}>
+          {live.map((a) => <option key={a.key} value={a.key}>{L('Cho', 'To')} {a.name}</option>)}
         </select>
         <input size={1} value={text} onChange={(e) => { setText(e.target.value); setSent(null); }} maxLength={1000}
-          placeholder={L('Giao việc: nhắn khách cũ ưu đãi…', 'Hand a job: message past clients…')}
+          placeholder={listening ? L(`Đang nghe… ${voice.secs}s`, `Listening… ${voice.secs}s`)
+            : voice.state === 'reading' ? L('Đang chép lời…', 'Writing it down…')
+            : L('Gõ hoặc nói việc cần giao…', 'Type or say the job…')}
           style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 15, padding: '10px 4px' }} />
+        <button type="button" onClick={() => (listening ? voice.stop() : void voice.start())} disabled={voice.state === 'reading' || busy}
+          aria-label={listening ? L('Dừng ghi âm', 'Stop recording') : L('Nói để giao việc', 'Speak a job')} aria-pressed={listening}
+          title={listening ? L('Dừng', 'Stop') : L('Bấm rồi nói: “Mây ơi, đăng bài khuyến mãi cuối tuần”', 'Tap and say: “Mây, post this weekend’s offer”')}
+          style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, border: listening ? 0 : '1px solid var(--line)', background: listening ? '#DC2626' : 'transparent', color: listening ? '#fff' : 'var(--ce2e8f0)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', opacity: voice.state === 'reading' ? 0.5 : 1, animation: listening ? 'lumio-mic-pulse 1.2s ease-in-out infinite' : undefined }}>
+          {listening
+            ? <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>
+            : <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" /></svg>}
+        </button>
         <button type="submit" disabled={busy || !text.trim()} aria-label={L('Gửi', 'Send')} style={{ width: 44, height: 44, borderRadius: 12, border: 0, background: '#5B3FD9', color: '#fff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" /></svg>
         </button>
       </div>
       {sent && <div role="status" style={{ fontSize: 13, color: 'var(--c86efac)', padding: '0 6px 4px' }}>{sent}</div>}
+      {listening && <div role="status" style={{ fontSize: 13, color: 'var(--c94a3b8)', padding: '0 6px 2px' }}>{L('Nói xong bấm ■ — ví dụ: “Mây ơi, đăng bài khuyến mãi cuối tuần”.', 'Tap ■ when done — e.g. “Mây, post this weekend’s offer”.')}</div>}
+      {voice.error && <div role="alert" style={{ fontSize: 13, color: 'var(--ink-warn)', padding: '0 6px 4px' }}>{voice.error}</div>}
+      {text && !sent && !busy && voice.state === 'idle' && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', padding: '0 6px 2px' }}>{L('Xem lại rồi bấm gửi — sửa chữ nếu nghe sai.', 'Check the words, then send — fix anything misheard.')}</div>}
+      <style>{'@keyframes lumio-mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}'}</style>
     </form>
   );
 }

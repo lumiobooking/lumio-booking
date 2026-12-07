@@ -62,3 +62,24 @@ export function parseAssign(raw: string, hint: AgentKey): AssignDraft | null {
     reply: String(o.reply ?? '').trim().slice(0, 200),
   };
 }
+
+/**
+ * rt353: a spoken job that opens with a name ("Mây ơi, đăng bài khuyến mãi
+ * tuần này") goes to that assistant; the name and the call words are taken
+ * off. Nothing recognised → no agent, the text as it was.
+ */
+export function agentFromSpeech(text: string, agents: { key: AgentKey; name: string }[]): { agent: AgentKey | null; text: string } {
+  const raw = String(text ?? '').normalize('NFC').trim();
+  // Accents kept: "Năm nay…" is not a job for Nam, "Mấy giờ…" not one for Mây.
+  const fold = (v: string) => v.normalize('NFC').toLowerCase();
+  const head = fold(raw).replace(/^(nhờ|giao cho|cho|em|bé|chị|anh)\s+/, '');
+  const offset = fold(raw).length - head.length;
+  for (const a of agents) {
+    const n = fold(a.name);
+    if (head === n || head.startsWith(`${n} `) || head.startsWith(`${n},`) || head.startsWith(`${n}.`)) {
+      const rest = raw.slice(offset + a.name.length).replace(/^[\s,.:;!-]*(ơi|oi|à|a|nhé|nhe)?[\s,.:;!-]*/i, '').trim();
+      return { agent: a.key, text: rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : raw };
+    }
+  }
+  return { agent: null, text: raw };
+}

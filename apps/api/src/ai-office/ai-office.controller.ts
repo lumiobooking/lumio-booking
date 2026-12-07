@@ -46,6 +46,13 @@ export class AiOfficeController {
     return this.svc.assign(user, body ?? {});
   }
 
+  /** rt353: a job said out loud → the words (and the assistant named), for the job box. */
+  @Post('voice')
+  @HttpCode(200)
+  voice(@CurrentUser() user: AuthenticatedUser, @Body() body: { audio?: unknown; mime?: unknown; lang?: unknown }) {
+    return this.svc.voiceCommand(user, body ?? {});
+  }
+
   @Get('brief')
   brief(@CurrentUser() user: AuthenticatedUser) { return this.svc.brief(user); }
 

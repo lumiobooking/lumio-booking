@@ -164,6 +164,7 @@ export function aiFeatures(env: Env = process.env): AiFeatureRow[] {
     { group: 'Marketing & nội dung', name: 'Kéo hashtag Instagram', engines: ['meta'], run: 'auto', when: 'mỗi sáng, tiệm đã nối Instagram', on: true },
     // --- the AI office
     C('Giao việc cho nhân viên AI (Văn phòng AI)', 'Văn phòng AI', 'button', 'khi chủ giao việc'),
+    { group: 'Văn phòng AI', name: 'Giao việc bằng giọng nói (chép lời)', engines: ['openai'], run: 'button', when: 'khi chủ bấm micro ở ô giao việc', on: openai, off: openai ? undefined : 'thiếu OPENAI_API_KEY' },
     { group: 'Văn phòng AI', name: 'Khoa theo dõi quảng cáo Meta (vượt ngân sách, không ra khách)', engines: ['meta'], run: 'auto', when: 'mỗi ngày, tiệm đã nối tài khoản quảng cáo', on: true },
     // --- video
     C('Video AI — lập kịch bản, cắt im lặng, dựng', 'Video AI (Ngọc)', 'button', 'khi tiệm bấm dựng'),

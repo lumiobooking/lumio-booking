@@ -36,6 +36,23 @@ export interface TenantRow {
   pulse?: SalonPulse | null;
   /** The team's open notes on this salon — the yellow strip under the name. Internal; the salon never sees them. */
   notes?: NotesSummary | null;
+  /** rt358: can a customer book this salon at all? (GET /support/tenants → booking-ready) */
+  bookingReady?: BookingReady | null;
+}
+
+/** rt358: the booking page's own counts and the verdict (apps/api/src/support/booking-ready.ts). */
+export interface BookingReady {
+  state: 'ready' | 'no_services' | 'no_staff' | 'zero_minutes' | 'restaurant';
+  fix: string;
+  services: number;
+  zeroMinutes: number;
+  staff: number;
+}
+
+/** A salon a customer cannot book properly — the set-up to fix before anything else. */
+export function unbookable(r: { bookingReady?: BookingReady | null }): boolean {
+  const s = r.bookingReady?.state;
+  return s === 'no_services' || s === 'zero_minutes' || s === 'no_staff';
 }
 
 /** One salon's pulse, as the API computes it (apps/api/src/support/salon-pulse.ts). */

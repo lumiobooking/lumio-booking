@@ -16,7 +16,7 @@ import {
 import { noticeSummary, ago as agoShort, type RowNotice } from '../../components/TeamBell';
 import {
   ago, ADS_LOOK, channelCells, GROWTH_LOOK, MARKET_LOOK, marketOf, monthLabel, NEXT_LOOK, NEXT_ORDER, STAGE_LOOK, STAGE_ORDER, TIER_DOT, usd,
-  type Board, type OpsStage, type SalonPulse, type ServicePackage, type TenantRow, type WorkNext,
+  type Board, type BookingReady, type OpsStage, type SalonPulse, type ServicePackage, type TenantRow, type WorkNext,
 } from './agency-model';
 
 /** Theme tokens: every one flips with light mode. */
@@ -910,6 +910,22 @@ export function BookingsCell({ pulse, size = 14, align = 'left' }: { pulse: Salo
         {b.month}<span style={{ fontSize: size - 3, fontWeight: 500, color: C.muted }}> booking</span>
       </span>
       <span style={{ fontSize: size - 3, color: C.muted, whiteSpace: 'nowrap' }}>tháng trước {b.lastMonth}</span>
+    </span>
+  );
+}
+
+/**
+ * rt358: "Khách chưa đặt được" — red when the booking page has no service,
+ * amber for 0-minute services or no technician. Nothing at all when ready:
+ * a quiet row is a salon that can take a booking.
+ */
+export function ReadyChip({ ready, size = 12 }: { ready: BookingReady | null | undefined; size?: number }) {
+  if (!ready || ready.state === 'ready' || ready.state === 'restaurant') return null;
+  const bad = ready.state === 'no_services';
+  const words = bad ? 'Khách chưa đặt được' : ready.state === 'zero_minutes' ? `${ready.zeroMinutes} dịch vụ 0 phút` : 'Chưa có thợ nhận lịch';
+  return (
+    <span title={ready.fix} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: size, fontWeight: 600, color: bad ? C.bad : C.warn, whiteSpace: 'nowrap' }}>
+      <Dot color={bad ? '#ef4444' : '#f59e0b'} size={7} />{words}
     </span>
   );
 }

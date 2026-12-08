@@ -18,6 +18,7 @@ import { SERVICE_TERM_KEY, serviceTermOf, setServiceTerm, markRenewal } from './
 import { kindOf, linkFor, titleFor, type NoticeKind } from './team-notices';
 import { connectionsByTenant, sharedConnections } from './connections-audit';
 import { PAID_CHANNELS, monthWindows, salonPulse, type SalonPulse } from './salon-pulse';
+import { bookingReady, type BookingReady } from './booking-ready';
 import { PLATFORM_OF, bookingChannel } from '../common/booking-channel';
 import { addNote, deleteNote, listNotes, summariesFor, updateNote } from './agency-notes';
 
@@ -82,10 +83,10 @@ export class SupportService {
     // up from here, and three hundred live salons do not need it in the way.
     const rows = await this.prisma.tenant.findMany({
       where: { deletedAt: null, status: { not: TenantStatus.CANCELLED } },
-      select: { id: true, name: true, slug: true, status: true, createdAt: true, supportTeam: true, market: true } as never,
+      select: { id: true, name: true, slug: true, status: true, createdAt: true, supportTeam: true, market: true, businessType: true } as never,
       orderBy: { name: 'asc' },
       take: 2000,
-    }) as unknown as { id: string; name: string; slug: string; status: string; createdAt: Date; supportTeam: string | null; market?: string | null }[];
+    }) as unknown as { id: string; name: string; slug: string; status: string; createdAt: Date; supportTeam: string | null; market?: string | null; businessType?: string | null }[];
     // The team's own label for each salon, read in one query for the whole
     // list. A failure here must not empty the list: every salon then simply
     // shows the label its access status implies. See ./ops-stage.
@@ -140,8 +141,11 @@ export class SupportService {
     const pulseBy = await this.pulseByTenant(rows.map((r) => ({ id: r.id, createdAt: r.createdAt })));
     // The team's open notes on each salon — the strip under the name. See ./agency-notes.
     const notesBy = await summariesFor(this.prisma as never, ids);
-    return rows.map((r) => ({
+    // rt358: can a customer book this salon at all? Three grouped queries. See ./booking-ready.
+    const readyBy = await this.readyByTenant(rows);
+    return rows.map(({ businessType: _bt, ...r }) => ({
       ...r,
+      bookingReady: readyBy.get(r.id) ?? null,
       notes: notesBy.get(r.id) ?? null,
       bot: botBy.get(r.id) ?? 'none',
       pulse: pulseBy.get(r.id) ?? null,
@@ -159,6 +163,30 @@ export class SupportService {
       // Kinds of account this salon shares with another salon (google | tiktok | mail).
       sharedWith: sharedBy.get(r.id) ?? [],
     }));
+  }
+
+  /** rt358: the booking page's own counts for every salon on the list (services online, 0-minute ones, staff taking appointments). */
+  private async readyByTenant(rows: { id: string; businessType?: string | null }[]): Promise<Map<string, BookingReady>> {
+    const out = new Map<string, BookingReady>();
+    if (!rows.length) return out;
+    const ids = rows.map((r) => r.id);
+    type Grouped = { tenantId: string; _count: { _all: number } }[];
+    const db = this.prisma as unknown as Record<string, { groupBy: (a: unknown) => Promise<Grouped> }>;
+    const g = (model: string, where: Record<string, unknown>) => Promise.resolve()
+      .then(() => db[model].groupBy({ by: ['tenantId'], where: { tenantId: { in: ids }, ...where }, _count: { _all: true } }))
+      .then((x) => new Map(x.map((y) => [y.tenantId, y._count._all])))
+      .catch(() => null);
+    const [svc, zero, staff] = await Promise.all([
+      g('service', { isActive: true, walkInOnly: false }),
+      g('service', { isActive: true, walkInOnly: false, durationMinutes: { lte: 0 } }),
+      g('staffMember', { isActive: true, takesAppointments: true }),
+    ]);
+    // A failed query leaves the chip off rather than calling every salon broken.
+    if (!svc || !zero || !staff) return out;
+    for (const r of rows) {
+      out.set(r.id, bookingReady({ services: svc.get(r.id) ?? 0, zeroMinutes: zero.get(r.id) ?? 0, staff: staff.get(r.id) ?? 0 }, r.businessType === 'RESTAURANT'));
+    }
+    return out;
   }
 
   /**

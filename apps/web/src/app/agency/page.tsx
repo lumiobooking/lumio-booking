@@ -47,12 +47,12 @@ import {
   type RenewState, type ServiceTerm, type TermState,
 } from '../../lib/agency-term';
 import {
-  ago, ADS_LOOK, ADS_ORDER, GROWTH_LOOK, GROWTH_ORDER, MARKET_LOOK, MARKET_ORDER, marketOf, NEXT_LOOK, STAGE_LOOK, STAGE_ORDER, TIER_DOT,
+  ago, ADS_LOOK, ADS_ORDER, GROWTH_LOOK, GROWTH_ORDER, MARKET_LOOK, MARKET_ORDER, marketOf, NEXT_LOOK, STAGE_LOOK, STAGE_ORDER, TIER_DOT, unbookable,
   type Board, type OpsStage, type ServicePackage, type TenantRow, type WorkNext,
 } from './agency-model';
 import {
   ActiveChips, AdsText, BookingsCell, C, ChannelSquares, ChannelWords, Dot, FilterBar, FilterSheet, GrowthText, Icon, MarketChip, NextPicker, PackageText,
-  PulseTiles, PulseWords, RenewAction, SalonPanel, StageText, TERM_LOOK, TermText, type FilterGroupDef,
+  PulseTiles, PulseWords, ReadyChip, RenewAction, SalonPanel, StageText, TERM_LOOK, TermText, type FilterGroupDef,
 } from './AgencyParts';
 import { AddNoteHint, NoteStrip, NotesDialog, PanelNotes } from './AgencyNotes';
 
@@ -248,6 +248,7 @@ export default function AgencyPage() {
       if (newIds.has(r.id)) flags.push('new');
       if (r.status === 'SUSPENDED') flags.push('locked');
       if (r.connections?.fbPage && r.connections.fbLost) flags.push('fblost');
+      if (unbookable(r)) flags.push('unbookable');
       m.set(r.id, {
         id: r.id,
         term: termStatus(r.serviceTerm, today).state,
@@ -408,6 +409,7 @@ export default function AgencyPage() {
         key: 'flag', label: 'Khác', title: 'Lọc khác', kind: 'list',
         options: [
           { value: 'waiting', label: 'Đang chờ Lumio trả lời', sub: 'góp ý bài, tin nhắn, file gửi', icon: 'alert', tint: C.bad },
+          { value: 'unbookable', label: 'Khách chưa đặt lịch được', sub: 'chưa có dịch vụ online, có dịch vụ 0 phút, hoặc chưa có thợ nhận lịch', icon: 'alert', tint: C.bad },
           { value: 'fblost', label: 'Mất kết nối Facebook', sub: 'bài không đăng được, bot không trả lời — cần kết nối lại Trang', icon: 'x', tint: C.bad },
           { value: 'new', label: 'Tiệm mới tuần này', icon: 'check', tint: C.good },
           { value: 'locked', label: 'Đang bị khoá', sub: 'khoá đăng nhập ở Super Admin', icon: 'x', tint: C.bad },
@@ -1277,7 +1279,7 @@ function WideRow(p: RowProps) {
         {t.notes?.top && <span style={{ display: 'flex', minWidth: 0, marginTop: 2 }}><NoteStrip notes={t.notes} onOpen={p.onNotes} /></span>}
       </div>
       <div style={{ minWidth: 0, display: 'flex' }}><NextPicker next={t.workNext} onChange={p.onNext} disabled={p.picking} /></div>
-      <div style={{ minWidth: 0 }}><BookingsCell pulse={t.pulse} /></div>
+      <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}><BookingsCell pulse={t.pulse} /><ReadyChip ready={t.bookingReady} /></div>
       <div style={{ minWidth: 0, overflow: 'hidden' }}><GrowthText pulse={t.pulse} /></div>
       <div style={{ minWidth: 0, overflow: 'hidden' }}><AdsText pulse={t.pulse} /></div>
       <div style={{ minWidth: 0, overflow: 'hidden' }}><PackageText pkg={p.pkg} /></div>
@@ -1310,6 +1312,7 @@ function TabletRow(p: RowProps) {
         {t.notes?.top && <span style={{ display: 'flex', minWidth: 0 }}><NoteStrip notes={t.notes} onOpen={p.onNotes} size={12.5} /></span>}
         {(p.notice || (t.heldPosts ?? 0) > 0) && waitLine}
         <PulseWords pulse={t.pulse} />
+        <ReadyChip ready={t.bookingReady} />
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
           {joinSep([
             <NextPicker key="n" next={t.workNext} onChange={p.onNext} size="sm" disabled={p.picking} />,
@@ -1351,6 +1354,7 @@ function PhoneRow(p: RowProps) {
         {t.notes?.top && <span style={{ display: 'flex', minWidth: 0 }}><NoteStrip notes={t.notes} onOpen={p.onNotes} size={12.5} wrap /></span>}
         {(p.notice || (t.heldPosts ?? 0) > 0) && <WaitLine t={t} notice={p.notice} onEnter={p.onEnter} size={12.5} />}
         <span style={{ display: 'flex', minWidth: 0, overflow: 'hidden' }}><PulseWords pulse={t.pulse} size={12} /></span>
+        <ReadyChip ready={t.bookingReady} />
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.sub, whiteSpace: 'nowrap', overflow: 'hidden', minWidth: 0 }}>
           {joinSep([
             <span key="m" style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.4, color: C.muted }}>{marketOf(t)}</span>,

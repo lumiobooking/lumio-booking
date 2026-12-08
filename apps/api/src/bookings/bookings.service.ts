@@ -1,3 +1,4 @@
+import { staffPickAtCreate, staffPickView, staffPickWords } from './staff-pick';
 import { keptOnLate } from './pay-in-full';
 import { salePrice, type Discountable } from '../common/discount';
 import { RULES_KEY as PHOTO_RULES_KEY, cleanRules as cleanPhotoRules } from '../messenger/photo-library';
@@ -973,6 +974,18 @@ export class BookingsService {
     const onFile = actorUserId && dto.customerId ? dto.customerId : null;
     const confirmNow = Boolean(actorUserId && dto.confirmNow && dto.staffId);
 
+    // rt355: a party has ONE source — the channel of the person who booked for
+    // the group. A friend added later at the desk, by chat or by the AI phone
+    // line carries that same source (and campaign), so reports count the party once.
+    const party = dto.groupId?.trim()
+      ? await this.prisma.appointment.findFirst({
+        where: { tenantId, groupId: dto.groupId.trim() }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { source: true, utmSource: true, utmMedium: true, utmCampaign: true, utmContent: true },
+      }).catch(() => null)
+      : null;
+    const srcOf = party?.source || source || (actorUserId ? 'admin' : 'online');
+    const pick = staffPickAtCreate({ source: source ?? (actorUserId ? 'admin' : 'online'), preferredStaffId: dto.preferredStaffId, staffId: dto.staffId, staffRequested: actorUserId ? dto.staffRequested : false });
+
     const appointment = await this.prisma.$transaction(async (tx) => {
       const customer = (onFile && (await tx.customer.findFirst({ where: { id: onFile, tenantId } })))
         || (await this.upsertCustomer(tx, tenantId, dto, !!actorUserId, !actorUserId && !opts?.groupGuest && (source === 'hosted' || source === 'plugin')));
@@ -1011,13 +1024,14 @@ export class BookingsService {
           addons: lineItems as unknown as Prisma.InputJsonValue,
           // Dishes ordered ahead and the address are also written into the notes, which every screen already shows.
           notes: ([dto.notes, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
-          source: source ?? (actorUserId ? 'admin' : 'online'),
+          source: srcOf,
+          staffPick: pick,
           device: device ?? null,
-          utmSource: dto.utmSource?.slice(0, 120) || null,
+          utmSource: (party ? party.utmSource : dto.utmSource?.slice(0, 120)) || null,
           offerCode: dto.offerCode?.trim().toUpperCase().slice(0, 16) || null,
-          utmMedium: dto.utmMedium?.slice(0, 120) || null,
-          utmCampaign: dto.utmCampaign?.slice(0, 120) || null,
-          utmContent: dto.utmContent?.slice(0, 120) || null,
+          utmMedium: (party ? party.utmMedium : dto.utmMedium?.slice(0, 120)) || null,
+          utmCampaign: (party ? party.utmCampaign : dto.utmCampaign?.slice(0, 120)) || null,
+          utmContent: (party ? party.utmContent : dto.utmContent?.slice(0, 120)) || null,
           utmTerm: dto.utmTerm?.slice(0, 120) || null,
           gclid: dto.gclid?.slice(0, 300) || null,
           gbraid: dto.gbraid?.slice(0, 300) || null,
@@ -1229,7 +1243,7 @@ export class BookingsService {
         await tx.appointment.updateMany({
           where: { id: appt.id, tenantId },
           data: {
-            assignedStaffId: st.id, preferredStaffId: st.id, assignedAt: new Date(), rejectedAt: null,
+            assignedStaffId: st.id, preferredStaffId: st.id, staffPick: 'customer', assignedAt: new Date(), rejectedAt: null,
             ...(keepStatus ? {} : { status: AppointmentStatus.ASSIGNED, responseDeadline: addMinutes(new Date(), 30) }),
           } as never,
         });
@@ -1702,6 +1716,9 @@ export class BookingsService {
       customer: { id?: string; firstName?: string; lastName?: string | null; email: string | null; phone: string | null } | null;
       service: { name: string } | null;
       assignedStaff?: { firstName: string; lastName: string | null } | null;
+      assignedStaffId?: string | null;
+      preferredStaffId?: string | null;
+      staffPick?: string | null;
     },
     /** techUpdate: the booking just got its technician — tell the customer who (customer_staff_assigned), nobody else. */
     /** group: every member of the party (this appointment is its contact) — one message lists them all. */
@@ -1750,12 +1767,12 @@ export class BookingsService {
         .catch(() => [] as Array<{ id: string; firstName: string; lastName: string | null }>);
       for (const r of rows) staffNameById.set(r.id, `${r.firstName} ${r.lastName ?? ''}`.trim());
     }
-    const primaryTech = appointment.assignedStaff
+    const primaryTechName = appointment.assignedStaff
       ? `${appointment.assignedStaff.firstName} ${appointment.assignedStaff.lastName ?? ''}`.trim()
       : '';
     const lineup = serviceLines.length
       ? [
-          primaryTech ? `${appointment.service?.name ?? ''} — ${primaryTech}` : (appointment.service?.name ?? ''),
+          primaryTechName ? `${appointment.service?.name ?? ''} — ${primaryTechName}` : (appointment.service?.name ?? ''),
           ...serviceLines.map((l) => {
             const who = l.staffMemberId ? staffNameById.get(String(l.staffMemberId)) : '';
             const name = String(l.name ?? '');
@@ -1767,6 +1784,11 @@ export class BookingsService {
     // customer as ₫2,000 — a hundredth of the real price, in the message that
     // is supposed to confirm what they will pay.
     const vi = loc.toLowerCase().startsWith('vi');
+    // rt355: the customer reads who picked the technician — "Lan (bạn chọn)" / "Mai (tiệm xếp)".
+    const pickView = staffPickView({ ...appointment, assignedStaffId: appointment.assignedStaffId ?? (appointment.assignedStaff ? 'set' : null) });
+    const primaryTech = primaryTechName && pickView !== 'pending' && (appointment.staffPick || appointment.preferredStaffId !== undefined)
+      ? `${primaryTechName} (${staffPickWords(pickView, vi ? 'vi' : 'en')})`
+      : primaryTechName;
     // 0 = priced at the salon (never "$0.00", which reads as free).
     // Shown in the salon's currency even for a booking stored with a stale label.
     const cur = salonMoneyCurrency(appointment.currency, await this.salonCurrencyOf(tenantId));

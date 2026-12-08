@@ -14,6 +14,7 @@
 // do it, and only the times when they are actually free.
 // ===========================================================================
 
+import { staffPickView, type StaffPickView } from '../../../lib/booking-party';
 import { buttonVars, type SocialLink } from '../../../lib/booking-buttons';
 import { salePrice, shownPercent } from '../../../lib/discount';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -436,7 +437,7 @@ export default function PublicBookingPage() {
   const [error, setError] = useState<string | null>(null);
   /** rt278: the server refused the TIME (taken meanwhile, tech off, outside hours) — offer to pick again. */
   const [timeError, setTimeError] = useState(false);
-  const [result, setResult] = useState<{ paymentStatus: string | null } | null>(null);
+  const [result, setResult] = useState<{ paymentStatus: string | null; tech?: { name: string; view: StaffPickView } | null } | null>(null);
   // Money due online right after booking (deposit or "pay now"). Until the
   // provider confirms it, the result screen says so — with the reason when it
   // failed and a button to try again — never "Pay at the salon".
@@ -909,21 +910,28 @@ export default function PublicBookingPage() {
         setTimeError(res.status === 409 || /busy|booked|taken|off |opening hours|closed|another time|another day|no longer free/i.test(msg));
         return;
       }
-      setResult({ paymentStatus: body?.payment?.status ?? null });
+      // rt355: who does it, and whether the customer picked them or the salon placed them.
+      const techOf = (x: { assignedStaff?: { id?: string; firstName?: string } | null; assignedStaffId?: string | null; preferredStaffId?: string | null; staffPick?: string | null; source?: string | null } | null | undefined) => {
+        if (!x) return null;
+        const view = staffPickView(x as never);
+        return { name: x.assignedStaff?.firstName ?? '', view };
+      };
+      const myTech = techOf(body?.booking);
+      setResult({ paymentStatus: body?.payment?.status ?? null, tech: myTech });
       const when = `${slot.start.toLocaleDateString(bookLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} · ${fmtTime(slot.start)}`;
-      const booked = [...done, `${when} · ${allLines.map((l) => l.name).join(', ')}${isGroup ? ` — ${form.firstName || 'You'}` : ''}`];
+      const booked = [...done, `${when} · ${allLines.map((l) => l.name).join(', ')}${isGroup ? ` — ${form.firstName || 'You'}` : ''}${isGroup && myTech ? ` · ${techPhrase(myTech)}` : ''}`];
 
       // Group guests were booked by the server in the same request — read back
       // what happened to each one. Only a name was sent (no phone/email), so
       // the CRM never merges a friend into the booker's record.
-      const guestOut = Array.isArray(body?.guests) ? (body.guests as { name: string; ok: boolean; id?: string; priceCents?: number; error?: string }[]) : [];
+      const guestOut = Array.isArray(body?.guests) ? (body.guests as { name: string; ok: boolean; id?: string; priceCents?: number; error?: string; staffName?: string | null; staffPick?: string | null }[]) : [];
       const failed: string[] = [];
       extraGuests.forEach((g, gi) => {
         const gName = g.name.trim() || `Guest ${gi + 2}`;
         const r = guestOut[gi];
         if (r?.ok) {
           const names = [...g.serviceIds.map((sid) => services.find((sv) => sv.id === sid)?.name), ...guestPicked(g).map((a) => a.name)].filter(Boolean).join(', ');
-          booked.push(`${when} · ${names} — ${gName}`);
+          booked.push(`${when} · ${names} — ${gName}${r.staffName ? ` · ${techPhrase({ name: r.staffName, view: staffPickView({ staffPick: r.staffPick, assignedStaffId: 'x', preferredStaffId: null, source: 'hosted' }) })}` : ` · ${bt('The salon is assigning a technician')}`}`);
           if (r.id) fireConversion({ id: String(r.id), valueCents: typeof r.priceCents === 'number' ? r.priceCents : 0, currency: rules.currency, slug, items: [] });
         } else {
           failed.push(gName);
@@ -1335,7 +1343,7 @@ export default function PublicBookingPage() {
             embedded={embedded} accent={accent} fmt={fmt} salonName={salon?.name ?? ''} salonAddress={salon?.address ?? ''}
             firstName={form.firstName} serviceName={service?.name ?? ''}
             when={slot ? `${slot.start.toLocaleDateString(bookLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} · ${fmtTime(slot.start)}` : ''}
-            bookedVisits={bookedVisits} paidOnline={result?.paymentStatus === 'PAID' || onlineDue?.phase === 'paid'}
+            bookedVisits={bookedVisits} paidOnline={result?.paymentStatus === 'PAID' || onlineDue?.phase === 'paid'} tech={result?.tech ?? null}
             due={onlineDue} pending={duePending} now={nowTs} refundHours={salon?.deposit?.refundHours ?? 24} holdMinutes={salon?.deposit?.holdMinutes ?? 30}
             onPay={() => { if (onlineDue) void payDepositOnline(onlineDue.bookingId); }}
             venmoSlot={onlineDue && onlineDue.provider === 'paypal' && venmo && onlineDue.phase !== 'checking' && onlineDue.phase !== 'paid' ? (
@@ -2884,7 +2892,7 @@ function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, to
         <InfoRow icon="🏪" label={bt("Location")} value={salon?.name ?? ''} sub={salon?.address ?? undefined} />
         <InfoRow icon="📅" label={bt("Date")} value={slot.start.toLocaleDateString(bookLocale())} />
         <InfoRow icon="🕐" label={bt("Time")} value={`${slot.end.getTime() > slot.start.getTime() ? `${fmtTime(slot.start)} – ${fmtTime(slot.end)}` : fmtTime(slot.start)}${salonZoneHint(salon?.timezone) ? ` (${btf('{city} time', { city: (salon!.timezone!.split('/').pop() || '').replace(/_/g, ' ') })})` : ''}`} />
-        <InfoRow icon="👤" label={bt("Technician")} value={employee ? `${employee.firstName} ${employee.lastName ?? ''}`.trim() : bt('Any available')} last />
+        <InfoRow icon="👤" label={bt("Technician")} value={employee ? `${`${employee.firstName} ${employee.lastName ?? ''}`.trim()} · ${bt('Your choice')}` : bt('Any available — the salon picks for you')} last />
       </Card>
 
       <Card title={bt("SERVICES")}>
@@ -3112,13 +3120,15 @@ const svgCheck = (size = 18) => (
  * to try again. Only a payment our server has verified turns it into
  * "You're booked". Nothing owed → the plain confirmation.
  */
-function AfterBooking({ embedded, accent, fmt, salonName, salonAddress, firstName, serviceName, when, bookedVisits, paidOnline, due, pending, now, refundHours, holdMinutes, onPay, onPickTime, onReset, venmoSlot }: {
+function AfterBooking({ embedded, accent, fmt, salonName, salonAddress, firstName, serviceName, when, bookedVisits, paidOnline, due, pending, now, refundHours, holdMinutes, onPay, onPickTime, onReset, venmoSlot, tech }: {
   embedded: boolean; accent: string; fmt: (c: number) => string; salonName: string; salonAddress: string;
   firstName: string; serviceName: string; when: string; bookedVisits: string[]; paidOnline: boolean;
   due: OnlineDue | null; pending: boolean; now: number; refundHours: number; holdMinutes: number;
   onPay: () => void; onPickTime: () => void; onReset: () => void;
   /** "Pay with Venmo" (PayPal salons in US dollars), shown above the regular pay button. */
   venmoSlot?: React.ReactNode;
+  /** rt355: the technician and who picked them ("Lan · Bạn đã chọn" / "Mai · Tiệm xếp cho bạn"). */
+  tech?: { name: string; view: StaffPickView } | null;
 }) {
   const shell: React.CSSProperties = { background: '#fff', borderRadius: embedded ? 12 : '0 0 14px 14px', padding: 'clamp(18px, 4vw, 32px) clamp(14px, 4vw, 32px)' };
   const col: React.CSSProperties = { maxWidth: 460, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 };
@@ -3237,6 +3247,15 @@ function AfterBooking({ embedded, accent, fmt, salonName, salonAddress, firstNam
           <div style={{ ...box, padding: '2px 14px' }}>
             {serviceName && <div style={{ ...row, padding: '11px 0', borderBottom: '1px solid #eef1f6' }}><span style={{ color: '#475569' }}>{bt('Service')}</span><b style={{ color: INK, textAlign: 'right' }}>{serviceName}</b></div>}
             {when && <div style={{ ...row, padding: '11px 0', borderBottom: salonAddress ? '1px solid #eef1f6' : 'none' }}><span style={{ color: '#475569' }}>{bt('When')}</span><b style={{ color: INK, textAlign: 'right' }}>{when}</b></div>}
+            {tech && (
+              <div style={{ ...row, padding: '11px 0', borderBottom: salonAddress ? '1px solid #eef1f6' : 'none', alignItems: 'center' }}>
+                <span style={{ color: '#475569' }}>{bt('Technician')}</span>
+                <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                  {tech.name ? <b style={{ color: INK }}>{tech.name}</b> : null}
+                  <span style={{ fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '2px 9px', background: tech.view === 'chosen' ? '#e8efff' : '#fff1de', color: tech.view === 'chosen' ? '#1d4ed8' : '#9a4a06' }}>{techWords(tech.view)}</span>
+                </span>
+              </div>
+            )}
             {salonAddress && <div style={{ ...row, padding: '11px 0' }}><span style={{ color: '#475569' }}>{bt('Where')}</span><b style={{ color: INK, textAlign: 'right' }}>{salonName ? `${salonName} · ` : ''}{salonAddress}</b></div>}
           </div>
         )}
@@ -4155,3 +4174,14 @@ const ctaBtn: React.CSSProperties = {
 };
 const primaryBtn: React.CSSProperties = { padding: '12px 22px', borderRadius: 999, border: 'none', background: 'var(--btn, var(--accent, #6366f1))', color: 'var(--btn-ink, #fff)', fontWeight: 700, fontSize: 14, cursor: 'pointer' };
 const arrowBtn: React.CSSProperties = { width: 34, height: 34, borderRadius: '50%', border: '1px solid #e6eaf2', background: '#fff', color: INK, fontSize: 18, cursor: 'pointer', flexShrink: 0 };
+
+/** rt355: the words a customer reads next to the technician — the same as the text and the email. */
+function techWords(v: StaffPickView): string {
+  if (v === 'chosen') return bt('Your choice');
+  if (v === 'changed') return bt('Changed by the salon');
+  if (v === 'shop') return bt('Assigned by the salon');
+  return bt('The salon is assigning a technician');
+}
+function techPhrase(t: { name: string; view: StaffPickView }): string {
+  return t.view === 'pending' || !t.name ? bt('The salon is assigning a technician') : `${t.name} (${techWords(t.view).toLowerCase()})`;
+}

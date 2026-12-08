@@ -547,7 +547,7 @@ export class PublicSalonController {
 
     // Each guest: their own appointment at the same time, their own technician,
     // no contact of their own (the person who booked is the group's contact).
-    const guestResults: { name: string; ok: boolean; id?: string; priceCents?: number; error?: string }[] = [];
+    const guestResults: { name: string; ok: boolean; id?: string; priceCents?: number; error?: string; staffName?: string | null; staffPick?: string | null }[] = [];
     for (let i = 0; i < guests.length; i++) {
       const g = guests[i];
       try {
@@ -561,7 +561,9 @@ export class PublicSalonController {
           groupId,
           notes: `Group of ${partySize} with ${dto.customerFirstName} (booked online)`,
         } as CreateBookingDto, null, 'hosted', deviceSource(ua), { autoAssign: true, groupGuest: true });
-        guestResults.push({ name: guestNames[i], ok: true, id: gb.id, priceCents: gb.priceCents });
+        // rt355: each guest's technician and who placed them (guests never pick: the salon does).
+        const gTech = (gb as { assignedStaff?: { firstName?: string } | null; staffPick?: string | null });
+        guestResults.push({ name: guestNames[i], ok: true, id: gb.id, priceCents: gb.priceCents, staffName: gTech.assignedStaff?.firstName ?? null, staffPick: gTech.staffPick ?? null });
       } catch (e) {
         guestResults.push({ name: guestNames[i], ok: false, error: String((e as Error)?.message || e).slice(0, 200) });
       }

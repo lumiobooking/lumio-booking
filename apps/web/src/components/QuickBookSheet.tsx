@@ -62,6 +62,8 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
   const L = (v: string, e: string) => (vi ? v : e);
   const [startLocal, setStartLocal] = useState(initial?.startLocal ?? '');
   const [staffId, setStaffId] = useState(initial?.staffId ?? '');
+  // rt355: the customer asked for this technician by name → "khách chọn" on the calendar and in their text.
+  const [requested, setRequested] = useState(false);
   const [cust, setCust] = useState<PickedCustomer>(EMPTY_CUSTOMER);
   const [row, setRow] = useState<CustomerLookupRow | null>(null);
   const [mode, setMode] = useState<'search' | 'picked' | 'new'>('search');
@@ -216,6 +218,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
           serviceIds,
           startTime: wallToInstantISO(startLocal, salonTz || undefined),
           staffId: staffId || undefined,
+          ...(staffId && requested ? { staffRequested: true } : {}),
           autoAssign: staffId ? undefined : true,
           ...(hoursBlocks(hoursCheck) && overrideAt === startLocal ? { outsideHours: true } : {}),
           customerId: mode === 'picked' ? cust.id ?? undefined : undefined,
@@ -451,6 +454,12 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
                   : <><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-11" /></svg>{L(`${staffName(staffId)} rảnh ${startText} – ${endText}`, `${staffName(staffId)} is free ${startText} – ${endText}`)}</>}
               </div>
             )}
+            {staffId ? (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 36, fontSize: 13, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={requested} onChange={(e) => setRequested(e.target.checked)} style={{ width: 18, height: 18 }} />
+                {L(`Khách yêu cầu ${staffName(staffId)} (hiện "khách chọn", hỏi khách trước khi đổi thợ)`, `Client asked for ${staffName(staffId)} (shown as "client chose"; ask before moving)`)}
+              </label>
+            ) : null}
             {!staffId && totalMin > 0 && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{ind(L('Hệ thống chọn thợ theo lượt và tay nghề khi đặt.', 'A technician is picked by turn and skill when you book.'))}</span>}
             {startLocal && outside && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

@@ -166,6 +166,13 @@ export class CreateBookingDto {
   @IsString()
   preferredStaffId?: string;
 
+  // rt355, desk only (ignored on public requests): the customer asked for this
+  // technician by name — the calendar shows "khách chọn" and the salon asks
+  // before moving them.
+  @IsOptional()
+  @IsBoolean()
+  staffRequested?: boolean;
+
   // End-customer details (a Customer row is found or created within the tenant).
   @IsString()
   @MinLength(1)

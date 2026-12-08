@@ -324,6 +324,12 @@ const VI: Record<string, string> = {
   'Location': 'Địa điểm',
   'Date': 'Ngày',
   'Technician': 'Thợ',
+  // rt355: who picked the technician, said the same way on the page, in the text and the email.
+  'Your choice': 'Bạn đã chọn',
+  'Assigned by the salon': 'Tiệm xếp cho bạn',
+  'Changed by the salon': 'Tiệm đổi thợ',
+  'The salon is assigning a technician': 'Tiệm đang xếp thợ',
+  'Any available — the salon picks for you': 'Thợ nào cũng được — tiệm xếp cho bạn',
   'e.g. (201) 555-0123': 'VD: 090 123 4567',
   'We’ll email your receipt 💌': 'Hoá đơn sẽ được gửi qua email 💌',
   'Enter your first name and phone number to confirm. Email is optional.': 'Nhập tên và số điện thoại để xác nhận. Email không bắt buộc.',

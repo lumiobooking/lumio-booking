@@ -336,3 +336,42 @@ describe('BookingsService tenant isolation', () => {
     await expect(svc.getById(salonA, 'appt-from-b')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+/** rt355: one source for a whole party, and who picked the technician. */
+describe('rt355 party source and staffPick', () => {
+  const partyLookup = (prisma: any) => {
+    prisma.appointment.findFirst = jest.fn(async ({ where }: any) => {
+      if (where.groupId) return where.tenantId === 'tenant-a' && where.groupId === 'web-g1' ? { source: 'hosted', utmSource: 'facebook', utmMedium: 'paid', utmCampaign: 'xmas', utmContent: null } : null;
+      return where.tenantId === 'tenant-a' ? { id: where.id, tenantId: 'tenant-a' } : null;
+    });
+  };
+
+  it('a friend added at the desk to a party booked on the link carries the link as source', async () => {
+    const prisma = makePrisma({ overlapConflict: false });
+    partyLookup(prisma);
+    const svc = makeService(prisma);
+    const result: any = await svc.create(salonA, { ...baseDto, groupId: 'web-g1' } as any);
+    expect(result.source).toBe('hosted');
+    expect(result.utmSource).toBe('facebook');
+    expect(result.utmCampaign).toBe('xmas');
+    expect(prisma.appointment.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { tenantId: 'tenant-a', groupId: 'web-g1' } }));
+  });
+
+  it('another salon\'s party id is never read: the booking keeps its own source', async () => {
+    const prisma = makePrisma({ overlapConflict: false });
+    partyLookup(prisma);
+    const svc = makeService(prisma);
+    const salonB = { ...salonA, tenantId: 'tenant-b' };
+    (prisma.service.findFirst as any) = jest.fn(async () => ({ id: 'svc-a', tenantId: 'tenant-b', durationMinutes: 60, priceCents: 3500, currency: 'USD', isActive: true }));
+    const result: any = await svc.create(salonB as any, { ...baseDto, groupId: 'web-g1' } as any);
+    expect(result.source).toBe('admin');
+    expect(result.utmSource).toBeNull();
+  });
+
+  it('desk picks a tech = the shop placed them; "khách yêu cầu" = the customer chose', async () => {
+    const prisma = makePrisma({ overlapConflict: false });
+    const svc = makeService(prisma);
+    expect(((await svc.create(salonA, { ...baseDto } as any)) as any).staffPick).toBe('shop');
+    expect(((await svc.create(salonA, { ...baseDto, staffRequested: true } as any)) as any).staffPick).toBe('customer');
+  });
+});

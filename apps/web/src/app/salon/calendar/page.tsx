@@ -37,6 +37,7 @@ import { VisitContactEditor } from '../../../components/VisitContactEditor';
 import { CustomerNoteBox, SwitchCustomer } from '../../../components/BookingCustomerTools';
 import { notify } from '../../../lib/feedback';
 import { pickerStaff } from '../../../lib/bookable-staff';
+import { partyIndex, staffPickDesk, staffPickView } from '../../../lib/booking-party';
 
 interface Addon { id: string; name: string; priceCents: number; durationMinutes?: number; kind?: string; staffMemberId?: string }
 /** Pill/label text: primary service plus a +N badge for the extra lines. */
@@ -58,6 +59,9 @@ interface Booking {
   /** Where it happens when not at the business (a property to view, a client's home). */
   location?: string | null;
   preferredStaff?: { id: string; firstName: string; lastName: string | null } | null;
+  preferredStaffId?: string | null;
+  staffPick?: string | null;
+  createdAt?: string;
   source?: string | null;
   utmSource?: string | null;
   attrReferrer?: string | null;
@@ -1067,20 +1071,40 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload }: {
         <DetailRow label={t('cal.dPrice')} value={formatPrice(b.priceCents, b.currency)} />
         {b.partySize != null && b.partySize > 1 && <DetailRow label={t('cal.dParty')} value={String(b.partySize)} />}
         {(() => {
-          // Everyone booked in the same party. Names beat a bare count: staff
-          // seat the table by name, and it makes clear WHICH of the day's rows
-          // belong together.
+          // rt355: everyone booked in the same party — who booked it, each
+          // person's service and technician (picked by the customer or placed
+          // by the salon), and the ONE source the whole party came from.
           if (!b.groupId) return null;
-          const mates = all.filter((x) => x.groupId === b.groupId && x.id !== b.id);
-          if (mates.length === 0) return null;
-          const names = mates
-            .map((m) => `${m.customer?.firstName ?? ''} ${m.customer?.lastName ?? ''}`.trim() || '—')
-            .join(', ');
+          const info = partyIndex(all as never).get(b.id);
+          if (!info) return null;
+          const vi = lang === 'vi';
+          const members = info.memberIds.map((id) => all.find((x) => x.id === id)).filter((x): x is Booking => !!x);
           return (
-            <DetailRow
-              label={t('cal.dGroup')}
-              value={`${t('cal.dGroupWith').replace('{n}', String(mates.length + 1))} · ${names}`}
-            />
+            <div style={{ margin: '10px 0', border: '1px solid var(--c334155)', borderRadius: 12, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', background: '#6d28d9', borderRadius: 999, padding: '2px 9px' }}>{vi ? `Nhóm đi chung · ${info.size} người` : `Party of ${info.size}`}</span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{vi ? `người đặt: ${info.leadName}` : `booked by ${info.leadName}`}</span>
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ color: 'var(--c94a3b8)' }}>{vi ? 'Nguồn của cả nhóm:' : 'Source (whole party):'}</span>
+                <SourceChip b={members[0] ?? b} vi={vi} />
+              </div>
+              {members.map((m) => {
+                const v = staffPickView(m);
+                const mine = m.id === b.id;
+                return (
+                  <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 13, padding: '4px 0', borderTop: '1px solid var(--c1f2937)' }}>
+                    <span style={{ minWidth: 0 }}>
+                      <b style={{ color: mine ? 'var(--cf1f5f9)' : 'var(--ce2e8f0)' }}>{`${m.customer?.firstName ?? ''} ${m.customer?.lastName ?? ''}`.trim() || '—'}</b>
+                      <span style={{ color: 'var(--c94a3b8)' }}>{m.service?.name ? ` · ${m.service.name}` : ''}</span>
+                    </span>
+                    <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 600, color: v === 'shop' || v === 'pending' ? 'var(--ink-warn)' : 'var(--c60a5fa)' }}>
+                      {staffPickDesk(v, vi, m.assignedStaff?.firstName ?? '', m.preferredStaff?.firstName)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           );
         })()}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', fontSize: 14 }}>
@@ -1144,9 +1168,15 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload }: {
         {b.customer?.id && token && <CustomerNoteBox token={token} customerId={b.customer.id} vi={lang === 'vi'} />}
         {/* Who the customer ASKED for — the hotline and the chat bot write it,
             and it is the one thing the desk must know before moving a booking. */}
-        {b.preferredStaff && b.preferredStaff.id !== b.assignedStaff?.id && (
-          <DetailRow label={t('cal.dPreferred')} value={<span style={{ color: 'var(--cfcd34d)', fontWeight: 600 }}>★ {`${b.preferredStaff.firstName} ${b.preferredStaff.lastName ?? ''}`.trim()}</span>} />
-        )}
+        {(() => {
+          // rt355: who picked the technician — the one thing the desk must know before moving a booking.
+          const v = staffPickView(b);
+          if (v === 'pending') return null;
+          const vi = lang === 'vi';
+          const text = staffPickDesk(v, vi, b.assignedStaff?.firstName ?? '', b.preferredStaff?.firstName);
+          const hint = v === 'chosen' ? (vi ? ' — hỏi khách trước khi đổi thợ' : ' — ask before moving') : v === 'shop' ? (vi ? ' — đổi thợ được, khách được báo' : ' — free to move; the client is told') : '';
+          return <DetailRow label={vi ? 'Thợ' : 'Technician'} value={<span style={{ color: v === 'shop' ? 'var(--ink-warn)' : 'var(--c60a5fa)', fontWeight: 600 }}>{text}<span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{hint}</span></span>} />;
+        })()}
         {b.location && (
           <DetailRow label="📍" value={<a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.location)}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--c818cf8)', textDecoration: 'none', textAlign: 'right' }}>{b.location}</a>} />
         )}

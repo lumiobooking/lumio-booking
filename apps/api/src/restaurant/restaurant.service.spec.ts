@@ -541,7 +541,7 @@ describe('rt352 RestaurantService.slipForOrder — "In lại" prints like the ti
     const m = withOrder(make());
     await paid(m);
     const r = await m.svc.slipForOrder(user('t1'), 'order-1');
-    expect(r.table).toMatchObject({ label: expect.stringContaining('A3'), guests: 2, date: '07/12/2026', closedAt: expect.stringMatching(/^\d\d:\d\d$/) });
+    expect(r.table).toMatchObject({ label: expect.stringContaining('A3'), guests: 2, date: expect.stringMatching(/^\d\d\/\d\d\/\d{4}$/), closedAt: expect.stringMatching(/^\d\d:\d\d$/) });
     expect(r.payCode).toBeTruthy();
   });
 

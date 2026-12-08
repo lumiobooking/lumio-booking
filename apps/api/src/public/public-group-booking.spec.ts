@@ -65,8 +65,8 @@ describe('online group booking', () => {
     expect([...groups][0]).toMatch(/^web-/);
     for (const c of created) { expect(c.dto.partySize).toBe(3); expect(c.tenantId).toBe('t1'); }
     expect(r.guests).toEqual([
-      { name: 'Lisa', ok: true, id: 'ap2', priceCents: 5000 },
-      { name: 'Guest 3', ok: true, id: 'ap3', priceCents: 5000 },
+      { name: 'Lisa', ok: true, id: 'ap2', priceCents: 5000, staffName: null, staffPick: null },
+      { name: 'Guest 3', ok: true, id: 'ap3', priceCents: 5000, staffName: null, staffPick: null },
     ]);
   });
 

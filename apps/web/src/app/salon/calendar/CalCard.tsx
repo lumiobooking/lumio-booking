@@ -34,6 +34,33 @@ export interface CardFace {
   /** "In chair", "Pending"… shown on the large card. */
   tag?: string | null;
   cancelled?: boolean;
+  /** rt355: a party booked together — "Nhóm 1/3" and "người đặt" / "đi cùng Ngọc Anh". */
+  party?: { tag: string; role: string } | null;
+  /** rt355: who picked the technician — the customer (pin) or the salon (arrows). */
+  pick?: { view: 'chosen' | 'changed' | 'shop' | 'pending'; label: string } | null;
+}
+
+/** "Nhóm 1/3" pill + who-picked mark, right after the name on every card size. */
+function Marks({ f, look }: { f: CardFace; look: CardLook }) {
+  const pick = f.pick && f.pick.view !== 'pending' ? f.pick : null;
+  if (!f.party && !pick) return null;
+  const tone = look.solid ? look.main : pick?.view === 'shop' ? 'var(--ink-warn)' : 'var(--c60a5fa)';
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+      {f.party ? (
+        <span title={`${f.party.tag} · ${f.party.role}`} style={{ height: 16, padding: '0 6px', borderRadius: 999, fontSize: 11, fontWeight: 700, lineHeight: '16px', whiteSpace: 'nowrap', background: look.solid ? 'rgba(255,255,255,0.25)' : '#6d28d9', color: '#ffffff' }}>{f.party.tag}</span>
+      ) : null}
+      {pick ? (
+        <span title={pick.label} aria-label={pick.label} role="img" style={{ display: 'inline-flex', color: tone }}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {pick.view === 'shop'
+              ? <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+              : <><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z" /><circle cx="12" cy="11" r="2" />{pick.view === 'changed' ? <path d="M4 4l16 16" /> : null}</>}
+          </svg>
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 /** `solid`: the card is painted in a service colour with white text (the source chip turns white on it). */
@@ -86,11 +113,14 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
   const nameRow = (
     <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: '100%', minWidth: 0, lineHeight: nameLh }}>
       <span style={{ ...one, flex: 1, fontSize: nameFs, fontWeight: 700, color: look.main, textDecoration: strike }}>{who}</span>
+      <Marks f={f} look={look} />
       <span style={{ flexShrink: 0, fontSize: subFs, fontWeight: 700, color: look.main }}>{f.price}</span>
     </span>
   );
   const subLine = (text: string) => <span style={{ ...one, display: 'block', width: '100%', fontSize: subFs, color: look.sub, lineHeight: subLh }}>{text}</span>;
   const joined = (...parts: string[]) => parts.filter(Boolean).join(' · ');
+  // The service line says who came with whom ("Pedicure · đi cùng Ngọc Anh").
+  const serviceLine = joined(f.service, f.party?.role ?? '');
 
   // One technician on the day: the column is the whole screen. A one-row card
   // left the price alone at the far right and a sea of empty card between —
@@ -104,6 +134,7 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
         <span style={col}>
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, lineHeight: nameLh }}>
             <span style={{ ...one, fontSize: nameFs + 1.5, fontWeight: 700, color: look.main, textDecoration: strike }}>{who}</span>
+            <Marks f={f} look={look} />
             {f.price ? <span style={{ flexShrink: 0, fontSize: subFs + 1, fontWeight: 700, color: look.main, background: look.chip, border: `1px solid ${look.solid ? 'rgba(255,255,255,0.45)' : 'color-mix(in srgb, currentColor 22%, transparent)'}`, borderRadius: 6, padding: '0 7px' }}>{f.price}</span> : null}
             {dot}
           </span>
@@ -112,6 +143,7 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
         <span style={divider}>
           <span style={{ ...one, fontSize: subFs + 1, fontWeight: 600, color: look.main, lineHeight: subLh }}>{f.serviceName ?? f.service}</span>
           {extra > 0 ? <span style={{ ...one, fontSize: subFs, color: look.sub, lineHeight: subLh }}>{vi ? `+${extra} dịch vụ thêm` : `+${extra} more service${extra > 1 ? 's' : ''}`}</span> : null}
+          {f.party || (f.pick && f.pick.view !== 'pending') ? <span style={{ ...one, fontSize: subFs, color: look.sub, lineHeight: subLh }}>{joined(f.party?.role ?? '', f.pick && f.pick.view !== 'pending' ? f.pick.label : '')}</span> : null}
         </span>
         <span style={divider}>
           <span style={{ fontSize: timeFs + 1, fontWeight: 700, color: look.ink, whiteSpace: 'nowrap', lineHeight: subLh }}>{f.range}</span>
@@ -129,6 +161,7 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
       <span style={{ ...one, display: 'block', width: '100%', fontSize: lg ? 14 : 12, lineHeight: lg ? '20px' : '16px', color: look.main }}>
         <span style={{ fontWeight: 700, color: look.ink }}>{f.start}</span>{' '}
         <span style={{ fontWeight: 700, textDecoration: strike }}>{who}</span>
+        {f.party || f.pick ? <>{' '}<span style={{ display: 'inline-flex', verticalAlign: 'middle' }}><Marks f={f} look={look} /></span></> : null}
         <span style={{ color: look.sub }}>{f.phone ? ` · ${f.phone}` : ''}{f.service ? ` · ${f.service}` : ''}</span>
       </span>
     );
@@ -137,7 +170,7 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
     return (
       <>
         <span style={{ ...one, display: 'block', width: '100%', fontSize: nameFs, fontWeight: 700, color: look.main, lineHeight: nameLh, textDecoration: strike }}>
-          {who}{f.service ? <span style={{ fontWeight: 500, color: look.sub }}> · {f.service}</span> : null}
+          {who}{f.party || f.pick ? <>{' '}<span style={{ display: 'inline-flex', verticalAlign: 'middle' }}><Marks f={f} look={look} /></span></> : null}{serviceLine ? <span style={{ fontWeight: 500, color: look.sub }}> · {serviceLine}</span> : null}
         </span>
         {subLine(joined(f.phone, f.range))}
       </>
@@ -147,7 +180,7 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
     return (
       <>
         {nameRow}
-        {subLine(f.service)}
+        {subLine(serviceLine)}
         {subLine(joined(f.phone, f.range))}
       </>
     );
@@ -155,7 +188,7 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
   return (
     <>
       {nameRow}
-      {subLine(f.service)}
+      {subLine(serviceLine)}
       {f.phone ? subLine(f.phone) : null}
       <span style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', minWidth: 0, lineHeight: nameLh }}>
         <span style={{ flexShrink: 0, fontSize: timeFs, fontWeight: 700, color: look.ink, whiteSpace: 'nowrap' }}>{f.range}</span>

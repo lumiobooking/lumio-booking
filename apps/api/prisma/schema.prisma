@@ -1284,6 +1284,12 @@ model Appointment {
   preferredStaffId String?
   preferredStaff   StaffMember? @relation("PreferredStaff", fields: [preferredStaffId], references: [id], onDelete: SetNull)
 
+  // rt355: who picked the technician — 'customer' (chose them on the link,
+  // site, chat or phone, or the desk ticked "khách yêu cầu") or 'shop' (any
+  // free tech; the salon or the rotation placed them). Calendar, confirmation
+  // and messages say "khách chọn / bạn chọn" or "tiệm xếp" from this.
+  staffPick String?
+
   // Restaurant reservations: the table assigned (null for salon bookings).
   tableId String?
   table   RestaurantTable? @relation("TableReservations", fields: [tableId], references: [id], onDelete: SetNull)

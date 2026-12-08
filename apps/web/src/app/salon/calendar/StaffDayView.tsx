@@ -13,6 +13,7 @@ import { ind } from '../../../lib/ui-industry';
 import { statusTag } from '../../../lib/cal-day';
 import { HOUR_PX, cardTier, fmtPhone, timeRange, useCardColor } from '../../../lib/cal-card';
 import { CardBody, CardColorSwitch, cardLook, cardPad, WIDE_CARD_PX, type CardFace } from './CalCard';
+import { partyIndex, partyRole, partyTag, staffPickDesk, staffPickView, type PartyInfo } from '../../../lib/booking-party';
 import { arrange, moveTo as moveId, type StaffLayout } from '../../../lib/staff-order';
 import { StaffOrderSheet } from './StaffOrderSheet';
 import { isBookable } from '../../../lib/bookable-staff';
@@ -31,6 +32,11 @@ interface Booking {
   notes: string | null;
   source?: string | null;
   partySize?: number;
+  createdAt?: string;
+  groupId?: string | null;
+  staffPick?: string | null;
+  preferredStaffId?: string | null;
+  preferredStaff?: { id: string; firstName: string; lastName: string | null } | null;
   addons?: Addon[];
   payments?: { status: string; amountCents: number }[];
   customer: { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null } | null;
@@ -74,8 +80,10 @@ const AVATAR_BG = ['#f472b6', 'var(--c60a5fa)', '#34d399', '#fbbf24', '#a78bfa',
 const paidOf = (b: Booking) => (b.payments ?? []).filter((p) => p.status === 'PAID').reduce((s, p) => s + p.amountCents, 0);
 
 /** What a block on the calendar says (CalCard.tsx): name, service, phone, from–to, price. */
-function faceOf(b: Booking, s: number, e: number, vi: boolean, t: (k: string) => string): CardFace {
+function faceOf(b: Booking, s: number, e: number, vi: boolean, t: (k: string) => string, parties?: Map<string, PartyInfo>): CardFace {
   const paid = paidOf(b);
+  const party = parties?.get(b.id);
+  const view = staffPickView(b);
   const extra = (b.addons ?? []).length;
   return {
     name: b.customer ? `${b.customer.firstName}${b.customer.lastName ? ' ' + b.customer.lastName : ''}` : (vi ? 'Khách' : 'Guest'),
@@ -92,6 +100,8 @@ function faceOf(b: Booking, s: number, e: number, vi: boolean, t: (k: string) =>
     paid: paid > 0,
     paidTitle: paid > 0 ? `${paid >= b.priceCents && b.priceCents > 0 ? t('cal.paidFull') : t('cal.deposit')} · ${formatPrice(paid, b.currency)}` : undefined,
     cancelled: isGone(b.status),
+    party: party ? { tag: partyTag(party, vi), role: partyRole(party, vi) } : null,
+    pick: { view, label: staffPickDesk(view, vi, b.assignedStaff?.firstName ?? '', b.preferredStaff?.firstName) },
   };
 }
 
@@ -138,6 +148,8 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
 }) {
   const { token, user } = useAuth();
   const { lang } = useLang();
+  // rt355: who booked together (Nhóm 1/3 · người đặt / đi cùng …), from everything on the day.
+  const parties = useMemo(() => partyIndex(allItems), [allItems]);
   const t = (k: string) => tr(k, lang);
   // A cancelled booking used to stay in its technician's column, struck
   // through — so a visit moved to someone else (cancelled and booked again)
@@ -758,7 +770,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                               const h = Math.max(20, gy(e) - gy(s) - 4);
                               const tier = cardTier(h, 'sm');
                               const isFresh = !!freshId && b.id === freshId;
-                              const face: CardFace = { ...faceOf(b, s, e, vi, t), source: <SourceDot b={b} vi={vi} /> };
+                              const face: CardFace = { ...faceOf(b, s, e, vi, t, parties), source: <SourceDot b={b} vi={vi} /> };
                               const look = cardLook(face, colorMode, barColor(b.status));
                               return (
                                 <button key={b.id} type="button" onClick={() => onOpen(b)} onContextMenu={onCtx ? (ev) => { ev.preventDefault(); onCtx(b, ev.clientX, ev.clientY); } : undefined} aria-label={[face.name, face.service, face.phone, face.range].filter(Boolean).join(', ')}
@@ -946,7 +958,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                 const h = Math.max(30, y(e) - y(s) - 4);
                 const tier = cardTier(h, 'lg');
                 const isFresh = !!freshId && b.id === freshId;
-                const face: CardFace = { ...faceOf(b, s, e, vi, t), tag: statusTag(b.status, vi), source: <SourceChip b={b} vi={vi} /> };
+                const face: CardFace = { ...faceOf(b, s, e, vi, t, parties), tag: statusTag(b.status, vi), source: <SourceChip b={b} vi={vi} /> };
                 const look = cardLook(face, colorMode, barColor(b.status));
                 return (
                   <button key={b.id} type="button" onClick={() => onOpen(b)} onContextMenu={onCtx ? (ev) => { ev.preventDefault(); onCtx(b, ev.clientX, ev.clientY); } : undefined} aria-label={[face.name, face.service, face.phone, face.range, face.price, face.tag].filter(Boolean).join(', ')}
@@ -1213,7 +1225,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                       const tier = cardTier(h, 'sm');
                       // One technician (or one in focus): the column is the screen — the card reads across (board 1B).
                       const wide = tier >= 3 && deskW > 0 && (Math.max(colW, (deskW - railW) / Math.max(1, columns.length)) * w) / 100 - 6 >= WIDE_CARD_PX;
-                      const face: CardFace = { ...faceOf(b, s, e, vi, t), source: wide ? <SourceChip b={b} vi={vi} /> : <MiniSrc b={b} vi={vi} /> };
+                      const face: CardFace = { ...faceOf(b, s, e, vi, t, parties), source: wide ? <SourceChip b={b} vi={vi} /> : <MiniSrc b={b} vi={vi} /> };
                       const look = cardLook(face, colorMode, cc);
                       return (
                         <div key={b.id} data-card="1" draggable={!dim} onDragStart={(ev) => { setDragId(b.id); setGhost(null); grab.current = ((ev.clientY - ev.currentTarget.getBoundingClientRect().top) / HP) * 60; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', b.id); }} onDragEnd={() => { setDragId(null); setOverCol(null); setGhost(null); }}

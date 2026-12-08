@@ -1,0 +1,304 @@
+/**
+ * rt357 — the content autopilot, as rules.
+ *
+ * THE DEAL WITH THE SALON
+ *
+ *   1. The shop does one thing: pour photos and clips into the bin, and say
+ *      which ones may show a customer's face.
+ *   2. The machine does the rest: reads each item (what it shows, how good it
+ *      is), sorts it, and lays out two weeks of posts.
+ *   3. Before anything is scheduled the machine marks its own work: a blurry
+ *      photo, a clip too long for Reels, a picture already posted, a caption
+ *      carrying a wrong phone number or link — each is dropped or redone.
+ *   4. The owner says yes once a week ("Duyệt hết"), or hands it over
+ *      entirely ("Tự làm hết"). Nothing goes out unapproved in between.
+ *
+ * Everything here is pure so the rules are tested directly (autopilot.spec.ts).
+ * The service fetches and writes; this file decides.
+ */
+
+import { addDaysToKey, wallTimeToUtcTz, weekdayTz, dayKeyTz } from '../common/salon-time';
+
+// ------------------------------------------------------------------ settings
+
+export const AUTOPILOT_KEY = 'content_autopilot';
+/** off: nothing planned · review: owner approves each week · auto: goes out on its own. */
+export const MODES = ['off', 'review', 'auto'] as const;
+export type Mode = (typeof MODES)[number];
+
+export interface AutopilotSettings {
+  mode: Mode;
+  /** Posts a week, 3..7. Modest on purpose: a pace the bin can feed. */
+  perWeek: number;
+  /** Where posts go. Instagram only when the Page has one linked. */
+  channels: ('facebook' | 'instagram')[];
+  /** Local times the posts go out at, alternated. */
+  times: string[];
+}
+
+export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
+
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function cleanSettings(raw: unknown, base: AutopilotSettings = DEFAULT_SETTINGS): AutopilotSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const mode = (MODES as readonly string[]).includes(String(r.mode)) ? (r.mode as Mode) : base.mode;
+  const n = Math.round(Number(r.perWeek));
+  const perWeek = Number.isFinite(n) ? Math.min(7, Math.max(3, n)) : base.perWeek;
+  const ch = Array.isArray(r.channels) ? r.channels.filter((c): c is 'facebook' | 'instagram' => c === 'facebook' || c === 'instagram') : base.channels;
+  const times = Array.isArray(r.times) ? r.times.map(String).filter((t) => HM.test(t)).slice(0, 3) : base.times;
+  return { mode, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
+}
+
+// ------------------------------------------------------------------ the bin
+
+export const CATEGORIES = ['result', 'process', 'interior', 'team', 'product', 'promo', 'food', 'other'] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const CATEGORY_LABEL: Record<Category, string> = {
+  result: 'Kết quả làm xong',
+  process: 'Đang làm',
+  interior: 'Không gian tiệm',
+  team: 'Thợ, nhân viên',
+  product: 'Sản phẩm',
+  promo: 'Ảnh khuyến mãi',
+  food: 'Món ăn',
+  other: 'Khác',
+};
+
+export interface Asset {
+  id: string;
+  mediaType: 'photo' | 'video';
+  width: number | null;
+  height: number | null;
+  durationSec: number | null;
+  phash: string | null;
+  sharpness: number | null;
+  category: string;
+  subject: string;
+  quality: number | null;
+  flags: string[];
+  faceOk: boolean;
+  status: string;
+  createdAt: Date;
+}
+
+/** Reels on Facebook and Instagram take up to 90 seconds. */
+export const VIDEO_MAX_SEC = 90;
+export const VIDEO_MIN_SEC = 3;
+export const PHOTO_MIN_SIDE = 600;
+export const QUALITY_MIN = 6;
+/** Browser Laplacian variance below this on a phone photo reads as soft/shaky. */
+export const SHARPNESS_MIN = 60;
+/** Two perceptual hashes this close are the same picture (re-saved, cropped a little). */
+export const PHASH_SAME = 6;
+
+export function hamming(a: string | null | undefined, b: string | null | undefined): number {
+  if (!a || !b || a.length !== b.length || !/^[0-9a-f]+$/i.test(a + b)) return 64;
+  let d = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+    while (x) { d += x & 1; x >>= 1; }
+  }
+  return d;
+}
+
+export interface Verdict {
+  /** ready: may be planned · rejected: never (reason says why) · wait: needs the salon (faces) */
+  status: 'ready' | 'rejected' | 'wait';
+  reason: string | null;
+}
+
+/**
+ * The gate on one item, after it was read. `others` are the salon's other
+ * items (any status) — a picture already in the bin, or already posted, is a
+ * duplicate however it was re-saved.
+ */
+export function judgeAsset(a: Asset, others: Pick<Asset, 'id' | 'phash' | 'status' | 'createdAt'>[]): Verdict {
+  if (a.flags.includes('other_shop')) return { status: 'rejected', reason: 'Có tên hoặc logo của tiệm khác.' };
+  if (a.mediaType === 'video') {
+    const d = a.durationSec ?? 0;
+    if (d > VIDEO_MAX_SEC) return { status: 'rejected', reason: `Video dài ${Math.round(d)} giây — Reels nhận tối đa ${VIDEO_MAX_SEC} giây.` };
+    if (d > 0 && d < VIDEO_MIN_SEC) return { status: 'rejected', reason: 'Video ngắn quá (dưới 3 giây).' };
+  } else {
+    const side = Math.min(a.width ?? 0, a.height ?? 0);
+    if (side && side < PHOTO_MIN_SIDE) return { status: 'rejected', reason: `Ảnh nhỏ quá (${side}px) — đăng lên sẽ vỡ.` };
+    if (a.sharpness !== null && a.sharpness < SHARPNESS_MIN) return { status: 'rejected', reason: 'Ảnh bị mờ hoặc rung tay.' };
+  }
+  if (a.flags.includes('blurry')) return { status: 'rejected', reason: 'Ảnh/clip bị mờ.' };
+  if (a.quality !== null && a.quality < QUALITY_MIN) return { status: 'rejected', reason: `Chất lượng thấp (${a.quality}/10) — tối, lệch hoặc khó nhìn.` };
+  const twin = others.find((o) => o.id !== a.id && hamming(o.phash, a.phash) <= PHASH_SAME
+    && (o.status === 'used' || o.createdAt.getTime() < a.createdAt.getTime() || (o.createdAt.getTime() === a.createdAt.getTime() && o.id < a.id)));
+  if (twin) return { status: 'rejected', reason: twin.status === 'used' ? 'Trùng ảnh đã đăng.' : 'Trùng ảnh đã có trong kho.' };
+  if (a.flags.includes('face') && !a.faceOk) return { status: 'wait', reason: 'Có mặt khách — chờ tiệm cho phép đăng.' };
+  return { status: 'ready', reason: null };
+}
+
+/** What the read of one item said, made safe. Anything unknown is dropped, never guessed. */
+export interface Reading { category: Category; subject: string; quality: number | null; flags: string[] }
+
+export function parseAssetReading(text: string): Reading | null {
+  const m = String(text ?? '').match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(m[0]); } catch { return null; }
+  const category = (CATEGORIES as readonly string[]).includes(String(j.category)) ? (j.category as Category) : 'other';
+  const q = Math.round(Number(j.quality));
+  const flags = Array.isArray(j.flags) ? [...new Set(j.flags.map(String).filter((f) => ['face', 'other_shop', 'text', 'blurry'].includes(f)))] : [];
+  return {
+    category,
+    subject: String(j.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+    quality: Number.isFinite(q) && q >= 1 && q <= 10 ? q : null,
+    flags,
+  };
+}
+
+// ------------------------------------------------------------------ the plan
+
+/** Which weekdays (0 = Sunday) carry a post, by posts a week. Busy days for booking intent first. */
+export const DAYS_BY_COUNT: Record<number, number[]> = {
+  3: [2, 4, 6],
+  4: [1, 3, 5, 6],
+  5: [1, 2, 4, 5, 6],
+  6: [1, 2, 3, 4, 5, 6],
+  7: [0, 1, 2, 3, 4, 5, 6],
+};
+
+export interface Slot { day: string; time: string; at: Date }
+
+/** The Monday (YYYY-MM-DD, salon time) of the week holding `at`. */
+export function mondayOf(at: Date, tz: string): string {
+  const wd = weekdayTz(at, tz); // 0 = Sunday
+  return addDaysToKey(dayKeyTz(at, tz), wd === 0 ? -6 : 1 - wd);
+}
+
+/** The slots of the week starting Monday `monday`, in the future only (with an hour's room). */
+export function weekSlots(monday: string, s: AutopilotSettings, tz: string, now: Date): Slot[] {
+  const days = DAYS_BY_COUNT[s.perWeek] ?? DAYS_BY_COUNT[3];
+  const out: Slot[] = [];
+  days.forEach((wd, i) => {
+    const day = addDaysToKey(monday, wd === 0 ? 6 : wd - 1);
+    const time = s.times[i % s.times.length];
+    const at = wallTimeToUtcTz(day, time, tz);
+    if (at.getTime() > now.getTime() + 60 * 60 * 1000) out.push({ day, time, at });
+  });
+  return out;
+}
+
+export interface PlannedPost { slot: Slot; assetIds: string[]; kind: 'video' | 'photo' | 'carousel'; category: string; subjects: string[] }
+export interface PlanResult { posts: PlannedPost[]; /** slots left empty for lack of material */ short: number }
+
+/**
+ * Fill slots from the ready items. Rules, in order:
+ *  - one clip in about every three posts when the bin has clips (Reels reach);
+ *  - a photo post is a carousel of 2–3 when the same kind of picture has
+ *    company, else a single photo;
+ *  - never the same kind twice in a row when another kind is available;
+ *  - best first, then oldest first (use pictures before they go stale);
+ *  - an item is used once.
+ */
+export function planSlots(slots: Slot[], ready: Asset[], prevCategory: string | null = null): PlanResult {
+  const pool = [...ready].filter((a) => a.status === 'ready')
+    .sort((a, b) => (b.quality ?? 0) - (a.quality ?? 0) || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+  const used = new Set<string>();
+  const posts: PlannedPost[] = [];
+  let last = prevCategory;
+  let short = 0;
+  slots.forEach((slot, i) => {
+    const free = pool.filter((a) => !used.has(a.id));
+    if (!free.length) { short += 1; return; }
+    const wantVideo = i % 3 === 1;
+    const vids = free.filter((a) => a.mediaType === 'video');
+    const photos = free.filter((a) => a.mediaType === 'photo');
+    const pickFrom = (list: Asset[]) => list.find((a) => a.category !== last) ?? list[0];
+    let lead: Asset | undefined;
+    if (wantVideo && vids.length) lead = pickFrom(vids);
+    else if (photos.length) lead = pickFrom(photos);
+    else lead = pickFrom(vids);
+    if (!lead) { short += 1; return; }
+    const ids = [lead.id];
+    if (lead.mediaType === 'photo') {
+      for (const p of photos) {
+        if (ids.length >= 3) break;
+        if (p.id !== lead.id && p.category === lead.category) ids.push(p.id);
+      }
+    }
+    ids.forEach((id) => used.add(id));
+    const items = ids.map((id) => pool.find((a) => a.id === id)!);
+    posts.push({
+      slot,
+      assetIds: ids,
+      kind: lead.mediaType === 'video' ? 'video' : ids.length > 1 ? 'carousel' : 'photo',
+      category: lead.category,
+      subjects: items.map((a) => a.subject).filter(Boolean),
+    });
+    last = lead.category;
+  });
+  return { posts, short };
+}
+
+// ------------------------------------------------------------------ the caption gate
+
+export interface CaptionFacts { phoneKeys: string[]; bookingUrl: string | null; foreignFindings: number }
+
+function words(s: string): Set<string> {
+  return new Set(String(s).toLowerCase().normalize('NFC').replace(/https?:\/\/\S+/g, ' ').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2));
+}
+
+/** Share of words two captions have in common (Jaccard). */
+export function similarity(a: string, b: string): number {
+  const A = words(a); const B = words(b);
+  if (!A.size || !B.size) return 0;
+  let both = 0;
+  for (const w of A) if (B.has(w)) both += 1;
+  return both / (A.size + B.size - both);
+}
+
+export const SAME_CAPTION = 0.6;
+
+/**
+ * The machine marking its own caption. `findings` come from post-kit's
+ * checkPost (another salon's phone, link, handle); `recent` are the salon's
+ * last captions. Returns the reasons it fails — empty means it passes.
+ */
+export function captionProblems(text: string, findings: number, recent: string[]): string[] {
+  const t = String(text ?? '').trim();
+  const out: string[] = [];
+  if (t.length < 40) out.push('Chú thích ngắn quá.');
+  if (t.length > 700) out.push('Chú thích dài quá.');
+  if (/[[\]{}]|<[^>]+>|lorem|TODO|\bxxx\b/i.test(t)) out.push('Chú thích còn chỗ trống chưa điền.');
+  if (findings > 0) out.push('Chú thích có số điện thoại, link hoặc tên không phải của tiệm.');
+  if ((t.match(/#/g) ?? []).length > 0) out.push('Hashtag để phần chân bài tự thêm.');
+  if (recent.some((r) => similarity(r, t) >= SAME_CAPTION)) out.push('Trùng ý với bài gần đây.');
+  return out;
+}
+
+/** When the model cannot write a passing caption, a plain one that is always true. */
+export function fallbackCaption(salon: string, category: string, subjects: string[], vi: boolean): string {
+  const what = subjects[0] ? subjects[0] : '';
+  if (vi) {
+    const lead: Record<string, string> = {
+      result: 'Thành quả mới ra lò tại', process: 'Một buổi làm việc tại', interior: 'Góc thư giãn của', team: 'Đội ngũ của',
+      product: 'Sản phẩm đang có tại', promo: 'Ưu đãi đang có tại', food: 'Món ngon hôm nay tại', other: 'Hôm nay tại',
+    };
+    return `${lead[category] ?? lead.other} ${salon}${what ? ` — ${what}` : ''}. Đặt lịch online chỉ mất 1 phút, hẹn gặp bạn tại tiệm!`;
+  }
+  const lead: Record<string, string> = {
+    result: 'Fresh results at', process: 'Behind the scenes at', interior: 'Your spot to unwind:', team: 'Meet the team at',
+    product: 'Now in store at', promo: 'This week at', food: 'On the table today at', other: 'Today at',
+  };
+  return `${lead[category] ?? lead.other} ${salon}${what ? ` — ${what}` : ''}. Book online in under a minute — see you soon!`;
+}
+
+// ------------------------------------------------------------------ publishing
+
+/** May an autopilot post go out? Only once approved — by the owner, or by "Tự làm hết". */
+export function autopilotMayPublish(post: { autopilot?: boolean | null; approvedAt?: Date | string | null }): boolean {
+  return !post.autopilot || !!post.approvedAt;
+}
+
+/** The weeks (Mondays) the autopilot keeps filled: this one and the next. */
+export function weeksAhead(now: Date, tz: string): string[] {
+  const m = mondayOf(now, tz);
+  return [m, addDaysToKey(m, 7)];
+}

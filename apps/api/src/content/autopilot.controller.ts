@@ -1,0 +1,50 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../common/tenant/tenant-context';
+import { FeaturePolicyGuard } from '../feature-policy/feature-policy.guard';
+import { RequiresFeature } from '../feature-policy/requires-feature.decorator';
+import { AutopilotService } from './autopilot.service';
+
+/**
+ * rt357: the content autopilot. Part of the AI office, so behind the same
+ * 'aiOffice' switch (platform-managed until launch). Tenant from the token
+ * only — no route takes a tenant id.
+ */
+@Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
+@UseGuards(FeaturePolicyGuard)
+@RequiresFeature('aiOffice')
+@Controller('autopilot')
+export class AutopilotController {
+  constructor(private readonly svc: AutopilotService) {}
+
+  @Get()
+  view(@CurrentUser() user: AuthenticatedUser) { return this.svc.view(user); }
+
+  @Patch('settings')
+  settings(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.saveSettings(user, body); }
+
+  @Post('assets')
+  add(@CurrentUser() user: AuthenticatedUser, @Body() body: { items?: unknown }) { return this.svc.addAssets(user, body ?? {}); }
+
+  @Patch('assets/:id')
+  update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.svc.updateAsset(user, id, body ?? {});
+  }
+
+  @Delete('assets/:id')
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.removeAsset(user, id); }
+
+  @Post('plan')
+  @HttpCode(200)
+  plan(@CurrentUser() user: AuthenticatedUser) { return this.svc.planNow(user); }
+
+  @Post('weeks/:monday/approve')
+  @HttpCode(200)
+  approve(@CurrentUser() user: AuthenticatedUser, @Param('monday') monday: string) { return this.svc.approveWeek(user, monday); }
+
+  @Post('posts/:id/drop')
+  @HttpCode(200)
+  drop(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.dropPost(user, id); }
+}

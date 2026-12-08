@@ -54,6 +54,8 @@ export const AI_FEATURES = [
   'greeting',
   /** Reading the visible text on an uploaded photo (wrong-salon check). */
   'media-guard',
+  /** rt357: the content autopilot — reading the salon's photos/clips and writing captions. */
+  'autopilot',
   /** Anything not yet named. Should stay at zero; if it does not, name it. */
   'other',
 ] as const;
@@ -71,6 +73,7 @@ export const FEATURE_LABEL: Record<AiFeature, { vi: string; en: string }> = {
   'bot-facts': { vi: 'Học kiến thức cho chatbot', en: 'Bot knowledge learning' },
   'greeting': { vi: 'Gợi ý lời chào', en: 'Greeting suggestions' },
   'media-guard': { vi: 'Kiểm tra ảnh tải lên có đúng tiệm', en: 'Wrong-salon photo check' },
+  'autopilot': { vi: 'Tự động đăng bài (đọc ảnh, viết chú thích)', en: 'Content autopilot (reading media, captions)' },
   'other': { vi: 'Khác', en: 'Other' },
 };
 
@@ -91,6 +94,7 @@ export const AUTOMATIC: Record<AiFeature, boolean> = {
   'bot-facts': false,
   'greeting': false,
   'media-guard': false,
+  'autopilot': true,
   'other': false,
 };
 

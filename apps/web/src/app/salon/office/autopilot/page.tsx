@@ -1,0 +1,339 @@
+'use client';
+
+/**
+ * Văn phòng AI › Tự động đăng bài (rt357).
+ *
+ * The salon does one thing here: pour photos and clips in, and say which may
+ * show a customer's face. Lumio reads and scores each one, plans two weeks of
+ * posts, and checks its own work. The owner approves a week with one tap
+ * ("Duyệt hết"), or hands it over ("Tự làm hết"). Nothing goes out unapproved.
+ */
+
+import { ChangeEvent, DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SalonShell } from '../../../../components/SalonShell';
+import { useAuth } from '../../../../lib/auth';
+import { apiFetch, apiUploadForm, liveRead } from '../../../../lib/api';
+import { Card, PageTitle, PreviewNote, btn, useVi } from '../../../../components/office/OfficeKit';
+import { VIDEO_MAX_SEC, preparePhoto, prepareVideo } from '../../../../lib/autopilot-media';
+
+type Mode = 'off' | 'review' | 'auto';
+interface AssetView {
+  id: string; url: string; posterUrl: string | null; mediaType: 'photo' | 'video'; durationSec: number | null;
+  category: string; subject: string; quality: number | null; flags: string[]; faceOk: boolean;
+  status: 'new' | 'ready' | 'rejected' | 'used'; reason: string | null; createdAt: string;
+}
+interface PostView {
+  id: string; message: string; media: { url: string; kind: 'image' | 'video' }[]; scheduledAt: string; status: string;
+  approved: boolean; approvedBy: string | null; note: string | null; channels: string[];
+}
+interface View {
+  canChange: boolean;
+  settings: { mode: Mode; perWeek: number; channels: string[]; times: string[] };
+  channels: { facebook: boolean; instagram: boolean };
+  categories: { key: string; label: string }[];
+  counts: { total: number; ready: number; used: number; waiting: number; faces: number; rejected: number };
+  need: number;
+  assets: AssetView[];
+  weeks: { monday: string; sunday: string; posts: PostView[] }[];
+  timezone: string;
+}
+
+export default function AutopilotPage() {
+  return <SalonShell><Inner /></SalonShell>;
+}
+
+const isFaceWait = (a: AssetView) => (a.reason ?? '').startsWith('Có mặt khách');
+const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+
+function Inner() {
+  const { token } = useAuth();
+  const { vi, L } = useVi();
+  const [view, setView] = useState<View | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [faceOk, setFaceOk] = useState(false);
+  const [upload, setUpload] = useState<{ done: number; total: number; skipped: string[] } | null>(null);
+  const [tab, setTab] = useState<'all' | 'ready' | 'faces' | 'rejected' | 'new'>('all');
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    liveRead();
+    try { setView(await apiFetch<View>('/autopilot', { token })); setErr(null); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Lỗi tải'); }
+  }, [token]);
+  useEffect(() => { void load(); }, [load]);
+  // Items are read in the background: refresh while some are still being read.
+  useEffect(() => {
+    if (!view?.counts.waiting) return;
+    const t = setTimeout(() => void load(), 6000);
+    return () => clearTimeout(t);
+  }, [view, load]);
+
+  const act = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(key); setMsg(null);
+    try { await fn(); if (ok) setMsg({ ok: true, text: ok }); await load(); }
+    catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }); }
+    finally { setBusy(null); }
+  };
+
+  const saveSettings = (patch: Partial<View['settings']>) => act('settings', async () => {
+    const r = await apiFetch<{ approved: number }>('/autopilot/settings', { token, method: 'PATCH', body: { ...view!.settings, ...patch } });
+    if (patch.mode === 'auto' && r?.approved) setMsg({ ok: true, text: L(`Đã chuyển sang Tự làm hết — ${r.approved} bài đang chờ cũng được duyệt.`, `Switched to full auto — ${r.approved} waiting posts approved too.`) });
+  }, patch.mode && patch.mode !== 'auto' ? L('Đã lưu.', 'Saved.') : undefined);
+
+  // ---------------------------------------------------------------- upload
+  const addFiles = async (files: File[]) => {
+    if (!token || !files.length) return;
+    const list = files.slice(0, 40);
+    const skipped: string[] = [];
+    const items: Record<string, unknown>[] = [];
+    setUpload({ done: 0, total: list.length, skipped }); setMsg(null);
+    for (const f of list) {
+      try {
+        if (f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name)) {
+          const v = await prepareVideo(f);
+          if (v.durationSec > VIDEO_MAX_SEC) {
+            skipped.push(L(`${f.name}: dài ${Math.round(v.durationSec)} giây — Reels tối đa ${VIDEO_MAX_SEC} giây, chưa tải lên.`, `${f.name}: ${Math.round(v.durationSec)}s — Reels take up to ${VIDEO_MAX_SEC}s, not uploaded.`));
+          } else {
+            let posterUrl: string | null = null;
+            if (v.poster) {
+              const pf = new FormData(); pf.append('file', v.poster, 'poster.jpg');
+              posterUrl = (await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token)).url;
+            }
+            const vf = new FormData(); vf.append('file', v.file, v.file.name);
+            const up = await apiUploadForm<{ url: string }>('/uploads/post-video', vf, token, undefined, undefined, 10 * 60_000);
+            items.push({ url: up.url, mediaType: 'video', posterUrl, width: v.width, height: v.height, durationSec: v.durationSec, sharpness: v.sharpness, phash: v.phash, faceOk });
+          }
+        } else if (f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)) {
+          const p = await preparePhoto(f);
+          const pf = new FormData(); pf.append('file', p.file, f.name.replace(/\.[^.]+$/, '') + '.jpg');
+          const up = await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token);
+          items.push({ url: up.url, mediaType: 'photo', width: p.width, height: p.height, sharpness: p.sharpness, phash: p.phash, faceOk });
+        } else {
+          skipped.push(L(`${f.name}: không phải ảnh hay video.`, `${f.name}: not a photo or video.`));
+        }
+      } catch (e) {
+        skipped.push(`${f.name}: ${e instanceof Error ? e.message : L('lỗi tải lên', 'upload failed')}`);
+      }
+      setUpload((u) => (u ? { ...u, done: u.done + 1, skipped: [...skipped] } : u));
+    }
+    try {
+      if (items.length) await apiFetch('/autopilot/assets', { token, method: 'POST', body: { items } });
+      setMsg({ ok: true, text: L(`Đã nhận ${items.length} ảnh/video. Lumio đang xem và chấm điểm từng cái.`, `Got ${items.length} items. Lumio is reading and scoring each one.`) });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' });
+    }
+    setUpload((u) => (u ? { ...u, done: u.total } : u));
+    await load();
+  };
+  const onPick = (e: ChangeEvent<HTMLInputElement>) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(fs); };
+  const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); void addFiles(Array.from(e.dataTransfer.files ?? [])); };
+
+  const shown = useMemo(() => (view?.assets ?? []).filter((a) => tab === 'all' ? true
+    : tab === 'faces' ? isFaceWait(a) : tab === 'rejected' ? a.status === 'rejected' && !isFaceWait(a) : a.status === tab), [view, tab]);
+  const catLabel = (k: string) => view?.categories.find((c) => c.key === k)?.label ?? k;
+  const when = (iso: string) => new Date(iso).toLocaleString(vi ? 'vi-VN' : 'en-US', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: view?.timezone });
+
+  if (err) return <div style={{ padding: 16 }}><PreviewNote /><Card><p style={{ color: 'var(--ink-bad)', margin: 0 }}>{err}</p></Card></div>;
+  if (!view) return <div style={{ padding: 16, color: 'var(--c94a3b8)' }}>{L('Đang tải…', 'Loading…')}</div>;
+  const s = view.settings;
+  const noChannel = !view.channels.facebook;
+
+  return (
+    <div style={{ padding: 16, maxWidth: 1100, margin: '0 auto', display: 'grid', gap: 14 }}>
+      <PreviewNote />
+      <PageTitle
+        title={L('Tự động đăng bài', 'Auto posting')}
+        sub={L('Tiệm chỉ cần đổ ảnh, video vào. Lumio phân loại, chấm điểm, lên lịch 2 tuần và tự kiểm tra trước khi đăng.', 'Pour in photos and clips. Lumio sorts, scores, plans two weeks and checks its own work before anything posts.')}
+      />
+      {msg && <div role="status" style={{ padding: '10px 12px', borderRadius: 10, background: msg.ok ? 'var(--c052e16)' : 'var(--c450a0a)', color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)', fontSize: 14 }}>{msg.text}</div>}
+
+      {/* ---------------------------------------------------------- how much it does alone */}
+      <Card>
+        <h2 style={h2}>{L('Cách làm', 'How it runs')}</h2>
+        {noChannel && <p style={{ margin: '0 0 10px', color: 'var(--ink-warn)', fontSize: 14 }}>{L('Tiệm chưa nối Facebook Page — nối trong Cài đặt › Kênh để Lumio đăng được.', 'No Facebook Page connected yet — connect it in Settings › Channels so Lumio can post.')}</p>}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+          {([
+            ['off', L('Tắt', 'Off'), L('Không lên lịch gì. Ảnh vẫn được giữ trong kho.', 'Nothing is planned. The bin keeps your items.')],
+            ['review', L('Duyệt mỗi tuần', 'Approve weekly'), L('Lumio lên lịch 2 tuần. Chủ xem trên điện thoại, bấm "Duyệt hết" hoặc bỏ vài bài. Chưa duyệt thì không đăng.', 'Lumio plans two weeks. You tap "Approve all" or drop a few. Nothing posts until approved.')],
+            ['auto', L('Tự làm hết', 'Full auto'), L('Không cần duyệt — bài tự đăng đúng lịch. Vẫn bỏ được bài bất kỳ lúc nào trước giờ đăng.', 'No approval — posts go out on schedule. You can still drop any post before it goes.')],
+          ] as [Mode, string, string][]).map(([m, title, desc]) => {
+            const on = s.mode === m;
+            return (
+              <button key={m} type="button" disabled={!view.canChange || busy === 'settings'} onClick={() => !on && saveSettings({ mode: m })}
+                style={{ textAlign: 'left', padding: 12, borderRadius: 12, cursor: view.canChange ? 'pointer' : 'default', background: on ? 'var(--c172554)' : 'transparent', border: on ? '2px solid var(--ink-link)' : '1px solid var(--c334155)', color: 'var(--ce2e8f0)' }}>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{on ? '● ' : '○ '}{title}</div>
+                <div style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{desc}</div>
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginTop: 12, fontSize: 14, color: 'var(--ce2e8f0)' }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {L('Số bài mỗi tuần', 'Posts a week')}
+            <select value={s.perWeek} disabled={!view.canChange || busy === 'settings'} onChange={(e) => saveSettings({ perWeek: Number(e.target.value) })} style={sel}>
+              {[3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <span style={{ color: 'var(--c94a3b8)' }}>
+            {L('Đăng lên: ', 'Posts to: ')}
+            Facebook {view.channels.facebook ? '✓' : '✗'} · Instagram {view.channels.instagram ? '✓' : L('(chưa nối)', '(not linked)')}
+          </span>
+          {!view.canChange && <span style={{ color: 'var(--c94a3b8)' }}>{L('Chỉ chủ tiệm đổi được mục này.', 'Only the owner can change this.')}</span>}
+        </div>
+      </Card>
+
+      {/* ---------------------------------------------------------- the bin: pour in */}
+      <Card>
+        <h2 style={h2}>{L('Đổ ảnh, video vào kho', 'Pour photos and clips in')}</h2>
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}
+          onClick={() => input.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') input.current?.click(); }}
+          style={{ border: `2px dashed ${drag ? 'var(--ink-link)' : 'var(--c334155)'}`, borderRadius: 14, padding: '22px 14px', textAlign: 'center', cursor: 'pointer', color: 'var(--ce2e8f0)' }}>
+          <div style={{ fontSize: 15, fontWeight: 600 }}>{L('Bấm để chọn, hoặc kéo thả nhiều ảnh/video vào đây', 'Tap to choose, or drop many photos/clips here')}</div>
+          <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 4 }}>{L(`Tối đa 40 file mỗi lần · video tối đa ${VIDEO_MAX_SEC} giây`, `Up to 40 files at a time · clips up to ${VIDEO_MAX_SEC}s`)}</div>
+        </div>
+        <input ref={input} type="file" multiple accept="image/*,video/*" onChange={onPick} style={{ display: 'none' }} />
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 10, fontSize: 14, color: 'var(--ce2e8f0)' }}>
+          <input type="checkbox" checked={faceOk} onChange={(e) => setFaceOk(e.target.checked)} style={{ marginTop: 3 }} />
+          <span>{L('Khách trong các ảnh/video lần này đã đồng ý cho đăng mặt', 'The customers in this batch agreed to have their faces posted')}
+            <span style={{ display: 'block', fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Không đánh dấu thì ảnh có mặt khách sẽ chờ tiệm cho phép từng cái.', 'Unticked, any item showing a face waits for your yes, one by one.')}</span></span>
+        </label>
+        {upload && upload.done < upload.total && (
+          <p style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--ink-link)' }}>{L(`Đang tải lên ${upload.done}/${upload.total}…`, `Uploading ${upload.done}/${upload.total}…`)}</p>
+        )}
+        {upload && upload.skipped.length > 0 && (
+          <ul style={{ margin: '10px 0 0', paddingLeft: 18, fontSize: 13, color: 'var(--ink-warn)' }}>{upload.skipped.map((t) => <li key={t}>{t}</li>)}</ul>
+        )}
+      </Card>
+
+      {/* ---------------------------------------------------------- the plan */}
+      <Card>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+          <h2 style={{ ...h2, margin: 0 }}>{L('Lịch 2 tuần', 'Two-week plan')}</h2>
+          {s.mode !== 'off' && (
+            <button type="button" style={btn()} disabled={busy === 'plan'} onClick={() => act('plan', async () => {
+              const r = await apiFetch<{ planned: number; short: number }>('/autopilot/plan', { token, method: 'POST' });
+              setMsg({ ok: true, text: r.planned ? L(`Đã lên thêm ${r.planned} bài.`, `${r.planned} more posts planned.`) : r.short ? L('Kho chưa đủ ảnh/video để lên thêm bài.', 'Not enough in the bin to plan more.') : L('Lịch 2 tuần đã đủ.', 'The two weeks are full.') });
+            })}>{busy === 'plan' ? L('Đang lên lịch…', 'Planning…') : L('Lên lịch ngay', 'Plan now')}</button>
+          )}
+        </div>
+        {s.mode === 'off' && <p style={muted}>{L('Đang tắt. Chọn "Duyệt mỗi tuần" để Lumio bắt đầu lên lịch.', 'Off. Choose "Approve weekly" to start.')}</p>}
+        {s.mode !== 'off' && view.need > 0 && (
+          <p style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ink-warn)' }}>{L(`Cần thêm khoảng ${view.need} ảnh/video để đủ lịch 2 tuần.`, `About ${view.need} more items needed to fill two weeks.`)}</p>
+        )}
+        <div style={{ display: 'grid', gap: 14 }}>
+          {view.weeks.map((w) => {
+            const waiting = w.posts.filter((p) => p.status === 'scheduled' && !p.approved && new Date(p.scheduledAt) > new Date()).length;
+            return (
+              <section key={w.monday}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center', borderBottom: '1px solid var(--line)', paddingBottom: 6, marginBottom: 8 }}>
+                  <strong style={{ color: 'var(--ce2e8f0)', fontSize: 15 }}>
+                    {L('Tuần', 'Week')} {dm(w.monday)} – {dm(w.sunday)}
+                    <span style={{ fontWeight: 400, color: 'var(--c94a3b8)', fontSize: 13 }}> · {w.posts.length} {L('bài', 'posts')}{waiting ? ` · ${waiting} ${L('chờ duyệt', 'to approve')}` : ''}</span>
+                  </strong>
+                  {waiting > 0 && view.canChange && (
+                    <button type="button" style={btn('primary')} disabled={busy === `wk-${w.monday}`} onClick={() => act(`wk-${w.monday}`, () => apiFetch(`/autopilot/weeks/${w.monday}/approve`, { token, method: 'POST' }), L('Đã duyệt cả tuần.', 'Week approved.'))}>
+                      {L('Duyệt hết tuần này', 'Approve the week')}
+                    </button>
+                  )}
+                </div>
+                {!w.posts.length && <p style={muted}>{L('Chưa có bài.', 'No posts yet.')}</p>}
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {w.posts.map((p) => {
+                    const first = p.media[0];
+                    const posted = p.status === 'posted';
+                    const state = posted ? L('Đã đăng', 'Posted') : p.status !== 'scheduled' ? p.status
+                      : p.approved ? (p.approvedBy?.startsWith('Tự làm hết') ? L('Tự duyệt', 'Auto-approved') : L('Đã duyệt', 'Approved')) : L('Chờ duyệt', 'To approve');
+                    return (
+                      <article key={p.id} style={{ display: 'grid', gridTemplateColumns: '72px minmax(0,1fr)', gap: 10, alignItems: 'start', padding: 8, borderRadius: 10, border: '1px solid var(--line)' }}>
+                        <div style={{ position: 'relative', width: 72, height: 90, borderRadius: 8, overflow: 'hidden', background: 'var(--c1e293b)' }}>
+                          {first && (first.kind === 'video'
+                            ? <video src={first.url} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            // eslint-disable-next-line @next/next/no-img-element
+                            : <img src={first.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />)}
+                          {p.media.length > 1 && <span style={badge}>{p.media.length}</span>}
+                          {first?.kind === 'video' && <span style={badge}>▶</span>}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
+                            <strong style={{ color: 'var(--ce2e8f0)' }}>{when(p.scheduledAt)}</strong>
+                            <span style={{ color: posted || p.approved ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{state}</span>
+                            <span style={{ color: 'var(--c94a3b8)' }}>{p.channels.map((c) => (c === 'instagram' ? 'IG' : 'FB')).join(' · ')}</span>
+                          </div>
+                          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ce2e8f0)', whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.message.split('\n\n')[0]}</p>
+                          {p.status === 'scheduled' && !posted && (
+                            <button type="button" style={{ ...btn(), marginTop: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} disabled={busy === `drop-${p.id}`}
+                              onClick={() => act(`drop-${p.id}`, () => apiFetch(`/autopilot/posts/${p.id}/drop`, { token, method: 'POST' }), L('Đã bỏ bài — ảnh quay lại kho.', 'Dropped — items back in the bin.'))}>
+                              {L('Bỏ bài', 'Drop')}
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* ---------------------------------------------------------- the bin: what is in it */}
+      <Card>
+        <h2 style={h2}>{L('Kho của tiệm', 'Your bin')} <span style={{ fontWeight: 400, fontSize: 13, color: 'var(--c94a3b8)' }}>· {view.counts.total} {L('ảnh/video', 'items')} · {view.counts.used} {L('đã lên bài', 'used')}</span></h2>
+        <div role="tablist" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+          {([
+            ['all', L('Tất cả', 'All'), view.assets.length],
+            ['ready', L('Sẵn sàng', 'Ready'), view.counts.ready],
+            ['faces', L('Chờ cho đăng mặt', 'Faces to allow'), view.counts.faces],
+            ['rejected', L('Bị loại', 'Dropped'), view.counts.rejected],
+            ['new', L('Đang xem', 'Reading'), view.counts.waiting],
+          ] as [typeof tab, string, number][]).map(([k, label, n]) => (
+            <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
+              style={{ ...btn(), padding: '4px 10px', minHeight: 30, fontSize: 13, background: tab === k ? 'var(--c1e293b)' : 'transparent' }}>{label} ({n})</button>
+          ))}
+        </div>
+        {!shown.length && <p style={muted}>{L('Chưa có gì ở đây.', 'Nothing here.')}</p>}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+          {shown.map((a) => (
+            <figure key={a.id} style={{ margin: 0, border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ position: 'relative', aspectRatio: '4 / 5', background: 'var(--c1e293b)' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {(a.mediaType === 'photo' ? a.url : a.posterUrl) && <img src={(a.mediaType === 'photo' ? a.url : a.posterUrl) as string} alt={a.subject} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                {a.mediaType === 'video' && <span style={badge}>▶ {a.durationSec ? `${Math.round(a.durationSec)}s` : ''}</span>}
+                {a.quality !== null && <span style={{ ...badge, left: 6, right: 'auto' }}>{a.quality}/10</span>}
+              </div>
+              <figcaption style={{ padding: 8, fontSize: 12, color: 'var(--ce2e8f0)', display: 'grid', gap: 4, flex: 1 }}>
+                <span style={{ color: 'var(--c94a3b8)' }}>{a.status === 'new' ? L('Đang xem…', 'Reading…') : catLabel(a.category)}</span>
+                {a.subject && <span>{a.subject}</span>}
+                {a.status === 'ready' && <span style={{ color: 'var(--ink-good)' }}>{L('Sẵn sàng', 'Ready')}{a.faceOk ? L(' · được đăng mặt', ' · faces OK') : ''}</span>}
+                {a.reason && <span style={{ color: isFaceWait(a) ? 'var(--ink-warn)' : 'var(--ink-bad)' }}>{a.reason}</span>}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
+                  {(isFaceWait(a) || (a.faceOk && a.flags.includes('face'))) && (
+                    <button type="button" style={{ ...btn(isFaceWait(a) ? 'primary' : 'ghost'), padding: '3px 8px', minHeight: 28, fontSize: 12 }} disabled={busy === `f-${a.id}`}
+                      onClick={() => act(`f-${a.id}`, () => apiFetch(`/autopilot/assets/${a.id}`, { token, method: 'PATCH', body: { faceOk: !a.faceOk } }))}>
+                      {a.faceOk ? L('Không cho đăng mặt', 'Hide faces') : L('Cho đăng mặt', 'Allow faces')}
+                    </button>
+                  )}
+                  <button type="button" aria-label={L('Xoá khỏi kho', 'Remove')} style={{ ...btn(), padding: '3px 8px', minHeight: 28, fontSize: 12 }} disabled={busy === `x-${a.id}`}
+                    onClick={() => act(`x-${a.id}`, () => apiFetch(`/autopilot/assets/${a.id}`, { token, method: 'DELETE' }))}>
+                    {L('Xoá', 'Remove')}
+                  </button>
+                </div>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+const h2 = { margin: '0 0 10px', fontSize: 16, color: 'var(--ce2e8f0)' } as const;
+const muted = { margin: 0, fontSize: 14, color: 'var(--c94a3b8)' } as const;
+const sel = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14 } as const;
+const badge = { position: 'absolute', right: 6, bottom: 6, padding: '2px 6px', borderRadius: 6, background: 'rgba(0,0,0,.65)', color: '#fff', fontSize: 11, fontWeight: 700 } as const;

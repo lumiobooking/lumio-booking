@@ -371,6 +371,7 @@ model Tenant {
   aiAgents        AiAgent[]
   aiTasks         AiTask[]
   avProjects      AvProject[]
+  autopilotAssets AutopilotAsset[]
 }
 
 /// Billing subscription history for a tenant.
@@ -3622,6 +3623,12 @@ model ScheduledPost {
   commentLog   Json    @default("[]")
 
   createdByName String?
+  /// rt357: planned by the content autopilot (Mây/Ngọc on their own) from the
+  /// salon's photo/video bin. Never published until approvedAt is set — by the
+  /// owner's weekly yes, or by the system when the owner chose "Tự làm hết".
+  autopilot Boolean @default(false)
+  /// rt357: which bin items (autopilot_assets.id) the post is built from.
+  assetIds  String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -4646,4 +4653,52 @@ model ContentTrendPick {
   @@unique([tenantId, trendId])
   @@index([tenantId, status, createdAt])
   @@map("content_trend_picks")
+}
+
+// ===========================================================================
+// rt357: content autopilot — the salon pours photos and clips into one bin;
+// the machine reads, sorts, scores and schedules them, two weeks ahead. Every
+// row is one salon's own (tenantId, every query fenced by it).
+// ===========================================================================
+
+model AutopilotAsset {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// public https address of the file (what Meta fetches)
+  url         String
+  /// photo | video
+  mediaType   String
+  /// a still for a clip (first good frame, from the browser), for the eye and the grid
+  posterUrl   String?
+  width       Int?
+  height      Int?
+  durationSec Float?
+  /// 64-bit perceptual hash from the browser (16 hex) — the duplicate check
+  phash       String?
+  /// the browser's sharpness measure (variance of the Laplacian, 0..)
+  sharpness   Float?
+  /// result | process | interior | team | product | promo | food | other (set by the read)
+  category    String    @default("other")
+  /// a few words on what is in it ("móng gel đỏ Giáng sinh")
+  subject     String    @default("")
+  /// 1..10 from the read; null = not read yet
+  quality     Int?
+  /// face | other_shop | text | blurry — found when the item was read
+  flags       String[]  @default([])
+  /// the salon said customers' faces in this item may be posted
+  faceOk      Boolean   @default(false)
+  /// new (not read yet) | ready | rejected | used
+  status      String    @default("new")
+  /// why the gate said no, in words for the salon
+  reason      String?
+  usedAt      DateTime?
+  postId      String?
+  readAt      DateTime?
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, status, createdAt])
+  @@map("autopilot_assets")
 }

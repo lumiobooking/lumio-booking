@@ -157,6 +157,7 @@ export function aiFeatures(env: Env = process.env): AiFeatureRow[] {
     C('Trả lời đánh giá Google', 'Marketing & nội dung', 'auto', '15 phút một lần, mỗi tiệm đã nối Google', 'review-reply'),
     C('Kiểm duyệt bài Google Business trước khi đăng', 'Marketing & nội dung', 'auto', 'trước mỗi bài lên Google', 'gbp-screen'),
     C('Kiểm tra ảnh tải lên có đúng tiệm', 'Marketing & nội dung', 'live', 'mỗi ảnh tải lên', 'media-guard'),
+    C('Tự động đăng bài — đọc, chấm ảnh/video trong kho và viết chú thích', 'Marketing & nội dung', 'auto', 'khi tiệm đổ ảnh vào kho, khi lên lịch 2 tuần', 'autopilot'),
     C('Báo cáo marketing tháng', 'Marketing & nội dung', 'button', 'khi bấm tạo báo cáo'),
     { group: 'Marketing & nội dung', name: 'Kéo trend video YouTube', engines: ['youtube'], run: 'auto', when: 'mỗi sáng', on: youtube, off: youtube ? undefined : 'thiếu YOUTUBE_API_KEY' },
     { group: 'Marketing & nội dung', name: 'Kéo từ khoá đang lên (Google Trends)', engines: ['dataforseo'], run: 'auto', when: 'mỗi sáng', on: dfs, off: dfs ? undefined : 'thiếu DATAFORSEO_LOGIN / PASSWORD' },

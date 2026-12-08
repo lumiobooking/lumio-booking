@@ -1,0 +1,242 @@
+import 'reflect-metadata';
+
+// The model is never called from a unit test.
+const llmReply: { text: string | null } = { text: null };
+jest.mock('../common/llm', () => ({
+  chat: jest.fn(async () => (llmReply.text === null
+    ? { ok: false, status: null, body: '', kind: 'network', provider: 'anthropic', fellBack: false }
+    : { ok: true, reply: { stop_reason: 'end_turn', content: [{ type: 'text', text: llmReply.text }], provider: 'anthropic' } })),
+}));
+
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  type Asset, DEFAULT_SETTINGS, autopilotMayPublish, captionProblems, cleanSettings, fallbackCaption, hamming, judgeAsset,
+  mondayOf, parseAssetReading, planSlots, similarity, weekSlots, weeksAhead,
+} from './autopilot';
+import { AutopilotService } from './autopilot.service';
+import { AutopilotController } from './autopilot.controller';
+import { FEATURE_KEY_META } from '../feature-policy/requires-feature.decorator';
+import type { AuthenticatedUser } from '../common/tenant/tenant-context';
+
+const T0 = new Date('2026-12-01T10:00:00Z');
+const asset = (o: Partial<Asset> = {}): Asset => ({
+  id: 'a1', mediaType: 'photo', width: 1440, height: 1800, durationSec: null, phash: 'ffff0000ffff0000', sharpness: 200,
+  category: 'result', subject: 'móng đỏ', quality: 8, flags: [], faceOk: false, status: 'ready', createdAt: T0, ...o,
+});
+
+describe('rt357 autopilot — settings', () => {
+  it('cleans the settings and never trusts what is sent', () => {
+    expect(cleanSettings({})).toEqual(DEFAULT_SETTINGS);
+    const s = cleanSettings({ mode: 'auto', perWeek: 20, channels: ['tiktok', 'instagram'], times: ['25:00', '09:15'] });
+    expect(s).toEqual({ mode: 'auto', perWeek: 7, channels: ['instagram'], times: ['09:15'] });
+    expect(cleanSettings({ mode: 'everything', perWeek: 1 }).mode).toBe('off');
+    expect(cleanSettings({ perWeek: 1 }).perWeek).toBe(3);
+  });
+});
+
+describe('rt357 autopilot — the gate on each item', () => {
+  it('passes a clear, good photo', () => {
+    expect(judgeAsset(asset(), [])).toEqual({ status: 'ready', reason: null });
+  });
+  it('drops a blurry, small or weak photo, and says why', () => {
+    expect(judgeAsset(asset({ sharpness: 20 }), []).reason).toMatch(/mờ/);
+    expect(judgeAsset(asset({ width: 400, height: 500 }), []).reason).toMatch(/nhỏ/);
+    expect(judgeAsset(asset({ quality: 4 }), []).reason).toMatch(/4\/10/);
+    expect(judgeAsset(asset({ flags: ['blurry'] }), []).status).toBe('rejected');
+  });
+  it('drops a clip too long for Reels, or too short', () => {
+    expect(judgeAsset(asset({ mediaType: 'video', durationSec: 140 }), []).reason).toMatch(/140 giây.*90/);
+    expect(judgeAsset(asset({ mediaType: 'video', durationSec: 2 }), []).status).toBe('rejected');
+    expect(judgeAsset(asset({ mediaType: 'video', durationSec: 25, sharpness: null }), []).status).toBe('ready');
+  });
+  it('another shop’s name is never posted', () => {
+    expect(judgeAsset(asset({ flags: ['other_shop'] }), []).status).toBe('rejected');
+  });
+  it('a customer’s face waits for the salon’s yes', () => {
+    expect(judgeAsset(asset({ flags: ['face'] }), [])).toEqual({ status: 'wait', reason: expect.stringMatching(/mặt khách/) });
+    expect(judgeAsset(asset({ flags: ['face'], faceOk: true }), []).status).toBe('ready');
+  });
+  it('finds the same picture re-saved — the later one is the duplicate', () => {
+    const old = { id: 'old', phash: 'ffff0000ffff0001', status: 'ready', createdAt: new Date(T0.getTime() - 1000) };
+    expect(hamming('ffff0000ffff0000', 'ffff0000ffff0001')).toBe(1);
+    expect(judgeAsset(asset(), [old]).reason).toMatch(/Trùng ảnh đã có/);
+    expect(judgeAsset(asset(), [{ ...old, status: 'used', createdAt: new Date(T0.getTime() + 1000) }]).reason).toMatch(/đã đăng/);
+    // the older one is not the duplicate of the newer
+    expect(judgeAsset(asset({ id: 'old', createdAt: old.createdAt }), [{ id: 'a1', phash: 'ffff0000ffff0000', status: 'ready', createdAt: T0 }]).status).toBe('ready');
+    expect(judgeAsset(asset(), [{ ...old, phash: '0000ffff0000ffff' }]).status).toBe('ready');
+  });
+  it('reads the model’s answer safely', () => {
+    expect(parseAssetReading('ok {"category":"interior","subject":"ghế  pedicure","quality":"7","flags":["face","laser"]}'))
+      .toEqual({ category: 'interior', subject: 'ghế pedicure', quality: 7, flags: ['face'] });
+    expect(parseAssetReading('{"category":"weird","quality":40}')).toEqual({ category: 'other', subject: '', quality: null, flags: [] });
+    expect(parseAssetReading('no json')).toBeNull();
+  });
+});
+
+describe('rt357 autopilot — the two-week plan', () => {
+  const tz = 'America/Phoenix';
+  it('Monday of the week, this week and next', () => {
+    const tue = new Date('2026-12-08T19:00:00Z'); // Tue noon in Phoenix
+    expect(mondayOf(tue, tz)).toBe('2026-12-07');
+    expect(mondayOf(new Date('2026-12-13T19:00:00Z'), tz)).toBe('2026-12-07'); // Sunday belongs to the week before
+    expect(weeksAhead(tue, tz)).toEqual(['2026-12-07', '2026-12-14']);
+  });
+  it('slots: three a week on Tue/Thu/Sat, alternate times, none in the past', () => {
+    const now = new Date('2026-12-08T19:00:00Z'); // Tue 12:00 Phoenix — Tue 11:30 has gone
+    const s = weekSlots('2026-12-07', { ...DEFAULT_SETTINGS, perWeek: 3 }, tz, now);
+    expect(s.map((x) => `${x.day} ${x.time}`)).toEqual(['2026-12-10 18:30', '2026-12-12 11:30']);
+    expect(s[0].at.toISOString()).toBe('2026-12-11T01:30:00.000Z');
+  });
+  const slots = weekSlots('2026-12-14', { ...DEFAULT_SETTINGS, perWeek: 5 }, tz, new Date('2026-12-08T19:00:00Z'));
+  it('fills slots: a clip about every third post, carousels of the same kind, no kind twice in a row, each item once', () => {
+    const pool: Asset[] = [
+      asset({ id: 'r1', quality: 9 }), asset({ id: 'r2', quality: 8 }), asset({ id: 'r3', quality: 7 }),
+      asset({ id: 'i1', category: 'interior', quality: 8 }),
+      asset({ id: 'v1', mediaType: 'video', durationSec: 20, category: 'process', quality: 8 }),
+      asset({ id: 't1', category: 'team', quality: 7 }),
+    ];
+    const plan = planSlots(slots, pool);
+    expect(plan.posts[0]).toMatchObject({ kind: 'carousel', assetIds: ['r1', 'r2', 'r3'], category: 'result' });
+    expect(plan.posts[1]).toMatchObject({ kind: 'video', assetIds: ['v1'] });
+    expect(plan.posts[2].category).not.toBe(plan.posts[1].category);
+    const all = plan.posts.flatMap((p) => p.assetIds);
+    expect(new Set(all).size).toBe(all.length);
+    expect(plan.posts.length + plan.short).toBe(slots.length);
+    expect(plan.short).toBe(1);
+  });
+  it('only ready items are planned', () => {
+    const plan = planSlots(slots, [asset({ id: 'x', status: 'rejected' }), asset({ id: 'y', status: 'used' })]);
+    expect(plan.posts).toHaveLength(0);
+    expect(plan.short).toBe(slots.length);
+  });
+});
+
+describe('rt357 autopilot — the caption gate', () => {
+  it('passes a plain, true caption', () => {
+    expect(captionProblems('Bộ móng đỏ nhung cho mùa lễ, bóng và bền. Đặt lịch online để giữ chỗ cuối tuần nhé!', 0, [])).toEqual([]);
+  });
+  it('fails a caption with another salon’s facts, gaps, hashtags, or repeating a recent post', () => {
+    const t = 'Bộ móng đỏ nhung cho mùa lễ, bóng và bền. Đặt lịch online để giữ chỗ cuối tuần nhé!';
+    expect(captionProblems(t, 1, [])).toEqual([expect.stringMatching(/không phải của tiệm/)]);
+    expect(captionProblems('Ưu đãi [giá] cho khách mới tại tiệm, đặt lịch ngay hôm nay nhé các bạn', 0, []).join()).toMatch(/chỗ trống/);
+    expect(captionProblems(`${t} #nails`, 0, []).join()).toMatch(/Hashtag/);
+    expect(captionProblems(t, 0, [t.replace('nhé!', 'nha!')]).join()).toMatch(/Trùng ý/);
+    expect(captionProblems('Đẹp quá', 0, []).join()).toMatch(/ngắn/);
+  });
+  it('similarity ignores links and short words', () => {
+    expect(similarity('Móng đỏ đẹp https://a.b/x', 'móng ĐỎ đẹp')).toBe(1);
+    expect(similarity('', 'x')).toBe(0);
+  });
+  it('the fallback caption is always true and never names a number', () => {
+    const c = fallbackCaption('Vy Vy Nails', 'result', ['móng đỏ nhung'], true);
+    expect(c).toMatch(/Vy Vy Nails — móng đỏ nhung/);
+    expect(c).not.toMatch(/\d{3}/);
+    expect(fallbackCaption('Vy Vy Nails', 'interior', [], false)).toMatch(/^Your spot to unwind: Vy Vy Nails\./);
+  });
+});
+
+describe('rt357 autopilot — nothing goes out unapproved', () => {
+  it('holds an autopilot post until approved; other posts are not affected', () => {
+    expect(autopilotMayPublish({ autopilot: true, approvedAt: null })).toBe(false);
+    expect(autopilotMayPublish({ autopilot: true, approvedAt: new Date() })).toBe(true);
+    expect(autopilotMayPublish({ autopilot: false, approvedAt: null })).toBe(true);
+    expect(autopilotMayPublish({})).toBe(true);
+  });
+  it('the publish sweep runs that check before sending', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'social-publish.service.ts'), 'utf8') as string;
+    const sweep = src.slice(src.indexOf('async runDue('), src.indexOf('// ---- storage retention'));
+    expect(sweep.indexOf('autopilotMayPublish(')).toBeGreaterThan(0);
+    expect(sweep.indexOf('autopilotMayPublish(')).toBeLessThan(sweep.indexOf('this.deliver('));
+  });
+});
+
+// ---------------------------------------------------------------- isolation
+
+type Query = { model: string; op: string; args: Record<string, unknown> };
+
+function recordingPrisma(queries: Query[]) {
+  const model = (name: string) => new Proxy({}, {
+    get: (_t, op: string) => (args: Record<string, unknown> = {}) => {
+      queries.push({ model: name, op, args });
+      const w = (args.where ?? {}) as Record<string, unknown>;
+      if (op === 'findMany') return Promise.resolve([]);
+      if (op === 'count') return Promise.resolve(0);
+      if (op === 'findFirst' || op === 'findUnique') {
+        if (name === 'tenant') return Promise.resolve({ name: 'Salon A', timezone: 'America/Phoenix', market: 'US', businessType: 'SALON' });
+        if ((name === 'autopilotAsset' || name === 'scheduledPost') && w.tenantId === 'tenant-A' && w.id === 'own') {
+          return Promise.resolve({ id: 'own', status: name === 'scheduledPost' ? 'scheduled' : 'ready', readAt: null, mediaType: 'photo', flags: [], createdAt: T0 });
+        }
+        return Promise.resolve(null);
+      }
+      if (op === 'updateMany' || op === 'deleteMany') return Promise.resolve({ count: w.tenantId === 'tenant-A' ? 1 : 0 });
+      if (op === 'create' || op === 'upsert') return Promise.resolve({ id: 'new1', ...((args.create ?? args.data) as object) });
+      return Promise.resolve(null);
+    },
+  });
+  return new Proxy({}, { get: (_t, name: string) => model(name) }) as never;
+}
+
+const audit = { log: async () => undefined } as never;
+const publish = { postKitFor: async () => ({ shop: { name: 'Salon A', phone: null, address: null, city: null, instagram: null, website: null, bookingUrl: null }, kit: { starter: '', contactBlock: '', hashtags: [], missing: [] } }) } as never;
+const svc = (q: Query[]) => new AutopilotService(recordingPrisma(q), audit, publish);
+const owner = (tenantId: string): AuthenticatedUser => ({ userId: 'u1', tenantId, role: 'SALON_ADMIN', email: 'a@b.c' } as unknown as AuthenticatedUser);
+const staff = (tenantId: string, staffRole: string): AuthenticatedUser => ({ userId: 'u2', tenantId, role: 'STAFF', staffRole, email: 's@b.c' } as unknown as AuthenticatedUser);
+
+function tenantIdsIn(args: unknown): unknown[] {
+  const out: unknown[] = [];
+  const walk = (v: unknown) => {
+    if (!v || typeof v !== 'object') return;
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) { if (k === 'tenantId') out.push(x); else walk(x); }
+  };
+  walk(args);
+  return out;
+}
+
+describe('rt357 autopilot — tenant isolation', () => {
+  it('is behind the aiOffice switch', () => {
+    expect(Reflect.getMetadata(FEATURE_KEY_META, AutopilotController)).toEqual(['aiOffice']);
+  });
+
+  it('every query of every action carries the caller’s own tenant', async () => {
+    const q: Query[] = [];
+    const s = svc(q);
+    await s.view(owner('tenant-A'));
+    await s.addAssets(owner('tenant-A'), { items: [{ url: 'https://media.lumiobooking.com/t/a.jpg', mediaType: 'photo', phash: 'ffff0000ffff0000' }] });
+    await s.updateAsset(owner('tenant-A'), 'own', { faceOk: true });
+    await s.removeAsset(owner('tenant-A'), 'own');
+    await s.saveSettings(owner('tenant-A'), { mode: 'review' });
+    await s.approveWeek(owner('tenant-A'), '2026-12-14');
+    await s.dropPost(owner('tenant-A'), 'own');
+    await new Promise((r) => setTimeout(r, 20));
+    const scoped = q.filter((x) => x.model !== 'tenant' && x.op !== 'create' && x.op !== 'upsert');
+    expect(scoped.length).toBeGreaterThan(10);
+    for (const x of scoped) {
+      const ids = tenantIdsIn(x.args);
+      expect({ m: x.model, op: x.op, ids: ids.length > 0 && ids.every((i) => i === 'tenant-A') }).toEqual({ m: x.model, op: x.op, ids: true });
+    }
+    for (const x of q.filter((x) => x.op === 'create')) expect((x.args.data as { tenantId: string }).tenantId).toBe('tenant-A');
+  });
+
+  it('another salon’s item or post is "not found"', async () => {
+    const s = svc([]);
+    await expect(s.updateAsset(owner('tenant-B'), 'own', { faceOk: true })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(s.removeAsset(owner('tenant-B'), 'own')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(s.dropPost(owner('tenant-B'), 'own')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('staff cannot open it; a manager can look but only the owner changes the mode or approves', async () => {
+    const s = svc([]);
+    expect(() => s.scope(staff('tenant-A', 'TECHNICIAN'))).toThrow(ForbiddenException);
+    await expect(s.view(staff('tenant-A', 'MANAGER'))).resolves.toBeTruthy();
+    await expect(s.saveSettings(staff('tenant-A', 'MANAGER'), { mode: 'auto' })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(s.approveWeek(staff('tenant-A', 'MANAGER'), '2026-12-14')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('only https files are taken into the bin', async () => {
+    const q: Query[] = [];
+    const r = await svc(q).addAssets(owner('tenant-A'), { items: [{ url: 'http://x/a.jpg' }, { url: 'javascript:alert(1)' }] });
+    expect(r.added).toBe(0);
+    expect(q.some((x) => x.op === 'create')).toBe(false);
+  });
+});

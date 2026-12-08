@@ -41,6 +41,7 @@ import { agentModel } from '../common/ai-model';
 import { chat as llmChat, imageUnreadable, type ContentBlock } from '../common/llm';
 import { AiAutonomyService } from '../ai-office/ai-autonomy.service';
 import { postMayPublish } from '../ai-office/autonomy';
+import { autopilotMayPublish } from './autopilot';
 
 const GRAPH = 'https://graph.facebook.com/' + (process.env.META_GRAPH_VERSION || 'v21.0');
 
@@ -418,7 +419,8 @@ export class SocialPublishService {
    * get it wrong, and shipping the facts alongside lets the screen name
    * anything typed that is not ours.
    */
-  private async postKitFor(tenantId: string, igUsername: string | null) {
+  /** Public for rt357's autopilot: the same built footer and facts, never a second copy of the rules. */
+  async postKitFor(tenantId: string, igUsername: string | null) {
     const [t, extraRow, profileRow, footerRow] = await Promise.all([
       this.prisma.tenant.findUnique({
         where: { id: tenantId },
@@ -1423,6 +1425,12 @@ export class SocialPublishService {
       const full = (rows ?? []).find((r) => r.id === p.id)!;
       // rt335: "Mây · Luôn hỏi" — a post the salon has not approved waits.
       const level = this.autonomy ? await this.autonomy.levelFor(full.tenantId, 'may').catch(() => null) : null;
+      // rt357: a post the autopilot planned waits for the week's yes (or "Tự làm hết").
+      if (!autopilotMayPublish(full as { autopilot?: boolean | null; approvedAt?: Date | null })) {
+        const why = 'Chờ chủ tiệm duyệt tuần — bài do Lumio tự lên lịch.';
+        if (full.lastError !== why) await this.posts?.update({ where: { id: full.id }, data: { lastError: why } }).catch(() => undefined);
+        continue;
+      }
       if (!postMayPublish(level, full.approvedAt ?? null)) {
         const why = 'Chờ tiệm duyệt — Văn phòng AI: Mây đang ở mức "Luôn hỏi".';
         if (full.lastError !== why) await this.posts?.update({ where: { id: full.id }, data: { lastError: why } }).catch(() => undefined);

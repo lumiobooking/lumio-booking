@@ -73,6 +73,8 @@ interface Line {
   walkInId?: string;
   walkInLineId?: string;
   guestName?: string;
+  /** rt356: a charge typed at the till ("Sửa 1 móng", "Phí design") — not from the menu. */
+  custom?: boolean;
 }
 
 let uidSeq = 1;
@@ -828,6 +830,24 @@ function Register() {
     return salePrice(src); // a percent or an amount off (lib/discount)
   }
 
+  /**
+   * rt356: a charge that is not on the menu. As a service it takes a
+   * technician (tip, commission and the service tax, like any service); as an
+   * other charge it is sold like a retail line (no technician, retail tax).
+   */
+  function addCharge() {
+    const name = chargeName.trim().slice(0, 160);
+    const cents = Math.max(0, toMinorUnits(chargeAmt, currency));
+    if (!name || cents <= 0) return;
+    const tech = [...cart].reverse().find((x) => x.kind === 'SERVICE' && x.staffMemberId)?.staffMemberId ?? '';
+    setCart((c) => [...c, {
+      uid: `u${uidSeq++}`, kind: chargeKind, refId: '', isAddon: chargeKind === 'SERVICE', custom: true, name,
+      origUnitPriceCents: cents, unitPriceCents: cents, discountPercent: 0, quantity: 1, tipCents: 0,
+      staffMemberId: chargeKind === 'SERVICE' ? tech : '',
+    }]);
+    setChargeName(''); setChargeAmt(''); setAdj(null);
+  }
+
   function removeLine(uid: string) {
     setCart((c) => c.filter((l) => l.uid !== uid));
   }
@@ -1250,7 +1270,7 @@ function Register() {
         return {
           kind: l.kind,
           serviceId: l.kind === 'SERVICE' && !l.isAddon ? l.refId : undefined,
-          productId: l.kind === 'PRODUCT' ? l.refId : undefined,
+          productId: l.kind === 'PRODUCT' && l.refId ? l.refId : undefined,
           name: l.name,
           unitPriceCents: marked ? l.origUnitPriceCents : l.unitPriceCents,
           discountCents: marked ? (l.origUnitPriceCents - l.unitPriceCents) * l.quantity : undefined,
@@ -1511,7 +1531,11 @@ function Register() {
   const [step, setStep] = useState<'register' | 'pay'>('register');
   const [menuOpen, setMenuOpen] = useState<'nav' | 'more' | null>(null);
   const [editUid, setEditUid] = useState<string | null>(null);
-  const [adj, setAdj] = useState<'discount' | 'promo' | 'gift' | 'points' | null>(null);
+  const [adj, setAdj] = useState<'discount' | 'promo' | 'gift' | 'points' | 'charge' | null>(null);
+  // rt356: "+ Thêm khoản" — a charge typed at the till.
+  const [chargeName, setChargeName] = useState('');
+  const [chargeAmt, setChargeAmt] = useState('');
+  const [chargeKind, setChargeKind] = useState<'SERVICE' | 'PRODUCT'>('SERVICE');
   const [customTip, setCustomTip] = useState('');
   const [tipMode, setTipMode] = useState<string | null>(null);
   const [ipadModal, setIpadModal] = useState(false);
@@ -2076,7 +2100,7 @@ function Register() {
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <button type="button" onClick={() => setEditUid(open ? null : l.uid)} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', cursor: 'pointer', fontSize: dense ? 14 : 15, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.35 }}>
-              {l.isAddon && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ce0e7ff)', background: 'var(--c1e1b4b)', borderRadius: 5, padding: '1px 6px', marginRight: 6, verticalAlign: 'middle' }}>{t('po.addonBadge')}</span>}
+              {(l.isAddon || l.custom) && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ce0e7ff)', background: 'var(--c1e1b4b)', borderRadius: 5, padding: '1px 6px', marginRight: 6, verticalAlign: 'middle' }}>{l.custom ? L('Khoản thêm', 'Charge') : t('po.addonBadge')}</span>}
               {niceName(l.name)}{l.quantity > 1 ? <span style={{ color: 'var(--c94a3b8)', fontWeight: 600 }}> × {l.quantity}</span> : null}
             </button>
             {(l.kind === 'SERVICE' && staff.length > 0) && (
@@ -2140,14 +2164,32 @@ function Register() {
     );
   };
 
+  // rt356: the bill's extras as even tiles — they share the width on a phone,
+  // a tablet and the desk alike (2–5 across, never a ragged row that wraps one
+  // chip under the others). Each tile says what is on the bill once it is used.
+  const adjTile = (key: NonNullable<typeof adj>, icon: React.ReactNode, label: string, value: string | null) => {
+    const on = adj === key || !!value;
+    return (
+      <button key={key} type="button" onClick={() => setAdj(adj === key ? null : key)} aria-expanded={adj === key}
+        style={{ minHeight: 60, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, padding: '7px 4px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit',
+          border: on ? '1px solid #4f46e5' : '1px dashed var(--c475569)', background: on ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: on ? 'var(--ce0e7ff)' : 'var(--ccbd5e1)' }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" {...svgProps} aria-hidden="true" style={{ flexShrink: 0 }}>{icon}</svg>
+        <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.2, textAlign: 'center', maxWidth: '100%', overflowWrap: 'anywhere' }}>{label}</span>
+        {value ? <span style={{ fontSize: 12, fontWeight: 600, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span> : null}
+      </button>
+    );
+  };
+  const chargeCount = cart.filter((l) => l.custom).length;
+  const tileCount = 2 + (canDiscount ? 1 : 0) + (online ? 1 : 0) + (loyalty.enabled && customerId && online && customerPoints >= loyalty.minRedeemPoints ? 1 : 0);
   const adjButtons = (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-      {canDiscount && <button type="button" onClick={() => setAdj(adj === 'discount' ? null : 'discount')} style={adjBtn(adj === 'discount' || !!orderDiscount)}>{orderDiscount ? `${L('Giảm giá', 'Discount')} −${fmt(money.typedDiscount)}` : `+ ${L('Giảm giá', 'Discount')}`}</button>}
-      <button type="button" onClick={() => setAdj(adj === 'promo' ? null : 'promo')} style={adjBtn(adj === 'promo' || !!promo)}>{promo ? `${promo.code}${money.promoCents ? ` −${fmt(money.promoCents)}` : ''}` : `+ ${L('Mã ưu đãi', 'Promo code')}`}</button>
-      {online && <button type="button" onClick={() => setAdj(adj === 'gift' ? null : 'gift')} style={adjBtn(adj === 'gift' || !!giftCard)}>{giftCard ? `${L('Thẻ quà', 'Gift card')} −${fmt(money.giftApplied)}` : `+ ${L('Thẻ quà', 'Gift card')}`}</button>}
-      {loyalty.enabled && customerId && online && customerPoints >= loyalty.minRedeemPoints && (
-        <button type="button" onClick={() => setAdj(adj === 'points' ? null : 'points')} style={adjBtn(adj === 'points' || money.redeemPts > 0)}>{money.redeemPts > 0 ? `${money.redeemPts} ${L('điểm', 'pts')} −${fmt(money.redeemDiscount)}` : `+ ${L(`Dùng ${customerPoints} điểm`, `Use ${customerPoints} pts`)}`}</button>
-      )}
+    // One even row of up to four (a fifth tile makes it 3 + 2) — never one chip left alone on a second line.
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${tileCount <= 4 ? tileCount : 3}, minmax(0, 1fr))`, gap: 6 }}>
+      {adjTile('charge', <path d="M12 5v14M5 12h14" />, L('Thêm khoản', 'Add charge'), chargeCount ? L(`${chargeCount} khoản`, `${chargeCount} added`) : null)}
+      {canDiscount && adjTile('discount', <><path d="M19 5 5 19" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></>, L('Giảm giá', 'Discount'), orderDiscount ? `−${fmt(money.typedDiscount)}` : null)}
+      {adjTile('promo', <><path d="M20 12V8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v4a2 2 0 0 1 0 4v0a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v0a2 2 0 0 1 0-4z" /><path d="M10 9v6" /></>, L('Mã ưu đãi', 'Promo'), promo ? `${promo.code}${money.promoCents ? ` −${fmt(money.promoCents)}` : ''}` : null)}
+      {online && adjTile('gift', <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8S10 3 7.5 4.5 9 8 12 8zm0 0s2-5 4.5-3.5S15 8 12 8z" /></>, L('Thẻ quà', 'Gift card'), giftCard ? `−${fmt(money.giftApplied)}` : null)}
+      {loyalty.enabled && customerId && online && customerPoints >= loyalty.minRedeemPoints &&
+        adjTile('points', <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />, L(`${customerPoints} điểm`, `${customerPoints} pts`), money.redeemPts > 0 ? `−${fmt(money.redeemDiscount)}` : null)}
     </div>
   );
 
@@ -2188,6 +2230,33 @@ function Register() {
           <button type="button" onClick={applyGift} style={{ height: 40, padding: '0 14px', borderRadius: 10, border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{t('po.gcApply')}</button>
         </div>
       ))}
+      {adj === 'charge' && (
+        <form onSubmit={(e) => { e.preventDefault(); addCharge(); }} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div role="group" aria-label={L('Loại khoản', 'Kind of charge')} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 2, padding: 3, borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--line)' }}>
+            {([['SERVICE', L('Dịch vụ · có thợ', 'Service · with tech')], ['PRODUCT', L('Phí / hàng khác', 'Fee / item')]] as const).map(([k, lab]) => (
+              <button key={k} type="button" aria-pressed={chargeKind === k} onClick={() => setChargeKind(k)}
+                style={{ minHeight: 36, borderRadius: 8, border: 'none', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: '0 6px', background: chargeKind === k ? '#4f46e5' : 'transparent', color: chargeKind === k ? '#fff' : 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lab}</button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {(chargeKind === 'SERVICE'
+              ? [L('Sửa 1 móng', 'Nail repair'), L('Design thêm', 'Extra design'), L('Tháo gel / bột', 'Removal')]
+              : [L('Phí phát sinh', 'Extra fee'), L('Nước uống', 'Drink'), L('Phụ kiện', 'Accessory')]
+            ).map((q) => (
+              <button key={q} type="button" onClick={() => setChargeName(q)} style={{ height: 32, padding: '0 11px', borderRadius: 999, border: '1px solid var(--c334155)', background: chargeName === q ? 'var(--c1e1b4b)' : 'transparent', color: 'var(--ccbd5e1)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{q}</button>
+            ))}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(96px, 128px)', gap: 8 }}>
+            <input value={chargeName} autoFocus maxLength={160} onChange={(e) => setChargeName(e.target.value)} placeholder={L('Tên khoản', 'What is it for')} aria-label={L('Tên khoản', 'What is it for')} style={{ ...adjInput, textAlign: 'left' }} />
+            <input type="number" min={0} step="0.01" inputMode="decimal" value={chargeAmt} onChange={(e) => setChargeAmt(e.target.value)} placeholder={fmt(0)} aria-label={L('Số tiền', 'Amount')} style={adjInput} />
+          </div>
+          <button type="submit" disabled={!chargeName.trim() || toMinorUnits(chargeAmt || '0', currency) <= 0}
+            style={{ minHeight: 44, borderRadius: 10, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: !chargeName.trim() || toMinorUnits(chargeAmt || '0', currency) <= 0 ? 0.5 : 1 }}>
+            {L('Thêm vào bill', 'Add to bill')}{toMinorUnits(chargeAmt || '0', currency) > 0 ? ` · ${fmt(toMinorUnits(chargeAmt, currency))}` : ''}
+          </button>
+          {chargeKind === 'SERVICE' && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Tính cho thợ đang làm (đổi được trên dòng) · có tip, hoa hồng như dịch vụ.', 'Goes to the current technician (change it on the line) · tips and commission like a service.')}</span>}
+        </form>
+      )}
       {adj === 'points' && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 13, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{t('po.redeemPoints').replace('{n}', String(customerPoints))}</span>
@@ -2860,7 +2929,6 @@ const menuItem: React.CSSProperties = { display: 'flex', alignItems: 'center', g
 const smallBtn: React.CSSProperties = { height: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', fontSize: 14, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
 const adjInput: React.CSSProperties = { flex: 1, minWidth: 0, height: 40, boxSizing: 'border-box', padding: '0 12px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 16, fontWeight: 600, textAlign: 'right', fontFamily: 'inherit' };
 const totRow: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, color: 'var(--c94a3b8)' };
-const adjBtn = (on: boolean): React.CSSProperties => ({ height: 36, flexShrink: 0, padding: '0 12px', borderRadius: 9, border: on ? '1px solid #4f46e5' : '1px dashed var(--c475569)', background: on ? 'var(--c1e1b4b)' : 'var(--c0f172a)', color: on ? 'var(--ce0e7ff)' : 'var(--ccbd5e1)', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' });
 
 const svgProps = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 function IcoMenu() { return <svg width="20" height="20" viewBox="0 0 24 24" {...svgProps}><path d="M4 6h16M4 12h16M4 18h16" /></svg>; }

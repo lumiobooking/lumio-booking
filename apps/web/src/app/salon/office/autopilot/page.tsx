@@ -12,7 +12,9 @@
 import { ChangeEvent, DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
-import { apiFetch, apiUploadForm, liveRead } from '../../../../lib/api';
+import { apiBlob, apiFetch, apiUploadForm, liveRead } from '../../../../lib/api';
+import { designPhoto, designReel, type DesignSpec } from '../../../../lib/autopilot-design';
+import { clipFormat } from '../../../../components/office/studio-render';
 import { Card, PageTitle, PreviewNote, btn, useVi } from '../../../../components/office/OfficeKit';
 import { VIDEO_MAX_SEC, preparePhoto, prepareVideo } from '../../../../lib/autopilot-media';
 
@@ -71,6 +73,53 @@ function Inner() {
     const t = setTimeout(() => void load(), 6000);
     return () => clearTimeout(t);
   }, [view, load]);
+
+  // rt361: Ngọc draws the designed version of planned posts while this page is
+  // open (the API has no drawing tools). One at a time; a failure is skipped
+  // after a second try, and the post keeps its original photo or clip.
+  const [design, setDesign] = useState<{ n: number; of: number } | null>(null);
+  const designing = useRef(false);
+  const failed = useRef(new Map<string, number>());
+  const runDesign = useCallback(async () => {
+    if (!token || designing.current || typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+    designing.current = true;
+    try {
+      const todo = await apiFetch<{ items: { id: string; spec: DesignSpec; assets: { id: string; mediaType: string }[] }[] }>('/autopilot/design/todo', { token, quiet: true });
+      const mp4 = clipFormat()?.ext === 'mp4';
+      const items = todo.items.filter((x) => x.spec.kind === 'photo' || mp4);
+      let n = 0;
+      for (const it of items) {
+        setDesign({ n: n + 1, of: items.length });
+        try {
+          if (it.spec.kind === 'photo') {
+            const photo = await apiBlob(`/autopilot/assets/${it.assets[0].id}/bytes`, token);
+            const out = await designPhoto(photo, it.spec);
+            const f = new FormData(); f.append('file', out, 'cover.jpg');
+            const up = await apiUploadForm<{ url: string }>('/uploads/post-image', f, token);
+            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url } });
+          } else {
+            const clips = await Promise.all(it.assets.filter((a) => a.mediaType === 'video').map((a) => apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000)));
+            const out = await designReel(clips, it.spec);
+            const f = new FormData(); f.append('file', out.blob, `reel.${out.ext}`);
+            const up = await apiUploadForm<{ url: string }>('/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);
+            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url } });
+          }
+        } catch {
+          const k = (failed.current.get(it.id) ?? 0) + 1;
+          failed.current.set(it.id, k);
+          if (k >= 2) await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { skip: true }, quiet: true }).catch(() => undefined);
+        }
+        n += 1;
+      }
+      if (n) await load();
+    } catch { /* nothing to draw, or offline: the posts keep their originals */ }
+    finally { designing.current = false; setDesign(null); }
+  }, [token, load]);
+  useEffect(() => {
+    if (!view || view.settings.mode === 'off') return;
+    const t = setTimeout(() => void runDesign(), 1500);
+    return () => clearTimeout(t);
+  }, [view, runDesign]);
 
   const act = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
     setBusy(key); setMsg(null);
@@ -131,7 +180,8 @@ function Inner() {
     let sent = 0;
     setUpload({ done: 0, total: list.length, skipped }); setMsg(null);
     const queue = [...list];
-    // Three at a time: quick on shop wifi, gentle on the phone.
+    // One at a time: the media host takes a single upload connection per salon —
+    // parallel uploads were seen to hang and fail in production (08/12).
     const worker = async () => {
       for (let f = queue.shift(); f; f = queue.shift()) {
         let note: string | null = null;
@@ -147,7 +197,7 @@ function Inner() {
         setUpload((u) => (u ? { ...u, done: u.done + 1, skipped: [...skipped] } : u));
       }
     };
-    await Promise.all([worker(), worker(), worker()]);
+    await worker();
     const extra = already ? L(` (${already} file đã có trong kho, bỏ qua)`, ` (${already} already in the bin, skipped)`) : '';
     setMsg(sent
       ? { ok: true, text: L(`Đã nhận ${sent} ảnh/video${extra}. Lumio đang xem và chấm điểm từng cái.`, `Got ${sent} items${extra}. Lumio is reading and scoring each one.`) }
@@ -258,6 +308,7 @@ function Inner() {
           )}
         </div>
         {s.mode === 'off' && <p style={muted}>{L('Đang tắt. Chọn "Duyệt mỗi tuần" để Lumio bắt đầu lên lịch.', 'Off. Choose "Approve weekly" to start.')}</p>}
+        {design && <p role="status" style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ink-link)' }}>{L(`Ngọc đang thiết kế bài ${design.n}/${design.of}… (giữ trang mở)`, `Ngọc is designing post ${design.n}/${design.of}… (keep this page open)`)}</p>}
         {s.mode !== 'off' && view.need > 0 && (
           <p style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--ink-warn)' }}>{L(`Cần thêm khoảng ${view.need} ảnh/video để đủ lịch 2 tuần.`, `About ${view.need} more items needed to fill two weeks.`)}</p>
         )}

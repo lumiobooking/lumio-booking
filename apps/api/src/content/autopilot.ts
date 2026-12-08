@@ -244,6 +244,13 @@ export function planSlots(slots: Slot[], ready: Asset[], prevCategory: string | 
         if (ids.length >= 3) break;
         if (p.id !== lead.id && p.category === lead.category) ids.push(p.id);
       }
+    } else {
+      // rt361: a reel cut from up to three clips — same kind first, then any.
+      const rest = vids.filter((v) => v.id !== lead!.id);
+      for (const v of [...rest.filter((v) => v.category === lead!.category), ...rest.filter((v) => v.category !== lead!.category)]) {
+        if (ids.length >= 3) break;
+        ids.push(v.id);
+      }
     }
     ids.forEach((id) => used.add(id));
     const items = ids.map((id) => pool.find((a) => a.id === id)!);
@@ -319,6 +326,71 @@ export function fallbackCaption(salon: string, category: string, subjects: strin
     product: 'Now in store at', promo: 'This week at', food: 'On the table today at', other: 'Today at',
   };
   return `${lead[category] ?? lead.other} ${salon}${tail}. Book online in under a minute — see you soon!`;
+}
+
+// ------------------------------------------------------------------ design (rt361)
+
+export type Look = 'clean' | 'bold' | 'dark';
+const LOOKS: Look[] = ['clean', 'dark', 'bold'];
+
+export interface DesignSpec {
+  /** photo: a 4:5 cover over the first photo · reel: a 9:16 cut of up to three clips */
+  kind: 'photo' | 'reel';
+  headline: string;
+  sub: string;
+  look: Look;
+  accent: string;
+  salon: string;
+  /** shown on the end card / cover, e.g. lumiobooking.com/book/vy-vy-nails */
+  link: string;
+  assetIds: string[];
+}
+
+/** A short headline when the model gave none that passes. Never a claim, never a price. */
+export function fallbackHeadline(category: string, lang: 'vi' | 'en' | 'fr'): string {
+  const t: Record<string, [string, string, string]> = {
+    result: ['Móng mới tuần này', 'Fresh set this week', 'Nouveauté de la semaine'],
+    process: ['Tỉ mỉ từng chi tiết', 'Every detail, by hand', 'Chaque détail compte'],
+    interior: ['Góc thư giãn của bạn', 'Your spot to unwind', 'Votre coin détente'],
+    team: ['Gặp gỡ đội ngũ', 'Meet the team', "Rencontrez l'équipe"],
+    product: ['Đang có tại tiệm', 'Now in store', 'En boutique'],
+    promo: ['Tuần này tại tiệm', 'This week at the salon', 'Cette semaine'],
+    food: ['Món ngon hôm nay', 'On the table today', "Au menu aujourd'hui"],
+    other: ['Hẹn gặp bạn tại tiệm', 'See you soon', 'À bientôt'],
+  };
+  const row = t[category] ?? t.other;
+  return lang === 'vi' ? row[0] : lang === 'fr' ? row[2] : row[1];
+}
+
+/**
+ * The model answers "headline, blank line, caption". Split it; a headline that
+ * is too long, carries a number, a hashtag or a link is dropped (fallback used).
+ */
+export function splitHeadline(text: string): { headline: string | null; caption: string } {
+  const t = String(text ?? '').replace(/\r/g, '').trim();
+  const m = t.match(/^([^\n]{2,60})\n\s*\n([\s\S]+)$/);
+  if (!m) return { headline: null, caption: t };
+  const h = m[1].replace(/^["“*#\s]+|["”*\s]+$/g, '').replace(/^(headline|tiêu đề|titre)\s*:\s*/i, '').trim();
+  const ok = h.length >= 2 && h.length <= 40 && !/[#@\d]|https?:|www\./i.test(h);
+  return { headline: ok ? h : null, caption: m[2].trim() };
+}
+
+export function designSpecFor(
+  p: { kind: 'video' | 'photo' | 'carousel'; assetIds: string[] }, index: number,
+  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string },
+): DesignSpec {
+  const sub = o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online';
+  return {
+    kind: p.kind === 'video' ? 'reel' : 'photo',
+    headline: o.headline, sub, look: LOOKS[index % LOOKS.length],
+    accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
+    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, 3),
+  };
+}
+
+/** The booking link as it is printed on a picture: no scheme, no trailing slash. */
+export function printedLink(url: string | null | undefined): string {
+  return String(url ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
 
 // ------------------------------------------------------------------ Lumio's spot check

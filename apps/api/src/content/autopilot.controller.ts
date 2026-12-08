@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -43,6 +44,24 @@ export class AutopilotController {
   @Post('weeks/:monday/approve')
   @HttpCode(200)
   approve(@CurrentUser() user: AuthenticatedUser, @Param('monday') monday: string) { return this.svc.approveWeek(user, monday); }
+
+  // rt361: the designed version, drawn in the browser.
+  @Get('design/todo')
+  designTodo(@CurrentUser() user: AuthenticatedUser) { return this.svc.designTodo(user); }
+
+  @Get('assets/:id/bytes')
+  async bytes(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Res() res: Response) {
+    const { buf, type } = await this.svc.assetBytes(user, id);
+    res.setHeader('Content-Type', type);
+    res.setHeader('Cache-Control', 'private, max-age=600');
+    res.send(buf);
+  }
+
+  @Post('design/:id')
+  @HttpCode(200)
+  designDone(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { url?: unknown; skip?: unknown }) {
+    return this.svc.designDone(user, id, body ?? {});
+  }
 
   @Post('posts/:id/drop')
   @HttpCode(200)

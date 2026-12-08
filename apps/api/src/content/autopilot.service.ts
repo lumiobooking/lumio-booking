@@ -11,7 +11,7 @@ import { PushService } from '../push/push.service';
 import { checkPost } from './post-kit';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
-  QA_NEW_DAYS, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  QA_NEW_DAYS, designSpecFor, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -418,12 +418,19 @@ export class AutopilotService {
     const isNew = !firstEver || now.getTime() - new Date(firstEver.createdAt).getTime() < QA_NEW_DAYS * 24 * 3600 * 1000;
     const qa = qaPicks(plan.posts.length, isNew, Math.random());
     const lang = captionLanguage(settings.language, info);
+    // rt361: the salon's own colour and link for the designed version.
+    const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
+    const accent = String((brandRow?.branding as { accentColor?: unknown } | null)?.accentColor ?? '');
+    const link = printedLink(shop.bookingUrl);
     let planned = 0;
     for (const [i, p] of plan.posts.entries()) {
-      const caption = await this.writeCaption(tenantId, info, p, shop, recent, lang);
+      const { caption, headline } = await this.writeCaption(tenantId, info, p, shop, recent, lang);
       recent.unshift(caption);
+      const spec = designSpecFor(p, i, { headline: headline ?? fallbackHeadline(p.category, lang), lang, accent, salon: info.name, link });
       const message = kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption;
-      const media = p.assetIds.map((id) => byId.get(id)).filter(Boolean).map((a: Row) => ({ url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image' }));
+      // Until the designed version is drawn, a reel carries its first clip (several raw clips are not a reel).
+      const media = (p.kind === 'video' ? p.assetIds.slice(0, 1) : p.assetIds).map((id) => byId.get(id)).filter(Boolean)
+        .map((a: Row) => ({ url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image' }));
       const auto = settings.mode === 'auto';
       const post: Row = await this.db.scheduledPost.create({
         data: {
@@ -432,6 +439,7 @@ export class AutopilotService {
           approvedAt: auto ? new Date() : null, approvedByName: auto ? 'Tự làm hết (máy tự duyệt)' : null,
           reviewRequestedAt: auto ? null : new Date(),
           qaState: qa[i] ? 'pending' : null,
+          designState: 'todo', designSpec: spec as never,
         },
       });
       await this.db.autopilotAsset.updateMany({ where: { tenantId, id: { in: p.assetIds }, status: 'ready' }, data: { status: 'used', usedAt: new Date(), postId: post.id } });
@@ -453,8 +461,8 @@ export class AutopilotService {
   private async writeCaption(
     tenantId: string, info: { name: string; market: string; restaurant: boolean; city: string; tz: string },
     p: PlannedPost, shop: Parameters<typeof checkPost>[1], recent: string[], lang: 'vi' | 'en' | 'fr',
-  ): Promise<string> {
-    const fallback = fallbackCaption(info.name, p.category, p.subjects, lang);
+  ): Promise<{ caption: string; headline: string | null }> {
+    const fallback = { caption: fallbackCaption(info.name, p.category, p.subjects, lang), headline: null };
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fallback;
     const month = new Date(p.slot.at).toLocaleDateString('en-US', { month: 'long', timeZone: info.tz });
     const ask = [
@@ -464,7 +472,8 @@ export class AutopilotService {
       `Posting month: ${month}.`,
       `Write the caption in ${lang === 'vi' ? 'Vietnamese' : lang === 'fr' ? 'Canadian French (Quebec)' : 'English'}: 2–4 short sentences, warm and specific to what is shown, one or two emoji at most,`,
       'end with an invitation to book online. NO hashtags, NO phone numbers, NO links, NO prices, NO offers or discounts,',
-      'NO opening hours — the post footer adds contact details. Never invent facts. Reply with the caption text only.',
+      'NO opening hours — the post footer adds contact details. Never invent facts.',
+      'Reply in this shape only: first line a 2–5 word headline for the picture (same language, no emoji, no numbers), then a blank line, then the caption.',
     ].join('\n');
     let lastProblems: string[] = [];
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -479,13 +488,78 @@ export class AutopilotService {
         model: out.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown',
         input: out.ok ? out.reply.usage?.input ?? 0 : 0, output: out.ok ? out.reply.usage?.output ?? 0 : 0,
       });
-      const text = textOf(out).replace(/^["“]|["”]$/g, '').trim();
+      const split = splitHeadline(textOf(out));
+      const text = split.caption.replace(/^["“]|["”]$/g, '').trim();
       if (!text) continue;
-      const findings = checkPost(text, shop).findings.length;
+      const findings = checkPost(`${split.headline ?? ''}\n${text}`, shop).findings.length;
       lastProblems = captionProblems(text, findings, recent);
-      if (!lastProblems.length) return text;
+      if (!lastProblems.length) return { caption: text, headline: split.headline };
     }
     return fallback;
+  }
+
+  // ------------------------------------------------------------------ design (rt361)
+
+  /**
+   * Posts still waiting for their designed version, soonest first. The page
+   * that asks draws them (canvas) and sends each back with designDone. Only
+   * posts at least 20 minutes away, so nothing changes under a post going out.
+   */
+  async designTodo(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const rows: Row[] = await this.db.scheduledPost.findMany({
+      where: { tenantId, autopilot: true, designState: 'todo', status: 'scheduled', scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
+      orderBy: { scheduledAt: 'asc' }, take: 6, select: { id: true, designSpec: true },
+    }).catch(() => []);
+    const ids = [...new Set(rows.flatMap((r) => ((r.designSpec as { assetIds?: string[] } | null)?.assetIds ?? [])))];
+    const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true } }).catch(() => []) : [];
+    return {
+      items: rows.map((r) => {
+        const spec = (r.designSpec ?? {}) as Record<string, unknown>;
+        const want = ((spec.assetIds as string[] | undefined) ?? []);
+        return { id: r.id, spec, assets: want.map((id) => assets.find((a) => a.id === id)).filter(Boolean).map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null })) };
+      }).filter((x) => x.assets.length),
+    };
+  }
+
+  /**
+   * The bytes of one of the salon's own bin items, from our own origin — so
+   * the browser can draw it on a canvas and export the result (a file fetched
+   * straight from the media host would taint the canvas). Tenant-fenced.
+   */
+  async assetBytes(user: AuthenticatedUser, id: string): Promise<{ buf: Buffer; type: string }> {
+    const tenantId = this.scope(user);
+    const a: Row = await this.db.autopilotAsset.findFirst({ where: { id: String(id ?? ''), tenantId }, select: { url: true, mediaType: true } });
+    if (!a || !HTTPS.test(String(a.url))) throw new NotFoundException('Không tìm thấy ảnh/video.');
+    const res = await fetch(a.url, { signal: AbortSignal.timeout(60_000), redirect: 'follow' }).catch(() => null);
+    if (!res || !res.ok) throw new NotFoundException('Không tải được file từ kho.');
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 130_000_000) throw new BadRequestException('File quá lớn.');
+    const type = res.headers.get('content-type') || (a.mediaType === 'video' ? 'video/mp4' : 'image/jpeg');
+    return { buf, type: /^(image|video)\//.test(type) ? type : 'application/octet-stream' };
+  }
+
+  /** The drawn version, uploaded: it becomes what the post carries. */
+  async designDone(user: AuthenticatedUser, postId: string, body: { url?: unknown; skip?: unknown }) {
+    const tenantId = this.scope(user);
+    const p: Row = await this.db.scheduledPost.findFirst({
+      where: { id: String(postId ?? ''), tenantId, autopilot: true, designState: 'todo', status: 'scheduled' },
+      select: { id: true, media: true, designSpec: true },
+    });
+    if (!p) throw new NotFoundException('Bài không còn chờ thiết kế.');
+    if (body?.skip === true) {
+      await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId }, data: { designState: 'skipped' } });
+      return { ok: true };
+    }
+    const url = String(body?.url ?? '');
+    if (!HTTPS.test(url)) throw new BadRequestException('Thiếu file đã thiết kế.');
+    const reel = (p.designSpec as { kind?: string } | null)?.kind === 'reel';
+    const old = Array.isArray(p.media) ? (p.media as { url: string; kind: string }[]) : [];
+    // A photo post keeps its other slides; the cover is the designed one.
+    const media = reel ? [{ url, kind: 'video' }] : [{ url, kind: 'image' }, ...old.slice(1)];
+    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, designState: 'todo' }, data: { media, designState: 'done' } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: reel ? 'reel' : 'photo' } });
+    return { ok: true };
   }
 
   // ------------------------------------------------------------------ Lumio's spot check (support)

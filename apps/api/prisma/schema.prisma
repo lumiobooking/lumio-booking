@@ -3635,6 +3635,12 @@ model ScheduledPost {
   qaNote    String?
   qaBy      String?
   qaAt      DateTime?
+  /// rt361: the designed version (photo cover / multi-clip reel), drawn in the
+  /// browser when someone opens the autopilot page. todo | done | skipped; null =
+  /// nothing to design. Until done, the post carries the original photo/clip.
+  designState String?
+  /// what to draw: { kind, headline, sub, look, accent, salon, link, assetIds }
+  designSpec  Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

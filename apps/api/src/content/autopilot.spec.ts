@@ -313,3 +313,73 @@ describe('rt360 Lumio spot check and the owner heads-up', () => {
     expect(up.where.OR).toEqual([{ qaState: null }, { qaState: { not: 'flagged' } }]);
   });
 });
+
+// ---------------------------------------------------------------- rt361
+
+import { designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
+
+describe('rt361 designed version', () => {
+  it('splits "headline, blank line, caption" and drops a bad headline', () => {
+    expect(splitHeadline('Móng đỏ mùa lễ\n\nBộ móng đỏ nhung cho mùa lễ. Đặt lịch online nhé!'))
+      .toEqual({ headline: 'Móng đỏ mùa lễ', caption: 'Bộ móng đỏ nhung cho mùa lễ. Đặt lịch online nhé!' });
+    expect(splitHeadline('Headline: Fresh set\n\nA caption here.').headline).toBe('Fresh set');
+    expect(splitHeadline('Giảm 20% hôm nay\n\nCaption').headline).toBeNull();
+    expect(splitHeadline('Just one paragraph, no headline.')).toEqual({ headline: null, caption: 'Just one paragraph, no headline.' });
+  });
+  it('fallback headlines in three languages, never a number', () => {
+    expect(fallbackHeadline('result', 'vi')).toBe('Móng mới tuần này');
+    expect(fallbackHeadline('interior', 'fr')).toBe('Votre coin détente');
+    expect(fallbackHeadline('weird', 'en')).toBe('See you soon');
+  });
+  it('the spec: reel for clips, photo cover otherwise; looks rotate; a bad colour falls back', () => {
+    const o = { headline: 'Fresh set', lang: 'en' as const, accent: 'red', salon: 'Vy Vy Nails', link: printedLink('https://lumiobooking.com/book/vy-vy-nails/') };
+    expect(designSpecFor({ kind: 'video', assetIds: ['a', 'b', 'c', 'd'] }, 0, o)).toEqual({
+      kind: 'reel', headline: 'Fresh set', sub: 'Book online', look: 'clean', accent: '#5B3FD9', salon: 'Vy Vy Nails', link: 'lumiobooking.com/book/vy-vy-nails', assetIds: ['a', 'b', 'c'],
+    });
+    expect(designSpecFor({ kind: 'carousel', assetIds: ['a'] }, 1, { ...o, accent: '#D9467A', lang: 'vi' })).toMatchObject({ kind: 'photo', look: 'dark', accent: '#D9467A', sub: 'Đặt lịch online' });
+  });
+  it('a reel is cut from up to three clips, same kind first', () => {
+    const now = new Date('2026-12-08T19:00:00Z');
+    const slots = weekSlots('2026-12-14', { ...DEFAULT_SETTINGS, perWeek: 3 }, 'America/Phoenix', now);
+    const v = (id: string, category: string, q = 8) => asset({ id, mediaType: 'video', durationSec: 10, category, quality: q });
+    const plan = planSlots(slots, [asset({ id: 'p1' }), v('v1', 'process', 9), v('v2', 'interior'), v('v3', 'process'), v('v4', 'process', 6)]);
+    expect(plan.posts[1]).toMatchObject({ kind: 'video', assetIds: ['v1', 'v3', 'v4'] });
+  });
+
+  function designPrisma(log: Query[], post: Record<string, unknown> | null) {
+    return new Proxy({}, { get: (_t, model: string) => new Proxy({}, { get: (_x, op: string) => async (args: Record<string, unknown> = {}) => {
+      log.push({ model, op, args });
+      const w = (args.where ?? {}) as Record<string, unknown>;
+      if (model === 'tenant') return { name: 'A', timezone: 'UTC', market: 'US' };
+      if (model === 'scheduledPost' && op === 'findFirst') return w.tenantId === 'tenant-A' && w.id === 'p1' ? post : null;
+      if (model === 'autopilotAsset' && op === 'findFirst') return null;
+      if (op === 'updateMany') return { count: 1 };
+      return null;
+    } }) }) as never;
+  }
+
+  it('the drawn cover replaces the first slide; a reel replaces the clips; another salon gets "not found"', async () => {
+    const log: Query[] = [];
+    const s = new AutopilotService(designPrisma(log, { id: 'p1', media: [{ url: 'https://m/a.jpg', kind: 'image' }, { url: 'https://m/b.jpg', kind: 'image' }], designSpec: { kind: 'photo' } }), audit, publish);
+    await s.designDone(owner('tenant-A'), 'p1', { url: 'https://m/cover.jpg' });
+    const up = log.find((x) => x.op === 'updateMany')!.args as { where: Record<string, unknown>; data: Record<string, unknown> };
+    expect(up.where).toMatchObject({ id: 'p1', tenantId: 'tenant-A', designState: 'todo' });
+    expect(up.data).toEqual({ media: [{ url: 'https://m/cover.jpg', kind: 'image' }, { url: 'https://m/b.jpg', kind: 'image' }], designState: 'done' });
+    await expect(s.designDone(owner('tenant-B'), 'p1', { url: 'https://m/x.jpg' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(s.designDone(owner('tenant-A'), 'p1', { url: 'javascript:x' })).rejects.toBeInstanceOf(BadRequestException);
+
+    const log2: Query[] = [];
+    const s2 = new AutopilotService(designPrisma(log2, { id: 'p1', media: [{ url: 'https://m/v1.mp4', kind: 'video' }], designSpec: { kind: 'reel' } }), audit, publish);
+    await s2.designDone(owner('tenant-A'), 'p1', { url: 'https://m/reel.mp4' });
+    expect((log2.find((x) => x.op === 'updateMany')!.args as { data: { media: unknown } }).data.media).toEqual([{ url: 'https://m/reel.mp4', kind: 'video' }]);
+  });
+
+  it('bytes of a bin item only from the caller’s own salon', async () => {
+    const log: Query[] = [];
+    const s = new AutopilotService(designPrisma(log, null), audit, publish);
+    await expect(s.assetBytes(owner('tenant-A'), 'x')).rejects.toBeInstanceOf(NotFoundException);
+    const q = log.find((x) => x.model === 'autopilotAsset')!.args as { where: Record<string, unknown> };
+    expect(q.where).toMatchObject({ tenantId: 'tenant-A', id: 'x' });
+    expect(() => s.scope(staff('tenant-A', 'TECHNICIAN'))).toThrow(ForbiddenException);
+  });
+});

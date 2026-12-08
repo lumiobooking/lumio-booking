@@ -152,6 +152,16 @@ async function apiImageNow(path: string, token: string): Promise<string | null> 
   }
 }
 
+/** rt361: a file from our own API as a Blob (with the session's tenant stamp), for drawing on a canvas. */
+export async function apiBlob(path: string, token: string | null, timeoutMs = 120_000): Promise<Blob> {
+  const res = await fetch(`${API_URL}${path}`, {
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...tenantStamp() },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new ApiError('Không tải được file', res.status, null);
+  return res.blob();
+}
+
 /**
  * Open a Server-Sent Events stream with the normal Authorization header.
  *

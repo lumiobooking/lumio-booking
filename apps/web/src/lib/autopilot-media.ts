@@ -12,6 +12,31 @@ export const VIDEO_MAX_SEC = 90;
 export const PHOTO_MAX_SIDE = 2048;
 
 /**
+ * Instagram feed photos must sit between 4:5 (portrait) and 1.91:1
+ * (landscape); a phone's 9:16 or 3:4 picture is refused or cut by Instagram
+ * itself. The box to keep, centred, a little above middle on a tall picture
+ * (faces and hands sit in the upper part of most nail photos). Pure.
+ */
+export function igCropBox(w: number, h: number): { sx: number; sy: number; sw: number; sh: number } {
+  if (!(w > 0 && h > 0)) return { sx: 0, sy: 0, sw: w, sh: h };
+  const r = w / h;
+  if (r < 0.8) {
+    const sh = Math.round(w / 0.8);
+    return { sx: 0, sy: Math.round((h - sh) * 0.4), sw: w, sh };
+  }
+  if (r > 1.91) {
+    const sw = Math.round(h * 1.91);
+    return { sx: Math.round((w - sw) / 2), sy: 0, sw, sh: h };
+  }
+  return { sx: 0, sy: 0, sw: w, sh: h };
+}
+
+/** iPhone photos (HEIC) that this browser cannot open, by name or type. */
+export function isHeic(f: { name: string; type: string }): boolean {
+  return /\.(heic|heif)$/i.test(f.name) || /image\/hei[cf]/i.test(f.type);
+}
+
+/**
  * Sharpness: the variance of the Laplacian over a grayscale image (row-major,
  * width w). A sharp phone photo scores in the hundreds; a soft or shaky one
  * under ~60. Pure, so it is tested directly.
@@ -65,17 +90,18 @@ function measures(src: CanvasImageSource, sw: number, sh: number): { sharpness: 
   }
 }
 
-function canvasJpeg(src: CanvasImageSource, sw: number, sh: number, side: number, q = 0.88): Promise<{ blob: Blob; w: number; h: number } | null> {
-  const k = Math.min(1, side / Math.max(sw, sh));
-  const w = Math.round(sw * k); const h = Math.round(sh * k);
+function canvasJpeg(src: CanvasImageSource, sw: number, sh: number, side: number, q = 0.88, crop?: { sx: number; sy: number; sw: number; sh: number }): Promise<{ blob: Blob; w: number; h: number } | null> {
+  const box = crop ?? { sx: 0, sy: 0, sw, sh };
+  const k = Math.min(1, side / Math.max(box.sw, box.sh));
+  const w = Math.round(box.sw * k); const h = Math.round(box.sh * k);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   if (!ctx) return Promise.resolve(null);
-  ctx.drawImage(src, 0, 0, w, h);
+  ctx.drawImage(src, box.sx, box.sy, box.sw, box.sh, 0, 0, w, h);
   return new Promise((res) => c.toBlob((b) => res(b ? { blob: b, w, h } : null), 'image/jpeg', q));
 }
 
-export interface PreparedPhoto { kind: 'photo'; file: Blob; width: number; height: number; sharpness: number | null; phash: string | null }
+export interface PreparedPhoto { kind: 'photo'; file: Blob; width: number; height: number; sharpness: number | null; phash: string | null; cropped: boolean }
 export interface PreparedVideo { kind: 'video'; file: File; poster: Blob | null; width: number; height: number; durationSec: number; sharpness: number | null; phash: string | null }
 
 /** A photo: resized to PHOTO_MAX_SIDE as JPEG, measured. */
@@ -83,13 +109,18 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {
-      const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Không đọc được ảnh.')); i.src = url;
+      const i = new Image(); i.onload = () => res(i);
+      i.onerror = () => rej(new Error(isHeic(file)
+        ? 'Ảnh HEIC của iPhone — trình duyệt này không mở được. Trên iPhone: Cài đặt › Camera › Định dạng › "Tương thích nhất", hoặc tải lên từ iPhone (Safari).'
+        : 'Không đọc được ảnh.'));
+      i.src = url;
     });
     const sw = img.naturalWidth; const sh = img.naturalHeight;
     const m = measures(img, sw, sh);
-    const out = await canvasJpeg(img, sw, sh, PHOTO_MAX_SIDE);
+    const box = igCropBox(sw, sh);
+    const out = await canvasJpeg(img, sw, sh, PHOTO_MAX_SIDE, 0.88, box);
     if (!out) throw new Error('Không nén được ảnh.');
-    return { kind: 'photo', file: out.blob, width: out.w, height: out.h, ...m };
+    return { kind: 'photo', file: out.blob, width: out.w, height: out.h, ...m, cropped: box.sw !== sw || box.sh !== sh };
   } finally {
     URL.revokeObjectURL(url);
   }

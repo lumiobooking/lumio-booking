@@ -24,11 +24,11 @@ interface AssetView {
 }
 interface PostView {
   id: string; message: string; media: { url: string; kind: 'image' | 'video' }[]; scheduledAt: string; status: string;
-  approved: boolean; approvedBy: string | null; note: string | null; channels: string[];
+  approved: boolean; approvedBy: string | null; note: string | null; channels: string[]; poster?: string | null;
 }
 interface View {
   canChange: boolean;
-  settings: { mode: Mode; perWeek: number; channels: string[]; times: string[] };
+  settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[] };
   channels: { facebook: boolean; instagram: boolean };
   categories: { key: string; label: string }[];
   counts: { total: number; ready: number; used: number; waiting: number; faces: number; rejected: number };
@@ -85,48 +85,75 @@ function Inner() {
   }, patch.mode && patch.mode !== 'auto' ? L('Đã lưu.', 'Saved.') : undefined);
 
   // ---------------------------------------------------------------- upload
+  // Files already in the bin from this tab: picking the whole batch again after a
+  // dropped connection uploads only what is missing.
+  const doneKeys = useRef(new Set<string>());
+  const keyOf = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
+
+  /** One file: measured, uploaded, put in the bin. Throws a message the salon can read. */
+  const sendOne = async (f: File): Promise<string | null> => {
+    const isVideo = f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
+    const isPhoto = f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
+    let item: Record<string, unknown>;
+    if (isVideo) {
+      const v = await prepareVideo(f);
+      if (v.durationSec > VIDEO_MAX_SEC) {
+        return L(`${f.name}: dài ${Math.round(v.durationSec)} giây — Reels tối đa ${VIDEO_MAX_SEC} giây, chưa tải lên.`, `${f.name}: ${Math.round(v.durationSec)}s — Reels take up to ${VIDEO_MAX_SEC}s, not uploaded.`);
+      }
+      let posterUrl: string | null = null;
+      if (v.poster) {
+        const pf = new FormData(); pf.append('file', v.poster, 'poster.jpg');
+        posterUrl = (await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token)).url;
+      }
+      const vf = new FormData(); vf.append('file', v.file, v.file.name);
+      const up = await apiUploadForm<{ url: string }>('/uploads/post-video', vf, token, undefined, undefined, 10 * 60_000);
+      item = { url: up.url, mediaType: 'video', posterUrl, width: v.width, height: v.height, durationSec: v.durationSec, sharpness: v.sharpness, phash: v.phash, faceOk };
+    } else if (isPhoto) {
+      const p = await preparePhoto(f);
+      const pf = new FormData(); pf.append('file', p.file, f.name.replace(/\.[^.]+$/, '') + '.jpg');
+      const up = await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token);
+      item = { url: up.url, mediaType: 'photo', width: p.width, height: p.height, sharpness: p.sharpness, phash: p.phash, faceOk };
+    } else {
+      return L(`${f.name}: không phải ảnh hay video.`, `${f.name}: not a photo or video.`);
+    }
+    // Into the bin at once: a dropped connection later loses nothing already sent.
+    await apiFetch('/autopilot/assets', { token, method: 'POST', body: { items: [item] } });
+    doneKeys.current.add(keyOf(f));
+    return null;
+  };
+
   const addFiles = async (files: File[]) => {
     if (!token || !files.length) return;
-    const list = files.slice(0, 40);
+    const fresh = files.filter((f) => !doneKeys.current.has(keyOf(f)));
+    const already = files.length - fresh.length;
+    const list = fresh.slice(0, 40);
     const skipped: string[] = [];
-    const items: Record<string, unknown>[] = [];
+    let sent = 0;
     setUpload({ done: 0, total: list.length, skipped }); setMsg(null);
-    for (const f of list) {
-      try {
-        if (f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name)) {
-          const v = await prepareVideo(f);
-          if (v.durationSec > VIDEO_MAX_SEC) {
-            skipped.push(L(`${f.name}: dài ${Math.round(v.durationSec)} giây — Reels tối đa ${VIDEO_MAX_SEC} giây, chưa tải lên.`, `${f.name}: ${Math.round(v.durationSec)}s — Reels take up to ${VIDEO_MAX_SEC}s, not uploaded.`));
-          } else {
-            let posterUrl: string | null = null;
-            if (v.poster) {
-              const pf = new FormData(); pf.append('file', v.poster, 'poster.jpg');
-              posterUrl = (await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token)).url;
-            }
-            const vf = new FormData(); vf.append('file', v.file, v.file.name);
-            const up = await apiUploadForm<{ url: string }>('/uploads/post-video', vf, token, undefined, undefined, 10 * 60_000);
-            items.push({ url: up.url, mediaType: 'video', posterUrl, width: v.width, height: v.height, durationSec: v.durationSec, sharpness: v.sharpness, phash: v.phash, faceOk });
+    const queue = [...list];
+    // Three at a time: quick on shop wifi, gentle on the phone.
+    const worker = async () => {
+      for (let f = queue.shift(); f; f = queue.shift()) {
+        let note: string | null = null;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try { note = await sendOne(f); if (!note) sent += 1; break; }
+          catch (e) {
+            const lost = e instanceof Error && /kết nối|chậm|network|timeout/i.test(e.message);
+            if (lost && attempt === 0) continue; // one more try after a dropped connection
+            note = `${f.name}: ${e instanceof Error ? e.message : L('lỗi tải lên', 'upload failed')}`;
           }
-        } else if (f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name)) {
-          const p = await preparePhoto(f);
-          const pf = new FormData(); pf.append('file', p.file, f.name.replace(/\.[^.]+$/, '') + '.jpg');
-          const up = await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token);
-          items.push({ url: up.url, mediaType: 'photo', width: p.width, height: p.height, sharpness: p.sharpness, phash: p.phash, faceOk });
-        } else {
-          skipped.push(L(`${f.name}: không phải ảnh hay video.`, `${f.name}: not a photo or video.`));
         }
-      } catch (e) {
-        skipped.push(`${f.name}: ${e instanceof Error ? e.message : L('lỗi tải lên', 'upload failed')}`);
+        if (note) skipped.push(note);
+        setUpload((u) => (u ? { ...u, done: u.done + 1, skipped: [...skipped] } : u));
       }
-      setUpload((u) => (u ? { ...u, done: u.done + 1, skipped: [...skipped] } : u));
-    }
-    try {
-      if (items.length) await apiFetch('/autopilot/assets', { token, method: 'POST', body: { items } });
-      setMsg({ ok: true, text: L(`Đã nhận ${items.length} ảnh/video. Lumio đang xem và chấm điểm từng cái.`, `Got ${items.length} items. Lumio is reading and scoring each one.`) });
-    } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' });
-    }
-    setUpload((u) => (u ? { ...u, done: u.total } : u));
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    const extra = already ? L(` (${already} file đã có trong kho, bỏ qua)`, ` (${already} already in the bin, skipped)`) : '';
+    setMsg(sent
+      ? { ok: true, text: L(`Đã nhận ${sent} ảnh/video${extra}. Lumio đang xem và chấm điểm từng cái.`, `Got ${sent} items${extra}. Lumio is reading and scoring each one.`) }
+      : { ok: already > 0, text: already ? L(`Các file này đã có trong kho${extra}.`, `These are already in the bin.`) : L('Chưa tải lên được file nào.', 'Nothing was uploaded.') });
+    if (skipped.length && skipped.length < list.length) skipped.push(L('Chọn lại cả lô để thử lại — file đã lên sẽ được bỏ qua.', 'Pick the whole batch again to retry — files already in are skipped.'));
+    setUpload((u) => (u ? { ...u, done: u.total, skipped: [...skipped] } : u));
     await load();
   };
   const onPick = (e: ChangeEvent<HTMLInputElement>) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(fs); };
@@ -178,6 +205,15 @@ function Inner() {
               {[3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {L('Ngôn ngữ chú thích', 'Caption language')}
+            <select value={s.language} disabled={!view.canChange || busy === 'settings'} onChange={(e) => saveSettings({ language: e.target.value as View['settings']['language'] })} style={sel}>
+              <option value="auto">{L('Tự chọn theo tiệm', 'Automatic')}</option>
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </select>
+          </label>
           <span style={{ color: 'var(--c94a3b8)' }}>
             {L('Đăng lên: ', 'Posts to: ')}
             Facebook {view.channels.facebook ? '✓' : '✗'} · Instagram {view.channels.instagram ? '✓' : L('(chưa nối)', '(not linked)')}
@@ -194,7 +230,7 @@ function Inner() {
           onClick={() => input.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') input.current?.click(); }}
           style={{ border: `2px dashed ${drag ? 'var(--ink-link)' : 'var(--c334155)'}`, borderRadius: 14, padding: '22px 14px', textAlign: 'center', cursor: 'pointer', color: 'var(--ce2e8f0)' }}>
           <div style={{ fontSize: 15, fontWeight: 600 }}>{L('Bấm để chọn, hoặc kéo thả nhiều ảnh/video vào đây', 'Tap to choose, or drop many photos/clips here')}</div>
-          <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 4 }}>{L(`Tối đa 40 file mỗi lần · video tối đa ${VIDEO_MAX_SEC} giây`, `Up to 40 files at a time · clips up to ${VIDEO_MAX_SEC}s`)}</div>
+          <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 4 }}>{L(`Tối đa 40 file mỗi lần · video tối đa ${VIDEO_MAX_SEC} giây · ảnh dọc tự cắt về khung 4:5 cho Instagram`, `Up to 40 files at a time · clips up to ${VIDEO_MAX_SEC}s · tall photos are cropped to 4:5 for Instagram`)}</div>
         </div>
         <input ref={input} type="file" multiple accept="image/*,video/*" onChange={onPick} style={{ display: 'none' }} />
         <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 10, fontSize: 14, color: 'var(--ce2e8f0)' }}>
@@ -251,7 +287,9 @@ function Inner() {
                     return (
                       <article key={p.id} style={{ display: 'grid', gridTemplateColumns: '72px minmax(0,1fr)', gap: 10, alignItems: 'start', padding: 8, borderRadius: 10, border: '1px solid var(--line)' }}>
                         <div style={{ position: 'relative', width: 72, height: 90, borderRadius: 8, overflow: 'hidden', background: 'var(--c1e293b)' }}>
-                          {first && (first.kind === 'video'
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {p.poster ? <img src={p.poster} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            : first && (first.kind === 'video'
                             ? <video src={first.url} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             // eslint-disable-next-line @next/next/no-img-element
                             : <img src={first.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />)}

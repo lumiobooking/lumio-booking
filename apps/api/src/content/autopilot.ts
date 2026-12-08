@@ -26,8 +26,13 @@ export const AUTOPILOT_KEY = 'content_autopilot';
 export const MODES = ['off', 'review', 'auto'] as const;
 export type Mode = (typeof MODES)[number];
 
+export const LANGS = ['auto', 'vi', 'en', 'fr'] as const;
+export type Lang = (typeof LANGS)[number];
+
 export interface AutopilotSettings {
   mode: Mode;
+  /** Caption language. 'auto' reads it off the salon (captionLanguage). */
+  language: Lang;
   /** Posts a week, 3..7. Modest on purpose: a pace the bin can feed. */
   perWeek: number;
   /** Where posts go. Instagram only when the Page has one linked. */
@@ -36,7 +41,7 @@ export interface AutopilotSettings {
   times: string[];
 }
 
-export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
+export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', language: 'auto', perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
 
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -47,7 +52,24 @@ export function cleanSettings(raw: unknown, base: AutopilotSettings = DEFAULT_SE
   const perWeek = Number.isFinite(n) ? Math.min(7, Math.max(3, n)) : base.perWeek;
   const ch = Array.isArray(r.channels) ? r.channels.filter((c): c is 'facebook' | 'instagram' => c === 'facebook' || c === 'instagram') : base.channels;
   const times = Array.isArray(r.times) ? r.times.map(String).filter((t) => HM.test(t)).slice(0, 3) : base.times;
-  return { mode, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
+  const language = (LANGS as readonly string[]).includes(String(r.language)) ? (r.language as Lang) : base.language;
+  return { mode, language, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
+}
+
+/**
+ * The language a caption is written in. The owner's pick wins; on 'auto':
+ * Vietnam → Vietnamese; a Quebec salon (province QC, or a French name such as
+ * "Ongles …", "… Beauté") → French; everywhere else English.
+ */
+export function captionLanguage(pick: Lang, t: { market?: string | null; region?: string | null; name?: string | null }): 'vi' | 'en' | 'fr' {
+  if (pick !== 'auto') return pick;
+  const market = String(t.market ?? '').toUpperCase();
+  if (market === 'VN') return 'vi';
+  if (market === 'CA') {
+    if (String(t.region ?? '').toUpperCase() === 'QC') return 'fr';
+    if (/\bongles?\b|beaut[ée]\b|\b(salon|institut|soins?) de\b|\bpour\b|\bchez\b/i.test(String(t.name ?? ''))) return 'fr';
+  }
+  return 'en';
 }
 
 // ------------------------------------------------------------------ the bin
@@ -274,20 +296,29 @@ export function captionProblems(text: string, findings: number, recent: string[]
 }
 
 /** When the model cannot write a passing caption, a plain one that is always true. */
-export function fallbackCaption(salon: string, category: string, subjects: string[], vi: boolean): string {
+export function fallbackCaption(salon: string, category: string, subjects: string[], lang: 'vi' | 'en' | 'fr' | boolean): string {
+  const l = lang === true ? 'vi' : lang === false ? 'en' : lang;
   const what = subjects[0] ? subjects[0] : '';
-  if (vi) {
+  const tail = what ? ` — ${what}` : '';
+  if (l === 'vi') {
     const lead: Record<string, string> = {
       result: 'Thành quả mới ra lò tại', process: 'Một buổi làm việc tại', interior: 'Góc thư giãn của', team: 'Đội ngũ của',
       product: 'Sản phẩm đang có tại', promo: 'Ưu đãi đang có tại', food: 'Món ngon hôm nay tại', other: 'Hôm nay tại',
     };
-    return `${lead[category] ?? lead.other} ${salon}${what ? ` — ${what}` : ''}. Đặt lịch online chỉ mất 1 phút, hẹn gặp bạn tại tiệm!`;
+    return `${lead[category] ?? lead.other} ${salon}${tail}. Đặt lịch online chỉ mất 1 phút, hẹn gặp bạn tại tiệm!`;
+  }
+  if (l === 'fr') {
+    const lead: Record<string, string> = {
+      result: 'Tout frais sorti de chez', process: 'En coulisses chez', interior: 'Votre coin détente :', team: "L'équipe de",
+      product: 'Maintenant en boutique chez', promo: 'Cette semaine chez', food: 'Au menu aujourd\'hui chez', other: "Aujourd'hui chez",
+    };
+    return `${lead[category] ?? lead.other} ${salon}${tail}. Réservez en ligne en moins d'une minute — à bientôt !`;
   }
   const lead: Record<string, string> = {
     result: 'Fresh results at', process: 'Behind the scenes at', interior: 'Your spot to unwind:', team: 'Meet the team at',
     product: 'Now in store at', promo: 'This week at', food: 'On the table today at', other: 'Today at',
   };
-  return `${lead[category] ?? lead.other} ${salon}${what ? ` — ${what}` : ''}. Book online in under a minute — see you soon!`;
+  return `${lead[category] ?? lead.other} ${salon}${tail}. Book online in under a minute — see you soon!`;
 }
 
 // ------------------------------------------------------------------ publishing

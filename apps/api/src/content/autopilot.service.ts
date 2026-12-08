@@ -10,7 +10,7 @@ import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
-  captionProblems, cleanSettings, fallbackCaption, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  captionLanguage, captionProblems, cleanSettings, fallbackCaption, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,13 +69,14 @@ export class AutopilotService {
   }
 
   private async tenantInfo(tenantId: string) {
-    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true, market: true, businessType: true, city: true } }).catch(() => null);
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true, market: true, businessType: true, city: true, region: true } }).catch(() => null);
     return {
       name: String(t?.name ?? ''),
       tz: String(t?.timezone || 'UTC'),
       market: String(t?.market || 'US'),
       restaurant: t?.businessType === 'RESTAURANT',
       city: t?.city ? String(t.city) : '',
+      region: t?.region ? String(t.region) : '',
     };
   }
 
@@ -113,6 +114,15 @@ export class AutopilotService {
       orderBy: { scheduledAt: 'asc' }, take: 40,
       select: { id: true, message: true, media: true, scheduledAt: true, status: true, approvedAt: true, approvedByName: true, lastError: true, postedAt: true, channels: true, assetIds: true },
     }).catch(() => []);
+    // A clip's still, for the plan's thumbnails (the post's media holds the clip only).
+    const postAssetIds = [...new Set(posts.flatMap((p) => (p.assetIds as string[] | undefined) ?? []))];
+    const stills: Row[] = postAssetIds.length
+      ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: postAssetIds } }, select: { id: true, posterUrl: true, mediaType: true, url: true } }).catch(() => [])
+      : [];
+    const stillOf = (ids: string[] | undefined) => {
+      const a = stills.find((x) => x.id === (ids ?? [])[0]);
+      return a ? (a.mediaType === 'video' ? a.posterUrl ?? null : a.url) : null;
+    };
     const weeks = weeksAhead(new Date(), info.tz);
     const slotsAhead = weeks.reduce((n, m) => n + weekSlots(m, settings, info.tz, new Date()).length, 0);
     const ready = assets.filter((a) => a.status === 'ready').length;
@@ -145,6 +155,7 @@ export class AutopilotService {
         }).map((p) => ({
           id: p.id, message: p.message, media: p.media ?? [], scheduledAt: new Date(p.scheduledAt).toISOString(), status: p.status,
           approved: !!p.approvedAt, approvedBy: p.approvedByName ?? null, note: p.lastError ?? null, channels: p.channels ?? [],
+          poster: stillOf(p.assetIds),
         })),
       })),
       timezone: info.tz,
@@ -400,7 +411,7 @@ export class AutopilotService {
     const byId = new Map(readyRows.map((r) => [r.id, r]));
     let planned = 0;
     for (const p of plan.posts) {
-      const caption = await this.writeCaption(tenantId, info, p, shop, recent);
+      const caption = await this.writeCaption(tenantId, info, p, shop, recent, captionLanguage(settings.language, info));
       recent.unshift(caption);
       const message = kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption;
       const media = p.assetIds.map((id) => byId.get(id)).filter(Boolean).map((a: Row) => ({ url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image' }));
@@ -423,10 +434,9 @@ export class AutopilotService {
   /** The caption, marked by the machine itself: up to two tries, then a plain true one. */
   private async writeCaption(
     tenantId: string, info: { name: string; market: string; restaurant: boolean; city: string; tz: string },
-    p: PlannedPost, shop: Parameters<typeof checkPost>[1], recent: string[],
+    p: PlannedPost, shop: Parameters<typeof checkPost>[1], recent: string[], lang: 'vi' | 'en' | 'fr',
   ): Promise<string> {
-    const vi = info.market === 'VN';
-    const fallback = fallbackCaption(info.name, p.category, p.subjects, vi);
+    const fallback = fallbackCaption(info.name, p.category, p.subjects, lang);
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fallback;
     const month = new Date(p.slot.at).toLocaleDateString('en-US', { month: 'long', timeZone: info.tz });
     const ask = [
@@ -434,7 +444,7 @@ export class AutopilotService {
       `Post type: ${p.kind === 'video' ? 'a short vertical video (Reel)' : p.kind === 'carousel' ? `a carousel of ${p.assetIds.length} photos` : 'one photo'}.`,
       `What it shows: ${p.subjects.join('; ') || CATEGORY_LABEL[p.category as keyof typeof CATEGORY_LABEL] || 'the business'}.`,
       `Posting month: ${month}.`,
-      `Write the caption in ${vi ? 'Vietnamese' : 'English'}: 2–4 short sentences, warm and specific to what is shown, one or two emoji at most,`,
+      `Write the caption in ${lang === 'vi' ? 'Vietnamese' : lang === 'fr' ? 'Canadian French (Quebec)' : 'English'}: 2–4 short sentences, warm and specific to what is shown, one or two emoji at most,`,
       'end with an invitation to book online. NO hashtags, NO phone numbers, NO links, NO prices, NO offers or discounts,',
       'NO opening hours — the post footer adds contact details. Never invent facts. Reply with the caption text only.',
     ].join('\n');

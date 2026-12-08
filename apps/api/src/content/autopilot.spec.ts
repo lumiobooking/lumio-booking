@@ -11,7 +11,7 @@ jest.mock('../common/llm', () => ({
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   type Asset, DEFAULT_SETTINGS, autopilotMayPublish, captionProblems, cleanSettings, fallbackCaption, hamming, judgeAsset,
-  mondayOf, parseAssetReading, planSlots, similarity, weekSlots, weeksAhead,
+  captionLanguage, mondayOf, parseAssetReading, planSlots, similarity, weekSlots, weeksAhead,
 } from './autopilot';
 import { AutopilotService } from './autopilot.service';
 import { AutopilotController } from './autopilot.controller';
@@ -27,10 +27,26 @@ const asset = (o: Partial<Asset> = {}): Asset => ({
 describe('rt357 autopilot — settings', () => {
   it('cleans the settings and never trusts what is sent', () => {
     expect(cleanSettings({})).toEqual(DEFAULT_SETTINGS);
-    const s = cleanSettings({ mode: 'auto', perWeek: 20, channels: ['tiktok', 'instagram'], times: ['25:00', '09:15'] });
-    expect(s).toEqual({ mode: 'auto', perWeek: 7, channels: ['instagram'], times: ['09:15'] });
+    const s = cleanSettings({ mode: 'auto', language: 'de', perWeek: 20, channels: ['tiktok', 'instagram'], times: ['25:00', '09:15'] });
+    expect(s).toEqual({ mode: 'auto', language: 'auto', perWeek: 7, channels: ['instagram'], times: ['09:15'] });
+    expect(cleanSettings({ language: 'fr' }).language).toBe('fr');
     expect(cleanSettings({ mode: 'everything', perWeek: 1 }).mode).toBe('off');
     expect(cleanSettings({ perWeek: 1 }).perWeek).toBe(3);
+  });
+});
+
+describe('rt359 caption language', () => {
+  it('the owner’s pick wins; auto reads the salon', () => {
+    expect(captionLanguage('en', { market: 'VN' })).toBe('en');
+    expect(captionLanguage('auto', { market: 'VN' })).toBe('vi');
+    expect(captionLanguage('auto', { market: 'CA', region: 'QC', name: 'Pro Nails' })).toBe('fr');
+    expect(captionLanguage('auto', { market: 'CA', region: null, name: 'Ongles Sexy' })).toBe('fr');
+    expect(captionLanguage('auto', { market: 'CA', region: 'ON', name: 'Lucky Nails' })).toBe('en');
+    expect(captionLanguage('auto', { market: 'US', name: 'Ongles Paris' })).toBe('en');
+    expect(captionLanguage('auto', { market: 'AU', name: 'Fremantle Nail Spa' })).toBe('en');
+  });
+  it('a French fallback caption', () => {
+    expect(fallbackCaption('Ongles Sexy', 'result', [], 'fr')).toMatch(/^Tout frais sorti de chez Ongles Sexy\. Réservez en ligne/);
   });
 });
 

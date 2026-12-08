@@ -3629,11 +3629,18 @@ model ScheduledPost {
   autopilot Boolean @default(false)
   /// rt357: which bin items (autopilot_assets.id) the post is built from.
   assetIds  String[] @default([])
+  /// rt360: Lumio's spot check of autopilot work. null = not sampled;
+  /// pending | ok | flagged. A flag holds the post (approvedAt cleared).
+  qaState   String?
+  qaNote    String?
+  qaBy      String?
+  qaAt      DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([tenantId, status, scheduledAt])
   @@index([status, scheduledAt])
+  @@index([qaState, scheduledAt])
   @@map("scheduled_posts")
 }
 

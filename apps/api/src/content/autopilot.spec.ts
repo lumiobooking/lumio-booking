@@ -256,3 +256,60 @@ describe('rt357 autopilot — tenant isolation', () => {
     expect(q.some((x) => x.op === 'create')).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------- rt360
+
+import { qaPicks, weekReadyPush } from './autopilot';
+import { AutopilotQaController } from './autopilot-qa.controller';
+import { BadRequestException } from '@nestjs/common';
+
+describe('rt360 Lumio spot check and the owner heads-up', () => {
+  it('a new salon: every post is checked; afterwards one per run', () => {
+    expect(qaPicks(3, true, 0.9)).toEqual([true, true, true]);
+    expect(qaPicks(3, false, 0.5)).toEqual([false, true, false]);
+    expect(qaPicks(3, false, 0.999)).toEqual([false, false, true]);
+    expect(qaPicks(0, false, 0.1)).toEqual([]);
+  });
+  it('tells the owner how many posts wait, in their language; nothing when none', () => {
+    expect(weekReadyPush(3, 'vi')?.body).toMatch(/^3 bài/);
+    expect(weekReadyPush(2, 'fr')?.title).toMatch(/approuver/);
+    expect(weekReadyPush(0, 'en')).toBeNull();
+  });
+  it('the queue is for Lumio staff only — never a salon login', () => {
+    const roles = (m: string) => Reflect.getMetadata('roles', (AutopilotQaController.prototype as never)[m]) as string[];
+    for (const m of ['queue', 'decide']) {
+      expect(roles(m)).toEqual(expect.arrayContaining(['SUPPORT', 'SUPER_ADMIN']));
+      expect(roles(m)).not.toContain('SALON_ADMIN');
+      expect(roles(m)).not.toContain('STAFF');
+    }
+  });
+
+  function qaPrisma(log: Query[]) {
+    return new Proxy({}, { get: (_t, model: string) => new Proxy({}, { get: (_x, op: string) => async (args: Record<string, unknown> = {}) => {
+      log.push({ model, op, args });
+      if (model === 'scheduledPost' && op === 'findFirst') return (args.where as { id?: string }).id === 'p1' ? { id: 'p1', tenantId: 'tenant-A' } : null;
+      if (op === 'updateMany') return { count: 1 };
+      return null;
+    } }) }) as never;
+  }
+  const lumio = { userId: 's1', email: 'qa@lumio', role: 'SUPPORT', tenantId: null } as unknown as AuthenticatedUser;
+
+  it('a flag needs a reason, clears the approval and holds the post, audited under the salon', async () => {
+    const log: Query[] = []; const audits: Record<string, unknown>[] = [];
+    const s = new AutopilotService(qaPrisma(log), { log: async (a: Record<string, unknown>) => { audits.push(a); } } as never, publish);
+    await expect(s.qaDecide(lumio, 'p1', { ok: false, note: '  ' })).rejects.toBeInstanceOf(BadRequestException);
+    await s.qaDecide(lumio, 'p1', { ok: false, note: 'Ảnh có logo tiệm khác ở góc' });
+    const up = log.find((x) => x.op === 'updateMany')!.args as { where: Record<string, unknown>; data: Record<string, unknown> };
+    expect(up.where).toMatchObject({ id: 'p1', tenantId: 'tenant-A', qaState: 'pending' });
+    expect(up.data).toMatchObject({ qaState: 'flagged', approvedAt: null, lastError: expect.stringMatching(/logo/) });
+    expect(audits[0]).toMatchObject({ tenantId: 'tenant-A', action: 'autopilot.qa_flagged' });
+    await expect(s.qaDecide(lumio, 'nope', { ok: true })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('a bulk yes (Duyệt hết / Tự làm hết) never sweeps up a flagged post', async () => {
+    const q: Query[] = [];
+    await svc(q).approveWeek(owner('tenant-A'), '2026-12-14');
+    const up = q.find((x) => x.model === 'scheduledPost' && x.op === 'updateMany')!.args as { where: { OR: unknown[] } };
+    expect(up.where.OR).toEqual([{ qaState: null }, { qaState: { not: 'flagged' } }]);
+  });
+});

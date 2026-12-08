@@ -24,7 +24,7 @@ interface AssetView {
 }
 interface PostView {
   id: string; message: string; media: { url: string; kind: 'image' | 'video' }[]; scheduledAt: string; status: string;
-  approved: boolean; approvedBy: string | null; note: string | null; channels: string[]; poster?: string | null;
+  approved: boolean; approvedBy: string | null; note: string | null; channels: string[]; poster?: string | null; flagged?: boolean;
 }
 interface View {
   canChange: boolean;
@@ -263,7 +263,7 @@ function Inner() {
         )}
         <div style={{ display: 'grid', gap: 14 }}>
           {view.weeks.map((w) => {
-            const waiting = w.posts.filter((p) => p.status === 'scheduled' && !p.approved && new Date(p.scheduledAt) > new Date()).length;
+            const waiting = w.posts.filter((p) => p.status === 'scheduled' && !p.approved && !p.flagged && new Date(p.scheduledAt) > new Date()).length;
             return (
               <section key={w.monday}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center', borderBottom: '1px solid var(--line)', paddingBottom: 6, marginBottom: 8 }}>
@@ -283,7 +283,7 @@ function Inner() {
                     const first = p.media[0];
                     const posted = p.status === 'posted';
                     const state = posted ? L('Đã đăng', 'Posted') : p.status !== 'scheduled' ? p.status
-                      : p.approved ? (p.approvedBy?.startsWith('Tự làm hết') ? L('Tự duyệt', 'Auto-approved') : L('Đã duyệt', 'Approved')) : L('Chờ duyệt', 'To approve');
+                      : p.flagged ? L('Lumio giữ lại', 'Held by Lumio') : p.approved ? (p.approvedBy?.startsWith('Tự làm hết') ? L('Tự duyệt', 'Auto-approved') : L('Đã duyệt', 'Approved')) : L('Chờ duyệt', 'To approve');
                     return (
                       <article key={p.id} style={{ display: 'grid', gridTemplateColumns: '72px minmax(0,1fr)', gap: 10, alignItems: 'start', padding: 8, borderRadius: 10, border: '1px solid var(--line)' }}>
                         <div style={{ position: 'relative', width: 72, height: 90, borderRadius: 8, overflow: 'hidden', background: 'var(--c1e293b)' }}>
@@ -302,6 +302,7 @@ function Inner() {
                             <span style={{ color: posted || p.approved ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{state}</span>
                             <span style={{ color: 'var(--c94a3b8)' }}>{p.channels.map((c) => (c === 'instagram' ? 'IG' : 'FB')).join(' · ')}</span>
                           </div>
+                          {p.flagged && p.note && <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-bad)' }}>{p.note}</p>}
                           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ce2e8f0)', whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.message.split('\n\n')[0]}</p>
                           {p.status === 'scheduled' && !posted && (
                             <button type="button" style={{ ...btn(), marginTop: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} disabled={busy === `drop-${p.id}`}

@@ -321,6 +321,31 @@ export function fallbackCaption(salon: string, category: string, subjects: strin
   return `${lead[category] ?? lead.other} ${salon}${tail}. Book online in under a minute — see you soon!`;
 }
 
+// ------------------------------------------------------------------ Lumio's spot check
+
+/** A salon's first two weeks of autopilot are checked in full; after that, a sample. */
+export const QA_NEW_DAYS = 14;
+
+/**
+ * Which of `n` freshly planned posts Lumio's specialist looks at. A salon new
+ * to the autopilot: every one. Otherwise one per planning run, at random —
+ * enough to catch a drift, cheap enough to keep doing. `rnd` in [0, 1).
+ */
+export function qaPicks(n: number, isNew: boolean, rnd: number): boolean[] {
+  if (n <= 0) return [];
+  if (isNew) return new Array(n).fill(true);
+  const at = Math.min(n - 1, Math.floor(Math.max(0, rnd) * n));
+  return Array.from({ length: n }, (_, i) => i === at);
+}
+
+/** The weekly heads-up to the owner, in their language. null when nothing waits. */
+export function weekReadyPush(waiting: number, lang: 'vi' | 'en' | 'fr'): { title: string; body: string } | null {
+  if (waiting <= 0) return null;
+  if (lang === 'vi') return { title: 'Lịch đăng bài tuần mới', body: `${waiting} bài Lumio đã lên lịch đang chờ anh/chị duyệt. Bấm "Duyệt hết" hoặc bỏ bài không ưng.` };
+  if (lang === 'fr') return { title: 'Nouvelles publications à approuver', body: `${waiting} publication(s) prévue(s) par Lumio attendent votre accord.` };
+  return { title: 'New posts to approve', body: `${waiting} post(s) Lumio planned are waiting for your OK. Tap "Approve all" or drop any you don't like.` };
+}
+
 // ------------------------------------------------------------------ publishing
 
 /** May an autopilot post go out? Only once approved — by the owner, or by "Tự làm hết". */

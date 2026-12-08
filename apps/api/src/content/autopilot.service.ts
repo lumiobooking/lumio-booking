@@ -5,12 +5,13 @@ import { AuditService } from '../audit/audit.service';
 import { AiUsageService } from '../common/ai-usage.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { chat as llmChat, type ChatMessage } from '../common/llm';
-import { addDaysToKey, wallTimeToUtcTz } from '../common/salon-time';
+import { addDaysToKey, dayKeyTz, wallTimeToUtcTz } from '../common/salon-time';
 import { SocialPublishService } from './social-publish.service';
+import { PushService } from '../push/push.service';
 import { checkPost } from './post-kit';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
-  captionLanguage, captionProblems, cleanSettings, fallbackCaption, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  QA_NEW_DAYS, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -50,6 +51,7 @@ export class AutopilotService {
     private readonly audit: AuditService,
     private readonly publish: SocialPublishService,
     @Optional() private readonly usage?: AiUsageService,
+    @Optional() private readonly push?: PushService,
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
@@ -112,7 +114,7 @@ export class AutopilotService {
     const posts: Row[] = await this.db.scheduledPost.findMany({
       where: { tenantId, autopilot: true, scheduledAt: { gte: from }, status: { not: 'cancelled' } },
       orderBy: { scheduledAt: 'asc' }, take: 40,
-      select: { id: true, message: true, media: true, scheduledAt: true, status: true, approvedAt: true, approvedByName: true, lastError: true, postedAt: true, channels: true, assetIds: true },
+      select: { id: true, message: true, media: true, scheduledAt: true, status: true, approvedAt: true, approvedByName: true, lastError: true, postedAt: true, channels: true, assetIds: true, qaState: true },
     }).catch(() => []);
     // A clip's still, for the plan's thumbnails (the post's media holds the clip only).
     const postAssetIds = [...new Set(posts.flatMap((p) => (p.assetIds as string[] | undefined) ?? []))];
@@ -156,6 +158,7 @@ export class AutopilotService {
           id: p.id, message: p.message, media: p.media ?? [], scheduledAt: new Date(p.scheduledAt).toISOString(), status: p.status,
           approved: !!p.approvedAt, approvedBy: p.approvedByName ?? null, note: p.lastError ?? null, channels: p.channels ?? [],
           poster: stillOf(p.assetIds),
+          flagged: p.qaState === 'flagged',
         })),
       })),
       timezone: info.tz,
@@ -321,7 +324,8 @@ export class AutopilotService {
 
   private async approveWhere(tenantId: string, extra: Record<string, unknown>, who: string, userId: string | null): Promise<number> {
     const n = await this.db.scheduledPost.updateMany({
-      where: { tenantId, autopilot: true, status: 'scheduled', approvedAt: null, scheduledAt: { gt: new Date() }, ...extra },
+      // A post Lumio's check flagged is not swept up by a bulk yes: it is fixed (or dropped) on its own.
+      where: { tenantId, autopilot: true, status: 'scheduled', approvedAt: null, scheduledAt: { gt: new Date() }, OR: [{ qaState: null }, { qaState: { not: 'flagged' } }], ...extra },
       data: { approvedAt: new Date(), approvedByName: who, reviewRequestedAt: null, heldAt: null, lastError: null },
     }).catch(() => ({ count: 0 }));
     if (n.count) await this.audit.log({ tenantId, userId, action: 'autopilot.approved', resourceType: 'scheduled_post', metadata: { count: n.count, who } });
@@ -409,9 +413,14 @@ export class AutopilotService {
     }).catch(() => []);
     const recent = recentRows.map((r) => String(r.message ?? '').split('\n\n')[0]);
     const byId = new Map(readyRows.map((r) => [r.id, r]));
+    // rt360: Lumio's spot check — all of a salon's first two weeks, then one post per run.
+    const firstEver: Row = await this.db.scheduledPost.findFirst({ where: { tenantId, autopilot: true }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }).catch(() => null);
+    const isNew = !firstEver || now.getTime() - new Date(firstEver.createdAt).getTime() < QA_NEW_DAYS * 24 * 3600 * 1000;
+    const qa = qaPicks(plan.posts.length, isNew, Math.random());
+    const lang = captionLanguage(settings.language, info);
     let planned = 0;
-    for (const p of plan.posts) {
-      const caption = await this.writeCaption(tenantId, info, p, shop, recent, captionLanguage(settings.language, info));
+    for (const [i, p] of plan.posts.entries()) {
+      const caption = await this.writeCaption(tenantId, info, p, shop, recent, lang);
       recent.unshift(caption);
       const message = kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption;
       const media = p.assetIds.map((id) => byId.get(id)).filter(Boolean).map((a: Row) => ({ url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image' }));
@@ -422,10 +431,19 @@ export class AutopilotService {
           autopilot: true, assetIds: p.assetIds, createdByName: 'Lumio tự động',
           approvedAt: auto ? new Date() : null, approvedByName: auto ? 'Tự làm hết (máy tự duyệt)' : null,
           reviewRequestedAt: auto ? null : new Date(),
+          qaState: qa[i] ? 'pending' : null,
         },
       });
       await this.db.autopilotAsset.updateMany({ where: { tenantId, id: { in: p.assetIds }, status: 'ready' }, data: { status: 'used', usedAt: new Date(), postId: post.id } });
       planned += 1;
+    }
+    // The owner's heads-up: new posts wait for a yes (weekly mode only; full auto needs nothing from them).
+    if (planned && settings.mode === 'review' && this.push) {
+      const msg = weekReadyPush(planned, lang);
+      const owners: Row[] = await this.db.user.findMany({ where: { tenantId, isActive: true, role: 'SALON_ADMIN' }, select: { id: true } }).catch(() => []);
+      if (msg && owners.length) {
+        await this.push.sendToTenant(tenantId, { ...msg, url: '/salon/office/autopilot', tag: `autopilot-${dayKeyTz(now, info.tz)}` }, { onlyUserIds: owners.map((o) => o.id) }).catch(() => undefined);
+      }
     }
     await this.audit.log({ tenantId, userId: null, action: 'autopilot.planned', resourceType: 'scheduled_post', metadata: { planned, short: plan.short, mode: settings.mode } });
     return { planned, short: plan.short };
@@ -468,6 +486,51 @@ export class AutopilotService {
       if (!lastProblems.length) return text;
     }
     return fallback;
+  }
+
+  // ------------------------------------------------------------------ Lumio's spot check (support)
+
+  /**
+   * rt360: the specialist's queue — sampled autopilot posts still to go out,
+   * across salons (platform staff only; the controller says who). Soonest first.
+   */
+  async qaQueue(limit = 60) {
+    const rows: Row[] = await this.db.scheduledPost.findMany({
+      where: { autopilot: true, qaState: 'pending', status: 'scheduled', scheduledAt: { gt: new Date() } },
+      orderBy: { scheduledAt: 'asc' }, take: Math.min(200, Math.max(1, limit)),
+      select: { id: true, tenantId: true, message: true, media: true, scheduledAt: true, approvedAt: true, channels: true },
+    }).catch(() => []);
+    const tids = [...new Set(rows.map((r) => r.tenantId))];
+    const tenants: Row[] = tids.length ? await this.db.tenant.findMany({ where: { id: { in: tids } }, select: { id: true, name: true, slug: true, timezone: true } }).catch(() => []) : [];
+    const tBy = new Map(tenants.map((t) => [t.id, t]));
+    return {
+      items: rows.map((r) => ({
+        id: r.id, salon: tBy.get(r.tenantId)?.name ?? '', slug: tBy.get(r.tenantId)?.slug ?? '', timezone: tBy.get(r.tenantId)?.timezone ?? 'UTC',
+        message: r.message, media: r.media ?? [], scheduledAt: new Date(r.scheduledAt).toISOString(), approved: !!r.approvedAt, channels: r.channels ?? [],
+      })),
+    };
+  }
+
+  /**
+   * OK or flag one sampled post. A flag clears the approval and holds the post
+   * — it cannot go out until the salon approves it again — with the note shown
+   * to the salon on its plan. Audited under the salon's tenant.
+   */
+  async qaDecide(user: AuthenticatedUser, postId: string, body: { ok?: unknown; note?: unknown }) {
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), autopilot: true, qaState: 'pending' }, select: { id: true, tenantId: true } });
+    if (!p) throw new NotFoundException('Không có bài này trong hàng kiểm tra.');
+    const ok = body?.ok === true;
+    const note = String(body?.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!ok && !note) throw new BadRequestException('Ghi lý do để tiệm biết cần sửa gì.');
+    const who = user.email ?? 'Lumio';
+    await this.db.scheduledPost.updateMany({
+      where: { id: p.id, tenantId: p.tenantId, qaState: 'pending' },
+      data: ok
+        ? { qaState: 'ok', qaBy: who, qaAt: new Date() }
+        : { qaState: 'flagged', qaNote: note, qaBy: who, qaAt: new Date(), approvedAt: null, approvedByName: null, heldAt: new Date(), lastError: `Lumio kiểm tra: ${note}` },
+    });
+    await this.audit.log({ tenantId: p.tenantId, userId: user.userId, action: ok ? 'autopilot.qa_ok' : 'autopilot.qa_flagged', resourceType: 'scheduled_post', resourceId: p.id, metadata: ok ? {} : { note } });
+    return { ok: true };
   }
 
   // ------------------------------------------------------------------ the clock

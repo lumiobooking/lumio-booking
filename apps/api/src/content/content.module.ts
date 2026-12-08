@@ -22,6 +22,7 @@ import { PlacesService } from './places.service';
 import { AutopilotService } from './autopilot.service';
 import { AutopilotScheduler } from './autopilot.scheduler';
 import { AutopilotController } from './autopilot.controller';
+import { AutopilotQaController } from './autopilot-qa.controller';
 import { PushModule } from '../push/push.module';
 import { MessengerModule } from '../messenger/messenger.module';
 
@@ -29,7 +30,7 @@ import { MessengerModule } from '../messenger/messenger.module';
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
   imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, PushModule, MessengerModule],
-  controllers: [ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController],
+  controllers: [ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController],
   providers: [
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, PinterestConnectService, PostReviewService,
     SuggestionsService,

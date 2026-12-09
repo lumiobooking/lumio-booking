@@ -4,7 +4,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import {
-  TIKTOK_KEY, TIKTOK_DEFAULTS, TIKTOK_FILE_MAX_BYTES, TIKTOK_WHOLE_FETCH_MAX, type TikTokSettings, type TikTokPostOptions, type CreatorInfo,
+  TIKTOK_KEY, TIKTOK_DEFAULTS, tiktokTakenBy, TIKTOK_FILE_MAX_BYTES, TIKTOK_WHOLE_FETCH_MAX, type TikTokSettings, type TikTokPostOptions, type CreatorInfo,
   tiktokAuthorizeUrl, settingsFromToken, parseCreatorInfo, publicTikTok, accessStale, needsReconnect, targetOf,
   initBody, chunkPlan, explainTikTokError, tiktokViewLink, readPublishStatus,
   isReplayedCallback,
@@ -152,6 +152,13 @@ export class TikTokService {
         this.logger.warn(`tiktok token exchange failed for ${tenantId}: ${data.error ?? res.status} ${data.error_description ?? ''}`);
         return back(`tiktok=error&msg=${encodeURIComponent(data.error || (data.scope && !String(data.scope).includes('video.publish') ? 'scope_video_publish_missing' : 'token_exchange_failed'))}`);
       }
+      // rt376: one TikTok account, one salon (or one owner's branches).
+      const other = await this.takenBy(tenantId, next.openId);
+      if (other) {
+        this.logger.warn(`tiktok account already connected to tenant ${other}; refused for ${tenantId}`);
+        await this.audit(tenantId, null, 'tiktok.refused_account_in_use');
+        return back('tiktok=error&msg=account_in_use');
+      }
       // Save the connection and send the browser back NOW. The name, avatar
       // and posting options are fetched behind the redirect: they used to be
       // awaited here, two more TikTok round-trips (up to 20 s each) during
@@ -190,6 +197,25 @@ export class TikTokService {
       })
       : now;
     await this.refreshCreatorInfo(tenantId, filled).catch(() => undefined);
+  }
+
+  /** Another salon already connected to this TikTok account (not a branch of the same owner)? */
+  private async takenBy(tenantId: string, openId: string): Promise<string | null> {
+    if (!openId) return null;
+    try {
+      const me = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { accountGroupId: true } });
+      const rows = await this.prisma.setting.findMany({
+        where: { key: TIKTOK_KEY, tenantId: { not: tenantId }, value: { path: ['openId'], equals: openId } },
+        select: { tenantId: true, value: true, tenant: { select: { accountGroupId: true } } },
+        take: 5,
+      });
+      return tiktokTakenBy(openId, { tenantId, groupId: me?.accountGroupId ?? null },
+        rows.map((r) => ({ tenantId: r.tenantId, groupId: r.tenant?.accountGroupId ?? null, value: r.value })));
+    } catch (e) {
+      // The check could not run: do not block the owner's own connect on it.
+      this.logger.warn(`tiktok account-in-use check failed for ${tenantId}: ${String(e).slice(0, 120)}`);
+      return null;
+    }
   }
 
   async disconnect(user: AuthenticatedUser) {

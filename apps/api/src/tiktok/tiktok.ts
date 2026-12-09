@@ -164,8 +164,35 @@ export function tiktokAuthorizeUrl(o: { clientKey: string; redirectUri: string; 
     response_type: 'code',
     redirect_uri: o.redirectUri,
     state: o.state,
+    // rt376: always show TikTok's consent screen with the account's name.
+    // Without it TikTok silently used whichever TikTok account was signed in
+    // on that browser — on an agency computer, another client's — and the
+    // salon got that client's TikTok.
+    disable_auto_auth: '1',
   });
   return `https://www.tiktok.com/v2/auth/authorize/?${q.toString()}`;
+}
+
+/**
+ * rt376: is this TikTok account already the connected account of ANOTHER
+ * salon? Branches of one owner (same account group) may share an account;
+ * anyone else may not — a salon's videos would go out on another salon's
+ * TikTok. Returns the other salon's id, or null when it is free.
+ */
+export function tiktokTakenBy(
+  openId: string,
+  me: { tenantId: string; groupId: string | null },
+  others: { tenantId: string; groupId: string | null; value: unknown }[],
+): string | null {
+  if (!openId) return null;
+  for (const o of others) {
+    if (o.tenantId === me.tenantId) continue;
+    const v = (o.value ?? {}) as { connected?: boolean; openId?: string };
+    if (v.connected !== true || v.openId !== openId) continue;
+    if (me.groupId && o.groupId === me.groupId) continue;
+    return o.tenantId;
+  }
+  return null;
 }
 
 export interface TokenAnswer {

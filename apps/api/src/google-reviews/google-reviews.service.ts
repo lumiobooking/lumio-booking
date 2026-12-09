@@ -435,7 +435,7 @@ export class GoogleReviewsService {
       scope: SCOPE,
       access_type: 'offline',
       include_granted_scopes: 'true',
-      prompt: 'consent',
+      prompt: 'select_account consent', // rt376: always let them pick the Google account
       state: this.signState(tenantId),
     });
     return { url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` };

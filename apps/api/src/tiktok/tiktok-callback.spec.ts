@@ -98,3 +98,47 @@ describe('the callback itself', () => {
     expect(writes).toHaveLength(0);
   });
 });
+
+import { tiktokAuthorizeUrl, tiktokTakenBy } from './tiktok';
+
+describe('rt376 one TikTok account, one salon', () => {
+  it('always shows TikTok\'s consent screen (no silent use of the browser\'s signed-in account)', () => {
+    expect(tiktokAuthorizeUrl({ clientKey: 'ck', redirectUri: 'https://api/x', state: 's' })).toContain('disable_auto_auth=1');
+  });
+
+  const conn = (openId: string) => ({ connected: true, openId });
+  it('finds another salon that already holds the account', () => {
+    expect(tiktokTakenBy('o1', { tenantId: 'kin', groupId: null }, [{ tenantId: 'dreamy', groupId: null, value: conn('o1') }])).toBe('dreamy');
+  });
+  it('lets branches of one owner share it, and ignores the salon itself, other accounts and dead connections', () => {
+    expect(tiktokTakenBy('o1', { tenantId: 'a', groupId: 'g' }, [{ tenantId: 'b', groupId: 'g', value: conn('o1') }])).toBeNull();
+    expect(tiktokTakenBy('o1', { tenantId: 'a', groupId: 'g' }, [{ tenantId: 'c', groupId: 'h', value: conn('o1') }])).toBe('c');
+    expect(tiktokTakenBy('o1', { tenantId: 'a', groupId: null }, [{ tenantId: 'a', groupId: null, value: conn('o1') }])).toBeNull();
+    expect(tiktokTakenBy('o1', { tenantId: 'a', groupId: null }, [{ tenantId: 'b', groupId: null, value: conn('o2') }])).toBeNull();
+    expect(tiktokTakenBy('o1', { tenantId: 'a', groupId: null }, [{ tenantId: 'b', groupId: null, value: { connected: false, openId: 'o1' } }])).toBeNull();
+    // two salons of DIFFERENT owners, neither in a group: not "the same owner"
+    expect(tiktokTakenBy('o1', { tenantId: 'a', groupId: null }, [{ tenantId: 'b', groupId: null, value: conn('o1') }])).toBe('b');
+  });
+
+  it('the callback refuses an account another salon holds and saves nothing', async () => {
+    const realFetch = global.fetch;
+    global.fetch = (async () => ({ ok: true, status: 200, json: async () => ({ access_token: 'AT', refresh_token: 'RT', expires_in: 86400, refresh_expires_in: 31536000, open_id: 'o1', scope: 'user.info.basic,video.publish' }) })) as unknown as typeof fetch;
+    const writes: unknown[] = []; const audits: string[] = [];
+    const prisma = {
+      setting: {
+        findUnique: async () => null,
+        findMany: async () => [{ tenantId: 'dreamy', value: { connected: true, openId: 'o1' }, tenant: { accountGroupId: null } }],
+        upsert: async (a: unknown) => { writes.push(a); return {}; },
+      },
+      tenant: { findUnique: async () => ({ accountGroupId: null }) },
+      auditLog: { create: async (a: { data: { action: string } }) => { audits.push(a.data.action); return {}; } },
+    };
+    const svc = new TikTokService(prisma as never);
+    (svc as unknown as { verifyState: (s: string) => string | null }).verifyState = () => 'kin';
+    try {
+      expect(await svc.callback('code', 'good')).toMatch(/tiktok=error&msg=account_in_use$/);
+      expect(writes).toHaveLength(0);
+      expect(audits).toContain('tiktok.refused_account_in_use');
+    } finally { global.fetch = realFetch; }
+  });
+});

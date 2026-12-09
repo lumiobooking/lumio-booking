@@ -1100,7 +1100,7 @@ export class SettingsService implements OnApplicationBootstrap {
       response_type: 'code',
       scope: 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email',
       access_type: 'offline',
-      prompt: 'consent',
+      prompt: 'select_account consent', // rt376: always let them pick the Google account
       state: this.signState(tenantId),
     });
     return { url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}` };

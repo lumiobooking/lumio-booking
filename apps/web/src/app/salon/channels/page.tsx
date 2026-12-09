@@ -92,7 +92,8 @@ function Inner() {
       // (the callback no longer waits for them), so look once more shortly.
       setRefreshSoon(true);
     }
-    if (g === 'error' || t === 'error') notify('error', `${T('Kết nối không thành công', 'Connection failed')} (${q.get('msg') || 'error'}).`);
+    if (t === 'error' && q.get('msg') === 'account_in_use') notify('error', T('Tài khoản TikTok này đang nối với một tiệm khác trên Lumio, nên không nối vào tiệm này. Trên màn TikTok, bấm đổi tài khoản và chọn đúng TikTok của tiệm (hoặc mở cửa sổ ẩn danh rồi kết nối lại).', 'This TikTok account is already connected to another salon on Lumio, so it was not connected here. On TikTok\'s screen, switch to this salon\'s own account (or use a private window) and connect again.'));
+    else if (g === 'error' || t === 'error') notify('error', `${T('Kết nối không thành công', 'Connection failed')} (${q.get('msg') || 'error'}).`);
     if (g || t) window.history.replaceState({}, '', window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -240,7 +241,7 @@ function Inner() {
             ) : (
               <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>
                 {tt.data.clientConfigured
-                  ? T('Chưa kết nối. Chủ tài khoản TikTok bấm Kết nối trên máy của mình → đăng nhập → Cho phép.', 'Not connected. The TikTok account owner presses Connect on their own device → sign in → Allow.')
+                  ? T('Chưa kết nối. Bấm Kết nối → TikTok hiện tên tài khoản → kiểm tra đúng TikTok của tiệm rồi bấm Cho phép. Nếu thấy tài khoản của tiệm khác, bấm đổi tài khoản hoặc mở cửa sổ ẩn danh.', 'Not connected. Press Connect → TikTok shows the account name → check it is this salon\'s TikTok, then Allow. If it shows another salon\'s account, switch account or use a private window.')
                   : T('Nền tảng chưa cấu hình TikTok (thiếu client key) — đội Lumio đang đăng ký app với TikTok.', 'TikTok is not configured on the platform yet (no client key) — the Lumio team is registering the app with TikTok.')}
               </div>
             )

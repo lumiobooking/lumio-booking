@@ -408,8 +408,10 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 6, lineHeight: 1.35 }}>{ads.title}</div>
             <div style={{ fontSize: 14, opacity: 0.8, marginTop: 6, lineHeight: 1.5 }}>
               {ads.decision?.choice === 'approve'
-                ? T(`Đã duyệt $${ads.decision.budget}/ngày.`, `Approved at $${ads.decision.budget}/day.`)
-                : T(`$${ads.budget} mỗi ngày, chia đều Google và Facebook. Kéo để xem ra bao nhiêu khách.`, `$${ads.budget} a day, split Google / Facebook. Slide to see the customers it brings.`)}
+                ? (ads.decision.plan === 'foundation' ? T('Đã đồng ý làm phần nền trước.', 'Groundwork agreed.') : T(`Đã đồng ý chạy $${ads.decision.budget}/ngày.`, `Agreed at $${ads.decision.budget}/day.`))
+                : ads.readiness && !ads.readiness.ready
+                  ? T('Tiệm mình đang ở đâu, và việc cần làm trước khi chạy quảng cáo.', 'Where the salon stands, and what to fix before ads.')
+                  : T(`Đã tối ưu xong · chạy đều $${ads.trial?.daily ?? 20} mỗi ngày.`, `All set up · $${ads.trial?.daily ?? 20} a day, every day.`)}
             </div>
             <button type="button" onClick={() => setTab('ads')} style={{ ...BTN, marginTop: 12, minHeight: 40, background: '#fff', color: INK, border: 0 }}>{T('Xem kế hoạch →', 'See the plan →')}</button>
           </div>

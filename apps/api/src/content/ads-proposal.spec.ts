@@ -128,3 +128,87 @@ describe('rt381 the letter read aloud', () => {
     expect(speechText({ greetName: '', rates: RATES, staffName: '' }, 30, 'vi')).toContain('Anh chị ơi');
   });
 });
+
+import { readinessOf, returnRateOf } from './ads-proposal';
+
+describe('rt388 is the salon ready for ads', () => {
+  const base = { rating: 4.7, reviews: 128, services: 12, zeroMinutes: 0, staff: 4, returnPct: 52, firstTimers: 60, restaurant: false };
+  it('ready when Google, online booking and returning customers are all fine', () => {
+    expect(readinessOf(base).ready).toBe(true);
+  });
+  it('not ready on a weak Google listing, a broken booking page, or few returns', () => {
+    expect(readinessOf({ ...base, rating: 4.2 }).ready).toBe(false);
+    expect(readinessOf({ ...base, reviews: 12 }).ready).toBe(false);
+    expect(readinessOf({ ...base, staff: 0 }).ready).toBe(false);
+    expect(readinessOf({ ...base, zeroMinutes: 3 }).ready).toBe(false);
+    expect(readinessOf({ ...base, returnPct: 25 }).ready).toBe(false);
+  });
+  it('unknowns (no Google connection, too few first-timers) do not block, and are said plainly', () => {
+    const r = readinessOf({ ...base, rating: null, reviews: null, returnPct: null, firstTimers: 4 });
+    expect(r.ready).toBe(true);
+    expect(r.items.filter((i) => i.status === 'unknown')).toHaveLength(2);
+  });
+  it('the team can decide it themselves', () => {
+    expect(readinessOf({ ...base, rating: 3.9 }, 'ready').ready).toBe(true);
+    expect(readinessOf(base, 'not_ready').ready).toBe(false);
+    expect(readinessOf(base, 'not_ready').from).toBe('team');
+  });
+  it('counts first-timers from 30–210 days ago and who came again', () => {
+    const now = new Date('2026-12-09T00:00:00Z');
+    const d = (days: number) => new Date(now.getTime() - days * 86_400_000);
+    const v = [];
+    for (let i = 0; i < 20; i++) { v.push({ customerId: `c${i}`, at: d(100) }); if (i < 9) v.push({ customerId: `c${i}`, at: d(70) }); }
+    v.push({ customerId: 'recent', at: d(5) }, { customerId: 'old', at: d(300) });
+    expect(returnRateOf(v, now)).toEqual({ returnPct: 45, firstTimers: 20 });
+    expect(returnRateOf(v.slice(0, 10), now).returnPct).toBeNull();
+  });
+  it('the owner agrees to the trial at the team\'s terms — never a budget they typed', () => {
+    const cfg = cleanProposal({ enabled: true, trialDaily: 20 });
+    const t = cleanDecision(cfg, { name: 'H', choice: 'approve', plan: 'trial', budget: 500 }, new Date());
+    expect(t.budget).toBe(20); expect(t.plan).toBe('trial');
+    expect(cleanDecision(cfg, { name: 'H', choice: 'approve', plan: 'foundation' }, new Date()).plan).toBe('foundation');
+  });
+  it('the readiness reads only the link\'s own salon', async () => {
+    const q: { model: string; args: { where?: { tenantId?: string; tenantId_key?: { tenantId: string } } } }[] = [];
+    const model = (name: string) => new Proxy({}, { get: (_t, op: string) => async (args: never) => { q.push({ model: name, args }); return op === 'count' ? 0 : op === 'findMany' ? [] : null; } });
+    const s = new AdsProposalService({ setting: model('setting'), service: model('service'), staffMember: model('staffMember'), appointment: model('appointment') } as never);
+    await s.readinessFor('A', cleanProposal({}), false);
+    expect(q.length).toBeGreaterThan(0);
+    for (const x of q) expect(x.args.where?.tenantId ?? x.args.where?.tenantId_key?.tenantId).toBe('A');
+  });
+});
+
+import { cleanPrep, prepItems, readinessOf as readyOf, trialSpeech as speech } from './ads-proposal';
+
+describe('rt389 đã tối ưu · chạy đều mỗi ngày', () => {
+  it('the owner sees only what the team ticked as done', () => {
+    const cfg = cleanProposal({ enabled: true, prep: { tracking: true, offer: true, search: false, junk: true }, radius: 5, offerText: 'Giảm $5 lần đầu' });
+    expect(cfg.prep).toEqual({ tracking: true, offer: true });
+    const items = prepItems(cfg, { restaurant: false, metric: false });
+    expect(items.map((i) => i.key)).toEqual(['tracking', 'offer']);
+    expect(items[1].vi).toContain('Giảm $5 lần đầu');
+    expect(prepItems(cleanProposal({}), { restaurant: false, metric: false })).toEqual([]);
+    expect(cleanPrep('x')).toEqual({});
+  });
+  it('the area reads in miles in the US and km in CA/AU', () => {
+    const cfg = cleanProposal({ prep: { targeting: true }, radius: 8 });
+    expect(prepItems(cfg, { restaurant: false, metric: false })[0].vi).toContain('8 dặm');
+    expect(prepItems(cfg, { restaurant: false, metric: true })[0].vi).toContain('8 km');
+  });
+  it('agreeing runs every day at the team\'s amount', () => {
+    const cfg = cleanProposal({ enabled: true, trialDaily: 25 });
+    const d = cleanDecision(cfg, { name: 'H', choice: 'approve', plan: 'ongoing', budget: 999 }, new Date());
+    expect(d.plan).toBe('ongoing'); expect(d.budget).toBe(25);
+  });
+  it('reminders and posts show as done, never block', () => {
+    const base = { rating: 4.8, reviews: 90, services: 5, zeroMinutes: 0, staff: 3, returnPct: 50, firstTimers: 30, restaurant: false };
+    const r = readyOf({ ...base, reminders: 40, posts: 12 });
+    expect(r.ready).toBe(true);
+    expect(r.items.map((i) => i.key)).toEqual(['google', 'booking', 'return', 'reminders', 'social']);
+    expect(readyOf({ ...base, reminders: 0, posts: 0 }).items).toHaveLength(3);
+  });
+  it('the letter read aloud talks of running every day, not a trial', () => {
+    const t = speech('chị Hạnh', 'Trang', true, { days: 14, daily: 20, stop: 40 }, 'vi');
+    expect(t).toContain('chạy đều mỗi ngày'); expect(t).not.toContain('chạy thử');
+  });
+});

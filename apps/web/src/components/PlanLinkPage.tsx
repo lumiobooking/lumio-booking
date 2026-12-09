@@ -59,7 +59,7 @@ export function PlanLinkPage() {
       samples: () => call(`${base}/samples/all`),
       adsView: () => call(`${base}/ads/view`),
       adsVoiceUrl: (budget, lang) => `${API_URL}${base}/ads/voice?budget=${encodeURIComponent(String(budget))}&lang=${lang}`,
-      adsDecide: (choice, budget, name) => call(`${base}/ads/decide`, { method: 'POST', body: JSON.stringify({ choice, budget, name }) }),
+      adsDecide: (choice, plan, name) => call(`${base}/ads/decide`, { method: 'POST', body: JSON.stringify({ choice, plan, name }) }),
       pickSample: (id, name, note) => call(`${base}/samples/${encodeURIComponent(id)}/pick`, { method: 'POST', body: JSON.stringify({ name, note }) }),
       unpickSample: (id) => call(`${base}/samples/${encodeURIComponent(id)}/unpick`, { method: 'POST' }),
     };

@@ -78,7 +78,7 @@ function ownEconomics(o: Record<string, unknown>): Partial<AdsEconomics> | null 
   return Object.keys(out).length ? out : null;
 }
 
-export interface AdsDecision { choice: 'approve' | 'callback'; budget: number; by: string; at: string }
+export interface AdsDecision { choice: 'approve' | 'callback'; budget: number; by: string; at: string; /** rt388: what was agreed — the trial, or the groundwork first */ plan?: 'ongoing' | 'trial' | 'foundation' }
 
 export interface AdsProposalConfig {
   enabled: boolean;
@@ -99,12 +99,22 @@ export interface AdsProposalConfig {
   rates: AdsRates;
   /** rt379: the salon's own cost numbers; null = the defaults for its line of business */
   economics: Partial<AdsEconomics> | null;
+  /** rt388: the trial the link offers — days, dollars a day, and the cost per new customer at which the team stops */
+  trialDays: number; trialDaily: number; stopCost: number;
+  /** rt388: 'auto' reads the salon's own numbers; the team can say ready / not ready itself */
+  readiness: 'auto' | 'ready' | 'not_ready';
+  /** rt389: what the team has set up for the ads — each ticked by the team, shown to the owner only when ticked */
+  prep: Partial<Record<PrepKey, boolean>>;
+  /** rt389: the area the ads cover, in miles (US) or km (CA/AU); null = "close by" */
+  radius: number | null;
+  /** rt389: the first-visit offer the ads carry, in the team's words */
+  offerText: string;
   decision: AdsDecision | null;
 }
 
 export const DEFAULT_PROPOSAL: AdsProposalConfig = {
   enabled: false, title: 'Kế hoạch quảng cáo', greetName: '', staffName: '', staffPhone: '',
-  budget: 30, min: 10, max: 60, ticket: null, keepPct: 40, payer: 'lumio', rates: DEFAULT_RATES, economics: null, decision: null,
+  budget: 30, min: 10, max: 60, ticket: null, keepPct: 40, payer: 'lumio', rates: DEFAULT_RATES, economics: null, trialDays: 14, trialDaily: 20, stopCost: 40, readiness: 'auto', prep: {}, radius: null, offerText: '', decision: null,
 };
 
 const num = (v: unknown, lo: number, hi: number, d: number) => {
@@ -141,9 +151,16 @@ export function cleanProposal(v: unknown, base: AdsProposalConfig = DEFAULT_PROP
     },
     economics: o.economics === undefined ? base.economics
       : o.economics && typeof o.economics === 'object' ? ownEconomics(o.economics as Record<string, unknown>) : null,
+    trialDays: Math.round(num(o.trialDays, 7, 60, base.trialDays ?? 14)),
+    trialDaily: Math.min(max, Math.max(min, step5(num(o.trialDaily, 5, 500, base.trialDaily ?? 20)))),
+    stopCost: Math.round(num(o.stopCost, 10, 500, base.stopCost ?? 40)),
+    readiness: o.readiness === 'ready' || o.readiness === 'not_ready' || o.readiness === 'auto' ? o.readiness : (base.readiness ?? 'auto'),
+    prep: o.prep === undefined ? (base.prep ?? {}) : cleanPrep(o.prep),
+    radius: o.radius === null || o.radius === '' ? null : o.radius === undefined ? (base.radius ?? null) : Math.round(num(o.radius, 1, 50, 5)),
+    offerText: o.offerText === undefined ? (base.offerText ?? '') : text(o.offerText, 60),
     decision: d === undefined ? base.decision
       : d && (d.choice === 'approve' || d.choice === 'callback')
-        ? { choice: d.choice, budget: step5(num(d.budget, 5, 500, budget)), by: text(d.by, 60), at: text(d.at, 40) }
+        ? { choice: d.choice, budget: step5(num(d.budget, 5, 500, budget)), by: text(d.by, 60), at: text(d.at, 40), ...(d.plan === 'ongoing' || d.plan === 'trial' || d.plan === 'foundation' ? { plan: d.plan } : {}) }
         : null,
   };
 }
@@ -163,6 +180,10 @@ export function cleanDecision(cfg: AdsProposalConfig, body: unknown, now: Date):
   if (!by) throw new Error('Cho Lumio biết tên người duyệt nhé.');
   const choice = o.choice === 'callback' ? 'callback' : o.choice === 'approve' ? 'approve' : null;
   if (!choice) throw new Error('Chọn duyệt kế hoạch hoặc nhờ gọi lại.');
+  // rt388: the owner agrees to the trial at the team's terms, or to the groundwork first — never a budget they typed
+  // rt389: 'ongoing' = run every day for the long term (the trial framing was dropped — owners read a trial as "stop after")
+  const plan = o.plan === 'foundation' ? 'foundation' : o.plan === 'ongoing' ? 'ongoing' : o.plan === 'trial' ? 'trial' : null;
+  if (plan) return { choice, budget: plan === 'foundation' ? 0 : cfg.trialDaily, by, at: now.toISOString(), plan };
   const b = Number(o.budget);
   if (choice === 'approve' && (!Number.isFinite(b) || b < cfg.min || b > cfg.max || b % 5 !== 0)) throw new Error(`Số tiền mỗi ngày phải từ $${cfg.min} đến $${cfg.max}.`);
   return { choice, budget: choice === 'approve' ? b : cfg.budget, by, at: now.toISOString() };
@@ -211,4 +232,136 @@ export function speechText(cfg: Pick<AdsProposalConfig, 'greetName' | 'rates' | 
     + `Tháng đầu dự tính có khoảng ${low} đến ${high} khách mới. Tháng đầu là tiền bỏ ra để có khách, tiền về dần khi khách quay lại. `
     + `Thứ Hai nào em cũng nhắn ${you} số khách thật. ${you.charAt(0).toUpperCase()}${you.slice(1)} chỉ cần hỏi khách mới: biết tiệm qua đâu. Muốn đổi mức hay tạm ngưng, ${you} nhắn em, em chỉnh trong ngày.`
     + (cfg.staffName ? ` Em là ${cfg.staffName}, Lumio Agency.` : '');
+}
+
+
+/**
+ * rt388 — IS THE SALON READY FOR ADS? From the salon's own numbers, not the
+ * industry's: its Google rating and review count, whether a customer can book
+ * online, and how many first-timers came back. Ads poured into a salon that
+ * is not ready buy expensive customers who do not return — so the link then
+ * says "not yet" and offers the groundwork instead of a budget.
+ */
+export interface ReadinessInput {
+  rating: number | null; reviews: number | null;
+  services: number; zeroMinutes: number; staff: number;
+  /** share of first-timers (first visit 30–210 days ago) who came again, % — null when too few to say */
+  returnPct: number | null; firstTimers: number;
+  restaurant: boolean;
+  /** rt389: reminders sent and posts published in the last 30 days — shown only when there are some; they never block */
+  reminders?: number; posts?: number;
+}
+export type ReadyStatus = 'ok' | 'fix' | 'unknown';
+export interface ReadinessItem { key: 'google' | 'booking' | 'return' | 'reminders' | 'social'; status: ReadyStatus; vi: string; noteVi: string; en: string; noteEn: string }
+export interface Readiness { ready: boolean; items: ReadinessItem[]; from: 'auto' | 'team' }
+
+export const READY_RATING = 4.5;
+export const READY_REVIEWS = 30;
+export const READY_RETURN = 35;
+
+export function readinessOf(x: ReadinessInput, override: AdsProposalConfig['readiness'] = 'auto'): Readiness {
+  const items: ReadinessItem[] = [];
+  if (x.rating === null) {
+    items.push({ key: 'google', status: 'unknown', vi: 'Google Maps: chưa nối Google Business', noteVi: 'Em kiểm tra số sao và review bằng tay.', en: 'Google Maps: Business Profile not connected', noteEn: 'We check the stars and reviews by hand.' });
+  } else {
+    const ok = x.rating >= READY_RATING && (x.reviews ?? 0) >= READY_REVIEWS;
+    items.push({
+      key: 'google', status: ok ? 'ok' : 'fix',
+      vi: `Google Maps ${x.rating.toFixed(1)} sao · ${x.reviews ?? 0} review`,
+      noteVi: ok ? 'Khách tìm trên Maps sẽ tin tiệm.' : `Nên có ít nhất ${READY_RATING} sao và ${READY_REVIEWS} review — khách so với tiệm xung quanh.`,
+      en: `Google Maps ${x.rating.toFixed(1)} stars · ${x.reviews ?? 0} reviews`,
+      noteEn: ok ? 'People searching Maps will trust the salon.' : `Aim for ${READY_RATING}+ stars and ${READY_REVIEWS}+ reviews.`,
+    });
+  }
+  const canBook = x.restaurant || (x.services > 0 && x.staff > 0 && x.zeroMinutes === 0);
+  items.push({
+    key: 'booking', status: canBook ? 'ok' : 'fix',
+    vi: canBook ? 'Có trang đặt hẹn online' : 'Trang đặt hẹn online chưa dùng được',
+    noteVi: canBook ? 'Khách đặt được cả ban đêm.' : x.services <= 0 ? 'Chưa có dịch vụ trên trang đặt lịch.' : x.staff <= 0 ? 'Chưa có thợ nhận lịch.' : `${x.zeroMinutes} dịch vụ đang 0 phút.`,
+    en: canBook ? 'Online booking works' : 'Online booking is not ready',
+    noteEn: canBook ? 'Customers can book at night too.' : x.services <= 0 ? 'No services on the booking page.' : x.staff <= 0 ? 'No staff taking bookings.' : `${x.zeroMinutes} service(s) set to 0 minutes.`,
+  });
+  if (x.returnPct === null) {
+    items.push({ key: 'return', status: 'unknown', vi: 'Khách mới quay lại: chưa đủ số để tính', noteVi: `Mới có ${x.firstTimers} khách lần đầu trong sổ hẹn.`, en: 'Returning customers: not enough data yet', noteEn: `${x.firstTimers} first-timers in the book so far.` });
+  } else {
+    const ok = x.returnPct >= READY_RETURN;
+    items.push({
+      key: 'return', status: ok ? 'ok' : 'fix',
+      vi: `${x.returnPct}% khách mới quay lại lần 2`,
+      noteVi: ok ? `Theo sổ hẹn của tiệm (trung bình ngành 45%).` : 'Khách mới ít quay lại — nên bật nhắc lịch và ưu đãi lần 2 trước.',
+      en: `${x.returnPct}% of new customers came back`,
+      noteEn: ok ? 'From the salon\'s own bookings (industry average 45%).' : 'Few come back — reminders and a 2nd-visit offer first.',
+    });
+  }
+  if ((x.reminders ?? 0) > 0) items.push({ key: 'reminders', status: 'ok', vi: 'Tự nhắc lịch khách trước giờ hẹn', noteVi: `${x.reminders} tin nhắc trong 30 ngày qua — khách mới ít quên hẹn.`, en: 'Automatic appointment reminders', noteEn: `${x.reminders} reminders in the last 30 days.` });
+  if ((x.posts ?? 0) > 0) items.push({ key: 'social', status: 'ok', vi: `Facebook/Instagram đăng đều · ${x.posts} bài trong 30 ngày`, noteVi: 'Khách bấm vào trang thấy tiệm đang hoạt động.', en: `Facebook/Instagram active · ${x.posts} posts in 30 days`, noteEn: 'People who tap through see an active page.' });
+  const auto = !items.some((i) => i.status === 'fix');
+  return { ready: override === 'ready' ? true : override === 'not_ready' ? false : auto, items, from: override === 'auto' ? 'auto' : 'team' };
+}
+
+/** First-timers in the window and how many came again, from completed visits [customerId, time]. */
+export function returnRateOf(visits: { customerId: string; at: Date }[], now: Date): { returnPct: number | null; firstTimers: number } {
+  const by = new Map<string, number[]>();
+  for (const v of visits) { const t = v.at.getTime(); const a = by.get(v.customerId); if (a) a.push(t); else by.set(v.customerId, [t]); }
+  const lo = now.getTime() - 210 * 86_400_000, hi = now.getTime() - 30 * 86_400_000;
+  let first = 0, back = 0;
+  for (const ts of by.values()) {
+    ts.sort((a, b) => a - b);
+    if (ts[0] < lo || ts[0] > hi) continue;
+    first++;
+    if (ts.length > 1) back++;
+  }
+  return { returnPct: first >= 15 ? Math.round((back / first) * 100) : null, firstTimers: first };
+}
+
+/** rt389: the letter read aloud — run every day for the long term, or the groundwork first. */
+export function trialSpeech(greetName: string, staffName: string, ready: boolean, t: { days: number; daily: number; stop: number }, lang: 'vi' | 'en'): string {
+  const month = t.daily * 30;
+  if (lang === 'en') {
+    return ready
+      ? `Hi ${greetName || 'there'}. Everything is set up and your salon is ready for ads. We suggest running every day, ${t.daily} dollars a day, about ${month} dollars a month. The first two weeks, Google and Facebook learn who books. From week three the ads find the right people and each new customer costs less. From month two or three, new customers become regulars. Stopping and starting makes the ads learn again from zero, so steady wins. Every Monday we send the real numbers from your booking book, and we adjust every week. To change the amount or pause, just message us.`
+      : `Hi ${greetName || 'there'}. It is not the time to spend on ads yet. For two to four weeks we build the groundwork: more reviews, a better Google Maps listing, online booking and reminders. Then we run the ads every day.`;
+  }
+  const greet = (greetName || 'anh chị').trim();
+  const g = `${greet.charAt(0).toUpperCase()}${greet.slice(1)} ơi. `;
+  const sign = staffName ? ` Em là ${staffName}, Lumio Agency.` : '';
+  return ready
+    ? `${g}Em đã tối ưu và chuẩn bị xong, tiệm mình sẵn sàng chạy quảng cáo. Em đề nghị chạy đều mỗi ngày ${t.daily} đô, khoảng ${month} đô một tháng. Hai tuần đầu, Google và Facebook học xem ai hay đặt hẹn. Từ tuần thứ ba, quảng cáo nhắm trúng hơn, mỗi khách mới rẻ hơn. Từ tháng thứ hai, thứ ba, khách mới thành khách quen, tiệm có khách đều mỗi tuần. Chạy rồi tắt thì quảng cáo phải học lại từ đầu, nên chạy đều mới hiệu quả. Thứ Hai nào em cũng gửi số thật từ sổ hẹn, và mỗi tuần em chỉnh lại cho rẻ hơn. Muốn đổi mức tiền hay tạm ngưng, nhắn em là em chỉnh trong ngày.${sign}`
+    : `${g}Em xem số của tiệm thì chưa nên tốn tiền quảng cáo, vì chạy bây giờ mỗi khách mới sẽ rất đắt. Hai đến bốn tuần đầu em làm phần nền: thêm review, sửa Google Maps, nút đặt hẹn online, và nhắc lịch để khách quay lại. Xong phần nền, em chạy quảng cáo đều mỗi ngày.${sign}`;
+}
+
+/**
+ * rt389 — WHAT THE TEAM HAS READY FOR THE ADS. Things the system cannot read
+ * for itself (tracking, keywords, the area, the offer, the creatives…). The
+ * team ticks each one when it is really done; the owner sees only the ticked
+ * ones, so the page never claims work that was not done.
+ */
+export const PREP_KEYS = ['tracking', 'search', 'targeting', 'offer', 'creatives', 'bookingLink', 'account', 'answer'] as const;
+export type PrepKey = (typeof PREP_KEYS)[number];
+export interface PrepItem { key: PrepKey; vi: string; noteVi: string; en: string; noteEn: string }
+
+export function cleanPrep(v: unknown): Partial<Record<PrepKey, boolean>> {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const out: Partial<Record<PrepKey, boolean>> = {};
+  for (const k of PREP_KEYS) if (o[k] === true) out[k] = true;
+  return out;
+}
+
+export function prepItems(cfg: Pick<AdsProposalConfig, 'prep' | 'radius' | 'offerText' | 'payer'>, opts: { restaurant: boolean; metric: boolean }): PrepItem[] {
+  const unitVi = opts.metric ? 'km' : 'dặm'; const unitEn = opts.metric ? 'km' : 'miles';
+  const all: Record<PrepKey, PrepItem> = {
+    tracking: { key: 'tracking', vi: 'Đo lường: đếm được cuộc gọi, lượt đặt hẹn, lượt chỉ đường từ quảng cáo', noteVi: 'Biết chính xác mỗi khách mới tốn bao nhiêu.', en: 'Tracking: calls, bookings and directions from the ads are counted', noteEn: 'We know exactly what each new customer costs.' },
+    search: opts.restaurant
+      ? { key: 'search', vi: 'Từ khoá Google: khách tìm "Vietnamese food near me", "pho near me"…', noteVi: 'Quảng cáo hiện đúng lúc khách đang đói, đang tìm quán.', en: 'Google keywords: "Vietnamese food near me", "pho near me"…', noteEn: 'The ad shows when people are looking for a place to eat.' }
+      : { key: 'search', vi: 'Từ khoá Google: khách tìm "nail salon near me", "manicure", "pedicure"…', noteVi: 'Quảng cáo hiện đúng lúc khách đang tìm tiệm.', en: 'Google keywords: "nail salon near me", "manicure", "pedicure"…', noteEn: 'The ad shows when people are looking for a salon.' },
+    targeting: cfg.radius
+      ? { key: 'targeting', vi: `Khu vực: bán kính ${cfg.radius} ${unitVi} quanh tiệm`, noteVi: 'Không tốn tiền cho người ở xa, khó tới tiệm.', en: `Area: ${cfg.radius} ${unitEn} around the salon`, noteEn: 'No money spent on people too far away.' }
+      : { key: 'targeting', vi: 'Khu vực: khách ở gần, lái xe tới tiệm dưới 15 phút', noteVi: 'Không tốn tiền cho người ở xa, khó tới tiệm.', en: 'Area: people within a 15-minute drive', noteEn: 'No money spent on people too far away.' },
+    offer: { key: 'offer', vi: cfg.offerText ? `Ưu đãi khách mới: ${cfg.offerText}` : 'Ưu đãi khách mới đã chọn', noteVi: 'Lý do để khách thử tiệm lần đầu.', en: cfg.offerText ? `New-customer offer: ${cfg.offerText}` : 'New-customer offer chosen', noteEn: 'A reason to try the salon the first time.' },
+    creatives: { key: 'creatives', vi: 'Hình và video quảng cáo làm từ hình thật của tiệm', noteVi: 'Đã soạn sẵn, theo mẫu đang được xem nhiều.', en: 'Ad photos and videos made from the salon\'s own pictures', noteEn: 'Ready, in the styles people watch most now.' },
+    bookingLink: { key: 'bookingLink', vi: opts.restaurant ? 'Bấm quảng cáo là vào thẳng trang đặt bàn / gọi món' : 'Bấm quảng cáo là vào thẳng trang đặt hẹn của tiệm', noteVi: 'Khách không phải đi tìm số điện thoại.', en: opts.restaurant ? 'The ad opens the booking / ordering page directly' : 'The ad opens the salon\'s booking page directly', noteEn: 'No hunting for a phone number.' },
+    account: { key: 'account', vi: 'Tài khoản quảng cáo Google và Facebook đã sẵn sàng', noteVi: cfg.payer === 'salon' ? 'Tài khoản đứng tên tiệm.' : 'Chạy trên tài khoản của Lumio, tiệm không phải cài gì.', en: 'Google and Facebook ad accounts are ready', noteEn: cfg.payer === 'salon' ? 'In the salon\'s own name.' : 'Run on Lumio\'s account — nothing to set up.' },
+    answer: { key: 'answer', vi: 'Có người nghe máy, trả lời tin nhắn trong giờ mở cửa', noteVi: 'Khách gọi tới là có người nhận lịch.', en: 'Someone answers calls and messages during opening hours', noteEn: 'Every call reaches someone who can book.' },
+  };
+  return PREP_KEYS.filter((k) => cfg.prep?.[k] === true).map((k) => all[k]);
 }

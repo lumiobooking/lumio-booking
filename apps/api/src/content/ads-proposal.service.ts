@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { ContentChatService } from './content-chat.service';
 import { synthVoice } from '../ai-video/av.voice';
-import { ADS_PROPOSAL_KEY, DEFAULT_RATES, speechText, averageTicket, cleanDecision, cleanEconomics, cleanProposal, DEFAULT_PROPOSAL, ECONOMICS, marketWord, type AdsProposalConfig } from './ads-proposal';
+import { prepItems, ADS_PROPOSAL_KEY, DEFAULT_RATES, readinessOf, returnRateOf, trialSpeech, averageTicket, cleanDecision, cleanEconomics, cleanProposal, DEFAULT_PROPOSAL, ECONOMICS, marketWord, type AdsProposalConfig } from './ads-proposal';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -50,6 +50,32 @@ export class AdsProposalService {
     return averageTicket(rows.map((r) => Number(r.priceCents)));
   }
 
+  /** rt388: is this salon ready for ads — from its own Google rating, booking page and returning customers. All reads scoped to the one salon. */
+  async readinessFor(tenantId: string, cfg: AdsProposalConfig, restaurant: boolean) {
+    const now = new Date();
+    // each read on its own: one failing never hides the others (and never the page)
+    const safe = <T,>(f: () => Promise<T>, d: T): Promise<T> => Promise.resolve().then(f).catch(() => d);
+    const month = new Date(now.getTime() - 30 * 86_400_000);
+    const [g, svc, zero, staff, visits, reminders, posts] = await Promise.all([
+      safe<Row>(() => this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'googleReviews' } }, select: { value: true } }), null),
+      safe<number>(() => this.db.service.count({ where: { tenantId, isActive: true, walkInOnly: false } }), 0),
+      safe<number>(() => this.db.service.count({ where: { tenantId, isActive: true, walkInOnly: false, durationMinutes: { lte: 0 } } }), 0),
+      safe<number>(() => this.db.staffMember.count({ where: { tenantId, isActive: true, takesAppointments: true } }), 0),
+      safe<Row[]>(() => this.db.appointment.findMany({
+        where: { tenantId, status: 'COMPLETED', startTime: { gte: new Date(now.getTime() - 240 * 86_400_000) } },
+        select: { customerId: true, startTime: true }, take: 8000,
+      }), []),
+      // rt389: proof of the groundwork already running — counted, scoped to this salon
+      safe<number>(() => this.db.appointment.count({ where: { tenantId, remind1SentAt: { gte: month } } }), 0),
+      safe<number>(() => this.db.scheduledPost.count({ where: { tenantId, status: 'posted', scheduledAt: { gte: month } } }), 0),
+    ]);
+    const gv = (g?.value ?? {}) as { connected?: boolean; googleRating?: number | null; googleTotal?: number | null };
+    const rating = gv.connected && typeof gv.googleRating === 'number' ? gv.googleRating : null;
+    const reviews = rating !== null && typeof gv.googleTotal === 'number' ? gv.googleTotal : null;
+    const rr = returnRateOf((visits as Row[]).map((v) => ({ customerId: String(v.customerId), at: new Date(v.startTime) })), now);
+    return readinessOf({ rating, reviews, services: Number(svc), zeroMinutes: Number(zero), staff: Number(staff), returnPct: rr.returnPct, firstTimers: rr.firstTimers, restaurant, reminders: Number(reminders), posts: Number(posts) }, cfg.readiness);
+  }
+
   /** What the link shows — or nothing, while the team has not switched it on for this salon. */
   async viewForLink(tenantId: string) {
     const cfg = await this.configOf(tenantId);
@@ -67,6 +93,11 @@ export class AdsProposalService {
         // rt379: what a visit really leaves the salon, by line of business unless the team set the salon's own
         kind: t?.businessType === 'RESTAURANT' ? 'restaurant' : 'salon',
         economics: cleanEconomics(cfg.economics ?? {}, ECONOMICS[t?.businessType === 'RESTAURANT' ? 'RESTAURANT' : 'SALON']),
+        // rt388: the salon's own readiness and the trial the team offers
+        readiness: await this.readinessFor(tenantId, cfg, t?.businessType === 'RESTAURANT'),
+        trial: { days: cfg.trialDays, daily: cfg.trialDaily, stop: cfg.stopCost },
+        // rt389: only what the team ticked as done
+        prep: prepItems(cfg, { restaurant: t?.businessType === 'RESTAURANT', metric: String(t?.market ?? '').toUpperCase() === 'CA' || String(t?.market ?? '').toUpperCase() === 'AU' }),
         decision: cfg.decision,
       },
     };
@@ -77,10 +108,11 @@ export class AdsProposalService {
   async voiceFor(tenantId: string, budgetRaw: unknown, langRaw: unknown): Promise<Buffer> {
     const cfg = await this.configOf(tenantId);
     if (!cfg.enabled) throw new NotFoundException('Kế hoạch này không còn.');
-    const b = Number(budgetRaw);
-    const budget = Number.isFinite(b) && b >= cfg.min && b <= cfg.max && b % 5 === 0 ? b : cfg.budget;
+    void budgetRaw; // rt388: the letter reads the team's trial terms, not a budget from the visitor
     const lang = langRaw === 'en' ? 'en' : 'vi';
-    const text = speechText({ ...cfg, rates: DEFAULT_RATES }, budget, lang);
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true } }).catch(() => null);
+    const ready = (await this.readinessFor(tenantId, cfg, t?.businessType === 'RESTAURANT')).ready;
+    const text = trialSpeech(cfg.greetName, cfg.staffName, ready, { days: cfg.trialDays, daily: cfg.trialDaily, stop: cfg.stopCost }, lang);
     const key = `${tenantId}|${lang}|${text}`;
     const hit = this.voiceCache.get(key);
     if (hit) return hit;

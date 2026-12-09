@@ -39,7 +39,7 @@ interface View {
   assets: AssetView[];
   weeks: { monday: string; sunday: string; posts: PostView[] }[];
   timezone: string;
-  drive?: { email: string | null; keyState?: 'missing' | 'invalid' | 'ok'; folder: string | null; last: { at: string; added: number; error: string | null } | null };
+  drive?: { email: string | null; keyState?: 'missing' | 'invalid' | 'ok'; keyProblem?: 'not_json' | 'not_a_key_file' | 'bad_private_key' | null; keyLength?: number; folder: string | null; last: { at: string; added: number; error: string | null } | null };
 }
 
 export default function AutopilotPage() {
@@ -306,7 +306,11 @@ function Inner() {
             </>
           ) : (
             <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>{view.drive?.keyState === 'invalid'
-              ? L('Đã có khoá Google Drive (GOOGLE_SA_JSON) nhưng không đọc được — cần dán lại nguyên nội dung file JSON của khoá.', 'The Drive key (GOOGLE_SA_JSON) is set but unreadable — paste the whole JSON key file again.')
+              ? (view.drive?.keyProblem === 'not_a_key_file'
+                ? L(`Khoá Google Drive (GOOGLE_SA_JSON, ${view.drive?.keyLength ?? 0} ký tự) là JSON nhưng không phải file khoá tài khoản dịch vụ — cần file tải ở Service account › Keys › Create new key › JSON.`, 'GOOGLE_SA_JSON is JSON but not a service-account key file.')
+                : view.drive?.keyProblem === 'bad_private_key'
+                  ? L(`Khoá Google Drive (${view.drive?.keyLength ?? 0} ký tự) thiếu phần private_key — có thể bị dán thiếu. Dán lại toàn bộ file.`, 'The key file is missing its private key — paste the whole file again.')
+                  : L(`Khoá Google Drive (GOOGLE_SA_JSON, ${view.drive?.keyLength ?? 0} ký tự) không đọc được dạng JSON — có thể bị dán thiếu hoặc thừa. File đúng dài khoảng 2.300–2.400 ký tự, mở đầu bằng { và kết thúc bằng }. Cách chắc nhất: thêm Secret File tên google-sa.json trên Render.`, 'GOOGLE_SA_JSON is not readable JSON — paste the whole file again, or add it as a Render Secret File named google-sa.json.'))
               : L('Lumio chưa bật tài khoản đọc Google Drive — đội Lumio đang cài đặt.', 'Lumio’s Drive reader is not set up yet.')}</span>
           )}
         </div>

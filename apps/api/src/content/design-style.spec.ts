@@ -127,3 +127,23 @@ describe('rt368 the current trend pack', () => {
     expect(styleFor('DENTAL').fx).toEqual([]); // a clinic stays clean
   });
 });
+
+describe('rt369 the Drive key: why it does not read, and the secret-file way', () => {
+  const key = { client_email: 'reader@lumio-drive.iam.gserviceaccount.com', private_key: '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n' };
+  const none = () => { throw new Error('no file'); };
+  it('says which problem it is, and how long the value is (never the value)', () => {
+    expect(readSa({ GOOGLE_SA_JSON: '{"type": "service_acc' }, none)).toMatchObject({ state: 'invalid', problem: 'not_json', length: 21 });
+    expect(readSa({ GOOGLE_SA_JSON: '{"type":"service_account"}' }, none).problem).toBe('not_a_key_file');
+    expect(readSa({ GOOGLE_SA_JSON: '{"client_email":"x","private_key":"oops"}' }, none).problem).toBe('bad_private_key');
+  });
+  it('reads a pretty-printed file whose key line breaks arrived as real line breaks', () => {
+    const broken = `{\n  "type": "service_account",\n  "client_email": "${key.client_email}",\n  "private_key": "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n"\n}`;
+    const r = readSa({ GOOGLE_SA_JSON: broken }, none);
+    expect(r.state).toBe('ok');
+    expect(r.sa?.client_email).toBe(key.client_email);
+  });
+  it('falls back to a Render Secret File when the variable is empty', () => {
+    expect(readSa({}, () => JSON.stringify(key)).state).toBe('ok');
+    expect(readSa({}, none).state).toBe('missing');
+  });
+});

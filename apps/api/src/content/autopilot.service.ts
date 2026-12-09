@@ -168,7 +168,7 @@ export class AutopilotService {
         status: a.status, reason: a.reason ?? null, createdAt: new Date(a.createdAt).toISOString(), source: a.source ?? 'bin',
       })),
       // rt364: Lumio's Drive reader — the e-mail a salon shares its folder with (not a secret), and the last import.
-      drive: { email: saEmail(), keyState: readSa().state, folder: settings.driveFolder || null, last: this.driveStatus.get(tenantId) ?? null },
+      drive: { email: saEmail(), keyState: readSa().state, keyProblem: readSa().problem ?? null, keyLength: readSa().length ?? 0, folder: settings.driveFolder || null, last: this.driveStatus.get(tenantId) ?? null },
       weeks: weeks.map((monday) => ({
         monday,
         sunday: addDaysToKey(monday, 6),

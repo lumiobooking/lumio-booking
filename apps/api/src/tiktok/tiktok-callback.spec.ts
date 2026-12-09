@@ -142,3 +142,40 @@ describe('rt376 one TikTok account, one salon', () => {
     } finally { global.fetch = realFetch; }
   });
 });
+
+import { forNewAccount, handleOf, publicTikTok, TIKTOK_DEFAULTS as DEF } from './tiktok';
+
+describe('rt387 no stale @handle after a reconnect', () => {
+  const old = { ...DEF, connected: true, refreshToken: 'r', openId: 'kin', username: 'kinsrestaurant', displayName: 'Kin', creator: null };
+  it('TikTok\'s current handle wins over the one saved long ago', () => {
+    const now = { ...old, creator: { username: 'dreamylash', nickname: 'Dreamy Lash Aesthetics' } as never };
+    expect(handleOf(now)).toBe('dreamylash');
+    expect(publicTikTok(now).username).toBe('dreamylash');
+  });
+  it('a different account starts clean; the same account keeps its name', () => {
+    expect(forNewAccount(old, 'dreamy').username).toBe('');
+    expect(forNewAccount(old, 'dreamy').displayName).toBe('');
+    expect(forNewAccount(old, 'kin').username).toBe('kinsrestaurant');
+  });
+  it('the callback for a different account saves no old handle', async () => {
+    const realFetch = global.fetch;
+    global.fetch = (async () => ({ ok: true, status: 200, json: async () => ({ access_token: 'AT', refresh_token: 'RT', expires_in: 86400, refresh_expires_in: 31536000, open_id: 'dreamy', scope: 'user.info.basic,video.publish' }) })) as unknown as typeof fetch;
+    const writes: { value: { username: string; displayName: string } }[] = [];
+    const prisma = {
+      setting: {
+        findUnique: async () => ({ value: old }),
+        findMany: async () => [],
+        upsert: async (a: { update: { value: { username: string; displayName: string } } }) => { writes.push({ value: a.update.value }); return {}; },
+      },
+      tenant: { findUnique: async () => ({ accountGroupId: null }) },
+      auditLog: { create: async () => ({}) },
+    };
+    const svc = new TikTokService(prisma as never);
+    (svc as unknown as { verifyState: (s: string) => string | null }).verifyState = () => 'dreamy-salon';
+    try {
+      expect(await svc.callback('code', 'good')).toMatch(/tiktok=connected$/);
+      expect(writes[0].value.username).toBe('');
+      expect(writes[0].value.displayName).toBe('');
+    } finally { global.fetch = realFetch; }
+  });
+});

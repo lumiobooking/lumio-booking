@@ -69,7 +69,7 @@ export function connectionsByTenant(src: ConnectionSources): Map<string, Connect
       if (loc) { const i = loc.indexOf('locations/'); r.googleLocation = i >= 0 ? loc.slice(i) : `locations/${loc}`; }
     } else if (s.key === 'tiktok' && v.connected === true) {
       const c = obj(v.creator);
-      const u = str(v.username) ?? str(c.username);
+      const u = str(c.username) ?? str(v.username); // rt387: TikTok's current handle first
       r.tiktok = u ? `@${u}` : (str(v.displayName) ?? str(c.displayName) ?? 'connected');
     } else if (s.key === 'messenger_health') {
       r.fbLost = v.lost === true && str(v.state) ? { state: str(v.state)!, at: str(v.at) ?? '' } : null;

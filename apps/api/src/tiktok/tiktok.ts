@@ -128,12 +128,29 @@ export function isReplayedCallback(s: TikTokSettings, now = Date.now()): boolean
   return Number.isFinite(at) && now - at >= 0 && now - at < CALLBACK_REPLAY_MS;
 }
 
+/**
+ * rt387 — THE HANDLE TIKTOK GIVES NOW, NOT ONE SAVED LONG AGO. The @username
+ * saved at an older connect was kept across every reconnect, even to a
+ * different account: a salon reconnected to its own TikTok ("Dreamy Lash
+ * Aesthetics") still showed — and linked to — the account it was wrongly
+ * connected to before (@kinsrestaurant). TikTok's creator_info answer is read
+ * on every connect, so it wins; the saved one is only a fallback.
+ */
+export function handleOf(s: Pick<TikTokSettings, 'username' | 'creator'> | null | undefined): string | null {
+  return s?.creator?.username || s?.username || null;
+}
+/** A reconnect to a different TikTok account starts without the old account's name, handle, picture or posting options. */
+export function forNewAccount(prev: TikTokSettings, openId: string): TikTokSettings {
+  if (!prev.openId || prev.openId === openId) return prev;
+  return { ...prev, displayName: '', username: '', avatarUrl: '', creator: null };
+}
+
 /** What the screen may know — the tokens stay on the server. */
 export function publicTikTok(s: TikTokSettings) {
   return {
     connected: s.connected && Boolean(s.refreshToken),
     displayName: s.displayName || null,
-    username: s.username || null,
+    username: handleOf(s),
     avatarUrl: s.avatarUrl || null,
     connectedAt: s.connectedAt || null,
     creator: s.creator,
@@ -316,8 +333,8 @@ export function targetOf(s: TikTokSettings | null): TikTokTarget | null {
   return {
     connected: true,
     needsReconnect: needsReconnect(s),
-    displayName: s.displayName || c?.nickname || s.username || c?.username || null,
-    username: s.username || c?.username || null,
+    displayName: s.displayName || c?.nickname || handleOf(s),
+    username: handleOf(s),
     avatarUrl: s.avatarUrl || c?.avatarUrl || null,
     creator: c,
   };

@@ -4,7 +4,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import {
-  TIKTOK_KEY, TIKTOK_DEFAULTS, tiktokTakenBy, TIKTOK_FILE_MAX_BYTES, TIKTOK_WHOLE_FETCH_MAX, type TikTokSettings, type TikTokPostOptions, type CreatorInfo,
+  TIKTOK_KEY, TIKTOK_DEFAULTS, tiktokTakenBy, forNewAccount, handleOf, TIKTOK_FILE_MAX_BYTES, TIKTOK_WHOLE_FETCH_MAX, type TikTokSettings, type TikTokPostOptions, type CreatorInfo,
   tiktokAuthorizeUrl, settingsFromToken, parseCreatorInfo, publicTikTok, accessStale, needsReconnect, targetOf,
   initBody, chunkPlan, explainTikTokError, tiktokViewLink, readPublishStatus,
   isReplayedCallback,
@@ -163,13 +163,14 @@ export class TikTokService {
       // and posting options are fetched behind the redirect: they used to be
       // awaited here, two more TikTok round-trips (up to 20 s each) during
       // which the page sat blank — long enough that people reloaded it.
+      // rt387: a different account than before starts clean — never the old account's name or @handle.
+      const base = forNewAccount(cur, next.openId);
       const saved = await this.writeSettings(tenantId, {
         ...next,
-        displayName: cur.displayName || '',
-        // Not asked for any more — see userInfo. Kept so a value saved by an
-        // older build survives a reconnect rather than being blanked.
-        username: cur.username || '',
-        avatarUrl: cur.avatarUrl || '',
+        displayName: base.displayName || '',
+        username: base.username || '',
+        avatarUrl: base.avatarUrl || '',
+        creator: base.creator,
       });
       await this.audit(tenantId, null, 'tiktok.connected');
       void this.fillProfile(tenantId, saved).catch((e) => this.logger.warn(`tiktok profile fill failed for ${tenantId}: ${String(e).slice(0, 120)}`));
@@ -229,7 +230,8 @@ export class TikTokService {
         signal: AbortSignal.timeout(10_000),
       }).catch(() => undefined);
     }
-    await this.writeSettings(tenantId, { ...TIKTOK_DEFAULTS, displayName: s.displayName, username: s.username });
+    // rt387: nothing of the old account survives a disconnect (its name used to stick to the next one)
+    await this.writeSettings(tenantId, { ...TIKTOK_DEFAULTS });
     await this.audit(tenantId, user.userId, 'tiktok.disconnected');
     return this.status(user);
   }
@@ -324,7 +326,7 @@ export class TikTokService {
       creator: info,
       lastError: null,
       displayName: cur.displayName || info.nickname || '',
-      username: cur.username || info.username || '',
+      username: info.username || cur.username || '',
       avatarUrl: cur.avatarUrl || info.avatarUrl || '',
     });
     return info;
@@ -422,7 +424,7 @@ export class TikTokService {
         const postId = read.postIds[0] ?? null;
         // A private post has no public id and therefore no video link; the
         // profile is where its owner can actually find it. See tiktokViewLink.
-        const handle = s.username || s.creator?.username || null;
+        const handle = handleOf(s);
         const link = tiktokViewLink(handle, postId);
         return { publishId, postId, url: link?.url ?? null, urlKind: link?.kind ?? null, pending: false };
       }

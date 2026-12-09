@@ -176,3 +176,39 @@ export function marketWord(market: string | null | undefined): { vi: string; en:
     default: return { vi: 'Mỹ', en: 'the US' };
   }
 }
+
+/**
+ * rt381 — "NGHE ĐỌC" WITHOUT ASKING THE OWNER TO INSTALL ANYTHING. The
+ * browser's own voice needs a Vietnamese voice on the device (most Windows
+ * PCs have none), so the server reads the letter with the same AI voice the
+ * videos use. The words are built here from the salon's own plan — never from
+ * text a visitor sends — so the endpoint cannot be used to read anything else.
+ */
+/** First-month customers for a daily budget — the same model as the web (lib/ads-estimate). */
+export function firstMonthCustomers(budget: number, r: AdsRates): number {
+  const half = budget / 2;
+  const g = (half / r.cpcGoogle) * 30;
+  const f = (half / r.cpcMeta) * 30;
+  const eff = budget < 15 ? 0.8 : budget < 20 ? 0.92 : budget <= 40 ? 1 : Math.pow(40 / budget, 0.35);
+  return Math.max(0, Math.round((g * r.bookGoogle * Math.min(r.show, 0.75) + f * r.bookMeta * Math.max(r.show, 0.85)) * eff * 0.8));
+}
+export function speechText(cfg: Pick<AdsProposalConfig, 'greetName' | 'rates' | 'staffName'>, budget: number, lang: 'vi' | 'en'): string {
+  const c = firstMonthCustomers(budget, cfg.rates);
+  const low = Math.max(1, Math.round(c * 0.7));
+  const high = Math.max(1, Math.round(c * 1.3));
+  const half = Math.round(budget / 2);
+  if (lang === 'en') {
+    return `Hi ${cfg.greetName || 'there'}. This month we focus on one thing: bringing new customers to your salon. `
+      + `We run ads for thirty days at ${budget} dollars a day: ${half} on Google, for people searching for a salon nearby, and ${half} on Facebook and Instagram, for people living close by. `
+      + `We expect about ${low} to ${high} new customers in the first month. The first month buys the customers; the money comes back as they return. `
+      + `Every Monday we message you the real numbers. To change the budget or pause, just message us and we adjust the same day.`;
+  }
+  const greet = (cfg.greetName || 'anh chị').trim();
+  const first = greet.split(/\s+/)[0]?.toLowerCase() ?? '';
+  const you = ['anh', 'chị', 'cô', 'chú', 'bác', 'em'].includes(first) ? first : 'anh chị';
+  return `${greet.charAt(0).toUpperCase()}${greet.slice(1)} ơi. Tháng này em tập trung một việc: đưa khách mới tới tiệm. `
+    + `Em chạy quảng cáo ba mươi ngày, mỗi ngày ${budget} đô. ${half} đô cho Google, để người đang tìm tiệm gần đây thấy tiệm. ${half} đô cho Facebook và Instagram, để người sống quanh tiệm thấy video của tiệm. `
+    + `Tháng đầu dự tính có khoảng ${low} đến ${high} khách mới. Tháng đầu là tiền bỏ ra để có khách, tiền về dần khi khách quay lại. `
+    + `Thứ Hai nào em cũng nhắn ${you} số khách thật. ${you.charAt(0).toUpperCase()}${you.slice(1)} chỉ cần hỏi khách mới: biết tiệm qua đâu. Muốn đổi mức hay tạm ngưng, ${you} nhắn em, em chỉnh trong ngày.`
+    + (cfg.staffName ? ` Em là ${cfg.staffName}, Lumio Agency.` : '');
+}

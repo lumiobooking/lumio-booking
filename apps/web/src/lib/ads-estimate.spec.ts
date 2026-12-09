@@ -55,3 +55,16 @@ describe('rt380 lời lỗ thật, theo thời gian', () => {
     expect(paybackOf(e, 55, { ...nail, feeMonthly: 300 }).cost).toBe(1200);
   });
 });
+
+describe('rt382 plain words for the owner', () => {
+  const p = paybackOf(estimateAds(30, 55, 40, MARKET_RATES), 55, nail);
+  it('about 1 in 3 new customers becomes a regular, who comes ~8 times a year', () => {
+    expect(Math.round(1 / p.regularShare)).toBe(3);
+    expect(p.regularVisitsYear).toBeGreaterThan(6);
+    expect(p.regularVisitsYear).toBeLessThan(11);
+    expect(p.regularKeptYear).toBeGreaterThan(p.perCustomerCost);
+  });
+  it('year two keeps adding (regulars keep coming)', () => {
+    expect(p.net.m24).toBeGreaterThan(p.net.m12);
+  });
+});

@@ -3,7 +3,8 @@ import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { ContentChatService } from './content-chat.service';
-import { ADS_PROPOSAL_KEY, averageTicket, cleanDecision, cleanEconomics, cleanProposal, DEFAULT_PROPOSAL, ECONOMICS, marketWord, type AdsProposalConfig } from './ads-proposal';
+import { synthVoice } from '../ai-video/av.voice';
+import { ADS_PROPOSAL_KEY, DEFAULT_RATES, speechText, averageTicket, cleanDecision, cleanEconomics, cleanProposal, DEFAULT_PROPOSAL, ECONOMICS, marketWord, type AdsProposalConfig } from './ads-proposal';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -60,13 +61,38 @@ export class AdsProposalService {
         title: cfg.title, greetName: cfg.greetName, salonName: String(t?.name ?? ''), staffName: cfg.staffName, staffPhone: cfg.staffPhone,
         budget: cfg.budget, min: cfg.min, max: cfg.max,
         ticket: cfg.ticket ?? own ?? 55, ticketFrom: cfg.ticket !== null ? 'team' : own !== null ? 'bookings' : 'default',
-        keepPct: cfg.keepPct, payer: cfg.payer, rates: cfg.rates, market: marketWord(t?.market),
+        keepPct: cfg.keepPct, payer: cfg.payer,
+        // rt382: always today's market rates — a config saved earlier kept older, pricier ones ($4.60 a click) and made every salon look worse
+        rates: DEFAULT_RATES, market: marketWord(t?.market),
         // rt379: what a visit really leaves the salon, by line of business unless the team set the salon's own
         kind: t?.businessType === 'RESTAURANT' ? 'restaurant' : 'salon',
         economics: cleanEconomics(cfg.economics ?? {}, ECONOMICS[t?.businessType === 'RESTAURANT' ? 'RESTAURANT' : 'SALON']),
         decision: cfg.decision,
       },
     };
+  }
+
+  /** rt381: the letter read aloud by the AI voice, for one budget — cached, built from the salon's own plan only. */
+  private voiceCache = new Map<string, Buffer>();
+  async voiceFor(tenantId: string, budgetRaw: unknown, langRaw: unknown): Promise<Buffer> {
+    const cfg = await this.configOf(tenantId);
+    if (!cfg.enabled) throw new NotFoundException('Kế hoạch này không còn.');
+    const b = Number(budgetRaw);
+    const budget = Number.isFinite(b) && b >= cfg.min && b <= cfg.max && b % 5 === 0 ? b : cfg.budget;
+    const lang = langRaw === 'en' ? 'en' : 'vi';
+    const text = speechText({ ...cfg, rates: DEFAULT_RATES }, budget, lang);
+    const key = `${tenantId}|${lang}|${text}`;
+    const hit = this.voiceCache.get(key);
+    if (hit) return hit;
+    const { wav } = await synthVoice({
+      text, voice: 'Sulafat',
+      style: lang === 'vi'
+        ? 'Giọng nữ người Việt miền Nam, ấm áp, nói chậm và rõ như đang nói chuyện thân tình với chủ tiệm lớn tuổi.'
+        : 'A warm, friendly female voice, speaking slowly and clearly to a small-business owner.',
+    });
+    if (this.voiceCache.size > 200) this.voiceCache.delete(this.voiceCache.keys().next().value as string);
+    this.voiceCache.set(key, wav);
+    return wav;
   }
 
   /** The owner's answer from the link. The team hears about it in the salon's chat. */

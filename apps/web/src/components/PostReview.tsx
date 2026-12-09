@@ -84,6 +84,7 @@ export interface ReviewApi {
   /** rt375, the plan link only: the team's ads proposal. */
   adsView?: AdsApi['adsView'];
   adsDecide?: AdsApi['adsDecide'];
+  adsVoiceUrl?: AdsApi['adsVoiceUrl'];
   pickSample?: SampleApi['pickSample'];
   unpickSample?: SampleApi['unpickSample'];
 }

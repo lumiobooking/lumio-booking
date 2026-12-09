@@ -7,7 +7,7 @@
  * "call me back" that reaches the Lumio team. Estimates are ranges, never a
  * promise; the page says so.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { estimateAds, paybackOf, type AdsEconomics, type AdsRates } from '../lib/ads-estimate';
 import { loadVoices, pickVoice } from '../lib/speak';
 
@@ -27,6 +27,8 @@ const ECON_SALON: AdsEconomics = { laborPct: 50, suppliesPct: 8, cardPct: 3, off
 export interface AdsApi {
   adsView(): Promise<{ proposal: AdsProposalView | null }>;
   adsDecide(choice: 'approve' | 'callback', budget: number, name: string): Promise<{ decision: AdsDecision }>;
+  /** rt381: the letter read by the server's AI voice — nothing to install on the owner's device */
+  adsVoiceUrl?(budget: number, lang: 'vi' | 'en'): string;
 }
 
 const INK = '#1c1f24'; const SOFT = '#3d4148'; const LINE = '#e6e6e3'; const HI = '#fff1b8'; const PAPER = '#ffffff';
@@ -44,6 +46,9 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [talking, setTalking] = useState(false);
   const [voiceMsg, setVoiceMsg] = useState<string | null>(null);
+  const [voiceLoading, setVoiceLoading] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => () => { try { audioRef.current?.pause(); } catch { /* fine */ } }, []);
 
   const load = useCallback(async () => {
     try {
@@ -94,28 +99,38 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
     setBusy(false);
   });
 
+  // rt381: the server reads the letter with the AI voice (Vietnamese on any device).
+  // The browser's own voice is only the fallback, and only when it has the right language.
   const speak = async () => {
+    const audio = audioRef.current;
+    if (talking) {
+      try { audio?.pause(); window.speechSynthesis?.cancel(); } catch { /* fine */ }
+      setTalking(false); return;
+    }
+    setVoiceMsg(null);
+    if (api.adsVoiceUrl) {
+      try {
+        const el = audio ?? new Audio();
+        audioRef.current = el;
+        el.src = api.adsVoiceUrl(budget, vi ? 'vi' : 'en');
+        el.onended = () => setTalking(false);
+        setTalking(true); setVoiceLoading(true);
+        el.onplaying = () => setVoiceLoading(false);
+        await el.play();
+        return;
+      } catch { setVoiceLoading(false); setTalking(false); /* fall back to the device's voice below */ }
+    }
     try {
       const s = window.speechSynthesis;
-      if (!s) { setVoiceMsg(T('Trình duyệt này không đọc to được.', 'This browser cannot read aloud.')); return; }
-      if (talking) { s.cancel(); setTalking(false); return; }
+      const voice = s ? pickVoice(await loadVoices(), vi ? 'vi-VN' : 'en-US') : null;
+      if (!s || !voice) { setVoiceMsg(T('Chưa đọc được lúc này, anh/chị thử lại sau ít phút giúp em.', 'Could not read it right now — please try again in a few minutes.')); return; }
       const t = vi
         ? `${greet} ơi. Em tập trung một việc: đưa khách mới tới tiệm. Quảng cáo 30 ngày, mỗi ngày ${budget} đô, chia đều cho Google và Facebook. Dự tính khoảng ${e.low} đến ${e.high} khách mới. Thứ Hai nào em cũng nhắn số khách mới. Muốn đổi mức hay tạm ngưng, nhắn em, em chỉnh trong ngày.`
         : `Hi ${greet}. One goal: bring new customers to the salon. Ads for 30 days at ${budget} dollars a day, split evenly between Google and Facebook. Estimated ${e.low} to ${e.high} new customers. Every Monday you get the numbers. To change or pause, message us and we adjust the same day.`;
-      const lang = vi ? 'vi-VN' : 'en-US';
-      // rt378b: a Vietnamese text needs a Vietnamese voice — never let the English one read it.
-      const voice = pickVoice(await loadVoices(), lang);
-      if (!voice) {
-        setVoiceMsg(vi
-          ? 'Máy này chưa có giọng đọc tiếng Việt nên em không đọc được (giọng tiếng Anh đọc sẽ sai). Trên Windows: Cài đặt › Thời gian và ngôn ngữ › Giọng nói › Thêm giọng › Tiếng Việt, rồi mở lại trang. Điện thoại thường đã có sẵn.'
-          : 'This device has no English voice installed.');
-        return;
-      }
       const u = new SpeechSynthesisUtterance(t);
       u.voice = voice; u.lang = voice.lang; u.rate = 0.9;
-      u.onend = () => setTalking(false);
-      u.onerror = () => setTalking(false);
-      s.cancel(); s.speak(u); setTalking(true); setVoiceMsg(null);
+      u.onend = () => setTalking(false); u.onerror = () => setTalking(false);
+      s.cancel(); s.speak(u); setTalking(true);
     } catch { setTalking(false); }
   };
 
@@ -199,46 +214,61 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
 
           <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T(`Số dự tính theo giá quảng cáo ở ${market} cuối 2026 và tỉ lệ đặt hẹn của ngành. Số thật của tiệm em báo mỗi thứ Hai.`, `Estimates from late-2026 ad prices in ${market} and industry booking rates. The salon's real numbers come every Monday.`)}</div>
   </>);
+  const verdict = pb.net.m12 >= 0 ? 'good' : pb.net.m24 >= 0 ? 'slow' : 'hard';
+  const oneIn = pb.regularShare > 0 ? Math.max(2, Math.round(1 / pb.regularShare)) : 0;
+  const fact = (big: string, small: string) => (
+    <div style={{ padding: '12px 10px', background: '#f7f7f5', minWidth: 0 }}>
+      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.15 }}>{big}</div>
+      <div style={{ fontSize: 14, lineHeight: 1.45, marginTop: 4, color: '#30343a' }}>{small}</div>
+    </div>
+  );
   const paybackB = (<>
           <div style={{ marginTop: 24, padding: '16px 18px', border: `2px solid ${INK}` }}>
-            <div style={{ fontSize: 20, fontWeight: 700 }}>{T('Tính thật: tiệm lời hay lỗ', 'Honest math: profit or loss')}</div>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{T('Khách mới có đáng tiền không?', 'Is a new customer worth it?')}</div>
             <label htmlFor="ads-ticket" style={{ display: 'block', fontSize: 16, marginTop: 10 }}>{T(restaurant ? 'Một bàn trả trung bình: ' : 'Một khách trả trung bình: ', 'Average bill: ')}<b>{money(ticket)}</b></label>
             <input id="ads-ticket" type="range" min={20} max={200} step={5} value={ticket} onChange={(ev) => setTicket(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
             {p.ticketFrom === 'bookings' && <div style={{ fontSize: 13, color: SOFT }}>{T(`Số ${money(p.ticket)} lấy từ sổ hẹn của tiệm 4 tháng qua.`, `${money(p.ticket)} comes from the last 4 months of bookings.`)}</div>}
 
-            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 14 }}>{T(`Một lượt ${money(ticket)}, tiệm thật sự giữ lại:`, `Of a ${money(ticket)} visit, the business keeps:`)}</div>
-            <div style={{ marginTop: 6 }}>
-              {row(T(restaurant ? `Lương nhân viên (${x.laborPct}%)` : `Trả thợ (${x.laborPct}%)`, `Staff (${x.laborPct}%)`), `−$${pb.labor.toFixed(2)}`)}
-              {row(T(restaurant ? `Nguyên liệu (${x.suppliesPct}%)` : `Sơn, gel, đồ dùng (${x.suppliesPct}%)`, `Supplies (${x.suppliesPct}%)`), `−$${pb.supplies.toFixed(2)}`)}
-              {row(T(restaurant ? `Phí thẻ, app giao (${x.cardPct}%)` : `Phí quẹt thẻ (${x.cardPct}%)`, `Card fees (${x.cardPct}%)`), `−$${pb.card.toFixed(2)}`)}
-              {row(T('Tiệm còn lại mỗi lượt', 'Left per visit'), `$${pb.keep.toFixed(2)}`, true)}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginTop: 12 }}>
+              {fact(money(pb.perCustomerCost), T('tiền quảng cáo cho 1 khách mới', 'of ads for one new customer'))}
+              {oneIn > 0 && fact(T(`1 trong ${oneIn}`, `1 in ${oneIn}`), T('khách mới thành khách quen', 'new customers becomes a regular'))}
+              {fact(money(pb.regularKeptYear), T(`1 khách quen để lại cho tiệm mỗi năm (~${Math.round(pb.regularVisitsYear)} lần, đã trừ tiền thợ và đồ)`, `a regular leaves the business a year (~${Math.round(pb.regularVisitsYear)} visits, after staff and supplies)`))}
             </div>
-            <div style={{ fontSize: 13, color: SOFT, marginTop: 6, lineHeight: 1.5 }}>{T('Chưa trừ tiền nhà, điện nước: các khoản này tiệm vẫn trả dù có chạy quảng cáo hay không.', 'Rent and utilities are left out: they are paid with or without ads.')}</div>
 
-            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 18 }}>{T('Khách mới quay lại thì sao', 'When new customers come back')}</div>
-            <label htmlFor="ads-return" style={{ display: 'block', fontSize: 16, marginTop: 6 }}>{T('Khách mới quay lại lần 2: ', 'New customers who come a 2nd time: ')}<b>{returnPct}%</b></label>
-            <input id="ads-return" type="range" min={20} max={75} step={5} value={returnPct} onChange={(ev) => setReturnPct(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
-            <div style={{ fontSize: 13, color: SOFT, lineHeight: 1.5 }}>{T('Trung bình các tiệm: 45% quay lại lần 2, tiệm làm tốt 70%. Khách đặt hẹn online quay lại nhiều hơn khách vãng lai.', 'Average salon: 45% come a 2nd time; the best, 70%. Customers who book online return more often than walk-ins.')}</div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginTop: 14 }}>
-              {([['m1', T('Sau 1 tháng', '1 month')], ['m3', T('Sau 3 tháng', '3 months')], ['m6', T('Sau 6 tháng', '6 months')], ['m12', T('Sau 1 năm', '1 year')]] as const).map(([k, label]) => (
-                <div key={k} style={{ padding: '10px 6px', textAlign: 'center', background: pb.net[k] >= 0 ? '#e3f1e6' : '#fdeee6' }}>
-                  <div style={{ fontSize: 12, color: SOFT }}>{label}</div>
-                  <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2, whiteSpace: 'nowrap' }}>{signed(pb.net[k])}</div>
-                </div>
-              ))}
-            </div>
-            <div style={{ fontSize: 13, color: SOFT, marginTop: 6, lineHeight: 1.5 }}>{T(`Tính cho 30 ngày quảng cáo: ${money(pb.cost)} bỏ ra, ~${e.customers} khách mới, mỗi khách trung bình ${pb.visits.m12.toFixed(1)} lượt trong 1 năm.`, `For 30 days of ads: ${money(pb.cost)} spent, ~${e.customers} new customers, ${pb.visits.m12.toFixed(1)} visits each on average in a year.`)}</div>
-
-            <div style={{ fontSize: 18, lineHeight: 1.55, marginTop: 12, padding: '12px 14px', background: pb.net.m12 >= 0 ? '#e3f1e6' : '#fdeee6' }}>
-              {pb.net.m12 >= 0
-                ? <>{T('Mỗi ', 'Each ')}<b>$1</b>{T(' quảng cáo mang về khoảng ', ' of ads brings back about ')}<b>${pb.perDollar12.toFixed(2)}</b>{T(' cho tiệm trong 1 năm', ' to the business within a year')}{pb.breakEvenMonth ? T(`, huề vốn vào khoảng tháng thứ ${pb.breakEvenMonth}.`, `, even by about month ${pb.breakEvenMonth}.`) : '.'}</>
-                : <>{T(`Với ${returnPct}% khách quay lại lần 2, sau 1 năm vẫn còn lỗ khoảng ${money(-pb.net.m12)}.`, `With ${returnPct}% coming a 2nd time, it is still about ${money(-pb.net.m12)} behind after a year.`)}{pb.returnNeeded12 !== null && T(` Cần khoảng ${pb.returnNeeded12}% khách quay lại lần 2 thì mới huề.`, ` About ${pb.returnNeeded12}% need to come back to break even.`)}</>}
+            <div style={{ fontSize: 18, lineHeight: 1.55, marginTop: 12, padding: '12px 14px', background: verdict === 'good' ? '#e3f1e6' : verdict === 'slow' ? '#fff6dd' : '#fdeee6' }}>
+              {verdict === 'good' && <>{T('Mỗi ', 'Each ')}<b>$1</b>{T(' quảng cáo mang về khoảng ', ' of ads brings back about ')}<b>${pb.perDollar12.toFixed(2)}</b>{T(' cho tiệm trong năm đầu', ' within the first year')}{pb.breakEvenMonth ? T(`, huề vốn khoảng tháng thứ ${pb.breakEvenMonth}, sau đó là lời.`, `; even by about month ${pb.breakEvenMonth}, profit after that.`) : '.'}{pb.net.m24 > pb.net.m12 && T(` Sang năm thứ 2 khách quen vẫn ghé: tổng lời khoảng ${money(pb.net.m24)}.`, ` Regulars keep coming in year two: about ${money(pb.net.m24)} ahead in total.`)}</>}
+              {verdict === 'slow' && T(`Năm đầu gần huề vốn. Khách quen ghé tiếp sang năm thứ 2 thì lời khoảng ${money(pb.net.m24)}${pb.breakEvenMonth ? ` (huề khoảng tháng thứ ${pb.breakEvenMonth})` : ''}. Giữ khách tốt hơn thì lời sớm hơn.`, `About even in year one; regulars returning in year two put it about ${money(pb.net.m24)} ahead. Better retention pays sooner.`)}
+              {verdict === 'hard' && T('Với giá này và tỉ lệ khách quay lại này, quảng cáo khó có lời. Nên tăng giá trị lần làm đầu (thêm dịch vụ kèm) hoặc giữ khách tốt hơn trước khi tăng ngân sách — em sẽ cùng tính lại với số thật của tiệm.', 'At this price and return rate, ads struggle to pay. Raise the first visit\'s value or retention before spending more — we will redo this with the real numbers.')}
             </div>
             <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 10 }}>
-              {T(`Vì sao tháng đầu âm: đó là tiền mua khách mới (khoảng ${money(pb.perCustomerCost)} mỗi khách). Tiền về dần khi khách quay lại — tăng ngân sách trong mức đề nghị là có thêm khách, không phải lỗ thêm.`, `Why month one is negative: it buys new customers (about ${money(pb.perCustomerCost)} each). The money returns as they come back — more budget within the suggested range means more customers, not a bigger loss.`)}
+              {T(`Tiền bỏ trước: ${money(pb.cost)} cho khoảng ${e.customers} khách mới. Tháng đầu chưa lời là bình thường, giống bỏ vốn nhập hàng: tiền về dần mỗi lần khách quay lại.`, `Paid up front: ${money(pb.cost)} for about ${e.customers} new customers. Month one not paying is normal — like buying stock: it comes back each time a customer returns.`)}
             </div>
-            <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T('Chưa tính: bạn bè khách giới thiệu, review mới, người thấy quảng cáo rồi ghé mà không nói. Đây là phần lời thêm, em không hứa.', 'Not counted: friends they bring, new reviews, people who saw the ad and just walked in. Upside, not promised.')}</div>
+
+            <label htmlFor="ads-return" style={{ display: 'block', fontSize: 16, marginTop: 14 }}>{T('Tiệm giữ khách: ', 'Customers kept: ')}<b>{returnPct}%</b>{T(' khách mới quay lại lần 2', ' come a 2nd time')}</label>
+            <input id="ads-return" type="range" min={20} max={75} step={5} value={returnPct} onChange={(ev) => setReturnPct(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
+            <div style={{ fontSize: 13, color: SOFT, lineHeight: 1.5 }}>{T('Tiệm trung bình 45%, tiệm làm tốt 70%. Khách đặt hẹn online quay lại nhiều hơn khách vãng lai.', 'An average salon keeps 45%, the best 70%. Customers who book online come back more.')}</div>
+
+            <div style={{ marginTop: 12, borderTop: `1px solid ${LINE}` }}>
+              <button type="button" onClick={() => setMore(more === 'math' ? null : 'math')} aria-expanded={more === 'math'}
+                style={{ width: '100%', minHeight: 46, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', border: 0, background: 'transparent', color: INK, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+                <span>{T('Xem cách tính', 'How this is worked out')}</span><span aria-hidden="true" style={{ fontSize: 20, fontWeight: 400 }}>{more === 'math' ? '−' : '+'}</span>
+              </button>
+              {more === 'math' && (
+                <div style={{ paddingBottom: 6 }}>
+                  <div style={{ fontSize: 15, fontWeight: 700 }}>{T(`Một lượt ${money(ticket)}, tiệm giữ lại:`, `Of a ${money(ticket)} visit, the business keeps:`)}</div>
+                  {row(T(restaurant ? `Lương nhân viên (${x.laborPct}%)` : `Trả thợ (${x.laborPct}%)`, `Staff (${x.laborPct}%)`), `−$${pb.labor.toFixed(2)}`)}
+                  {row(T(restaurant ? `Nguyên liệu (${x.suppliesPct}%)` : `Sơn, gel, đồ dùng (${x.suppliesPct}%)`, `Supplies (${x.suppliesPct}%)`), `−$${pb.supplies.toFixed(2)}`)}
+                  {row(T(restaurant ? `Phí thẻ, app giao (${x.cardPct}%)` : `Phí quẹt thẻ (${x.cardPct}%)`, `Card fees (${x.cardPct}%)`), `−$${pb.card.toFixed(2)}`)}
+                  {row(T('Tiệm còn lại mỗi lượt', 'Left per visit'), `$${pb.keep.toFixed(2)}`, true)}
+                  <div style={{ fontSize: 15, fontWeight: 700, marginTop: 14 }}>{T('Tiền về so với tiền bỏ ra (một đợt 30 ngày)', 'Back versus spent (one 30-day run)')}</div>
+                  {row(T('Sau 1 tháng', 'After 1 month'), signed(pb.net.m1))}
+                  {row(T('Sau 6 tháng', 'After 6 months'), signed(pb.net.m6))}
+                  {row(T('Sau 1 năm', 'After 1 year'), signed(pb.net.m12))}
+                  {row(T('Sau 2 năm', 'After 2 years'), signed(pb.net.m24))}
+                  <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T('Chưa trừ tiền nhà, điện nước (tiệm vẫn trả dù có quảng cáo hay không). Chưa tính khách giới thiệu bạn bè, review mới và người thấy quảng cáo rồi tự ghé — phần này là lời thêm, em không hứa.', 'Rent and utilities left out (paid with or without ads). Not counted: referrals, new reviews, people who saw the ad and walked in — upside, not promised.')}</div>
+                </div>
+              )}
+            </div>
           </div>
   </>);
   const weeklyB = (<>
@@ -302,10 +332,10 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
           <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 10 }}>
             <button type="button" onClick={() => void speak()} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 12px', border: `1px solid ${INK}`, background: PAPER, color: INK, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>
-              {talking ? T('Dừng', 'Stop') : T('Nghe đọc', 'Listen')}
+              {voiceLoading ? T('Đang tải…', 'Loading…') : talking ? T('Dừng', 'Stop') : T('Nghe đọc', 'Listen')}
             </button>
           </div>
-          {voiceMsg && <div role="status" style={{ marginTop: 10, padding: '10px 12px', fontSize: 15, lineHeight: 1.5, background: '#fde2e1' }}>{voiceMsg}</div>}
+          {voiceMsg && <div role="status" style={{ marginTop: 10, marginLeft: 'auto', maxWidth: 420, padding: '8px 12px', fontSize: 14, lineHeight: 1.5, background: '#f7f7f5', color: SOFT, textAlign: 'right' }}>{voiceMsg}</div>}
           {wide ? (
             // rt378b: a laptop reads the reasons on the left and slides the budget on the right, side by side
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 460px)', gap: 48, alignItems: 'start', padding: '4px 12px 0' }}>

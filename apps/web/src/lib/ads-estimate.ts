@@ -88,12 +88,14 @@ export interface Payback {
   keep: number; firstKeep: number;
   cost: number; perCustomerCost: number;
   /** each new customer's expected visits within the horizon (first visit included) */
-  visits: { m1: number; m3: number; m6: number; m12: number };
+  visits: { m1: number; m3: number; m6: number; m12: number; m24: number };
   /** money kept minus money spent, by months after the start */
-  net: { m1: number; m3: number; m6: number; m12: number };
+  net: { m1: number; m3: number; m6: number; m12: number; m24: number };
+  /** rt382: plain-words facts for the owner — share of new customers who become regulars (3rd visit), a regular's visits a year, what a regular leaves a year */
+  regularShare: number; regularVisitsYear: number; regularKeptYear: number;
   /** money the business keeps in 12 months for each $1 spent */
   perDollar12: number;
-  /** first month (1–12) by which it is back to even, or null */
+  /** first month (1–24) by which it is back to even, or null */
   breakEvenMonth: number | null;
   /** the 2nd-visit share needed to be even within 12 months, % (null = not reachable) */
   returnNeeded12: number | null;
@@ -123,16 +125,21 @@ export function paybackOf(e: Pick<AdsEstimate, 'spend' | 'customers'>, ticket: n
   const c = Math.max(0, e.customers);
   const weeks = x.everyWeeks ?? 4;
   const kept = (v: number, pct = x.returnPct) => c * firstKeep + c * Math.max(0, visitsWithin(v, pct, weeks) - 1) * keep;
-  const visits = { m1: visitsWithin(1, x.returnPct, weeks), m3: visitsWithin(3, x.returnPct, weeks), m6: visitsWithin(6, x.returnPct, weeks), m12: visitsWithin(12, x.returnPct, weeks) };
-  const net = { m1: Math.round(kept(1) - cost), m3: Math.round(kept(3) - cost), m6: Math.round(kept(6) - cost), m12: Math.round(kept(12) - cost) };
+  const visits = { m1: visitsWithin(1, x.returnPct, weeks), m3: visitsWithin(3, x.returnPct, weeks), m6: visitsWithin(6, x.returnPct, weeks), m12: visitsWithin(12, x.returnPct, weeks), m24: visitsWithin(24, x.returnPct, weeks) };
+  const net = { m1: Math.round(kept(1) - cost), m3: Math.round(kept(3) - cost), m6: Math.round(kept(6) - cost), m12: Math.round(kept(12) - cost), m24: Math.round(kept(24) - cost) };
   let breakEvenMonth: number | null = null;
-  for (let m = 1; m <= 12; m++) if (kept(m) >= cost) { breakEvenMonth = m; break; }
+  for (let m = 1; m <= 24; m++) if (kept(m) >= cost) { breakEvenMonth = m; break; }
+  // a regular = came a 3rd time; their visits in the first year, once they are regular
+  const ladder = visitLadder(x.returnPct, 1 + Math.floor((12 * 4.345) / Math.max(1, weeks)));
+  const regularShare = ladder[2] ?? 0;
+  const regularVisitsYear = regularShare > 0 ? Math.round((2 + ladder.slice(2).reduce((a, v) => a + v, 0) / regularShare) * 10) / 10 : 0;
   let returnNeeded12: number | null = null;
   for (let pct = 0; pct <= 100; pct++) if (kept(12, pct) >= cost) { returnNeeded12 = pct; break; }
   return {
     labor, supplies, card, keep, firstKeep, cost,
     perCustomerCost: c > 0 ? Math.round(cost / c) : cost,
     visits, net,
+    regularShare, regularVisitsYear, regularKeptYear: Math.round(regularVisitsYear * keep),
     perDollar12: cost > 0 ? Math.round((kept(12) / cost) * 100) / 100 : 0,
     breakEvenMonth, returnNeeded12,
   };

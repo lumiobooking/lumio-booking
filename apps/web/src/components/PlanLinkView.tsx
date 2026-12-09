@@ -116,7 +116,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   // Stable objects, so the samples and the proposal load once and not on every
   // render (a new object each render re-ran their loaders in a loop).
   const samplesApi = useMemo(() => (api.samples && api.pickSample && api.unpickSample ? { samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample } : null), [api]);
-  const adsApi = useMemo(() => (api.adsView && api.adsDecide ? { adsView: api.adsView, adsDecide: api.adsDecide } : null), [api]);
+  const adsApi = useMemo(() => (api.adsView && api.adsDecide ? { adsView: api.adsView, adsDecide: api.adsDecide, adsVoiceUrl: api.adsVoiceUrl } : null), [api]);
   const withName = (run: (name: string) => void) => {
     let n = '';
     try { n = window.localStorage.getItem(NAME_KEY) || ''; } catch { /* asked below */ }

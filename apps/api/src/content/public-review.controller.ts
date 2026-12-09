@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
 import { PostReviewService } from './post-review.service';
@@ -122,6 +123,21 @@ export class PublicReviewController {
   async adsView(@Param('token') token: string) {
     const tenantId = await this.tenantOf(token);
     return this.ads ? this.ads.viewForLink(tenantId) : { proposal: null };
+  }
+
+  /** rt381: the proposal read aloud (Vietnamese AI voice) — no voice needed on the owner's device. */
+  @Get(':token/ads/voice')
+  @RateLimit(6, 60_000)
+  async adsVoice(@Param('token') token: string, @Query('budget') budget: string, @Query('lang') lang: string, @Res() res: Response) {
+    const tenantId = await this.tenantOf(token);
+    if (!this.ads) throw new NotFoundException('Không có kế hoạch quảng cáo.');
+    let wav: Buffer;
+    try { wav = await this.ads.voiceFor(tenantId, budget, lang); } catch (e) {
+      if (e instanceof NotFoundException) throw e;
+      throw new BadRequestException('Chưa đọc được lúc này, thử lại sau ít phút.');
+    }
+    res.set({ 'Content-Type': 'audio/wav', 'Content-Length': String(wav.length), 'Cache-Control': 'private, max-age=3600' });
+    res.end(wav);
   }
 
   @Post(':token/ads/decide')

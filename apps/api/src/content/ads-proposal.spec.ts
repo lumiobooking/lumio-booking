@@ -112,3 +112,19 @@ describe('rt379 the real cost of a visit', () => {
     expect(cleanProposal({ economics: {} }).economics).toBeNull();
   });
 });
+
+import { firstMonthCustomers, speechText, DEFAULT_RATES as RATES } from './ads-proposal';
+
+describe('rt381 the letter read aloud', () => {
+  it('counts customers the same way the page does ($30 → about 18)', () => {
+    expect(firstMonthCustomers(30, RATES)).toBeGreaterThanOrEqual(16);
+    expect(firstMonthCustomers(30, RATES)).toBeLessThanOrEqual(20);
+  });
+  it('speaks to the owner by the greeting and never promises a number', () => {
+    const t = speechText({ greetName: 'chị Hạnh', rates: RATES, staffName: 'Trang' }, 30, 'vi');
+    expect(t.startsWith('Chị Hạnh ơi')).toBe(true);
+    expect(t).toContain('dự tính');
+    expect(t).toContain('nhắn chị');
+    expect(speechText({ greetName: '', rates: RATES, staffName: '' }, 30, 'vi')).toContain('Anh chị ơi');
+  });
+});

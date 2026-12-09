@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { estimateAds, type AdsRates } from '../lib/ads-estimate';
+import { loadVoices, pickVoice } from '../lib/speak';
 
 export interface AdsDecision { choice: 'approve' | 'callback'; budget: number; by: string; at: string }
 export interface AdsProposalView {
@@ -27,7 +28,7 @@ export interface AdsApi {
 const INK = '#1c1f24'; const SOFT = '#3d4148'; const LINE = '#e6e6e3'; const HI = '#fff1b8'; const PAPER = '#ffffff';
 const FONT = "inherit";
 
-export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: AdsApi; vi: boolean; withName: (run: (name: string) => void) => void; /** rt378: the plan link shows the Ads tab, the specialist and the teaser from this */ onLoaded?: (p: AdsProposalView | null) => void; startOpen?: boolean }) {
+export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = false }: { api: AdsApi; vi: boolean; withName: (run: (name: string) => void) => void; /** rt378b: two columns on a laptop */ wide?: boolean; /** rt378: the plan link shows the Ads tab, the specialist and the teaser from this */ onLoaded?: (p: AdsProposalView | null) => void; startOpen?: boolean }) {
   const T = (v: string, e: string) => (vi ? v : e);
   const [p, setP] = useState<AdsProposalView | null>(null);
   const [budget, setBudget] = useState(30);
@@ -37,6 +38,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [talking, setTalking] = useState(false);
+  const [voiceMsg, setVoiceMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -78,18 +80,28 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
     setBusy(false);
   });
 
-  const speak = () => {
+  const speak = async () => {
     try {
       const s = window.speechSynthesis;
-      if (!s) return;
+      if (!s) { setVoiceMsg(T('Trình duyệt này không đọc to được.', 'This browser cannot read aloud.')); return; }
       if (talking) { s.cancel(); setTalking(false); return; }
       const t = vi
         ? `${greet} ơi. Em tập trung một việc: đưa khách mới tới tiệm. Quảng cáo 30 ngày, mỗi ngày ${budget} đô, chia đều cho Google và Facebook. Dự tính khoảng ${e.low} đến ${e.high} khách mới. Thứ Hai nào em cũng nhắn số khách mới. Muốn đổi mức hay tạm ngưng, nhắn em, em chỉnh trong ngày.`
         : `Hi ${greet}. One goal: bring new customers to the salon. Ads for 30 days at ${budget} dollars a day, split evenly between Google and Facebook. Estimated ${e.low} to ${e.high} new customers. Every Monday you get the numbers. To change or pause, message us and we adjust the same day.`;
+      const lang = vi ? 'vi-VN' : 'en-US';
+      // rt378b: a Vietnamese text needs a Vietnamese voice — never let the English one read it.
+      const voice = pickVoice(await loadVoices(), lang);
+      if (!voice) {
+        setVoiceMsg(vi
+          ? 'Máy này chưa có giọng đọc tiếng Việt nên em không đọc được (giọng tiếng Anh đọc sẽ sai). Trên Windows: Cài đặt › Thời gian và ngôn ngữ › Giọng nói › Thêm giọng › Tiếng Việt, rồi mở lại trang. Điện thoại thường đã có sẵn.'
+          : 'This device has no English voice installed.');
+        return;
+      }
       const u = new SpeechSynthesisUtterance(t);
-      u.lang = vi ? 'vi-VN' : 'en-US'; u.rate = 0.9;
+      u.voice = voice; u.lang = voice.lang; u.rate = 0.9;
       u.onend = () => setTalking(false);
-      s.cancel(); s.speak(u); setTalking(true);
+      u.onerror = () => setTalking(false);
+      s.cancel(); s.speak(u); setTalking(true); setVoiceMsg(null);
     } catch { setTalking(false); }
   };
 
@@ -118,27 +130,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
     : d?.choice === 'callback' ? T(`Chờ Lumio gọi lại · ${d.by}`, `Waiting for a call back · ${d.by}`)
       : T('Chờ chị duyệt', 'Waiting for you');
 
-  return (
-    <section aria-labelledby="ads-proposal" style={{ maxWidth: 640, margin: '0 auto 18px', background: PAPER, color: INK, border: `1px solid ${LINE}`, borderRadius: 4, fontFamily: FONT }}>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 0, borderBottom: open ? `1px solid ${INK}` : 0, background: 'transparent', color: INK, font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 56 }}>
-        <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, marginRight: 'auto' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', color: SOFT }}>LUMIO AGENCY · {T('QUẢNG CÁO', 'ADS')}</span>
-          <span id="ads-proposal" style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{p.title}</span>
-        </span>
-        <span style={{ fontSize: 13, fontWeight: 700, padding: '5px 10px', borderRadius: 999, background: d?.choice === 'approve' ? '#e3f1e6' : HI, color: INK, whiteSpace: 'nowrap' }}>{status}</span>
-        <span aria-hidden="true" style={{ fontSize: 20 }}>{open ? '−' : '+'}</span>
-      </button>
-
-      {open && (
-        <div style={{ padding: '6px 20px 26px' }}>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 10 }}>
-            <button type="button" onClick={speak} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 12px', border: `1px solid ${INK}`, background: PAPER, color: INK, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>
-              {talking ? T('Dừng', 'Stop') : T('Nghe đọc', 'Listen')}
-            </button>
-          </div>
-
+  const introB = (<>
           <div style={{ fontSize: 20, fontWeight: 600, marginTop: 8 }}>{T(`${greet[0].toUpperCase()}${greet.slice(1)} ơi,`, `Hi ${greet},`)}</div>
           <p style={{ fontSize: 20, lineHeight: 1.5, margin: '8px 0 0' }}>{T('Tháng này em tập trung một việc: ', 'This month we focus on one thing: ')}<b>{T('đưa khách mới tới tiệm.', 'bringing new customers to the salon.')}</b></p>
           <p style={{ fontSize: 18, lineHeight: 1.55, margin: '10px 0 0' }}>{T('Dưới đây là kế hoạch, chị xem 1 phút rồi duyệt giúp em.', 'Here is the plan — one minute to read, then approve.')}</p>
@@ -154,7 +146,8 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
             ))}
           </div>
           <p style={{ fontSize: 16, lineHeight: 1.55, margin: '12px 0 0' }}>{T('Nên em làm đúng ba chỗ đó: tiệm hiện trên Google Maps với hình đẹp, giá rõ ràng, bấm là đặt hẹn được liền.', 'So we work on exactly those three: on Google Maps with good photos, clear prices, and one-tap booking.')}</p>
-
+  </>);
+  const planB = (<>
           <div style={{ marginTop: 28, paddingTop: 18, borderTop: `1px solid ${INK}` }}>
             <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.25, fontWeight: 700 }}>{T('Quảng cáo 30 ngày', 'Ads for 30 days')}<br />{money(budget)} {T('mỗi ngày', 'a day')}</h2>
             <label htmlFor="ads-budget" style={{ display: 'block', fontSize: 16, fontWeight: 600, marginTop: 18 }}>{T('Chị kéo để chọn số tiền mỗi ngày', 'Slide to choose the daily budget')}</label>
@@ -172,7 +165,8 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
             </div>
             {p.payer === 'salon' && <div style={{ fontSize: 15, color: SOFT, marginTop: 10 }}>{T('Tài khoản quảng cáo đứng tên tiệm, chị xem được từng đồng.', 'The ad account is in the salon\'s name — every dollar visible.')}</div>}
           </div>
-
+  </>);
+  const resultsB = (<>
           <div style={{ marginTop: 26 }}>
             <div style={{ fontSize: 20, fontWeight: 700 }}>{T('30 ngày, tiền này ra gì', '30 days: what this buys')}</div>
             <div style={{ marginTop: 10, borderTop: `2px solid ${INK}` }}>
@@ -197,7 +191,8 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
             <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T(`Tính theo tiệm giữ khoảng ${p.keepPct}% sau khi trả thợ.`, `Assumes the salon keeps about ${p.keepPct}% after paying technicians.`)}</div>
           </div>
           <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T(`Số dự tính theo giá quảng cáo ở ${market} cuối 2026 và tỉ lệ đặt hẹn của ngành. Số thật của tiệm em báo mỗi thứ Hai.`, `Estimates from late-2026 ad prices in ${market} and industry booking rates. The salon's real numbers come every Monday.`)}</div>
-
+  </>);
+  const weeklyB = (<>
           <div style={{ marginTop: 26 }}>
             <div style={{ fontSize: 15, color: SOFT, marginBottom: 8 }}>{T('Thứ Hai nào chị cũng nhận tin nhắn như vầy:', 'Every Monday you get a message like this:')}</div>
             <div style={{ background: '#eef1f6', borderRadius: '18px 18px 18px 4px', padding: '14px 16px', fontSize: 18, lineHeight: 1.55, maxWidth: 330 }}>
@@ -208,7 +203,8 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
 
           <div style={{ marginTop: 22, padding: '16px 18px', background: '#f7f7f5', fontSize: 18, lineHeight: 1.55 }}><b>{T('Chị chỉ cần:', 'All you do:')}</b> {T('khách mới tới thì hỏi ', 'ask each new customer ')}<b>{T('"Biết tiệm qua đâu?"', '"How did you find us?"')}</b></div>
           <div style={{ marginTop: 12, padding: '16px 18px', border: `2px solid ${INK}`, fontSize: 18, lineHeight: 1.55 }}><b>{T('Muốn đổi mức hay tạm ngưng:', 'To change or pause:')}</b> {T('nhắn em, em chỉnh trong ngày.', 'message us, we adjust the same day.')}</div>
-
+  </>);
+  const decideB = (<>
           {msg && <div role="status" style={{ marginTop: 18, padding: '12px 14px', fontSize: 16, background: msg.ok ? '#e3f1e6' : '#fde2e1' }}>{msg.text}</div>}
           <div style={{ marginTop: 22, display: 'grid', gap: 12 }}>
             <button type="button" disabled={busy} onClick={() => decide('approve')} style={{ minHeight: 58, border: 0, background: INK, color: PAPER, font: 'inherit', fontSize: 18, fontWeight: 700, cursor: 'pointer' }}>
@@ -223,7 +219,8 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
               {p.staffPhone && <div style={{ fontSize: 16, fontWeight: 600, userSelect: 'all' }}>{p.staffPhone}</div>}
             </div>
           )}
-
+  </>);
+  const footB = (<>
           <p style={{ fontSize: 14, lineHeight: 1.6, color: SOFT, margin: '20px 0 0' }}>{T('Mỗi tiệm ra khách mỗi khác. Em báo số thật mỗi tuần để chị và em cùng chỉnh cho ra khách nhiều hơn.', 'Every salon is different. Real numbers every week, so we can tune it together.')}</p>
 
           <div style={{ marginTop: 18, borderTop: `1px solid ${INK}` }}>
@@ -237,6 +234,38 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: A
               </div>
             ))}
           </div>
+  </>);
+
+  return (
+    <section aria-labelledby="ads-proposal" style={{ maxWidth: wide ? 1200 : 640, margin: '0 auto 18px', background: PAPER, color: INK, border: `1px solid ${LINE}`, borderRadius: wide ? 14 : 4, fontFamily: FONT }}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 0, borderBottom: open ? `1px solid ${INK}` : 0, background: 'transparent', color: INK, font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 56 }}>
+        <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, marginRight: 'auto' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', color: SOFT }}>LUMIO AGENCY · {T('QUẢNG CÁO', 'ADS')}</span>
+          <span id="ads-proposal" style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{p.title}</span>
+        </span>
+        <span style={{ fontSize: 13, fontWeight: 700, padding: '5px 10px', borderRadius: 999, background: d?.choice === 'approve' ? '#e3f1e6' : HI, color: INK, whiteSpace: 'nowrap' }}>{status}</span>
+        <span aria-hidden="true" style={{ fontSize: 20 }}>{open ? '−' : '+'}</span>
+      </button>
+
+      {open && (
+        <div style={{ padding: wide ? '6px 28px 34px' : '6px 20px 26px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 10 }}>
+            <button type="button" onClick={() => void speak()} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 12px', border: `1px solid ${INK}`, background: PAPER, color: INK, font: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>
+              {talking ? T('Dừng', 'Stop') : T('Nghe đọc', 'Listen')}
+            </button>
+          </div>
+          {voiceMsg && <div role="status" style={{ marginTop: 10, padding: '10px 12px', fontSize: 15, lineHeight: 1.5, background: '#fde2e1' }}>{voiceMsg}</div>}
+          {wide ? (
+            // rt378b: a laptop reads the reasons on the left and slides the budget on the right, side by side
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 460px)', gap: 48, alignItems: 'start', padding: '4px 12px 0' }}>
+              <div style={{ minWidth: 0 }}>{introB}{weeklyB}{footB}</div>
+              <div style={{ minWidth: 0, position: 'sticky', top: 16 }}>{planB}{resultsB}{decideB}</div>
+            </div>
+          ) : (
+            <>{introB}{planB}{resultsB}{weeklyB}{decideB}{footB}</>
+          )}
         </div>
       )}
     </section>

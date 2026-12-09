@@ -559,7 +559,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         )}
         {adsApi && (
           <div hidden={tab !== 'ads'}>
-            <AdsProposal api={adsApi} vi={vi} withName={withName} onLoaded={onAds} startOpen />
+            <AdsProposal api={adsApi} vi={vi} withName={withName} onLoaded={onAds} startOpen wide={!phone} />
           </div>
         )}
         <div style={{ marginTop: 40, paddingTop: 16, borderTop: `1px solid ${LINE}`, display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', fontSize: 13, color: '#7a7d83' }}>

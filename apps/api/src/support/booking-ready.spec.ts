@@ -4,19 +4,16 @@ describe('rt358 bookingReady', () => {
   it('no service online = nobody can book; that is named first', () => {
     expect(bookingReady({ services: 0, zeroMinutes: 0, staff: 0 }, false)).toMatchObject({ state: 'no_services', fix: expect.stringMatching(/không đặt được/) });
   });
-  it('0-minute services before missing staff', () => {
-    expect(bookingReady({ services: 5, zeroMinutes: 2, staff: 0 }, false)).toMatchObject({ state: 'zero_minutes', fix: expect.stringMatching(/^2 dịch vụ/) });
-  });
-  it('no technician on file', () => {
-    expect(bookingReady({ services: 5, zeroMinutes: 0, staff: 0 }, false).state).toBe('no_staff');
+  it('rt393h: hiding the length or the technicians is the salon\'s choice — still bookable', () => {
+    expect(bookingReady({ services: 5, zeroMinutes: 2, staff: 0 }, false)).toMatchObject({ state: 'ready', fix: '' });
+    expect(bookingReady({ services: 5, zeroMinutes: 5, staff: 0 }, false).state).toBe('ready');
   });
   it('ready, and a restaurant is not judged by the salon rule', () => {
     expect(bookingReady({ services: 5, zeroMinutes: 0, staff: 3 }, false)).toEqual({ services: 5, zeroMinutes: 0, staff: 3, state: 'ready', fix: '' });
     expect(bookingReady({ services: 0, zeroMinutes: 0, staff: 0 }, true).state).toBe('restaurant');
   });
   it('ranks worst first', () => {
-    expect(READY_RANK.no_services).toBeLessThan(READY_RANK.zero_minutes);
-    expect(READY_RANK.no_staff).toBeLessThan(READY_RANK.ready);
+    expect(READY_RANK.no_services).toBeLessThan(READY_RANK.ready);
   });
 });
 
@@ -43,11 +40,11 @@ describe('rt358 the agency list carries the chip, read per listed salon only', (
     appointment: { groupBy: async () => [], findMany: async () => [] },
     marketingSpend: { groupBy: async () => [], findMany: async () => [] },
   };
-  it('a is ready, b has a 0-minute service, the restaurant is not judged; businessType never leaves the server', async () => {
+  it('a and b are ready (b has a 0-minute service — its choice), the restaurant is not judged; businessType never leaves the server', async () => {
     const rows = await new SupportService(prisma, {}, {}, {}).listTenants() as Row[];
     const by = (id: string) => rows.find((r) => r.id === id);
     expect(by('a').bookingReady).toMatchObject({ state: 'ready', services: 12, staff: 3 });
-    expect(by('b').bookingReady).toMatchObject({ state: 'zero_minutes', zeroMinutes: 1 });
+    expect(by('b').bookingReady).toMatchObject({ state: 'ready', zeroMinutes: 1 });
     expect(by('r').bookingReady.state).toBe('restaurant');
     expect(rows.every((r) => !('businessType' in r))).toBe(true);
     expect(seen.length).toBe(3);

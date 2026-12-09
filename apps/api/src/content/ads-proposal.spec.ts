@@ -139,13 +139,14 @@ describe('rt388 is the salon ready for ads', () => {
   it('only a broken booking page or a long record of bad reviews stops the ads', () => {
     expect(readinessOf({ ...base, rating: 3.6, reviews: 40 }).ready).toBe(false);
     expect(readinessOf({ ...base, services: 0 }).ready).toBe(false);
-    expect(readinessOf({ ...base, zeroMinutes: 3 }).ready).toBe(false);
+    // rt393h: 0-minute services and hidden technicians are the salon's choice, never a fault
+    expect(readinessOf({ ...base, services: 3, zeroMinutes: 3, staff: 0 }).ready).toBe(true);
+    expect(readinessOf({ ...base, zeroMinutes: 1 }).items.find((i) => i.key === 'booking')?.noteVi).not.toMatch(/phút|thợ/);
   });
   it('rt390: a new salon is ready — few reviews, no technicians shown, no returning customers yet', () => {
     const r = readinessOf({ ...base, rating: 5, reviews: 6, staff: 0, returnPct: null, firstTimers: 2 });
     expect(r.ready).toBe(true);
     expect(r.items.map((i) => [i.key, i.status])).toEqual([['google', 'ok'], ['booking', 'ok']]);
-    expect(r.items[1].noteVi).toContain('tự xếp thợ');
     expect(readinessOf({ ...base, rating: 3.5, reviews: 4 }).ready).toBe(true);
     const low = readinessOf({ ...base, returnPct: 25 });
     expect(low.ready).toBe(true); expect(low.items.find((i) => i.key === 'return')?.status).toBe('fix');

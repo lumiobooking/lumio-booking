@@ -283,16 +283,17 @@ export function readinessOf(x: ReadinessInput, override: AdsProposalConfig['read
     });
   }
   // the booking page takes bookings with no technician on file: they arrive pending and the salon assigns — not a blocker
-  const canBook = x.restaurant || (x.services > 0 && x.zeroMinutes === 0);
+  // rt393h: a length of 0 minutes, a hidden price or no technicians shown is the
+  // salon's choice and books fine (default length; pending, the salon assigns).
+  // Only a menu with nothing on it stops the ads.
+  const canBook = x.restaurant || x.services > 0;
   if (!canBook) blocked = true;
   items.push({
     key: 'booking', status: canBook ? 'ok' : 'fix',
-    vi: canBook ? 'Khách đặt hẹn online được' : 'Trang đặt hẹn online chưa dùng được',
-    noteVi: !canBook ? (x.services <= 0 ? 'Chưa có dịch vụ trên trang đặt lịch.' : `${x.zeroMinutes} dịch vụ đang 0 phút.`)
-      : !x.restaurant && x.staff <= 0 ? 'Không hiện thợ — khách chọn giờ, tiệm tự xếp thợ.' : 'Khách đặt được cả ban đêm.',
-    en: canBook ? 'Online booking works' : 'Online booking is not ready',
-    noteEn: !canBook ? (x.services <= 0 ? 'No services on the booking page.' : `${x.zeroMinutes} service(s) set to 0 minutes.`)
-      : !x.restaurant && x.staff <= 0 ? 'No technicians shown — customers pick a time, the salon assigns.' : 'Customers can book at night too.',
+    vi: canBook ? 'Khách đặt hẹn online được' : 'Trang đặt hẹn online chưa có dịch vụ',
+    noteVi: canBook ? 'Khách đặt được cả ban đêm.' : 'Thêm dịch vụ lên trang đặt lịch là khách đặt được.',
+    en: canBook ? 'Online booking works' : 'No services on the booking page yet',
+    noteEn: canBook ? 'Customers can book at night too.' : 'Add services to the booking page and customers can book.',
   });
   // returning customers: only once there are enough first-timers to say — a new salon simply has none yet
   if (x.returnPct !== null) {

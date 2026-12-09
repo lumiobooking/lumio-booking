@@ -7,6 +7,9 @@
  * not traffic. This puts that on the agency list, one chip per salon, so the
  * team fixes the salons that cannot take a booking before anything else.
  *
+ * rt393h (09/12): 0-minute services and no technicians on file are the salon's
+ * choice, not a fault — only "no service online" is flagged now.
+ *
  * Counted the way the booking page shows them (bookings.publicServices /
  * publicStaff): an active, non-walk-in service; an active staff member who
  * takes appointments. Pure, so the rule is tested directly.
@@ -32,8 +35,10 @@ export interface BookingReady extends ReadyCounts {
 export function bookingReady(c: ReadyCounts, restaurant: boolean): BookingReady {
   if (restaurant) return { ...c, state: 'restaurant', fix: '' };
   if (c.services <= 0) return { ...c, state: 'no_services', fix: 'Chưa có dịch vụ nào trên trang đặt lịch — khách không đặt được.' };
-  if (c.zeroMinutes > 0) return { ...c, state: 'zero_minutes', fix: `${c.zeroMinutes} dịch vụ đang 0 phút — sửa thời lượng.` };
-  if (c.staff <= 0) return { ...c, state: 'no_staff', fix: 'Chưa có thợ nhận lịch — dễ trùng giờ, nên nhập thợ.' };
+  // rt393h: many salons choose not to show a length, a price or their
+  // technicians. That is a choice, not a fault: a 0-minute service books on
+  // the default length and a booking with no technician comes in pending for
+  // the salon to assign. Only a menu with nothing to book is flagged.
   return { ...c, state: 'ready', fix: '' };
 }
 

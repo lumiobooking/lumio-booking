@@ -134,10 +134,11 @@ export class AdsProposalService {
     let decision;
     try { decision = cleanDecision(cfg, body, new Date()); } catch (e) { throw new BadRequestException(e instanceof Error ? e.message : 'Không hợp lệ'); }
     await this.save(tenantId, { ...cfg, decision });
-    await this.audit({ tenantId, userId: null, action: decision.choice === 'approve' ? 'ads.proposal_approved' : 'ads.proposal_callback', resourceType: 'ads_proposal', metadata: { by: decision.by, budget: decision.budget } });
-    const msg = decision.choice === 'approve'
-      ? `Duyệt kế hoạch quảng cáo: $${decision.budget}/ngày (${decision.budget * 30}$/30 ngày)`
-      : 'Nhờ gọi lại về kế hoạch quảng cáo';
+    await this.audit({ tenantId, userId: null, action: decision.choice === 'approve' ? 'ads.proposal_approved' : 'ads.proposal_callback', resourceType: 'ads_proposal', metadata: { by: decision.by, budget: decision.budget, plan: decision.plan ?? null } });
+    // rt393e: the team reads what was agreed — the groundwork carries no daily amount
+    const msg = decision.choice !== 'approve' ? 'Nhờ gọi lại về kế hoạch quảng cáo'
+      : decision.plan === 'foundation' ? 'Đồng ý làm phần nền trước (review, Google Maps, đặt hẹn online, nhắc lịch) — chưa chạy quảng cáo'
+        : `Đồng ý chạy quảng cáo đều mỗi ngày: $${decision.budget}/ngày (khoảng $${decision.budget * 30}/tháng)`;
     void this.chat?.alertTeam(tenantId, 'general', msg, decision.by).catch(() => undefined);
     return { ok: true, decision };
   }

@@ -67,6 +67,7 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [fixing, setFixing] = useState(false);
   const [fixText, setFixText] = useState('');
+  const [hot, setHot] = useState(0);
   const [armedIdeas, setArmedIdeas] = useState(false);
   const [ym, setYm] = useState<string | null>(null);
   const [tab, setTab] = useState<'need' | 'all' | 'posted'>('need');
@@ -376,10 +377,16 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
   return (
     <div style={{ maxWidth: phone ? 640 : 1320, margin: '0 auto', padding: '0 0 40px' }}>
       {header}
+      {hot > 0 && (
+        <a href="#trend-samples" onClick={(e) => { e.preventDefault(); document.getElementById('trend-samples')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: '0 0 10px', padding: '8px 12px', borderRadius: 999, background: 'var(--c151f38)', border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>
+          🔥 {T(`${hot} mẫu đang hot về dịch vụ của tiệm — xem và chọn mẫu ↓`, `${hot} trending samples for your services — see and pick ↓`)}
+        </a>
+      )}
       {note && <div role="status" style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 10, fontSize: 14, background: 'var(--c151f38)', border: '1px solid var(--c334155)' }}>{note}</div>}
       {phone ? list : grid}
       {api.samples && api.pickSample && api.unpickSample && (
-        <TrendSamples api={{ samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample }} vi={vi} withName={withName} />
+        <TrendSamples api={{ samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample }} vi={vi} withName={withName} onLoaded={setHot} />
       )}
 
       {open && (

@@ -83,6 +83,19 @@ export class PublicReviewController {
 
   // ---- rt344: trending samples the client can pick for the team to make ----
 
+  /**
+   * rt372: three segments on purpose. `GET public/review/:token/samples` has
+   * the same shape as the customer review page's `GET public/review/:slug/:staffId`
+   * (ReviewsModule, registered first), which answered "Salon not found" — so
+   * the plan link never showed "Mẫu đang hot". The two-segment path stays for
+   * old pages but is unreachable in practice.
+   */
+  @Get(':token/samples/all')
+  @RateLimit(30, 60_000)
+  async samplesAll(@Param('token') token: string) {
+    return this.picks.samplesForLink(await this.tenantOf(token));
+  }
+
   @Get(':token/samples')
   @RateLimit(30, 60_000)
   async samples(@Param('token') token: string) {

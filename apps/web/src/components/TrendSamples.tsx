@@ -29,7 +29,7 @@ const STATE: Record<SamplePickStatus, { vi: string; en: string; ink: string }> =
   dismissed: { vi: 'Đội Lumio bỏ qua', en: 'Skipped by the team', ink: '#94a3b8' },
 };
 
-export function TrendSamples({ api, vi, withName, canPick = true }: { api: SampleApi; vi: boolean; withName: (run: (name: string) => void) => void; /** Staff accounts look; the owner picks. */ canPick?: boolean }) {
+export function TrendSamples({ api, vi, withName, canPick = true, onLoaded }: { api: SampleApi; vi: boolean; withName: (run: (name: string) => void) => void; /** Staff accounts look; the owner picks. */ canPick?: boolean; /** rt372: how many samples there are, for a shortcut at the top of the page */ onLoaded?: (n: number) => void }) {
   const T = (v: string, e: string) => ind(vi ? v : e);
   const [items, setItems] = useState<TrendSample[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -39,8 +39,8 @@ export function TrendSamples({ api, vi, withName, canPick = true }: { api: Sampl
   const [all, setAll] = useState(false);
 
   const load = useCallback(async () => {
-    try { setItems((await api.samples()).items ?? []); } catch { setItems([]); }
-  }, [api]);
+    try { const it = (await api.samples()).items ?? []; setItems(it); onLoaded?.(it.length); } catch { setItems([]); onLoaded?.(0); }
+  }, [api, onLoaded]);
   useEffect(() => { void load(); }, [load]);
 
   if (!items || items.length === 0) return null;

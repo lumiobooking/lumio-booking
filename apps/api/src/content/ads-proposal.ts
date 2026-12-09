@@ -19,8 +19,8 @@ export interface AdsRates {
   show: number;
 }
 
-/** US market, end of 2026 (WordStream/LocaliQ beauty: $4.62 CPC, 10.35% CVR; Meta local beauty clicks ≈ $1–1.5). */
-export const DEFAULT_RATES: AdsRates = { cpcGoogle: 4.6, cpcMeta: 1.3, bookGoogle: 0.1, bookMeta: 0.03, show: 0.85 };
+/** rt380 — a local nail salon, US, end of 2026: nail keywords $2–5 a click (→ $3), 12 % call / book / ask directions; Meta ≈ $1.20 a click, 3 % book. See web lib/ads-estimate. */
+export const DEFAULT_RATES: AdsRates = { cpcGoogle: 3.0, cpcMeta: 1.2, bookGoogle: 0.12, bookMeta: 0.03, show: 0.8 };
 
 /**
  * rt379 — WHAT A VISIT REALLY LEAVES THE SALON. "Ad spend minus the bill" is
@@ -38,16 +38,18 @@ export interface AdsEconomics {
   cardPct: number;
   /** dollars off a new customer's first visit (the ad's offer) */
   offer: number;
-  /** of the new customers, the share who come back (ad-sourced customers return less than referred ones) */
+  /** of the new customers, the share who come a 2nd time, % (Boulevard: 45 on average, 70 in the best salons) */
   returnPct: number;
-  /** visits each returning customer makes in the next 6 months */
+  /** kept for configs saved before rt380; unused */
   returnVisits: number;
+  /** a regular comes about every N weeks (nail ≈ 4, restaurant ≈ 5) */
+  everyWeeks: number;
   /** Lumio's management fee a month, dollars; 0 = not shown */
   feeMonthly: number;
 }
 export const ECONOMICS: Record<'SALON' | 'RESTAURANT', AdsEconomics> = {
-  SALON: { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 35, returnVisits: 5, feeMonthly: 0 },
-  RESTAURANT: { laborPct: 30, suppliesPct: 32, cardPct: 3, offer: 5, returnPct: 30, returnVisits: 4, feeMonthly: 0 },
+  SALON: { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 45, returnVisits: 5, everyWeeks: 4, feeMonthly: 0 },
+  RESTAURANT: { laborPct: 30, suppliesPct: 32, cardPct: 3, offer: 5, returnPct: 35, returnVisits: 4, everyWeeks: 5, feeMonthly: 0 },
 };
 /** A salon's own numbers over the defaults; a missing or bad field keeps the default. */
 export function cleanEconomics(v: unknown, base: AdsEconomics): AdsEconomics {
@@ -63,6 +65,7 @@ export function cleanEconomics(v: unknown, base: AdsEconomics): AdsEconomics {
     offer: Math.round(num(o.offer, 0, 200, base.offer)),
     returnPct: Math.round(num(o.returnPct, 0, 100, base.returnPct)),
     returnVisits: Math.round(num(o.returnVisits, 0, 26, base.returnVisits)),
+    everyWeeks: Math.round(num(o.everyWeeks, 1, 26, base.everyWeeks)),
     feeMonthly: Math.round(num(o.feeMonthly, 0, 20_000, base.feeMonthly)),
   };
 }

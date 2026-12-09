@@ -23,7 +23,7 @@ export interface AdsProposalView {
   economics?: AdsEconomics;
   decision: AdsDecision | null;
 }
-const ECON_SALON: AdsEconomics = { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 35, returnVisits: 5, feeMonthly: 0 };
+const ECON_SALON: AdsEconomics = { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 45, everyWeeks: 4, feeMonthly: 0 };
 export interface AdsApi {
   adsView(): Promise<{ proposal: AdsProposalView | null }>;
   adsDecide(choice: 'approve' | 'callback', budget: number, name: string): Promise<{ decision: AdsDecision }>;
@@ -37,7 +37,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   const [p, setP] = useState<AdsProposalView | null>(null);
   const [budget, setBudget] = useState(30);
   const [ticket, setTicket] = useState(55);
-  const [returnPct, setReturnPct] = useState(35);
+  const [returnPct, setReturnPct] = useState(45);
   const [open, setOpen] = useState(true);
   const [more, setMore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,10 +74,10 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
   const market = vi ? p.market.vi : p.market.en;
   const level = {
-    thin: { t: T('Ít quá', 'Too little'), d: T('mỗi ngày chỉ vài người bấm, 30 ngày khó biết cái nào ra khách.', 'only a few clicks a day — 30 days won\'t tell what works.'), bg: '#fde2e1' },
+    thin: { t: T('Ít quá', 'Too little'), d: T('Google và Facebook không đủ kết quả để tự học, mỗi khách mới đắt hơn khoảng 20%.', 'too few results for Google and Facebook to learn — each customer costs about 20% more.'), bg: '#fde2e1' },
     floor: { t: T('Mức tối thiểu', 'The minimum'), d: T('thấy được hướng, nhưng số còn ít để chắc.', 'shows a direction, not enough to be sure.'), bg: '#f7f7f5' },
-    suggested: { t: T('Em đề nghị', 'Suggested'), d: T('đủ người thấy và đủ số để biết cái nào ra khách.', 'enough people and numbers to see what brings customers.'), bg: HI },
-    big: { t: T('Tiệm lớn, khu đông', 'Large salon, busy area'), d: T('hợp tiệm nhiều thợ, mới mở hoặc khu đông dân.', 'for larger, new, or busy-area salons.'), bg: '#e3f1e6' },
+    suggested: { t: T('Em đề nghị', 'Suggested'), d: T('mức mỗi khách mới rẻ nhất: đủ kết quả để tự học mà chưa lặp lại cùng một nhóm người.', 'the cheapest cost per new customer: enough results to learn, not yet repeating the same people.'), bg: HI },
+    big: { t: T('Nhiều hơn mức hiệu quả', 'Past the sweet spot'), d: T('trong bán kính 5 dặm, quá $40/ngày thì cùng một nhóm người thấy quảng cáo nhiều lần — mỗi đô thêm ra ít khách hơn. Chỉ nên dùng cho tiệm lớn, khu đông hoặc mở rộng bán kính.', 'beyond ~$40/day in a 5-mile radius the same people see the ad again — each extra dollar finds fewer new customers.'), bg: '#fdeee6' },
   }[e.level];
   const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
   const d = p.decision;
@@ -137,7 +137,9 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
       T(`Facebook: khoảng $${p.rates.cpcMeta.toFixed(2)} mỗi lượt bấm, ${Math.round(p.rates.bookMeta * 100)}% người bấm đặt hẹn.`, `Facebook: about $${p.rates.cpcMeta.toFixed(2)} a click, ${Math.round(p.rates.bookMeta * 100)}% of clicks book.`),
       T(`Khoảng ${Math.round(p.rates.show * 100)}% người đặt hẹn tới tiệm.`, `About ${Math.round(p.rates.show * 100)}% of bookings show up.`),
       T(`Chi phí mỗi lượt: ${restaurant ? 'lương nhân viên' : 'trả thợ'} ${x.laborPct}%, ${restaurant ? 'nguyên liệu' : 'sơn, gel, đồ dùng'} ${x.suppliesPct}%, phí thẻ ${x.cardPct}% — mức thường gặp ở các tiệm${restaurant ? ' ăn' : ' nail'} người Việt; đội Lumio chỉnh theo số thật của tiệm.`, `Per-visit costs: staff ${x.laborPct}%, supplies ${x.suppliesPct}%, card fees ${x.cardPct}% — typical figures; the team adjusts them to the business's own.`),
-      T('Nguồn: WordStream/LocaliQ 2026, Stackmatix 2026, Zenoti, BCG 2026. Sau tháng đầu em thay bằng số của chính tiệm.', 'Sources: WordStream/LocaliQ 2026, Stackmatix 2026, Zenoti, BCG 2026. After the first month we use the salon\'s own numbers.')] },
+      T('Khách quay lại: 45% khách lần đầu quay lại lần 2, 70% trong số đó lần 3, 79% lần 4 (Boulevard, 11 triệu lượt hẹn). Khách nail quen ghé khoảng 4 tuần một lần.', 'Returns: 45% of first-time clients come a 2nd time, 70% of those a 3rd, 79% a 4th (Boulevard, 11M appointments). A nail regular comes about every 4 weeks.'),
+      T('Ngân sách: dưới $15/ngày Google, Facebook không đủ kết quả để tự học; trên $40/ngày trong bán kính 5 dặm thì lặp lại cùng một nhóm người, mỗi đô thêm ra ít khách hơn.', 'Budget: under $15/day the platforms cannot learn; over $40/day in a 5-mile radius they repeat the same people.'),
+      T('Nguồn: graphed.com (Google Ads cho tiệm nail), WordStream/LocaliQ 2026, Boulevard, Zenoti. Sau tháng đầu em thay bằng số thật của chính tiệm.', 'Sources: graphed.com (Google Ads for nail salons), WordStream/LocaliQ 2026, Boulevard, Zenoti. After month one we use the business\'s own numbers.')] },
   ];
 
   const status = d?.choice === 'approve'
@@ -213,32 +215,30 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
             </div>
             <div style={{ fontSize: 13, color: SOFT, marginTop: 6, lineHeight: 1.5 }}>{T('Chưa trừ tiền nhà, điện nước: các khoản này tiệm vẫn trả dù có chạy quảng cáo hay không.', 'Rent and utilities are left out: they are paid with or without ads.')}</div>
 
-            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 18 }}>{T('Tháng đầu', 'The first month')}</div>
-            <div style={{ marginTop: 6 }}>
-              {row(T('Tiền quảng cáo', 'Ad spend'), `−${money(e.spend)}`)}
-              {x.feeMonthly > 0 && row(T('Phí quản lý Lumio', 'Lumio management fee'), `−${money(x.feeMonthly)}`)}
-              {row(T(`~${e.customers} khách mới, lần đầu${x.offer ? ` giảm $${x.offer}` : ''}`, `~${e.customers} new customers' first visit${x.offer ? ` ($${x.offer} off)` : ''}`), `+${money(pb.firstKept)}`)}
-              {row(T('Tháng đầu', 'Month one'), signed(pb.month1), true)}
-            </div>
-            <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 8 }}>
-              {T(`Tháng đầu chưa lời. Đó là tiền mua khách mới: mỗi khách tốn khoảng ${money(pb.perCustomerCost)}, cần làm khoảng ${pb.visitsToCover} lượt thì mới huề. Lời hay lỗ nằm ở chỗ khách có quay lại hay không.`,
-                `Month one does not pay — it buys new customers: about ${money(pb.perCustomerCost)} each, who need about ${pb.visitsToCover} visits to pay for themselves. Profit depends on who comes back.`)}
-            </div>
+            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 18 }}>{T('Khách mới quay lại thì sao', 'When new customers come back')}</div>
+            <label htmlFor="ads-return" style={{ display: 'block', fontSize: 16, marginTop: 6 }}>{T('Khách mới quay lại lần 2: ', 'New customers who come a 2nd time: ')}<b>{returnPct}%</b></label>
+            <input id="ads-return" type="range" min={20} max={75} step={5} value={returnPct} onChange={(ev) => setReturnPct(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
+            <div style={{ fontSize: 13, color: SOFT, lineHeight: 1.5 }}>{T('Trung bình các tiệm: 45% quay lại lần 2, tiệm làm tốt 70%. Khách đặt hẹn online quay lại nhiều hơn khách vãng lai.', 'Average salon: 45% come a 2nd time; the best, 70%. Customers who book online return more often than walk-ins.')}</div>
 
-            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 18 }}>{T('6 tháng sau', 'After 6 months')}</div>
-            <label htmlFor="ads-return" style={{ display: 'block', fontSize: 16, marginTop: 6 }}>{T('Khách mới quay lại làm thường xuyên: ', 'New customers who keep coming back: ')}<b>{returnPct}%</b></label>
-            <input id="ads-return" type="range" min={10} max={70} step={5} value={returnPct} onChange={(ev) => setReturnPct(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
-            <div style={{ marginTop: 4 }}>
-              {row(T(`~${pb.returners} khách quay lại × ${x.returnVisits} lượt`, `~${pb.returners} returning × ${x.returnVisits} visits`), `+${money(pb.laterKept)}`)}
-              {row(T('Sau 6 tháng', 'After 6 months'), signed(pb.sixMonths), true)}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginTop: 14 }}>
+              {([['m1', T('Sau 1 tháng', '1 month')], ['m3', T('Sau 3 tháng', '3 months')], ['m6', T('Sau 6 tháng', '6 months')], ['m12', T('Sau 1 năm', '1 year')]] as const).map(([k, label]) => (
+                <div key={k} style={{ padding: '10px 6px', textAlign: 'center', background: pb.net[k] >= 0 ? '#e3f1e6' : '#fdeee6' }}>
+                  <div style={{ fontSize: 12, color: SOFT }}>{label}</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2, whiteSpace: 'nowrap' }}>{signed(pb.net[k])}</div>
+                </div>
+              ))}
             </div>
-            <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 8, padding: '10px 12px', background: pb.sixMonths >= 0 ? '#e3f1e6' : '#fdeee6' }}>
-              {pb.sixMonths >= 0
-                ? T(`Với khoảng ${returnPct}% khách quay lại, sau 6 tháng tiệm lời khoảng ${money(pb.sixMonths)} so với tiền bỏ ra.`, `With about ${returnPct}% coming back, the salon is about ${money(pb.sixMonths)} ahead after 6 months.`)
-                : T(`Với ${returnPct}% khách quay lại thì sau 6 tháng vẫn còn lỗ khoảng ${money(-pb.sixMonths)}.`, `With ${returnPct}% coming back the salon is still about ${money(-pb.sixMonths)} behind after 6 months.`)}
-              {pb.breakEvenReturnPct !== null && T(` Cần khoảng ${pb.breakEvenReturnPct}% khách quay lại đều thì mới hoà vốn.`, ` About ${pb.breakEvenReturnPct}% need to come back to break even.`)}
+            <div style={{ fontSize: 13, color: SOFT, marginTop: 6, lineHeight: 1.5 }}>{T(`Tính cho 30 ngày quảng cáo: ${money(pb.cost)} bỏ ra, ~${e.customers} khách mới, mỗi khách trung bình ${pb.visits.m12.toFixed(1)} lượt trong 1 năm.`, `For 30 days of ads: ${money(pb.cost)} spent, ~${e.customers} new customers, ${pb.visits.m12.toFixed(1)} visits each on average in a year.`)}</div>
+
+            <div style={{ fontSize: 18, lineHeight: 1.55, marginTop: 12, padding: '12px 14px', background: pb.net.m12 >= 0 ? '#e3f1e6' : '#fdeee6' }}>
+              {pb.net.m12 >= 0
+                ? <>{T('Mỗi ', 'Each ')}<b>$1</b>{T(' quảng cáo mang về khoảng ', ' of ads brings back about ')}<b>${pb.perDollar12.toFixed(2)}</b>{T(' cho tiệm trong 1 năm', ' to the business within a year')}{pb.breakEvenMonth ? T(`, huề vốn vào khoảng tháng thứ ${pb.breakEvenMonth}.`, `, even by about month ${pb.breakEvenMonth}.`) : '.'}</>
+                : <>{T(`Với ${returnPct}% khách quay lại lần 2, sau 1 năm vẫn còn lỗ khoảng ${money(-pb.net.m12)}.`, `With ${returnPct}% coming a 2nd time, it is still about ${money(-pb.net.m12)} behind after a year.`)}{pb.returnNeeded12 !== null && T(` Cần khoảng ${pb.returnNeeded12}% khách quay lại lần 2 thì mới huề.`, ` About ${pb.returnNeeded12}% need to come back to break even.`)}</>}
             </div>
-            <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T(`Khách đến từ quảng cáo thường quay lại ít hơn khách được giới thiệu. Tiệm giữ khách tốt (thợ quen, nhắc lịch, chăm sóc kỹ) thì con số này lên. Mỗi khách quay lại tính khoảng ${x.returnVisits} lượt trong 6 tháng.`, `Customers from ads return less often than referred ones; good service and reminders raise it. Each returning customer counts ${x.returnVisits} visits in 6 months.`)}</div>
+            <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 10 }}>
+              {T(`Vì sao tháng đầu âm: đó là tiền mua khách mới (khoảng ${money(pb.perCustomerCost)} mỗi khách). Tiền về dần khi khách quay lại — tăng ngân sách trong mức đề nghị là có thêm khách, không phải lỗ thêm.`, `Why month one is negative: it buys new customers (about ${money(pb.perCustomerCost)} each). The money returns as they come back — more budget within the suggested range means more customers, not a bigger loss.`)}
+            </div>
+            <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T('Chưa tính: bạn bè khách giới thiệu, review mới, người thấy quảng cáo rồi ghé mà không nói. Đây là phần lời thêm, em không hứa.', 'Not counted: friends they bring, new reviews, people who saw the ad and just walked in. Upside, not promised.')}</div>
           </div>
   </>);
   const weeklyB = (<>

@@ -1,70 +1,117 @@
 /**
- * The ads proposal's arithmetic, kept pure so the slider and the tests agree.
- * Equal split between Google and Facebook; every result is an estimate shown
- * as a range, never a promise.
+ * What a daily ad budget works out to for a local nail salon or restaurant —
+ * the plan link's ads proposal (components/AdsProposal.tsx). Pure; tested.
+ *
+ * rt380 — THE MODEL, AND WHERE EACH NUMBER COMES FROM
+ *
+ *  Reach → customers (first 30 days)
+ *   · Google search "nail salon near me": $2–5 a click for nail keywords
+ *     (graphed.com, Google Ads for Nail Salons) → $3.00 outside the priciest
+ *     metros; 12 % of clicks call, ask directions or book; 75 % of those come.
+ *   · Facebook / Instagram (people nearby, the salon's videos): about $1.20 a
+ *     click, 3 % book, 85 % come.
+ *   · Month one is the learning month: about 80 % of the customers a settled
+ *     campaign brings.
+ *   · Budget has a sweet spot. Under ~$15 a day the platforms never get
+ *     enough results to learn; over ~$40 in a 5-mile radius the same people
+ *     see the ad again and each extra dollar finds fewer new ones.
+ *
+ *  Customer → visits (Boulevard, 11 M appointments 2022–23)
+ *   · 45 % of first-time clients come a 2nd time; 70 % of those a 3rd; 79 % of
+ *     those a 4th; after that ~88 % keep coming each visit. A nail regular
+ *     comes about every 4 weeks.
+ *
+ *  Visit → money the business keeps
+ *   · The bill minus the technician's share, supplies and the card fee — not
+ *     the whole bill. Rent and power are left out: paid with or without ads.
+ *
+ *  Not counted (upside, not promised): friends they bring, new reviews, people
+ *  who saw the ad and walked in without saying so.
  */
 export interface AdsRates { cpcGoogle: number; cpcMeta: number; bookGoogle: number; bookMeta: number; show: number }
+export const MARKET_RATES: AdsRates = { cpcGoogle: 3.0, cpcMeta: 1.2, bookGoogle: 0.12, bookMeta: 0.03, show: 0.8 };
 
 export interface AdsEstimate {
-  half: number; spend: number;
-  clicks: number; perCustomer: number;
+  half: number; spend: number; clicks: number; perCustomer: number;
+  /** first 30 days, learning month included */
   customers: number; low: number; high: number;
-  keep: number; breakEven: number; returnVisits: number;
+  /** how well this budget buys customers, 0–1 (the sweet spot is 1) */
+  efficiency: number;
   level: 'thin' | 'floor' | 'suggested' | 'big';
 }
 
-/** What `budget` dollars a day for 30 days works out to, at these rates. */
-export function estimateAds(budget: number, ticket: number, keepPct: number, r: AdsRates): AdsEstimate {
-  const b = Math.max(0, budget); const half = b / 2;
-  const g = r.cpcGoogle > 0 ? (half / r.cpcGoogle) * 30 : 0;
-  const f = r.cpcMeta > 0 ? (half / r.cpcMeta) * 30 : 0;
-  const customers = g * r.bookGoogle * r.show + f * r.bookMeta * r.show;
-  const clicks = g + f;
-  const spend = b * 30;
-  const keep = Math.max(1, Math.round(ticket * (keepPct / 100)));
-  const breakEven = Math.ceil(spend / keep);
-  const returnVisits = customers > 0 ? Math.max(0, Math.ceil(breakEven / customers - 1)) : 0;
+/** Below ~$15/day the platforms cannot learn; above ~$40 a small radius saturates. */
+export function budgetEfficiency(b: number): number {
+  if (b < 15) return 0.8;
+  if (b < 20) return 0.92;
+  if (b <= 40) return 1;
+  return Math.round(Math.pow(40 / b, 0.35) * 1000) / 1000;
+}
+const LEARNING = 0.8;
+
+export function estimateAds(budget: number, _ticket: number, _keepPct: number, r: AdsRates): AdsEstimate {
+  const b = Math.max(0, budget);
+  const half = b / 2;
+  const g = (half / r.cpcGoogle) * 30;
+  const f = (half / r.cpcMeta) * 30;
+  const efficiency = budgetEfficiency(b);
+  // Google: show rate for calls / directions is lower than for bookings — use 75 % there, the rate's own for Meta
+  const settled = g * r.bookGoogle * Math.min(r.show, 0.75) + f * r.bookMeta * Math.max(r.show, 0.85);
+  const customers = Math.max(0, Math.round(settled * efficiency * LEARNING));
+  const clicks = Math.round((g + f) / 10) * 10;
   return {
-    half, spend,
-    clicks: Math.round(clicks / 10) * 10,
+    half: Math.round(half * 100) / 100, spend: b * 30, clicks,
     perCustomer: customers > 0 ? Math.round(clicks / customers) : 0,
-    customers: Math.round(customers),
-    low: Math.max(customers > 0 ? 1 : 0, Math.round(customers * 0.7)),
-    high: Math.round(customers * 1.3),
-    keep, breakEven, returnVisits,
-    level: b < 20 ? 'thin' : b < 30 ? 'floor' : b <= 45 ? 'suggested' : 'big',
+    customers, low: Math.max(1, Math.round(customers * 0.7)), high: Math.max(1, Math.round(customers * 1.3)),
+    efficiency,
+    level: b < 15 ? 'thin' : b < 20 ? 'floor' : b <= 40 ? 'suggested' : 'big',
   };
 }
 
-export const MARKET_RATES: AdsRates = { cpcGoogle: 4.6, cpcMeta: 1.3, bookGoogle: 0.1, bookMeta: 0.03, show: 0.85 };
-
 /**
- * rt379 — LỜI LỖ THẬT. A visit leaves the salon the bill minus the
- * technician's share, the supplies and the card fee — not the whole bill.
- * The first month is the price of the new customers; whether it pays is
- * decided by how many come back. Rent and power are left out: the salon pays
- * them with or without the ads.
+ * rt379/380 — LỜI LỖ THẬT, THEO THỜI GIAN. The first month buys the customers;
+ * the money comes back as they return. Shown at 1, 3, 6 and 12 months for one
+ * 30-day run, so a bigger budget is not read as "a bigger loss".
  */
-export interface AdsEconomics { laborPct: number; suppliesPct: number; cardPct: number; offer: number; returnPct: number; returnVisits: number; feeMonthly: number }
-export interface Payback {
-  /** dollars off each visit */
-  labor: number; supplies: number; card: number;
-  /** what one visit really leaves the salon */
-  keep: number;
-  /** the same for a new customer's first visit, after the offer */
-  firstKeep: number;
-  /** ads + fee */
-  cost: number;
-  /** kept from the first visits, and the first month's result (negative = spent more than kept) */
-  firstKept: number; month1: number;
-  returners: number; laterVisits: number; laterKept: number;
-  /** after 6 months */
-  sixMonths: number;
-  /** what each new customer costs, and the visits (first included) it takes one to cover that */
-  perCustomerCost: number; visitsToCover: number;
-  /** the share of new customers who must come back for six months to break even, % (null = not reachable) */
-  breakEvenReturnPct: number | null;
+export interface AdsEconomics {
+  laborPct: number; suppliesPct: number; cardPct: number; offer: number;
+  /** share of new customers who come a 2nd time, % (Boulevard average 45) */
+  returnPct: number;
+  /** kept for older configs; unused since rt380 */
+  returnVisits?: number;
+  /** a regular comes about every N weeks (nail ≈ 4) */
+  everyWeeks?: number;
+  feeMonthly: number;
 }
+export interface Payback {
+  labor: number; supplies: number; card: number;
+  keep: number; firstKeep: number;
+  cost: number; perCustomerCost: number;
+  /** each new customer's expected visits within the horizon (first visit included) */
+  visits: { m1: number; m3: number; m6: number; m12: number };
+  /** money kept minus money spent, by months after the start */
+  net: { m1: number; m3: number; m6: number; m12: number };
+  /** money the business keeps in 12 months for each $1 spent */
+  perDollar12: number;
+  /** first month (1–12) by which it is back to even, or null */
+  breakEvenMonth: number | null;
+  /** the 2nd-visit share needed to be even within 12 months, % (null = not reachable) */
+  returnNeeded12: number | null;
+}
+
+/** P(k-th visit), k = 1…n: the Boulevard ladder scaled to this business's 2nd-visit share. */
+export function visitLadder(secondPct: number, n: number): number[] {
+  const p2 = Math.max(0, Math.min(1, secondPct / 100));
+  const out = [1, p2, p2 * 0.7, p2 * 0.7 * 0.79];
+  while (out.length < n) out.push(out[out.length - 1] * 0.88);
+  return out.slice(0, Math.max(1, n));
+}
+/** Expected visits per new customer within `months`, one visit every `everyWeeks`. */
+export function visitsWithin(months: number, secondPct: number, everyWeeks: number): number {
+  const n = 1 + Math.floor((months * 4.345) / Math.max(1, everyWeeks));
+  return Math.round(visitLadder(secondPct, n).reduce((a, x) => a + x, 0) * 100) / 100;
+}
+
 const r2 = (n: number) => Math.round(n * 100) / 100;
 export function paybackOf(e: Pick<AdsEstimate, 'spend' | 'customers'>, ticket: number, x: AdsEconomics): Payback {
   const labor = r2(ticket * x.laborPct / 100);
@@ -74,18 +121,19 @@ export function paybackOf(e: Pick<AdsEstimate, 'spend' | 'customers'>, ticket: n
   const firstKeep = Math.max(0, r2(keep - x.offer));
   const cost = e.spend + x.feeMonthly;
   const c = Math.max(0, e.customers);
-  const firstKept = Math.round(c * firstKeep);
-  const month1 = firstKept - cost;
-  const returners = Math.round(c * x.returnPct / 100);
-  const laterVisits = returners * x.returnVisits;
-  const laterKept = Math.round(c * (x.returnPct / 100) * x.returnVisits * keep);
-  const perCustomerCost = c > 0 ? Math.round(cost / c) : cost;
-  const visitsToCover = keep > 0 ? Math.max(1, Math.ceil((perCustomerCost + x.offer) / keep)) : Infinity;
-  const perReturner = x.returnVisits * keep;
-  const need = c > 0 && perReturner > 0 ? (cost - c * firstKeep) / (c * perReturner) : Infinity;
+  const weeks = x.everyWeeks ?? 4;
+  const kept = (v: number, pct = x.returnPct) => c * firstKeep + c * Math.max(0, visitsWithin(v, pct, weeks) - 1) * keep;
+  const visits = { m1: visitsWithin(1, x.returnPct, weeks), m3: visitsWithin(3, x.returnPct, weeks), m6: visitsWithin(6, x.returnPct, weeks), m12: visitsWithin(12, x.returnPct, weeks) };
+  const net = { m1: Math.round(kept(1) - cost), m3: Math.round(kept(3) - cost), m6: Math.round(kept(6) - cost), m12: Math.round(kept(12) - cost) };
+  let breakEvenMonth: number | null = null;
+  for (let m = 1; m <= 12; m++) if (kept(m) >= cost) { breakEvenMonth = m; break; }
+  let returnNeeded12: number | null = null;
+  for (let pct = 0; pct <= 100; pct++) if (kept(12, pct) >= cost) { returnNeeded12 = pct; break; }
   return {
-    labor, supplies, card, keep, firstKeep, cost, firstKept, month1, returners, laterVisits, laterKept,
-    sixMonths: month1 + laterKept, perCustomerCost, visitsToCover,
-    breakEvenReturnPct: Number.isFinite(need) && need <= 1 ? Math.max(0, Math.ceil(need * 100)) : null,
+    labor, supplies, card, keep, firstKeep, cost,
+    perCustomerCost: c > 0 ? Math.round(cost / c) : cost,
+    visits, net,
+    perDollar12: cost > 0 ? Math.round((kept(12) / cost) * 100) / 100 : 0,
+    breakEvenMonth, returnNeeded12,
   };
 }

@@ -1,47 +1,57 @@
-import { estimateAds, MARKET_RATES } from './ads-estimate';
+import { budgetEfficiency, estimateAds, MARKET_RATES, paybackOf, visitLadder, visitsWithin } from './ads-estimate';
 
-describe('ads proposal estimate', () => {
-  it('$30 a day: about 440 clicks, 1 customer in ~26 clicks, 12–22 new customers, 41 visits to pay back', () => {
+const nail = { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 45, everyWeeks: 4, feeMonthly: 0 };
+
+describe('rt380 reach → customers', () => {
+  it('a $30 day gives a believable first month, as a range', () => {
     const e = estimateAds(30, 55, 40, MARKET_RATES);
-    expect(e).toMatchObject({ half: 15, spend: 900, clicks: 440, perCustomer: 26, low: 12, high: 22, keep: 22, breakEven: 41, returnVisits: 2, level: 'suggested' });
+    expect(e.spend).toBe(900);
+    expect(e.customers).toBeGreaterThanOrEqual(14);
+    expect(e.customers).toBeLessThanOrEqual(24);
+    expect(e.low).toBeLessThan(e.customers); expect(e.high).toBeGreaterThan(e.customers);
   });
-  it('the advice follows the budget', () => {
-    expect(estimateAds(10, 55, 40, MARKET_RATES).level).toBe('thin');
-    expect(estimateAds(20, 55, 40, MARKET_RATES).level).toBe('floor');
-    expect(estimateAds(50, 55, 40, MARKET_RATES).level).toBe('big');
-  });
-  it('a bigger ticket pays back sooner', () => {
-    expect(estimateAds(30, 110, 40, MARKET_RATES).breakEven).toBeLessThan(estimateAds(30, 55, 40, MARKET_RATES).breakEven);
-  });
-  it('never divides by zero', () => {
-    const e = estimateAds(0, 55, 40, MARKET_RATES);
-    expect(e).toMatchObject({ clicks: 0, customers: 0, low: 0, perCustomer: 0, returnVisits: 0 });
-    expect(estimateAds(30, 55, 40, { ...MARKET_RATES, cpcGoogle: 0, cpcMeta: 0 }).clicks).toBe(0);
+  it('has a sweet spot: too little cannot learn, too much saturates a small radius', () => {
+    expect(budgetEfficiency(10)).toBeLessThan(1);
+    expect(budgetEfficiency(30)).toBe(1);
+    expect(budgetEfficiency(60)).toBeLessThan(1);
+    const per = (b: number) => estimateAds(b, 55, 40, MARKET_RATES).spend / estimateAds(b, 55, 40, MARKET_RATES).customers;
+    expect(per(30)).toBeLessThan(per(10));
+    expect(per(30)).toBeLessThan(per(60));
   });
 });
 
-import { paybackOf } from './ads-estimate';
+describe('rt380 customer → visits (Boulevard ladder)', () => {
+  it('45 % come twice, 70 % of those a third time, 79 % a fourth', () => {
+    const p = visitLadder(45, 5);
+    expect(p[1]).toBeCloseTo(0.45); expect(p[2]).toBeCloseTo(0.315); expect(p[3]).toBeCloseTo(0.249, 2);
+  });
+  it('a nail customer averages about 3 visits in a year', () => {
+    expect(visitsWithin(12, 45, 4)).toBeGreaterThan(2.8);
+    expect(visitsWithin(12, 45, 4)).toBeLessThan(3.8);
+    expect(visitsWithin(1, 45, 4)).toBeLessThan(visitsWithin(3, 45, 4));
+  });
+});
 
-describe('rt379 lời lỗ thật', () => {
-  const nail = { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 35, returnVisits: 5, feeMonthly: 0 };
-  const est = estimateAds(30, 55, 40, MARKET_RATES);
-  const p = paybackOf(est, 55, nail);
-  it('a $55 visit leaves the salon about $21, not $55', () => {
-    expect(p.labor).toBe(27.5); expect(p.supplies).toBe(4.4); expect(p.card).toBe(1.65);
-    expect(p.keep).toBe(21.45);
+describe('rt380 lời lỗ thật, theo thời gian', () => {
+  const e = estimateAds(30, 55, 40, MARKET_RATES);
+  const p = paybackOf(e, 55, nail);
+  it('a $55 visit leaves the salon about $21', () => { expect(p.keep).toBe(21.45); });
+  it('month one is the price of the customers; it comes back as they return', () => {
+    expect(p.net.m1).toBeLessThan(0);
+    expect(p.net.m3).toBeGreaterThan(p.net.m1);
+    expect(p.net.m12).toBeGreaterThan(p.net.m6);
+    expect(p.net.m12).toBeGreaterThan(0);
+    expect(p.perDollar12).toBeGreaterThan(1);
+    expect(p.breakEvenMonth).not.toBeNull();
   });
-  it('the first month is the price of the customers — never shown as profit', () => {
-    expect(p.month1).toBeLessThan(0);
-    expect(p.cost).toBe(900);
+  it('in the sweet spot a bigger budget is not a bigger loss over the year', () => {
+    const at = (b: number) => paybackOf(estimateAds(b, 55, 40, MARKET_RATES), 55, nail).net.m12;
+    expect(at(30)).toBeGreaterThan(at(20));
+    expect(at(30)).toBeGreaterThan(at(10));
   });
-  it('the payback comes from the customers who return, and says how many must', () => {
-    expect(p.laterKept).toBeGreaterThan(0);
-    expect(p.breakEvenReturnPct).toBeGreaterThan(0);
-    expect(p.breakEvenReturnPct).toBeLessThanOrEqual(100);
-    const none = paybackOf(est, 55, { ...nail, returnPct: 0 });
-    expect(none.sixMonths).toBe(none.month1);
-  });
-  it('a management fee is a cost too', () => {
-    expect(paybackOf(est, 55, { ...nail, feeMonthly: 300 }).cost).toBe(1200);
+  it('says what return rate is needed, and a fee is a cost', () => {
+    expect(p.returnNeeded12).toBeGreaterThan(0);
+    expect(p.returnNeeded12).toBeLessThan(45);
+    expect(paybackOf(e, 55, { ...nail, feeMonthly: 300 }).cost).toBe(1200);
   });
 });

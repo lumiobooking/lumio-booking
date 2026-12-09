@@ -14,7 +14,7 @@ interface Cfg {
   decision: { choice: 'approve' | 'callback'; budget: number; by: string; at: string } | null;
   economics: Partial<Record<EconKey, number>> | null;
 }
-type EconKey = 'laborPct' | 'suppliesPct' | 'cardPct' | 'offer' | 'returnPct' | 'returnVisits' | 'feeMonthly';
+type EconKey = 'laborPct' | 'suppliesPct' | 'cardPct' | 'offer' | 'returnPct' | 'everyWeeks' | 'feeMonthly';
 
 const field: React.CSSProperties = { font: 'inherit', fontSize: 13, minHeight: 36, borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', padding: '0 8px', width: '100%', boxSizing: 'border-box' };
 const lab: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--c94a3b8)', minWidth: 0 };
@@ -89,13 +89,14 @@ export function AdsProposalSettings({ token, vi }: { token: string | null; vi: b
             </label>
           </div>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ccbd5e1)', marginTop: 4 }}>{T('Chi phí thật của tiệm (để trống = mức thường gặp)', "The business's real costs (blank = typical)")}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
             {([
               ['laborPct', T('Trả thợ / NV %', 'Staff %'), '50'],
               ['suppliesPct', T('Đồ dùng / NL %', 'Supplies %'), '8'],
               ['cardPct', T('Phí thẻ %', 'Card %'), '3'],
               ['offer', T('Ưu đãi lần đầu $', 'First-visit offer $'), '5'],
-              ['returnPct', T('Khách quay lại %', 'Return %'), '35'],
+              ['returnPct', T('Quay lại lần 2 %', '2nd visit %'), '45'],
+              ['everyWeeks', T('Mấy tuần ghé 1 lần', 'Every N weeks'), '4'],
               ['feeMonthly', T('Phí quản lý $/tháng', 'Mgmt fee $/mo'), '0'],
             ] as [EconKey, string, string][]).map(([k, label, ph]) => (
               <label key={k} style={lab}>{label}

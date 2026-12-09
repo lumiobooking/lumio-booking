@@ -1,4 +1,5 @@
 import { relevant, matchService, type TrendItem } from './trend-feed';
+import { queriesOf } from '../trade-profile';
 
 /**
  * rt393 — every trade, real-looking titles: what a local shop's customers
@@ -46,5 +47,14 @@ describe('rt393 trending samples, every trade', () => {
   it('"You offer" names a service only on its own words', () => {
     expect(matchService('Chrome french tips on short almond nails', ['Gel Manicure', 'French Tip Add-on'])).toBe('French Tip Add-on');
     expect(matchService('Gel-X full set', ['Pedicure 45 mins'])).toBeNull();
+  });
+  it('Vietnamese service names: minutes and filler words match nothing', () => {
+    expect(matchService('Gội đầu dưỡng sinh 30 phút thư giãn', ['Massage body 60 phút'])).toBeNull();
+    expect(matchService('Gội đầu dưỡng sinh thảo dược', ['Gội đầu dưỡng sinh 60 phút'])).toBe('Gội đầu dưỡng sinh 60 phút');
+  });
+  it('a business profile\'s words match whole words only ("mi" is not inside "family", "spa" not inside "spaghetti")', () => {
+    const q = queriesOf({ trade: { vi: 'tiệm mi', en: 'lash studio' }, dailySources: [], postTypes: [], habits: [], youtube: ['nối mi'], mustMatch: ['mi', 'spa'], hashtags: ['noimi'], google: [], generatedFrom: '', generatedAt: '' });
+    const out = relevant(['Family trip vlog', 'Spaghetti carbonara', 'Nối mi volume tự nhiên', 'Head spa thư giãn'].map(yt), 'CUSTOM-x', 'VN', q).map((i) => i.title);
+    expect(out).toEqual(['Nối mi volume tự nhiên', 'Head spa thư giãn']);
   });
 });

@@ -143,20 +143,43 @@ export class TrendFeedService {
    * filter's result stands, so the screen is never emptied by an outage.
    */
   async judge(scope: string, items: TrendItem[]): Promise<TrendItem[]> {
-    if (items.length < 3) return items;
-    // Trades the design styles name differently; a business with its own profile has its own words, so it is not second-guessed here.
+    if (!items.length) return items;
+    // Who the posts are for. A trade the design styles know by name, or —
+    // rt393 — a business with its own profile, in the words of that profile.
     const trade = scope.split(':')[0].toUpperCase();
     const alias: Record<string, string> = { SALON: 'NAIL', BROW: 'LASH', PMU: 'LASH', BAKERY: 'CAFE', BUBBLE_TEA: 'CAFE' };
     const known = ['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'DENTAL', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'REAL_ESTATE'];
-    const key = alias[trade] ?? trade;
-    if (!known.includes(key)) return items;
-    const style = styleFor(key);
-    const list = items.slice(0, 80).map((it, i) => `${i}. [${it.source}] ${it.title}${it.text && it.text !== it.title ? ` — ${it.text.replace(/\s+/g, ' ').slice(0, 220)}` : ''}`).join('\n');
+    let who: string | null = null;
+    const custom = customTenantOf(scope);
+    if (custom) {
+      const row = await this.prisma.setting.findFirst({ where: { tenantId: custom, key: TRADE_PROFILE_KEY }, select: { value: true } }).catch(() => null);
+      const t = (row?.value as { trade?: { vi?: unknown; en?: unknown } } | null)?.trade;
+      const en = typeof t?.en === 'string' ? t.en.trim().slice(0, 60) : '';
+      const vi = typeof t?.vi === 'string' ? t.vi.trim().slice(0, 60) : '';
+      who = en || vi ? [en, vi && `(${vi})`].filter(Boolean).join(' ') : null;
+    } else {
+      const key = alias[trade] ?? trade;
+      if (known.includes(key)) { const st = styleFor(key); who = `${st.label}. ${st.brief}`; }
+    }
+    if (!who) return items;
+    // Every item is read — in batches, so a long morning is judged whole.
+    const keep = new Set<number>();
+    for (let start = 0; start < items.length; start += 60) {
+      const batch = items.slice(start, start + 60);
+      const ids = await this.judgeBatch(scope, who, batch);
+      if (!ids) return items; // the model was not there or did not answer: the word filter's list stands
+      ids.forEach((i) => keep.add(start + i));
+    }
+    return items.filter((_, i) => keep.has(i));
+  }
+
+  private async judgeBatch(scope: string, who: string, batch: TrendItem[]): Promise<number[] | null> {
+    const list = batch.map((it, i) => `${i}. [${it.source}] ${it.title}${it.text && it.text !== it.title ? ` — ${it.text.replace(/\s+/g, ' ').slice(0, 220)}` : ''}`).join('\n');
     try {
       const out = await llmChat({
         system: 'You choose reference videos and posts for the social media of ONE kind of small local business. Reply with ONE JSON object only.',
         messages: [{ role: 'user', content:
-          `Business: ${style.label}. ${style.brief}\n`
+          `Business: ${who}\n`
           + 'Keep an item only if a shop of this kind could make the same kind of post with its own staff and customers, and its local customers would want to see it: the service being done, the finished result, before/after, the place and the experience, tips a customer cares about, seasonal looks.\n'
           + 'Drop: products or gadgets for sale (press-on nails, nail pens, printers, massage guns, devices, chairs), product tests and reviews, home DIY hacks and gimmicks a customer would not book a shop for, content written for practitioners, students or other trades, medical or gross content (popping, blackheads, injuries), another kind of business, travel, comedy, news, anything unrelated. When unsure, drop it.\n'
           + `Items:\n${list}\n\nReturn {"keep":[indexes]}.` }],
@@ -164,18 +187,15 @@ export class TrendFeedService {
         timeoutMs: 30_000,
       });
       this.usage?.record({ feature: 'content-ideas', tenantId: null, model: out.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown', input: out.ok ? out.reply.usage?.input ?? 0 : 0, output: out.ok ? out.reply.usage?.output ?? 0 : 0 });
-      if (!out.ok) return items;
+      if (!out.ok) return null;
       const text = out.reply.content.filter((b): b is { type: 'text'; text: string } => b.type === 'text').map((b) => b.text).join('');
       const m = /\{[\s\S]*\}/.exec(text);
       const keep = m ? (JSON.parse(m[0]) as { keep?: unknown }).keep : null;
-      if (!Array.isArray(keep)) return items;
-      const ids = new Set(keep.filter((n): n is number => typeof n === 'number'));
-      // A judge that throws nearly everything out is more likely confused than right.
-      const kept = items.filter((_, i) => i >= 80 || ids.has(i));
-      return kept.length >= Math.min(3, items.length) ? kept : items;
+      if (!Array.isArray(keep)) return null;
+      return keep.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < batch.length);
     } catch (e) {
       this.log.warn(`trend judge skipped ${scope}: ${String(e).slice(0, 120)}`);
-      return items;
+      return null;
     }
   }
 

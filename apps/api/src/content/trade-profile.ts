@@ -213,7 +213,9 @@ export function playbookOf(p: TradeProfile): Playbook {
 export function queriesOf(p: TradeProfile): TradeQueries {
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return {
-    mustMatch: new RegExp(p.mustMatch.map(esc).join('|'), 'i'),
+    // rt393: whole words only. A profile word like "mi" or "spa" matched inside
+    // every other word ("family", "Spaghetti"), so anything passed.
+    mustMatch: new RegExp(`(?<![\\p{L}\\p{N}])(?:${p.mustMatch.map(esc).join('|')})(?![\\p{L}\\p{N}])`, 'iu'),
     youtube: p.youtube,
     hashtags: p.hashtags,
     google: p.google.length ? p.google : p.youtube.slice(0, 3),

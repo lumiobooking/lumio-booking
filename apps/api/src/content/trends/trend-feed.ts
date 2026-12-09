@@ -621,7 +621,7 @@ export function parseGoogleTrends(result: unknown): RisingQuery[] {
 // rt393: the trade's own generic words and the length of the visit say
 // nothing about which service a video shows: "Therapeutic Massage 60 mins"
 // tagged every massage clip on the internet "You offer: …".
-const STOP = new Set(['massage', 'massages', 'nail', 'nails', 'facial', 'hair', 'spa', 'body', 'salon', 'therapeutic', 'therapy', 'treatment', 'mins', 'min', 'minutes', 'minute', 'hour', 'hours', 'hr', 'hrs', 'add', 'on', 'add-on', 'the', 'and', 'with', 'for', 'of', 'a', 'an', 'set', 'full', 'basic', 'regular', 'classic', 'deluxe', 'luxury', 'premium', 'service', 'services', 'combo', 'package', 'special']);
+const STOP = new Set(['phút', 'phut', 'giờ', 'gio', 'lần', 'gói', 'goi', 'với', 'của', 'cho', 'mát', 'thư', 'giãn', 'massage', 'massages', 'nail', 'nails', 'facial', 'hair', 'spa', 'body', 'salon', 'therapeutic', 'therapy', 'treatment', 'mins', 'min', 'minutes', 'minute', 'hour', 'hours', 'hr', 'hrs', 'add', 'on', 'add-on', 'the', 'and', 'with', 'for', 'of', 'a', 'an', 'set', 'full', 'basic', 'regular', 'classic', 'deluxe', 'luxury', 'premium', 'service', 'services', 'combo', 'package', 'special']);
 
 export function serviceKeywords(name: string): string[] {
   return name.toLowerCase()

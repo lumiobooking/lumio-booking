@@ -3,6 +3,9 @@ import { UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ContentService } from '../content.service';
 import { PinterestConnectService } from './pinterest-connect.service';
+import { chat as llmChat } from '../../common/llm';
+import { AiUsageService } from '../../common/ai-usage.service';
+import { styleFor } from '../design-style';
 import { AuthenticatedUser, resolveTenantScope } from '../../common/tenant/tenant-context';
 import { localizeDeep, bi, type Txt } from '../i18n';
 import { trendLinks } from '../trend-sources';
@@ -127,7 +130,54 @@ export class TrendFeedService {
     private readonly content: ContentService,
     /** The connected Pinterest account, when the Super Admin pressed the button. Optional for the specs. */
     @Optional() private readonly pinterest?: PinterestConnectService,
+    @Optional() private readonly usage?: AiUsageService,
   ) {}
+
+  /**
+   * rt393 — A SECOND PAIR OF EYES ON THE MORNING PULL. Word lists catch the
+   * obvious (a massage gun, a beard "massage"); they cannot tell a clip a
+   * salon could film tomorrow from a physiotherapy lecture that says the same
+   * words. One call per trade per market per morning reads every kept title
+   * and caption and keeps only what a customer of THIS trade would want to
+   * see from a local shop. Fail-open: if the model is unavailable the word
+   * filter's result stands, so the screen is never emptied by an outage.
+   */
+  async judge(scope: string, items: TrendItem[]): Promise<TrendItem[]> {
+    if (items.length < 3) return items;
+    // Trades the design styles name differently; a business with its own profile has its own words, so it is not second-guessed here.
+    const trade = scope.split(':')[0].toUpperCase();
+    const alias: Record<string, string> = { SALON: 'NAIL', BROW: 'LASH', PMU: 'LASH', BAKERY: 'CAFE', BUBBLE_TEA: 'CAFE' };
+    const known = ['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'DENTAL', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'REAL_ESTATE'];
+    const key = alias[trade] ?? trade;
+    if (!known.includes(key)) return items;
+    const style = styleFor(key);
+    const list = items.slice(0, 80).map((it, i) => `${i}. [${it.source}] ${it.title}${it.text && it.text !== it.title ? ` — ${it.text.replace(/\s+/g, ' ').slice(0, 220)}` : ''}`).join('\n');
+    try {
+      const out = await llmChat({
+        system: 'You choose reference videos and posts for the social media of ONE kind of small local business. Reply with ONE JSON object only.',
+        messages: [{ role: 'user', content:
+          `Business: ${style.label}. ${style.brief}\n`
+          + 'Keep an item only if a shop of this kind could make the same kind of post with its own staff and customers, and its local customers would want to see it: the service being done, the finished result, before/after, the place and the experience, tips a customer cares about, seasonal looks.\n'
+          + 'Drop: products or gadgets for sale (guns, devices, chairs), content written for practitioners, students or other trades, medical or gross content (popping, blackheads, injuries), another kind of business, travel, comedy, news, anything unrelated.\n'
+          + `Items:\n${list}\n\nReturn {"keep":[indexes]}.` }],
+        max_tokens: 400,
+        timeoutMs: 30_000,
+      });
+      this.usage?.record({ feature: 'content-ideas', tenantId: null, model: out.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown', input: out.ok ? out.reply.usage?.input ?? 0 : 0, output: out.ok ? out.reply.usage?.output ?? 0 : 0 });
+      if (!out.ok) return items;
+      const text = out.reply.content.filter((b): b is { type: 'text'; text: string } => b.type === 'text').map((b) => b.text).join('');
+      const m = /\{[\s\S]*\}/.exec(text);
+      const keep = m ? (JSON.parse(m[0]) as { keep?: unknown }).keep : null;
+      if (!Array.isArray(keep)) return items;
+      const ids = new Set(keep.filter((n): n is number => typeof n === 'number'));
+      // A judge that throws nearly everything out is more likely confused than right.
+      const kept = items.filter((_, i) => i >= 80 || ids.has(i));
+      return kept.length >= Math.min(3, items.length) ? kept : items;
+    } catch (e) {
+      this.log.warn(`trend judge skipped ${scope}: ${String(e).slice(0, 120)}`);
+      return items;
+    }
+  }
 
   /** Loose access: the model exists on deploy but not in the local client. */
   private get rows() {
@@ -270,7 +320,7 @@ export class TrendFeedService {
       if (!v.ok) throw new Error(`youtube videos ${v.status}`);
       all.push(...parseYouTube((v.body as { items?: unknown })?.items, term));
     }
-    return relevant(all, industry, market, q);
+    return this.judge(scope, relevant(all, industry, market, q));
   }
 
   /** Google Trends via DataForSEO: what is rising around the trade's seed terms. */
@@ -351,7 +401,7 @@ export class TrendFeedService {
     for (const tag of q.hashtags) all.push(...await this.igTag(pg as IgPage, tag));
     // Hashtag media is on-topic by construction, so only the script check
     // does any work here — and a caption that is all emoji passes it.
-    return relevant(all, scope.split(':')[0], null, q);
+    return this.judge(scope, relevant(all, scope.split(':')[0], null, q));
   }
 
   /**
@@ -630,7 +680,10 @@ export class TrendFeedService {
     ]);
     const now = new Date();
     const items = (r: SnapshotRow | null) => (Array.isArray(r?.items) ? (r!.items as TrendItem[]) : []);
-    const ranked = diversify(rankItems([...items(yt), ...items(ig)]), 4, 12);
+    // rt393: the stored snapshots are filtered again on read, so a rule added
+    // today cleans this morning's pull without waiting for tomorrow's.
+    const qRead = await this.queriesForScope(scope);
+    const ranked = diversify(rankItems(relevant([...items(yt), ...items(ig)], scope.split(':')[0], scope.split(':')[1], qRead)), 4, 12);
 
     // The overlay: what THIS salon sells, and what its state is walking into.
     const services = ctx.signals.services.map((s) => s.name);

@@ -158,9 +158,25 @@ describe('keeping the feed about the trade', () => {
     expect(kept[0].title).toMatch(/Mẫu/);
   });
 
-  it('lets a hashtag stand in for the title on Instagram', () => {
+  it('rt393: an Instagram caption must say the trade itself — the hashtag is our search, not proof', () => {
     const ig: TrendItem = { ...item('✨✨', '#nailart'), source: 'instagram' };
-    expect(relevant([ig], 'SALON', 'US')).toHaveLength(1);
+    expect(relevant([ig], 'SALON', 'US')).toHaveLength(0);
+    expect(relevant([{ ...ig, text: '✨✨\nChrome cat-eye on almond nails #nailart' }], 'SALON', 'US')).toHaveLength(1);
+  });
+
+  it('rt393: a massage salon gets massages, not guns, beards, Tonga or posts for practitioners', () => {
+    const titles = [
+      'ASMR Foot Massage Gun for Deep Sleep 🥱',
+      'Satisfying Beard Hair Relaxing Massage',
+      'To the acupuncturists, chiropractors, massage therapists: 5 mistakes',
+      'TONGA 26 To',
+      'Deep tissue back massage for stress relief',
+      'Hot stone massage — what to expect at your first visit',
+    ];
+    const kept = relevant(titles.map((t) => item(t)), 'MASSAGE', 'AU').map((k) => k.title);
+    expect(kept).toEqual(['Deep tissue back massage for stress relief', 'Hot stone massage — what to expect at your first visit']);
+    const ig: TrendItem = { ...item('If you\'re reading this:', '#massagetherapist'), source: 'instagram', text: 'Clench your jaw, tense your shoulders… for practitioners' };
+    expect(relevant([ig], 'MASSAGE', 'AU')).toHaveLength(0);
   });
 });
 
@@ -174,6 +190,12 @@ describe('matching a trend to what this salon sells', () => {
 
   it('never tags everything because one service is called "add-on"', () => {
     expect(matchService('Anything with an add-on set', ['Colour (add-on)'])).toBeNull();
+  });
+
+  it('rt393: a generic service name ("Therapeutic Massage 60 mins") matches nothing', () => {
+    expect(serviceKeywords('Therapeutic Massage 60 mins')).toEqual([]);
+    expect(matchService('Deep tissue massage for back pain', ['Therapeutic Massage 60 mins'])).toBeNull();
+    expect(matchService('Deep tissue massage for back pain', ['Therapeutic Massage 60 mins', 'Deep Tissue Massage 90 mins'])).toBe('Deep Tissue Massage 90 mins');
   });
 
   it('reads hashtags as words', () => {

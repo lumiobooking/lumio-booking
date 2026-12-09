@@ -77,6 +77,8 @@ export interface TrendItem {
   durationSec: number | null;
   /** The hashtag or query that surfaced it. */
   via: string | null;
+  /** rt393: the whole caption (Instagram), for the relevance check — the title is only its first line. */
+  text?: string;
 }
 
 /** A trend item as the screen receives it: the shared item plus this salon's overlay. */
@@ -110,6 +112,12 @@ export interface TradeQueries {
    * so the title has to carry one of these before the item is kept.
    */
   mustMatch: RegExp;
+  /**
+   * rt393: words that make a result wrong for this trade's customers even when
+   * it says the trade's word — a massage GUN, a BEARD "massage" (blackhead
+   * removal), a post written for practitioners. Checked with GLOBAL_EXCLUDE.
+   */
+  exclude?: RegExp;
   /**
    * YouTube search terms. Each one costs a search.list call — 100 quota units
    * of the project's 10,000/day — plus a 1-unit videos.list. Six terms is
@@ -275,9 +283,12 @@ const QUERIES: Record<string, TradeQueries> = {
     },
   },
   MASSAGE: {
-    mustMatch: /\b(massage|deep tissue|swedish|hot stone|reflexolog|therap(y|ist)|bodywork|shiatsu|cupping|stretch)\b/i,
+    // rt393: "therapy/therapist" and "stretch" alone matched physio, gym and
+    // B2B posts; a massage client's feed is the massage, its setting, its result.
+    mustMatch: /\b(massages?|deep tissue|swedish|hot stone|reflexolog\w*|shiatsu|cupping|thai massage|head spa|lymphatic|prenatal massage)\b/i,
+    exclude: /\b(beard|massage (gun|chair|device|machine|tool|pillow|ball|roller)s?|massagers?|percussion|theragun|hypervolt|pimples?|blackheads?|for (massage )?therapists|for practitioners|acupuncturists|chiropractors|lmt exam|mblex|massage school)\b/i,
     youtube: ['massage therapy', 'deep tissue massage', 'relaxing massage', 'reflexology'],
-    hashtags: ['massagetherapy', 'massagetherapist', 'deeptissuemassage', 'bodywork', 'relaxation'],
+    hashtags: ['massagetherapy', 'massagetherapist', 'deeptissuemassage', 'bodywork', 'swedishmassage'],
     google: ['massage near me', 'deep tissue massage', 'massage spa'],
     pinterestInterests: [],
     byMarket: {
@@ -446,13 +457,24 @@ export function relevant(items: TrendItem[], industry: string | null | undefined
   return items.filter((it) => {
     // The TITLE has to say it. `via` is our own search term, and testing it
     // would pass everything the search returned — which is the whole problem.
-    // Hashtag media is on-topic by construction (the tag IS the topic), so
-    // only the script check applies to Instagram.
-    if (it.source === 'youtube' && !q.mustMatch.test(it.title)) return false;
+    // rt393: the same goes for Instagram. "On-topic by construction" was not
+    // true: #relaxation and #massagetherapist brought a bus trip in Tonga and
+    // a post for practitioners to a massage salon's clients. A caption must
+    // say the trade's word somewhere (the whole caption, not its first line).
+    const said = it.source === 'instagram' ? `${it.title} ${it.text ?? ''}` : it.title;
+    if (!q.mustMatch.test(said)) return false;
+    if (GLOBAL_EXCLUDE.test(said) || (q.exclude && q.exclude.test(said))) return false;
     if (latinShare(it.title) < 0.6) return false;
     return true;
   });
 }
+
+/**
+ * rt393: never a salon's reference, whatever the trade: popping and cysts,
+ * pranks and compilations, unboxings and shopping hauls, and posts written for
+ * people who do the work rather than people who book it.
+ */
+export const GLOBAL_EXCLUDE = /\b(pimple pop\w*|popping|cysts?|abscess|ingrown|prank\w*|compilation|unboxing|haul|amazon (finds|must)|for (practitioners|students|beginners in the industry)|ceu|continuing education|giveaway|tonga)\b/i;
 
 /**
  * Real growth: the same item, seen in the previous pull, compared.
@@ -513,7 +535,8 @@ export function parseInstagram(items: unknown, hashtag: string, now = new Date()
   return list.flatMap((m) => {
     const id = String(m.id ?? '');
     if (!id || !m.permalink) return [];
-    const caption = String(m.caption ?? '').split('\n')[0].trim();
+    const full = String(m.caption ?? '');
+    const caption = full.split('\n')[0].trim();
     const title = caption ? caption.slice(0, 120) : `#${hashtag}`;
     // Hashtag media has no thumbnail_url field (asking for it is a #100), and
     // a VIDEO's media_url is an mp4 — not an image — so a video card goes
@@ -528,6 +551,7 @@ export function parseInstagram(items: unknown, hashtag: string, now = new Date()
       growthPct: null,
       breakout: false, publishedAt, durationSec: null,
       via: `#${hashtag}`,
+      text: full.slice(0, 600),
     }];
   });
 }
@@ -577,14 +601,17 @@ export function parseGoogleTrends(result: unknown): RisingQuery[] {
  * string. Generic words that appear in every service name are dropped; a match
  * on "add-on" would tag everything.
  */
-const STOP = new Set(['add', 'on', 'add-on', 'the', 'and', 'with', 'for', 'of', 'a', 'an', 'set', 'full', 'basic', 'regular', 'classic', 'deluxe', 'luxury', 'premium', 'service', 'services', 'combo', 'package', 'special']);
+// rt393: the trade's own generic words and the length of the visit say
+// nothing about which service a video shows: "Therapeutic Massage 60 mins"
+// tagged every massage clip on the internet "You offer: …".
+const STOP = new Set(['massage', 'massages', 'nail', 'nails', 'facial', 'hair', 'spa', 'body', 'salon', 'therapeutic', 'therapy', 'treatment', 'mins', 'min', 'minutes', 'minute', 'hour', 'hours', 'hr', 'hrs', 'add', 'on', 'add-on', 'the', 'and', 'with', 'for', 'of', 'a', 'an', 'set', 'full', 'basic', 'regular', 'classic', 'deluxe', 'luxury', 'premium', 'service', 'services', 'combo', 'package', 'special']);
 
 export function serviceKeywords(name: string): string[] {
   return name.toLowerCase()
     .replace(/[()\[\],.:;!?/&+]/g, ' ')
     .split(/\s+/)
     .map((w) => w.trim())
-    .filter((w) => w.length >= 3 && !STOP.has(w));
+    .filter((w) => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w));
 }
 
 /** The first service whose meaningful words appear in the text. */
@@ -722,7 +749,7 @@ export interface OverlayInput {
 export function overlay(items: TrendItem[], input: OverlayInput, now = new Date()): TrendCard[] {
   const soon = input.events.filter((e) => e.daysAway >= -1 && e.daysAway <= 21);
   return items.map((it) => {
-    const svc = matchService(it.title + ' ' + (it.via ?? ''), input.services);
+    const svc = matchService(`${it.title} ${it.text ?? ''}`, input.services);
     const ev = soon.find((e) => {
       const en = typeof e.name === 'string' ? e.name : e.name.en;
       const vi = typeof e.name === 'string' ? e.name : e.name.vi;

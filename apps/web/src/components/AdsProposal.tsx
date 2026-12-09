@@ -46,6 +46,8 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   const [budget, setBudget] = useState(30);
   const [ticket, setTicket] = useState(55);
   const [scenario, setScenario] = useState<AdsScenario>('avg');
+  /** rt385: many family salons — the owner does the nails; then a visit's technician share stays in the family */
+  const [ownerWorks, setOwnerWorks] = useState(false);
   const [open, setOpen] = useState(true);
   const [more, setMore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,7 +84,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   const you = ['anh', 'chị', 'cô', 'chú', 'bác', 'em'].includes(first) ? first : 'anh/chị';
   const You = you[0].toUpperCase() + you.slice(1);
   const restaurant = p.kind === 'restaurant';
-  const x: AdsEconomics = { ...ECON_SALON, ...(p.economics ?? {}), returnPct };
+  const x: AdsEconomics = { ...ECON_SALON, ...(p.economics ?? {}), returnPct, ...(ownerWorks ? { laborPct: 0 } : {}) };
   const pb = paybackOf(e, ticket, x);
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
   const market = vi ? p.market.vi : p.market.en;
@@ -222,143 +224,125 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
 
           <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T(`Số dự tính theo giá quảng cáo ở ${market} cuối 2026 và tỉ lệ đặt hẹn của ngành. Số thật của tiệm em báo mỗi thứ Hai.`, `Estimates from late-2026 ad prices in ${market} and industry booking rates. The salon's real numbers come every Monday.`)}</div>
   </>);
-  const verdict = pb.net.m12 >= 0 ? 'good' : pb.net.m24 >= 0 ? 'slow' : 'hard';
-  const oneIn = pb.regularShare > 0 ? Math.max(2, Math.round(1 / pb.regularShare)) : 0;
-  const fact = (big: string, small: string) => (
-    <div style={{ padding: '12px 10px', background: '#f7f7f5', minWidth: 0 }}>
-      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.15 }}>{big}</div>
-      <div style={{ fontSize: 14, lineHeight: 1.45, marginTop: 4, color: '#30343a' }}>{small}</div>
+  // rt386: ONE model on the page — running every month — told as three steps. Everything else waits under "Xem chi tiết".
+  const run = monthlyRun(scenario, budget, ticket, x, p.rates, 12, p.economics?.returnPct);
+  const m1 = run[0], m3 = run[2], m12 = run[11];
+  const evenMonth = run.find((m) => m.total >= 0)?.month ?? null;
+  const caseName = (c: AdsScenario) => { const k = CASES.find((v) => v.key === c) ?? CASES[1]; return vi ? k.vi : k.en; };
+  const step = (when: string, title: string, big: string, small: React.ReactNode, net: number) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 30%) minmax(0, 1fr)', gap: 12, padding: '12px 14px', background: net >= 0 ? '#e8f4ec' : '#f7f7f5', borderLeft: `4px solid ${net >= 0 ? '#1f7a4d' : '#9a9a94'}` }}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: SOFT, letterSpacing: '.03em' }}>{when}</div>
+        <div style={{ fontSize: 15, fontWeight: 600, marginTop: 2, lineHeight: 1.35 }}>{title}</div>
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.2 }}>{big}</div>
+        <div style={{ fontSize: 14, lineHeight: 1.5, marginTop: 4, color: '#30343a' }}>{small}</div>
+      </div>
     </div>
   );
+  const th: React.CSSProperties = { textAlign: 'left', padding: '6px 8px 6px 0', fontSize: 13, fontWeight: 600, color: SOFT };
+  const td: React.CSSProperties = { padding: '8px 8px 8px 0', whiteSpace: 'nowrap' };
   const paybackB = (<>
           <div style={{ marginTop: 24, padding: '16px 18px', border: `2px solid ${INK}` }}>
-            <div style={{ fontSize: 20, fontWeight: 700 }}>{T('Khách mới có đáng tiền không?', 'Is a new customer worth it?')}</div>
-            <label htmlFor="ads-ticket" style={{ display: 'block', fontSize: 16, marginTop: 10 }}>{T(restaurant ? 'Một bàn trả trung bình: ' : 'Một khách trả trung bình: ', 'Average bill: ')}<b>{money(ticket)}</b></label>
-            <input id="ads-ticket" type="range" min={20} max={200} step={5} value={ticket} onChange={(ev) => setTicket(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
-            {p.ticketFrom === 'bookings' && <div style={{ fontSize: 13, color: SOFT }}>{T(`Số ${money(p.ticket)} lấy từ sổ hẹn của tiệm 4 tháng qua.`, `${money(p.ticket)} comes from the last 4 months of bookings.`)}</div>}
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{T('Chạy đều mỗi tháng thì tiệm được gì', 'What running every month brings')}</div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginTop: 12 }}>
-              {fact(money(pb.perCustomerCost), T('tiền quảng cáo cho 1 khách mới', 'of ads for one new customer'))}
-              {oneIn > 0 && fact(T(`1 trong ${oneIn}`, `1 in ${oneIn}`), T('khách mới thành khách quen', 'new customers becomes a regular'))}
-              {fact(money(pb.regularKeptYear), T(`1 khách quen để lại cho tiệm mỗi năm (~${Math.round(pb.regularVisitsYear)} lần, đã trừ tiền thợ và đồ)`, `a regular leaves the business a year (~${Math.round(pb.regularVisitsYear)} visits, after staff and supplies)`))}
-            </div>
-
-            <div style={{ fontSize: 18, lineHeight: 1.55, marginTop: 12, padding: '12px 14px', background: verdict === 'good' ? '#e3f1e6' : verdict === 'slow' ? '#fff6dd' : '#fdeee6' }}>
-              {verdict === 'good' && <>{T('Mỗi ', 'Each ')}<b>$1</b>{T(' quảng cáo mang về khoảng ', ' of ads brings back about ')}<b>${pb.perDollar12.toFixed(2)}</b>{T(' cho tiệm trong năm đầu', ' within the first year')}{pb.breakEvenMonth ? T(`, huề vốn khoảng tháng thứ ${pb.breakEvenMonth}, sau đó là lời.`, `; even by about month ${pb.breakEvenMonth}, profit after that.`) : '.'}{pb.net.m24 > pb.net.m12 && T(` Sang năm thứ 2 khách quen vẫn ghé: tổng lời khoảng ${money(pb.net.m24)}.`, ` Regulars keep coming in year two: about ${money(pb.net.m24)} ahead in total.`)}</>}
-              {verdict === 'slow' && T(`Năm đầu gần huề vốn. Khách quen ghé tiếp sang năm thứ 2 thì lời khoảng ${money(pb.net.m24)}${pb.breakEvenMonth ? ` (huề khoảng tháng thứ ${pb.breakEvenMonth})` : ''}. Giữ khách tốt hơn thì lời sớm hơn.`, `About even in year one; regulars returning in year two put it about ${money(pb.net.m24)} ahead. Better retention pays sooner.`)}
-              {verdict === 'hard' && T('Với giá này và tỉ lệ khách quay lại này, quảng cáo khó có lời. Nên tăng giá trị lần làm đầu (thêm dịch vụ kèm) hoặc giữ khách tốt hơn trước khi tăng ngân sách — em sẽ cùng tính lại với số thật của tiệm.', 'At this price and return rate, ads struggle to pay. Raise the first visit\'s value or retention before spending more — we will redo this with the real numbers.')}
-            </div>
-            <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 10 }}>
-              {T(`Tiền bỏ trước: ${money(pb.cost)} cho khoảng ${e.customers} khách mới. Tháng đầu chưa lời là bình thường, giống bỏ vốn nhập hàng: tiền về dần mỗi lần khách quay lại.`, `Paid up front: ${money(pb.cost)} for about ${e.customers} new customers. Month one not paying is normal — like buying stock: it comes back each time a customer returns.`)}
-            </div>
-
-            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 16 }}>{T('Mỗi tiệm ra kết quả khác nhau — chọn trường hợp giống tiệm mình:', 'Every salon differs — pick the case closest to yours:')}</div>
-            <div role="radiogroup" aria-label={T('Trường hợp', 'Case')} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, marginTop: 8 }}>
+            <div style={{ fontSize: 15, fontWeight: 600, marginTop: 12 }}>{T('Tiệm mình giống trường hợp nào?', 'Which is closest to your salon?')}</div>
+            <div role="radiogroup" aria-label={T('Trường hợp', 'Case')} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, marginTop: 6 }}>
               {CASES.map((c) => {
                 const on = scenario === c.key;
                 return (
                   <button key={c.key} type="button" role="radio" aria-checked={on} onClick={() => setScenario(c.key)}
-                    style={{ textAlign: 'left', minHeight: 64, padding: '8px 10px', border: `2px solid ${on ? INK : LINE}`, background: on ? INK : PAPER, color: on ? PAPER : INK, font: 'inherit', cursor: 'pointer' }}>
+                    style={{ textAlign: 'left', minHeight: 60, padding: '8px 10px', border: `2px solid ${on ? INK : LINE}`, background: on ? INK : PAPER, color: on ? PAPER : INK, font: 'inherit', cursor: 'pointer' }}>
                     <div style={{ fontSize: 15, fontWeight: 700 }}>{vi ? c.vi : c.en}</div>
                     <div style={{ fontSize: 13, lineHeight: 1.4, marginTop: 2, opacity: on ? 0.85 : 0.75 }}>{vi ? c.whenVi : c.whenEn}</div>
                   </button>
                 );
               })}
             </div>
+            <label htmlFor="ads-ticket" style={{ display: 'block', fontSize: 15, marginTop: 12 }}>{T(restaurant ? 'Một bàn trả trung bình: ' : 'Một khách trả trung bình: ', 'Average bill: ')}<b>{money(ticket)}</b></label>
+            <input id="ads-ticket" type="range" min={20} max={200} step={5} value={ticket} onChange={(ev) => setTicket(Number(ev.target.value))} style={{ width: '100%', height: 36, margin: '2px 0 0', accentColor: INK, cursor: 'pointer' }} />
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, cursor: 'pointer', minHeight: 36 }}>
+              <input type="checkbox" checked={ownerWorks} onChange={(ev) => setOwnerWorks(ev.target.checked)} style={{ width: 18, height: 18, accentColor: INK }} />
+              {T('Chủ tiệm / người nhà tự làm', 'The owner / family does the work')}
+            </label>
 
-            <div style={{ overflowX: 'auto', marginTop: 12 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, minWidth: 420 }}>
-                <thead>
-                  <tr style={{ borderBottom: `2px solid ${INK}` }}>
-                    {[T('Trường hợp', 'Case'), T('Khách mới / tháng', 'New / month'), T('$/khách', '$/customer'), T('Huề vốn', 'Even by'), T('Sau 1 năm', 'After 1 year')].map((h) => (
-                      <th key={h} scope="col" style={{ textAlign: 'left', padding: '6px 6px 6px 0', fontSize: 13, fontWeight: 600, color: SOFT }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {CASES.map((c) => {
-                    const sc = estimateFor(c.key, budget, p.rates, p.economics?.returnPct);
-                    const q = paybackOf(sc.e, ticket, { ...x, returnPct: sc.returnPct });
-                    const on = scenario === c.key;
-                    return (
-                      <tr key={c.key} onClick={() => setScenario(c.key)} style={{ borderBottom: `1px solid ${LINE}`, background: on ? HI : 'transparent', cursor: 'pointer' }}>
-                        <td style={{ padding: '8px 6px 8px 0', fontWeight: on ? 700 : 500 }}>{vi ? c.vi : c.en}</td>
-                        <td style={{ padding: '8px 6px 8px 0' }}>~{sc.e.customers}</td>
-                        <td style={{ padding: '8px 6px 8px 0' }}>{money(q.perCustomerCost)}</td>
-                        <td style={{ padding: '8px 6px 8px 0' }}>{q.breakEvenMonth ? T(`tháng ${q.breakEvenMonth}`, `month ${q.breakEvenMonth}`) : T('chưa huề', 'not yet')}</td>
-                        <td style={{ padding: '8px 6px 8px 0', fontWeight: 700, color: q.net.m12 >= 0 ? '#1f7a4d' : '#b4441b', whiteSpace: 'nowrap' }}>{signed(q.net.m12)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
+              {step(T('THÁNG 1', 'MONTH 1'), T('Bỏ vốn', 'The investment'), T(`~${m1.newCustomers} khách mới`, `~${m1.newCustomers} new customers`),
+                <>{T(`Chi ${money(m1.spent)} quảng cáo. Tháng này chưa lời: `, `${money(m1.spent)} of ads. Not paying yet: `)}<b>{signed(m1.net)}</b></>, m1.net)}
+              {step(T('THÁNG 3', 'MONTH 3'), T('Khách cũ bắt đầu quay lại', 'Earlier customers come back'), T(`~${m3.visits} lượt khách`, `~${m3.visits} visits`),
+                <>{T('Tháng này: ', 'This month: ')}<b>{signed(m3.net)}</b>{m3.net < 0 && m3.net > -150 ? T(' (gần huề)', ' (about even)') : ''}</>, m3.net)}
+              {step(T('THÁNG 12', 'MONTH 12'), T('Có khách đều', 'Steady'), T(`~${m12.visits} lượt/tháng`, `~${m12.visits} visits/month`),
+                <>{T('Khách trả ', 'Customers pay ')}<b>{money(m12.revenue)}</b>{!ownerWorks && <>{T(', thợ có thêm ', ', technicians earn ')}<b>{money(m12.laborPaid)}</b></>}{T(', chủ giữ thêm ', ', the owner keeps ')}<b>{signed(m12.net)}</b>{T('/tháng', '/month')}</>, m12.net)}
             </div>
-            {(() => {
-              const run = monthlyRun(scenario, budget, ticket, x, p.rates, 6, p.economics?.returnPct);
-              const name = (CASES.find((c) => c.key === scenario) ?? CASES[1])[vi ? 'vi' : 'en'];
-              const firstPlus = run.find((m) => m.net >= 0)?.month ?? null;
-              const totalPlus = run.find((m) => m.total >= 0)?.month ?? null;
-              return (
-                <div style={{ marginTop: 18 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700 }}>{T(`Nếu chạy đều mỗi tháng · trường hợp ${name}`, `Running every month · ${name} case`)}</div>
-                  <div style={{ overflowX: 'auto', marginTop: 8 }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, minWidth: 420 }}>
-                      <thead>
-                        <tr style={{ borderBottom: `2px solid ${INK}` }}>
-                          {[T('Tháng', 'Month'), T('Khách mới', 'New'), T('Lượt khách cũ quay lại', 'Return visits'), T('Tháng đó', 'That month'), T('Cộng dồn', 'Running total')].map((h) => (
-                            <th key={h} scope="col" style={{ textAlign: 'left', padding: '6px 6px 6px 0', fontSize: 13, fontWeight: 600, color: SOFT }}>{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {run.map((m) => (
-                          <tr key={m.month} style={{ borderBottom: `1px solid ${LINE}` }}>
-                            <td style={{ padding: '8px 6px 8px 0', fontWeight: 600 }}>{m.month}</td>
-                            <td style={{ padding: '8px 6px 8px 0' }}>~{m.newCustomers}</td>
-                            <td style={{ padding: '8px 6px 8px 0' }}>~{m.returnVisits}</td>
-                            <td style={{ padding: '8px 6px 8px 0', fontWeight: 700, color: m.net >= 0 ? '#1f7a4d' : '#b4441b', whiteSpace: 'nowrap' }}>{signed(m.net)}</td>
-                            <td style={{ padding: '8px 6px 8px 0', color: m.total >= 0 ? '#1f7a4d' : '#b4441b', whiteSpace: 'nowrap' }}>{signed(m.total)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 8 }}>
-                    {firstPlus === 1
-                      ? T('Tháng đầu đã có lời, và mỗi tháng sau lời thêm vì khách cũ quay lại ngày càng đông.', 'Ahead from month one, and more each month as earlier customers keep coming back.')
-                      : firstPlus
-                        ? T(`Tháng 1 bỏ vốn, tháng 2 lỗ ít hơn, từ tháng ${firstPlus} mỗi tháng bắt đầu có lời${totalPlus ? `; cộng dồn hoà vốn vào tháng ${totalPlus}` : ''}. Lý do: mỗi tháng có thêm khách mới, còn khách các tháng trước vẫn quay lại.`, `Month 1 is the investment, month 2 loses less, from month ${firstPlus} each month is ahead${totalPlus ? `; the running total evens out in month ${totalPlus}` : ''}. Each month adds new customers while earlier ones keep coming back.`)
-                        : T('Trường hợp này chạy tiếp vẫn lỗ mỗi tháng — nên sửa review, hình và cách đặt hẹn trước rồi mới chạy.', 'In this case every month still loses — fix reviews, photos and booking first, then run.')}
-                  </div>
-                  <div style={{ fontSize: 13, color: SOFT, marginTop: 4, lineHeight: 1.5 }}>{T(`Mỗi tháng chi ${money(run[0].spent)}. Tháng 1 máy còn học nên ít khách hơn; từ tháng 3 chiến dịch đã chỉnh tốt và review tăng nên thêm khoảng 10% khách.`, `${money(run[0].spent)} a month. Month 1 the platforms are learning; from month 3 the tuned campaign and new reviews add about 10%.`)}</div>
-                </div>
-              );
-            })()}
-            <div style={{ fontSize: 14, color: '#30343a', marginTop: 10, lineHeight: 1.55 }}>
-              {T('Điều làm khác biệt: review và hình trên Google Maps, đặt hẹn online dễ, nhắc lịch để khách quay lại. Đây cũng là những việc em làm cùng tiệm.', 'What makes the difference: reviews and photos on Google Maps, easy online booking, reminders that bring customers back — the things we work on with you.')}
-            </div>
-            <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.55 }}>
-              {T('Khi khách tới đông: tiệm chỉ nhận được số khách vừa sức thợ — kín lịch thì em giảm ngân sách hoặc dời sang giờ vắng, không đốt tiền thêm. Tháng 11–12 nhiều tiệm cùng chạy nên giá mỗi lượt bấm có thể tăng 20–40%.', 'When it gets busy: the salon can only take what its technicians can do — once the book is full we lower the budget or shift it to quiet hours. In Nov–Dec many salons advertise, so clicks can cost 20–40% more.')}
+
+            <div style={{ fontSize: 18, lineHeight: 1.55, marginTop: 12 }}>
+              {m12.net >= 0 && evenMonth
+                ? T(`Hoà vốn vào tháng ${evenMonth}. Sau 1 năm, chủ tiệm giữ thêm khoảng ${money(m12.total)} — đã trừ tiền quảng cáo${ownerWorks ? '' : ', tiền thợ'}, đồ dùng, phí thẻ.`, `Even by month ${evenMonth}. After a year the owner is about ${money(m12.total)} ahead — after ads${ownerWorks ? '' : ', technicians'}, supplies and card fees.`)
+                : m12.net >= 0
+                  ? T(`Từ tháng ${run.find((m) => m.net >= 0)?.month ?? 12} tháng nào cũng lời; cộng dồn sang năm thứ 2 mới hoà vốn.`, `Ahead every month from month ${run.find((m) => m.net >= 0)?.month ?? 12}; the total evens out in year two.`)
+                  : T('Trường hợp này chạy quảng cáo vẫn lỗ. Nên sửa review, hình ảnh và cách đặt hẹn trước, rồi mới chạy.', 'In this case ads still lose. Fix reviews, photos and booking first, then run.')}
             </div>
 
             <div style={{ marginTop: 12, borderTop: `1px solid ${LINE}` }}>
               <button type="button" onClick={() => setMore(more === 'math' ? null : 'math')} aria-expanded={more === 'math'}
                 style={{ width: '100%', minHeight: 46, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', border: 0, background: 'transparent', color: INK, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
-                <span>{T('Xem cách tính', 'How this is worked out')}</span><span aria-hidden="true" style={{ fontSize: 20, fontWeight: 400 }}>{more === 'math' ? '−' : '+'}</span>
+                <span>{T('Xem chi tiết từng tháng và cách tính', 'Month-by-month detail and the math')}</span><span aria-hidden="true" style={{ fontSize: 20, fontWeight: 400 }}>{more === 'math' ? '−' : '+'}</span>
               </button>
               {more === 'math' && (
                 <div style={{ paddingBottom: 6 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700 }}>{T(`Một lượt ${money(ticket)}, tiệm giữ lại:`, `Of a ${money(ticket)} visit, the business keeps:`)}</div>
-                  {row(T(restaurant ? `Lương nhân viên (${x.laborPct}%)` : `Trả thợ (${x.laborPct}%)`, `Staff (${x.laborPct}%)`), `−$${pb.labor.toFixed(2)}`)}
+                  <div style={{ fontSize: 15, fontWeight: 700 }}>{T(`Từng tháng · ${caseName(scenario)}`, `Month by month · ${caseName(scenario)}`)}</div>
+                  <div style={{ overflowX: 'auto', marginTop: 6 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, minWidth: 480 }}>
+                      <thead><tr style={{ borderBottom: `2px solid ${INK}` }}>
+                        {[T('Tháng', 'Month'), T('Lượt khách', 'Visits'), T('Khách trả', 'Paid'), ...(ownerWorks ? [] : [T('Thợ có thêm', 'Technicians')]), T('Chủ giữ', 'Owner'), T('Cộng dồn', 'Total')].map((h) => <th key={h} scope="col" style={th}>{h}</th>)}
+                      </tr></thead>
+                      <tbody>
+                        {run.filter((m) => [1, 2, 3, 6, 9, 12].includes(m.month)).map((m) => (
+                          <tr key={m.month} style={{ borderBottom: `1px solid ${LINE}` }}>
+                            <td style={{ ...td, fontWeight: 600 }}>{m.month}</td>
+                            <td style={td}>~{m.visits}</td>
+                            <td style={td}>{money(m.revenue)}</td>
+                            {!ownerWorks && <td style={td}>{money(m.laborPaid)}</td>}
+                            <td style={{ ...td, fontWeight: 700, color: m.net >= 0 ? '#1f7a4d' : '#b4441b' }}>{signed(m.net)}</td>
+                            <td style={{ ...td, color: m.total >= 0 ? '#1f7a4d' : '#b4441b' }}>{signed(m.total)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div style={{ fontSize: 15, fontWeight: 700, marginTop: 16 }}>{T('So sánh 4 trường hợp (tháng 12)', 'The four cases (month 12)')}</div>
+                  <div style={{ overflowX: 'auto', marginTop: 6 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, minWidth: 420 }}>
+                      <thead><tr style={{ borderBottom: `2px solid ${INK}` }}>
+                        {[T('Trường hợp', 'Case'), T('Lượt khách/tháng', 'Visits/month'), T('Chủ giữ/tháng', 'Owner/month'), T('Cộng dồn 1 năm', '1-year total')].map((h) => <th key={h} scope="col" style={th}>{h}</th>)}
+                      </tr></thead>
+                      <tbody>
+                        {CASES.map((c) => {
+                          const y = monthlyRun(c.key, budget, ticket, x, p.rates, 12, p.economics?.returnPct)[11];
+                          return (
+                            <tr key={c.key} onClick={() => setScenario(c.key)} style={{ borderBottom: `1px solid ${LINE}`, background: scenario === c.key ? HI : 'transparent', cursor: 'pointer' }}>
+                              <td style={{ ...td, fontWeight: scenario === c.key ? 700 : 500 }}>{vi ? c.vi : c.en}</td>
+                              <td style={td}>~{y.visits}</td>
+                              <td style={{ ...td, fontWeight: 700, color: y.net >= 0 ? '#1f7a4d' : '#b4441b' }}>{signed(y.net)}</td>
+                              <td style={{ ...td, color: y.total >= 0 ? '#1f7a4d' : '#b4441b' }}>{signed(y.total)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div style={{ fontSize: 15, fontWeight: 700, marginTop: 16 }}>{T(`Một lượt ${money(ticket)}, tiệm giữ lại:`, `Of a ${money(ticket)} visit, the business keeps:`)}</div>
+                  {!ownerWorks && row(T(restaurant ? `Lương nhân viên (${x.laborPct}%)` : `Trả thợ (${x.laborPct}%)`, `Staff (${x.laborPct}%)`), `−$${pb.labor.toFixed(2)}`)}
                   {row(T(restaurant ? `Nguyên liệu (${x.suppliesPct}%)` : `Sơn, gel, đồ dùng (${x.suppliesPct}%)`, `Supplies (${x.suppliesPct}%)`), `−$${pb.supplies.toFixed(2)}`)}
                   {row(T(restaurant ? `Phí thẻ, app giao (${x.cardPct}%)` : `Phí quẹt thẻ (${x.cardPct}%)`, `Card fees (${x.cardPct}%)`), `−$${pb.card.toFixed(2)}`)}
                   {row(T('Tiệm còn lại mỗi lượt', 'Left per visit'), `$${pb.keep.toFixed(2)}`, true)}
-                  <div style={{ fontSize: 15, fontWeight: 700, marginTop: 14 }}>{T('Tiền về so với tiền bỏ ra (một đợt 30 ngày)', 'Back versus spent (one 30-day run)')}</div>
-                  {row(T('Sau 1 tháng', 'After 1 month'), signed(pb.net.m1))}
-                  {row(T('Sau 6 tháng', 'After 6 months'), signed(pb.net.m6))}
-                  {row(T('Sau 1 năm', 'After 1 year'), signed(pb.net.m12))}
-                  {row(T('Sau 2 năm', 'After 2 years'), signed(pb.net.m24))}
-                  <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T('Chưa trừ tiền nhà, điện nước (tiệm vẫn trả dù có quảng cáo hay không). Chưa tính khách giới thiệu bạn bè, review mới và người thấy quảng cáo rồi tự ghé — phần này là lời thêm, em không hứa.', 'Rent and utilities left out (paid with or without ads). Not counted: referrals, new reviews, people who saw the ad and walked in — upside, not promised.')}</div>
+                  <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.55 }}>
+                    {T(`Tháng 1 Google, Facebook còn học nên ít khách hơn; từ tháng 3 thêm khoảng 10%. Khách mới lần đầu giảm $${x.offer}. 45% khách mới quay lại lần 2 (trường hợp thường gặp), khách quen ghé khoảng 4 tuần một lần. Chưa trừ tiền nhà, điện nước; chưa tính khách giới thiệu và người thấy quảng cáo rồi tự ghé. Kín lịch thì em giảm ngân sách, tháng 11–12 giá mỗi lượt bấm có thể tăng 20–40%.`,
+                      `Month 1 the platforms are learning; from month 3 about 10% more. $${x.offer} off a first visit. 45% of new customers come a 2nd time (usual case); regulars come about every 4 weeks. Rent and utilities not deducted; referrals and unreported walk-ins not counted. When the book is full we lower the budget; Nov–Dec clicks can cost 20–40% more.`)}
+                  </div>
                 </div>
               )}
             </div>

@@ -182,7 +182,9 @@ export function estimateFor(sc: AdsScenario, budget: number, r: AdsRates, ownRet
  * month three as the campaign is tuned and reviews build up), and every
  * earlier group keeps coming back — so the monthly result climbs.
  */
-export interface MonthRow { month: number; newCustomers: number; returnVisits: number; kept: number; spent: number; net: number; total: number }
+export interface MonthRow { month: number; newCustomers: number; returnVisits: number; kept: number; spent: number; net: number; total: number;
+  /** rt385: the whole salon, not just the owner — visits from the ads, what customers pay, what the technicians earn */
+  visits: number; revenue: number; laborPaid: number }
 const RAMP = [0.8, 1, 1.1];
 export function monthlyRun(sc: AdsScenario, budget: number, ticket: number, x: AdsEconomics, r: AdsRates, months = 6, ownReturn?: number): MonthRow[] {
   const { e, returnPct } = estimateFor(sc, budget, r, ownReturn);
@@ -204,7 +206,9 @@ export function monthlyRun(sc: AdsScenario, budget: number, ticket: number, x: A
     const kept = n * first + back * keep;
     const net = kept - spent;
     total += net;
-    out.push({ month: k + 1, newCustomers: Math.round(n), returnVisits: Math.round(back), kept: Math.round(kept), spent, net: Math.round(net), total: Math.round(total) });
+    const visits = n + back;
+    out.push({ month: k + 1, newCustomers: Math.round(n), returnVisits: Math.round(back), kept: Math.round(kept), spent, net: Math.round(net), total: Math.round(total),
+      visits: Math.round(visits), revenue: Math.round(visits * ticket - n * x.offer), laborPaid: Math.round(visits * labor) });
   }
   return out;
 }

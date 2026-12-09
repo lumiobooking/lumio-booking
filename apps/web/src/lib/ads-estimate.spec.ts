@@ -107,3 +107,18 @@ describe('rt384 month by month, running every month', () => {
     expect(run('great')[0].net).toBeGreaterThan(0);
   });
 });
+
+describe('rt385 the whole salon, not just the owner', () => {
+  it('a usual salon at $30/day: by month 12 the ads bring ~80 visits a month, $4k+ paid, $2k+ for the technicians', () => {
+    const y = monthlyRun('avg', 30, 55, nail, MARKET_RATES, 12)[11];
+    expect(y.visits).toBeGreaterThan(70);
+    expect(y.revenue).toBeGreaterThan(4000);
+    expect(y.laborPaid).toBeGreaterThan(2000);
+    expect(y.net).toBeGreaterThan(0);
+  });
+  it('when the owner does the work, the technician share stays with the family', () => {
+    const hired = monthlyRun('avg', 30, 55, nail, MARKET_RATES, 12)[11];
+    const own = monthlyRun('avg', 30, 55, { ...nail, laborPct: 0 }, MARKET_RATES, 12)[11];
+    expect(own.net - hired.net).toBe(hired.laborPaid);
+  });
+});

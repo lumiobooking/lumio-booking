@@ -64,18 +64,16 @@ export function PlanLinkPage() {
     };
   }, [token]);
 
-  return (
-    <div style={{ minHeight: '100vh', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', padding: '14px 14px 0' }}>
-      <div style={{ maxWidth: 1320, margin: '0 auto', display: 'flex', alignItems: 'center', gap: 8, paddingBottom: 8 }}>
-        <span style={{ fontSize: 16, fontWeight: 700 }}>Lumio<span style={{ color: '#818cf8' }}>Booking</span></span>
-        <button
-          onClick={() => { setVi((v) => { try { window.localStorage.setItem('lumio_lang', v ? 'en' : 'vi'); } catch { /* fine */ } return !v; }); }}
-          style={{ marginLeft: 'auto', font: 'inherit', fontSize: 12, fontWeight: 600, color: 'var(--c94a3b8)', background: 'var(--c151f38)', border: '1px solid var(--c334155)', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', minHeight: 36 }}
-        >
-          {vi ? 'EN' : 'VI'}
-        </button>
-      </div>
-      <PlanLinkView api={api} vi={vi} />
-    </div>
+  // rt378: the salon's own header (in PlanLinkView) carries the language switch.
+  const langToggle = (
+    <button
+      type="button"
+      aria-label={vi ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
+      onClick={() => { setVi((v) => { try { window.localStorage.setItem('lumio_lang', v ? 'en' : 'vi'); } catch { /* fine */ } return !v; }); }}
+      style={{ font: 'inherit', fontSize: 13, fontWeight: 700, color: '#1c1f24', background: '#ffffff', border: '1px solid #cfccc5', borderRadius: 8, padding: '0 12px', cursor: 'pointer', minHeight: 36, flex: 'none' }}
+    >
+      {vi ? 'EN' : 'VI'}
+    </button>
   );
+  return <PlanLinkView api={api} vi={vi} langToggle={langToggle} />;
 }

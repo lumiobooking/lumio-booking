@@ -28,29 +28,29 @@ import { ind } from '../lib/ui-industry';
 import { byDayOf, countsOf, dayKeyAsDate, dayKeyIn, monthCells, openingMonthWithIdeas, shiftYm, type PlanStatus } from '../lib/plan-link';
 import { NAME_KEY, PostReviewDetail, PostThumb, type PlanIdea, type ReviewApi, type ReviewFeed, type ReviewPost } from './PostReview';
 import { TrendSamples } from './TrendSamples';
-import { AdsProposal } from './AdsProposal';
+import { AdsProposal, type AdsProposalView } from './AdsProposal';
 
 const TONE: Record<PlanStatus, { bar: string; ink: string; wash: string; vi: string; en: string }> = {
-  wait: { bar: '#d97706', ink: 'var(--ink-warn)', wash: 'rgba(217,119,6,.13)', vi: 'Duyệt bài', en: 'Approve the post' },
-  approved: { bar: '#22c55e', ink: 'var(--ink-good)', wash: 'rgba(34,197,94,.12)', vi: 'Sẽ đăng', en: 'Will post' },
-  held: { bar: '#f97316', ink: 'var(--ink-warn)', wash: 'rgba(249,115,22,.12)', vi: 'Đang sửa theo góp ý', en: 'Being revised' },
-  posted: { bar: 'var(--c475569)', ink: 'var(--c94a3b8)', wash: 'transparent', vi: 'Đã đăng', en: 'Posted' },
+  wait: { bar: '#f0cf98', ink: '#92400e', wash: '#fbf3e4', vi: 'Chờ duyệt', en: 'Waiting for you' },
+  approved: { bar: '#b9dcc6', ink: '#1f7a4d', wash: '#e8f4ec', vi: 'Sẽ đăng', en: 'Will post' },
+  held: { bar: '#f3c4a8', ink: '#b4441b', wash: '#fdeee6', vi: 'Đang sửa theo góp ý', en: 'Being revised' },
+  posted: { bar: '#e7e5e0', ink: '#6b6e74', wash: '#f4f3ef', vi: 'Đã đăng', en: 'Posted' },
 };
 /** An idea's three states, in the same four-word vocabulary. */
 const IDEA_TONE: Record<PlanIdea['status'], { bar: string; ink: string; wash: string; vi: string; en: string }> = {
-  wait: { bar: '#8b5cf6', ink: 'var(--ca5b4fc)', wash: 'rgba(139,92,246,.12)', vi: 'Duyệt ý tưởng', en: 'Approve the idea' },
-  making: { bar: '#3b82f6', ink: 'var(--ink-link)', wash: 'transparent', vi: 'Đang làm bài', en: 'Being made' },
-  held: { bar: '#f97316', ink: 'var(--ink-warn)', wash: 'rgba(249,115,22,.12)', vi: 'Đang sửa theo góp ý', en: 'Being revised' },
+  wait: { bar: '#cdbfe6', ink: '#5b3fa0', wash: '#f0ebfa', vi: 'Ý tưởng chờ duyệt', en: 'Idea to approve' },
+  making: { bar: '#bcd3f0', ink: '#1f5aa6', wash: '#eaf1fb', vi: 'Đang làm bài', en: 'Being made' },
+  held: { bar: '#f3c4a8', ink: '#b4441b', wash: '#fdeee6', vi: 'Đang sửa theo góp ý', en: 'Being revised' },
 };
-const NET: Record<string, { s: string; c: string }> = {
-  facebook: { s: 'FB', c: '#1877f2' }, instagram: { s: 'IG', c: '#e1306c' }, google: { s: 'GG', c: '#34a853' }, tiktok: { s: 'TT', c: '#0e9aa7' },
+const NET: Record<string, { name: string }> = {
+  facebook: { name: 'Facebook' }, instagram: { name: 'Instagram' }, google: { name: 'Google' }, tiktok: { name: 'TikTok' },
 };
 
 function Nets({ channels }: { channels: string[] }) {
   return (
     <span style={{ display: 'inline-flex', gap: 3, flexWrap: 'wrap' }}>
       {channels.map((c) => (
-        <span key={c} style={{ fontSize: 10, fontWeight: 800, color: NET[c]?.c ?? 'var(--c94a3b8)', border: `1px solid ${NET[c]?.c ?? 'var(--c475569)'}`, borderRadius: 4, padding: '0 3px', lineHeight: '14px' }}>{NET[c]?.s ?? c.slice(0, 2).toUpperCase()}</span>
+        <span key={c} style={{ fontSize: 11, fontWeight: 700, color: SOFT, background: PAPER, border: `1px solid ${LINE}`, borderRadius: 6, padding: '1px 6px', lineHeight: '16px' }}>{NET[c]?.name ?? c}</span>
       ))}
     </span>
   );
@@ -59,7 +59,7 @@ function Nets({ channels }: { channels: string[] }) {
 /** The first line of the caption, as the card's title. */
 const titleOf = (p: ReviewPost) => (p.message.split('\n').find((l) => l.trim()) ?? '').trim();
 
-export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
+export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: boolean; /** rt378: the VI / EN switch, drawn in the salon's header */ langToggle?: React.ReactNode }) {
   const T = (v: string, e: string) => ind(vi ? v : e);
   const phone = useIsMobile(820);
   const [feed, setFeed] = useState<ReviewFeed | null>(null);
@@ -71,7 +71,17 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
   const [hot, setHot] = useState(0);
   const [armedIdeas, setArmedIdeas] = useState(false);
   const [ym, setYm] = useState<string | null>(null);
-  const [tab, setTab] = useState<'need' | 'all' | 'posted'>('need');
+  const [tab, setTab] = useState<'todo' | 'cal' | 'hot' | 'ads'>('todo');
+  /** Phone: which waiting item is in front (one at a time). */
+  const [at, setAt] = useState(0);
+  const [hotThumbs, setHotThumbs] = useState<{ url: string; views: string }[]>([]);
+  const [ads, setAds] = useState<AdsProposalView | null>(null);
+  const onHot = useCallback((n: number, thumbs?: { url: string; views: string }[]) => {
+    setHot(n);
+    // only when it really changed, so a repeat answer never re-renders the page
+    setHotThumbs((was) => { const next = thumbs ?? []; return JSON.stringify(was) === JSON.stringify(next) ? was : next; });
+  }, []);
+  const onAds = useCallback((p: AdsProposalView | null) => setAds(p), []);
   /** Asking who is approving: once per device, then remembered. */
   const [ask, setAsk] = useState<null | { run: (name: string) => void }>(null);
   const [nameDraft, setNameDraft] = useState('');
@@ -103,7 +113,9 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
   const waiting = useMemo(() => posts.filter((p) => p.clientStatus === 'wait').sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)), [posts]);
   const open = posts.find((p) => p.id === openId) ?? null;
 
-  // a stable object, so the proposal loads once and not on every render
+  // Stable objects, so the samples and the proposal load once and not on every
+  // render (a new object each render re-ran their loaders in a loop).
+  const samplesApi = useMemo(() => (api.samples && api.pickSample && api.unpickSample ? { samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample } : null), [api]);
   const adsApi = useMemo(() => (api.adsView && api.adsDecide ? { adsView: api.adsView, adsDecide: api.adsDecide } : null), [api]);
   const withName = (run: (name: string) => void) => {
     let n = '';
@@ -148,254 +160,435 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
 
   if (err) {
     return (
-      <div style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--c94a3b8)' }}>
+      <div style={{ padding: '48px 20px', textAlign: 'center', color: SOFT }}>
         <div style={{ fontSize: 15, lineHeight: 1.6, maxWidth: 420, margin: '0 auto' }}>{err}</div>
       </div>
     );
   }
-  if (!feed || !month) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--c64748b)' }}>{T('Đang tải…', 'Loading…')}</div>;
+  if (!feed || !month) return <div style={{ padding: 40, textAlign: 'center', color: SOFT }}>{T('Đang tải…', 'Loading…')}</div>;
 
   const [yy, mm] = month.split('-').map(Number);
   const monthLabel = new Date(Date.UTC(yy, mm - 1, 15)).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const chip = (n: number, s: PlanStatus, label: string) => n > 0 && (
-    <span style={{ fontSize: 12, fontWeight: 700, color: TONE[s].ink, background: TONE[s].wash, border: `1px solid ${TONE[s].bar}`, borderRadius: 999, padding: '5px 11px', whiteSpace: 'nowrap' }}>{n} {label}</span>
-  );
-  const approveAllBtn = waiting.length > 1 && (
-    <button
-      type="button"
-      disabled={busy !== null}
-      onClick={() => { if (!armed) { setArmed(true); return; } approve(waiting.map((p) => p.id), 'all'); }}
-      style={{ ...BTN, background: armed ? '#15803d' : '#16a34a', color: '#fff', border: 'none', width: phone ? '100%' : undefined, opacity: busy ? 0.6 : 1 }}
-    >
-      {busy === 'all' ? T('Đang duyệt…', 'Approving…')
-        : armed ? T(`Bấm lần nữa để duyệt cả ${waiting.length} bài`, `Tap again to approve all ${waiting.length}`)
-          : `✓ ${T(`Duyệt cả ${waiting.length} bài`, `Approve all ${waiting.length}`)}`}
-    </button>
-  );
-
-  const approveIdeasBtn = ideasWaiting.length > 1 && (
-    <button
-      type="button"
-      disabled={busy !== null}
-      onClick={() => { if (!armedIdeas) { setArmedIdeas(true); return; } approveIdeas(ideasWaiting.map((i) => i.day), 'ideas'); }}
-      style={{ ...BTN, background: armedIdeas ? '#6d28d9' : '#7c3aed', color: '#fff', border: 'none', width: phone ? '100%' : undefined, opacity: busy ? 0.6 : 1 }}
-    >
-      {busy === 'ideas' ? T('Đang duyệt…', 'Approving…')
-        : armedIdeas ? T(`Bấm lần nữa để duyệt cả ${ideasWaiting.length} ý tưởng`, `Tap again to approve all ${ideasWaiting.length} ideas`)
-          : `✓ ${T(`Duyệt ${ideasWaiting.length} ý tưởng`, `Approve ${ideasWaiting.length} ideas`)}`}
-    </button>
-  );
   const need = counts.wait + ideasWaiting.length;
-
-  const header = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '2px 0 12px' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, marginRight: 'auto' }}>
-        <h1 style={{ fontSize: phone ? 16 : 18, margin: 0 }}>{feed.salonName} — {T('Kế hoạch bài đăng', 'Content plan')}</h1>
-        <span style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 2 }}>
-          {need > 0
-            ? T(`Cần anh/chị duyệt: ${[counts.wait ? `${counts.wait} bài sắp đăng` : '', ideasWaiting.length ? `${ideasWaiting.length} ý tưởng` : ''].filter(Boolean).join(' · ')}. Bấm vào một ô để xem.`,
-              `Waiting for you: ${[counts.wait ? `${counts.wait} finished post(s)` : '', ideasWaiting.length ? `${ideasWaiting.length} idea(s)` : ''].filter(Boolean).join(' · ')}. Tap one to open it.`)
-            : T('Bấm vào một ô để xem. Không cần đăng nhập.', 'Tap a day to open it. No login needed.')}
-        </span>
-      </div>
-      {!phone && chip(counts.wait, 'wait', T('bài chờ duyệt', 'posts to approve'))}
-      {!phone && ideasWaiting.length > 0 && (
-        <span style={{ fontSize: 12, fontWeight: 700, color: IDEA_TONE.wait.ink, background: IDEA_TONE.wait.wash, border: `1px dashed ${IDEA_TONE.wait.bar}`, borderRadius: 999, padding: '5px 11px', whiteSpace: 'nowrap' }}>{ideasWaiting.length} {T('ý tưởng chờ duyệt', 'ideas to approve')}</span>
-      )}
-      {!phone && chip(counts.approved, 'approved', T('sẽ đăng', 'will post'))}
-      {!phone && chip(counts.held, 'held', T('đang sửa', 'being revised'))}
-      {!phone && chip(counts.posted, 'posted', T('đã đăng', 'posted'))}
-      {!phone && approveAllBtn}
-      {!phone && approveIdeasBtn}
-    </div>
-  );
-
-  const ideaCard = (i: PlanIdea) => {
-    const t = IDEA_TONE[i.status];
-    return (
-      <button
-        key={`idea-${i.day}`}
-        type="button"
-        onClick={() => openIdeaDay(i.day)}
-        style={{
-          font: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2,
-          padding: '5px 6px', borderRadius: 8, color: 'inherit', background: t.wash,
-          border: `1px ${i.status === 'wait' ? 'dashed' : 'solid'} var(--c334155)`, borderLeft: `4px solid ${t.bar}`,
-          boxShadow: openDay === i.day ? `0 0 0 2px ${t.bar}` : undefined,
-        }}
-      >
-        <span style={{ fontSize: 11, fontWeight: 600, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.topic || i.detail}</span>
-        <Nets channels={i.air} />
-        <span style={{ fontSize: 11, fontWeight: 700, color: t.ink }}>{vi ? t.vi : t.en}</span>
-      </button>
-    );
-  };
-
-  const card = (p: ReviewPost) => {
-    const t = TONE[p.clientStatus];
-    return (
-      <button
-        key={p.id}
-        type="button"
-        onClick={() => { setOpenDay(null); setOpenId(p.id); }}
-        style={{
-          font: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2,
-          padding: '5px 6px', borderRadius: 8, color: 'inherit',
-          background: p.clientStatus === 'posted' ? 'transparent' : t.wash,
-          border: '1px solid var(--c334155)', borderLeft: `4px solid ${t.bar}`,
-          boxShadow: openId === p.id ? `0 0 0 2px ${t.bar}` : undefined,
-        }}
-      >
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-          {p.media.length > 0 && <PostThumb media={p.media} w={20} h={20} vi={vi} />}
-          <span style={{ fontSize: 11, fontWeight: 700 }}>{fmtTime(p.scheduledAt)}</span>
-          <Nets channels={p.channels} />
-        </span>
-        <span style={{ fontSize: 11, color: 'var(--ccbd5e1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{titleOf(p) || T('(bài ảnh / video)', '(photo / video post)')}</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: t.ink }}>{vi ? t.vi : t.en}</span>
-      </button>
-    );
-  };
-
-  const grid = (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-        <button type="button" onClick={() => setYm(shiftYm(month, -1))} aria-label={T('Tháng trước', 'Previous month')} style={NAV}>‹</button>
-        <b style={{ fontSize: 15, minWidth: 150, textAlign: 'center' }}>{monthLabel}</b>
-        <button type="button" onClick={() => setYm(shiftYm(month, 1))} aria-label={T('Tháng sau', 'Next month')} style={NAV}>›</button>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 5 }}>
-        {(vi ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((d) => (
-          <div key={d} style={{ fontSize: 12, color: 'var(--c64748b)', textAlign: 'center', fontWeight: 600 }}>{d}</div>
-        ))}
-        {monthCells(month).map((k, i) => (k === null
-          ? <div key={`x${i}`} style={{ minHeight: 104, borderRadius: 10, background: 'var(--c111827)', opacity: 0.45 }} />
-          : (
-            <div key={k} style={{ minHeight: 104, minWidth: 0, borderRadius: 10, padding: 6, display: 'flex', flexDirection: 'column', gap: 4, background: 'var(--c151f38)', border: k === today ? '1.5px solid #6366f1' : '1px solid var(--c1f2937)' }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: k === today ? 'var(--ca5b4fc)' : 'var(--c94a3b8)' }}>{Number(k.slice(8))}</span>
-              {(byDay.get(k) ?? []).map(card)}
-              {ideaByDay.has(k) && ideaCard(ideaByDay.get(k)!)}
-            </div>
-          )))}
-      </div>
-    </div>
-  );
-
-  const row = (p: ReviewPost, buttons: boolean) => {
-    const t = TONE[p.clientStatus];
-    return (
-      <div key={p.id} style={{ background: 'var(--c151f38)', border: '1px solid var(--c334155)', borderLeft: `4px solid ${t.bar}`, borderRadius: 12, padding: 10, display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
-        <button type="button" onClick={() => setOpenId(p.id)} style={{ font: 'inherit', color: 'inherit', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}>
-          <PostThumb media={p.media} w={54} h={54} vi={vi} />
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{fmtDay(p.scheduledAt)} · {fmtTime(p.scheduledAt)}</span>
-            <b style={{ fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{titleOf(p) || T('(bài ảnh / video)', '(photo / video post)')}</b>
-            <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Nets channels={p.channels} /><span style={{ fontSize: 11, fontWeight: 700, color: t.ink }}>{vi ? t.vi : t.en}</span></span>
-          </span>
-        </button>
-        {buttons && (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" disabled={busy !== null} onClick={() => approve([p.id], p.id)} style={{ ...BTN, flex: 1, background: '#16a34a', color: '#fff', border: 'none', opacity: busy ? 0.6 : 1 }}>
-              {busy === p.id ? '…' : `✓ ${T('Duyệt', 'Approve')}`}
-            </button>
-            <button type="button" onClick={() => setOpenId(p.id)} style={{ ...BTN, flex: 1, background: 'transparent', color: 'var(--ink-bad)', border: '1.5px solid var(--ink-bad)' }}>
-              ✎ {T('Cần sửa', 'Needs a change')}
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const ideaRow = (i: PlanIdea, buttons: boolean) => {
-    const t = IDEA_TONE[i.status];
-    return (
-      <div key={`idea-${i.day}`} style={{ background: 'var(--c151f38)', border: `1px ${i.status === 'wait' ? 'dashed' : 'solid'} var(--c334155)`, borderLeft: `4px solid ${t.bar}`, borderRadius: 12, padding: 10, display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
-        <button type="button" onClick={() => openIdeaDay(i.day)} style={{ font: 'inherit', color: 'inherit', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}>
-          <span style={{ width: 54, height: 54, flexShrink: 0, borderRadius: 10, border: `1.5px dashed ${IDEA_TONE.wait.bar}`, display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 700, color: IDEA_TONE.wait.ink }}>{T('Ý tưởng', 'Idea')}</span>
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{fmtIdeaDay(i.day)}</span>
-            <b style={{ fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.topic || i.detail}</b>
-            <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Nets channels={i.air} /><span style={{ fontSize: 11, fontWeight: 700, color: t.ink }}>{vi ? t.vi : t.en}</span></span>
-          </span>
-        </button>
-        {buttons && (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" disabled={busy !== null} onClick={() => approveIdeas([i.day], i.day)} style={{ ...BTN, flex: 1, background: '#7c3aed', color: '#fff', border: 'none', opacity: busy ? 0.6 : 1 }}>
-              {busy === i.day ? '…' : `✓ ${T('Duyệt ý tưởng', 'Approve idea')}`}
-            </button>
-            <button type="button" onClick={() => openIdeaDay(i.day, true)} style={{ ...BTN, flex: 1, background: 'transparent', color: 'var(--ink-bad)', border: '1.5px solid var(--ink-bad)' }}>
-              ✎ {T('Cần sửa', 'Needs a change')}
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  };
-
   const upcoming = posts.filter((p) => p.clientStatus !== 'posted' && p.clientStatus !== 'wait').sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const posted = posts.filter((p) => p.clientStatus === 'posted').sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt));
-  const tabBtn = (k: typeof tab, label: string) => (
-    <button key={k} type="button" onClick={() => setTab(k)} style={{ font: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer', borderRadius: 999, padding: '7px 12px', minHeight: 36, border: 'none', background: tab === k ? '#7c3aed' : 'var(--c1e293b)', color: tab === k ? '#fff' : 'var(--ccbd5e1)' }}>{label}</button>
+  const doneThisMonth = posts.filter((p) => p.clientStatus !== 'wait' && dayKeyIn(p.scheduledAt, tz).startsWith(month)).length;
+  const allThisMonth = doneThisMonth + posts.filter((p) => p.clientStatus === 'wait' && dayKeyIn(p.scheduledAt, tz).startsWith(month)).length + ideasWaiting.filter((i) => i.day.startsWith(month)).length;
+  const initials = feed.salonName.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'L';
+  /** The phone's one-at-a-time queue: finished posts first, then ideas. */
+  const queue: ({ kind: 'post'; p: ReviewPost } | { kind: 'idea'; i: PlanIdea })[] = [
+    ...waiting.map((p) => ({ kind: 'post' as const, p })),
+    ...ideasWaiting.map((i) => ({ kind: 'idea' as const, i })),
+  ];
+  const front = queue.length ? queue[Math.min(at, queue.length - 1)] : null;
+  const postText = (p: ReviewPost) => p.message.trim() || T('(bài ảnh / video)', '(photo / video post)');
+
+  const approveAllBtn = waiting.length > 1 && (
+    <button type="button" disabled={busy !== null}
+      onClick={() => { if (!armed) { setArmed(true); return; } approve(waiting.map((p) => p.id), 'all'); }}
+      style={{ ...BTN, ...LINE_BTN, opacity: busy ? 0.6 : 1 }}>
+      {busy === 'all' ? T('Đang duyệt…', 'Approving…')
+        : armed ? T(`Bấm lần nữa để duyệt cả ${waiting.length} bài`, `Tap again to approve all ${waiting.length}`)
+          : T(`Duyệt cả ${waiting.length} bài`, `Approve all ${waiting.length}`)}
+    </button>
   );
-  const list = (
-    <div>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
-        {tabBtn('need', `${T('Cần duyệt', 'To approve')} ${need}`)}
-        {tabBtn('all', T('Cả tháng', 'Everything'))}
-        {tabBtn('posted', `${T('Đã đăng', 'Posted')} ${counts.posted}`)}
+  const approveIdeasBtn = ideasWaiting.length > 1 && (
+    <button type="button" disabled={busy !== null}
+      onClick={() => { if (!armedIdeas) { setArmedIdeas(true); return; } approveIdeas(ideasWaiting.map((i) => i.day), 'ideas'); }}
+      style={{ ...BTN, ...LINE_BTN, opacity: busy ? 0.6 : 1 }}>
+      {busy === 'ideas' ? T('Đang duyệt…', 'Approving…')
+        : armedIdeas ? T(`Bấm lần nữa để duyệt cả ${ideasWaiting.length} ý tưởng`, `Tap again to approve all ${ideasWaiting.length} ideas`)
+          : T(`Duyệt cả ${ideasWaiting.length} ý tưởng`, `Approve all ${ideasWaiting.length} ideas`)}
+    </button>
+  );
+
+  const pill = (bg: string, ink: string, text: string) => <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: bg, color: ink, whiteSpace: 'nowrap' }}>{text}</span>;
+  /** A big picture of the post — a video shows its first frame (metadata only, no autoplay). */
+  const media = (p: ReviewPost, h: number | string) => {
+    const first = p.media[0];
+    return (
+      <span style={{ position: 'relative', display: 'block', width: '100%', height: h, background: '#ebe8e2', overflow: 'hidden' }}>
+        {first?.kind === 'video'
+          ? <video src={`${first.url}#t=0.5`} preload="metadata" muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          : first
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={first.url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            : <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: SOFT, fontSize: 14 }}>{T('Bài chữ', 'Text post')}</span>}
+        {first && <span style={{ position: 'absolute', left: 8, bottom: 8, fontSize: 12, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: 'rgba(28,31,36,.72)', color: '#fff' }}>
+          {first.kind === 'video' ? `▶ ${T('Video', 'Video')}` : p.media.length > 1 ? T(`Ảnh · ${p.media.length} tấm`, `${p.media.length} photos`) : T('Ảnh', 'Photo')}
+        </span>}
+      </span>
+    );
+  };
+
+  // ---------------------------------------------------------------- header
+  const header = (
+    <div style={{ background: PAPER, borderBottom: `1px solid ${LINE}` }}>
+      <div style={{ maxWidth: WIDE, margin: '0 auto', padding: phone ? '14px 16px 0' : '22px 24px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: phone ? 12 : 16 }}>
+          <span aria-hidden="true" style={{ width: phone ? 40 : 48, height: phone ? 40 : 48, flex: 'none', borderRadius: '50%', background: BRAND, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: phone ? 14 : 18 }}>{initials}</span>
+          <div style={{ minWidth: 0, marginRight: 'auto' }}>
+            <h1 style={{ margin: 0, fontSize: phone ? 18 : 22, fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{feed.salonName}</h1>
+            <div style={{ fontSize: phone ? 13 : 14, color: SOFT, marginTop: 2 }}>{T(`Kế hoạch nội dung ${monthLabel}`, `Content plan · ${monthLabel}`)}{phone ? '' : T(' · do Lumio Agency thực hiện', ' · by Lumio Agency')}</div>
+          </div>
+          {!phone && ads && (ads.staffName || ads.staffPhone) && (
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: 13, color: SOFT }}>{T('Chuyên viên phụ trách', 'Your specialist')}</div>
+              <div style={{ fontSize: 15, fontWeight: 600 }}>{[ads.staffName, ads.staffPhone].filter(Boolean).join(' · ')}</div>
+            </div>
+          )}
+          {langToggle}
+        </div>
+
+        {!phone && (
+          need > 0 ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 28, marginTop: 20, padding: '18px 22px', borderRadius: 14, background: '#fbf3e4', border: '1px solid #f0dfbd' }}>
+              <div style={{ marginRight: 'auto', minWidth: 0 }}>
+                <div style={{ fontSize: 18, fontWeight: 700 }}>{T(`Có ${need} việc chờ anh/chị xem`, `${need} things waiting for you`)}</div>
+                <div style={{ fontSize: 14, color: SOFT, marginTop: 4 }}>
+                  {[counts.wait ? T(`${counts.wait} bài đã làm xong chờ duyệt đăng`, `${counts.wait} finished post(s) to approve`) : '', ideasWaiting.length ? T(`${ideasWaiting.length} ý tưởng cho các ngày tới`, `${ideasWaiting.length} idea(s) for the days ahead`) : ''].filter(Boolean).join(' · ')}.{' '}
+                  {T('Bài nào chưa duyệt sẽ không được đăng.', 'Nothing goes out until you approve it.')}
+                </div>
+              </div>
+              {allThisMonth > 0 && (
+                <div style={{ width: 200, flex: 'none' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: SOFT }}><span>{T('Tháng này', 'This month')}</span><b style={{ color: INK }}>{doneThisMonth}/{allThisMonth} {T('đã xong', 'done')}</b></div>
+                  <div style={{ height: 8, borderRadius: 99, background: '#efe3c9', marginTop: 6, overflow: 'hidden' }}><div style={{ width: `${Math.round((doneThisMonth / allThisMonth) * 100)}%`, height: '100%', background: INK }} /></div>
+                </div>
+              )}
+              <button type="button" onClick={() => { setTab('todo'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} style={{ ...BTN, ...DARK_BTN }}>{T('Bắt đầu duyệt →', 'Start reviewing →')}</button>
+            </div>
+          ) : (
+            <div style={{ marginTop: 20, padding: '16px 22px', borderRadius: 14, background: '#e8f4ec', border: '1px solid #b9dcc6', fontSize: 16, fontWeight: 600 }}>
+              {T('Không còn gì chờ duyệt. Cảm ơn anh/chị!', 'Nothing is waiting for you. Thank you!')}
+            </div>
+          )
+        )}
+
+        {!phone && (
+          <div role="tablist" style={{ display: 'flex', gap: 28, marginTop: 14 }}>
+            {TABS.filter((k) => k !== 'ads' || ads).map((k) => {
+              const n = k === 'todo' ? need : k === 'hot' ? hot : 0;
+              return (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                  style={{ minHeight: 48, padding: '0 2px', border: 0, borderBottom: `2px solid ${tab === k ? INK : 'transparent'}`, background: 'transparent', color: tab === k ? INK : SOFT, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {tabLabel(k)}
+                  {n > 0 && <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#efece6', color: INK }}>{n}</span>}
+                  {k === 'ads' && ads && !ads.decision && <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#fff1b8', color: INK }}>{T('Mới', 'New')}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
-      {tab === 'need' && (
+    </div>
+  );
+  function tabLabel(k: typeof TABS[number]) {
+    return k === 'todo' ? T(phone ? 'Duyệt' : 'Cần duyệt', phone ? 'Review' : 'To approve')
+      : k === 'cal' ? T(phone ? 'Lịch' : 'Lịch tháng', phone ? 'Calendar' : 'Calendar')
+        : k === 'hot' ? T(phone ? 'Mẫu hot' : 'Mẫu đang hot', 'Trending')
+          : T('Quảng cáo', 'Ads');
+  }
+
+  // ---------------------------------------------------------------- the to-approve tab, laptop
+  const postCard = (p: ReviewPost) => {
+    const t = TONE[p.clientStatus];
+    return (
+      <div key={p.id} style={{ ...CARD, display: 'flex', gap: 20, padding: 16 }}>
+        <button type="button" onClick={() => setOpenId(p.id)} aria-label={T('Xem bài đầy đủ', 'Open the post')} style={{ flex: 'none', width: 176, height: 220, padding: 0, border: 0, borderRadius: 10, overflow: 'hidden', cursor: 'pointer', background: 'none' }}>{media(p, 220)}</button>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {pill(t.wash, t.ink, vi ? t.vi : t.en)}
+            <Nets channels={p.channels} />
+          </div>
+          <div style={{ fontSize: 18, fontWeight: 700, marginTop: 12 }}>{fmtDay(p.scheduledAt)} · {fmtTime(p.scheduledAt)}</div>
+          <div style={{ fontSize: 15, lineHeight: 1.6, color: '#30343a', marginTop: 6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{postText(p)}</div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 'auto', paddingTop: 14, flexWrap: 'wrap' }}>
+            {p.clientStatus === 'wait' && <button type="button" disabled={busy !== null} onClick={() => approve([p.id], p.id)} style={{ ...BTN, ...DARK_BTN, opacity: busy ? 0.6 : 1 }}>{busy === p.id ? '…' : `✓ ${T('Duyệt đăng', 'Approve')}`}</button>}
+            {p.clientStatus === 'wait' && <button type="button" onClick={() => setOpenId(p.id)} style={{ ...BTN, ...LINE_BTN }}>{T('Cần sửa', 'Needs a change')}</button>}
+            <button type="button" onClick={() => setOpenId(p.id)} style={{ ...BTN, border: 0, background: 'transparent', color: SOFT, textDecoration: 'underline' }}>{T('Xem bài đầy đủ', 'Open the post')}</button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+  const ideaTile = (i: PlanIdea) => {
+    const t = IDEA_TONE[i.status];
+    return (
+      <div key={`idea-${i.day}`} style={{ ...CARD, padding: 16, borderStyle: i.status === 'wait' ? 'dashed' : 'solid', borderColor: t.bar, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>{pill(t.wash, t.ink, vi ? t.vi : t.en)}<span style={{ fontSize: 13, color: SOFT, whiteSpace: 'nowrap' }}>{dayKeyAsDate(i.day).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' })}</span></div>
+        <button type="button" onClick={() => openIdeaDay(i.day)} style={{ font: 'inherit', color: INK, background: 'none', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{i.topic || i.detail}</div>
+          {i.topic && i.detail && <div style={{ fontSize: 14, lineHeight: 1.55, color: SOFT, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.detail}</div>}
+        </button>
+        {i.status === 'wait' && (
+          <div style={{ display: 'flex', gap: 8, marginTop: 'auto', flexWrap: 'wrap' }}>
+            <button type="button" disabled={busy !== null} onClick={() => approveIdeas([i.day], i.day)} style={{ ...BTN, ...DARK_BTN, minHeight: 40, fontSize: 14, opacity: busy ? 0.6 : 1 }}>{busy === i.day ? '…' : `✓ ${T('Duyệt', 'Approve')}`}</button>
+            <button type="button" onClick={() => openIdeaDay(i.day, true)} style={{ ...BTN, ...LINE_BTN, minHeight: 40, fontSize: 14 }}>{T('Đổi ý tưởng', 'Change it')}</button>
+          </div>
+        )}
+      </div>
+    );
+  };
+  const compactRow = (p: ReviewPost) => {
+    const t = TONE[p.clientStatus];
+    return (
+      <button key={p.id} type="button" onClick={() => setOpenId(p.id)} style={{ ...CARD, font: 'inherit', color: INK, width: '100%', textAlign: 'left', cursor: 'pointer', display: 'flex', gap: 12, alignItems: 'center', padding: 10, borderColor: t.bar }}>
+        <PostThumb media={p.media} w={56} h={70} vi={vi} />
+        <span style={{ minWidth: 0, flex: 1 }}>
+          <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: t.ink }}>{vi ? t.vi : t.en} · {fmtTime(p.scheduledAt)}</span>
+          <span style={{ display: 'block', fontSize: 15, lineHeight: 1.45, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{titleOf(p) || T('(bài ảnh / video)', '(photo / video post)')}</span>
+        </span>
+        <span aria-hidden="true" style={{ color: '#9a9a94', fontSize: 20 }}>›</span>
+      </button>
+    );
+  };
+
+  const miniMonth = (
+    <div style={{ ...CARD, padding: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <b style={{ fontSize: 15, textTransform: 'capitalize' }}>{monthLabel}</b>
+        <button type="button" onClick={() => setTab('cal')} style={{ border: 0, background: 'none', color: SOFT, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', minHeight: 32, font: 'inherit' }}>{T('Xem lịch', 'Open calendar')}</button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 10, textAlign: 'center', fontSize: 12 }}>
+        {monthCells(month).map((k, i) => {
+          const first = k ? (byDay.get(k) ?? [])[0] : undefined;
+          const idea = k ? ideaByDay.get(k) : undefined;
+          const dot = first ? DOT[first.clientStatus] : idea ? '#8b5cf6' : 'transparent';
+          return (
+            <div key={k ?? `x${i}`} style={{ height: 34, borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, background: k === today ? INK : 'transparent', color: k === today ? '#fff' : '#30343a', fontWeight: k === today ? 700 : 500 }}>
+              {k ? Number(k.slice(8)) : ''}<span style={{ width: 5, height: 5, borderRadius: '50%', background: dot }} />
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 12, color: SOFT, flexWrap: 'wrap' }}>
+        <span><Dot c={DOT.wait} /> {T('chờ duyệt', 'to approve')}</span><span><Dot c={DOT.approved} /> {T('sẽ đăng', 'will post')}</span><span><Dot c={DOT.posted} /> {T('đã đăng', 'posted')}</span><span><Dot c="#8b5cf6" /> {T('ý tưởng', 'idea')}</span>
+      </div>
+    </div>
+  );
+
+  const todoLaptop = (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: 28, alignItems: 'start' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+        {need === 0 && <div style={EMPTY}>{T('Không còn gì chờ duyệt. Bài sắp đăng nằm bên dưới và trong Lịch tháng.', 'Nothing waiting. Coming-up posts are below and in the calendar.')}</div>}
+        {waiting.length > 0 && <div style={SECTION}>{T('BÀI ĐÃ LÀM XONG · CHỜ DUYỆT ĐĂNG', 'FINISHED POSTS · WAITING FOR YOUR YES')}</div>}
+        {waiting.map(postCard)}
+        {approveAllBtn && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{approveAllBtn}</div>}
+        {ideasWaiting.length > 0 && <div style={{ ...SECTION, marginTop: 12 }}>{T('Ý TƯỞNG CHO CÁC NGÀY TỚI · DUYỆT TRƯỚC KHI LÀM BÀI', 'IDEAS FOR THE DAYS AHEAD · APPROVE BEFORE WE MAKE THEM')}</div>}
+        {ideasWaiting.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>{ideasWaiting.map(ideaTile)}</div>}
+        {approveIdeasBtn && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{approveIdeasBtn}</div>}
+        {(upcoming.length > 0 || ideasOther.length > 0) && <div style={{ ...SECTION, marginTop: 12 }}>{T('ĐANG LÀM · SẮP ĐĂNG', 'IN PROGRESS · COMING UP')}</div>}
+        {upcoming.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 10 }}>{upcoming.map(compactRow)}</div>}
+        {ideasOther.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>{ideasOther.map(ideaTile)}</div>}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'sticky', top: 16 }}>
+        {miniMonth}
+        {hot > 0 && (
+          <div style={{ ...CARD, padding: 16 }}>
+            <b style={{ fontSize: 15 }}>{T('Mẫu đang hot', 'Trending now')}</b>
+            <div style={{ fontSize: 13, color: SOFT, marginTop: 4, lineHeight: 1.5 }}>{T('Chọn mẫu ưng ý, đội Lumio làm theo cho tiệm.', 'Pick one you like — the team makes it for your salon.')}</div>
+            {hotThumbs.some((h) => h.url) && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 10 }}>
+                {hotThumbs.map((h, i) => (
+                  <span key={i} style={{ position: 'relative', display: 'block', height: 96, borderRadius: 8, overflow: 'hidden', background: '#ebe8e2' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {h.url && <img src={h.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
+                    {h.views && <span style={{ position: 'absolute', left: 4, bottom: 4, fontSize: 11, fontWeight: 700, padding: '1px 5px', borderRadius: 4, background: 'rgba(28,31,36,.72)', color: '#fff' }}>▶ {h.views}</span>}
+                  </span>
+                ))}
+              </div>
+            )}
+            <button type="button" onClick={() => setTab('hot')} style={{ ...BTN, ...LINE_BTN, width: '100%', marginTop: 12, minHeight: 40 }}>{T(`Xem ${hot} mẫu`, `See all ${hot}`)}</button>
+          </div>
+        )}
+        {ads && (
+          <div style={{ ...CARD, padding: 16, background: INK, color: '#fff', borderColor: INK }}>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.06em', opacity: 0.7 }}>{T('KẾ HOẠCH QUẢNG CÁO', 'AD PLAN')}{ads.decision ? '' : T(' · MỚI', ' · NEW')}</div>
+            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 6, lineHeight: 1.35 }}>{ads.title}</div>
+            <div style={{ fontSize: 14, opacity: 0.8, marginTop: 6, lineHeight: 1.5 }}>
+              {ads.decision?.choice === 'approve'
+                ? T(`Đã duyệt $${ads.decision.budget}/ngày.`, `Approved at $${ads.decision.budget}/day.`)
+                : T(`$${ads.budget} mỗi ngày, chia đều Google và Facebook. Kéo để xem ra bao nhiêu khách.`, `$${ads.budget} a day, split Google / Facebook. Slide to see the customers it brings.`)}
+            </div>
+            <button type="button" onClick={() => setTab('ads')} style={{ ...BTN, marginTop: 12, minHeight: 40, background: '#fff', color: INK, border: 0 }}>{T('Xem kế hoạch →', 'See the plan →')}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // ---------------------------------------------------------------- the to-approve tab, phone: one at a time
+  const todoPhone = (
+    <div>
+      {!front ? (
         <>
-          {need === 0 && <div style={EMPTY}>{T('Không còn gì chờ duyệt. Cảm ơn anh/chị!', 'Nothing is waiting for your approval. Thank you!')}</div>}
-          {waiting.length > 0 && <div style={{ ...SECTION, marginTop: 2, color: 'var(--ink-warn)' }}>{T(`1. BÀI ĐÃ XONG, SẮP ĐĂNG (${waiting.length})`, `1. FINISHED POSTS (${waiting.length})`)}</div>}
-          {waiting.map((p) => row(p, true))}
-          {approveAllBtn}
-          {ideasWaiting.length > 0 && <div style={{ ...SECTION, color: IDEA_TONE.wait.ink }}>{T(`${waiting.length ? '2. ' : ''}Ý TƯỞNG CHO CÁC NGÀY TỚI (${ideasWaiting.length})`, `${waiting.length ? '2. ' : ''}IDEAS FOR THE DAYS AHEAD (${ideasWaiting.length})`)}</div>}
-          {ideasWaiting.map((i) => ideaRow(i, true))}
-          {approveIdeasBtn}
-          {(upcoming.length > 0 || ideasOther.length > 0) && <div style={SECTION}>{T('ĐANG LÀM / SẮP ĐĂNG', 'IN PROGRESS / COMING UP')}</div>}
-          {upcoming.map((p) => row(p, false))}
-          {ideasOther.map((i) => ideaRow(i, false))}
+          <div style={{ ...EMPTY, background: '#e8f4ec', borderColor: '#b9dcc6', color: INK }}>{T('Không còn gì chờ duyệt. Cảm ơn anh/chị!', 'Nothing is waiting for you. Thank you!')}</div>
+          {upcoming.length > 0 && <div style={SECTION}>{T('SẮP ĐĂNG', 'COMING UP')}</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{upcoming.map(compactRow)}</div>
+        </>
+      ) : (
+        <>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>{T('Anh/chị duyệt giúp em', 'Your review')}</div>
+            <div style={{ fontSize: 14, color: SOFT }}><b style={{ color: INK }}>{Math.min(at, queue.length - 1) + 1}</b> / {queue.length}</div>
+          </div>
+          <div style={{ display: 'flex', gap: 4, marginTop: 10 }}>
+            {queue.map((_, k) => <span key={k} style={{ flex: 1, height: 4, borderRadius: 9, background: k <= Math.min(at, queue.length - 1) ? INK : '#e2dfd8' }} />)}
+          </div>
+          <div style={{ ...CARD, marginTop: 14, overflow: 'hidden', borderRadius: 16 }}>
+            {front.kind === 'post' ? (
+              <>
+                <button type="button" onClick={() => setOpenId(front.p.id)} aria-label={T('Xem bài đầy đủ', 'Open the post')} style={{ display: 'block', width: '100%', padding: 0, border: 0, cursor: 'pointer', background: 'none' }}>{media(front.p, 'min(80vw, 330px)')}</button>
+                <div style={{ padding: '14px 16px 16px' }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>{pill(TONE.wait.wash, TONE.wait.ink, T('Bài xong · chờ duyệt đăng', 'Finished · waiting for your yes'))}<Nets channels={front.p.channels} /></div>
+                  <div style={{ fontSize: 18, fontWeight: 700, marginTop: 10 }}>{fmtDay(front.p.scheduledAt)} · {fmtTime(front.p.scheduledAt)}</div>
+                  <div style={{ fontSize: 16, lineHeight: 1.6, color: '#30343a', marginTop: 6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{postText(front.p)}</div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div aria-hidden="true" style={{ height: 120, background: 'repeating-linear-gradient(45deg,#f3effb,#f3effb 6px,#e9e2f7 6px,#e9e2f7 12px)', display: 'grid', placeItems: 'center', color: '#5b3fa0', fontWeight: 700, fontSize: 14 }}>{T('Ý tưởng · chưa có ảnh', 'Idea · no picture yet')}</div>
+                <div style={{ padding: '14px 16px 16px' }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>{pill(IDEA_TONE.wait.wash, IDEA_TONE.wait.ink, T('Ý tưởng · chưa làm bài', 'Idea · not made yet'))}<Nets channels={front.i.air} /></div>
+                  <div style={{ fontSize: 18, fontWeight: 700, marginTop: 10 }}>{fmtIdeaDay(front.i.day)}</div>
+                  {front.i.topic && <div style={{ fontSize: 16, fontWeight: 600, marginTop: 6, overflowWrap: 'anywhere' }}>{front.i.topic}</div>}
+                  {front.i.detail && <div style={{ fontSize: 15, lineHeight: 1.6, color: '#30343a', marginTop: 6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{front.i.detail}</div>}
+                </div>
+              </>
+            )}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
+            <button type="button" onClick={() => (front.kind === 'post' ? setOpenId(front.p.id) : openIdeaDay(front.i.day, true))} style={{ ...BTN, ...LINE_BTN, minHeight: 52, fontSize: 16 }}>{T('Cần sửa', 'Needs a change')}</button>
+            <button type="button" disabled={busy !== null}
+              onClick={() => (front.kind === 'post' ? approve([front.p.id], front.p.id) : approveIdeas([front.i.day], front.i.day))}
+              style={{ ...BTN, ...DARK_BTN, minHeight: 52, fontSize: 16, opacity: busy ? 0.6 : 1 }}>
+              {busy ? '…' : `✓ ${front.kind === 'post' ? T('Duyệt đăng', 'Approve') : T('Duyệt ý tưởng', 'Approve idea')}`}
+            </button>
+          </div>
+          {queue.length > 1 && (
+            <button type="button" onClick={() => setAt((Math.min(at, queue.length - 1) + 1) % queue.length)} style={{ display: 'block', margin: '10px auto 0', border: 0, background: 'none', color: SOFT, fontSize: 14, textDecoration: 'underline', minHeight: 40, cursor: 'pointer', font: 'inherit' }}>{T('Để sau, xem bài tiếp', 'Later — show the next one')}</button>
+          )}
         </>
       )}
-      {tab === 'all' && (
-        <>
-          {[...waiting, ...upcoming].length + ideas.length === 0 && <div style={EMPTY}>{T('Chưa có gì cho các ngày tới.', 'Nothing planned yet.')}</div>}
-          {[
-            ...[...waiting, ...upcoming].map((p) => ({ k: dayKeyIn(p.scheduledAt, tz) + p.scheduledAt, el: row(p, p.clientStatus === 'wait') })),
-            ...ideas.map((i) => ({ k: i.day, el: ideaRow(i, i.status === 'wait') })),
-          ].sort((a, b) => a.k.localeCompare(b.k)).map((x) => x.el)}
-        </>
-      )}
-      {tab === 'posted' && (
-        <>
-          {posted.length === 0 && <div style={EMPTY}>{T('Chưa có bài nào đăng trong 30 ngày qua.', 'Nothing posted in the last 30 days.')}</div>}
-          {posted.map((p) => row(p, false))}
-        </>
-      )}
+    </div>
+  );
+
+  // ---------------------------------------------------------------- calendar
+  const calCell = (p: ReviewPost) => {
+    const t = TONE[p.clientStatus];
+    return (
+      <button key={p.id} type="button" onClick={() => { setOpenDay(null); setOpenId(p.id); }}
+        style={{ font: 'inherit', color: INK, textAlign: 'left', cursor: 'pointer', width: '100%', minWidth: 0, display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, padding: 4, borderRadius: 8, border: `1px solid ${t.bar}`, background: PAPER, boxShadow: openId === p.id ? `0 0 0 2px ${t.ink}` : undefined }}>
+        <PostThumb media={p.media} w={34} h={42} radius={6} vi={vi} />
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: t.ink }}>{vi ? t.vi : t.en}</span>
+          <span style={{ display: 'block', fontSize: 12, color: SOFT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fmtTime(p.scheduledAt)} · {titleOf(p) || T('bài ảnh / video', 'photo / video')}</span>
+        </span>
+      </button>
+    );
+  };
+  const ideaCell = (i: PlanIdea) => {
+    const t = IDEA_TONE[i.status];
+    return (
+      <button key={`idea-${i.day}`} type="button" onClick={() => openIdeaDay(i.day)}
+        style={{ font: 'inherit', color: INK, textAlign: 'left', cursor: 'pointer', width: '100%', minWidth: 0, display: 'block', marginTop: 6, padding: '5px 7px', borderRadius: 8, border: `1px ${i.status === 'wait' ? 'dashed' : 'solid'} ${t.bar}`, background: t.wash, boxShadow: openDay === i.day ? `0 0 0 2px ${t.ink}` : undefined }}>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: t.ink }}>{vi ? t.vi : t.en}</span>
+        <span style={{ fontSize: 12, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.topic || i.detail}</span>
+      </button>
+    );
+  };
+  const calLaptop = (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+        <button type="button" onClick={() => setYm(shiftYm(month, -1))} aria-label={T('Tháng trước', 'Previous month')} style={NAV}>‹</button>
+        <b style={{ fontSize: 20, textTransform: 'capitalize' }}>{monthLabel}</b>
+        <button type="button" onClick={() => setYm(shiftYm(month, 1))} aria-label={T('Tháng sau', 'Next month')} style={NAV}>›</button>
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 14, fontSize: 13, color: SOFT, flexWrap: 'wrap' }}>
+          <span><Dot c={DOT.wait} /> {T('chờ duyệt', 'to approve')}</span><span><Dot c={DOT.approved} /> {T('sẽ đăng', 'will post')}</span><span><Dot c={DOT.posted} /> {T('đã đăng', 'posted')}</span><span><Dot c="#8b5cf6" /> {T('ý tưởng', 'idea')}</span>
+        </span>
+      </div>
+      <div style={{ ...CARD, overflow: 'hidden' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', background: '#faf9f6', borderBottom: `1px solid ${LINE}` }}>
+          {(vi ? ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((d) => (
+            <div key={d} style={{ padding: 10, fontSize: 13, fontWeight: 600, color: SOFT }}>{d}</div>
+          ))}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
+          {monthCells(month).map((k, i) => (
+            <div key={k ?? `x${i}`} style={{ minHeight: 118, minWidth: 0, padding: 8, borderRight: (i + 1) % 7 ? `1px solid ${LINE}` : 0, borderBottom: `1px solid ${LINE}`, background: k ? PAPER : '#faf9f6' }}>
+              {k && <span style={{ display: 'inline-grid', placeItems: 'center', minWidth: 24, height: 24, borderRadius: 99, fontSize: 13, fontWeight: k === today ? 700 : 500, color: k === today ? '#fff' : SOFT, background: k === today ? INK : 'transparent' }}>{Number(k.slice(8))}</span>}
+              {k && (byDay.get(k) ?? []).map(calCell)}
+              {k && ideaByDay.has(k) && ideaCell(ideaByDay.get(k)!)}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+  const agenda = [
+    ...[...waiting, ...upcoming].map((p) => ({ day: dayKeyIn(p.scheduledAt, tz), sort: p.scheduledAt, el: compactRow(p) })),
+    ...ideas.map((i) => ({ day: i.day, sort: i.day, el: <div key={`idea-${i.day}`}>{ideaTile(i)}</div> })),
+  ].sort((a, b) => a.sort.localeCompare(b.sort));
+  const calPhone = (
+    <div>
+      {agenda.length === 0 && <div style={EMPTY}>{T('Chưa có gì cho các ngày tới.', 'Nothing planned yet.')}</div>}
+      {agenda.map((x, i) => (
+        <div key={i}>
+          {(i === 0 || agenda[i - 1].day !== x.day) && <div style={SECTION}>{fmtIdeaDay(x.day).toUpperCase()}</div>}
+          <div style={{ marginBottom: 8 }}>{x.el}</div>
+        </div>
+      ))}
+      {posted.length > 0 && <div style={{ ...SECTION, marginTop: 22 }}>{T(`ĐÃ ĐĂNG (${posted.length})`, `POSTED (${posted.length})`)}</div>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{posted.map(compactRow)}</div>
     </div>
   );
 
   return (
-    <div style={{ maxWidth: phone ? 640 : 1320, margin: '0 auto', padding: '0 0 40px' }}>
+    <div style={{ minHeight: '100vh', background: BG, color: INK, paddingBottom: phone ? 76 : 0 }}>
       {header}
-      {adsApi && <AdsProposal api={adsApi} vi={vi} withName={withName} />}
-      {hot > 0 && (
-        <a href="#trend-samples" onClick={(e) => { e.preventDefault(); document.getElementById('trend-samples')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: '0 0 10px', padding: '8px 12px', borderRadius: 999, background: 'var(--c151f38)', border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>
-          🔥 {T(`${hot} mẫu đang hot về dịch vụ của tiệm — xem và chọn mẫu ↓`, `${hot} trending samples for your services — see and pick ↓`)}
-        </a>
-      )}
-      {note && <div role="status" style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 10, fontSize: 14, background: 'var(--c151f38)', border: '1px solid var(--c334155)' }}>{note}</div>}
-      {phone ? list : grid}
-      {api.samples && api.pickSample && api.unpickSample && (
-        <TrendSamples api={{ samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample }} vi={vi} withName={withName} onLoaded={setHot} />
+      <div style={{ maxWidth: WIDE, margin: '0 auto', padding: phone ? '16px 16px 24px' : '26px 24px 60px' }}>
+        {note && <div role="status" style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, fontSize: 15, background: '#e8f4ec', border: '1px solid #b9dcc6' }}>{note}</div>}
+        {tab === 'todo' && (phone ? todoPhone : todoLaptop)}
+        {tab === 'cal' && (phone ? calPhone : calLaptop)}
+        {/* Mounted always (hidden off its tab), so the counts for the tabs and the teaser are known. */}
+        {samplesApi && (
+          <div hidden={tab !== 'hot'}>
+            <TrendSamples api={samplesApi!} vi={vi} withName={withName} onLoaded={onHot} />
+          </div>
+        )}
+        {adsApi && (
+          <div hidden={tab !== 'ads'}>
+            <AdsProposal api={adsApi} vi={vi} withName={withName} onLoaded={onAds} startOpen />
+          </div>
+        )}
+        <div style={{ marginTop: 40, paddingTop: 16, borderTop: `1px solid ${LINE}`, display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', fontSize: 13, color: '#7a7d83' }}>
+          <span>{T(`Link riêng của ${feed.salonName} · không cần đăng nhập`, `${feed.salonName}'s own link · no login needed`)}</span>
+          <span>{phone && ads?.staffName ? `${ads.staffName}${ads.staffPhone ? ` · ${ads.staffPhone}` : ''} · ` : ''}Lumio Agency</span>
+        </div>
+      </div>
+
+      {phone && (
+        <nav aria-label={T('Các mục', 'Sections')} style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 150, display: 'flex', background: PAPER, borderTop: `1px solid ${LINE}`, paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+          {TABS.filter((k) => k !== 'ads' || ads).map((k) => {
+            const n = k === 'todo' ? need : k === 'hot' ? hot : 0;
+            const on = tab === k;
+            return (
+              <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { setTab(k); window.scrollTo({ top: 0 }); }}
+                style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, font: 'inherit', fontSize: 12, fontWeight: 600, color: on ? INK : '#7a7d83', cursor: 'pointer' }}>
+                <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, background: on ? INK : '#efece6', color: on ? '#fff' : INK }}>
+                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : '$'}
+                </span>
+                {tabLabel(k)}
+              </button>
+            );
+          })}
+        </nav>
       )}
 
       {open && (
         <>
-          {!phone && <div onClick={() => setOpenId(null)} style={{ position: 'fixed', inset: 0, zIndex: 199, background: 'rgba(2,6,23,.45)' }} />}
+          {!phone && <div onClick={() => setOpenId(null)} style={{ position: 'fixed', inset: 0, zIndex: 199, background: 'rgba(28,31,36,.4)' }} />}
           <PostReviewDetail
             key={open.id}
             p={open}
@@ -413,39 +606,39 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
 
       {openIdea && (
         <>
-          <div onClick={() => setOpenDay(null)} style={{ position: 'fixed', inset: 0, zIndex: 199, background: 'rgba(2,6,23,.45)' }} />
+          <div onClick={() => setOpenDay(null)} style={{ position: 'fixed', inset: 0, zIndex: 199, background: 'rgba(28,31,36,.4)' }} />
           <div role="dialog" aria-modal="true" aria-label={T('Ý tưởng của ngày', "The day's idea")} style={phone
-            ? { position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 200, maxHeight: '88vh', overflowY: 'auto', background: 'var(--c111827)', borderTop: '1px solid var(--c334155)', borderRadius: '18px 18px 0 0', padding: 16, display: 'flex', flexDirection: 'column', gap: 11 }
-            : { position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 200, width: 'min(420px, 100vw)', overflowY: 'auto', background: 'var(--c111827)', borderLeft: '1px solid var(--c334155)', padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            ? { position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 200, maxHeight: '88vh', overflowY: 'auto', background: PAPER, color: INK, borderTop: `1px solid ${LINE}`, borderRadius: '18px 18px 0 0', padding: 16, display: 'flex', flexDirection: 'column', gap: 11 }
+            : { position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 200, width: 'min(440px, 100vw)', overflowY: 'auto', background: PAPER, color: INK, borderLeft: `1px solid ${LINE}`, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <b style={{ fontSize: 16 }}>{fmtIdeaDay(openIdea.day)}</b>
-              <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: IDEA_TONE[openIdea.status].ink, border: `1px solid ${IDEA_TONE[openIdea.status].bar}`, borderRadius: 999, padding: '3px 9px' }}>{vi ? IDEA_TONE[openIdea.status].vi : IDEA_TONE[openIdea.status].en}</span>
+              <b style={{ fontSize: 18 }}>{fmtIdeaDay(openIdea.day)}</b>
+              <span style={{ marginLeft: 'auto' }}>{pill(IDEA_TONE[openIdea.status].wash, IDEA_TONE[openIdea.status].ink, vi ? IDEA_TONE[openIdea.status].vi : IDEA_TONE[openIdea.status].en)}</span>
               <button type="button" onClick={() => setOpenDay(null)} aria-label={T('Đóng', 'Close')} style={{ ...NAV, border: 'none', background: 'transparent' }}>✕</button>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+            <div style={{ fontSize: 14, color: SOFT, lineHeight: 1.55 }}>
               {openIdea.status === 'wait' && T('Mới là ý tưởng, chưa có ảnh / video. Anh/chị duyệt xong đội Lumio mới làm bài, và bài làm xong vẫn gửi anh/chị xem lần nữa trước khi đăng.', 'This is an idea — no picture or video yet. Once you approve it the team makes the post, and you see the finished post again before it goes out.')}
               {openIdea.status === 'making' && T(`Ý tưởng đã được duyệt${openIdea.by ? ` (${openIdea.by})` : ''}. Đội Lumio đang làm bài; bài xong sẽ hiện ở đây để anh/chị duyệt đăng.`, `Approved${openIdea.by ? ` (${openIdea.by})` : ''}. The team is making the post; it will show here for your final yes.`)}
               {openIdea.status === 'held' && T('Đội Lumio đang sửa theo góp ý của anh/chị và sẽ gửi lại.', 'The team is revising this from your note and will send it back.')}
             </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: 'var(--ccbd5e1)' }}>
-              {openIdea.pillar && <span style={{ fontWeight: 700, border: '1px solid var(--c475569)', borderRadius: 999, padding: '2px 9px' }}>{vi ? openIdea.pillar.vi : openIdea.pillar.en}</span>}
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: SOFT }}>
+              {openIdea.pillar && <span style={{ fontWeight: 700, border: `1px solid ${LINE}`, borderRadius: 999, padding: '2px 9px' }}>{vi ? openIdea.pillar.vi : openIdea.pillar.en}</span>}
               {openIdea.format && <span>{vi ? openIdea.format.vi : openIdea.format.en}</span>}
-              {openIdea.air.length > 0 && <><span style={{ color: 'var(--c94a3b8)' }}>· {T('Đăng lên', 'Goes to')}:</span><Nets channels={openIdea.air} /></>}
+              {openIdea.air.length > 0 && <><span>· {T('Đăng lên', 'Goes to')}:</span><Nets channels={openIdea.air} /></>}
             </div>
             {openIdea.topic && (
               <div>
                 <div style={LABEL}>{T('CHỦ ĐỀ', 'TOPIC')}</div>
-                <div style={{ fontSize: 16, fontWeight: 700, marginTop: 2, overflowWrap: 'anywhere' }}>{openIdea.topic}</div>
+                <div style={{ fontSize: 18, fontWeight: 700, marginTop: 2, overflowWrap: 'anywhere' }}>{openIdea.topic}</div>
               </div>
             )}
             {openIdea.detail && (
               <div>
                 <div style={LABEL}>{T('NỘI DUNG DỰ KIẾN', 'DRAFT CAPTION')}</div>
-                <div style={{ fontSize: 14, lineHeight: 1.6, marginTop: 3, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{openIdea.detail}</div>
+                <div style={{ fontSize: 15, lineHeight: 1.6, marginTop: 3, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{openIdea.detail}</div>
               </div>
             )}
             {openIdea.note && (
-              <div style={{ fontSize: 13, lineHeight: 1.5, padding: '9px 11px', borderRadius: 10, border: '1px solid #f97316', background: 'rgba(249,115,22,.1)' }}>
+              <div style={{ fontSize: 14, lineHeight: 1.5, padding: '10px 12px', borderRadius: 10, border: `1px solid ${TONE.held.bar}`, background: TONE.held.wash }}>
                 <b>{T('Góp ý đã gửi', 'Your note')}{openIdea.by ? ` (${openIdea.by})` : ''}:</b> {openIdea.note}
               </div>
             )}
@@ -455,10 +648,10 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
                 <label htmlFor="idea-fix" style={LABEL}>{T('ANH/CHỊ MUỐN ĐỔI GÌ?', 'WHAT SHOULD CHANGE?')}</label>
                 <textarea id="idea-fix" autoFocus value={fixText} onChange={(e) => setFixText(e.target.value)} maxLength={1000} rows={4}
                   placeholder={T('VD: đổi sang ưu đãi 15%, hoặc dời sang thứ Bảy', 'e.g. make it 15% off, or move it to Saturday')}
-                  style={{ font: 'inherit', fontSize: 16, borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', padding: 10, resize: 'vertical' }} />
+                  style={{ font: 'inherit', fontSize: 16, borderRadius: 10, border: `1px solid ${LINE_STRONG}`, background: PAPER, color: INK, padding: 10, resize: 'vertical' }} />
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" onClick={() => setFixing(false)} style={{ ...BTN, flex: 1, background: 'transparent', color: 'var(--c94a3b8)', border: '1px solid var(--c334155)' }}>{T('Thôi', 'Back')}</button>
-                  <button type="button" disabled={!fixText.trim() || busy !== null} onClick={() => sendFix(openIdea.day)} style={{ ...BTN, flex: 2, background: '#dc2626', color: '#fff', border: 'none', opacity: fixText.trim() && !busy ? 1 : 0.5 }}>
+                  <button type="button" onClick={() => setFixing(false)} style={{ ...BTN, ...LINE_BTN, flex: 1 }}>{T('Thôi', 'Back')}</button>
+                  <button type="button" disabled={!fixText.trim() || busy !== null} onClick={() => sendFix(openIdea.day)} style={{ ...BTN, ...DARK_BTN, flex: 2, opacity: fixText.trim() && !busy ? 1 : 0.5 }}>
                     {busy === `fix-${openIdea.day}` ? T('Đang gửi…', 'Sending…') : T('Gửi góp ý', 'Send the note')}
                   </button>
                 </div>
@@ -466,12 +659,12 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
             ) : openIdea.status !== 'making' ? (
               <>
                 {openIdea.status === 'wait' && (
-                  <button type="button" disabled={busy !== null} onClick={() => approveIdeas([openIdea.day], openIdea.day)} style={{ ...BTN, background: '#7c3aed', color: '#fff', border: 'none', minHeight: 48, fontSize: 15, opacity: busy ? 0.6 : 1 }}>
+                  <button type="button" disabled={busy !== null} onClick={() => approveIdeas([openIdea.day], openIdea.day)} style={{ ...BTN, ...DARK_BTN, minHeight: 50, fontSize: 16, opacity: busy ? 0.6 : 1 }}>
                     {busy === openIdea.day ? T('Đang duyệt…', 'Approving…') : `✓ ${T('Duyệt ý tưởng này', 'Approve this idea')}`}
                   </button>
                 )}
-                <button type="button" onClick={() => setFixing(true)} style={{ ...BTN, background: 'transparent', color: 'var(--ink-bad)', border: '1.5px solid var(--ink-bad)' }}>
-                  ✎ {openIdea.status === 'held' ? T('Góp ý thêm', 'Add another note') : T('Cần sửa — ghi điều muốn đổi', 'Needs a change — say what')}
+                <button type="button" onClick={() => setFixing(true)} style={{ ...BTN, ...LINE_BTN, minHeight: 48 }}>
+                  {openIdea.status === 'held' ? T('Góp ý thêm', 'Add another note') : T('Cần sửa — ghi điều muốn đổi', 'Needs a change — say what')}
                 </button>
               </>
             ) : null}
@@ -480,7 +673,7 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
       )}
 
       {ask && (
-        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(2,6,23,.6)', display: 'grid', placeItems: 'center', padding: 16 }}>
+        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(28,31,36,.5)', display: 'grid', placeItems: 'center', padding: 16 }}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -489,15 +682,15 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
               try { window.localStorage.setItem(NAME_KEY, n); } catch { /* this session only */ }
               const run = ask.run; setAsk(null); run(n);
             }}
-            style={{ width: '100%', maxWidth: 360, background: 'var(--c111827)', border: '1px solid var(--c334155)', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}
+            style={{ width: '100%', maxWidth: 380, background: PAPER, color: INK, border: `1px solid ${LINE}`, borderRadius: 16, padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}
           >
-            <label htmlFor="plan-approver" style={{ fontSize: 15, fontWeight: 700 }}>{T('Tên của anh/chị', 'Your name')}</label>
-            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Chỉ hỏi một lần trên máy này, để đội Lumio biết ai đã duyệt hoặc góp ý.', 'Asked once on this device, so the team knows who answered.')}</span>
+            <label htmlFor="plan-approver" style={{ fontSize: 18, fontWeight: 700 }}>{T('Tên của anh/chị', 'Your name')}</label>
+            <span style={{ fontSize: 14, color: SOFT, lineHeight: 1.5 }}>{T('Chỉ hỏi một lần trên máy này, để đội Lumio biết ai đã duyệt hoặc góp ý.', 'Asked once on this device, so the team knows who answered.')}</span>
             <input id="plan-approver" autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} maxLength={60} placeholder={T('VD: Chị Hằng', 'e.g. Hannah')}
-              style={{ font: 'inherit', fontSize: 16, minHeight: 44, borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', padding: '0 12px' }} />
+              style={{ font: 'inherit', fontSize: 16, minHeight: 46, borderRadius: 10, border: `1px solid ${LINE_STRONG}`, background: PAPER, color: INK, padding: '0 12px' }} />
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" onClick={() => { setAsk(null); setArmed(false); }} style={{ ...BTN, flex: 1, background: 'transparent', color: 'var(--c94a3b8)', border: '1px solid var(--c334155)' }}>{T('Thôi', 'Cancel')}</button>
-              <button type="submit" disabled={!nameDraft.trim()} style={{ ...BTN, flex: 1, background: '#16a34a', color: '#fff', border: 'none', opacity: nameDraft.trim() ? 1 : 0.5 }}>{T('Xác nhận', 'Continue')}</button>
+              <button type="button" onClick={() => { setAsk(null); setArmed(false); }} style={{ ...BTN, ...LINE_BTN, flex: 1 }}>{T('Thôi', 'Cancel')}</button>
+              <button type="submit" disabled={!nameDraft.trim()} style={{ ...BTN, ...DARK_BTN, flex: 1, opacity: nameDraft.trim() ? 1 : 0.5 }}>{T('Xác nhận', 'Continue')}</button>
             </div>
           </form>
         </div>
@@ -506,8 +699,26 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
   );
 }
 
-const BTN: React.CSSProperties = { fontFamily: 'inherit', cursor: 'pointer', borderRadius: 12, fontSize: 14, fontWeight: 800, minHeight: 44, padding: '0 14px', boxSizing: 'border-box' };
-const NAV: React.CSSProperties = { font: 'inherit', cursor: 'pointer', minWidth: 36, minHeight: 36, borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c151f38)', color: 'var(--ce2e8f0)' };
-const EMPTY: React.CSSProperties = { padding: '28px 16px', textAlign: 'center', color: 'var(--c94a3b8)', background: 'var(--c151f38)', border: '1px solid var(--c334155)', borderRadius: 12, marginBottom: 10, fontSize: 14 };
-const LABEL: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: 0.5, color: 'var(--c94a3b8)' };
-const SECTION: React.CSSProperties = { fontSize: 12, fontWeight: 800, letterSpacing: 0.5, color: 'var(--c64748b)', margin: '16px 2px 8px' };
+function Dot({ c }: { c: string }) {
+  return <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: c, marginRight: 2 }} />;
+}
+
+const TABS = ['todo', 'cal', 'hot', 'ads'] as const;
+/** rt378: the client link is a printed-paper look, the same palette as the ads proposal. */
+const BG = '#f6f5f2';
+const PAPER = '#ffffff';
+const INK = '#1c1f24';
+const SOFT = '#5d626b';
+const LINE = '#e7e5e0';
+const LINE_STRONG = '#cfccc5';
+const BRAND = '#7a3e55';
+const WIDE = 1200;
+const DOT: Record<PlanStatus, string> = { wait: '#d97706', approved: '#1f7a4d', held: '#c2410c', posted: '#9a9a94' };
+const CARD: React.CSSProperties = { background: PAPER, border: `1px solid ${LINE}`, borderRadius: 14, boxSizing: 'border-box' };
+const BTN: React.CSSProperties = { fontFamily: 'inherit', cursor: 'pointer', borderRadius: 10, fontSize: 15, fontWeight: 700, minHeight: 44, padding: '0 18px', boxSizing: 'border-box' };
+const DARK_BTN: React.CSSProperties = { background: INK, color: '#fff', border: 0 };
+const LINE_BTN: React.CSSProperties = { background: PAPER, color: INK, border: `1px solid ${LINE_STRONG}` };
+const NAV: React.CSSProperties = { font: 'inherit', cursor: 'pointer', minWidth: 40, minHeight: 40, borderRadius: 10, border: `1px solid ${LINE_STRONG}`, background: PAPER, color: INK, fontSize: 16 };
+const EMPTY: React.CSSProperties = { padding: '28px 16px', textAlign: 'center', color: SOFT, background: PAPER, border: `1px solid ${LINE}`, borderRadius: 14, marginBottom: 10, fontSize: 15 };
+const LABEL: React.CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: 0.5, color: SOFT };
+const SECTION: React.CSSProperties = { fontSize: 13, fontWeight: 700, letterSpacing: '.06em', color: SOFT, margin: '14px 2px 8px' };

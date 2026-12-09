@@ -27,7 +27,7 @@ export interface AdsApi {
 const INK = '#1c1f24'; const SOFT = '#3d4148'; const LINE = '#e6e6e3'; const HI = '#fff1b8'; const PAPER = '#ffffff';
 const FONT = "inherit";
 
-export function AdsProposal({ api, vi, withName }: { api: AdsApi; vi: boolean; withName: (run: (name: string) => void) => void }) {
+export function AdsProposal({ api, vi, withName, onLoaded, startOpen }: { api: AdsApi; vi: boolean; withName: (run: (name: string) => void) => void; /** rt378: the plan link shows the Ads tab, the specialist and the teaser from this */ onLoaded?: (p: AdsProposalView | null) => void; startOpen?: boolean }) {
   const T = (v: string, e: string) => (vi ? v : e);
   const [p, setP] = useState<AdsProposalView | null>(null);
   const [budget, setBudget] = useState(30);
@@ -42,13 +42,14 @@ export function AdsProposal({ api, vi, withName }: { api: AdsApi; vi: boolean; w
     try {
       const r = await api.adsView();
       setP(r.proposal);
+      onLoaded?.(r.proposal);
       if (r.proposal) {
         setBudget(r.proposal.decision?.choice === 'approve' ? r.proposal.decision.budget : r.proposal.budget);
         setTicket(r.proposal.ticket);
-        setOpen(!r.proposal.decision);
+        setOpen(startOpen ?? !r.proposal.decision);
       }
-    } catch { setP(null); }
-  }, [api]);
+    } catch { setP(null); onLoaded?.(null); }
+  }, [api, onLoaded, startOpen]);
   useEffect(() => { void load(); }, [load]);
 
   const e = useMemo(() => (p ? estimateAds(budget, ticket, p.keepPct, p.rates) : null), [p, budget, ticket]);

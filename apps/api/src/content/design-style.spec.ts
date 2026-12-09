@@ -158,3 +158,27 @@ describe('rt371 Drive says what to fix', () => {
     expect(driveError(500, 'Backend Error')).toBe('Drive báo lỗi: Backend Error');
   });
 });
+
+import { driveImportPlan } from './autopilot';
+import { driveRef, isDriveRef } from './drive-sa';
+
+describe('rt373 phones\' own files from Drive are taken, not turned away', () => {
+  const base = { video: false, size: 3_000_000, durationSec: null, mimeType: 'image/jpeg', hasThumb: true };
+  it('an iPhone HEIC photo comes in as Google\'s JPEG rendering of it', () => {
+    expect(driveImportPlan({ ...base, mimeType: 'image/heic' })).toEqual({ take: 'jpeg' });
+    expect(driveImportPlan({ ...base, size: 25_000_000 })).toEqual({ take: 'jpeg' });
+    expect(driveImportPlan({ ...base, mimeType: 'image/heif', hasThumb: false }).take).toBe('reject');
+    expect(driveImportPlan(base)).toEqual({ take: 'copy' });
+  });
+  it('a short 4K clip is kept on Drive and streamed when designed; small clips are copied; only >90 s or >400 MB are turned away', () => {
+    const v = { video: true, mimeType: 'video/quicktime', hasThumb: true };
+    expect(driveImportPlan({ ...v, size: 180_000_000, durationSec: 25 })).toEqual({ take: 'ref' });
+    expect(driveImportPlan({ ...v, size: 40_000_000, durationSec: 22 })).toEqual({ take: 'copy' });
+    expect(driveImportPlan({ ...v, size: 50_000_000, durationSec: 120 }).take).toBe('reject');
+    expect(driveImportPlan({ ...v, size: 500_000_000, durationSec: 60 }).take).toBe('reject');
+  });
+  it('a kept-on-Drive address is recognised (and is never one of Lumio\'s media-host files)', () => {
+    expect(isDriveRef(driveRef('abc'))).toBe(true);
+    expect(isDriveRef('https://media.lumiobooking.com/t/a.mp4')).toBe(false);
+  });
+});

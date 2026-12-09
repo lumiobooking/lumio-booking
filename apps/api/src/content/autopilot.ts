@@ -598,3 +598,32 @@ export function weeksAhead(now: Date, tz: string): string[] {
   const m = mondayOf(now, tz);
   return [m, addDaysToKey(m, 7)];
 }
+
+// ------------------------------------------------------------------ rt373: what to do with each Drive file
+
+/** The biggest Drive clip the design step will stream from the salon's Drive. */
+export const DRIVE_REF_MAX = 400_000_000;
+const COPY_VIDEO_MAX = 60_000_000;
+
+/**
+ * How a file on the salon's Drive comes into the bin. Phones shoot HEIC
+ * photos and 4K clips, so neither may be turned away:
+ *  - an HEIC (or a photo over 20 MB) comes in as the JPEG Google renders of it;
+ *  - a clip up to 60 MB is copied to Lumio's media host;
+ *  - a bigger clip (up to 400 MB) stays on Drive and is streamed when designed;
+ *  - only clips over 90 s, or files with nothing we can read, are turned away.
+ * Pure.
+ */
+export function driveImportPlan(f: { video: boolean; size: number; durationSec: number | null; mimeType: string; hasThumb: boolean }):
+  { take: 'copy' | 'jpeg' | 'ref' } | { take: 'reject'; reason: string } {
+  if (f.video) {
+    if ((f.durationSec ?? 0) > 90) return { take: 'reject', reason: 'Video trên Drive dài hơn 90 giây — cắt ngắn (dưới 90 giây) rồi để lại vào thư mục.' };
+    if (f.size > DRIVE_REF_MAX) return { take: 'reject', reason: 'Video trên Drive lớn hơn 400 MB — quay ở 1080p hoặc cắt ngắn lại.' };
+    return { take: f.size > COPY_VIDEO_MAX ? 'ref' : 'copy' };
+  }
+  const heic = /heic|heif/i.test(f.mimeType);
+  if (heic || f.size > 20_000_000) {
+    return f.hasThumb ? { take: 'jpeg' } : { take: 'reject', reason: 'Google chưa tạo được bản xem của ảnh HEIC này — mở ảnh một lần trên Google Drive rồi bấm Lấy ngay lại.' };
+  }
+  return { take: 'copy' };
+}

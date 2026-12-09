@@ -142,10 +142,28 @@ export async function download(fileId: string): Promise<Buffer> {
 }
 
 /** Drive's own still of a file (a clip's frame), at about 800 px. */
-export async function thumbnail(link: string): Promise<Buffer | null> {
+export async function thumbnail(link: string, size = 800): Promise<Buffer | null> {
   if (!/^https:\/\//.test(link)) return null;
   const t = await token();
-  const res = await fetch(link.replace(/=s\d+$/, '=s800'), { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  const res = await fetch(link.replace(/=s\d+$/, `=s${size}`), { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(30_000) }).catch(() => null);
   if (!res || !res.ok) return null;
   return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * rt373: a Drive file kept where it is (a long 4K clip is too big to copy into
+ * Lumio's media host): its address here is the API's, and reading it needs
+ * Lumio's token, so only the server streams it — to the design step.
+ */
+export const DRIVE_REF = 'https://www.googleapis.com/drive/v3/files/';
+export function driveRef(fileId: string): string { return `${DRIVE_REF}${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`; }
+export function isDriveRef(url: string | null | undefined): boolean { return String(url ?? '').startsWith(DRIVE_REF); }
+
+/** Stream a referenced Drive file (never held whole in memory). */
+export async function streamRef(url: string): Promise<Response> {
+  if (!isDriveRef(url)) throw new Error('not a Drive file');
+  const t = await token();
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(300_000) });
+  if (!res.ok || !res.body) throw new Error(`Không tải được file từ Drive (${res.status}).`);
+  return res;
 }

@@ -454,7 +454,9 @@ function Inner() {
             <figure key={a.id} style={{ margin: 0, border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               <div style={{ position: 'relative', aspectRatio: '4 / 5', background: 'var(--c1e293b)' }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {(a.mediaType === 'photo' ? a.url : a.posterUrl) && <img src={(a.mediaType === 'photo' ? a.url : a.posterUrl) as string} alt={a.subject} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                {/* rt373: only pictures a browser can open here — not a Drive address that needs Lumio's key */}
+                {stillOf(a) && <img src={stillOf(a) as string} alt={a.subject} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                {!stillOf(a) && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 13, color: 'var(--c94a3b8)', padding: 8, textAlign: 'center' }}>{a.mediaType === 'video' ? L('Video trên Drive', 'Video on Drive') : L('Ảnh trên Drive', 'Photo on Drive')}</span>}
                 {a.mediaType === 'video' && <span style={badge}>▶ {a.durationSec ? `${Math.round(a.durationSec)}s` : ''}</span>}
                 {a.quality !== null && <span style={{ ...badge, left: 6, right: 'auto' }}>{a.quality}/10</span>}
               </div>
@@ -539,4 +541,10 @@ function PostPreview({ post, when, onClose, L }: { post: PostView; when: string;
       </div>
     </div>
   );
+}
+
+/** The picture to show for a bin item: a photo on Lumio's host, or a clip's still. Never a Drive address. */
+function stillOf(a: { mediaType: string; url: string; posterUrl: string | null }): string | null {
+  const own = (u: string | null) => (u && !/^https:\/\/(drive\.google\.com|www\.googleapis\.com)\//.test(u) ? u : null);
+  return a.mediaType === 'photo' ? own(a.url) : own(a.posterUrl);
 }

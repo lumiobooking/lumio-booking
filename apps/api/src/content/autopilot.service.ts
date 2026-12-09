@@ -17,10 +17,10 @@ import { captionWords, type CaptionWord } from './autopilot';
 import { SHOP } from './client-view';
 import { cleanFraming, styleFor } from './design-style';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
-import { download as driveDownload, folderInfo as driveFolderInfo, listFolder as driveList, readSa, saEmail, thumbnail as driveThumb } from './drive-sa';
+import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
-  BIN_MAX, READS_PER_DAY, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  BIN_MAX, READS_PER_DAY, DRIVE_REF_MAX, driveImportPlan, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -516,7 +516,9 @@ export class AutopilotService {
       const message = kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption;
       // Until the designed version is drawn, a reel carries its first clip (several raw clips are not a reel).
       const media = (p.kind === 'video' ? p.assetIds.slice(0, 1) : p.assetIds).map((id) => byId.get(id)).filter(Boolean)
-        .map((a: Row) => ({ url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image' }));
+        // rt373: a clip left on the salon's Drive cannot be fetched by Facebook — until it is designed, the post carries its still
+        .map((a: Row) => (isDriveRef(a.url) ? (a.posterUrl ? { url: a.posterUrl, kind: 'image' } : null) : { url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image' }))
+        .filter(Boolean);
       const auto = settings.mode === 'auto';
       // Claim the items first: if another API instance took any of them meanwhile, skip this post.
       const claimed = await this.db.autopilotAsset.updateMany({ where: { tenantId, id: { in: p.assetIds }, status: 'ready' }, data: { status: 'used', usedAt: new Date() } });
@@ -632,10 +634,14 @@ export class AutopilotService {
   private async bytesOf(where: Record<string, unknown>): Promise<{ stream: Readable; type: string; length: number | null }> {
     const a: Row = await this.db.autopilotAsset.findFirst({ where, select: { url: true, mediaType: true, purgedAt: true } });
     if (!a || a.purgedAt || !HTTPS.test(String(a.url))) throw new NotFoundException('Không tìm thấy ảnh/video.');
-    const res = await fetch(a.url, { signal: AbortSignal.timeout(120_000), redirect: 'follow' }).catch(() => null);
+    // rt373: a big clip left on the salon's Drive is streamed from there with Lumio's token.
+    const fromDrive = isDriveRef(a.url);
+    const res = fromDrive
+      ? await driveStream(a.url).catch(() => null)
+      : await fetch(a.url, { signal: AbortSignal.timeout(120_000), redirect: 'follow' }).catch(() => null);
     if (!res || !res.ok || !res.body) throw new NotFoundException('Không tải được file từ kho.');
     const len = Number(res.headers.get('content-length'));
-    if (len > 130_000_000) throw new BadRequestException('File quá lớn.');
+    if (len > (fromDrive ? DRIVE_REF_MAX : 130_000_000)) throw new BadRequestException('File quá lớn.');
     const type = res.headers.get('content-type') || (a.mediaType === 'video' ? 'video/mp4' : 'image/jpeg');
     return {
       stream: Readable.fromWeb(res.body as never),
@@ -723,20 +729,34 @@ export class AutopilotService {
         this.driveStatus.set(tenantId, { at: new Date().toISOString(), added: 0, error: 'Thư mục đã chia sẻ đúng nhưng chưa có ảnh/video nào (JPG, PNG, MP4, MOV) — tải ảnh vào thư mục này hoặc thư mục con của nó.' });
         return 0;
       }
+      // rt373: items an older rule turned away (iPhone HEIC photos, big 4K clips) get another go under the new ones.
+      await this.db.autopilotAsset.deleteMany({ where: { tenantId, source: 'drive', status: 'rejected', url: { startsWith: 'https://drive.google.com/file/d/' } } }).catch(() => undefined);
       const known = await this.known(tenantId);
       const seen = new Set(known.filter((k) => k.source === 'drive').map((k) => k.sourceRef));
       for (const f of files) {
-        if (added >= 8 || seen.has(f.id)) continue;
+        if (added >= 12 || seen.has(f.id)) continue;
         const video = /^video\//.test(f.mimeType);
         const size = Number(f.size ?? 0);
         const dur = f.videoMediaMetadata?.durationMillis ? Number(f.videoMediaMetadata.durationMillis) / 1000 : null;
-        if ((video && ((dur ?? 0) > 90 || size > 120_000_000)) || (!video && size > 20_000_000) || /heic|heif/i.test(f.mimeType)) {
-          // Too long / too big / a format we cannot post: remember it so it is not tried again.
-          await this.db.autopilotAsset.create({ data: { tenantId, url: `https://drive.google.com/file/d/${f.id}`, mediaType: video ? 'video' : 'photo', source: 'drive', sourceRef: f.id, status: 'rejected', reason: video ? 'Video trên Drive dài hơn 90 giây hoặc quá lớn.' : 'Ảnh HEIC hoặc quá lớn — lưu dạng JPG trên Drive.', readAt: new Date(), durationSec: dur } }).catch(() => undefined);
+        const plan = driveImportPlan({ video, size, durationSec: dur, mimeType: f.mimeType, hasThumb: !!f.thumbnailLink });
+        if (plan.take === 'reject') {
+          // remember it so it is not tried again (until the rules change)
+          await this.db.autopilotAsset.create({ data: { tenantId, url: `https://drive.google.com/file/d/${f.id}`, mediaType: video ? 'video' : 'photo', source: 'drive', sourceRef: f.id, status: 'rejected', reason: plan.reason, readAt: new Date(), durationSec: dur } }).catch(() => undefined);
           continue;
         }
-        const buf = await driveDownload(f.id);
-        const up = await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: f.mimeType, originalname: f.name });
+        let url: string;
+        if (plan.take === 'jpeg') {
+          // An iPhone HEIC (or a huge photo): Google renders it as a JPEG for us.
+          const jpg = await driveThumb(f.thumbnailLink as string, 2048);
+          if (!jpg) continue;
+          url = (await this.uploads!.uploadFile(tenantId, { buffer: jpg, mimetype: 'image/jpeg', originalname: f.name.replace(/\.\w+$/, '') + '.jpg' })).url;
+        } else if (plan.take === 'ref') {
+          // A big clip stays on the salon's Drive; the design step streams it from there.
+          url = driveRef(f.id);
+        } else {
+          const buf = await driveDownload(f.id);
+          url = (await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: f.mimeType, originalname: f.name })).url;
+        }
         let posterUrl: string | null = null;
         if (video && f.thumbnailLink) {
           const still = await driveThumb(f.thumbnailLink);
@@ -744,7 +764,7 @@ export class AutopilotService {
         }
         const row: Row = await this.db.autopilotAsset.create({
           data: {
-            tenantId, url: up.url, posterUrl, mediaType: video ? 'video' : 'photo', source: 'drive', sourceRef: f.id, durationSec: dur,
+            tenantId, url, posterUrl, mediaType: video ? 'video' : 'photo', source: 'drive', sourceRef: f.id, durationSec: dur,
             width: f.videoMediaMetadata?.width ?? f.imageMediaMetadata?.width ?? null, height: f.videoMediaMetadata?.height ?? f.imageMediaMetadata?.height ?? null,
           },
         });

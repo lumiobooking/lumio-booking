@@ -15,6 +15,7 @@ import { ContentController, ContentAdminController } from './content.controller'
 import { ContentScheduler } from './content.scheduler';
 import { TrendFeedService } from './trends/trend-feed.service';
 import { TrendPicksService } from './trends/trend-picks.service';
+import { AdsProposalService } from './ads-proposal.service';
 import { PinterestConnectService } from './trends/pinterest-connect.service';
 import { PinterestController } from './trends/pinterest.controller';
 import { SuggestionsService } from './suggestions.service';
@@ -32,7 +33,7 @@ import { MessengerModule } from '../messenger/messenger.module';
   imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, PushModule, MessengerModule],
   controllers: [ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController],
   providers: [
-    ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, PinterestConnectService, PostReviewService,
+    ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).

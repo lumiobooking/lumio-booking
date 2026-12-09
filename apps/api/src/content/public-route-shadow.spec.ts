@@ -37,6 +37,14 @@ describe('rt372 public routes are not shadowed', () => {
     for (const t of theirs) expect({ path: list!.path, clashesWith: same(list!.path, t.path) ? t.path : null }).toEqual({ path: list!.path, clashesWith: null });
   });
 
+  it('the ads proposal on the link has paths of their own too', () => {
+    const mine = routes(PublicReviewController).filter((r) => r.method === RequestMethod.GET);
+    const theirs = routes(ReviewsController).filter((r) => r.method === RequestMethod.GET);
+    const view = mine.find((r) => r.path.endsWith('ads/view'));
+    expect(view).toBeDefined();
+    for (const t of theirs) expect(same(view!.path, t.path)).toBe(false);
+  });
+
   it('knows the clash it fixes (the old two-segment path is shadowed)', () => {
     expect(same('public/review/:token/samples', 'public/review/:slug/:staffId')).toBe(true);
     expect(same('public/review/:token/samples/all', 'public/review/:slug/:staffId')).toBe(false);

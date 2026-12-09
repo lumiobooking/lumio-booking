@@ -19,6 +19,7 @@
  * readable column — a bigger phone, not a different app.
  */
 
+import type { AdsApi } from './AdsProposal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linkified } from './Linkified';
 import type { SampleApi } from './TrendSamples';
@@ -80,6 +81,9 @@ export interface ReviewApi {
   upload?: (file: File) => Promise<string>;
   /** rt344, the plan link only: trending samples the salon can pick for the team to make. */
   samples?: SampleApi['samples'];
+  /** rt375, the plan link only: the team's ads proposal. */
+  adsView?: AdsApi['adsView'];
+  adsDecide?: AdsApi['adsDecide'];
   pickSample?: SampleApi['pickSample'];
   unpickSample?: SampleApi['unpickSample'];
 }

@@ -182,3 +182,13 @@ describe('rt373 phones\' own files from Drive are taken, not turned away', () =>
     expect(isDriveRef('https://media.lumiobooking.com/t/a.mp4')).toBe(false);
   });
 });
+
+import { judgeAsset } from './autopilot';
+
+describe('rt374 a logo or contact card is not a post', () => {
+  it('turns away a picture the AI marks as only a logo / contact info, and reads the new flag', () => {
+    const a = { id: 'x', mediaType: 'photo' as const, width: 1080, height: 1350, durationSec: null, phash: null, sharpness: null, category: 'promo', subject: 'Logo tiệm', quality: 7, flags: ['logo_only'], faceOk: false, status: 'new', createdAt: new Date() };
+    expect(judgeAsset(a, [])).toEqual({ status: 'rejected', reason: 'Ảnh chỉ có logo / thông tin liên hệ — không hợp làm bài đăng.' });
+    expect(parseAssetReading('{"category":"promo","quality":7,"flags":["logo_only","text"]}')?.flags).toEqual(['logo_only', 'text']);
+  });
+});

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Optional, Param, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Optional, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { ContentService } from './content.service';
 import { ContentChatService } from './content-chat.service';
@@ -7,6 +7,7 @@ import { ContentAdminService } from './content-admin.service';
 import { TrendFeedService } from './trends/trend-feed.service';
 import { PostReviewService } from './post-review.service';
 import { TrendPicksService } from './trends/trend-picks.service';
+import { AdsProposalService } from './ads-proposal.service';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Caps } from '../auth/decorators/caps.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -37,6 +38,7 @@ export class ContentController {
     private readonly review: PostReviewService,
     private readonly suggestions: SuggestionsService,
     @Optional() private readonly picks?: TrendPicksService,
+    @Optional() private readonly ads?: AdsProposalService,
   ) {}
 
   // ---- the salon's approval screen (the logged-in door) --------------------
@@ -527,6 +529,19 @@ export class ContentController {
   unpickTrendSample(@CurrentUser() user: AuthenticatedUser, @Param('trendId') trendId: string) {
     if (!this.picks) throw new BadRequestException('Not available');
     return this.picks.unpickForUser(user, trendId);
+  }
+
+  /** The ads proposal shown on the plan link: the team writes it, the owner answers through the link. */
+  @Get('ads-proposal')
+  adsProposal(@CurrentUser() user: AuthenticatedUser) {
+    if (!this.ads) throw new BadRequestException('Not available');
+    return this.ads.getForUser(user);
+  }
+
+  @Put('ads-proposal')
+  saveAdsProposal(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) {
+    if (!this.ads) throw new BadRequestException('Not available');
+    return this.ads.saveForUser(user, body);
   }
 
   @Get('trend-picks')

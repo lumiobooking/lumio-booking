@@ -1,0 +1,113 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
+import { ContentChatService } from './content-chat.service';
+import { ADS_PROPOSAL_KEY, averageTicket, cleanDecision, cleanProposal, DEFAULT_PROPOSAL, marketWord, type AdsProposalConfig } from './ads-proposal';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Row = any;
+
+/**
+ * The ads proposal on the client's plan link (see ads-proposal.ts).
+ * Public side: tenant from the verified link token only. Team side: tenant
+ * from the login; only Lumio (Super Admin or a support session) writes it —
+ * the owner answers through the link, never edits the plan.
+ */
+@Injectable()
+export class AdsProposalService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly chat?: ContentChatService,
+  ) {}
+
+  private get db(): Row { return this.prisma as Row; }
+
+  private async audit(data: Record<string, unknown>) {
+    try { await this.db.auditLog?.create({ data }); } catch { /* best effort */ }
+  }
+
+  async configOf(tenantId: string): Promise<AdsProposalConfig> {
+    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: ADS_PROPOSAL_KEY }, select: { value: true } }).catch(() => null);
+    return cleanProposal(row?.value ?? {}, DEFAULT_PROPOSAL);
+  }
+
+  private async save(tenantId: string, cfg: AdsProposalConfig) {
+    await this.db.setting.upsert({
+      where: { tenantId_key: { tenantId, key: ADS_PROPOSAL_KEY } },
+      create: { tenantId, key: ADS_PROPOSAL_KEY, value: cfg as never },
+      update: { value: cfg as never },
+    });
+  }
+
+  /** The salon's own average ticket over the last 120 days of finished bookings. */
+  private async ticketOf(tenantId: string): Promise<number | null> {
+    const rows: Row[] = await this.db.appointment.findMany({
+      where: { tenantId, status: 'COMPLETED', priceCents: { gt: 0 }, startTime: { gte: new Date(Date.now() - 120 * 24 * 3600 * 1000) } },
+      select: { priceCents: true }, take: 2000,
+    }).catch(() => []);
+    return averageTicket(rows.map((r) => Number(r.priceCents)));
+  }
+
+  /** What the link shows — or nothing, while the team has not switched it on for this salon. */
+  async viewForLink(tenantId: string) {
+    const cfg = await this.configOf(tenantId);
+    if (!cfg.enabled) return { proposal: null };
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, market: true } }).catch(() => null);
+    const own = cfg.ticket === null ? await this.ticketOf(tenantId) : null;
+    return {
+      proposal: {
+        title: cfg.title, greetName: cfg.greetName, salonName: String(t?.name ?? ''), staffName: cfg.staffName, staffPhone: cfg.staffPhone,
+        budget: cfg.budget, min: cfg.min, max: cfg.max,
+        ticket: cfg.ticket ?? own ?? 55, ticketFrom: cfg.ticket !== null ? 'team' : own !== null ? 'bookings' : 'default',
+        keepPct: cfg.keepPct, payer: cfg.payer, rates: cfg.rates, market: marketWord(t?.market),
+        decision: cfg.decision,
+      },
+    };
+  }
+
+  /** The owner's answer from the link. The team hears about it in the salon's chat. */
+  async decideFromLink(tenantId: string, body: unknown) {
+    const cfg = await this.configOf(tenantId);
+    if (!cfg.enabled) throw new NotFoundException('Kế hoạch này không còn — nhắn đội Lumio nhé.');
+    let decision;
+    try { decision = cleanDecision(cfg, body, new Date()); } catch (e) { throw new BadRequestException(e instanceof Error ? e.message : 'Không hợp lệ'); }
+    await this.save(tenantId, { ...cfg, decision });
+    await this.audit({ tenantId, userId: null, action: decision.choice === 'approve' ? 'ads.proposal_approved' : 'ads.proposal_callback', resourceType: 'ads_proposal', metadata: { by: decision.by, budget: decision.budget } });
+    const msg = decision.choice === 'approve'
+      ? `Duyệt kế hoạch quảng cáo: $${decision.budget}/ngày (${decision.budget * 30}$/30 ngày)`
+      : 'Nhờ gọi lại về kế hoạch quảng cáo';
+    void this.chat?.alertTeam(tenantId, 'general', msg, decision.by).catch(() => undefined);
+    return { ok: true, decision };
+  }
+
+  // ---- the team (logged in) ------------------------------------------------
+
+  private tenantOf(user: AuthenticatedUser): string {
+    const t = resolveTenantScope(user);
+    if (!t) throw new ForbiddenException('Chọn tiệm trước.');
+    return t;
+  }
+
+  private isTeam(user: AuthenticatedUser): boolean {
+    return user.role === UserRole.SUPER_ADMIN || !!user.supportSession;
+  }
+
+  async getForUser(user: AuthenticatedUser) {
+    const tenantId = this.tenantOf(user);
+    const cfg = await this.configOf(tenantId);
+    return { config: cfg, ownTicket: await this.ticketOf(tenantId), canEdit: this.isTeam(user) };
+  }
+
+  async saveForUser(user: AuthenticatedUser, body: unknown) {
+    if (!this.isTeam(user)) throw new ForbiddenException('Chỉ đội Lumio soạn kế hoạch quảng cáo.');
+    const tenantId = this.tenantOf(user);
+    const before = await this.configOf(tenantId);
+    const o = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    // The owner's answer is the owner's: the team cannot write one, only clear it to ask again.
+    const next = cleanProposal({ ...o, decision: o.clearDecision === true ? null : undefined }, before);
+    await this.save(tenantId, next);
+    await this.audit({ tenantId, userId: user.userId, action: 'ads.proposal_saved', resourceType: 'ads_proposal', metadata: { enabled: next.enabled, budget: next.budget } });
+    return { config: next };
+  }
+}

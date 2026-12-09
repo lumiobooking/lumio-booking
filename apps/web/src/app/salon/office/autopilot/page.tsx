@@ -138,6 +138,30 @@ function Inner() {
     finally { setBusy(null); }
   };
 
+  /**
+   * rt374: "Đăng ngay" shows the whole way out — the publisher picks the post
+   * up within a minute, so the page watches it until it is out (or failed) and
+   * says which, instead of going quiet.
+   */
+  const postNow = async (id: string) => {
+    setBusy(`now-${id}`); setMsg({ ok: true, text: L('Đang gửi bài lên Facebook / Instagram — thường mất dưới 1 phút…', 'Sending to Facebook / Instagram — usually under a minute…') });
+    try {
+      await apiFetch(`/autopilot/posts/${id}/now`, { token, method: 'POST' });
+      for (let i = 0; i < 24; i += 1) {
+        await new Promise((r) => setTimeout(r, 5000));
+        liveRead();
+        const v = await apiFetch<View>('/autopilot', { token });
+        setView(v);
+        const p = v.weeks.flatMap((w) => w.posts).find((x) => x.id === id);
+        if (!p) break;
+        if (p.status === 'posted') { setMsg({ ok: true, text: L('✓ Đã đăng lên Facebook · Instagram. Mở Trang của tiệm để xem bài.', '✓ Posted to Facebook · Instagram.') }); return; }
+        if (p.status !== 'scheduled') { setMsg({ ok: false, text: L(`Đăng không được: ${p.note ?? p.status}`, `Could not post: ${p.note ?? p.status}`) }); return; }
+      }
+      setMsg({ ok: true, text: L('Bài đang trong hàng đăng — tải lại trang sau ít phút để xem kết quả.', 'In the posting queue — check back in a few minutes.') });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }); }
+    finally { setBusy(null); }
+  };
+
   const saveSettings = (patch: Partial<View['settings']>) => act('settings', async () => {
     const r = await apiFetch<{ approved: number }>('/autopilot/settings', { token, method: 'PATCH', body: { ...view!.settings, ...patch } });
     if (patch.mode === 'auto' && r?.approved) setMsg({ ok: true, text: L(`Đã chuyển sang Tự làm hết — ${r.approved} bài đang chờ cũng được duyệt.`, `Switched to full auto — ${r.approved} waiting posts approved too.`) });
@@ -403,15 +427,15 @@ function Inner() {
                             <span style={{ color: posted || p.approved ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{state}</span>
                             <span style={{ color: 'var(--c94a3b8)' }}>{p.channels.map((c) => (c === 'instagram' ? 'IG' : 'FB')).join(' · ')}</span>
                           </div>
-                          {p.flagged && p.note && <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-bad)' }}>{p.note}</p>}
+                          {(p.flagged || p.status === 'failed') && p.note && <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-bad)' }}>{p.note}</p>}
                           <p onClick={() => setOpen(p)} style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ce2e8f0)', whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', cursor: 'pointer' }}>{p.message.split('\n\n')[0]}</p>
                           <button type="button" style={{ ...btn(), marginTop: 6, marginRight: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} onClick={() => setOpen(p)}>
                             {L('Xem bài', 'View')}
                           </button>
                           {p.status === 'scheduled' && !posted && !p.flagged && view.canChange && (
                             <button type="button" style={{ ...btn('primary'), marginTop: 6, marginRight: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} disabled={busy === `now-${p.id}`}
-                              onClick={() => act(`now-${p.id}`, () => apiFetch(`/autopilot/posts/${p.id}/now`, { token, method: 'POST' }), L('Đã chuyển sang đăng ngay — bài lên Facebook/Instagram trong khoảng 1 phút.', 'Posting now — it goes out within a minute.'))}>
-                              {L('Đăng ngay', 'Post now')}
+                              onClick={() => void postNow(p.id)}>
+                              {busy === `now-${p.id}` ? L('Đang đăng…', 'Posting…') : L('Đăng ngay', 'Post now')}
                             </button>
                           )}
                           {p.status === 'scheduled' && !posted && (

@@ -301,12 +301,12 @@ export class AutopilotService {
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'url', url: still } },
         { type: 'text', text:
-          `Doanh nghiệp: ${styleFor(info.industry).label}. ${styleFor(info.industry).brief}\nĐây là ${r.mediaType === 'video' ? 'một khung hình của video' : 'một ảnh'}.\n`
+          `Doanh nghiệp: ${styleFor(info.industry).label} tên "${info.name}". ${styleFor(info.industry).brief}\nĐây là ${r.mediaType === 'video' ? 'một khung hình của video' : 'một ảnh'}.\n`
           + 'Trả về JSON: {"category": một trong "result" (kết quả làm xong, móng/mi/tóc đã làm), "process" (đang làm dịch vụ), "interior" (không gian tiệm), '
           + '"team" (thợ, nhân viên), "product" (sản phẩm, chai lọ, màu sơn), "promo" (ảnh thiết kế có chữ khuyến mãi), "food" (món ăn), "other"; '
           + '"subject": mô tả ngắn tiếng Việt ≤ 10 từ điều thấy được (kiểu, màu, món…); '
           + '"quality": 1–10 (rõ nét, đủ sáng, bố cục gọn để đăng mạng xã hội; 10 là rất đẹp); '
-          + '"flags": mảng gồm "face" nếu thấy rõ khuôn mặt một người, "other_shop" nếu có tên/logo của tiệm khác, "text" nếu ảnh có nhiều chữ, "blurry" nếu mờ/rung; '
+          + `"flags": mảng gồm "face" nếu thấy rõ khuôn mặt một người, "other_shop" nếu thấy tên/logo/số điện thoại của một doanh nghiệp KHÁC "${info.name}", "text" nếu ảnh có nhiều chữ, "blurry" nếu mờ/rung, "logo_only" nếu ảnh chủ yếu là logo, danh thiếp, bảng giá hay thông tin liên hệ (không cho thấy dịch vụ/sản phẩm); `
           + '"focus": [x, y] tâm của chủ thể chính (0–1, gốc ở góc trên trái); '
           + '"tone": "light" hoặc "dark" — vùng nền trống lớn nhất (nơi có thể đặt chữ) sáng hay tối; '
           + '"shot": một trong "closeup" (cận cảnh chi tiết), "wide" (toàn cảnh), "person" (người là chính), "flatlay" (chụp từ trên xuống), "before_after" (ảnh ghép trước/sau), "process" (đang làm), "ambience" (không khí, ánh sáng), "other"}. '

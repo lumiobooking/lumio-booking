@@ -28,6 +28,7 @@ import { ind } from '../lib/ui-industry';
 import { byDayOf, countsOf, dayKeyAsDate, dayKeyIn, monthCells, openingMonthWithIdeas, shiftYm, type PlanStatus } from '../lib/plan-link';
 import { NAME_KEY, PostReviewDetail, PostThumb, type PlanIdea, type ReviewApi, type ReviewFeed, type ReviewPost } from './PostReview';
 import { TrendSamples } from './TrendSamples';
+import { AdsProposal } from './AdsProposal';
 
 const TONE: Record<PlanStatus, { bar: string; ink: string; wash: string; vi: string; en: string }> = {
   wait: { bar: '#d97706', ink: 'var(--ink-warn)', wash: 'rgba(217,119,6,.13)', vi: 'Duyệt bài', en: 'Approve the post' },
@@ -102,6 +103,8 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
   const waiting = useMemo(() => posts.filter((p) => p.clientStatus === 'wait').sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)), [posts]);
   const open = posts.find((p) => p.id === openId) ?? null;
 
+  // a stable object, so the proposal loads once and not on every render
+  const adsApi = useMemo(() => (api.adsView && api.adsDecide ? { adsView: api.adsView, adsDecide: api.adsDecide } : null), [api]);
   const withName = (run: (name: string) => void) => {
     let n = '';
     try { n = window.localStorage.getItem(NAME_KEY) || ''; } catch { /* asked below */ }
@@ -377,6 +380,7 @@ export function PlanLinkView({ api, vi }: { api: ReviewApi; vi: boolean }) {
   return (
     <div style={{ maxWidth: phone ? 640 : 1320, margin: '0 auto', padding: '0 0 40px' }}>
       {header}
+      {adsApi && <AdsProposal api={adsApi} vi={vi} withName={withName} />}
       {hot > 0 && (
         <a href="#trend-samples" onClick={(e) => { e.preventDefault(); document.getElementById('trend-samples')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: '0 0 10px', padding: '8px 12px', borderRadius: 999, background: 'var(--c151f38)', border: '1px solid var(--c334155)', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>

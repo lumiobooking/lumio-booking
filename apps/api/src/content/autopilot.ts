@@ -150,6 +150,8 @@ export interface Verdict {
  */
 export function judgeAsset(a: Asset, others: Pick<Asset, 'id' | 'phash' | 'status' | 'createdAt'>[]): Verdict {
   if (a.flags.includes('other_shop')) return { status: 'rejected', reason: 'Có tên hoặc logo của tiệm khác.' };
+  // rt374: a logo, business card or contact sheet is not a post — it says nothing the page header does not.
+  if (a.flags.includes('logo_only')) return { status: 'rejected', reason: 'Ảnh chỉ có logo / thông tin liên hệ — không hợp làm bài đăng.' };
   if (a.mediaType === 'video') {
     const d = a.durationSec ?? 0;
     if (d > VIDEO_MAX_SEC) return { status: 'rejected', reason: `Video dài ${Math.round(d)} giây — Reels nhận tối đa ${VIDEO_MAX_SEC} giây.` };
@@ -178,7 +180,7 @@ export function parseAssetReading(text: string): Reading | null {
   try { j = JSON.parse(m[0]); } catch { return null; }
   const category = (CATEGORIES as readonly string[]).includes(String(j.category)) ? (j.category as Category) : 'other';
   const q = Math.round(Number(j.quality));
-  const flags = Array.isArray(j.flags) ? [...new Set(j.flags.map(String).filter((f) => ['face', 'other_shop', 'text', 'blurry'].includes(f)))] : [];
+  const flags = Array.isArray(j.flags) ? [...new Set(j.flags.map(String).filter((f) => ['face', 'other_shop', 'text', 'blurry', 'logo_only'].includes(f)))] : [];
   return {
     category,
     subject: String(j.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),

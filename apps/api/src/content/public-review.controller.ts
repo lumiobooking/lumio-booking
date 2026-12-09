@@ -1,8 +1,9 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Post } from '@nestjs/common';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
 import { PostReviewService } from './post-review.service';
 import { TrendPicksService } from './trends/trend-picks.service';
+import { AdsProposalService } from './ads-proposal.service';
 
 /**
  * The group-chat door: everything the salon's review LINK can reach.
@@ -19,7 +20,7 @@ import { TrendPicksService } from './trends/trend-picks.service';
 @Public()
 @Controller('public/review')
 export class PublicReviewController {
-  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService) {}
+  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService, @Optional() private readonly ads?: AdsProposalService) {}
 
   private async tenantOf(token: string): Promise<string> {
     const tenantId = await this.review.resolveToken(String(token ?? ''));
@@ -112,5 +113,22 @@ export class PublicReviewController {
   @RateLimit(20, 60_000)
   async unpick(@Param('token') token: string, @Param('trendId') trendId: string) {
     return this.picks.unpickFromLink(await this.tenantOf(token), trendId);
+  }
+
+  // ---- the ads proposal: a budget to slide and a yes (three segments, see samples/all) ----
+
+  @Get(':token/ads/view')
+  @RateLimit(30, 60_000)
+  async adsView(@Param('token') token: string) {
+    const tenantId = await this.tenantOf(token);
+    return this.ads ? this.ads.viewForLink(tenantId) : { proposal: null };
+  }
+
+  @Post(':token/ads/decide')
+  @RateLimit(10, 60_000)
+  async adsDecide(@Param('token') token: string, @Body() body: { name?: string; budget?: number; choice?: string }) {
+    const tenantId = await this.tenantOf(token);
+    if (!this.ads) throw new NotFoundException('Không có kế hoạch quảng cáo.');
+    return this.ads.decideFromLink(tenantId, body);
   }
 }

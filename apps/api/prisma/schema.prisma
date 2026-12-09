@@ -372,6 +372,7 @@ model Tenant {
   aiTasks         AiTask[]
   avProjects      AvProject[]
   autopilotAssets AutopilotAsset[]
+  adPlans         AdPlan[]
 }
 
 /// Billing subscription history for a tenant.
@@ -4708,10 +4709,52 @@ model AutopilotAsset {
   usedAt      DateTime?
   postId      String?
   readAt      DateTime?
+  /// rt362: the file(s) were deleted from our media host (30 days after the post went out)
+  purgedAt    DateTime?
+  /// rt364: where the item came from — bin (poured in on the autopilot page) |
+  /// library (the salon's photo library) | footage (AI video uploads) |
+  /// shop_sent ("Tiệm gửi ảnh/clip") | drive (the salon's shared Drive folder).
+  /// Only bin and drive files are Lumio's own copies; the others belong to
+  /// another part of Lumio and are never deleted from here.
+  source      String    @default("bin")
+  /// the source's own id (library item, footage, suggestion, Drive file) — so an item is imported once
+  sourceRef   String?
   createdBy   String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   @@index([tenantId, status, createdAt])
+  @@index([tenantId, source, sourceRef])
   @@map("autopilot_assets")
+}
+
+// ===========================================================================
+// rt363: Khoa's ad plans — built through Meta's Marketing API, never through a
+// browser. Created PAUSED, started only by the owner, capped by the budget the
+// owner approved, on a lifetime budget with an end date. One salon's own rows.
+// ===========================================================================
+
+model AdPlan {
+  id             String    @id @default(uuid())
+  tenantId       String
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name           String
+  /// draft | approved | dry_run | live | paused | stopped | failed
+  status         String    @default("draft")
+  /// the plan as the owner saw it (PlanInput in ai-office/ads-plan.ts)
+  input          Json
+  /// the requests built for Meta (shown on a dry run)
+  calls          Json?
+  metaCampaignId String?
+  metaAdsetId    String?
+  metaAdId       String?
+  lastError      String?
+  approvedBy     String?
+  approvedAt     DateTime?
+  launchedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([tenantId, status])
+  @@map("ad_plans")
 }

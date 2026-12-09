@@ -4,6 +4,8 @@ import { AiOfficeController } from './ai-office.controller';
 import { AiOfficeService } from './ai-office.service';
 import { AiAutonomyService } from './ai-autonomy.service';
 import { AiOfficeScheduler } from './ai-office.scheduler';
+import { AdsPlanService } from './ads-plan.service';
+import { AdsGuardScheduler, AdsPlanController } from './ads-plan.controller';
 
 /**
  * The AI office (rt329, unannounced) — see ai-office.service.ts. Global so the
@@ -13,8 +15,8 @@ import { AiOfficeScheduler } from './ai-office.scheduler';
 @Global()
 @Module({
   imports: [PushModule],
-  controllers: [AiOfficeController],
-  providers: [AiOfficeService, AiAutonomyService, AiOfficeScheduler],
+  controllers: [AiOfficeController, AdsPlanController],
+  providers: [AiOfficeService, AiAutonomyService, AiOfficeScheduler, AdsPlanService, AdsGuardScheduler],
   exports: [AiOfficeService, AiAutonomyService],
 })
 export class AiOfficeModule {}

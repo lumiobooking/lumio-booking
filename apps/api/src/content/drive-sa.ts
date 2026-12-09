@@ -1,0 +1,85 @@
+import { createSign } from 'crypto';
+
+/**
+ * rt364 — read a salon's shared Google Drive folder with Lumio's own service
+ * account. The salon shares its folder with the account's e-mail (Viewer);
+ * no OAuth screen, no restricted scope review — the account only ever sees
+ * folders people chose to share with it.
+ *
+ * Credentials come from the environment only (GOOGLE_SA_JSON = the key file's
+ * JSON, set on Render). Nothing here is ever returned to a browser except the
+ * account's e-mail, which salons need to share with.
+ */
+
+interface Sa { client_email: string; private_key: string; token_uri?: string }
+
+export function saCreds(env: Record<string, string | undefined> = process.env): Sa | null {
+  const raw = env.GOOGLE_SA_JSON;
+  if (!raw) return null;
+  try {
+    const j = JSON.parse(raw) as Sa;
+    return j.client_email && j.private_key ? j : null;
+  } catch { return null; }
+}
+
+export function saEmail(): string | null { return saCreds()?.client_email ?? null; }
+
+let cached: { token: string; until: number } | null = null;
+
+const b64 = (s: string | Buffer) => Buffer.from(s).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+
+async function token(): Promise<string> {
+  if (cached && cached.until > Date.now() + 60_000) return cached.token;
+  const sa = saCreds();
+  if (!sa) throw new Error('Lumio chưa cài tài khoản Google đọc Drive (GOOGLE_SA_JSON).');
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const body = b64(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/drive.readonly', aud: sa.token_uri || 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const sig = b64(createSign('RSA-SHA256').update(`${head}.${body}`).sign(sa.private_key));
+  const res = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${body}.${sig}` }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const j = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error_description?: string };
+  if (!res.ok || !j.access_token) throw new Error(`Google từ chối: ${j.error_description ?? res.status}`);
+  cached = { token: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  return j.access_token;
+}
+
+export interface DriveFile {
+  id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; thumbnailLink?: string;
+  videoMediaMetadata?: { durationMillis?: string; width?: number; height?: number };
+  imageMediaMetadata?: { width?: number; height?: number };
+}
+
+/** Photos and clips directly in the folder, newest first. Throws a message the owner can read. */
+export async function listFolder(folderId: string, max = 100): Promise<DriveFile[]> {
+  const t = await token();
+  const q = encodeURIComponent(`'${folderId.replace(/'/g, '')}' in parents and trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')`);
+  const fields = encodeURIComponent('files(id,name,mimeType,size,modifiedTime,thumbnailLink,videoMediaMetadata(durationMillis,width,height),imageMediaMetadata(width,height))');
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&orderBy=modifiedTime desc&pageSize=${Math.min(200, max)}&supportsAllDrives=true&includeItemsFromAllDrives=true`, {
+    headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(20_000),
+  });
+  const j = (await res.json().catch(() => ({}))) as { files?: DriveFile[]; error?: { message?: string; code?: number } };
+  if (res.status === 404 || j.error?.code === 404) throw new Error('Không thấy thư mục — kiểm tra link và đã chia sẻ cho email của Lumio chưa.');
+  if (!res.ok) throw new Error(`Drive báo lỗi: ${j.error?.message ?? res.status}`);
+  return j.files ?? [];
+}
+
+/** A file's bytes. */
+export async function download(fileId: string): Promise<Buffer> {
+  const t = await token();
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(180_000) });
+  if (!res.ok) throw new Error(`Không tải được file từ Drive (${res.status}).`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** Drive's own still of a file (a clip's frame), at about 800 px. */
+export async function thumbnail(link: string): Promise<Buffer | null> {
+  if (!/^https:\/\//.test(link)) return null;
+  const t = await token();
+  const res = await fetch(link.replace(/=s\d+$/, '=s800'), { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  if (!res || !res.ok) return null;
+  return Buffer.from(await res.arrayBuffer());
+}

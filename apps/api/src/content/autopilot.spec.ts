@@ -28,7 +28,7 @@ describe('rt357 autopilot — settings', () => {
   it('cleans the settings and never trusts what is sent', () => {
     expect(cleanSettings({})).toEqual(DEFAULT_SETTINGS);
     const s = cleanSettings({ mode: 'auto', language: 'de', perWeek: 20, channels: ['tiktok', 'instagram'], times: ['25:00', '09:15'] });
-    expect(s).toEqual({ mode: 'auto', language: 'auto', perWeek: 7, channels: ['instagram'], times: ['09:15'] });
+    expect(s).toEqual({ mode: 'auto', language: 'auto', useExisting: true, driveFolder: '', perWeek: 7, channels: ['instagram'], times: ['09:15'] });
     expect(cleanSettings({ language: 'fr' }).language).toBe('fr');
     expect(cleanSettings({ mode: 'everything', perWeek: 1 }).mode).toBe('off');
     expect(cleanSettings({ perWeek: 1 }).perWeek).toBe(3);
@@ -381,5 +381,120 @@ describe('rt361 designed version', () => {
     const q = log.find((x) => x.model === 'autopilotAsset')!.args as { where: Record<string, unknown> };
     expect(q.where).toMatchObject({ tenantId: 'tenant-A', id: 'x' });
     expect(() => s.scope(staff('tenant-A', 'TECHNICIAN'))).toThrow(ForbiddenException);
+  });
+});
+
+// ---------------------------------------------------------------- rt362
+
+import { BIN_MAX, KEEP_DAYS, purgePlan } from './autopilot';
+
+describe('rt362 keeping the media host from filling', () => {
+  const now = new Date('2026-12-31T00:00:00Z');
+  const daysAgo = (d: number) => new Date(now.getTime() - d * 24 * 3600 * 1000);
+  const a = (id: string, status: string, o: Partial<{ createdAt: Date; postId: string | null; purgedAt: Date | null }> = {}) =>
+    ({ id, status, createdAt: o.createdAt ?? daysAgo(40), usedAt: null, purgedAt: o.purgedAt ?? null, postId: o.postId ?? null });
+  it('clears a used item 30 days after its post went out; never one whose post is still to go', () => {
+    const posts = [
+      { id: 'old', status: 'posted', postedAt: daysAgo(KEEP_DAYS + 1), updatedAt: now },
+      { id: 'new', status: 'posted', postedAt: daysAgo(3), updatedAt: now },
+      { id: 'next', status: 'scheduled', postedAt: null, updatedAt: now },
+    ];
+    const plan = purgePlan([a('u1', 'used', { postId: 'old' }), a('u2', 'used', { postId: 'new' }), a('u3', 'used', { postId: 'next' }), a('u4', 'used', { postId: 'old', purgedAt: daysAgo(1) })], posts, now);
+    expect(plan).toEqual([{ id: 'u1', drop: false }]);
+  });
+  it('drops a rejected item after 30 days, row and all; ready and new items are never touched', () => {
+    const plan = purgePlan([a('r1', 'rejected'), a('r2', 'rejected', { createdAt: daysAgo(5) }), a('k1', 'ready'), a('n1', 'new')], [], now);
+    expect(plan).toEqual([{ id: 'r1', drop: true }]);
+  });
+
+  function countPrisma(waiting: number) {
+    return new Proxy({}, { get: (_t, model: string) => new Proxy({}, { get: (_x, op: string) => async () => (op === 'count' ? waiting : op === 'findMany' ? [] : null) }) }) as never;
+  }
+  it('a full bin refuses more, and says how to make room', async () => {
+    const s = new AutopilotService(countPrisma(BIN_MAX), audit, publish);
+    await expect(s.addAssets(owner('tenant-A'), { items: [{ url: 'https://m/a.jpg' }] })).rejects.toThrow(/tối đa 300/);
+  });
+
+  it('the render station is Lumio staff only', () => {
+    const roles = (m: string) => Reflect.getMetadata('roles', (AutopilotQaController.prototype as never)[m]) as string[];
+    for (const m of ['renderTodo', 'renderBytes', 'renderDone']) {
+      expect(roles(m)).toEqual(expect.arrayContaining(['SUPPORT', 'SUPER_ADMIN']));
+      expect(roles(m)).not.toContain('SALON_ADMIN');
+    }
+  });
+
+  function stationPrisma(log: Query[]) {
+    return new Proxy({}, { get: (_t, model: string) => new Proxy({}, { get: (_x, op: string) => async (args: Record<string, unknown> = {}) => {
+      log.push({ model, op, args });
+      const w = (args.where ?? {}) as Record<string, unknown>;
+      if (model === 'scheduledPost' && op === 'findFirst') {
+        if (w.id === 'p1') return { id: 'p1', tenantId: 'tenant-B', media: [{ url: 'https://m/1.jpg', kind: 'image' }], designSpec: { kind: 'photo' } };
+        return null;
+      }
+      if (model === 'autopilotAsset' && op === 'findFirst') return w.id === 'loose' ? { tenantId: 'tenant-B', postId: 'gone' } : null;
+      if (op === 'updateMany') return { count: 1 };
+      return null;
+    } }) }) as never;
+  }
+  it('the finished file is stored in the POST’s own salon folder, never one the station names', async () => {
+    const log: Query[] = []; const stored: string[] = [];
+    const uploads = { uploadFile: async (tenantId: string) => { stored.push(tenantId); return { url: 'https://m/cover.jpg', kind: 'image' }; } } as never;
+    const s = new AutopilotService(stationPrisma(log), audit, publish, undefined, undefined, uploads);
+    const lumio = { userId: 's1', email: 'qa@lumio', role: 'SUPPORT', tenantId: null } as unknown as AuthenticatedUser;
+    await s.stationDone(lumio, 'p1', { buffer: Buffer.from('x'), mimetype: 'image/jpeg' }, false);
+    expect(stored).toEqual(['tenant-B']);
+    const up = log.find((x) => x.op === 'updateMany')!.args as { where: Record<string, unknown> };
+    expect(up.where).toMatchObject({ id: 'p1', tenantId: 'tenant-B', designState: 'todo' });
+    await expect(s.stationDone(lumio, 'nope', undefined, true)).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it('the station reads only items a post is still waiting to be designed with', async () => {
+    const s = new AutopilotService(stationPrisma([]), audit, publish);
+    await expect(s.stationBytes('loose')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(s.stationBytes('unknown')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+
+// ---------------------------------------------------------------- rt364
+
+import { driveFolderId, newCandidates, ownsFile, type Candidate } from './autopilot';
+
+describe('rt364 the salon’s existing resources and Drive', () => {
+  it('reads a Drive folder id from a link or the id itself; anything else is none', () => {
+    expect(driveFolderId('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUv?usp=sharing')).toBe('1AbCdEfGhIjKlMnOpQrStUv');
+    expect(driveFolderId('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp')).toBe('1AbCdEfGhIjKlMnOp');
+    expect(driveFolderId('1AbCdEfGhIjKlMnOpQrStUvWx')).toBe('1AbCdEfGhIjKlMnOpQrStUvWx');
+    expect(driveFolderId('hello')).toBeNull();
+    expect(cleanSettings({ driveFolder: 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUv' }).driveFolder).toBe('1AbCdEfGhIjKlMnOpQrStUv');
+    expect(cleanSettings({ driveFolder: '' }).driveFolder).toBe('');
+  });
+  it('imports each item once — by source id or by address — https only', () => {
+    const c = (source: Candidate['source'], ref: string, url: string): Candidate => ({ source, sourceRef: ref, url, mediaType: 'photo', faceOk: false, durationSec: null });
+    const all = [c('library', 'L1', 'https://m/1.jpg'), c('library', 'L2', 'https://m/2.jpg'), c('footage', 'F1', 'https://m/1.jpg'), c('shop_sent', 'S1:0', 'http://x/3.jpg'), c('library', 'L3', 'https://m/4.jpg')];
+    const known = [{ source: 'library', sourceRef: 'L2', url: 'https://m/old.jpg' }];
+    expect(newCandidates(all, known).map((x) => x.sourceRef)).toEqual(['L1', 'L3']);
+    expect(newCandidates(all, [], 1)).toHaveLength(1);
+  });
+  it('never deletes a file another part of Lumio owns; a Drive item keeps its row so it is not imported again', () => {
+    expect(ownsFile('bin')).toBe(true); expect(ownsFile('drive')).toBe(true); expect(ownsFile(undefined)).toBe(true);
+    expect(ownsFile('library')).toBe(false); expect(ownsFile('footage')).toBe(false); expect(ownsFile('shop_sent')).toBe(false);
+    const now = new Date('2026-12-31T00:00:00Z');
+    const old = new Date('2026-10-01T00:00:00Z');
+    const plan = purgePlan([
+      { id: 'lib', status: 'rejected', createdAt: old, usedAt: null, purgedAt: null, postId: null, source: 'library' },
+      { id: 'drv', status: 'rejected', createdAt: old, usedAt: null, purgedAt: null, postId: null, source: 'drive' },
+      { id: 'bin', status: 'rejected', createdAt: old, usedAt: null, purgedAt: null, postId: null, source: 'bin' },
+    ], [], now);
+    expect(plan).toEqual([{ id: 'drv', drop: false }, { id: 'bin', drop: true }]);
+  });
+  it('a reel slot with no clips becomes a photo reel of 3–5 pictures', () => {
+    const now = new Date('2026-12-08T19:00:00Z');
+    const slots = weekSlots('2026-12-14', { ...DEFAULT_SETTINGS, perWeek: 3 }, 'America/Phoenix', now);
+    const pool = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, i) => asset({ id, quality: 9 - (i % 3), category: i < 5 ? 'result' : 'interior' }));
+    const plan = planSlots(slots, pool);
+    expect(plan.posts[1].kind).toBe('slideshow');
+    expect(plan.posts[1].assetIds.length).toBeGreaterThanOrEqual(3);
+    expect(plan.posts[1].assetIds.length).toBeLessThanOrEqual(5);
+    expect(designSpecFor({ kind: 'slideshow', assetIds: ['1', '2', '3', '4', '5', '6'] }, 0, { headline: 'H', lang: 'en', accent: '#112233', salon: 'S', link: '' })).toMatchObject({ kind: 'reel', assetIds: ['1', '2', '3', '4', '5'] });
   });
 });

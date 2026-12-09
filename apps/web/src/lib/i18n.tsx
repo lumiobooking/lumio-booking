@@ -224,6 +224,7 @@ const DICT: Record<string, { en: string; vi: string }> = {
   'navt.officeStudio': { en: 'Pictures & clips', vi: 'Ảnh, video' },
   'navt.officeVideo': { en: 'AI video', vi: 'Video AI' },
   'navt.officeAuto': { en: 'Auto posting', vi: 'Tự động đăng bài' },
+  'navt.officeAds': { en: 'Ads', vi: 'Quảng cáo' },
   'navt.officeStory': { en: 'Share a story', vi: 'Chia sẻ story' },
   'navt.officeBrief': { en: '8 a.m. brief', vi: 'Báo cáo 8h' },
   'navt.officeTeam': { en: 'Team', vi: 'Đội ngũ' },

@@ -9,9 +9,14 @@ import { addDaysToKey, dayKeyTz, wallTimeToUtcTz } from '../common/salon-time';
 import { SocialPublishService } from './social-publish.service';
 import { PushService } from '../push/push.service';
 import { checkPost } from './post-kit';
+import { UploadsService } from '../uploads/uploads.service';
+import { storagePathOf } from './media-retention';
+import { Readable } from 'stream';
+import { SHOP } from './client-view';
+import { download as driveDownload, listFolder as driveList, saEmail, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
-  QA_NEW_DAYS, designSpecFor, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  BIN_MAX, READS_PER_DAY, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,6 +57,7 @@ export class AutopilotService {
     private readonly publish: SocialPublishService,
     @Optional() private readonly usage?: AiUsageService,
     @Optional() private readonly push?: PushService,
+    @Optional() private readonly uploads?: UploadsService,
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
@@ -107,7 +113,7 @@ export class AutopilotService {
     const tenantId = this.scope(user);
     const [settings, channels, info] = await Promise.all([this.settingsOf(tenantId), this.channelsAvailable(tenantId), this.tenantInfo(tenantId)]);
     const assets: Row[] = await this.db.autopilotAsset.findMany({
-      where: { tenantId, status: { not: 'used' } }, orderBy: { createdAt: 'desc' }, take: 300,
+      where: { tenantId, status: { notIn: ['used', 'removed'] } }, orderBy: { createdAt: 'desc' }, take: 300,
     }).catch(() => []);
     const usedCount: number = await this.db.autopilotAsset.count({ where: { tenantId, status: 'used' } }).catch(() => 0);
     const from = new Date(Date.now() - 24 * 3600 * 1000);
@@ -144,8 +150,10 @@ export class AutopilotService {
       assets: assets.map((a) => ({
         id: a.id, url: a.url, posterUrl: a.posterUrl ?? null, mediaType: a.mediaType, durationSec: a.durationSec ?? null,
         category: a.category, subject: a.subject, quality: a.quality ?? null, flags: a.flags ?? [], faceOk: !!a.faceOk,
-        status: a.status, reason: a.reason ?? null, createdAt: new Date(a.createdAt).toISOString(),
+        status: a.status, reason: a.reason ?? null, createdAt: new Date(a.createdAt).toISOString(), source: a.source ?? 'bin',
       })),
+      // rt364: Lumio's Drive reader — the e-mail a salon shares its folder with (not a secret), and the last import.
+      drive: { email: saEmail(), folder: settings.driveFolder || null, last: this.driveStatus.get(tenantId) ?? null },
       weeks: weeks.map((monday) => ({
         monday,
         sunday: addDaysToKey(monday, 6),
@@ -171,6 +179,9 @@ export class AutopilotService {
     const tenantId = this.scope(user);
     const items = Array.isArray(body?.items) ? body.items.slice(0, MAX_ADD) : [];
     if (!items.length) throw new BadRequestException('Chưa có ảnh/video nào.');
+    // rt362: a bound on what one salon keeps waiting on our host.
+    const waiting: number = await this.db.autopilotAsset.count({ where: { tenantId, status: { in: ['new', 'ready', 'rejected'] } } }).catch(() => 0);
+    if (waiting >= BIN_MAX) throw new BadRequestException(`Kho đang có ${waiting} ảnh/video chưa dùng (tối đa ${BIN_MAX}). Xoá bớt ảnh bị loại hoặc chờ Lumio đăng bớt.`);
     const ids: string[] = [];
     for (const raw of items) {
       const r = (raw ?? {}) as Record<string, unknown>;
@@ -223,7 +234,16 @@ export class AutopilotService {
     const cur: Row = await this.db.autopilotAsset.findFirst({ where: { id: String(id ?? ''), tenantId }, select: { id: true, status: true } });
     if (!cur) throw new NotFoundException('Không tìm thấy ảnh/video.');
     if (cur.status === 'used') throw new BadRequestException('Ảnh/video này đã lên bài — bỏ bài trước.');
-    await this.db.autopilotAsset.deleteMany({ where: { id: cur.id, tenantId } });
+    const files: Row = await this.db.autopilotAsset.findFirst({ where: { id: cur.id, tenantId }, select: { url: true, posterUrl: true, source: true } }).catch(() => null);
+    const source = String(files?.source ?? 'bin');
+    if (source === 'bin') {
+      await this.db.autopilotAsset.deleteMany({ where: { id: cur.id, tenantId } });
+    } else {
+      // rt364: an imported item keeps its row, marked removed — so the next import does not bring it back.
+      await this.db.autopilotAsset.updateMany({ where: { id: cur.id, tenantId }, data: { status: 'removed', reason: 'Tiệm đã bỏ khỏi kho.' } });
+    }
+    // Only a copy Lumio made for the autopilot is deleted; a library or AI-video file belongs elsewhere.
+    if (files && ownsFile(source)) await this.deleteFiles([files.url, files.posterUrl]);
     await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.asset_removed', resourceType: 'autopilot_asset', resourceId: cur.id });
     return { ok: true };
   }
@@ -251,6 +271,9 @@ export class AutopilotService {
     if (!r || r.readAt) return;
     const still = r.mediaType === 'video' ? r.posterUrl : r.url;
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return;
+    // rt362: a ceiling on what one salon spends on reading in a day; the rest waits for tomorrow.
+    const today: number = await this.db.autopilotAsset.count({ where: { tenantId, readAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) } } }).catch(() => 0);
+    if (today >= READS_PER_DAY) return;
     if (!still) {
       // A clip without a still: judge on what we know (length), no AI.
       await this.db.autopilotAsset.updateMany({ where: { id, tenantId }, data: { readAt: new Date() } });
@@ -527,16 +550,28 @@ export class AutopilotService {
    * the browser can draw it on a canvas and export the result (a file fetched
    * straight from the media host would taint the canvas). Tenant-fenced.
    */
-  async assetBytes(user: AuthenticatedUser, id: string): Promise<{ buf: Buffer; type: string }> {
+  async assetBytes(user: AuthenticatedUser, id: string): Promise<{ stream: Readable; type: string; length: number | null }> {
     const tenantId = this.scope(user);
-    const a: Row = await this.db.autopilotAsset.findFirst({ where: { id: String(id ?? ''), tenantId }, select: { url: true, mediaType: true } });
-    if (!a || !HTTPS.test(String(a.url))) throw new NotFoundException('Không tìm thấy ảnh/video.');
-    const res = await fetch(a.url, { signal: AbortSignal.timeout(60_000), redirect: 'follow' }).catch(() => null);
-    if (!res || !res.ok) throw new NotFoundException('Không tải được file từ kho.');
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > 130_000_000) throw new BadRequestException('File quá lớn.');
+    return this.bytesOf({ id: String(id ?? ''), tenantId });
+  }
+
+  /**
+   * rt362: streamed, never held whole in memory — a 120 MB clip read into a
+   * Buffer for each of a few reels at once is how an API instance runs out of RAM.
+   */
+  private async bytesOf(where: Record<string, unknown>): Promise<{ stream: Readable; type: string; length: number | null }> {
+    const a: Row = await this.db.autopilotAsset.findFirst({ where, select: { url: true, mediaType: true, purgedAt: true } });
+    if (!a || a.purgedAt || !HTTPS.test(String(a.url))) throw new NotFoundException('Không tìm thấy ảnh/video.');
+    const res = await fetch(a.url, { signal: AbortSignal.timeout(120_000), redirect: 'follow' }).catch(() => null);
+    if (!res || !res.ok || !res.body) throw new NotFoundException('Không tải được file từ kho.');
+    const len = Number(res.headers.get('content-length'));
+    if (len > 130_000_000) throw new BadRequestException('File quá lớn.');
     const type = res.headers.get('content-type') || (a.mediaType === 'video' ? 'video/mp4' : 'image/jpeg');
-    return { buf, type: /^(image|video)\//.test(type) ? type : 'application/octet-stream' };
+    return {
+      stream: Readable.fromWeb(res.body as never),
+      type: /^(image|video)\//.test(type) ? type : 'application/octet-stream',
+      length: Number.isFinite(len) && len > 0 ? len : null,
+    };
   }
 
   /** The drawn version, uploaded: it becomes what the post carries. */
@@ -560,6 +595,189 @@ export class AutopilotService {
     await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, designState: 'todo' }, data: { media, designState: 'done' } });
     await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: reel ? 'reel' : 'photo' } });
     return { ok: true };
+  }
+
+  // ------------------------------------------------------------------ existing resources and Drive (rt364)
+
+  private driveStatus = new Map<string, { at: string; added: number; error: string | null }>();
+
+  private async addCandidates(tenantId: string, list: Candidate[]): Promise<number> {
+    let n = 0;
+    for (const c of list) {
+      const row: Row = await this.db.autopilotAsset.create({
+        data: { tenantId, url: c.url, mediaType: c.mediaType, durationSec: c.durationSec, faceOk: c.faceOk, source: c.source, sourceRef: c.sourceRef },
+      }).catch(() => null);
+      if (row) { n += 1; await this.readAsset(tenantId, row.id).catch(() => undefined); }
+    }
+    return n;
+  }
+
+  private async known(tenantId: string) {
+    return (await this.db.autopilotAsset.findMany({ where: { tenantId }, select: { source: true, sourceRef: true, url: true }, take: 5000 }).catch(() => [])) as { source: string; sourceRef: string | null; url: string }[];
+  }
+
+  /**
+   * Bring the salon's own Lumio resources into the bin: the photo library
+   * (only what the salon allows the AI to use; a face waits for consent like
+   * any other), AI-video uploads, and what the shop sent through "Tiệm gửi
+   * ảnh/clip". Imported once each; files stay where they are.
+   */
+  async importExisting(tenantId: string): Promise<number> {
+    const [lib, foot, sent]: Row[][] = await Promise.all([
+      this.db.mediaLibraryItem.findMany({ where: { tenantId, aiAllowed: true }, select: { id: true, url: true, consent: true }, orderBy: { createdAt: 'desc' }, take: 200 }).catch(() => []),
+      this.db.avFootage.findMany({ where: { tenantId, url: { not: '' } }, select: { id: true, url: true, mime: true, durationMs: true }, orderBy: { createdAt: 'desc' }, take: 100 }).catch(() => []),
+      this.db.contentSuggestion.findMany({ where: { tenantId, createdByName: SHOP }, select: { id: true, media: true }, orderBy: { createdAt: 'desc' }, take: 60 }).catch(() => []),
+    ]);
+    const all: Candidate[] = [];
+    for (const r of lib) { const t = mediaTypeOf(String(r.url)); if (t) all.push({ source: 'library', sourceRef: r.id, url: String(r.url), mediaType: t, faceOk: !!r.consent, durationSec: null }); }
+    for (const r of foot) { const t = mediaTypeOf(String(r.url), r.mime); if (t) all.push({ source: 'footage', sourceRef: r.id, url: String(r.url), mediaType: t, faceOk: false, durationSec: r.durationMs ? r.durationMs / 1000 : null }); }
+    for (const r of sent) {
+      const media = Array.isArray(r.media) ? (r.media as { url?: string; kind?: string }[]) : [];
+      media.forEach((m, i) => { const u = String(m?.url ?? ''); const t = mediaTypeOf(u, m?.kind === 'video' ? 'video/x' : m?.kind === 'image' ? 'image/x' : null); if (t) all.push({ source: 'shop_sent', sourceRef: `${r.id}:${i}`, url: u, mediaType: t, faceOk: false, durationSec: null }); });
+    }
+    const fresh = newCandidates(all, await this.known(tenantId), 30);
+    return this.addCandidates(tenantId, fresh);
+  }
+
+  /**
+   * The salon's shared Drive folder: new photos and clips are copied onto our
+   * host (clips only up to the Reels length), each once. The original stays in
+   * the salon's Drive; our copy is cleared on the usual schedule.
+   */
+  async importDrive(tenantId: string, folderId: string): Promise<number> {
+    let added = 0;
+    try {
+      const files = await driveList(folderId);
+      const known = await this.known(tenantId);
+      const seen = new Set(known.filter((k) => k.source === 'drive').map((k) => k.sourceRef));
+      for (const f of files) {
+        if (added >= 8 || seen.has(f.id)) continue;
+        const video = /^video\//.test(f.mimeType);
+        const size = Number(f.size ?? 0);
+        const dur = f.videoMediaMetadata?.durationMillis ? Number(f.videoMediaMetadata.durationMillis) / 1000 : null;
+        if ((video && ((dur ?? 0) > 90 || size > 120_000_000)) || (!video && size > 20_000_000) || /heic|heif/i.test(f.mimeType)) {
+          // Too long / too big / a format we cannot post: remember it so it is not tried again.
+          await this.db.autopilotAsset.create({ data: { tenantId, url: `https://drive.google.com/file/d/${f.id}`, mediaType: video ? 'video' : 'photo', source: 'drive', sourceRef: f.id, status: 'rejected', reason: video ? 'Video trên Drive dài hơn 90 giây hoặc quá lớn.' : 'Ảnh HEIC hoặc quá lớn — lưu dạng JPG trên Drive.', readAt: new Date(), durationSec: dur } }).catch(() => undefined);
+          continue;
+        }
+        const buf = await driveDownload(f.id);
+        const up = await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: f.mimeType, originalname: f.name });
+        let posterUrl: string | null = null;
+        if (video && f.thumbnailLink) {
+          const still = await driveThumb(f.thumbnailLink);
+          if (still) posterUrl = (await this.uploads!.uploadFile(tenantId, { buffer: still, mimetype: 'image/jpeg', originalname: 'poster.jpg' }).catch(() => null))?.url ?? null;
+        }
+        const row: Row = await this.db.autopilotAsset.create({
+          data: {
+            tenantId, url: up.url, posterUrl, mediaType: video ? 'video' : 'photo', source: 'drive', sourceRef: f.id, durationSec: dur,
+            width: f.videoMediaMetadata?.width ?? f.imageMediaMetadata?.width ?? null, height: f.videoMediaMetadata?.height ?? f.imageMediaMetadata?.height ?? null,
+          },
+        });
+        added += 1;
+        await this.readAsset(tenantId, row.id).catch(() => undefined);
+      }
+      this.driveStatus.set(tenantId, { at: new Date().toISOString(), added, error: null });
+    } catch (e) {
+      this.driveStatus.set(tenantId, { at: new Date().toISOString(), added, error: String(e instanceof Error ? e.message : e).slice(0, 200) });
+    }
+    return added;
+  }
+
+  /** The owner's "Lấy ngay": import now from existing resources and Drive. */
+  async importNow(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const s = await this.settingsOf(tenantId);
+    const existing = s.useExisting ? await this.importExisting(tenantId) : 0;
+    const drive = s.driveFolder && saEmail() && this.uploads ? await this.importDrive(tenantId, s.driveFolder) : 0;
+    await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.import', resourceType: 'autopilot_asset', metadata: { existing, drive } });
+    return { existing, drive, driveError: this.driveStatus.get(tenantId)?.error ?? null };
+  }
+
+  // ------------------------------------------------------------------ the render station (rt362)
+  //
+  // A computer at Lumio that is always on keeps /agency/render-station open:
+  // it draws the designed version for every salon, so nobody has to have the
+  // salon's page open. Platform staff only (the controller says who). The
+  // finished file comes to the server, which stores it in the post's OWN
+  // salon folder — the station never chooses a tenant.
+
+  async stationTodo(limit = 4) {
+    const rows: Row[] = await this.db.scheduledPost.findMany({
+      where: { autopilot: true, designState: 'todo', status: 'scheduled', scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
+      orderBy: { scheduledAt: 'asc' }, take: Math.min(10, Math.max(1, limit)), select: { id: true, tenantId: true, designSpec: true },
+    }).catch(() => []);
+    const out = [];
+    for (const r of rows) {
+      const spec = (r.designSpec ?? {}) as Record<string, unknown>;
+      const want = ((spec.assetIds as string[] | undefined) ?? []);
+      const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, id: { in: want } }, select: { id: true, mediaType: true } }).catch(() => []) : [];
+      const t: Row = await this.db.tenant.findUnique({ where: { id: r.tenantId }, select: { name: true } }).catch(() => null);
+      const ordered = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean);
+      if (ordered.length) out.push({ id: r.id, salon: t?.name ?? '', spec, assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType })) });
+    }
+    return { items: out };
+  }
+
+  /** A bin item's bytes for the station — only an item some post still waiting for its design uses. */
+  async stationBytes(assetId: string) {
+    const a: Row = await this.db.autopilotAsset.findFirst({ where: { id: String(assetId ?? '') }, select: { tenantId: true, postId: true } });
+    if (!a?.postId) throw new NotFoundException('Không tìm thấy ảnh/video.');
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: a.postId, tenantId: a.tenantId, designState: 'todo' }, select: { id: true } });
+    if (!p) throw new NotFoundException('Không tìm thấy ảnh/video.');
+    return this.bytesOf({ id: String(assetId), tenantId: a.tenantId });
+  }
+
+  /** The station's finished file: stored in the post's own salon folder, then put on the post. */
+  async stationDone(user: AuthenticatedUser, postId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, skip: boolean) {
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), autopilot: true, designState: 'todo', status: 'scheduled' }, select: { id: true, tenantId: true, media: true, designSpec: true } });
+    if (!p) throw new NotFoundException('Bài không còn chờ thiết kế.');
+    if (skip) {
+      await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId }, data: { designState: 'skipped' } });
+      return { ok: true };
+    }
+    if (!file?.buffer?.length || !this.uploads) throw new BadRequestException('Thiếu file đã thiết kế.');
+    const up = await this.uploads.uploadFile(p.tenantId, file);
+    const reel = (p.designSpec as { kind?: string } | null)?.kind === 'reel';
+    const old = Array.isArray(p.media) ? (p.media as { url: string; kind: string }[]) : [];
+    const media = reel ? [{ url: up.url, kind: 'video' }] : [{ url: up.url, kind: 'image' }, ...old.slice(1)];
+    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done' } });
+    await this.audit.log({ tenantId: p.tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: reel ? 'reel' : 'photo', by: 'station' } });
+    return { ok: true };
+  }
+
+  // ------------------------------------------------------------------ cleanup (rt362)
+
+  private async deleteFiles(urls: (string | null | undefined)[]): Promise<number> {
+    if (!this.uploads) return 0;
+    const base = await this.uploads.publicBase().catch(() => null);
+    const paths = urls.filter((u): u is string => !!u).map((u) => storagePathOf(u, base)).filter((x): x is string => !!x);
+    if (!paths.length) return 0;
+    const out = await this.uploads.deletePaths(paths).catch(() => ({ deleted: 0, failed: paths.length }));
+    return out.deleted;
+  }
+
+  /** Clear the host of one salon's bin files that are no longer needed (purgePlan). */
+  async purgeTenant(tenantId: string, now = new Date()): Promise<{ files: number; rows: number }> {
+    const assets: Row[] = await this.db.autopilotAsset.findMany({
+      where: { tenantId, purgedAt: null, status: { in: ['used', 'rejected'] } },
+      select: { id: true, status: true, createdAt: true, usedAt: true, purgedAt: true, postId: true, url: true, posterUrl: true, source: true }, take: 500,
+    }).catch(() => []);
+    if (!assets.length) return { files: 0, rows: 0 };
+    const postIds = [...new Set(assets.map((a) => a.postId).filter(Boolean))];
+    const posts: Row[] = postIds.length ? await this.db.scheduledPost.findMany({ where: { tenantId, id: { in: postIds } }, select: { id: true, status: true, postedAt: true, updatedAt: true } }).catch(() => []) : [];
+    const plan = purgePlan(
+      assets.map((a) => ({ id: a.id, status: a.status, createdAt: new Date(a.createdAt), usedAt: a.usedAt ? new Date(a.usedAt) : null, purgedAt: null, postId: a.postId ?? null, source: a.source ?? 'bin' })),
+      posts.map((p) => ({ id: p.id, status: p.status, postedAt: p.postedAt ? new Date(p.postedAt) : null, updatedAt: new Date(p.updatedAt) })),
+      now,
+    );
+    if (!plan.length) return { files: 0, rows: 0 };
+    const byId = new Map(assets.map((a) => [a.id, a]));
+    const files = await this.deleteFiles(plan.flatMap((x) => [byId.get(x.id)?.url, byId.get(x.id)?.posterUrl]));
+    const drop = plan.filter((x) => x.drop).map((x) => x.id);
+    const keep = plan.filter((x) => !x.drop).map((x) => x.id);
+    if (drop.length) await this.db.autopilotAsset.deleteMany({ where: { tenantId, id: { in: drop } } });
+    if (keep.length) await this.db.autopilotAsset.updateMany({ where: { tenantId, id: { in: keep } }, data: { purgedAt: now } });
+    return { files, rows: plan.length };
   }
 
   // ------------------------------------------------------------------ Lumio's spot check (support)
@@ -611,6 +829,9 @@ export class AutopilotService {
 
   /** Every salon that turned the autopilot on: read what is unread, keep two weeks filled. */
   async sweep(now = new Date()): Promise<void> {
+    // rt362: clear old files for every salon with a bin — on or off.
+    const withBin: Row[] = await this.db.autopilotAsset.findMany({ where: { purgedAt: null, status: { in: ['used', 'rejected'] } }, distinct: ['tenantId'], select: { tenantId: true }, take: 2000 }).catch(() => []);
+    for (const t of withBin) await this.purgeTenant(t.tenantId, now).catch((e) => this.log.warn(`autopilot purge ${t.tenantId}: ${String(e)}`));
     const rows: Row[] = await this.db.setting.findMany({ where: { key: AUTOPILOT_KEY }, select: { tenantId: true, value: true } }).catch(() => []);
     for (const r of rows) {
       const s = cleanSettings(r.value, DEFAULT_SETTINGS);
@@ -618,6 +839,9 @@ export class AutopilotService {
       const t: Row = await this.db.tenant.findUnique({ where: { id: r.tenantId }, select: { status: true } }).catch(() => null);
       if (t?.status && t.status !== 'ACTIVE') continue;
       try {
+        // rt364: what the salon already has in Lumio, and its Drive folder.
+        if (s.useExisting) await this.importExisting(r.tenantId).catch(() => 0);
+        if (s.driveFolder && saEmail() && this.uploads) await this.importDrive(r.tenantId, s.driveFolder).catch(() => 0);
         const unread: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, readAt: null }, select: { id: true }, take: 12, orderBy: { createdAt: 'asc' } });
         for (const a of unread) await this.readAsset(r.tenantId, a.id).catch(() => undefined);
         await this.releaseAssetsOfCancelled(r.tenantId);

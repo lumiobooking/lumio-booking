@@ -37,6 +37,10 @@ export class AutopilotController {
   @Delete('assets/:id')
   remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.removeAsset(user, id); }
 
+  @Post('import')
+  @HttpCode(200)
+  importNow(@CurrentUser() user: AuthenticatedUser) { return this.svc.importNow(user); }
+
   @Post('plan')
   @HttpCode(200)
   plan(@CurrentUser() user: AuthenticatedUser) { return this.svc.planNow(user); }
@@ -51,10 +55,12 @@ export class AutopilotController {
 
   @Get('assets/:id/bytes')
   async bytes(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Res() res: Response) {
-    const { buf, type } = await this.svc.assetBytes(user, id);
+    const { stream, type, length } = await this.svc.assetBytes(user, id);
     res.setHeader('Content-Type', type);
     res.setHeader('Cache-Control', 'private, max-age=600');
-    res.send(buf);
+    if (length) res.setHeader('Content-Length', String(length));
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
   }
 
   @Post('design/:id')

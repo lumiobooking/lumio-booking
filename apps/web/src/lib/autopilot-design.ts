@@ -5,6 +5,7 @@
  * come from our own API as blobs, so the canvas can always be exported.
  */
 import { drawWords, clipFormat, type Look } from '../components/office/studio-render';
+import { laplacianVariance } from './autopilot-media';
 
 export interface DesignSpec {
   kind: 'photo' | 'reel'; headline: string; sub: string; look: Look; accent: string; salon: string; link: string; assetIds: string[];
@@ -56,66 +57,244 @@ function videoOf(blob: Blob): Promise<{ v: HTMLVideoElement; url: string }> {
   });
 }
 
+// ------------------------------------------------------------------ rt364: the professional cut
+
 /**
- * The reel: 1080×1920, the clips in turn (segmentPlan), the headline over the
- * first 2.5 s, an end card with the salon and the booking link. Recorded in
- * real time from the canvas (silent — music is added on the platform).
+ * The best window of `len` seconds in a clip, from per-sample scores taken
+ * every `step` seconds (sharpness and movement): the start whose window adds
+ * up highest. Pure, tested.
  */
-export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
+export function bestStart(scores: number[], step: number, len: number, duration: number): number {
+  if (!scores.length || duration <= len) return 0;
+  const w = Math.max(1, Math.round(len / step));
+  let best = 0; let bestSum = -Infinity;
+  for (let i = 0; i + w <= scores.length; i += 1) {
+    let sum = 0;
+    for (let k = i; k < i + w; k += 1) sum += scores[k];
+    if (sum > bestSum) { bestSum = sum; best = i; }
+  }
+  return Math.min(best * step, Math.max(0, duration - len));
+}
+
+/** Score a clip every 0.5 s: how sharp each moment is, and how much moves (a nail being painted beats a still hand). */
+async function scoreClip(v: HTMLVideoElement): Promise<{ scores: number[]; step: number }> {
+  const step = 0.5;
+  const n = Math.min(60, Math.floor((v.duration || 0) / step));
+  const c = document.createElement('canvas'); c.width = 72; c.height = 128;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  const sharp: number[] = []; const move: number[] = [];
+  let prev: Uint8ClampedArray | null = null;
+  for (let i = 0; i < n; i += 1) {
+    v.currentTime = i * step + 0.05;
+    await new Promise<void>((r) => { const done = () => { v.removeEventListener('seeked', done); r(); }; v.addEventListener('seeked', done); setTimeout(done, 1500); });
+    ctx.drawImage(v, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    const g = new Uint8ClampedArray(c.width * c.height);
+    for (let k = 0; k < g.length; k += 1) g[k] = (d[k * 4] * 299 + d[k * 4 + 1] * 587 + d[k * 4 + 2] * 114) / 1000;
+    sharp.push(laplacianVariance(g, c.width, c.height));
+    let m = 0;
+    if (prev) { for (let k = 0; k < g.length; k += 1) m += Math.abs(g[k] - prev[k]); m /= g.length; }
+    move.push(m); prev = g;
+  }
+  const norm = (xs: number[]) => { const hi = Math.max(1e-6, ...xs); return xs.map((x) => x / hi); };
+  const ns = norm(sharp); const nm = norm(move);
+  // Sharp first; some movement is good, a blur of fast movement is not (sharpness already falls there).
+  return { scores: ns.map((x, i) => 0.65 * x + 0.35 * Math.min(1, nm[i] * 1.5)), step };
+}
+
+/** A frame that is not 9:16 sits whole on a blurred, darkened copy of itself — no heads cut off. */
+function frameFit(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, W: number, H: number, zoom: number) {
+  if (!sw || !sh) return;
+  const r = sw / sh;
+  if (r <= 0.62) { cover(ctx, src, sw, sh, W, H, zoom); return; }
+  ctx.save();
+  ctx.filter = 'blur(28px) brightness(0.55)';
+  cover(ctx, src, sw, sh, W, H, 1.15);
+  ctx.restore();
+  const k = (W / sw) * zoom;
+  const dw = sw * k, dh = sh * k;
+  ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+}
+
+function endCard(ctx: CanvasRenderingContext2D, W: number, H: number, spec: DesignSpec, t: number) {
+  const a = Math.min(1, t / 0.35);
+  ctx.save();
+  ctx.globalAlpha = a;
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, spec.accent); g.addColorStop(1, '#0b1020');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+  const rise = (1 - a) * 40;
+  ctx.font = `800 ${Math.round(W * 0.085)}px "Be Vietnam Pro", system-ui, sans-serif`;
+  wrapCentered(ctx, spec.salon || spec.headline, W / 2, H * 0.42 + rise, W * 0.84, W * 0.1);
+  ctx.font = `600 ${Math.round(W * 0.045)}px "Be Vietnam Pro", system-ui, sans-serif`;
+  ctx.globalAlpha = a * 0.92;
+  ctx.fillText(spec.sub, W / 2, H * 0.58 + rise);
+  if (spec.link) {
+    const pad = W * 0.04; ctx.font = `600 ${Math.round(W * 0.034)}px "Be Vietnam Pro", system-ui, sans-serif`;
+    const tw = ctx.measureText(spec.link).width;
+    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,255,255,.16)';
+    roundRect(ctx, W / 2 - tw / 2 - pad, H * 0.64 + rise, tw + pad * 2, W * 0.08, W * 0.04); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillText(spec.link, W / 2, H * 0.64 + rise + W * 0.052);
+  }
+  ctx.restore();
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function wrapCentered(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, lh: number) {
+  const words = String(text).split(/\s+/); const lines: string[] = []; let line = '';
+  for (const w of words) { const t = line ? `${line} ${w}` : w; if (ctx.measureText(t).width > max && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line);
+  const top = y - ((lines.length - 1) * lh) / 2;
+  lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, x, top + i * lh));
+}
+
+/** Headline that rises in, holds, and fades — over the opening seconds. */
+function openingWords(ctx: CanvasRenderingContext2D, W: number, H: number, spec: DesignSpec, t: number, hold = 2.6) {
+  if (t > hold) return;
+  const a = Math.min(1, t / 0.35, (hold - t) / 0.4);
+  ctx.save();
+  ctx.translate(0, (1 - Math.min(1, t / 0.35)) * 30);
+  drawWords(ctx, W, H, spec.look, words(spec, spec.headline, ''), Math.max(0, a));
+  ctx.restore();
+}
+
+interface Recorder { ctx: CanvasRenderingContext2D; W: number; H: number; stop: () => Promise<{ blob: Blob; ext: 'mp4' | 'webm' }>; snapshot: HTMLCanvasElement }
+
+function startRecorder(W: number, H: number): Recorder {
   const fmt = clipFormat();
   if (!fmt) throw new Error('Trình duyệt này không quay được video.');
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!;
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: fmt.mime, videoBitsPerSecond: 8_000_000 });
+  const chunks: BlobPart[] = [];
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const stopped = new Promise<void>((r) => { rec.onstop = () => r(); });
+  rec.start(250);
+  const snapshot = document.createElement('canvas'); snapshot.width = W; snapshot.height = H;
+  return {
+    ctx, W, H, snapshot,
+    stop: async () => { rec.stop(); await stopped; return { blob: new Blob(chunks, { type: fmt.mime.split(';')[0] }), ext: fmt.ext }; },
+  };
+}
+
+/** Run `draw(t)` for `seconds` of real time, one frame per animation frame. */
+function playFor(seconds: number, draw: (t: number) => void, onT?: (t: number) => void): Promise<void> {
+  const t0 = performance.now();
+  return new Promise((done) => {
+    const frame = () => {
+      const t = (performance.now() - t0) / 1000;
+      draw(Math.min(t, seconds)); onT?.(t);
+      if (t < seconds) requestAnimationFrame(frame); else done();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+const FADE = 0.4;
+const END = 2.4;
+
+/**
+ * The reel from clips (rt364): for each clip the best-looking stretch (sharp,
+ * with movement), a slow push-in, cross-fades between clips, the headline
+ * rising in over the opening, a branded end card with the salon and the
+ * booking link. 1080×1920, silent (music is added on the platform).
+ */
+export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
   const vids = [] as { v: HTMLVideoElement; url: string }[];
   try {
     for (const b of clips) vids.push(await videoOf(b));
     const segs = segmentPlan(vids.map((x) => x.v.duration));
-    const W = 1080, H = 1920, END = 2.2;
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const ctx = c.getContext('2d')!;
-    const stream = c.captureStream(30);
-    const rec = new MediaRecorder(stream, { mimeType: fmt.mime, videoBitsPerSecond: 6_000_000 });
-    const chunks: BlobPart[] = [];
-    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const stopped = new Promise<void>((r) => { rec.onstop = () => r(); });
+    const starts: number[] = [];
+    for (let i = 0; i < vids.length; i += 1) {
+      const { scores, step } = await scoreClip(vids[i].v).catch(() => ({ scores: [] as number[], step: 0.5 }));
+      starts.push(bestStart(scores, step, segs[i], vids[i].v.duration || 0));
+    }
     const total = segs.reduce((a, b) => a + b, 0) + END;
-    rec.start(250);
-    let elapsed = 0;
+    const r = startRecorder(1080, 1920);
+    const { ctx, W, H, snapshot } = r;
+    const snap = snapshot.getContext('2d')!;
+    let elapsed = 0; let hasPrev = false;
     for (let i = 0; i < vids.length; i += 1) {
       const { v } = vids[i];
-      v.currentTime = 0;
+      v.currentTime = starts[i];
+      await new Promise<void>((res) => { const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); setTimeout(done, 1500); });
       await v.play().catch(() => undefined);
-      const t0 = performance.now();
-      await new Promise<void>((done) => {
-        const frame = () => {
-          const t = (performance.now() - t0) / 1000;
-          onProgress?.(Math.min(1, (elapsed + t) / total));
-          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-          cover(ctx, v, v.videoWidth, v.videoHeight, W, H);
-          if (i === 0 && t < 2.5) drawWords(ctx, W, H, spec.look, words(spec, spec.headline, ''), Math.min(1, t / 0.4, (2.5 - t) / 0.4));
-          if (t < segs[i] && !v.ended) requestAnimationFrame(frame); else done();
-        };
-        requestAnimationFrame(frame);
-      });
+      await playFor(segs[i], (t) => {
+        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+        frameFit(ctx, v, v.videoWidth, v.videoHeight, W, H, 1 + 0.05 * (t / segs[i]));
+        if (hasPrev && t < FADE) { ctx.save(); ctx.globalAlpha = 1 - t / FADE; ctx.drawImage(snapshot, 0, 0); ctx.restore(); }
+        if (i === 0) openingWords(ctx, W, H, spec, t);
+      }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
       v.pause();
+      snap.drawImage(ctx.canvas, 0, 0); hasPrev = true;
       elapsed += segs[i];
     }
-    const last = vids[vids.length - 1].v;
-    const t1 = performance.now();
-    await new Promise<void>((done) => {
-      const frame = () => {
-        const t = (performance.now() - t1) / 1000;
-        onProgress?.(Math.min(1, (elapsed + t) / total));
-        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-        cover(ctx, last, last.videoWidth, last.videoHeight, W, H, 1.06);
-        ctx.fillStyle = 'rgba(10,12,20,.55)'; ctx.fillRect(0, 0, W, H);
-        drawWords(ctx, W, H, spec.look, words(spec, spec.salon || spec.headline), Math.min(1, t / 0.4));
-        if (t < END) requestAnimationFrame(frame); else done();
-      };
-      requestAnimationFrame(frame);
-    });
-    rec.stop();
-    await stopped;
-    return { blob: new Blob(chunks, { type: fmt.mime.split(';')[0] }), ext: fmt.ext };
+    await playFor(END, (t) => {
+      ctx.drawImage(snapshot, 0, 0);
+      endCard(ctx, W, H, spec, t);
+    }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
+    return await r.stop();
   } finally {
     for (const x of vids) URL.revokeObjectURL(x.url);
   }
+}
+
+/** How long each photo holds in a photo reel: 2.4 s, the whole reel 8–14 s before the end card. Pure. */
+export function slidePlan(n: number): number[] {
+  if (n <= 0) return [];
+  const each = Math.max(2, Math.min(3, 12 / n));
+  return new Array(Math.min(n, 5)).fill(Math.round(each * 10) / 10);
+}
+
+/**
+ * The photo reel (rt364): 3–5 photos, each with a slow Ken Burns move (in,
+ * out, left, right in turn), cross-fades, the headline over the first, the
+ * branded end card. For bins with photos but no clips.
+ */
+export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
+  const urls = photos.slice(0, 5).map((b) => URL.createObjectURL(b));
+  try {
+    const imgs = await Promise.all(urls.map(loadImg));
+    const segs = slidePlan(imgs.length);
+    const total = segs.reduce((a, b) => a + b, 0) + END;
+    const r = startRecorder(1080, 1920);
+    const { ctx, W, H, snapshot } = r;
+    const snap = snapshot.getContext('2d')!;
+    let elapsed = 0;
+    for (let i = 0; i < imgs.length; i += 1) {
+      const img = imgs[i];
+      const mode = i % 4;
+      await playFor(segs[i], (t) => {
+        const p = t / segs[i];
+        const zoom = mode === 1 ? 1.12 - 0.08 * p : 1.04 + 0.08 * p;
+        const dx = mode === 2 ? (p - 0.5) * 60 : mode === 3 ? (0.5 - p) * 60 : 0;
+        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+        ctx.save(); ctx.translate(dx, 0);
+        frameFit(ctx, img, img.naturalWidth, img.naturalHeight, W, H, zoom);
+        ctx.restore();
+        if (i > 0 && t < FADE) { ctx.save(); ctx.globalAlpha = 1 - t / FADE; ctx.drawImage(snapshot, 0, 0); ctx.restore(); }
+        if (i === 0) openingWords(ctx, W, H, spec, t, Math.min(2.6, segs[0]));
+      }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
+      snap.drawImage(ctx.canvas, 0, 0);
+      elapsed += segs[i];
+    }
+    await playFor(END, (t) => { ctx.drawImage(snapshot, 0, 0); endCard(ctx, W, H, spec, t); }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
+    return await r.stop();
+  } finally {
+    for (const u of urls) URL.revokeObjectURL(u);
+  }
+}
+
+/** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
+export async function designAny(
+  spec: DesignSpec, assets: { mediaType: string; blob: Blob }[],
+): Promise<{ blob: Blob; name: string; kind: 'image' | 'video' }> {
+  if (spec.kind === 'photo') return { blob: await designPhoto(assets[0].blob, spec), name: 'cover.jpg', kind: 'image' };
+  const clips = assets.filter((a) => a.mediaType === 'video').map((a) => a.blob);
+  const out = clips.length ? await designReel(clips, spec) : await designSlideshow(assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
+  return { blob: out.blob, name: `reel.${out.ext}`, kind: 'video' };
 }

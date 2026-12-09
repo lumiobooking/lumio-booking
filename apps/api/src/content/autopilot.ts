@@ -39,9 +39,13 @@ export interface AutopilotSettings {
   channels: ('facebook' | 'instagram')[];
   /** Local times the posts go out at, alternated. */
   times: string[];
+  /** rt364: also take items from the salon's existing Lumio resources (library, AI video uploads, shop-sent). */
+  useExisting: boolean;
+  /** rt364: the salon's shared Google Drive folder id ('' = none). */
+  driveFolder: string;
 }
 
-export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', language: 'auto', perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
+export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', language: 'auto', useExisting: true, driveFolder: '', perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
 
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -53,7 +57,9 @@ export function cleanSettings(raw: unknown, base: AutopilotSettings = DEFAULT_SE
   const ch = Array.isArray(r.channels) ? r.channels.filter((c): c is 'facebook' | 'instagram' => c === 'facebook' || c === 'instagram') : base.channels;
   const times = Array.isArray(r.times) ? r.times.map(String).filter((t) => HM.test(t)).slice(0, 3) : base.times;
   const language = (LANGS as readonly string[]).includes(String(r.language)) ? (r.language as Lang) : base.language;
-  return { mode, language, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
+  const useExisting = typeof r.useExisting === 'boolean' ? r.useExisting : base.useExisting;
+  const driveFolder = 'driveFolder' in r ? (driveFolderId(String(r.driveFolder ?? '')) ?? '') : base.driveFolder;
+  return { mode, language, useExisting, driveFolder, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
 }
 
 /**
@@ -207,7 +213,8 @@ export function weekSlots(monday: string, s: AutopilotSettings, tz: string, now:
   return out;
 }
 
-export interface PlannedPost { slot: Slot; assetIds: string[]; kind: 'video' | 'photo' | 'carousel'; category: string; subjects: string[] }
+/** slideshow (rt364): a reel cut from 3–5 photos, when the bin has no clips for a reel slot. */
+export interface PlannedPost { slot: Slot; assetIds: string[]; kind: 'video' | 'photo' | 'carousel' | 'slideshow'; category: string; subjects: string[] }
 export interface PlanResult { posts: PlannedPost[]; /** slots left empty for lack of material */ short: number }
 
 /**
@@ -239,10 +246,15 @@ export function planSlots(slots: Slot[], ready: Asset[], prevCategory: string | 
     else lead = pickFrom(vids);
     if (!lead) { short += 1; return; }
     const ids = [lead.id];
+    // rt364: a reel slot with no clips becomes a photo reel of 3–5 pictures (same kind first).
+    const slideshow = wantVideo && !vids.length && lead.mediaType === 'photo' && photos.length >= 3;
     if (lead.mediaType === 'photo') {
-      for (const p of photos) {
-        if (ids.length >= 3) break;
-        if (p.id !== lead.id && p.category === lead.category) ids.push(p.id);
+      const cap = slideshow ? 5 : 3;
+      const others = photos.filter((p) => p.id !== lead!.id);
+      const order = slideshow ? [...others.filter((p) => p.category === lead!.category), ...others.filter((p) => p.category !== lead!.category)] : others.filter((p) => p.category === lead!.category);
+      for (const p of order) {
+        if (ids.length >= cap) break;
+        ids.push(p.id);
       }
     } else {
       // rt361: a reel cut from up to three clips — same kind first, then any.
@@ -257,7 +269,7 @@ export function planSlots(slots: Slot[], ready: Asset[], prevCategory: string | 
     posts.push({
       slot,
       assetIds: ids,
-      kind: lead.mediaType === 'video' ? 'video' : ids.length > 1 ? 'carousel' : 'photo',
+      kind: lead.mediaType === 'video' ? 'video' : slideshow && ids.length >= 3 ? 'slideshow' : ids.length > 1 ? 'carousel' : 'photo',
       category: lead.category,
       subjects: items.map((a) => a.subject).filter(Boolean),
     });
@@ -376,15 +388,15 @@ export function splitHeadline(text: string): { headline: string | null; caption:
 }
 
 export function designSpecFor(
-  p: { kind: 'video' | 'photo' | 'carousel'; assetIds: string[] }, index: number,
+  p: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, index: number,
   o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string },
 ): DesignSpec {
   const sub = o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online';
   return {
-    kind: p.kind === 'video' ? 'reel' : 'photo',
+    kind: p.kind === 'video' || p.kind === 'slideshow' ? 'reel' : 'photo',
     headline: o.headline, sub, look: LOOKS[index % LOOKS.length],
     accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
-    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, 3),
+    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : 3),
   };
 }
 
@@ -416,6 +428,92 @@ export function weekReadyPush(waiting: number, lang: 'vi' | 'en' | 'fr'): { titl
   if (lang === 'vi') return { title: 'Lịch đăng bài tuần mới', body: `${waiting} bài Lumio đã lên lịch đang chờ anh/chị duyệt. Bấm "Duyệt hết" hoặc bỏ bài không ưng.` };
   if (lang === 'fr') return { title: 'Nouvelles publications à approuver', body: `${waiting} publication(s) prévue(s) par Lumio attendent votre accord.` };
   return { title: 'New posts to approve', body: `${waiting} post(s) Lumio planned are waiting for your OK. Tap "Approve all" or drop any you don't like.` };
+}
+
+// ------------------------------------------------------------------ keeping the host from filling (rt362)
+
+/** Files of a used item are kept this long after its post went out (or was dropped). */
+export const KEEP_DAYS = 30;
+/** Items the bin holds at once, not yet used: beyond this the salon is asked to wait. */
+export const BIN_MAX = 300;
+/** Items read by the model per salon per day — a ceiling on what one salon can spend. */
+export const READS_PER_DAY = 200;
+
+export interface PurgeAsset { id: string; status: string; createdAt: Date; usedAt: Date | null; purgedAt: Date | null; postId: string | null; source?: string }
+
+/** Is the file a copy Lumio made for the autopilot (and so may delete)? Library, footage and shop-sent files belong elsewhere. */
+export function ownsFile(source: string | null | undefined): boolean {
+  return !source || source === 'bin' || source === 'drive';
+}
+export interface PurgePost { id: string; status: string; postedAt: Date | null; updatedAt: Date }
+
+/**
+ * Which bin items' files may be deleted now:
+ *  - an item whose post went out more than KEEP_DAYS ago (the post's own media
+ *    are cleared by the publish retention; this clears the originals and
+ *    stills the post no longer carries);
+ *  - an item dropped by the gate more than KEEP_DAYS ago (`drop: true` — the
+ *    row goes too: nobody will ask for it again).
+ * A used item whose post is still scheduled is never touched.
+ */
+export function purgePlan(assets: PurgeAsset[], posts: PurgePost[], now: Date): { id: string; drop: boolean }[] {
+  const cut = now.getTime() - KEEP_DAYS * 24 * 3600 * 1000;
+  const byId = new Map(posts.map((p) => [p.id, p]));
+  const out: { id: string; drop: boolean }[] = [];
+  for (const a of assets) {
+    if (a.purgedAt) continue;
+    // rt364: never another part of Lumio's files.
+    if (!ownsFile(a.source)) continue;
+    if (a.status === 'rejected') {
+      // A Drive item keeps its row (so it is not imported again); only our copy goes.
+      if (a.createdAt.getTime() < cut) out.push({ id: a.id, drop: (a.source ?? 'bin') === 'bin' });
+      continue;
+    }
+    if (a.status !== 'used' || !a.postId) continue;
+    const p = byId.get(a.postId);
+    if (!p) continue;
+    const done = p.status === 'posted' ? p.postedAt : null;
+    if (done && done.getTime() < cut) out.push({ id: a.id, drop: false });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ the salon's existing resources (rt364)
+
+export interface Candidate { source: 'library' | 'footage' | 'shop_sent' | 'drive'; sourceRef: string; url: string; mediaType: 'photo' | 'video'; faceOk: boolean; durationSec: number | null }
+
+const VIDEO_EXT = /\.(mp4|mov|m4v|webm)(\?|$)/i;
+export function mediaTypeOf(url: string, mime?: string | null): 'photo' | 'video' | null {
+  if (mime && /^video\//i.test(mime)) return 'video';
+  if (mime && /^image\//i.test(mime)) return 'photo';
+  if (VIDEO_EXT.test(url)) return 'video';
+  if (/\.(jpe?g|png|webp)(\?|$)/i.test(url)) return 'photo';
+  return null;
+}
+
+/**
+ * What is new to bring into the bin: not already there (by source id or by
+ * address — an item imported once, used, removed or purged is never brought
+ * back), https only, at most `limit` a run.
+ */
+export function newCandidates(all: Candidate[], known: { source: string; sourceRef: string | null; url: string }[], limit = 40): Candidate[] {
+  const refs = new Set(known.filter((k) => k.sourceRef).map((k) => `${k.source}:${k.sourceRef}`));
+  const urls = new Set(known.map((k) => k.url));
+  const out: Candidate[] = [];
+  for (const c of all) {
+    if (out.length >= limit) break;
+    if (!/^https:\/\//i.test(c.url) || refs.has(`${c.source}:${c.sourceRef}`) || urls.has(c.url)) continue;
+    refs.add(`${c.source}:${c.sourceRef}`); urls.add(c.url);
+    out.push(c);
+  }
+  return out;
+}
+
+/** The folder id from what the owner pasted: a Drive folder link, or the id itself. */
+export function driveFolderId(input: string): string | null {
+  const t = String(input ?? '').trim();
+  const m = t.match(/\/folders\/([A-Za-z0-9_-]{10,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{10,})/) || t.match(/^([A-Za-z0-9_-]{20,})$/);
+  return m ? m[1] : null;
 }
 
 // ------------------------------------------------------------------ publishing

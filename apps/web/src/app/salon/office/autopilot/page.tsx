@@ -13,7 +13,7 @@ import { ChangeEvent, DragEvent, useCallback, useEffect, useMemo, useRef, useSta
 import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
 import { apiBlob, apiFetch, apiUploadForm, liveRead } from '../../../../lib/api';
-import { designPhoto, designReel, type DesignSpec } from '../../../../lib/autopilot-design';
+import { designAny, type DesignSpec } from '../../../../lib/autopilot-design';
 import { clipFormat } from '../../../../components/office/studio-render';
 import { Card, PageTitle, PreviewNote, btn, useVi } from '../../../../components/office/OfficeKit';
 import { VIDEO_MAX_SEC, preparePhoto, prepareVideo } from '../../../../lib/autopilot-media';
@@ -22,7 +22,7 @@ type Mode = 'off' | 'review' | 'auto';
 interface AssetView {
   id: string; url: string; posterUrl: string | null; mediaType: 'photo' | 'video'; durationSec: number | null;
   category: string; subject: string; quality: number | null; flags: string[]; faceOk: boolean;
-  status: 'new' | 'ready' | 'rejected' | 'used'; reason: string | null; createdAt: string;
+  status: 'new' | 'ready' | 'rejected' | 'used'; reason: string | null; createdAt: string; source?: string;
 }
 interface PostView {
   id: string; message: string; media: { url: string; kind: 'image' | 'video' }[]; scheduledAt: string; status: string;
@@ -30,7 +30,7 @@ interface PostView {
 }
 interface View {
   canChange: boolean;
-  settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[] };
+  settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[]; useExisting?: boolean; driveFolder?: string };
   channels: { facebook: boolean; instagram: boolean };
   categories: { key: string; label: string }[];
   counts: { total: number; ready: number; used: number; waiting: number; faces: number; rejected: number };
@@ -38,10 +38,25 @@ interface View {
   assets: AssetView[];
   weeks: { monday: string; sunday: string; posts: PostView[] }[];
   timezone: string;
+  drive?: { email: string | null; folder: string | null; last: { at: string; added: number; error: string | null } | null };
 }
 
 export default function AutopilotPage() {
   return <SalonShell><Inner /></SalonShell>;
+}
+
+const SOURCE: Record<string, string> = { library: 'Thư viện', footage: 'Video AI', shop_sent: 'Tiệm gửi', drive: 'Drive' };
+
+function DriveField({ initial, disabled, onSave, L }: { initial: string; disabled: boolean; onSave: (v: string) => void; L: (vi: string, en: string) => string }) {
+  const [v, setV] = useState(initial ? `https://drive.google.com/drive/folders/${initial}` : '');
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="https://drive.google.com/drive/folders/…" disabled={disabled}
+        style={{ flex: '1 1 260px', minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14 }} />
+      <button type="button" style={btn('primary')} disabled={disabled} onClick={() => onSave(v)}>{L('Lưu', 'Save')}</button>
+      {initial && <button type="button" style={btn()} disabled={disabled} onClick={() => { setV(''); onSave(''); }}>{L('Bỏ nối', 'Unlink')}</button>}
+    </div>
+  );
 }
 
 const isFaceWait = (a: AssetView) => (a.reason ?? '').startsWith('Có mặt khách');
@@ -91,19 +106,11 @@ function Inner() {
       for (const it of items) {
         setDesign({ n: n + 1, of: items.length });
         try {
-          if (it.spec.kind === 'photo') {
-            const photo = await apiBlob(`/autopilot/assets/${it.assets[0].id}/bytes`, token);
-            const out = await designPhoto(photo, it.spec);
-            const f = new FormData(); f.append('file', out, 'cover.jpg');
-            const up = await apiUploadForm<{ url: string }>('/uploads/post-image', f, token);
-            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url } });
-          } else {
-            const clips = await Promise.all(it.assets.filter((a) => a.mediaType === 'video').map((a) => apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000)));
-            const out = await designReel(clips, it.spec);
-            const f = new FormData(); f.append('file', out.blob, `reel.${out.ext}`);
-            const up = await apiUploadForm<{ url: string }>('/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);
-            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url } });
-          }
+          const blobs = await Promise.all(it.assets.map(async (a) => ({ mediaType: a.mediaType, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
+          const out = await designAny(it.spec, blobs);
+          const f = new FormData(); f.append('file', out.blob, out.name);
+          const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);
+          await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url } });
         } catch {
           const k = (failed.current.get(it.id) ?? 0) + 1;
           failed.current.set(it.id, k);
@@ -272,6 +279,35 @@ function Inner() {
         </div>
       </Card>
 
+      {/* ---------------------------------------------------------- rt364: where pictures come from */}
+      <Card>
+        <h2 style={h2}>{L('Nguồn ảnh, video', 'Where pictures come from')}</h2>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, color: 'var(--ce2e8f0)' }}>
+          <input type="checkbox" checked={s.useExisting !== false} disabled={!view.canChange || busy === 'settings'} onChange={(e) => saveSettings({ useExisting: e.target.checked })} style={{ marginTop: 3 }} />
+          <span>{L('Tự lấy tài nguyên tiệm đã có trong Lumio', 'Use what the salon already has in Lumio')}
+            <span style={{ display: 'block', fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Thư viện ảnh (ảnh cho phép AI dùng), clip đã tải ở Video AI, ảnh/clip tiệm gửi cho Lumio. File vẫn ở chỗ cũ, Lumio không xoá.', 'Photo library (AI-allowed), AI video uploads, what the shop sent to Lumio. Files stay where they are.')}</span></span>
+        </label>
+        <div style={{ marginTop: 12, fontSize: 14, color: 'var(--ce2e8f0)', display: 'grid', gap: 6 }}>
+          <strong>{L('Thư mục Google Drive của tiệm', 'Salon Google Drive folder')}</strong>
+          {view.drive?.email ? (
+            <>
+              <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('1. Tạo thư mục trên Google Drive, thợ tải ảnh/clip vào đó (app Google Drive trên điện thoại). 2. Chia sẻ thư mục, quyền Người xem, cho email:', '1. Make a Drive folder; staff upload photos/clips to it. 2. Share it (Viewer) with:')}</span>
+              <code style={{ fontSize: 13, padding: '6px 8px', borderRadius: 8, background: 'var(--c0f172a)', userSelect: 'all', overflowWrap: 'anywhere' }}>{view.drive.email}</code>
+              <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('3. Dán link thư mục vào đây:', '3. Paste the folder link here:')}</span>
+              <DriveField initial={view.drive.folder ?? ''} disabled={!view.canChange || busy === 'settings'} onSave={(v) => saveSettings({ driveFolder: v })} L={L} />
+              {view.drive.folder && <span style={{ fontSize: 13, color: 'var(--ink-good)' }}>{L('Đã nối thư mục. Lumio xem thư mục mỗi 30 phút.', 'Folder linked. Lumio checks it every 30 minutes.')}</span>}
+              {view.drive.last && <span style={{ fontSize: 13, color: view.drive.last.error ? 'var(--ink-bad)' : 'var(--c94a3b8)' }}>{view.drive.last.error ?? L(`Lần lấy gần nhất: ${view.drive.last.added} file mới.`, `Last check: ${view.drive.last.added} new.`)}</span>}
+            </>
+          ) : (
+            <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>{L('Lumio chưa bật tài khoản đọc Google Drive — đội Lumio đang cài đặt.', 'Lumio’s Drive reader is not set up yet.')}</span>
+          )}
+        </div>
+        <button type="button" style={{ ...btn(), marginTop: 12 }} disabled={busy === 'import'} onClick={() => act('import', async () => {
+          const r = await apiFetch<{ existing: number; drive: number; driveError: string | null }>('/autopilot/import', { token, method: 'POST' });
+          setMsg(r.driveError ? { ok: false, text: r.driveError } : { ok: true, text: L(`Đã lấy ${r.existing + r.drive} ảnh/video mới (${r.existing} từ Lumio, ${r.drive} từ Drive). AI đang xem từng cái.`, `${r.existing + r.drive} new items (${r.existing} from Lumio, ${r.drive} from Drive).`) });
+        })}>{busy === 'import' ? L('Đang lấy…', 'Fetching…') : L('Lấy ngay', 'Fetch now')}</button>
+      </Card>
+
       {/* ---------------------------------------------------------- the bin: pour in */}
       <Card>
         <h2 style={h2}>{L('Đổ ảnh, video vào kho', 'Pour photos and clips in')}</h2>
@@ -398,7 +434,7 @@ function Inner() {
                 {a.quality !== null && <span style={{ ...badge, left: 6, right: 'auto' }}>{a.quality}/10</span>}
               </div>
               <figcaption style={{ padding: 8, fontSize: 12, color: 'var(--ce2e8f0)', display: 'grid', gap: 4, flex: 1 }}>
-                <span style={{ color: 'var(--c94a3b8)' }}>{a.status === 'new' ? L('Đang xem…', 'Reading…') : catLabel(a.category)}</span>
+                <span style={{ color: 'var(--c94a3b8)' }}>{a.status === 'new' ? L('Đang xem…', 'Reading…') : catLabel(a.category)}{a.source && a.source !== 'bin' ? ` · ${SOURCE[a.source] ?? a.source}` : ''}</span>
                 {a.subject && <span>{a.subject}</span>}
                 {a.status === 'ready' && <span style={{ color: 'var(--ink-good)' }}>{L('Sẵn sàng', 'Ready')}{a.faceOk ? L(' · được đăng mặt', ' · faces OK') : ''}</span>}
                 {a.reason && <span style={{ color: isFaceWait(a) ? 'var(--ink-warn)' : 'var(--ink-bad)' }}>{a.reason}</span>}

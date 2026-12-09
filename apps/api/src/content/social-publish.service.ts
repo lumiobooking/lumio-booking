@@ -1482,7 +1482,18 @@ export class SocialPublishService {
     const plan = planPurge(forPlan, publicBase, now, days);
     if (!plan.postIds.length) return { files: 0, posts: 0 };
 
+    // rt364: a file that belongs to another part of Lumio — the salon's photo
+    // library, an AI-video upload, an autopilot item imported from either — is
+    // never deleted just because a post used it.
+    const db = this.prisma as unknown as Record<string, { findMany: (a: unknown) => Promise<{ url: string }[]> } | undefined>;
+    const owned = await Promise.all([
+      db.mediaLibraryItem?.findMany({ where: { url: { in: plan.urls } }, select: { url: true } }).catch(() => []) ?? [],
+      db.avFootage?.findMany({ where: { url: { in: plan.urls } }, select: { url: true } }).catch(() => []) ?? [],
+      db.autopilotAsset?.findMany({ where: { url: { in: plan.urls }, source: { in: ['library', 'footage', 'shop_sent'] } }, select: { url: true } }).catch(() => []) ?? [],
+    ]);
+    const keep = new Set(owned.flat().map((r) => r.url));
     const paths = plan.urls
+      .filter((u) => !keep.has(u))
       .map((u) => storagePathOf(u, publicBase))
       .filter((p): p is string => Boolean(p));
     const out = await this.uploads.deletePaths(paths).catch(() => ({ deleted: 0, failed: paths.length }));

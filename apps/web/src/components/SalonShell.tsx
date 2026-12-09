@@ -333,6 +333,8 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   // One screen (a tab's `?tab=` view is gated as the page it opens).
   const screenVisible = (item: NavItem) => (item.feature !== 'pos' || posOk)
     && (!item.team || isTeam)
+    // rt392: the planner with the team's tools stays in the team's menu; the owner's posts screen is /salon/approve-posts
+    && (item.href !== '/salon/content' || isTeam)
     && (item.biz !== 'restaurant' || isRestaurant)
     && !hiddenHrefsFor(industry).includes(basePath(item.href))
     // Client forms (health & release, intake, consent): every business that

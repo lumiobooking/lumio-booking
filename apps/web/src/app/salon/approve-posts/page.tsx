@@ -17,6 +17,7 @@ import { SalonShell } from '../../../components/SalonShell';
 import { type ReviewApi, type ReviewFeed, type ReviewMsg } from '../../../components/PostReview';
 import { TeamChatWindow } from '../../../components/ContentChat';
 import { ClientPlan } from '../../../components/ClientPlan';
+import { OwnerPosts } from '../../../components/OwnerPosts';
 import { PlanLinkButton } from '../../../components/PlanLinkButton';
 import { PushEnable } from '../../../components/PushEnable';
 import { useAuth } from '../../../lib/auth';
@@ -88,7 +89,10 @@ function Inner() {
         </div>
       )}
 
-      <ClientPlan token={token} vi={vi} api={api} canPickSamples={team || user?.role === 'SALON_ADMIN'} />
+      {/* rt392: the owner gets the plain "Bài đăng" screen; the team keeps the full planner */}
+      {team
+        ? <ClientPlan token={token} vi={vi} api={api} canPickSamples />
+        : <OwnerPosts token={token} vi={vi} api={api} />}
 
       <TeamChatWindow token={token} unread={chatUnread} vi={vi} />
     </div>

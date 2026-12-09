@@ -261,7 +261,7 @@ const DICT: Record<string, { en: string; vi: string }> = {
   // Vietnamese salon with an English menu; one of them — "Duyệt bài đăng" —
   // was typed in Vietnamese, which put a Vietnamese item in an English menu.
   // Both are the same missing entry.
-  'nav.approvePosts': { en: 'Post approval', vi: 'Duyệt bài đăng' },
+  'nav.approvePosts': { en: 'Posts', vi: 'Bài đăng' },
   'nav.marketingReport': { en: 'Marketing report', vi: 'Báo cáo marketing' },
   'nav.emailMarketing': { en: 'Email marketing', vi: 'Email marketing' },
   'nav.googleReviews': { en: 'Google reviews', vi: 'Đánh giá Google' },

@@ -8,7 +8,7 @@
  * promise; the page says so.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { estimateFor, paybackOf, type AdsEconomics, type AdsRates, type AdsScenario } from '../lib/ads-estimate';
+import { estimateFor, monthlyRun, paybackOf, type AdsEconomics, type AdsRates, type AdsScenario } from '../lib/ads-estimate';
 import { loadVoices, pickVoice } from '../lib/speak';
 
 export interface AdsDecision { choice: 'approve' | 'callback'; budget: number; by: string; at: string }
@@ -293,6 +293,47 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
                 </tbody>
               </table>
             </div>
+            {(() => {
+              const run = monthlyRun(scenario, budget, ticket, x, p.rates, 6, p.economics?.returnPct);
+              const name = (CASES.find((c) => c.key === scenario) ?? CASES[1])[vi ? 'vi' : 'en'];
+              const firstPlus = run.find((m) => m.net >= 0)?.month ?? null;
+              const totalPlus = run.find((m) => m.total >= 0)?.month ?? null;
+              return (
+                <div style={{ marginTop: 18 }}>
+                  <div style={{ fontSize: 15, fontWeight: 700 }}>{T(`Nếu chạy đều mỗi tháng · trường hợp ${name}`, `Running every month · ${name} case`)}</div>
+                  <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, minWidth: 420 }}>
+                      <thead>
+                        <tr style={{ borderBottom: `2px solid ${INK}` }}>
+                          {[T('Tháng', 'Month'), T('Khách mới', 'New'), T('Lượt khách cũ quay lại', 'Return visits'), T('Tháng đó', 'That month'), T('Cộng dồn', 'Running total')].map((h) => (
+                            <th key={h} scope="col" style={{ textAlign: 'left', padding: '6px 6px 6px 0', fontSize: 13, fontWeight: 600, color: SOFT }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {run.map((m) => (
+                          <tr key={m.month} style={{ borderBottom: `1px solid ${LINE}` }}>
+                            <td style={{ padding: '8px 6px 8px 0', fontWeight: 600 }}>{m.month}</td>
+                            <td style={{ padding: '8px 6px 8px 0' }}>~{m.newCustomers}</td>
+                            <td style={{ padding: '8px 6px 8px 0' }}>~{m.returnVisits}</td>
+                            <td style={{ padding: '8px 6px 8px 0', fontWeight: 700, color: m.net >= 0 ? '#1f7a4d' : '#b4441b', whiteSpace: 'nowrap' }}>{signed(m.net)}</td>
+                            <td style={{ padding: '8px 6px 8px 0', color: m.total >= 0 ? '#1f7a4d' : '#b4441b', whiteSpace: 'nowrap' }}>{signed(m.total)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 8 }}>
+                    {firstPlus === 1
+                      ? T('Tháng đầu đã có lời, và mỗi tháng sau lời thêm vì khách cũ quay lại ngày càng đông.', 'Ahead from month one, and more each month as earlier customers keep coming back.')
+                      : firstPlus
+                        ? T(`Tháng 1 bỏ vốn, tháng 2 lỗ ít hơn, từ tháng ${firstPlus} mỗi tháng bắt đầu có lời${totalPlus ? `; cộng dồn hoà vốn vào tháng ${totalPlus}` : ''}. Lý do: mỗi tháng có thêm khách mới, còn khách các tháng trước vẫn quay lại.`, `Month 1 is the investment, month 2 loses less, from month ${firstPlus} each month is ahead${totalPlus ? `; the running total evens out in month ${totalPlus}` : ''}. Each month adds new customers while earlier ones keep coming back.`)
+                        : T('Trường hợp này chạy tiếp vẫn lỗ mỗi tháng — nên sửa review, hình và cách đặt hẹn trước rồi mới chạy.', 'In this case every month still loses — fix reviews, photos and booking first, then run.')}
+                  </div>
+                  <div style={{ fontSize: 13, color: SOFT, marginTop: 4, lineHeight: 1.5 }}>{T(`Mỗi tháng chi ${money(run[0].spent)}. Tháng 1 máy còn học nên ít khách hơn; từ tháng 3 chiến dịch đã chỉnh tốt và review tăng nên thêm khoảng 10% khách.`, `${money(run[0].spent)} a month. Month 1 the platforms are learning; from month 3 the tuned campaign and new reviews add about 10%.`)}</div>
+                </div>
+              );
+            })()}
             <div style={{ fontSize: 14, color: '#30343a', marginTop: 10, lineHeight: 1.55 }}>
               {T('Điều làm khác biệt: review và hình trên Google Maps, đặt hẹn online dễ, nhắc lịch để khách quay lại. Đây cũng là những việc em làm cùng tiệm.', 'What makes the difference: reviews and photos on Google Maps, easy online booking, reminders that bring customers back — the things we work on with you.')}
             </div>

@@ -175,3 +175,36 @@ export function estimateFor(sc: AdsScenario, budget: number, r: AdsRates, ownRet
   };
   return { e, returnPct: sc === 'avg' && ownReturn ? ownReturn : s.returnPct };
 }
+
+/**
+ * rt384 — MONTH BY MONTH, RUNNING EVERY MONTH. Each month brings a new group of
+ * customers (fewer in month one while the platforms learn, ~10 % more from
+ * month three as the campaign is tuned and reviews build up), and every
+ * earlier group keeps coming back — so the monthly result climbs.
+ */
+export interface MonthRow { month: number; newCustomers: number; returnVisits: number; kept: number; spent: number; net: number; total: number }
+const RAMP = [0.8, 1, 1.1];
+export function monthlyRun(sc: AdsScenario, budget: number, ticket: number, x: AdsEconomics, r: AdsRates, months = 6, ownReturn?: number): MonthRow[] {
+  const { e, returnPct } = estimateFor(sc, budget, r, ownReturn);
+  const settled = e.customers / LEARNING;
+  const labor = ticket * x.laborPct / 100, supplies = ticket * x.suppliesPct / 100, card = ticket * x.cardPct / 100;
+  const keep = Math.max(0, ticket - labor - supplies - card);
+  const first = Math.max(0, keep - x.offer);
+  const weeks = x.everyWeeks ?? 4;
+  const V = (m: number) => (m <= 0 ? 0 : visitsWithin(m, returnPct, weeks));
+  const spent = budget * 30 + x.feeMonthly;
+  const groups: number[] = [];
+  const out: MonthRow[] = [];
+  let total = 0;
+  for (let k = 0; k < months; k++) {
+    const n = settled * (RAMP[k] ?? RAMP[RAMP.length - 1]);
+    groups.push(n);
+    let back = 0;
+    groups.forEach((c, j) => { const d = k - j; const v = V(d + 1) - V(d); back += d === 0 ? c * (v - 1) : c * v; });
+    const kept = n * first + back * keep;
+    const net = kept - spent;
+    total += net;
+    out.push({ month: k + 1, newCustomers: Math.round(n), returnVisits: Math.round(back), kept: Math.round(kept), spent, net: Math.round(net), total: Math.round(total) });
+  }
+  return out;
+}

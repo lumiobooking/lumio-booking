@@ -85,3 +85,25 @@ describe('rt383 four cases', () => {
     expect(estimateFor('good', 30, MARKET_RATES, 55).returnPct).toBe(60);
   });
 });
+
+import { monthlyRun } from './ads-estimate';
+
+describe('rt384 month by month, running every month', () => {
+  const run = (sc: 'bad' | 'avg' | 'good' | 'great') => monthlyRun(sc, 30, 55, nail, MARKET_RATES, 6);
+  it('the usual salon: month 1 buys customers, about even by month 3, ahead in total by month 6', () => {
+    const r = run('avg');
+    expect(r[0].net).toBeLessThan(0);
+    expect(r[1].net).toBeGreaterThan(r[0].net);
+    expect(Math.abs(r[2].net)).toBeLessThan(150);
+    expect(r[3].net).toBeGreaterThan(0);
+    expect(r[5].total).toBeGreaterThanOrEqual(0);
+  });
+  it('more returning visits every month as earlier customers keep coming', () => {
+    const r = run('avg');
+    for (let i = 1; i < r.length; i++) expect(r[i].returnVisits).toBeGreaterThan(r[i - 1].returnVisits);
+  });
+  it('a weak setup keeps losing, a great one pays from month one', () => {
+    expect(run('bad')[5].total).toBeLessThan(0);
+    expect(run('great')[0].net).toBeGreaterThan(0);
+  });
+});

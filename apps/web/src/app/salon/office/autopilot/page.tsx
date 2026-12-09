@@ -95,6 +95,7 @@ function Inner() {
   // open (the API has no drawing tools). One at a time; a failure is skipped
   // after a second try, and the post keeps its original photo or clip.
   const [design, setDesign] = useState<{ n: number; of: number } | null>(null);
+  const [open, setOpen] = useState<PostView | null>(null);
   const designing = useRef(false);
   const failed = useRef(new Map<string, number>());
   const runDesign = useCallback(async () => {
@@ -385,7 +386,8 @@ function Inner() {
                       : p.flagged ? L('Lumio giữ lại', 'Held by Lumio') : p.approved ? (p.approvedBy?.startsWith('Tự làm hết') ? L('Tự duyệt', 'Auto-approved') : L('Đã duyệt', 'Approved')) : L('Chờ duyệt', 'To approve');
                     return (
                       <article key={p.id} style={{ display: 'grid', gridTemplateColumns: '72px minmax(0,1fr)', gap: 10, alignItems: 'start', padding: 8, borderRadius: 10, border: '1px solid var(--line)' }}>
-                        <div style={{ position: 'relative', width: 72, height: 90, borderRadius: 8, overflow: 'hidden', background: 'var(--c1e293b)' }}>
+                        <button type="button" onClick={() => setOpen(p)} aria-label={L('Xem bài', 'View post')} title={L('Bấm để xem bài', 'Tap to view')}
+                          style={{ position: 'relative', width: 72, height: 90, borderRadius: 8, overflow: 'hidden', background: 'var(--c1e293b)', padding: 0, border: 0, cursor: 'pointer' }}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           {p.poster ? <img src={p.poster} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             : first && (first.kind === 'video'
@@ -394,7 +396,7 @@ function Inner() {
                             : <img src={first.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />)}
                           {p.media.length > 1 && <span style={badge}>{p.media.length}</span>}
                           {first?.kind === 'video' && <span style={badge}>▶</span>}
-                        </div>
+                        </button>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
                             <strong style={{ color: 'var(--ce2e8f0)' }}>{when(p.scheduledAt)}</strong>
@@ -402,7 +404,10 @@ function Inner() {
                             <span style={{ color: 'var(--c94a3b8)' }}>{p.channels.map((c) => (c === 'instagram' ? 'IG' : 'FB')).join(' · ')}</span>
                           </div>
                           {p.flagged && p.note && <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-bad)' }}>{p.note}</p>}
-                          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ce2e8f0)', whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.message.split('\n\n')[0]}</p>
+                          <p onClick={() => setOpen(p)} style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ce2e8f0)', whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', cursor: 'pointer' }}>{p.message.split('\n\n')[0]}</p>
+                          <button type="button" style={{ ...btn(), marginTop: 6, marginRight: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} onClick={() => setOpen(p)}>
+                            {L('Xem bài', 'View')}
+                          </button>
                           {p.status === 'scheduled' && !posted && (
                             <button type="button" style={{ ...btn(), marginTop: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} disabled={busy === `drop-${p.id}`}
                               onClick={() => act(`drop-${p.id}`, () => apiFetch(`/autopilot/posts/${p.id}/drop`, { token, method: 'POST' }), L('Đã bỏ bài — ảnh quay lại kho.', 'Dropped — items back in the bin.'))}>
@@ -419,6 +424,8 @@ function Inner() {
           })}
         </div>
       </Card>
+
+      {open && <PostPreview post={open} when={when(open.scheduledAt)} onClose={() => setOpen(null)} L={L} />}
 
       {/* ---------------------------------------------------------- the bin: what is in it */}
       <Card>
@@ -475,3 +482,55 @@ const h2 = { margin: '0 0 10px', fontSize: 16, color: 'var(--ce2e8f0)' } as cons
 const muted = { margin: 0, fontSize: 14, color: 'var(--c94a3b8)' } as const;
 const sel = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontSize: 14 } as const;
 const badge = { position: 'absolute', right: 6, bottom: 6, padding: '2px 6px', borderRadius: 6, background: 'rgba(0,0,0,.65)', color: '#fff', fontSize: 11, fontWeight: 700 } as const;
+
+/**
+ * rt370: one post as it will go out — the designed picture or reel (swipe
+ * through a carousel, play a reel with its sound) and the whole caption with
+ * its footer. Opened from the two-week plan.
+ */
+function PostPreview({ post, when, onClose, L }: { post: PostView; when: string; onClose: () => void; L: (vi: string, en: string) => string }) {
+  const [i, setI] = useState(0);
+  const items = post.media;
+  const m = items[Math.min(i, items.length - 1)];
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight') setI((x) => Math.min(items.length - 1, x + 1));
+      if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1));
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [items.length, onClose]);
+  const tall = m?.kind === 'video';
+  return (
+    <div role="dialog" aria-modal="true" aria-label={L('Xem bài', 'Post preview')} onClick={onClose}
+      style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(2,6,23,.78)', display: 'grid', placeItems: 'center', padding: 'max(12px, env(safe-area-inset-top)) 12px' }}>
+      <div onClick={(e) => e.stopPropagation()}
+        style={{ width: 'min(960px, 100%)', maxHeight: '100%', overflow: 'auto', background: 'var(--c0f172a)', border: '1px solid var(--line)', borderRadius: 14, padding: 14, display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', alignItems: 'start' }}>
+        <div style={{ display: 'grid', gap: 8, justifyItems: 'center' }}>
+          <div style={{ position: 'relative', width: '100%', maxWidth: tall ? 340 : 440, aspectRatio: tall ? '9 / 16' : '4 / 5', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
+            {m && (m.kind === 'video'
+              ? <video key={m.url} src={m.url} controls autoPlay playsInline style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} />
+              // eslint-disable-next-line @next/next/no-img-element
+              : <img key={m.url} src={m.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />)}
+            {items.length > 1 && <span style={{ ...badge, top: 8, bottom: 'auto' }}>{i + 1}/{items.length}</span>}
+          </div>
+          {items.length > 1 && (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" style={btn()} disabled={i === 0} onClick={() => setI(i - 1)}>‹ {L('Trước', 'Prev')}</button>
+              <button type="button" style={btn()} disabled={i >= items.length - 1} onClick={() => setI(i + 1)}>{L('Sau', 'Next')} ›</button>
+            </div>
+          )}
+        </div>
+        <div style={{ minWidth: 0, display: 'grid', gap: 8, alignContent: 'start' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+            <strong style={{ color: 'var(--ce2e8f0)' }}>{when} · {post.channels.map((c) => (c === 'instagram' ? 'Instagram' : 'Facebook')).join(' · ')}</strong>
+            <button type="button" style={btn()} onClick={onClose}>{L('Đóng', 'Close')}</button>
+          </div>
+          {post.flagged && post.note && <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-bad)' }}>{post.note}</p>}
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--ce2e8f0)', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{post.message}</p>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -147,3 +147,14 @@ describe('rt369 the Drive key: why it does not read, and the secret-file way', (
     expect(readSa({}, none).state).toBe('missing');
   });
 });
+
+import { driveError } from './drive-sa';
+
+describe('rt371 Drive says what to fix', () => {
+  it('turns Google answers into the owner\'s next step', () => {
+    expect(driveError(403, 'Google Drive API has not been used in project 1 before or it is disabled')).toMatch(/chưa bật/);
+    expect(driveError(404)).toMatch(/chưa được chia sẻ/);
+    expect(driveError(403, 'The user does not have sufficient permissions')).toMatch(/chia sẻ/);
+    expect(driveError(500, 'Backend Error')).toBe('Drive báo lỗi: Backend Error');
+  });
+});

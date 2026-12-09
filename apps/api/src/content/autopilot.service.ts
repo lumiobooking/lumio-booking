@@ -17,7 +17,7 @@ import { captionWords, type CaptionWord } from './autopilot';
 import { SHOP } from './client-view';
 import { cleanFraming, styleFor } from './design-style';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
-import { download as driveDownload, listFolder as driveList, readSa, saEmail, thumbnail as driveThumb } from './drive-sa';
+import { download as driveDownload, folderInfo as driveFolderInfo, listFolder as driveList, readSa, saEmail, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
   BIN_MAX, READS_PER_DAY, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
@@ -387,6 +387,33 @@ export class AutopilotService {
   }
 
   /** Take one planned post off: it will not go out, and its pictures go back in the bin. */
+  /**
+   * rt371: "Đăng ngay" — the owner sends one planned post out now instead of
+   * at its slot (to see the whole flow, or because today suits better). Only
+   * a post that is designed (or whose design was skipped) and that Lumio's
+   * check has not held; pressing it is the owner's yes. The publisher picks it
+   * up within a minute.
+   */
+  async postNow(user: AuthenticatedUser, postId: string) {
+    const tenantId = this.scope(user);
+    if (!this.isOwner(user)) throw new ForbiddenException('Chỉ chủ tiệm mới đăng ngay được.');
+    const p: Row = await this.db.scheduledPost.findFirst({
+      where: { id: String(postId ?? ''), tenantId, autopilot: true },
+      select: { id: true, status: true, qaState: true, designState: true, approvedAt: true },
+    });
+    if (!p) throw new NotFoundException('Không tìm thấy bài.');
+    if (p.status !== 'scheduled') throw new BadRequestException('Bài này không còn trong lịch.');
+    if (p.qaState === 'flagged') throw new BadRequestException('Lumio đang giữ bài này lại — sửa hoặc bỏ bài trước.');
+    if (p.designState === 'todo') throw new BadRequestException('Bài chưa dựng xong thiết kế — mở trang này hoặc máy dựng, đợi khoảng 1 phút rồi bấm lại.');
+    const now = new Date();
+    await this.db.scheduledPost.updateMany({
+      where: { id: p.id, tenantId, status: 'scheduled' },
+      data: { scheduledAt: now, ...(p.approvedAt ? {} : { approvedAt: now, approvedByName: 'Chủ tiệm bấm Đăng ngay' }), lastError: null },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.post_now', resourceType: 'scheduled_post', resourceId: p.id });
+    return { ok: true };
+  }
+
   async dropPost(user: AuthenticatedUser, postId: string) {
     const tenantId = this.scope(user);
     const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), tenantId, autopilot: true }, select: { id: true, status: true } });
@@ -690,7 +717,12 @@ export class AutopilotService {
   async importDrive(tenantId: string, folderId: string): Promise<number> {
     let added = 0;
     try {
+      await driveFolderInfo(folderId);
       const files = await driveList(folderId);
+      if (!files.length) {
+        this.driveStatus.set(tenantId, { at: new Date().toISOString(), added: 0, error: 'Thư mục đã chia sẻ đúng nhưng chưa có ảnh/video nào (JPG, PNG, MP4, MOV) — tải ảnh vào thư mục này hoặc thư mục con của nó.' });
+        return 0;
+      }
       const known = await this.known(tenantId);
       const seen = new Set(known.filter((k) => k.source === 'drive').map((k) => k.sourceRef));
       for (const f of files) {

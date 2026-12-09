@@ -83,18 +83,54 @@ export interface DriveFile {
   imageMediaMetadata?: { width?: number; height?: number };
 }
 
-/** Photos and clips directly in the folder, newest first. Throws a message the owner can read. */
-export async function listFolder(folderId: string, max = 100): Promise<DriveFile[]> {
-  const t = await token();
-  const q = encodeURIComponent(`'${folderId.replace(/'/g, '')}' in parents and trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')`);
-  const fields = encodeURIComponent('files(id,name,mimeType,size,modifiedTime,thumbnailLink,videoMediaMetadata(durationMillis,width,height),imageMediaMetadata(width,height))');
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&orderBy=modifiedTime desc&pageSize=${Math.min(200, max)}&supportsAllDrives=true&includeItemsFromAllDrives=true`, {
+async function query(t: string, q: string, fields: string, max: number): Promise<DriveFile[]> {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(fields)}&orderBy=modifiedTime desc&pageSize=${Math.min(200, max)}&supportsAllDrives=true&includeItemsFromAllDrives=true`, {
     headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(20_000),
   });
   const j = (await res.json().catch(() => ({}))) as { files?: DriveFile[]; error?: { message?: string; code?: number } };
-  if (res.status === 404 || j.error?.code === 404) throw new Error('Không thấy thư mục — kiểm tra link và đã chia sẻ cho email của Lumio chưa.');
-  if (!res.ok) throw new Error(`Drive báo lỗi: ${j.error?.message ?? res.status}`);
+  if (!res.ok) throw new Error(driveError(res.status, j.error?.message));
   return j.files ?? [];
+}
+
+/** Google's answer in words the owner can act on. Pure. */
+export function driveError(status: number, message?: string): string {
+  const m = String(message ?? '');
+  if (/has not been used|is disabled|accessNotConfigured/i.test(m)) return 'Google Drive API chưa bật trong project Google Cloud của Lumio (APIs & Services › Library › Google Drive API › Enable).';
+  if (status === 404) return `Lumio chưa thấy thư mục này — thư mục chưa được chia sẻ cho email của Lumio (${saEmail() ?? 'tài khoản đọc Drive'}), quyền Người xem, hoặc link sai.`;
+  if (status === 403) return `Google không cho đọc thư mục (${m.slice(0, 120) || 403}) — kiểm tra đã chia sẻ cho email của Lumio.`;
+  return `Drive báo lỗi: ${m.slice(0, 160) || status}`;
+}
+
+/**
+ * rt371: is the folder there for us? A query on a folder nobody shared with
+ * us quietly returns nothing, so the folder itself is looked up first — a 404
+ * here means "not shared" (or a wrong link), said in so many words.
+ */
+export async function folderInfo(folderId: string): Promise<{ name: string }> {
+  const t = await token();
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}?fields=id,name,mimeType&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(20_000) });
+  const j = (await res.json().catch(() => ({}))) as { name?: string; mimeType?: string; error?: { message?: string } };
+  if (!res.ok) throw new Error(driveError(res.status, j.error?.message));
+  if (j.mimeType && j.mimeType !== 'application/vnd.google-apps.folder') throw new Error('Link này là một file, không phải thư mục — dán link của thư mục.');
+  return { name: String(j.name ?? '') };
+}
+
+/**
+ * Photos and clips in the folder, newest first — and, since people sort
+ * pictures into sub-folders ("Tháng 12", "Móng gel"), one level below as well.
+ */
+export async function listFolder(folderId: string, max = 100): Promise<DriveFile[]> {
+  const t = await token();
+  const id = folderId.replace(/'/g, '');
+  const media = "(mimeType contains 'image/' or mimeType contains 'video/')";
+  const fields = 'files(id,name,mimeType,size,modifiedTime,thumbnailLink,videoMediaMetadata(durationMillis,width,height),imageMediaMetadata(width,height))';
+  const out = await query(t, `'${id}' in parents and trashed = false and ${media}`, fields, max);
+  const subs = await query(t, `'${id}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'`, 'files(id,name)', 20).catch(() => []);
+  for (const f of subs) {
+    if (out.length >= max) break;
+    out.push(...await query(t, `'${f.id.replace(/'/g, '')}' in parents and trashed = false and ${media}`, fields, max - out.length).catch(() => []));
+  }
+  return out;
 }
 
 /** A file's bytes. */

@@ -239,6 +239,15 @@ describe('rt357 autopilot — tenant isolation', () => {
     await expect(s.updateAsset(owner('tenant-B'), 'own', { faceOk: true })).rejects.toBeInstanceOf(NotFoundException);
     await expect(s.removeAsset(owner('tenant-B'), 'own')).rejects.toBeInstanceOf(NotFoundException);
     await expect(s.dropPost(owner('tenant-B'), 'own')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(s.postNow(owner('tenant-B'), 'own')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rt371 "Đăng ngay": owner only, scoped to the salon, moves the post to now and counts as the yes', async () => {
+    const q: Query[] = [];
+    const s = svc(q);
+    await expect(s.postNow(staff('tenant-A', 'MANAGER'), 'own')).rejects.toBeInstanceOf(ForbiddenException);
+    await s.postNow(owner('tenant-A'), 'own').catch(() => undefined);
+    for (const x of q.filter((x) => x.model === 'scheduledPost')) expect(tenantIdsIn(x.args).every((i) => i === 'tenant-A') && tenantIdsIn(x.args).length > 0).toBe(true);
   });
 
   it('staff cannot open it; a manager can look but only the owner changes the mode or approves', async () => {

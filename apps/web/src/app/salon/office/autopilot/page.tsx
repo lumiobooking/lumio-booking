@@ -408,6 +408,12 @@ function Inner() {
                           <button type="button" style={{ ...btn(), marginTop: 6, marginRight: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} onClick={() => setOpen(p)}>
                             {L('Xem bài', 'View')}
                           </button>
+                          {p.status === 'scheduled' && !posted && !p.flagged && view.canChange && (
+                            <button type="button" style={{ ...btn('primary'), marginTop: 6, marginRight: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} disabled={busy === `now-${p.id}`}
+                              onClick={() => act(`now-${p.id}`, () => apiFetch(`/autopilot/posts/${p.id}/now`, { token, method: 'POST' }), L('Đã chuyển sang đăng ngay — bài lên Facebook/Instagram trong khoảng 1 phút.', 'Posting now — it goes out within a minute.'))}>
+                              {L('Đăng ngay', 'Post now')}
+                            </button>
+                          )}
                           {p.status === 'scheduled' && !posted && (
                             <button type="button" style={{ ...btn(), marginTop: 6, padding: '4px 10px', minHeight: 30, fontSize: 13 }} disabled={busy === `drop-${p.id}`}
                               onClick={() => act(`drop-${p.id}`, () => apiFetch(`/autopilot/posts/${p.id}/drop`, { token, method: 'POST' }), L('Đã bỏ bài — ảnh quay lại kho.', 'Dropped — items back in the bin.'))}>

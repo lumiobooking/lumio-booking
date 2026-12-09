@@ -69,6 +69,10 @@ export class AutopilotController {
     return this.svc.designDone(user, id, body ?? {});
   }
 
+  @Post('posts/:id/now')
+  @HttpCode(200)
+  now(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.postNow(user, id); }
+
   @Post('posts/:id/drop')
   @HttpCode(200)
   drop(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.dropPost(user, id); }

@@ -561,6 +561,10 @@ export class TrendFeedService {
         const msg = e instanceof Error ? e.message : String(e);
         if (msg !== 'not_configured') this.log.warn(`youtube ${scope}: ${msg.slice(0, 160)}`);
         await this.write(scope, 'youtube', null, null, msg);
+        // rt393e: a forced refresh that cannot pull (the day's YouTube quota
+        // is spent) still cleans what is on screen: this morning's items are
+        // filtered and judged again under today's rules and written back.
+        if (opts.force) await this.rejudge(scope, yt).catch(() => undefined);
       }
     }
     const g = await this.read(scope, 'google', null);
@@ -646,6 +650,17 @@ export class TrendFeedService {
   }
 
   // ---- what the salon reads --------------------------------------------------
+
+  private async rejudge(scope: string, row: SnapshotRow | null) {
+    const items = Array.isArray(row?.items) ? (row!.items as TrendItem[]) : [];
+    if (!items.length) return;
+    const [industry, market] = scope.split(':');
+    const q = await this.queriesForScope(scope);
+    const kept = await this.judge(scope, relevant(items, industry, market, q));
+    await (this.prisma as unknown as { trendSnapshot?: { updateMany: (a: unknown) => Promise<unknown> } }).trendSnapshot?.updateMany({
+      where: { key: this.keyOf(scope, 'youtube', null) }, data: { items: kept as never },
+    });
+  }
 
   /** A refresh the support team can press. Forced: they press it to SEE a fix, not to wait for it. */
   async refreshFor(user: AuthenticatedUser) {

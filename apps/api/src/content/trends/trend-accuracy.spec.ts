@@ -57,4 +57,11 @@ describe('rt393 trending samples, every trade', () => {
     const out = relevant(['Family trip vlog', 'Spaghetti carbonara', 'Nối mi volume tự nhiên', 'Head spa thư giãn'].map(yt), 'CUSTOM-x', 'VN', q).map((i) => i.title);
     expect(out).toEqual(['Nối mi volume tự nhiên', 'Head spa thư giãn']);
   });
+  it('rt393e: the live US feed after the first refresh — toys, fails, press-on sizing and a Polish caption go', () => {
+    const drop = ['Impatient Peel Off Nail Polish Fail vs Clean Peel, Gold Glitter & Bestie Nail Art!', 'Ranking The Best Needoh nails reveals and squish moments', 'She Uses a Coin to Get the Perfect Nail Fit'];
+    expect(kept('NAIL', 'US', drop.map(yt))).toEqual([]);
+    expect(kept('NAIL', 'US', [ig('🍃 JESIEŃ MA SWÓJ KOLOR… nails')])).toEqual([]);
+    expect(kept('NAIL', 'US', [ig('builder gel on her natural nails 💞'), ig('Christmas nail inspooo🎄✨🎀')])).toHaveLength(2);
+    expect(kept('NAIL', 'VN', [yt('Mẫu nail đẹp có đá cho mùa Noel')])).toHaveLength(1);
+  });
 });

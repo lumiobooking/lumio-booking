@@ -168,7 +168,7 @@ const QUERIES: Record<string, TradeQueries> = {
     // first alternative catches them.
     mustMatch: /\b(nails?|manicure|pedicure|gel[- ]?x|acrylics?|nail ?art|chrome|french tips?|dip powder|ombr[eé]|biab|builder gel|shellac)\b/i,
     // rt393: things a customer buys instead of booking, and gadget clips
-    exclude: /\b(balayage|ombre hair|hair colou?r|press[- ]?ons?|nail ?box|nail pens?|stickers?|nail wraps?|spaghetti|polish strips|nail printer|nail machine)\b/i,
+    exclude: /\b(balayage|ombre hair|hair colou?r|nail fit|nail sizing|press[- ]?ons?|nail ?box|nail pens?|stickers?|nail wraps?|spaghetti|polish strips|nail printer|nail machine)\b/i,
     // Three evergreen terms plus the three design shapes with the largest
     // search volume behind them (coffin ~110k, french ~74k, chrome carrying
     // the icy-blue trend). Six searches, ~606 quota units a day.
@@ -212,7 +212,7 @@ const QUERIES: Record<string, TradeQueries> = {
     // Texas shop ends up with a feed it cannot read.
     mustMatch: /\b(nails?|manicure|pedicure|gel[- ]?x|acrylics?|nail ?art|chrome|french tips?|dip powder|ombr[eé]|biab|builder gel|shellac)\b/i,
     // rt393: things a customer buys instead of booking, and gadget clips
-    exclude: /\b(balayage|ombre hair|hair colou?r|press[- ]?ons?|nail ?box|nail pens?|stickers?|nail wraps?|spaghetti|polish strips|nail printer|nail machine)\b/i,
+    exclude: /\b(balayage|ombre hair|hair colou?r|nail fit|nail sizing|press[- ]?ons?|nail ?box|nail pens?|stickers?|nail wraps?|spaghetti|polish strips|nail printer|nail machine)\b/i,
     youtube: ['nail art', 'nail design ideas', 'nail trends', 'french tip nails'],
     hashtags: ['nailart', 'nailsofinstagram', 'naildesign', 'nailinspo', 'chromenails'],
     google: ['nails', 'nail salon', 'nail designs'],
@@ -482,6 +482,11 @@ export function relevant(items: TrendItem[], industry: string | null | undefined
     if (!q.mustMatch.test(words)) return false;
     if (GLOBAL_EXCLUDE.test(said) || (q.exclude && q.exclude.test(said))) return false;
     if (latinShare(it.title) < 0.6) return false;
+    // rt393e: Latin script is not the same as the market's language — a Polish
+    // caption ("JESIEŃ MA SWÓJ KOLOR…") passed. Letters that English and
+    // Vietnamese never use mark a post the salon's customers cannot read.
+    const mk = String(market ?? '').toUpperCase();
+    if (mk !== 'VN' && FOREIGN_LETTERS.test(said)) return false;
     return true;
   });
 }
@@ -491,7 +496,10 @@ export function relevant(items: TrendItem[], industry: string | null | undefined
  * pranks and compilations, unboxings and shopping hauls, and posts written for
  * people who do the work rather than people who book it.
  */
-export const GLOBAL_EXCLUDE = /\b(diy|at home|life ?hacks?|hacks?|testing|tested|product review|light ring|printer|(?:do|doing|paint|painting|style|styling)\b[^.!?\n]{0,30}\bwith me|grwm|get ready with me|the idea vs|pimple pop\w*|popping|cysts?|abscess|ingrown|prank\w*|compilation|unboxing|haul|amazon (finds|must)|for (practitioners|students|beginners in the industry)|ceu|continuing education|giveaway)\b/i;
+/** Letters of Polish, Czech, German, Nordic, Hungarian, Turkish, Romanian — never in English or Vietnamese text. */
+export const FOREIGN_LETTERS = /[ąćęłńśźżĄĆĘŁŃŚŹŻřěšžčďťňŘĚŠŽČĎŤŇßåæøÅÆØőűŐŰğışĞİŞțșȚȘ]/;
+
+export const GLOBAL_EXCLUDE = /\b(fails?|squish\w*|needoh|peel[- ]off|diy|at home|life ?hacks?|hacks?|testing|tested|product review|light ring|printer|(?:do|doing|paint|painting|style|styling)\b[^.!?\n]{0,30}\bwith me|grwm|get ready with me|the idea vs|pimple pop\w*|popping|cysts?|abscess|ingrown|prank\w*|compilation|unboxing|haul|amazon (finds|must)|for (practitioners|students|beginners in the industry)|ceu|continuing education|giveaway)\b/i;
 
 /**
  * Real growth: the same item, seen in the previous pull, compared.

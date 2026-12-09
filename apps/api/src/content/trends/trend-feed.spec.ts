@@ -147,7 +147,8 @@ describe('keeping the feed about the trade', () => {
       item('Ranking The Best Nail Polish Squishy Trend'),
       item('Chrome cat-eye on almond nails'),
     ], 'SALON', 'US');
-    expect(kept.map((k) => k.title)).toEqual(['Ranking The Best Nail Polish Squishy Trend', 'Chrome cat-eye on almond nails']);
+    // rt393e: the squishy-toy trend is a toy, not a set a customer books
+    expect(kept.map((k) => k.title)).toEqual(['Chrome cat-eye on almond nails']);
   });
 
   it('drops a title the market cannot read, and keeps Vietnamese', () => {

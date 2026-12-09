@@ -192,7 +192,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
         {prep.map((i) => line(i.key, 'ok', vi ? i.vi : i.en, vi ? i.noteVi : i.noteEn))}
       </div>
       <div style={{ marginTop: 14, padding: '12px 14px', fontSize: 18, fontWeight: 700, background: ready ? '#e3f1e6' : '#fdeee6' }}>
-        {ready ? T('✓ Sẵn sàng chạy quảng cáo ra khách', '✓ Ready to bring customers in') : T(`Cần làm ${toFix || 'vài'} việc trước khi chạy quảng cáo`, `${toFix || 'A few'} thing(s) to fix before ads`)}
+        {ready ? (toFix > 0 ? T(`✓ Sẵn sàng chạy quảng cáo · em làm song song ${toFix} việc ở trên`, `✓ Ready for ads · ${toFix} thing(s) above done alongside`) : T('✓ Sẵn sàng chạy quảng cáo ra khách', '✓ Ready to bring customers in')) : T(`Cần làm ${toFix || 'vài'} việc trước khi chạy quảng cáo`, `${toFix || 'A few'} thing(s) to fix before ads`)}
       </div>
       {p.readiness?.from === 'team' && <div style={{ fontSize: 13, color: SOFT, marginTop: 6 }}>{T('Đội Lumio đã xem và đánh giá.', 'Reviewed by the Lumio team.')}</div>}
     </div>

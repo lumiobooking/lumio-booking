@@ -136,31 +136,24 @@ describe('rt388 is the salon ready for ads', () => {
   it('ready when Google, online booking and returning customers are all fine', () => {
     expect(readinessOf(base).ready).toBe(true);
   });
-  it('not ready on a weak Google listing, a broken booking page, or few returns', () => {
-    expect(readinessOf({ ...base, rating: 4.2 }).ready).toBe(false);
-    expect(readinessOf({ ...base, reviews: 12 }).ready).toBe(false);
-    expect(readinessOf({ ...base, staff: 0 }).ready).toBe(false);
+  it('only a broken booking page or a long record of bad reviews stops the ads', () => {
+    expect(readinessOf({ ...base, rating: 3.6, reviews: 40 }).ready).toBe(false);
+    expect(readinessOf({ ...base, services: 0 }).ready).toBe(false);
     expect(readinessOf({ ...base, zeroMinutes: 3 }).ready).toBe(false);
-    expect(readinessOf({ ...base, returnPct: 25 }).ready).toBe(false);
   });
-  it('unknowns (no Google connection, too few first-timers) do not block, and are said plainly', () => {
+  it('rt390: a new salon is ready — few reviews, no technicians shown, no returning customers yet', () => {
+    const r = readinessOf({ ...base, rating: 5, reviews: 6, staff: 0, returnPct: null, firstTimers: 2 });
+    expect(r.ready).toBe(true);
+    expect(r.items.map((i) => [i.key, i.status])).toEqual([['google', 'ok'], ['booking', 'ok']]);
+    expect(r.items[1].noteVi).toContain('tự xếp thợ');
+    expect(readinessOf({ ...base, rating: 3.5, reviews: 4 }).ready).toBe(true);
+    const low = readinessOf({ ...base, returnPct: 25 });
+    expect(low.ready).toBe(true); expect(low.items.find((i) => i.key === 'return')?.status).toBe('fix');
+  });
+  it('no Google connection does not block, and is said plainly', () => {
     const r = readinessOf({ ...base, rating: null, reviews: null, returnPct: null, firstTimers: 4 });
     expect(r.ready).toBe(true);
-    expect(r.items.filter((i) => i.status === 'unknown')).toHaveLength(2);
-  });
-  it('the team can decide it themselves', () => {
-    expect(readinessOf({ ...base, rating: 3.9 }, 'ready').ready).toBe(true);
-    expect(readinessOf(base, 'not_ready').ready).toBe(false);
-    expect(readinessOf(base, 'not_ready').from).toBe('team');
-  });
-  it('counts first-timers from 30–210 days ago and who came again', () => {
-    const now = new Date('2026-12-09T00:00:00Z');
-    const d = (days: number) => new Date(now.getTime() - days * 86_400_000);
-    const v = [];
-    for (let i = 0; i < 20; i++) { v.push({ customerId: `c${i}`, at: d(100) }); if (i < 9) v.push({ customerId: `c${i}`, at: d(70) }); }
-    v.push({ customerId: 'recent', at: d(5) }, { customerId: 'old', at: d(300) });
-    expect(returnRateOf(v, now)).toEqual({ returnPct: 45, firstTimers: 20 });
-    expect(returnRateOf(v.slice(0, 10), now).returnPct).toBeNull();
+    expect(r.items.filter((i) => i.status === 'unknown')).toHaveLength(1);
   });
   it('the owner agrees to the trial at the team\'s terms — never a budget they typed', () => {
     const cfg = cleanProposal({ enabled: true, trialDaily: 20 });

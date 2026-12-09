@@ -260,43 +260,54 @@ export const READY_REVIEWS = 30;
 export const READY_RETURN = 35;
 
 export function readinessOf(x: ReadinessInput, override: AdsProposalConfig['readiness'] = 'auto'): Readiness {
+  // rt390: a NEW salon is exactly who needs ads — few reviews and no returning
+  // customers yet are not reasons to wait. Only two things stop the ads:
+  // customers cannot book online, or a long record of bad reviews (ads would
+  // pay to send people to them). Everything else is shown, and done alongside.
   const items: ReadinessItem[] = [];
+  let blocked = false;
   if (x.rating === null) {
     items.push({ key: 'google', status: 'unknown', vi: 'Google Maps: chưa nối Google Business', noteVi: 'Em kiểm tra số sao và review bằng tay.', en: 'Google Maps: Business Profile not connected', noteEn: 'We check the stars and reviews by hand.' });
   } else {
-    const ok = x.rating >= READY_RATING && (x.reviews ?? 0) >= READY_REVIEWS;
+    const n = x.reviews ?? 0;
+    const bad = x.rating < 4 && n >= 10;
+    if (bad) blocked = true;
+    const few = n < READY_REVIEWS;
     items.push({
-      key: 'google', status: ok ? 'ok' : 'fix',
-      vi: `Google Maps ${x.rating.toFixed(1)} sao · ${x.reviews ?? 0} review`,
-      noteVi: ok ? 'Khách tìm trên Maps sẽ tin tiệm.' : `Nên có ít nhất ${READY_RATING} sao và ${READY_REVIEWS} review — khách so với tiệm xung quanh.`,
-      en: `Google Maps ${x.rating.toFixed(1)} stars · ${x.reviews ?? 0} reviews`,
-      noteEn: ok ? 'People searching Maps will trust the salon.' : `Aim for ${READY_RATING}+ stars and ${READY_REVIEWS}+ reviews.`,
+      key: 'google', status: bad ? 'fix' : 'ok',
+      vi: `Google Maps ${x.rating.toFixed(1)} sao · ${n} review`,
+      noteVi: bad ? 'Sao thấp — sửa review trước, rồi mới bỏ tiền đưa khách tới.'
+        : few ? 'Tiệm mới, review đẹp. Quảng cáo kéo khách mới, em nhắn xin review sau mỗi lần làm.' : 'Khách tìm trên Maps sẽ tin tiệm.',
+      en: `Google Maps ${x.rating.toFixed(1)} stars · ${n} reviews`,
+      noteEn: bad ? 'Low rating — fix reviews before paying to send people.' : few ? 'New salon, good reviews. Ads bring new customers; we ask each for a review.' : 'People searching Maps will trust the salon.',
     });
   }
-  const canBook = x.restaurant || (x.services > 0 && x.staff > 0 && x.zeroMinutes === 0);
+  // the booking page takes bookings with no technician on file: they arrive pending and the salon assigns — not a blocker
+  const canBook = x.restaurant || (x.services > 0 && x.zeroMinutes === 0);
+  if (!canBook) blocked = true;
   items.push({
     key: 'booking', status: canBook ? 'ok' : 'fix',
-    vi: canBook ? 'Có trang đặt hẹn online' : 'Trang đặt hẹn online chưa dùng được',
-    noteVi: canBook ? 'Khách đặt được cả ban đêm.' : x.services <= 0 ? 'Chưa có dịch vụ trên trang đặt lịch.' : x.staff <= 0 ? 'Chưa có thợ nhận lịch.' : `${x.zeroMinutes} dịch vụ đang 0 phút.`,
+    vi: canBook ? 'Khách đặt hẹn online được' : 'Trang đặt hẹn online chưa dùng được',
+    noteVi: !canBook ? (x.services <= 0 ? 'Chưa có dịch vụ trên trang đặt lịch.' : `${x.zeroMinutes} dịch vụ đang 0 phút.`)
+      : !x.restaurant && x.staff <= 0 ? 'Không hiện thợ — khách chọn giờ, tiệm tự xếp thợ.' : 'Khách đặt được cả ban đêm.',
     en: canBook ? 'Online booking works' : 'Online booking is not ready',
-    noteEn: canBook ? 'Customers can book at night too.' : x.services <= 0 ? 'No services on the booking page.' : x.staff <= 0 ? 'No staff taking bookings.' : `${x.zeroMinutes} service(s) set to 0 minutes.`,
+    noteEn: !canBook ? (x.services <= 0 ? 'No services on the booking page.' : `${x.zeroMinutes} service(s) set to 0 minutes.`)
+      : !x.restaurant && x.staff <= 0 ? 'No technicians shown — customers pick a time, the salon assigns.' : 'Customers can book at night too.',
   });
-  if (x.returnPct === null) {
-    items.push({ key: 'return', status: 'unknown', vi: 'Khách mới quay lại: chưa đủ số để tính', noteVi: `Mới có ${x.firstTimers} khách lần đầu trong sổ hẹn.`, en: 'Returning customers: not enough data yet', noteEn: `${x.firstTimers} first-timers in the book so far.` });
-  } else {
+  // returning customers: only once there are enough first-timers to say — a new salon simply has none yet
+  if (x.returnPct !== null) {
     const ok = x.returnPct >= READY_RETURN;
     items.push({
       key: 'return', status: ok ? 'ok' : 'fix',
       vi: `${x.returnPct}% khách mới quay lại lần 2`,
-      noteVi: ok ? `Theo sổ hẹn của tiệm (trung bình ngành 45%).` : 'Khách mới ít quay lại — nên bật nhắc lịch và ưu đãi lần 2 trước.',
+      noteVi: ok ? 'Theo sổ hẹn của tiệm (trung bình ngành 45%).' : 'Em bật nhắc lịch và ưu đãi lần 2, làm song song với quảng cáo.',
       en: `${x.returnPct}% of new customers came back`,
-      noteEn: ok ? 'From the salon\'s own bookings (industry average 45%).' : 'Few come back — reminders and a 2nd-visit offer first.',
+      noteEn: ok ? 'From the salon\'s own bookings (industry average 45%).' : 'Reminders and a 2nd-visit offer, alongside the ads.',
     });
   }
   if ((x.reminders ?? 0) > 0) items.push({ key: 'reminders', status: 'ok', vi: 'Tự nhắc lịch khách trước giờ hẹn', noteVi: `${x.reminders} tin nhắc trong 30 ngày qua — khách mới ít quên hẹn.`, en: 'Automatic appointment reminders', noteEn: `${x.reminders} reminders in the last 30 days.` });
   if ((x.posts ?? 0) > 0) items.push({ key: 'social', status: 'ok', vi: `Facebook/Instagram đăng đều · ${x.posts} bài trong 30 ngày`, noteVi: 'Khách bấm vào trang thấy tiệm đang hoạt động.', en: `Facebook/Instagram active · ${x.posts} posts in 30 days`, noteEn: 'People who tap through see an active page.' });
-  const auto = !items.some((i) => i.status === 'fix');
-  return { ready: override === 'ready' ? true : override === 'not_ready' ? false : auto, items, from: override === 'auto' ? 'auto' : 'team' };
+  return { ready: override === 'ready' ? true : override === 'not_ready' ? false : !blocked, items, from: override === 'auto' ? 'auto' : 'team' };
 }
 
 /** First-timers in the window and how many came again, from completed visits [customerId, time]. */

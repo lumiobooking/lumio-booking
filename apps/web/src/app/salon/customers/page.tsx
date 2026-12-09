@@ -10,7 +10,7 @@ import { ui } from '../../../lib/ui';
 import { useLang, tr } from '../../../lib/i18n';
 import { useLiveRefresh } from '../../../lib/useLiveRefresh';
 import { useIsMobile, CARD_LIST_MAX } from '../../../lib/responsive';
-import { MList, MCard, MHead, MRow, MActions } from '../../../components/MobileCard';
+import { MList } from '../../../components/MobileCard';
 import { DateRangeBar, useDateRange, usePaged, Pager } from '../../../components/ListFilter';
 import { useBulkSelect, BulkBar, BulkAllBox, BulkRowBox, runBulkDelete } from '../../../components/BulkDelete';
 import { AskedNotBookedBox } from '../../../components/AskedNotBookedBox';
@@ -289,27 +289,34 @@ function Inner() {
         <>
           <MList>
             {filtered.length === 0 && <p style={{ color: 'var(--c64748b)', fontSize: 13 }}>{customers.length === 0 ? (lang === 'vi' ? 'Chưa có khách nào. Bấm "+ Thêm khách" để nhập tay, hoặc "Nhập khách cũ" để đưa file từ hệ thống cũ vào.' : 'No clients yet. Use "+ Add client" to type one in, or "Import clients" to bring a file from your old system.') : t('cu.empty')}</p>}
-            {pg.paged.map((c) => (
-              <MCard key={c.id}>
-                <MHead>
-                  <a href={`/salon/customers/${c.id}`} onClick={(e) => onClientLink(e, c.id)} style={{ color: 'var(--c818cf8)', textDecoration: 'none' }}>{c.firstName} {c.lastName ?? ''}</a>
-                </MHead>
-                <MRow label={t('cu.colEmail')}>{c.email ?? '—'}</MRow>
-                <MRow label={t('cu.colPhone')}>{c.phone ?? '—'}</MRow>
-                <MRow label={t('cu.colBirthday')}>{c.birthDate ? <span style={{ color: '#f0abfc', fontWeight: 600 }}>🎂 {fmtBirthday(c.birthDate)}</span> : '—'}</MRow>
-                <MRow label={t('cu.colBookings')}>{c._count.appointments}</MRow>
-                <MRow label={t('cu.colNoShows')}>
-                  {(c.noShowCount ?? 0) === 0 ? '0' : (c.noShowCount ?? 0) >= 2
-                    ? <span style={{ background: 'var(--c7f1d1d)', color: 'var(--cfecaca)', borderRadius: 6, padding: '1px 8px', fontSize: 12, fontWeight: 600 }}>⚠ {c.noShowCount}</span>
-                    : <span style={{ color: '#f97316', fontWeight: 600 }}>{c.noShowCount}</span>}
-                </MRow>
-                <MRow label={t('cu.colPoints')}>{c.loyaltyPoints ? <span style={{ color: 'var(--ceab308)', fontWeight: 600 }}>{c.loyaltyPoints} {t('cu.pts')}</span> : '—'}</MRow>
-                <MRow label={t('cu.colSince')}>{fmtInTz(c.createdAt, { dateStyle: 'short' })}</MRow>
-                <MActions>
-                  {canDelete && <button onClick={() => remove(c)} style={ui.dangerBtn}>{t('cu.delete')}</button>}
-                </MActions>
-              </MCard>
-            ))}
+            {pg.paged.map((c) => {
+              // rt393k: one compact row per client on a phone — name, phone and only the
+              // facts that are there (visits, no-shows, birthday, points) as small chips.
+              // The eight-line card with empty "—" rows and a big red Xoá filled a screen per client.
+              const name = `${c.firstName} ${c.lastName ?? ''}`.trim();
+              const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+              const chip: React.CSSProperties = { fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'var(--c0f172a)', color: 'var(--c94a3b8)', whiteSpace: 'nowrap' };
+              const ns = c.noShowCount ?? 0;
+              return (
+                <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 12px', background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 14 }}>
+                  <a href={`/salon/customers/${c.id}`} onClick={(e) => onClientLink(e, c.id)} style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1, textDecoration: 'none', color: 'inherit' }}>
+                    <span aria-hidden="true" style={{ flex: 'none', width: 40, height: 40, borderRadius: 999, background: 'var(--c312e81)', color: 'var(--cc7d2fe)', display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 700 }}>{initials}</span>
+                    <span style={{ minWidth: 0, flex: 1 }}>
+                      <span style={{ display: 'block', fontSize: 16, fontWeight: 700, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name || '—'}</span>
+                      <span style={{ display: 'block', fontSize: 14, color: 'var(--c94a3b8)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.phone ?? c.email ?? '—'}</span>
+                      <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                        <span style={chip}>{c._count.appointments} {lang === 'vi' ? 'lượt' : c._count.appointments === 1 ? 'visit' : 'visits'}</span>
+                        {ns > 0 && <span style={{ ...chip, background: ns >= 2 ? 'var(--c7f1d1d)' : 'rgba(249,115,22,0.14)', color: ns >= 2 ? 'var(--cfecaca)' : '#f97316' }}>⚠ {ns} {lang === 'vi' ? 'vắng' : 'no-show'}</span>}
+                        {c.birthDate && <span style={{ ...chip, color: '#f0abfc' }}>🎂 {fmtBirthday(c.birthDate)}</span>}
+                        {c.loyaltyPoints ? <span style={{ ...chip, color: 'var(--ceab308)' }}>★ {c.loyaltyPoints} {t('cu.pts')}</span> : null}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" style={{ color: 'var(--c64748b)', fontSize: 22 }}>›</span>
+                  </a>
+                  {canDelete && <button type="button" aria-label={`${t('cu.delete')} ${name}`} onClick={() => remove(c)} style={{ flex: 'none', minHeight: 36, minWidth: 36, border: 0, background: 'transparent', color: 'var(--c64748b)', fontSize: 16, cursor: 'pointer' }}>🗑</button>}
+                </div>
+              );
+            })}
           </MList>
           <Pager paged={pg} />
         </>

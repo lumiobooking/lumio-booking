@@ -2254,8 +2254,10 @@ function Inner() {
           {toolsOpen && (<>
             <div onClick={() => setToolsOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
             <div style={{
-              ...ui.card, padding: 8, position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 41,
-              width: 330, maxWidth: 'calc(100vw - 32px)', boxShadow: '0 18px 40px rgba(0,0,0,.4)',
+              // rt393k: on a phone the buttons sit on the left, so a menu hung from the
+              // right edge ran off the screen; it opens from the left there.
+              ...ui.card, padding: 8, position: 'absolute', ...(isMobile ? { left: 0 } : { right: 0 }), top: 'calc(100% + 6px)', zIndex: 41,
+              width: 330, maxWidth: 'calc(100vw - 32px)', boxShadow: '0 18px 40px rgba(0,0,0,.4)', maxHeight: '70vh', overflowY: 'auto',
             }}>
               {[{ id: 'queue' as TabId, label: T('Lịch đăng bài', 'Post schedule'), icon: '🚀' }].map((t) => (
                 <button

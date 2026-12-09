@@ -40,6 +40,11 @@ function Inner() {
 
   // The shop's way of reaching the team without a post to hang the question on.
   const [chatUnread, setChatUnread] = useState(0);
+  // rt393k: the team sees what the owner sees by default (that is the screen being sold);
+  // the full planner is one tap away. Remembered on this device.
+  const [teamView, setTeamView] = useState<'owner' | 'tools'>('owner');
+  useEffect(() => { try { if (localStorage.getItem('lumio_posts_view') === 'tools') setTeamView('tools'); } catch { /* default */ } }, []);
+  const pickView = (v: 'owner' | 'tools') => { setTeamView(v); try { localStorage.setItem('lumio_posts_view', v); } catch { /* fine */ } };
 
   useEffect(() => {
     if (!token) return;
@@ -84,15 +89,21 @@ function Inner() {
           hand the owner, right where the posts wait (asked "link gởi khách
           duyệt đâu" from this screen). Owners never see it. */}
       {team && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          <div role="tablist" aria-label={vi ? 'Cách xem' : 'View'} style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 12, background: 'var(--c334155)' }}>
+            {([['owner', vi ? 'Màn chủ tiệm' : 'Owner view'], ['tools', vi ? 'Công cụ đội Lumio' : 'Team tools']] as const).map(([k, label]) => (
+              <button key={k} type="button" role="tab" aria-selected={teamView === k} onClick={() => pickView(k)}
+                style={{ minHeight: 36, padding: '0 12px', border: 0, borderRadius: 9, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: teamView === k ? 'var(--c0f172a)' : 'transparent', color: teamView === k ? 'var(--ce2e8f0)' : 'var(--c94a3b8)' }}>{label}</button>
+            ))}
+          </div>
           <PlanLinkButton token={token} vi={vi} label={vi ? 'Link gửi khách duyệt' : 'Client approval link'} />
         </div>
       )}
 
       {/* rt392: the owner gets the plain "Bài đăng" screen; the team keeps the full planner */}
-      {team
+      {team && teamView === 'tools'
         ? <ClientPlan token={token} vi={vi} api={api} canPickSamples />
-        : <OwnerPosts token={token} vi={vi} api={api} canPickSamples={user?.role === 'SALON_ADMIN'} />}
+        : <OwnerPosts token={token} vi={vi} api={api} canPickSamples={team || user?.role === 'SALON_ADMIN'} />}
 
       <TeamChatWindow token={token} unread={chatUnread} vi={vi} />
     </div>

@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { StaffRole, UserRole } from '@prisma/client';
+import { Prisma, StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AiUsageService } from '../common/ai-usage.service';
@@ -12,6 +12,8 @@ import { checkPost } from './post-kit';
 import { UploadsService } from '../uploads/uploads.service';
 import { storagePathOf } from './media-retention';
 import { Readable } from 'stream';
+import { checkStt, startStt, sttConfigured } from '../ai-video/av.providers';
+import { captionWords, type CaptionWord } from './autopilot';
 import { SHOP } from './client-view';
 import { download as driveDownload, listFolder as driveList, saEmail, thumbnail as driveThumb } from './drive-sa';
 import {
@@ -24,6 +26,12 @@ type Row = any;
 
 const MAX_ADD = 40;
 const HTTPS = /^https:\/\/[^\s]+$/i;
+
+/** The words of a clip for the renderer (only once the transcript is done). */
+const wordsOf = (t: unknown): CaptionWord[] => {
+  const j = (t ?? {}) as { state?: string; words?: CaptionWord[] };
+  return j.state === 'done' && Array.isArray(j.words) ? j.words : [];
+};
 
 const isFaceWait = (reason: unknown) => String(reason ?? '').startsWith('Có mặt khách');
 
@@ -408,7 +416,20 @@ export class AutopilotService {
    * Keep this week and next filled. Only empty slots are filled; a slot whose
    * day already holds an autopilot post (any state but cancelled) is taken.
    */
+  /** rt366: one planning run per salon at a time — two at once (saving settings + "Lên lịch") gave the same photos to two posts. */
+  private readonly planning = new Set<string>();
+
   async planTenant(tenantId: string, now = new Date()): Promise<{ planned: number; short: number }> {
+    if (this.planning.has(tenantId)) return { planned: 0, short: 0 };
+    this.planning.add(tenantId);
+    try {
+      return await this.planTenantOnce(tenantId, now);
+    } finally {
+      this.planning.delete(tenantId);
+    }
+  }
+
+  private async planTenantOnce(tenantId: string, now: Date): Promise<{ planned: number; short: number }> {
     const settings = await this.settingsOf(tenantId);
     if (settings.mode === 'off') return { planned: 0, short: 0 };
     const info = await this.tenantInfo(tenantId);
@@ -449,12 +470,18 @@ export class AutopilotService {
     for (const [i, p] of plan.posts.entries()) {
       const { caption, headline } = await this.writeCaption(tenantId, info, p, shop, recent, lang);
       recent.unshift(caption);
-      const spec = designSpecFor(p, i, { headline: headline ?? fallbackHeadline(p.category, lang), lang, accent, salon: info.name, link });
+      const spec = designSpecFor(p, i, { headline: headline ?? fallbackHeadline(p.category, lang), lang, accent, salon: info.name, link, music: settings.music });
       const message = kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption;
       // Until the designed version is drawn, a reel carries its first clip (several raw clips are not a reel).
       const media = (p.kind === 'video' ? p.assetIds.slice(0, 1) : p.assetIds).map((id) => byId.get(id)).filter(Boolean)
         .map((a: Row) => ({ url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image' }));
       const auto = settings.mode === 'auto';
+      // Claim the items first: if another API instance took any of them meanwhile, skip this post.
+      const claimed = await this.db.autopilotAsset.updateMany({ where: { tenantId, id: { in: p.assetIds }, status: 'ready' }, data: { status: 'used', usedAt: new Date() } });
+      if (claimed.count < p.assetIds.length) {
+        if (claimed.count) await this.db.autopilotAsset.updateMany({ where: { tenantId, id: { in: p.assetIds }, status: 'used', postId: null }, data: { status: 'ready', usedAt: null } });
+        continue;
+      }
       const post: Row = await this.db.scheduledPost.create({
         data: {
           tenantId, channels, message, media, scheduledAt: p.slot.at, status: 'scheduled', stage: 'ready',
@@ -465,7 +492,7 @@ export class AutopilotService {
           designState: 'todo', designSpec: spec as never,
         },
       });
-      await this.db.autopilotAsset.updateMany({ where: { tenantId, id: { in: p.assetIds }, status: 'ready' }, data: { status: 'used', usedAt: new Date(), postId: post.id } });
+      await this.db.autopilotAsset.updateMany({ where: { tenantId, id: { in: p.assetIds } }, data: { postId: post.id } });
       planned += 1;
     }
     // The owner's heads-up: new posts wait for a yes (weekly mode only; full auto needs nothing from them).
@@ -535,12 +562,12 @@ export class AutopilotService {
       orderBy: { scheduledAt: 'asc' }, take: 6, select: { id: true, designSpec: true },
     }).catch(() => []);
     const ids = [...new Set(rows.flatMap((r) => ((r.designSpec as { assetIds?: string[] } | null)?.assetIds ?? [])))];
-    const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true } }).catch(() => []) : [];
+    const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true, transcript: true } }).catch(() => []) : [];
     return {
       items: rows.map((r) => {
         const spec = (r.designSpec ?? {}) as Record<string, unknown>;
         const want = ((spec.assetIds as string[] | undefined) ?? []);
-        return { id: r.id, spec, assets: want.map((id) => assets.find((a) => a.id === id)).filter(Boolean).map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null })) };
+        return { id: r.id, spec, assets: want.map((id) => assets.find((a) => a.id === id)).filter(Boolean).map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
       }).filter((x) => x.assets.length),
     };
   }
@@ -693,6 +720,40 @@ export class AutopilotService {
     return { existing, drive, driveError: this.driveStatus.get(tenantId)?.error ?? null };
   }
 
+  // ------------------------------------------------------------------ subtitles (rt365)
+
+  /**
+   * What is said in each ready clip, for subtitles: sent to AssemblyAI (the same
+   * service AI Video uses), checked on the next rounds, words kept with their
+   * times. A clip with nothing said is marked so and never sent again.
+   */
+  async transcribeStep(tenantId: string): Promise<void> {
+    if (!sttConfigured()) return;
+    const pending: Row[] = await this.db.autopilotAsset.findMany({
+      where: { tenantId, mediaType: 'video', status: { in: ['ready', 'used'] }, purgedAt: null, transcript: { path: ['state'], equals: 'pending' } },
+      select: { id: true, transcript: true }, take: 10,
+    }).catch(() => []);
+    for (const a of pending) {
+      const id = String((a.transcript as { id?: string } | null)?.id ?? '');
+      if (!id) continue;
+      const r = await checkStt(id).catch(() => ({ status: 'error' as const, error: 'check failed' }));
+      if (r.status === 'processing') continue;
+      const transcript = r.status === 'completed'
+        ? (captionWords(r.words).length ? { state: 'done', id, lang: r.language, words: captionWords(r.words) } : { state: 'none', id })
+        : { state: 'error', id, error: String((r as { error?: string }).error ?? '').slice(0, 120) };
+      await this.db.autopilotAsset.updateMany({ where: { id: a.id, tenantId }, data: { transcript } });
+    }
+    const fresh: Row[] = await this.db.autopilotAsset.findMany({
+      where: { tenantId, mediaType: 'video', status: 'ready', purgedAt: null, transcript: { equals: Prisma.DbNull } },
+      select: { id: true, url: true, durationSec: true }, take: 4, orderBy: { createdAt: 'desc' },
+    }).catch(() => []);
+    const lang = (await this.tenantInfo(tenantId)).market === 'VN' ? 'vi' : 'en';
+    for (const a of fresh) {
+      const started = await startStt(String(a.url), lang).catch(() => null);
+      await this.db.autopilotAsset.updateMany({ where: { id: a.id, tenantId }, data: { transcript: started ? { state: 'pending', id: started.id } : { state: 'error' } } });
+    }
+  }
+
   // ------------------------------------------------------------------ the render station (rt362)
   //
   // A computer at Lumio that is always on keeps /agency/render-station open:
@@ -710,19 +771,21 @@ export class AutopilotService {
     for (const r of rows) {
       const spec = (r.designSpec ?? {}) as Record<string, unknown>;
       const want = ((spec.assetIds as string[] | undefined) ?? []);
-      const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, id: { in: want } }, select: { id: true, mediaType: true } }).catch(() => []) : [];
+      const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, id: { in: want } }, select: { id: true, mediaType: true, transcript: true } }).catch(() => []) : [];
       const t: Row = await this.db.tenant.findUnique({ where: { id: r.tenantId }, select: { name: true } }).catch(() => null);
       const ordered = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean);
-      if (ordered.length) out.push({ id: r.id, salon: t?.name ?? '', spec, assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType })) });
+      if (ordered.length) out.push({ id: r.id, salon: t?.name ?? '', spec, assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
     }
     return { items: out };
   }
 
   /** A bin item's bytes for the station — only an item some post still waiting for its design uses. */
   async stationBytes(assetId: string) {
-    const a: Row = await this.db.autopilotAsset.findFirst({ where: { id: String(assetId ?? '') }, select: { tenantId: true, postId: true } });
-    if (!a?.postId) throw new NotFoundException('Không tìm thấy ảnh/video.');
-    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: a.postId, tenantId: a.tenantId, designState: 'todo' }, select: { id: true } });
+    const a: Row = await this.db.autopilotAsset.findFirst({ where: { id: String(assetId ?? '') }, select: { tenantId: true } });
+    if (!a) throw new NotFoundException('Không tìm thấy ảnh/video.');
+    // rt366: a photo reel borrows photos another post already holds (asset.postId
+    // points there), so look for any post of that salon still waiting that lists it.
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { tenantId: a.tenantId, autopilot: true, designState: 'todo', assetIds: { has: String(assetId) } }, select: { id: true } });
     if (!p) throw new NotFoundException('Không tìm thấy ảnh/video.');
     return this.bytesOf({ id: String(assetId), tenantId: a.tenantId });
   }
@@ -842,6 +905,7 @@ export class AutopilotService {
         // rt364: what the salon already has in Lumio, and its Drive folder.
         if (s.useExisting) await this.importExisting(r.tenantId).catch(() => 0);
         if (s.driveFolder && saEmail() && this.uploads) await this.importDrive(r.tenantId, s.driveFolder).catch(() => 0);
+        await this.transcribeStep(r.tenantId).catch(() => undefined);
         const unread: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, readAt: null }, select: { id: true }, take: 12, orderBy: { createdAt: 'asc' } });
         for (const a of unread) await this.readAsset(r.tenantId, a.id).catch(() => undefined);
         await this.releaseAssetsOfCancelled(r.tenantId);

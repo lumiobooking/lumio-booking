@@ -43,9 +43,11 @@ export interface AutopilotSettings {
   useExisting: boolean;
   /** rt364: the salon's shared Google Drive folder id ('' = none). */
   driveFolder: string;
+  /** rt365: put Lumio's own generated background music under reels. */
+  music: boolean;
 }
 
-export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', language: 'auto', useExisting: true, driveFolder: '', perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
+export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', language: 'auto', useExisting: true, driveFolder: '', music: true, perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
 
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -59,7 +61,8 @@ export function cleanSettings(raw: unknown, base: AutopilotSettings = DEFAULT_SE
   const language = (LANGS as readonly string[]).includes(String(r.language)) ? (r.language as Lang) : base.language;
   const useExisting = typeof r.useExisting === 'boolean' ? r.useExisting : base.useExisting;
   const driveFolder = 'driveFolder' in r ? (driveFolderId(String(r.driveFolder ?? '')) ?? '') : base.driveFolder;
-  return { mode, language, useExisting, driveFolder, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
+  const music = typeof r.music === 'boolean' ? r.music : base.music;
+  return { mode, language, useExisting, driveFolder, music, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
 }
 
 /**
@@ -356,6 +359,8 @@ export interface DesignSpec {
   /** shown on the end card / cover, e.g. lumiobooking.com/book/vy-vy-nails */
   link: string;
   assetIds: string[];
+  /** rt365: background music under a reel (Lumio's own, generated — no licence to clear) */
+  music?: boolean;
 }
 
 /** A short headline when the model gave none that passes. Never a claim, never a price. */
@@ -389,14 +394,14 @@ export function splitHeadline(text: string): { headline: string | null; caption:
 
 export function designSpecFor(
   p: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, index: number,
-  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string },
+  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string; music?: boolean },
 ): DesignSpec {
   const sub = o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online';
   return {
     kind: p.kind === 'video' || p.kind === 'slideshow' ? 'reel' : 'photo',
     headline: o.headline, sub, look: LOOKS[index % LOOKS.length],
     accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
-    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : 3),
+    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : 3), music: o.music !== false,
   };
 }
 
@@ -514,6 +519,23 @@ export function driveFolderId(input: string): string | null {
   const t = String(input ?? '').trim();
   const m = t.match(/\/folders\/([A-Za-z0-9_-]{10,})/) || t.match(/[?&]id=([A-Za-z0-9_-]{10,})/) || t.match(/^([A-Za-z0-9_-]{20,})$/);
   return m ? m[1] : null;
+}
+
+// ------------------------------------------------------------------ subtitles (rt365)
+
+/** A spoken word with its time in the clip, in ms. */
+export interface CaptionWord { t: string; s: number; e: number }
+
+/**
+ * The words worth putting on screen: real words (not "uh", "ờ"), with
+ * sensible times, at most 400. Empty when nothing was said.
+ */
+export function captionWords(words: { text: string; startMs: number; endMs: number; conf?: number }[]): CaptionWord[] {
+  const filler = /^(uh+|um+|hmm+|ờ+|à+|ừ+|ư+|ơ+|ah+|eh+|mm+)[.,!?]*$/i;
+  return (words ?? [])
+    .filter((w) => w && w.text && !filler.test(w.text.trim()) && w.endMs > w.startMs && (w.conf ?? 1) >= 0.4)
+    .slice(0, 400)
+    .map((w) => ({ t: w.text.trim(), s: Math.round(w.startMs), e: Math.round(w.endMs) }));
 }
 
 // ------------------------------------------------------------------ publishing

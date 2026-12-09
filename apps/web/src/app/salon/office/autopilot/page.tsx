@@ -30,7 +30,7 @@ interface PostView {
 }
 interface View {
   canChange: boolean;
-  settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[]; useExisting?: boolean; driveFolder?: string };
+  settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[]; useExisting?: boolean; driveFolder?: string; music?: boolean };
   channels: { facebook: boolean; instagram: boolean };
   categories: { key: string; label: string }[];
   counts: { total: number; ready: number; used: number; waiting: number; faces: number; rejected: number };
@@ -99,14 +99,14 @@ function Inner() {
     if (!token || designing.current || typeof document === 'undefined' || document.visibilityState !== 'visible') return;
     designing.current = true;
     try {
-      const todo = await apiFetch<{ items: { id: string; spec: DesignSpec; assets: { id: string; mediaType: string }[] }[] }>('/autopilot/design/todo', { token, quiet: true });
+      const todo = await apiFetch<{ items: { id: string; spec: DesignSpec; assets: { id: string; mediaType: string; words?: { t: string; s: number; e: number }[] }[] }[] }>('/autopilot/design/todo', { token, quiet: true });
       const mp4 = clipFormat()?.ext === 'mp4';
       const items = todo.items.filter((x) => x.spec.kind === 'photo' || mp4);
       let n = 0;
       for (const it of items) {
         setDesign({ n: n + 1, of: items.length });
         try {
-          const blobs = await Promise.all(it.assets.map(async (a) => ({ mediaType: a.mediaType, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
+          const blobs = await Promise.all(it.assets.map(async (a) => ({ mediaType: a.mediaType, words: a.words ?? [], blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
           const out = await designAny(it.spec, blobs);
           const f = new FormData(); f.append('file', out.blob, out.name);
           const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);
@@ -270,6 +270,10 @@ function Inner() {
               <option value="en">English</option>
               <option value="fr">Français</option>
             </select>
+          </label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="checkbox" checked={s.music !== false} disabled={!view.canChange || busy === 'settings'} onChange={(e) => saveSettings({ music: e.target.checked })} />
+            {L('Nhạc nền cho reel', 'Background music on reels')}
           </label>
           <span style={{ color: 'var(--c94a3b8)' }}>
             {L('Đăng lên: ', 'Posts to: ')}

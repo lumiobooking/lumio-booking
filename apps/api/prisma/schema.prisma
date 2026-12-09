@@ -4719,6 +4719,8 @@ model AutopilotAsset {
   source      String    @default("bin")
   /// the source's own id (library item, footage, suggestion, Drive file) — so an item is imported once
   sourceRef   String?
+  /// rt365: what is said in a clip, for subtitles — { state: pending|done|none|error, id?, lang?, words?: [{t,s,e}] (ms) }
+  transcript  Json?
   createdBy   String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt

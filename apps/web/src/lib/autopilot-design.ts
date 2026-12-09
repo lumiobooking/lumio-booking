@@ -4,11 +4,14 @@
  * from up to three clips. Uses the same drawing as the studio (rt337). Files
  * come from our own API as blobs, so the canvas can always be exported.
  */
-import { drawWords, clipFormat, type Look } from '../components/office/studio-render';
+import { drawWords, type Look } from '../components/office/studio-render';
 import { laplacianVariance } from './autopilot-media';
+import { captionLines, lineAt, pickFormat, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 
 export interface DesignSpec {
   kind: 'photo' | 'reel'; headline: string; sub: string; look: Look; accent: string; salon: string; link: string; assetIds: string[];
+  /** rt365: generated background music (default on) */
+  music?: boolean;
 }
 
 /** How long each clip plays in the reel: one clip up to 15 s, several up to 5 s each. Pure. */
@@ -162,23 +165,55 @@ function openingWords(ctx: CanvasRenderingContext2D, W: number, H: number, spec:
   ctx.restore();
 }
 
-interface Recorder { ctx: CanvasRenderingContext2D; W: number; H: number; stop: () => Promise<{ blob: Blob; ext: 'mp4' | 'webm' }>; snapshot: HTMLCanvasElement }
+interface Recorder {
+  ctx: CanvasRenderingContext2D; W: number; H: number; snapshot: HTMLCanvasElement;
+  /** where sound goes (null = this recording is silent) */
+  audio: { ctx: AudioContext; dest: MediaStreamAudioDestinationNode } | null;
+  stop: () => Promise<{ blob: Blob; ext: 'mp4' | 'webm' }>;
+}
 
-function startRecorder(W: number, H: number): Recorder {
-  const fmt = clipFormat();
+async function startRecorder(W: number, H: number, wantSound: boolean): Promise<Recorder> {
+  const fmt = typeof MediaRecorder === 'undefined' ? null : pickFormat((m) => MediaRecorder.isTypeSupported(m));
   if (!fmt) throw new Error('Trình duyệt này không quay được video.');
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d')!;
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: fmt.mime, videoBitsPerSecond: 8_000_000 });
+  const stream = c.captureStream(30);
+  let audio: Recorder['audio'] = null;
+  if (wantSound && fmt.audio) {
+    try {
+      const actx = new AudioContext();
+      if (actx.state !== 'running') await actx.resume().catch(() => undefined);
+      if (actx.state === 'running') {
+        const dest = actx.createMediaStreamDestination();
+        dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+        audio = { ctx: actx, dest };
+      } else void actx.close();
+    } catch { audio = null; }
+  }
+  const rec = new MediaRecorder(stream, { mimeType: fmt.mime, videoBitsPerSecond: 8_000_000, ...(audio ? { audioBitsPerSecond: 160_000 } : {}) });
   const chunks: BlobPart[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   const stopped = new Promise<void>((r) => { rec.onstop = () => r(); });
   rec.start(250);
   const snapshot = document.createElement('canvas'); snapshot.width = W; snapshot.height = H;
   return {
-    ctx, W, H, snapshot,
-    stop: async () => { rec.stop(); await stopped; return { blob: new Blob(chunks, { type: fmt.mime.split(';')[0] }), ext: fmt.ext }; },
+    ctx, W, H, snapshot, audio,
+    stop: async () => { rec.stop(); await stopped; if (audio) void audio.ctx.close(); return { blob: new Blob(chunks, { type: fmt.mime.split(';')[0] }), ext: fmt.ext }; },
   };
+}
+
+/** A subtitle line, bottom third (clear of the platform's own buttons). */
+function subtitle(ctx: CanvasRenderingContext2D, W: number, H: number, text: string) {
+  ctx.save();
+  ctx.font = `800 ${Math.round(W * 0.058)}px "Be Vietnam Pro", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  const tw = Math.min(ctx.measureText(text).width, W * 0.86);
+  const y = H * 0.7; const pad = W * 0.03; const h = W * 0.09;
+  ctx.fillStyle = 'rgba(0,0,0,.62)';
+  roundRect(ctx, W / 2 - tw / 2 - pad, y - h * 0.72, tw + pad * 2, h, W * 0.02); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, W / 2, y, W * 0.86);
+  ctx.restore();
 }
 
 /** Run `draw(t)` for `seconds` of real time, one frame per animation frame. */
@@ -203,23 +238,42 @@ const END = 2.4;
  * rising in over the opening, a branded end card with the salon and the
  * booking link. 1080×1920, silent (music is added on the platform).
  */
-export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
+export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (p: number) => void, words: CaptionWord[][] = []): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
   const vids = [] as { v: HTMLVideoElement; url: string }[];
+  let music: Music | null = null;
   try {
     for (const b of clips) vids.push(await videoOf(b));
     const segs = segmentPlan(vids.map((x) => x.v.duration));
     const starts: number[] = [];
+    const speaks: boolean[] = [];
     for (let i = 0; i < vids.length; i += 1) {
+      // rt365: a clip where someone speaks is cut around what they say, so no sentence is chopped.
+      const sw = speechWindow(words[i] ?? [], vids[i].v.duration || 0, vids.length === 1 ? 15 : 8);
+      if (sw) { starts.push(sw.start); segs[i] = sw.len; speaks.push(true); continue; }
       const { scores, step } = await scoreClip(vids[i].v).catch(() => ({ scores: [] as number[], step: 0.5 }));
       starts.push(bestStart(scores, step, segs[i], vids[i].v.duration || 0));
+      speaks.push(false);
     }
     const total = segs.reduce((a, b) => a + b, 0) + END;
-    const r = startRecorder(1080, 1920);
+    const r = await startRecorder(1080, 1920, spec.music !== false || speaks.some(Boolean));
     const { ctx, W, H, snapshot } = r;
     const snap = snapshot.getContext('2d')!;
+    if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, total, spec.look);
     let elapsed = 0; let hasPrev = false;
     for (let i = 0; i < vids.length; i += 1) {
       const { v } = vids[i];
+      const lines = captionLines(words[i] ?? []);
+      let voice: GainNode | null = null;
+      if (speaks[i] && r.audio) {
+        // The speaker's voice goes into the recording; the music dips under it.
+        try {
+          const src = r.audio.ctx.createMediaElementSource(v);
+          voice = r.audio.ctx.createGain(); voice.gain.value = 1;
+          src.connect(voice); voice.connect(r.audio.dest);
+          v.muted = false; v.volume = 1;
+          music?.gain.gain.setTargetAtTime(0.035, r.audio.ctx.currentTime, 0.15);
+        } catch { voice = null; }
+      }
       v.currentTime = starts[i];
       await new Promise<void>((res) => { const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); setTimeout(done, 1500); });
       await v.play().catch(() => undefined);
@@ -227,9 +281,12 @@ export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (
         ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
         frameFit(ctx, v, v.videoWidth, v.videoHeight, W, H, 1 + 0.05 * (t / segs[i]));
         if (hasPrev && t < FADE) { ctx.save(); ctx.globalAlpha = 1 - t / FADE; ctx.drawImage(snapshot, 0, 0); ctx.restore(); }
-        if (i === 0) openingWords(ctx, W, H, spec, t);
+        if (i === 0 && !lines.length) openingWords(ctx, W, H, spec, t);
+        const line = lines.length ? lineAt(lines, v.currentTime * 1000) : null;
+        if (line) subtitle(ctx, W, H, line);
       }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
       v.pause();
+      if (voice && r.audio) { voice.gain.setTargetAtTime(0, r.audio.ctx.currentTime, 0.05); music?.gain.gain.setTargetAtTime(0.22, r.audio.ctx.currentTime, 0.3); }
       snap.drawImage(ctx.canvas, 0, 0); hasPrev = true;
       elapsed += segs[i];
     }
@@ -239,6 +296,7 @@ export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (
     }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
     return await r.stop();
   } finally {
+    music?.stop();
     for (const x of vids) URL.revokeObjectURL(x.url);
   }
 }
@@ -261,9 +319,10 @@ export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgre
     const imgs = await Promise.all(urls.map(loadImg));
     const segs = slidePlan(imgs.length);
     const total = segs.reduce((a, b) => a + b, 0) + END;
-    const r = startRecorder(1080, 1920);
+    const r = await startRecorder(1080, 1920, spec.music !== false);
     const { ctx, W, H, snapshot } = r;
     const snap = snapshot.getContext('2d')!;
+    const music = r.audio && spec.music !== false ? startMusic(r.audio.ctx, r.audio.dest, total, spec.look) : null;
     let elapsed = 0;
     for (let i = 0; i < imgs.length; i += 1) {
       const img = imgs[i];
@@ -283,7 +342,9 @@ export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgre
       elapsed += segs[i];
     }
     await playFor(END, (t) => { ctx.drawImage(snapshot, 0, 0); endCard(ctx, W, H, spec, t); }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
-    return await r.stop();
+    const out = await r.stop();
+    music?.stop();
+    return out;
   } finally {
     for (const u of urls) URL.revokeObjectURL(u);
   }
@@ -291,10 +352,12 @@ export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgre
 
 /** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
 export async function designAny(
-  spec: DesignSpec, assets: { mediaType: string; blob: Blob }[],
+  spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[] }[],
 ): Promise<{ blob: Blob; name: string; kind: 'image' | 'video' }> {
   if (spec.kind === 'photo') return { blob: await designPhoto(assets[0].blob, spec), name: 'cover.jpg', kind: 'image' };
-  const clips = assets.filter((a) => a.mediaType === 'video').map((a) => a.blob);
-  const out = clips.length ? await designReel(clips, spec) : await designSlideshow(assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
+  const clips = assets.filter((a) => a.mediaType === 'video');
+  const out = clips.length
+    ? await designReel(clips.map((a) => a.blob), spec, undefined, clips.map((a) => a.words ?? []))
+    : await designSlideshow(assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
   return { blob: out.blob, name: `reel.${out.ext}`, kind: 'video' };
 }

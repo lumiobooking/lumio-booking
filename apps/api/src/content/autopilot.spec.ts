@@ -28,7 +28,7 @@ describe('rt357 autopilot — settings', () => {
   it('cleans the settings and never trusts what is sent', () => {
     expect(cleanSettings({})).toEqual(DEFAULT_SETTINGS);
     const s = cleanSettings({ mode: 'auto', language: 'de', perWeek: 20, channels: ['tiktok', 'instagram'], times: ['25:00', '09:15'] });
-    expect(s).toEqual({ mode: 'auto', language: 'auto', useExisting: true, driveFolder: '', perWeek: 7, channels: ['instagram'], times: ['09:15'] });
+    expect(s).toEqual({ mode: 'auto', language: 'auto', useExisting: true, driveFolder: '', music: true, perWeek: 7, channels: ['instagram'], times: ['09:15'] });
     expect(cleanSettings({ language: 'fr' }).language).toBe('fr');
     expect(cleanSettings({ mode: 'everything', perWeek: 1 }).mode).toBe('off');
     expect(cleanSettings({ perWeek: 1 }).perWeek).toBe(3);
@@ -334,7 +334,7 @@ describe('rt361 designed version', () => {
   it('the spec: reel for clips, photo cover otherwise; looks rotate; a bad colour falls back', () => {
     const o = { headline: 'Fresh set', lang: 'en' as const, accent: 'red', salon: 'Vy Vy Nails', link: printedLink('https://lumiobooking.com/book/vy-vy-nails/') };
     expect(designSpecFor({ kind: 'video', assetIds: ['a', 'b', 'c', 'd'] }, 0, o)).toEqual({
-      kind: 'reel', headline: 'Fresh set', sub: 'Book online', look: 'clean', accent: '#5B3FD9', salon: 'Vy Vy Nails', link: 'lumiobooking.com/book/vy-vy-nails', assetIds: ['a', 'b', 'c'],
+      kind: 'reel', headline: 'Fresh set', sub: 'Book online', look: 'clean', accent: '#5B3FD9', salon: 'Vy Vy Nails', link: 'lumiobooking.com/book/vy-vy-nails', assetIds: ['a', 'b', 'c'], music: true,
     });
     expect(designSpecFor({ kind: 'carousel', assetIds: ['a'] }, 1, { ...o, accent: '#D9467A', lang: 'vi' })).toMatchObject({ kind: 'photo', look: 'dark', accent: '#D9467A', sub: 'Đặt lịch online' });
   });
@@ -496,5 +496,25 @@ describe('rt364 the salon’s existing resources and Drive', () => {
     expect(plan.posts[1].assetIds.length).toBeGreaterThanOrEqual(3);
     expect(plan.posts[1].assetIds.length).toBeLessThanOrEqual(5);
     expect(designSpecFor({ kind: 'slideshow', assetIds: ['1', '2', '3', '4', '5', '6'] }, 0, { headline: 'H', lang: 'en', accent: '#112233', salon: 'S', link: '' })).toMatchObject({ kind: 'reel', assetIds: ['1', '2', '3', '4', '5'] });
+  });
+});
+
+
+// ---------------------------------------------------------------- rt365
+
+import { captionWords } from './autopilot';
+
+describe('rt365 subtitles and music', () => {
+  it('keeps real words with their times; drops fillers, unsure words and broken times', () => {
+    expect(captionWords([
+      { text: 'Hôm', startMs: 100, endMs: 300 }, { text: 'ờ', startMs: 300, endMs: 400 }, { text: 'nay', startMs: 400, endMs: 600 },
+      { text: 'xx', startMs: 700, endMs: 650 }, { text: 'mờ', startMs: 800, endMs: 900, conf: 0.2 },
+    ])).toEqual([{ t: 'Hôm', s: 100, e: 300 }, { t: 'nay', s: 400, e: 600 }]);
+    expect(captionWords([])).toEqual([]);
+  });
+  it('music is on unless the salon turns it off', () => {
+    expect(cleanSettings({}).music).toBe(true);
+    expect(cleanSettings({ music: false }).music).toBe(false);
+    expect(designSpecFor({ kind: 'video', assetIds: ['a'] }, 0, { headline: 'H', lang: 'en', accent: '#112233', salon: 'S', link: '', music: false }).music).toBe(false);
   });
 });

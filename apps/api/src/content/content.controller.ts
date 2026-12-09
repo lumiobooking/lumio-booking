@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Optional, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Optional, Param, Patch, Post, Query } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { ContentService } from './content.service';
 import { ContentChatService } from './content-chat.service';
@@ -538,7 +538,7 @@ export class ContentController {
     return this.ads.getForUser(user);
   }
 
-  @Put('ads-proposal')
+  @Patch('ads-proposal')
   saveAdsProposal(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) {
     if (!this.ads) throw new BadRequestException('Not available');
     return this.ads.saveForUser(user, body);

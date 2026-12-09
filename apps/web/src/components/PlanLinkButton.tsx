@@ -10,6 +10,7 @@
 
 import { useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { AdsProposalSettings } from './AdsProposalSettings';
 
 interface PlanLink { url: string; expiresAt: string }
 
@@ -62,7 +63,7 @@ export function PlanLinkButton({ token, vi, salonName, label }: { token: string 
           <div role="dialog" aria-label={T('Link xem và duyệt plan', 'Plan link')} style={{
             position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 81, width: 'min(460px, calc(100vw - 32px))',
             background: 'var(--c111827)', border: '1px solid var(--c334155)', borderRadius: 14, padding: 16,
-            display: 'flex', flexDirection: 'column', gap: 10, boxShadow: '0 14px 36px rgba(0,0,0,.4)', textAlign: 'left',
+            display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '80vh', overflowY: 'auto', boxShadow: '0 14px 36px rgba(0,0,0,.4)', textAlign: 'left',
           }}>
             <b style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>{T('Link xem và duyệt plan', 'Plan link')}{salonName ? ` — ${salonName}` : ''}</b>
             {link ? (
@@ -85,6 +86,7 @@ export function PlanLinkButton({ token, vi, salonName, label }: { token: string 
               <span>✓ {T('Làm được: duyệt ý tưởng, duyệt bài, hoặc bấm Cần sửa và ghi góp ý.', 'Can: approve an idea, approve a post, or ask for a change with a note.')}</span>
               <span>✕ {T('Không sửa, không xoá, không dời bài, không thấy tiệm khác.', 'Cannot edit, delete or move a post, or see another salon.')}</span>
             </div>
+            <AdsProposalSettings token={token} vi={vi} />
             {link && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: '1px solid var(--c1f2937)', paddingTop: 10 }}>
                 <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T(`Hiệu lực 30 ngày · hết hạn ${until}`, `Valid 30 days · expires ${until}`)}</span>

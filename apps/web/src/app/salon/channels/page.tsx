@@ -258,7 +258,7 @@ function Inner() {
                 <button style={primary} disabled={busy === 'tt' || !tt.data.clientConfigured} onClick={() => go('tt', '/tiktok/connect')}>{busy === 'tt' ? T('Đang mở TikTok…', 'Opening TikTok…') : T('Kết nối TikTok →', 'Connect TikTok →')}</button>
               )
             )}
-            <Link href="/salon/content?tab=queue" style={linkBtn}>{T('Lịch đăng bài →', 'Post schedule →')}</Link>
+            <Link href="/salon/approve-posts" style={linkBtn}>{T('Lịch đăng bài →', 'Post schedule →')}</Link>
           </Actions>
           {ownerOnly}
         </Card>

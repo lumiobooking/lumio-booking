@@ -184,6 +184,9 @@ export function ClientPlan({ token, vi, api, onWaiting, canPickSamples = true }:
   const tags: PlanTags = plan?.tags ?? DEFAULT_TAGS;
   const pillars = useMemo(() => tagViews(tags.pillars), [tags]);
   const formats = useMemo(() => tagViews(tags.formats), [tags]);
+  // rt393: one samples api per feed api — a new object each render made the trend cards fetch again on every re-render
+  const samplesApi = useMemo(() => (api.samples && api.pickSample && api.unpickSample ? { samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample } : null), [api]);
+  const noName = useCallback((run: (name: string) => void) => run(''), []);
   const pillarOf = (id: string) => pillars.find((p) => p.id === id) ?? null;
   const formatOf = (id: string) => formats.find((p) => p.id === id) ?? null;
 
@@ -787,7 +790,7 @@ export function ClientPlan({ token, vi, api, onWaiting, canPickSamples = true }:
       {loaded && legend}
       {loaded && below}
       {loaded && api.samples && api.pickSample && api.unpickSample && (
-        <TrendSamples api={{ samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample }} vi={vi} withName={(run) => run('')} canPick={canPickSamples} />
+        <TrendSamples api={samplesApi!} vi={vi} withName={noName} canPick={canPickSamples} />
       )}
 
       {/* One slice of the old tabs at a time, beside the calendar: the

@@ -29,6 +29,7 @@ import { ind } from '../lib/ui-industry';
 import { PostReviewDetail, PostThumb, type ReviewApi, type ReviewFeed, type ReviewPost, type PlanIdea } from './PostReview';
 import { SendAnything } from './SalonWorkspace';
 import type { ShopWeekData } from './ShopWeek';
+import { TrendSamples } from './TrendSamples';
 
 type SuggFeed = { open: { id: string; title: string; status: string; fromShop?: boolean }[] };
 type MyWeek = { week: ShopWeekData | null };
@@ -60,7 +61,7 @@ const PILL: Record<Tone, React.CSSProperties> = {
 
 interface Row { key: string; day: string; at: number; post: ReviewPost | null; idea: PlanIdea | null; tone: Tone; title: string }
 
-export function OwnerPosts({ token, vi, api }: { token: string | null; vi: boolean; api: ReviewApi }) {
+export function OwnerPosts({ token, vi, api, canPickSamples = true }: { token: string | null; vi: boolean; api: ReviewApi; /** staff accounts look at the trending samples; the owner picks */ canPickSamples?: boolean }) {
   const T = (v: string, e: string) => ind(vi ? v : e);
   const isMobile = useIsMobile();
   const [feed, setFeed] = useState<ReviewFeed | null>(null);
@@ -75,6 +76,12 @@ export function OwnerPosts({ token, vi, api }: { token: string | null; vi: boole
   const [busy, setBusy] = useState(false);
   const [moreDone, setMoreDone] = useState(false);
   const sendRef = useRef<(() => void) | null>(null);
+  // rt393: "Mẫu đang hot" stays on the owner's screen, folded under the posts
+  const [hotOpen, setHotOpen] = useState(false);
+  const [hotCount, setHotCount] = useState<number | null>(null);
+  const samplesApi = useMemo(() => (api.samples && api.pickSample && api.unpickSample ? { samples: api.samples, pickSample: api.pickSample, unpickSample: api.unpickSample } : null), [api]);
+  const noName = useCallback((run: (name: string) => void) => run(''), []);
+  const onHot = useCallback((n: number) => setHotCount(n), []);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -88,6 +95,17 @@ export function OwnerPosts({ token, vi, api }: { token: string | null; vi: boole
     } catch (e) { setErr(e instanceof Error ? e.message : 'Lỗi'); }
   }, [api, token, vi]);
   useEffect(() => { void load(); }, [load]);
+  // A push or an activity row opens one post: /salon/approve-posts?post=<id> (the same link the team planner reads)
+  const deep = useRef(false);
+  useEffect(() => {
+    if (!feed || deep.current) return;
+    deep.current = true;
+    let id: string | null = null;
+    try { id = new URLSearchParams(window.location.search).get('post'); } catch { id = null; }
+    if (!id) return;
+    if (feed.posts.some((p) => p.id === id)) setOpenId(id);
+    try { const u = new URL(window.location.href); u.searchParams.delete('post'); window.history.replaceState(null, '', u.toString()); } catch { /* harmless */ }
+  }, [feed]);
   useLive(load, 120_000, Boolean(token));
 
   const tz = feed?.timezone || undefined;
@@ -147,7 +165,7 @@ export function OwnerPosts({ token, vi, api }: { token: string | null; vi: boole
   const statusWord = (r: Row) => r.tone === 'make' ? T('Lumio đang làm', 'Lumio is making it')
     : r.tone === 'wait' ? T('Chờ chị duyệt', 'Waiting for you')
       : r.tone === 'fix' ? T('Lumio đang sửa', 'Being revised')
-        : r.tone === 'sched' ? `${T('Sẽ đăng', 'Goes out')} ${r.post ? fmtTime(r.post.scheduledAt) : ''}`
+        : r.tone === 'sched' ? (r.post && new Date(r.post.scheduledAt).getTime() < Date.now() - 15 * 60_000 ? T('Đang đăng', 'Going out') : `${T('Sẽ đăng', 'Goes out')} ${r.post ? fmtTime(r.post.scheduledAt) : ''}`)
           : T('Đã đăng', 'Posted');
   const meta = (r: Row) => {
     if (r.post?.stats && r.tone === 'done') {
@@ -284,6 +302,20 @@ export function OwnerPosts({ token, vi, api }: { token: string | null; vi: boole
           <button type="button" onClick={() => setMoreDone(true)} style={{ ...outline, width: '100%', marginTop: 12 }}>{T(`Xem thêm ${done.length - 20} bài`, `Show ${done.length - 20} more`)}</button>
         )}
       </div>
+
+      {/* 5 · trending samples, folded */}
+      {samplesApi && (
+        <div>
+          <button type="button" onClick={() => setHotOpen(!hotOpen)} aria-expanded={hotOpen}
+            style={{ ...outline, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span>🔥 {T('Mẫu đang hot về dịch vụ của tiệm', 'Trending samples for your services')}{hotCount ? ` · ${hotCount}` : ''}</span>
+            <span aria-hidden="true">{hotOpen ? '−' : '+'}</span>
+          </button>
+          <div style={{ display: hotOpen ? 'block' : 'none', marginTop: 12 }}>
+            <TrendSamples api={samplesApi} vi={vi} withName={noName} canPick={canPickSamples} onLoaded={onHot} />
+          </div>
+        </div>
+      )}
 
       {openPost && (
         <PostReviewDetail

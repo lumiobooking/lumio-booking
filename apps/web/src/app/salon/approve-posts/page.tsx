@@ -92,7 +92,7 @@ function Inner() {
       {/* rt392: the owner gets the plain "Bài đăng" screen; the team keeps the full planner */}
       {team
         ? <ClientPlan token={token} vi={vi} api={api} canPickSamples />
-        : <OwnerPosts token={token} vi={vi} api={api} />}
+        : <OwnerPosts token={token} vi={vi} api={api} canPickSamples={user?.role === 'SALON_ADMIN'} />}
 
       <TeamChatWindow token={token} unread={chatUnread} vi={vi} />
     </div>

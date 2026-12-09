@@ -491,7 +491,7 @@ export function relevant(items: TrendItem[], industry: string | null | undefined
  * pranks and compilations, unboxings and shopping hauls, and posts written for
  * people who do the work rather than people who book it.
  */
-export const GLOBAL_EXCLUDE = /\b(diy|at home|life ?hacks?|hacks?|testing|tested|product review|light ring|printer|(?:do|doing|paint|painting|style|styling)\b[^.!?\n]{0,30}\bwith me|grwm|get ready with me|the idea vs|pimple pop\w*|popping|cysts?|abscess|ingrown|prank\w*|compilation|unboxing|haul|amazon (finds|must)|for (practitioners|students|beginners in the industry)|ceu|continuing education|giveaway|tonga)\b/i;
+export const GLOBAL_EXCLUDE = /\b(diy|at home|life ?hacks?|hacks?|testing|tested|product review|light ring|printer|(?:do|doing|paint|painting|style|styling)\b[^.!?\n]{0,30}\bwith me|grwm|get ready with me|the idea vs|pimple pop\w*|popping|cysts?|abscess|ingrown|prank\w*|compilation|unboxing|haul|amazon (finds|must)|for (practitioners|students|beginners in the industry)|ceu|continuing education|giveaway)\b/i;
 
 /**
  * Real growth: the same item, seen in the previous pull, compared.

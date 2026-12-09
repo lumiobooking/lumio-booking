@@ -167,7 +167,7 @@ function Inner() {
                     <div style={{ display: 'grid', gap: 8 }}>
                       {list.length === 0 && <div style={{ fontSize: 12, color: 'var(--c64748b)', textAlign: 'center', padding: '10px 0' }}>{L('Chưa có bài', 'Empty')}</div>}
                       {list.slice(0, 5).map((p) => (
-                        <Link key={p.id} href={c.key === 'plan' ? '/salon/content' : `/salon/approve-posts?post=${encodeURIComponent(p.id)}`} style={{
+                        <Link key={p.id} href={c.key === 'plan' ? '/salon/approve-posts' : `/salon/approve-posts?post=${encodeURIComponent(p.id)}`} style={{
                           display: 'block', padding: 10, borderRadius: 10, textDecoration: 'none', background: 'var(--c111827)',
                           border: `1px solid ${c.key === 'approve' ? '#F59E0B' : c.key === 'design' ? '#7dd3fc' : c.key === 'writing' ? '#f9a8d4' : 'var(--line)'}`,
                         }}>

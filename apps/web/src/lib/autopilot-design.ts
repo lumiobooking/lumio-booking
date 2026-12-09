@@ -4,47 +4,53 @@
  * from up to three clips. Uses the same drawing as the studio (rt337). Files
  * come from our own API as blobs, so the canvas can always be exported.
  */
-import { drawWords, type Look } from '../components/office/studio-render';
+import { type Look } from '../components/office/studio-render';
 import { laplacianVariance } from './autopilot-media';
-import { captionLines, lineAt, pickFormat, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
+import { drawDesignWords, drawEndCard, drawSubtitle, fontsReady } from './design-draw';
+import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-layout';
+import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
+import { grain, sparkles } from './design-fx';
 
 export interface DesignSpec {
   kind: 'photo' | 'reel'; headline: string; sub: string; look: Look; accent: string; salon: string; link: string; assetIds: string[];
   /** rt365: generated background music (default on) */
   music?: boolean;
+  /** rt367: the trade's house style and the lead picture's composition (absent on older posts) */
+  industry?: string; layout?: Layout; place?: Place; type?: TypeFace; transition?: Transition; mood?: Mood;
+  photoHold?: number; clipMax?: number; motion?: number; focus?: [number, number];
+  /** rt368: the trend pack it follows and its touches ('sparkle', 'grain', 'scribble') */
+  trend?: string; fx?: string[];
 }
 
 /** How long each clip plays in the reel: one clip up to 15 s, several up to 5 s each. Pure. */
-export function segmentPlan(durations: number[]): number[] {
+export function segmentPlan(durations: number[], maxEach?: number): number[] {
   if (!durations.length) return [];
-  const cap = durations.length === 1 ? 15 : 5;
+  const cap = durations.length === 1 ? 15 : Math.max(2, Math.min(5, maxEach ?? 5));
   return durations.map((d) => Math.max(1, Math.min(cap, Number.isFinite(d) && d > 0 ? d : cap)));
 }
 
-function cover(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, w: number, h: number, zoom = 1) {
+function cover(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, w: number, h: number, zoom = 1, focus?: [number, number]) {
   if (!sw || !sh) return;
-  const r = Math.max(w / sw, h / sh) * zoom;
-  const dw = sw * r, dh = sh * r;
-  ctx.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
-}
-
-function words(spec: DesignSpec, headline = spec.headline, link = spec.link) {
-  return { headline, sub: spec.sub, salon: spec.salon, link, accent: spec.accent };
+  const r = coverRect(sw, sh, w, h, zoom, focus?.[0] ?? 0.5, focus?.[1] ?? 0.5);
+  ctx.drawImage(src, r.x, r.y, r.dw, r.dh);
 }
 
 function loadImg(url: string): Promise<HTMLImageElement> {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = url; });
 }
 
-/** The photo cover: 1080×1350 JPEG. */
+/** The photo cover: 1080×1350 JPEG, in the trade's layout, the words clear of the subject. */
 export async function designPhoto(photo: Blob, spec: DesignSpec): Promise<Blob> {
   const url = URL.createObjectURL(photo);
   try {
+    await fontsReady();
     const img = await loadImg(url);
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
-    const ctx = c.getContext('2d')!;
-    cover(ctx, img, img.naturalWidth, img.naturalHeight, c.width, c.height);
-    drawWords(ctx, c.width, c.height, spec.look, words(spec));
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    cover(ctx, img, img.naturalWidth, img.naturalHeight, c.width, c.height, 1, spec.focus);
+    if (spec.fx?.includes('sparkle')) sparkles(ctx, c.width, c.height, 0.6, spec.focus ?? [0.5, 0.5], 5);
+    drawDesignWords(ctx, c.width, c.height, spec);
+    if (spec.fx?.includes('grain')) grain(ctx, c.width, c.height, 3, 0.06);
     return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('export'))), 'image/jpeg', 0.9));
   } finally { URL.revokeObjectURL(url); }
 }
@@ -105,11 +111,11 @@ async function scoreClip(v: HTMLVideoElement): Promise<{ scores: number[]; step:
   return { scores: ns.map((x, i) => 0.65 * x + 0.35 * Math.min(1, nm[i] * 1.5)), step };
 }
 
-/** A frame that is not 9:16 sits whole on a blurred, darkened copy of itself — no heads cut off. */
-function frameFit(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, W: number, H: number, zoom: number) {
+/** A frame that is not 9:16 sits whole on a blurred, darkened copy of itself — no heads cut off. A tall frame is cropped around its subject. */
+function frameFit(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, W: number, H: number, zoom: number, focus?: [number, number]) {
   if (!sw || !sh) return;
   const r = sw / sh;
-  if (r <= 0.62) { cover(ctx, src, sw, sh, W, H, zoom); return; }
+  if (r <= 0.62) { cover(ctx, src, sw, sh, W, H, zoom, focus); return; }
   ctx.save();
   ctx.filter = 'blur(28px) brightness(0.55)';
   cover(ctx, src, sw, sh, W, H, 1.15);
@@ -119,50 +125,57 @@ function frameFit(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: num
   ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
 }
 
-function endCard(ctx: CanvasRenderingContext2D, W: number, H: number, spec: DesignSpec, t: number) {
-  const a = Math.min(1, t / 0.35);
-  ctx.save();
-  ctx.globalAlpha = a;
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, spec.accent); g.addColorStop(1, '#0b1020');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
-  const rise = (1 - a) * 40;
-  ctx.font = `800 ${Math.round(W * 0.085)}px "Be Vietnam Pro", system-ui, sans-serif`;
-  wrapCentered(ctx, spec.salon || spec.headline, W / 2, H * 0.42 + rise, W * 0.84, W * 0.1);
-  ctx.font = `600 ${Math.round(W * 0.045)}px "Be Vietnam Pro", system-ui, sans-serif`;
-  ctx.globalAlpha = a * 0.92;
-  ctx.fillText(spec.sub, W / 2, H * 0.58 + rise);
-  if (spec.link) {
-    const pad = W * 0.04; ctx.font = `600 ${Math.round(W * 0.034)}px "Be Vietnam Pro", system-ui, sans-serif`;
-    const tw = ctx.measureText(spec.link).width;
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,255,255,.16)';
-    roundRect(ctx, W / 2 - tw / 2 - pad, H * 0.64 + rise, tw + pad * 2, W * 0.08, W * 0.04); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillText(spec.link, W / 2, H * 0.64 + rise + W * 0.052);
+/**
+ * rt367: the cut between two shots, in the trade's manner — a cross-fade
+ * (salons, spas), a push sideways (hair, clinics, homes) or a punch-in
+ * (food). `drawNew()` paints the incoming shot; the outgoing one is the snapshot.
+ */
+function cut(ctx: CanvasRenderingContext2D, W: number, H: number, kind: Transition | undefined, t: number, snapshot: HTMLCanvasElement, drawNew: () => void) {
+  const e = ease(t / FADE);
+  if (kind === 'slide') {
+    ctx.save(); ctx.translate(-W * e, 0); ctx.drawImage(snapshot, 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(W * (1 - e), 0); drawNew(); ctx.restore();
+    return;
   }
+  drawNew();
+  ctx.save();
+  ctx.globalAlpha = 1 - e;
+  if (kind === 'zoom') { const z = 1 + 0.18 * e; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); }
+  ctx.drawImage(snapshot, 0, 0);
   ctx.restore();
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
-
-function wrapCentered(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, lh: number) {
-  const words = String(text).split(/\s+/); const lines: string[] = []; let line = '';
-  for (const w of words) { const t = line ? `${line} ${w}` : w; if (ctx.measureText(t).width > max && line) { lines.push(line); line = w; } else line = t; }
-  if (line) lines.push(line);
-  const top = y - ((lines.length - 1) * lh) / 2;
-  lines.slice(0, 3).forEach((l, i) => ctx.fillText(l, x, top + i * lh));
-}
-
-/** Headline that rises in, holds, and fades — over the opening seconds. */
+/** Headline that rises in, holds, and fades — over the opening seconds, clear of the subject and the platform's buttons. */
 function openingWords(ctx: CanvasRenderingContext2D, W: number, H: number, spec: DesignSpec, t: number, hold = 2.6) {
   if (t > hold) return;
-  const a = Math.min(1, t / 0.35, (hold - t) / 0.4);
-  ctx.save();
-  ctx.translate(0, (1 - Math.min(1, t / 0.35)) * 30);
-  drawWords(ctx, W, H, spec.look, words(spec, spec.headline, ''), Math.max(0, a));
-  ctx.restore();
+  // rt368: kinetic, type-led — the words land one at a time
+  drawDesignWords(ctx, W, H, spec, { alpha: Math.max(0, Math.min(1, (hold - t) / 0.4)), rise: (1 - ease(t / 0.45)) * 18, reel: true, link: false, reveal: t });
+}
+
+/** rt368: the trend pack's touches over a shot — film grain, rhinestone glints. */
+function touches(ctx: CanvasRenderingContext2D, W: number, H: number, spec: DesignSpec, t: number, frame: number) {
+  if (spec.fx?.includes('sparkle')) sparkles(ctx, W, H, t, spec.focus ?? [0.5, 0.5]);
+  if (spec.fx?.includes('grain')) grain(ctx, W, H, frame);
+}
+
+/** The sound cues of a cut: a whoosh on each cut, a pop as the headline lands, a chime for the glints. */
+function cues(r: Recorder) {
+  const fired = new Set<string>();
+  return (key: string, kind: 'whoosh' | 'pop' | 'sparkle') => {
+    if (!r.audio || fired.has(key)) return;
+    fired.add(key);
+    try { sfx(r.audio.ctx, r.audio.dest, kind, r.audio.ctx.currentTime + 0.01); } catch { /* sound is a bonus */ }
+  };
+}
+
+/** The loop: the last moment of the end card melts back into the first frame, so a replay is seamless. */
+function loopBack(ctx: CanvasRenderingContext2D, first: HTMLCanvasElement | null, t: number) {
+  if (!first || t < END - 0.35) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, (t - (END - 0.35)) / 0.35); ctx.drawImage(first, 0, 0); ctx.restore();
+}
+
+function copyOf(c: HTMLCanvasElement): HTMLCanvasElement {
+  const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d')!.drawImage(c, 0, 0); return k;
 }
 
 interface Recorder {
@@ -202,20 +215,6 @@ async function startRecorder(W: number, H: number, wantSound: boolean): Promise<
   };
 }
 
-/** A subtitle line, bottom third (clear of the platform's own buttons). */
-function subtitle(ctx: CanvasRenderingContext2D, W: number, H: number, text: string) {
-  ctx.save();
-  ctx.font = `800 ${Math.round(W * 0.058)}px "Be Vietnam Pro", system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  const tw = Math.min(ctx.measureText(text).width, W * 0.86);
-  const y = H * 0.7; const pad = W * 0.03; const h = W * 0.09;
-  ctx.fillStyle = 'rgba(0,0,0,.62)';
-  roundRect(ctx, W / 2 - tw / 2 - pad, y - h * 0.72, tw + pad * 2, h, W * 0.02); ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(text, W / 2, y, W * 0.86);
-  ctx.restore();
-}
-
 /** Run `draw(t)` for `seconds` of real time, one frame per animation frame. */
 function playFor(seconds: number, draw: (t: number) => void, onT?: (t: number) => void): Promise<void> {
   const t0 = performance.now();
@@ -229,7 +228,7 @@ function playFor(seconds: number, draw: (t: number) => void, onT?: (t: number) =
   });
 }
 
-const FADE = 0.4;
+const FADE = 0.45;
 const END = 2.4;
 
 /**
@@ -242,8 +241,9 @@ export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (
   const vids = [] as { v: HTMLVideoElement; url: string }[];
   let music: Music | null = null;
   try {
+    await fontsReady();
     for (const b of clips) vids.push(await videoOf(b));
-    const segs = segmentPlan(vids.map((x) => x.v.duration));
+    const segs = segmentPlan(vids.map((x) => x.v.duration), spec.clipMax);
     const starts: number[] = [];
     const speaks: boolean[] = [];
     for (let i = 0; i < vids.length; i += 1) {
@@ -258,8 +258,9 @@ export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (
     const r = await startRecorder(1080, 1920, spec.music !== false || speaks.some(Boolean));
     const { ctx, W, H, snapshot } = r;
     const snap = snapshot.getContext('2d')!;
-    if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, total, spec.look);
+    if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, total, spec.look, spec.mood);
     let elapsed = 0; let hasPrev = false;
+    const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     for (let i = 0; i < vids.length; i += 1) {
       const { v } = vids[i];
       const lines = captionLines(words[i] ?? []);
@@ -277,13 +278,18 @@ export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (
       v.currentTime = starts[i];
       await new Promise<void>((res) => { const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); setTimeout(done, 1500); });
       await v.play().catch(() => undefined);
+      const push = spec.motion ?? 0.05;
       await playFor(segs[i], (t) => {
-        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-        frameFit(ctx, v, v.videoWidth, v.videoHeight, W, H, 1 + 0.05 * (t / segs[i]));
-        if (hasPrev && t < FADE) { ctx.save(); ctx.globalAlpha = 1 - t / FADE; ctx.drawImage(snapshot, 0, 0); ctx.restore(); }
-        if (i === 0 && !lines.length) openingWords(ctx, W, H, spec, t);
-        const line = lines.length ? lineAt(lines, v.currentTime * 1000) : null;
-        if (line) subtitle(ctx, W, H, line);
+        const shot = () => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); frameFit(ctx, v, v.videoWidth, v.videoHeight, W, H, 1 + push * (t / segs[i]), i === 0 ? spec.focus : undefined); };
+        frame += 1;
+        if (hasPrev && t < FADE) { cut(ctx, W, H, spec.transition, t, snapshot, shot); if (spec.transition !== 'fade') cue(`cut${i}`, 'whoosh'); } else shot();
+        if (!first && i === 0) first = copyOf(ctx.canvas);
+        touches(ctx, W, H, spec, elapsed + t, frame);
+        if (i === 0 && !lines.length) { openingWords(ctx, W, H, spec, t); if (t >= 0.15) cue('pop', 'pop'); }
+        if (spec.fx?.includes('sparkle') && elapsed + t > 1.1) cue('sparkle', 'sparkle');
+        const ms = v.currentTime * 1000;
+        const line = lines.length ? lineAt(lines, ms) : null;
+        if (line) drawSubtitle(ctx, W, H, line, (words[i] ?? []).find((w) => w.s <= ms && ms <= w.e)?.t, spec.accent);
       }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
       v.pause();
       if (voice && r.audio) { voice.gain.setTargetAtTime(0, r.audio.ctx.currentTime, 0.05); music?.gain.gain.setTargetAtTime(0.22, r.audio.ctx.currentTime, 0.3); }
@@ -292,7 +298,8 @@ export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (
     }
     await playFor(END, (t) => {
       ctx.drawImage(snapshot, 0, 0);
-      endCard(ctx, W, H, spec, t);
+      drawEndCard(ctx, W, H, spec, t);
+      loopBack(ctx, first, t);
     }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
     return await r.stop();
   } finally {
@@ -316,32 +323,42 @@ export function slidePlan(n: number): number[] {
 export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
   const urls = photos.slice(0, 5).map((b) => URL.createObjectURL(b));
   try {
+    await fontsReady();
     const imgs = await Promise.all(urls.map(loadImg));
-    const segs = slidePlan(imgs.length);
+    const segs = spec.photoHold ? holdsFor(imgs.length, spec.photoHold) : slidePlan(imgs.length);
     const total = segs.reduce((a, b) => a + b, 0) + END;
     const r = await startRecorder(1080, 1920, spec.music !== false);
     const { ctx, W, H, snapshot } = r;
     const snap = snapshot.getContext('2d')!;
-    const music = r.audio && spec.music !== false ? startMusic(r.audio.ctx, r.audio.dest, total, spec.look) : null;
+    const music = r.audio && spec.music !== false ? startMusic(r.audio.ctx, r.audio.dest, total, spec.look, spec.mood) : null;
     let elapsed = 0;
+    const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     for (let i = 0; i < imgs.length; i += 1) {
       const img = imgs[i];
       const mode = i % 4;
+      const m = spec.motion ?? 0.08;
       await playFor(segs[i], (t) => {
         const p = t / segs[i];
-        const zoom = mode === 1 ? 1.12 - 0.08 * p : 1.04 + 0.08 * p;
-        const dx = mode === 2 ? (p - 0.5) * 60 : mode === 3 ? (0.5 - p) * 60 : 0;
-        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-        ctx.save(); ctx.translate(dx, 0);
-        frameFit(ctx, img, img.naturalWidth, img.naturalHeight, W, H, zoom);
-        ctx.restore();
-        if (i > 0 && t < FADE) { ctx.save(); ctx.globalAlpha = 1 - t / FADE; ctx.drawImage(snapshot, 0, 0); ctx.restore(); }
-        if (i === 0) openingWords(ctx, W, H, spec, t, Math.min(2.6, segs[0]));
+        const zoom = mode === 1 ? 1 + m * 1.5 - m * p : 1 + m * 0.5 + m * p;
+        const dx = mode === 2 ? (p - 0.5) * 750 * m : mode === 3 ? (0.5 - p) * 750 * m : 0;
+        const shot = () => {
+          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+          ctx.save(); ctx.translate(dx, 0);
+          frameFit(ctx, img, img.naturalWidth, img.naturalHeight, W, H, zoom, i === 0 ? spec.focus : undefined);
+          ctx.restore();
+        };
+        frame += 1;
+        if (i > 0 && t < FADE) { cut(ctx, W, H, spec.transition, t, snapshot, shot); if (spec.transition !== 'fade') cue(`cut${i}`, 'whoosh'); } else shot();
+        if (!first && i === 0) first = copyOf(ctx.canvas);
+        touches(ctx, W, H, spec, elapsed + t, frame);
+        // the headline holds 2.6 s even when the trade cuts faster than that (it carries over the first cut)
+        if (i <= 1) { openingWords(ctx, W, H, spec, i === 0 ? t : segs[0] + t, 2.6); if (t >= 0.15) cue('pop', 'pop'); }
+        if (spec.fx?.includes('sparkle') && elapsed + t > 1.1) cue('sparkle', 'sparkle');
       }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
       snap.drawImage(ctx.canvas, 0, 0);
       elapsed += segs[i];
     }
-    await playFor(END, (t) => { ctx.drawImage(snapshot, 0, 0); endCard(ctx, W, H, spec, t); }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
+    await playFor(END, (t) => { ctx.drawImage(snapshot, 0, 0); drawEndCard(ctx, W, H, spec, t); loopBack(ctx, first, t); }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
     const out = await r.stop();
     music?.stop();
     return out;

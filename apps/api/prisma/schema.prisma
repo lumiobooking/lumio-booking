@@ -4720,6 +4720,8 @@ model AutopilotAsset {
   /// the source's own id (library item, footage, suggestion, Drive file) — so an item is imported once
   sourceRef   String?
   /// rt365: what is said in a clip, for subtitles — { state: pending|done|none|error, id?, lang?, words?: [{t,s,e}] (ms) }
+  /// rt367: composition as the AI read it — { fx, fy, tone, shot } — so words go where the subject is not
+  framing     Json?
   transcript  Json?
   createdBy   String?
   createdAt   DateTime  @default(now())

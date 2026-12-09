@@ -14,12 +14,30 @@ import { createSign } from 'crypto';
 interface Sa { client_email: string; private_key: string; token_uri?: string }
 
 export function saCreds(env: Record<string, string | undefined> = process.env): Sa | null {
-  const raw = env.GOOGLE_SA_JSON;
-  if (!raw) return null;
+  return readSa(env).sa;
+}
+
+/**
+ * rt367: the key as people actually paste it into Render — the JSON itself,
+ * the JSON wrapped in quotes, the JSON base64-encoded, or a private key whose
+ * line breaks came through as the two characters "\n". `state` says which
+ * of missing / unreadable / ready it is, so the screen can say what to fix.
+ */
+export function readSa(env: Record<string, string | undefined> = process.env): { sa: Sa | null; state: 'missing' | 'invalid' | 'ok' } {
+  let raw = String(env.GOOGLE_SA_JSON ?? '').trim();
+  if (!raw) return { sa: null, state: 'missing' };
+  if ((raw.startsWith("'") && raw.endsWith("'")) || (raw.startsWith('"') && raw.endsWith('"') && !raw.startsWith('"{'))) raw = raw.slice(1, -1).trim();
+  if (!raw.startsWith('{')) {
+    try { const d = Buffer.from(raw, 'base64').toString('utf8').trim(); if (d.startsWith('{')) raw = d; } catch { /* not base64 */ }
+  }
   try {
-    const j = JSON.parse(raw) as Sa;
-    return j.client_email && j.private_key ? j : null;
-  } catch { return null; }
+    let j = JSON.parse(raw) as Sa | string;
+    if (typeof j === 'string') j = JSON.parse(j) as Sa;
+    if (!j?.client_email || !j?.private_key) return { sa: null, state: 'invalid' };
+    const key = j.private_key.includes('\\n') ? j.private_key.replace(/\\n/g, '\n') : j.private_key;
+    if (!/BEGIN (RSA )?PRIVATE KEY/.test(key)) return { sa: null, state: 'invalid' };
+    return { sa: { ...j, private_key: key }, state: 'ok' };
+  } catch { return { sa: null, state: 'invalid' }; }
 }
 
 export function saEmail(): string | null { return saCreds()?.client_email ?? null; }

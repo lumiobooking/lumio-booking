@@ -15,7 +15,9 @@ import { Readable } from 'stream';
 import { checkStt, startStt, sttConfigured } from '../ai-video/av.providers';
 import { captionWords, type CaptionWord } from './autopilot';
 import { SHOP } from './client-view';
-import { download as driveDownload, listFolder as driveList, saEmail, thumbnail as driveThumb } from './drive-sa';
+import { cleanFraming, styleFor } from './design-style';
+import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
+import { download as driveDownload, listFolder as driveList, readSa, saEmail, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
   BIN_MAX, READS_PER_DAY, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
@@ -86,7 +88,11 @@ export class AutopilotService {
 
   private async tenantInfo(tenantId: string) {
     const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true, market: true, businessType: true, city: true, region: true } }).catch(() => null);
+    // rt367: the trade decides the house style of every design and what the AI looks for.
+    const ind: Row = await this.db.setting.findFirst({ where: { tenantId, key: INDUSTRY_KEY }, select: { value: true } }).catch(() => null);
+    const industry = resolveIndustry(ind?.value ?? null, t?.businessType ?? null);
     return {
+      industry,
       name: String(t?.name ?? ''),
       tz: String(t?.timezone || 'UTC'),
       market: String(t?.market || 'US'),
@@ -112,6 +118,7 @@ export class AutopilotService {
       id: r.id, mediaType: r.mediaType === 'video' ? 'video' : 'photo', width: r.width ?? null, height: r.height ?? null,
       durationSec: r.durationSec ?? null, phash: r.phash ?? null, sharpness: r.sharpness ?? null, category: r.category ?? 'other',
       subject: r.subject ?? '', quality: r.quality ?? null, flags: r.flags ?? [], faceOk: !!r.faceOk, status: r.status, createdAt: new Date(r.createdAt),
+      framing: cleanFraming(r.framing),
     };
   }
 
@@ -161,7 +168,7 @@ export class AutopilotService {
         status: a.status, reason: a.reason ?? null, createdAt: new Date(a.createdAt).toISOString(), source: a.source ?? 'bin',
       })),
       // rt364: Lumio's Drive reader — the e-mail a salon shares its folder with (not a secret), and the last import.
-      drive: { email: saEmail(), folder: settings.driveFolder || null, last: this.driveStatus.get(tenantId) ?? null },
+      drive: { email: saEmail(), keyState: readSa().state, folder: settings.driveFolder || null, last: this.driveStatus.get(tenantId) ?? null },
       weeks: weeks.map((monday) => ({
         monday,
         sunday: addDaysToKey(monday, 6),
@@ -294,15 +301,18 @@ export class AutopilotService {
       messages: [{ role: 'user', content: [
         { type: 'image', source: { type: 'url', url: still } },
         { type: 'text', text:
-          `Doanh nghiệp: ${info.restaurant ? 'nhà hàng/quán ăn' : 'tiệm làm đẹp (nail, mi, spa, tóc)'}. Đây là ${r.mediaType === 'video' ? 'một khung hình của video' : 'một ảnh'}.\n`
+          `Doanh nghiệp: ${styleFor(info.industry).label}. ${styleFor(info.industry).brief}\nĐây là ${r.mediaType === 'video' ? 'một khung hình của video' : 'một ảnh'}.\n`
           + 'Trả về JSON: {"category": một trong "result" (kết quả làm xong, móng/mi/tóc đã làm), "process" (đang làm dịch vụ), "interior" (không gian tiệm), '
           + '"team" (thợ, nhân viên), "product" (sản phẩm, chai lọ, màu sơn), "promo" (ảnh thiết kế có chữ khuyến mãi), "food" (món ăn), "other"; '
           + '"subject": mô tả ngắn tiếng Việt ≤ 10 từ điều thấy được (kiểu, màu, món…); '
           + '"quality": 1–10 (rõ nét, đủ sáng, bố cục gọn để đăng mạng xã hội; 10 là rất đẹp); '
-          + '"flags": mảng gồm "face" nếu thấy rõ khuôn mặt một người, "other_shop" nếu có tên/logo của tiệm khác, "text" nếu ảnh có nhiều chữ, "blurry" nếu mờ/rung}. '
+          + '"flags": mảng gồm "face" nếu thấy rõ khuôn mặt một người, "other_shop" nếu có tên/logo của tiệm khác, "text" nếu ảnh có nhiều chữ, "blurry" nếu mờ/rung; '
+          + '"focus": [x, y] tâm của chủ thể chính (0–1, gốc ở góc trên trái); '
+          + '"tone": "light" hoặc "dark" — vùng nền trống lớn nhất (nơi có thể đặt chữ) sáng hay tối; '
+          + '"shot": một trong "closeup" (cận cảnh chi tiết), "wide" (toàn cảnh), "person" (người là chính), "flatlay" (chụp từ trên xuống), "before_after" (ảnh ghép trước/sau), "process" (đang làm), "ambience" (không khí, ánh sáng), "other"}. '
           + 'Chỉ ghi điều thấy trong ảnh, không đoán.' },
       ] }] as unknown as ChatMessage[],
-      max_tokens: 220,
+      max_tokens: 280,
       timeoutMs: 25_000,
     });
     this.usage?.record({
@@ -314,7 +324,7 @@ export class AutopilotService {
     if (!read) return;
     await this.db.autopilotAsset.updateMany({
       where: { id, tenantId },
-      data: { category: read.category, subject: read.subject, quality: read.quality, flags: read.flags, readAt: new Date() },
+      data: { category: read.category, subject: read.subject, quality: read.quality, flags: read.flags, framing: (read.framing ?? undefined) as never, readAt: new Date() },
     });
     await this.rejudge(tenantId, id);
   }
@@ -446,7 +456,8 @@ export class AutopilotService {
     if (!slots.length) return { planned: 0, short: 0 };
 
     const readyRows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, status: 'ready' }, take: 400 }).catch(() => []);
-    const plan = planSlots(slots, readyRows.map((r) => this.toAsset(r)));
+    const style = styleFor(info.industry);
+    const plan = planSlots(slots, readyRows.map((r) => this.toAsset(r)), null, style);
     if (!plan.posts.length) return { planned: 0, short: plan.short };
 
     const conn = await this.channelsAvailable(tenantId);
@@ -470,7 +481,11 @@ export class AutopilotService {
     for (const [i, p] of plan.posts.entries()) {
       const { caption, headline } = await this.writeCaption(tenantId, info, p, shop, recent, lang);
       recent.unshift(caption);
-      const spec = designSpecFor(p, i, { headline: headline ?? fallbackHeadline(p.category, lang), lang, accent, salon: info.name, link, music: settings.music });
+      const lead = byId.get(p.assetIds[0]);
+      const spec = designSpecFor(p, i, {
+        headline: headline ?? fallbackHeadline(p.category, lang, info.industry), lang, accent, salon: info.name, link, music: settings.music,
+        style, framing: lead ? cleanFraming(lead.framing) : null,
+      });
       const message = kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption;
       // Until the designed version is drawn, a reel carries its first clip (several raw clips are not a reel).
       const media = (p.kind === 'video' ? p.assetIds.slice(0, 1) : p.assetIds).map((id) => byId.get(id)).filter(Boolean)
@@ -509,14 +524,15 @@ export class AutopilotService {
 
   /** The caption, marked by the machine itself: up to two tries, then a plain true one. */
   private async writeCaption(
-    tenantId: string, info: { name: string; market: string; restaurant: boolean; city: string; tz: string },
+    tenantId: string, info: { name: string; market: string; restaurant: boolean; city: string; tz: string; industry?: string },
     p: PlannedPost, shop: Parameters<typeof checkPost>[1], recent: string[], lang: 'vi' | 'en' | 'fr',
   ): Promise<{ caption: string; headline: string | null }> {
     const fallback = { caption: fallbackCaption(info.name, p.category, p.subjects, lang), headline: null };
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fallback;
     const month = new Date(p.slot.at).toLocaleDateString('en-US', { month: 'long', timeZone: info.tz });
     const ask = [
-      `Business: ${info.name}${info.city ? ` in ${info.city}` : ''} — ${info.restaurant ? 'a restaurant' : 'a beauty salon (nails, lashes, spa)'}.`,
+      `Business: ${info.name}${info.city ? ` in ${info.city}` : ''} — ${styleFor(info.industry ?? '').brief}`,
+      "Use this trade's own vocabulary; never words that belong to another trade (no nails for a restaurant, no dishes for a salon).",
       `Post type: ${p.kind === 'video' ? 'a short vertical video (Reel)' : p.kind === 'carousel' ? `a carousel of ${p.assetIds.length} photos` : 'one photo'}.`,
       `What it shows: ${p.subjects.join('; ') || CATEGORY_LABEL[p.category as keyof typeof CATEGORY_LABEL] || 'the business'}.`,
       `Posting month: ${month}.`,

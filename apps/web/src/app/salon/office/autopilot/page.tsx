@@ -14,6 +14,7 @@ import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
 import { apiBlob, apiFetch, apiUploadForm, liveRead } from '../../../../lib/api';
 import { designAny, type DesignSpec } from '../../../../lib/autopilot-design';
+import { designFontClass, useDesignFonts } from '../../../../lib/design-fonts';
 import { clipFormat } from '../../../../components/office/studio-render';
 import { Card, PageTitle, PreviewNote, btn, useVi } from '../../../../components/office/OfficeKit';
 import { VIDEO_MAX_SEC, preparePhoto, prepareVideo } from '../../../../lib/autopilot-media';
@@ -38,11 +39,12 @@ interface View {
   assets: AssetView[];
   weeks: { monday: string; sunday: string; posts: PostView[] }[];
   timezone: string;
-  drive?: { email: string | null; folder: string | null; last: { at: string; added: number; error: string | null } | null };
+  drive?: { email: string | null; keyState?: 'missing' | 'invalid' | 'ok'; folder: string | null; last: { at: string; added: number; error: string | null } | null };
 }
 
 export default function AutopilotPage() {
-  return <SalonShell><Inner /></SalonShell>;
+  useDesignFonts();
+  return <SalonShell><div className={designFontClass} style={{ fontFamily: 'inherit' }}><Inner /></div></SalonShell>;
 }
 
 const SOURCE: Record<string, string> = { library: 'Thư viện', footage: 'Video AI', shop_sent: 'Tiệm gửi', drive: 'Drive' };
@@ -303,7 +305,9 @@ function Inner() {
               {view.drive.last && <span style={{ fontSize: 13, color: view.drive.last.error ? 'var(--ink-bad)' : 'var(--c94a3b8)' }}>{view.drive.last.error ?? L(`Lần lấy gần nhất: ${view.drive.last.added} file mới.`, `Last check: ${view.drive.last.added} new.`)}</span>}
             </>
           ) : (
-            <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>{L('Lumio chưa bật tài khoản đọc Google Drive — đội Lumio đang cài đặt.', 'Lumio’s Drive reader is not set up yet.')}</span>
+            <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>{view.drive?.keyState === 'invalid'
+              ? L('Đã có khoá Google Drive (GOOGLE_SA_JSON) nhưng không đọc được — cần dán lại nguyên nội dung file JSON của khoá.', 'The Drive key (GOOGLE_SA_JSON) is set but unreadable — paste the whole JSON key file again.')
+              : L('Lumio chưa bật tài khoản đọc Google Drive — đội Lumio đang cài đặt.', 'Lumio’s Drive reader is not set up yet.')}</span>
           )}
         </div>
         <button type="button" style={{ ...btn(), marginTop: 12 }} disabled={busy === 'import'} onClick={() => act('import', async () => {

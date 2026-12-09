@@ -7,6 +7,7 @@
  * anyway. A clip in which someone speaks keeps its voice; the music dips
  * under it. Subtitles are grouped from the spoken words here too.
  */
+import { musicPlan } from './design-layout';
 
 export interface CaptionWord { t: string; s: number; e: number }
 
@@ -40,20 +41,43 @@ export function speechWindow(words: CaptionWord[], duration: number, cap: number
   return end - start >= 1 ? { start, len: end - start } : null;
 }
 
-const KEYS: Record<string, number[]> = {
-  // I–V–vi–IV in three keys; root frequencies of each chord (Hz)
-  clean: [261.63, 392.0, 220.0, 349.23], // C G Am F
-  dark: [220.0, 329.63, 185.0, 293.66], // A E F#m D
-  bold: [293.66, 440.0, 246.94, 392.0], // D A Bm G
+/**
+ * rt368: chord loops in today's voicings — seventh and ninth chords, the
+ * vi–IV–I–V and ii–V–I moves current pop, lo-fi and garage lean on. Each chord
+ * is [root Hz, intervals in semitones]; one chord a bar.
+ */
+const M7 = [0, 4, 7, 11]; const m7 = [0, 3, 7, 10]; const add9 = [0, 4, 7, 14]; const m9 = [0, 3, 7, 10, 14];
+const KEYS: Record<string, [number, number[]][]> = {
+  clean: [[220.0, m9], [174.61, M7], [261.63, add9], [196.0, [0, 4, 7, 10]]], // Am9 Fmaj7 Cadd9 G7
+  dark: [[146.83, m9], [196.0, [0, 4, 7, 10]], [261.63, M7], [220.0, m7]], // Dm9 G7 Cmaj7 Am7
+  bold: [[164.81, m7], [130.81, M7], [196.0, add9], [146.83, m9]], // Em7 Cmaj7 Gadd9 Dm9
 };
 
 export interface Music { gain: GainNode; stop: () => void }
 
+/** A room for the music: a decaying noise impulse (no file to load). */
+function reverb(ctx: BaseAudioContext, seconds: number): ConvolverNode {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c += 1) { const d = buf.getChannelData(c); for (let i = 0; i < len; i += 1) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2.6; }
+  const cv = ctx.createConvolver(); cv.buffer = buf; return cv;
+}
+
+function noiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {
+  const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+  const d = b.getChannelData(0); for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+
 /**
- * Schedule `seconds` of music into `dest`. 96 bpm, one chord a bar, pad +
- * arpeggio + kick/hat, fading in and out. Returns its gain for ducking.
+ * Schedule `seconds` of music into `dest`, in the genre the trade's mood asks
+ * for (see musicPlan): pads of seventh chords through a long reverb, a
+ * soft keys pattern, and — where the genre has drums — a kick that the pads
+ * pump against, swung hats, a clap, a sub bass; lo-fi genres get vinyl crackle.
+ * Fades in and out; returns its gain so a speaking voice can duck it.
  */
-export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, look: string): Music {
+export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, look: string, mood?: string): Music {
+  const plan = musicPlan(mood);
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(dest);
@@ -61,41 +85,107 @@ export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, 
   master.gain.linearRampToValueAtTime(0.22, t0 + 0.8);
   master.gain.setValueAtTime(0.22, Math.max(t0 + 0.9, t0 + seconds - 1.6));
   master.gain.linearRampToValueAtTime(0, t0 + seconds);
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.connect(master);
-  const roots = KEYS[look] ?? KEYS.clean;
-  const beat = 60 / 96; const bar = beat * 4;
   const nodes: AudioScheduledSourceNode[] = [];
-  const tone = (freq: number, at: number, dur: number, type: OscillatorType, vol: number, out: AudioNode) => {
+  const room = reverb(ctx, plan.genre === 'ambient' || plan.genre === 'dreamy' ? 3.6 : 2.2);
+  const wet = ctx.createGain(); wet.gain.value = plan.genre === 'ambient' ? 0.55 : plan.genre === 'dreamy' ? 0.45 : 0.25;
+  room.connect(wet); wet.connect(master);
+  // the harmonic bus pumps against the kick (sidechain), then goes dry + into the room
+  const pump = ctx.createGain(); pump.gain.value = 1;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = plan.cutoff; lp.Q.value = 0.4;
+  pump.connect(lp); lp.connect(master); lp.connect(room);
+  const chords = KEYS[look] ?? KEYS.clean;
+  const beat = 60 / plan.bpm; const bar = beat * 4; const six = beat / 4;
+  const semis = (root: number, n: number) => root * 2 ** (n / 12);
+  const tone = (freq: number, at: number, dur: number, type: OscillatorType, vol: number, out: AudioNode, attack = 0.02, detune = 0) => {
     const o = ctx.createOscillator(); const g = ctx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + Math.min(0.08, dur / 4)); g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+    o.type = type; o.frequency.value = freq; o.detune.value = detune;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + Math.min(attack, dur / 3)); g.gain.exponentialRampToValueAtTime(0.0006, at + dur);
     o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + 0.05); nodes.push(o);
   };
-  const noise = ctx.createBuffer(1, ctx.sampleRate * 0.05, ctx.sampleRate);
-  const ch = noise.getChannelData(0); for (let i = 0; i < ch.length; i += 1) ch[i] = Math.random() * 2 - 1;
-  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7000; hp.connect(master);
+  const noise = noiseBuffer(ctx, 0.4);
+  const burst = (at: number, dur: number, vol: number, type: BiquadFilterType, freq: number) => {
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = type === 'bandpass' ? 1.2 : 0.7;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0008, at + dur);
+    src.connect(f); f.connect(g); g.connect(master); src.start(at); src.stop(at + dur + 0.02); nodes.push(src);
+  };
+  const kick = (at: number, vol = 0.42) => {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.setValueAtTime(140, at); o.frequency.exponentialRampToValueAtTime(42, at + 0.16);
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
+    o.connect(g); g.connect(master); o.start(at); o.stop(at + 0.32); nodes.push(o);
+    if (plan.pump > 0) { pump.gain.setValueAtTime(1 - plan.pump, at); pump.gain.linearRampToValueAtTime(1, at + beat * 0.7); }
+  };
+  if (plan.crackle) {
+    // vinyl dust: sparse clicks under everything
+    const len = Math.floor(ctx.sampleRate * Math.min(seconds, 30));
+    const b = ctx.createBuffer(1, len, ctx.sampleRate); const d = b.getChannelData(0);
+    for (let i = 0; i < len; i += 1) d[i] = Math.random() < 0.0009 ? (Math.random() * 2 - 1) * 0.6 : (Math.random() * 2 - 1) * 0.012;
+    const src = ctx.createBufferSource(); src.buffer = b; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+    const g = ctx.createGain(); g.gain.value = 0.35; src.connect(hp); hp.connect(g); g.connect(master); src.start(t0); nodes.push(src);
+  }
   for (let b = 0; b * bar < seconds; b += 1) {
     const at = t0 + b * bar;
-    const root = roots[b % roots.length];
-    const minor = b % 4 === 2;
-    const triad = [root, root * (minor ? 1.1892 : 1.2599), root * 1.4983];
-    // pad: the chord, two soft voices each
-    for (const f of triad) { tone(f / 2, at, bar * 0.98, 'triangle', 0.07, lp); tone(f / 2 * 1.003, at, bar * 0.98, 'sine', 0.05, lp); }
-    // arpeggio: eighth notes up the chord
-    for (let k = 0; k < 8; k += 1) tone(triad[k % 3] * (k >= 4 ? 2 : 1), at + k * (beat / 2), beat * 0.45, 'triangle', 0.05, lp);
-    for (let q = 0; q < 4; q += 1) {
-      const qt = at + q * beat;
-      if (q % 2 === 0) { // kick
-        const o = ctx.createOscillator(); const g = ctx.createGain();
-        o.frequency.setValueAtTime(120, qt); o.frequency.exponentialRampToValueAtTime(45, qt + 0.18);
-        g.gain.setValueAtTime(0.35, qt); g.gain.exponentialRampToValueAtTime(0.001, qt + 0.22);
-        o.connect(g); g.connect(master); o.start(qt); o.stop(qt + 0.25); nodes.push(o);
+    const [root, iv] = chords[b % chords.length];
+    // pad: wide, two detuned voices per note, slow attack
+    for (const n of iv) {
+      const f = semis(root, n);
+      tone(f, at, bar * 1.02, 'sawtooth', 0.012, pump, plan.genre === 'ambient' ? 0.9 : 0.25, -7);
+      tone(f, at, bar * 1.02, 'triangle', 0.03, pump, plan.genre === 'ambient' ? 0.9 : 0.25, 6);
+    }
+    // keys: an electric-piano-like stab pattern (sine + soft overtone), genre-shaped
+    const keyHits = plan.genre === 'garage' ? [0, 3, 6, 10, 14] : plan.genre === 'lofi_house' ? [2, 6, 10, 14] : plan.genre === 'chill_pop' ? [0, 4, 8, 12] : plan.genre === 'dreamy' ? [0, 8] : [0];
+    for (const k of keyHits) {
+      const kt = at + k * six;
+      for (const n of iv.slice(0, 3)) { tone(semis(root, n + 12), kt, six * 3, 'sine', plan.arp, pump, 0.005); tone(semis(root, n + 24), kt, six * 1.5, 'sine', plan.arp * 0.25, pump, 0.003); }
+    }
+    if (plan.genre === 'ambient' || plan.genre === 'dreamy') {
+      // a few bell-like notes drifting over the pad
+      for (const k of [0, 6, 11]) tone(semis(root, iv[(k + b) % iv.length] + 24), at + k * six * 1.3, bar * 0.6, 'sine', 0.018, room, 0.01);
+    }
+    if (plan.kick) {
+      // sub bass on the root
+      tone(root / 2, at, bar * 0.9, 'sine', 0.09, master, 0.02);
+      const kicks = plan.genre === 'garage' ? [0, 10] : plan.genre === 'chill_pop' ? [0, 8] : [0, 4, 8, 12];
+      for (const k of kicks) kick(at + k * six);
+      for (const c of [4, 12]) burst(at + c * six, 0.16, plan.genre === 'garage' ? 0.22 : 0.12, 'bandpass', 1500); // clap / snare
+    }
+    if (plan.hat) {
+      for (let q = 0; q < 16; q += 1) {
+        const off = q % 2 === 1 ? plan.swing * six : 0;
+        const on = plan.genre === 'garage' ? q % 2 === 1 || q % 4 === 2 : plan.genre === 'dreamy' ? q % 8 === 4 : q % 4 === 2;
+        if (on) burst(at + q * six + off, 0.05, plan.genre === 'dreamy' ? 0.03 : 0.07, 'highpass', 7500);
       }
-      const h = ctx.createBufferSource(); const hg = ctx.createGain(); h.buffer = noise; hg.gain.value = 0.06;
-      h.connect(hg); hg.connect(hp); h.start(qt + beat / 2); nodes.push(h);
     }
   }
   return { gain: master, stop: () => { for (const n of nodes) { try { n.stop(); } catch { /* already stopped */ } } master.disconnect(); } };
+}
+
+/**
+ * rt368: small sound effects in the current editing style, all generated:
+ * a filtered-noise whoosh on a cut, a soft pop when the headline lands, a
+ * sparkle chime for the rhinestone glints. Quiet — under the music.
+ */
+export function sfx(ctx: AudioContext, dest: AudioNode, kind: 'whoosh' | 'pop' | 'sparkle', at: number) {
+  if (kind === 'whoosh') {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuffer(ctx, 0.5);
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(300, at); f.frequency.exponentialRampToValueAtTime(4200, at + 0.32);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.16, at + 0.14); g.gain.exponentialRampToValueAtTime(0.001, at + 0.42);
+    src.connect(f); f.connect(g); g.connect(dest); src.start(at); src.stop(at + 0.45);
+  } else if (kind === 'pop') {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(880, at); o.frequency.exponentialRampToValueAtTime(330, at + 0.09);
+    g.gain.setValueAtTime(0.12, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.12);
+    o.connect(g); g.connect(dest); o.start(at); o.stop(at + 0.14);
+  } else {
+    [2093, 2637, 3136, 4186].forEach((f, i) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain(); const t = at + i * 0.045;
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.045, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.6);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.65);
+    });
+  }
 }
 
 /** Recorder formats, best first: MP4 with AAC sound, MP4 without sound, WebM with Opus. */

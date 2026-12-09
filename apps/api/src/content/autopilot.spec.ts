@@ -83,8 +83,8 @@ describe('rt357 autopilot — the gate on each item', () => {
   });
   it('reads the model’s answer safely', () => {
     expect(parseAssetReading('ok {"category":"interior","subject":"ghế  pedicure","quality":"7","flags":["face","laser"]}'))
-      .toEqual({ category: 'interior', subject: 'ghế pedicure', quality: 7, flags: ['face'] });
-    expect(parseAssetReading('{"category":"weird","quality":40}')).toEqual({ category: 'other', subject: '', quality: null, flags: [] });
+      .toEqual({ category: 'interior', subject: 'ghế pedicure', quality: 7, flags: ['face'], framing: null });
+    expect(parseAssetReading('{"category":"weird","quality":40}')).toEqual({ category: 'other', subject: '', quality: null, flags: [], framing: null });
     expect(parseAssetReading('no json')).toBeNull();
   });
 });

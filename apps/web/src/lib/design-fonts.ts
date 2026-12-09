@@ -1,0 +1,24 @@
+'use client';
+/**
+ * rt367 — the faces the autopilot's designs are drawn in. A canvas cannot use
+ * next/font's class names, only a family name, and next/font gives its faces
+ * hashed names, so the pages that draw hand the real names to the drawing code.
+ * Be Vietnam Pro (the app's own face, set on <html>) for modern trades;
+ * Playfair Display — with its Vietnamese marks — for editorial trades (spas,
+ * lash studios, restaurants).
+ */
+import { useEffect } from 'react';
+import { Playfair_Display } from 'next/font/google';
+import { setDesignFonts } from './design-draw';
+
+const serif = Playfair_Display({ subsets: ['latin', 'vietnamese'], weight: ['700'], display: 'swap' });
+
+export function useDesignFonts() {
+  useEffect(() => {
+    const sans = getComputedStyle(document.documentElement).getPropertyValue('--font-app').trim();
+    setDesignFonts({ sans: sans || undefined, serif: serif.style.fontFamily });
+  }, []);
+}
+
+/** Put on any element of the drawing page so the browser actually fetches the serif face. */
+export const designFontClass = serif.className;

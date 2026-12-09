@@ -17,6 +17,7 @@
  * The service fetches and writes; this file decides.
  */
 
+import { TREND_PACK, accentFor, cleanFraming, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
 import { addDaysToKey, wallTimeToUtcTz, weekdayTz, dayKeyTz } from '../common/salon-time';
 
 // ------------------------------------------------------------------ settings
@@ -98,6 +99,8 @@ export const CATEGORY_LABEL: Record<Category, string> = {
 };
 
 export interface Asset {
+  /** rt367: where the subject sits, how light the free space is, what kind of shot */
+  framing?: Framing | null;
   id: string;
   mediaType: 'photo' | 'video';
   width: number | null;
@@ -166,7 +169,7 @@ export function judgeAsset(a: Asset, others: Pick<Asset, 'id' | 'phash' | 'statu
 }
 
 /** What the read of one item said, made safe. Anything unknown is dropped, never guessed. */
-export interface Reading { category: Category; subject: string; quality: number | null; flags: string[] }
+export interface Reading { category: Category; subject: string; quality: number | null; flags: string[]; framing: Framing | null }
 
 export function parseAssetReading(text: string): Reading | null {
   const m = String(text ?? '').match(/\{[\s\S]*\}/);
@@ -181,6 +184,7 @@ export function parseAssetReading(text: string): Reading | null {
     subject: String(j.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
     quality: Number.isFinite(q) && q >= 1 && q <= 10 ? q : null,
     flags,
+    framing: j.focus !== undefined || j.tone !== undefined || j.shot !== undefined ? cleanFraming(j) : null,
   };
 }
 
@@ -229,9 +233,13 @@ export interface PlanResult { posts: PlannedPost[]; /** slots left empty for lac
  *  - best first, then oldest first (use pictures before they go stale);
  *  - an item is used once.
  */
-export function planSlots(slots: Slot[], ready: Asset[], prevCategory: string | null = null): PlanResult {
+export function planSlots(slots: Slot[], ready: Asset[], prevCategory: string | null = null, style?: IndustryStyle): PlanResult {
+  // rt367: within the good pictures (7+), the kind the trade leads with comes first —
+  // the dish for a restaurant, the finished set for a nail salon, the room for a spa.
+  const tier = (a: Asset) => ((a.quality ?? 0) >= 7 ? 1 : 0);
+  const rank = (a: Asset) => (style ? leadRank(style, a.category) : 0);
   const pool = [...ready].filter((a) => a.status === 'ready')
-    .sort((a, b) => (b.quality ?? 0) - (a.quality ?? 0) || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+    .sort((a, b) => tier(b) - tier(a) || rank(a) - rank(b) || (b.quality ?? 0) - (a.quality ?? 0) || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
   const used = new Set<string>();
   const posts: PlannedPost[] = [];
   let last = prevCategory;
@@ -361,10 +369,40 @@ export interface DesignSpec {
   assetIds: string[];
   /** rt365: background music under a reel (Lumio's own, generated — no licence to clear) */
   music?: boolean;
+  /** rt367: the trade's house style and this picture's composition (absent on older posts) */
+  industry?: string;
+  layout?: Layout;
+  place?: Place;
+  type?: TypeFace;
+  transition?: Transition;
+  mood?: Mood;
+  photoHold?: number;
+  clipMax?: number;
+  motion?: number;
+  /** subject centre of the lead picture, 0–1 */
+  focus?: [number, number];
+  /** rt368: the trend pack this was designed to, and its finishing touches */
+  trend?: string;
+  fx?: string[];
 }
 
 /** A short headline when the model gave none that passes. Never a claim, never a price. */
-export function fallbackHeadline(category: string, lang: 'vi' | 'en' | 'fr'): string {
+const RESULT_HEADLINE: Record<string, [string, string, string]> = {
+  LASH: ['Mi mới tuần này', 'Fresh lashes this week', 'Nouveaux cils de la semaine'],
+  HAIR: ['Kiểu tóc mới tuần này', 'Fresh cut this week', 'Nouvelle coupe de la semaine'],
+  SPA: ['Thư giãn trọn vẹn', 'Pure relaxation', 'Détente absolue'],
+  MASSAGE: ['Thư giãn trọn vẹn', 'Pure relaxation', 'Détente absolue'],
+  DENTAL: ['Nụ cười rạng rỡ', 'A brighter smile', 'Un sourire éclatant'],
+  RESTAURANT: ['Món ngon hôm nay', 'On the table today', "Au menu aujourd'hui"],
+  FAST_FOOD: ['Món ngon hôm nay', 'Fresh and hot today', "Au menu aujourd'hui"],
+  CAFE: ['Ly ngon hôm nay', 'Freshly made today', 'Fait maison aujourd\'hui'],
+  REAL_ESTATE: ['Căn nhà nổi bật', 'Featured home', 'Bien à la une'],
+  SERVICE: ['Thành quả mới', 'Fresh results', 'Nouveauté de la semaine'],
+};
+
+export function fallbackHeadline(category: string, lang: 'vi' | 'en' | 'fr', industry?: string): string {
+  const own = category === 'result' && industry ? RESULT_HEADLINE[industry.toUpperCase()] : undefined;
+  if (own) return lang === 'vi' ? own[0] : lang === 'fr' ? own[2] : own[1];
   const t: Record<string, [string, string, string]> = {
     result: ['Móng mới tuần này', 'Fresh set this week', 'Nouveauté de la semaine'],
     process: ['Tỉ mỉ từng chi tiết', 'Every detail, by hand', 'Chaque détail compte'],
@@ -394,14 +432,24 @@ export function splitHeadline(text: string): { headline: string | null; caption:
 
 export function designSpecFor(
   p: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, index: number,
-  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string; music?: boolean },
+  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string; music?: boolean; style?: IndustryStyle; framing?: Framing | null },
 ): DesignSpec {
-  const sub = o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online';
-  return {
+  const base: DesignSpec = {
     kind: p.kind === 'video' || p.kind === 'slideshow' ? 'reel' : 'photo',
-    headline: o.headline, sub, look: LOOKS[index % LOOKS.length],
+    headline: o.headline, sub: o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online', look: LOOKS[index % LOOKS.length],
     accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
     salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : 3), music: o.music !== false,
+  };
+  if (!o.style) return base;
+  // rt367: the trade's house style, laid out around what is in the lead picture.
+  const st = o.style; const f = o.framing ?? null;
+  const layout = layoutFor(st, f, index);
+  return {
+    ...base,
+    sub: st.cta[o.lang], look: lookFor(layout, f), accent: accentFor(st, o.accent),
+    industry: st.key, layout, place: placeFor(f), type: st.type, transition: st.transition, mood: st.mood,
+    photoHold: st.photoHold, clipMax: st.clipMax, motion: st.motion, trend: TREND_PACK, fx: [...st.fx],
+    ...(f ? { focus: [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] } : {}),
   };
 }
 

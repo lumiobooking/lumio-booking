@@ -15,12 +15,14 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth';
 import { apiBlob, apiFetch, apiUploadForm } from '../../../lib/api';
 import { designAny, type DesignSpec } from '../../../lib/autopilot-design';
+import { designFontClass, useDesignFonts } from '../../../lib/design-fonts';
 import { clipFormat } from '../../../components/office/studio-render';
 
 interface Todo { id: string; salon: string; spec: DesignSpec; assets: { id: string; mediaType: string; words?: { t: string; s: number; e: number }[] }[] }
 const EVERY_MS = 2 * 60 * 1000;
 
 export default function RenderStation() {
+  useDesignFonts();
   const { token, ready } = useAuth();
   const router = useRouter();
   const [on, setOn] = useState(true);
@@ -89,7 +91,7 @@ export default function RenderStation() {
   }, [on]);
 
   return (
-    <main style={{ minHeight: '100vh', background: 'var(--c0b1120)', color: 'var(--ce2e8f0)', padding: '16px max(16px, env(safe-area-inset-right))' }}>
+    <main className={designFontClass} style={{ fontFamily: 'inherit', minHeight: '100vh', background: 'var(--c0b1120)', color: 'var(--ce2e8f0)', padding: '16px max(16px, env(safe-area-inset-right))' }}>
       <div style={{ maxWidth: 820, margin: '0 auto', display: 'grid', gap: 12 }}>
         <Link href="/agency" style={{ color: 'var(--ink-link)', fontSize: 14, textDecoration: 'none' }}>← Danh sách tiệm</Link>
         <h1 style={{ margin: 0, fontSize: 22 }}>Máy dựng ảnh, video</h1>

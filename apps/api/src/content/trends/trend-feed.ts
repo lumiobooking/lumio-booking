@@ -166,7 +166,9 @@ const QUERIES: Record<string, TradeQueries> = {
     // YouTube results as off-topic. Terms that already contain "nail" —
     // coffin nails, french tip nails, russian manicure — need no entry: the
     // first alternative catches them.
-    mustMatch: /\b(nails?|manicure|pedicure|gel[- ]?x|acrylics?|nail ?art|chrome|french tips?|press[- ]ons?|dip powder|ombr[eé]|biab|builder gel|shellac)\b/i,
+    mustMatch: /\b(nails?|manicure|pedicure|gel[- ]?x|acrylics?|nail ?art|chrome|french tips?|dip powder|ombr[eé]|biab|builder gel|shellac)\b/i,
+    // rt393: things a customer buys instead of booking, and gadget clips
+    exclude: /\b(balayage|ombre hair|hair colou?r|press[- ]?ons?|nail ?box|nail pens?|stickers?|nail wraps?|spaghetti|polish strips|nail printer|nail machine)\b/i,
     // Three evergreen terms plus the three design shapes with the largest
     // search volume behind them (coffin ~110k, french ~74k, chrome carrying
     // the icy-blue trend). Six searches, ~606 quota units a day.
@@ -208,7 +210,9 @@ const QUERIES: Record<string, TradeQueries> = {
     // English only. The Vietnamese vocabulary belongs in byMarket.VN — putting
     // "móng" here made a Vietnamese title pass the US filter, which is how a
     // Texas shop ends up with a feed it cannot read.
-    mustMatch: /\b(nails?|manicure|pedicure|gel[- ]?x|acrylics?|nail ?art|chrome|french tips?|press[- ]ons?|dip powder|ombr[eé]|biab|builder gel|shellac)\b/i,
+    mustMatch: /\b(nails?|manicure|pedicure|gel[- ]?x|acrylics?|nail ?art|chrome|french tips?|dip powder|ombr[eé]|biab|builder gel|shellac)\b/i,
+    // rt393: things a customer buys instead of booking, and gadget clips
+    exclude: /\b(balayage|ombre hair|hair colou?r|press[- ]?ons?|nail ?box|nail pens?|stickers?|nail wraps?|spaghetti|polish strips|nail printer|nail machine)\b/i,
     youtube: ['nail art', 'nail design ideas', 'nail trends', 'french tip nails'],
     hashtags: ['nailart', 'nailsofinstagram', 'naildesign', 'nailinspo', 'chromenails'],
     google: ['nails', 'nail salon', 'nail designs'],
@@ -223,7 +227,9 @@ const QUERIES: Record<string, TradeQueries> = {
     },
   },
   HAIR: {
-    mustMatch: /\b(hair|haircut|balayage|highlights?|blow ?out|keratin|perm|bob|layers?|extensions?|updo|bangs|fringe)\b/i,
+    // rt393: bare "bob", "layers", "extensions" matched cakes, music and lashes
+    mustMatch: /\b(hair|haircuts?|balayage|highlights|blow ?outs?|keratin|perms?|bob (cut|haircut)|layered (hair|cut)|hair extensions|updos?|bangs|curtain fringe)\b/i,
+    exclude: /\b(hair loss|hair growth|rosemary oil|hair oil|shampoo|conditioner|dry shampoo|bald(ing)?|hair removal|leg hair|nose hair|ear hair|chest hair)\b/i,
     youtube: ['hair transformation', 'balayage tutorial', 'haircut trends', 'hair color ideas'],
     hashtags: ['hairstylist', 'balayage', 'haircolor', 'hairtransformation', 'hairinspo'],
     google: ['hair salon', 'haircut', 'hair color'],
@@ -238,7 +244,9 @@ const QUERIES: Record<string, TradeQueries> = {
     },
   },
   LASH: {
-    mustMatch: /\b(lash(es)?|eyelash(es)?|volume|classic set|lash lift|mega volume|wispy|lash map|extensions?)\b/i,
+    // rt393: bare "volume" and "extensions" matched music and hair
+    mustMatch: /\b(lash(es)?|eyelash(es)?|volume lash(es)?|classic set|lash lift|mega volume|wispy lash(es)?|lash map(ping)?|lash extensions?)\b/i,
+    exclude: /\b(mascara|falsies|strip lash(es)?|magnetic lash(es)?|cluster lash(es)?|diy lash(es)?|lash serum|lash glue review)\b/i,
     youtube: ['lash extensions', 'lash mapping', 'volume lashes', 'lash lift'],
     hashtags: ['lashextensions', 'lashartist', 'volumelashes', 'lashtech', 'lashinspo'],
     google: ['eyelash extensions', 'lash lift', 'lash salon'],
@@ -253,7 +261,9 @@ const QUERIES: Record<string, TradeQueries> = {
     },
   },
   BROW: {
-    mustMatch: /\b(brows?|eyebrows?|microblading|lamination|threading|henna brows?|tint(ing)?|brow shap|brow map)\b/i,
+    // rt393: bare "tint" and "threading" matched window tint and sewing
+    mustMatch: /\b(brows?|eyebrows?|microblading|brow lamination|eyebrow threading|brow threading|henna brows?|brow tint(ing)?|brow shap\w*|brow map\w*)\b/i,
+    exclude: /\b(brow pencil|brow gel|makeup tutorial|grwm)\b/i,
     youtube: ['brow lamination', 'microblading', 'eyebrow shaping', 'brow mapping'],
     hashtags: ['browsonfleek', 'microblading', 'browlamination', 'browartist', 'browgoals'],
     google: ['eyebrow threading', 'microblading', 'brow salon'],
@@ -268,8 +278,10 @@ const QUERIES: Record<string, TradeQueries> = {
     },
   },
   SPA: {
-    mustMatch: /\b(facial|skin ?care|esthetician|hydra ?facial|peel|derma ?plan|acne|glow|treatment|pores?|extraction)\b/i,
-    youtube: ['facial treatment', 'hydrafacial', 'esthetician day in the life', 'skincare routine'],
+    // rt393: bare "peel", "glow", "treatment" matched bananas, lamps and hospitals; a spa's clients book facials, not a routine at home
+    mustMatch: /\b(facials?|esthetician|hydra ?facial|chemical peel|derma ?plan\w*|acne facial|led (mask|therapy)|microneedling|facial extractions?)\b/i,
+    exclude: /\b(skin ?care routine|grwm|get ready with me|dupes?|sephora|drugstore|ulta|morning routine|night routine)\b/i,
+    youtube: ['facial treatment', 'hydrafacial', 'esthetician day in the life', 'facial before and after'],
     hashtags: ['esthetician', 'facials', 'skincare', 'hydrafacial', 'glowingskin'],
     google: ['facial near me', 'day spa', 'skin care'],
     pinterestInterests: ['beauty'],
@@ -293,7 +305,7 @@ const QUERIES: Record<string, TradeQueries> = {
     pinterestInterests: [],
     byMarket: {
       VN: {
-        mustMatch: /\b(massage|mát xa|gội đầu|dưỡng sinh|thư giãn|bấm huyệt|xông hơi|body)\b/i,
+        mustMatch: /\b(massage|mát xa|gội đầu|dưỡng sinh|bấm huyệt|xông hơi|massage body)\b/i,
         youtube: ['gội đầu dưỡng sinh', 'massage body thư giãn', 'bấm huyệt cổ vai gáy', 'massage chân'],
         hashtags: ['goidauduongsinh', 'massagebody', 'duongsinh', 'thugian', 'bamhuyet'],
         google: ['gội đầu dưỡng sinh', 'massage body', 'massage thư giãn'],
@@ -318,6 +330,7 @@ const QUERIES: Record<string, TradeQueries> = {
 
   RESTAURANT: {
     mustMatch: /\b(food|restaurant|recipe|dish|cook|chef|menu|eat|kitchen|pho|bbq|taco|sushi|noodle)\b/i,
+    exclude: /\b(mukbang|eating challenge|food challenge|meal prep|grocery|costco|walmart|trader joe'?s|mcdonald'?s|burger king|taco bell|kfc|wendy'?s|chick-fil-a|popeyes|subway|domino'?s)\b/i,
     youtube: ['restaurant food', 'viral food recipe', 'street food'],
     hashtags: ['foodie', 'foodporn', 'restaurant'],
     google: ['restaurant near me', 'food'],
@@ -354,6 +367,7 @@ const QUERIES: Record<string, TradeQueries> = {
   },
   FAST_FOOD: {
     mustMatch: /\b(takeout|takeaway|to go|drive thru|fast food|combo|delivery|mang đi|cơm hộp)\b/i,
+    exclude: /\b(mukbang|eating challenge|food challenge|mcdonald'?s|burger king|taco bell|kfc|wendy'?s|chick-fil-a|popeyes|subway|domino'?s|delivery driver|doordash driver|ubereats driver)\b/i,
     youtube: ['takeout restaurant', 'food truck day', 'quick service restaurant'],
     hashtags: ['foodtok', 'takeout', 'foodtruck'],
     google: ['food near me', 'takeout near me'],
@@ -462,7 +476,10 @@ export function relevant(items: TrendItem[], industry: string | null | undefined
     // a post for practitioners to a massage salon's clients. A caption must
     // say the trade's word somewhere (the whole caption, not its first line).
     const said = it.source === 'instagram' ? `${it.title} ${it.text ?? ''}` : it.title;
-    if (!q.mustMatch.test(said)) return false;
+    // rt393: in WORDS, not hashtags. "Printer 💅🏻 #nails #nailart" says
+    // nothing about nails; the hashtags are the uploader's reach, not the topic.
+    const words = said.replace(/#[\p{L}\p{N}_]+/gu, ' ');
+    if (!q.mustMatch.test(words)) return false;
     if (GLOBAL_EXCLUDE.test(said) || (q.exclude && q.exclude.test(said))) return false;
     if (latinShare(it.title) < 0.6) return false;
     return true;
@@ -474,7 +491,7 @@ export function relevant(items: TrendItem[], industry: string | null | undefined
  * pranks and compilations, unboxings and shopping hauls, and posts written for
  * people who do the work rather than people who book it.
  */
-export const GLOBAL_EXCLUDE = /\b(pimple pop\w*|popping|cysts?|abscess|ingrown|prank\w*|compilation|unboxing|haul|amazon (finds|must)|for (practitioners|students|beginners in the industry)|ceu|continuing education|giveaway|tonga)\b/i;
+export const GLOBAL_EXCLUDE = /\b(diy|at home|life ?hacks?|hacks?|testing|tested|product review|light ring|printer|(?:do|doing|paint|painting|style|styling)\b[^.!?\n]{0,30}\bwith me|grwm|get ready with me|the idea vs|pimple pop\w*|popping|cysts?|abscess|ingrown|prank\w*|compilation|unboxing|haul|amazon (finds|must)|for (practitioners|students|beginners in the industry)|ceu|continuing education|giveaway|tonga)\b/i;
 
 /**
  * Real growth: the same item, seen in the previous pull, compared.

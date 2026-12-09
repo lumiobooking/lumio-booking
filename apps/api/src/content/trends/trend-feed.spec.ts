@@ -164,6 +164,11 @@ describe('keeping the feed about the trade', () => {
     expect(relevant([{ ...ig, text: '✨✨\nChrome cat-eye on almond nails #nailart' }], 'SALON', 'US')).toHaveLength(1);
   });
 
+  it('rt393: a nail salon gets salon work, not press-ons, gadgets, DIY hacks or hashtag-only titles (the live US feed, 09/12)', () => {
+    const titles = ['TESTTING QUALITY OF PRESS ON NAILS #pressonnails #nails #asmr #nailart #nailbox', 'BEST. NAILS. YET 💅😮‍💨', 'Printer 💅🏻 #nails #simplenails #nailart #naildesign', 'Nail art with dry spaghetti? 💅', "She's Using a French Tip Brush to Get PERFECT Nails 💅✨", 'Once crazy idea turned into nail pens!😱😍 #nails #girls', 'behind the scene: Super Handsome Light Ring Transition Nail #dragonnail #nails', 'This French Tip Nail Hack Is a TOTAL Game Changer 😍✨', 'Happy Vlogmas Day 6!! Do christmas nails with me! #christmasnails', 'The idea vs…😍😱 #nails #girls'];
+    expect(relevant(titles.map((t) => item(t)), 'NAIL', 'US').map((k) => k.title)).toEqual(['BEST. NAILS. YET 💅😮‍💨', "She's Using a French Tip Brush to Get PERFECT Nails 💅✨"]);
+  });
+
   it('rt393: a massage salon gets massages, not guns, beards, Tonga or posts for practitioners', () => {
     const titles = [
       'ASMR Foot Massage Gun for Deep Sleep 🥱',

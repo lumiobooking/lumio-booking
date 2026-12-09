@@ -158,7 +158,7 @@ export class TrendFeedService {
         messages: [{ role: 'user', content:
           `Business: ${style.label}. ${style.brief}\n`
           + 'Keep an item only if a shop of this kind could make the same kind of post with its own staff and customers, and its local customers would want to see it: the service being done, the finished result, before/after, the place and the experience, tips a customer cares about, seasonal looks.\n'
-          + 'Drop: products or gadgets for sale (guns, devices, chairs), content written for practitioners, students or other trades, medical or gross content (popping, blackheads, injuries), another kind of business, travel, comedy, news, anything unrelated.\n'
+          + 'Drop: products or gadgets for sale (press-on nails, nail pens, printers, massage guns, devices, chairs), product tests and reviews, home DIY hacks and gimmicks a customer would not book a shop for, content written for practitioners, students or other trades, medical or gross content (popping, blackheads, injuries), another kind of business, travel, comedy, news, anything unrelated. When unsure, drop it.\n'
           + `Items:\n${list}\n\nReturn {"keep":[indexes]}.` }],
         max_tokens: 400,
         timeoutMs: 30_000,

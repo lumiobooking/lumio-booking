@@ -3,7 +3,7 @@ import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { ContentChatService } from './content-chat.service';
-import { ADS_PROPOSAL_KEY, averageTicket, cleanDecision, cleanProposal, DEFAULT_PROPOSAL, marketWord, type AdsProposalConfig } from './ads-proposal';
+import { ADS_PROPOSAL_KEY, averageTicket, cleanDecision, cleanEconomics, cleanProposal, DEFAULT_PROPOSAL, ECONOMICS, marketWord, type AdsProposalConfig } from './ads-proposal';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -53,7 +53,7 @@ export class AdsProposalService {
   async viewForLink(tenantId: string) {
     const cfg = await this.configOf(tenantId);
     if (!cfg.enabled) return { proposal: null };
-    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, market: true } }).catch(() => null);
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, market: true, businessType: true } }).catch(() => null);
     const own = cfg.ticket === null ? await this.ticketOf(tenantId) : null;
     return {
       proposal: {
@@ -61,6 +61,9 @@ export class AdsProposalService {
         budget: cfg.budget, min: cfg.min, max: cfg.max,
         ticket: cfg.ticket ?? own ?? 55, ticketFrom: cfg.ticket !== null ? 'team' : own !== null ? 'bookings' : 'default',
         keepPct: cfg.keepPct, payer: cfg.payer, rates: cfg.rates, market: marketWord(t?.market),
+        // rt379: what a visit really leaves the salon, by line of business unless the team set the salon's own
+        kind: t?.businessType === 'RESTAURANT' ? 'restaurant' : 'salon',
+        economics: cleanEconomics(cfg.economics ?? {}, ECONOMICS[t?.businessType === 'RESTAURANT' ? 'RESTAURANT' : 'SALON']),
         decision: cfg.decision,
       },
     };

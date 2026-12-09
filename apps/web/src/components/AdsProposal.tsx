@@ -8,7 +8,7 @@
  * promise; the page says so.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { estimateAds, type AdsRates } from '../lib/ads-estimate';
+import { estimateAds, paybackOf, type AdsEconomics, type AdsRates } from '../lib/ads-estimate';
 import { loadVoices, pickVoice } from '../lib/speak';
 
 export interface AdsDecision { choice: 'approve' | 'callback'; budget: number; by: string; at: string }
@@ -18,8 +18,12 @@ export interface AdsProposalView {
   ticket: number; ticketFrom: 'team' | 'bookings' | 'default';
   keepPct: number; payer: 'lumio' | 'salon'; rates: AdsRates;
   market: { vi: string; en: string };
+  /** rt379: what a visit really leaves the business (older servers send none) */
+  kind?: 'salon' | 'restaurant';
+  economics?: AdsEconomics;
   decision: AdsDecision | null;
 }
+const ECON_SALON: AdsEconomics = { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 35, returnVisits: 5, feeMonthly: 0 };
 export interface AdsApi {
   adsView(): Promise<{ proposal: AdsProposalView | null }>;
   adsDecide(choice: 'approve' | 'callback', budget: number, name: string): Promise<{ decision: AdsDecision }>;
@@ -33,6 +37,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   const [p, setP] = useState<AdsProposalView | null>(null);
   const [budget, setBudget] = useState(30);
   const [ticket, setTicket] = useState(55);
+  const [returnPct, setReturnPct] = useState(35);
   const [open, setOpen] = useState(true);
   const [more, setMore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,6 +53,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
       if (r.proposal) {
         setBudget(r.proposal.decision?.choice === 'approve' ? r.proposal.decision.budget : r.proposal.budget);
         setTicket(r.proposal.ticket);
+        setReturnPct(r.proposal.economics?.returnPct ?? ECON_SALON.returnPct);
         setOpen(startOpen ?? !r.proposal.decision);
       }
     } catch { setP(null); onLoaded?.(null); }
@@ -58,6 +64,14 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   if (!p || !e) return null;
 
   const greet = p.greetName || T('anh/chị', 'there');
+  // How the letter calls the owner, everywhere — "chị Hạnh" → chị, nothing set → anh/chị.
+  const first = (p.greetName || '').trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+  const you = ['anh', 'chị', 'cô', 'chú', 'bác', 'em'].includes(first) ? first : 'anh/chị';
+  const You = you[0].toUpperCase() + you.slice(1);
+  const restaurant = p.kind === 'restaurant';
+  const x: AdsEconomics = { ...ECON_SALON, ...(p.economics ?? {}), returnPct };
+  const pb = paybackOf(e, ticket, x);
+  const signed = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
   const market = vi ? p.market.vi : p.market.en;
   const level = {
     thin: { t: T('Ít quá', 'Too little'), d: T('mỗi ngày chỉ vài người bấm, 30 ngày khó biết cái nào ra khách.', 'only a few clicks a day — 30 days won\'t tell what works.'), bg: '#fde2e1' },
@@ -114,7 +128,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
     { key: 'chua-ra', title: T('Chưa ra khách thì sao', 'What if no customers come'), lines: [
       T('2 tuần đầu Google và Facebook còn dò khách — ít là bình thường.', 'The first 2 weeks Google and Facebook are still learning — few is normal.'),
       T('Ít người bấm → em đổi hình, đổi video.', 'Few clicks → new photos and videos.'),
-      T('Bấm nhiều mà ít đặt → em cùng chị xem lại giá, ưu đãi.', 'Many clicks, few bookings → we review prices and offers together.'),
+      T(`Bấm nhiều mà ít đặt → em cùng ${you} xem lại giá, ưu đãi.`, 'Many clicks, few bookings → we review prices and offers together.'),
       T('Sửa rồi vẫn không ra → em nói thẳng và đề nghị ngưng.', 'Still nothing after fixes → we say so and suggest pausing.')] },
     { key: 'dem', title: T('Khách mới được đếm thế nào', 'How new customers are counted'), lines: [
       T('Người lần đầu có tên trong sổ hẹn của tiệm, đặt qua nút trong quảng cáo, gọi số riêng của quảng cáo, hoặc nói "thấy quảng cáo".', 'A first-time name in the salon\'s book who booked through the ad, called the ad\'s number, or said they saw the ad.')] },
@@ -122,18 +136,19 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
       T(`Google: khoảng $${p.rates.cpcGoogle.toFixed(2)} mỗi lượt bấm, ${Math.round(p.rates.bookGoogle * 100)}% người bấm đặt hẹn.`, `Google: about $${p.rates.cpcGoogle.toFixed(2)} a click, ${Math.round(p.rates.bookGoogle * 100)}% of clicks book.`),
       T(`Facebook: khoảng $${p.rates.cpcMeta.toFixed(2)} mỗi lượt bấm, ${Math.round(p.rates.bookMeta * 100)}% người bấm đặt hẹn.`, `Facebook: about $${p.rates.cpcMeta.toFixed(2)} a click, ${Math.round(p.rates.bookMeta * 100)}% of clicks book.`),
       T(`Khoảng ${Math.round(p.rates.show * 100)}% người đặt hẹn tới tiệm.`, `About ${Math.round(p.rates.show * 100)}% of bookings show up.`),
+      T(`Chi phí mỗi lượt: ${restaurant ? 'lương nhân viên' : 'trả thợ'} ${x.laborPct}%, ${restaurant ? 'nguyên liệu' : 'sơn, gel, đồ dùng'} ${x.suppliesPct}%, phí thẻ ${x.cardPct}% — mức thường gặp ở các tiệm${restaurant ? ' ăn' : ' nail'} người Việt; đội Lumio chỉnh theo số thật của tiệm.`, `Per-visit costs: staff ${x.laborPct}%, supplies ${x.suppliesPct}%, card fees ${x.cardPct}% — typical figures; the team adjusts them to the business's own.`),
       T('Nguồn: WordStream/LocaliQ 2026, Stackmatix 2026, Zenoti, BCG 2026. Sau tháng đầu em thay bằng số của chính tiệm.', 'Sources: WordStream/LocaliQ 2026, Stackmatix 2026, Zenoti, BCG 2026. After the first month we use the salon\'s own numbers.')] },
   ];
 
   const status = d?.choice === 'approve'
     ? T(`Đã duyệt ${money(d.budget)}/ngày · ${d.by}`, `Approved ${money(d.budget)}/day · ${d.by}`)
     : d?.choice === 'callback' ? T(`Chờ Lumio gọi lại · ${d.by}`, `Waiting for a call back · ${d.by}`)
-      : T('Chờ chị duyệt', 'Waiting for you');
+      : T(`Chờ ${you} duyệt`, 'Waiting for you');
 
   const introB = (<>
           <div style={{ fontSize: 20, fontWeight: 600, marginTop: 8 }}>{T(`${greet[0].toUpperCase()}${greet.slice(1)} ơi,`, `Hi ${greet},`)}</div>
           <p style={{ fontSize: 20, lineHeight: 1.5, margin: '8px 0 0' }}>{T('Tháng này em tập trung một việc: ', 'This month we focus on one thing: ')}<b>{T('đưa khách mới tới tiệm.', 'bringing new customers to the salon.')}</b></p>
-          <p style={{ fontSize: 18, lineHeight: 1.55, margin: '10px 0 0' }}>{T('Dưới đây là kế hoạch, chị xem 1 phút rồi duyệt giúp em.', 'Here is the plan — one minute to read, then approve.')}</p>
+          <p style={{ fontSize: 18, lineHeight: 1.55, margin: '10px 0 0' }}>{T(`Dưới đây là kế hoạch, ${you} xem 1 phút rồi duyệt giúp em.`, 'Here is the plan — one minute to read, then approve.')}</p>
 
           <div style={{ fontSize: 20, fontWeight: 700, marginTop: 26 }}>{T('Khách quanh tiệm đang chọn tiệm như vầy', 'How nearby customers choose a salon')}</div>
           <div style={{ marginTop: 10, borderTop: `2px solid ${INK}` }}>
@@ -149,8 +164,11 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   </>);
   const planB = (<>
           <div style={{ marginTop: 28, paddingTop: 18, borderTop: `1px solid ${INK}` }}>
-            <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.25, fontWeight: 700 }}>{T('Quảng cáo 30 ngày', 'Ads for 30 days')}<br />{money(budget)} {T('mỗi ngày', 'a day')}</h2>
-            <label htmlFor="ads-budget" style={{ display: 'block', fontSize: 16, fontWeight: 600, marginTop: 18 }}>{T('Chị kéo để chọn số tiền mỗi ngày', 'Slide to choose the daily budget')}</label>
+            <h2 style={{ margin: 0, fontSize: 30, lineHeight: 1.25, fontWeight: 700 }}>
+              <span style={{ display: 'block', fontSize: 18, fontWeight: 600, color: SOFT }}>{T('Quảng cáo 30 ngày', 'Ads for 30 days')}</span>
+              {money(budget)} {T('mỗi ngày', 'a day')} <span style={{ fontSize: 18, fontWeight: 600, color: SOFT, whiteSpace: 'nowrap' }}>· {T('tổng', 'total')} {money(budget * 30)}</span>
+            </h2>
+            <label htmlFor="ads-budget" style={{ display: 'block', fontSize: 16, fontWeight: 600, marginTop: 18 }}>{T(`${You} kéo để chọn số tiền mỗi ngày`, 'Slide to choose the daily budget')}</label>
             <input id="ads-budget" type="range" min={p.min} max={p.max} step={5} value={budget} onChange={(ev) => setBudget(Number(ev.target.value))} style={{ width: '100%', height: 44, margin: '6px 0 0', accentColor: INK, cursor: 'pointer' }} />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: SOFT, marginTop: -4 }}><span>{money(p.min)}</span><span>{money(p.max)}</span></div>
             <div style={{ marginTop: 10, padding: '10px 12px', fontSize: 16, lineHeight: 1.45, background: level.bg }}><b>{level.t}</b> — {level.d}</div>
@@ -163,7 +181,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
                 </div>
               ))}
             </div>
-            {p.payer === 'salon' && <div style={{ fontSize: 15, color: SOFT, marginTop: 10 }}>{T('Tài khoản quảng cáo đứng tên tiệm, chị xem được từng đồng.', 'The ad account is in the salon\'s name — every dollar visible.')}</div>}
+            {p.payer === 'salon' && <div style={{ fontSize: 15, color: SOFT, marginTop: 10 }}>{T(`Tài khoản quảng cáo đứng tên tiệm, ${you} xem được từng đồng.`, 'The ad account is in the salon\'s name — every dollar visible.')}</div>}
           </div>
   </>);
   const resultsB = (<>
@@ -177,40 +195,71 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
             </div>
           </div>
 
-          <div style={{ marginTop: 24, padding: '16px 18px', border: `2px solid ${INK}` }}>
-            <div style={{ fontSize: 20, fontWeight: 700 }}>{T('Bao nhiêu khách là hoàn vốn', 'When it pays back')}</div>
-            <label htmlFor="ads-ticket" style={{ display: 'block', fontSize: 16, marginTop: 10 }}>{T('Một khách trả trung bình: ', 'Average ticket: ')}<b>{money(ticket)}</b></label>
-            <input id="ads-ticket" type="range" min={30} max={150} step={5} value={ticket} onChange={(ev) => setTicket(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
-            {p.ticketFrom === 'bookings' && <div style={{ fontSize: 13, color: SOFT }}>{T(`Số ${money(p.ticket)} lấy từ sổ hẹn của tiệm 4 tháng qua.`, `${money(p.ticket)} comes from the salon's last 4 months of bookings.`)}</div>}
-            <div style={{ fontSize: 18, lineHeight: 1.6, marginTop: 8 }}>{T('Sau khi trả thợ, tiệm giữ khoảng ', 'After paying the technician the salon keeps about ')}<b>{money(e.keep)}</b>{T(' mỗi lượt. Cần khoảng ', ' a visit. About ')}<b>{T(`${e.breakEven} lượt làm`, `${e.breakEven} visits`)}</b>{T(` là huề ${money(e.spend)} tiền quảng cáo.`, ` cover the ${money(e.spend)} ad spend.`)}</div>
-            <div style={{ fontSize: 18, lineHeight: 1.6, marginTop: 8, paddingTop: 8, borderTop: `1px solid ${LINE}` }}>
-              {e.returnVisits <= 0
-                ? T('Khách mới tới lần đầu là gần đủ huề tiền quảng cáo.', 'The first visits nearly cover the ad spend.')
-                : T(`Tức là ${e.customers} khách mới, mỗi người quay lại thêm khoảng ${e.returnVisits} lần. Từ lần sau đó, tiền khách trả là tiệm lời.`, `That is ${e.customers} new customers, each coming back about ${e.returnVisits} more time(s). After that, it is profit.`)}
-            </div>
-            <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T(`Tính theo tiệm giữ khoảng ${p.keepPct}% sau khi trả thợ.`, `Assumes the salon keeps about ${p.keepPct}% after paying technicians.`)}</div>
-          </div>
           <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T(`Số dự tính theo giá quảng cáo ở ${market} cuối 2026 và tỉ lệ đặt hẹn của ngành. Số thật của tiệm em báo mỗi thứ Hai.`, `Estimates from late-2026 ad prices in ${market} and industry booking rates. The salon's real numbers come every Monday.`)}</div>
+  </>);
+  const paybackB = (<>
+          <div style={{ marginTop: 24, padding: '16px 18px', border: `2px solid ${INK}` }}>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>{T('Tính thật: tiệm lời hay lỗ', 'Honest math: profit or loss')}</div>
+            <label htmlFor="ads-ticket" style={{ display: 'block', fontSize: 16, marginTop: 10 }}>{T(restaurant ? 'Một bàn trả trung bình: ' : 'Một khách trả trung bình: ', 'Average bill: ')}<b>{money(ticket)}</b></label>
+            <input id="ads-ticket" type="range" min={20} max={200} step={5} value={ticket} onChange={(ev) => setTicket(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
+            {p.ticketFrom === 'bookings' && <div style={{ fontSize: 13, color: SOFT }}>{T(`Số ${money(p.ticket)} lấy từ sổ hẹn của tiệm 4 tháng qua.`, `${money(p.ticket)} comes from the last 4 months of bookings.`)}</div>}
+
+            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 14 }}>{T(`Một lượt ${money(ticket)}, tiệm thật sự giữ lại:`, `Of a ${money(ticket)} visit, the business keeps:`)}</div>
+            <div style={{ marginTop: 6 }}>
+              {row(T(restaurant ? `Lương nhân viên (${x.laborPct}%)` : `Trả thợ (${x.laborPct}%)`, `Staff (${x.laborPct}%)`), `−$${pb.labor.toFixed(2)}`)}
+              {row(T(restaurant ? `Nguyên liệu (${x.suppliesPct}%)` : `Sơn, gel, đồ dùng (${x.suppliesPct}%)`, `Supplies (${x.suppliesPct}%)`), `−$${pb.supplies.toFixed(2)}`)}
+              {row(T(restaurant ? `Phí thẻ, app giao (${x.cardPct}%)` : `Phí quẹt thẻ (${x.cardPct}%)`, `Card fees (${x.cardPct}%)`), `−$${pb.card.toFixed(2)}`)}
+              {row(T('Tiệm còn lại mỗi lượt', 'Left per visit'), `$${pb.keep.toFixed(2)}`, true)}
+            </div>
+            <div style={{ fontSize: 13, color: SOFT, marginTop: 6, lineHeight: 1.5 }}>{T('Chưa trừ tiền nhà, điện nước: các khoản này tiệm vẫn trả dù có chạy quảng cáo hay không.', 'Rent and utilities are left out: they are paid with or without ads.')}</div>
+
+            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 18 }}>{T('Tháng đầu', 'The first month')}</div>
+            <div style={{ marginTop: 6 }}>
+              {row(T('Tiền quảng cáo', 'Ad spend'), `−${money(e.spend)}`)}
+              {x.feeMonthly > 0 && row(T('Phí quản lý Lumio', 'Lumio management fee'), `−${money(x.feeMonthly)}`)}
+              {row(T(`~${e.customers} khách mới, lần đầu${x.offer ? ` giảm $${x.offer}` : ''}`, `~${e.customers} new customers' first visit${x.offer ? ` ($${x.offer} off)` : ''}`), `+${money(pb.firstKept)}`)}
+              {row(T('Tháng đầu', 'Month one'), signed(pb.month1), true)}
+            </div>
+            <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 8 }}>
+              {T(`Tháng đầu chưa lời. Đó là tiền mua khách mới: mỗi khách tốn khoảng ${money(pb.perCustomerCost)}, cần làm khoảng ${pb.visitsToCover} lượt thì mới huề. Lời hay lỗ nằm ở chỗ khách có quay lại hay không.`,
+                `Month one does not pay — it buys new customers: about ${money(pb.perCustomerCost)} each, who need about ${pb.visitsToCover} visits to pay for themselves. Profit depends on who comes back.`)}
+            </div>
+
+            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 18 }}>{T('6 tháng sau', 'After 6 months')}</div>
+            <label htmlFor="ads-return" style={{ display: 'block', fontSize: 16, marginTop: 6 }}>{T('Khách mới quay lại làm thường xuyên: ', 'New customers who keep coming back: ')}<b>{returnPct}%</b></label>
+            <input id="ads-return" type="range" min={10} max={70} step={5} value={returnPct} onChange={(ev) => setReturnPct(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
+            <div style={{ marginTop: 4 }}>
+              {row(T(`~${pb.returners} khách quay lại × ${x.returnVisits} lượt`, `~${pb.returners} returning × ${x.returnVisits} visits`), `+${money(pb.laterKept)}`)}
+              {row(T('Sau 6 tháng', 'After 6 months'), signed(pb.sixMonths), true)}
+            </div>
+            <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 8, padding: '10px 12px', background: pb.sixMonths >= 0 ? '#e3f1e6' : '#fdeee6' }}>
+              {pb.sixMonths >= 0
+                ? T(`Với khoảng ${returnPct}% khách quay lại, sau 6 tháng tiệm lời khoảng ${money(pb.sixMonths)} so với tiền bỏ ra.`, `With about ${returnPct}% coming back, the salon is about ${money(pb.sixMonths)} ahead after 6 months.`)
+                : T(`Với ${returnPct}% khách quay lại thì sau 6 tháng vẫn còn lỗ khoảng ${money(-pb.sixMonths)}.`, `With ${returnPct}% coming back the salon is still about ${money(-pb.sixMonths)} behind after 6 months.`)}
+              {pb.breakEvenReturnPct !== null && T(` Cần khoảng ${pb.breakEvenReturnPct}% khách quay lại đều thì mới hoà vốn.`, ` About ${pb.breakEvenReturnPct}% need to come back to break even.`)}
+            </div>
+            <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.5 }}>{T(`Khách đến từ quảng cáo thường quay lại ít hơn khách được giới thiệu. Tiệm giữ khách tốt (thợ quen, nhắc lịch, chăm sóc kỹ) thì con số này lên. Mỗi khách quay lại tính khoảng ${x.returnVisits} lượt trong 6 tháng.`, `Customers from ads return less often than referred ones; good service and reminders raise it. Each returning customer counts ${x.returnVisits} visits in 6 months.`)}</div>
+          </div>
   </>);
   const weeklyB = (<>
           <div style={{ marginTop: 26 }}>
-            <div style={{ fontSize: 15, color: SOFT, marginBottom: 8 }}>{T('Thứ Hai nào chị cũng nhận tin nhắn như vầy:', 'Every Monday you get a message like this:')}</div>
+            <div style={{ fontSize: 15, color: SOFT, marginBottom: 8 }}>{T(`Thứ Hai nào ${you} cũng nhận tin nhắn như vầy:`, 'Every Monday you get a message like this:')}</div>
             <div style={{ background: '#eef1f6', borderRadius: '18px 18px 18px 4px', padding: '14px 16px', fontSize: 18, lineHeight: 1.55, maxWidth: 330 }}>
               {T(`Chào ${greet}, tuần rồi:`, `Hi ${greet}, last week:`)}<br />· {T('Tốn', 'Spent')} <b>{money(budget * 7)}</b><br />· <b>{Math.round(e.clicks / 4.3)} {T('người', 'people')}</b> {T('bấm xem tiệm', 'tapped')}<br />· <b>{Math.max(1, Math.round(e.customers / 4.3))} {T('khách mới', 'new customers')}</b> {T('tới tiệm', 'came')}<br />— {p.staffName || 'Lumio'}
             </div>
             <div style={{ fontSize: 13, color: SOFT, marginTop: 6 }}>{T('Ví dụ. Số thật của tiệm gửi mỗi tuần.', 'Example. Real numbers every week.')}</div>
           </div>
 
-          <div style={{ marginTop: 22, padding: '16px 18px', background: '#f7f7f5', fontSize: 18, lineHeight: 1.55 }}><b>{T('Chị chỉ cần:', 'All you do:')}</b> {T('khách mới tới thì hỏi ', 'ask each new customer ')}<b>{T('"Biết tiệm qua đâu?"', '"How did you find us?"')}</b></div>
+          <div style={{ marginTop: 22, padding: '16px 18px', background: '#f7f7f5', fontSize: 18, lineHeight: 1.55 }}><b>{T(`${You} chỉ cần:`, 'All you do:')}</b> {T('khách mới tới thì hỏi ', 'ask each new customer ')}<b>{T('"Biết tiệm qua đâu?"', '"How did you find us?"')}</b></div>
           <div style={{ marginTop: 12, padding: '16px 18px', border: `2px solid ${INK}`, fontSize: 18, lineHeight: 1.55 }}><b>{T('Muốn đổi mức hay tạm ngưng:', 'To change or pause:')}</b> {T('nhắn em, em chỉnh trong ngày.', 'message us, we adjust the same day.')}</div>
   </>);
   const decideB = (<>
           {msg && <div role="status" style={{ marginTop: 18, padding: '12px 14px', fontSize: 16, background: msg.ok ? '#e3f1e6' : '#fde2e1' }}>{msg.text}</div>}
           <div style={{ marginTop: 22, display: 'grid', gap: 12 }}>
             <button type="button" disabled={busy} onClick={() => decide('approve')} style={{ minHeight: 58, border: 0, background: INK, color: PAPER, font: 'inherit', fontSize: 18, fontWeight: 700, cursor: 'pointer' }}>
-              {d?.choice === 'approve' && d.budget === budget ? T(`Đã duyệt · ${money(budget)}/ngày`, `Approved · ${money(budget)}/day`) : d?.choice === 'approve' ? T(`Đổi sang ${money(budget)}/ngày`, `Change to ${money(budget)}/day`) : T(`Chị duyệt kế hoạch · ${money(budget)}/ngày`, `Approve the plan · ${money(budget)}/day`)}
+              {d?.choice === 'approve' && d.budget === budget ? T(`Đã duyệt · ${money(budget)}/ngày`, `Approved · ${money(budget)}/day`) : d?.choice === 'approve' ? T(`Đổi sang ${money(budget)}/ngày`, `Change to ${money(budget)}/day`) : T(`${You} duyệt kế hoạch · ${money(budget)}/ngày`, `Approve the plan · ${money(budget)}/day`)}
             </button>
-            <button type="button" disabled={busy} onClick={() => decide('callback')} style={{ minHeight: 50, border: 0, background: 'transparent', color: INK, font: 'inherit', fontSize: 18, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer' }}>{T('Gọi lại cho chị', 'Call me back')}</button>
+            <button type="button" disabled={busy} onClick={() => decide('callback')} style={{ minHeight: 50, border: 0, background: 'transparent', color: INK, font: 'inherit', fontSize: 18, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer' }}>{T(`Gọi lại cho ${you}`, 'Call me back')}</button>
           </div>
 
           {(p.staffName || p.staffPhone) && (
@@ -221,7 +270,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
           )}
   </>);
   const footB = (<>
-          <p style={{ fontSize: 14, lineHeight: 1.6, color: SOFT, margin: '20px 0 0' }}>{T('Mỗi tiệm ra khách mỗi khác. Em báo số thật mỗi tuần để chị và em cùng chỉnh cho ra khách nhiều hơn.', 'Every salon is different. Real numbers every week, so we can tune it together.')}</p>
+          <p style={{ fontSize: 14, lineHeight: 1.6, color: SOFT, margin: '20px 0 0' }}>{T(`Mỗi tiệm ra khách mỗi khác. Em báo số thật mỗi tuần để ${you} và em cùng chỉnh cho ra khách nhiều hơn.`, 'Every salon is different. Real numbers every week, so we can tune it together.')}</p>
 
           <div style={{ marginTop: 18, borderTop: `1px solid ${INK}` }}>
             {details.map((x) => (
@@ -237,7 +286,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   </>);
 
   return (
-    <section aria-labelledby="ads-proposal" style={{ maxWidth: wide ? 1200 : 640, margin: '0 auto 18px', background: PAPER, color: INK, border: `1px solid ${LINE}`, borderRadius: wide ? 14 : 4, fontFamily: FONT }}>
+    <section aria-labelledby="ads-proposal" style={{ maxWidth: wide ? 1200 : 640, margin: '0 auto 18px', background: PAPER, color: INK, border: `1px solid ${LINE}`, borderRadius: wide ? 14 : 4, fontFamily: FONT, textWrap: 'pretty' } as React.CSSProperties}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 0, borderBottom: open ? `1px solid ${INK}` : 0, background: 'transparent', color: INK, font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 56 }}>
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, marginRight: 'auto' }}>
@@ -260,11 +309,11 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
           {wide ? (
             // rt378b: a laptop reads the reasons on the left and slides the budget on the right, side by side
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 460px)', gap: 48, alignItems: 'start', padding: '4px 12px 0' }}>
-              <div style={{ minWidth: 0 }}>{introB}{weeklyB}{footB}</div>
+              <div style={{ minWidth: 0 }}>{introB}{paybackB}{weeklyB}{footB}</div>
               <div style={{ minWidth: 0, position: 'sticky', top: 16 }}>{planB}{resultsB}{decideB}</div>
             </div>
           ) : (
-            <>{introB}{planB}{resultsB}{weeklyB}{decideB}{footB}</>
+            <>{introB}{planB}{resultsB}{paybackB}{weeklyB}{decideB}{footB}</>
           )}
         </div>
       )}

@@ -19,3 +19,29 @@ describe('ads proposal estimate', () => {
     expect(estimateAds(30, 55, 40, { ...MARKET_RATES, cpcGoogle: 0, cpcMeta: 0 }).clicks).toBe(0);
   });
 });
+
+import { paybackOf } from './ads-estimate';
+
+describe('rt379 lời lỗ thật', () => {
+  const nail = { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 35, returnVisits: 5, feeMonthly: 0 };
+  const est = estimateAds(30, 55, 40, MARKET_RATES);
+  const p = paybackOf(est, 55, nail);
+  it('a $55 visit leaves the salon about $21, not $55', () => {
+    expect(p.labor).toBe(27.5); expect(p.supplies).toBe(4.4); expect(p.card).toBe(1.65);
+    expect(p.keep).toBe(21.45);
+  });
+  it('the first month is the price of the customers — never shown as profit', () => {
+    expect(p.month1).toBeLessThan(0);
+    expect(p.cost).toBe(900);
+  });
+  it('the payback comes from the customers who return, and says how many must', () => {
+    expect(p.laterKept).toBeGreaterThan(0);
+    expect(p.breakEvenReturnPct).toBeGreaterThan(0);
+    expect(p.breakEvenReturnPct).toBeLessThanOrEqual(100);
+    const none = paybackOf(est, 55, { ...nail, returnPct: 0 });
+    expect(none.sixMonths).toBe(none.month1);
+  });
+  it('a management fee is a cost too', () => {
+    expect(paybackOf(est, 55, { ...nail, feeMonthly: 300 }).cost).toBe(1200);
+  });
+});

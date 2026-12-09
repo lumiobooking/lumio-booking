@@ -22,6 +22,59 @@ export interface AdsRates {
 /** US market, end of 2026 (WordStream/LocaliQ beauty: $4.62 CPC, 10.35% CVR; Meta local beauty clicks ≈ $1–1.5). */
 export const DEFAULT_RATES: AdsRates = { cpcGoogle: 4.6, cpcMeta: 1.3, bookGoogle: 0.1, bookMeta: 0.03, show: 0.85 };
 
+/**
+ * rt379 — WHAT A VISIT REALLY LEAVES THE SALON. "Ad spend minus the bill" is
+ * not profit: the technician's share, the polish and gel, and the card fee
+ * come off every visit first. Defaults by line of business; the team can set
+ * a salon's own. Rent, power and the like are left out on purpose — the salon
+ * pays them with or without the ads.
+ */
+export interface AdsEconomics {
+  /** technician / staff share of the bill, % (nail: commission 40–60 %) */
+  laborPct: number;
+  /** polish, gel, tips, disposables — or food cost for a restaurant, % */
+  suppliesPct: number;
+  /** card processing (and delivery-app cut for a restaurant), % */
+  cardPct: number;
+  /** dollars off a new customer's first visit (the ad's offer) */
+  offer: number;
+  /** of the new customers, the share who come back (ad-sourced customers return less than referred ones) */
+  returnPct: number;
+  /** visits each returning customer makes in the next 6 months */
+  returnVisits: number;
+  /** Lumio's management fee a month, dollars; 0 = not shown */
+  feeMonthly: number;
+}
+export const ECONOMICS: Record<'SALON' | 'RESTAURANT', AdsEconomics> = {
+  SALON: { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 35, returnVisits: 5, feeMonthly: 0 },
+  RESTAURANT: { laborPct: 30, suppliesPct: 32, cardPct: 3, offer: 5, returnPct: 30, returnVisits: 4, feeMonthly: 0 },
+};
+/** A salon's own numbers over the defaults; a missing or bad field keeps the default. */
+export function cleanEconomics(v: unknown, base: AdsEconomics): AdsEconomics {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const labor = Math.round(num(o.laborPct, 0, 90, base.laborPct));
+  const supplies = Math.round(num(o.suppliesPct, 0, 80, base.suppliesPct));
+  const card = num(o.cardPct, 0, 30, base.cardPct);
+  // never more than 95 % off the bill in total: card first, then supplies give way
+  const cardOk = Math.min(card, Math.max(0, 95 - labor));
+  const suppliesOk = Math.min(supplies, Math.max(0, 95 - labor - cardOk));
+  return {
+    laborPct: labor, suppliesPct: Math.round(suppliesOk), cardPct: Math.round(cardOk * 10) / 10,
+    offer: Math.round(num(o.offer, 0, 200, base.offer)),
+    returnPct: Math.round(num(o.returnPct, 0, 100, base.returnPct)),
+    returnVisits: Math.round(num(o.returnVisits, 0, 26, base.returnVisits)),
+    feeMonthly: Math.round(num(o.feeMonthly, 0, 20_000, base.feeMonthly)),
+  };
+}
+
+/** Only the fields the team actually set, each made safe — the rest follow the line-of-business defaults. */
+function ownEconomics(o: Record<string, unknown>): Partial<AdsEconomics> | null {
+  const safe = cleanEconomics(o, ECONOMICS.SALON);
+  const out: Partial<AdsEconomics> = {};
+  for (const k of Object.keys(safe) as (keyof AdsEconomics)[]) if (o[k] !== undefined && o[k] !== null && o[k] !== '') out[k] = safe[k];
+  return Object.keys(out).length ? out : null;
+}
+
 export interface AdsDecision { choice: 'approve' | 'callback'; budget: number; by: string; at: string }
 
 export interface AdsProposalConfig {
@@ -41,12 +94,14 @@ export interface AdsProposalConfig {
   /** who pays the ad account: Lumio's account (the salon pays Lumio) or the salon's own */
   payer: 'lumio' | 'salon';
   rates: AdsRates;
+  /** rt379: the salon's own cost numbers; null = the defaults for its line of business */
+  economics: Partial<AdsEconomics> | null;
   decision: AdsDecision | null;
 }
 
 export const DEFAULT_PROPOSAL: AdsProposalConfig = {
   enabled: false, title: 'Kế hoạch quảng cáo', greetName: '', staffName: '', staffPhone: '',
-  budget: 30, min: 10, max: 60, ticket: null, keepPct: 40, payer: 'lumio', rates: DEFAULT_RATES, decision: null,
+  budget: 30, min: 10, max: 60, ticket: null, keepPct: 40, payer: 'lumio', rates: DEFAULT_RATES, economics: null, decision: null,
 };
 
 const num = (v: unknown, lo: number, hi: number, d: number) => {
@@ -81,6 +136,8 @@ export function cleanProposal(v: unknown, base: AdsProposalConfig = DEFAULT_PROP
       bookMeta: num(r.bookMeta, 0.002, 0.4, base.rates.bookMeta),
       show: num(r.show, 0.3, 1, base.rates.show),
     },
+    economics: o.economics === undefined ? base.economics
+      : o.economics && typeof o.economics === 'object' ? ownEconomics(o.economics as Record<string, unknown>) : null,
     decision: d === undefined ? base.decision
       : d && (d.choice === 'approve' || d.choice === 'callback')
         ? { choice: d.choice, budget: step5(num(d.budget, 5, 500, budget)), by: text(d.by, 60), at: text(d.at, 40) }

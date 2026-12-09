@@ -92,3 +92,23 @@ describe('ads proposal — who can do what, per salon', () => {
 
   it('the default config is off', () => { expect(DEFAULT_PROPOSAL.enabled).toBe(false); });
 });
+
+import { cleanEconomics as econ, ECONOMICS as ECON } from './ads-proposal';
+
+describe('rt379 the real cost of a visit', () => {
+  it('nail and restaurant start from their own typical costs', () => {
+    expect(ECON.SALON.laborPct).toBe(50);
+    expect(ECON.RESTAURANT.suppliesPct).toBeGreaterThan(ECON.SALON.suppliesPct);
+  });
+  it('a salon\'s own numbers override only what was set, and stay sane', () => {
+    const e = econ({ laborPct: 60, offer: 'x' }, ECON.SALON);
+    expect(e.laborPct).toBe(60); expect(e.offer).toBe(5); expect(e.suppliesPct).toBe(8);
+    const silly = econ({ laborPct: 90, suppliesPct: 80, cardPct: 30 }, ECON.SALON);
+    expect(silly.laborPct + silly.suppliesPct + silly.cardPct).toBeLessThanOrEqual(95);
+  });
+  it('the team stores only the fields it set', () => {
+    const c = cleanProposal({ economics: { laborPct: 55, offer: '' } });
+    expect(c.economics).toEqual({ laborPct: 55 });
+    expect(cleanProposal({ economics: {} }).economics).toBeNull();
+  });
+});

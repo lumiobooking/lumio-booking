@@ -12,7 +12,9 @@ interface Cfg {
   enabled: boolean; title: string; greetName: string; staffName: string; staffPhone: string;
   budget: number; min: number; max: number; ticket: number | null; payer: 'lumio' | 'salon';
   decision: { choice: 'approve' | 'callback'; budget: number; by: string; at: string } | null;
+  economics: Partial<Record<EconKey, number>> | null;
 }
+type EconKey = 'laborPct' | 'suppliesPct' | 'cardPct' | 'offer' | 'returnPct' | 'returnVisits' | 'feeMonthly';
 
 const field: React.CSSProperties = { font: 'inherit', fontSize: 13, minHeight: 36, borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', padding: '0 8px', width: '100%', boxSizing: 'border-box' };
 const lab: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--c94a3b8)', minWidth: 0 };
@@ -85,6 +87,22 @@ export function AdsProposalSettings({ token, vi }: { token: string | null; vi: b
               <input style={field} type="number" min={5} max={1000} step={5} value={cfg.ticket ?? ''} placeholder={own ? T(`Để trống = $${own} theo sổ hẹn`, `Blank = $${own} from bookings`) : T('Để trống = $55', 'Blank = $55')}
                 onChange={(e) => set({ ticket: e.target.value === '' ? null : Number(e.target.value) })} />
             </label>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ccbd5e1)', marginTop: 4 }}>{T('Chi phí thật của tiệm (để trống = mức thường gặp)', "The business's real costs (blank = typical)")}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+            {([
+              ['laborPct', T('Trả thợ / NV %', 'Staff %'), '50'],
+              ['suppliesPct', T('Đồ dùng / NL %', 'Supplies %'), '8'],
+              ['cardPct', T('Phí thẻ %', 'Card %'), '3'],
+              ['offer', T('Ưu đãi lần đầu $', 'First-visit offer $'), '5'],
+              ['returnPct', T('Khách quay lại %', 'Return %'), '35'],
+              ['feeMonthly', T('Phí quản lý $/tháng', 'Mgmt fee $/mo'), '0'],
+            ] as [EconKey, string, string][]).map(([k, label, ph]) => (
+              <label key={k} style={lab}>{label}
+                <input style={field} type="number" min={0} step={k === 'cardPct' ? 0.5 : 1} placeholder={ph} value={cfg.economics?.[k] ?? ''}
+                  onChange={(e) => { const v = e.target.value; const next = { ...(cfg.economics ?? {}) }; if (v === '') delete next[k]; else next[k] = Number(v); set({ economics: Object.keys(next).length ? next : null }); }} />
+              </label>
+            ))}
           </div>
           <button type="button" disabled={busy} onClick={() => void save()} style={{ fontFamily: 'inherit', minHeight: 40, borderRadius: 10, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
             {busy ? T('Đang lưu…', 'Saving…') : T('Lưu mục quảng cáo', 'Save the ads section')}

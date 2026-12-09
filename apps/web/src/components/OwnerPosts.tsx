@@ -28,11 +28,11 @@ import { useIsMobile } from '../lib/responsive';
 import { ind } from '../lib/ui-industry';
 import { PostReviewDetail, PostThumb, type ReviewApi, type ReviewFeed, type ReviewPost, type PlanIdea } from './PostReview';
 import { SendAnything } from './SalonWorkspace';
-import type { ShopWeekData } from './ShopWeek';
+import type { ShopPlanSheet, ShopWeekData } from './ShopWeek';
 import { TrendSamples } from './TrendSamples';
 
 type SuggFeed = { open: { id: string; title: string; status: string; fromShop?: boolean }[] };
-type MyWeek = { week: ShopWeekData | null };
+type MyWeek = { week: ShopWeekData | null; planSheet?: ShopPlanSheet | null };
 
 const CH: Record<string, { t: string; bg: string; fg: string; vi: string }> = {
   facebook: { t: 'f', bg: '#1877f2', fg: '#fff', vi: 'Facebook' },
@@ -66,6 +66,7 @@ export function OwnerPosts({ token, vi, api, canPickSamples = true }: { token: s
   const isMobile = useIsMobile();
   const [feed, setFeed] = useState<ReviewFeed | null>(null);
   const [week, setWeek] = useState<ShopWeekData | null>(null);
+  const [plan, setPlan] = useState<ShopPlanSheet | null>(null);
   const [sugg, setSugg] = useState<SuggFeed | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<'up' | 'done'>('up');
@@ -91,7 +92,7 @@ export function OwnerPosts({ token, vi, api, canPickSamples = true }: { token: s
         apiFetch<MyWeek>(fresh(`/content/my-week?lang=${vi ? 'vi' : 'en'}`), { token }).catch(() => null),
         apiFetch<SuggFeed>(fresh('/content/suggestions'), { token }).catch(() => null),
       ]);
-      setFeed(f); setWeek(w?.week ?? null); setSugg(s); setErr(null);
+      setFeed(f); setWeek(w?.week ?? null); setPlan(w?.planSheet ?? null); setSugg(s); setErr(null);
     } catch (e) { setErr(e instanceof Error ? e.message : 'Lỗi'); }
   }, [api, token, vi]);
   useEffect(() => { void load(); }, [load]);
@@ -119,19 +120,31 @@ export function OwnerPosts({ token, vi, api, canPickSamples = true }: { token: s
   const today = keyOf(new Date());
   const rows = useMemo<Row[]>(() => {
     if (!feed) return [];
+    // rt393i: the plan's topic names a post when the team linked them (the same rule as the team planner)
+    const entries = plan?.entries ?? {};
+    const linkedTopic = (p: ReviewPost) => Object.values(entries).find((e) => e && e.postId === p.id && e.topic)?.topic;
     const out: Row[] = feed.posts.map((p) => {
       const at = new Date(p.postedAt ?? p.scheduledAt).getTime();
       const tone: Tone = p.clientStatus === 'posted' ? 'done' : p.clientStatus === 'wait' ? 'wait' : p.clientStatus === 'held' ? 'fix' : 'sched';
-      return { key: p.id, day: keyOf(new Date(at)), at, post: p, idea: null, tone, title: firstLine(p) };
+      return { key: p.id, day: keyOf(new Date(at)), at, post: p, idea: null, tone, title: linkedTopic(p) || firstLine(p) };
     });
     const taken = new Set(out.map((r) => r.day));
+    // rt393i: the logged-in feed carries no ideas — the month plan's days still
+    // waiting for their post come from the plan sheet, as on the team planner.
+    for (const e of Object.values(entries)) {
+      if (!e || !e.topic || e.day < today || taken.has(e.day) || (e.postId && feed.posts.some((p) => p.id === e.postId))) continue;
+      taken.add(e.day);
+      out.push({ key: `plan-${e.day}`, day: e.day, at: new Date(`${e.day}T12:00:00Z`).getTime(), post: null,
+        idea: { day: e.day, topic: e.topic, detail: e.detail, air: e.air as string[], pillar: null, format: null, status: e.client?.state === 'change' ? 'held' : 'making', by: e.client?.by ?? null, note: e.client?.note ?? null },
+        tone: e.client?.state === 'change' ? 'fix' : 'make', title: e.topic });
+    }
     for (const i of feed.ideas ?? []) {
       if (taken.has(i.day) || i.day < today) continue;
       out.push({ key: `idea-${i.day}`, day: i.day, at: new Date(`${i.day}T12:00:00Z`).getTime(), post: null, idea: i, tone: i.status === 'held' ? 'fix' : 'make', title: i.topic });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feed, keyOf, today]);
+  }, [feed, plan, keyOf, today]);
 
   const up = rows.filter((r) => r.tone !== 'done').sort((a, b) => a.at - b.at);
   const done = rows.filter((r) => r.tone === 'done').sort((a, b) => b.at - a.at);

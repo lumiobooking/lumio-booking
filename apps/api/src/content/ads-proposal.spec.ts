@@ -147,6 +147,9 @@ describe('rt388 is the salon ready for ads', () => {
     const r = readinessOf({ ...base, rating: 5, reviews: 6, staff: 0, returnPct: null, firstTimers: 2 });
     expect(r.ready).toBe(true);
     expect(r.items.map((i) => [i.key, i.status])).toEqual([['google', 'ok'], ['booking', 'ok']]);
+    expect(readinessOf({ ...base, posts: 2 }).items.some((i) => i.key === 'social')).toBe(false);
+    expect(readinessOf({ ...base, posts: 5 }).items.find((i) => i.key === 'social')?.vi).toContain('đang đăng bài');
+    expect(readinessOf({ ...base, posts: 12 }).items.find((i) => i.key === 'social')?.vi).toContain('đăng đều');
     expect(readinessOf({ ...base, rating: 3.5, reviews: 4 }).ready).toBe(true);
     const low = readinessOf({ ...base, returnPct: 25 });
     expect(low.ready).toBe(true); expect(low.items.find((i) => i.key === 'return')?.status).toBe('fix');
@@ -154,7 +157,7 @@ describe('rt388 is the salon ready for ads', () => {
   it('no Google connection does not block, and is said plainly', () => {
     const r = readinessOf({ ...base, rating: null, reviews: null, returnPct: null, firstTimers: 4 });
     expect(r.ready).toBe(true);
-    expect(r.items.filter((i) => i.status === 'unknown')).toHaveLength(1);
+    expect(r.items.map((i) => i.key)).toEqual(['booking']); // rt393i: no "?" line for the owner
   });
   it('the owner agrees to the trial at the team\'s terms — never a budget they typed', () => {
     const cfg = cleanProposal({ enabled: true, trialDaily: 20 });

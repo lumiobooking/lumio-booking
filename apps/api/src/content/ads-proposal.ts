@@ -266,9 +266,9 @@ export function readinessOf(x: ReadinessInput, override: AdsProposalConfig['read
   // pay to send people to them). Everything else is shown, and done alongside.
   const items: ReadinessItem[] = [];
   let blocked = false;
-  if (x.rating === null) {
-    items.push({ key: 'google', status: 'unknown', vi: 'Google Maps: chưa nối Google Business', noteVi: 'Em kiểm tra số sao và review bằng tay.', en: 'Google Maps: Business Profile not connected', noteEn: 'We check the stars and reviews by hand.' });
-  } else {
+  // rt393i: an unknown rating is the team's homework, not a line for the owner — a "?" beside
+  // "not connected" read as a problem on her page. Nothing is shown until there is a number.
+  if (x.rating !== null) {
     const n = x.reviews ?? 0;
     const bad = x.rating < 4 && n >= 10;
     if (bad) blocked = true;
@@ -307,7 +307,9 @@ export function readinessOf(x: ReadinessInput, override: AdsProposalConfig['read
     });
   }
   if ((x.reminders ?? 0) > 0) items.push({ key: 'reminders', status: 'ok', vi: 'Tự nhắc lịch khách trước giờ hẹn', noteVi: `${x.reminders} tin nhắc trong 30 ngày qua — khách mới ít quên hẹn.`, en: 'Automatic appointment reminders', noteEn: `${x.reminders} reminders in the last 30 days.` });
-  if ((x.posts ?? 0) > 0) items.push({ key: 'social', status: 'ok', vi: `Facebook/Instagram đăng đều · ${x.posts} bài trong 30 ngày`, noteVi: 'Khách bấm vào trang thấy tiệm đang hoạt động.', en: `Facebook/Instagram active · ${x.posts} posts in 30 days`, noteEn: 'People who tap through see an active page.' });
+  // rt393i: "đăng đều" only when it is (two a week); two posts in a month is not a point to make
+  const posts = x.posts ?? 0;
+  if (posts >= 4) items.push({ key: 'social', status: 'ok', vi: `Facebook/Instagram ${posts >= 8 ? 'đăng đều' : 'đang đăng bài'} · ${posts} bài trong 30 ngày`, noteVi: 'Khách bấm vào trang thấy tiệm đang hoạt động.', en: `Facebook/Instagram ${posts >= 8 ? 'posting steadily' : 'active'} · ${posts} posts in 30 days`, noteEn: 'People who tap through see an active page.' });
   return { ready: override === 'ready' ? true : override === 'not_ready' ? false : !blocked, items, from: override === 'auto' ? 'auto' : 'team' };
 }
 

@@ -111,6 +111,8 @@ function Inner() {
   const [home, setHome] = useState<Home | null>(null);
   const [trend, setTrend] = useState<Trend | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // rt391: posts waiting for the owner's yes — the bottom bar no longer has a "Duyệt bài" tab, so the count lives here
+  const [postsWaiting, setPostsWaiting] = useState(0);
   // The clock in "Happening now" and the greeting follow the salon's timezone,
   // which the shell stores a moment after first paint; one re-render picks it up.
   const [, setTick] = useState(0);
@@ -142,6 +144,12 @@ function Inner() {
   }, [token, from, to]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ waiting?: number }>('/content/review', { token, quiet: true })
+      .then((r) => { if (typeof r?.waiting === 'number') setPostsWaiting(r.waiting); })
+      .catch(() => undefined);
+  }, [token]);
   useLiveRefresh(load, 30000);
   useLiveTopics(['bookings', 'walkins', 'payments'], token, load);
 
@@ -190,6 +198,7 @@ function Inner() {
     { key: 'pending', n: home.attention.pendingBookings, title: L(`${home.attention.pendingBookings} lịch đặt online chờ xác nhận`, `${home.attention.pendingBookings} online bookings to confirm`), detail: L('Xác nhận và chọn thợ', 'Confirm and assign a technician'), href: '/salon/bookings?status=PENDING', tone: 'accent' },
     { key: 'wait', n: home.attention.waitlist, title: L(`${home.attention.waitlist} khách trong danh sách chờ`, `${home.attention.waitlist} on the waitlist`), detail: home.now.find((r) => !r.current) ? L(`${home.now.find((r) => !r.current)?.name} đang trống — gán ngay`, `${home.now.find((r) => !r.current)?.name} is free — assign now`) : L('Chưa có ghế trống', 'No chair free yet'), href: '/salon/waitlist', tone: 'accent' },
     { key: 'reviews', n: home.attention.reviews, title: L(`${home.attention.reviews} đánh giá Google chưa trả lời`, `${home.attention.reviews} Google reviews to answer`), detail: L('Trả lời trong ngày giữ điểm tốt trên Google', 'Answer today to keep your Google rating'), href: '/salon/reviews-replies', tone: 'star' },
+    { key: 'posts', n: postsWaiting, title: L(`${postsWaiting} bài Lumio làm chờ duyệt`, `${postsWaiting} posts from Lumio to approve`), detail: L('Xem và bấm duyệt — không duyệt thì bài vẫn đăng đúng lịch', 'Have a look and approve — unapproved posts still go out on schedule'), href: '/salon/approve-posts', tone: 'accent' },
     { key: 'stock', n: home.attention.lowStock.length, title: L(`${home.attention.lowStock.length} sản phẩm sắp hết hàng`, `${home.attention.lowStock.length} products running low`), detail: home.attention.lowStock.slice(0, 3).map((p) => `${p.name} ${L('còn', 'left')} ${p.qty}`).join(' · '), href: '/salon/products', tone: 'muted' },
   ].filter((r) => r.n > 0) as { key: string; n: number; title: string; detail: string; href: string; tone: 'warn' | 'accent' | 'star' | 'muted' }[];
 

@@ -68,3 +68,20 @@ describe('rt382 plain words for the owner', () => {
     expect(p.net.m24).toBeGreaterThan(p.net.m12);
   });
 });
+
+import { estimateFor } from './ads-estimate';
+
+describe('rt383 four cases', () => {
+  const at = (sc: 'bad' | 'avg' | 'good' | 'great', t = 55) => { const { e, returnPct } = estimateFor(sc, 30, MARKET_RATES); return { e, p: paybackOf(e, t, { ...nail, returnPct }) }; };
+  it('ranks from a poorly-set-up salon to a busy, well-reviewed one', () => {
+    expect(at('bad').p.net.m12).toBeLessThan(0);
+    expect(at('avg').p.net.m12).toBeGreaterThan(0);
+    expect(at('good').p.perDollar12).toBeGreaterThan(at('avg').p.perDollar12);
+    expect(at('great').p.perDollar12).toBeGreaterThan(at('good').p.perDollar12);
+    expect(at('great').e.customers).toBeGreaterThan(at('avg').e.customers);
+  });
+  it('the usual case follows the team\'s own return rate', () => {
+    expect(estimateFor('avg', 30, MARKET_RATES, 55).returnPct).toBe(55);
+    expect(estimateFor('good', 30, MARKET_RATES, 55).returnPct).toBe(60);
+  });
+});

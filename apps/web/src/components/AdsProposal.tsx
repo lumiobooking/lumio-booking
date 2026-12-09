@@ -8,7 +8,7 @@
  * promise; the page says so.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { estimateAds, paybackOf, type AdsEconomics, type AdsRates } from '../lib/ads-estimate';
+import { estimateFor, paybackOf, type AdsEconomics, type AdsRates, type AdsScenario } from '../lib/ads-estimate';
 import { loadVoices, pickVoice } from '../lib/speak';
 
 export interface AdsDecision { choice: 'approve' | 'callback'; budget: number; by: string; at: string }
@@ -23,6 +23,12 @@ export interface AdsProposalView {
   economics?: AdsEconomics;
   decision: AdsDecision | null;
 }
+const CASES: { key: AdsScenario; vi: string; en: string; whenVi: string; whenEn: string }[] = [
+  { key: 'bad', vi: 'Chưa tốt', en: 'Weak', whenVi: 'review dưới 4.3 sao, ít hình, chỉ gọi mới đặt được', whenEn: 'under 4.3 stars, few photos, phone-only booking' },
+  { key: 'avg', vi: 'Thường gặp', en: 'Usual', whenVi: 'khoảng 4.5 sao, có đặt hẹn online', whenEn: 'about 4.5 stars, online booking' },
+  { key: 'good', vi: 'Tốt', en: 'Good', whenVi: '4.7 sao trở lên, hình đẹp, nhắc lịch', whenEn: '4.7+ stars, good photos, reminders' },
+  { key: 'great', vi: 'Rất tốt', en: 'Great', whenVi: 'tiệm đông, nhiều review, mẫu theo trend', whenEn: 'busy, many reviews, trending sets' },
+];
 const ECON_SALON: AdsEconomics = { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 45, everyWeeks: 4, feeMonthly: 0 };
 export interface AdsApi {
   adsView(): Promise<{ proposal: AdsProposalView | null }>;
@@ -39,7 +45,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   const [p, setP] = useState<AdsProposalView | null>(null);
   const [budget, setBudget] = useState(30);
   const [ticket, setTicket] = useState(55);
-  const [returnPct, setReturnPct] = useState(45);
+  const [scenario, setScenario] = useState<AdsScenario>('avg');
   const [open, setOpen] = useState(true);
   const [more, setMore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,14 +64,16 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
       if (r.proposal) {
         setBudget(r.proposal.decision?.choice === 'approve' ? r.proposal.decision.budget : r.proposal.budget);
         setTicket(r.proposal.ticket);
-        setReturnPct(r.proposal.economics?.returnPct ?? ECON_SALON.returnPct);
         setOpen(startOpen ?? !r.proposal.decision);
       }
     } catch { setP(null); onLoaded?.(null); }
   }, [api, onLoaded, startOpen]);
   useEffect(() => { void load(); }, [load]);
 
-  const e = useMemo(() => (p ? estimateAds(budget, ticket, p.keepPct, p.rates) : null), [p, budget, ticket]);
+  // rt383: the case the owner is looking at (usual by default) drives every number on the page
+  const picked = useMemo(() => (p ? estimateFor(scenario, budget, p.rates, p.economics?.returnPct) : null), [p, budget, scenario]);
+  const e = picked?.e ?? null;
+  const returnPct = picked?.returnPct ?? 45;
   if (!p || !e) return null;
 
   const greet = p.greetName || T('anh/chị', 'there');
@@ -244,9 +252,53 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
               {T(`Tiền bỏ trước: ${money(pb.cost)} cho khoảng ${e.customers} khách mới. Tháng đầu chưa lời là bình thường, giống bỏ vốn nhập hàng: tiền về dần mỗi lần khách quay lại.`, `Paid up front: ${money(pb.cost)} for about ${e.customers} new customers. Month one not paying is normal — like buying stock: it comes back each time a customer returns.`)}
             </div>
 
-            <label htmlFor="ads-return" style={{ display: 'block', fontSize: 16, marginTop: 14 }}>{T('Tiệm giữ khách: ', 'Customers kept: ')}<b>{returnPct}%</b>{T(' khách mới quay lại lần 2', ' come a 2nd time')}</label>
-            <input id="ads-return" type="range" min={20} max={75} step={5} value={returnPct} onChange={(ev) => setReturnPct(Number(ev.target.value))} style={{ width: '100%', height: 40, margin: '4px 0 0', accentColor: INK, cursor: 'pointer' }} />
-            <div style={{ fontSize: 13, color: SOFT, lineHeight: 1.5 }}>{T('Tiệm trung bình 45%, tiệm làm tốt 70%. Khách đặt hẹn online quay lại nhiều hơn khách vãng lai.', 'An average salon keeps 45%, the best 70%. Customers who book online come back more.')}</div>
+            <div style={{ fontSize: 15, fontWeight: 700, marginTop: 16 }}>{T('Mỗi tiệm ra kết quả khác nhau — chọn trường hợp giống tiệm mình:', 'Every salon differs — pick the case closest to yours:')}</div>
+            <div role="radiogroup" aria-label={T('Trường hợp', 'Case')} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, marginTop: 8 }}>
+              {CASES.map((c) => {
+                const on = scenario === c.key;
+                return (
+                  <button key={c.key} type="button" role="radio" aria-checked={on} onClick={() => setScenario(c.key)}
+                    style={{ textAlign: 'left', minHeight: 64, padding: '8px 10px', border: `2px solid ${on ? INK : LINE}`, background: on ? INK : PAPER, color: on ? PAPER : INK, font: 'inherit', cursor: 'pointer' }}>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>{vi ? c.vi : c.en}</div>
+                    <div style={{ fontSize: 13, lineHeight: 1.4, marginTop: 2, opacity: on ? 0.85 : 0.75 }}>{vi ? c.whenVi : c.whenEn}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ overflowX: 'auto', marginTop: 12 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, minWidth: 420 }}>
+                <thead>
+                  <tr style={{ borderBottom: `2px solid ${INK}` }}>
+                    {[T('Trường hợp', 'Case'), T('Khách mới / tháng', 'New / month'), T('$/khách', '$/customer'), T('Huề vốn', 'Even by'), T('Sau 1 năm', 'After 1 year')].map((h) => (
+                      <th key={h} scope="col" style={{ textAlign: 'left', padding: '6px 6px 6px 0', fontSize: 13, fontWeight: 600, color: SOFT }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {CASES.map((c) => {
+                    const sc = estimateFor(c.key, budget, p.rates, p.economics?.returnPct);
+                    const q = paybackOf(sc.e, ticket, { ...x, returnPct: sc.returnPct });
+                    const on = scenario === c.key;
+                    return (
+                      <tr key={c.key} onClick={() => setScenario(c.key)} style={{ borderBottom: `1px solid ${LINE}`, background: on ? HI : 'transparent', cursor: 'pointer' }}>
+                        <td style={{ padding: '8px 6px 8px 0', fontWeight: on ? 700 : 500 }}>{vi ? c.vi : c.en}</td>
+                        <td style={{ padding: '8px 6px 8px 0' }}>~{sc.e.customers}</td>
+                        <td style={{ padding: '8px 6px 8px 0' }}>{money(q.perCustomerCost)}</td>
+                        <td style={{ padding: '8px 6px 8px 0' }}>{q.breakEvenMonth ? T(`tháng ${q.breakEvenMonth}`, `month ${q.breakEvenMonth}`) : T('chưa huề', 'not yet')}</td>
+                        <td style={{ padding: '8px 6px 8px 0', fontWeight: 700, color: q.net.m12 >= 0 ? '#1f7a4d' : '#b4441b', whiteSpace: 'nowrap' }}>{signed(q.net.m12)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ fontSize: 14, color: '#30343a', marginTop: 10, lineHeight: 1.55 }}>
+              {T('Điều làm khác biệt: review và hình trên Google Maps, đặt hẹn online dễ, nhắc lịch để khách quay lại. Đây cũng là những việc em làm cùng tiệm.', 'What makes the difference: reviews and photos on Google Maps, easy online booking, reminders that bring customers back — the things we work on with you.')}
+            </div>
+            <div style={{ fontSize: 13, color: SOFT, marginTop: 8, lineHeight: 1.55 }}>
+              {T('Khi khách tới đông: tiệm chỉ nhận được số khách vừa sức thợ — kín lịch thì em giảm ngân sách hoặc dời sang giờ vắng, không đốt tiền thêm. Tháng 11–12 nhiều tiệm cùng chạy nên giá mỗi lượt bấm có thể tăng 20–40%.', 'When it gets busy: the salon can only take what its technicians can do — once the book is full we lower the budget or shift it to quiet hours. In Nov–Dec many salons advertise, so clicks can cost 20–40% more.')}
+            </div>
 
             <div style={{ marginTop: 12, borderTop: `1px solid ${LINE}` }}>
               <button type="button" onClick={() => setMore(more === 'math' ? null : 'math')} aria-expanded={more === 'math'}

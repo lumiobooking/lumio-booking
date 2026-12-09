@@ -144,3 +144,34 @@ export function paybackOf(e: Pick<AdsEstimate, 'spend' | 'customers'>, ticket: n
     breakEvenMonth, returnNeeded12,
   };
 }
+
+/**
+ * rt383 — FOUR CASES, NOT ONE GUESS. The same budget brings very different
+ * results to different salons. What moves it: reviews and photos on Google
+ * Maps (more clicks turn into bookings), whether booking online is easy, how
+ * many first-timers come back, and walk-ins / referrals the ads set off.
+ */
+export type AdsScenario = 'bad' | 'avg' | 'good' | 'great';
+export const SCENARIOS: Record<AdsScenario, { bookGoogle: number; bookMeta: number; cpc: number; returnPct: number; lift: number }> = {
+  /** under 4.3 stars, few photos, phone-only booking: fewer clicks book, few come back; a crowded area costs more a click */
+  bad: { bookGoogle: 0.07, bookMeta: 0.02, cpc: 1.15, returnPct: 30, lift: 0 },
+  /** the usual: ~4.5 stars, online booking, the average salon's 45 % second visits */
+  avg: { bookGoogle: 0.12, bookMeta: 0.03, cpc: 1, returnPct: 45, lift: 0 },
+  /** 4.7+ stars, good photos, online booking and reminders; +10 % walk-ins / referrals the ads set off */
+  good: { bookGoogle: 0.15, bookMeta: 0.04, cpc: 1, returnPct: 60, lift: 0.1 },
+  /** a busy, well-reviewed salon with trending sets: the best salons' 70 %; +20 % walk-ins / referrals */
+  great: { bookGoogle: 0.18, bookMeta: 0.05, cpc: 0.95, returnPct: 70, lift: 0.2 },
+};
+/** The estimate for one case. `ownReturn` (the team's number for this salon) replaces the usual case's 45 %. */
+export function estimateFor(sc: AdsScenario, budget: number, r: AdsRates, ownReturn?: number): { e: AdsEstimate; returnPct: number } {
+  const s = SCENARIOS[sc];
+  const rates = { ...r, bookGoogle: s.bookGoogle, bookMeta: s.bookMeta, cpcGoogle: r.cpcGoogle * s.cpc, cpcMeta: r.cpcMeta * s.cpc };
+  const base = estimateAds(budget, 0, 0, rates);
+  const customers = Math.round(base.customers * (1 + s.lift));
+  const e: AdsEstimate = {
+    ...base, customers,
+    low: Math.max(1, Math.round(customers * 0.8)), high: Math.max(1, Math.round(customers * 1.2)),
+    perCustomer: customers > 0 ? Math.round(base.clicks / customers) : 0,
+  };
+  return { e, returnPct: sc === 'avg' && ownReturn ? ownReturn : s.returnPct };
+}

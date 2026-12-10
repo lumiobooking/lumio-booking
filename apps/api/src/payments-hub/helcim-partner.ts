@@ -95,6 +95,9 @@ export function readEvent(body: unknown): ConnectedAccountEvent | null {
   if (!isConnectedAccountId(cid)) return null;
   const event = String(b.event ?? '').trim().toLowerCase().slice(0, 40);
   if (!event) return null;
-  const tok = typeof b.apiToken === 'string' && /^[A-Za-z0-9._\-]{16,512}$/.test(b.apiToken.trim()) ? b.apiToken.trim() : null;
+  // rt394: any printable token. Helcim's API tokens are not promised to be
+  // [A-Za-z0-9._-] — a token with "!", "#" or "=" was silently dropped and the
+  // salon stayed "approved" but never connected.
+  const tok = typeof b.apiToken === 'string' && /^[\x21-\x7E]{16,512}$/.test(b.apiToken.trim()) ? b.apiToken.trim() : null;
   return { event, connectedAccountId: cid, apiToken: tok };
 }

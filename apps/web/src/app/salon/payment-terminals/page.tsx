@@ -357,7 +357,11 @@ function Inner() {
                 <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--ce2e8f0)' }}>{vi ? 'Chưa có tài khoản Helcim? Đăng ký qua Lumio' : "No Helcim account yet? Sign up through Lumio"}</div>
                 <div style={{ fontSize: 12, color: 'var(--c94a3b8)', margin: '4px 0 8px' }}>
                   {vi ? 'Điền hồ sơ của tiệm trên trang Helcim. Khi Helcim duyệt, tài khoản tự kết nối vào Lumio — không cần copy API key.' : "Fill in your salon's application on Helcim's page. Once Helcim approves it, the account connects to Lumio by itself — no API key to copy."}
-                  {hsign.signup && hsign.signup.status !== 'link' && <><br /><b>{vi ? 'Trạng thái' : 'Status'}:</b> {hsign.signup.status}</>}
+                  {/* rt394: the status in words; "approved" without a connection means Helcim approved
+                      the account but sent no usable API token — the salon finishes by pasting it below */}
+                  {hsign.signup && hsign.signup.status !== 'link' && (hsign.signup.status === 'approved' || hsign.signup.status === 'approved_no_token'
+                    ? <><br /><b style={{ color: 'var(--ink-warn)' }}>{vi ? 'Helcim đã duyệt tài khoản — dán API token của Helcim vào ô bên dưới để hoàn tất kết nối.' : 'Helcim approved the account — paste your Helcim API token below to finish connecting.'}</b></>
+                    : <><br /><b>{vi ? 'Trạng thái' : 'Status'}:</b> {({ submitted: vi ? 'Đã nộp hồ sơ, chờ Helcim duyệt' : 'Submitted, waiting for Helcim', pending: vi ? 'Helcim đang xét hồ sơ' : 'Helcim is reviewing', declined: vi ? 'Helcim từ chối hồ sơ' : 'Declined by Helcim' } as Record<string, string>)[hsign.signup.status] ?? hsign.signup.status}</>)}
                 </div>
                 <button type="button" onClick={openHelcimSignup} style={{ minHeight: 40, padding: '0 14px', borderRadius: 8, border: 'none', background: '#0a80f5', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
                   {hsign.signup ? (vi ? 'Mở lại trang đăng ký Helcim' : 'Open the Helcim application again') : (vi ? 'Đăng ký Helcim' : 'Sign up for Helcim')}

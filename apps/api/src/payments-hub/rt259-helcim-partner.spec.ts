@@ -83,6 +83,13 @@ describe('rt259 helcim partner — the webhook connects only the matching salon'
     expect(settings['salon-a'].status).toBe('approved');
     expect(settings['salon-b'].status).toBe('link');
   });
+  it('rt394: approved without a usable token says so — nothing is connected, the status is "approved_no_token"', async () => {
+    const { s, saved, settings } = make();
+    const { headers, raw } = signed({ event: 'approved', connectedAccountId: CID_A });
+    expect(await s.webhook(headers, raw)).toEqual({ ok: true });
+    expect(saved).toHaveLength(0);
+    expect(settings['salon-a'].status).toBe('approved_no_token');
+  });
   it('an unsigned or forged call changes nothing', async () => {
     const { s, saved } = make();
     const { raw } = signed({ event: 'approved', connectedAccountId: CID_A, apiToken: 'tok_salonA_abcdefghijk' });
@@ -108,5 +115,9 @@ describe('rt259 helcim partner — the webhook connects only the matching salon'
     const cidC = new URL(c.url).searchParams.get('cid');
     expect(cidC).not.toBe(CID_A);
     expect(settings['salon-c'].cid).toBe(cidC);
+  });
+  it('rt394: a token with any printable characters is read; spaces are not', () => {
+    expect(readEvent({ event: 'approved', connectedAccountId: 'lm_abcdefghijklmnopqrstuv', apiToken: 'aB3!#xY9=+/zQ8*k2$' })?.apiToken).toBe('aB3!#xY9=+/zQ8*k2$');
+    expect(readEvent({ event: 'approved', connectedAccountId: 'lm_abcdefghijklmnopqrstuv', apiToken: 'has a space in it here' })?.apiToken).toBeNull();
   });
 });

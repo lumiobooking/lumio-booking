@@ -118,8 +118,13 @@ export class HelcimPartnerService {
       await this.audit(tenantId, null, 'helcim.connected_via_signup', { verified: !!check?.ok });
       return { ok: true };
     }
-    await this.saveState(tenantId, { cid: ev.connectedAccountId, status: ev.event, at });
-    await this.audit(tenantId, null, 'helcim.signup_event', { event: ev.event });
+    // rt394: approved but no usable API token (a simulated approval, or a token we
+    // could not read). Say so — "approved" alone looked done while nothing was
+    // connected. The salon finishes by pasting its API token on the same page.
+    const status = ev.event === 'approved' ? 'approved_no_token' : ev.event;
+    if (status === 'approved_no_token') this.logger.warn(`Helcim approved a salon's account without a usable apiToken (tenant ${tenantId})`);
+    await this.saveState(tenantId, { cid: ev.connectedAccountId, status, at });
+    await this.audit(tenantId, null, 'helcim.signup_event', { event: ev.event, hasToken: false });
     return { ok: true };
   }
 }

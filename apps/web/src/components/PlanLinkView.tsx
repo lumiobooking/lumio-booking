@@ -72,6 +72,8 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   const [armedIdeas, setArmedIdeas] = useState(false);
   const [ym, setYm] = useState<string | null>(null);
   const [tab, setTab] = useState<'todo' | 'cal' | 'hot' | 'ads'>('todo');
+  /** rt395: show only one pillar's ideas (its English name), or all. */
+  const [topicF, setTopicF] = useState<string | null>(null);
   /** Phone: which waiting item is in front (one at a time). */
   const [at, setAt] = useState(0);
   const [hotThumbs, setHotThumbs] = useState<{ url: string; views: string }[]>([]);
@@ -106,6 +108,19 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   const ideaByDay = useMemo(() => new Map(ideas.map((i) => [i.day, i])), [ideas]);
   const ideasWaiting = useMemo(() => ideas.filter((i) => i.status === 'wait'), [ideas]);
   const ideasOther = useMemo(() => ideas.filter((i) => i.status !== 'wait'), [ideas]);
+  /** rt395: the month's pillars, most used first, each with its colour and how many ideas wait under it. */
+  const pillars = useMemo(() => {
+    const m = new Map<string, { key: string; vi: string; en: string; n: number; wait: number }>();
+    for (const i of ideas) {
+      if (!i.pillar) continue;
+      const key = i.pillar.en || i.pillar.vi;
+      const row = m.get(key) ?? { key, vi: i.pillar.vi, en: i.pillar.en, n: 0, wait: 0 };
+      row.n++; if (i.status === 'wait') row.wait++;
+      m.set(key, row);
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key)).map((r, k) => ({ ...r, ...PILLAR_TONES[k % PILLAR_TONES.length] }));
+  }, [ideas]);
+  const toneOf = useCallback((i: PlanIdea) => (i.pillar ? pillars.find((x) => x.key === (i.pillar!.en || i.pillar!.vi)) ?? NO_PILLAR : NO_PILLAR), [pillars]);
   const openIdea = openDay ? ideaByDay.get(openDay) ?? null : null;
   const fmtIdeaDay = (day: string) => dayKeyAsDate(day).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
   const month = ym ?? (feed ? openingMonthWithIdeas(posts, ideasWaiting.map((i) => i.day), tz) : null);
@@ -203,6 +218,25 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   );
 
   const pill = (bg: string, ink: string, text: string) => <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: bg, color: ink, whiteSpace: 'nowrap' }}>{text}</span>;
+  /** rt395: the pillar, as a solid chip in its own colour. */
+  const pillarChip = (i: PlanIdea) => i.pillar && (
+    <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', padding: '4px 10px', borderRadius: 999, background: toneOf(i).c, color: '#fff', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? i.pillar.vi : i.pillar.en}</span>
+  );
+  /** rt395: which topics the month holds; tap one to see only its ideas. */
+  const topicBar = pillars.filter((x) => x.wait > 0).length > 1 && (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <span style={{ ...LABEL, marginRight: 2 }}>{T('CHỦ ĐỀ THÁNG NÀY', 'TOPICS THIS MONTH')}</span>
+      {[{ key: null as string | null, label: T('Tất cả', 'All'), n: ideasWaiting.length, c: SUN }, ...pillars.filter((x) => x.wait > 0).map((x) => ({ key: x.key as string | null, label: vi ? x.vi : x.en, n: x.wait, c: x.c }))].map((x) => {
+        const on = topicF === x.key;
+        return (
+          <button key={x.key ?? 'all'} type="button" aria-pressed={on} onClick={() => setTopicF(x.key)}
+            style={{ font: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 12px', borderRadius: 999, fontSize: 13, fontWeight: 600, border: `1px solid ${on ? INK : LINE_STRONG}`, background: on ? INK : PAPER, color: on ? '#fff' : INK }}>
+            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: x.c, flex: 'none' }} />{x.label} · {x.n}
+          </button>
+        );
+      })}
+    </div>
+  );
   /** A big picture of the post — a video shows its first frame (metadata only, no autoplay). */
   const media = (p: ReviewPost, h: number | string) => {
     const first = p.media[0];
@@ -224,39 +258,47 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   // ---------------------------------------------------------------- header
   const header = (
     <div style={{ background: PAPER, borderBottom: `1px solid ${LINE}` }}>
-      <div style={{ maxWidth: WIDE, margin: '0 auto', padding: phone ? '14px 16px 0' : '22px 24px 0' }}>
+      <div style={{ background: INK, color: '#fff' }}>
+      <div style={{ maxWidth: WIDE, margin: '0 auto', padding: phone ? '12px 16px' : '16px 24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: phone ? 12 : 16 }}>
           <span aria-hidden="true" style={{ width: phone ? 40 : 48, height: phone ? 40 : 48, flex: 'none', borderRadius: '50%', background: BRAND, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: phone ? 14 : 18 }}>{initials}</span>
           <div style={{ minWidth: 0, marginRight: 'auto' }}>
             <h1 style={{ margin: 0, fontSize: phone ? 18 : 22, fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{feed.salonName}</h1>
-            <div style={{ fontSize: phone ? 13 : 14, color: SOFT, marginTop: 2 }}>{T(`Kế hoạch nội dung ${monthLabel}`, `Content plan · ${monthLabel}`)}{phone ? '' : T(' · do Lumio Agency thực hiện', ' · by Lumio Agency')}</div>
+            <div style={{ fontSize: phone ? 13 : 14, color: '#fff', opacity: 0.78, marginTop: 2 }}>{T(`Kế hoạch nội dung ${monthLabel}`, `Content plan · ${monthLabel}`)}{phone ? '' : T(' · do Lumio Agency thực hiện', ' · by Lumio Agency')}</div>
           </div>
           {!phone && ads && (ads.staffName || ads.staffPhone) && (
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 13, color: SOFT }}>{T('Chuyên viên phụ trách', 'Your specialist')}</div>
+              <div style={{ fontSize: 13, color: '#fff', opacity: 0.78 }}>{T('Chuyên viên phụ trách', 'Your specialist')}</div>
               <div style={{ fontSize: 15, fontWeight: 600 }}>{[ads.staffName, ads.staffPhone].filter(Boolean).join(' · ')}</div>
             </div>
           )}
-          {langToggle}
+          {langToggle && <span style={{ background: PAPER, color: INK, borderRadius: 10, padding: 2, display: 'inline-flex' }}>{langToggle}</span>}
         </div>
+      </div>
+      </div>
+      {/* the month's mix of topics, as one strip */}
+      <div aria-hidden="true" style={{ display: 'flex', height: phone ? 5 : 6 }}>
+        {(pillars.length ? pillars : [{ key: 'x', n: 1, c: ACCENT }]).map((x) => <span key={x.key} style={{ flex: x.n, background: x.c }} />)}
+      </div>
+      <div style={{ maxWidth: WIDE, margin: '0 auto', padding: phone ? '0 16px' : '0 24px' }}>
 
         {!phone && (
           need > 0 ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 28, marginTop: 20, padding: '18px 22px', borderRadius: 14, background: '#fbf3e4', border: '1px solid #f0dfbd' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 28, marginTop: 20, padding: '20px 24px', borderRadius: 16, background: SUN, color: INK }}>
               <div style={{ marginRight: 'auto', minWidth: 0 }}>
-                <div style={{ fontSize: 18, fontWeight: 700 }}>{T(`Có ${need} việc chờ anh/chị xem`, `${need} things waiting for you`)}</div>
-                <div style={{ fontSize: 14, color: SOFT, marginTop: 4 }}>
+                <div style={{ fontSize: 22, fontWeight: 700 }}>{T(`Có ${need} việc chờ anh/chị xem`, `${need} things waiting for you`)}</div>
+                <div style={{ fontSize: 14, color: INK, opacity: 0.8, marginTop: 4 }}>
                   {[counts.wait ? T(`${counts.wait} bài đã làm xong chờ duyệt đăng`, `${counts.wait} finished post(s) to approve`) : '', ideasWaiting.length ? T(`${ideasWaiting.length} ý tưởng cho các ngày tới`, `${ideasWaiting.length} idea(s) for the days ahead`) : ''].filter(Boolean).join(' · ')}.{' '}
                   {T('Bài nào chưa duyệt sẽ không được đăng.', 'Nothing goes out until you approve it.')}
                 </div>
               </div>
               {allThisMonth > 0 && (
                 <div style={{ width: 200, flex: 'none' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: SOFT }}><span>{T('Tháng này', 'This month')}</span><b style={{ color: INK }}>{doneThisMonth}/{allThisMonth} {T('đã xong', 'done')}</b></div>
-                  <div style={{ height: 8, borderRadius: 99, background: '#efe3c9', marginTop: 6, overflow: 'hidden' }}><div style={{ width: `${Math.round((doneThisMonth / allThisMonth) * 100)}%`, height: '100%', background: INK }} /></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: INK }}><span>{T('Tháng này', 'This month')}</span><b style={{ color: INK }}>{doneThisMonth}/{allThisMonth} {T('đã xong', 'done')}</b></div>
+                  <div style={{ height: 8, borderRadius: 99, background: 'rgba(27,19,64,.16)', marginTop: 6, overflow: 'hidden' }}><div style={{ width: `${Math.round((doneThisMonth / allThisMonth) * 100)}%`, height: '100%', background: INK }} /></div>
                 </div>
               )}
-              <button type="button" onClick={() => { setTab('todo'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} style={{ ...BTN, ...DARK_BTN }}>{T('Bắt đầu duyệt →', 'Start reviewing →')}</button>
+              <button type="button" onClick={() => { setTab('todo'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} style={{ ...BTN, ...NAVY_BTN, minHeight: 50 }}>{T('Bắt đầu duyệt →', 'Start reviewing →')}</button>
             </div>
           ) : (
             <div style={{ marginTop: 20, padding: '16px 22px', borderRadius: 14, background: '#e8f4ec', border: '1px solid #b9dcc6', fontSize: 16, fontWeight: 600 }}>
@@ -271,9 +313,9 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
               const n = k === 'todo' ? need : k === 'hot' ? hot : 0;
               return (
                 <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                  style={{ minHeight: 48, padding: '0 2px', border: 0, borderBottom: `2px solid ${tab === k ? INK : 'transparent'}`, background: 'transparent', color: tab === k ? INK : SOFT, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  style={{ minHeight: 48, padding: '0 2px', border: 0, borderBottom: `3px solid ${tab === k ? ACCENT : 'transparent'}`, background: 'transparent', color: tab === k ? INK : SOFT, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
                   {tabLabel(k)}
-                  {n > 0 && <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#efece6', color: INK }}>{n}</span>}
+                  {n > 0 && <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#ffe3dc', color: INK }}>{n}</span>}
                   {k === 'ads' && ads && !ads.decision && <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#fff1b8', color: INK }}>{T('Mới', 'New')}</span>}
                 </button>
               );
@@ -314,19 +356,32 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   };
   const ideaTile = (i: PlanIdea) => {
     const t = IDEA_TONE[i.status];
+    const pt = toneOf(i);
+    const date = dayKeyAsDate(i.day).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
     return (
-      <div key={`idea-${i.day}`} style={{ ...CARD, padding: 16, borderStyle: i.status === 'wait' ? 'dashed' : 'solid', borderColor: t.bar, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>{pill(t.wash, t.ink, vi ? t.vi : t.en)}<span style={{ fontSize: 13, color: SOFT, whiteSpace: 'nowrap' }}>{dayKeyAsDate(i.day).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' })}</span></div>
-        <button type="button" onClick={() => openIdeaDay(i.day)} style={{ font: 'inherit', color: INK, background: 'none', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer' }}>
-          <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{i.topic || i.detail}</div>
-          {i.topic && i.detail && <div style={{ fontSize: 14, lineHeight: 1.55, color: SOFT, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.detail}</div>}
-        </button>
-        {i.status === 'wait' && (
-          <div style={{ display: 'flex', gap: 8, marginTop: 'auto', flexWrap: 'wrap' }}>
-            <button type="button" disabled={busy !== null} onClick={() => approveIdeas([i.day], i.day)} style={{ ...BTN, ...DARK_BTN, minHeight: 40, fontSize: 14, opacity: busy ? 0.6 : 1 }}>{busy === i.day ? '…' : `✓ ${T('Duyệt', 'Approve')}`}</button>
-            <button type="button" onClick={() => openIdeaDay(i.day, true)} style={{ ...BTN, ...LINE_BTN, minHeight: 40, fontSize: 14 }}>{T('Đổi ý tưởng', 'Change it')}</button>
+      <div key={`idea-${i.day}`} style={{ ...CARD, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        {/* rt395: the pillar leads the card, in its own colour */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '10px 14px', background: pt.tint }}>
+          {pillarChip(i) || pill(t.wash, t.ink, vi ? t.vi : t.en)}
+          <span style={{ fontSize: 13, fontWeight: 700, color: INK, whiteSpace: 'nowrap' }}>{date}</span>
+        </div>
+        <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: SOFT }}>
+            {i.pillar && pill(t.wash, t.ink, vi ? t.vi : t.en)}
+            {i.format && <span style={{ fontWeight: 600 }}>{vi ? i.format.vi : i.format.en}</span>}
+            <Nets channels={i.air} />
           </div>
-        )}
+          <button type="button" onClick={() => openIdeaDay(i.day)} style={{ font: 'inherit', color: INK, background: 'none', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer' }}>
+            <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{i.topic || i.detail}</div>
+            {i.topic && i.detail && <div style={{ fontSize: 14, lineHeight: 1.55, color: SOFT, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.detail}</div>}
+          </button>
+          {i.status === 'wait' && (
+            <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 4, flexWrap: 'wrap' }}>
+              <button type="button" disabled={busy !== null} onClick={() => approveIdeas([i.day], i.day)} style={{ ...BTN, ...DARK_BTN, minHeight: 42, fontSize: 14, flex: 1, opacity: busy ? 0.6 : 1 }}>{busy === i.day ? '…' : `✓ ${T('Duyệt', 'Approve')}`}</button>
+              <button type="button" onClick={() => openIdeaDay(i.day, true)} style={{ ...BTN, ...LINE_BTN, minHeight: 42, fontSize: 14 }}>{T('Đổi ý tưởng', 'Change it')}</button>
+            </div>
+          )}
+        </div>
       </div>
     );
   };
@@ -354,7 +409,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         {monthCells(month).map((k, i) => {
           const first = k ? (byDay.get(k) ?? [])[0] : undefined;
           const idea = k ? ideaByDay.get(k) : undefined;
-          const dot = first ? DOT[first.clientStatus] : idea ? '#8b5cf6' : 'transparent';
+          const dot = first ? DOT[first.clientStatus] : idea ? toneOf(idea).c : 'transparent';
           return (
             <div key={k ?? `x${i}`} style={{ height: 34, borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, background: k === today ? INK : 'transparent', color: k === today ? '#fff' : '#30343a', fontWeight: k === today ? 700 : 500 }}>
               {k ? Number(k.slice(8)) : ''}<span style={{ width: 5, height: 5, borderRadius: '50%', background: dot }} />
@@ -363,8 +418,14 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         })}
       </div>
       <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 12, color: SOFT, flexWrap: 'wrap' }}>
-        <span><Dot c={DOT.wait} /> {T('chờ duyệt', 'to approve')}</span><span><Dot c={DOT.approved} /> {T('sẽ đăng', 'will post')}</span><span><Dot c={DOT.posted} /> {T('đã đăng', 'posted')}</span><span><Dot c="#8b5cf6" /> {T('ý tưởng', 'idea')}</span>
+        <span><Dot c={DOT.wait} /> {T('chờ duyệt', 'to approve')}</span><span><Dot c={DOT.approved} /> {T('sẽ đăng', 'will post')}</span><span><Dot c={DOT.posted} /> {T('đã đăng', 'posted')}</span>
+        {pillars.length === 0 && <span><Dot c={NO_PILLAR.c} /> {T('ý tưởng', 'idea')}</span>}
       </div>
+      {pillars.length > 0 && (
+        <div style={{ display: 'flex', gap: '4px 12px', marginTop: 8, paddingTop: 8, borderTop: `1px solid ${LINE}`, fontSize: 12, color: SOFT, flexWrap: 'wrap' }}>
+          {pillars.map((x) => <span key={x.key}><Dot c={x.c} /> {vi ? x.vi : x.en}</span>)}
+        </div>
+      )}
     </div>
   );
 
@@ -376,7 +437,8 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         {waiting.map(postCard)}
         {approveAllBtn && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{approveAllBtn}</div>}
         {ideasWaiting.length > 0 && <div style={{ ...SECTION, marginTop: 12 }}>{T('Ý TƯỞNG CHO CÁC NGÀY TỚI · DUYỆT TRƯỚC KHI LÀM BÀI', 'IDEAS FOR THE DAYS AHEAD · APPROVE BEFORE WE MAKE THEM')}</div>}
-        {ideasWaiting.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>{ideasWaiting.map(ideaTile)}</div>}
+        {ideasWaiting.length > 0 && topicBar}
+        {ideasWaiting.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>{ideasWaiting.filter((i) => !topicF || (i.pillar && (i.pillar.en || i.pillar.vi) === topicF)).map(ideaTile)}</div>}
         {approveIdeasBtn && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{approveIdeasBtn}</div>}
         {(upcoming.length > 0 || ideasOther.length > 0) && <div style={{ ...SECTION, marginTop: 12 }}>{T('ĐANG LÀM · SẮP ĐĂNG', 'IN PROGRESS · COMING UP')}</div>}
         {upcoming.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 10 }}>{upcoming.map(compactRow)}</div>}
@@ -385,9 +447,9 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, position: 'sticky', top: 16 }}>
         {miniMonth}
         {hot > 0 && (
-          <div style={{ ...CARD, padding: 16 }}>
-            <b style={{ fontSize: 15 }}>{T('Mẫu đang hot', 'Trending now')}</b>
-            <div style={{ fontSize: 13, color: SOFT, marginTop: 4, lineHeight: 1.5 }}>{T('Chọn mẫu ưng ý, đội Lumio làm theo cho tiệm.', 'Pick one you like — the team makes it for your salon.')}</div>
+          <div style={{ ...CARD, padding: 16, background: INK, color: '#fff', borderColor: INK }}>
+            <b style={{ fontSize: 16 }}>{T('Mẫu đang hot', 'Trending now')}</b>
+            <div style={{ fontSize: 13, color: '#fff', opacity: 0.78, marginTop: 4, lineHeight: 1.5 }}>{T('Chọn mẫu ưng ý, đội Lumio làm theo cho tiệm.', 'Pick one you like — the team makes it for your salon.')}</div>
             {hotThumbs.some((h) => h.url) && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 10 }}>
                 {hotThumbs.map((h, i) => (
@@ -399,12 +461,12 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
                 ))}
               </div>
             )}
-            <button type="button" onClick={() => setTab('hot')} style={{ ...BTN, ...LINE_BTN, width: '100%', marginTop: 12, minHeight: 40 }}>{T(`Xem ${hot} mẫu`, `See all ${hot}`)}</button>
+            <button type="button" onClick={() => setTab('hot')} style={{ ...BTN, width: '100%', marginTop: 12, minHeight: 40, background: PAPER, color: INK, border: 0 }}>{T(`Xem ${hot} mẫu`, `See all ${hot}`)}</button>
           </div>
         )}
         {ads && (
-          <div style={{ ...CARD, padding: 16, background: INK, color: '#fff', borderColor: INK }}>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.06em', opacity: 0.7 }}>{T('KẾ HOẠCH QUẢNG CÁO', 'AD PLAN')}{ads.decision ? '' : T(' · MỚI', ' · NEW')}</div>
+          <div style={{ ...CARD, padding: 16, background: SUN, color: INK, borderColor: SUN }}>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.06em', opacity: 0.75 }}>{T('KẾ HOẠCH QUẢNG CÁO', 'AD PLAN')}{ads.decision ? '' : T(' · MỚI', ' · NEW')}</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 6, lineHeight: 1.35 }}>{ads.title}</div>
             <div style={{ fontSize: 14, opacity: 0.8, marginTop: 6, lineHeight: 1.5 }}>
               {ads.decision?.choice === 'approve'
@@ -413,7 +475,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
                   ? T('Tiệm mình đang ở đâu, và việc cần làm trước khi chạy quảng cáo.', 'Where the salon stands, and what to fix before ads.')
                   : T(`Đã tối ưu xong · chạy đều $${ads.trial?.daily ?? 20} mỗi ngày.`, `All set up · $${ads.trial?.daily ?? 20} a day, every day.`)}
             </div>
-            <button type="button" onClick={() => setTab('ads')} style={{ ...BTN, marginTop: 12, minHeight: 40, background: '#fff', color: INK, border: 0 }}>{T('Xem kế hoạch →', 'See the plan →')}</button>
+            <button type="button" onClick={() => setTab('ads')} style={{ ...BTN, ...NAVY_BTN, marginTop: 12, minHeight: 40 }}>{T('Xem kế hoạch →', 'See the plan →')}</button>
           </div>
         )}
       </div>
@@ -431,12 +493,31 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         </>
       ) : (
         <>
+          {/* rt395: what waits, and the month's topics, before the first card */}
+          <div style={{ background: SUN, color: INK, borderRadius: 14, padding: '12px 14px', marginBottom: 12 }}>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>{T(`Có ${need} việc chờ anh/chị xem`, `${need} things waiting for you`)}</div>
+            {allThisMonth > 0 && (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginTop: 6 }}><span>{T('Tháng này', 'This month')}</span><b>{doneThisMonth}/{allThisMonth} {T('đã xong', 'done')}</b></div>
+                <div style={{ height: 8, borderRadius: 99, background: 'rgba(27,19,64,.16)', marginTop: 5, overflow: 'hidden' }}><div style={{ width: `${Math.round((doneThisMonth / allThisMonth) * 100)}%`, height: '100%', background: INK }} /></div>
+              </>
+            )}
+          </div>
+          {pillars.length > 1 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
+              {pillars.map((x) => (
+                <span key={x.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 30, padding: '0 10px', borderRadius: 999, fontSize: 13, fontWeight: 600, background: PAPER, border: `1px solid ${LINE_STRONG}`, color: INK }}>
+                  <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: x.c, flex: 'none' }} />{vi ? x.vi : x.en} · {x.n}
+                </span>
+              ))}
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <div style={{ fontSize: 18, fontWeight: 700 }}>{T('Anh/chị duyệt giúp em', 'Your review')}</div>
             <div style={{ fontSize: 14, color: SOFT }}><b style={{ color: INK }}>{Math.min(at, queue.length - 1) + 1}</b> / {queue.length}</div>
           </div>
           <div style={{ display: 'flex', gap: 4, marginTop: 10 }}>
-            {queue.map((_, k) => <span key={k} style={{ flex: 1, height: 4, borderRadius: 9, background: k <= Math.min(at, queue.length - 1) ? INK : '#e2dfd8' }} />)}
+            {queue.map((_, k) => <span key={k} style={{ flex: 1, height: 4, borderRadius: 9, background: k <= Math.min(at, queue.length - 1) ? ACCENT : LINE_STRONG }} />)}
           </div>
           <div style={{ ...CARD, marginTop: 14, overflow: 'hidden', borderRadius: 16 }}>
             {front.kind === 'post' ? (
@@ -450,9 +531,13 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
               </>
             ) : (
               <>
-                <div aria-hidden="true" style={{ height: 120, background: 'repeating-linear-gradient(45deg,#f3effb,#f3effb 6px,#e9e2f7 6px,#e9e2f7 12px)', display: 'grid', placeItems: 'center', color: '#5b3fa0', fontWeight: 700, fontSize: 14 }}>{T('Ý tưởng · chưa có ảnh', 'Idea · no picture yet')}</div>
+                {/* rt395: the pillar is the first thing read, on its own colour */}
+                <div style={{ padding: '14px 16px', background: toneOf(front.i).c, color: '#fff' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, fontWeight: 700, letterSpacing: '.06em' }}><span>{front.i.pillar ? T('CHỦ ĐỀ', 'TOPIC') : T('Ý TƯỞNG', 'IDEA')}</span><span>{T('CHƯA CÓ ẢNH', 'NO PICTURE YET')}</span></div>
+                  <div style={{ fontSize: 20, fontWeight: 700, marginTop: 2, overflowWrap: 'anywhere' }}>{front.i.pillar ? (vi ? front.i.pillar.vi : front.i.pillar.en) : T('Ý tưởng cho ngày này', 'An idea for this day')}</div>
+                </div>
                 <div style={{ padding: '14px 16px 16px' }}>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>{pill(IDEA_TONE.wait.wash, IDEA_TONE.wait.ink, T('Ý tưởng · chưa làm bài', 'Idea · not made yet'))}<Nets channels={front.i.air} /></div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>{pill(IDEA_TONE.wait.wash, IDEA_TONE.wait.ink, T('Ý tưởng · chưa làm bài', 'Idea · not made yet'))}{front.i.format && <span style={{ fontSize: 13, fontWeight: 600, color: SOFT }}>{vi ? front.i.format.vi : front.i.format.en}</span>}<Nets channels={front.i.air} /></div>
                   <div style={{ fontSize: 18, fontWeight: 700, marginTop: 10 }}>{fmtIdeaDay(front.i.day)}</div>
                   {front.i.topic && <div style={{ fontSize: 16, fontWeight: 600, marginTop: 6, overflowWrap: 'anywhere' }}>{front.i.topic}</div>}
                   {front.i.detail && <div style={{ fontSize: 15, lineHeight: 1.6, color: '#30343a', marginTop: 6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{front.i.detail}</div>}
@@ -492,10 +577,11 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   };
   const ideaCell = (i: PlanIdea) => {
     const t = IDEA_TONE[i.status];
+    const pt = toneOf(i);
     return (
       <button key={`idea-${i.day}`} type="button" onClick={() => openIdeaDay(i.day)}
-        style={{ font: 'inherit', color: INK, textAlign: 'left', cursor: 'pointer', width: '100%', minWidth: 0, display: 'block', marginTop: 6, padding: '5px 7px', borderRadius: 8, border: `1px ${i.status === 'wait' ? 'dashed' : 'solid'} ${t.bar}`, background: t.wash, boxShadow: openDay === i.day ? `0 0 0 2px ${t.ink}` : undefined }}>
-        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: t.ink }}>{vi ? t.vi : t.en}</span>
+        style={{ font: 'inherit', color: INK, textAlign: 'left', cursor: 'pointer', width: '100%', minWidth: 0, display: 'block', marginTop: 6, padding: '5px 7px', borderRadius: 8, border: `1px ${i.status === 'wait' ? 'dashed' : 'solid'} ${pt.c}`, background: pt.tint, boxShadow: openDay === i.day ? `0 0 0 2px ${pt.c}` : undefined }}>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: i.pillar ? pt.c : t.ink, textTransform: i.pillar ? 'uppercase' : undefined, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.pillar ? (vi ? i.pillar.vi : i.pillar.en) : (vi ? t.vi : t.en)}</span>
         <span style={{ fontSize: 12, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.topic || i.detail}</span>
       </button>
     );
@@ -507,18 +593,19 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         <b style={{ fontSize: 20, textTransform: 'capitalize' }}>{monthLabel}</b>
         <button type="button" onClick={() => setYm(shiftYm(month, 1))} aria-label={T('Tháng sau', 'Next month')} style={NAV}>›</button>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 14, fontSize: 13, color: SOFT, flexWrap: 'wrap' }}>
-          <span><Dot c={DOT.wait} /> {T('chờ duyệt', 'to approve')}</span><span><Dot c={DOT.approved} /> {T('sẽ đăng', 'will post')}</span><span><Dot c={DOT.posted} /> {T('đã đăng', 'posted')}</span><span><Dot c="#8b5cf6" /> {T('ý tưởng', 'idea')}</span>
+          <span><Dot c={DOT.wait} /> {T('chờ duyệt', 'to approve')}</span><span><Dot c={DOT.approved} /> {T('sẽ đăng', 'will post')}</span><span><Dot c={DOT.posted} /> {T('đã đăng', 'posted')}</span>
+          {pillars.map((x) => <span key={x.key}><Dot c={x.c} /> {vi ? x.vi : x.en}</span>)}
         </span>
       </div>
       <div style={{ ...CARD, overflow: 'hidden' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', background: '#faf9f6', borderBottom: `1px solid ${LINE}` }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', background: '#f7f8fc', borderBottom: `1px solid ${LINE}` }}>
           {(vi ? ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']).map((d) => (
             <div key={d} style={{ padding: 10, fontSize: 13, fontWeight: 600, color: SOFT }}>{d}</div>
           ))}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
           {monthCells(month).map((k, i) => (
-            <div key={k ?? `x${i}`} style={{ minHeight: 118, minWidth: 0, padding: 8, borderRight: (i + 1) % 7 ? `1px solid ${LINE}` : 0, borderBottom: `1px solid ${LINE}`, background: k ? PAPER : '#faf9f6' }}>
+            <div key={k ?? `x${i}`} style={{ minHeight: 118, minWidth: 0, padding: 8, borderRight: (i + 1) % 7 ? `1px solid ${LINE}` : 0, borderBottom: `1px solid ${LINE}`, background: k ? PAPER : '#f7f8fc' }}>
               {k && <span style={{ display: 'inline-grid', placeItems: 'center', minWidth: 24, height: 24, borderRadius: 99, fontSize: 13, fontWeight: k === today ? 700 : 500, color: k === today ? '#fff' : SOFT, background: k === today ? INK : 'transparent' }}>{Number(k.slice(8))}</span>}
               {k && (byDay.get(k) ?? []).map(calCell)}
               {k && ideaByDay.has(k) && ideaCell(ideaByDay.get(k)!)}
@@ -577,8 +664,8 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
             const on = tab === k;
             return (
               <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { setTab(k); window.scrollTo({ top: 0 }); }}
-                style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, font: 'inherit', fontSize: 12, fontWeight: 600, color: on ? INK : '#7a7d83', cursor: 'pointer' }}>
-                <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, background: on ? INK : '#efece6', color: on ? '#fff' : INK }}>
+                style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, font: 'inherit', fontSize: 12, fontWeight: 600, color: on ? ACCENT : SOFT, cursor: 'pointer' }}>
+                <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, background: on ? ACCENT : '#eceef6', color: on ? '#fff' : INK }}>
                   {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : '$'}
                 </span>
                 {tabLabel(k)}
@@ -623,7 +710,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
               {openIdea.status === 'held' && T('Đội Lumio đang sửa theo góp ý của anh/chị và sẽ gửi lại.', 'The team is revising this from your note and will send it back.')}
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13, color: SOFT }}>
-              {openIdea.pillar && <span style={{ fontWeight: 700, border: `1px solid ${LINE}`, borderRadius: 999, padding: '2px 9px' }}>{vi ? openIdea.pillar.vi : openIdea.pillar.en}</span>}
+              {pillarChip(openIdea)}
               {openIdea.format && <span>{vi ? openIdea.format.vi : openIdea.format.en}</span>}
               {openIdea.air.length > 0 && <><span>· {T('Đăng lên', 'Goes to')}:</span><Nets channels={openIdea.air} /></>}
             </div>
@@ -706,19 +793,37 @@ function Dot({ c }: { c: string }) {
 }
 
 const TABS = ['todo', 'cal', 'hot', 'ads'] as const;
-/** rt378: the client link is a printed-paper look, the same palette as the ads proposal. */
-const BG = '#f6f5f2';
+/**
+ * rt395: a livelier page. Deep navy ink, a coral for the one action that
+ * matters (approve), a sunny band for "things waiting", and one colour per
+ * content pillar so the month's mix of topics reads at a glance.
+ */
+const BG = '#f3f5fb';
 const PAPER = '#ffffff';
-const INK = '#1c1f24';
-const SOFT = '#5d626b';
-const LINE = '#e7e5e0';
-const LINE_STRONG = '#cfccc5';
-const BRAND = '#7a3e55';
+const INK = '#1b1340';
+const SOFT = '#5a5680';
+const LINE = '#e1e4f0';
+const LINE_STRONG = '#cdd1e3';
+const BRAND = '#d23a17';
+/** The approve button: white reads on it at 4.5:1. */
+const ACCENT = '#d23a17';
+const SUN = '#ffd84d';
+/** One colour per pillar, in the order the pillars first appear. `c` carries white text. */
+const PILLAR_TONES = [
+  { c: '#d23a17', tint: '#fff0ec' },
+  { c: '#c2187a', tint: '#fdebf5' },
+  { c: '#0a7f64', tint: '#e5f6f1' },
+  { c: '#2f5fe0', tint: '#eaf0ff' },
+  { c: '#a86400', tint: '#fff4dc' },
+  { c: '#6d3fd1', tint: '#f1ebfd' },
+] as const;
+const NO_PILLAR = { c: '#5a5680', tint: '#eef0f7' } as const;
 const WIDE = 1200;
 const DOT: Record<PlanStatus, string> = { wait: '#d97706', approved: '#1f7a4d', held: '#c2410c', posted: '#9a9a94' };
-const CARD: React.CSSProperties = { background: PAPER, border: `1px solid ${LINE}`, borderRadius: 14, boxSizing: 'border-box' };
+const CARD: React.CSSProperties = { background: PAPER, border: `1px solid ${LINE}`, borderRadius: 14, boxSizing: 'border-box', boxShadow: '0 2px 10px rgba(27,19,64,.06)' };
 const BTN: React.CSSProperties = { fontFamily: 'inherit', cursor: 'pointer', borderRadius: 10, fontSize: 15, fontWeight: 700, minHeight: 44, padding: '0 18px', boxSizing: 'border-box' };
-const DARK_BTN: React.CSSProperties = { background: INK, color: '#fff', border: 0 };
+const DARK_BTN: React.CSSProperties = { background: ACCENT, color: '#fff', border: 0 };
+const NAVY_BTN: React.CSSProperties = { background: INK, color: '#fff', border: 0 };
 const LINE_BTN: React.CSSProperties = { background: PAPER, color: INK, border: `1px solid ${LINE_STRONG}` };
 const NAV: React.CSSProperties = { font: 'inherit', cursor: 'pointer', minWidth: 40, minHeight: 40, borderRadius: 10, border: `1px solid ${LINE_STRONG}`, background: PAPER, color: INK, fontSize: 16 };
 const EMPTY: React.CSSProperties = { padding: '28px 16px', textAlign: 'center', color: SOFT, background: PAPER, border: `1px solid ${LINE}`, borderRadius: 14, marginBottom: 10, fontSize: 15 };

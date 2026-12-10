@@ -32,6 +32,7 @@ import { PLAN_TAGS_KEY, readTags, cleanTags, type PlanTags } from './plan-tags';
 import { PLAN_SHEET_KEY, cleanSheet, mergeEntry, swapEntries, entryHasContent, entryForShop, isDayKey, monthsCovering, monthOfDay, shiftMonthKey, windowOf, monthGrid, type PlanSheet } from './plan-sheet';
 import { seasonFor, seasonToPrompt, pillarFor, pillarToPrompt, trendsToPrompt, type TrendForPrompt, type RisingForPrompt } from './season-pillars';
 import { scopeOf, knownTrades } from './trends/trend-feed';
+import { TREND_LENS_KEY, cleanTrendLens, lensScope, wantsTrendLens } from './trends/trend-lens';
 import { tradeKeywordsFor, fillKeyword } from './trends/trade-keywords';
 import { buildRoadmap, manualTaskIds, asTier, type Tier } from './seo-roadmap';
 import { buildOnboardingReport } from './onboarding-report';
@@ -2340,7 +2341,13 @@ export class ContentService {
     // feed writes there (trend-feed.service scopeFor), and reading the trade's
     // shared scope instead is how a shop with its own feed got the trade's
     // trends in its ideas, identical to every other shop's.
-    const scope = ctx.tradeProfile ? customScope(tenantId, ctx.region.market) : scopeOf(ctx.industry, ctx.region.market);
+    // rt396: a restaurant with a trend lens reads its own scope too.
+    const lensRow = !ctx.tradeProfile && wantsTrendLens(ctx.industry)
+      ? await this.prisma.setting.findFirst({ where: { tenantId, key: TREND_LENS_KEY }, select: { value: true } }).catch(() => null)
+      : null;
+    const scope = ctx.tradeProfile ? customScope(tenantId, ctx.region.market)
+      : cleanTrendLens(lensRow?.value) ? lensScope(tenantId, ctx.region.market)
+        : scopeOf(ctx.industry, ctx.region.market);
     const looseTrend = this.prisma as unknown as { trendSnapshot?: { findMany: (a: unknown) => Promise<unknown> } };
     const trendRows = await looseTrend.trendSnapshot?.findMany({
       where: { scope, OR: [{ tenantId: null }, { tenantId }] },

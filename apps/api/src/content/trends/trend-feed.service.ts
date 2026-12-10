@@ -11,6 +11,10 @@ import { localizeDeep, bi, type Txt } from '../i18n';
 import { trendLinks } from '../trend-sources';
 import { TRADE_PROFILE_KEY, cleanTradeProfile, customScope, customTenantOf, queriesOf } from '../trade-profile';
 import {
+  TREND_LENS_KEY, RESTAURANT_JUDGE_NOTE, cleanTrendLens, lensFingerprint, lensMissOf, lensPrompt, lensQueries, lensScope, lensTenantOf, lensWho,
+  mayTryLens, wantsTrendLens, type TrendLens,
+} from './trend-lens';
+import {
   queriesFor, scopeOf, knownTrades, marketCodes, parseYouTube, parseInstagram, parseGoogleTrends, parsePinterest, minePhrases,
   rankItems, diversify, overlay, overlayQueries, needsRefresh, relevant, withGrowth, STALE_AFTER_HOURS,
   type TrendItem, type RisingQuery, type TrendSource, type TradeQueries,
@@ -150,8 +154,15 @@ export class TrendFeedService {
     const alias: Record<string, string> = { SALON: 'NAIL', BROW: 'LASH', PMU: 'LASH', BAKERY: 'CAFE', BUBBLE_TEA: 'CAFE' };
     const known = ['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'DENTAL', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'REAL_ESTATE'];
     let who: string | null = null;
+    let note = '';
     const custom = customTenantOf(scope);
-    if (custom) {
+    const lensOf = lensTenantOf(scope);
+    if (lensOf) {
+      // rt396: a restaurant read through its own lens is judged as THAT kitchen.
+      const lens = await this.lensFor(lensOf);
+      who = lens ? lensWho(styleFor('RESTAURANT').label, lens) : `${styleFor('RESTAURANT').label}. ${styleFor('RESTAURANT').brief}`;
+      note = RESTAURANT_JUDGE_NOTE;
+    } else if (custom) {
       const row = await this.prisma.setting.findFirst({ where: { tenantId: custom, key: TRADE_PROFILE_KEY }, select: { value: true } }).catch(() => null);
       const t = (row?.value as { trade?: { vi?: unknown; en?: unknown } } | null)?.trade;
       const en = typeof t?.en === 'string' ? t.en.trim().slice(0, 60) : '';
@@ -160,26 +171,28 @@ export class TrendFeedService {
     } else {
       const key = alias[trade] ?? trade;
       if (known.includes(key)) { const st = styleFor(key); who = `${st.label}. ${st.brief}`; }
+      if (wantsTrendLens(key)) note = RESTAURANT_JUDGE_NOTE;
     }
     if (!who) return items;
     // Every item is read — in batches, so a long morning is judged whole.
     const keep = new Set<number>();
     for (let start = 0; start < items.length; start += 60) {
       const batch = items.slice(start, start + 60);
-      const ids = await this.judgeBatch(scope, who, batch);
+      const ids = await this.judgeBatch(scope, who, batch, note);
       if (!ids) return items; // the model was not there or did not answer: the word filter's list stands
       ids.forEach((i) => keep.add(start + i));
     }
     return items.filter((_, i) => keep.has(i));
   }
 
-  private async judgeBatch(scope: string, who: string, batch: TrendItem[]): Promise<number[] | null> {
+  private async judgeBatch(scope: string, who: string, batch: TrendItem[], note = ''): Promise<number[] | null> {
     const list = batch.map((it, i) => `${i}. [${it.source}] ${it.title}${it.text && it.text !== it.title ? ` — ${it.text.replace(/\s+/g, ' ').slice(0, 220)}` : ''}`).join('\n');
     try {
       const out = await llmChat({
         system: 'You choose reference videos and posts for the social media of ONE kind of small local business. Reply with ONE JSON object only.',
         messages: [{ role: 'user', content:
           `Business: ${who}\n`
+          + note
           + 'Keep an item only if a shop of this kind could make the same kind of post with its own staff and customers, and its local customers would want to see it: the service being done, the finished result, before/after, the place and the experience, tips a customer cares about, seasonal looks.\n'
           + 'Drop: products or gadgets for sale (press-on nails, nail pens, printers, massage guns, devices, chairs), product tests and reviews, home DIY hacks and gimmicks a customer would not book a shop for, content written for practitioners, students or other trades, medical or gross content (popping, blackheads, injuries), another kind of business, travel, comedy, news, anything unrelated. When unsure, drop it.\n'
           + `Items:\n${list}\n\nReturn {"keep":[indexes]}.` }],
@@ -277,6 +290,12 @@ export class TrendFeedService {
    */
   private async queriesForScope(scope: string): Promise<TradeQueries> {
     const [industry, market] = scope.split(':');
+    const lensOf = lensTenantOf(scope);
+    if (lensOf) {
+      const lens = await this.lensFor(lensOf);
+      const base = queriesFor('RESTAURANT', market);
+      return lens ? lensQueries(lens, base) : base;
+    }
     const tenantId = customTenantOf(scope);
     if (!tenantId) return queriesFor(industry, market);
     const row = await this.prisma.setting.findFirst({ where: { tenantId, key: TRADE_PROFILE_KEY }, select: { value: true } }).catch(() => null);
@@ -285,8 +304,74 @@ export class TrendFeedService {
   }
 
   /** Where a business's trends live: its own scope when it has a profile, else its trade's. */
-  private scopeFor(tenantId: string, ctx: { industry: string; tradeProfile: unknown; region: { market?: string | null } }): string {
-    return ctx.tradeProfile ? customScope(tenantId, ctx.region.market) : scopeOf(ctx.industry, ctx.region.market);
+  private async scopeFor(tenantId: string, ctx: { industry: string; tradeProfile: unknown; region: { market?: string | null } }): Promise<string> {
+    if (ctx.tradeProfile) return customScope(tenantId, ctx.region.market);
+    // rt396: a restaurant with a lens reads its own feed, not every restaurant's.
+    if (wantsTrendLens(ctx.industry) && await this.lensFor(tenantId)) return lensScope(tenantId, ctx.region.market);
+    return scopeOf(ctx.industry, ctx.region.market);
+  }
+
+  /** rt396: where a scope's trade-wide rows (Google, Pinterest) live. */
+  private sharedScope(scope: string): string {
+    return lensTenantOf(scope) ? scopeOf('RESTAURANT', scope.split(':')[1]) : scope;
+  }
+
+  /** rt396: this tenant's lens, or null. Tenant-scoped read of its own setting. */
+  private async lensFor(tenantId: string): Promise<TrendLens | null> {
+    const row = await this.prisma.setting.findFirst({ where: { tenantId, key: TREND_LENS_KEY }, select: { value: true } }).catch(() => null);
+    return cleanTrendLens(row?.value);
+  }
+
+  /**
+   * rt396: write a restaurant's lens from its name, description and menu.
+   * One small model call per restaurant, repeated only when the menu or the
+   * description changes; a miss is remembered for a week. Returns the lens in
+   * force. Everything read and written here is this tenant's own.
+   */
+  async ensureLens(tenantId: string, opts: { force?: boolean } = {}): Promise<TrendLens | null> {
+    const [tenant, profRow, curRow, menu, services] = await Promise.all([
+      this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, businessType: true, market: true, city: true } as never })
+        .catch(() => null) as Promise<{ name?: string | null; businessType?: string | null; market?: string | null; city?: string | null } | null>,
+      this.prisma.setting.findFirst({ where: { tenantId, key: 'business_profile' }, select: { value: true } }).catch(() => null),
+      this.prisma.setting.findFirst({ where: { tenantId, key: TREND_LENS_KEY }, select: { id: true, value: true } }).catch(() => null),
+      (this.prisma as unknown as { menuItem?: { findMany: (a: unknown) => Promise<unknown> } }).menuItem
+        ?.findMany({ where: { tenantId }, select: { name: true, category: true }, take: 60 }).catch(() => []) as Promise<{ name: string; category?: string | null }[]> | undefined,
+      this.prisma.service.findMany({ where: { tenantId, isActive: true }, select: { name: true }, take: 40 }).catch(() => []) as Promise<{ name: string }[]>,
+    ]);
+    if (!tenant) return null;
+    const prof = (profRow?.value ?? {}) as Record<string, string>;
+    const declared = String(prof.trade ?? '').toUpperCase();
+    const industry = knownTrades().includes(declared) ? declared : String(tenant.businessType ?? '');
+    if (!wantsTrendLens(industry)) return null;
+    const dishes = [...(menu ?? []).map((m) => m.name), ...services.map((x) => x.name)].filter(Boolean);
+    const categories = [...new Set((menu ?? []).map((m) => String(m.category ?? '').trim()).filter(Boolean))];
+    const whatWeDo = String(prof.whatWeDo ?? '').trim();
+    const name = String(tenant.name ?? '').trim();
+    const fp = lensFingerprint(name, whatWeDo, dishes);
+    const cur = cleanTrendLens(curRow?.value);
+    if (cur && cur.generatedFrom === fp && !opts.force) return cur;
+    if (!opts.force && !mayTryLens(lensMissOf(curRow?.value), fp, new Date())) return cur;
+
+    const save = async (value: Record<string, unknown>) => {
+      if (curRow?.id) await this.prisma.setting.update({ where: { id: curRow.id }, data: { value: value as never } }).catch(() => null);
+      else await this.prisma.setting.create({ data: { tenantId, key: TREND_LENS_KEY, value: value as never } }).catch(() => null);
+    };
+    const { system, user } = lensPrompt({ tenantName: name, whatWeDo, menu: dishes, categories, market: String(tenant.market ?? 'US').toUpperCase(), city: String(tenant.city ?? '') });
+    const out = await llmChat({ system, messages: [{ role: 'user', content: user }], max_tokens: 700, timeoutMs: 30_000 }).catch(() => null);
+    this.usage?.record({ feature: 'content-ideas', tenantId, model: out?.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown', input: out?.ok ? out.reply.usage?.input ?? 0 : 0, output: out?.ok ? out.reply.usage?.output ?? 0 : 0 });
+    // The model was not there: nothing is recorded, the next tick may ask again.
+    if (!out || !out.ok) return cur;
+    const text = out.reply.content.filter((b): b is { type: 'text'; text: string } => b.type === 'text').map((b) => b.text).join('');
+    let parsed: unknown = null;
+    try { const m = /\{[\s\S]*\}/.exec(text); parsed = m ? JSON.parse(m[0]) : null; } catch { parsed = null; }
+    const lens = cleanTrendLens(parsed ? { ...(parsed as object), generatedFrom: fp, generatedAt: new Date().toISOString() } : null);
+    if (!lens) {
+      // It answered, and could not say what this place serves. Keep the old lens if any; remember the miss.
+      if (!cur) await save({ missAt: new Date().toISOString(), generatedFrom: fp });
+      return cur;
+    }
+    await save(lens as unknown as Record<string, unknown>);
+    return lens;
   }
 
   private async read(scope: string, source: TrendSource, tenantId: string | null): Promise<SnapshotRow | null> {
@@ -322,7 +407,8 @@ export class TrendFeedService {
     const [industry, market] = scope.split(':');
     const q = await this.queriesForScope(scope);
     const codes = marketCodes(market);
-    const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    // rt396: one cuisine in one week is a handful of videos; a lens looks back a month.
+    const since = new Date(Date.now() - (lensTenantOf(scope) ? 30 : 7) * 86_400_000).toISOString();
     const all: TrendItem[] = [];
     for (const term of q.youtube) {
       // 25, not 10: the relevance filter below throws away the comedy channel
@@ -567,28 +653,34 @@ export class TrendFeedService {
         if (opts.force) await this.rejudge(scope, yt).catch(() => undefined);
       }
     }
-    const g = await this.read(scope, 'google', null);
-    if (opts.force || needsRefresh(g?.fetchedAt)) {
+    // rt396: search demand and Pinterest are about the trade, not one kitchen —
+    // a restaurant's lens shares the trade's rows, so a paid pull is made once
+    // per market and not once per restaurant. A forced refresh of one
+    // restaurant does not re-buy them either.
+    const tradeScope = this.sharedScope(scope);
+    const forceShared = opts.force && tradeScope === scope;
+    const g = await this.read(tradeScope, 'google', null);
+    if (forceShared || needsRefresh(g?.fetchedAt)) {
       try {
-        const items = await this.pullGoogle(scope);
-        await this.write(scope, 'google', null, items, null);
+        const items = await this.pullGoogle(tradeScope);
+        await this.write(tradeScope, 'google', null, items, null);
         out.google = true;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (msg !== 'not_configured') this.log.warn(`google trends ${scope}: ${msg.slice(0, 160)}`);
-        await this.write(scope, 'google', null, null, msg);
+        await this.write(tradeScope, 'google', null, null, msg);
       }
     }
-    const pn = await this.read(scope, 'pinterest', null);
-    if (opts.force || needsRefresh(pn?.fetchedAt)) {
+    const pn = await this.read(tradeScope, 'pinterest', null);
+    if (forceShared || needsRefresh(pn?.fetchedAt)) {
       try {
-        const items = await this.pullPinterest(scope);
-        await this.write(scope, 'pinterest', null, items, null);
+        const items = await this.pullPinterest(tradeScope);
+        await this.write(tradeScope, 'pinterest', null, items, null);
         out.pinterest = true;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (msg !== 'not_configured') this.log.warn(`pinterest ${scope}: ${msg.slice(0, 160)}`);
-        await this.write(scope, 'pinterest', null, null, msg);
+        await this.write(tradeScope, 'pinterest', null, null, msg);
       }
     }
     return out;
@@ -631,11 +723,21 @@ export class TrendFeedService {
     ]);
     const declared = new Map(profiles.map((p) => [p.tenantId, String(((p.value ?? {}) as { trade?: string }).trade ?? '').toUpperCase()]));
     const hasOwn = new Set(owned.filter((o) => cleanTradeProfile(o.value)).map((o) => o.tenantId));
+    // rt396: restaurants get a lens of their own; a few are written per tick so a
+    // morning with many new restaurants does not become one long burst of calls.
+    const lensRows = await this.prisma.setting.findMany({ where: { key: TREND_LENS_KEY }, select: { tenantId: true, value: true }, take: 2000 }).catch(() => []) as { tenantId: string; value: unknown }[];
+    const hasLens = new Set(lensRows.filter((o) => cleanTrendLens(o.value)).map((o) => o.tenantId));
+    const lensSeen = new Set(lensRows.map((o) => o.tenantId));
+    let lensWritten = 0;
     const scopes = new Map<string, string[]>();
     for (const t of tenants) {
       const trade = declared.get(t.id);
       const industry = trade && knownTrades().includes(trade) ? trade : t.businessType;
-      const s = hasOwn.has(t.id) ? customScope(t.id, t.market) : scopeOf(industry, t.market);
+      if (!hasOwn.has(t.id) && wantsTrendLens(industry) && !hasLens.has(t.id) && lensWritten < 5 && (!lensSeen.has(t.id) || lensWritten < 2)) {
+        lensWritten += 1;
+        if (await this.ensureLens(t.id).catch(() => null)) hasLens.add(t.id);
+      }
+      const s = hasOwn.has(t.id) ? customScope(t.id, t.market) : wantsTrendLens(industry) && hasLens.has(t.id) ? lensScope(t.id, t.market) : scopeOf(industry, t.market);
       scopes.set(s, [...(scopes.get(s) ?? []), t.id]);
     }
     let pulls = 0; let instagram = 0;
@@ -672,7 +774,9 @@ export class TrendFeedService {
     const tenantId = resolveTenantScope(user);
     if (!tenantId) return { ok: false };
     const ctx = await this.content.gather(tenantId);
-    const scope = this.scopeFor(tenantId, ctx);
+    // rt396: the team pressed it to see a fix — a restaurant's lens is (re)written first.
+    if (!ctx.tradeProfile && wantsTrendLens(ctx.industry)) await this.ensureLens(tenantId, { force: true }).catch(() => null);
+    const scope = await this.scopeFor(tenantId, ctx);
     await this.refreshShared(scope, { force: true });
     await this.refreshInstagram(tenantId, scope, { force: true });
     return { ok: true };
@@ -705,13 +809,13 @@ export class TrendFeedService {
 
   async feedForTenant(tenantId: string) {
     const ctx = await this.content.gather(tenantId);
-    const scope = this.scopeFor(tenantId, ctx);
+    const scope = await this.scopeFor(tenantId, ctx);
 
     const [yt, g, ig, pn] = await Promise.all([
       this.read(scope, 'youtube', null),
-      this.read(scope, 'google', null),
+      this.read(this.sharedScope(scope), 'google', null),
       this.read(scope, 'instagram', tenantId),
-      this.read(scope, 'pinterest', null),
+      this.read(this.sharedScope(scope), 'pinterest', null),
     ]);
     const now = new Date();
     const items = (r: SnapshotRow | null) => (Array.isArray(r?.items) ? (r!.items as TrendItem[]) : []);

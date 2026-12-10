@@ -329,9 +329,11 @@ const QUERIES: Record<string, TradeQueries> = {
   },
 
   RESTAURANT: {
-    mustMatch: /\b(food|restaurant|recipe|dish|cook|chef|menu|eat|kitchen|pho|bbq|taco|sushi|noodle)\b/i,
-    exclude: /\b(mukbang|eating challenge|food challenge|meal prep|grocery|costco|walmart|trader joe'?s|mcdonald'?s|burger king|taco bell|kfc|wendy'?s|chick-fil-a|popeyes|subway|domino'?s)\b/i,
-    youtube: ['restaurant food', 'viral food recipe', 'street food'],
+    // rt396: "food", "recipe", "eat" and "cook" let in every stall, home cook and
+    // food tour on the internet. A title now has to speak of a RESTAURANT.
+    mustMatch: /\b(restaurant|chef|plating|plated|fine dining|bistro|steakhouse|tasting menu|dining|signature dish|nhà hàng|đầu bếp)\b/i,
+    exclude: /\b(mukbang|eating challenge|food challenge|meal prep|grocery|costco|walmart|trader joe'?s|mcdonald'?s|burger king|taco bell|kfc|wendy'?s|chick-fil-a|popeyes|subway|domino'?s|street ?food|food stall|food cart|hawker|live ?stream(?:ing)?|asmr|eating show|food tour|food vlog|factory|mass production|home ?made|homemade|at home|recipe|village cooking|wedding food|lunch ?box|tiffin)\b/i,
+    youtube: ['restaurant signature dish', 'chef plating restaurant', 'restaurant kitchen behind the scenes'],
     hashtags: ['foodie', 'foodporn', 'restaurant'],
     google: ['restaurant near me', 'food'],
     pinterestInterests: ['food_and_drink'],

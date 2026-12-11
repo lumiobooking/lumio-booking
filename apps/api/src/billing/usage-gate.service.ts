@@ -115,8 +115,9 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
       balanceCents: creditBalance(invoices as never),
       pendingCents: pending,
       lines: {
-        sms: { included: cur.sms.included, used: cur.sms.used, centsPer: cur.sms.centsPer, billable: cur.sms.centsPer > 0 },
-        minutes: { included: cur.minutes.included, used: cur.minutes.used, centsPer: cur.minutes.centsPer, billable: cur.minutes.centsPer > 0 && !hotlineFree },
+        sms: { included: cur.sms.included, used: cur.sms.used, centsPer: cur.sms.centsPer, billable: cur.sms.centsPer > 0, unpriced: cur.sms.source === 'unset' },
+        // a free Hotline month is Super Admin's decision, not a missing price
+        minutes: { included: cur.minutes.included, used: cur.minutes.used, centsPer: cur.minutes.centsPer, billable: cur.minutes.centsPer > 0 && !hotlineFree, unpriced: cur.minutes.source === 'unset' && !hotlineFree },
         chat: {
           included: chat?.included ?? 0, used: chat?.used ?? 0, centsPer: chat?.centsPer ?? 0,
           billable: !!chat?.active && !chat?.hardCap && chatInCurrency && (chat?.centsPer ?? 0) > 0,
@@ -132,7 +133,20 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
 
   /** May these units go out? Counted locally at once so a burst cannot outrun the credit. */
   async check(tenantId: string, kind: UsageKind, units = 1): Promise<{ allow: boolean; reason?: string }> {
-    const c = await this.read(tenantId);
+    let c: Cached;
+    try {
+      c = await this.read(tenantId);
+    } catch (e) {
+      // rt397: the numbers could not be read. A salon whose numbers we already
+      // hold is judged on them (so a stopped salon stays stopped and a counted
+      // one keeps counting) instead of being let through without limit; one
+      // never read yet goes through, as before — a database hiccup must not
+      // cost a customer a booking confirmation. Either way the team hears of it.
+      this.noteReadError(tenantId, e);
+      const stale = this.cache.get(tenantId);
+      if (!stale) throw e;
+      c = stale;
+    }
     const d = gateDecision(c.s, kind, units);
     if (d.allow) {
       c.s.lines[kind].used += Math.max(1, Math.round(units));
@@ -155,6 +169,16 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
     this.topupAsked.set(tenantId, Date.now());
     if (this.topupAsked.size > 2000) this.topupAsked.clear();
     emitBillingEvent('topup_needed', tenantId, { amountCents: c.auto.amountCents });
+  }
+
+  private noteReadError(tenantId: string, e: unknown): void {
+    const key = `${tenantId}|read_error`;
+    const last = this.noted.get(key) ?? 0;
+    if (Date.now() - last < 3_600_000) return;
+    this.noted.set(key, Date.now());
+    const msg = e instanceof Error ? e.message : String(e);
+    this.logger.error(`usage gate could not read ${tenantId}: ${msg.slice(0, 200)}`);
+    void this.audit.log({ tenantId, userId: null, action: 'usage.gate_read_error', resourceType: 'tenant', resourceId: tenantId, metadata: { error: msg.slice(0, 200) } as never }).catch(() => undefined);
   }
 
   private noteBlocked(tenantId: string, kind: UsageKind, reason: string): void {
@@ -187,7 +211,7 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
       }),
     ]);
     const blocked = blockedKinds(s).map((b) => ({ ...b, text: gateReasonText(b.kind, b.reason) }));
-    const line = (k: UsageKind) => ({ included: s.lines[k].included, used: s.lines[k].used, centsPer: s.lines[k].centsPer, billable: s.lines[k].billable, over: s.lines[k].included > 0 ? Math.max(0, s.lines[k].used - s.lines[k].included) : 0 });
+    const line = (k: UsageKind) => ({ included: s.lines[k].included, used: s.lines[k].used, centsPer: s.lines[k].centsPer, billable: s.lines[k].billable, unpriced: !!s.lines[k].unpriced, over: s.lines[k].included > 0 ? Math.max(0, s.lines[k].used - s.lines[k].included) : 0 });
     return {
       currency: c.currency,
       exempt: s.exempt, trial: s.trial, open: s.open,
@@ -249,7 +273,7 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
       const part = await Promise.all(tenants.slice(i, i + 10).map(async (t) => {
         try {
           const v = await this.view(t.id, false);
-          return { tenantId: t.id, name: t.name, currency: v.currency, exempt: v.exempt, trial: v.trial, open: v.open, balanceCents: v.balanceCents, pendingCents: v.pendingCents, remainingCents: v.remainingCents, unpaidCents: v.unpaid.reduce((n, u) => n + u.totalCents, 0), unpaid: v.unpaid.length, blocked: v.blocked.map((b) => ({ kind: b.kind, reason: b.reason })), autoTopUp: v.autoTopUp.enabled };
+          return { tenantId: t.id, name: t.name, currency: v.currency, exempt: v.exempt, trial: v.trial, open: v.open, balanceCents: v.balanceCents, pendingCents: v.pendingCents, remainingCents: v.remainingCents, unpaidCents: v.unpaid.reduce((n, u) => n + u.totalCents, 0), unpaid: v.unpaid.length, blocked: v.blocked.map((b) => ({ kind: b.kind, reason: b.reason })), autoTopUp: v.autoTopUp.enabled, unpriced: (['sms', 'minutes'] as const).filter((k) => v.lines[k].unpriced) };
         } catch (e) {
           return { tenantId: t.id, name: t.name, error: (e as Error).message };
         }

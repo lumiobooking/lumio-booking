@@ -43,9 +43,11 @@ interface GateRow {
   tenantId: string; currency?: string; exempt?: boolean; trial?: boolean; open?: boolean;
   balanceCents?: number; pendingCents?: number; remainingCents?: number; unpaidCents?: number; unpaid?: number;
   blocked?: { kind: 'sms' | 'minutes' | 'chat'; reason: string }[]; autoTopUp?: boolean; error?: string;
+  /** rt397: kinds with no overage price in force — opening the salon would run them uncharged. */
+  unpriced?: ('sms' | 'minutes')[];
 }
 const KIND: Record<string, string> = { sms: 'SMS', minutes: 'Hotline', chat: 'Chatbot' };
-const REASON: Record<string, string> = { unpaid: 'còn hoá đơn chưa trả', no_credit: 'chưa nạp tiền', trial: 'dùng thử', cap: 'giới hạn tiệm đặt' };
+const REASON: Record<string, string> = { unpaid: 'còn hoá đơn chưa trả', no_credit: 'chưa nạp tiền', no_price: 'hết gói, chưa có giá vượt — chờ admin mở', trial: 'dùng thử', cap: 'giới hạn tiệm đặt' };
 
 export default function UsageFeesPage() {
   const { token, user, ready } = useAuth();
@@ -232,6 +234,11 @@ export default function UsageFeesPage() {
                                   Tiền nạp còn <b>{money(gr.balanceCents ?? 0, cur)}</b> · đã dùng {money(gr.pendingCents ?? 0, cur)} · còn <b>{money(gr.remainingCents ?? 0, cur)}</b><br />
                                   {gr.unpaid ? <>Hoá đơn chưa trả: <b style={{ color: 'var(--cf87171)' }}>{gr.unpaid} ({money(gr.unpaidCents ?? 0, cur)})</b> — xác nhận ở trang Invoices<br /></> : null}
                                   {gr.open ? 'Đang cho phép vượt không cần nạp (thu cuối tháng).' : 'Vượt gói chỉ chạy khi có tiền nạp.'}{gr.autoTopUp ? ' · tiệm bật tự nạp' : ''}
+                                  {(gr.unpriced?.length ?? 0) > 0 && (
+                                    <div style={{ marginTop: 6, color: 'var(--ink-warn)', fontWeight: 600 }}>
+                                      Chưa có giá phần vượt cho {gr.unpriced!.map((k) => KIND[k]).join(', ')}: hết gói là dừng. Nếu bấm "Cho vượt" lúc này, phần vượt sẽ chạy mà không tính được tiền — đặt giá ở mục Giá phát sinh trước.
+                                    </div>
+                                  )}
                                   <div onClick={(e) => e.stopPropagation()} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
                                     <input value={credit[r.tenantId] ?? ''} onChange={(e) => setCredit({ ...credit, [r.tenantId]: e.target.value })} placeholder="$ đã nhận" inputMode="decimal" style={{ ...inp, width: 90 }} />
                                     <button type="button" style={chip} onClick={() => {

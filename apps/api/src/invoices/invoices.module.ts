@@ -1,3 +1,4 @@
+import { PushModule } from '../push/push.module';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { VoiceModule } from '../voice/voice.module';
@@ -8,7 +9,7 @@ import { InvoicesScheduler } from './invoices.scheduler';
 import { PublicInvoicesController, SalonInvoicesController, AdminInvoicesController } from './invoices.controller';
 
 @Module({
-  imports: [PrismaModule, VoiceModule, NotificationsModule, BillingModule],
+  imports: [PrismaModule, VoiceModule, NotificationsModule, BillingModule, PushModule],
   controllers: [PublicInvoicesController, SalonInvoicesController, AdminInvoicesController],
   providers: [InvoicesService, InvoicesScheduler],
   exports: [InvoicesService],

@@ -15,7 +15,7 @@ import { useAuth } from '../lib/auth';
 import { useLang } from '../lib/i18n';
 
 type Kind = 'sms' | 'minutes' | 'chat';
-type Reason = 'unpaid' | 'no_credit' | 'trial' | 'cap';
+type Reason = 'unpaid' | 'no_credit' | 'trial' | 'cap' | 'no_price';
 export interface UsageGateView {
   currency: string;
   exempt: boolean; trial: boolean; open: boolean;
@@ -64,6 +64,7 @@ const T = {
   kind_sms: { vi: 'SMS', en: 'SMS' }, kind_minutes: { vi: 'AI Hotline', en: 'AI Hotline' }, kind_chat: { vi: 'Chatbot AI', en: 'AI chatbot' },
   r_unpaid: { vi: 'còn hoá đơn chưa trả', en: 'unpaid invoice' },
   r_no_credit: { vi: 'hết phần trong gói, chưa nạp tiền', en: 'plan used up, no credit' },
+  r_no_price: { vi: 'hết phần trong gói — liên hệ Lumio để mở phần vượt hoặc nâng gói', en: 'plan used up — contact Lumio to open usage beyond the plan, or upgrade' },
   r_trial: { vi: 'hết phần dùng thử', en: 'trial allowance used' },
   r_cap: { vi: 'tới giới hạn tiệm đặt', en: 'salon limit reached' },
 } as const;

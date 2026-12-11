@@ -26,6 +26,14 @@ export interface GateLine {
   billable: boolean;
   /** The salon's own hard stop at the allowance (chat plan "hard cap"): over the plan nothing goes out. */
   hardCap?: boolean;
+  /**
+   * rt397: over the plan there is NO price in force — none set, or the month
+   * is before prices apply. Nothing could be collected for these units, so
+   * they do not go out until Super Admin opens the salon or it moves to a
+   * bigger plan. (A salon's own agreed price of 0 is a decision, not a gap,
+   * and is not this.)
+   */
+  unpriced?: boolean;
 }
 
 export interface GateState {
@@ -42,7 +50,7 @@ export interface GateState {
   lines: Record<UsageKind, GateLine>;
 }
 
-export type GateReason = 'unpaid' | 'no_credit' | 'trial' | 'cap';
+export type GateReason = 'unpaid' | 'no_credit' | 'trial' | 'cap' | 'no_price';
 
 export interface GateDecision {
   allow: boolean;
@@ -70,7 +78,11 @@ export function gateDecision(s: GateState, kind: UsageKind, units = 1): GateDeci
   if (line.hardCap) return { allow: false, overage: true, costCents: 0, reason: 'cap' };
   if (s.trial) return { allow: false, overage: true, costCents: 0, reason: 'trial' };
   const cost = line.billable && line.centsPer > 0 ? overUnits * Math.round(line.centsPer) : 0;
-  // Not charged to the salon (prices not in force yet, a free Hotline month): nothing to collect.
+  // rt397: no price in force means nobody agreed to pay for these units and
+  // nothing can be billed for them — Lumio would simply carry the cost, with
+  // no ceiling. They wait for Super Admin (who may open the salon) or a plan change.
+  if (cost <= 0 && line.unpriced && !s.open) return { allow: false, overage: true, costCents: 0, reason: 'no_price' };
+  // Not charged to the salon by decision (its own agreed free price, a free Hotline month, opened by Super Admin).
   if (cost <= 0) return { allow: true, overage: true, costCents: 0 };
   if (s.open) return { allow: true, overage: true, costCents: cost };
   if (s.unpaid.count > 0) return { allow: false, overage: true, costCents: cost, reason: 'unpaid' };
@@ -96,6 +108,8 @@ export function gateReasonText(kind: UsageKind, reason: GateReason): string {
       return `Tạm dừng: ${what[0]} vượt gói — tiệm còn hoá đơn phát sinh chưa thanh toán. Thanh toán trong Gói & thanh toán để mở lại. / Paused: ${what[1]} over the plan — an unpaid usage invoice is open.`;
     case 'trial':
       return `Tạm dừng: ${what[0]} đã dùng hết phần của gói dùng thử. / Paused: ${what[1]} reached the trial allowance.`;
+    case 'no_price':
+      return `Tạm dừng: ${what[0]} đã dùng hết phần trong gói. Liên hệ Lumio để mở phần vượt (tính theo số dùng thực tế) hoặc nâng gói. / Paused: ${what[1]} used up the plan's allowance. Contact Lumio to open usage beyond the plan (charged as used) or move to a bigger plan.`;
     case 'cap':
       return `Tạm dừng: ${what[0]} đã tới giới hạn tiệm đặt. / Paused: ${what[1]} reached the salon's own limit.`;
     default:

@@ -1,6 +1,7 @@
 import { onTrial } from '../billing/trial-window';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InvoiceStatus, InvoiceType, NotificationChannel, SubscriptionStatus, TenantStatus, UserRole } from '@prisma/client';
+import { PushService } from '../push/push.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { VoiceService } from '../voice/voice.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -54,6 +55,8 @@ export class InvoicesService {
     // The card saved in Lumio's own page: when one exists, the plan renewal is
     // charged to it instead of emailed as a request.
     @Optional() private readonly card?: CardOnFileService,
+    // rt397: the team is told when a salon's overage stops (optional: bare specs have no push).
+    @Optional() private readonly push?: PushService,
   ) {
     // A card just saved: charge what is already due (an expired or expiring
     // trial, an open usage bill) so the salon sees the result at once.
@@ -520,24 +523,36 @@ export class InvoicesService {
     const sent = Array.isArray((row?.value as { r?: string[] } | null)?.r) ? (row!.value as { r: string[] }).r : [];
     if (sent.includes(reason)) return;
     await this.prisma.setting.upsert({ where: { tenantId_key: { tenantId, key } }, update: { value: { r: [...sent, reason] } as never }, create: { tenantId, key, value: { r: [reason] } as never } });
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
+    // rt397: a stopped salon waits for Super Admin — the team has to hear of it the moment it stops.
+    const what = kind === 'sms' ? 'SMS' : kind === 'minutes' ? 'AI Hotline' : 'Chatbot AI';
+    await this.push?.sendToTeam({
+      title: `${t?.name ?? 'Tiệm'}: ${what} vượt gói đã tạm dừng`,
+      body: reason === 'no_price' ? 'Hết phần trong gói, chưa có giá phần vượt. Mở cho tiệm hoặc nâng gói.'
+        : reason === 'unpaid' ? 'Còn hoá đơn phát sinh chưa thanh toán.'
+          : reason === 'trial' ? 'Hết phần của gói dùng thử.'
+            : 'Hết phần trong gói, chưa nạp tiền cho phần vượt.',
+      url: '/super-admin/usage-fees', tag: `usage-gate-${tenantId}`,
+    }).catch(() => undefined);
     const email = await this.ownerEmail(tenantId);
     if (!email) return;
-    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
     const link = `${publicWebBase()}/salon/usage-costs`;
     const why = gateReasonText(kind, reason).split(' / ')[0];
     const subject = reason === 'unpaid'
       ? `Lumio — ${t?.name ?? ''}: phần vượt gói đã tạm dừng vì còn hoá đơn chưa thanh toán`
       : reason === 'trial'
         ? `Lumio — ${t?.name ?? ''}: đã dùng hết phần của gói dùng thử`
+        : reason === 'no_price'
+          ? `Lumio — ${t?.name ?? ''}: đã dùng hết phần trong gói, phần vượt chờ Lumio mở`
         : `Lumio — ${t?.name ?? ''}: đã dùng hết phần trong gói, phần vượt đang tạm dừng`;
     const html = `
       <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0f172a">
         <div style="font-size:20px;font-weight:800;color:#4f46e5">Lumio Booking</div>
         <h2 style="font-size:18px;margin:14px 0 6px">${t?.name ?? ''}</h2>
         <p style="font-size:14px;line-height:1.5">${why}</p>
-        <p style="font-size:14px;line-height:1.5">SMS, AI Hotline và Chatbot <b>trong gói</b> vẫn chạy bình thường. Chỉ phần <b>vượt gói</b> tạm dừng cho tới khi tiệm thanh toán.</p>
+        <p style="font-size:14px;line-height:1.5">SMS, AI Hotline và Chatbot <b>trong gói</b> vẫn chạy bình thường. Chỉ phần <b>vượt gói</b> tạm dừng ${reason === 'no_price' ? 'cho tới khi Lumio mở phần vượt cho tiệm (tính theo số dùng thực tế) hoặc tiệm nâng gói' : 'cho tới khi tiệm thanh toán'}.</p>
         <p style="font-size:13px;color:#475569;line-height:1.5">Usage beyond your plan (SMS, AI Hotline minutes, AI chatbot replies) is paused until it is paid for. Everything inside your plan keeps working.</p>
-        <div style="margin:22px 0"><a href="${link}" style="background:#4f46e5;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700;display:inline-block">Thanh toán để mở lại →</a></div>
+        <div style="margin:22px 0"><a href="${link}" style="background:#4f46e5;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700;display:inline-block">${reason === 'no_price' ? 'Xem mức đã dùng' : 'Thanh toán để mở lại'} →</a></div>
         <div style="color:#94a3b8;font-size:12px">Or open: ${link}</div>
       </div>`;
     await this.notifications.send({

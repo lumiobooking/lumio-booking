@@ -183,6 +183,8 @@ export default function HomePage() {
   const [plans, setPlans] = useState<PublicPlan[]>([]);
   const [yearly, setYearly] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // rt401: a phone lists four features first; the rest open on a tap.
+  const [allFeatures, setAllFeatures] = useState(false);
 
   useEffect(() => {
     fetch(`${API_URL}/public/plans`).then((r) => r.json()).then((d) => Array.isArray(d) && setPlans(d)).catch(() => {});
@@ -213,7 +215,7 @@ export default function HomePage() {
     } catch { /* an odd browser reads the page as usual */ }
   }, [ready, router, user, dashHref]);
 
-  const pad = mobile ? 20 : 32;
+  const pad = mobile ? 16 : 32;
   const wrap: CSSProperties = { maxWidth: 1200, margin: '0 auto', paddingLeft: pad, paddingRight: pad, boxSizing: 'border-box' };
   const h2: CSSProperties = { margin: 0, fontSize: mobile ? 28 : 38, lineHeight: 1.15, fontWeight: 700, letterSpacing: mobile ? -0.5 : -0.8, color: INK };
   const lead: CSSProperties = { margin: 0, fontSize: mobile ? 16 : 18, color: BODY, lineHeight: 1.6 };
@@ -224,8 +226,8 @@ export default function HomePage() {
     <div style={{ background: '#ffffff', color: INK, minHeight: '100vh', fontFamily: 'inherit', fontSize: 16, lineHeight: 1.6 }}>
       {/* ---------------- Nav ---------------- */}
       <header style={{ position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 50, background: '#ffffff', borderBottom: `1px solid ${LINE}` }}>
-        <nav aria-label="Main" style={{ ...wrap, minHeight: mobile ? 64 : 72, display: 'flex', alignItems: 'center', gap: mobile ? 12 : 32 }}>
-          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, fontSize: mobile ? 16 : 18, fontWeight: 700, color: INK, textDecoration: 'none', letterSpacing: -0.2 }}>
+        <nav aria-label="Main" style={{ ...wrap, minHeight: mobile ? 60 : 72, display: 'flex', alignItems: 'center', gap: mobile ? 8 : 32 }}>
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: mobile ? 8 : 10, fontSize: mobile ? 16 : 18, fontWeight: 700, color: INK, textDecoration: 'none', letterSpacing: -0.2, whiteSpace: 'nowrap', minWidth: 0 }}>
             <Mark size={mobile ? 26 : 28} />Lumio Booking
           </Link>
           {!mobile && (
@@ -233,12 +235,12 @@ export default function HomePage() {
               {navLinks.map(([t, h]) => <Link key={t} href={h} style={navLink}>{t}</Link>)}
             </div>
           )}
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: mobile ? 4 : 20, alignItems: 'center' }}>
+          <div style={{ marginLeft: 'auto', display: 'flex', gap: mobile ? 2 : 20, alignItems: 'center', flex: 'none' }}>
             {ready && user ? (
-              <Link href={dashHref} style={darkBtn}>{mobile ? 'Dashboard' : 'Go to dashboard'}</Link>
+              <Link href={dashHref} style={mobile ? { ...darkBtn, minHeight: 40, padding: '0 12px', fontSize: 14 } : darkBtn}>{mobile ? 'Dashboard' : 'Go to dashboard'}</Link>
             ) : (
               <>
-                <Link href="/login" style={{ ...navLink, color: INK, fontWeight: 600, padding: '10px 4px' }}>Sign in</Link>
+                <Link href="/login" style={{ ...navLink, color: INK, fontWeight: 600, padding: '10px 4px', whiteSpace: 'nowrap' }}>Sign in</Link>
                 {!mobile && <a href="#pricing" style={darkBtn}>Start free trial</a>}
               </>
             )}
@@ -262,11 +264,25 @@ export default function HomePage() {
         )}
       </header>
 
+      {/* rt401: someone already signed in who lands here (a link cut short, a
+          bookmark) is one tap from their own salon, on a phone too. */}
+      {mobile && ready && user && (
+        <div style={{ background: '#ecfdf5', borderBottom: '1px solid #a7f3d0' }}>
+          <div style={{ ...wrap, paddingTop: 12, paddingBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ marginRight: 'auto', minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>You are signed in</div>
+              <div style={{ fontSize: 13, color: '#065f46' }}>Go straight to your salon.</div>
+            </div>
+            <Link href={dashHref} style={{ ...darkBtn, minHeight: 40, padding: '0 14px', fontSize: 14, background: '#047857' }}>Open dashboard →</Link>
+          </div>
+        </div>
+      )}
+
       {/* ---------------- Hero ---------------- */}
-      <section style={{ ...wrap, paddingTop: mobile ? 40 : 88, paddingBottom: mobile ? 48 : 80, display: 'flex', flexWrap: 'wrap', gap: mobile ? 36 : 64, alignItems: 'center' }}>
+      <section style={{ ...wrap, paddingTop: mobile ? 28 : 88, paddingBottom: mobile ? 40 : 80, display: 'flex', flexWrap: 'wrap', gap: mobile ? 36 : 64, alignItems: 'center' }}>
         <div style={{ flex: '1 1 460px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: mobile ? 18 : 24 }}>
           <div style={{ fontSize: mobile ? 13 : 14, fontWeight: 600, color: LINK }}>Booking and point-of-sale software for salons</div>
-          <h1 style={{ margin: 0, fontSize: mobile ? 33 : 52, lineHeight: 1.08, fontWeight: 700, letterSpacing: mobile ? -0.8 : -1.4 }}>
+          <h1 style={{ margin: 0, fontSize: mobile ? 30 : 52, lineHeight: mobile ? 1.12 : 1.08, fontWeight: 700, letterSpacing: mobile ? -0.6 : -1.4 }}>
             Online booking and front-desk software for nail and beauty salons.
           </h1>
           <p style={{ ...lead, fontSize: mobile ? 16 : 18, maxWidth: 560 }}>
@@ -308,14 +324,27 @@ export default function HomePage() {
           <h2 style={h2}>What a salon gets</h2>
           <p style={lead}>One account covers the booking page clients see and the tools the front desk uses every day. Each salon’s data is kept separate and belongs to the salon.</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(250px, 100%), 1fr))', gap: mobile ? 28 : '48px 40px' }}>
-          {FEATURES.map((f) => (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(250px, 100%), 1fr))', gap: mobile ? 14 : '48px 40px' }}>
+          {(mobile && !allFeatures ? FEATURES.slice(0, 4) : FEATURES).map((f) => (mobile ? (
+            <div key={f.title} style={{ display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr)', gap: 12, alignItems: 'start', borderTop: `1px solid ${LINE}`, paddingTop: 14 }}>
+              <span style={{ width: 40, height: 40, borderRadius: 10, background: '#eef2ff', display: 'grid', placeItems: 'center' }}><Icon>{f.icon}</Icon></span>
+              <div style={{ minWidth: 0 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{f.title}</h3>
+                <p style={{ margin: '2px 0 0', color: BODY, fontSize: 15 }}>{f.desc}</p>
+              </div>
+            </div>
+          ) : (
             <div key={f.title} style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: `1px solid ${INK}`, paddingTop: 20 }}>
               <Icon>{f.icon}</Icon>
               <h3 style={{ margin: 0, fontSize: mobile ? 16 : 18, fontWeight: 700 }}>{f.title}</h3>
               <p style={{ margin: 0, color: BODY, fontSize: mobile ? 15 : 16 }}>{f.desc}</p>
             </div>
-          ))}
+          )))}
+          {mobile && !allFeatures && FEATURES.length > 4 && (
+            <button type="button" onClick={() => setAllFeatures(true)} style={{ font: 'inherit', fontSize: 15, fontWeight: 700, color: LINK, background: 'none', border: 'none', padding: 0, minHeight: 44, textAlign: 'left', cursor: 'pointer' }}>
+              See all {FEATURES.length} features →
+            </button>
+          )}
         </div>
       </section>
 
@@ -505,7 +534,7 @@ function BookingPreview({ mobile }: { mobile: boolean }) {
           <span style={{ fontWeight: 700 }}>Sample Nail Studio</span>
           <span style={{ fontSize: 13, color: MUTED }}>Open today 9:30 am – 7:00 pm</span>
         </div>
-        <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: BODY, border: `1px solid ${LINE}`, borderRadius: 999, padding: '2px 10px' }}>Example</span>
+        <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: BODY, border: `1px solid ${LINE}`, borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap', flex: 'none' }}>Example</span>
       </div>
       <div style={{ padding: '16px 24px 8px', fontSize: 12, fontWeight: 600, letterSpacing: 0.6, color: MUTED }}>SERVICE</div>
       <div style={{ display: 'flex', flexDirection: 'column', padding: '0 16px' }}>
@@ -579,7 +608,7 @@ function CalendarPreview() {
 const navLink: CSSProperties = { color: '#334155', textDecoration: 'none', fontSize: 15 };
 const linkStyle: CSSProperties = { color: LINK, textDecoration: 'none' };
 const label: CSSProperties = { fontSize: 13, fontWeight: 600, letterSpacing: 0.6, color: MUTED };
-const darkBtn: CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', borderRadius: 8, background: INK, color: '#f8fafc', textDecoration: 'none', fontSize: 15, fontWeight: 600, border: 'none', cursor: 'pointer' };
+const darkBtn: CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', borderRadius: 8, background: INK, color: '#f8fafc', textDecoration: 'none', fontSize: 15, fontWeight: 600, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 };
 
 function toggleBtn(active: boolean): CSSProperties {
   return { border: 'none', cursor: 'pointer', minHeight: 36, padding: '0 16px', borderRadius: 6, fontSize: 14, fontWeight: 600, fontFamily: 'inherit', background: active ? INK : 'transparent', color: active ? '#f8fafc' : BODY };

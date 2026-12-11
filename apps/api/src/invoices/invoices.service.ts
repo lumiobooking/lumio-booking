@@ -514,6 +514,33 @@ export class InvoicesService {
     return { ok: true };
   }
 
+  /**
+   * rt398 — the month's usage bills are out: tell the team once what was
+   * issued, what is already collected, and which salons could not be emailed
+   * (no owner email), so nobody finds out from a salon's question. Platform
+   * level by design (Super Admin's own summary); the push carries totals and
+   * a count, never one salon's figures. Returns the summary, or null when it
+   * was already told or there is nothing to tell.
+   */
+  async notifyClose(monthStart: Date): Promise<CloseSummary | null> {
+    const period = monthStart.toISOString().slice(0, 7);
+    const key = `usage_close_told:${period}`;
+    if (await this.platform.get(key).catch(() => undefined)) return null;
+    const rows = await this.prisma.invoice.findMany({
+      where: { type: InvoiceType.OVERAGE, periodStart: monthStart, status: { not: InvoiceStatus.VOID } },
+      select: { tenantId: true, status: true, totalCents: true, currency: true, sentAt: true },
+      take: 2000,
+    });
+    const sum = closeSummary(period, rows);
+    if (!sum.count) return null;
+    await this.prisma.platformConfig.upsert({ where: { key }, update: { value: new Date().toISOString() }, create: { key, value: new Date().toISOString() } }).catch(() => undefined);
+    await this.push?.sendToTeam({ title: `Đã chốt phí phát sinh tháng ${period.slice(5)}/${period.slice(0, 4)}`, body: closeLine(sum), url: '/super-admin/usage-fees', tag: `usage-close-${period}` }).catch(() => undefined);
+    // a platform event: no tenant on the row (audit_logs.tenant_id is nullable for these)
+    await this.prisma.auditLog.create({ data: { tenantId: null, userId: null, action: 'billing.usage_close', resourceType: 'invoice', metadata: { period, count: sum.count, paid: sum.paid, open: sum.open, notEmailed: sum.notEmailed.length, totals: sum.totals } as never } }).catch(() => undefined);
+    this.logger.log(`Usage close ${period}: ${closeLine(sum)}`);
+    return sum;
+  }
+
   /** One email per salon per month and reason when overage is paused, so the owner knows why and how to reopen. */
   async mailBlocked(tenantId: string, kind: UsageKind, reason: GateReason): Promise<void> {
     if (reason === 'cap') return;
@@ -528,7 +555,8 @@ export class InvoicesService {
     const what = kind === 'sms' ? 'SMS' : kind === 'minutes' ? 'AI Hotline' : 'Chatbot AI';
     await this.push?.sendToTeam({
       title: `${t?.name ?? 'Tiệm'}: ${what} vượt gói đã tạm dừng`,
-      body: reason === 'no_price' ? 'Hết phần trong gói, chưa có giá phần vượt. Mở cho tiệm hoặc nâng gói.'
+      body: reason === 'no_plan' ? 'Gói của tiệm chưa gồm phần này. Mở cho tiệm hoặc đổi gói.'
+        : reason === 'no_price' ? 'Hết phần trong gói, chờ admin mở phần vượt hoặc nâng gói.'
         : reason === 'unpaid' ? 'Còn hoá đơn phát sinh chưa thanh toán.'
           : reason === 'trial' ? 'Hết phần của gói dùng thử.'
             : 'Hết phần trong gói, chưa nạp tiền cho phần vượt.',
@@ -542,17 +570,19 @@ export class InvoicesService {
       ? `Lumio — ${t?.name ?? ''}: phần vượt gói đã tạm dừng vì còn hoá đơn chưa thanh toán`
       : reason === 'trial'
         ? `Lumio — ${t?.name ?? ''}: đã dùng hết phần của gói dùng thử`
-        : reason === 'no_price'
-          ? `Lumio — ${t?.name ?? ''}: đã dùng hết phần trong gói, phần vượt chờ Lumio mở`
+        : reason === 'no_plan'
+          ? `Lumio — ${t?.name ?? ''}: gói hiện tại chưa gồm phần này, chờ Lumio mở`
+          : reason === 'no_price'
+            ? `Lumio — ${t?.name ?? ''}: đã dùng hết phần trong gói, phần vượt chờ Lumio mở`
         : `Lumio — ${t?.name ?? ''}: đã dùng hết phần trong gói, phần vượt đang tạm dừng`;
     const html = `
       <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#0f172a">
         <div style="font-size:20px;font-weight:800;color:#4f46e5">Lumio Booking</div>
         <h2 style="font-size:18px;margin:14px 0 6px">${t?.name ?? ''}</h2>
         <p style="font-size:14px;line-height:1.5">${why}</p>
-        <p style="font-size:14px;line-height:1.5">SMS, AI Hotline và Chatbot <b>trong gói</b> vẫn chạy bình thường. Chỉ phần <b>vượt gói</b> tạm dừng ${reason === 'no_price' ? 'cho tới khi Lumio mở phần vượt cho tiệm (tính theo số dùng thực tế) hoặc tiệm nâng gói' : 'cho tới khi tiệm thanh toán'}.</p>
+        <p style="font-size:14px;line-height:1.5">SMS, AI Hotline và Chatbot <b>trong gói</b> vẫn chạy bình thường. Chỉ phần <b>vượt gói</b> tạm dừng ${reason === 'no_price' || reason === 'no_plan' ? 'cho tới khi Lumio mở phần vượt cho tiệm (tính theo số dùng thực tế) hoặc tiệm nâng gói' : 'cho tới khi tiệm thanh toán'}.</p>
         <p style="font-size:13px;color:#475569;line-height:1.5">Usage beyond your plan (SMS, AI Hotline minutes, AI chatbot replies) is paused until it is paid for. Everything inside your plan keeps working.</p>
-        <div style="margin:22px 0"><a href="${link}" style="background:#4f46e5;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700;display:inline-block">${reason === 'no_price' ? 'Xem mức đã dùng' : 'Thanh toán để mở lại'} →</a></div>
+        <div style="margin:22px 0"><a href="${link}" style="background:#4f46e5;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:700;display:inline-block">${reason === 'no_price' || reason === 'no_plan' ? 'Xem mức đã dùng' : 'Thanh toán để mở lại'} →</a></div>
         <div style="color:#94a3b8;font-size:12px">Or open: ${link}</div>
       </div>`;
     await this.notifications.send({
@@ -717,4 +747,40 @@ export class InvoicesService {
 function cleanMethod(v: unknown): string {
   const m = String(v ?? '').toLowerCase();
   return ['wire', 'cash', 'check', 'zelle', 'other'].includes(m) ? m : 'other';
+}
+
+/** rt398: what one month's usage bills came to, across the platform. */
+export interface CloseSummary {
+  period: string;
+  count: number;
+  paid: number;
+  open: number;
+  /** Billed and still to collect, per currency (minor units). */
+  totals: Record<string, { billedCents: number; openCents: number }>;
+  /** Salons whose bill exists but was never emailed (no owner email). */
+  notEmailed: string[];
+}
+
+export function closeSummary(period: string, rows: { tenantId: string; status: string; totalCents: number; currency: string; sentAt: Date | null }[]): CloseSummary {
+  const out: CloseSummary = { period, count: 0, paid: 0, open: 0, totals: {}, notEmailed: [] };
+  for (const r of rows) {
+    if (r.status === 'VOID') continue;
+    out.count += 1;
+    const cur = String(r.currency || 'USD').toUpperCase();
+    const t = (out.totals[cur] ??= { billedCents: 0, openCents: 0 });
+    const cents = Math.max(0, Math.round(r.totalCents));
+    t.billedCents += cents;
+    if (r.status === 'PAID') out.paid += 1;
+    else { out.open += 1; t.openCents += cents; }
+    if (!r.sentAt && r.status !== 'PAID') out.notEmailed.push(r.tenantId);
+  }
+  return out;
+}
+
+export function closeLine(s: CloseSummary): string {
+  const amt = (c: number, cur: string) => `${(c / 100).toFixed(2)} ${cur}`;
+  const billed = Object.entries(s.totals).map(([cur, t]) => amt(t.billedCents, cur)).join(' + ');
+  const open = Object.entries(s.totals).filter(([, t]) => t.openCents > 0).map(([cur, t]) => amt(t.openCents, cur)).join(' + ');
+  return `${s.count} hoá đơn, tổng ${billed}. Đã thu ${s.paid}, chưa thu ${s.open}${open ? ` (${open})` : ''}.`
+    + (s.notEmailed.length ? ` ${s.notEmailed.length} tiệm chưa có email chủ nên chưa gửi được.` : '');
 }

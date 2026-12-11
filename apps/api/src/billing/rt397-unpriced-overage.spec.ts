@@ -52,10 +52,9 @@ describe('rt397 the decision', () => {
     expect(gateDecision(st({ used: 100, centsPer: 4, balanceCents: 100 }), 'sms', 1)).toMatchObject({ allow: true, costCents: 4 });
     expect(gateDecision(st({ used: 100, centsPer: 4, open: true }), 'sms', 1)).toMatchObject({ allow: true, costCents: 4 });
   });
-  it('a free salon and an unlimited plan are untouched', () => {
-    expect(gateDecision(st({ used: 9999, exempt: true }), 'sms', 1).allow).toBe(true);
+  it('a kind whose plan line carries no allowance rule stays unlimited (chat, minutes)', () => {
     const unlimited = st({ used: 9999 }); unlimited.lines.sms.included = 0;
-    expect(gateDecision(unlimited, 'sms', 1).allow).toBe(true);
+    expect(gateDecision(unlimited, 'sms', 1).allow).toBe(true); // no needsAllowance on this line
   });
   it('AI Hotline minutes follow the same rule', () => {
     const s = st(); s.lines.minutes.used = 150;
@@ -113,7 +112,7 @@ describe('rt397 the gate service', () => {
     const { s, audit } = svc();
     expect((await s.check('a', 'sms', 1)).allow).toBe(false);
     expect((await s.check('b', 'sms', 1)).allow).toBe(false);
-    await s.setMode('admin-1', 'a', { mode: 'open' });
+    await s.setMode('admin-1', 'a', { mode: 'open', note: 'Chị Hạnh đồng ý qua Zalo 11/12' });
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'a', userId: 'admin-1', action: 'usage.gate_mode' }));
     expect((await s.check('a', 'sms', 1)).allow).toBe(true);
     expect((await s.check('b', 'sms', 1)).allow).toBe(false);

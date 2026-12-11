@@ -18,7 +18,10 @@ export const AUTO_TOPUP_KEY = 'usage_auto_topup';
 /** How long one process trusts its numbers before re-reading (other API processes spend too). */
 const TTL_MS = 30_000;
 
-type Cached = { at: number; month: string; s: GateState; currency: string; auto: { enabled: boolean; amountCents: number } };
+type Cached = { at: number; month: string; s: GateState; currency: string; auto: { enabled: boolean; amountCents: number }; opened: OpenRecord | null };
+
+/** rt398: who opened a salon's overage, until when, and what the salon agreed to. */
+export interface OpenRecord { until: string | null; note: string | null; by: string | null; at: string | null }
 
 const monthStartOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
 
@@ -101,7 +104,7 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    const gate = (gateRow?.value ?? {}) as { mode?: string; until?: string };
+    const gate = (gateRow?.value ?? {}) as { mode?: string; until?: string; note?: string; by?: string; at?: string };
     const open = gate.mode === 'open' && (!gate.until || !/^\d{4}-\d{2}$/.test(gate.until) || month <= gate.until);
     const autoV = (autoRow?.value ?? {}) as { enabled?: boolean; amountCents?: number };
     const auto = { enabled: autoV.enabled === true, amountCents: clampTopup(autoV.amountCents) ?? TOPUP_CHOICES[1] };
@@ -115,7 +118,7 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
       balanceCents: creditBalance(invoices as never),
       pendingCents: pending,
       lines: {
-        sms: { included: cur.sms.included, used: cur.sms.used, centsPer: cur.sms.centsPer, billable: cur.sms.centsPer > 0, unpriced: cur.sms.source === 'unset' },
+        sms: { included: cur.sms.included, used: cur.sms.used, centsPer: cur.sms.centsPer, billable: cur.sms.centsPer > 0, unpriced: cur.sms.source === 'unset', needsAllowance: true },
         // a free Hotline month is Super Admin's decision, not a missing price
         minutes: { included: cur.minutes.included, used: cur.minutes.used, centsPer: cur.minutes.centsPer, billable: cur.minutes.centsPer > 0 && !hotlineFree, unpriced: cur.minutes.source === 'unset' && !hotlineFree },
         chat: {
@@ -125,7 +128,8 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
         },
       },
     };
-    const c: Cached = { at: Date.now(), month, s, currency, auto };
+    const opened: OpenRecord | null = open ? { until: gate.until ?? null, note: typeof gate.note === 'string' ? gate.note : null, by: typeof gate.by === 'string' ? gate.by : null, at: typeof gate.at === 'string' ? gate.at : null } : null;
+    const c: Cached = { at: Date.now(), month, s, currency, auto, opened };
     this.cache.set(tenantId, c);
     if (this.cache.size > 5000) this.cache.clear();
     return c;
@@ -215,6 +219,8 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
     return {
       currency: c.currency,
       exempt: s.exempt, trial: s.trial, open: s.open,
+      // rt398: until when it is open and what the salon agreed to (Super Admin's note)
+      opened: c.opened ? { until: c.opened.until, note: c.opened.note, at: c.opened.at } : null,
       balanceCents: s.balanceCents, pendingCents: s.pendingCents, remainingCents: remainingCents(s),
       unpaid: unpaid.map((u) => ({ ...u, periodStart: u.periodStart ? u.periodStart.toISOString().slice(0, 7) : null })),
       blocked,
@@ -230,7 +236,8 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
     if (!tenantId) throw new NotFoundException('No salon');
     const [v, pm] = await Promise.all([this.view(tenantId), this.billing.paymentMethod(tenantId).catch(() => null)]);
     const hasPaymentMethod = !!pm && ((!!pm.card && pm.card.status !== 'removed') || pm.autoUsage);
-    return { ...v, hasPaymentMethod, paymentLabel: pm?.card?.label ?? (pm?.provider ?? null) };
+    // the note is Super Admin's own record; the salon sees only until when it is open
+    return { ...v, opened: v.opened ? { until: v.opened.until } : null, hasPaymentMethod, paymentLabel: pm?.card?.label ?? (pm?.provider ?? null) };
   }
 
   /** The salon's own automatic top-up (owner only). */
@@ -250,19 +257,29 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Super Admin: let a trusted salon run overage without paying first (billed at month end), or put it back. */
-  async setMode(actorId: string | null, tenantId: string, dto: { mode?: unknown; until?: unknown }) {
+  async setMode(actorId: string | null, tenantId: string, dto: { mode?: unknown; until?: unknown; note?: unknown }) {
     const t = await this.prisma.tenant.findFirst({ where: { id: tenantId, deletedAt: null }, select: { id: true } });
     if (!t) throw new NotFoundException('Salon not found');
     const mode = dto.mode === 'open' ? 'open' : 'prepaid';
-    const until = typeof dto.until === 'string' && /^\d{4}-\d{2}$/.test(dto.until) ? dto.until : null;
+    const thisMonth = new Date().toISOString().slice(0, 7);
+    // rt398: opening is a promise that the salon will be billed for what it
+    // uses. It is only made with the salon's agreement written down (who agreed,
+    // how, when), and it ends with the month unless Super Admin says otherwise:
+    // 'none' keeps it open until switched off, 'YYYY-MM' through that month.
+    const note = typeof dto.note === 'string' ? dto.note.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+    if (mode === 'open' && note.length < 8) throw new BadRequestException('Ghi rõ tiệm đã đồng ý trả phí phát sinh qua đâu, ngày nào (ít nhất 8 ký tự) trước khi mở.');
+    const until = dto.until === 'none' ? null
+      : typeof dto.until === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(dto.until) && dto.until >= thisMonth ? dto.until
+        : thisMonth;
+    const value = { mode, until, note, by: actorId, at: new Date().toISOString() };
     if (mode === 'prepaid') await this.prisma.setting.deleteMany({ where: { tenantId, key: USAGE_GATE_KEY } });
     else await this.prisma.setting.upsert({
       where: { tenantId_key: { tenantId, key: USAGE_GATE_KEY } },
-      update: { value: { mode, until } as never }, create: { tenantId, key: USAGE_GATE_KEY, value: { mode, until } as never },
+      update: { value: value as never }, create: { tenantId, key: USAGE_GATE_KEY, value: value as never },
     });
-    await this.audit.log({ tenantId, userId: actorId, action: 'usage.gate_mode', resourceType: 'tenant', resourceId: tenantId, metadata: { mode, until } as never });
+    await this.audit.log({ tenantId, userId: actorId, action: 'usage.gate_mode', resourceType: 'tenant', resourceId: tenantId, metadata: (mode === 'open' ? { mode, until, note } : { mode }) as never });
     this.invalidate(tenantId);
-    return { mode, until };
+    return mode === 'open' ? { mode, until, note } : { mode, until: null };
   }
 
   /** Super Admin: every live salon's gate this month (computed per salon, in small batches). */
@@ -273,7 +290,7 @@ export class UsageGateService implements OnModuleInit, OnModuleDestroy {
       const part = await Promise.all(tenants.slice(i, i + 10).map(async (t) => {
         try {
           const v = await this.view(t.id, false);
-          return { tenantId: t.id, name: t.name, currency: v.currency, exempt: v.exempt, trial: v.trial, open: v.open, balanceCents: v.balanceCents, pendingCents: v.pendingCents, remainingCents: v.remainingCents, unpaidCents: v.unpaid.reduce((n, u) => n + u.totalCents, 0), unpaid: v.unpaid.length, blocked: v.blocked.map((b) => ({ kind: b.kind, reason: b.reason })), autoTopUp: v.autoTopUp.enabled, unpriced: (['sms', 'minutes'] as const).filter((k) => v.lines[k].unpriced) };
+          return { tenantId: t.id, name: t.name, currency: v.currency, exempt: v.exempt, trial: v.trial, open: v.open, balanceCents: v.balanceCents, pendingCents: v.pendingCents, remainingCents: v.remainingCents, unpaidCents: v.unpaid.reduce((n, u) => n + u.totalCents, 0), unpaid: v.unpaid.length, blocked: v.blocked.map((b) => ({ kind: b.kind, reason: b.reason })), autoTopUp: v.autoTopUp.enabled, opened: v.opened, noPlanSms: v.lines.sms.included <= 0, unpriced: (['sms', 'minutes'] as const).filter((k) => v.lines[k].unpriced) };
         } catch (e) {
           return { tenantId: t.id, name: t.name, error: (e as Error).message };
         }

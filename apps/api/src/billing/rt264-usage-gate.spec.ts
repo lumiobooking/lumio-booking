@@ -39,8 +39,10 @@ describe('rt264 the decision', () => {
   it('an unpaid usage invoice stops overage even when credit is left', () => {
     expect(gateDecision(st({ smsUsed: 500, balanceCents: 5000, unpaid: { count: 1, cents: 1200 } }), 'sms', 1)).toMatchObject({ allow: false, reason: 'unpaid' });
   });
-  it('exempt, opened by Super Admin, or not charged (Hotline free month) → goes out', () => {
-    expect(gateDecision(st({ smsUsed: 900, exempt: true }), 'sms').allow).toBe(true);
+  it('opened by Super Admin, or not charged (Hotline free month) → goes out', () => {
+    // rt399: a free salon is no longer let through on its own — see rt399-one-rule.spec.ts
+    expect(gateDecision(st({ smsUsed: 900, exempt: true }), 'sms').allow).toBe(false);
+    expect(gateDecision(st({ smsUsed: 900, exempt: true, open: true }), 'sms').allow).toBe(true);
     expect(gateDecision(st({ smsUsed: 900, open: true }), 'sms').allow).toBe(true);
     const free = st(); free.lines.minutes = { included: 150, used: 400, centsPer: 25, billable: false };
     expect(gateDecision(free, 'minutes').allow).toBe(true);

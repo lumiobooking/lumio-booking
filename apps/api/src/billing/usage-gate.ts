@@ -34,6 +34,12 @@ export interface GateLine {
    * and is not this.)
    */
   unpriced?: boolean;
+  /**
+   * rt399: a plan that states no number for this kind does NOT mean "send
+   * without limit" at the gate. With this set, nothing of the kind goes out
+   * until Super Admin opens the salon (SMS only: a text always costs Lumio).
+   */
+  needsAllowance?: boolean;
 }
 
 export interface GateState {
@@ -50,7 +56,7 @@ export interface GateState {
   lines: Record<UsageKind, GateLine>;
 }
 
-export type GateReason = 'unpaid' | 'no_credit' | 'trial' | 'cap' | 'no_price';
+export type GateReason = 'unpaid' | 'no_credit' | 'trial' | 'cap' | 'no_price' | 'no_plan';
 
 export interface GateDecision {
   allow: boolean;
@@ -69,14 +75,24 @@ export function remainingCents(s: Pick<GateState, 'balanceCents' | 'pendingCents
 export function gateDecision(s: GateState, kind: UsageKind, units = 1): GateDecision {
   const n = Math.max(1, Math.round(Number(units) || 1));
   const line = s.lines[kind];
-  if (s.exempt || !line) return { allow: true, overage: false, costCents: 0 };
+  if (!line) return { allow: true, overage: false, costCents: 0 };
   const inc = Math.max(0, Math.round(line.included));
-  if (inc <= 0) return { allow: true, overage: false, costCents: 0 };
+  // rt399: ONE rule for every salon. A plan with no number written for SMS is
+  // not a licence to send without limit: it waits for Super Admin like any
+  // other salon past its plan.
+  if (inc <= 0) {
+    // (a salon on trial has its own allowance — trial-sms-cap.ts — and is stopped there)
+    if (!line.needsAllowance || s.open || s.trial) return { allow: true, overage: false, costCents: 0 };
+    return { allow: false, overage: true, costCents: 0, reason: 'no_plan' };
+  }
   const used = Math.max(0, Math.round(line.used));
   if (used + n <= inc) return { allow: true, overage: false, costCents: 0 };
   const overUnits = Math.min(n, used + n - inc);
   if (line.hardCap) return { allow: false, overage: true, costCents: 0, reason: 'cap' };
   if (s.trial) return { allow: false, overage: true, costCents: 0, reason: 'trial' };
+  // rt399: a free salon (never billed) is stopped at its plan like everyone
+  // else; it cannot pay its way past it, so only Super Admin opens it.
+  if (s.exempt) return s.open ? { allow: true, overage: true, costCents: 0 } : { allow: false, overage: true, costCents: 0, reason: 'no_price' };
   const cost = line.billable && line.centsPer > 0 ? overUnits * Math.round(line.centsPer) : 0;
   // rt397: no price in force means nobody agreed to pay for these units and
   // nothing can be billed for them — Lumio would simply carry the cost, with
@@ -110,6 +126,8 @@ export function gateReasonText(kind: UsageKind, reason: GateReason): string {
       return `Tạm dừng: ${what[0]} đã dùng hết phần của gói dùng thử. / Paused: ${what[1]} reached the trial allowance.`;
     case 'no_price':
       return `Tạm dừng: ${what[0]} đã dùng hết phần trong gói. Liên hệ Lumio để mở phần vượt (tính theo số dùng thực tế) hoặc nâng gói. / Paused: ${what[1]} used up the plan's allowance. Contact Lumio to open usage beyond the plan (charged as used) or move to a bigger plan.`;
+    case 'no_plan':
+      return `Tạm dừng: gói của tiệm chưa gồm ${what[0]}. Liên hệ Lumio để mở (tính theo số dùng thực tế) hoặc đổi gói. / Paused: the salon's plan includes no ${what[1]}. Contact Lumio to open it (charged as used) or change plan.`;
     case 'cap':
       return `Tạm dừng: ${what[0]} đã tới giới hạn tiệm đặt. / Paused: ${what[1]} reached the salon's own limit.`;
     default:

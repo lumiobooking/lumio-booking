@@ -45,9 +45,13 @@ interface GateRow {
   blocked?: { kind: 'sms' | 'minutes' | 'chat'; reason: string }[]; autoTopUp?: boolean; error?: string;
   /** rt397: kinds with no overage price in force — opening the salon would run them uncharged. */
   unpriced?: ('sms' | 'minutes')[];
+  /** rt398: until when overage is open and the salon's agreement Super Admin wrote down. */
+  opened?: { until: string | null; note: string | null; at: string | null } | null;
+  /** rt399: the plan states no SMS number — nothing goes out until opened. */
+  noPlanSms?: boolean;
 }
 const KIND: Record<string, string> = { sms: 'SMS', minutes: 'Hotline', chat: 'Chatbot' };
-const REASON: Record<string, string> = { unpaid: 'còn hoá đơn chưa trả', no_credit: 'chưa nạp tiền', no_price: 'hết gói, chưa có giá vượt — chờ admin mở', trial: 'dùng thử', cap: 'giới hạn tiệm đặt' };
+const REASON: Record<string, string> = { unpaid: 'còn hoá đơn chưa trả', no_credit: 'chưa nạp tiền', no_price: 'hết gói — chờ admin mở', no_plan: 'gói không ghi số SMS — chờ admin mở', trial: 'dùng thử', cap: 'giới hạn tiệm đặt' };
 
 export default function UsageFeesPage() {
   const { token, user, ready } = useAuth();
@@ -62,6 +66,9 @@ export default function UsageFeesPage() {
   const [gate, setGate] = useState<Record<string, GateRow>>({});
   const [onlyBlocked, setOnlyBlocked] = useState(false);
   const [credit, setCredit] = useState<Record<string, string>>({});
+  // rt398: opening a salon's overage needs its agreement written down, and an end
+  const [openNote, setOpenNote] = useState<Record<string, string>>({});
+  const [openEver, setOpenEver] = useState<Record<string, boolean>>({});
   const [gateMsg, setGateMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -230,7 +237,9 @@ export default function UsageFeesPage() {
                             const gr = gate[r.tenantId];
                             return (
                               <Box title="Chặn phát sinh (tháng này)">
-                                {gr.exempt ? 'Tiệm miễn phí — không chặn.' : gr.trial ? 'Dùng thử — dừng ở mức gói.' : <>
+                                {gr.trial ? 'Dùng thử — dừng ở mức gói.' : <>
+                                  {gr.exempt && <div style={{ fontWeight: 600 }}>Tiệm miễn phí: hết gói vẫn dừng như mọi tiệm. Mở thì phần vượt chạy mà không tính tiền.</div>}
+                                  {gr.noPlanSms && <div style={{ color: 'var(--ink-warn)', fontWeight: 600 }}>Gói của tiệm không ghi số SMS: SMS dừng cho tới khi mở. Mở lúc này thì SMS chạy không giới hạn và không tính tiền — nên điền số SMS cho gói trước.</div>}
                                   Tiền nạp còn <b>{money(gr.balanceCents ?? 0, cur)}</b> · đã dùng {money(gr.pendingCents ?? 0, cur)} · còn <b>{money(gr.remainingCents ?? 0, cur)}</b><br />
                                   {gr.unpaid ? <>Hoá đơn chưa trả: <b style={{ color: 'var(--cf87171)' }}>{gr.unpaid} ({money(gr.unpaidCents ?? 0, cur)})</b> — xác nhận ở trang Invoices<br /></> : null}
                                   {gr.open ? 'Đang cho phép vượt không cần nạp (thu cuối tháng).' : 'Vượt gói chỉ chạy khi có tiền nạp.'}{gr.autoTopUp ? ' · tiệm bật tự nạp' : ''}
@@ -246,10 +255,29 @@ export default function UsageFeesPage() {
                                       if (!cents) return;
                                       void gateAct('/admin/invoices/credit', { tenantId: r.tenantId, amountCents: cents, method: 'wire' }, `✓ Đã ghi nhận ${money(cents, cur)} cho ${r.name} — phần vượt mở lại.`);
                                     }}>Xác nhận đã nhận tiền</button>
-                                    <button type="button" style={chip} onClick={() => gateAct('/billing/admin/usage-gate', { tenantId: r.tenantId, mode: gr.open ? 'prepaid' : 'open' }, gr.open ? '✓ Đã bật lại chặn khi chưa thanh toán.' : '✓ Đã cho phép tiệm dùng vượt, thu cuối tháng.')}>
-                                      {gr.open ? 'Bật lại chặn' : 'Cho vượt, thu cuối tháng'}
-                                    </button>
+                                    {gr.open && (
+                                      <button type="button" style={chip} onClick={() => gateAct('/billing/admin/usage-gate', { tenantId: r.tenantId, mode: 'prepaid' }, '✓ Đã bật lại chặn khi chưa thanh toán.')}>Bật lại chặn</button>
+                                    )}
                                   </div>
+                                  {gr.open ? (
+                                    <div style={{ marginTop: 6, fontSize: 13 }}>
+                                      Mở {gr.opened?.until ? <>tới hết tháng <b>{gr.opened.until}</b></> : <b>không thời hạn</b>}
+                                      {gr.opened?.note ? <> · Tiệm đồng ý: “{gr.opened.note}”</> : <> · <span style={{ color: 'var(--ink-warn)' }}>chưa ghi tiệm đồng ý thế nào</span></>}
+                                    </div>
+                                  ) : (
+                                    <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                                      <input id={`open-note-${r.tenantId}`} value={openNote[r.tenantId] ?? ''} onChange={(e) => setOpenNote({ ...openNote, [r.tenantId]: e.target.value })}
+                                        placeholder="Tiệm đồng ý trả phí vượt qua đâu, ngày nào (vd: chị Hạnh nhắn Zalo 11/12)" maxLength={300} style={{ ...inp, flex: '1 1 260px', minWidth: 0 }} />
+                                      <label style={{ fontSize: 13, display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                                        <input type="checkbox" checked={!!openEver[r.tenantId]} onChange={(e) => setOpenEver({ ...openEver, [r.tenantId]: e.target.checked })} /> không thời hạn
+                                      </label>
+                                      <button type="button" style={{ ...chip, opacity: (openNote[r.tenantId] ?? '').trim().length >= 8 ? 1 : 0.5 }} disabled={(openNote[r.tenantId] ?? '').trim().length < 8}
+                                        onClick={() => gateAct('/billing/admin/usage-gate', { tenantId: r.tenantId, mode: 'open', note: (openNote[r.tenantId] ?? '').trim(), ...(openEver[r.tenantId] ? { until: 'none' } : {}) },
+                                          openEver[r.tenantId] ? '✓ Đã cho tiệm dùng vượt, thu cuối tháng (không thời hạn).' : '✓ Đã cho tiệm dùng vượt tới hết tháng này, thu cuối tháng.')}>
+                                        Cho vượt, thu cuối tháng
+                                      </button>
+                                    </div>
+                                  )}
                                 </>}
                               </Box>
                             );

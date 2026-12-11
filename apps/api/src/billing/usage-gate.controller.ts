@@ -37,10 +37,10 @@ export class UsageGateController {
     return this.gate.view(tenantId);
   }
 
-  /** Super Admin: { tenantId, mode: 'open' | 'prepaid', until?: 'YYYY-MM' }. */
+  /** Super Admin: { tenantId, mode: 'open' | 'prepaid', note (required to open), until?: 'YYYY-MM' | 'none' }. */
   @Roles(UserRole.SUPER_ADMIN)
   @Post('admin/usage-gate')
-  setMode(@CurrentUser() user: AuthenticatedUser, @Body() dto: { tenantId?: string; mode?: unknown; until?: unknown }) {
+  setMode(@CurrentUser() user: AuthenticatedUser, @Body() dto: { tenantId?: string; mode?: unknown; until?: unknown; note?: unknown }) {
     return this.gate.setMode(user.userId ?? null, String(dto?.tenantId ?? ''), dto ?? {});
   }
 }

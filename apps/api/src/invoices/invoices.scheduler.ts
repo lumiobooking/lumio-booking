@@ -81,6 +81,8 @@ export class InvoicesScheduler implements OnModuleInit, OnModuleDestroy {
         this.logger.warn(`Invoice sweep failed for tenant ${t.id}: ${(e as Error).message}`);
       }
     }
+    // rt398: once the previous month's usage bills are out, the team is told the result (once per month).
+    if (day <= 5) await this.invoices.notifyClose(prevMonth).catch((e) => this.logger.warn(`usage close notice failed: ${(e as Error).message}`));
     if (overage || renewal) this.logger.log(`Issued ${overage} overage + ${renewal} renewal invoice(s).`);
     return { overage, renewal };
   }

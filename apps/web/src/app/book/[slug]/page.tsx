@@ -168,6 +168,8 @@ interface Staff {
 interface ServiceAvail {
   eligibleStaffIds: string[];
   staffBusy: Record<string, { start: string; end: string }[]>;
+  /** rt400: the real visits only (absent from an older API). */
+  staffBooked?: Record<string, { start: string; end: string }[]>;
   /** Times the salon blocked for everyone (Calendar → Block): never offered. */
   salonBusy?: { start: string; end: string }[];
   noStaff?: boolean;
@@ -177,6 +179,8 @@ interface ServiceAvail {
 interface Availability {
   eligibleStaffIds: string[];   // union across services (for the specific-tech path)
   staffBusy: Record<string, { start: string; end: string }[]>; // merged per tech
+  /** rt400: each tech's real visits; null when the API did not say (older API). */
+  staffBooked: Record<string, { start: string; end: string }[]> | null;
   /** Whole-salon blocks for the day — no slot inside them, whoever the tech. */
   salonBusy: { start: string; end: string }[];
   /** The salon has no technician on file at all — every open slot is bookable and the
@@ -677,15 +681,18 @@ export default function PublicBookingPage() {
       // merged busy times (their calendar is the same across services).
       const unionIds = new Set<string>();
       const staffBusy: Record<string, { start: string; end: string }[]> = {};
+      const staffBooked: Record<string, { start: string; end: string }[]> = {};
       for (const r of valid) {
         for (const id of r.eligibleStaffIds) unionIds.add(id);
         for (const [id, arr] of Object.entries(r.staffBusy)) (staffBusy[id] ||= []).push(...arr);
+        for (const [id, arr] of Object.entries(r.staffBooked ?? {})) (staffBooked[id] ||= []).push(...arr);
       }
       const byId: Record<string, ServiceAvail> = {};
       valid.forEach((r, i) => { if (ids[i]) byId[ids[i]] = r; });
       setAvail({
         eligibleStaffIds: [...unionIds],
         staffBusy,
+        staffBooked: valid.every((r) => r.staffBooked) ? staffBooked : null,
         salonBusy: valid.flatMap((r) => r.salonBusy ?? []),
         noStaff: valid.every((r) => r.noStaff),
         // The booker's own services drive the single-visit logic…
@@ -2582,16 +2589,17 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
   // rt272 Hiển thị giờ thông minh: the salon's rule may show only a few of the
   // free times (lib/smart-slots.ts). Same buttons, fewer of them.
   const pickedMinutes = slot ? slot.start.getHours() * 60 + slot.start.getMinutes() : null;
-  // rt281: "Show more times" adds a FEW more real times (2 a tap, twice at
-  // most) — never the whole empty day, and never a count: "+12" told the
-  // customer exactly what the trim exists to soften. Resets with the day/tech.
+  // rt281: "Show more times" adds a FEW more real times on the first tap and
+  // never a count. rt400: the second tap shows EVERY free time — a customer who
+  // wants 11:00 must be able to find it; a time that cannot be found online is
+  // a booking the salon does not get. Resets with the day/tech.
   const MORE_STEP = 2, MORE_TAPS = 2;
   const [more, setMore] = useState<{ key: string; n: number }>({ key: '', n: 0 });
   const moreKey = `${selectedDate ? ymd(selectedDate) : ''}|${staffId}`;
   const moreN = more.key === moreKey ? more.n : 0;
   const smart = useMemo(() => {
     const r = rules as unknown as { smartSlots?: string; smartSlotsPerDay?: number };
-    if (smartMode(r.smartSlots) === 'off') return { list: slots, near: new Set<number>() };
+    if (smartMode(r.smartSlots) === 'off' || moreN >= MORE_TAPS) return { list: slots, near: new Set<number>() };
     // rt279: which technicians count. A chosen one, or every eligible one for "any".
     const techs = !avail || avail.noStaff || groupNeeds.length > 1 ? [] : staffId ? [staffId] : avail.eligibleStaffIds;
     const step = Math.max(5, rules.slotStepMinutes) * 60_000;
@@ -2606,9 +2614,13 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
       return techs.some((id) => {
         const busy = avail!.staffBusy[id] ?? [];
         if (overlapsTz(sl, busy, tz)) return false;
-        return busy.some((iv) => {
+        // rt400: only a real visit counts. A lunch break or a gap between two
+        // shifts is "busy" too, and is the same every day — it pulled the same
+        // four times onto every date and left the morning with one.
+        const visits = avail!.staffBooked ? (avail!.staffBooked[id] ?? []) : busy;
+        return visits.some((iv) => {
           const a = Date.parse(iv.start), b = Date.parse(iv.end);
-          if (b - a >= 4 * 3_600_000) return false;
+          if (!avail!.staffBooked && b - a >= 4 * 3_600_000) return false;
           return (b <= st && st - b <= step) || (a >= en && a - en <= step);
         });
       });
@@ -2847,7 +2859,7 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
           {canShowMore && (
             <button type="button" onClick={() => setMore({ key: moreKey, n: moreN + 1 })}
               style={{ display: 'block', width: '100%', minHeight: 44, margin: '-4px 0 12px', borderRadius: 12, border: `1px dashed ${tint(accent, 0.45)}`, background: 'transparent', color: accent, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-              {bt('Show more times')}
+              {moreN + 1 >= MORE_TAPS ? bt('See all times') : bt('Show more times')}
             </button>
           )}
           {waitlist}

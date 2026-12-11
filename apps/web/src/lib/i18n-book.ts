@@ -104,6 +104,7 @@ const VI: Record<string, string> = {
   'See times on {date}': 'Xem giờ ngày {date}',
   'Choose another time': 'Chọn giờ khác',
   'Show more times': 'Xem thêm giờ',
+  'See all times': 'Xem tất cả giờ trống',
   '{name} booked {service}': '{name} đã đặt {service}',
   'with {staff} at {salon}': 'với {staff} tại {salon}',
   'at {salon}': 'tại {salon}',

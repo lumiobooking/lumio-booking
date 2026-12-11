@@ -2960,6 +2960,10 @@ export class BookingsService {
 
     const staffBusy: Record<string, { start: string; end: string }[]> = {};
     for (const id of ids) staffBusy[id] = [];
+    // rt400: the REAL visits only (no shifts, breaks or leave). The booking page
+    // places "next to a visit" times with these; a daily lunch break is not a visit.
+    const staffBooked: Record<string, { start: string; end: string }[]> = {};
+    for (const id of ids) staffBooked[id] = [];
     // Each booking blocks its technician for its own time plus the salon's
     // rest gap on either side (bookings/buffer.ts), so what is offered keeps it.
     const gap = await this.bufferMinutes(tenantId);
@@ -2967,6 +2971,7 @@ export class BookingsService {
     for (const a of appts) {
       if (a.assignedStaffId) {
         staffBusy[a.assignedStaffId].push(busyOf(a.startTime, a.endTime));
+        staffBooked[a.assignedStaffId]?.push(busyOf(a.startTime, a.endTime));
       }
     }
     // A technician on another visit's extra service line (a group) is busy then too.
@@ -2976,7 +2981,7 @@ export class BookingsService {
     }).catch(() => [] as { assignedStaffId: string | null; startTime: Date; endTime: Date; addons: unknown }[]);
     for (const a of withLines) {
       for (const sid of lineStaffIds(a.addons, a.assignedStaffId)) {
-        if (staffBusy[sid]) staffBusy[sid].push(busyOf(a.startTime, a.endTime));
+        if (staffBusy[sid]) { staffBusy[sid].push(busyOf(a.startTime, a.endTime)); staffBooked[sid]?.push(busyOf(a.startTime, a.endTime)); }
       }
     }
 
@@ -3021,7 +3026,7 @@ export class BookingsService {
       }
     }
 
-    return { eligibleStaffIds: ids, staffBusy, salonBusy: busySpansFor(leave.filter((o) => o.staffId == null), null, dateStr, tz).map((b) => ({ start: b.start.toISOString(), end: b.end.toISOString() })) };
+    return { eligibleStaffIds: ids, staffBusy, staffBooked, salonBusy: busySpansFor(leave.filter((o) => o.staffId == null), null, dateStr, tz).map((b) => ({ start: b.start.toISOString(), end: b.end.toISOString() })) };
   }
 
   /** The whole-salon blocks on one salon day, as UTC spans (the booking page hides them for "any tech" too). */

@@ -133,12 +133,38 @@ export function smartVisible(grid: GridTime[], modeIn: unknown, perDayIn: unknow
     const best = [...(pool.length ? pool : inPart)].sort(byNear)[0];
     add(best);
   }
-  // 3. The rest: next to taken times first; on an empty day, scattered.
-  const rest = freeIdx.filter((i) => !chosen.has(i)).sort(byNear);
-  if (quiet) {
-    for (const i of rest) { if (chosen.size >= target) break; if (apart(i)) add(i); }
+  // 3. The rest.
+  //    rt400: each part of the day gets its SHARE of what is shown, by how much
+  //    free time it has. Before, every remaining pick went to whatever sat
+  //    nearest a taken time, so one booking (or a daily break) after lunch put
+  //    2:00, 2:30, 3:00 and 3:30 on the page and left a five-slot morning with
+  //    9:30 alone — on every date. A customer read "this salon is shut in the
+  //    morning".
+  //    One pick at a time, each depending only on the picks before it, so a
+  //    bigger limit ("Show more times") only ever ADDS to what was shown.
+  const freeIn = [0, 1, 2].map((p) => freeIdx.filter((i) => part(grid[i].minutes) === p).length);
+  const inPartChosen = (p: number) => [...chosen].filter((c) => part(grid[c].minutes) === p).length;
+  //    a. The times right against a real visit come first — they are what
+  //       fills a technician's day — but no part of the day takes more than
+  //       its two this way, so the rest of the day is not crowded out.
+  const nearTaken = [0, 0, 0];
+  for (const i of freeIdx.filter((x) => !quiet && dist(x) === 0).sort((x, y) => (rank.get(x)! - rank.get(y)!) || x - y)) {
+    if (chosen.size >= target) break;
+    const p = part(grid[i].minutes);
+    if (chosen.has(i) || nearTaken[p] >= 2) continue;
+    chosen.add(i); nearTaken[p] += 1;
   }
-  for (const i of rest) { if (chosen.size >= target) break; add(i); }
+  //    b. Then one at a time: the part of the day furthest behind its share,
+  //       and inside it a time that does not sit side by side with one shown.
+  while (chosen.size < target) {
+    const cands = freeIdx.filter((i) => !chosen.has(i));
+    if (!cands.length) break;
+    const parts = [0, 1, 2].filter((p) => cands.some((i) => part(grid[i].minutes) === p));
+    const p = parts.sort((x, y) => (inPartChosen(x) + 1) / freeIn[x] - (inPartChosen(y) + 1) / freeIn[y] || inPartChosen(x) - inPartChosen(y) || x - y)[0];
+    const best = cands.filter((i) => part(grid[i].minutes) === p)
+      .sort((x, y) => Number(!apart(x)) - Number(!apart(y)) || byNear(x, y))[0];
+    chosen.add(best);
+  }
 
   const out = new Set<number>(takenIdx);
   for (const i of chosen) out.add(i);

@@ -141,3 +141,53 @@ describe('rt281 "Show more times" only adds — never reshuffles, never the whol
     }
   });
 });
+
+describe('rt400 every part of the day gets its share', () => {
+  /** 9:30 → 18:30, every 30 minutes: 5 morning, 10 afternoon, 4 evening times. */
+  const day = (near: number[] = [], taken: number[] = []) => Array.from({ length: 19 }, (_, k) => {
+    const minutes = 9 * 60 + 30 + k * 30;
+    return { minutes, free: !taken.includes(minutes), near: near.includes(minutes) };
+  });
+  const shown = (g: ReturnType<typeof day>, perDay: number, seed: string) => [...smartVisible(g, 'auto', perDay, null, seed)].map((i) => g[i].minutes).sort((a, b) => a - b);
+  const count = (ms: number[], from: number, to: number) => ms.filter((m) => m >= from && m < to).length;
+
+  it('a visit ending at 2:00 PM no longer pulls four afternoon times and leaves the morning with one (Model Nails, 11/12/2026)', () => {
+    // free times right after the visit: 2:00 and 2:30
+    for (const date of ['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']) {
+      const ms = shown(day([14 * 60, 14 * 60 + 30]), 8, `model-nails|${date}|any`);
+      expect(count(ms, 0, 12 * 60)).toBeGreaterThanOrEqual(2);       // the morning is not one lonely time
+      expect(count(ms, 12 * 60, 17 * 60)).toBeLessThanOrEqual(4);
+      expect(count(ms, 17 * 60, 24 * 60)).toBeGreaterThanOrEqual(1);
+      expect(ms).toContain(9 * 60 + 30);                              // the soonest is still there
+      expect(ms).toContain(14 * 60);                                  // and the time right after the visit
+    }
+  });
+
+  it('no run of four times in a row when the day has room to spread', () => {
+    const ms = shown(day([14 * 60, 14 * 60 + 30]), 8, 'model-nails|2026-12-11|any');
+    let run = 1, longest = 1;
+    for (let k = 1; k < ms.length; k++) { run = ms[k] - ms[k - 1] === 30 ? run + 1 : 1; longest = Math.max(longest, run); }
+    expect(longest).toBeLessThanOrEqual(3);
+  });
+
+  it('a week does not show the same morning on every date', () => {
+    const mornings = new Set(['11', '12', '13', '14', '15', '16', '17'].map((d) => shown(day(), 8, `model-nails|2026-12-${d}|any`).filter((m) => m < 12 * 60).join(',')));
+    expect(mornings.size).toBeGreaterThan(1);
+  });
+
+  it('a part of the day with no free time gives its share to the others', () => {
+    const noMorning = [570, 600, 630, 660, 690];
+    const g = day([], noMorning);
+    const ms = shown(g, 6, 'x|2026-12-11|any').filter((m) => !noMorning.includes(m));
+    expect(ms.length).toBeGreaterThanOrEqual(4);
+    expect(count(ms, 0, 12 * 60)).toBe(0);
+  });
+
+  it('a bigger limit still only adds', () => {
+    for (const seed of ['a|2026-12-11|any', 'b|2026-12-12|t1', 'c|2026-12-13|any']) {
+      const g = day([14 * 60, 14 * 60 + 30]);
+      const small = smartVisible(g, 'auto', 6, null, seed), big = smartVisible(g, 'auto', 10, null, seed);
+      expect([...small].every((i) => big.has(i))).toBe(true);
+    }
+  });
+});

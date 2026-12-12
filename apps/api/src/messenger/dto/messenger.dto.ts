@@ -24,7 +24,8 @@ export class UpdateMessengerDto {
   // quote from the facts list. Sent by the Bot page on every save; missing
   // here, every save (the AI on/off switch too) failed with
   // "property quotePolicy should not exist".
-  @IsOptional() @IsIn(['sales', 'facts']) quotePolicy?: 'sales' | 'facts';
+  // rt403: 'consult' = no price either, and the bot leads to a call instead of listing packages.
+  @IsOptional() @IsIn(['sales', 'facts', 'consult']) quotePolicy?: 'sales' | 'facts' | 'consult';
   // Staff distribution of chats. The screen sends its whole form on every
   // save, and the global pipe forbids any field this class does not name —
   // so when these three landed in the form without landing here, EVERY save

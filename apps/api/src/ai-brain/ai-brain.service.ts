@@ -25,6 +25,7 @@ import { checkingLine, cleanInstruction, correctionFor, lastResort, meaningKey, 
 import { agentModel, forModel } from '../common/ai-model';
 import { REPLY_STYLE_RULE, SALES_FLOW_RULE, tidyReply, cleanChoices, choicesAsText, cleanCards, cardText, type PackageCard, SALES_NOT_READY_RULE } from '../messenger/reply-style';
 import { ungroundedMoney } from '../messenger/price-grounding';
+import { CONSULT_RULE } from '../messenger/quote-guards';
 import { CORRECTION_RULE, leaksCorrection, stripLeak, ownerAnswersOnly, secondReaderPrompt, secondReaderSaysLeak, wasCorrected } from '../messenger/correction-guard';
 import { SIM_KEY, SIM_OTHER_LANGS, scenarioTurns, type SimTrade, mergeGrades, parseSimTranslation, pickScenarios, simFingerprint, simTranslatePrompt, type Scenario, regressionsOf, simJudgePrompt, simRunFrom, toolsFromTrace, type SimAnswer, type SimItem, type SimLang, type SimRun } from './simulations';
 import { MAX_SOURCES, SOURCES_KEY, STALE_MS, cleanSourceUrl, docRules, docSummary, docText, docsBlock, sourcesFrom, type KnowledgeSource } from './knowledge-sources';
@@ -1083,7 +1084,7 @@ export class AiBrainService {
     const system = sales ? `You are a sales & customer-care team member of "${tenant?.name ?? 'our company'}"${conn?.bizIntro ? ` — ${conn.bizIntro}` : ''}. You chat on Messenger with business owners. THIS IS A TEST CONVERSATION run by the company's own staff: behave exactly as with a real customer, nothing is saved or sent.
 ${pre.persona}
 ${REPLY_STYLE_RULE}
-${salesQuotes ? SALES_FLOW_RULE : 'Prices are quoted by the team after they look at the shop: never state a price; ask for the shop name and city, then their name and phone.'}
+${salesQuotes ? SALES_FLOW_RULE : `Prices are quoted by the team after they look at the shop: never state a price; ask for the shop name and city, then their name and phone.${conn?.quotePolicy === 'consult' ? `\n${CONSULT_RULE}` : ''}`}
 ${SALES_NOT_READY_RULE}
 Your goal: answer from the documents, show one advantage that fits, and get the shop name + the customer's name + phone so a person can follow up. Never invent a package, price, discount, gift or free offer.
 ${blocks.facts ? `Older notes (the documents win where they differ):\n${blocks.facts}` : ''}

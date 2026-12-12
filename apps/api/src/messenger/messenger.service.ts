@@ -18,7 +18,7 @@ import { conversationLanguage as brainConversationLanguage } from '../ai-brain/b
 import type { Lang as BrainLang } from '../ai-brain/brain-settings';
 import { isPagePostChange, requestChannelSync } from '../marketing/sync-signals';
 import { chosenIndustry, personaWithMenu, tradeVoiceRule } from '../common/business-persona';
-import { statesPrice, noQuoteLine, NO_QUOTE_RULE } from './quote-guards';
+import { statesPrice, noQuoteLine, NO_QUOTE_RULE, CONSULT_RULE, policyOf, readsLikeABrochure, type QuotePolicy } from './quote-guards';
 import { ungroundedMoney, priceCorrection, priceHoldLine } from './price-grounding';
 import { briefPrompt, briefTranscript, canBrief, parseBrief, type BriefTurn, type HandoffBrief } from './handoff-brief';
 import { SURVEY_KEY, shouldAskSurvey, surveyAnswer, surveyAsk, surveyBadPush, surveyPending, surveySettingFrom, surveyThanks, type SurveyRating, type SurveyTurn } from './chat-survey';
@@ -596,7 +596,7 @@ export class MessengerService implements OnModuleInit {
       aiInstruction: c?.aiInstruction ?? '',
       botFacts: Array.isArray(c?.botFacts) ? (c!.botFacts as unknown as BotFact[]) : [],
       botMode: ((c as unknown as { botMode?: string } | null)?.botMode === 'sales' ? 'sales' : 'booking'),
-      quotePolicy: ((c as unknown as { quotePolicy?: string } | null)?.quotePolicy === 'facts' ? 'facts' : 'sales'),
+      quotePolicy: policyOf((c as unknown as { quotePolicy?: string } | null)?.quotePolicy),
       leadEmail: (c as unknown as { leadEmail?: string | null } | null)?.leadEmail ?? '',
       aiEnabled: Boolean(process.env.ANTHROPIC_API_KEY),
       webhookUrl: `${this.apiBase()}/api/messenger/webhook`,
@@ -1618,7 +1618,7 @@ export class MessengerService implements OnModuleInit {
 
   async updateSettings(
     user: AuthenticatedUser,
-    dto: { pageId?: string; igId?: string; pageToken?: string; enabled?: boolean; greeting?: string; closing?: string; agentName?: string; bizIntro?: string; aiInstruction?: string; botFacts?: BotFact[]; botMode?: 'booking' | 'sales'; quotePolicy?: 'sales' | 'facts'; leadEmail?: string; humanActiveMins?: number; graceMins?: number; chatAssignMode?: string; chatMaxOpenPerAgent?: number; chatPreferUsualTech?: boolean },
+    dto: { pageId?: string; igId?: string; pageToken?: string; enabled?: boolean; greeting?: string; closing?: string; agentName?: string; bizIntro?: string; aiInstruction?: string; botFacts?: BotFact[]; botMode?: 'booking' | 'sales'; quotePolicy?: QuotePolicy; leadEmail?: string; humanActiveMins?: number; graceMins?: number; chatAssignMode?: string; chatMaxOpenPerAgent?: number; chatPreferUsualTech?: boolean },
   ) {
     const tenantId = this.tenantId(user);
     const cur = await this.prisma.messengerConnection.findUnique({ where: { tenantId } });
@@ -1664,7 +1664,7 @@ export class MessengerService implements OnModuleInit {
         ? dto.botMode
         : ((cur as unknown as { botMode?: string } | null)?.botMode ?? 'booking'),
       // Who names a price (sales mode): the page owner's call, nothing platform-level about it.
-      ...(dto.quotePolicy === 'sales' || dto.quotePolicy === 'facts' ? ({ quotePolicy: dto.quotePolicy } as object) : {}),
+      ...(dto.quotePolicy === 'sales' || dto.quotePolicy === 'facts' || dto.quotePolicy === 'consult' ? ({ quotePolicy: dto.quotePolicy } as object) : {}),
       leadEmail: (user.supportSession === true || user.role === UserRole.SUPER_ADMIN) && typeof dto.leadEmail === 'string'
         ? (dto.leadEmail.trim().slice(0, 200) || null)
         : ((cur as unknown as { leadEmail?: string | null } | null)?.leadEmail ?? null),
@@ -4987,7 +4987,7 @@ export class MessengerService implements OnModuleInit {
     const prior: Turn[] = msgs.slice(0, -1).map((m, i) => ({ role: m.role, content: m.content, at: new Date(t0 - (msgs.length - i) * 20_000).toISOString() }));
     const ctx: Parameters<MessengerService['runAgent']>[4] & { toolsRun?: string[] } = {
       mode: sales ? 'sales' : 'booking',
-      quotePolicy: cx.quotePolicy === 'facts' ? 'facts' : 'sales',
+      quotePolicy: policyOf(cx.quotePolicy),
       // Nobody is e-mailed, nothing is addressed: there is no lead and no recipient.
       leadEmail: null,
       closing: cx.closing ?? null, agentName: cx.agentName ?? null, bizIntro: cx.bizIntro ?? null,
@@ -5348,7 +5348,7 @@ export class MessengerService implements OnModuleInit {
       // Whatever stalls, the customer still gets an answer instead of silence.
       reply = await this.withDeadline(this.runAgent(conn.tenantId, instruction, prior, text, agentCtx = {
         mode: cx.botMode === 'sales' ? 'sales' : 'booking',
-        quotePolicy: (conn as unknown as { quotePolicy?: string }).quotePolicy === 'facts' ? 'facts' : 'sales',
+        quotePolicy: policyOf((conn as unknown as { quotePolicy?: string }).quotePolicy),
         leadEmail: cx.leadEmail ?? null,
         threadId,
         closing: (conn as unknown as { closing?: string | null }).closing ?? null,
@@ -5819,7 +5819,7 @@ export class MessengerService implements OnModuleInit {
     aiInstruction: string,
     history: Turn[],
     userText: string,
-    ctx: { mode: 'booking' | 'sales'; quotePolicy?: 'sales' | 'facts'; leadEmail: string | null; threadId?: string; closing?: string | null; agentName?: string | null; bizIntro?: string | null; senderId?: string; pageToken?: string; memory?: string | null; gapDays?: number; channel?: string; lead?: LeadFacts | null;
+    ctx: { mode: 'booking' | 'sales'; quotePolicy?: QuotePolicy; leadEmail: string | null; threadId?: string; closing?: string | null; agentName?: string | null; bizIntro?: string | null; senderId?: string; pageToken?: string; memory?: string | null; gapDays?: number; channel?: string; lead?: LeadFacts | null;
       /** The salon's own customer record for this thread (booking mode). */
       known?: KnownCustomer | null;
       /** What every assistant of the salon remembers about this customer (ai-brain), across phone and chat. */
@@ -6178,6 +6178,8 @@ ${infoBlock ? infoBlock + '\n' : ''}Only state hours, prices, services, address,
     // Sales mode: may the bot name a price at all? 'sales' (default) = never —
     // a person quotes after looking at the shop; 'facts' = from the FACTS and price tools.
     const quotes = ctx.mode !== 'sales' || ctx.quotePolicy === 'facts';
+    // rt403: 'consult' keeps every no-price gate of 'sales' and adds how to hand over to a person.
+    const consult = ctx.mode === 'sales' && ctx.quotePolicy === 'consult';
     const salesSystem = `You are a sales & customer-care team member of "${salonName}" — ${bizIntro}. You chat on Facebook Messenger with business owners and people asking about the services.
 Your ONE job: show ONE advantage that fits what they said, then get their shop location + name + phone so a HUMAN can check their area and call them. You are the first two minutes of a sales call, not the whole call. Warm and natural — never pushy, never robotic.
 
@@ -6251,7 +6253,7 @@ ${quotes ? `TWO PRODUCT LINES — get this wrong and you lose the lead in one me
 - When someone asks the price of a FEATURE — the AI on Messenger, online booking, the POS, reminders — they are asking about the PRODUCT. Answer with the cheapest plan that actually includes what they named, and answer with THAT number first.
 - Quoting a service package to someone who asked about a feature is the single worst answer you can give. They hear a number several times larger than the real one, decide it is not for them, and stop replying. You will never know you lost them.
 - Only AFTER the honest smaller number may you add, in one line, that the service packages include the software at no extra cost from the tier where that is true. That order matters: small number, then the upgrade. Never the reverse.
-- If you are not certain which line they mean, ask one short question instead of guessing high.` : NO_QUOTE_RULE + '\n'}
+- If you are not certain which line they mean, ask one short question instead of guessing high.` : NO_QUOTE_RULE + '\n' + (consult ? CONSULT_RULE + '\n' : '')}
 FLOW — four steps, do not add a fifth:
 1. Answer what they asked, in 1-2 lines, from the FACTS.
 2. Add ONE advantage or free program that fits what they just said.
@@ -6545,6 +6547,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     let qualifyRetried = false;
     let freshRetried = false;
     let priceRetried = false;
+    let brochureRetried = false;
     // The price check (./price-grounding): figures must come from what the AI was given.
     let groundRetried = false;
     const toolOuts: string[] = [];
@@ -6735,6 +6738,22 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
             + 'Under this page\'s policy YOU never state a price, plan, package amount, monthly fee or currency conversion — the sales team sends the quote after looking at the shop.\n'
             + 'Rewrite your reply now: keep the part that answers what they said (no numbers, no package prices), say in one warm line that the team will send them an exact quote for their shop, and ask for the ONE thing still missing (shop name + city or Maps link; otherwise their name and direct phone). '
             + 'Two short sentences, same language as the conversation. Send only the new reply.',
+        });
+        continue;
+      }
+      // rt403 BROCHURE gate — a 'consult' page: a reply that lists four or more
+      // items is the catalogue the owner asked the bot not to hand out. One rewrite.
+      if (consult && text && !brochureRetried && readsLikeABrochure(text)) {
+        brochureRetried = true;
+        ctx.traceGuards?.push('brochure');
+        this.logger.warn(`Consult reply blocked (reads like a brochure): ${text.slice(0, 140)}`);
+        messages.push({ role: 'assistant', content: blocks });
+        messages.push({
+          role: 'user',
+          content:
+            'SYSTEM CORRECTION — that reply was blocked before it was sent: it lists too much.\n'
+            + 'On this page you do not hand out the catalogue; a consultant goes through the scope after looking at the shop.\n'
+            + 'Rewrite in at most three short sentences, no list: answer what they asked with ONE outcome that fits their goal, say the consultant will go through the exact scope for their shop, and ask for the ONE thing still missing (their goal; else shop name + city or Maps link; else their name and direct phone; else when a call suits them). Same language as the conversation. Send only the new reply.',
         });
         continue;
       }

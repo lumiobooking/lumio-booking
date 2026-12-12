@@ -28,7 +28,7 @@ interface BotFact { label: string; value: string; on: boolean; from?: string | n
 interface MConf {
   connected: boolean; pageId: string; pageName: string; igId: string; enabled: boolean; greeting: string; aiInstruction: string;
   aiEnabled: boolean; webhookUrl: string; verifyToken: string; threads: number; fbConfigured: boolean; botFacts: BotFact[];
-  botMode: 'booking' | 'sales'; quotePolicy?: 'sales' | 'facts'; leadEmail: string; closing: string; agentName: string; bizIntro: string;
+  botMode: 'booking' | 'sales'; quotePolicy?: 'sales' | 'facts' | 'consult'; leadEmail: string; closing: string; agentName: string; bizIntro: string;
   pages: { pageId: string; pageName: string | null; igId: string | null; igUsername?: string | null; enabled: boolean; createdAt: string }[];
   humanActiveMins: number; graceMins: number;
   chatAssignMode: 'off' | 'round-robin'; chatMaxOpenPerAgent: number; chatPreferUsualTech: boolean;
@@ -1004,21 +1004,21 @@ function Inner() {
             {c.botMode === 'sales' && (
               <>
                 <label style={ui.label}>{lang === 'vi' ? 'Ai báo giá trong chat' : 'Who names the price in chat'}</label>
-                <div style={{ display: 'inline-flex', border: '1px solid var(--c334155)', borderRadius: 10, overflow: 'hidden', marginBottom: 6 }}>
-                  {(['sales', 'facts'] as const).map((q) => {
+                <div style={{ display: 'inline-flex', flexWrap: 'wrap', maxWidth: '100%', border: '1px solid var(--c334155)', borderRadius: 10, overflow: 'hidden', marginBottom: 6 }}>
+                  {(['consult', 'sales', 'facts'] as const).map((q) => {
                     const on = (c.quotePolicy ?? 'sales') === q;
                     return (
                       <button key={q} type="button" onClick={() => { setC({ ...c, quotePolicy: q }); save({ quotePolicy: q }); }}
                         style={{ padding: '8px 16px', fontSize: 13, border: 'none', cursor: 'pointer', background: on ? '#6366f1' : 'transparent', color: on ? '#fff' : 'var(--c64748b)', fontWeight: on ? 700 : 500 }}>
-                        {q === 'sales' ? (lang === 'vi' ? 'Sale báo giá (bot không nói giá)' : 'Sales team quotes (bot never)') : (lang === 'vi' ? 'Bot báo giá theo FACTS' : 'Bot quotes from FACTS')}
+                        {q === 'consult' ? (lang === 'vi' ? 'Gợi mở, hẹn tư vấn' : 'Lead to a call') : q === 'sales' ? (lang === 'vi' ? 'Sale báo giá (bot không nói giá)' : 'Sales team quotes (bot never)') : (lang === 'vi' ? 'Bot báo giá theo FACTS' : 'Bot quotes from FACTS')}
                       </button>
                     );
                   })}
                 </div>
                 <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '0 0 12px', lineHeight: 1.5 }}>
                   {lang === 'vi'
-                    ? '"Sale báo giá": bot không bao giờ nêu giá, gói, phí tháng hay quy đổi tiền tệ — kể cả khi khách hỏi; bot xin tên tiệm + tên + số điện thoại để team gửi báo giá. Giá lỡ lọt vào câu trả lời sẽ bị chặn trước khi gửi. "Bot báo giá": bot nêu giá có trong FACTS / thẻ giá.'
-                    : '"Sales team quotes": the bot never states a price, plan, monthly fee or currency conversion — even when asked; it collects shop + name + phone so the team sends the quote. A price that slips into a reply is blocked before it is sent. "Bot quotes": the bot may state prices from its FACTS / price cards.'}
+                    ? '"Gợi mở, hẹn tư vấn": bot không nêu giá, không liệt kê gói hay chi tiết bên trong gói, không nói chuyện nội bộ; bot hỏi tiệm cần gì nhất, nêu một lợi ích, mời xem miễn phí trang của tiệm, xin tên tiệm + tên + số điện thoại và hỏi giờ tiện nghe máy để chuyên viên gọi. "Sale báo giá": bot không bao giờ nêu giá, gói, phí tháng hay quy đổi tiền tệ — kể cả khi khách hỏi; bot xin tên tiệm + tên + số điện thoại để team gửi báo giá. Giá lỡ lọt vào câu trả lời sẽ bị chặn trước khi gửi. "Bot báo giá": bot nêu giá có trong FACTS / thẻ giá.'
+                    : '"Lead to a call": no price, no package list or line items, nothing internal; the bot asks what the shop needs most, gives one benefit, offers the free look at their page, collects shop + name + phone and asks when a call suits them. "Sales team quotes": the bot never states a price, plan, monthly fee or currency conversion — even when asked; it collects shop + name + phone so the team sends the quote. A price that slips into a reply is blocked before it is sent. "Bot quotes": the bot may state prices from its FACTS / price cards.'}
                 </p>
                 <label style={ui.label}>{t('leadEmail')}</label>
                 <input value={c.leadEmail} placeholder={t('leadEmailPh')}

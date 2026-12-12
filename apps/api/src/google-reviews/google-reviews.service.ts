@@ -17,6 +17,23 @@ import { oauthBase } from '../common/public-url.util';
 
 // Status is a Prisma enum ('NEW' | 'DRAFTED' | ...). We use plain string literals
 // (assignable to the enum) so this file doesn't hard-depend on the generated enum.
+/**
+ * rt402: Google refused a reply. Carries Google's status so the caller can
+ * tell "this review is gone" from "this account lost access", and a sentence
+ * the salon can read instead of Google's raw JSON.
+ */
+export class ReplyRefused extends BadRequestException {
+  constructor(public readonly googleStatus: number, raw: string) {
+    super(replyRefusedMessage(googleStatus, raw));
+  }
+}
+export function replyRefusedMessage(status: number, raw: string): string {
+  if (status === 404) return 'Google không tìm thấy đánh giá này (404). Có thể khách đã xoá hoặc Google đã gỡ.';
+  if (status === 401 || status === 403) return `Google từ chối quyền trả lời (${status}). Vào Cài đặt đánh giá và kết nối lại Google.`;
+  if (status === 429) return 'Google đang giới hạn số lần gọi (429). Thử lại sau ít phút.';
+  return `Google chưa nhận câu trả lời (${status}). ${String(raw || '').replace(/\s+/g, ' ').slice(0, 120)}`;
+}
+
 type GStatus = 'NEW' | 'DRAFTED' | 'REPLIED' | 'NEEDS_ATTENTION' | 'SKIPPED';
 
 const GBR_KEY = 'googleReviews';
@@ -111,6 +128,9 @@ export const AUTO_REPLY_DELAY_MIN = 30;
  * posting all day across fifty-five of them.
  */
 export const AUTO_REPLY_DAILY_CAP = 20;
+
+/** rt402: extra rows read per tick, so a few failing ones do not use it up. */
+export const AUTO_REPLY_SPARE = 10;
 
 /**
  * How many missing suggestions one sync will write.
@@ -1340,8 +1360,13 @@ export class GoogleReviewsService {
         // waits for a person rather than being assumed old enough.
         reviewCreatedAt: { not: null, lte: cutoff },
       },
-      orderBy: { reviewCreatedAt: 'asc' },
-      take: budget,
+      // rt402: NEWEST FIRST. Oldest-first put a backlog of old drafts ahead of
+      // today's review, and a review Google had already removed sat at the head
+      // of the queue failing on every tick. A fresh review is the one a quick
+      // answer matters for; the backlog drains behind it.
+      orderBy: { reviewCreatedAt: 'desc' },
+      // A few more than the budget, so rows that fail do not use up the tick.
+      take: budget + AUTO_REPLY_SPARE,
     });
 
     let posted = 0;
@@ -1361,9 +1386,17 @@ export class GoogleReviewsService {
         await this.audit(tenantId, null, 'google_reviews.auto_replied', row.id);
         posted++; budget--;
       } catch (e) {
-        // One bad review must not stop the rest, and must not retry for ever:
-        // the next tick sees it again, and the daily cap bounds the damage.
+        // One bad review must not stop the rest, and must not retry for ever.
         this.logger.warn(`Auto-reply failed for ${row.googleReviewId}: ${String(e).slice(0, 140)}`);
+        if (e instanceof ReplyRefused && e.googleStatus === 404) {
+          const why = await this.whyReply404(s, row.googleReviewId);
+          // Gone from Google: it leaves the queue for good.
+          if (why === 'gone') await this.dropGone(tenantId, row.id, null).catch(() => undefined);
+          // The location itself is not found: every row would fail the same way.
+          if (why === 'location') break;
+        }
+        // Google refused the account (expired or revoked access): the same for every row.
+        if (e instanceof ReplyRefused && (e.googleStatus === 401 || e.googleStatus === 403)) break;
       }
     }
     if (posted) this.logger.log(`Auto-reply: ${posted} for "${salonName}" (${tenantId}).`);
@@ -1640,7 +1673,19 @@ Output ONLY the final reply text: no quotes, no preamble.${extra}`;
     const text = (editedText && editedText.trim()) || row.draftReply || '';
     if (!text) throw new BadRequestException('No reply text to post.');
     const s = await this.getSettings(tenantId);
-    await this.postReply(s, row.googleReviewId, text);
+    try {
+      await this.postReply(s, row.googleReviewId, text);
+    } catch (e) {
+      if (e instanceof ReplyRefused && e.googleStatus === 404) {
+        const why = await this.whyReply404(s, row.googleReviewId);
+        if (why === 'gone') {
+          await this.dropGone(tenantId, row.id, user.userId ?? null);
+          throw new NotFoundException('Đánh giá này không còn trên Google (khách đã xoá hoặc Google đã gỡ). Lumio đã bỏ nó khỏi danh sách.');
+        }
+        if (why === 'location') throw new BadRequestException('Google không tìm thấy địa điểm đã kết nối. Vào Cài đặt đánh giá, kết nối lại Google rồi chọn đúng địa điểm.');
+      }
+      throw e;
+    }
     // rt246: the owner rewrote the AI's draft — keep it as an example of this salon's voice.
     const learned = rememberEdit(s.replyExamples, { stars: row.starRating, review: row.comment || '', draft: row.draftReply, final: text }, new Date());
     if (learned[0] && learned[0] !== (s.replyExamples ?? [])[0]) await this.writeSettings(tenantId, { replyExamples: learned }).catch(() => undefined);
@@ -1712,8 +1757,33 @@ Output ONLY the final reply text: no quotes, no preamble.${extra}`;
     });
     if (!res.ok) {
       const t = await res.text().catch(() => '');
-      throw new BadRequestException(`Google reply failed (${res.status}). ${t.slice(0, 160)}`);
+      throw new ReplyRefused(res.status, t);
     }
+  }
+
+  /**
+   * rt402 — WHAT A 404 ON A REPLY MEANS. Google says "not found" for two
+   * different things: the review is gone (the customer deleted it, or Google
+   * took it down), or the saved location is no longer the one this account
+   * manages. Ask Google which before touching anything: the review by name,
+   * then the list it would be in.
+   */
+  private async whyReply404(s: GbrSettings, googleReviewId: string): Promise<'gone' | 'location' | 'unknown'> {
+    try {
+      const token = await this.accessToken(s);
+      const parent = this.reviewsParent(s);
+      const one = await fetch(`https://mybusiness.googleapis.com/v4/${parent}/reviews/${googleReviewId}`, { headers: { authorization: `Bearer ${token}` } });
+      if (one.ok) return 'unknown';
+      if (one.status !== 404) return 'unknown';
+      const list = await fetch(`https://mybusiness.googleapis.com/v4/${parent}/reviews?pageSize=1`, { headers: { authorization: `Bearer ${token}` } });
+      return list.ok ? 'gone' : 'location';
+    } catch { return 'unknown'; }
+  }
+
+  /** A review Google no longer has leaves this salon's inbox — its own row only. */
+  private async dropGone(tenantId: string, rowId: string, userId: string | null) {
+    await this.prisma.googleReview.deleteMany({ where: { id: rowId, tenantId } });
+    await this.audit(tenantId, userId, 'google_reviews.gone_removed', rowId);
   }
 
   // ---- audit ---------------------------------------------------------------

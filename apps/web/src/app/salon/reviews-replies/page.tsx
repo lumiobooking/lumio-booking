@@ -427,7 +427,11 @@ function Inner() {
       // Both: the list this tab shows, and the tallies above it. Posting a
       // reply and watching "chưa trả lời 2" stay at 2 reads as a failure.
       await Promise.all([loadReviews(filter), refreshCounts()]);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed');
+      // rt402: a review Google no longer has is removed on the server — show the list as it now is.
+      await Promise.all([loadReviews(filter), refreshCounts()]).catch(() => undefined);
+    }
     finally { setBusyId(null); }
   }
   async function regenerate(id: string, note?: string) {

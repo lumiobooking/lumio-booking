@@ -42,6 +42,11 @@ export class SiteArticlesController {
   @HttpCode(200)
   brief(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.saveBrief(user, body ?? {}); }
 
+  /** rt420 — the researched industry keyword list, pasted in (cluster, keyword). */
+  @Post('industry')
+  @HttpCode(200)
+  industry(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.saveIndustry(user, body ?? {}); }
+
   @Post('plan')
   @HttpCode(200)
   savePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.savePlan(user, body ?? {}); }

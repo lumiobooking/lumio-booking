@@ -98,21 +98,69 @@ export interface State {
   gsc: boolean; ga4: boolean;          // settings filled AND Google answered
   gscSet: boolean; ga4Set: boolean;
   projected?: string[];              // the next free publishing days, for keywords not scheduled yet
+  sitePosts?: SitePost[] | null;     // every post on the website (WordPress's own list), when it answered
+  industryCount?: number;            // researched industry keywords pasted in
 }
 
 const day = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : null);
 const isLong = (a: ArticleRow) => (a.content as { kind?: string } | null)?.kind === 'long';
 const wordsOf = (a: ArticleRow) => { const w = (a.content as { words?: unknown } | null)?.words; return typeof w === 'number' && w > 0 ? Math.round(w) : 0; };
+const phrasesOf = (a?: ArticleRow) => { const n = (a?.content as { phrases?: unknown } | null | undefined)?.phrases; return typeof n === 'number' && n >= 0 ? n : null; };
 const catOf = (a: ArticleRow) => one((a.content as { category?: unknown } | null)?.category, 40) || 'Dịch vụ';
 
-export interface PostRow { id: string; date: string; title: string; category: string; url: string | null; words: number; long: boolean; keyword: string }
+export interface PostRow { id: string; date: string; title: string; category: string; url: string | null; words: number; long: boolean; keyword: string; kind?: 'lumio' | 'existing' }
+
+// ------------------------------------------------------------------ rt420: every post on the website, read from WordPress itself
+
+/** A post as the site's public WordPress API lists it (the agency's sheet tab "Bai_viet"). */
+export interface SitePost { date: string; title: string; url: string; category: string; words: number }
+const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”' };
+export function plainText(html: unknown): string {
+  return String(html ?? '').replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (_m, n) => { const c = Number(n); return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : ' '; })
+    .replace(/&#x([0-9a-f]+);/gi, (_m, n) => { const c = parseInt(n, 16); return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : ' '; })
+    .replace(/&([a-z]+);/gi, (m, n) => ENT[String(n).toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
+}
+/** Read `/wp-json/wp/v2/posts` rows defensively: only https links on the site's own host, a date, a title. */
+export function sitePostsFrom(rows: unknown, cats: unknown, host: string): SitePost[] {
+  const names = new Map<number, string>();
+  for (const c of Array.isArray(cats) ? cats : []) { const o = (c ?? {}) as { id?: unknown; name?: unknown }; if (typeof o.id === 'number') names.set(o.id, plainText(o.name).slice(0, 40)); }
+  const out: SitePost[] = [];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const o = (r ?? {}) as { date?: unknown; link?: unknown; title?: { rendered?: unknown }; content?: { rendered?: unknown }; categories?: unknown };
+    const date = dayOk(String(o.date ?? '').slice(0, 10));
+    let url: URL | null = null;
+    try { url = new URL(String(o.link ?? '')); } catch { url = null; }
+    const title = plainText(o.title?.rendered).slice(0, 160);
+    if (!date || !url || url.protocol !== 'https:' || url.hostname.replace(/^www\./, '') !== host.replace(/^www\./, '') || !title) continue;
+    const cat = Array.isArray(o.categories) ? names.get(Number(o.categories[0])) : undefined;
+    const text = plainText(o.content?.rendered);
+    out.push({ date, title, url: url.toString(), category: cat || 'Uncategorized', words: text ? text.split(' ').length : 0 });
+  }
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+const sameUrl = (a: string | null, b: string | null) => !!a && !!b && a.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') === b.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+/**
+ * The list the report shows: every post on the website when WordPress answered (each marked as Lumio's or as one that
+ * was there before), otherwise only the posts Lumio published.
+ */
+export function allPosts(mine: PostRow[], site: SitePost[] | null | undefined): PostRow[] {
+  if (!site || !site.length) return mine.map((p) => ({ ...p, kind: 'lumio' as const }));
+  const rows: PostRow[] = site.map((s, i) => {
+    const m = mine.find((p) => sameUrl(p.url, s.url));
+    return { id: m?.id ?? `site-${i}`, date: s.date, title: s.title, category: s.category, url: s.url, words: s.words || m?.words || 0, long: !!m?.long, keyword: m?.keyword ?? '', kind: m ? 'lumio' : 'existing' };
+  });
+  // a Lumio post the site's list does not carry yet (just published, API page limit) still counts
+  for (const p of mine) if (!site.some((s) => sameUrl(p.url, s.url))) rows.push({ ...p, kind: 'lumio' });
+  return rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
 export function posts(articles: ArticleRow[]): PostRow[] {
   return articles.filter((a) => a.status === 'published' && a.publishedAt)
     .map((a) => ({ id: a.id, date: day(a.publishedAt)!, title: a.title ?? a.topic, category: catOf(a), url: a.wpUrl, words: wordsOf(a), long: isLong(a), keyword: a.topic }))
     .sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0));
 }
 
-export interface KeywordRow { n: number; keyword: string; title: string; category: string; status: 'published' | 'approved' | 'draft' | 'writing' | 'waiting'; date: string | null; url: string | null }
+export interface KeywordRow { n: number; keyword: string; title: string; category: string; status: 'published' | 'approved' | 'draft' | 'writing' | 'waiting'; date: string | null; url: string | null; phrases: number | null }
 /** The month's target keywords with where each one stands (the reference report's pages 4 and 5). */
 export function keywordRows(plan: PlanItem[], articles: ArticleRow[], projected: string[] = []): KeywordRow[] {
   const by = new Map(articles.map((a) => [a.id, a]));
@@ -120,16 +168,20 @@ export function keywordRows(plan: PlanItem[], articles: ArticleRow[], projected:
   return plan.map((k, i) => {
     const a = k.articleId ? by.get(k.articleId) : undefined;
     const status: KeywordRow['status'] = !a || a.status === 'dropped' ? 'waiting' : a.status === 'published' ? 'published' : a.status === 'approved' ? 'approved' : a.status === 'draft' || a.status === 'failed' ? 'draft' : 'writing';
-    return { n: i + 1, keyword: k.keyword, title: a?.title ?? k.title, category: k.category, status, date: a && status !== 'waiting' ? day(a.publishedAt ?? a.scheduledAt) : projected[next++] ?? null, url: a?.status === 'published' ? a.wpUrl : null };
+    return { n: i + 1, keyword: k.keyword, title: a?.title ?? k.title, category: k.category, status, date: a && status !== 'waiting' ? day(a.publishedAt ?? a.scheduledAt) : projected[next++] ?? null, url: a?.status === 'published' ? a.wpUrl : null, phrases: phrasesOf(a) };
   });
 }
 
-export interface Totals { posts: number; words: number; longPosts: number; keywords: number; keywordsPublished: number; keywordsLeft: number; posts30: number; words30: number; avgWords: number; lastPost: string | null; categories: { name: string; posts: number; words: number }[]; perWeek: { week: string; posts: number }[] }
+export interface Totals { sitePosts: number | null; existingPosts: number | null; siteWords: number | null; phrases: number | null; industry: number; posts: number; words: number; longPosts: number; keywords: number; keywordsPublished: number; keywordsLeft: number; posts30: number; words30: number; avgWords: number; lastPost: string | null; categories: { name: string; posts: number; words: number }[]; perWeek: { week: string; posts: number }[] }
 export function totals(s: State): Totals {
-  const p = posts(s.articles), k = keywordRows(s.plan, s.articles, s.projected);
+  const mine = posts(s.articles), k = keywordRows(s.plan, s.articles, s.projected);
+  const site = s.sitePosts && s.sitePosts.length ? allPosts(mine, s.sitePosts) : null;
+  // counts of Lumio's work stay Lumio's; categories and the weekly chart show the whole site when WordPress answered
+  const p = site ?? mine;
+  const withPhrases = k.filter((x) => x.status === 'published' && x.phrases !== null);
   const since = new Date(`${s.today}T00:00:00Z`); since.setUTCDate(since.getUTCDate() - 30);
   const cut = since.toISOString().slice(0, 10);
-  const recent = p.filter((x) => x.date > cut);
+  const recent = mine.filter((x) => x.date > cut);
   const cats = new Map<string, { name: string; posts: number; words: number }>();
   for (const x of p) { const c = cats.get(x.category) ?? { name: x.category, posts: 0, words: 0 }; c.posts++; c.words += x.words; cats.set(x.category, c); }
   // the last 8 weeks, Monday-first, oldest first — a week with no post shows as 0, not as a gap
@@ -138,9 +190,12 @@ export function totals(s: State): Totals {
   const m0 = new Date(`${monday(s.today)}T12:00:00Z`);
   for (let i = 7; i >= 0; i--) { const w = new Date(m0); w.setUTCDate(w.getUTCDate() - i * 7); weeks.push({ week: w.toISOString().slice(0, 10), posts: 0 }); }
   for (const x of p) { const w = weeks.find((y) => y.week === monday(x.date)); if (w) w.posts++; }
-  const words = p.reduce((n, x) => n + x.words, 0), counted = p.filter((x) => x.words > 0);
+  const words = p.reduce((n, x) => n + x.words, 0), counted = mine.filter((x) => x.words > 0);
+  const mineWords = mine.reduce((n, x) => n + x.words, 0);
   return {
-    posts: p.length, words, longPosts: p.filter((x) => x.long).length, keywords: k.length, keywordsPublished: k.filter((x) => x.status === 'published').length, keywordsLeft: k.filter((x) => x.status === 'waiting').length,
+    sitePosts: site ? site.length : null, existingPosts: site ? site.filter((x) => x.kind === 'existing').length : null, siteWords: site ? words : null,
+    phrases: withPhrases.length ? withPhrases.reduce((n, x) => n + (x.phrases ?? 0), 0) : null, industry: s.industryCount ?? 0,
+    posts: mine.length, words: mineWords, longPosts: mine.filter((x) => x.long).length, keywords: k.length, keywordsPublished: k.filter((x) => x.status === 'published').length, keywordsLeft: k.filter((x) => x.status === 'waiting').length,
     posts30: recent.length, words30: recent.reduce((n, x) => n + x.words, 0), avgWords: counted.length ? Math.round(counted.reduce((n, x) => n + x.words, 0) / counted.length) : 0, lastPost: p[0]?.date ?? null,
     categories: [...cats.values()].sort((a, b) => b.words - a.words || b.posts - a.posts).slice(0, 12), perWeek: weeks,
   };

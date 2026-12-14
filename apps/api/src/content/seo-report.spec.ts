@@ -3,7 +3,7 @@
  * never claiming work nobody did, never showing one salon's numbers to another.
  */
 import { type Facts } from './ai-answers';
-import { type State, cleanGa4, cleanGscSite, cleanLogItem, cleanMark, cleanReportSettings, ga4Data, googleProblem, gscData, keywordRows, logSummary, mergeLog, posts, projectDays, standardLog, statusCounts, totals } from './seo-report';
+import { type State, cleanGa4, cleanGscSite, cleanLogItem, cleanMark, cleanReportSettings, ga4Data, googleProblem, gscData, keywordRows, logSummary, mergeLog, plainText, posts, projectDays, sitePostsFrom, allPosts, standardLog, statusCounts, totals } from './seo-report';
 import { SeoReportService } from './seo-report.service';
 
 type Row = Record<string, any>;
@@ -221,5 +221,53 @@ describe('rt416 one salon’s report, one salon’s link', () => {
     expect(done.log.find((x: Row) => x.item === 'Bing Places').status).toBe('done');
     const gone = await h.svc.setLog(h.user('t1'), line.id, { remove: true });
     expect(gone.log.some((x: Row) => x.item === 'Bing Places')).toBe(false);
+  });
+});
+
+describe('rt420 every post on the website, as WordPress lists it', () => {
+  const wp = [
+    { date: '2026-12-10T07:40:00', link: 'https://site.example/gel/', title: { rendered: 'Gel Manicure &#8211; Gilbert &amp; more' }, content: { rendered: '<p>one two three</p><script>x()</script><h2>four</h2>' }, categories: [3] },
+    { date: '2026-08-31T10:00:00', link: 'https://www.site.example/old-post/', title: { rendered: 'Old <b>post</b>' }, content: { rendered: '<p>a b</p>' }, categories: [9] },
+    { date: '2026-08-30T10:00:00', link: 'https://evil.example/x/', title: { rendered: 'Not ours' }, content: { rendered: 'x' }, categories: [] },
+    { date: 'nope', link: 'https://site.example/y/', title: { rendered: 'No date' } },
+    { date: '2026-08-29T10:00:00', link: 'http://site.example/insecure/', title: { rendered: 'http' } },
+  ];
+  it('reads only real posts of that host: text decoded, tags and scripts dropped, words counted, category named', () => {
+    const p = sitePostsFrom(wp, [{ id: 3, name: 'Ch&#259;m s&oacute;c' }, { id: 9, name: 'Gel' }], 'site.example');
+    expect(p).toHaveLength(2);
+    expect(p[0]).toMatchObject({ date: '2026-12-10', title: 'Gel Manicure – Gilbert & more', words: 4, url: 'https://site.example/gel/' });
+    expect(p[1]).toMatchObject({ title: 'Old post', category: 'Gel', words: 2 });
+    expect(sitePostsFrom('junk', null, 'site.example')).toEqual([]);
+    expect(plainText('<img src=x onerror=alert(1)>Hi')).toBe('Hi');
+  });
+  it('each post is Lumio’s or one that was there before; without the site’s list only Lumio’s are shown', () => {
+    const mine = posts(state().articles);
+    const all = allPosts(mine, sitePostsFrom(wp, [], 'site.example'));
+    expect(all.find((x) => x.url === 'https://site.example/gel/')).toMatchObject({ kind: 'lumio', long: true });
+    expect(all.find((x) => x.title === 'Old post')).toMatchObject({ kind: 'existing' });
+    const extra = [...mine, { ...mine[0], id: 'zz', url: 'https://site.example/just-published/', title: 'Just published' }];
+    expect(allPosts(extra, sitePostsFrom(wp, [], 'site.example')).some((x) => x.title === 'Just published' && x.kind === 'lumio')).toBe(true); // not in the site's list yet, still counted
+    expect(allPosts(mine, null).every((x) => x.kind === 'lumio')).toBe(true);
+    const t = totals(state({ sitePosts: sitePostsFrom(wp, [], 'site.example') }));
+    expect(t).toMatchObject({ sitePosts: 2, existingPosts: 1, posts: 2 });
+    expect(totals(state())).toMatchObject({ sitePosts: null, existingPosts: null, siteWords: null });
+  });
+  it('the service reads the site’s list for that salon only, through a public https address, and caches it', async () => {
+    const h = harness();
+    h.t.setting.push({ tenantId: 't1', key: 'site_articles_site', value: { siteUrl: 'https://site.example', version: '1.8.1', seenAt: new Date().toISOString() } });
+    h.t.setting.push({ tenantId: 't2', key: 'site_articles_site', value: { siteUrl: 'http://10.0.0.5', seenAt: new Date().toISOString() } });
+    const asked: string[] = [];
+    h.svc.wpGet = async (url: string) => { asked.push(url); return url.includes('/posts') ? wp : [{ id: 3, name: 'Gel' }]; };
+    const v = await h.svc.view(h.user('t1'));
+    expect(asked.every((u) => u.startsWith('https://site.example/wp-json/wp/v2/'))).toBe(true);
+    expect(v.totals.sitePosts).toBe(2);
+    expect(v.posts.some((p: Row) => p.kind === 'existing' && p.title === 'Old post')).toBe(true);
+    const n = asked.length;
+    await h.svc.view(h.user('t1'));
+    expect(asked.length).toBe(n);
+    const other = await h.svc.view(h.user('t2'));
+    expect(asked.length).toBe(n); // a private address is never fetched
+    expect(other.totals.sitePosts).toBeNull();
+    expect(JSON.stringify(other.posts)).not.toContain('Old post');
   });
 });

@@ -4,7 +4,7 @@
  * stock pictures credited, one salon never sees another's plan.
  */
 import { type Facts } from './ai-answers';
-import { EMPTY_BRIEF, EMPTY_PLAN, type LongArticle, briefReady, cleanBrief, cleanLong, longPrompt, planPrompt, cleanPlan, longChecks, longProblems, nextKeyword, renderLong, stockImage, wordCount } from './seo-article';
+import { cleanIndustry, coveredPhrases, industryClusters, pickPhrases, EMPTY_BRIEF, EMPTY_PLAN, type LongArticle, briefReady, cleanBrief, cleanLong, longPrompt, planPrompt, cleanPlan, longChecks, longProblems, nextKeyword, renderLong, stockImage, wordCount } from './seo-article';
 import { SiteArticlesService } from './site-articles.service';
 
 type Row = Record<string, any>;
@@ -307,5 +307,58 @@ describe('rt418 a business that is not a walk-in shop (an agency, a marketing-on
     expect(made.plan.items).toHaveLength(12);
     expect((await h.svc.view(h.user('t2'))).plan.items).toHaveLength(0);
     expect(h.audits.some((a) => a.action === 'site_articles.brief_saved' && a.tenantId === 't1')).toBe(true);
+  });
+});
+
+describe('rt420 the researched industry keyword list (pasted, never invented)', () => {
+  const pasted = 'cum,tu_khoa,nguon\nGel,gel manicure gilbert,google\nGel,Gel nails how long,google\nGel,gel manicure gilbert,dup\nPedicure\tpedicure near me\nDip;dip powder vs gel;x\nacrylic removal at home\n\nxx';
+  it('reads cluster + keyword from a paste: header and duplicates dropped, a lone keyword goes to "Chung"', () => {
+    const l = cleanIndustry(pasted);
+    expect(l).toEqual([{ cluster: 'Gel', keyword: 'gel manicure gilbert' }, { cluster: 'Gel', keyword: 'gel nails how long' }, { cluster: 'Pedicure', keyword: 'pedicure near me' }, { cluster: 'Dip', keyword: 'dip powder vs gel' }, { cluster: 'Chung', keyword: 'acrylic removal at home' }]);
+    expect(industryClusters(l)[0]).toEqual({ name: 'Gel', count: 2 });
+    expect(cleanIndustry('')).toEqual([]);
+    expect(cleanIndustry(Array.from({ length: 900 }, (_, i) => `k${i} word`).join('\n'))).toHaveLength(800);
+  });
+  it('an article gets phrases of its own cluster and those sharing a word, never its own keyword; coverage is counted from the text', () => {
+    const l = cleanIndustry(pasted);
+    const ph = pickPhrases(l, { keyword: 'gel manicure gilbert', category: 'Gel' });
+    expect(ph).toEqual(['gel nails how long', 'dip powder vs gel']);
+    expect(pickPhrases(l, { keyword: 'lash lift', category: 'Lashes' })).toEqual([]);
+    const a = article({ intro: 'How long do gel nails last? About three weeks.' });
+    expect(coveredPhrases(a.content, ['gel nails how long', 'dip powder vs gel', ''])).toBe(1);
+  });
+  it('the plan is asked from the list; the article is asked to cover its phrases', () => {
+    const l = cleanIndustry(pasted);
+    const p = planPrompt(facts(), 'en', 'Gilbert', null, l, ['old keyword']);
+    expect(p).toContain('Industry keywords');
+    expect(p).toContain('Gel: gel manicure gilbert; gel nails how long');
+    expect(p).toContain('do not repeat: old keyword');
+    expect(longPrompt(facts(), item, 'en', '', (c) => `$${c / 100}`, null, false, ['gel nails how long'])).toContain('Secondary phrases to cover where they fit: gel nails how long');
+  });
+  it('service: the list is one salon’s; a written article records how many phrases it covers; a finished plan is extended from the list', async () => {
+    const h = harness();
+    await expect(h.svc.saveIndustry(h.user('t1', 'MANAGER'), { text: pasted })).rejects.toThrow();
+    const v = await h.svc.saveIndustry(h.user('t1'), { text: pasted });
+    expect(v.industry.count).toBe(5);
+    expect((await h.svc.view(h.user('t2'))).industry.count).toBe(0);
+    await h.svc.savePlan(h.user('t1'), { items: [{ keyword: 'gel manicure Gilbert', title: 'Gel Manicure in Gilbert: What It Costs', category: 'Gel' }] });
+    await h.svc.saveSettings(h.user('t1'), { on: true, days: Array(7).fill(true), hour: '09:00', lang: 'en', auto: false });
+    let prompt = '';
+    h.svc.askJson = async (_t: string, _s: string, p: string) => { prompt = p; return raw({ intro: 'How long do gel nails last? A gel manicure is $35 at Lumio Salon.' }); };
+    h.svc.stockFor = async () => [];
+    await h.svc.planTenant('t1', new Date());
+    const row = h.t.siteArticle.find((x) => x.content?.kind === 'long')!;
+    expect(prompt).toContain('Secondary phrases');
+    expect(row.content.phrases).toBe(1);
+    // nothing left to write, a list of 30+ keywords, the last plan a week old → 30 more keywords, old ones kept
+    expect(await h.svc.nextPlan('t1')).toBe(0); // list too short
+    await h.svc.saveIndustry(h.user('t1'), { text: Array.from({ length: 40 }, (_, i) => `Gel,gel idea number ${i}`).join('\n') });
+    const planRow = h.t.setting.find((x) => x.tenantId === 't1' && x.key === 'site_articles_plan')!;
+    planRow.value.madeAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
+    h.svc.askJson = async () => ({ items: Array.from({ length: 30 }, (_, i) => ({ keyword: `gel idea number ${i}`, title: `Gel idea ${i}`, category: 'Gel' })) });
+    expect(await h.svc.nextPlan('t1')).toBe(30);
+    expect(await h.svc.nextPlan('t1')).toBe(0); // there is work to do again
+    expect((await h.svc.view(h.user('t1'))).plan.items).toHaveLength(31);
+    expect(await h.svc.nextPlan('t2')).toBe(0);
   });
 });

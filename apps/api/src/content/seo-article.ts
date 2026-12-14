@@ -79,11 +79,63 @@ export function cleanBrief(raw: unknown): Brief {
 /** Enough to plan from: a real description and at least one thing the business offers. */
 export function briefReady(b: Brief): boolean { return b.about.length >= 30 && b.offers.length >= 1; }
 
+// ------------------------------------------------------------------ rt420: the industry keyword list (the agency's "Tu_khoa_nganh" tab)
+
+/**
+ * The agency's own routine (its SOP, 4/12/2026): research 300–500 keywords
+ * people really type into Google for the trade, in 8–10 clusters; plan the 30
+ * main keywords FROM that list; and give each article 30–80 of its phrases to
+ * cover. Lumio has no search-volume source of its own, so the list is pasted
+ * in (as the SOP pastes it into the sheet) — never invented by the model and
+ * shown as "what customers search".
+ */
+export const INDUSTRY_KEY = 'site_articles_industry';
+export const INDUSTRY_MAX = 800;
+export const PHRASES_MIN = 30;
+export const PHRASES_MAX = 80;
+export interface IndustryKw { cluster: string; keyword: string }
+/** Pasted text: one keyword a line, optionally `cluster<TAB|,|;>keyword` (a third column is ignored). A header row is skipped. */
+export function cleanIndustry(raw: unknown): IndustryKw[] {
+  const rows: { cluster: string; keyword: string }[] = [];
+  if (Array.isArray(raw)) for (const x of raw) { const o = (x ?? {}) as Record<string, unknown>; rows.push({ cluster: one(o.cluster, 60), keyword: one(o.keyword, 90) }); }
+  else for (const line of String(raw ?? '').split(/\r?\n/)) {
+    const cells = line.split(/\t|;|,/).map((c) => one(c.replace(/^"|"$/g, ''), 90));
+    if (!cells.some(Boolean)) continue;
+    if (cells.length >= 2 && cells[1]) rows.push({ cluster: cells[0].slice(0, 60), keyword: cells[1] }); else rows.push({ cluster: '', keyword: cells[0] });
+  }
+  const seen = new Set<string>(), out: IndustryKw[] = [];
+  for (const r of rows) {
+    const keyword = r.keyword.toLowerCase(), k = idOf(keyword);
+    if (keyword.length < 3 || !k || seen.has(k) || /^(tu[_ ]?khoa|từ khóa|từ khoá|keyword|cum|cụm)/i.test(keyword) || out.length >= INDUSTRY_MAX) continue;
+    seen.add(k);
+    out.push({ cluster: r.cluster || 'Chung', keyword });
+  }
+  return out;
+}
+export function industryClusters(list: IndustryKw[]): { name: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const x of list) m.set(x.cluster, (m.get(x.cluster) ?? 0) + 1);
+  return [...m.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+}
+const tokens = (t: string) => idOf(t).split('-').filter((w) => w.length > 2);
+/** The phrases an article should cover: its own cluster first, then others sharing a word with its keyword. */
+export function pickPhrases(list: IndustryKw[], item: { keyword: string; category: string }, max = PHRASES_MAX): string[] {
+  const own = idOf(item.keyword), cat = idOf(item.category), kw = new Set(tokens(item.keyword));
+  const score = (x: IndustryKw) => (idOf(x.cluster) === cat ? 2 : 0) + tokens(x.keyword).filter((w) => kw.has(w)).length;
+  return list.filter((x) => idOf(x.keyword) !== own).map((x) => ({ x, s: score(x) })).filter((y) => y.s > 0).sort((a, b) => b.s - a.s).slice(0, max).map((y) => y.x.keyword);
+}
+/** How many of those phrases the finished article really contains (every word of the phrase is in its text). */
+export function coveredPhrases(c: LongContent, phrases: string[]): number {
+  const text = new Set(tokens([c.intro, ...c.sections.flatMap((s) => [s.h, ...s.paras, ...(s.list ?? []), ...(s.sub ?? []).flatMap((x) => [x.h, ...x.paras])]), ...c.qa.flatMap((x) => [x.q, x.a])].join(' ')));
+  return phrases.filter((p) => { const t = tokens(p); return t.length > 0 && t.every((w) => text.has(w)); }).length;
+}
+
 export const PLAN_SYSTEM = `You are an SEO strategist planning a month of articles for ONE business's own website.
 You are given the business's facts. Return ${PLAN_SIZE} target keywords its customers actually search, each with an article title, grouped in 5 to 7 topic categories.
 Rules:
 - If "Reach" is local: about a third service + location keywords (e.g. "gel manicure <city>"), a third care / how-to / comparison questions, a third buying-decision topics (how to choose, what to expect, how long it lasts, how to prepare).
 - If "Reach" is wide (the business serves customers in many places or online): do NOT build keywords around one city or "near me". Use the audience and the industry instead: a third service + audience keywords (e.g. "marketing for nail salons"), a third how-to / problem-solving questions that audience asks, a third buying-decision topics (cost factors, how to choose a provider, what to expect, mistakes to avoid).
+- If an "Industry keywords" list is given, those are searches real customers make: choose the main keywords FROM that list (or the closest natural variant), spread across its clusters, and use the cluster names as the categories.
 - Only topics about what the business actually offers (the services / offers listed). No competitor names. No prices in titles. No "best", "#1", "cheapest". No medical topics (infections, diseases, treatments).
 - Each keyword 2–6 words, lower case. Each title under 65 characters, specific, no clickbait.
 - Language: the one named in the input.
@@ -95,13 +147,15 @@ const briefLines = (b?: Brief | null): string[] => (!b ? [] : [
   `Reach: ${b.reach === 'wide' ? 'wide — customers in many places or online, not a walk-in shop' : 'local — customers around its address'}`,
 ]);
 
-export function planPrompt(f: Facts, lang: 'en' | 'vi', city: string, brief?: Brief | null): string {
+export function planPrompt(f: Facts, lang: 'en' | 'vi', city: string, brief?: Brief | null, industry: IndustryKw[] = [], avoid: string[] = []): string {
   const described = !!brief && briefReady(brief);
   return [
     `Language: ${lang === 'vi' ? 'Vietnamese' : 'English'}`, `Business: ${f.salon}`, described ? '' : `Kind: ${f.food ? 'restaurant' : 'beauty / personal care salon'}`,
     ...(described ? briefLines(brief) : ['Reach: local — customers around its address']),
     city && (!described || brief!.reach === 'local') ? `City / area: ${city}` : '', f.address && (!described || brief!.reach === 'local') ? `Address: ${f.address}` : '',
     f.services.length ? `Services listed: ${f.services.slice(0, 40).map((s) => s.name).join('; ')}` : '',
+    industry.length ? `Industry keywords (cluster: keywords):\n${industryClusters(industry).slice(0, 14).map((c) => `${c.name}: ${industry.filter((x) => x.cluster === c.name).slice(0, 40).map((x) => x.keyword).join('; ')}`).join('\n')}` : '',
+    avoid.length ? `Already written, do not repeat: ${avoid.slice(0, 80).join('; ')}` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -115,16 +169,18 @@ Requirements:
 - ${WORDS_TARGET} words in total. 6–9 H2 sections; use H3 subsections where they help; at least ONE table (a comparison or a schedule) and at least two bulleted lists; 5–7 FAQ pairs.
 - Write like a knowledgeable practitioner: concrete steps, numbers of minutes/days/weeks where they are common knowledge, what to expect, mistakes to avoid. No filler, no "in today's world", no repeating the keyword unnaturally.
 - ABOUT THE BUSINESS use ONLY the facts given: its name, address, hours, link, phone, what it says about itself, what it offers, and the listed services with their listed prices and durations. Mention the business naturally 3–5 times and, once near the end, invite the reader to book or get in touch with the link given (if there is one). If no price is listed, state no price at all. If "Reach" is wide, do not write as if readers live near the business. NEVER state any other price or price range, any offer, discount, gift, award, ranking ("best", "#1"), guarantee, staff name, or anything about the business that is not in the facts.
+- If "Secondary phrases" are given, they are real searches around this topic: answer them naturally inside the sections and the FAQ where they fit. Do not list them, do not force one that does not belong.
 - NEVER: medical claims or advice about infections, diseases or treatments; competitor or brand names; anything defamatory; made-up statistics or studies.
 - Plain text inside the JSON strings: no markdown, no HTML, no links except the booking link written out once.
 - Language: the one named in the input.`;
 
-export function longPrompt(f: Facts, item: { keyword: string; title: string; category: string }, lang: 'en' | 'vi', hours: string, price: (c: number) => string, brief?: Brief | null, contact = false): string {
+export function longPrompt(f: Facts, item: { keyword: string; title: string; category: string }, lang: 'en' | 'vi', hours: string, price: (c: number) => string, brief?: Brief | null, contact = false, phrases: string[] = []): string {
   return [
     `Language: ${lang === 'vi' ? 'Vietnamese' : 'English'}`, `Target keyword: ${item.keyword}`, `Article title (H1): ${item.title}`, `Category: ${item.category}`,
     '', 'BUSINESS FACTS (the only things you may say about the business):',
     `Name: ${f.salon}`, f.address ? `Address: ${f.address}` : '', f.phone ? `Phone: ${f.phone}` : '', f.bookingUrl ? `${contact ? 'Contact link' : 'Booking link'}: ${f.bookingUrl}` : '', hours ? `Hours: ${hours}` : '',
     ...(brief && briefReady(brief) ? briefLines(brief) : []),
+    phrases.length ? `\nSecondary phrases to cover where they fit: ${phrases.join('; ')}` : '',
     f.services.length ? `Services (name, price, minutes): ${f.services.slice(0, 30).map((s) => `${s.name}${s.priceCents > 0 ? `, ${price(s.priceCents)}` : ''}${s.durationMinutes > 0 ? `, ${s.durationMinutes} min` : ''}`).join(' | ')}` : '',
   ].filter((x) => x !== undefined).join('\n');
 }

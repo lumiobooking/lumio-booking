@@ -24,6 +24,7 @@ interface View {
   timezone: string; today: string; monday: string; days: { day: string; on: boolean; items: Brief[] }[]; published: Brief[]; media: { photos: number; videos: number };
   plan: { items: PlanItem[]; madeAt: string | null; todo: number }; stock: boolean;
   brief?: Brief; needsBrief?: boolean; briefReady?: boolean;
+  industry?: { count: number; clusters: { name: string; count: number }[] };
 }
 interface Brief { about: string; offers: string[]; audience: string; area: string; reach: 'local' | 'wide'; contactUrl: string | null }
 interface Full extends Brief { canChange: boolean; metaDescription: string; intro: string; qa: { q: string; a: string }[]; imageList: { url: string; alt: string }[]; checks: { ok: boolean; label: string }[]; salon: string; pinged?: string | null; html?: string; outline?: string[]; seoTitle?: string }
@@ -74,6 +75,7 @@ export function SiteArticles() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [kw, setKw] = useState<{ keyword: string; title: string; category: string } | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [ind, setInd] = useState<string | null>(null);
   const [bf, setBf] = useState<{ about: string; offers: string; audience: string; area: string; reach: 'local' | 'wide'; contactUrl: string } | null>(null);
 
   const load = useCallback(async (w?: string | null) => {
@@ -250,7 +252,7 @@ export function SiteArticles() {
             {can && <button type="button" style={{ ...lnk, marginLeft: 6 }} onClick={() => void setSettings({ days: Array(7).fill(true) })}>{L('Mỗi ngày', 'Every day')}</button>}
           </div>
         </div>
-        <div style={{ padding: '12px 16px', borderRight: phone ? 0 : `1px solid ${HAIR}` }}><div style={lab}>{L('Giờ đăng', 'Time')}</div><Seg value={s.hour} disabled={!can} options={[['09:00', '9:00'], ['12:00', '12:00'], ['18:00', '18:00']]} onPick={(h) => void setSettings({ hour: h })} /></div>
+        <div style={{ padding: '12px 16px', borderRight: phone ? 0 : `1px solid ${HAIR}` }}><div style={lab}>{L('Giờ đăng', 'Time')}</div><Seg value={s.hour} disabled={!can} options={[['07:30', '7:30'], ['09:00', '9:00'], ['12:00', '12:00'], ['18:00', '18:00']]} onPick={(h) => void setSettings({ hour: h })} /></div>
         <div style={{ padding: '12px 16px', borderRight: phone ? 0 : `1px solid ${HAIR}` }}><div style={lab}>{L('Ngôn ngữ', 'Language')}</div><Seg value={s.lang} disabled={!can} options={[['en', 'English'], ['vi', 'Tiếng Việt']]} onPick={(x) => void setSettings({ lang: x })} /></div>
         <div style={{ padding: '12px 16px', borderRight: phone ? 0 : `1px solid ${HAIR}` }}><div style={lab}>{L('Trước khi đăng', 'Before publishing')}</div><Seg value={s.auto ? 'auto' : 'review'} disabled={!can} options={[['review', L('Tôi duyệt', 'I approve')], ['auto', L('Tự đăng', 'Publish for me')]]} onPick={(x) => void setSettings({ auto: x === 'auto' })} /></div>
         <div style={{ padding: '12px 16px', flex: 1, minWidth: 220, fontSize: 13, color: '#3d4863', lineHeight: 1.5 }}>
@@ -298,6 +300,28 @@ export function SiteArticles() {
           </div>
         );
       })()}
+
+      <div style={{ ...panel, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', flexWrap: 'wrap' }}>
+          <div style={{ marginRight: 'auto', minWidth: 0 }}>
+            <b style={{ fontSize: 14, fontWeight: 600 }}>{L('Từ khoá ngành', 'Industry keywords')}</b>
+            <span style={{ fontSize: 13, color: MUTE, marginLeft: 8 }}>{v.industry?.count ? L(`${v.industry.count} từ khoá, ${v.industry.clusters.length} cụm chủ đề`, `${v.industry.count} keywords`) : L('chưa có', 'none yet')}</span>
+            <div style={{ fontSize: 13, color: SOFT, lineHeight: 1.5 }}>{L('Danh sách từ khoá thật khách tìm trên Google (300–500 từ, chia 8–10 cụm) do đội nghiên cứu. Có danh sách này thì AI chọn 30 từ khoá chính từ đây, mỗi bài phủ 30–80 cụm từ phụ, và hết lịch thì máy tự lập 30 từ khoá tiếp theo.', 'The researched list of real searches. The plan and each article draw from it.')}</div>
+          </div>
+          {can && ind === null && <button type="button" style={sec} onClick={() => setInd('')}>{v.industry?.count ? L('Dán danh sách mới', 'Replace the list') : L('Dán danh sách', 'Paste the list')}</button>}
+        </div>
+        {!!v.industry?.count && ind === null && <div style={{ padding: '0 16px 12px', fontSize: 13, color: '#3d4863', lineHeight: 1.6 }}>{v.industry.clusters.map((c) => `${c.name} (${c.count})`).join(' · ')}</div>}
+        {ind !== null && (
+          <div style={{ padding: '0 16px 14px', display: 'grid', gap: 8 }}>
+            <textarea value={ind} onChange={(e) => setInd(e.target.value)} rows={8} placeholder={L('Mỗi dòng một từ khoá, dạng:  cụm chủ đề, từ khoá\nvd.\nGel, gel manicure gilbert\nGel, gel nails how long\nPedicure, pedicure near me', 'cluster, keyword — one per line')} style={{ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 150, padding: '8px 10px', border: '1px solid #cfd6e4', borderRadius: 6, fontSize: 14, fontFamily: 'inherit', color: INK, lineHeight: 1.45 }} />
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button type="button" style={pri} disabled={busy === 'ind'} onClick={() => void act('ind', () => post<View>('/industry', { text: ind }), L('Đã lưu danh sách từ khoá ngành.', 'Saved.')).then((r) => { if (r) { setV(r); setInd(null); } })}>{L('Lưu danh sách', 'Save')}</button>
+              <button type="button" style={sec} onClick={() => setInd(null)}>{L('Thôi', 'Cancel')}</button>
+              <span style={{ fontSize: 12, color: MUTE }}>{L('Dán thẳng từ file CSV hoặc Google Sheet (2 cột: cụm, từ khoá). Danh sách mới thay danh sách cũ; tối đa 800 từ khoá.', 'Paste from a CSV or sheet: cluster, keyword. Replaces the old list; up to 800.')}</span>
+            </div>
+          </div>
+        )}
+      </div>
 
       <div style={{ ...panel, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: `1px solid ${HAIR}`, flexWrap: 'wrap' }}>

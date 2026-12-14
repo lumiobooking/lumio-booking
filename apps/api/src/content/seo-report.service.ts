@@ -7,14 +7,17 @@ import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-c
 import { dayKeyTz } from '../common/salon-time';
 import { AiAnswersService } from './ai-answers.service';
 import { saEmail, saToken } from './drive-sa';
-import { SEO_PLAN_KEY, cleanPlan } from './seo-article';
+import { INDUSTRY_KEY, SEO_PLAN_KEY, cleanIndustry, cleanPlan, industryClusters } from './seo-article';
+import { fetchablePhotoUrl } from '../messenger/photo-bytes';
 import { SITE_ARTICLES_KEY, SITE_STATE_KEY, cleanSettings } from './site-articles';
 import {
   GA4_SCOPE, GOOGLE_CACHE_HOURS, GSC_SCOPE, LOG_MAX, SEO_REPORT_CACHE_KEY, SEO_REPORT_KEY, type Ga4Data, type GscData, type ReportSettings, type State,
+  type SitePost, allPosts, sitePostsFrom,
   cleanGa4, cleanGscSite, cleanLogItem, cleanMark, cleanReportSettings, ga4Data, googleProblem, gscData, keywordRows, logSummary, mergeLog, posts, projectDays, standardLog, statusCounts, totals,
 } from './seo-report';
 
 type Row = Record<string, any>;
+const SITE_POSTS_KEY = 'seo_report_site';
 interface GoogleCache { at: string; key: string; gsc: GscData | null; gscError: string | null; ga4: Ga4Data | null; ga4Error: string | null; from: string; to: string }
 
 /**
@@ -97,6 +100,49 @@ export class SeoReportService {
     return out;
   }
 
+  // ------------------------------------------------------------------ the website's own list of posts
+
+  /** GET a public WordPress REST URL. Public https hosts only; one redirect, to the same site, is followed. */
+  async wpGet(url: string): Promise<unknown | null> {
+    let at = fetchablePhotoUrl(url);
+    for (let hop = 0; at && hop < 2; hop++) {
+      try {
+        const res = await fetch(at, { redirect: 'manual', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12_000) });
+        if (res.status >= 300 && res.status < 400) {
+          const to = fetchablePhotoUrl(new URL(res.headers.get('location') ?? '', at).toString());
+          const same = to && new URL(to).hostname.replace(/^www\./, '') === new URL(at).hostname.replace(/^www\./, '');
+          at = same ? to : null;
+          continue;
+        }
+        if (!res.ok) return null;
+        const text = await res.text();
+        return text.length > 6_000_000 ? null : JSON.parse(text);
+      } catch { return null; }
+    }
+    return null;
+  }
+
+  /** Every post on the salon's site, as WordPress lists it publicly (up to 300). Kept for three hours. */
+  private async sitePosts(tenantId: string, siteUrl: string | null, force = false): Promise<SitePost[] | null> {
+    const base = siteUrl ? fetchablePhotoUrl(siteUrl) : null;
+    if (!base) return null;
+    const host = new URL(base).hostname;
+    const old = (await this.setting(tenantId, SITE_POSTS_KEY)) as { at?: string; host?: string; posts?: SitePost[] } | null;
+    if (!force && old?.at && old.host === host && Date.now() - Date.parse(old.at) < 3 * 3_600_000) return Array.isArray(old.posts) && old.posts.length ? old.posts : null;
+    const root = `https://${host}/wp-json/wp/v2`;
+    const rows: unknown[] = [];
+    for (let page = 1; page <= 3; page++) {
+      const got = await this.wpGet(`${root}/posts?per_page=100&page=${page}&_fields=date,link,title,content,categories`);
+      if (!Array.isArray(got) || !got.length) break;
+      rows.push(...got);
+      if (got.length < 100) break;
+    }
+    const cats = rows.length ? await this.wpGet(`${root}/categories?per_page=100&_fields=id,name`) : null;
+    const posts = sitePostsFrom(rows, cats, host);
+    await this.store(tenantId, SITE_POSTS_KEY, { at: new Date().toISOString(), host, posts }).catch(() => undefined);
+    return posts.length ? posts : null;
+  }
+
   // ------------------------------------------------------------------ the report
 
   private async build(tenantId: string, opts: { force?: boolean; internal: boolean }) {
@@ -122,12 +168,17 @@ export class SeoReportService {
     // "Ngày đăng dự kiến" of the keywords not scheduled yet: the owner's next free publishing days.
     const takenDays = new Set<string>((articles as Row[]).filter((a) => ['planned', 'draft', 'approved'].includes(a.status)).map((a) => dayKeyTz(new Date(a.scheduledAt), tenant?.timezone || 'UTC')));
     state.projected = projectDays(posting.on, posting.days, today, takenDays, plan.items.filter((k) => k.status === 'todo').length);
+    const industry = cleanIndustry(((await this.setting(tenantId, INDUSTRY_KEY)) as Row | null)?.items);
+    state.industryCount = industry.length;
+    state.sitePosts = await this.sitePosts(tenantId, state.siteUrl, opts.force).catch(() => null);
+    const shown = allPosts(posts(articles), state.sitePosts);
     const manual = (s as ReportSettings).log;
     const log = mergeLog(standardLog(state, (s as ReportSettings).std), manual);
     const strip = <T extends { id?: string }>(rows: T[]) => (opts.internal ? rows : rows.map(({ id: _id, ...r }) => r));
     return {
       salon: tenant?.name ?? facts?.salon ?? '', site: state.siteUrl ? state.siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '') : null, today, updatedAt: new Date().toISOString(),
-      totals: totals(state), keywords: keywordRows(plan.items, articles, state.projected), posts: strip(posts(articles)).slice(0, 200),
+      totals: totals(state), keywords: keywordRows(plan.items, articles, state.projected), posts: strip(shown).slice(0, 300),
+      industry: { count: industry.length, clusters: industryClusters(industry), items: industry.slice(0, 500) },
       log: opts.internal ? log : log.map(({ id: _id, locked: _l, ...r }) => r), logSummary: logSummary(log), logStatus: statusCounts(log),
       posting: { on: posting.on, perWeek: state.perWeek, hour: posting.hour, auto: posting.auto },
       google: { range: g ? { from: g.from, to: g.to } : null, gsc: g?.gsc ?? null, gscError: g?.gscError ?? null, ga4: g?.ga4 ?? null, ga4Error: g?.ga4Error ?? null, gscSet: state.gscSet, ga4Set: state.ga4Set, readAt: g?.at ?? null },

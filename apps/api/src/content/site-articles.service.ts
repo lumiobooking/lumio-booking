@@ -10,6 +10,7 @@ import { fetchablePhotoUrl } from '../messenger/photo-bytes';
 import { AiAnswersService } from './ai-answers.service';
 import { type Facts, answerOk, hoursSentence, money } from './ai-answers';
 import {
+  INDUSTRY_KEY, type IndustryKw, cleanIndustry, coveredPhrases, industryClusters, pickPhrases,
   BRIEF_KEY, type Brief, EMPTY_BRIEF, EMPTY_PLAN, LONG_SYSTEM, briefReady, cleanBrief, type LongArticle, PLAN_SIZE, PLAN_SYSTEM, type PlanItem, SEO_PLAN_KEY, type SeoPlan,
   cleanLong, cleanPlan, longChecks, longProblems, longPrompt, nextKeyword, planPrompt, renderLong, stockImage, wordCount,
 } from './seo-article';
@@ -99,6 +100,21 @@ export class SiteArticlesService {
     return this.view(user);
   }
 
+  async industryOf(tenantId: string): Promise<IndustryKw[]> {
+    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: INDUSTRY_KEY }, select: { value: true } }).catch(() => null);
+    return row ? cleanIndustry((row.value as Row)?.items) : [];
+  }
+  /** The researched keyword list, pasted in (cluster, keyword). An empty paste clears it. */
+  async saveIndustry(user: AuthenticatedUser, body: Row) {
+    const tenantId = this.scope(user);
+    this.ownerOnly(user);
+    const items = cleanIndustry(body?.text ?? body?.items ?? '');
+    const value = { items, at: new Date().toISOString() } as never;
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } }, update: { value }, create: { tenantId, key: INDUSTRY_KEY, value } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'site_articles.industry_saved', resourceType: 'setting', resourceId: tenantId, metadata: { keywords: items.length, clusters: industryClusters(items).length } });
+    return this.view(user);
+  }
+
   private async planOf(tenantId: string): Promise<SeoPlan> {
     const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: SEO_PLAN_KEY }, select: { value: true } }).catch(() => null);
     return row ? cleanPlan(row.value) : { ...EMPTY_PLAN };
@@ -135,9 +151,10 @@ export class SiteArticlesService {
   async makePlan(user: AuthenticatedUser) {
     const tenantId = this.scope(user);
     this.ownerOnly(user);
+    const industry = await this.industryOf(tenantId);
     const [facts, settings, before, brief] = await Promise.all([this.factsOf(tenantId), this.settingsOf(tenantId), this.planOf(tenantId), this.briefOf(tenantId)]);
     if (!facts.services.length && !briefReady(brief)) throw new BadRequestException('Doanh nghiệp chưa có dịch vụ nào trong Lumio. Điền mục "Mô tả doanh nghiệp" bên trên (làm gì, bán gì, cho ai) rồi bấm lập lịch lại.');
-    const raw = await this.askJson(tenantId, PLAN_SYSTEM, planPrompt(facts, settings.lang, articleCity(facts.address), brief), 3500, 60_000);
+    const raw = await this.askJson(tenantId, PLAN_SYSTEM, planPrompt(facts, settings.lang, articleCity(facts.address), brief, industry, before.items.filter((i) => i.status === 'used').map((i) => i.keyword)), 3500, 60_000);
     const fresh = cleanPlan({ items: (raw as Row | null)?.items });
     if (fresh.items.length < 5) throw new BadRequestException('AI chưa lập được lịch từ khoá. Thử lại sau ít phút, hoặc tự thêm từ khoá bên dưới.');
     // "Used" survives only where an article was really written; a slot merely planned gives its keyword up to the new plan.
@@ -207,7 +224,8 @@ export class SiteArticlesService {
     const lang = r.lang === 'vi' ? 'vi' : 'en';
     const fail = async (why: string) => { await this.db.siteArticle.updateMany({ where: { id: r.id, tenantId, status: 'planned' }, data: { lastError: why, content: { ...c, writing: null, tries } as never } }); return false; };
     const brief = await this.briefOf(tenantId);
-    const base = longPrompt(facts, item, lang, hoursSentence(facts.hours), (cents) => money(cents, facts.currency), brief, this.contactMode(facts, brief));
+    const phrases = pickPhrases(await this.industryOf(tenantId), item);
+    const base = longPrompt(facts, item, lang, hoursSentence(facts.hours), (cents) => money(cents, facts.currency), brief, this.contactMode(facts, brief), phrases);
     let got = cleanLong(await this.askJson(tenantId, LONG_SYSTEM, base, 9000, 170_000), item);
     let problems = got ? longProblems(got.article, facts) : [];
     if (got && problems.length) {
@@ -231,7 +249,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
       where: { id: r.id, tenantId, status: 'planned' },
       data: {
         status: auto ? 'approved' : 'draft', title: a.title, slug: a.slug, metaDescription: a.metaDescription, writtenBy: 'ai', lastError: null,
-        content: { kind: 'long', keyword: a.keyword, category: a.category, seoTitle: a.seoTitle, words: wordCount(a.content), ...a.content } as never,
+        content: { kind: 'long', keyword: a.keyword, category: a.category, seoTitle: a.seoTitle, words: wordCount(a.content), phrases: phrases.length ? coveredPhrases(a.content, phrases) : null, ...a.content } as never,
         approvedAt: auto ? new Date() : null, approvedBy: auto ? 'Tự đăng (chủ tiệm chọn)' : null,
       },
     });
@@ -263,7 +281,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     const today = dayKeyTz(new Date(), tz);
     const monday = /^\d{4}-\d{2}-\d{2}$/.test(String(weekRaw)) ? mondayOf(String(weekRaw), addDaysToKey) : mondayOf(today, addDaysToKey);
     const from = wallTimeToUtcTz(monday, '00:00', tz), to = wallTimeToUtcTz(addDaysToKey(monday, 7), '00:00', tz);
-    const [brief, rawFacts] = await Promise.all([this.briefOf(tenantId), this.answers.factsOf(tenantId).catch(() => null)]);
+    const [brief, rawFacts, industry] = await Promise.all([this.briefOf(tenantId), this.answers.factsOf(tenantId).catch(() => null), this.industryOf(tenantId)]);
     const plan = await this.planOf(tenantId);
     const [week, published, photos, videos]: Row[] = await Promise.all([
       this.db.siteArticle.findMany({ where: { tenantId, status: { not: 'dropped' }, scheduledAt: { gte: from, lt: to } }, orderBy: { scheduledAt: 'asc' }, take: 40 }),
@@ -281,6 +299,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
       media: { photos, videos },
       plan: { items: plan.items, madeAt: plan.madeAt, todo: plan.items.filter((i) => i.status === 'todo').length },
       stock: !!process.env.PEXELS_API_KEY,
+      industry: { count: industry.length, clusters: industryClusters(industry).slice(0, 20) },
       brief, needsBrief: !rawFacts?.services?.length, briefReady: briefReady(brief),
     };
   }
@@ -628,13 +647,36 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
   }
 
   /** Every salon that switched this on: plan the days ahead and write what is near. */
+  /**
+   * "Hết 30 từ khóa → lập lịch 30 từ khóa tiếp theo từ danh sách từ khóa ngành" (the agency's SOP). Only when the
+   * business pasted an industry list, every planned keyword is used, and no plan was made in the last 7 days.
+   */
+  async nextPlan(tenantId: string): Promise<number> {
+    const plan = await this.planOf(tenantId);
+    if (!plan.items.length || plan.items.some((i) => i.status === 'todo')) return 0;
+    if (plan.madeAt && Date.now() - Date.parse(plan.madeAt) < 7 * 86_400_000) return 0;
+    const industry = await this.industryOf(tenantId);
+    if (industry.length < 30) return 0;
+    const [facts, settings, brief] = await Promise.all([this.factsOf(tenantId), this.settingsOf(tenantId), this.briefOf(tenantId)]);
+    const raw = await this.askJson(tenantId, PLAN_SYSTEM, planPrompt(facts, settings.lang, articleCity(facts.address), brief, industry, plan.items.map((i) => i.keyword)), 3500, 60_000);
+    const fresh = cleanPlan({ items: (raw as Row | null)?.items });
+    const have = new Set(plan.items.map((i) => i.id));
+    // The plan keeps at most 60 lines: the oldest written keywords make room (their articles stay in the report).
+    const add = fresh.items.filter((i) => !have.has(i.id) && !longProblems({ title: i.title, seoTitle: i.title, slug: '', metaDescription: '', keyword: i.keyword, category: i.category, content: { intro: i.keyword, sections: [], qa: [], images: [] } }, facts).length).slice(0, PLAN_SIZE);
+    if (add.length < 5) { await this.storePlan(tenantId, { ...plan, madeAt: new Date().toISOString() }); return 0; }
+    const keep = plan.items.slice(Math.max(0, plan.items.length + add.length - 60));
+    await this.storePlan(tenantId, { items: [...keep, ...add], madeAt: new Date().toISOString(), by: 'ai' });
+    await this.audit.log({ tenantId, userId: null, action: 'site_articles.plan_extended', resourceType: 'setting', resourceId: tenantId, metadata: { added: add.length } });
+    return add.length;
+  }
+
   async sweep(now = new Date()): Promise<number> {
     const rows: Row[] = await this.db.setting.findMany({ where: { key: SITE_ARTICLES_KEY }, select: { tenantId: true, value: true }, take: 2000 }).catch(() => []);
     let n = 0;
     this.longBudget = 8;
     for (const r of rows) {
       if (!cleanSettings(r.value).on) continue;
-      try { const x = await this.planTenant(String(r.tenantId), now); n += x.written; } catch (e) { this.log.warn(`site-articles sweep failed for one salon: ${String(e).slice(0, 120)}`); }
+      try { await this.nextPlan(String(r.tenantId)); const x = await this.planTenant(String(r.tenantId), now); n += x.written; } catch (e) { this.log.warn(`site-articles sweep failed for one salon: ${String(e).slice(0, 120)}`); }
     }
     return n;
   }

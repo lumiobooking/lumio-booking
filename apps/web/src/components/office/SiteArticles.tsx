@@ -72,6 +72,7 @@ export function SiteArticles() {
   const [open, setOpen] = useState<Full | null>(null);
   const [edit, setEdit] = useState<{ title: string; intro: string; qa: { q: string; a: string }[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [reset, setReset] = useState<'vi' | 'en' | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [kw, setKw] = useState<{ keyword: string; title: string; category: string } | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -329,9 +330,22 @@ export function SiteArticles() {
             <b style={{ fontSize: 14, fontWeight: 600 }}>{L('Lịch từ khoá', 'Keyword plan')}</b>
             <span style={{ fontSize: 13, color: MUTE, marginLeft: 8 }}>{items.length ? L(`${items.length} từ khoá, còn ${v.plan.todo} chưa viết`, `${items.length} keywords, ${v.plan.todo} to write`) : L('chưa có', 'none yet')}</span>
           </div>
+          {can && items.length > 0 && <button type="button" style={sec} onClick={() => setReset(reset ? null : v.settings.lang)}>{L('Xoá hết, làm lại', 'Start over')}</button>}
           {can && <button type="button" style={sec} onClick={() => setKw({ keyword: '', title: '', category: '' })}>{L('Thêm từ khoá', 'Add a keyword')}</button>}
           {can && <button type="button" style={items.length ? sec : pri} disabled={busy === 'plan' || (!!v.needsBrief && !v.briefReady)} title={v.needsBrief && !v.briefReady ? L('Điền mô tả doanh nghiệp trước', 'Describe the business first') : undefined} onClick={() => void act('plan', () => post<View>('/plan/generate'), L('Đã lập lịch từ khoá. Anh/chị xem và bỏ những từ khoá không hợp.', 'Plan ready.')).then((r) => { if (r) setV(r); })}>{busy === 'plan' ? L('AI đang lập lịch (khoảng 1 phút)…', 'Planning…') : items.length ? L('AI lập lại lịch', 'Plan again') : L('AI lập lịch 30 từ khoá', 'Plan 30 keywords')}</button>}
         </div>
+        {reset && (
+          <div style={{ padding: '12px 16px', borderBottom: `1px solid ${HAIR}`, background: '#fffaf0', display: 'grid', gap: 10, fontSize: 13, color: '#3d4863' }}>
+            <div>{L('Mọi bài chưa lên website (đang viết, chờ duyệt, đã duyệt chờ giờ đăng) sẽ bị bỏ, lịch từ khoá bị xoá và AI lập lịch mới. Bài đã đăng trên website giữ nguyên; muốn gỡ thì gỡ trong WordPress.', 'Every article not yet on the website is dropped, the keyword plan is cleared and the AI makes a new one. Articles already on the website stay.')}</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span>{L('Viết bằng', 'Write in')}</span>
+              {(['vi', 'en'] as const).map((l) => <button key={l} type="button" onClick={() => setReset(l)} style={{ ...sec, ...(reset === l ? { borderColor: INK, fontWeight: 600 } : {}) }}>{l === 'vi' ? 'Tiếng Việt' : 'English'}</button>)}
+              <span style={{ flex: 1 }} />
+              <button type="button" style={sec} onClick={() => setReset(null)}>{L('Huỷ', 'Cancel')}</button>
+              <button type="button" style={pri} disabled={busy === 'reset'} onClick={() => void act('reset', () => post<View>('/plan/reset', { lang: reset }), L('Đã xoá và lập lịch từ khoá mới. Anh/chị xem lại rồi bấm duyệt như thường.', 'Cleared and planned again.')).then((r) => { if (r) { setV(r); setReset(null); } })}>{busy === 'reset' ? L('AI đang lập lịch mới…', 'Planning…') : L('Xoá hết và lập lịch mới', 'Clear and plan again')}</button>
+            </div>
+          </div>
+        )}
         <div style={{ padding: '8px 16px', fontSize: 13, color: '#3d4863', lineHeight: 1.5, borderBottom: items.length || kw ? `1px solid ${HAIR}` : 0 }}>
           {L('Mỗi ngày đăng, máy lấy từ khoá kế tiếp trong danh sách và viết một bài dài (khoảng 2.000 từ, có mục lục H2/H3, bảng, hỏi đáp). ', 'Each publishing day takes the next keyword and writes one long article. ')}
           {v.needsBrief ? L('Hết từ khoá thì máy dừng viết cho tới khi có từ khoá mới. ', 'When the list runs out, writing stops until more keywords are added. ') : L('Hết từ khoá thì máy viết bài ngắn về từng dịch vụ. ', 'Then short articles about each service. ')}
@@ -359,7 +373,7 @@ export function SiteArticles() {
                     <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, fontWeight: 500 }}>{it.keyword}</td>
                     <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13 }}>{it.title}</td>
                     <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13 }}>{it.category}</td>
-                    <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, whiteSpace: 'nowrap' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={dot(it.status === 'used' ? '#1f9d55' : '#9aa5bd')} />{it.status === 'used' ? L('Đã lên bài', 'Scheduled') : L('Chưa viết', 'To write')}</span></td>
+                    <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, whiteSpace: 'nowrap' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={dot(it.status === 'used' ? '#1f9d55' : '#9aa5bd')} />{it.status === 'used' ? L('Đã viết bài', 'Written') : L('Chưa viết', 'To write')}</span></td>
                     <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, whiteSpace: 'nowrap' }}>{can && it.status === 'todo' && <button type="button" style={{ ...lnk, color: '#b42318' }} disabled={!!busy} onClick={() => void act('kw', () => post<View>('/plan', { items: items.filter((x) => x.id !== it.id) })).then((r) => { if (r) setV(r); })}>{L('Bỏ', 'Remove')}</button>}</td>
                   </tr>
                 ))}

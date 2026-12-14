@@ -31,6 +31,12 @@ export class SiteArticlesController {
   @RateLimit(12, 60 * 60_000)
   write(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.writeNow(user, body ?? {}); }
 
+  /** rt425: drop everything not yet on the website and plan again (optionally in another language). */
+  @Post('plan/reset')
+  @HttpCode(200)
+  @RateLimit(4, 60 * 60_000)
+  resetPlan(@CurrentUser() user: AuthenticatedUser, @Body() body: { lang?: unknown }) { return this.svc.resetPlan(user, body?.lang); }
+
   /** rt415 — the month's keywords: the AI proposes, the owner edits. */
   @Post('plan/generate')
   @HttpCode(200)

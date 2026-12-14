@@ -362,3 +362,24 @@ describe('rt420 the researched industry keyword list (pasted, never invented)', 
     expect(await h.svc.nextPlan('t2')).toBe(0);
   });
 });
+
+describe('rt425 start over in another language', () => {
+  it('drops every article not on the website, keeps published ones, re-plans in the chosen language, and touches no other salon', async () => {
+    const h = harness();
+    let asked = '';
+    h.svc.askJson = async (_t: string, _s: string, prompt: string) => { asked = prompt; return { items: Array.from({ length: 10 }, (_, i) => ({ keyword: `marketing cho tiệm nail ${i}`, title: `Marketing cho tiệm nail, phần ${i}`, category: 'Marketing' })) }; };
+    const at = new Date('2026-12-15T09:00:00Z');
+    for (const [tenantId, status] of [['t1', 'draft'], ['t1', 'approved'], ['t1', 'published'], ['t1', 'planned'], ['t2', 'approved']] as const) h.t.siteArticle.push({ id: `a-${tenantId}-${status}`, tenantId, status, scheduledAt: at });
+    await expect(h.svc.resetPlan(h.user('t1', 'MANAGER'), 'vi')).rejects.toThrow();
+    const v = await h.svc.resetPlan(h.user('t1'), 'vi');
+    expect(v.settings.lang).toBe('vi');
+    expect(v.plan.items).toHaveLength(10);
+    const st = (id: string) => h.t.siteArticle.find((r) => r.id === id)?.status;
+    expect([st('a-t1-draft'), st('a-t1-approved'), st('a-t1-planned')]).toEqual(['dropped', 'dropped', 'dropped']);
+    expect(st('a-t1-published')).toBe('published');
+    expect(st('a-t2-approved')).toBe('approved');
+    expect(asked.length).toBeGreaterThan(0);
+    expect(h.audits.some((a) => a.action === 'site_articles.plan_reset' && a.tenantId === 't1')).toBe(true);
+    expect((await h.svc.view(h.user('t2'))).settings.lang).toBe('en');
+  });
+});

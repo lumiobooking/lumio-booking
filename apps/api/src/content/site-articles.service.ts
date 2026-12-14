@@ -151,6 +151,23 @@ export class SiteArticlesService {
   }
 
   /** The owner asks the AI for a month of keywords. Replaces only what has not been written yet. */
+  /**
+   * rt425 — "xoá hết đăng lại": every article not yet on the website is dropped, the keyword plan is emptied,
+   * and a fresh plan is made in the language now chosen. Articles already published stay (they live in WordPress).
+   */
+  async resetPlan(user: AuthenticatedUser, lang?: unknown) {
+    const tenantId = this.scope(user);
+    this.ownerOnly(user);
+    if (lang === 'vi' || lang === 'en') {
+      const cur = await this.settingsOf(tenantId);
+      if (cur.lang !== lang) await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: SITE_ARTICLES_KEY } }, update: { value: { ...cur, lang } as never }, create: { tenantId, key: SITE_ARTICLES_KEY, value: { ...cur, lang } as never } });
+    }
+    const gone = await this.db.siteArticle.updateMany({ where: { tenantId, status: { in: ['planned', 'writing', 'draft', 'approved', 'failed'] } }, data: { status: 'dropped' } });
+    await this.storePlan(tenantId, { items: [], madeAt: null, by: 'ai' } as SeoPlan);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'site_articles.plan_reset', resourceType: 'setting', resourceId: tenantId, metadata: { dropped: gone?.count ?? 0, lang: lang ?? null } });
+    return this.makePlan(user);
+  }
+
   async makePlan(user: AuthenticatedUser) {
     const tenantId = this.scope(user);
     this.ownerOnly(user);

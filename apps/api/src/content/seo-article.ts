@@ -56,24 +56,56 @@ export function cleanPlan(raw: unknown): SeoPlan {
 /** The next keyword nobody has written about yet, in the plan's own order. */
 export function nextKeyword(p: SeoPlan): PlanItem | null { return p.items.find((i) => i.status === 'todo') ?? null; }
 
-export const PLAN_SYSTEM = `You are an SEO strategist planning a month of articles for ONE local business's own website.
-You are given the business's facts. Return ${PLAN_SIZE} target keywords people in that area actually search, each with an article title, grouped in 5 to 7 topic categories.
+// ------------------------------------------------------------------ rt418: a business that is not a walk-in shop
+
+/**
+ * "tiệm này của tôi là agency marketing không phải tiệm local" — and many of
+ * the agency's clients take marketing only, with no services in Lumio. Such a
+ * business describes itself once (what it does, what it sells, for whom,
+ * where), in its owner's own words; the plan and the articles are built from
+ * that instead of from a price list. It carries no prices, so an article about
+ * it may state none.
+ */
+export const BRIEF_KEY = 'site_articles_brief';
+export interface Brief { about: string; offers: string[]; audience: string; area: string; reach: 'local' | 'wide'; contactUrl: string | null }
+export const EMPTY_BRIEF: Brief = { about: '', offers: [], audience: '', area: '', reach: 'local', contactUrl: null };
+export function cleanBrief(raw: unknown): Brief {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const seen = new Set<string>();
+  const offers = (Array.isArray(r.offers) ? r.offers : String(r.offers ?? '').split(/\n|;/)).map((x) => one(x, 80)).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 25);
+  const url = one(r.contactUrl, 200);
+  return { about: one(r.about, 600), offers, audience: one(r.audience, 200), area: one(r.area, 120), reach: r.reach === 'wide' ? 'wide' : 'local', contactUrl: /^https:\/\/[^\s"'<>]+\.[a-z]{2,}[^\s"'<>]*$/i.test(url) ? url : null };
+}
+/** Enough to plan from: a real description and at least one thing the business offers. */
+export function briefReady(b: Brief): boolean { return b.about.length >= 30 && b.offers.length >= 1; }
+
+export const PLAN_SYSTEM = `You are an SEO strategist planning a month of articles for ONE business's own website.
+You are given the business's facts. Return ${PLAN_SIZE} target keywords its customers actually search, each with an article title, grouped in 5 to 7 topic categories.
 Rules:
-- Mix: about a third service + location keywords (e.g. "gel manicure <city>"), a third care / how-to / comparison questions about the services listed, a third buying-decision topics (how to choose, what to expect, how long it lasts, how to prepare).
-- Only topics about services the business actually lists. No competitor names. No prices in titles. No "best", "#1", "cheapest". No medical topics (infections, diseases, treatments).
+- If "Reach" is local: about a third service + location keywords (e.g. "gel manicure <city>"), a third care / how-to / comparison questions, a third buying-decision topics (how to choose, what to expect, how long it lasts, how to prepare).
+- If "Reach" is wide (the business serves customers in many places or online): do NOT build keywords around one city or "near me". Use the audience and the industry instead: a third service + audience keywords (e.g. "marketing for nail salons"), a third how-to / problem-solving questions that audience asks, a third buying-decision topics (cost factors, how to choose a provider, what to expect, mistakes to avoid).
+- Only topics about what the business actually offers (the services / offers listed). No competitor names. No prices in titles. No "best", "#1", "cheapest". No medical topics (infections, diseases, treatments).
 - Each keyword 2–6 words, lower case. Each title under 65 characters, specific, no clickbait.
 - Language: the one named in the input.
 Answer with JSON only: {"items":[{"keyword":"…","title":"…","category":"…"}]}`;
 
-export function planPrompt(f: Facts, lang: 'en' | 'vi', city: string): string {
+const briefLines = (b?: Brief | null): string[] => (!b ? [] : [
+  b.about ? `About the business (owner's words): ${b.about}` : '', b.offers.length ? `What it offers: ${b.offers.join('; ')}` : '',
+  b.audience ? `Its customers: ${b.audience}` : '', b.area ? `Where it serves: ${b.area}` : '',
+  `Reach: ${b.reach === 'wide' ? 'wide — customers in many places or online, not a walk-in shop' : 'local — customers around its address'}`,
+]);
+
+export function planPrompt(f: Facts, lang: 'en' | 'vi', city: string, brief?: Brief | null): string {
+  const described = !!brief && briefReady(brief);
   return [
-    `Language: ${lang === 'vi' ? 'Vietnamese' : 'English'}`, `Business: ${f.salon}`, `Kind: ${f.food ? 'restaurant' : 'beauty / personal care salon'}`,
-    city ? `City / area: ${city}` : '', f.address ? `Address: ${f.address}` : '',
+    `Language: ${lang === 'vi' ? 'Vietnamese' : 'English'}`, `Business: ${f.salon}`, described ? '' : `Kind: ${f.food ? 'restaurant' : 'beauty / personal care salon'}`,
+    ...(described ? briefLines(brief) : ['Reach: local — customers around its address']),
+    city && (!described || brief!.reach === 'local') ? `City / area: ${city}` : '', f.address && (!described || brief!.reach === 'local') ? `Address: ${f.address}` : '',
     f.services.length ? `Services listed: ${f.services.slice(0, 40).map((s) => s.name).join('; ')}` : '',
   ].filter(Boolean).join('\n');
 }
 
-export const LONG_SYSTEM = `You write ONE long, genuinely useful article for a local business's own website, to rank in search and to be quoted by AI assistants.
+export const LONG_SYSTEM = `You write ONE long, genuinely useful article for a business's own website, to rank in search and to be quoted by AI assistants.
 Structure (JSON, nothing else):
 {"seoTitle":"≤65 chars, contains the keyword","meta":"140–160 chars, contains the keyword, says what the reader gets","imageQuery":"2–4 English words for a stock photo of the topic",
  "intro":"2–3 sentences that answer the search question directly, then say what the article covers",
@@ -82,16 +114,17 @@ Structure (JSON, nothing else):
 Requirements:
 - ${WORDS_TARGET} words in total. 6–9 H2 sections; use H3 subsections where they help; at least ONE table (a comparison or a schedule) and at least two bulleted lists; 5–7 FAQ pairs.
 - Write like a knowledgeable practitioner: concrete steps, numbers of minutes/days/weeks where they are common knowledge, what to expect, mistakes to avoid. No filler, no "in today's world", no repeating the keyword unnaturally.
-- ABOUT THE BUSINESS use ONLY the facts given: its name, address, hours, booking link, phone, and the listed services with their listed prices and durations. Mention the business naturally 3–5 times and invite the reader to book with the booking link once near the end. NEVER state any other price or price range, any offer, discount, gift, award, ranking ("best", "#1"), guarantee, staff name, or anything about the business that is not in the facts.
+- ABOUT THE BUSINESS use ONLY the facts given: its name, address, hours, link, phone, what it says about itself, what it offers, and the listed services with their listed prices and durations. Mention the business naturally 3–5 times and, once near the end, invite the reader to book or get in touch with the link given (if there is one). If no price is listed, state no price at all. If "Reach" is wide, do not write as if readers live near the business. NEVER state any other price or price range, any offer, discount, gift, award, ranking ("best", "#1"), guarantee, staff name, or anything about the business that is not in the facts.
 - NEVER: medical claims or advice about infections, diseases or treatments; competitor or brand names; anything defamatory; made-up statistics or studies.
 - Plain text inside the JSON strings: no markdown, no HTML, no links except the booking link written out once.
 - Language: the one named in the input.`;
 
-export function longPrompt(f: Facts, item: { keyword: string; title: string; category: string }, lang: 'en' | 'vi', hours: string, price: (c: number) => string): string {
+export function longPrompt(f: Facts, item: { keyword: string; title: string; category: string }, lang: 'en' | 'vi', hours: string, price: (c: number) => string, brief?: Brief | null, contact = false): string {
   return [
     `Language: ${lang === 'vi' ? 'Vietnamese' : 'English'}`, `Target keyword: ${item.keyword}`, `Article title (H1): ${item.title}`, `Category: ${item.category}`,
     '', 'BUSINESS FACTS (the only things you may say about the business):',
-    `Name: ${f.salon}`, f.address ? `Address: ${f.address}` : '', f.phone ? `Phone: ${f.phone}` : '', f.bookingUrl ? `Booking link: ${f.bookingUrl}` : '', hours ? `Hours: ${hours}` : '',
+    `Name: ${f.salon}`, f.address ? `Address: ${f.address}` : '', f.phone ? `Phone: ${f.phone}` : '', f.bookingUrl ? `${contact ? 'Contact link' : 'Booking link'}: ${f.bookingUrl}` : '', hours ? `Hours: ${hours}` : '',
+    ...(brief && briefReady(brief) ? briefLines(brief) : []),
     f.services.length ? `Services (name, price, minutes): ${f.services.slice(0, 30).map((s) => `${s.name}${s.priceCents > 0 ? `, ${price(s.priceCents)}` : ''}${s.durationMinutes > 0 ? `, ${s.durationMinutes} min` : ''}`).join(' | ')}` : '',
   ].filter((x) => x !== undefined).join('\n');
 }
@@ -192,7 +225,7 @@ function para(text: string, bookingUrl: string | null): string {
 }
 
 /** The post body: headings, paragraphs, lists, a table, pictures with captions, FAQ, related articles, the booking link. */
-export function renderLong(a: LongArticle, f: Facts, lang: 'en' | 'vi'): string {
+export function renderLong(a: LongArticle, f: Facts, lang: 'en' | 'vi', contact = false): string {
   const out: string[] = [];
   const imgs = a.content.images.filter((i) => safeUrl(i.url));
   const fig = (i: (typeof imgs)[number]) => `<figure><img src="${esc(i.url)}" alt="${esc(i.alt)}" loading="lazy" />${i.credit ? `<figcaption>${esc(i.credit)}</figcaption>` : ''}</figure>`;
@@ -214,7 +247,7 @@ export function renderLong(a: LongArticle, f: Facts, lang: 'en' | 'vi'): string 
   const rel = (a.content.related ?? []).filter((r) => safeUrl(r.url)).slice(0, 5);
   if (rel.length) out.push(`<h2>${lang === 'vi' ? 'Bài liên quan' : 'Related articles'}</h2><ul>${rel.map((r) => `<li><a href="${esc(r.url)}">${esc(r.title)}</a></li>`).join('')}</ul>`);
   const book = f.bookingUrl ? safeUrl(f.bookingUrl) : '';
-  if (book) out.push(`<p><a href="${esc(book)}"><strong>${lang === 'vi' ? `Đặt lịch online tại ${esc(f.salon)}` : `Book online at ${esc(f.salon)}`}</strong></a></p>`);
+  if (book) out.push(`<p><a href="${esc(book)}"><strong>${contact ? (lang === 'vi' ? `Liên hệ ${esc(f.salon)}` : `Contact ${esc(f.salon)}`) : lang === 'vi' ? `Đặt lịch online tại ${esc(f.salon)}` : `Book online at ${esc(f.salon)}`}</strong></a></p>`);
   return out.join('\n');
 }
 

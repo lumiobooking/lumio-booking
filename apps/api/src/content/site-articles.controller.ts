@@ -37,6 +37,11 @@ export class SiteArticlesController {
   @RateLimit(6, 60 * 60_000)
   makePlan(@CurrentUser() user: AuthenticatedUser) { return this.svc.makePlan(user); }
 
+  /** rt418 — a business with no price list in Lumio (an agency, a marketing-only client) describes itself once. */
+  @Post('brief')
+  @HttpCode(200)
+  brief(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.saveBrief(user, body ?? {}); }
+
   @Post('plan')
   @HttpCode(200)
   savePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.savePlan(user, body ?? {}); }

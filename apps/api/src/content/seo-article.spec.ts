@@ -4,7 +4,7 @@
  * stock pictures credited, one salon never sees another's plan.
  */
 import { type Facts } from './ai-answers';
-import { EMPTY_PLAN, type LongArticle, cleanLong, cleanPlan, longChecks, longProblems, nextKeyword, renderLong, stockImage, wordCount } from './seo-article';
+import { EMPTY_BRIEF, EMPTY_PLAN, type LongArticle, briefReady, cleanBrief, cleanLong, longPrompt, planPrompt, cleanPlan, longChecks, longProblems, nextKeyword, renderLong, stockImage, wordCount } from './seo-article';
 import { SiteArticlesService } from './site-articles.service';
 
 type Row = Record<string, any>;
@@ -255,5 +255,57 @@ describe('rt415 plan → slot → long article, one salon at a time', () => {
     resolve(raw());
     await new Promise((r) => setTimeout(r, 20));
     expect((await h2.svc.get(h2.user('t1'), got.id)).status).toBe('draft');
+  });
+});
+
+describe('rt418 a business that is not a walk-in shop (an agency, a marketing-only client)', () => {
+  const brief = { about: 'Lumio Agency runs marketing for Vietnamese-owned nail salons and restaurants in the US, Canada and Australia.', offers: 'Social media management\nGoogle Business Profile\nWebsite and booking\nsocial media management', audience: 'Vietnamese salon owners abroad', area: 'US, Canada, Australia', reach: 'wide', contactUrl: 'https://lumioagency.com/contact' };
+  const noMenu = (): Facts => ({ ...facts('Lumio Agency'), services: [], bookingUrl: null });
+  it('the description is cleaned: no duplicate offers, only an https contact link, ready only with real content', () => {
+    const b = cleanBrief(brief);
+    expect(b.offers).toEqual(['Social media management', 'Google Business Profile', 'Website and booking']);
+    expect(b).toMatchObject({ reach: 'wide', contactUrl: 'https://lumioagency.com/contact' });
+    expect(briefReady(b)).toBe(true);
+    expect(briefReady(cleanBrief({ about: 'Agency', offers: ['x'] }))).toBe(false);
+    expect(cleanBrief({ contactUrl: 'http://x.com', reach: 'galaxy' })).toMatchObject({ contactUrl: null, reach: 'local' });
+    expect(cleanBrief(null)).toEqual(EMPTY_BRIEF);
+  });
+  it('the plan is asked from the description, with wide reach and no city', () => {
+    const p = planPrompt(noMenu(), 'vi', 'Gilbert', cleanBrief(brief));
+    expect(p).toContain('Reach: wide');
+    expect(p).toContain('Social media management');
+    expect(p).not.toContain('City / area');
+    expect(p).not.toContain('beauty / personal care salon');
+    expect(planPrompt(facts(), 'en', 'Gilbert')).toContain('City / area: Gilbert'); // a salon with a menu is unchanged
+  });
+  it('the article is asked with the description and a contact link, and ends with "Liên hệ", not "Đặt lịch"', () => {
+    const f = { ...noMenu(), bookingUrl: 'https://lumioagency.com/contact' };
+    const p = longPrompt(f, item, 'vi', '', (c) => `$${c / 100}`, cleanBrief(brief), true);
+    expect(p).toContain('Contact link: https://lumioagency.com/contact');
+    expect(p).toContain("About the business (owner's words)");
+    const plain = Array.from({ length: 4 }, (_, i) => ({ h: `Phần ${i + 1}`, paras: ['Đăng bài đều đặn giúp khách nhớ tới tiệm.'] }));
+    const a = article({ intro: 'Marketing cho tiệm nail cần đều đặn. Liên hệ tại https://lumioagency.com/contact', sections: plain, faq: [{ q: 'Bao lâu thì thấy kết quả?', a: 'Thường sau vài tháng làm đều.' }] });
+    expect(longProblems(a, f)).toEqual([]);
+    expect(renderLong(a, f, 'vi', true)).toContain('Liên hệ Lumio Agency');
+    expect(renderLong(a, f, 'vi', true)).not.toContain('Đặt lịch online');
+  });
+  it('with no price list, any price in the article is refused', () => {
+    expect(longProblems(article({ intro: 'Our plans start at $299 a month.' }), noMenu()).length).toBeGreaterThan(0);
+  });
+  it('service: no services and no description → asked to describe; with one, the plan is made for that business only', async () => {
+    const h = harness();
+    h.state.facts.t1 = noMenu();
+    h.svc.askJson = async () => ({ items: Array.from({ length: 12 }, (_, i) => ({ keyword: `marketing for nail salons ${i}`, title: `Marketing for nail salons, part ${i}`, category: 'Marketing' })) });
+    await expect(h.svc.makePlan(h.user('t1'))).rejects.toThrow(/Mô tả doanh nghiệp/);
+    await expect(h.svc.saveBrief(h.user('t1', 'MANAGER'), brief)).rejects.toThrow();
+    await expect(h.svc.saveBrief(h.user('t1'), { ...brief, about: 'We are the best agency, 50% off this month for everyone who signs.' })).rejects.toThrow(/chưa lưu/);
+    await expect(h.svc.saveBrief(h.user('t1'), { ...brief, contactUrl: 'lumioagency.com' })).rejects.toThrow(/https/);
+    const v = await h.svc.saveBrief(h.user('t1'), brief);
+    expect(v).toMatchObject({ needsBrief: true, briefReady: true });
+    expect((await h.svc.view(h.user('t2'))).brief).toEqual(EMPTY_BRIEF);
+    const made = await h.svc.makePlan(h.user('t1'));
+    expect(made.plan.items).toHaveLength(12);
+    expect((await h.svc.view(h.user('t2'))).plan.items).toHaveLength(0);
+    expect(h.audits.some((a) => a.action === 'site_articles.brief_saved' && a.tenantId === 't1')).toBe(true);
   });
 });

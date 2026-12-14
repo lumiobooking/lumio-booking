@@ -23,7 +23,9 @@ interface View {
   site: { state: 'no_key' | 'waiting' | 'quiet' | 'ok'; siteUrl: string | null; version: string | null; seenAt: string | null };
   timezone: string; today: string; monday: string; days: { day: string; on: boolean; items: Brief[] }[]; published: Brief[]; media: { photos: number; videos: number };
   plan: { items: PlanItem[]; madeAt: string | null; todo: number }; stock: boolean;
+  brief?: Brief; needsBrief?: boolean; briefReady?: boolean;
 }
+interface Brief { about: string; offers: string[]; audience: string; area: string; reach: 'local' | 'wide'; contactUrl: string | null }
 interface Full extends Brief { canChange: boolean; metaDescription: string; intro: string; qa: { q: string; a: string }[]; imageList: { url: string; alt: string }[]; checks: { ok: boolean; label: string }[]; salon: string; pinged?: string | null; html?: string; outline?: string[]; seoTitle?: string }
 
 const INK = '#1b2540', SOFT = '#5b6783', MUTE = '#6b7791', LINE = '#dde3ee', HAIR = '#e6eaf2', PRI = '#5548e0';
@@ -72,6 +74,7 @@ export function SiteArticles() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [kw, setKw] = useState<{ keyword: string; title: string; category: string } | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [bf, setBf] = useState<{ about: string; offers: string; audience: string; area: string; reach: 'local' | 'wide'; contactUrl: string } | null>(null);
 
   const load = useCallback(async (w?: string | null) => {
     if (!token) return;
@@ -256,6 +259,46 @@ export function SiteArticles() {
         </div>
       </div>
 
+      {(v.needsBrief || v.briefReady) && (() => {
+        const b = v.brief ?? { about: '', offers: [], audience: '', area: '', reach: 'local' as const, contactUrl: null };
+        const f = bf ?? { about: b.about, offers: b.offers.join('\n'), audience: b.audience, area: b.area, reach: b.reach, contactUrl: b.contactUrl ?? '' };
+        const field: CSSProperties = { display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 38, marginTop: 4, padding: '8px 10px', border: '1px solid #cfd6e4', borderRadius: 6, fontSize: 14, fontFamily: 'inherit', color: INK, textTransform: 'none', letterSpacing: 0, fontWeight: 400, lineHeight: 1.45 };
+        const editing = !!bf || !v.briefReady;
+        return (
+          <div style={{ ...panel, overflow: 'hidden', borderColor: v.briefReady ? LINE : '#f5d9a8' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: `1px solid ${HAIR}`, flexWrap: 'wrap', background: v.briefReady ? undefined : '#fffaf0' }}>
+              <div style={{ marginRight: 'auto', minWidth: 0 }}>
+                <b style={{ fontSize: 14, fontWeight: 600 }}>{L('Mô tả doanh nghiệp', 'About the business')}</b>
+                <div style={{ fontSize: 13, color: SOFT, lineHeight: 1.5 }}>{v.briefReady && !bf ? b.about : L('Doanh nghiệp này chưa có bảng dịch vụ trong Lumio. Anh/chị mô tả một lần; máy lập từ khoá và viết bài dựa đúng trên mô tả này.', 'This business has no service list in Lumio. Describe it once; keywords and articles are built from this.')}</div>
+              </div>
+              {can && v.briefReady && !bf && <button type="button" style={sec} onClick={() => setBf(f)}>{L('Sửa mô tả', 'Edit')}</button>}
+            </div>
+            {editing && can && (
+              <div style={{ padding: '12px 16px', display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 12 }}>
+                <label style={{ ...lab, marginBottom: 0 }}>{L('Doanh nghiệp làm gì (2–3 câu)', 'What the business does')}<textarea value={f.about} maxLength={600} rows={4} placeholder={L('vd. Chúng tôi làm marketing trọn gói cho tiệm nail và nhà hàng của người Việt tại Mỹ, Canada, Úc.', 'e.g. We run marketing for Vietnamese-owned nail salons in the US.')} onChange={(e) => setBf({ ...f, about: e.target.value })} style={{ ...field, minHeight: 96 }} /></label>
+                <label style={{ ...lab, marginBottom: 0 }}>{L('Dịch vụ / sản phẩm (mỗi dòng một tên)', 'Services / products (one per line)')}<textarea value={f.offers} rows={4} placeholder={L('Quản lý fanpage\nGoogle Maps\nWebsite và đặt lịch', 'Social media\nGoogle Maps\nWebsite')} onChange={(e) => setBf({ ...f, offers: e.target.value })} style={{ ...field, minHeight: 96 }} /></label>
+                <label style={{ ...lab, marginBottom: 0 }}>{L('Khách hàng là ai', 'Who the customers are')}<input value={f.audience} maxLength={200} placeholder={L('vd. chủ tiệm nail người Việt ở nước ngoài', 'e.g. Vietnamese salon owners abroad')} onChange={(e) => setBf({ ...f, audience: e.target.value })} style={field} /></label>
+                <label style={{ ...lab, marginBottom: 0 }}>{L('Link liên hệ cuối mỗi bài', 'Contact link at the end of each article')}<input value={f.contactUrl} maxLength={200} placeholder="https://tenmien.com/lien-he" onChange={(e) => setBf({ ...f, contactUrl: e.target.value })} style={field} /></label>
+                <div><div style={lab}>{L('Khách ở đâu', 'Where customers are')}</div><Seg value={f.reach} options={[['local', L('Quanh địa chỉ của tiệm', 'Around the address')], ['wide', L('Nhiều nơi / online', 'Many places / online')]]} onPick={(x) => setBf({ ...f, reach: x })} /></div>
+                <label style={{ ...lab, marginBottom: 0 }}>{L('Khu vực phục vụ', 'Area served')}<input value={f.area} maxLength={120} placeholder={L('vd. Mỹ, Canada, Úc', 'e.g. US, Canada, Australia')} onChange={(e) => setBf({ ...f, area: e.target.value })} style={field} /></label>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', gridColumn: phone ? undefined : '1 / -1' }}>
+                  <button type="button" style={pri} disabled={busy === 'brief' || f.about.trim().length < 30 || !f.offers.trim()} onClick={() => void act('brief', () => post<View>('/brief', { ...f, offers: f.offers.split('\n') }), L('Đã lưu mô tả. Giờ anh/chị bấm "AI lập lịch 30 từ khoá".', 'Saved.')).then((r) => { if (r) { setV(r); setBf(null); } })}>{L('Lưu mô tả', 'Save')}</button>
+                  {bf && v.briefReady && <button type="button" style={sec} onClick={() => setBf(null)}>{L('Thôi', 'Cancel')}</button>}
+                  <span style={{ fontSize: 12, color: MUTE }}>{L('Không ghi giá, ưu đãi hay lời tự khen: bài viết sẽ dùng lại đúng những chữ này.', 'No prices, offers or boasts: the articles reuse these words.')}</span>
+                </div>
+              </div>
+            )}
+            {!editing && (
+              <div style={{ padding: '10px 16px', fontSize: 13, color: '#3d4863', lineHeight: 1.6 }}>
+                <div><b style={{ fontWeight: 600, color: INK }}>{L('Dịch vụ / sản phẩm: ', 'Offers: ')}</b>{b.offers.join(' · ')}</div>
+                {(b.audience || b.area) && <div><b style={{ fontWeight: 600, color: INK }}>{L('Khách hàng: ', 'Customers: ')}</b>{[b.audience, b.area, b.reach === 'wide' ? L('nhiều nơi / online', 'many places / online') : L('quanh địa chỉ của tiệm', 'around the address')].filter(Boolean).join(' · ')}</div>}
+                <div><b style={{ fontWeight: 600, color: INK }}>{L('Link liên hệ: ', 'Contact link: ')}</b>{b.contactUrl ?? L('chưa có (bài sẽ không có link liên hệ)', 'none')}</div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       <div style={{ ...panel, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: `1px solid ${HAIR}`, flexWrap: 'wrap' }}>
           <div style={{ marginRight: 'auto', minWidth: 0 }}>
@@ -263,10 +306,11 @@ export function SiteArticles() {
             <span style={{ fontSize: 13, color: MUTE, marginLeft: 8 }}>{items.length ? L(`${items.length} từ khoá, còn ${v.plan.todo} chưa viết`, `${items.length} keywords, ${v.plan.todo} to write`) : L('chưa có', 'none yet')}</span>
           </div>
           {can && <button type="button" style={sec} onClick={() => setKw({ keyword: '', title: '', category: '' })}>{L('Thêm từ khoá', 'Add a keyword')}</button>}
-          {can && <button type="button" style={items.length ? sec : pri} disabled={busy === 'plan'} onClick={() => void act('plan', () => post<View>('/plan/generate'), L('Đã lập lịch từ khoá. Anh/chị xem và bỏ những từ khoá không hợp.', 'Plan ready.')).then((r) => { if (r) setV(r); })}>{busy === 'plan' ? L('AI đang lập lịch (khoảng 1 phút)…', 'Planning…') : items.length ? L('AI lập lại lịch', 'Plan again') : L('AI lập lịch 30 từ khoá', 'Plan 30 keywords')}</button>}
+          {can && <button type="button" style={items.length ? sec : pri} disabled={busy === 'plan' || (!!v.needsBrief && !v.briefReady)} title={v.needsBrief && !v.briefReady ? L('Điền mô tả doanh nghiệp trước', 'Describe the business first') : undefined} onClick={() => void act('plan', () => post<View>('/plan/generate'), L('Đã lập lịch từ khoá. Anh/chị xem và bỏ những từ khoá không hợp.', 'Plan ready.')).then((r) => { if (r) setV(r); })}>{busy === 'plan' ? L('AI đang lập lịch (khoảng 1 phút)…', 'Planning…') : items.length ? L('AI lập lại lịch', 'Plan again') : L('AI lập lịch 30 từ khoá', 'Plan 30 keywords')}</button>}
         </div>
         <div style={{ padding: '8px 16px', fontSize: 13, color: '#3d4863', lineHeight: 1.5, borderBottom: items.length || kw ? `1px solid ${HAIR}` : 0 }}>
-          {L('Mỗi ngày đăng, máy lấy từ khoá kế tiếp trong danh sách và viết một bài dài (khoảng 2.000 từ, có mục lục H2/H3, bảng, hỏi đáp). Hết từ khoá thì máy viết bài ngắn về từng dịch vụ. ', 'Each publishing day takes the next keyword and writes one long article. ')}
+          {L('Mỗi ngày đăng, máy lấy từ khoá kế tiếp trong danh sách và viết một bài dài (khoảng 2.000 từ, có mục lục H2/H3, bảng, hỏi đáp). ', 'Each publishing day takes the next keyword and writes one long article. ')}
+          {v.needsBrief ? L('Hết từ khoá thì máy dừng viết cho tới khi có từ khoá mới. ', 'When the list runs out, writing stops until more keywords are added. ') : L('Hết từ khoá thì máy viết bài ngắn về từng dịch vụ. ', 'Then short articles about each service. ')}
           {v.stock ? L('Bài nào tiệm chưa có ảnh phù hợp thì dùng ảnh minh hoạ từ kho ảnh miễn phí Pexels, có ghi nguồn.', 'Missing pictures come from Pexels, credited.') : L('Bài nào tiệm chưa có ảnh phù hợp thì đăng không có ảnh minh hoạ (kho ảnh miễn phí chưa được bật trên máy chủ).', 'Without a salon picture the article has none (stock library not switched on).')}
         </div>
         {kw && (

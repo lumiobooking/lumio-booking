@@ -10,7 +10,7 @@ import { fetchablePhotoUrl } from '../messenger/photo-bytes';
 import { AiAnswersService } from './ai-answers.service';
 import { type Facts, answerOk, hoursSentence, money } from './ai-answers';
 import {
-  EMPTY_PLAN, LONG_SYSTEM, type LongArticle, PLAN_SIZE, PLAN_SYSTEM, type PlanItem, SEO_PLAN_KEY, type SeoPlan,
+  BRIEF_KEY, type Brief, EMPTY_BRIEF, EMPTY_PLAN, LONG_SYSTEM, briefReady, cleanBrief, type LongArticle, PLAN_SIZE, PLAN_SYSTEM, type PlanItem, SEO_PLAN_KEY, type SeoPlan,
   cleanLong, cleanPlan, longChecks, longProblems, longPrompt, nextKeyword, planPrompt, renderLong, stockImage, wordCount,
 } from './seo-article';
 import {
@@ -67,6 +67,38 @@ export class SiteArticlesService {
 
   // ------------------------------------------------------------------ rt415: the keyword plan and the long article
 
+  private async briefOf(tenantId: string): Promise<Brief> {
+    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: BRIEF_KEY }, select: { value: true } }).catch(() => null);
+    return row ? cleanBrief(row.value) : { ...EMPTY_BRIEF };
+  }
+  /** Does this business speak through its own description rather than a Lumio price list? (an agency, a marketing-only client) */
+  private contactMode(facts: Facts, brief: Brief): boolean { return !facts.services.length && !!brief.contactUrl; }
+  /**
+   * The salon's facts, as the articles may use them. A business with no services in Lumio has no booking page worth
+   * sending readers to: its articles end with the contact link its owner gave, and that is the one link they may carry.
+   */
+  private async factsOf(tenantId: string): Promise<Facts> {
+    const [facts, brief] = await Promise.all([this.answers.factsOf(tenantId), this.briefOf(tenantId)]);
+    if (!facts) return facts;
+    if (!facts.services.length) return { ...facts, bookingUrl: brief.contactUrl };
+    return facts;
+  }
+  /** The owner describes the business once, in their own words. */
+  async saveBrief(user: AuthenticatedUser, body: unknown) {
+    const tenantId = this.scope(user);
+    this.ownerOnly(user);
+    const brief = cleanBrief(body);
+    const raw = String((body as Row | null)?.contactUrl ?? '').trim();
+    if (raw && !brief.contactUrl) throw new BadRequestException('Link liên hệ cần bắt đầu bằng https:// (ví dụ https://tenmien.com/lien-he).');
+    const facts = await this.answers.factsOf(tenantId);
+    const bad = longProblems({ title: '', seoTitle: '', slug: '', metaDescription: '', keyword: '', category: '', content: { intro: `${brief.about} ${brief.offers.join('. ')} ${brief.audience}`, sections: [], qa: [], images: [] } }, { ...facts, bookingUrl: brief.contactUrl });
+    if (bad.length) throw new BadRequestException(`Phần mô tả chưa lưu được: ${bad[0].why}. Mô tả việc doanh nghiệp làm, không ghi giá, ưu đãi hay lời tự khen (các bài viết sẽ dùng lại đúng những chữ này).`);
+    const value = brief as never;
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: BRIEF_KEY } }, update: { value }, create: { tenantId, key: BRIEF_KEY, value } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'site_articles.brief_saved', resourceType: 'setting', resourceId: tenantId, metadata: { offers: brief.offers.length, reach: brief.reach } });
+    return this.view(user);
+  }
+
   private async planOf(tenantId: string): Promise<SeoPlan> {
     const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: SEO_PLAN_KEY }, select: { value: true } }).catch(() => null);
     return row ? cleanPlan(row.value) : { ...EMPTY_PLAN };
@@ -103,9 +135,9 @@ export class SiteArticlesService {
   async makePlan(user: AuthenticatedUser) {
     const tenantId = this.scope(user);
     this.ownerOnly(user);
-    const [facts, settings, before] = await Promise.all([this.answers.factsOf(tenantId), this.settingsOf(tenantId), this.planOf(tenantId)]);
-    if (!facts.services.length) throw new BadRequestException('Tiệm chưa có dịch vụ nào trong Lumio nên chưa lập được lịch từ khoá.');
-    const raw = await this.askJson(tenantId, PLAN_SYSTEM, planPrompt(facts, settings.lang, articleCity(facts.address)), 3500, 60_000);
+    const [facts, settings, before, brief] = await Promise.all([this.factsOf(tenantId), this.settingsOf(tenantId), this.planOf(tenantId), this.briefOf(tenantId)]);
+    if (!facts.services.length && !briefReady(brief)) throw new BadRequestException('Doanh nghiệp chưa có dịch vụ nào trong Lumio. Điền mục "Mô tả doanh nghiệp" bên trên (làm gì, bán gì, cho ai) rồi bấm lập lịch lại.');
+    const raw = await this.askJson(tenantId, PLAN_SYSTEM, planPrompt(facts, settings.lang, articleCity(facts.address), brief), 3500, 60_000);
     const fresh = cleanPlan({ items: (raw as Row | null)?.items });
     if (fresh.items.length < 5) throw new BadRequestException('AI chưa lập được lịch từ khoá. Thử lại sau ít phút, hoặc tự thêm từ khoá bên dưới.');
     // "Used" survives only where an article was really written; a slot merely planned gives its keyword up to the new plan.
@@ -127,7 +159,7 @@ export class SiteArticlesService {
     const before = await this.planOf(tenantId);
     const used = new Map(before.items.filter((i) => i.status === 'used').map((i) => [i.id, i]));
     const next = cleanPlan({ items: Array.isArray(body?.items) ? body.items : [] });
-    const facts = await this.answers.factsOf(tenantId);
+    const facts = await this.factsOf(tenantId);
     const bad = next.items.find((i) => longProblems({ title: i.title, seoTitle: i.title, slug: '', metaDescription: '', keyword: i.keyword, category: i.category, content: { intro: i.keyword, sections: [], qa: [], images: [] } }, facts).length);
     if (bad) throw new BadRequestException(`"${bad.title.slice(0, 60)}": tiêu đề hoặc từ khoá có giá, ưu đãi, lời tự khen hoặc nội dung y tế nên chưa lưu.`);
     const items: PlanItem[] = next.items.map((i) => (used.has(i.id) ? { ...used.get(i.id)! } : { ...i, status: 'todo' as const, articleId: null }));
@@ -174,7 +206,8 @@ export class SiteArticlesService {
     const tries = (Number(c.tries) || 0) + 1;
     const lang = r.lang === 'vi' ? 'vi' : 'en';
     const fail = async (why: string) => { await this.db.siteArticle.updateMany({ where: { id: r.id, tenantId, status: 'planned' }, data: { lastError: why, content: { ...c, writing: null, tries } as never } }); return false; };
-    const base = longPrompt(facts, item, lang, hoursSentence(facts.hours), (cents) => money(cents, facts.currency));
+    const brief = await this.briefOf(tenantId);
+    const base = longPrompt(facts, item, lang, hoursSentence(facts.hours), (cents) => money(cents, facts.currency), brief, this.contactMode(facts, brief));
     let got = cleanLong(await this.askJson(tenantId, LONG_SYSTEM, base, 9000, 170_000), item);
     let problems = got ? longProblems(got.article, facts) : [];
     if (got && problems.length) {
@@ -230,6 +263,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     const today = dayKeyTz(new Date(), tz);
     const monday = /^\d{4}-\d{2}-\d{2}$/.test(String(weekRaw)) ? mondayOf(String(weekRaw), addDaysToKey) : mondayOf(today, addDaysToKey);
     const from = wallTimeToUtcTz(monday, '00:00', tz), to = wallTimeToUtcTz(addDaysToKey(monday, 7), '00:00', tz);
+    const [brief, rawFacts] = await Promise.all([this.briefOf(tenantId), this.answers.factsOf(tenantId).catch(() => null)]);
     const plan = await this.planOf(tenantId);
     const [week, published, photos, videos]: Row[] = await Promise.all([
       this.db.siteArticle.findMany({ where: { tenantId, status: { not: 'dropped' }, scheduledAt: { gte: from, lt: to } }, orderBy: { scheduledAt: 'asc' }, take: 40 }),
@@ -247,6 +281,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
       media: { photos, videos },
       plan: { items: plan.items, madeAt: plan.madeAt, todo: plan.items.filter((i) => i.status === 'todo').length },
       stock: !!process.env.PEXELS_API_KEY,
+      brief, needsBrief: !rawFacts?.services?.length, briefReady: briefReady(brief),
     };
   }
 
@@ -284,7 +319,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     }
     const kept = rows.filter((r) => r.status !== 'dropped');
     const taken = new Set(kept.map((r) => dayKeyTz(new Date(r.scheduledAt), tz)));
-    const facts = await this.answers.factsOf(tenantId);
+    const facts = await this.factsOf(tenantId);
     const recent = kept.map((r) => String(r.topic));
     const plan = await this.planOf(tenantId);
     // A keyword whose slot was dropped before anything was written goes back in the queue.
@@ -379,14 +414,14 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
 
   async get(user: AuthenticatedUser, id: string) {
     const { tenantId, row } = await this.mine(user, id);
-    const facts = await this.answers.factsOf(tenantId);
+    const facts = await this.factsOf(tenantId);
     const written = row.status !== 'planned';
     if (this.isLong(row)) {
       const l = this.toLong(row);
       const lang = row.lang === 'vi' ? 'vi' : 'en';
       return {
         ...this.brief(row), canChange: this.isOwner(user), slug: row.slug, metaDescription: row.metaDescription, seoTitle: l.seoTitle, intro: l.content.intro, qa: l.content.qa, imageList: l.content.images, writtenBy: row.writtenBy,
-        outline: l.content.sections.map((x) => x.h), html: written ? renderLong(l, facts, lang) : '', checks: written ? longChecks(l, facts) : [], salon: facts.salon,
+        outline: l.content.sections.map((x) => x.h), html: written ? renderLong(l, facts, lang, !facts.services.length) : '', checks: written ? longChecks(l, facts) : [], salon: facts.salon,
       };
     }
     const a = this.toArticle(row);
@@ -401,7 +436,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
   async writeNow(user: AuthenticatedUser, body: Row) {
     const tenantId = this.scope(user);
     this.ownerOnly(user);
-    const [settings, tz, facts] = await Promise.all([this.settingsOf(tenantId), this.tzOf(tenantId), this.answers.factsOf(tenantId)]);
+    const [settings, tz, facts] = await Promise.all([this.settingsOf(tenantId), this.tzOf(tenantId), this.factsOf(tenantId)]);
     const now = new Date();
     const open: Row[] = await this.db.siteArticle.findMany({ where: { tenantId, status: { in: LIVE }, scheduledAt: { gt: now } }, orderBy: { scheduledAt: 'asc' }, take: 60 });
     let row: Row | undefined = open.find((r) => r.status === 'planned');
@@ -431,7 +466,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     }
     if (row && this.isLong(row)) row = undefined;
     const topic = facts.services.find((s) => s.name.toLowerCase() === asked.toLowerCase())?.name ?? row?.topic ?? pickTopic(facts.services, open.map((r) => String(r.topic)));
-    if (!topic) throw new BadRequestException('Tiệm chưa có dịch vụ nào trong Lumio để viết bài.');
+    if (!topic) throw new BadRequestException('Chưa có từ khoá nào để viết. Điền "Mô tả doanh nghiệp" rồi bấm "AI lập lịch 30 từ khoá", hoặc tự thêm một từ khoá.');
     if (row) { if (row.topic !== topic) { await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId }, data: { topic } }); row.topic = topic; } }
     else {
       const takenDays = new Set(open.map((r) => dayKeyTz(new Date(r.scheduledAt), tz)));
@@ -451,7 +486,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     this.ownerOnly(user);
     if (row.status !== 'planned') throw new BadRequestException('Bài này đã viết xong. Bấm "Viết lại" nếu muốn đổi.');
     if (this.isLong(row)) throw new BadRequestException('Bài này theo lịch từ khoá. Đổi từ khoá ở bảng "Lịch từ khoá".');
-    const facts = await this.answers.factsOf(tenantId);
+    const facts = await this.factsOf(tenantId);
     const topic = facts.services.find((s) => s.name.toLowerCase() === String(topicRaw ?? '').trim().toLowerCase())?.name;
     if (!topic) throw new BadRequestException('Chọn một dịch vụ đang có của tiệm.');
     await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId, status: 'planned' }, data: { topic, lastError: null } });
@@ -463,7 +498,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     const { tenantId, row } = await this.mine(user, id);
     this.ownerOnly(user);
     if (!['draft', 'approved', 'failed'].includes(row.status)) throw new BadRequestException('Bài này không sửa được ở đây nữa.');
-    const facts = await this.answers.factsOf(tenantId);
+    const facts = await this.factsOf(tenantId);
     if (this.isLong(row)) {
       const cur = this.toLong(row), b = (body && typeof body === 'object' ? body : {}) as Row;
       const txt = (v: unknown, d: string, max: number) => (typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim().slice(0, max) : d);
@@ -488,7 +523,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     const { tenantId, row } = await this.mine(user, id);
     this.ownerOnly(user);
     if (!['draft', 'approved', 'failed'].includes(row.status) && !(row.status === 'planned' && this.isLong(row) && !this.writingNow(row))) throw new BadRequestException(this.writingNow(row) ? 'Máy đang viết bài này, chờ thêm một chút.' : 'Bài này không viết lại được nữa.');
-    const [facts, settings] = await Promise.all([this.answers.factsOf(tenantId), this.settingsOf(tenantId)]);
+    const [facts, settings] = await Promise.all([this.factsOf(tenantId), this.settingsOf(tenantId)]);
     await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId }, data: { status: 'planned', approvedAt: null, approvedBy: null } });
     if (this.isLong(row)) {
       // The old article stays in the row until the new one is ready; a failed rewrite puts it back as it was.
@@ -505,7 +540,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     const { tenantId, row } = await this.mine(user, id);
     this.ownerOnly(user);
     if (!['draft', 'approved', 'failed'].includes(row.status)) throw new BadRequestException(row.status === 'planned' ? 'Bài này chưa viết xong.' : 'Bài này đã đăng rồi.');
-    const facts = await this.answers.factsOf(tenantId);
+    const facts = await this.factsOf(tenantId);
     if (!this.fit(row, facts)) throw new BadRequestException('Thông tin của tiệm đã đổi (giá, link hoặc số điện thoại) nên bài không còn khớp. Bấm "Viết lại" rồi duyệt.');
     await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId }, data: { status: 'approved', approvedAt: new Date(), approvedBy: user.email ?? 'owner', lastError: null, ...(now ? { scheduledAt: new Date() } : {}) } });
     await this.audit.log({ tenantId, userId: user.userId, action: now ? 'site_articles.publish_now' : 'site_articles.approved', resourceType: 'site_article', resourceId: row.id });
@@ -543,14 +578,14 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     await this.touch(tenantId);
     const rows: Row[] = await this.db.siteArticle.findMany({ where: { tenantId, status: 'approved', scheduledAt: { lte: new Date() } }, orderBy: { scheduledAt: 'asc' }, take: 3 });
     if (!rows.length) return { articles: [] };
-    const facts = await this.answers.factsOf(tenantId);
+    const facts = await this.factsOf(tenantId);
     const out: Row[] = [];
     for (const r of rows) {
       if (this.isLong(r)) {
         const l = this.toLong(r);
         if (!this.fit(r, facts)) { await this.db.siteArticle.updateMany({ where: { id: r.id, tenantId, status: 'approved' }, data: { status: 'draft', approvedAt: null, approvedBy: null, lastError: 'Thông tin của tiệm đã đổi sau khi duyệt. Bấm "Viết lại" rồi duyệt lại.' } }); continue; }
         out.push({
-          id: r.id, title: l.title, slug: l.slug, excerpt: l.metaDescription, html: renderLong(l, facts, r.lang === 'vi' ? 'vi' : 'en'), lang: r.lang,
+          id: r.id, title: l.title, slug: l.slug, excerpt: l.metaDescription, html: renderLong(l, facts, r.lang === 'vi' ? 'vi' : 'en', !facts.services.length), lang: r.lang,
           images: l.content.images.slice(0, 4), faq: l.content.qa, seoTitle: l.seoTitle, keyword: l.keyword, category: l.category, long: true,
         });
         continue;

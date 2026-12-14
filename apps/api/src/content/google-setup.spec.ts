@@ -69,7 +69,7 @@ function setup(googleAnswers: (method: string, url: string, body?: Row) => Row |
       findMany: async ({ where }: Row) => t.filter((r) => r.key === where.key),
       upsert: async ({ where, update, create }: Row) => { const w = where.tenantId_key; const hit = t.find((r) => r.tenantId === w.tenantId && r.key === w.key); if (hit) { Object.assign(hit, update); return hit; } t.push({ ...create }); return create; },
     },
-    tenant: { findUnique: async ({ where }: Row) => ({ name: where.id === A ? 'Nail A' : 'Nail B', timezone: 'America/Edmonton' }) },
+    tenant: { findUnique: async ({ where }: Row) => ({ name: where.id === A ? 'Nail A' : 'Nail B', timezone: 'America/Edmonton', market: where.id === A ? 'CA' : 'VN' }) },
   };
   const audits: Row[] = [];
   const calls: { method: string; url: string; body?: Row }[] = [];
@@ -104,7 +104,7 @@ describe('GoogleSetupService', () => {
     expect(s.ga4Mode).toBe('created');
     expect(await x.svc.forPlugin(A)).toEqual({ verify: 'CODE_aaaaaaaaaa', ga4: 'G-NEW1234' });
     expect(x.get(A, SEO_REPORT_KEY)).toMatchObject({ gscSite: 'https://nail-a.com/', ga4Property: '5550001' });
-    expect(x.calls.find((c) => c.url.endsWith('/v1beta/properties'))?.body).toMatchObject({ parent: 'accounts/222', timeZone: 'America/Edmonton' });
+    expect(x.calls.find((c) => c.url.endsWith('/v1beta/properties'))?.body).toMatchObject({ parent: 'accounts/222', timeZone: 'America/Edmonton', currencyCode: 'CAD' });
     expect(x.audits.some((a) => a.tenantId === A && a.action === 'google_setup.progress')).toBe(true);
   });
 

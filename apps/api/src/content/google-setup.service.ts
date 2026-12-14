@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { saEmail, saToken } from './drive-sa';
+import { marketOf } from '../common/markets';
 import { SITE_STATE_KEY } from './site-articles';
 import { SEO_REPORT_KEY, cleanGscSite, cleanReportSettings } from './seo-report';
 import {
@@ -55,7 +56,7 @@ export class GoogleSetupService {
   private async context(tenantId: string) {
     const [raw, site, report, tenant]: Row[] = await Promise.all([
       this.setting(tenantId, SETUP_KEY), this.setting(tenantId, SITE_STATE_KEY), this.setting(tenantId, SEO_REPORT_KEY),
-      this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true } }).catch(() => null),
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true, market: true } }).catch(() => null),
     ]);
     const siteUrl = siteKey((site as Row | null)?.siteUrl);
     let s = cleanSetup(raw);
@@ -139,7 +140,7 @@ export class GoogleSetupService {
     const account = agencyAccount(sums.json, process.env.GA4_AGENCY_ACCOUNT ?? null);
     if (!account) return { error: 'Chưa thấy tài khoản GA tên "Lumio Agency…" mà Lumio có quyền Người chỉnh sửa, nên chưa tạo được GA4.' };
     const name = `${String(tenant?.name ?? 'Tiệm').slice(0, 60)} · ${new URL(site).hostname}`;
-    const prop = await this.google('POST', 'https://analyticsadmin.googleapis.com/v1beta/properties', { parent: `accounts/${account}`, displayName: name, timeZone: tenant?.timezone || 'America/Los_Angeles', currencyCode: 'USD' });
+    const prop = await this.google('POST', 'https://analyticsadmin.googleapis.com/v1beta/properties', { parent: `accounts/${account}`, displayName: name, timeZone: tenant?.timezone && tenant.timezone !== 'UTC' ? tenant.timezone : 'America/Los_Angeles', currencyCode: marketOf(tenant?.market).currency });
     const pid = prop.ok ? /^properties\/(\d+)$/.exec(String(prop.json.name ?? ''))?.[1] : null;
     if (!pid) return { error: this.why('ga4', prop) || 'Google không trả mã tài sản GA4.' };
     const stream = await this.google('POST', `https://analyticsadmin.googleapis.com/v1beta/properties/${pid}/dataStreams`, { type: 'WEB_DATA_STREAM', displayName: new URL(site).hostname, webStreamData: { defaultUri: site.replace(/\/$/, '') } });

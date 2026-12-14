@@ -54,17 +54,22 @@ export function readSa(env: Record<string, string | undefined> = process.env, fi
 
 export function saEmail(): string | null { return saCreds()?.client_email ?? null; }
 
-let cached: { token: string; until: number } | null = null;
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+const cachedBy = new Map<string, { token: string; until: number }>();
 
 const b64 = (s: string | Buffer) => Buffer.from(s).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 
-async function token(): Promise<string> {
+/** rt416: the same service account, for another read-only Google API (Search Console, Analytics) the salon shared with it. */
+export async function saToken(scope: string): Promise<string> { return token(scope); }
+
+async function token(scope: string = DRIVE_SCOPE): Promise<string> {
+  const cached = cachedBy.get(scope);
   if (cached && cached.until > Date.now() + 60_000) return cached.token;
   const sa = saCreds();
   if (!sa) throw new Error('Lumio chưa cài tài khoản Google đọc Drive (GOOGLE_SA_JSON).');
   const now = Math.floor(Date.now() / 1000);
   const head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const body = b64(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/drive.readonly', aud: sa.token_uri || 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const body = b64(JSON.stringify({ iss: sa.client_email, scope, aud: sa.token_uri || 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
   const sig = b64(createSign('RSA-SHA256').update(`${head}.${body}`).sign(sa.private_key));
   const res = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -73,7 +78,7 @@ async function token(): Promise<string> {
   });
   const j = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error_description?: string };
   if (!res.ok || !j.access_token) throw new Error(`Google từ chối: ${j.error_description ?? res.status}`);
-  cached = { token: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  cachedBy.set(scope, { token: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 });
   return j.access_token;
 }
 

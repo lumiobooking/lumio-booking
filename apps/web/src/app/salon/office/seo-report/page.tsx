@@ -1,7 +1,7 @@
 'use client';
 
-/** rt416 — "Báo cáo SEO" of this salon: see components/office/SeoReport. */
-import { SalonShell } from '../../../../components/SalonShell';
-import { SeoReport } from '../../../../components/office/SeoReport';
+/** The first address of the report (rt416). It lives at /salon/office/report now. */
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
-export default function SeoReportPage() { return <SalonShell><SeoReport /></SalonShell>; }
+export default function OldReportPage() { const r = useRouter(); useEffect(() => { r.replace('/salon/office/report'); }, [r]); return null; }

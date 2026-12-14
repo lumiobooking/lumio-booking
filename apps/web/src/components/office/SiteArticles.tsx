@@ -217,7 +217,7 @@ export function SiteArticles() {
             <span style={dot(v.site.state === 'ok' ? '#1f9d55' : '#d9822b')} />{siteLine}<span>· {L(`kho ảnh của tiệm: ${v.media.photos} ảnh, ${v.media.videos} video`, `${v.media.photos} photos, ${v.media.videos} videos`)}</span>
           </div>
         </div>
-        <Link href="/salon/office/seo-report" style={{ ...sec, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>{L('Báo cáo SEO', 'SEO report')}</Link>
+        <Link href="/salon/office/report" style={{ ...sec, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>{L('Báo cáo & Lộ trình', 'Report & roadmap')}</Link>
         {can && <button type="button" style={sec} disabled={busy === 'set'} onClick={() => void setSettings({ on: !s.on })}>{s.on ? L('Tạm dừng', 'Pause') : L('Bật đăng bài theo lịch', 'Switch on')}</button>}
         {can && <button type="button" style={pri} disabled={busy === 'write'} onClick={() => void act('write', () => post<Full>('/write')).then((r) => { if (r) { setOpen(r); void load(week); } })}>{busy === 'write' ? L('Đang viết…', 'Writing…') : L('Viết bài mới', 'Write an article')}</button>}
       </div>

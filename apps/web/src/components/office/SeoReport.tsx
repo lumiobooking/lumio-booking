@@ -47,7 +47,7 @@ const monthName = (m: string) => `Tháng ${Number(m.slice(5, 7))}/${m.slice(0, 4
 const ST: Record<Status, [string, string]> = { done: ['Hoàn thành', '#1f9d55'], doing: ['Đang làm', '#2563eb'], todo: ['Chưa làm', '#9aa5bd'], client: ['Chờ tiệm', '#d9822b'] };
 const GR: Record<Group, string> = { tech: 'Kỹ thuật & đo lường', onpage: 'Onpage', offpage: 'Offpage' };
 const KW: Record<Report['keywords'][number]['status'], [string, string]> = { published: ['Đã đăng', '#1f9d55'], approved: ['Đã duyệt, chờ đăng', '#2563eb'], draft: ['Chờ duyệt', '#d9822b'], writing: ['Đã lên lịch', '#6b7791'], waiting: ['Chờ đăng', '#9aa5bd'] };
-const TABS = [['overview', 'Tổng quan'], ['roadmap', 'Lộ trình'], ['google', 'Google Search'], ['work', 'Công việc'], ['keywords', 'Từ khoá'], ['posts', 'Bài viết']] as const;
+const TABS = [['overview', 'Tổng quan'], ['roadmap', 'Lộ trình'], ['google', 'Website & Google'], ['work', 'Công việc'], ['keywords', 'Từ khoá'], ['posts', 'Bài viết']] as const;
 type Tab = (typeof TABS)[number][0];
 
 const Dot = ({ c }: { c: string }) => <span style={{ width: 8, height: 8, borderRadius: '50%', background: c, flex: 'none', display: 'inline-block' }} />;
@@ -113,7 +113,7 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
   const wrap: CSSProperties = { background: '#eef2f8', color: INK, borderRadius: 10, padding: isPublic ? 0 : phone ? '16px max(12px, env(safe-area-inset-right, 0px)) 20px max(12px, env(safe-area-inset-left, 0px))' : 24, display: 'grid', gap: 14, minWidth: 0, fontSize: 14 };
   if (!r) return <div style={{ ...panel, padding: 20, color: msg ? '#991b1b' : INK }}>{msg?.text ?? 'Đang tải báo cáo…'}</div>;
   const t = r.totals, g = r.google, can = !!r.canChange && !isPublic;
-  const linkUrl = r.settings?.linkToken && typeof window !== 'undefined' ? `${window.location.origin}/seo-report/${r.settings.linkToken}` : null;
+  const linkUrl = r.settings?.linkToken && typeof window !== 'undefined' ? `${window.location.origin}/report/${r.settings.linkToken}` : null;
   const steps = r.roadmap.flatMap((p) => p.steps), stepsDone = steps.filter((s) => s.status === 'done').length;
   const next = steps.filter((s) => s.status !== 'done').slice(0, 3);
   const kwShown = allKw ? r.keywords : r.keywords.slice(0, 15);
@@ -123,7 +123,7 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
     <div style={wrap}>
       <div style={{ background: INK, color: '#fff', borderRadius: 8, padding: phone ? '14px 16px' : '16px 20px', display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ marginRight: 'auto', minWidth: 0 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase', color: '#b9c2d8' }}>Báo cáo SEO & Website</div>
+          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase', color: '#b9c2d8' }}>Báo cáo & Lộ trình</div>
           <h1 style={{ margin: '2px 0 0', fontSize: phone ? 20 : 22, fontWeight: 700, letterSpacing: -0.2, color: '#fff' }}>{r.salon}</h1>
           <div style={{ fontSize: 13, color: '#c8d0e3', marginTop: 4, lineHeight: 1.5 }}>{r.site ?? 'Chưa nối website'} · Thực hiện bởi Lumio · Cập nhật {dmy(r.today)}</div>
         </div>
@@ -175,7 +175,7 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
       </>)}
 
       {tab === 'roadmap' && (<>
-        <div style={{ ...panel, padding: '12px 16px', fontSize: 13, color: '#3d4863', lineHeight: 1.55 }}>Lộ trình 90 ngày gồm 3 giai đoạn. Trạng thái của từng hạng mục lấy từ dữ liệu thật của tiệm trên Lumio, nên một hạng mục chỉ ghi “Hoàn thành” khi việc đó đã xong. Kết quả trên Google thường bắt đầu thấy sau 2–3 tháng đăng bài đều.</div>
+        <div style={{ ...panel, padding: '12px 16px', fontSize: 13, color: '#3d4863', lineHeight: 1.55 }}>Kế hoạch 90 ngày gồm 3 giai đoạn. Trạng thái của từng hạng mục lấy từ dữ liệu thật của tiệm trên Lumio, nên một hạng mục chỉ ghi “Hoàn thành” khi việc đó đã xong. Kết quả trên Google thường bắt đầu thấy sau 2–3 tháng đăng bài đều.</div>
         <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : 'repeat(3, minmax(0,1fr))', gap: 14, alignItems: 'start' }}>
           {r.roadmap.map((p) => (
             <div key={p.n} style={{ ...panel, overflow: 'hidden' }}>
@@ -245,7 +245,7 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
           </div>
           <div style={{ ...panel, overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: `1px solid ${HAIR}` }}>
-              <b style={{ fontSize: 14, fontWeight: 600, marginRight: 'auto' }}>Nhật ký công việc SEO</b>
+              <b style={{ fontSize: 14, fontWeight: 600, marginRight: 'auto' }}>Nhật ký công việc</b>
               {can && <button type="button" style={sec} onClick={() => setAdd({ item: '', detail: '', group: 'onpage', status: 'done' })}>Ghi thêm công việc</button>}
             </div>
             {add && (
@@ -299,7 +299,7 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
 
       {tab === 'posts' && (<>
         <div style={{ display: 'grid', gridTemplateColumns: phone ? 'repeat(2, minmax(0,1fr))' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
-          <Stat label="Bài đã đăng" value={nf(t.posts)} /><Stat label="Bài dài chuẩn SEO" value={nf(t.longPosts)} /><Stat label="Tổng số từ" value={nf(t.words)} /><Stat label="Bài gần nhất" value={<span style={{ fontSize: 18 }}>{t.lastPost ? dmy(t.lastPost) : 'Chưa có'}</span>} />
+          <Stat label="Bài đã đăng" value={nf(t.posts)} /><Stat label="Bài dài" value={nf(t.longPosts)} /><Stat label="Tổng số từ" value={nf(t.words)} /><Stat label="Bài gần nhất" value={<span style={{ fontSize: 18 }}>{t.lastPost ? dmy(t.lastPost) : 'Chưa có'}</span>} />
         </div>
         <div style={{ ...panel, overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>

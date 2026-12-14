@@ -123,6 +123,10 @@ function harness() {
   return { t, svc, audits, user, state };
 }
 const MON = new Date('2026-12-14T08:00:00Z'); // a Monday, an hour before the 09:00 slot
+// The service reads the clock itself on a screen call: every test in this file runs at that same Monday morning,
+// so the suite does not change its mind after 09:00 UTC or on a later day.
+beforeAll(() => { jest.useFakeTimers({ advanceTimers: true }).setSystemTime(MON); });
+afterAll(() => { jest.useRealTimers(); });
 
 describe('rt413 planning and writing', () => {
   it('off by default: nothing is planned', async () => {

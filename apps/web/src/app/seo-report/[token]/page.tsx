@@ -1,6 +1,6 @@
 'use client';
 
-/** /seo-report/{token}: one salon's SEO report, no login (the link the salon or its agency sends out). */
+/** /seo-report/{token}: the report link's first address (rt416), still served so a link already sent keeps working (the link the salon or its agency sends out). */
 import { useParams } from 'next/navigation';
 import { SeoReport } from '../../../components/office/SeoReport';
 

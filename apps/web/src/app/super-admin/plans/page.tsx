@@ -14,6 +14,7 @@ interface Plan {
   currency: string;
   maxStaff: number | null;
   maxBookingsPerMonth: number | null;
+  maxAdBuildsPerMonth?: number | null;
   posEnabled: boolean;
   onlinePaymentEnabled: boolean;
   multiLocationEnabled: boolean;
@@ -171,6 +172,7 @@ function PlanForm({ token, plan, onDone }: { token: string; plan?: Plan; onDone:
     trialDays: plan?.trialDays != null ? String(plan.trialDays) : '14',
     maxStaff: plan?.maxStaff != null ? String(plan.maxStaff) : '',
     maxBookingsPerMonth: plan?.maxBookingsPerMonth != null ? String(plan.maxBookingsPerMonth) : '',
+    maxAdBuildsPerMonth: plan?.maxAdBuildsPerMonth != null ? String(plan.maxAdBuildsPerMonth) : '',
     posEnabled: plan?.posEnabled ?? false,
     onlinePaymentEnabled: plan?.onlinePaymentEnabled ?? false,
     multiLocationEnabled: plan?.multiLocationEnabled ?? false,
@@ -197,6 +199,7 @@ function PlanForm({ token, plan, onDone }: { token: string; plan?: Plan; onDone:
         trialDays: parseInt(form.trialDays, 10) || 0,
         maxStaff: form.maxStaff === '' ? null : parseInt(form.maxStaff, 10),
         maxBookingsPerMonth: form.maxBookingsPerMonth === '' ? null : parseInt(form.maxBookingsPerMonth, 10),
+        maxAdBuildsPerMonth: form.maxAdBuildsPerMonth === '' ? null : parseInt(form.maxAdBuildsPerMonth, 10),
         posEnabled: form.posEnabled,
         onlinePaymentEnabled: form.onlinePaymentEnabled,
         multiLocationEnabled: form.multiLocationEnabled,
@@ -229,6 +232,7 @@ function PlanForm({ token, plan, onDone }: { token: string; plan?: Plan; onDone:
         <Field label="Free trial (days)"><input style={inp} type="number" min={0} value={form.trialDays} onChange={(e) => setForm({ ...form, trialDays: e.target.value })} /></Field>
         <Field label="Max staff (blank = unlimited)"><input style={inp} type="number" min={0} value={form.maxStaff} onChange={(e) => setForm({ ...form, maxStaff: e.target.value })} /></Field>
         <Field label="Max bookings/mo (blank = unlimited)"><input style={inp} type="number" min={0} value={form.maxBookingsPerMonth} onChange={(e) => setForm({ ...form, maxBookingsPerMonth: e.target.value })} /></Field>
+        <Field label="AI ad builds/mo (blank = default 30, 0 = none)"><input style={inp} type="number" min={0} max={1000} value={form.maxAdBuildsPerMonth} onChange={(e) => setForm({ ...form, maxAdBuildsPerMonth: e.target.value })} /></Field>
         <Field label="Sort order (low = first)"><input style={inp} type="number" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: e.target.value })} /></Field>
       </div>
       <Field label="Description (internal)"><input style={inp} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Short internal summary" /></Field>

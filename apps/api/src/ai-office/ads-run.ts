@@ -44,6 +44,42 @@ export const FRAME_KEEP_DAYS = 14;
 export const MONTHLY_RUNS = 30;
 export function monthlyRunCap(env: Record<string, string | undefined>): number { const n = Number(env.ADS_RUN_MONTHLY_CAP); return Number.isInteger(n) && n > 0 && n <= 1000 ? n : MONTHLY_RUNS; }
 
+/** rt409: the plan's own number wins; no number on the plan means the platform default. */
+export function capFor(planCap: unknown, env: Record<string, string | undefined>): number {
+  const n = Number(planCap);
+  return planCap != null && Number.isInteger(n) && n >= 0 && n <= 1000 ? n : monthlyRunCap(env);
+}
+
+/** rt409: the salon's own switch for "read my campaigns' numbers once a day" (a tenant setting). */
+export const DAILY_READ_KEY = 'ads_daily_read';
+/** automatic readings a salon gets in one day, and how long one plan waits between two */
+export const DAILY_READS_MAX = 3;
+export const READ_GAP_HOURS = 20;
+export function dailyReadOn(value: unknown): { on: boolean; by: string | null } {
+  const v = (value && typeof value === 'object' ? value : {}) as { on?: unknown; by?: unknown };
+  return { on: v.on === true, by: typeof v.by === 'string' ? v.by : null };
+}
+/**
+ * The plan whose numbers are due: approved at some point, its campaign days
+ * include today (or ended yesterday, for the final numbers), and not read in
+ * the last READ_GAP_HOURS. Oldest campaign first. Null when nothing is due.
+ */
+export function planToRead(
+  plans: { id: string; status: string; input: unknown }[], readPlanIds: string[], today: string,
+): { id: string; input: PlanInput } | null {
+  if (readPlanIds.length >= DAILY_READS_MAX) return null;
+  const day = (k: string) => Date.parse(`${k}T00:00:00Z`);
+  const due = plans.filter((p) => {
+    const i = (p.input ?? {}) as PlanInput;
+    if (p.status === 'draft' || readPlanIds.includes(p.id)) return false;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(i.startDay)) || !(i.days > 0)) return false;
+    const from = day(i.startDay), to = from + i.days * 86_400_000; // one day past the last, for the final numbers
+    return day(today) >= from && day(today) <= to;
+  });
+  due.sort((a, b) => String((a.input as PlanInput).startDay).localeCompare(String((b.input as PlanInput).startDay)));
+  return due.length ? { id: due[0].id, input: due[0].input as PlanInput } : null;
+}
+
 export type RunStatus = 'waiting' | 'building' | 'needs_owner' | 'reviewing' | 'passed' | 'review_failed' | 'failed' | 'stopped' | 'expired';
 export const LIVE: RunStatus[] = ['waiting', 'building', 'needs_owner', 'reviewing'];
 

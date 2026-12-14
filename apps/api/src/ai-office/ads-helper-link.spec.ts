@@ -4,7 +4,7 @@
  */
 jest.mock('@prisma/client', () => ({ ...jest.requireActual('@prisma/client'), UserRole: { SALON_ADMIN: 'SALON_ADMIN', SUPER_ADMIN: 'SUPER_ADMIN', STAFF: 'STAFF' }, StaffRole: { MANAGER: 'MANAGER' } }));
 import { type PlanInput, planProblems } from './ads-plan';
-import { FRAME_MAX, MONTHLY_RUNS, hashSecret, monthlyRunCap, reviewOf, runSheet, safeAct, cleanSnapshot } from './ads-run';
+import { FRAME_MAX, MONTHLY_RUNS, capFor, planToRead, hashSecret, monthlyRunCap, reviewOf, runSheet, safeAct, cleanSnapshot } from './ads-run';
 import { AdsRunService } from './ads-run.service';
 import { AdsPlanService, daysBetween } from './ads-plan.service';
 
@@ -39,9 +39,10 @@ function harness() {
     update: async ({ where, data }: Row) => apply(t[name].find((r) => r.id === where.id)!, data),
     updateMany: async ({ where, data }: Row) => { const hit = t[name].filter((r) => match(r, where)); hit.forEach((r) => apply(r, data)); return { count: hit.length }; },
     deleteMany: async () => ({ count: 0 }),
+    upsert: async ({ where, update, create }: Row) => { const w = Object.values(where)[0] as Row; const hit = t[name].find((r) => match(r, w)); if (hit) return apply(hit, update); const r = { id: `${name}${t[name].length + 1}`, ...create }; t[name].push(r); return r; },
   });
-  const prisma: Row = { tenant: { findUnique: async () => ({ name: 'Lumio Salon', timezone: 'UTC' }) }, setting: { findFirst: async () => null } };
-  for (const k of ['service', 'aiTask', 'messengerPage', 'autopilotAsset', 'companyInfo']) t[k] ??= [];
+  const prisma: Row = { tenant: { findUnique: async () => ({ name: 'Lumio Salon', timezone: 'UTC' }) }, };
+  for (const k of ['service', 'aiTask', 'messengerPage', 'autopilotAsset', 'companyInfo', 'setting']) t[k] ??= [];
   for (const k of Object.keys(t)) prisma[k] = model(k);
   const audit = { log: async (a: Row) => { audits.push(a); } };
   const runs: Row = new AdsRunService(prisma as never, audit as never);
@@ -216,5 +217,51 @@ describe('rt408 the owner’s sentence becomes the suggested plan', () => {
     const r = await h.plans.suggest(h.owner('t1'), { command: '$20 mỗi ngày' });
     expect(r.input.dailyCents).toBe(2000);
     expect(r.input.days).toBe(3); // the model may fill what the rules did not read
+  });
+});
+
+describe('rt409 the plan’s own number of AI builds, and the daily reading', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const running = (h: ReturnType<typeof harness>, tenantId = 't1') => { for (const p of h.t.adPlan) if (p.tenantId === tenantId) p.input = { ...plan, startDay: today, days: 7 }; };
+  const link = async (h: ReturnType<typeof harness>) => { const r = await h.runs.start(h.owner('t1'), 'p1'); const p = await h.runs.pair(r.code, 'Chrome', true); await h.runs.stop(h.owner('t1'), r.id).catch(() => undefined); for (const x of h.t.adRun) x.status = 'stopped'; return p.link as string; };
+
+  it('capFor: the plan’s number wins; blank is the platform default; 0 is none', () => {
+    expect(capFor(5, {})).toBe(5);
+    expect(capFor(0, {})).toBe(0);
+    expect(capFor(null, {})).toBe(30);
+    expect(capFor(undefined, { ADS_RUN_MONTHLY_CAP: '12' })).toBe(12);
+    expect(capFor(-3, {})).toBe(30);
+  });
+  it('planToRead: only an approved plan whose days include today, not read lately, at most three a day', () => {
+    const p = (id: string, status: string, startDay: string, days = 7) => ({ id, status, input: { ...plan, startDay, days } });
+    expect(planToRead([p('a', 'draft', '2026-12-10')], [], '2026-12-14')).toBeNull();
+    expect(planToRead([p('a', 'approved', '2026-12-20')], [], '2026-12-14')).toBeNull();
+    expect(planToRead([p('a', 'approved', '2026-12-01')], [], '2026-12-14')).toBeNull();
+    expect(planToRead([p('a', 'approved', '2026-12-07')], [], '2026-12-14')?.id).toBe('a'); // the day after the last: final numbers
+    expect(planToRead([p('b', 'approved', '2026-12-12'), p('a', 'approved', '2026-12-10')], [], '2026-12-14')?.id).toBe('a');
+    expect(planToRead([p('a', 'approved', '2026-12-10')], ['a'], '2026-12-14')).toBeNull();
+    expect(planToRead([p('a', 'approved', '2026-12-10')], ['x', 'y', 'z'], '2026-12-14')).toBeNull();
+  });
+  it('off by default: a linked computer is handed nothing on its own', async () => {
+    const h = harness(); running(h);
+    const token = await link(h);
+    expect((await h.runs.claim(token)).run).toBeNull();
+    expect(h.t.adRun.filter((r) => r.kind === 'stats')).toHaveLength(0);
+  });
+  it('switched on by the owner: one read-only run for this salon’s plan, once', async () => {
+    const h = harness(); running(h); running(h, 't2');
+    const token = await link(h);
+    await expect(h.runs.setDailyRead(h.owner('t1', 'STAFF'), true)).rejects.toThrow();
+    expect(await h.runs.setDailyRead(h.owner('t1'), true)).toEqual({ on: true });
+    const got = await h.runs.claim(token);
+    expect(got.run?.token).toBeTruthy();
+    const made = h.t.adRun.filter((r) => r.kind === 'stats');
+    expect(made).toHaveLength(1);
+    expect(made[0]).toMatchObject({ tenantId: 't1', planId: 'p1', status: 'reviewing' });
+    expect(h.audits.some((a) => a.action === 'ads.run_started' && a.metadata?.auto === true && a.tenantId === 't1')).toBe(true);
+    made[0].status = 'passed';
+    h.runs.readChecked.clear();
+    expect((await h.runs.claim(token)).run).toBeNull(); // already read in the last 20 hours
+    expect(h.t.adRun.filter((r) => r.tenantId === 't2' && r.kind === 'stats')).toHaveLength(0);
   });
 });

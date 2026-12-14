@@ -30,6 +30,14 @@ export class AdsRunController {
   @Get('links')
   links(@CurrentUser() user: AuthenticatedUser) { return this.svc.links(user); }
 
+  /** rt409: the owner's switch for one automatic, read-only reading a day. */
+  @Get('daily-read')
+  dailyRead(@CurrentUser() user: AuthenticatedUser) { return this.svc.dailyRead(user); }
+
+  @Post('daily-read')
+  @HttpCode(200)
+  setDailyRead(@CurrentUser() user: AuthenticatedUser, @Body() body: { on?: unknown }) { return this.svc.setDailyRead(user, body?.on); }
+
   @Post('links/:id/revoke')
   @HttpCode(200)
   unlink(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.unlink(user, id); }

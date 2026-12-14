@@ -659,6 +659,7 @@ export class TenantsService {
         billingInterval: true,
         maxStaff: true,
         maxBookingsPerMonth: true,
+        ...({ maxAdBuildsPerMonth: true } as object),
         posEnabled: true,
         onlinePaymentEnabled: true,
         multiLocationEnabled: true,
@@ -719,6 +720,8 @@ export class TenantsService {
       currency: dto.currency ?? 'USD',
       maxStaff: dto.maxStaff ?? null,
       maxBookingsPerMonth: dto.maxBookingsPerMonth ?? null,
+      // rt409: AI ad builds a month; blank = the platform default.
+      ...(dto.maxAdBuildsPerMonth === undefined ? {} : { maxAdBuildsPerMonth: Number.isInteger(dto.maxAdBuildsPerMonth) && (dto.maxAdBuildsPerMonth as number) >= 0 && (dto.maxAdBuildsPerMonth as number) <= 1000 ? dto.maxAdBuildsPerMonth : null }),
       posEnabled: dto.posEnabled ?? false,
       onlinePaymentEnabled: dto.onlinePaymentEnabled ?? false,
       multiLocationEnabled: dto.multiLocationEnabled ?? false,
@@ -747,6 +750,7 @@ export interface PlanInput {
   currency?: string;
   maxStaff?: number | null;
   maxBookingsPerMonth?: number | null;
+  maxAdBuildsPerMonth?: number | null;
   posEnabled?: boolean;
   onlinePaymentEnabled?: boolean;
   multiLocationEnabled?: boolean;

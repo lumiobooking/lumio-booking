@@ -96,6 +96,13 @@ function Inner() {
   }, [token]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { loadLinks(); }, [loadLinks]);
+  // rt409: one automatic, read-only reading a day on a linked computer (the owner's own switch).
+  const [daily, setDaily] = useState<boolean | null>(null);
+  useEffect(() => { if (token && view?.canDecide) void apiFetch<{ on: boolean }>('/ai-office/ad-runs/daily-read', { token, quiet: true } as never).then((r) => setDaily(r.on)).catch(() => undefined); }, [token, view?.canDecide]);
+  const flipDaily = async () => {
+    try { const r = await apiFetch<{ on: boolean }>('/ai-office/ad-runs/daily-read', { token, method: 'POST', body: { on: !daily } }); setDaily(r.on); }
+    catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }); }
+  };
 
   const act = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
     setBusy(key); setMsg(null);
@@ -172,6 +179,15 @@ function Inner() {
                   <button type="button" style={{ ...btn(), marginLeft: 'auto' }} onClick={() => void apiFetch(`/ai-office/ad-runs/links/${l.id}/revoke`, { token, method: 'POST' }).then(loadLinks).catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }))}>{L('Ngắt máy này', 'Unlink')}</button>
                 </div>
               ))}
+              {daily !== null && (
+                <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 6, fontSize: 14, color: 'var(--ce2e8f0)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={daily} onChange={() => void flipDaily()} style={{ marginTop: 3 }} />
+                  <span>
+                    <b>{L('Tự đọc kết quả mỗi ngày', 'Read results every day')}</b>
+                    <span style={{ display: 'block', fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Khi máy này đang bật Chrome, mỗi ngày AI tự mở Trình quản lý quảng cáo ở một tab nền, đọc số đã chi và kết quả của chiến dịch đang chạy rồi báo vào Lumio. AI chỉ đọc, không sửa và không bật tắt gì. Chi vượt mức đã duyệt thì Lumio cảnh báo.', 'While Chrome is open on this computer, once a day the AI opens Ads Manager in a background tab, reads spend and results of running campaigns and reports them here. Read-only.')}</span>
+                  </span>
+                </label>
+              )}
             </div>
           )}
         </Card>

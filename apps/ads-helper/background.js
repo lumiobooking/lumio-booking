@@ -48,6 +48,29 @@ async function shot(windowId) {
   } catch { return null; }
 }
 
+/**
+ * rt409: a linked computer asks Lumio every half hour whether there is work for
+ * it — a run the owner just started, or the read-only daily reading the owner
+ * switched on in Lumio. If there is and no Ads Manager tab is open, one is
+ * opened in the background so the reading can happen without the owner.
+ */
+const ADS_TABS = ['https://adsmanager.facebook.com/*', 'https://business.facebook.com/*'];
+async function askForWork() {
+  const { link, run } = await chrome.storage.local.get(['link', 'run']);
+  if (!link || !link.token || (run && run.token && Date.now() - (run.at || 0) < 90 * 60_000)) return;
+  const r = await call('/ads-helper/claim', {}, link.token);
+  if (!r.ok) { if (r.status === 401) await chrome.storage.local.remove('link'); return; }
+  if (!r.data.run) return;
+  await chrome.storage.local.set({ run: { token: r.data.run.token, salon: r.data.run.salon, steps: r.data.run.steps, at: Date.now() } });
+  let open = [];
+  try { open = await chrome.tabs.query({ url: ADS_TABS }); } catch { open = []; }
+  const url = String(r.data.run.open || '');
+  if (!open.length && /^https:\/\/adsmanager\.facebook\.com\//.test(url)) await chrome.tabs.create({ url, active: false });
+}
+chrome.runtime.onInstalled.addListener(() => chrome.alarms.create('lumio-work', { periodInMinutes: 30 }));
+chrome.runtime.onStartup.addListener(() => chrome.alarms.create('lumio-work', { periodInMinutes: 30 }));
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'lumio-work') void askForWork(); });
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     const type = msg && msg.type;

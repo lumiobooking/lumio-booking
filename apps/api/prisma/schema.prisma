@@ -150,6 +150,8 @@ model Plan {
   maxStaff             Int?
   maxBookingsPerMonth  Int?
   maxSmsPerMonth       Int?
+  /// rt409: AI ad builds a salon on this plan may start each month. Null = the platform default.
+  maxAdBuildsPerMonth  Int?
   posEnabled           Boolean @default(false) // unlocks POS / Products / Orders / Sales report
   onlinePaymentEnabled Boolean @default(false)
   multiLocationEnabled Boolean @default(false)

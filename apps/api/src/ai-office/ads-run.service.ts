@@ -10,7 +10,7 @@ import { firstJson } from './ads-json';
 import {
   type Act, type LogLine, type RunStatus, type SheetStep, type Snap,
   BUILDER_SYSTEM, FRAME_KEEP_DAYS, FRAME_MAX, FRAME_MAX_BYTES, LINK_IDLE_DAYS, LIVE, MAX_ACTIONS, MAX_PER_STEP, PAIR_TTL_MIN, REVIEWER_SYSTEM, RUN_TTL_MIN, monthlyRunCap,
-  cleanSnapshot, hashSecret, makeAgentToken, makePairCode, mustHandOver, normalCode, onAdsSite, publicRun, reviewOf, runSheet, safeAct, screenText, statsOf, statsSheet,
+  capFor, cleanSnapshot, DAILY_READ_KEY, dailyReadOn, hashSecret, planToRead, READ_GAP_HOURS, makeAgentToken, makePairCode, mustHandOver, normalCode, onAdsSite, publicRun, reviewOf, runSheet, safeAct, screenText, statsOf, statsSheet,
 } from './ads-run';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,8 +66,9 @@ export class AdsRunService {
     // rt406: each build costs model calls — a salon gets so many a month.
     const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
     const used: number = await this.db.adRun.count({ where: { tenantId, kind: 'build', pairedAt: { not: null }, createdAt: { gte: monthStart } } }).catch(() => 0);
-    const cap = monthlyRunCap(process.env);
-    if (kind === 'build' && used >= cap) throw new BadRequestException(`Tháng này tiệm đã dùng hết ${cap} lần AI dựng quảng cáo. Sang tháng sau dùng tiếp, hoặc nhắn Lumio để mở thêm.`);
+    const tn: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { plan: { select: { maxAdBuildsPerMonth: true } } } }).catch(() => null);
+    const cap = capFor(tn?.plan?.maxAdBuildsPerMonth, process.env);
+    if (kind === 'build' && used >= cap) throw new BadRequestException(cap === 0 ? 'Gói hiện tại của tiệm chưa gồm AI dựng quảng cáo. Nhắn Lumio để nâng gói.' : `Tháng này tiệm đã dùng hết ${cap} lần AI dựng quảng cáo của gói. Sang tháng sau dùng tiếp, hoặc nhắn Lumio để nâng gói.`);
     const input = plan.input as PlanInput;
     const [page, owned]: Row[] = await Promise.all([
       this.db.messengerPage.findFirst({ where: { tenantId }, orderBy: { createdAt: 'asc' }, select: { pageName: true } }).catch(() => null),
@@ -179,6 +180,58 @@ export class AdsRunService {
    * a run the owner of ITS salon started in the last few minutes; it cannot
    * start one, and a revoked or long-idle link gets nothing.
    */
+  // ------------------------------------------------------------------ rt409: the daily reading
+
+  /** when each salon was last checked for a due reading (a linked computer asks every few seconds) */
+  private readChecked = new Map<string, number>();
+
+  async dailyRead(user: AuthenticatedUser) {
+    const tenantId = this.ownerScope(user);
+    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: DAILY_READ_KEY }, select: { value: true } }).catch(() => null);
+    return { on: dailyReadOn(row?.value).on };
+  }
+
+  async setDailyRead(user: AuthenticatedUser, onRaw: unknown) {
+    const tenantId = this.ownerScope(user);
+    const value = { on: onRaw === true, by: user.userId ?? null, at: new Date().toISOString() };
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: DAILY_READ_KEY } }, update: { value: value as never }, create: { tenantId, key: DAILY_READ_KEY, value: value as never } });
+    this.readChecked.delete(tenantId);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ads.daily_read_set', resourceType: 'tenant', resourceId: tenantId, metadata: { on: value.on } });
+    return { on: value.on };
+  }
+
+  /** A read-only run for the plan that is due, or null. Creates nothing unless the owner switched daily reading on. */
+  private async autoRead(tenantId: string): Promise<Row | null> {
+    const last = this.readChecked.get(tenantId) ?? 0;
+    if (Date.now() - last < 10 * 60_000) return null;
+    this.readChecked.set(tenantId, Date.now());
+    try {
+      const set: Row = await this.db.setting.findFirst({ where: { tenantId, key: DAILY_READ_KEY }, select: { value: true } });
+      const sw = dailyReadOn(set?.value);
+      if (!sw.on) return null;
+      if (await this.db.adRun.count({ where: { tenantId, status: { in: LIVE } } })) return null;
+      const [tn, plans, recent]: Row[] = await Promise.all([
+        this.db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }),
+        this.db.adPlan.findMany({ where: { tenantId, status: { not: 'draft' } }, orderBy: { createdAt: 'desc' }, take: 20 }),
+        this.db.adRun.findMany({ where: { tenantId, kind: 'stats', createdAt: { gte: new Date(Date.now() - READ_GAP_HOURS * 3_600_000) } }, select: { planId: true }, take: 20 }),
+      ]);
+      let today = new Date().toISOString().slice(0, 10);
+      try { today = new Intl.DateTimeFormat('en-CA', { timeZone: String(tn?.timezone || 'UTC') }).format(new Date()); } catch { /* UTC */ }
+      const due = planToRead(plans as never, (recent as Row[]).map((r) => String(r.planId)), today);
+      if (!due) return null;
+      const sheet = statsSheet(due.input);
+      const row: Row = await this.db.adRun.create({
+        data: {
+          tenantId, planId: due.id, kind: 'stats', status: 'waiting', sheet: sheet as never, stepKey: sheet[0].key,
+          startedBy: sw.by, expiresAt: new Date(Date.now() + RUN_TTL_MIN * 60_000),
+          log: [this.line('system', sheet[0].key, 'Đọc kết quả tự động hằng ngày (chủ tiệm đã bật). AI chỉ đọc số, không sửa gì.')] as never,
+        },
+      });
+      await this.audit.log({ tenantId, userId: sw.by, action: 'ads.run_started', resourceType: 'ad_run', resourceId: row.id, metadata: { planId: due.id, kind: 'stats', auto: true } });
+      return row;
+    } catch (e) { this.log?.warn?.(`daily read check failed: ${(e as Error).message}`); return null; }
+  }
+
   async claim(linkToken: unknown) {
     const t = String(linkToken ?? '');
     if (t.length < 20) throw new UnauthorizedException('Máy này chưa được kết nối.');
@@ -189,7 +242,9 @@ export class AdsRunService {
       throw new UnauthorizedException('Máy này lâu không dùng nên đã bị ngắt. Kết nối lại bằng mã.');
     }
     await this.db.adHelperLink.update({ where: { id: l.id }, data: { lastSeenAt: new Date() } });
-    const row: Row = await this.db.adRun.findFirst({ where: { tenantId: l.tenantId, status: 'waiting', createdAt: { gte: new Date(Date.now() - PAIR_TTL_MIN * 60_000) } }, orderBy: { createdAt: 'desc' } });
+    let row: Row = await this.db.adRun.findFirst({ where: { tenantId: l.tenantId, status: 'waiting', createdAt: { gte: new Date(Date.now() - PAIR_TTL_MIN * 60_000) } }, orderBy: { createdAt: 'desc' } });
+    // rt409: nothing the owner just started — is a daily reading due (only if the owner switched it on)?
+    if (!row) row = await this.autoRead(l.tenantId);
     if (!row) return { run: null };
     const token = makeAgentToken();
     const sheet = row.sheet as SheetStep[];
@@ -198,7 +253,7 @@ export class AdsRunService {
     if (!got.count) return { run: null };
     const tn: Row = await this.db.tenant.findUnique({ where: { id: l.tenantId }, select: { name: true } }).catch(() => null);
     await this.audit.log({ tenantId: l.tenantId, userId: row.startedBy, action: 'ads.run_claimed', resourceType: 'ad_run', resourceId: row.id, metadata: { linkId: l.id } });
-    return { run: { token, salon: String(tn?.name || ''), steps: sheet.map((s) => ({ key: s.key, title: s.title })) } };
+    return { run: { token, salon: String(tn?.name || ''), steps: sheet.map((s) => ({ key: s.key, title: s.title })), open: 'https://adsmanager.facebook.com/adsmanager/manage/campaigns' } };
   }
 
   /** rt406: a picture of the tab after an action. Small, counted, and only for a live run. */

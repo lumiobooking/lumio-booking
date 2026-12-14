@@ -376,6 +376,7 @@ model Tenant {
   autopilotAssets AutopilotAsset[]
   adPlans         AdPlan[]
   adRuns          AdRun[]
+  siteArticles    SiteArticle[]
   adHelperLinks   AdHelperLink[]
   adRunFrames     AdRunFrame[]
 }
@@ -4839,4 +4840,36 @@ model AdRunFrame {
   @@index([tenantId, runId])
   @@index([createdAt])
   @@map("ad_run_frames")
+}
+
+/// rt413: an article Lumio writes for the salon's own WordPress website.
+model SiteArticle {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// planned (a slot with a topic) | draft (written, waits for the owner) | approved | published | failed | dropped
+  status      String    @default("planned")
+  /// the service the article is about
+  topic       String
+  lang        String    @default("en")
+  title       String    @default("")
+  slug        String    @default("")
+  metaDescription String @default("")
+  /// { intro, qa: [{q,a}], images: [{url,alt}] }
+  content     Json      @default("{}")
+  /// template | ai | owner
+  writtenBy   String    @default("template")
+  scheduledAt DateTime
+  approvedAt  DateTime?
+  approvedBy  String?
+  publishedAt DateTime?
+  wpPostId    String?
+  wpUrl       String?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, scheduledAt])
+  @@index([tenantId, status])
+  @@map("site_articles")
 }

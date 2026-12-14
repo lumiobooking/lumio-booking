@@ -1,5 +1,12 @@
 # Changelog — Lumio Booking plugin
 
+## 1.8.0 (2026-12-14)
+- NEW: website articles. Add the salon's Lumio API key in Settings; articles the
+  salon approved in Lumio are collected hourly (and at once when Lumio asks) and
+  published as normal posts, with the salon's photo as the featured image, a
+  meta description and question-and-answer structured data. The site asks Lumio
+  with its own key; Lumio never logs in to WordPress.
+
 ## 1.7.4 (2026-10-22)
 - FIX: the booking form's Share button works inside the embed — the iframe now
   grants `web-share` and `clipboard-write` (Permissions Policy). Call /

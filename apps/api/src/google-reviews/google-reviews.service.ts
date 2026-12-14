@@ -1,3 +1,4 @@
+import { draftReplyVi, homeLang, languageRule, originalText, replyLanguage } from './reply-language';
 import { googleMapsUrl } from '../common/social-links';
 import { PERSPECTIVE_RULES, rememberEdit, ownNames, voiceBlock, type ReplyExample } from './review-voice';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
@@ -158,6 +159,8 @@ export const DRAFT_BACKFILL_PER_SYNC = 10;
  * demand — one call, for one review, because a person asked.
  */
 export const DRAFT_MAX_AGE_DAYS = 45;
+/** rt414: suggestions written in one go when the owner asks for the old, empty ones. */
+export const DRAFT_ON_REQUEST_MAX = 30;
 
 /** True when a review is recent enough to be worth a draft nobody asked for.
  *  No creation date → no automatic draft: an age that cannot be checked is
@@ -344,7 +347,12 @@ export class GoogleReviewsService {
     const answered = await this.prisma.googleReview.count({
       where: { tenantId, NOT: { replyText: null } },
     }).catch(() => counts.REPLIED ?? 0);
+    // rt414: waiting reviews with no suggestion yet (older than the automatic window) — the screen offers to write them.
+    const emptyDrafts = await this.prisma.googleReview.count({
+      where: { tenantId, status: { in: ['DRAFTED', 'NEEDS_ATTENTION'] }, repliedAt: null, OR: [{ draftReply: null }, { draftReply: '' }] },
+    }).catch(() => 0);
     return {
+      emptyDrafts,
       enabled: s.enabled,
       connected: s.connected,
       connectedEmail: s.connectedEmail,
@@ -1415,7 +1423,19 @@ export class GoogleReviewsService {
   /** Generate a reply: AI (personalised, language-matched) with a template fallback. */
   private async generateReply(stars: number, comment: string, s: GbrSettings, salonName: string, reviewerName: string, tenantId: string | null = null, note?: string): Promise<string> {
     const ai = await this.aiReply(stars, comment, s, salonName, reviewerName, tenantId, note).catch(() => null);
-    return ai || this.draftReply(stars, comment, s.tone, salonName, this.firstName(reviewerName));
+    if (ai) return ai;
+    // rt414: the template speaks the reply's language too — a Vietnamese shop is not answered "Hi there".
+    const lang = replyLanguage(comment, await this.homeLangOf(tenantId));
+    return lang === 'vi'
+      ? draftReplyVi(stars, salonName, this.firstName(reviewerName), s.tone, this.hash(comment + salonName))
+      : this.draftReply(stars, originalText(comment), s.tone, salonName, this.firstName(reviewerName));
+  }
+
+  /** rt414: the language of this shop's own market, for a review that has no words of its own. */
+  private async homeLangOf(tenantId: string | null): Promise<'vi' | 'en'> {
+    if (!tenantId) return 'en';
+    const t = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { market: true, timezone: true } }).catch(() => null);
+    return homeLang(t as { market?: string | null; timezone?: string | null } | null);
   }
 
   /** Ask Claude to write ONE short, genuine reply in the review's own language.
@@ -1429,9 +1449,14 @@ export class GoogleReviewsService {
     // rt246: the salon's own voice — its rules, its own dish / service names, its past rewrites, a one-off note.
     const extra = voiceBlock({ instruction: s.aiInstruction, examples: s.replyExamples, names: await this.ownNamesFor(tenantId), note });
     const identity = await this.businessIdentity(tenantId);
+    // rt414: the customer's own words (not Google's translation of them) decide the language; no words → the shop's own language.
+    const lang = replyLanguage(comment, await this.homeLangOf(tenantId));
+    const own = originalText(comment);
     const system = `You are the owner of "${salonName}", ${identity}, writing ONE public reply to a Google review. Follow Google's review-reply policy exactly.
 
-STYLE: ${toneDesc}; sound like a real, sincere human — never robotic or templated. Greet by the reviewer's first name if given, otherwise "Hi there,". Thank them, and if they mention something specific (a service, a technician, an experience) acknowledge it naturally. Reply in the SAME language as the review. Keep it concise: 1-3 sentences.
+STYLE: ${toneDesc}; sound like a real, sincere human — never robotic or templated. Greet by the reviewer's first name if given, otherwise "Hi there,". Thank them, and if they mention something specific (a service, a technician, an experience) acknowledge it naturally. Keep it concise: 1-3 sentences.
+
+${languageRule(lang)}
 
 ${PERSPECTIVE_RULES}
 
@@ -1449,7 +1474,7 @@ GOOGLE POLICY — never include any of these (they can get the reply or the list
 If the review is negative or mentions a problem: briefly acknowledge it, apologize sincerely, and warmly invite them to give the salon another chance — WITHOUT posting any contact details.
 
 Output ONLY the final reply text: no quotes, no preamble.${extra}`;
-    const userMsg = `Star rating: ${stars}/5\nReviewer first name: ${first || '(unknown)'}\nReview text: "${comment || '(no text — rating only)'}"`;
+    const userMsg = `Star rating: ${stars}/5\nReviewer first name: ${first || '(unknown)'}\nReview text: "${own || '(no text — rating only)'}"`;
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
@@ -1704,6 +1729,34 @@ Output ONLY the final reply text: no quotes, no preamble.${extra}`;
   }
 
   /** Re-draft the reply for one review (owner wants a fresh AI suggestion). */
+  /**
+   * rt414 — "SOẠN TRẢ LỜI CHO CÁC ĐÁNH GIÁ CŨ".
+   *
+   * A review older than DRAFT_MAX_AGE_DAYS gets no suggestion by itself (the
+   * money gate), so a shop that connects with a backlog sees empty boxes, and
+   * an empty box never posts by itself. The gate stays. This is the owner
+   * ASKING: a bounded batch, newest first, for this salon's own rows that
+   * still need an answer and have no suggestion.
+   */
+  async draftMissing(user: AuthenticatedUser): Promise<{ written: number; left: number }> {
+    const tenantId = this.tenantId(user);
+    const where = { tenantId, status: { in: ['DRAFTED', 'NEEDS_ATTENTION'] as GStatus[] }, repliedAt: null, OR: [{ draftReply: null }, { draftReply: '' }] };
+    const rows = await this.prisma.googleReview.findMany({ where, orderBy: { reviewCreatedAt: 'desc' }, take: DRAFT_ON_REQUEST_MAX });
+    const s = await this.getSettings(tenantId);
+    const salonName = await this.salonName(tenantId);
+    let written = 0;
+    for (const row of rows) {
+      const draft = await this.generateReply(row.starRating, row.comment || '', s, salonName, row.reviewerName || '', tenantId).catch(() => '');
+      if (!draft) continue;
+      // Only if it is still empty and still unanswered: a person may have typed or answered meanwhile.
+      const got = await this.prisma.googleReview.updateMany({ where: { id: row.id, tenantId, repliedAt: null, OR: [{ draftReply: null }, { draftReply: '' }] }, data: { draftReply: draft } });
+      written += got.count;
+    }
+    const left = await this.prisma.googleReview.count({ where }).catch(() => 0);
+    await this.audit(tenantId, user.userId, 'google_reviews.drafted_on_request', tenantId);
+    return { written, left };
+  }
+
   async regenerate(user: AuthenticatedUser, id: string, note?: string) {
     const tenantId = this.tenantId(user);
     const row = await this.prisma.googleReview.findFirst({ where: { id, tenantId } });

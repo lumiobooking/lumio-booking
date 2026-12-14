@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { AutopilotService } from './autopilot.service';
 import { AiAnswersService } from './ai-answers.service';
+import { SiteArticlesService } from './site-articles.service';
 
 /**
  * rt357: the autopilot's clock. Every 30 minutes: read the items salons have
@@ -15,7 +16,7 @@ export class AutopilotScheduler implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
 
-  constructor(private readonly autopilot: AutopilotService, @Optional() private readonly answers?: AiAnswersService) {}
+  constructor(private readonly autopilot: AutopilotService, @Optional() private readonly answers?: AiAnswersService, @Optional() private readonly articles?: SiteArticlesService) {}
 
   onModuleInit() {
     const enabled = process.env.CONTENT_PLANNER_ENABLED ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false');
@@ -38,6 +39,9 @@ export class AutopilotScheduler implements OnModuleInit, OnModuleDestroy {
       // rt412: once a week, one of a salon's live answers becomes a post (only where the owner switched that on).
       const n = (await this.answers?.postDue().catch((e) => { this.logger.warn(`answers post: ${String(e)}`); return 0; })) ?? 0;
       if (n) this.logger.log(`Planned ${n} question-and-answer post(s).`);
+      // rt413: website articles — plan the owner's days ahead and write the ones that are near.
+      const w = (await this.articles?.sweep().catch((e) => { this.logger.warn(`site articles: ${String(e)}`); return 0; })) ?? 0;
+      if (w) this.logger.log(`Wrote ${w} website article(s).`);
     } catch (e) { this.logger.warn(`autopilot sweep: ${String(e)}`); } finally { this.running = false; }
   }
 }

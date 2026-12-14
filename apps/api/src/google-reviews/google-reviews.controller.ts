@@ -79,6 +79,12 @@ export class GoogleReviewsController {
     return this.svc.testAi(user);
   }
 
+  /** rt414: the owner asks for suggestions on the old reviews that have none (a bounded batch). */
+  @Post('draft-missing')
+  draftMissing(@CurrentUser() user: AuthenticatedUser) {
+    return this.svc.draftMissing(user);
+  }
+
   @Post(':id/approve')
   approve(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: ApproveReplyDto) {
     return this.svc.approve(user, id, dto.text);

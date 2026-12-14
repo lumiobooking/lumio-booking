@@ -27,6 +27,8 @@ interface GrSettings {
   autoReply?: { live: boolean; delayMinutes: number; dailyCap: number; onForThisSalon: boolean } | null;
   clientConfigured: boolean; redirectUri: string;
   counts: Record<string, number>;
+  /** rt414: waiting reviews with no suggestion (older than the automatic window). Absent on older API builds. */
+  emptyDrafts?: number;
   /**
    * What Google itself reports for this location, next to what Lumio holds.
    *
@@ -419,6 +421,19 @@ function Inner() {
     const st = await apiFetch<GrSettings>('/google-reviews', { token }).catch(() => null);
     if (st) setS(st);
   }, [token]);
+
+  /** rt414: the owner asks for suggestions on the old reviews that have none. */
+  async function draftMissing() {
+    setBusyId('draft-missing'); setError(null);
+    try {
+      const r = await apiFetch<{ written: number; left: number }>('/google-reviews/draft-missing', { method: 'POST', token });
+      setFlash(lang === 'vi'
+        ? `Đã soạn ${r.written} câu trả lời.${r.left > 0 ? ` Còn ${r.left} đánh giá chưa có gợi ý, bấm lần nữa để soạn tiếp.` : ''}`
+        : `Wrote ${r.written} suggestions.${r.left > 0 ? ` ${r.left} left — press again.` : ''}`);
+      await Promise.all([loadReviews(filter), refreshCounts()]);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); }
+    finally { setBusyId(null); }
+  }
 
   async function approve(id: string) {
     setBusyId(id); setError(null);
@@ -820,6 +835,17 @@ function Inner() {
             <div style={{ flexBasis: '100%', fontSize: 12, color: 'var(--c64748b)', lineHeight: 1.5, marginTop: 2 }}>
               {t('totalsNote')}
             </div>
+          </div>
+        )}
+        {(s.emptyDrafts ?? 0) > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 14px', marginBottom: 12, borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c0f172a)' }}>
+            <div style={{ marginRight: 'auto', minWidth: 0, fontSize: 14, color: 'var(--ce2e8f0)', lineHeight: 1.5 }}>
+              <b>{lang === 'vi' ? `${s.emptyDrafts} đánh giá cũ chưa có câu trả lời gợi ý.` : `${s.emptyDrafts} older reviews have no suggested reply.`}</b>{' '}
+              {lang === 'vi' ? 'Máy chỉ tự soạn cho đánh giá trong 45 ngày gần đây. Bấm để máy soạn cho các đánh giá cũ; ô trống thì không tự đăng được.' : 'Suggestions are written by themselves only for the last 45 days. Press to write them for older reviews; an empty box cannot post by itself.'}
+            </div>
+            <button type="button" onClick={() => void draftMissing()} disabled={busyId === 'draft-missing'} style={{ ...ghostBtn, minHeight: 44 }}>
+              {busyId === 'draft-missing' ? (lang === 'vi' ? 'Đang soạn…' : 'Writing…') : (lang === 'vi' ? 'Soạn trả lời cho đánh giá cũ' : 'Write replies for older reviews')}
+            </button>
           </div>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>

@@ -3,7 +3,7 @@
  * Plugin Name:       Lumio Booking
  * Plugin URI:        https://lumiobooking.com
  * Description:        Embed your salon's Lumio booking form on WordPress AND manage everything (dashboard, calendar, bookings) right inside wp-admin. Configure the booking URL + salon slug under Lumio Booking → Settings. Any "Book now" button then opens the form FULL SCREEN in one tap (phone + desktop); [lumio_booking] still embeds it inline.
- * Version:           1.7.4
+ * Version:           1.8.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Update URI:        https://lumiobooking.com/wp-update/lumio-booking
@@ -27,6 +27,11 @@ if (!function_exists('lumio_booking_base')) {
     if (!defined('LUMIO_BOOKING_OPT_SLUG')) {
         define('LUMIO_BOOKING_OPT_SLUG', 'lumio_booking_slug');         // salon slug
         define('LUMIO_BOOKING_OPT_DELIVERY', 'lumio_booking_delivery');  // gtm | ga4 | none | auto
+    }
+    if (!defined('LUMIO_BOOKING_OPT_API_KEY')) {
+        define('LUMIO_BOOKING_OPT_API_KEY', 'lumio_booking_api_key');    // this salon's API key (1.8.0: website articles)
+        define('LUMIO_BOOKING_OPT_API_URL', 'lumio_booking_api_url');    // API base; blank = Lumio's own
+        define('LUMIO_BOOKING_VERSION', '1.8.0');
     }
 
     /** Base URL of the hosted Lumio app (defaults to the public domain). */
@@ -77,6 +82,17 @@ if (!function_exists('lumio_booking_base')) {
             'sanitize_callback' => function ($v) { return in_array($v, array('gtm', 'ga4', 'none', 'auto'), true) ? $v : 'auto'; },
             'default' => 'auto',
         ));
+        // 1.8.0: the salon's API key (made in Lumio › Integrations). Stored as a site option, never in code;
+        // a blank field on save keeps the key already stored, so the key is never printed back into the page.
+        register_setting('lumio_booking_settings', LUMIO_BOOKING_OPT_API_KEY, array(
+            'type' => 'string', 'default' => '',
+            'sanitize_callback' => function ($v) {
+                $v = trim((string) $v);
+                if ($v === '') { return (string) get_option(LUMIO_BOOKING_OPT_API_KEY, ''); }
+                if ($v === 'REMOVE') { return ''; }
+                return preg_match('/^[A-Za-z0-9_\-\.]{16,200}$/', $v) ? $v : (string) get_option(LUMIO_BOOKING_OPT_API_KEY, '');
+            },
+        ));
     });
 
     function lumio_booking_render_settings_page()
@@ -111,6 +127,15 @@ if (!function_exists('lumio_booking_base')) {
         }
         echo '</select>';
         echo '<p class="description">How completed bookings from the embedded form reach THIS site\'s analytics. New sites should use GTM: the event is queued on the dataLayer even if GTM has not finished loading.</p></td></tr>';
+        $has_key  = get_option(LUMIO_BOOKING_OPT_API_KEY, '') !== '';
+        $last     = get_option('lumio_booking_articles_last', array());
+        echo '<tr><th scope="row"><label for="lumio_api_key">Lumio API key</label></th><td>';
+        echo '<input name="' . esc_attr(LUMIO_BOOKING_OPT_API_KEY) . '" id="lumio_api_key" type="password" class="regular-text" value="" autocomplete="off" placeholder="' . esc_attr($has_key ? 'A key is saved — leave blank to keep it' : 'Paste the key from Lumio › Integrations') . '" />';
+        echo '<p class="description">Lets Lumio publish the website articles you approved in Lumio as posts on this site. Create the key in Lumio › Integrations. Type REMOVE to delete the saved key.</p>';
+        if ($has_key && is_array($last) && !empty($last['at'])) {
+            echo '<p class="description">Last check: ' . esc_html(wp_date('Y-m-d H:i', (int) $last['at'])) . ' — ' . esc_html(isset($last['note']) ? (string) $last['note'] : '') . '</p>';
+        }
+        echo '</td></tr>';
         if ($preview) {
             echo '<tr><th scope="row">Your booking link</th><td><a href="' . esc_url($preview) . '" target="_blank" rel="noopener">' . esc_html($preview) . '</a></td></tr>';
         }
@@ -471,4 +496,162 @@ if (!function_exists('lumio_booking_base')) {
     });
 
     add_shortcode('lumio_booking', 'lumio_booking_shortcode');
+
+    /* =====================================================================
+     * 1.8.0 — WEBSITE ARTICLES
+     *
+     * The salon approves an article in Lumio; this site collects it and
+     * publishes it as a normal WordPress post. The site always ASKS Lumio
+     * (with this salon's API key) — Lumio never logs in to WordPress and
+     * holds no WordPress password. Runs hourly, and at once when Lumio
+     * calls the "collect now" route (that call carries nothing; it only
+     * makes this site ask sooner).
+     * ===================================================================== */
+    function lumio_booking_api_base()
+    {
+        $u = (string) get_option(LUMIO_BOOKING_OPT_API_URL, '');
+        return $u !== '' ? rtrim($u, '/') : 'https://api.lumiobooking.com/api';
+    }
+
+    function lumio_booking_api($method, $path, $body = null)
+    {
+        $key = (string) get_option(LUMIO_BOOKING_OPT_API_KEY, '');
+        if ($key === '') { return new WP_Error('lumio_no_key', 'No API key'); }
+        $args = array(
+            'method'  => $method,
+            'timeout' => 20,
+            'headers' => array('X-Lumio-Api-Key' => $key, 'Content-Type' => 'application/json', 'Accept' => 'application/json'),
+        );
+        if ($body !== null) { $args['body'] = wp_json_encode($body); }
+        $res = wp_remote_request(lumio_booking_api_base() . $path, $args);
+        if (is_wp_error($res)) { return $res; }
+        $code = (int) wp_remote_retrieve_response_code($res);
+        if ($code < 200 || $code >= 300) { return new WP_Error('lumio_http', 'Lumio answered ' . $code); }
+        $data = json_decode(wp_remote_retrieve_body($res), true);
+        return is_array($data) ? $data : array();
+    }
+
+    function lumio_booking_articles_note($note)
+    {
+        update_option('lumio_booking_articles_last', array('at' => time(), 'note' => (string) $note), false);
+    }
+
+    /** The post already made for a Lumio article, or 0. One article is one post, however often it is offered. */
+    function lumio_booking_article_post($article_id)
+    {
+        $found = get_posts(array(
+            'post_type' => 'post', 'post_status' => 'any', 'numberposts' => 1, 'fields' => 'ids',
+            'meta_key' => '_lumio_article_id', 'meta_value' => (string) $article_id,
+        ));
+        return $found ? (int) $found[0] : 0;
+    }
+
+    /** Collect what Lumio has ready for this salon and publish it. Returns how many posts were made. */
+    function lumio_booking_articles_sync()
+    {
+        if ((string) get_option(LUMIO_BOOKING_OPT_API_KEY, '') === '') { return 0; }
+        if (get_transient('lumio_booking_articles_lock')) { return 0; }
+        set_transient('lumio_booking_articles_lock', 1, 5 * MINUTE_IN_SECONDS);
+
+        lumio_booking_api('POST', '/public/site-articles/hello', array('siteUrl' => home_url(), 'version' => LUMIO_BOOKING_VERSION));
+        $due = lumio_booking_api('GET', '/public/site-articles/due');
+        if (is_wp_error($due)) {
+            lumio_booking_articles_note('Could not reach Lumio: ' . $due->get_error_message());
+            delete_transient('lumio_booking_articles_lock');
+            return 0;
+        }
+        $made = 0;
+        $list = isset($due['articles']) && is_array($due['articles']) ? $due['articles'] : array();
+        foreach (array_slice($list, 0, 5) as $a) {
+            $id = isset($a['id']) ? preg_replace('/[^A-Za-z0-9\-]/', '', (string) $a['id']) : '';
+            if ($id === '' || empty($a['title']) || empty($a['html'])) { continue; }
+            $post_id = lumio_booking_article_post($id);
+            if (!$post_id) {
+                $post_id = wp_insert_post(array(
+                    'post_type'    => 'post',
+                    'post_status'  => 'publish',
+                    'post_title'   => sanitize_text_field((string) $a['title']),
+                    'post_name'    => sanitize_title(isset($a['slug']) ? (string) $a['slug'] : (string) $a['title']),
+                    'post_excerpt' => sanitize_text_field(isset($a['excerpt']) ? (string) $a['excerpt'] : ''),
+                    'post_content' => wp_kses_post((string) $a['html']),
+                ), true);
+                if (is_wp_error($post_id) || !$post_id) {
+                    lumio_booking_api('POST', '/public/site-articles/' . rawurlencode($id) . '/result', array('ok' => false, 'error' => is_wp_error($post_id) ? $post_id->get_error_message() : 'insert failed'));
+                    continue;
+                }
+                update_post_meta($post_id, '_lumio_article_id', $id);
+                update_post_meta($post_id, '_lumio_meta_desc', sanitize_text_field(isset($a['excerpt']) ? (string) $a['excerpt'] : ''));
+                $faq = array();
+                foreach ((isset($a['faq']) && is_array($a['faq']) ? array_slice($a['faq'], 0, 10) : array()) as $q) {
+                    if (!empty($q['q']) && !empty($q['a'])) { $faq[] = array('q' => sanitize_text_field((string) $q['q']), 'a' => sanitize_text_field((string) $q['a'])); }
+                }
+                update_post_meta($post_id, '_lumio_faq', $faq);
+                // The salon's own photo as the featured image (https only). A photo that will not download does not stop the post.
+                $img = isset($a['images'][0]['url']) ? esc_url_raw((string) $a['images'][0]['url'], array('https')) : '';
+                if ($img !== '') {
+                    require_once ABSPATH . 'wp-admin/includes/media.php';
+                    require_once ABSPATH . 'wp-admin/includes/file.php';
+                    require_once ABSPATH . 'wp-admin/includes/image.php';
+                    $att = media_sideload_image($img, $post_id, sanitize_text_field(isset($a['images'][0]['alt']) ? (string) $a['images'][0]['alt'] : ''), 'id');
+                    if (!is_wp_error($att) && $att) {
+                        set_post_thumbnail($post_id, (int) $att);
+                        update_post_meta((int) $att, '_wp_attachment_image_alt', sanitize_text_field(isset($a['images'][0]['alt']) ? (string) $a['images'][0]['alt'] : ''));
+                    }
+                }
+                $made++;
+            }
+            lumio_booking_api('POST', '/public/site-articles/' . rawurlencode($id) . '/result', array('ok' => true, 'postId' => (int) $post_id, 'url' => get_permalink($post_id)));
+        }
+        lumio_booking_articles_note($made ? ('Published ' . $made . ' article(s).') : 'Nothing new to publish.');
+        delete_transient('lumio_booking_articles_lock');
+        return $made;
+    }
+
+    add_action('lumio_booking_articles_hourly', 'lumio_booking_articles_sync');
+    add_action('init', function () {
+        if (!wp_next_scheduled('lumio_booking_articles_hourly')) {
+            wp_schedule_event(time() + 5 * MINUTE_IN_SECONDS, 'hourly', 'lumio_booking_articles_hourly');
+        }
+    });
+    register_deactivation_hook(__FILE__, function () {
+        wp_clear_scheduled_hook('lumio_booking_articles_hourly');
+    });
+    // Saving a new key: say hello and collect straight away.
+    add_action('update_option_' . LUMIO_BOOKING_OPT_API_KEY, function () { delete_transient('lumio_booking_articles_lock'); lumio_booking_articles_sync(); }, 10, 0);
+    add_action('add_option_' . LUMIO_BOOKING_OPT_API_KEY, function () { delete_transient('lumio_booking_articles_lock'); lumio_booking_articles_sync(); }, 10, 0);
+
+    /* "Collect now": Lumio (or anyone) may call this; it takes no input and returns nothing about the site.
+       It only makes this site ask Lumio, with its own key, at most once a minute. */
+    add_action('rest_api_init', function () {
+        register_rest_route('lumio/v1', '/sync', array(
+            'methods'             => 'POST',
+            'permission_callback' => '__return_true',
+            'callback'            => function () {
+                if (!get_transient('lumio_booking_sync_recent')) {
+                    set_transient('lumio_booking_sync_recent', 1, MINUTE_IN_SECONDS);
+                    lumio_booking_articles_sync();
+                }
+                return new WP_REST_Response(array('ok' => true), 200);
+            },
+        ));
+    });
+
+    /* On a Lumio article: the question-and-answer structured data, and a meta description when no SEO plugin writes one. */
+    add_action('wp_head', function () {
+        if (!is_singular('post')) { return; }
+        $post_id = (int) get_queried_object_id();
+        if (!$post_id || !get_post_meta($post_id, '_lumio_article_id', true)) { return; }
+        $desc = (string) get_post_meta($post_id, '_lumio_meta_desc', true);
+        if ($desc !== '' && !defined('WPSEO_VERSION') && !defined('RANK_MATH_VERSION') && !defined('AIOSEO_VERSION') && !defined('SEOPRESS_VERSION')) {
+            echo '<meta name="description" content="' . esc_attr($desc) . '" />' . "\n";
+        }
+        $faq = get_post_meta($post_id, '_lumio_faq', true);
+        if (is_array($faq) && $faq) {
+            $items = array();
+            foreach ($faq as $q) {
+                $items[] = array('@type' => 'Question', 'name' => (string) $q['q'], 'acceptedAnswer' => array('@type' => 'Answer', 'text' => (string) $q['a']));
+            }
+            echo '<script type="application/ld+json">' . wp_json_encode(array('@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $items)) . '</script>' . "\n";
+        }
+    });
 }

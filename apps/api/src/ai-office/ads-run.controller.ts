@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, Param, Post, StreamableFile, UseGuards } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { RateLimit } from '../common/security/rate-limit.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -26,6 +26,22 @@ export class AdsRunController {
   @Post()
   start(@CurrentUser() user: AuthenticatedUser, @Body() body: { planId?: string; kind?: string }) { return this.svc.start(user, String(body?.planId ?? ''), body?.kind); }
 
+  /** rt406: the computers linked to this salon, and unlinking one. */
+  @Get('links')
+  links(@CurrentUser() user: AuthenticatedUser) { return this.svc.links(user); }
+
+  @Post('links/:id/revoke')
+  @HttpCode(200)
+  unlink(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.unlink(user, id); }
+
+  @Get(':id/frames')
+  frames(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.frames(user, id); }
+
+  @Get(':id/frames/:n')
+  @Header('content-type', 'image/jpeg')
+  @Header('cache-control', 'private, max-age=3600')
+  async frame(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Param('n') n: string) { return new StreamableFile(await this.svc.frame(user, id, Number(n))); }
+
   @Get(':id')
   view(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.view(user, id); }
 
@@ -48,7 +64,23 @@ export class AdsHelperController {
   @RateLimit(10, 60_000)
   @Post('pair')
   @HttpCode(200)
-  pair(@Body() body: { code?: string }) { return this.svc.pair(body?.code); }
+  pair(@Body() body: { code?: string; label?: string; remember?: boolean }) { return this.svc.pair(body?.code, body?.label, body?.remember !== false); }
+
+  /** rt406: a linked computer asks for a run the owner just started. */
+  @RateLimit(30, 60_000)
+  @Post('claim')
+  @HttpCode(200)
+  claim(@Headers('authorization') auth: string | undefined) { return this.svc.claim(String(auth ?? '').replace(/^Bearer\s+/i, '')); }
+
+  @RateLimit(120, 60_000)
+  @Post('frame')
+  @HttpCode(200)
+  frame(@Headers('authorization') auth: string | undefined, @Body() body: { jpeg?: string; note?: string }) { return this.svc.addFrame(String(auth ?? '').replace(/^Bearer\s+/i, ''), body ?? {}); }
+
+  @RateLimit(10, 60_000)
+  @Post('image')
+  @HttpCode(200)
+  image(@Headers('authorization') auth: string | undefined) { return this.svc.planImage(String(auth ?? '').replace(/^Bearer\s+/i, '')); }
 
   @RateLimit(90, 60_000)
   @Post('tick')

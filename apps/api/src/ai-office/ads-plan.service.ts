@@ -179,6 +179,38 @@ export class AdsPlanService {
     return { id: row.id };
   }
 
+  /**
+   * rt406 — ONE "ĐỒNG Ý" FOR THE BUDGET AND THE PLAN. The owner is shown the
+   * plan with its daily budget, its days and its total, and presses once: that
+   * press IS the budget approval and the plan approval (owner only, both
+   * audited). Nothing is spent by this; the campaign is still built as a draft
+   * and published by the owner.
+   */
+  async quick(user: AuthenticatedUser, body: Record<string, unknown>) {
+    const tenantId = this.scope(user);
+    this.ownerOnly(user);
+    if (body?.agree !== true) throw new BadRequestException('Cần anh/chị bấm đồng ý với ngân sách và kế hoạch.');
+    const input = this.clean((body?.input ?? {}) as Record<string, unknown>);
+    const tz = await this.tz(tenantId);
+    // The approval this press gives: exactly this daily amount for exactly these days, starting today.
+    const until = addDaysToKey(dayKeyTz(new Date(), tz), Math.max(1, input.days) - 1 + daysBetween(dayKeyTz(new Date(), tz), input.startDay));
+    const span = daysBetween(dayKeyTz(new Date(), tz), until) + 1;
+    const approved = { dailyCents: input.dailyCents, until, title: `Quảng cáo ${input.name}` };
+    const problems = planProblems(input, approved);
+    if (problems.length) throw new BadRequestException(problems.join(' '));
+    const task: Row = await this.db.aiTask.create({
+      data: {
+        tenantId, agentKey: 'khoa', kind: 'ad_budget', title: approved.title, status: 'approved',
+        detail: `${(input.dailyCents / 100).toFixed(2)}/ngày × ${input.days} ngày = tối đa ${((input.dailyCents * input.days) / 100).toFixed(2)}. Chủ tiệm đồng ý khi duyệt kế hoạch.`,
+        payload: { dailyCents: input.dailyCents, days: span } as never, createdBy: user.userId ?? null, decidedBy: user.userId ?? null, decidedAt: new Date(),
+      },
+    });
+    const row: Row = await this.db.adPlan.create({ data: { tenantId, name: input.name, status: 'approved', input: input as never, approvedAt: new Date(), approvedBy: user.email ?? 'owner' } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ads.budget_approved', resourceType: 'ai_task', resourceId: task.id, metadata: { dailyCents: input.dailyCents, days: input.days, totalCents: input.dailyCents * input.days } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ads.plan_approved', resourceType: 'ad_plan', resourceId: row.id, metadata: { quick: true } });
+    return { id: row.id };
+  }
+
   async update(user: AuthenticatedUser, id: string, body: Record<string, unknown>) {
     const tenantId = this.scope(user);
     const p: Row = await this.db.adPlan.findFirst({ where: { id: String(id ?? ''), tenantId } });
@@ -294,3 +326,9 @@ export class AdsPlanService {
 }
 
 export type { MetaCall };
+
+/** Whole days from one YYYY-MM-DD to another (0 when the same day; never negative). */
+export function daysBetween(a: string, b: string): number {
+  const n = Math.round((new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime()) / 86_400_000);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}

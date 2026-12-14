@@ -30,6 +30,11 @@ export class AdsPlanController {
   @HttpCode(200)
   suggest(@CurrentUser() user: AuthenticatedUser) { return this.svc.suggest(user); }
 
+  /** rt406: one press approves this budget and this plan (owner only). */
+  @Post('quick')
+  @HttpCode(200)
+  quick(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.quick(user, body ?? {}); }
+
   @Patch(':id')
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.update(user, id, body ?? {}); }
 

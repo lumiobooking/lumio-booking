@@ -18,12 +18,13 @@
   <div id="pairing">
     <p>Nhập mã 8 ký tự đang hiện trong Lumio (Văn phòng AI › Quảng cáo).</p>
     <input id="code" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false">
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px;color:#4a4470"><input id="remember" type="checkbox" checked style="width:auto;margin-top:2px"><span>Nhớ máy này: lần sau bấm trong Lumio là AI tự bắt đầu, không cần nhập mã.</span></label>
     <button id="go" type="button">Kết nối</button>
   </div>
   <div id="linked" hidden>
-    <p>Đã kết nối với <b id="salon"></b>. Mở tab Trình quản lý quảng cáo của Facebook để AI bắt đầu.</p>
+    <p id="state"></p>
     <button id="open" type="button">Mở Trình quản lý quảng cáo</button>
-    <button id="forget" type="button" class="alt">Ngắt kết nối</button>
+    <button id="forget" type="button" class="alt">Ngắt kết nối máy này</button>
   </div>
   <div id="msg"></div>
   <script src="popup.js"></script>

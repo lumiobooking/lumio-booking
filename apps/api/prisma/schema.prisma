@@ -374,6 +374,8 @@ model Tenant {
   autopilotAssets AutopilotAsset[]
   adPlans         AdPlan[]
   adRuns          AdRun[]
+  adHelperLinks   AdHelperLink[]
+  adRunFrames     AdRunFrame[]
 }
 
 /// Billing subscription history for a tenant.
@@ -4797,4 +4799,42 @@ model AdRun {
 
   @@index([tenantId, planId])
   @@map("ad_runs")
+}
+
+/// rt406: a computer the owner linked to the salon once, so the Lumio helper on
+/// it picks up the runs the owner starts without typing a code each time. The
+/// token is kept as a hash; the owner can revoke it. It can only CLAIM a run the
+/// owner started; it starts nothing by itself.
+model AdHelperLink {
+  id         String    @id @default(uuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  label      String    @default("")
+  createdBy  String?
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([tenantId])
+  @@map("ad_helper_links")
+}
+
+/// rt406: one picture of the owner's Ads Manager tab after an action of a run,
+/// so the run can be watched again. Deleted after FRAME_KEEP_DAYS.
+model AdRunFrame {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  runId     String
+  n         Int
+  step      String   @default("")
+  note      String   @default("")
+  jpeg      Bytes
+  createdAt DateTime @default(now())
+
+  @@unique([runId, n])
+  @@index([tenantId, runId])
+  @@index([createdAt])
+  @@map("ad_run_frames")
 }

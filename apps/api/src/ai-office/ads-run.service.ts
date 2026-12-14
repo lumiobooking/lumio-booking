@@ -9,7 +9,7 @@ import { type PlanInput } from './ads-plan';
 import { firstJson } from './ads-json';
 import {
   type Act, type LogLine, type RunStatus, type SheetStep, type Snap,
-  BUILDER_SYSTEM, LIVE, MAX_ACTIONS, MAX_PER_STEP, PAIR_TTL_MIN, REVIEWER_SYSTEM, RUN_TTL_MIN,
+  BUILDER_SYSTEM, FRAME_KEEP_DAYS, FRAME_MAX, FRAME_MAX_BYTES, LINK_IDLE_DAYS, LIVE, MAX_ACTIONS, MAX_PER_STEP, PAIR_TTL_MIN, REVIEWER_SYSTEM, RUN_TTL_MIN, monthlyRunCap,
   cleanSnapshot, hashSecret, makeAgentToken, makePairCode, mustHandOver, normalCode, onAdsSite, publicRun, reviewOf, runSheet, safeAct, screenText, statsOf, statsSheet,
 } from './ads-run';
 
@@ -63,8 +63,18 @@ export class AdsRunService {
     if (kind === 'stats' && plan.status === 'draft') throw new BadRequestException('Kế hoạch này chưa được duyệt nên chưa có chiến dịch để đọc.');
     // One live run per salon: two AIs clicking in one ad account undo each other.
     await this.db.adRun.updateMany({ where: { tenantId, status: { in: LIVE } }, data: { status: 'stopped', note: 'Thay bằng lần chạy mới.', codeHash: null, tokenHash: null } });
+    // rt406: each build costs model calls — a salon gets so many a month.
+    const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+    const used: number = await this.db.adRun.count({ where: { tenantId, kind: 'build', pairedAt: { not: null }, createdAt: { gte: monthStart } } }).catch(() => 0);
+    const cap = monthlyRunCap(process.env);
+    if (kind === 'build' && used >= cap) throw new BadRequestException(`Tháng này tiệm đã dùng hết ${cap} lần AI dựng quảng cáo. Sang tháng sau dùng tiếp, hoặc nhắn Lumio để mở thêm.`);
+    const input = plan.input as PlanInput;
+    const [page, owned]: Row[] = await Promise.all([
+      this.db.messengerPage.findFirst({ where: { tenantId }, orderBy: { createdAt: 'asc' }, select: { pageName: true } }).catch(() => null),
+      this.db.autopilotAsset.findFirst({ where: { tenantId, url: String(input.imageUrl || '') }, select: { id: true } }).catch(() => null),
+    ]);
     const code = makePairCode();
-    const sheet = kind === 'stats' ? statsSheet(plan.input as PlanInput) : runSheet(plan.input as PlanInput);
+    const sheet = kind === 'stats' ? statsSheet(input) : runSheet(input, { page: page?.pageName ?? null, canUpload: !!owned });
     const row: Row = await this.db.adRun.create({
       data: {
         tenantId, planId: plan.id, kind, status: 'waiting', codeHash: hashSecret(normalCode(code)), sheet: sheet as never, stepKey: sheet[0].key,
@@ -73,7 +83,40 @@ export class AdsRunService {
       },
     });
     await this.audit.log({ tenantId, userId: user.userId, action: 'ads.run_started', resourceType: 'ad_run', resourceId: row.id, metadata: { planId: plan.id, kind } });
-    return { ...publicRun(row), code, codeMinutes: PAIR_TTL_MIN };
+    return { ...publicRun(row), code, codeMinutes: PAIR_TTL_MIN, helperReady: await this.helperReady(tenantId) };
+  }
+
+  /** Is a linked computer of this salon online right now (asked for work in the last minute)? */
+  private async helperReady(tenantId: string): Promise<boolean> {
+    const l: Row = await this.db.adHelperLink.findFirst({ where: { tenantId, revokedAt: null, lastSeenAt: { gte: new Date(Date.now() - 60_000) } }, select: { id: true } }).catch(() => null);
+    return !!l;
+  }
+
+  /** rt406: the computers this salon linked. Never the token. */
+  async links(user: AuthenticatedUser) {
+    const tenantId = this.ownerScope(user);
+    const rows: Row[] = await this.db.adHelperLink.findMany({ where: { tenantId, revokedAt: null }, orderBy: { createdAt: 'desc' }, take: 20 });
+    return rows.map((l) => ({ id: l.id, label: l.label, createdAt: l.createdAt, lastSeenAt: l.lastSeenAt, online: !!l.lastSeenAt && Date.now() - new Date(l.lastSeenAt).getTime() < 60_000 }));
+  }
+  async unlink(user: AuthenticatedUser, id: string) {
+    const tenantId = this.ownerScope(user);
+    const r = await this.db.adHelperLink.updateMany({ where: { id: String(id || ''), tenantId, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (!r.count) throw new NotFoundException('Không tìm thấy máy này.');
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ads.helper_unlinked', resourceType: 'ad_helper_link', resourceId: String(id) });
+    return { ok: true };
+  }
+
+  /** rt406: the pictures of a run, for the owner of that salon only. */
+  async frames(user: AuthenticatedUser, id: string) {
+    const tenantId = this.ownerScope(user);
+    const rows: Row[] = await this.db.adRunFrame.findMany({ where: { tenantId, runId: String(id || '') }, orderBy: { n: 'asc' }, select: { n: true, step: true, note: true, createdAt: true } });
+    return rows;
+  }
+  async frame(user: AuthenticatedUser, id: string, n: number): Promise<Buffer> {
+    const tenantId = this.ownerScope(user);
+    const row: Row = await this.db.adRunFrame.findFirst({ where: { tenantId, runId: String(id || ''), n: Number(n) }, select: { jpeg: true } });
+    if (!row) throw new NotFoundException('Không có ảnh này.');
+    return Buffer.from(row.jpeg);
   }
 
   async view(user: AuthenticatedUser, id: string) {
@@ -104,7 +147,7 @@ export class AdsRunService {
   // --------------------------------------------------------------- helper
 
   /** The code the owner typed buys a token for that one run. Works once. */
-  async pair(code: unknown) {
+  async pair(code: unknown, labelRaw?: unknown, remember = true) {
     const c = normalCode(code);
     if (c.length !== 8) throw new UnauthorizedException('Mã không đúng.');
     const row: Row = await this.db.adRun.findUnique({ where: { codeHash: hashSecret(c) } }).catch(() => null);
@@ -121,7 +164,77 @@ export class AdsRunService {
     });
     const t: Row = await this.db.tenant.findUnique({ where: { id: row.tenantId }, select: { name: true } }).catch(() => null);
     await this.audit.log({ tenantId: row.tenantId, userId: row.startedBy, action: 'ads.run_paired', resourceType: 'ad_run', resourceId: row.id });
-    return { token, salon: String(t?.name || ''), steps: sheet.map((s) => ({ key: s.key, title: s.title })) };
+    // rt406: remember this computer, so the next run the owner starts is picked up without a code.
+    let link: string | null = null;
+    if (remember) {
+      link = makeAgentToken();
+      await this.db.adHelperLink.create({ data: { tenantId: row.tenantId, tokenHash: hashSecret(link), label: String(labelRaw ?? '').replace(/[^\p{L}\p{N} .,()_-]/gu, '').slice(0, 60), createdBy: row.startedBy, lastSeenAt: new Date() } });
+      await this.audit.log({ tenantId: row.tenantId, userId: row.startedBy, action: 'ads.helper_linked', resourceType: 'ad_run', resourceId: row.id });
+    }
+    return { token, link, salon: String(t?.name || ''), steps: sheet.map((s) => ({ key: s.key, title: s.title })) };
+  }
+
+  /**
+   * rt406: a linked computer asks "is there a run for me?". It can only CLAIM
+   * a run the owner of ITS salon started in the last few minutes; it cannot
+   * start one, and a revoked or long-idle link gets nothing.
+   */
+  async claim(linkToken: unknown) {
+    const t = String(linkToken ?? '');
+    if (t.length < 20) throw new UnauthorizedException('Máy này chưa được kết nối.');
+    const l: Row = await this.db.adHelperLink.findUnique({ where: { tokenHash: hashSecret(t) } }).catch(() => null);
+    if (!l || l.revokedAt) throw new UnauthorizedException('Máy này đã bị ngắt kết nối.');
+    if (l.lastSeenAt && Date.now() - new Date(l.lastSeenAt).getTime() > LINK_IDLE_DAYS * 86_400_000) {
+      await this.db.adHelperLink.update({ where: { id: l.id }, data: { revokedAt: new Date() } });
+      throw new UnauthorizedException('Máy này lâu không dùng nên đã bị ngắt. Kết nối lại bằng mã.');
+    }
+    await this.db.adHelperLink.update({ where: { id: l.id }, data: { lastSeenAt: new Date() } });
+    const row: Row = await this.db.adRun.findFirst({ where: { tenantId: l.tenantId, status: 'waiting', createdAt: { gte: new Date(Date.now() - PAIR_TTL_MIN * 60_000) } }, orderBy: { createdAt: 'desc' } });
+    if (!row) return { run: null };
+    const token = makeAgentToken();
+    const sheet = row.sheet as SheetStep[];
+    // Only if it is still waiting: two linked computers cannot both take it.
+    const got = await this.db.adRun.updateMany({ where: { id: row.id, tenantId: l.tenantId, status: 'waiting' }, data: { codeHash: null, tokenHash: hashSecret(token), pairedAt: new Date(), status: sheet[0].kind === 'review' ? 'reviewing' : 'building', log: this.push(row, this.line('system', sheet[0].key, `Máy đã kết nối sẵn${l.label ? ` (${l.label})` : ''} nhận việc. AI bắt đầu.`)) } });
+    if (!got.count) return { run: null };
+    const tn: Row = await this.db.tenant.findUnique({ where: { id: l.tenantId }, select: { name: true } }).catch(() => null);
+    await this.audit.log({ tenantId: l.tenantId, userId: row.startedBy, action: 'ads.run_claimed', resourceType: 'ad_run', resourceId: row.id, metadata: { linkId: l.id } });
+    return { run: { token, salon: String(tn?.name || ''), steps: sheet.map((s) => ({ key: s.key, title: s.title })) } };
+  }
+
+  /** rt406: a picture of the tab after an action. Small, counted, and only for a live run. */
+  async addFrame(token: unknown, body: { jpeg?: unknown; note?: unknown }) {
+    const row: Row = await this.byToken(token);
+    if (!LIVE.includes(row.status)) return { ok: false };
+    const b64 = String(body?.jpeg ?? '').replace(/^data:image\/jpeg;base64,/, '');
+    if (!b64 || b64.length > FRAME_MAX_BYTES * 1.4) return { ok: false };
+    const buf = Buffer.from(b64, 'base64');
+    // A JPEG starts FF D8 FF; anything else is not stored.
+    if (buf.length < 200 || buf.length > FRAME_MAX_BYTES || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return { ok: false };
+    const n: number = await this.db.adRunFrame.count({ where: { tenantId: row.tenantId, runId: row.id } });
+    if (n >= FRAME_MAX) return { ok: false };
+    await this.db.adRunFrame.create({ data: { tenantId: row.tenantId, runId: row.id, n: n + 1, step: String(row.stepKey || ''), note: String(body?.note ?? '').replace(/\s+/g, ' ').slice(0, 160), jpeg: buf } }).catch(() => undefined);
+    // Old pictures go when new ones come: no separate job to forget.
+    if (n === 0) await this.db.adRunFrame.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - FRAME_KEEP_DAYS * 86_400_000) } } }).catch(() => undefined);
+    return { ok: true };
+  }
+
+  /**
+   * rt406: the plan's image for the upload step — only when it is one of THIS
+   * salon's own library files, so the server never fetches an address a person typed.
+   */
+  async planImage(token: unknown): Promise<{ name: string; mime: string; base64: string }> {
+    const row: Row = await this.byToken(token);
+    const plan: Row = await this.db.adPlan.findFirst({ where: { id: row.planId, tenantId: row.tenantId } });
+    const url = String((plan?.input as PlanInput | undefined)?.imageUrl || '');
+    const owned: Row = url ? await this.db.autopilotAsset.findFirst({ where: { tenantId: row.tenantId, url, mediaType: 'photo' }, select: { id: true } }).catch(() => null) : null;
+    if (!owned || !/^https:\/\//i.test(url)) throw new NotFoundException('Ảnh của kế hoạch không nằm trong kho của tiệm.');
+    const res = await fetch(url, { redirect: 'error' }).catch(() => null);
+    if (!res || !res.ok) throw new NotFoundException('Không tải được ảnh.');
+    const mime = String(res.headers.get('content-type') || '').split(';')[0];
+    if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw new NotFoundException('Ảnh không đúng định dạng.');
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 8_000_000) throw new NotFoundException('Ảnh quá lớn.');
+    return { name: `lumio-ad.${mime.split('/')[1].replace('jpeg', 'jpg')}`, mime, base64: buf.toString('base64') };
   }
 
   private async byToken(token: unknown): Promise<Row> {

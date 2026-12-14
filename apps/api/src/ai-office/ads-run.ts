@@ -34,6 +34,15 @@ export const RUN_TTL_MIN = 90;
 export const MAX_ACTIONS = 160;
 export const MAX_PER_STEP = 30;
 export const SNAPSHOT_MAX = 260;
+/** rt406: a linked computer is forgotten when unused this long. */
+export const LINK_IDLE_DAYS = 60;
+/** rt406: pictures of a run — how many, how big, how long they are kept. */
+export const FRAME_MAX = 90;
+export const FRAME_MAX_BYTES = 220_000;
+export const FRAME_KEEP_DAYS = 14;
+/** rt406: AI builds a salon may start in one calendar month (each costs model calls). */
+export const MONTHLY_RUNS = 30;
+export function monthlyRunCap(env: Record<string, string | undefined>): number { const n = Number(env.ADS_RUN_MONTHLY_CAP); return Number.isInteger(n) && n > 0 && n <= 1000 ? n : MONTHLY_RUNS; }
 
 export type RunStatus = 'waiting' | 'building' | 'needs_owner' | 'reviewing' | 'passed' | 'review_failed' | 'failed' | 'stopped' | 'expired';
 export const LIVE: RunStatus[] = ['waiting', 'building', 'needs_owner', 'reviewing'];
@@ -70,7 +79,8 @@ const genderWord = (g: string) => (g === 'women' ? 'Women' : g === 'men' ? 'Men'
  * The run sheet: what to build in Meta Ads Manager, screen by screen, and what
  * each setting must read when it is done. Built from the approved plan only.
  */
-export function runSheet(p: PlanInput): SheetStep[] {
+export function runSheet(p: PlanInput, o: { page?: string | null; canUpload?: boolean } = {}): SheetStep[] {
+  const page = String(o.page ?? '').trim();
   const total = p.dailyCents * p.days;
   const endDay = addDays(p.startDay, p.days - 1);
   const link = withUtm(p.destination, p.name);
@@ -90,11 +100,13 @@ export function runSheet(p: PlanInput): SheetStep[] {
     { field: 'headline', label: 'Tiêu đề', value: p.headline },
     { field: 'primary_text', label: 'Nội dung', value: p.message },
     { field: 'status', label: 'Trạng thái', value: 'Draft' },
+    // rt406: the ad must speak as THIS salon's Page, not another Page the owner also manages.
+    ...(page ? [{ field: 'page', label: 'Trang Facebook', value: page }] : []),
   ];
   const pick = (...f: string[]) => wants.filter((w) => f.includes(w.field));
   return [
     { key: 'open', kind: 'build', title: 'Mở Trình quản lý quảng cáo và bắt đầu tạo chiến dịch', want: [],
-      goal: 'You are in Meta Ads Manager. Start creating a new campaign (the green "Create" button). If a campaign creation dialog is already open, this step is done.' },
+      goal: 'You are in Meta Ads Manager. If the screen asks which ad account or business to use and offers more than one, answer need_human so the owner picks. Otherwise start creating a new campaign (the green "Create" button). If a campaign creation dialog is already open, this step is done.' },
     { key: 'objective', kind: 'build', title: 'Chọn mục tiêu và đặt tên chiến dịch', want: pick('campaign_name', 'objective'),
       goal: `Choose the "Traffic" objective and continue (manual setup if asked, not a tailored/Advantage+ preset). Set the campaign name to exactly "${campaign}". Declare no special ad category. Leave campaign budget (Advantage campaign budget) OFF so the budget is set at the ad set.` },
     { key: 'budget', kind: 'build', title: 'Đặt ngân sách trọn đợt và ngày chạy', want: pick('budget_type', 'budget_total', 'start_day', 'end_day'),
@@ -103,8 +115,8 @@ export function runSheet(p: PlanInput): SheetStep[] {
       goal: `Audience: remove any default country location. Add the location "${p.address}" as an address/pin with a radius of ${p.radiusMi} miles. Age ${p.ageMin} to ${p.ageMax}. Gender: ${genderWord(p.gender)}. If Advantage+ audience is offered, switch to the original audience options so these limits are hard limits.` },
     { key: 'placements', kind: 'build', title: 'Chọn vị trí hiển thị', want: [],
       goal: 'Placements: choose manual placements. Keep Facebook and Instagram only (feeds, stories, reels). Turn off Audience Network and Messenger.' },
-    { key: 'creative', kind: 'build', title: 'Điền mẫu quảng cáo', want: pick('link', 'headline', 'primary_text'),
-      goal: `Go to the ad. Single image format. Primary text: "${p.message}". Headline: "${p.headline}". Website URL: ${link}. Call to action: "Book now". Use the image already offered for this Page if one matches; if an image upload dialog is required, stop and ask the owner to pick the image (need_human).` },
+    { key: 'creative', kind: 'build', title: 'Điền mẫu quảng cáo', want: pick('link', 'headline', 'primary_text', 'page'),
+      goal: `Go to the ad. ${page ? `Identity: the Facebook Page must be "${page}"; if another Page is selected, choose "${page}"; if "${page}" is not offered, answer need_human. ` : ''}Single image format. Primary text: "${p.message}". Headline: "${p.headline}". Website URL: ${link}. Call to action: "Book now". ${o.canUpload ? 'For the image: open "Add media" > "Add image" > "Upload"; when the upload button or the media dialog is on screen answer {"do":"upload","why":"…"} and Lumio attaches the plan\'s image; then confirm (Next / Done). ' : 'If an image must be chosen or uploaded, stop and ask the owner to pick the image (need_human). '}` },
     { key: 'draft', kind: 'build', title: 'Lưu thành bản nháp (không đăng)', want: pick('status'),
       goal: 'Do NOT publish. Close the creation panel so everything is saved as a draft ("Close" then "Save draft" / "Save to drafts" if asked). This step is done when the draft campaign is visible in the campaigns table.' },
     { key: 'review', kind: 'review', title: 'AI thứ hai đọc lại từng cài đặt', want: wants,
@@ -203,6 +215,7 @@ export type Act =
   | { do: 'type'; i: number; text: string; why: string }
   | { do: 'key'; key: 'Enter' | 'Escape' | 'Tab' | 'ArrowDown' | 'ArrowUp'; why: string }
   | { do: 'scroll'; dir: 'down' | 'up'; why: string }
+  | { do: 'upload'; why: string }
   | { do: 'wait'; why: string }
   | { do: 'step_done'; why: string }
   | { do: 'need_human'; why: string };
@@ -232,6 +245,11 @@ export function safeAct(raw: unknown, snap: Snap[], step: SheetStep, plan: PlanI
     const key = String(o.key ?? '');
     if (!['Enter', 'Escape', 'Tab', 'ArrowDown', 'ArrowUp'].includes(key)) return { refused: 'Phím không được phép.' };
     return { act: { do: 'key', key: key as 'Enter', why } };
+  }
+  if (kind === 'upload') {
+    // Only where the sheet says so: the plan's own image, in the creative step, never by the reviewer.
+    if (step.key !== 'creative' || !/"do":"upload"/.test(step.goal)) return { refused: 'AI định tải ảnh lên ở chỗ không được phép.' };
+    return { act: { do: 'upload', why } };
   }
   if (kind === 'scroll') return { act: { do: 'scroll', dir: o.dir === 'up' ? 'up' : 'down', why } };
   if (kind === 'wait') return { act: { do: 'wait', why } };
@@ -285,6 +303,7 @@ export function reviewOf(want: Want[], got: Record<string, unknown>): ReviewRow[
       else if (w.field === 'gender') ok = norm(g).startsWith(norm(w.value)) || (w.value === 'All' && /all|tất cả/i.test(g)) || (w.value === 'Women' && /women|nữ/i.test(g)) || (w.value === 'Men' && /\bmen\b|nam/i.test(g) && !/women/i.test(g));
       else if (w.field === 'location') ok = norm(g).includes(norm(w.value.split(',')[0]));
       else if (w.field === 'link') ok = sameLink(g, w.value);
+      else if (w.field === 'page') ok = norm(g) === norm(w.value) || norm(g).startsWith(norm(w.value));
       else ok = norm(g) === norm(w.value);
     }
     return { field: w.field, label: w.label, want: w.value, got: g, ok };
@@ -315,6 +334,7 @@ Actions:
 {"do":"type","i":<index>,"text":"…","why":"…"}        (replaces the field's content)
 {"do":"key","key":"Enter|Escape|Tab|ArrowDown|ArrowUp","why":"…"}
 {"do":"scroll","dir":"down|up","why":"…"}
+{"do":"upload","why":"…"}                               (ONLY when the goal says so: attach the plan's image)
 {"do":"wait","why":"…"}                                 (the page is still loading)
 {"do":"step_done","why":"…"}                            (this step's goal is visibly achieved)
 {"do":"need_human","why":"…"}                           (you are stuck, unsure, or the owner must act)

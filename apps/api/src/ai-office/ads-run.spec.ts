@@ -132,9 +132,13 @@ function harness() {
       findUnique: async ({ where }: Row) => runs.find((r) => match(r, where) && Object.values(where)[0] != null) ?? null,
       findMany: async ({ where }: Row) => runs.filter((r) => match(r, where)),
       update: async ({ where, data }: Row) => apply(runs.find((r) => r.id === where.id)!, data),
+      count: async () => 0,
       updateMany: async ({ where, data }: Row) => { runs.filter((r) => match(r, where)).forEach((r) => apply(r, data)); return {}; },
     },
     tenant: { findUnique: async () => ({ name: 'Lumio Salon' }) },
+    adHelperLink: { findFirst: async () => null, create: async () => ({}) },
+    messengerPage: { findFirst: async () => null },
+    autopilotAsset: { findFirst: async () => null },
   };
   const svc: Row = new AdsRunService(prisma as never, { log: async (a: Row) => { audits.push(a); } } as never);
   const answers: Row[] = [];

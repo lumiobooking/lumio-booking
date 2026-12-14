@@ -118,9 +118,13 @@ describe('rt405 a stats run in the service', () => {
         findFirst: async ({ where }: Row) => runs.find((r) => match(r, where)) ?? null,
         findUnique: async ({ where }: Row) => runs.find((r) => match(r, where) && Object.values(where)[0] != null) ?? null,
         update: async ({ where, data }: Row) => apply(runs.find((r) => r.id === where.id)!, data),
-        updateMany: async () => ({}),
+        count: async () => 0,
+      updateMany: async () => ({}),
       },
       tenant: { findUnique: async () => ({ name: 'Lumio Salon' }) },
+    adHelperLink: { findFirst: async () => null, create: async () => ({}) },
+    messengerPage: { findFirst: async () => null },
+    autopilotAsset: { findFirst: async () => null },
     };
     const svc: Row = new AdsRunService(prisma as never, { log: async () => undefined } as never);
     const answers: Row[] = []; svc.ask = async () => answers.shift() ?? null;

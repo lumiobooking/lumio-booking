@@ -74,7 +74,48 @@
   }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  let ring = null;
+  let ring = null, cursor = null;
+  /** The AI's own pointer: it glides to the control, then the click shows as a ripple. */
+  async function pointTo(el) {
+    if (!cursor) {
+      cursor = document.createElement('div');
+      cursor.style.cssText = 'position:fixed;z-index:2147483646;pointer-events:none;left:60px;top:60px;transition:left .45s cubic-bezier(.2,.7,.2,1),top .45s cubic-bezier(.2,.7,.2,1);display:flex;align-items:flex-start;gap:4px';
+      cursor.innerHTML = '<svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M2 2l17 9-7.5 2.2L8 21z" fill="#d23a17" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span style="margin-top:14px;padding:2px 8px;border-radius:99px;background:#1b1340;color:#fff;font:700 11px system-ui,sans-serif;white-space:nowrap">Lumio AI</span>';
+      document.documentElement.appendChild(cursor);
+    }
+    const r = el.getBoundingClientRect();
+    cursor.style.display = 'flex';
+    cursor.style.left = Math.round(r.left + Math.min(r.width / 2, 120)) + 'px';
+    cursor.style.top = Math.round(r.top + r.height / 2) + 'px';
+    await sleep(500);
+  }
+  function ripple(el) {
+    const r = el.getBoundingClientRect();
+    const d = document.createElement('div');
+    const x = r.left + Math.min(r.width / 2, 120), y = r.top + r.height / 2;
+    d.style.cssText = `position:fixed;z-index:2147483646;pointer-events:none;left:${x - 6}px;top:${y - 6}px;width:12px;height:12px;border-radius:50%;background:rgba(210,58,23,.45);transition:all .45s ease-out`;
+    document.documentElement.appendChild(d);
+    requestAnimationFrame(() => { d.style.transform = 'scale(5)'; d.style.opacity = '0'; });
+    setTimeout(() => d.remove(), 500);
+  }
+  /** Attach the plan's own image (fetched from Lumio by the background) to the page's file box. */
+  async function attachImage() {
+    const r = await send({ type: 'image' });
+    if (!r || !r.ok || !r.data || !r.data.base64) return { ok: false, note: 'không lấy được ảnh của kế hoạch' };
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(visible);
+    const scope = dialogs.length ? dialogs[dialogs.length - 1] : document;
+    const boxes = [...scope.querySelectorAll('input[type="file"]'), ...document.querySelectorAll('input[type="file"]')].filter((i) => !i.accept || /image|\.jpe?g|\.png|\*/i.test(i.accept));
+    const input = boxes[0];
+    if (!input) return { ok: false, note: 'chưa thấy ô tải ảnh, cần mở hộp tải ảnh trước' };
+    const bin = atob(r.data.base64); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], r.data.name || 'lumio-ad.jpg', { type: r.data.mime || 'image/jpeg' }));
+    input.files = dt.files;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    return { ok: true };
+  }
   function highlight(el) {
     if (!ring) { ring = document.createElement('div'); ring.style.cssText = 'position:fixed;z-index:2147483646;pointer-events:none;border:3px solid #d23a17;border-radius:8px;box-shadow:0 0 0 4px rgba(210,58,23,.25);transition:all .15s'; document.documentElement.appendChild(ring); }
     const r = el.getBoundingClientRect();
@@ -98,6 +139,7 @@
   async function perform(act) {
     try {
       if (act.do === 'wait' || act.do === 'step_done' || act.do === 'need_human') return { ok: true };
+      if (act.do === 'upload') return await attachImage();
       if (act.do === 'scroll') {
         const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(visible);
         const box = [...(dialogs.length ? dialogs[dialogs.length - 1] : document).querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) || document.scrollingElement;
@@ -114,13 +156,15 @@
       if (FORBIDDEN.test(labelOf(el))) return { ok: false, note: 'nút bị cấm' };
       el.scrollIntoView({ block: 'center', inline: 'nearest' });
       await sleep(250);
+      await pointTo(el);
       highlight(el);
-      await sleep(350);
+      await sleep(300);
       if (act.do === 'type') { if ((el.getAttribute('type') || '').toLowerCase() === 'password') return { ok: false, note: 'ô mật khẩu' }; setValue(el, String(act.text || '')); return { ok: true }; }
       if (act.do === 'click') {
         const r = el.getBoundingClientRect();
         const at = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
         for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) el.dispatchEvent(new MouseEvent(type, at));
+        ripple(el);
         el.click();
         return { ok: true };
       }
@@ -181,7 +225,7 @@
     for (const l of u.lines.slice(-6)) { const li = document.createElement('li'); li.textContent = l.text; if (l.cls) li.className = l.cls; u.$('log').appendChild(li); }
     u.$('log').scrollTop = 9e9;
   }
-  let paused = false, stopped = false, waitingOwner = false, resume = false, pos = null;
+  let paused = false, stopped = false, waitingOwner = false, resume = false, pos = null, running = false;
   function render(now) {
     const u = panel();
     if (pos) { u.$('step').textContent = `Bước ${pos.n}/${pos.of}`; u.$('title').textContent = pos.title; u.$('bar').style.width = Math.round(((pos.n - 1) / pos.of) * 100) + '%'; }
@@ -199,6 +243,7 @@
     u.$('bar').style.width = good ? '100%' : u.$('bar').style.width;
     u.$('pause').hidden = true; u.$('stop').textContent = 'Đóng';
     u.$('stop').onclick = () => { u.host.remove(); ui = null; };
+    running = false; if (cursor) cursor.style.display = 'none';
   }
 
   // ------------------------------------------------------------- the loop
@@ -226,15 +271,29 @@
       if (t.act.do !== 'wait') say(t.act.why);
       last = await perform(t.act);
       if (last && last.ok === false) say('Không làm được: ' + (last.note || ''), 'bad');
+      // A picture of the tab after each real action, so the run can be watched again in Lumio.
+      if (['click', 'type', 'upload', 'key'].includes(t.act.do)) { await sleep(500); void Promise.resolve(send({ type: 'frame', note: t.act.why })).catch(() => undefined); }
       await sleep(t.act.do === 'click' ? 1800 : t.act.do === 'wait' ? 2200 : 1200);
     }
   }
 
   window.__lumioAdsHelper = { snapshot, perform };
-  // Start when this tab holds a paired run; also when one is paired later.
+  async function begin() {
+    if (running) return;
+    const run = await store.get();
+    if (!run || !run.token) return;
+    running = true; stopped = false; paused = false; waitingOwner = false; resume = false; pos = null;
+    if (ui) { ui.host.remove(); ui = null; }
+    panel(); render('Đang bắt đầu…');
+    loop().finally(() => { running = false; });
+  }
   (async () => {
-    const begin = async () => { const run = await store.get(); if (run && run.token && !ui) { panel(); render('Đang bắt đầu…'); loop(); } };
     await begin();
-    if (ext && ext.storage && ext.storage.onChanged) ext.storage.onChanged.addListener((c) => { if (c.run && c.run.newValue && c.run.newValue.token) { stopped = false; begin(); } });
+    if (ext && ext.storage && ext.storage.onChanged) ext.storage.onChanged.addListener((c) => { if (c.run && c.run.newValue && c.run.newValue.token) void begin(); });
+    // A linked computer asks Lumio, while this tab is in front, whether the owner just started a run.
+    setInterval(async () => {
+      if (running || document.hidden || window.__lumioTestRun !== undefined) return;
+      try { const r = await send({ type: 'claim' }); if (r && r.ok && r.has) void begin(); } catch { /* next time */ }
+    }, 6000);
   })();
 })();

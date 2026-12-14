@@ -46,6 +46,30 @@ function Inner() {
   const [runs, setRuns] = useState<Record<string, AdRun>>({});
   // rt405: the analyst's reasons and gaps for the plan it just filled in.
   const [idea, setIdea] = useState<{ why: string[]; missing: string[]; wordsBy: string } | null>(null);
+  // rt406: the one-press flow, the pairing code of the run it starts, and the linked computers.
+  const [quick, setQuick] = useState<{ input: PlanInput; why: string[]; missing: string[] } | null>(null);
+  const [fresh, setFresh] = useState<Record<string, string>>({});
+  const [links, setLinks] = useState<{ id: string; label: string; lastSeenAt: string | null; online: boolean }[]>([]);
+  const loadLinks = useCallback(() => { if (token) void apiFetch<typeof links>('/ai-office/ad-runs/links', { token, quiet: true } as never).then(setLinks).catch(() => undefined); }, [token]);
+  const analyse = async () => {
+    setBusy('quick'); setMsg(null);
+    try { const r = await apiFetch<{ input: PlanInput; why: string[]; missing: string[] }>('/ai-office/ad-plans/suggest', { token, method: 'POST' }); setQuick(r); }
+    catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }); }
+    finally { setBusy(null); }
+  };
+  const agree = async () => {
+    if (!quick) return;
+    setBusy('agree'); setMsg(null);
+    try {
+      const p = await apiFetch<{ id: string }>('/ai-office/ad-plans/quick', { token, method: 'POST', body: { agree: true, input: quick.input } });
+      const r = await apiFetch<AdRun>('/ai-office/ad-runs', { token, method: 'POST', body: { planId: p.id, kind: 'build' } });
+      if (r.code) setFresh((f) => ({ ...f, [r.id]: r.code as string }));
+      setRuns((m) => ({ ...m, [`${p.id}:build`]: r }));
+      setQuick(null);
+      await load(); loadLinks();
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }); }
+    finally { setBusy(null); }
+  };
   const suggest = async () => {
     setBusy('suggest'); setMsg(null);
     try {
@@ -60,7 +84,7 @@ function Inner() {
     try {
       const v = await apiFetch<View>('/ai-office/ad-plans', { token });
       setView(v); setErr(null);
-      if (v.canDecide) void apiFetch<AdRun[]>('/ai-office/ad-runs', { token, quiet: true } as never).then((list) => setRuns(Object.fromEntries(list.map((r) => [`${r.planId}:${r.kind ?? 'build'}`, r])))).catch(() => undefined);
+      if (v.canDecide) void apiFetch<AdRun[]>('/ai-office/ad-runs', { token, quiet: true } as never).then((list) => setRuns((cur) => ({ ...Object.fromEntries(list.map((r) => [`${r.planId}:${r.kind ?? 'build'}`, r])), ...Object.fromEntries(Object.entries(cur).filter(([, r]) => !!r.code)) }))).catch(() => undefined);
       setForm((f) => f ?? {
         name: 'Quảng cáo đặt lịch', dailyCents: v.approved?.dailyCents ?? 1000, days: 7, startDay: v.defaults.startDay, address: v.defaults.address,
         radiusMi: v.defaults.radiusMi, ageMin: v.defaults.ageMin, ageMax: v.defaults.ageMax, gender: v.defaults.gender, destination: v.defaults.destination,
@@ -69,6 +93,7 @@ function Inner() {
     } catch (e) { setErr(e instanceof Error ? e.message : 'Lỗi tải'); }
   }, [token]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { loadLinks(); }, [loadLinks]);
 
   const act = async (key: string, fn: () => Promise<unknown>, ok?: string) => {
     setBusy(key); setMsg(null);
@@ -86,6 +111,54 @@ function Inner() {
       <PreviewNote />
       <PageTitle title={L('Quảng cáo — Khoa', 'Ads — Khoa')} sub={L('Lên chiến dịch đặt lịch qua API chính thức của Meta. Không mật khẩu, không vượt ngân sách chủ đã duyệt, chỉ chạy khi chủ bấm.', 'Booking campaigns through Meta’s official API. No passwords, never above the budget you approved, runs only when you press start.')} />
       {msg && <div role="status" style={{ padding: '10px 12px', borderRadius: 10, background: msg.ok ? 'var(--c052e16)' : 'var(--c450a0a)', color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)', fontSize: 14 }}>{msg.text}</div>}
+
+      {view.canDecide && (
+        <Card>
+          <h2 style={h2}>{L('Lên quảng cáo', 'Run an ad')}</h2>
+          {!quick && (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <div><button type="button" style={btn('primary')} disabled={busy === 'quick'} onClick={() => void analyse()}>{busy === 'quick' ? L('AI đang phân tích tiệm…', 'Analysing the salon…') : L('🚀 Lên quảng cáo', '🚀 Run an ad')}</button></div>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--c94a3b8)' }}>{L('AI lấy thông tin có sẵn của tiệm trong Lumio (địa chỉ, dịch vụ, ảnh, link đặt lịch), viết kế hoạch và đưa anh/chị xem. Anh/chị đồng ý thì AI dựng thành bản nháp trong Trình quản lý quảng cáo trên máy của anh/chị.', 'The AI uses what Lumio already knows about the salon, writes a plan and shows it to you. If you agree, it builds a draft in your own Ads Manager.')}</p>
+            </div>
+          )}
+          {quick && (
+            <div style={{ display: 'grid', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 10 }}>
+                <Field label={L('Mỗi ngày', 'Per day')}><input style={inp} inputMode="decimal" value={(quick.input.dailyCents / 100).toString()} onChange={(e) => setQuick({ ...quick, input: { ...quick.input, dailyCents: Math.round(Number(e.target.value.replace(',', '.')) * 100) || 0 } })} /></Field>
+                <Field label={L('Số ngày', 'Days')}><input style={inp} type="number" min={1} max={30} value={quick.input.days} onChange={(e) => setQuick({ ...quick, input: { ...quick.input, days: Number(e.target.value) } })} /></Field>
+              </div>
+              <p style={{ margin: 0, fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Tổng tối đa: ', 'At most: ')}<b>{((quick.input.dailyCents * quick.input.days) / 100).toFixed(2)}</b> <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(`(từ ${quick.input.startDay}, ${quick.input.radiusMi} dặm quanh ${quick.input.address || 'tiệm'})`, `(from ${quick.input.startDay}, ${quick.input.radiusMi} mi around ${quick.input.address || 'the salon'})`)}</span></p>
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                {/^https:\/\//.test(quick.input.imageUrl) && <img src={quick.input.imageUrl} alt={L('Ảnh quảng cáo', 'Ad image')} style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }} />}
+                <div style={{ flex: '1 1 260px', minWidth: 0, display: 'grid', gap: 6 }}>
+                  <Field label={L('Tiêu đề', 'Headline')}><input style={inp} maxLength={80} value={quick.input.headline} onChange={(e) => setQuick({ ...quick, input: { ...quick.input, headline: e.target.value } })} /></Field>
+                  <Field label={L('Nội dung', 'Text')}><textarea style={{ ...inp, minHeight: 70 }} value={quick.input.message} onChange={(e) => setQuick({ ...quick, input: { ...quick.input, message: e.target.value } })} /></Field>
+                </div>
+              </div>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ce2e8f0)', display: 'grid', gap: 3 }}>{quick.why.map((w) => <li key={w}>{w}</li>)}</ul>
+              {quick.missing.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-warn)', display: 'grid', gap: 3 }}>{quick.missing.map((w) => <li key={w}>{L('Còn thiếu: ', 'Missing: ')}{w}</li>)}</ul>}
+              {quick.missing.length > 0 && <p style={{ margin: 0, fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Điền phần còn thiếu ở mục "Kế hoạch mới" bên dưới (bấm "Để AI phân tích" ở đó để lấy lại bản này).', 'Fill in what is missing under "New plan" below.')}</p>}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" style={btn('primary')} disabled={busy === 'agree' || quick.missing.length > 0} onClick={() => void agree()}>{busy === 'agree' ? L('Đang bắt đầu…', 'Starting…') : L(`Đồng ý chi tối đa ${((quick.input.dailyCents * quick.input.days) / 100).toFixed(2)} và để AI dựng`, `Agree to at most ${((quick.input.dailyCents * quick.input.days) / 100).toFixed(2)} and let the AI build`)}</button>
+                <button type="button" style={btn()} onClick={() => setQuick(null)}>{L('Thôi', 'Cancel')}</button>
+              </div>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Bấm đồng ý là anh/chị duyệt ngân sách và kế hoạch này. Chưa có tiền nào bị trừ: AI chỉ dựng bản nháp, anh/chị tự bấm Đăng trong Trình quản lý quảng cáo.', 'Agreeing approves this budget and plan. No money is spent yet: the AI only builds a draft and you press Publish yourself.')}</p>
+            </div>
+          )}
+          {links.length > 0 && (
+            <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--line)', display: 'grid', gap: 6 }}>
+              <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Máy đã kết nối với tiệm (AI tự bắt đầu trên máy này, không cần mã):', 'Computers linked to this salon:')}</div>
+              {links.map((l) => (
+                <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 14, color: 'var(--ce2e8f0)' }}>
+                  <span>{l.label || L('Máy tính', 'Computer')}</span>
+                  <span style={{ color: l.online ? 'var(--ink-good)' : 'var(--c94a3b8)', fontSize: 13 }}>{l.online ? L('đang mở Trình quản lý quảng cáo', 'online') : l.lastSeenAt ? L(`lần cuối ${new Date(l.lastSeenAt).toLocaleString()}`, `last seen ${new Date(l.lastSeenAt).toLocaleString()}`) : ''}</span>
+                  <button type="button" style={{ ...btn(), marginLeft: 'auto' }} onClick={() => void apiFetch(`/ai-office/ad-runs/links/${l.id}/revoke`, { token, method: 'POST' }).then(loadLinks).catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }))}>{L('Ngắt máy này', 'Unlink')}</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card>
         <h2 style={h2}>{L('Tình trạng', 'Status')}</h2>
@@ -163,7 +236,7 @@ function Inner() {
                     {['live', 'approved', 'dry_run', 'draft'].includes(p.status) && <button type="button" style={btn()} disabled={busy === p.id} onClick={() => act(p.id, () => apiFetch(`/ai-office/ad-plans/${p.id}/stop`, { token, method: 'POST' }), L('Đã dừng.', 'Stopped.'))}>{L('Dừng', 'Stop')}</button>}
                   </div>
                 )}
-                {view.canDecide && (p.status === 'approved' || p.status === 'dry_run') && <AdsRunPanel key={runs[`${p.id}:build`]?.id ?? 'none'} token={token} planId={p.id} kind="build" initial={runs[`${p.id}:build`] ?? null} />}
+                {view.canDecide && (p.status === 'approved' || p.status === 'dry_run') && <AdsRunPanel key={runs[`${p.id}:build`]?.id ?? 'none'} token={token} planId={p.id} kind="build" initial={runs[`${p.id}:build`] ?? null} initialCode={fresh[runs[`${p.id}:build`]?.id ?? ''] ?? null} />}
                 {view.canDecide && p.status !== 'draft' && <AdsRunPanel key={runs[`${p.id}:stats`]?.id ?? 'none-s'} token={token} planId={p.id} kind="stats" initial={runs[`${p.id}:stats`] ?? null} />}
                 {p.calls && (
                   <details>

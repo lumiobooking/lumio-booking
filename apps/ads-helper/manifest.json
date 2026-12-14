@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lumio Ads Helper",
   "short_name": "Lumio Ads",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Lumio builds your approved ad campaign as a draft in your own Ads Manager while you watch. It never publishes and never touches payment.",
   "action": {
     "default_title": "Lumio Ads Helper",
@@ -20,7 +20,9 @@
     "storage"
   ],
   "host_permissions": [
-    "https://api.lumiobooking.com/*"
+    "https://api.lumiobooking.com/*",
+    "https://adsmanager.facebook.com/*",
+    "https://business.facebook.com/*"
   ],
   "content_scripts": [
     {

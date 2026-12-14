@@ -28,7 +28,7 @@ export class AdsPlanController {
   /** rt405: the analyst's first plan from the salon's own facts. Saves nothing. */
   @Post('suggest')
   @HttpCode(200)
-  suggest(@CurrentUser() user: AuthenticatedUser) { return this.svc.suggest(user); }
+  suggest(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.suggest(user, body ?? {}); }
 
   /** rt406: one press approves this budget and this plan (owner only). */
   @Post('quick')

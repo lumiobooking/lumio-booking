@@ -41,6 +41,7 @@ function harness() {
     deleteMany: async () => ({ count: 0 }),
   });
   const prisma: Row = { tenant: { findUnique: async () => ({ name: 'Lumio Salon', timezone: 'UTC' }) }, setting: { findFirst: async () => null } };
+  for (const k of ['service', 'aiTask', 'messengerPage', 'autopilotAsset', 'companyInfo']) t[k] ??= [];
   for (const k of Object.keys(t)) prisma[k] = model(k);
   const audit = { log: async (a: Row) => { audits.push(a); } };
   const runs: Row = new AdsRunService(prisma as never, audit as never);
@@ -188,5 +189,32 @@ describe('rt406 one "Đồng ý" approves this budget and this plan', () => {
     const h = harness();
     await expect(h.plans.quick(h.owner('t1'), { agree: true, input: { ...input, destination: 'http://insecure' } })).rejects.toThrow(/https/);
     expect(h.t.aiTask).toHaveLength(0);
+  });
+});
+
+describe('rt408 the owner’s sentence becomes the suggested plan', () => {
+  it('numbers from the command, kept inside a plan’s limits; nothing is saved', async () => {
+    const h = harness();
+    const r = await h.plans.suggest(h.owner('t1'), { command: 'chạy quảng cáo $20 mỗi ngày trong 10 ngày, khách nữ quanh tiệm 5 dặm' });
+    expect(r.input).toMatchObject({ dailyCents: 2000, days: 10, radiusMi: 5, gender: 'women' });
+    expect(r.understood.length).toBe(4);
+    expect(r.why[0]).toMatch(/theo câu lệnh/);
+    expect(h.t.adPlan).toHaveLength(2); // the two seeded plans: a suggestion writes none
+    expect(h.audits.at(-1)).toMatchObject({ action: 'ads.plan_suggested', tenantId: 't1' });
+  });
+  it('no command is the plain suggestion; an over-long or over-limit one is cut and clamped', async () => {
+    const h = harness();
+    const plain = await h.plans.suggest(h.owner('t1'));
+    expect(plain.understood).toEqual([]);
+    const big = await h.plans.suggest(h.owner('t1'), { command: '$900 mỗi ngày trong 90 ngày' });
+    expect(big.input.days).toBeLessThanOrEqual(30);
+    expect(big.adjusted.length).toBeGreaterThan(0);
+  });
+  it('a model that contradicts the sentence does not win', async () => {
+    const h = harness();
+    h.plans.askAnalyst = async (_t: string, _p: string, system?: string) => (system && /ONE instruction/.test(system) ? { dailyUsd: 500, days: 3 } : null);
+    const r = await h.plans.suggest(h.owner('t1'), { command: '$20 mỗi ngày' });
+    expect(r.input.dailyCents).toBe(2000);
+    expect(r.input.days).toBe(3); // the model may fill what the rules did not read
   });
 });

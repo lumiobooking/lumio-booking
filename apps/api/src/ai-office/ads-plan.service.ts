@@ -1,3 +1,4 @@
+import { applyCommand, type Command, COMMAND_MAX, COMMAND_SYSTEM, mergeCommand, parseCommand } from './ads-command';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -120,7 +121,7 @@ export class AdsPlanService {
    * rt405: the analyst's first plan for THIS salon, from its own facts. Nothing
    * is saved: the form is filled, the owner reads, edits, saves and approves.
    */
-  async suggest(user: AuthenticatedUser) {
+  async suggest(user: AuthenticatedUser, body: Record<string, unknown> = {}) {
     const tenantId = this.scope(user);
     const tz = await this.tz(tenantId);
     const [t, d, approved, services, reviews, assets]: Row[] = await Promise.all([
@@ -140,20 +141,34 @@ export class AdsPlanService {
       googleRating: typeof g.googleRating === 'number' ? g.googleRating : null, googleTotal: typeof g.googleTotal === 'number' ? g.googleTotal : null,
       photo: pickPhoto(assets as never), startDay: addDaysToKey(dayKeyTz(new Date(), tz), 1),
     };
-    const ai = await this.askAnalyst(tenantId, analystPrompt(facts));
-    const out = suggestion(facts, approved, ai);
-    await this.audit.log({ tenantId, userId: user.userId, action: 'ads.plan_suggested', resourceType: 'ad_plan', resourceId: tenantId, metadata: { wordsBy: out.wordsBy, missing: out.missing.length } });
+    // rt408: the owner's own sentence. Rules read the numbers, a model may only fill what the rules missed, a plan's limits always hold.
+    const text = String(body?.command ?? '').replace(/\s+/g, ' ').trim().slice(0, COMMAND_MAX);
+    const today = dayKeyTz(new Date(), tz);
+    let cmd: Command = {};
+    if (text) {
+      const ruled = parseCommand(text, today, facts.services.map((s) => s.name));
+      cmd = mergeCommand(ruled, await this.askAnalyst(tenantId, text, COMMAND_SYSTEM, 200), text);
+    }
+    const ai = await this.askAnalyst(tenantId, analystPrompt(facts) + (cmd.focus ? `\nThe owner wants this ad to promote: ${cmd.focus}` : ''));
+    const base = suggestion(facts, approved, ai);
+    const laid = applyCommand(base.input, cmd, today);
+    const setsBudget = cmd.dailyCents != null || cmd.totalCents != null || cmd.days != null;
+    const out = {
+      ...base, input: laid.input, understood: laid.understood, adjusted: laid.adjusted, command: text,
+      why: setsBudget ? ['Ngân sách và số ngày theo câu lệnh của anh/chị. Bấm "Đồng ý" là duyệt đúng mức này, không hơn.', ...base.why.slice(1)] : base.why,
+    };
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ads.plan_suggested', resourceType: 'ad_plan', resourceId: tenantId, metadata: { wordsBy: out.wordsBy, missing: out.missing.length, command: text ? text.slice(0, 200) : undefined, understood: laid.understood.length } });
     return out;
   }
 
-  private async askAnalyst(tenantId: string, prompt: string): Promise<Record<string, unknown> | null> {
+  private async askAnalyst(tenantId: string, prompt: string, system: string = ANALYST_SYSTEM, maxTokens = 400): Promise<Record<string, unknown> | null> {
     const key = process.env.ANTHROPIC_API_KEY;
     if (!key) return null;
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify(forModel({ model: agentModel(), max_tokens: 400, system: ANALYST_SYSTEM, messages: [{ role: 'user', content: prompt }] })),
+        body: JSON.stringify(forModel({ model: agentModel(), max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }] })),
       });
       if (!res.ok) return null;
       const data = (await res.json()) as { content?: { text?: string }[] };

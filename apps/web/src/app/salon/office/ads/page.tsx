@@ -47,13 +47,15 @@ function Inner() {
   // rt405: the analyst's reasons and gaps for the plan it just filled in.
   const [idea, setIdea] = useState<{ why: string[]; missing: string[]; wordsBy: string } | null>(null);
   // rt406: the one-press flow, the pairing code of the run it starts, and the linked computers.
-  const [quick, setQuick] = useState<{ input: PlanInput; why: string[]; missing: string[] } | null>(null);
+  const [quick, setQuick] = useState<{ input: PlanInput; why: string[]; missing: string[]; understood?: string[]; adjusted?: string[] } | null>(null);
+  // rt408: the owner's own sentence ("gel manicure, $20 mỗi ngày trong 10 ngày, nữ quanh tiệm 5 dặm").
+  const [command, setCommand] = useState('');
   const [fresh, setFresh] = useState<Record<string, string>>({});
   const [links, setLinks] = useState<{ id: string; label: string; lastSeenAt: string | null; online: boolean }[]>([]);
   const loadLinks = useCallback(() => { if (token) void apiFetch<typeof links>('/ai-office/ad-runs/links', { token, quiet: true } as never).then(setLinks).catch(() => undefined); }, [token]);
   const analyse = async () => {
     setBusy('quick'); setMsg(null);
-    try { const r = await apiFetch<{ input: PlanInput; why: string[]; missing: string[] }>('/ai-office/ad-plans/suggest', { token, method: 'POST' }); setQuick(r); }
+    try { const r = await apiFetch<{ input: PlanInput; why: string[]; missing: string[]; understood?: string[]; adjusted?: string[] }>('/ai-office/ad-plans/suggest', { token, method: 'POST', body: { command: command.trim().slice(0, 400) } }); setQuick(r); }
     catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }); }
     finally { setBusy(null); }
   };
@@ -117,12 +119,27 @@ function Inner() {
           <h2 style={h2}>{L('Lên quảng cáo', 'Run an ad')}</h2>
           {!quick && (
             <div style={{ display: 'grid', gap: 8 }}>
+              <label htmlFor="ad-command" style={{ fontSize: 13, color: 'var(--ce2e8f0)', fontWeight: 600 }}>{L('Anh/chị muốn chạy quảng cáo thế nào? (không bắt buộc)', 'How do you want to run the ad? (optional)')}</label>
+              <textarea id="ad-command" style={{ ...inp, minHeight: 64 }} maxLength={400} value={command} onChange={(e) => setCommand(e.target.value)}
+                placeholder={L('Ví dụ: chạy quảng cáo gel manicure, $20 mỗi ngày trong 10 ngày, khách nữ quanh tiệm 5 dặm', 'e.g. gel manicure ad, $20 a day for 10 days, women within 5 miles')} />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {[L('$15 mỗi ngày trong 7 ngày', '$15 a day for 7 days'), L('tổng $200 trong 2 tuần, quanh tiệm 5 dặm', '$200 total over 2 weeks, within 5 miles'), L('khách nữ 25-55 tuổi, bắt đầu từ mai', 'women 25-55, start tomorrow')].map((x) => (
+                  <button key={x} type="button" onClick={() => setCommand(x)} style={{ fontSize: 12, padding: '5px 10px', borderRadius: 999, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', cursor: 'pointer' }}>{x}</button>
+                ))}
+              </div>
               <div><button type="button" style={btn('primary')} disabled={busy === 'quick'} onClick={() => void analyse()}>{busy === 'quick' ? L('AI đang phân tích tiệm…', 'Analysing the salon…') : L('🚀 Lên quảng cáo', '🚀 Run an ad')}</button></div>
-              <p style={{ margin: 0, fontSize: 13, color: 'var(--c94a3b8)' }}>{L('AI lấy thông tin có sẵn của tiệm trong Lumio (địa chỉ, dịch vụ, ảnh, link đặt lịch), viết kế hoạch và đưa anh/chị xem. Anh/chị đồng ý thì AI dựng thành bản nháp trong Trình quản lý quảng cáo trên máy của anh/chị.', 'The AI uses what Lumio already knows about the salon, writes a plan and shows it to you. If you agree, it builds a draft in your own Ads Manager.')}</p>
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Để trống thì AI tự đề xuất. AI lấy thông tin có sẵn của tiệm trong Lumio (địa chỉ, dịch vụ, ảnh, link đặt lịch), viết kế hoạch và đưa anh/chị xem. Anh/chị đồng ý thì AI mới dựng thành bản nháp trong Trình quản lý quảng cáo trên máy của anh/chị.', 'Leave it empty and the AI proposes. It uses what Lumio already knows about the salon, writes a plan and shows it to you. Only if you agree does it build a draft in your own Ads Manager.')}</p>
             </div>
           )}
           {quick && (
             <div style={{ display: 'grid', gap: 10 }}>
+              {(quick.understood?.length ?? 0) > 0 && (
+                <div style={{ display: 'grid', gap: 4, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c334155)' }}>
+                  <strong style={{ fontSize: 13, color: 'var(--ce2e8f0)' }}>{L('AI hiểu câu lệnh của anh/chị là', 'What the AI understood')}</strong>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ce2e8f0)', display: 'grid', gap: 3 }}>{quick.understood!.map((w) => <li key={w}>{w}</li>)}</ul>
+                </div>
+              )}
+              {(quick.adjusted?.length ?? 0) > 0 && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-warn)', display: 'grid', gap: 3 }}>{quick.adjusted!.map((w) => <li key={w}>{w}</li>)}</ul>}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 10 }}>
                 <Field label={L('Mỗi ngày', 'Per day')}><input style={inp} inputMode="decimal" value={(quick.input.dailyCents / 100).toString()} onChange={(e) => setQuick({ ...quick, input: { ...quick.input, dailyCents: Math.round(Number(e.target.value.replace(',', '.')) * 100) || 0 } })} /></Field>
                 <Field label={L('Số ngày', 'Days')}><input style={inp} type="number" min={1} max={30} value={quick.input.days} onChange={(e) => setQuick({ ...quick, input: { ...quick.input, days: Number(e.target.value) } })} /></Field>

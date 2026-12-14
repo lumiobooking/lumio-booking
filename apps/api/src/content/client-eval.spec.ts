@@ -119,3 +119,13 @@ describe('rt421 one salon’s assessment, published by a person', () => {
     await expect(h.svc.publish(h.user('t2'))).rejects.toThrow(/Chưa có nội dung/);
   });
 });
+
+describe('rt422 the link’s routes do not collide with the staff review page', () => {
+  it('every route added to public/review has three path segments (public/review/:slug/:staffId owns the two-segment ones)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'client-eval.controller.ts'), 'utf8') as string;
+    const link = src.slice(src.indexOf('export class ClientEvalLinkController'));
+    const routes = [...link.matchAll(/@(?:Get|Post)\('([^']+)'\)/g)].map((m) => m[1]);
+    expect(routes.length).toBeGreaterThanOrEqual(2);
+    expect(routes.every((r) => r.split('/').length >= 3)).toBe(true);
+  });
+});

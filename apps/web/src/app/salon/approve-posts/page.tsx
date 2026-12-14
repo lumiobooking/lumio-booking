@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { SalonShell } from '../../../components/SalonShell';
 import { type ReviewApi, type ReviewFeed, type ReviewMsg } from '../../../components/PostReview';
 import { TeamChatWindow } from '../../../components/ContentChat';
@@ -96,7 +97,12 @@ function Inner() {
                 style={{ minHeight: 36, padding: '0 12px', border: 0, borderRadius: 9, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', background: teamView === k ? 'var(--c0f172a)' : 'transparent', color: teamView === k ? 'var(--ce2e8f0)' : 'var(--c94a3b8)' }}>{label}</button>
             ))}
           </div>
-          <PlanLinkButton token={token} vi={vi} label={vi ? 'Link gửi khách duyệt' : 'Client approval link'} />
+          {/* rt422: the two things the client link also shows are written from here — asked "không biết là nội dung đưa vào chỗ nào" */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Link href="/salon/office/eval" style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', display: 'inline-flex', alignItems: 'center', fontSize: 14, fontWeight: 700, textDecoration: 'none', color: 'inherit' }}>{vi ? 'Viết đánh giá & kế hoạch' : 'Write assessment & plan'}</Link>
+            <Link href="/salon/office/report" style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', display: 'inline-flex', alignItems: 'center', fontSize: 14, fontWeight: 700, textDecoration: 'none', color: 'inherit' }}>{vi ? 'Báo cáo' : 'Report'}</Link>
+            <PlanLinkButton token={token} vi={vi} label={vi ? 'Link gửi khách duyệt' : 'Client approval link'} />
+          </div>
         </div>
       )}
 

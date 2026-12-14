@@ -60,11 +60,12 @@ export class ClientEvalLinkController {
     return tenantId;
   }
 
-  @Get(':token/eval')
+  // Three path segments on purpose: `public/review/:slug/:staffId` (the staff review page, reviews.controller) owns every two-segment path here.
+  @Get(':token/eval/view')
   @RateLimit(60, 60_000)
   async evalOf(@Param('token') token: string) { return this.evals.forLink(await this.tenantOf(token)); }
 
-  @Get(':token/report')
+  @Get(':token/report/view')
   @RateLimit(30, 60_000)
   async reportOf(@Param('token') token: string) { return this.report.forLink(await this.tenantOf(token)); }
 }

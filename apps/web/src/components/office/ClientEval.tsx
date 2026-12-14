@@ -174,7 +174,7 @@ export function ClientEval() {
             {can && <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <button type="button" style={sec} disabled={!!busy || !dirty} onClick={() => void save()}>{busy === 'save' ? 'Đang lưu…' : dirty ? 'Lưu bản nháp' : 'Đã lưu'}</button>
               {v.published && <button type="button" style={{ ...lnk, color: '#b3261e' }} disabled={!!busy} onClick={() => void post('unpub', '/unpublish', {}, 'Đã gỡ khỏi link của khách.')}>Gỡ khỏi link khách</button>}
-              <span style={{ fontSize: 12, color: MUTE }}>Khách chỉ thấy bản đã bấm “Gửi lên link khách”.</span>
+              <span style={{ fontSize: 12, color: MUTE }}>Khách chỉ thấy bản đã bấm “Gửi lên link khách”. Sau khi gửi, khách mở link duyệt bài (nút “Link gửi khách duyệt” ở trang Bài đăng) sẽ thấy tab “Đánh giá & kế hoạch” đứng đầu.</span>
             </div>}
           </div>
         </div>

@@ -9,6 +9,9 @@ import { publicWebBase } from '../common/public-url.util';
 import { addDaysToKey, dayKeyTz, wallTimeToUtcTz } from '../common/salon-time';
 import { currentApproved } from './ads-watch';
 import { type MetaCall, type PlanInput, fillIds, metaCalls, planProblems, shouldPause, writesEnabled } from './ads-plan';
+import { type SalonFacts, ANALYST_SYSTEM, analystPrompt, pickPhoto, suggestion } from './ads-analyst';
+import { agentModel, forModel } from '../common/ai-model';
+import { firstJson } from './ads-json';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
@@ -107,6 +110,53 @@ export class AdsPlanService {
         problems: planProblems(p.input as PlanInput, approved), calls: p.status === 'dry_run' ? p.calls : null,
       })),
     };
+  }
+
+  // --------------------------------------------------------------- analyst
+
+  /**
+   * rt405: the analyst's first plan for THIS salon, from its own facts. Nothing
+   * is saved: the form is filled, the owner reads, edits, saves and approves.
+   */
+  async suggest(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const tz = await this.tz(tenantId);
+    const [t, d, approved, services, reviews, assets]: Row[] = await Promise.all([
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, businessType: true } }).catch(() => null),
+      this.defaults(tenantId),
+      this.approvedOf(tenantId, tz),
+      this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true, priceCents: true }, orderBy: { name: 'asc' }, take: 40 }).catch(() => []),
+      this.db.setting.findFirst({ where: { tenantId, key: 'googleReviews' }, select: { value: true } }).catch(() => null),
+      this.db.autopilotAsset.findMany({ where: { tenantId, mediaType: 'photo', status: { in: ['ready', 'used'] } }, orderBy: { createdAt: 'desc' }, take: 60,
+        select: { url: true, mediaType: true, category: true, subject: true, quality: true, flags: true, faceOk: true, status: true } }).catch(() => []),
+    ]);
+    const g = (reviews?.value ?? {}) as { googleRating?: number | null; googleTotal?: number | null };
+    const facts: SalonFacts = {
+      salon: String(t?.name ?? d.salon ?? ''), businessType: String(t?.businessType ?? 'SALON'), trade: '',
+      address: d.address, destination: d.destination,
+      services: (services as Row[]).map((s) => ({ name: String(s.name), priceCents: Number(s.priceCents) || 0 })),
+      googleRating: typeof g.googleRating === 'number' ? g.googleRating : null, googleTotal: typeof g.googleTotal === 'number' ? g.googleTotal : null,
+      photo: pickPhoto(assets as never), startDay: addDaysToKey(dayKeyTz(new Date(), tz), 1),
+    };
+    const ai = await this.askAnalyst(tenantId, analystPrompt(facts));
+    const out = suggestion(facts, approved, ai);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ads.plan_suggested', resourceType: 'ad_plan', resourceId: tenantId, metadata: { wordsBy: out.wordsBy, missing: out.missing.length } });
+    return out;
+  }
+
+  private async askAnalyst(tenantId: string, prompt: string): Promise<Record<string, unknown> | null> {
+    const key = process.env.ANTHROPIC_API_KEY;
+    if (!key) return null;
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify(forModel({ model: agentModel(), max_tokens: 400, system: ANALYST_SYSTEM, messages: [{ role: 'user', content: prompt }] })),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { content?: { text?: string }[] };
+      return firstJson((data.content ?? []).map((c) => c.text ?? '').join(''));
+    } catch { return null; }
   }
 
   // ------------------------------------------------------------------ write

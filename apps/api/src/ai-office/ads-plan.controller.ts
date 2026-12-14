@@ -25,6 +25,11 @@ export class AdsPlanController {
   @Post()
   create(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.create(user, body ?? {}); }
 
+  /** rt405: the analyst's first plan from the salon's own facts. Saves nothing. */
+  @Post('suggest')
+  @HttpCode(200)
+  suggest(@CurrentUser() user: AuthenticatedUser) { return this.svc.suggest(user); }
+
   @Patch(':id')
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.update(user, id, body ?? {}); }
 

@@ -13,6 +13,7 @@ import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
 import { apiFetch } from '../../../../lib/api';
 import { Card, PageTitle, PreviewNote, btn, useVi } from '../../../../components/office/OfficeKit';
+import { AdsRunPanel, type AdRun } from '../../../../components/office/AdsRunPanel';
 
 interface PlanInput {
   name: string; dailyCents: number; days: number; startDay: string; address: string; radiusMi: number;
@@ -41,12 +42,25 @@ function Inner() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [form, setForm] = useState<PlanInput | null>(null);
+  // rt404: the newest AI build of each plan (owner only; a manager gets none).
+  const [runs, setRuns] = useState<Record<string, AdRun>>({});
+  // rt405: the analyst's reasons and gaps for the plan it just filled in.
+  const [idea, setIdea] = useState<{ why: string[]; missing: string[]; wordsBy: string } | null>(null);
+  const suggest = async () => {
+    setBusy('suggest'); setMsg(null);
+    try {
+      const r = await apiFetch<{ input: PlanInput; why: string[]; missing: string[]; wordsBy: string }>('/ai-office/ad-plans/suggest', { token, method: 'POST' });
+      setForm(r.input); setIdea({ why: r.why, missing: r.missing, wordsBy: r.wordsBy });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }); }
+    finally { setBusy(null); }
+  };
 
   const load = useCallback(async () => {
     if (!token) return;
     try {
       const v = await apiFetch<View>('/ai-office/ad-plans', { token });
       setView(v); setErr(null);
+      if (v.canDecide) void apiFetch<AdRun[]>('/ai-office/ad-runs', { token, quiet: true } as never).then((list) => setRuns(Object.fromEntries(list.map((r) => [`${r.planId}:${r.kind ?? 'build'}`, r])))).catch(() => undefined);
       setForm((f) => f ?? {
         name: 'Quảng cáo đặt lịch', dailyCents: v.approved?.dailyCents ?? 1000, days: 7, startDay: v.defaults.startDay, address: v.defaults.address,
         radiusMi: v.defaults.radiusMi, ageMin: v.defaults.ageMin, ageMax: v.defaults.ageMax, gender: v.defaults.gender, destination: v.defaults.destination,
@@ -84,6 +98,17 @@ function Inner() {
 
       <Card>
         <h2 style={h2}>{L('Kế hoạch mới', 'New plan')}</h2>
+        <div style={{ display: 'grid', gap: 8, marginBottom: 10 }}>
+          <div><button type="button" style={btn()} disabled={busy === 'suggest'} onClick={() => void suggest()}>{busy === 'suggest' ? L('AI đang phân tích tiệm…', 'Analysing the salon…') : L('🧠 Để AI phân tích tiệm và đề xuất kế hoạch', '🧠 Let the AI analyse the salon and draft a plan')}</button></div>
+          {idea && (
+            <div style={{ padding: 10, borderRadius: 10, border: '1px solid var(--line)', fontSize: 13, display: 'grid', gap: 6 }}>
+              <strong style={{ color: 'var(--ce2e8f0)' }}>{L('Vì sao AI đề xuất như vậy', 'Why the AI suggests this')}</strong>
+              <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--ce2e8f0)', display: 'grid', gap: 3 }}>{idea.why.map((w) => <li key={w}>{w}</li>)}</ul>
+              {idea.missing.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--ink-warn)', display: 'grid', gap: 3 }}>{idea.missing.map((w) => <li key={w}>{L('Còn thiếu: ', 'Missing: ')}{w}</li>)}</ul>}
+              <span style={{ color: 'var(--c94a3b8)' }}>{L('Đây là bản đề xuất. Anh/chị đọc, sửa rồi bấm Lưu nháp; chưa có gì được lưu hay chạy.', 'This is a suggestion. Read it, edit it, then save the draft; nothing has been saved or run.')}</span>
+            </div>
+          )}
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
           <Field label={L('Tên', 'Name')}><input style={inp} value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label={L('Ngân sách/ngày', 'Daily budget')}><input style={inp} inputMode="decimal" value={(form.dailyCents / 100).toString()} onChange={(e) => set('dailyCents', Math.round(Number(e.target.value.replace(',', '.')) * 100) || 0)} /></Field>
@@ -138,6 +163,8 @@ function Inner() {
                     {['live', 'approved', 'dry_run', 'draft'].includes(p.status) && <button type="button" style={btn()} disabled={busy === p.id} onClick={() => act(p.id, () => apiFetch(`/ai-office/ad-plans/${p.id}/stop`, { token, method: 'POST' }), L('Đã dừng.', 'Stopped.'))}>{L('Dừng', 'Stop')}</button>}
                   </div>
                 )}
+                {view.canDecide && (p.status === 'approved' || p.status === 'dry_run') && <AdsRunPanel key={runs[`${p.id}:build`]?.id ?? 'none'} token={token} planId={p.id} kind="build" initial={runs[`${p.id}:build`] ?? null} />}
+                {view.canDecide && p.status !== 'draft' && <AdsRunPanel key={runs[`${p.id}:stats`]?.id ?? 'none-s'} token={token} planId={p.id} kind="stats" initial={runs[`${p.id}:stats`] ?? null} />}
                 {p.calls && (
                   <details>
                     <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--ink-link)' }}>{L('Xem các lệnh sẽ gửi cho Meta (chạy thử)', 'See the requests that would go to Meta (dry run)')}</summary>

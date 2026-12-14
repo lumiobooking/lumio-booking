@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Lumio Ads Helper",
+  "short_name": "Lumio Ads",
+  "version": "0.2.0",
+  "description": "Lumio builds your approved ad campaign as a draft in your own Ads Manager while you watch. It never publishes and never touches payment.",
+  "action": {
+    "default_title": "Lumio Ads Helper",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.lumiobooking.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://adsmanager.facebook.com/*",
+        "https://business.facebook.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

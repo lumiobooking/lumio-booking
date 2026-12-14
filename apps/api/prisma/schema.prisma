@@ -373,6 +373,7 @@ model Tenant {
   avProjects      AvProject[]
   autopilotAssets AutopilotAsset[]
   adPlans         AdPlan[]
+  adRuns          AdRun[]
 }
 
 /// Billing subscription history for a tenant.
@@ -4761,4 +4762,39 @@ model AdPlan {
 
   @@index([tenantId, status])
   @@map("ad_plans")
+}
+
+/// rt404: one AI build of an approved ad plan inside the owner's own browser
+/// (the Lumio helper extension). Rules: ai-office/ads-run.ts.
+model AdRun {
+  id         String    @id @default(uuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  planId     String
+  /// build (make the draft) | stats (read-only: read the campaign's numbers back)
+  kind       String    @default("build")
+  /// waiting | building | needs_owner | reviewing | passed | review_failed | failed | stopped | expired
+  status     String    @default("waiting")
+  /// sha256 of the pairing code the owner types into the helper (one use)
+  codeHash   String?   @unique
+  /// sha256 of the helper's token for this run only
+  tokenHash  String?   @unique
+  /// the run sheet built from the approved plan (SheetStep[])
+  sheet      Json
+  stepKey    String?
+  stepTries  Int       @default(0)
+  actions    Int       @default(0)
+  /// what the owner reads: LogLine[]
+  log        Json      @default("[]")
+  /// the second AI's reading against the plan: ReviewRow[]
+  review     Json?
+  note       String?
+  startedBy  String?
+  pairedAt   DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([tenantId, planId])
+  @@map("ad_runs")
 }

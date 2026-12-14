@@ -56,6 +56,8 @@ export const AI_FEATURES = [
   'media-guard',
   /** rt357: the content autopilot — reading the salon's photos/clips and writing captions. */
   'autopilot',
+  /** rt404: the AI that builds and checks an ad campaign in the owner's own browser. */
+  'ads-run',
   /** Anything not yet named. Should stay at zero; if it does not, name it. */
   'other',
 ] as const;
@@ -74,6 +76,7 @@ export const FEATURE_LABEL: Record<AiFeature, { vi: string; en: string }> = {
   'greeting': { vi: 'Gợi ý lời chào', en: 'Greeting suggestions' },
   'media-guard': { vi: 'Kiểm tra ảnh tải lên có đúng tiệm', en: 'Wrong-salon photo check' },
   'autopilot': { vi: 'Tự động đăng bài (đọc ảnh, viết chú thích)', en: 'Content autopilot (reading media, captions)' },
+  'ads-run': { vi: 'AI dựng quảng cáo trên máy chủ tiệm', en: 'AI ad build in the owner\'s browser' },
   'other': { vi: 'Khác', en: 'Other' },
 };
 
@@ -95,6 +98,7 @@ export const AUTOMATIC: Record<AiFeature, boolean> = {
   'greeting': false,
   'media-guard': false,
   'autopilot': true,
+  'ads-run': true,
   'other': false,
 };
 

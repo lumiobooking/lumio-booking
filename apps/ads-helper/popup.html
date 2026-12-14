@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 300px; margin: 0; padding: 16px; font: 15px/1.45 system-ui, sans-serif; color: #1b1340; background: #f6f4ee; }
+  h1 { font-size: 17px; margin: 0 0 6px; }
+  p { margin: 0 0 10px; color: #4a4470; }
+  input { width: 100%; box-sizing: border-box; font: 700 20px/1 ui-monospace, monospace; letter-spacing: 2px; text-transform: uppercase; text-align: center; padding: 12px 8px; border: 1.5px solid #cfd3e6; border-radius: 10px; }
+  button { width: 100%; margin-top: 10px; min-height: 44px; border: 0; border-radius: 10px; background: #1b1340; color: #fff; font: 700 15px system-ui; cursor: pointer; }
+  button.alt { background: #fff; color: #1b1340; border: 1.5px solid #cfd3e6; }
+  #msg { margin-top: 10px; font-size: 14px; }
+  .ok { color: #0a7a5e; } .bad { color: #a52c10; }
+</style>
+</head>
+<body>
+  <h1>Lumio Ads Helper</h1>
+  <div id="pairing">
+    <p>Nhập mã 8 ký tự đang hiện trong Lumio (Văn phòng AI › Quảng cáo).</p>
+    <input id="code" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false">
+    <button id="go" type="button">Kết nối</button>
+  </div>
+  <div id="linked" hidden>
+    <p>Đã kết nối với <b id="salon"></b>. Mở tab Trình quản lý quảng cáo của Facebook để AI bắt đầu.</p>
+    <button id="open" type="button">Mở Trình quản lý quảng cáo</button>
+    <button id="forget" type="button" class="alt">Ngắt kết nối</button>
+  </div>
+  <div id="msg"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,5 +1,12 @@
 # Changelog — Lumio Booking plugin
 
+## 1.8.1 (2026-12-14)
+- NEW: long SEO articles. The post gets its category, and its SEO title,
+  description and focus keyword are written for Rank Math or Yoast when the
+  site runs one. Every picture in the article is copied into the media library
+  (first one = featured image). Without an SEO plugin the post also carries
+  BlogPosting structured data.
+
 ## 1.8.0 (2026-12-14)
 - NEW: website articles. Add the salon's Lumio API key in Settings; articles the
   salon approved in Lumio are collected hourly (and at once when Lumio asks) and

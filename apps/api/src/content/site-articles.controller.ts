@@ -31,6 +31,16 @@ export class SiteArticlesController {
   @RateLimit(12, 60 * 60_000)
   write(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.writeNow(user, body ?? {}); }
 
+  /** rt415 — the month's keywords: the AI proposes, the owner edits. */
+  @Post('plan/generate')
+  @HttpCode(200)
+  @RateLimit(6, 60 * 60_000)
+  makePlan(@CurrentUser() user: AuthenticatedUser) { return this.svc.makePlan(user); }
+
+  @Post('plan')
+  @HttpCode(200)
+  savePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.savePlan(user, body ?? {}); }
+
   @Get(':id')
   get(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.get(user, id); }
 

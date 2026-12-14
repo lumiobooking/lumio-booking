@@ -3,7 +3,7 @@
  * Plugin Name:       Lumio Booking
  * Plugin URI:        https://lumiobooking.com
  * Description:        Embed your salon's Lumio booking form on WordPress AND manage everything (dashboard, calendar, bookings) right inside wp-admin. Configure the booking URL + salon slug under Lumio Booking → Settings. Any "Book now" button then opens the form FULL SCREEN in one tap (phone + desktop); [lumio_booking] still embeds it inline.
- * Version:           1.8.0
+ * Version:           1.8.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Update URI:        https://lumiobooking.com/wp-update/lumio-booking
@@ -29,9 +29,9 @@ if (!function_exists('lumio_booking_base')) {
         define('LUMIO_BOOKING_OPT_DELIVERY', 'lumio_booking_delivery');  // gtm | ga4 | none | auto
     }
     if (!defined('LUMIO_BOOKING_OPT_API_KEY')) {
-        define('LUMIO_BOOKING_OPT_API_KEY', 'lumio_booking_api_key');    // this salon's API key (1.8.0: website articles)
+        define('LUMIO_BOOKING_OPT_API_KEY', 'lumio_booking_api_key');    // this salon's API key (1.8.1: website articles)
         define('LUMIO_BOOKING_OPT_API_URL', 'lumio_booking_api_url');    // API base; blank = Lumio's own
-        define('LUMIO_BOOKING_VERSION', '1.8.0');
+        define('LUMIO_BOOKING_VERSION', '1.8.1');
     }
 
     /** Base URL of the hosted Lumio app (defaults to the public domain). */
@@ -82,7 +82,7 @@ if (!function_exists('lumio_booking_base')) {
             'sanitize_callback' => function ($v) { return in_array($v, array('gtm', 'ga4', 'none', 'auto'), true) ? $v : 'auto'; },
             'default' => 'auto',
         ));
-        // 1.8.0: the salon's API key (made in Lumio › Integrations). Stored as a site option, never in code;
+        // 1.8.1: the salon's API key (made in Lumio › Integrations). Stored as a site option, never in code;
         // a blank field on save keeps the key already stored, so the key is never printed back into the page.
         register_setting('lumio_booking_settings', LUMIO_BOOKING_OPT_API_KEY, array(
             'type' => 'string', 'default' => '',
@@ -498,7 +498,7 @@ if (!function_exists('lumio_booking_base')) {
     add_shortcode('lumio_booking', 'lumio_booking_shortcode');
 
     /* =====================================================================
-     * 1.8.0 — WEBSITE ARTICLES
+     * 1.8.1 — WEBSITE ARTICLES
      *
      * The salon approves an article in Lumio; this site collects it and
      * publishes it as a normal WordPress post. The site always ASKS Lumio
@@ -586,17 +586,48 @@ if (!function_exists('lumio_booking_base')) {
                     if (!empty($q['q']) && !empty($q['a'])) { $faq[] = array('q' => sanitize_text_field((string) $q['q']), 'a' => sanitize_text_field((string) $q['a'])); }
                 }
                 update_post_meta($post_id, '_lumio_faq', $faq);
-                // The salon's own photo as the featured image (https only). A photo that will not download does not stop the post.
-                $img = isset($a['images'][0]['url']) ? esc_url_raw((string) $a['images'][0]['url'], array('https')) : '';
-                if ($img !== '') {
+                // rt415: the article's category, and its title / description / keyword for the SEO plugin the site already runs.
+                $cat = sanitize_text_field(isset($a['category']) ? (string) $a['category'] : '');
+                if ($cat !== '') {
+                    $term = term_exists($cat, 'category');
+                    if (!$term) { $term = wp_insert_term($cat, 'category'); }
+                    if (!is_wp_error($term) && !empty($term['term_id'])) { wp_set_post_categories($post_id, array((int) $term['term_id'])); }
+                }
+                $seo_title = sanitize_text_field(isset($a['seoTitle']) ? (string) $a['seoTitle'] : '');
+                $seo_desc  = sanitize_text_field(isset($a['excerpt']) ? (string) $a['excerpt'] : '');
+                $seo_kw    = sanitize_text_field(isset($a['keyword']) ? (string) $a['keyword'] : '');
+                if (defined('RANK_MATH_VERSION')) {
+                    if ($seo_title !== '') { update_post_meta($post_id, 'rank_math_title', $seo_title); }
+                    if ($seo_desc !== '') { update_post_meta($post_id, 'rank_math_description', $seo_desc); }
+                    if ($seo_kw !== '') { update_post_meta($post_id, 'rank_math_focus_keyword', $seo_kw); }
+                }
+                if (defined('WPSEO_VERSION')) {
+                    if ($seo_title !== '') { update_post_meta($post_id, '_yoast_wpseo_title', $seo_title); }
+                    if ($seo_desc !== '') { update_post_meta($post_id, '_yoast_wpseo_metadesc', $seo_desc); }
+                    if ($seo_kw !== '') { update_post_meta($post_id, '_yoast_wpseo_focuskw', $seo_kw); }
+                }
+                // Pictures (https only) are copied into this site's media library: the first is the featured image, the
+                // others stay where they are in the article with their address swapped for this site's copy.
+                // A picture that will not download does not stop the post.
+                $imgs = isset($a['images']) && is_array($a['images']) ? array_slice($a['images'], 0, 4) : array();
+                if ($imgs) {
                     require_once ABSPATH . 'wp-admin/includes/media.php';
                     require_once ABSPATH . 'wp-admin/includes/file.php';
                     require_once ABSPATH . 'wp-admin/includes/image.php';
-                    $att = media_sideload_image($img, $post_id, sanitize_text_field(isset($a['images'][0]['alt']) ? (string) $a['images'][0]['alt'] : ''), 'id');
-                    if (!is_wp_error($att) && $att) {
-                        set_post_thumbnail($post_id, (int) $att);
-                        update_post_meta((int) $att, '_wp_attachment_image_alt', sanitize_text_field(isset($a['images'][0]['alt']) ? (string) $a['images'][0]['alt'] : ''));
+                    $content = (string) get_post_field('post_content', $post_id);
+                    $changed = false;
+                    foreach ($imgs as $n => $im) {
+                        $img = isset($im['url']) ? esc_url_raw((string) $im['url'], array('https')) : '';
+                        if ($img === '') { continue; }
+                        $alt = sanitize_text_field(isset($im['alt']) ? (string) $im['alt'] : '');
+                        $att = media_sideload_image($img, $post_id, $alt, 'id');
+                        if (is_wp_error($att) || !$att) { continue; }
+                        update_post_meta((int) $att, '_wp_attachment_image_alt', $alt);
+                        if (!has_post_thumbnail($post_id)) { set_post_thumbnail($post_id, (int) $att); }
+                        $local = wp_get_attachment_url((int) $att);
+                        if ($local && strpos($content, esc_attr($img)) !== false) { $content = str_replace(esc_attr($img), esc_url($local), $content); $changed = true; }
                     }
+                    if ($changed) { wp_update_post(array('ID' => $post_id, 'post_content' => $content)); }
                 }
                 $made++;
             }
@@ -652,6 +683,23 @@ if (!function_exists('lumio_booking_base')) {
                 $items[] = array('@type' => 'Question', 'name' => (string) $q['q'], 'acceptedAnswer' => array('@type' => 'Answer', 'text' => (string) $q['a']));
             }
             echo '<script type="application/ld+json">' . wp_json_encode(array('@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $items)) . '</script>' . "\n";
+        }
+        // The article itself, for search engines and AI assistants, when no SEO plugin already describes it.
+        if (!defined('WPSEO_VERSION') && !defined('RANK_MATH_VERSION') && !defined('AIOSEO_VERSION') && !defined('SEOPRESS_VERSION')) {
+            $post = get_post($post_id);
+            if ($post) {
+                $doc = array(
+                    '@context' => 'https://schema.org', '@type' => 'BlogPosting',
+                    'headline' => get_the_title($post_id), 'description' => $desc,
+                    'datePublished' => get_post_time('c', true, $post), 'dateModified' => get_post_modified_time('c', true, $post),
+                    'mainEntityOfPage' => get_permalink($post_id),
+                    'author' => array('@type' => 'Organization', 'name' => get_bloginfo('name')),
+                    'publisher' => array('@type' => 'Organization', 'name' => get_bloginfo('name')),
+                );
+                $thumb = get_the_post_thumbnail_url($post_id, 'full');
+                if ($thumb) { $doc['image'] = $thumb; }
+                echo '<script type="application/ld+json">' . wp_json_encode($doc) . '</script>' . "\n";
+            }
         }
     });
 }

@@ -16,13 +16,15 @@ import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
 import { useVi } from './OfficeKit';
 
-interface Brief { id: string; status: string; topic: string; title: string | null; scheduledAt: string; image: string | null; images: number; publishedAt: string | null; wpUrl: string | null; error: string | null; late: boolean }
+interface Brief { id: string; status: string; topic: string; title: string | null; scheduledAt: string; image: string | null; images: number; publishedAt: string | null; wpUrl: string | null; error: string | null; late: boolean; long?: boolean; keyword?: string | null; category?: string | null; words?: number | null; plannedTitle?: string | null; writing?: boolean }
+interface PlanItem { id: string; keyword: string; title: string; category: string; status: 'todo' | 'used' }
 interface View {
   canChange: boolean; settings: { on: boolean; days: boolean[]; hour: string; lang: 'en' | 'vi'; auto: boolean };
   site: { state: 'no_key' | 'waiting' | 'quiet' | 'ok'; siteUrl: string | null; version: string | null; seenAt: string | null };
   timezone: string; today: string; monday: string; days: { day: string; on: boolean; items: Brief[] }[]; published: Brief[]; media: { photos: number; videos: number };
+  plan: { items: PlanItem[]; madeAt: string | null; todo: number }; stock: boolean;
 }
-interface Full extends Brief { canChange: boolean; metaDescription: string; intro: string; qa: { q: string; a: string }[]; imageList: { url: string; alt: string }[]; checks: { ok: boolean; label: string }[]; salon: string; pinged?: string | null }
+interface Full extends Brief { canChange: boolean; metaDescription: string; intro: string; qa: { q: string; a: string }[]; imageList: { url: string; alt: string }[]; checks: { ok: boolean; label: string }[]; salon: string; pinged?: string | null; html?: string; outline?: string[]; seoTitle?: string }
 
 const INK = '#1b2540', SOFT = '#5b6783', MUTE = '#6b7791', LINE = '#dde3ee', HAIR = '#e6eaf2', PRI = '#5548e0';
 const WD = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -53,6 +55,7 @@ function statusOf(b: Brief, L: (v: string, e: string) => string): [string, strin
   if (b.status === 'published') return [L('Đã đăng', 'Published'), '#1f9d55'];
   if (b.status === 'approved') return [L('Đã duyệt, chờ giờ đăng', 'Approved'), '#2563eb'];
   if (b.status === 'failed') return [L('Website báo lỗi', 'Failed'), '#b42318'];
+  if (b.status === 'planned' && b.writing) return [L('Máy đang viết', 'Writing'), '#5548e0'];
   if (b.status === 'draft') return [b.late ? L('Quá giờ, chưa duyệt', 'Late, not approved') : L('Chờ anh/chị duyệt', 'Waiting for you'), '#d9822b'];
   return [L('Đã lên lịch', 'Planned'), '#9aa5bd'];
 }
@@ -67,6 +70,8 @@ export function SiteArticles() {
   const [edit, setEdit] = useState<{ title: string; intro: string; qa: { q: string; a: string }[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [kw, setKw] = useState<{ keyword: string; title: string; category: string } | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   const load = useCallback(async (w?: string | null) => {
     if (!token) return;
@@ -74,6 +79,13 @@ export function SiteArticles() {
     catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Lỗi' }); }
   }, [token]);
   useEffect(() => { void load(week); }, [load, week]);
+  // A long article takes a minute or three: the screen asks again instead of waiting on one request.
+  const openId = open?.id, openWriting = !!open?.writing;
+  useEffect(() => {
+    if (!token || !openId || !openWriting) return;
+    const t = setInterval(() => { apiFetch<Full>(`/ai-office/site-articles/${openId}`, { token, quiet: true } as never).then((r) => setOpen((cur) => (cur && cur.id === r.id ? r : cur))).catch(() => undefined); }, 5000);
+    return () => clearInterval(t);
+  }, [token, openId, openWriting]);
 
   const act = async <T,>(key: string, fn: () => Promise<T>, done?: string): Promise<T | null> => {
     setBusy(key); setMsg(null);
@@ -86,7 +98,7 @@ export function SiteArticles() {
   const openArticle = (id: string) => act(id, async () => { setEdit(null); setOpen(await apiFetch<Full>(`/ai-office/site-articles/${id}`, { token, quiet: true } as never)); });
 
   if (!v) return <div style={{ ...panel, padding: 20, color: INK }}>{msg?.text ?? L('Đang tải…', 'Loading…')}</div>;
-  const s = v.settings, can = v.canChange;
+  const s = v.settings, can = v.canChange, items = v.plan?.items ?? [];
   const picked = WDN.filter((_, i) => s.days[i]);
   const siteLine = v.site.state === 'ok' ? L(`${(v.site.siteUrl ?? '').replace(/^https:\/\//, '')} đã nối`, 'connected')
     : v.site.state === 'quiet' ? L('Website lâu chưa hỏi Lumio. Kiểm tra plugin Lumio còn bật trên WordPress.', 'The site has been quiet.')
@@ -110,7 +122,12 @@ export function SiteArticles() {
               <span style={{ fontSize: 12, color: MUTE, whiteSpace: 'nowrap' }}>{open.status === 'published' ? L('Đã đăng', 'Published') : L('Bản xem trước', 'Preview')}</span>
             </div>
             {open.status === 'planned' ? (
-              <div style={{ padding: 22, color: SOFT }}>{open.error ?? L(`Máy sẽ viết bài về "${open.topic}" trước giờ đăng 2 ngày.`, `Will be written about "${open.topic}" two days before.`)}</div>
+              <div style={{ padding: 22, color: SOFT, lineHeight: 1.6 }}>
+                {open.long && <div style={{ fontSize: 16, fontWeight: 600, color: INK, marginBottom: 6 }}>{open.plannedTitle ?? open.topic}</div>}
+                {open.writing ? L('Máy đang viết bài dài này (thường 1–3 phút). Trang tự cập nhật khi viết xong, anh/chị không cần chờ ở đây.', 'Writing this long article (usually 1–3 minutes). This page updates by itself.')
+                  : open.error ?? L(`Máy sẽ viết bài về "${open.topic}" trước giờ đăng 2 ngày.`, `Will be written about "${open.topic}" two days before.`)}
+                {open.long && !open.writing && open.canChange && <div style={{ marginTop: 12 }}><button type="button" style={sec} disabled={!!busy} onClick={() => void act('re', () => post<Full>(`/${open.id}/rewrite`)).then((r) => { if (r) setOpen(r); })}>{open.error ? L('Viết lại', 'Try again') : L('Viết ngay bây giờ', 'Write it now')}</button></div>}
+              </div>
             ) : edit ? (
               <div style={{ padding: 18, display: 'grid', gap: 10 }}>
                 <label style={lab}>{L('Tiêu đề', 'Title')}<input value={edit.title} maxLength={90} onChange={(e) => setEdit({ ...edit, title: e.target.value })} style={{ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 40, marginTop: 4, padding: '8px 10px', border: '1px solid #cfd6e4', borderRadius: 6, fontSize: 15, fontFamily: 'inherit', color: INK, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }} /></label>
@@ -126,6 +143,15 @@ export function SiteArticles() {
                   <button type="button" style={sec} onClick={() => setEdit(null)}>{L('Thôi', 'Cancel')}</button>
                 </div>
               </div>
+            ) : open.long && open.html ? (
+              <article className="lm-long" style={{ padding: phone ? '18px 16px' : '22px 28px', fontFamily: "Georgia, 'Times New Roman', serif", color: '#222', minWidth: 0 }}>
+                <style>{`.lm-long h2{font-size:21px;line-height:1.3;margin:24px 0 8px}.lm-long h3{font-size:17px;margin:18px 0 4px}.lm-long p,.lm-long li{font-size:15px;line-height:1.7;margin:0 0 10px}.lm-long ul{padding-left:20px;margin:0 0 10px}.lm-long table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:14px;font-family:inherit}.lm-long th,.lm-long td{border:1px solid #d9dee8;padding:7px 10px;text-align:left;vertical-align:top}.lm-long th{background:#f5f7fb}.lm-long figure{margin:14px 0}.lm-long img{width:100%;max-height:340px;object-fit:cover;border-radius:4px;display:block}.lm-long figcaption{font-size:12px;color:#6b7791;margin-top:5px}.lm-long a{color:#4a3fd0;overflow-wrap:anywhere}.lm-long .lm-scroll{overflow-x:auto}`}</style>
+                <h2 style={{ fontSize: 26, lineHeight: 1.25, margin: '0 0 6px', fontWeight: 700 }}>{open.title}</h2>
+                <div style={{ fontSize: 12, color: MUTE, marginBottom: 12 }}>{open.salon}{open.category ? ` · ${open.category}` : ''}{open.words ? ` · ${open.words.toLocaleString('en-US')} ${L('từ', 'words')}` : ''}</div>
+                {open.imageList[0] && <figure style={{ margin: '0 0 14px' }}><img src={open.imageList[0].url} alt={open.imageList[0].alt} /><figcaption>{L('Ảnh đại diện. Chú thích: ', 'Featured image. Alt: ')}{open.imageList[0].alt}</figcaption></figure>}
+                {/* the server's own escaped rendering of the article (seo-article.ts renderLong) — the same HTML the website receives */}
+                <div className="lm-scroll" dangerouslySetInnerHTML={{ __html: open.html }} />
+              </article>
             ) : (
               <article style={{ padding: phone ? '18px 16px' : '22px 28px', fontFamily: "Georgia, 'Times New Roman', serif", color: '#222' }}>
                 <h2 style={{ fontSize: 24, lineHeight: 1.25, margin: '0 0 6px', fontWeight: 700 }}>{open.title}</h2>
@@ -151,12 +177,20 @@ export function SiteArticles() {
                   </div>
                   <div style={{ display: 'flex', gap: 14, marginTop: 10, flexWrap: 'wrap' }}>
                     <button type="button" style={lnk} onClick={() => setEdit({ title: open.title ?? '', intro: open.intro, qa: open.qa })}>{L('Sửa chữ', 'Edit')}</button>
-                    <button type="button" style={lnk} disabled={!!busy} onClick={() => void act('re', () => post<Full>(`/${open.id}/rewrite`), L('Đã viết lại.', 'Rewritten.')).then(refresh)}>{busy === 're' ? L('Đang viết…', 'Writing…') : L('Viết lại', 'Rewrite')}</button>
+                    <button type="button" style={lnk} disabled={!!busy} onClick={() => void act('re', () => post<Full>(`/${open.id}/rewrite`), open.long ? undefined : L('Đã viết lại.', 'Rewritten.')).then(refresh)}>{busy === 're' ? L('Đang viết…', 'Writing…') : L('Viết lại', 'Rewrite')}</button>
                     <button type="button" style={{ ...lnk, color: '#b42318' }} disabled={!!busy} onClick={() => void act('drop', () => post<View>(`/${open.id}/drop`)).then((r) => { if (r) { setOpen(null); setV(r); void load(week); } })}>{L('Bỏ bài', 'Drop')}</button>
                   </div>
                 </>
               )}
             </div>
+            {open.long && open.status !== 'planned' && (
+              <div style={{ ...panel, padding: '12px 16px', fontSize: 13, lineHeight: 1.5, display: 'grid', gap: 8 }}>
+                <div><div style={lab}>{L('Từ khoá chính', 'Keyword')}</div>{open.keyword}</div>
+                <div><div style={lab}>{L('Tiêu đề trên Google', 'SEO title')}</div>{open.seoTitle}</div>
+                <div><div style={lab}>{L('Mô tả trên Google', 'Meta description')}</div>{open.metaDescription}</div>
+                {!!open.outline?.length && <div><div style={lab}>{L('Dàn bài', 'Outline')}</div><ol style={{ margin: 0, paddingLeft: 18 }}>{open.outline.map((h) => <li key={h}>{h}</li>)}</ol></div>}
+              </div>
+            )}
             {open.checks.length > 0 && (
               <div style={{ ...panel, padding: '12px 16px' }}>
                 <div style={lab}>{L('Máy đã kiểm tra', 'Checked')}</div>
@@ -194,7 +228,7 @@ export function SiteArticles() {
           <div style={{ fontWeight: 600, marginBottom: 6 }}>{L('Nối website WordPress của tiệm (làm một lần)', 'Connect the salon’s WordPress site (once)')}</div>
           <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7, color: '#3d4863' }}>
             <li>{L('Tạo khoá ở ', 'Create a key in ')}<Link href="/salon/integrations" style={{ color: '#4a3fd0' }}>{L('Cài đặt › Website & API', 'Settings › Website & API keys')}</Link>{L(', nhập địa chỉ website.', ', with the site address.')}</li>
-            <li>{L('Trong WordPress: Plugins › Add New › Upload, cài file ', 'In WordPress: Plugins › Add New › Upload, install ')}<a href="/downloads/lumio-wp-plugin-1.8.0-test.zip" style={{ color: '#4a3fd0' }}>lumio-wp-plugin-1.8.0-test.zip</a>.</li>
+            <li>{L('Trong WordPress: Plugins › Add New › Upload, cài file ', 'In WordPress: Plugins › Add New › Upload, install ')}<a href="/downloads/lumio-wp-plugin-1.8.1-test.zip" style={{ color: '#4a3fd0' }}>lumio-wp-plugin-1.8.1-test.zip</a>.</li>
             <li>{L('Mở Lumio Booking › Settings trong WordPress, dán khoá vào ô "Lumio API key", bấm Save.', 'Open Lumio Booking › Settings in WordPress, paste the key, Save.')}</li>
           </ol>
           <div style={{ fontSize: 13, color: MUTE, marginTop: 6 }}>{L('Chưa nối thì vẫn viết và duyệt bài được; bài chỉ lên website sau khi nối.', 'You can write and approve before connecting; articles publish once connected.')}</div>
@@ -221,6 +255,52 @@ export function SiteArticles() {
         </div>
       </div>
 
+      <div style={{ ...panel, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: `1px solid ${HAIR}`, flexWrap: 'wrap' }}>
+          <div style={{ marginRight: 'auto', minWidth: 0 }}>
+            <b style={{ fontSize: 14, fontWeight: 600 }}>{L('Lịch từ khoá', 'Keyword plan')}</b>
+            <span style={{ fontSize: 13, color: MUTE, marginLeft: 8 }}>{items.length ? L(`${items.length} từ khoá, còn ${v.plan.todo} chưa viết`, `${items.length} keywords, ${v.plan.todo} to write`) : L('chưa có', 'none yet')}</span>
+          </div>
+          {can && <button type="button" style={sec} onClick={() => setKw({ keyword: '', title: '', category: '' })}>{L('Thêm từ khoá', 'Add a keyword')}</button>}
+          {can && <button type="button" style={items.length ? sec : pri} disabled={busy === 'plan'} onClick={() => void act('plan', () => post<View>('/plan/generate'), L('Đã lập lịch từ khoá. Anh/chị xem và bỏ những từ khoá không hợp.', 'Plan ready.')).then((r) => { if (r) setV(r); })}>{busy === 'plan' ? L('AI đang lập lịch (khoảng 1 phút)…', 'Planning…') : items.length ? L('AI lập lại lịch', 'Plan again') : L('AI lập lịch 30 từ khoá', 'Plan 30 keywords')}</button>}
+        </div>
+        <div style={{ padding: '8px 16px', fontSize: 13, color: '#3d4863', lineHeight: 1.5, borderBottom: items.length || kw ? `1px solid ${HAIR}` : 0 }}>
+          {L('Mỗi ngày đăng, máy lấy từ khoá kế tiếp trong danh sách và viết một bài dài (khoảng 2.000 từ, có mục lục H2/H3, bảng, hỏi đáp). Hết từ khoá thì máy viết bài ngắn về từng dịch vụ. ', 'Each publishing day takes the next keyword and writes one long article. ')}
+          {v.stock ? L('Bài nào tiệm chưa có ảnh phù hợp thì dùng ảnh minh hoạ từ kho ảnh miễn phí Pexels, có ghi nguồn.', 'Missing pictures come from Pexels, credited.') : L('Bài nào tiệm chưa có ảnh phù hợp thì đăng không có ảnh minh hoạ (kho ảnh miễn phí chưa được bật trên máy chủ).', 'Without a salon picture the article has none (stock library not switched on).')}
+        </div>
+        {kw && (
+          <div style={{ padding: '12px 16px', display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1.6fr) 160px auto', gap: 8, alignItems: 'end', borderBottom: `1px solid ${HAIR}`, background: '#fbfcfe' }}>
+            {([['keyword', L('Từ khoá', 'Keyword'), 80, L('vd. gel manicure Gilbert', 'e.g. gel manicure Gilbert')], ['title', L('Tiêu đề bài', 'Title'), 110, ''], ['category', L('Chuyên mục', 'Category'), 40, '']] as const).map(([k, label, max, ph]) => (
+              <label key={k} style={{ ...lab, marginBottom: 0 }}>{label}<input value={kw[k]} maxLength={max} placeholder={ph} onChange={(e) => setKw({ ...kw, [k]: e.target.value })} style={{ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 38, marginTop: 4, padding: '6px 10px', border: '1px solid #cfd6e4', borderRadius: 6, fontSize: 14, fontFamily: 'inherit', color: INK, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }} /></label>
+            ))}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" style={pri} disabled={busy === 'kw' || !kw.keyword.trim() || !kw.title.trim()} onClick={() => void act('kw', () => post<View>('/plan', { items: [...items, kw] })).then((r) => { if (r) { setV(r); setKw(null); } })}>{L('Thêm', 'Add')}</button>
+              <button type="button" style={sec} onClick={() => setKw(null)}>{L('Thôi', 'Cancel')}</button>
+            </div>
+          </div>
+        )}
+        {items.length > 0 && (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+              <thead><tr>{['#', L('Từ khoá', 'Keyword'), L('Tiêu đề bài', 'Title'), L('Chuyên mục', 'Category'), L('Trạng thái', 'Status'), ''].map((h, i) => <th key={i} style={{ fontSize: 11, fontWeight: 600, color: MUTE, textTransform: 'uppercase', letterSpacing: 0.5, textAlign: 'left', padding: '8px 16px', borderBottom: `1px solid ${HAIR}`, background: '#f8fafd' }}>{h}</th>)}</tr></thead>
+              <tbody>
+                {(showAll ? items : items.slice(0, 8)).map((it, i) => (
+                  <tr key={it.id}>
+                    <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, color: MUTE, fontVariantNumeric: 'tabular-nums' }}>{i + 1}</td>
+                    <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, fontWeight: 500 }}>{it.keyword}</td>
+                    <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13 }}>{it.title}</td>
+                    <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13 }}>{it.category}</td>
+                    <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, whiteSpace: 'nowrap' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={dot(it.status === 'used' ? '#1f9d55' : '#9aa5bd')} />{it.status === 'used' ? L('Đã lên bài', 'Scheduled') : L('Chưa viết', 'To write')}</span></td>
+                    <td style={{ padding: '8px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, whiteSpace: 'nowrap' }}>{can && it.status === 'todo' && <button type="button" style={{ ...lnk, color: '#b42318' }} disabled={!!busy} onClick={() => void act('kw', () => post<View>('/plan', { items: items.filter((x) => x.id !== it.id) })).then((r) => { if (r) setV(r); })}>{L('Bỏ', 'Remove')}</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {items.length > 8 && <div style={{ padding: '8px 16px' }}><button type="button" style={lnk} onClick={() => setShowAll(!showAll)}>{showAll ? L('Thu gọn', 'Show fewer') : L(`Xem cả ${items.length} từ khoá`, `Show all ${items.length}`)}</button></div>}
+          </div>
+        )}
+      </div>
+
       <div style={panel}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: `1px solid ${HAIR}` }}>
           <b style={{ fontSize: 14, fontWeight: 600, marginRight: 'auto' }}>{L(`Tuần ${dm(v.monday)} – ${dm(addDays(v.monday, 6))}`, `Week of ${v.monday}`)}</b>
@@ -238,14 +318,14 @@ export function SiteArticles() {
                 return (
                   <div key={b.id} style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {b.status === 'planned' ? (
-                      <div style={{ fontSize: 12, color: MUTE, lineHeight: 1.45, border: '1px dashed #c3ccdc', borderRadius: 5, padding: 9, background: '#fbfcfe' }}>{b.error ?? <>{L('Máy sẽ viết về ', 'Will write about ')}<b style={{ color: INK }}>{b.topic}</b>{L(', xong trước 2 ngày để anh/chị duyệt.', ', two days ahead.')}</>}</div>
+                      <div style={{ fontSize: 12, color: MUTE, lineHeight: 1.45, border: '1px dashed #c3ccdc', borderRadius: 5, padding: 9, background: '#fbfcfe' }}>{b.writing ? <>{L('Đang viết bài dài về ', 'Writing about ')}<b style={{ color: INK }}>{b.topic}</b>…</> : b.error ?? <>{L(b.long ? 'Từ khoá: ' : 'Máy sẽ viết về ', b.long ? 'Keyword: ' : 'Will write about ')}<b style={{ color: INK }}>{b.topic}</b>{L(b.long ? '. Bài dài, viết xong trước 2 ngày để anh/chị duyệt.' : ', xong trước 2 ngày để anh/chị duyệt.', ', two days ahead.')}</>}</div>
                     ) : (
                       <>
                         {b.image ? <img src={b.image} alt="" style={{ width: '100%', height: 66, objectFit: 'cover', borderRadius: 5, display: 'block' }} /> : <div style={{ height: 66, borderRadius: 5, background: '#dfe5ef', display: 'grid', placeItems: 'center', fontSize: 11, color: MUTE }}>{L('Chưa có ảnh', 'No photo')}</div>}
                         <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.35, color: INK }}>{b.title}</div>
                       </>
                     )}
-                    <div style={{ fontSize: 12, color: MUTE, display: 'flex', alignItems: 'center', gap: 5 }}><span style={dot(col)} />{st}</div>
+                    <div style={{ fontSize: 12, color: MUTE, display: 'flex', alignItems: 'center', gap: 5 }}><span style={dot(col)} />{st}{b.words ? ` · ${b.words.toLocaleString('en-US')} ${L('từ', 'words')}` : ''}</div>
                     <button type="button" style={lnk} onClick={() => void openArticle(b.id)}>{b.status === 'planned' ? L('Xem', 'Open') : L('Xem bài', 'Open')}</button>
                   </div>
                 );
@@ -256,18 +336,20 @@ export function SiteArticles() {
       </div>
 
       <div style={{ ...panel, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
-          <thead><tr>{[L('Ngày đăng', 'Published'), L('Bài đã đăng', 'Article'), L('Dịch vụ', 'Service'), ''].map((h, i) => <th key={i} style={{ fontSize: 11, fontWeight: 600, color: MUTE, textTransform: 'uppercase', letterSpacing: 0.5, textAlign: 'left', padding: '9px 16px', borderBottom: `1px solid ${HAIR}`, background: '#f8fafd' }}>{h}</th>)}</tr></thead>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
+          <thead><tr>{[L('Ngày đăng', 'Published'), L('Bài đã đăng', 'Article'), L('Từ khoá / dịch vụ', 'Keyword'), L('Chuyên mục', 'Category'), L('Số từ', 'Words'), ''].map((h, i) => <th key={i} style={{ fontSize: 11, fontWeight: 600, color: MUTE, textTransform: 'uppercase', letterSpacing: 0.5, textAlign: 'left', padding: '9px 16px', borderBottom: `1px solid ${HAIR}`, background: '#f8fafd' }}>{h}</th>)}</tr></thead>
           <tbody>
             {v.published.map((b) => (
               <tr key={b.id}>
                 <td style={{ padding: '10px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, whiteSpace: 'nowrap' }}>{b.publishedAt ? new Date(b.publishedAt).toLocaleString('vi-VN', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: v.timezone }) : ''}</td>
                 <td style={{ padding: '10px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, fontWeight: 500 }}><button type="button" style={{ ...lnk, color: INK, textDecoration: 'none', fontWeight: 500 }} onClick={() => void openArticle(b.id)}>{b.title}</button></td>
                 <td style={{ padding: '10px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13 }}>{b.topic}</td>
+                <td style={{ padding: '10px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13 }}>{b.category ?? ''}</td>
+                <td style={{ padding: '10px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{b.words ? b.words.toLocaleString('en-US') : ''}</td>
                 <td style={{ padding: '10px 16px', borderBottom: '1px solid #eef1f6', fontSize: 13, whiteSpace: 'nowrap' }}>{b.wpUrl && <a href={b.wpUrl} target="_blank" rel="noreferrer" style={{ color: '#4a3fd0' }}>{L('Mở trên website', 'Open on the site')}</a>}</td>
               </tr>
             ))}
-            {!v.published.length && <tr><td colSpan={4} style={{ padding: '16px', fontSize: 13, color: MUTE }}>{L('Chưa có bài nào đăng lên website.', 'Nothing published yet.')}</td></tr>}
+            {!v.published.length && <tr><td colSpan={6} style={{ padding: '16px', fontSize: 13, color: MUTE }}>{L('Chưa có bài nào đăng lên website.', 'Nothing published yet.')}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -8,7 +8,11 @@ import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-c
 import { addDaysToKey, dayKeyTz, wallTimeToUtcTz } from '../common/salon-time';
 import { fetchablePhotoUrl } from '../messenger/photo-bytes';
 import { AiAnswersService } from './ai-answers.service';
-import { type Facts, answerOk } from './ai-answers';
+import { type Facts, answerOk, hoursSentence, money } from './ai-answers';
+import {
+  EMPTY_PLAN, LONG_SYSTEM, type LongArticle, PLAN_SIZE, PLAN_SYSTEM, type PlanItem, SEO_PLAN_KEY, type SeoPlan,
+  cleanLong, cleanPlan, longChecks, longProblems, longPrompt, nextKeyword, planPrompt, renderLong, stockImage, wordCount,
+} from './seo-article';
 import {
   type Article, type ArticleSettings, DEFAULT_SETTINGS, PLAN_AHEAD_DAYS, SITE_ARTICLES_KEY, SITE_STATE_KEY, WRITE_AHEAD_HOURS, WRITER_SYSTEM,
   articleChecks, articleCity, articleOk, cleanEdit, cleanSettings, mondayOf, pickImages, pickTopic, renderHtml, slotDays, templateArticle,
@@ -61,6 +65,147 @@ export class SiteArticlesService {
     return { state: !key ? 'no_key' : fresh ? 'ok' : seenAt ? 'quiet' : 'waiting', siteUrl: v.siteUrl ?? null, version: v.version ?? null, seenAt };
   }
 
+  // ------------------------------------------------------------------ rt415: the keyword plan and the long article
+
+  private async planOf(tenantId: string): Promise<SeoPlan> {
+    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: SEO_PLAN_KEY }, select: { value: true } }).catch(() => null);
+    return row ? cleanPlan(row.value) : { ...EMPTY_PLAN };
+  }
+  private async storePlan(tenantId: string, plan: SeoPlan) {
+    const value = plan as never;
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: SEO_PLAN_KEY } }, update: { value }, create: { tenantId, key: SEO_PLAN_KEY, value } });
+  }
+  /** How many long articles one sweep may still write (each can take minutes). */
+  private longBudget = 8;
+  private isLong(r: Row): boolean { return (r.content as Row | null)?.kind === 'long'; }
+  private writingNow(r: Row): boolean { const w = (r.content as Row | null)?.writing; return r.status === 'planned' && typeof w === 'string' && Date.now() - Date.parse(w) < 6 * 60_000; }
+  /** Start a long write without making the owner's screen wait: the row says "đang viết", the screen asks again. */
+  private async startLong(tenantId: string, r: Row, facts: Facts, settings: ArticleSettings, onFail?: () => Promise<unknown>) {
+    const c = { ...((r.content ?? {}) as Row), kind: 'long', writing: new Date().toISOString(), tries: 0 };
+    await this.db.siteArticle.updateMany({ where: { id: r.id, tenantId }, data: { content: c as never, lastError: null } });
+    void this.writeLong(tenantId, { ...r, status: 'planned', content: c }, facts, settings)
+      .then(async (ok) => { if (!ok && onFail) await onFail(); })
+      .catch((e) => this.log.warn(`long article failed: ${String(e).slice(0, 120)}`));
+  }
+  private toLong(r: Row): LongArticle {
+    const c = (r.content ?? {}) as Row;
+    return {
+      title: r.title ?? '', seoTitle: String(c.seoTitle ?? r.title ?? ''), slug: r.slug ?? '', metaDescription: r.metaDescription ?? '', keyword: String(c.keyword ?? r.topic ?? ''), category: String(c.category ?? ''),
+      content: { intro: String(c.intro ?? ''), sections: Array.isArray(c.sections) ? c.sections : [], qa: Array.isArray(c.qa) ? c.qa : [], images: Array.isArray(c.images) ? c.images : [], related: Array.isArray(c.related) ? c.related : [] },
+    };
+  }
+  /** Is what this row holds fit to go out? (short article: inside the facts; long article: no business claim outside them) */
+  private fit(r: Row, facts: Facts): boolean {
+    return this.isLong(r) ? longProblems(this.toLong(r), facts).length === 0 && this.toLong(r).content.sections.length > 0 : articleOk(this.toArticle(r), facts);
+  }
+
+  /** The owner asks the AI for a month of keywords. Replaces only what has not been written yet. */
+  async makePlan(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    this.ownerOnly(user);
+    const [facts, settings, before] = await Promise.all([this.answers.factsOf(tenantId), this.settingsOf(tenantId), this.planOf(tenantId)]);
+    if (!facts.services.length) throw new BadRequestException('Tiệm chưa có dịch vụ nào trong Lumio nên chưa lập được lịch từ khoá.');
+    const raw = await this.askJson(tenantId, PLAN_SYSTEM, planPrompt(facts, settings.lang, articleCity(facts.address)), 3500, 60_000);
+    const fresh = cleanPlan({ items: (raw as Row | null)?.items });
+    if (fresh.items.length < 5) throw new BadRequestException('AI chưa lập được lịch từ khoá. Thử lại sau ít phút, hoặc tự thêm từ khoá bên dưới.');
+    // "Used" survives only where an article was really written; a slot merely planned gives its keyword up to the new plan.
+    const waiting: Row[] = await this.db.siteArticle.findMany({ where: { tenantId, status: 'planned' }, select: { id: true } }).catch(() => []);
+    const waitingIds = new Set(waiting.map((r) => r.id));
+    const used = before.items.filter((i) => i.status === 'used' && !(i.articleId && waitingIds.has(i.articleId)));
+    const taken = new Set(used.map((i) => i.id));
+    const plan: SeoPlan = { items: [...used, ...fresh.items.filter((i) => !taken.has(i.id)).slice(0, PLAN_SIZE)], madeAt: new Date().toISOString(), by: 'ai' };
+    await this.storePlan(tenantId, plan);
+    await this.db.siteArticle.updateMany({ where: { tenantId, status: 'planned' }, data: { status: 'dropped' } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'site_articles.plan_made', resourceType: 'setting', resourceId: tenantId, metadata: { keywords: plan.items.length } });
+    return this.view(user);
+  }
+
+  /** The owner's own list: add, reword, remove, reorder. A keyword already written about keeps its place in history. */
+  async savePlan(user: AuthenticatedUser, body: Row) {
+    const tenantId = this.scope(user);
+    this.ownerOnly(user);
+    const before = await this.planOf(tenantId);
+    const used = new Map(before.items.filter((i) => i.status === 'used').map((i) => [i.id, i]));
+    const next = cleanPlan({ items: Array.isArray(body?.items) ? body.items : [] });
+    const facts = await this.answers.factsOf(tenantId);
+    const bad = next.items.find((i) => longProblems({ title: i.title, seoTitle: i.title, slug: '', metaDescription: '', keyword: i.keyword, category: i.category, content: { intro: i.keyword, sections: [], qa: [], images: [] } }, facts).length);
+    if (bad) throw new BadRequestException(`"${bad.title.slice(0, 60)}": tiêu đề hoặc từ khoá có giá, ưu đãi, lời tự khen hoặc nội dung y tế nên chưa lưu.`);
+    const items: PlanItem[] = next.items.map((i) => (used.has(i.id) ? { ...used.get(i.id)! } : { ...i, status: 'todo' as const, articleId: null }));
+    for (const u of used.values()) if (!items.some((i) => i.id === u.id)) items.unshift(u);
+    await this.storePlan(tenantId, { items, madeAt: before.madeAt, by: before.by ?? 'owner' });
+    await this.db.siteArticle.updateMany({ where: { tenantId, status: 'planned' }, data: { status: 'dropped' } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'site_articles.plan_saved', resourceType: 'setting', resourceId: tenantId, metadata: { keywords: items.length } });
+    return this.view(user);
+  }
+
+  private async askJson(tenantId: string, system: string, prompt: string, maxTokens: number, timeoutMs: number): Promise<unknown | null> {
+    const key = process.env.ANTHROPIC_API_KEY;
+    if (!key) return null;
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify(forModel({ model: agentModel(), max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }] })), signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) { this.usage?.record({ feature: 'ai-answers', tenantId, model: 'unknown', input: 0, output: 0, failed: true }); return null; }
+      const data = (await res.json()) as { content?: { text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+      this.usage?.record({ feature: 'ai-answers', tenantId, model: agentModel(), input: Number(data.usage?.input_tokens ?? 0) || 0, output: Number(data.usage?.output_tokens ?? 0) || 0 });
+      const text = (data.content ?? []).map((c) => c.text ?? '').join('');
+      const a = text.indexOf('{'), b = text.lastIndexOf('}');
+      return a >= 0 && b > a ? JSON.parse(text.slice(a, b + 1)) : null;
+    } catch (e) { this.log.warn(`site-articles model call failed: ${String(e).slice(0, 120)}`); return null; }
+  }
+
+  /** Free-to-use stock photos for a topic the salon has no picture of. Only with PEXELS_API_KEY; otherwise none. */
+  private async stockFor(query: string, keyword: string, n: number): Promise<{ url: string; alt: string; credit: string }[]> {
+    const key = process.env.PEXELS_API_KEY;
+    if (!key || !query || n <= 0) return [];
+    try {
+      const res = await fetch(`https://api.pexels.com/v1/search?per_page=${Math.min(8, n + 3)}&orientation=landscape&query=${encodeURIComponent(query)}`, { headers: { Authorization: key }, signal: AbortSignal.timeout(12_000) });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { photos?: Row[] };
+      return (data.photos ?? []).map((p) => stockImage(p, keyword)).filter(Boolean).slice(0, n) as { url: string; alt: string; credit: string }[];
+    } catch { return []; }
+  }
+
+  /** Write the long article for a planned slot. On failure the slot stays planned and says why. */
+  private async writeLong(tenantId: string, r: Row, facts: Facts, settings: ArticleSettings): Promise<boolean> {
+    const c = (r.content ?? {}) as Row;
+    const item = { keyword: String(c.keyword ?? r.topic), title: String(c.title ?? r.title ?? r.topic), category: String(c.category ?? 'General') };
+    const tries = (Number(c.tries) || 0) + 1;
+    const lang = r.lang === 'vi' ? 'vi' : 'en';
+    const fail = async (why: string) => { await this.db.siteArticle.updateMany({ where: { id: r.id, tenantId, status: 'planned' }, data: { lastError: why, content: { ...c, writing: null, tries } as never } }); return false; };
+    const base = longPrompt(facts, item, lang, hoursSentence(facts.hours), (cents) => money(cents, facts.currency));
+    let got = cleanLong(await this.askJson(tenantId, LONG_SYSTEM, base, 9000, 170_000), item);
+    let problems = got ? longProblems(got.article, facts) : [];
+    if (got && problems.length) {
+      // One more try, told exactly what was wrong. A second failure goes to nobody.
+      got = cleanLong(await this.askJson(tenantId, LONG_SYSTEM, `${base}
+
+Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}`).join('; ')}. Write it again without those.`, 9000, 170_000), item);
+      problems = got ? longProblems(got.article, facts) : [];
+    }
+    if (!got) return fail(process.env.ANTHROPIC_API_KEY || problems.length ? 'AI chưa viết được bài này. Bấm "Viết lại" để thử lần nữa.' : 'Máy chủ chưa có khoá AI nên chưa viết được bài dài.');
+    if (problems.length) return fail(`AI viết bài có nội dung không được phép (${problems[0].where}: ${problems[0].why}). Bấm "Viết lại".`);
+    const a = got.article;
+    const assets: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, mediaType: 'photo', status: { in: ['ready', 'used'] } }, orderBy: { createdAt: 'desc' }, take: 80, select: { url: true, subject: true, category: true, quality: true, flags: true, faceOk: true } }).catch(() => []);
+    const own = pickImages(assets as never, item.keyword, facts.salon, articleCity(facts.address), 4);
+    const stock = own.length >= 2 ? [] : await this.stockFor(got.imageQuery || item.keyword, item.keyword, 3 - own.length);
+    a.content.images = [...own, ...stock].slice(0, 4);
+    const rel: Row[] = await this.db.siteArticle.findMany({ where: { tenantId, status: 'published' }, orderBy: { publishedAt: 'desc' }, take: 5 }).catch(() => []);
+    a.content.related = rel.filter((x) => x.wpUrl && x.id !== r.id).map((x) => ({ title: String(x.title), url: String(x.wpUrl) }));
+    const auto = settings.auto;
+    const done = await this.db.siteArticle.updateMany({
+      where: { id: r.id, tenantId, status: 'planned' },
+      data: {
+        status: auto ? 'approved' : 'draft', title: a.title, slug: a.slug, metaDescription: a.metaDescription, writtenBy: 'ai', lastError: null,
+        content: { kind: 'long', keyword: a.keyword, category: a.category, seoTitle: a.seoTitle, words: wordCount(a.content), ...a.content } as never,
+        approvedAt: auto ? new Date() : null, approvedBy: auto ? 'Tự đăng (chủ tiệm chọn)' : null,
+      },
+    });
+    if (done.count) await this.audit.log({ tenantId, userId: null, action: 'site_articles.written', resourceType: 'site_article', resourceId: r.id, metadata: { keyword: a.keyword, words: wordCount(a.content), stock: stock.length, auto } });
+    return !!done.count;
+  }
+
   private toArticle(r: Row): Article {
     const c = (r.content ?? {}) as Row;
     return { title: r.title ?? '', slug: r.slug ?? '', metaDescription: r.metaDescription ?? '', content: { intro: String(c.intro ?? ''), qa: Array.isArray(c.qa) ? c.qa : [], images: Array.isArray(c.images) ? c.images : [] } };
@@ -72,16 +217,20 @@ export class SiteArticlesService {
       image: Array.isArray(c.images) && c.images[0]?.url ? String(c.images[0].url) : null, images: Array.isArray(c.images) ? c.images.length : 0,
       publishedAt: r.publishedAt ? new Date(r.publishedAt).toISOString() : null, wpUrl: r.wpUrl ?? null, error: r.lastError ?? null,
       late: (r.status === 'draft') && new Date(r.scheduledAt).getTime() < Date.now(),
+      long: c.kind === 'long', keyword: c.kind === 'long' ? String(c.keyword ?? r.topic) : null, category: c.kind === 'long' ? String(c.category ?? '') : null,
+      words: typeof c.words === 'number' ? c.words : null, plannedTitle: c.kind === 'long' ? String(c.title ?? '') || null : null,
+      writing: this.writingNow(r),
     };
   }
 
   async view(user: AuthenticatedUser, weekRaw?: string) {
     const tenantId = this.scope(user);
     const [settings, tz, site] = await Promise.all([this.settingsOf(tenantId), this.tzOf(tenantId), this.siteOf(tenantId)]);
-    if (settings.on) await this.planTenant(tenantId, new Date()).catch((e) => this.log.warn(`plan on view: ${String(e).slice(0, 120)}`));
+    if (settings.on) await this.planTenant(tenantId, new Date(), false).catch((e) => this.log.warn(`plan on view: ${String(e).slice(0, 120)}`));
     const today = dayKeyTz(new Date(), tz);
     const monday = /^\d{4}-\d{2}-\d{2}$/.test(String(weekRaw)) ? mondayOf(String(weekRaw), addDaysToKey) : mondayOf(today, addDaysToKey);
     const from = wallTimeToUtcTz(monday, '00:00', tz), to = wallTimeToUtcTz(addDaysToKey(monday, 7), '00:00', tz);
+    const plan = await this.planOf(tenantId);
     const [week, published, photos, videos]: Row[] = await Promise.all([
       this.db.siteArticle.findMany({ where: { tenantId, status: { not: 'dropped' }, scheduledAt: { gte: from, lt: to } }, orderBy: { scheduledAt: 'asc' }, take: 40 }),
       this.db.siteArticle.findMany({ where: { tenantId, status: 'published' }, orderBy: { publishedAt: 'desc' }, take: 20 }),
@@ -96,6 +245,8 @@ export class SiteArticlesService {
       }),
       published: (published as Row[]).map((r) => this.brief(r)),
       media: { photos, videos },
+      plan: { items: plan.items, madeAt: plan.madeAt, todo: plan.items.filter((i) => i.status === 'todo').length },
+      stock: !!process.env.PEXELS_API_KEY,
     };
   }
 
@@ -115,7 +266,8 @@ export class SiteArticlesService {
   // ------------------------------------------------------------------ planning and writing
 
   /** Slots for the days ahead, a topic for each, and the text for the ones that are near. Idempotent. */
-  async planTenant(tenantId: string, now: Date): Promise<{ planned: number; written: number }> {
+  /** `long` = may this call spend minutes writing a long article? Only the scheduled sweep may; a screen never waits for one. */
+  async planTenant(tenantId: string, now: Date, long = true): Promise<{ planned: number; written: number }> {
     const settings = await this.settingsOf(tenantId);
     if (!settings.on) return { planned: 0, written: 0 };
     const tz = await this.tzOf(tenantId);
@@ -134,16 +286,44 @@ export class SiteArticlesService {
     const taken = new Set(kept.map((r) => dayKeyTz(new Date(r.scheduledAt), tz)));
     const facts = await this.answers.factsOf(tenantId);
     const recent = kept.map((r) => String(r.topic));
+    const plan = await this.planOf(tenantId);
+    // A keyword whose slot was dropped before anything was written goes back in the queue.
+    let planDirty = false;
+    const usedIds = plan.items.filter((i) => i.status === 'used' && i.articleId).map((i) => String(i.articleId));
+    if (usedIds.length) {
+      const theirs: Row[] = await this.db.siteArticle.findMany({ where: { tenantId, id: { in: usedIds } }, select: { id: true, status: true, title: true } }).catch(() => []);
+      const byId = new Map(theirs.map((r) => [r.id, r]));
+      for (const i of plan.items) {
+        if (i.status !== 'used' || !i.articleId) continue;
+        const r = byId.get(i.articleId);
+        if (r && r.status === 'dropped' && !r.title) { i.status = 'todo'; i.articleId = null; planDirty = true; }
+      }
+    }
     let planned = 0;
     for (const s of want) {
       if (taken.has(s.day)) continue;
-      const topic = pickTopic(facts.services, recent);
-      if (!topic) break;
-      const r: Row = await this.db.siteArticle.create({ data: { tenantId, status: 'planned', topic, lang: settings.lang, scheduledAt: s.at } });
-      kept.push(r); recent.push(topic); taken.add(s.day); planned++;
+      // rt415: the keyword plan first — a long article; no plan (or it ran out) → a short article about a service.
+      const kw = nextKeyword(plan);
+      let r: Row;
+      if (kw) {
+        r = await this.db.siteArticle.create({ data: { tenantId, status: 'planned', topic: kw.keyword, lang: settings.lang, scheduledAt: s.at, content: { kind: 'long', keyword: kw.keyword, title: kw.title, category: kw.category } as never } });
+        kw.status = 'used'; kw.articleId = r.id; planDirty = true;
+      } else {
+        const topic = pickTopic(facts.services, recent);
+        if (!topic) break;
+        r = await this.db.siteArticle.create({ data: { tenantId, status: 'planned', topic, lang: settings.lang, scheduledAt: s.at } });
+        recent.push(topic);
+      }
+      kept.push(r); taken.add(s.day); planned++;
     }
-    let written = 0;
+    if (planDirty) await this.storePlan(tenantId, plan);
+    let written = 0, wroteLong = false;
     for (const r of kept.filter((x) => x.status === 'planned' && new Date(x.scheduledAt).getTime() - now.getTime() <= WRITE_AHEAD_HOURS * 3_600_000)) {
+      const c = (r.content ?? {}) as Row;
+      // A long article costs real money to write: not while one is being written, and not a third time after two refusals.
+      if (this.isLong(r) && (this.writingNow(r) || (Number(c.tries) || 0) >= 2)) continue;
+      if (this.isLong(r) && (!long || wroteLong || this.longBudget <= 0)) continue; // one long article per salon per sweep, a few per sweep in all
+      if (this.isLong(r)) { wroteLong = true; this.longBudget--; }
       if (await this.write(tenantId, r, facts, settings)) written++;
     }
     return { planned, written };
@@ -151,6 +331,7 @@ export class SiteArticlesService {
 
   /** Fill one planned slot with an article. False when the salon's facts are too thin to write one honestly. */
   private async write(tenantId: string, r: Row, facts: Facts, settings: ArticleSettings): Promise<boolean> {
+    if (this.isLong(r)) return this.writeLong(tenantId, r, facts, settings);
     const lang = r.lang === 'vi' ? 'vi' : 'en';
     const base = templateArticle(facts, String(r.topic), lang);
     if (!base) { await this.db.siteArticle.updateMany({ where: { id: r.id, tenantId }, data: { lastError: 'Dịch vụ này chưa đủ thông tin (giá, thời gian, địa chỉ, link đặt lịch) để viết bài.' } }); return false; }
@@ -199,8 +380,16 @@ export class SiteArticlesService {
   async get(user: AuthenticatedUser, id: string) {
     const { tenantId, row } = await this.mine(user, id);
     const facts = await this.answers.factsOf(tenantId);
-    const a = this.toArticle(row);
     const written = row.status !== 'planned';
+    if (this.isLong(row)) {
+      const l = this.toLong(row);
+      const lang = row.lang === 'vi' ? 'vi' : 'en';
+      return {
+        ...this.brief(row), canChange: this.isOwner(user), slug: row.slug, metaDescription: row.metaDescription, seoTitle: l.seoTitle, intro: l.content.intro, qa: l.content.qa, imageList: l.content.images, writtenBy: row.writtenBy,
+        outline: l.content.sections.map((x) => x.h), html: written ? renderLong(l, facts, lang) : '', checks: written ? longChecks(l, facts) : [], salon: facts.salon,
+      };
+    }
+    const a = this.toArticle(row);
     return {
       ...this.brief(row), canChange: this.isOwner(user), slug: row.slug, metaDescription: row.metaDescription, intro: a.content.intro, qa: a.content.qa, imageList: a.content.images, writtenBy: row.writtenBy,
       html: written ? renderHtml(a, facts, row.lang === 'vi' ? 'vi' : 'en') : '', checks: written ? articleChecks(a, facts) : [],
@@ -217,6 +406,30 @@ export class SiteArticlesService {
     const open: Row[] = await this.db.siteArticle.findMany({ where: { tenantId, status: { in: LIVE }, scheduledAt: { gt: now } }, orderBy: { scheduledAt: 'asc' }, take: 60 });
     let row: Row | undefined = open.find((r) => r.status === 'planned');
     const asked = String(body?.topic ?? '').trim();
+    // rt415: with a keyword plan, "Viết bài mới" writes the next keyword as a long article.
+    if (!asked) {
+      const plan = await this.planOf(tenantId);
+      const kw = row && this.isLong(row) ? null : nextKeyword(plan);
+      if (row && this.isLong(row)) {
+        if (!this.writingNow(row)) await this.startLong(tenantId, row, facts, { ...settings, auto: false });
+        await this.audit.log({ tenantId, userId: user.userId, action: 'site_articles.write_now', resourceType: 'site_article', resourceId: row.id, metadata: { keyword: row.topic, long: true } });
+        return this.get(user, row.id);
+      }
+      if (kw) {
+        const takenDays = new Set(open.map((r) => dayKeyTz(new Date(r.scheduledAt), tz)));
+        let day = addDaysToKey(dayKeyTz(now, tz), 1);
+        for (let i = 0; i < 30 && takenDays.has(day); i++) day = addDaysToKey(day, 1);
+        const at = row ? row.scheduledAt : wallTimeToUtcTz(day, settings.hour, tz);
+        if (row) await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId, status: 'planned' }, data: { status: 'dropped' } });
+        const made: Row = await this.db.siteArticle.create({ data: { tenantId, status: 'planned', topic: kw.keyword, lang: settings.lang, scheduledAt: at, content: { kind: 'long', keyword: kw.keyword, title: kw.title, category: kw.category } as never } });
+        kw.status = 'used'; kw.articleId = made.id;
+        await this.storePlan(tenantId, plan);
+        await this.startLong(tenantId, made, facts, { ...settings, auto: false });
+        await this.audit.log({ tenantId, userId: user.userId, action: 'site_articles.write_now', resourceType: 'site_article', resourceId: made.id, metadata: { keyword: kw.keyword, long: true } });
+        return this.get(user, made.id);
+      }
+    }
+    if (row && this.isLong(row)) row = undefined;
     const topic = facts.services.find((s) => s.name.toLowerCase() === asked.toLowerCase())?.name ?? row?.topic ?? pickTopic(facts.services, open.map((r) => String(r.topic)));
     if (!topic) throw new BadRequestException('Tiệm chưa có dịch vụ nào trong Lumio để viết bài.');
     if (row) { if (row.topic !== topic) { await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId }, data: { topic } }); row.topic = topic; } }
@@ -237,6 +450,7 @@ export class SiteArticlesService {
     const { tenantId, row } = await this.mine(user, id);
     this.ownerOnly(user);
     if (row.status !== 'planned') throw new BadRequestException('Bài này đã viết xong. Bấm "Viết lại" nếu muốn đổi.');
+    if (this.isLong(row)) throw new BadRequestException('Bài này theo lịch từ khoá. Đổi từ khoá ở bảng "Lịch từ khoá".');
     const facts = await this.answers.factsOf(tenantId);
     const topic = facts.services.find((s) => s.name.toLowerCase() === String(topicRaw ?? '').trim().toLowerCase())?.name;
     if (!topic) throw new BadRequestException('Chọn một dịch vụ đang có của tiệm.');
@@ -250,6 +464,18 @@ export class SiteArticlesService {
     this.ownerOnly(user);
     if (!['draft', 'approved', 'failed'].includes(row.status)) throw new BadRequestException('Bài này không sửa được ở đây nữa.');
     const facts = await this.answers.factsOf(tenantId);
+    if (this.isLong(row)) {
+      const cur = this.toLong(row), b = (body && typeof body === 'object' ? body : {}) as Row;
+      const txt = (v: unknown, d: string, max: number) => (typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim().slice(0, max) : d);
+      const qa = (Array.isArray(b.qa) ? b.qa : cur.content.qa).map((x: Row) => ({ q: txt(x?.q, '', 160), a: txt(x?.a, '', 600) })).filter((x: { q: string; a: string }) => x.q && x.a).slice(0, 8);
+      const next: LongArticle = { ...cur, title: txt(b.title, cur.title, 110), seoTitle: txt(b.seoTitle, cur.seoTitle, 65), metaDescription: txt(b.metaDescription, cur.metaDescription, 160), content: { ...cur.content, intro: txt(b.intro, cur.content.intro, 900), qa } };
+      const bad = longProblems(next, facts);
+      if (bad.length) throw new BadRequestException(`Chưa lưu: ${bad[0].where} — ${bad[0].why}`);
+      const c = (row.content ?? {}) as Row;
+      await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId }, data: { title: next.title, metaDescription: next.metaDescription, content: { ...c, seoTitle: next.seoTitle, intro: next.content.intro, qa, words: wordCount(next.content) } as never, status: 'draft', approvedAt: null, approvedBy: null, lastError: null } });
+      await this.audit.log({ tenantId, userId: user.userId, action: 'site_articles.edited', resourceType: 'site_article', resourceId: row.id });
+      return this.get(user, id);
+    }
     const next = cleanEdit(body, this.toArticle(row));
     if (next.content.qa.length < 1) throw new BadRequestException('Bài cần ít nhất một câu hỏi đáp.');
     if (!articleOk(next, facts)) throw new BadRequestException('Bài có giá, ưu đãi, link, số điện thoại hoặc lời hứa không khớp thông tin của tiệm nên chưa lưu. Sửa giá trên bảng giá của tiệm nếu giá đã đổi.');
@@ -261,9 +487,14 @@ export class SiteArticlesService {
   async rewrite(user: AuthenticatedUser, id: string) {
     const { tenantId, row } = await this.mine(user, id);
     this.ownerOnly(user);
-    if (!['draft', 'approved', 'failed'].includes(row.status)) throw new BadRequestException('Bài này không viết lại được nữa.');
+    if (!['draft', 'approved', 'failed'].includes(row.status) && !(row.status === 'planned' && this.isLong(row) && !this.writingNow(row))) throw new BadRequestException(this.writingNow(row) ? 'Máy đang viết bài này, chờ thêm một chút.' : 'Bài này không viết lại được nữa.');
     const [facts, settings] = await Promise.all([this.answers.factsOf(tenantId), this.settingsOf(tenantId)]);
     await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId }, data: { status: 'planned', approvedAt: null, approvedBy: null } });
+    if (this.isLong(row)) {
+      // The old article stays in the row until the new one is ready; a failed rewrite puts it back as it was.
+      await this.startLong(tenantId, { ...row, status: 'planned' }, facts, { ...settings, auto: false }, () => this.db.siteArticle.updateMany({ where: { id: row.id, tenantId, status: 'planned' }, data: { status: 'draft' } }));
+      return this.get(user, id);
+    }
     const ok = await this.write(tenantId, { ...row, status: 'planned' }, facts, { ...settings, auto: false });
     if (!ok) { await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId, status: 'planned' }, data: { status: 'draft' } }); throw new BadRequestException('Chưa viết lại được, bài cũ vẫn giữ nguyên.'); }
     return this.get(user, id);
@@ -275,7 +506,7 @@ export class SiteArticlesService {
     this.ownerOnly(user);
     if (!['draft', 'approved', 'failed'].includes(row.status)) throw new BadRequestException(row.status === 'planned' ? 'Bài này chưa viết xong.' : 'Bài này đã đăng rồi.');
     const facts = await this.answers.factsOf(tenantId);
-    if (!articleOk(this.toArticle(row), facts)) throw new BadRequestException('Thông tin của tiệm đã đổi (giá, link hoặc số điện thoại) nên bài không còn khớp. Bấm "Viết lại" rồi duyệt.');
+    if (!this.fit(row, facts)) throw new BadRequestException('Thông tin của tiệm đã đổi (giá, link hoặc số điện thoại) nên bài không còn khớp. Bấm "Viết lại" rồi duyệt.');
     await this.db.siteArticle.updateMany({ where: { id: row.id, tenantId }, data: { status: 'approved', approvedAt: new Date(), approvedBy: user.email ?? 'owner', lastError: null, ...(now ? { scheduledAt: new Date() } : {}) } });
     await this.audit.log({ tenantId, userId: user.userId, action: now ? 'site_articles.publish_now' : 'site_articles.approved', resourceType: 'site_article', resourceId: row.id });
     const site = now || new Date(row.scheduledAt).getTime() <= Date.now() ? await this.ping(tenantId) : null;
@@ -315,6 +546,15 @@ export class SiteArticlesService {
     const facts = await this.answers.factsOf(tenantId);
     const out: Row[] = [];
     for (const r of rows) {
+      if (this.isLong(r)) {
+        const l = this.toLong(r);
+        if (!this.fit(r, facts)) { await this.db.siteArticle.updateMany({ where: { id: r.id, tenantId, status: 'approved' }, data: { status: 'draft', approvedAt: null, approvedBy: null, lastError: 'Thông tin của tiệm đã đổi sau khi duyệt. Bấm "Viết lại" rồi duyệt lại.' } }); continue; }
+        out.push({
+          id: r.id, title: l.title, slug: l.slug, excerpt: l.metaDescription, html: renderLong(l, facts, r.lang === 'vi' ? 'vi' : 'en'), lang: r.lang,
+          images: l.content.images.slice(0, 4), faq: l.content.qa, seoTitle: l.seoTitle, keyword: l.keyword, category: l.category, long: true,
+        });
+        continue;
+      }
       const a = this.toArticle(r);
       // The facts moved under an approved article (a price changed): it goes back to the owner instead of going out wrong.
       if (!articleOk(a, facts)) { await this.db.siteArticle.updateMany({ where: { id: r.id, tenantId, status: 'approved' }, data: { status: 'draft', approvedAt: null, approvedBy: null, lastError: 'Thông tin của tiệm đã đổi sau khi duyệt. Bấm "Viết lại" rồi duyệt lại.' } }); continue; }
@@ -356,6 +596,7 @@ export class SiteArticlesService {
   async sweep(now = new Date()): Promise<number> {
     const rows: Row[] = await this.db.setting.findMany({ where: { key: SITE_ARTICLES_KEY }, select: { tenantId: true, value: true }, take: 2000 }).catch(() => []);
     let n = 0;
+    this.longBudget = 8;
     for (const r of rows) {
       if (!cleanSettings(r.value).on) continue;
       try { const x = await this.planTenant(String(r.tenantId), now); n += x.written; } catch (e) { this.log.warn(`site-articles sweep failed for one salon: ${String(e).slice(0, 120)}`); }

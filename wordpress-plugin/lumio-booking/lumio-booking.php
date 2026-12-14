@@ -3,7 +3,7 @@
  * Plugin Name:       Lumio Booking
  * Plugin URI:        https://lumiobooking.com
  * Description:        Embed your salon's Lumio booking form on WordPress AND manage everything (dashboard, calendar, bookings) right inside wp-admin. Configure the booking URL + salon slug under Lumio Booking → Settings. Any "Book now" button then opens the form FULL SCREEN in one tap (phone + desktop); [lumio_booking] still embeds it inline.
- * Version:           1.8.1
+ * Version:           1.8.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Update URI:        https://lumiobooking.com/wp-update/lumio-booking
@@ -31,7 +31,7 @@ if (!function_exists('lumio_booking_base')) {
     if (!defined('LUMIO_BOOKING_OPT_API_KEY')) {
         define('LUMIO_BOOKING_OPT_API_KEY', 'lumio_booking_api_key');    // this salon's API key (1.8.1: website articles)
         define('LUMIO_BOOKING_OPT_API_URL', 'lumio_booking_api_url');    // API base; blank = Lumio's own
-        define('LUMIO_BOOKING_VERSION', '1.8.1');
+        define('LUMIO_BOOKING_VERSION', '1.8.2');
     }
 
     /** Base URL of the hosted Lumio app (defaults to the public domain). */
@@ -531,6 +531,55 @@ if (!function_exists('lumio_booking_base')) {
         return is_array($data) ? $data : array();
     }
 
+    /** The sitemap this site serves: an SEO plugin's index, else WordPress's own. */
+    function lumio_booking_sitemap_url()
+    {
+        if (defined('WPSEO_VERSION') || defined('RANK_MATH_VERSION')) { return home_url('/sitemap_index.xml'); }
+        if (defined('AIOSEO_VERSION')) { return home_url('/sitemap.xml'); }
+        return home_url('/wp-sitemap.xml');
+    }
+
+    /* 1.8.2: Google, connected by Lumio. Lumio may send two values, both checked here before they are kept:
+       a Google site-verification code and, only when Lumio created this site's GA4, its measurement id.
+       They are stored per site (this site's own options) and printed in <head>. Nothing else is accepted. */
+    function lumio_booking_keep_google($g)
+    {
+        $cur = get_option('lumio_booking_google', array());
+        if (!is_array($cur)) { $cur = array(); }
+        $verify = isset($g['verify']) && is_string($g['verify']) && preg_match('/^[A-Za-z0-9_-]{10,120}$/', $g['verify']) ? $g['verify'] : '';
+        $ga4 = isset($g['ga4']) && is_string($g['ga4']) && preg_match('/^G-[A-Z0-9]{4,15}$/', $g['ga4']) ? $g['ga4'] : '';
+        $next = array('verify' => $verify, 'ga4' => $ga4);
+        $changed = (isset($cur['verify']) ? $cur['verify'] : '') !== $verify || (isset($cur['ga4']) ? $cur['ga4'] : '') !== $ga4;
+        if ($changed) { update_option('lumio_booking_google', $next, true); }
+        return $changed;
+    }
+
+    /** Tell Lumio this site is here (and what Google code it prints); keep what Lumio sends back. */
+    function lumio_booking_hello($again = true)
+    {
+        $g = get_option('lumio_booking_google', array());
+        $printed = is_array($g) && !empty($g['verify']) ? (string) $g['verify'] : '';
+        $res = lumio_booking_api('POST', '/public/site-articles/hello', array(
+            'siteUrl' => home_url(), 'version' => LUMIO_BOOKING_VERSION, 'googleVerify' => $printed, 'sitemap' => lumio_booking_sitemap_url(),
+        ));
+        if (is_wp_error($res) || !isset($res['google']) || !is_array($res['google'])) { return; }
+        // A new code: tell Lumio straight away that it is printed now, so Google can check it.
+        if (lumio_booking_keep_google($res['google']) && $again) { lumio_booking_hello(false); }
+    }
+
+    add_action('wp_head', function () {
+        $g = get_option('lumio_booking_google', array());
+        if (!is_array($g)) { return; }
+        if (!empty($g['verify']) && preg_match('/^[A-Za-z0-9_-]{10,120}$/', (string) $g['verify'])) {
+            echo '<meta name="google-site-verification" content="' . esc_attr($g['verify']) . '" />' . "\n";
+        }
+        if (!empty($g['ga4']) && preg_match('/^G-[A-Z0-9]{4,15}$/', (string) $g['ga4'])) {
+            $id = esc_js($g['ga4']);
+            echo '<script async src="https://www.googletagmanager.com/gtag/js?id=' . esc_attr($g['ga4']) . '"></script>' . "\n";
+            echo "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','" . $id . "');</script>\n";
+        }
+    }, 1);
+
     function lumio_booking_articles_note($note)
     {
         update_option('lumio_booking_articles_last', array('at' => time(), 'note' => (string) $note), false);
@@ -553,7 +602,7 @@ if (!function_exists('lumio_booking_base')) {
         if (get_transient('lumio_booking_articles_lock')) { return 0; }
         set_transient('lumio_booking_articles_lock', 1, 5 * MINUTE_IN_SECONDS);
 
-        lumio_booking_api('POST', '/public/site-articles/hello', array('siteUrl' => home_url(), 'version' => LUMIO_BOOKING_VERSION));
+        lumio_booking_hello();
         $due = lumio_booking_api('GET', '/public/site-articles/due');
         if (is_wp_error($due)) {
             lumio_booking_articles_note('Could not reach Lumio: ' . $due->get_error_message());

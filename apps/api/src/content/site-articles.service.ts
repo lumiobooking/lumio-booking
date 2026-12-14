@@ -8,6 +8,8 @@ import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-c
 import { addDaysToKey, dayKeyTz, wallTimeToUtcTz } from '../common/salon-time';
 import { fetchablePhotoUrl } from '../messenger/photo-bytes';
 import { AiAnswersService } from './ai-answers.service';
+import { GoogleSetupService } from './google-setup.service';
+import { tokenOk } from './google-setup';
 import { type Facts, answerOk, hoursSentence, money } from './ai-answers';
 import {
   INDUSTRY_KEY, type IndustryKw, cleanIndustry, coveredPhrases, industryClusters, pickPhrases,
@@ -35,6 +37,7 @@ export class SiteArticlesService {
     private readonly audit: AuditService,
     private readonly answers: AiAnswersService,
     @Optional() private readonly usage?: AiUsageService,
+    @Optional() private readonly google?: GoogleSetupService,
   ) {}
   private get db(): Row { return this.prisma as Row; }
 
@@ -582,9 +585,15 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
   async hello(tenantId: string, body: Row) {
     const raw = String(body?.siteUrl ?? '').trim().slice(0, 300);
     const siteUrl = fetchablePhotoUrl(raw) ? new URL(raw).origin + new URL(raw).pathname.replace(/\/$/, '') : null;
-    const value = { siteUrl, version: String(body?.version ?? '').replace(/[^0-9.]/g, '').slice(0, 12) || null, seenAt: new Date().toISOString() } as never;
+    // rt423: the plugin also reports the Google verification code it prints and its sitemap, so Lumio knows when to ask Google to check.
+    const googleVerify = tokenOk(body?.googleVerify) ? String(body.googleVerify) : null;
+    const sitemap = typeof body?.sitemap === 'string' && fetchablePhotoUrl(body.sitemap) ? String(body.sitemap).slice(0, 300) : null;
+    const value = { siteUrl, version: String(body?.version ?? '').replace(/[^0-9.]/g, '').slice(0, 12) || null, seenAt: new Date().toISOString(), googleVerify, sitemap } as never;
     await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: SITE_STATE_KEY } }, update: { value }, create: { tenantId, key: SITE_STATE_KEY, value } });
-    return { ok: true };
+    if (!this.google) return { ok: true };
+    // Ask Google for the next step now, but never keep the site waiting more than 15 seconds.
+    await Promise.race([this.google.run(tenantId).catch(() => undefined), new Promise((r) => setTimeout(r, 15_000))]);
+    return { ok: true, google: await this.google.forPlugin(tenantId).catch(() => ({ verify: null, ga4: null })) };
   }
   private async touch(tenantId: string) {
     const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: SITE_STATE_KEY }, select: { value: true } }).catch(() => null);

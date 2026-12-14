@@ -94,6 +94,41 @@ function Share({ parts }: { parts: { name: string; value: number; color: string 
   );
 }
 
+/** rt423 — Google, connected by Lumio through the WordPress plugin. */
+interface GoogleView { step: string; site: string | null; pluginVersion: string | null; email: string | null; lastError: string | null; lastTryAt: string | null; ga4Mode: 'matched' | 'created' | null; sitemap: string | null; steps: { key: string; label: string; status: 'done' | 'doing' | 'todo' }[] }
+function GoogleAuto({ token, phone, onDone }: { token: string | null; phone: boolean; onDone: () => void }) {
+  const [v, setV] = useState<GoogleView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (token) apiFetch<GoogleView>('/ai-office/seo-report/google', { token, quiet: true } as never).then(setV).catch(() => undefined); }, [token]);
+  if (!v) return null;
+  const run = async () => {
+    setBusy(true); setErr(null);
+    try { const x = await apiFetch<GoogleView>('/ai-office/seo-report/google/run', { token, method: 'POST', body: {} }); setV(x); if (x.step === 'done') onDone(); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Có lỗi, thử lại.'); } finally { setBusy(false); }
+  };
+  const mark = { done: 'Xong', doing: 'Đang làm', todo: 'Chưa' } as const;
+  const color = { done: '#15803d', doing: '#8a5a12', todo: MUTE } as const;
+  const head = v.step === 'site' ? 'Website chưa nối plugin Lumio.' : v.step === 'plugin' ? `Website đang dùng plugin ${v.pluginVersion ?? 'cũ'}. Cần bản 1.8.2 trở lên.` : v.step === 'done' ? 'Đã nối xong. Google cần vài ngày để có số liệu đầu tiên.' : 'Lumio đang tự nối. Mỗi bước tự chạy lại khoảng mỗi giờ.';
+  return (
+    <div style={{ ...panel, padding: '14px 16px', display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <b style={{ fontSize: 14, fontWeight: 600 }}>Nối Google tự động</b>
+        <span style={{ fontSize: 12, color: MUTE, overflowWrap: 'anywhere' }}>{v.site ?? 'Chưa có website'}</span>
+      </div>
+      <div style={{ fontSize: 13, color: '#3d4863' }}>{head}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : 'repeat(2, minmax(0,1fr))', gap: '4px 18px' }}>
+        {v.steps.map((x) => <div key={x.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, padding: '5px 0', borderBottom: `1px solid ${HAIR}` }}><span>{x.label}</span><span style={{ color: color[x.status], fontWeight: 500, whiteSpace: 'nowrap' }}>{mark[x.status]}</span></div>)}
+      </div>
+      {v.ga4Mode === 'matched' && <div style={{ fontSize: 12, color: MUTE }}>Website đã có GA4 riêng, Lumio dùng luôn GA4 đó và không gắn thêm mã.</div>}
+      {v.lastError && <div style={{ fontSize: 13, color: '#8a5a12', background: '#fffaf0', border: '1px solid #f5d9a8', borderRadius: 6, padding: '8px 10px' }}>{v.lastError}</div>}
+      {err && <div style={{ fontSize: 13, color: '#991b1b' }}>{err}</div>}
+      {(v.step === 'site' || v.step === 'plugin') && <div style={{ fontSize: 13, color: '#3d4863' }}>Cài plugin Lumio bản thử 1.8.2 trên website (mục Bài viết website có file tải về), dán khoá của tiệm, rồi quay lại đây.</div>}
+      {v.step !== 'site' && v.step !== 'plugin' && v.step !== 'done' && <div><button type="button" style={sec} disabled={busy} onClick={() => void run()}>{busy ? 'Đang hỏi Google…' : 'Chạy bước tiếp theo ngay'}</button></div>}
+    </div>
+  );
+}
+
 export function SeoReport({ publicToken, load, bare }: { publicToken?: string; /** rt421: inside the client's plan link — the link's own door fetches the report */ load?: () => Promise<unknown>; /** no title band: the page around it already names the salon */ bare?: boolean }) {
   const { token } = useAuth();
   const phone = useIsMobile();
@@ -206,9 +241,10 @@ export function SeoReport({ publicToken, load, bare }: { publicToken?: string; /
             </table>
           </div>)}
         {g.ga4 === null && g.ga4Error && g.gsc !== null && <div style={{ ...panel, padding: '12px 16px', fontSize: 13, color: '#8a5a12', background: '#fffaf0', borderColor: '#f5d9a8' }}>{g.ga4Error}</div>}
+        {can && <GoogleAuto token={token} phone={phone} onDone={() => void act('ref', '/refresh', {}).then((x) => { if (x && 'totals' in x) take(x); })} />}
         {can && (
           <div style={{ ...panel, padding: '14px 16px', display: 'grid', gap: 10 }}>
-            <b style={{ fontSize: 14, fontWeight: 600 }}>Nối số liệu Google (làm một lần)</b>
+            <b style={{ fontSize: 14, fontWeight: 600 }}>Nối tay (khi website không dùng plugin Lumio)</b>
             <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7, fontSize: 13, color: '#3d4863' }}>
               <li>Thêm email này làm người dùng (chỉ xem) trong Search Console và GA4 của website: {r.googleEmail ? <b style={{ userSelect: 'all', overflowWrap: 'anywhere', color: INK }}>{r.googleEmail}</b> : <span style={{ color: '#991b1b' }}>máy chủ Lumio chưa cài tài khoản Google</span>}</li>
               <li>Nhập địa chỉ website đúng như trong Search Console, và mã tài sản GA4 (chỉ gồm chữ số).</li>

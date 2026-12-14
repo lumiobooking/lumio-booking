@@ -9,6 +9,7 @@ import { RequiresFeature } from '../feature-policy/requires-feature.decorator';
 import { UseGuards } from '@nestjs/common';
 import { RateLimit } from '../common/security/rate-limit.guard';
 import { SeoReportService } from './seo-report.service';
+import { GoogleSetupService } from './google-setup.service';
 
 /** rt416 — "Báo cáo SEO": the owner's screen. Only the owner changes anything. */
 @Roles(UserRole.SALON_ADMIN, UserRole.SUPER_ADMIN)
@@ -16,7 +17,16 @@ import { SeoReportService } from './seo-report.service';
 @RequiresFeature('aiOffice')
 @Controller('ai-office/seo-report')
 export class SeoReportController {
-  constructor(private readonly svc: SeoReportService) {}
+  constructor(private readonly svc: SeoReportService, private readonly gs: GoogleSetupService) {}
+
+  /** rt423: connecting the site to Search Console and GA4 by itself. */
+  @Get('google')
+  google(@CurrentUser() user: AuthenticatedUser) { return this.gs.view(user); }
+
+  @Post('google/run')
+  @HttpCode(200)
+  @RateLimit(6, 60 * 60_000)
+  googleRun(@CurrentUser() user: AuthenticatedUser) { return this.gs.runNow(user); }
 
   @Get()
   view(@CurrentUser() user: AuthenticatedUser) { return this.svc.view(user); }

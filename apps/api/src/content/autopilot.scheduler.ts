@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@ne
 import { AutopilotService } from './autopilot.service';
 import { AiAnswersService } from './ai-answers.service';
 import { SiteArticlesService } from './site-articles.service';
+import { GoogleSetupService } from './google-setup.service';
 
 /**
  * rt357: the autopilot's clock. Every 30 minutes: read the items salons have
@@ -16,7 +17,7 @@ export class AutopilotScheduler implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
 
-  constructor(private readonly autopilot: AutopilotService, @Optional() private readonly answers?: AiAnswersService, @Optional() private readonly articles?: SiteArticlesService) {}
+  constructor(private readonly autopilot: AutopilotService, @Optional() private readonly answers?: AiAnswersService, @Optional() private readonly articles?: SiteArticlesService, @Optional() private readonly google?: GoogleSetupService) {}
 
   onModuleInit() {
     const enabled = process.env.CONTENT_PLANNER_ENABLED ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false');
@@ -42,6 +43,9 @@ export class AutopilotScheduler implements OnModuleInit, OnModuleDestroy {
       // rt413: website articles — plan the owner's days ahead and write the ones that are near.
       const w = (await this.articles?.sweep().catch((e) => { this.logger.warn(`site articles: ${String(e)}`); return 0; })) ?? 0;
       if (w) this.logger.log(`Wrote ${w} website article(s).`);
+      // rt423: sites not yet connected to Search Console / GA4 — try the next step.
+      const g = (await this.google?.sweep().catch((e) => { this.logger.warn(`google setup: ${String(e)}`); return 0; })) ?? 0;
+      if (g) this.logger.log(`Google setup advanced for ${g} salon(s).`);
     } catch (e) { this.logger.warn(`autopilot sweep: ${String(e)}`); } finally { this.running = false; }
   }
 }

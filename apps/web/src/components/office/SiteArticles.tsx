@@ -234,7 +234,7 @@ export function SiteArticles() {
           <div style={{ fontWeight: 600, marginBottom: 6 }}>{L('Nối website WordPress của tiệm (làm một lần)', 'Connect the salon’s WordPress site (once)')}</div>
           <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7, color: '#3d4863' }}>
             <li>{L('Tạo khoá ở ', 'Create a key in ')}<Link href="/salon/integrations" style={{ color: '#4a3fd0' }}>{L('Cài đặt › Website & API', 'Settings › Website & API keys')}</Link>{L(', nhập địa chỉ website.', ', with the site address.')}</li>
-            <li>{L('Trong WordPress: Plugins › Add New › Upload, cài file ', 'In WordPress: Plugins › Add New › Upload, install ')}<a href="/downloads/lumio-wp-plugin-1.8.1-test.zip" style={{ color: '#4a3fd0' }}>lumio-wp-plugin-1.8.1-test.zip</a>.</li>
+            <li>{L('Trong WordPress: Plugins › Add New › Upload, cài file ', 'In WordPress: Plugins › Add New › Upload, install ')}<a href="/downloads/lumio-wp-plugin-1.8.2-test.zip" style={{ color: '#4a3fd0' }}>lumio-wp-plugin-1.8.2-test.zip</a>.</li>
             <li>{L('Mở Lumio Booking › Settings trong WordPress, dán khoá vào ô "Lumio API key", bấm Save.', 'Open Lumio Booking › Settings in WordPress, paste the key, Save.')}</li>
           </ol>
           <div style={{ fontSize: 13, color: MUTE, marginTop: 6 }}>{L('Chưa nối thì vẫn viết và duyệt bài được; bài chỉ lên website sau khi nối.', 'You can write and approve before connecting; articles publish once connected.')}</div>

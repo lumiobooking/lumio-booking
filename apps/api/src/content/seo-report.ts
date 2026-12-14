@@ -100,6 +100,7 @@ export interface State {
   projected?: string[];              // the next free publishing days, for keywords not scheduled yet
   sitePosts?: SitePost[] | null;     // every post on the website (WordPress's own list), when it answered
   industryCount?: number;            // researched industry keywords pasted in
+  sitemapAt?: string | null;         // rt423: Lumio submitted the sitemap to Search Console
 }
 
 const day = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : null);
@@ -235,7 +236,8 @@ export function standardLog(s: State, marks: Record<string, StdMark> = {}): LogI
   // Kỹ thuật & đo lường
   sys('s-site', 'tech', 'Nối website với Lumio', s.siteState === 'ok' ? `${site}, plugin Lumio ${s.pluginVersion ?? ''}`.trim() : s.siteState === 'no_key' ? 'Cần tạo khoá và cài plugin Lumio trên website' : 'Đã có khoá, website chưa hỏi Lumio', s.siteState === 'ok' ? 'done' : s.siteState === 'no_key' ? 'client' : 'doing', null, true);
   sys('s-gsc', 'tech', 'Xác minh Google Search Console', s.gsc ? 'Lumio đang đọc số liệu tìm kiếm' : 'Xác minh website và thêm email Lumio làm người xem', s.gsc ? 'done' : 'client', null, s.gsc);
-  man('s-sitemap', 'tech', 'Gửi sơ đồ trang (sitemap) lên GSC', 'wp-sitemap.xml hoặc sitemap của plugin SEO');
+  if (s.sitemapAt) sys('s-sitemap', 'tech', 'Gửi sơ đồ trang (sitemap) lên GSC', 'Lumio đã gửi sơ đồ trang lên Search Console', 'done', s.sitemapAt.slice(0, 10), true);
+  else man('s-sitemap', 'tech', 'Gửi sơ đồ trang (sitemap) lên GSC', 'wp-sitemap.xml hoặc sitemap của plugin SEO');
   sys('s-ga4', 'tech', 'Google Analytics 4', s.ga4 ? 'Lumio đang đọc số liệu truy cập' : 'Tạo tài sản GA4 và thêm email Lumio làm người xem', s.ga4 ? 'done' : 'client', null, s.ga4);
   man('s-gtm', 'tech', 'Google Tag Manager', 'Cài và publish container trên website');
   man('s-conv', 'tech', 'Đo chuyển đổi', 'Bấm gọi, bấm nhắn tin, gửi form đặt lịch');

@@ -1,5 +1,11 @@
 # Changelog — Lumio Booking plugin
 
+## 1.8.2 (2026-12-14) — test build
+- Google, connected by Lumio: the site prints the Google site-verification code Lumio sends (only a checked code), so Lumio can verify the site with Search Console and submit its sitemap.
+- When Lumio created this site's GA4, the site prints that GA4 tag (only a checked `G-…` id). A site that already has its own GA4 gets nothing extra.
+- Reports its sitemap address (SEO plugin's index or WordPress's own) to Lumio.
+- Both values are kept per site in the option `lumio_booking_google`; no keys or ids are written in the plugin.
+
 ## 1.8.1 (2026-12-14)
 - NEW: long SEO articles. The post gets its category, and its SEO title,
   description and focus keyword are written for Rank Math or Yoast when the

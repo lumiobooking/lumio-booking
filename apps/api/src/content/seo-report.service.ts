@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { SETUP_KEY, cleanSetup } from './google-setup';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { dayKeyTz } from '../common/salon-time';
 import { AiAnswersService } from './ai-answers.service';
@@ -164,6 +165,7 @@ export class SeoReportService {
       postingOn: posting.on, perWeek: posting.days.filter(Boolean).length, auto: posting.auto, plan: plan.items, planMadeAt: plan.madeAt, articles,
       googleProfile: !!facts?.googleConnected, rating: facts?.rating ?? null, ratingCount: facts?.ratingCount ?? null, bookingUrl: facts?.bookingUrl ?? null,
       gsc: !!g?.gsc, ga4: !!g?.ga4, gscSet: !!(s as ReportSettings).gscSite, ga4Set: !!(s as ReportSettings).ga4Property,
+      sitemapAt: cleanSetup(await this.db.setting.findFirst({ where: { tenantId, key: SETUP_KEY }, select: { value: true } }).then((x: any) => x?.value).catch(() => null)).sitemapAt,
     };
     // "Ngày đăng dự kiến" of the keywords not scheduled yet: the owner's next free publishing days.
     const takenDays = new Set<string>((articles as Row[]).filter((a) => ['planned', 'draft', 'approved'].includes(a.status)).map((a) => dayKeyTz(new Date(a.scheduledAt), tenant?.timezone || 'UTC')));

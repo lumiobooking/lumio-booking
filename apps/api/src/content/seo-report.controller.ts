@@ -35,6 +35,10 @@ export class SeoReportController {
   @HttpCode(200)
   link(@CurrentUser() user: AuthenticatedUser, @Body() body: { on?: unknown }) { return this.svc.link(user, body?.on !== false); }
 
+  @Post('checklist/:id')
+  @HttpCode(200)
+  setStd(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.setStd(user, id, body ?? {}); }
+
   @Post('log')
   @HttpCode(200)
   addLog(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.addLog(user, body ?? {}); }

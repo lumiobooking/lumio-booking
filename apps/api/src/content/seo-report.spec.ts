@@ -3,7 +3,7 @@
  * never claiming work nobody did, never showing one salon's numbers to another.
  */
 import { type Facts } from './ai-answers';
-import { type State, autoLog, cleanGa4, cleanGscSite, cleanLogItem, cleanReportSettings, ga4Data, googleProblem, gscData, keywordRows, logSummary, mergeLog, posts, roadmap, totals } from './seo-report';
+import { type State, cleanGa4, cleanGscSite, cleanLogItem, cleanMark, cleanReportSettings, ga4Data, googleProblem, gscData, keywordRows, logSummary, mergeLog, posts, projectDays, standardLog, statusCounts, totals } from './seo-report';
 import { SeoReportService } from './seo-report.service';
 
 type Row = Record<string, any>;
@@ -54,30 +54,59 @@ describe('rt416 what was published', () => {
   });
 });
 
-describe('rt416 the work log and roadmap never tick themselves', () => {
-  it('a line is done only when the data says so', () => {
-    const by = (s: State) => Object.fromEntries(autoLog(s).map((x) => [x.id, x.status]));
-    expect(by(state())).toMatchObject({ 'a-site': 'done', 'a-gsc': 'client', 'a-ga4': 'client', 'a-plan': 'done', 'a-standard': 'done', 'a-schema': 'done', 'a-daily': 'doing', 'a-gbp': 'done' });
-    expect(by(state({ siteState: 'no_key', pluginVersion: null, plan: [], articles: [], postingOn: false, googleProfile: false, bookingUrl: null }))).toMatchObject({ 'a-site': 'client', 'a-plan': 'todo', 'a-standard': 'todo', 'a-schema': 'todo', 'a-daily': 'todo', 'a-gbp': 'client', 'a-book': 'todo' });
-    expect(by(state({ gsc: true, ga4: true }))).toMatchObject({ 'a-gsc': 'done', 'a-ga4': 'done' });
-    expect(by(state({ pluginVersion: '1.8.0' }))['a-schema']).toBe('doing');
+describe('rt419 the standard checklist is the work plan, and it never ticks itself', () => {
+  const by = (st: State, marks = {}) => Object.fromEntries(standardLog(st, marks).map((x) => [x.id, x]));
+  it('every salon gets the same lines, in the three groups of the agency’s report', () => {
+    const log = standardLog(state());
+    expect(log.length).toBeGreaterThanOrEqual(24);
+    expect(new Set(log.map((x) => x.group))).toEqual(new Set(['tech', 'onpage', 'offpage']));
+    expect(log.every((x) => x.std)).toBe(true);
+    expect(log.map((x) => x.item)).toEqual(expect.arrayContaining(['Xác minh Google Search Console', 'Nghiên cứu từ khóa & lịch nội dung', 'Đăng bài tự động theo lịch', 'Xây dựng backlink']));
   });
-  it('manual lines join the automatic ones; the summary counts per month and group', () => {
-    const manual = [cleanLogItem({ item: 'Bing Webmaster Tools', group: 'tech', status: 'done', date: '2026-11-30' }, '2026-12-14')!];
-    const log = mergeLog(autoLog(state()), manual);
-    expect(log[0].month >= log[log.length - 1].month).toBe(true); // newest month first
-    expect(log.some((x) => x.item === 'Bing Webmaster Tools' && !x.auto)).toBe(true);
-    expect(logSummary(log).find((x) => x.month === '2026-11' && x.group === 'tech')).toEqual({ month: '2026-11', group: 'tech', total: 1, done: 1 });
+  it('a line Lumio can see is stated from the data and locked', () => {
+    const l = by(state());
+    expect(l['s-site']).toMatchObject({ status: 'done', locked: true });
+    expect(l['s-plan']).toMatchObject({ status: 'done', date: '2026-12-01', detail: '3 từ khóa chính, 2 cụm chủ đề' });
+    expect(l['s-daily']).toMatchObject({ status: 'running', detail: '1 bài/ngày, duyệt trước khi đăng' });
+    expect(l['s-gbp']).toMatchObject({ status: 'done', locked: true });
+    const fresh = by(state({ siteState: 'no_key', pluginVersion: null, plan: [], articles: [], postingOn: false, googleProfile: false }));
+    expect(Object.values(fresh).filter((x) => x.status === 'done' || x.status === 'running')).toHaveLength(0);
+    expect(fresh['s-site'].status).toBe('client');
+    expect(fresh['s-daily'].status).toBe('todo');
   });
-  it('three phases; a new salon has nothing done; unverifiable steps wait for a log entry', () => {
-    const fresh = roadmap(state({ siteState: 'no_key', pluginVersion: null, plan: [], articles: [], postingOn: false, googleProfile: false }));
-    expect(fresh).toHaveLength(3);
-    expect(fresh.reduce((n, p) => n + p.done, 0)).toBe(0);
-    const r = roadmap(state());
-    expect(r[0].steps.map((x) => x.status)).toEqual(['done', 'client', 'doing', 'done']);
-    expect(r[1].steps[1].detail).toBe('1/10 bài đã đăng.');
-    expect(r[2].steps[3].status).toBe('todo');
-    expect(roadmap(state(), [cleanLogItem({ item: 'Yelp và Bing Places', status: 'done' }, '2026-12-14')!])[2].steps[3].status).toBe('done');
+  it('a line Lumio cannot see starts "Chưa làm" and takes the owner’s mark; a locked line ignores a mark', () => {
+    expect(by(state())['s-bing']).toMatchObject({ status: 'todo', locked: false });
+    const marked = by(state(), { 's-bing': { status: 'done', detail: 'Nhập site từ GSC', date: '2026-11-30' }, 's-site': { status: 'todo', detail: '', date: null } });
+    expect(marked['s-bing']).toMatchObject({ status: 'done', date: '2026-11-30', month: '2026-11' });
+    expect(marked['s-site'].status).toBe('done');
+    // Search Console verified by hand but not shared with Lumio: the owner may say so; once Lumio reads it, the data speaks
+    expect(by(state(), { 's-gsc': { status: 'done', detail: '', date: '2026-11-30' } })['s-gsc']).toMatchObject({ status: 'done', locked: false });
+    expect(by(state({ gsc: true }))['s-gsc']).toMatchObject({ status: 'done', locked: true });
+    expect(cleanMark({ status: 'nope' }, '2026-12-14')).toBeNull();
+    expect(cleanMark({ status: 'todo', date: '2026-12-01' }, '2026-12-14')).toEqual({ status: 'todo', detail: '', date: null });
+  });
+  it('extra hand-written lines join it; the summary counts per month and group; statuses are counted', () => {
+    const manual = [cleanLogItem({ item: 'Xoá cache LiteSpeed', group: 'tech', status: 'done', date: '2026-11-30' }, '2026-12-14')!];
+    const log = mergeLog(standardLog(state()), manual);
+    expect(log[0].month >= log[log.length - 1].month).toBe(true);
+    expect(logSummary(log).find((x) => x.month === '2026-11' && x.group === 'tech')!.done).toBeGreaterThanOrEqual(1);
+    const c = statusCounts(log);
+    expect(c.done + c.running + c.doing + c.todo + c.client).toBe(log.length);
+  });
+});
+
+describe('rt419 every keyword has its expected publishing day', () => {
+  it('the next free publishing days, in order, skipping days already taken; none when the schedule is off', () => {
+    const mwf = [true, false, true, false, true, false, false];
+    expect(projectDays(true, mwf, '2026-12-14', new Set(['2026-12-16']), 3)).toEqual(['2026-12-18', '2026-12-21', '2026-12-23']);
+    expect(projectDays(true, Array(7).fill(true), '2026-12-14', new Set(), 2)).toEqual(['2026-12-15', '2026-12-16']);
+    expect(projectDays(false, mwf, '2026-12-14', new Set(), 3)).toEqual([]);
+    expect(projectDays(true, Array(7).fill(false), '2026-12-14', new Set(), 3)).toEqual([]);
+  });
+  it('a keyword not scheduled yet shows its projected day; scheduled and published ones show their own', () => {
+    const k = keywordRows(plan, state().articles, ['2026-12-20']);
+    expect(k.map((x) => x.date)).toEqual(['2026-12-10', '2026-12-10', '2026-12-20']);
+    expect(keywordRows(plan, state().articles)[2].date).toBeNull();
   });
 });
 
@@ -91,7 +120,8 @@ describe('rt416 Google’s answers', () => {
   });
   it('GA4 rows become pages and totals', () => {
     const g = ga4Data({ rows: [{ dimensionValues: [{ value: '/' }], metricValues: [{ value: '33' }, { value: '51' }] }] }, { rows: [{ metricValues: [{ value: '45' }, { value: '80' }, { value: '30' }] }] });
-    expect(g).toEqual({ sessions: 45, views: 80, users: 30, pages: [{ path: '/', sessions: 33, views: 51 }] });
+    expect(g).toEqual({ sessions: 45, views: 80, users: 30, pages: [{ path: '/', sessions: 33, views: 51 }], days: [] });
+    expect(ga4Data({}, {}, { rows: [{ dimensionValues: [{ value: '20261202' }], metricValues: [{ value: '4' }, { value: '9' }] }, { dimensionValues: [{ value: 'bad' }], metricValues: [] }] }).days).toEqual([{ date: '2026-12-02', sessions: 4, views: 9 }]);
   });
   it('a refusal is explained in the owner’s words with the email to add', () => {
     expect(googleProblem(403, 'gsc', 'lumio@x.iam.gserviceaccount.com')).toContain('lumio@x.iam.gserviceaccount.com');
@@ -129,7 +159,7 @@ describe('rt416 one salon’s report, one salon’s link', () => {
     const v = await h.svc.view(h.user('t1'));
     expect(v.salon).toBe('Lumio Salon');
     expect(v.posts.map((p: Row) => p.title)).toEqual(['Gel Manicure in Gilbert']);
-    expect(v.roadmap).toHaveLength(3);
+    expect(v.log.filter((x: Row) => x.std).length).toBeGreaterThanOrEqual(24);
     expect(h.calls).toHaveLength(0); // Google is not asked until the salon gave a property
   });
   it('the link is minted by the owner, opens that salon’s report without ids or settings, and dies when turned off', async () => {
@@ -166,6 +196,17 @@ describe('rt416 one salon’s report, one salon’s link', () => {
     expect(h.calls.length).toBe(n); // cached
     await h.svc.view(h.user('t2'));
     expect(h.calls.length).toBe(n); // the other salon gave no property: nothing asked for it
+  });
+  it('a checklist line is marked by the owner, for that salon only; a line Lumio checks itself cannot be marked', async () => {
+    const h = harness();
+    await expect(h.svc.setStd(h.user('t1', 'MANAGER'), 's-bing', { status: 'done' })).rejects.toThrow();
+    await expect(h.svc.setStd(h.user('t1'), 's-site', { status: 'done' })).rejects.toThrow(/tự kiểm tra/);
+    await expect(h.svc.setStd(h.user('t1'), 's-nope', { status: 'done' })).rejects.toThrow();
+    await expect(h.svc.setStd(h.user('t1'), 's-bing', { status: 'finished' })).rejects.toThrow(/trạng thái/);
+    const v = await h.svc.setStd(h.user('t1'), 's-bing', { status: 'done' });
+    expect(v.log.find((x: Row) => x.id === 's-bing').status).toBe('done');
+    expect((await h.svc.view(h.user('t2'))).log.find((x: Row) => x.id === 's-bing').status).toBe('todo');
+    expect(h.audits.some((a) => a.action === 'seo_report.checklist_marked' && a.tenantId === 't1')).toBe(true);
   });
   it('the work log is the owner’s to write, per salon', async () => {
     const h = harness();

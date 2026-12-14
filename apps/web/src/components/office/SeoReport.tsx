@@ -4,7 +4,7 @@
  * rt416 — THE SEO REPORT EVERY SALON GETS.
  *
  * The agency's own report (overview, Google Search, on-page / off-page work,
- * target keywords, daily articles) plus a 90-day roadmap, for ONE salon, from
+ * target keywords, keyword tracking, daily articles), for ONE salon, from
  * that salon's data. The same component serves the owner inside Lumio and the
  * no-login link (`publicToken`), which only reads.
  *
@@ -16,17 +16,17 @@ import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
 
-type Status = 'done' | 'doing' | 'todo' | 'client';
+type Status = 'done' | 'running' | 'doing' | 'todo' | 'client';
 type Group = 'tech' | 'onpage' | 'offpage';
-interface LogItem { id?: string; month: string; group: Group; item: string; detail: string; status: Status; date: string | null; auto?: boolean }
+interface LogItem { id?: string; month: string; group: Group; item: string; detail: string; status: Status; date: string | null; auto?: boolean; std?: boolean; locked?: boolean }
 interface Report {
   salon: string; site: string | null; today: string; updatedAt: string;
   totals: { posts: number; words: number; longPosts: number; keywords: number; keywordsPublished: number; keywordsLeft: number; posts30: number; words30: number; avgWords: number; lastPost: string | null; categories: { name: string; posts: number; words: number }[]; perWeek: { week: string; posts: number }[] };
-  roadmap: { n: number; name: string; when: string; goal: string; done: number; steps: { title: string; detail: string; status: Status; who: string }[] }[];
   keywords: { n: number; keyword: string; title: string; category: string; status: 'published' | 'approved' | 'draft' | 'writing' | 'waiting'; date: string | null; url: string | null }[];
   posts: { date: string; title: string; category: string; url: string | null; words: number; long: boolean; keyword: string }[];
-  log: LogItem[]; logSummary: { month: string; group: Group; total: number; done: number }[];
-  google: { range: { from: string; to: string } | null; gsc: { clicks: number; impressions: number; ctr: number; position: number; queries: { query: string; clicks: number; impressions: number; ctr: number; position: number }[]; days: { date: string; clicks: number; impressions: number }[] } | null; gscError: string | null; ga4: { sessions: number; views: number; users: number; pages: { path: string; sessions: number; views: number }[] } | null; ga4Error: string | null; gscSet: boolean; ga4Set: boolean; readAt: string | null };
+  log: LogItem[]; logSummary: { month: string; group: Group; total: number; done: number }[]; logStatus: Record<Status, number>;
+  posting: { on: boolean; perWeek: number; hour: string; auto: boolean };
+  google: { range: { from: string; to: string } | null; gsc: { clicks: number; impressions: number; ctr: number; position: number; queries: { query: string; clicks: number; impressions: number; ctr: number; position: number }[]; days: { date: string; clicks: number; impressions: number }[] } | null; gscError: string | null; ga4: { sessions: number; views: number; users: number; pages: { path: string; sessions: number; views: number }[]; days: { date: string; sessions: number; views: number }[] } | null; ga4Error: string | null; gscSet: boolean; ga4Set: boolean; readAt: string | null };
   profile: { connected: boolean; rating: number | null; ratingCount: number | null };
   canChange?: boolean; settings?: { gscSite: string | null; ga4Property: string | null; linkToken: string | null }; googleEmail?: string | null;
 }
@@ -43,11 +43,10 @@ const input: CSSProperties = { display: 'block', width: '100%', boxSizing: 'bord
 const nf = (n: number) => n.toLocaleString('en-US');
 const dmy = (d: string | null) => (d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}/${d.slice(0, 4)}` : '');
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
-const monthName = (m: string) => `Tháng ${Number(m.slice(5, 7))}/${m.slice(0, 4)}`;
-const ST: Record<Status, [string, string]> = { done: ['Hoàn thành', '#1f9d55'], doing: ['Đang làm', '#2563eb'], todo: ['Chưa làm', '#9aa5bd'], client: ['Chờ tiệm', '#d9822b'] };
+const ST: Record<Status, [string, string]> = { done: ['Hoàn thành', '#1f9d55'], running: ['Đang chạy', '#0e9aa7'], doing: ['Đang làm', '#2563eb'], todo: ['Chưa làm', '#9aa5bd'], client: ['Chờ khách', '#d9822b'] };
 const GR: Record<Group, string> = { tech: 'Kỹ thuật & đo lường', onpage: 'Onpage', offpage: 'Offpage' };
-const KW: Record<Report['keywords'][number]['status'], [string, string]> = { published: ['Đã đăng', '#1f9d55'], approved: ['Đã duyệt, chờ đăng', '#2563eb'], draft: ['Chờ duyệt', '#d9822b'], writing: ['Đã lên lịch', '#6b7791'], waiting: ['Chờ đăng', '#9aa5bd'] };
-const TABS = [['overview', 'Tổng quan'], ['roadmap', 'Lộ trình'], ['google', 'Website & Google'], ['work', 'Công việc'], ['keywords', 'Từ khoá'], ['posts', 'Bài viết']] as const;
+const KW: Record<Report['keywords'][number]['status'], [string, string]> = { published: ['Đã đăng', '#1f9d55'], approved: ['Đã duyệt, chờ đăng', '#2563eb'], draft: ['Đã viết, chờ duyệt', '#d9822b'], writing: ['Chờ đăng', '#9aa5bd'], waiting: ['Chờ đăng', '#9aa5bd'] };
+const TABS = [['overview', 'Tổng quan'], ['google', 'Hiệu quả Google Search'], ['work', 'Công việc Onpage & Offpage'], ['keywords', 'Từ khóa mục tiêu'], ['track', 'Theo dõi từ khóa & bài viết'], ['posts', 'Bài viết cập nhật hằng ngày']] as const;
 type Tab = (typeof TABS)[number][0];
 
 const Dot = ({ c }: { c: string }) => <span style={{ width: 8, height: 8, borderRadius: '50%', background: c, flex: 'none', display: 'inline-block' }} />;
@@ -64,22 +63,32 @@ function Bars({ rows, unit }: { rows: { name: string; value: number }[]; unit: s
       <span style={{ color: SOFT, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{nf(r.value)} {unit}</span>
     </div>))}</div>;
 }
-/** Clicks and impressions by day: two lines on their own scales, labelled, no library. */
-function Lines({ days }: { days: { date: string; clicks: number; impressions: number }[] }) {
+/** Two series by day, each on its own scale, labelled; no library. */
+function Lines({ days, a, b }: { days: { date: string; a: number; b: number }[]; a: string; b: string }) {
   if (days.length < 2) return <div style={{ fontSize: 13, color: MUTE }}>Chưa đủ ngày có số liệu để vẽ biểu đồ.</div>;
   const W = 640, H = 150, P = 6;
-  const path = (k: 'clicks' | 'impressions') => { const max = Math.max(1, ...days.map((d) => d[k])); return days.map((d, i) => `${i ? 'L' : 'M'}${(P + (i / (days.length - 1)) * (W - 2 * P)).toFixed(1)},${(H - P - (d[k] / max) * (H - 2 * P)).toFixed(1)}`).join(' '); };
+  const path = (k: 'a' | 'b') => { const max = Math.max(1, ...days.map((d) => d[k])); return days.map((d, i) => `${i ? 'L' : 'M'}${(P + (i / (days.length - 1)) * (W - 2 * P)).toFixed(1)},${(H - P - (d[k] / max) * (H - 2 * P)).toFixed(1)}`).join(' '); };
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Lượt nhấp và lượt hiển thị theo ngày" preserveAspectRatio="none" style={{ width: '100%', height: 170, display: 'block' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${a} và ${b} theo ngày`} preserveAspectRatio="none" style={{ width: '100%', height: 150, display: 'block' }}>
         <line x1={P} y1={H - P} x2={W - P} y2={H - P} stroke="#dde3ee" />
-        <path d={path('impressions')} fill="none" stroke="#d9822b" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-        <path d={path('clicks')} fill="none" stroke={PRI} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <path d={path('b')} fill="none" stroke="#d9822b" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <path d={path('a')} fill="none" stroke={PRI} strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, color: MUTE, marginTop: 4, flexWrap: 'wrap' }}>
         <span>{dm(days[0].date)} – {dm(days[days.length - 1].date)}</span>
-        <span style={{ display: 'inline-flex', gap: 12 }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Dot c={PRI} />Lượt nhấp (cao nhất {nf(Math.max(...days.map((d) => d.clicks)))}/ngày)</span><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Dot c="#d9822b" />Lượt hiển thị (cao nhất {nf(Math.max(...days.map((d) => d.impressions)))}/ngày)</span></span>
+        <span style={{ display: 'inline-flex', gap: 12, flexWrap: 'wrap' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Dot c={PRI} />{a} (cao nhất {nf(Math.max(...days.map((d) => d.a)))}/ngày)</span><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Dot c="#d9822b" />{b} (cao nhất {nf(Math.max(...days.map((d) => d.b)))}/ngày)</span></span>
       </div>
+    </div>
+  );
+}
+/** Share of a whole as one bar with its legend (the report's donuts, readable on a phone). */
+function Share({ parts }: { parts: { name: string; value: number; color: string }[] }) {
+  const total = Math.max(1, parts.reduce((n, p) => n + p.value, 0));
+  return (
+    <div>
+      <div style={{ display: 'flex', height: 14, borderRadius: 4, overflow: 'hidden', background: '#eef1f6' }}>{parts.filter((p) => p.value > 0).map((p) => <span key={p.name} style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />)}</div>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8, fontSize: 13 }}>{parts.map((p) => <span key={p.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Dot c={p.color} />{p.name}: <b style={{ fontWeight: 600 }}>{nf(p.value)}</b> ({Math.round((p.value / total) * 100)}%)</span>)}</div>
     </div>
   );
 }
@@ -114,10 +123,13 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
   if (!r) return <div style={{ ...panel, padding: 20, color: msg ? '#991b1b' : INK }}>{msg?.text ?? 'Đang tải báo cáo…'}</div>;
   const t = r.totals, g = r.google, can = !!r.canChange && !isPublic;
   const linkUrl = r.settings?.linkToken && typeof window !== 'undefined' ? `${window.location.origin}/report/${r.settings.linkToken}` : null;
-  const steps = r.roadmap.flatMap((p) => p.steps), stepsDone = steps.filter((s) => s.status === 'done').length;
-  const next = steps.filter((s) => s.status !== 'done').slice(0, 3);
+  const open = r.log.filter((x) => x.status !== 'done' && x.status !== 'running').slice(0, 4);
+  const workDone = r.logStatus.done + r.logStatus.running;
   const kwShown = allKw ? r.keywords : r.keywords.slice(0, 15);
   const noNum = (set: boolean) => (set ? 'Chưa đọc được' : 'Chưa nối');
+  const none = (set: boolean) => <span style={{ fontSize: 16, color: MUTE }}>{noNum(set)}</span>;
+  const pending = r.keywords.filter((k) => k.status !== 'published'), live = r.keywords.filter((k) => k.status === 'published');
+  const mark = (id: string, status: Status) => void act('std', `/checklist/${id}`, { status }).then((y) => { if (y && 'totals' in y) take(y); });
 
   return (
     <div style={wrap}>
@@ -125,7 +137,7 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
         <div style={{ marginRight: 'auto', minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase', color: '#b9c2d8' }}>Báo cáo & Lộ trình</div>
           <h1 style={{ margin: '2px 0 0', fontSize: phone ? 20 : 22, fontWeight: 700, letterSpacing: -0.2, color: '#fff' }}>{r.salon}</h1>
-          <div style={{ fontSize: 13, color: '#c8d0e3', marginTop: 4, lineHeight: 1.5 }}>{r.site ?? 'Chưa nối website'} · Thực hiện bởi Lumio · Cập nhật {dmy(r.today)}</div>
+          <div style={{ fontSize: 13, color: '#c8d0e3', marginTop: 4, lineHeight: 1.5 }}>{r.site ?? 'Chưa nối website'} · Thực hiện bởi Lumio · Dữ liệu tự động cập nhật từ Google Search Console, GA4 và website · {dmy(r.today)}</div>
         </div>
         {can && <Link href="/salon/office/site-articles" style={{ ...sec, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Lịch từ khoá và bài viết</Link>}
       </div>
@@ -139,66 +151,38 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
       </div>
 
       {tab === 'overview' && (<>
-        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'repeat(2, minmax(0,1fr))' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
-          <Stat label="Lượt nhấp từ Google" value={g.gsc ? nf(g.gsc.clicks) : <span style={{ fontSize: 16, color: MUTE }}>{noNum(g.gscSet)}</span>} note={g.gsc && g.range ? `${dm(g.range.from)} – ${dm(g.range.to)}` : 'Search Console'} />
-          <Stat label="Lượt hiển thị" value={g.gsc ? nf(g.gsc.impressions) : <span style={{ fontSize: 16, color: MUTE }}>{noNum(g.gscSet)}</span>} note={g.gsc ? `CTR ${(g.gsc.ctr * 100).toFixed(1)}% · vị trí TB ${g.gsc.position}` : 'Search Console'} />
-          <Stat label="Lượt xem trang" value={g.ga4 ? nf(g.ga4.views) : <span style={{ fontSize: 16, color: MUTE }}>{noNum(g.ga4Set)}</span>} note={g.ga4 ? `${nf(g.ga4.sessions)} phiên` : 'Google Analytics 4'} />
-          <Stat label="Người dùng" value={g.ga4 ? nf(g.ga4.users) : <span style={{ fontSize: 16, color: MUTE }}>{noNum(g.ga4Set)}</span>} note="Google Analytics 4" />
-          <Stat label="Bài đã đăng" value={nf(t.posts)} note={`${nf(t.posts30)} bài trong 30 ngày qua`} />
-          <Stat label="Tổng số từ" value={nf(t.words)} note={t.avgWords ? `Trung bình ${nf(t.avgWords)} từ mỗi bài` : 'Bài do Lumio viết'} />
-          <Stat label="Từ khoá mục tiêu" value={t.keywords ? `${t.keywordsPublished}/${t.keywords}` : '0'} note={t.keywords ? 'đã có bài trên website' : 'Chưa lập lịch từ khoá'} />
-          <Stat label="Lộ trình 90 ngày" value={`${stepsDone}/${steps.length}`} note="hạng mục đã hoàn thành" />
+        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'repeat(2, minmax(0,1fr))' : 'repeat(6, minmax(0,1fr))', gap: 10 }}>
+          <Stat label="Lượt nhấp" value={g.gsc ? nf(g.gsc.clicks) : none(g.gscSet)} note="Google Search" />
+          <Stat label="Lượt hiển thị" value={g.gsc ? nf(g.gsc.impressions) : none(g.gscSet)} note="Google Search" />
+          <Stat label="CTR" value={g.gsc ? `${(g.gsc.ctr * 100).toFixed(2)}%` : none(g.gscSet)} note="Google Search" />
+          <Stat label="Vị trí trung bình" value={g.gsc ? g.gsc.position.toFixed(2) : none(g.gscSet)} note="Google Search" />
+          <Stat label="Số lượt xem" value={g.ga4 ? nf(g.ga4.views) : none(g.ga4Set)} note="GA4" />
+          <Stat label="Tổng số người dùng" value={g.ga4 ? nf(g.ga4.users) : none(g.ga4Set)} note="GA4" />
+          <Stat label="Bài mới đã đăng" value={nf(t.posts)} note={`${nf(t.posts30)} bài trong 30 ngày`} />
+          <Stat label="Tổng số từ nội dung" value={nf(t.words)} note={t.avgWords ? `TB ${nf(t.avgWords)} từ/bài` : undefined} />
+          <Stat label="Từ khóa mục tiêu" value={nf(t.keywords)} />
+          <Stat label="Từ khóa đã có bài" value={nf(t.keywordsPublished)} note={t.keywords ? `${Math.round((t.keywordsPublished / t.keywords) * 100)}% kế hoạch` : undefined} />
+          <Stat label="Hạng mục đã triển khai" value={nf(workDone)} note={`trên ${r.log.length} hạng mục`} />
+          <Stat label="Lịch đăng bài" value={<span style={{ fontSize: 18 }}>{r.posting.on ? (r.posting.perWeek === 7 ? '1 bài/ngày' : `${r.posting.perWeek} bài/tuần`) : 'Đang tắt'}</span>} note={r.posting.on ? `lúc ${r.posting.hour.replace(/^0/, '')}` : undefined} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1fr)', gap: 14, alignItems: 'start' }}>
-          <div style={{ ...panel, padding: '14px 16px' }}>
-            <div style={{ ...lab, marginBottom: 10 }}>Bài đăng mỗi tuần (8 tuần gần nhất)</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0,1fr))', gap: 6, alignItems: 'end', height: 110 }}>
-              {t.perWeek.map((w) => { const max = Math.max(1, ...t.perWeek.map((x) => x.posts)); return (
-                <div key={w.week} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '100%', gap: 3, textAlign: 'center' }}>
-                  <span style={{ fontSize: 12, color: SOFT, fontVariantNumeric: 'tabular-nums' }}>{w.posts}</span>
-                  <span style={{ height: `${Math.max(3, (w.posts / max) * 70)}%`, background: w.posts ? PRI : '#e3e8f1', borderRadius: 3 }} />
-                </div>); })}
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0,1fr))', gap: 6, marginTop: 5 }}>{t.perWeek.map((w) => <span key={w.week} style={{ fontSize: 11, color: MUTE, textAlign: 'center' }}>{dm(w.week)}</span>)}</div>
-          </div>
-          <div style={{ ...panel, padding: '14px 16px' }}>
-            <div style={{ ...lab, marginBottom: 10 }}>Việc kế tiếp trong lộ trình</div>
-            {next.length ? next.map((s) => (
-              <div key={s.title} style={{ display: 'flex', gap: 10, padding: '8px 0', borderBottom: `1px solid #eef1f6`, alignItems: 'flex-start' }}>
-                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14 }}>{s.title}</div><div style={{ fontSize: 13, color: SOFT, lineHeight: 1.45 }}>{s.detail}</div></div>
-                <div style={{ textAlign: 'right' }}><Pill s={s.status} /><div style={{ fontSize: 12, color: MUTE }}>{s.who}</div></div>
-              </div>)) : <div style={{ fontSize: 13, color: SOFT }}>Mọi hạng mục trong lộ trình 90 ngày đã hoàn thành.</div>}
-            <button type="button" style={{ ...lnk, marginTop: 6 }} onClick={() => setTab('roadmap')}>Xem cả lộ trình</button>
-          </div>
+          <div style={{ ...panel, padding: '14px 16px' }}><div style={{ ...lab, marginBottom: 10 }}>Google Search: lượt nhấp & lượt hiển thị theo ngày</div>{g.gsc ? <Lines days={g.gsc.days.map((d) => ({ date: d.date, a: d.clicks, b: d.impressions }))} a="Lượt nhấp" b="Lượt hiển thị" /> : <div style={{ fontSize: 13, color: MUTE, lineHeight: 1.5 }}>{g.gscError ?? 'Chưa nối Google Search Console của website nên chưa có số liệu.'}</div>}</div>
+          <div style={{ ...panel, padding: '14px 16px' }}><div style={{ ...lab, marginBottom: 10 }}>Website (GA4): phiên truy cập & lượt xem theo ngày</div>{g.ga4 ? <Lines days={g.ga4.days.map((d) => ({ date: d.date, a: d.sessions, b: d.views }))} a="Phiên" b="Lượt xem" /> : <div style={{ fontSize: 13, color: MUTE, lineHeight: 1.5 }}>{g.ga4Error ?? 'Chưa nối Google Analytics 4 của website nên chưa có số liệu.'}</div>}</div>
         </div>
-        {t.categories.length > 0 && <div style={{ ...panel, padding: '14px 16px' }}><div style={{ ...lab, marginBottom: 10 }}>Số từ theo chuyên mục</div><Bars rows={t.categories.map((c) => ({ name: c.name, value: c.words || c.posts }))} unit={t.categories.some((c) => c.words) ? 'từ' : 'bài'} /></div>}
-      </>)}
-
-      {tab === 'roadmap' && (<>
-        <div style={{ ...panel, padding: '12px 16px', fontSize: 13, color: '#3d4863', lineHeight: 1.55 }}>Kế hoạch 90 ngày gồm 3 giai đoạn. Trạng thái của từng hạng mục lấy từ dữ liệu thật của tiệm trên Lumio, nên một hạng mục chỉ ghi “Hoàn thành” khi việc đó đã xong. Kết quả trên Google thường bắt đầu thấy sau 2–3 tháng đăng bài đều.</div>
-        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : 'repeat(3, minmax(0,1fr))', gap: 14, alignItems: 'start' }}>
-          {r.roadmap.map((p) => (
-            <div key={p.n} style={{ ...panel, overflow: 'hidden' }}>
-              <div style={{ padding: '12px 16px', borderBottom: `1px solid ${HAIR}`, background: '#f8fafd' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}><b style={{ fontSize: 15, fontWeight: 700 }}>Giai đoạn {p.n}: {p.name}</b><span style={{ fontSize: 12, color: MUTE, whiteSpace: 'nowrap' }}>{p.when}</span></div>
-                <div style={{ fontSize: 13, color: SOFT, marginTop: 4, lineHeight: 1.45 }}>{p.goal}</div>
-                <div style={{ height: 6, background: '#e3e8f1', borderRadius: 3, marginTop: 10, overflow: 'hidden' }}><div style={{ height: '100%', width: `${(p.done / p.steps.length) * 100}%`, background: '#1f9d55' }} /></div>
-                <div style={{ fontSize: 12, color: MUTE, marginTop: 4 }}>{p.done}/{p.steps.length} hạng mục xong</div>
-              </div>
-              {p.steps.map((s, i) => (
-                <div key={s.title} style={{ padding: '10px 16px', borderBottom: i < p.steps.length - 1 ? '1px solid #eef1f6' : 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}><span style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.35 }}>{s.title}</span><Pill s={s.status} /></div>
-                  <div style={{ fontSize: 13, color: SOFT, lineHeight: 1.45, marginTop: 2 }}>{s.detail}</div>
-                  <div style={{ fontSize: 12, color: MUTE, marginTop: 3 }}>Phụ trách: {s.who}</div>
-                </div>))}
-            </div>))}
+        <div style={{ ...panel, padding: '14px 16px' }}>
+          <div style={{ ...lab, marginBottom: 6 }}>Việc kế tiếp</div>
+          {open.length ? open.map((x, i) => (
+            <div key={(x.id ?? x.item) + i} style={{ display: 'flex', gap: 10, padding: '8px 0', borderBottom: i < open.length - 1 ? '1px solid #eef1f6' : 0, alignItems: 'flex-start' }}>
+              <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14 }}>{x.item}</div><div style={{ fontSize: 13, color: SOFT, lineHeight: 1.45 }}>{GR[x.group]} · {x.detail}</div></div><Pill s={x.status} />
+            </div>)) : <div style={{ fontSize: 13, color: SOFT }}>Mọi hạng mục trong kế hoạch đã hoàn thành.</div>}
+          <button type="button" style={{ ...lnk, marginTop: 6 }} onClick={() => setTab('work')}>Xem cả kế hoạch công việc</button>
         </div>
       </>)}
 
       {tab === 'google' && (<>
         {!g.gsc && !g.ga4 && <div style={{ ...panel, padding: '12px 16px', borderColor: '#f5d9a8', background: '#fffaf0', fontSize: 13, lineHeight: 1.55, color: '#3d4863' }}>{g.gscError ?? g.ga4Error ?? 'Phần này lấy số liệu thẳng từ Google Search Console và Google Analytics 4 của website. Hiện website chưa chia sẻ hai nguồn này với Lumio nên chưa có số để hiển thị.'}</div>}
         {g.gsc && (<>
-          <div style={{ ...panel, padding: '14px 16px' }}><div style={{ ...lab, marginBottom: 10 }}>Google Search: lượt nhấp và lượt hiển thị theo ngày{g.range ? ` (${dm(g.range.from)} – ${dm(g.range.to)})` : ''}</div><Lines days={g.gsc.days} /></div>
+          <div style={{ ...panel, padding: '14px 16px' }}><div style={{ ...lab, marginBottom: 10 }}>Google Search: lượt nhấp và lượt hiển thị theo ngày{g.range ? ` (${dm(g.range.from)} – ${dm(g.range.to)})` : ''}</div><Lines days={g.gsc.days.map((d) => ({ date: d.date, a: d.clicks, b: d.impressions }))} a="Lượt nhấp" b="Lượt hiển thị" /></div>
           <div style={{ ...panel, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
               <thead><tr>{['Từ khoá khách tìm thấy website trên Google', 'Lượt nhấp', 'Hiển thị', 'CTR', 'Vị trí TB'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
@@ -236,17 +220,21 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
       </>)}
 
       {tab === 'work' && (<>
-        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : '320px minmax(0,1fr)', gap: 14, alignItems: 'start' }}>
-          <div style={{ ...panel, overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>{['Tháng', 'Nhóm', 'Tổng', 'Xong'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-              <tbody>{r.logSummary.map((x) => <tr key={x.month + x.group}><td style={td}>{x.month.slice(5)}/{x.month.slice(0, 4)}</td><td style={td}>{GR[x.group]}</td><td style={td}>{x.total}</td><td style={td}>{x.done}</td></tr>)}</tbody>
-            </table>
+        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : '340px minmax(0,1fr)', gap: 14, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gap: 14, minWidth: 0 }}>
+            <div style={{ ...panel, overflowX: 'auto' }}>
+              <div style={{ padding: '10px 14px', borderBottom: `1px solid ${HAIR}`, fontSize: 14, fontWeight: 600 }}>Tổng hợp công việc theo tháng</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead><tr>{['Tháng', 'Nhóm', 'Tổng', 'Xong'].map((h) => <th key={h} style={{ ...th, padding: '9px 10px' }}>{h}</th>)}</tr></thead>
+                <tbody>{r.logSummary.map((x) => <tr key={x.month + x.group}><td style={{ ...td, whiteSpace: 'nowrap' }}>{x.month.slice(5)}/{x.month.slice(0, 4)}</td><td style={td}>{GR[x.group]}</td><td style={td}>{x.total}</td><td style={td}>{x.done}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <div style={{ ...panel, padding: '14px 16px' }}><div style={{ ...lab, marginBottom: 10 }}>Tiến độ triển khai theo trạng thái</div><Share parts={(Object.keys(ST) as Status[]).map((k) => ({ name: ST[k][0], value: r.logStatus[k], color: ST[k][1] }))} /></div>
           </div>
           <div style={{ ...panel, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: `1px solid ${HAIR}` }}>
-              <b style={{ fontSize: 14, fontWeight: 600, marginRight: 'auto' }}>Nhật ký công việc</b>
-              {can && <button type="button" style={sec} onClick={() => setAdd({ item: '', detail: '', group: 'onpage', status: 'done' })}>Ghi thêm công việc</button>}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: `1px solid ${HAIR}`, flexWrap: 'wrap' }}>
+              <b style={{ fontSize: 14, fontWeight: 600, marginRight: 'auto' }}>Nhật ký công việc Onpage & Offpage</b>
+              {can && <button type="button" style={sec} onClick={() => setAdd({ item: '', detail: '', group: 'onpage', status: 'done' })}>Ghi thêm hạng mục</button>}
             </div>
             {add && (
               <div style={{ padding: '12px 14px', display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1.4fr) 150px 130px auto', gap: 8, alignItems: 'end', borderBottom: `1px solid ${HAIR}`, background: '#fbfcfe' }}>
@@ -260,57 +248,93 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
                 </div>
               </div>)}
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
-                <thead><tr>{['Tháng', 'Nhóm', 'Hạng mục', 'Chi tiết', 'Trạng thái', 'Ngày', ...(can ? [''] : [])].map((h, i) => <th key={i} style={th}>{h}</th>)}</tr></thead>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 680 }}>
+                <thead><tr>{['Tháng', 'Nhóm', 'Hạng mục', 'Chi tiết', 'Trạng thái', 'Ngày'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
                 <tbody>{r.log.map((x, i) => (
                   <tr key={(x.id ?? '') + i}>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>{x.month.slice(5)}/{x.month.slice(0, 4)}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{GR[x.group]}</td>
-                    <td style={{ ...td, fontWeight: 500 }}>{x.item}</td><td style={{ ...td, color: '#3d4863' }}>{x.detail}</td><td style={td}><Pill s={x.status} /></td><td style={{ ...td, whiteSpace: 'nowrap' }}>{dmy(x.date)}</td>
-                    {can && <td style={{ ...td, whiteSpace: 'nowrap' }}>{!x.auto && x.id && (<span style={{ display: 'inline-flex', gap: 12 }}>
-                      {x.status !== 'done' && <button type="button" style={lnk} disabled={!!busy} onClick={() => void act('log', `/log/${x.id}`, { status: 'done' }).then((y) => { if (y && 'totals' in y) take(y); })}>Xong</button>}
-                      <button type="button" style={{ ...lnk, color: '#b42318' }} disabled={!!busy} onClick={() => void act('log', `/log/${x.id}`, { remove: true }).then((y) => { if (y && 'totals' in y) take(y); })}>Xoá</button></span>)}</td>}
+                    <td style={{ ...td, fontWeight: 500 }}>{x.item}</td><td style={{ ...td, color: '#3d4863' }}>{x.detail}</td>
+                    <td style={td}>{can && x.id && !x.locked ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}><Dot c={ST[x.status][1]} />
+                        <select aria-label={`Trạng thái: ${x.item}`} value={x.status} disabled={!!busy} onChange={(e) => (x.std ? mark(x.id!, e.target.value as Status) : void act('log', `/log/${x.id}`, { status: e.target.value }).then((y) => { if (y && 'totals' in y) take(y); }))} style={{ minHeight: 32, border: '1px solid #cfd6e4', borderRadius: 6, background: '#fff', color: INK, fontSize: 13, fontFamily: 'inherit', padding: '0 6px' }}>{(Object.keys(ST) as Status[]).map((k) => <option key={k} value={k}>{ST[k][0]}</option>)}</select>
+                        {!x.std && <button type="button" style={{ ...lnk, color: '#b42318' }} disabled={!!busy} onClick={() => void act('log', `/log/${x.id}`, { remove: true }).then((y) => { if (y && 'totals' in y) take(y); })}>Xoá</button>}
+                      </span>) : <Pill s={x.status} />}</td>
+                    <td style={{ ...td, whiteSpace: 'nowrap' }}>{dmy(x.date) || '–'}</td>
                   </tr>))}</tbody>
               </table>
             </div>
           </div>
         </div>
-        <div style={{ fontSize: 12, color: MUTE }}>Các dòng do hệ thống tự ghi lấy trạng thái từ dữ liệu của tiệm. Dòng ghi tay là do tiệm hoặc Lumio thêm vào.</div>
+        <div style={{ fontSize: 12, color: MUTE, lineHeight: 1.5 }}>Kế hoạch gồm các hạng mục chuẩn, giống nhau cho mọi website. Hạng mục nào Lumio kiểm tra được từ dữ liệu thì tự ghi trạng thái{can ? '; các hạng mục còn lại anh/chị chọn trạng thái ngay trong bảng' : ''}.</div>
       </>)}
 
       {tab === 'keywords' && (<>
-        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'repeat(2, minmax(0,1fr))' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
-          <Stat label="Từ khoá mục tiêu" value={nf(t.keywords)} />
-          <Stat label="Đã đăng" value={nf(t.keywordsPublished)} note={t.keywords ? `${Math.round((t.keywordsPublished / t.keywords) * 100)}% lịch` : undefined} />
-          <Stat label="Đang viết / chờ duyệt" value={nf(t.keywords - t.keywordsPublished - t.keywordsLeft)} />
-          <Stat label="Chờ đăng" value={nf(t.keywordsLeft)} />
+        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : '340px minmax(0,1fr)', gap: 14, alignItems: 'start' }}>
+          <div style={{ ...panel, padding: '14px 16px' }}>
+            <div style={{ ...lab, marginBottom: 10 }}>Tiến độ đăng bài theo từ khóa</div>
+            {r.keywords.length ? <Share parts={[{ name: 'Đã đăng', value: live.length, color: '#1f9d55' }, { name: 'Chờ đăng', value: pending.length, color: '#d9822b' }]} /> : <div style={{ fontSize: 13, color: MUTE }}>Chưa có kế hoạch từ khóa.</div>}
+            <div style={{ fontSize: 13, color: SOFT, marginTop: 12, lineHeight: 1.5 }}>{r.posting.on ? `Lịch đăng: ${r.posting.perWeek === 7 ? '1 bài mỗi ngày' : `${r.posting.perWeek} bài mỗi tuần`}, lúc ${r.posting.hour.replace(/^0/, '')}. Ngày đăng dự kiến tính theo lịch này.` : 'Lịch đăng bài đang tắt nên chưa có ngày đăng dự kiến.'}</div>
+          </div>
+          <div style={{ ...panel, overflow: 'hidden' }}>
+            <div style={{ padding: '10px 14px', borderBottom: `1px solid ${HAIR}`, fontSize: 14, fontWeight: 600 }}>Kế hoạch {r.keywords.length || ''} từ khóa mục tiêu & trạng thái đăng bài</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
+                <thead><tr>{['Ngày đăng dự kiến', 'Từ khóa chính', 'Tiêu đề bài', 'Trạng thái', 'Link'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+                <tbody>{kwShown.map((k) => (
+                  <tr key={k.n}><td style={{ ...td, whiteSpace: 'nowrap' }}>{dmy(k.date) || '–'}</td><td style={{ ...td, fontWeight: 500 }}>{k.keyword}</td><td style={td}>{k.title}</td>
+                    <td style={td}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}><Dot c={KW[k.status][1]} />{KW[k.status][0]}</span></td>
+                    <td style={{ ...td, overflowWrap: 'anywhere' }}>{k.url ? <a href={k.url} target="_blank" rel="noreferrer" style={{ color: '#4a3fd0' }}>{k.url.replace(/^https?:\/\//, '')}</a> : '–'}</td></tr>))}
+                  {!r.keywords.length && <tr><td colSpan={5} style={{ ...td, color: MUTE }}>Chưa có kế hoạch từ khóa.{can ? ' Lập ở mục “Lịch từ khoá và bài viết”.' : ''}</td></tr>}</tbody>
+              </table>
+            </div>
+            {r.keywords.length > 15 && <div style={{ padding: '8px 14px' }}><button type="button" style={lnk} onClick={() => setAllKw(!allKw)}>{allKw ? 'Thu gọn' : `Xem cả ${r.keywords.length} từ khóa`}</button></div>}
+          </div>
         </div>
-        <div style={{ ...panel, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
-            <thead><tr>{['#', 'Từ khoá chính', 'Tiêu đề bài', 'Chuyên mục', 'Ngày đăng', 'Trạng thái', 'Link'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-            <tbody>{kwShown.map((k) => (
-              <tr key={k.n}><td style={{ ...td, color: MUTE }}>{k.n}</td><td style={{ ...td, fontWeight: 500 }}>{k.keyword}</td><td style={td}>{k.title}</td><td style={td}>{k.category}</td><td style={{ ...td, whiteSpace: 'nowrap' }}>{dmy(k.date)}</td>
-                <td style={td}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}><Dot c={KW[k.status][1]} />{KW[k.status][0]}</span></td>
-                <td style={td}>{k.url ? <a href={k.url} target="_blank" rel="noreferrer" style={{ color: '#4a3fd0' }}>Mở bài</a> : '–'}</td></tr>))}
-              {!r.keywords.length && <tr><td colSpan={7} style={{ ...td, color: MUTE }}>Chưa có lịch từ khoá.{can ? ' Lập lịch ở mục “Lịch từ khoá và bài viết”.' : ''}</td></tr>}</tbody>
-          </table>
-          {r.keywords.length > 15 && <div style={{ padding: '8px 14px' }}><button type="button" style={lnk} onClick={() => setAllKw(!allKw)}>{allKw ? 'Thu gọn' : `Xem cả ${r.keywords.length} từ khoá`}</button></div>}
+      </>)}
+
+      {tab === 'track' && (<>
+        <div style={{ ...panel, overflow: 'hidden' }}>
+          <div style={{ padding: '10px 14px', borderBottom: `1px solid ${HAIR}`, fontSize: 14, fontWeight: 600 }}>Từ khóa đang viết (chưa đăng) · {pending.length}</div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
+              <thead><tr>{['Ngày đăng dự kiến', 'Từ khóa chính', 'Tiêu đề bài', 'Trạng thái'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+              <tbody>{pending.map((k) => <tr key={k.n}><td style={{ ...td, whiteSpace: 'nowrap' }}>{dmy(k.date) || '–'}</td><td style={{ ...td, fontWeight: 500 }}>{k.keyword}</td><td style={td}>{k.title}</td><td style={td}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}><Dot c={KW[k.status][1]} />{KW[k.status][0]}</span></td></tr>)}
+                {!pending.length && <tr><td colSpan={4} style={{ ...td, color: MUTE }}>{r.keywords.length ? 'Mọi từ khóa trong kế hoạch đã có bài.' : 'Chưa có kế hoạch từ khóa.'}</td></tr>}</tbody>
+            </table>
+          </div>
+        </div>
+        <div style={{ ...panel, overflow: 'hidden' }}>
+          <div style={{ padding: '10px 14px', borderBottom: `1px solid ${HAIR}`, fontSize: 14, fontWeight: 600 }}>Bài viết đã viết & đăng lên website · {live.length}</div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 620 }}>
+              <thead><tr>{['Ngày đăng', 'Từ khóa chính', 'Tiêu đề bài', 'Link'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+              <tbody>{live.map((k) => <tr key={k.n}><td style={{ ...td, whiteSpace: 'nowrap' }}>{dmy(k.date)}</td><td style={{ ...td, fontWeight: 500 }}>{k.keyword}</td><td style={td}>{k.title}</td><td style={{ ...td, overflowWrap: 'anywhere' }}>{k.url ? <a href={k.url} target="_blank" rel="noreferrer" style={{ color: '#4a3fd0' }}>{k.url.replace(/^https?:\/\//, '')}</a> : '–'}</td></tr>)}
+                {!live.length && <tr><td colSpan={4} style={{ ...td, color: MUTE }}>Chưa có bài nào trong kế hoạch được đăng.</td></tr>}</tbody>
+            </table>
+          </div>
         </div>
       </>)}
 
       {tab === 'posts' && (<>
-        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'repeat(2, minmax(0,1fr))' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
-          <Stat label="Bài đã đăng" value={nf(t.posts)} /><Stat label="Bài dài" value={nf(t.longPosts)} /><Stat label="Tổng số từ" value={nf(t.words)} /><Stat label="Bài gần nhất" value={<span style={{ fontSize: 18 }}>{t.lastPost ? dmy(t.lastPost) : 'Chưa có'}</span>} />
+        <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : '340px minmax(0,1fr)', gap: 14, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gap: 14, minWidth: 0 }}>
+            <div style={{ ...panel, padding: '14px 16px' }}><div style={{ ...lab, marginBottom: 10 }}>Loại bài theo số bài</div><Share parts={[{ name: 'Bài dài theo từ khóa', value: t.longPosts, color: PRI }, { name: 'Bài ngắn theo dịch vụ', value: t.posts - t.longPosts, color: '#d9822b' }]} /></div>
+            <div style={{ ...panel, padding: '14px 16px' }}><div style={{ ...lab, marginBottom: 10 }}>Số từ theo chuyên mục</div>{t.categories.length ? <Bars rows={t.categories.map((c) => ({ name: c.name, value: c.words || c.posts }))} unit={t.categories.some((c) => c.words) ? 'từ' : 'bài'} /> : <div style={{ fontSize: 13, color: MUTE }}>Chưa có bài.</div>}</div>
+          </div>
+          <div style={{ ...panel, overflow: 'hidden' }}>
+            <div style={{ padding: '10px 14px', borderBottom: `1px solid ${HAIR}`, fontSize: 14, fontWeight: 600 }}>Danh sách bài viết trên website (mới nhất trước)</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 680 }}>
+                <thead><tr>{['Ngày đăng', 'Tiêu đề', 'Chuyên mục', 'Link', 'Số từ'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+                <tbody>{r.posts.map((p, i) => (
+                  <tr key={p.date + p.title + i}><td style={{ ...td, whiteSpace: 'nowrap' }}>{dmy(p.date)}</td><td style={{ ...td, fontWeight: 500 }}>{p.title}</td><td style={td}>{p.category}</td>
+                    <td style={{ ...td, overflowWrap: 'anywhere' }}>{p.url ? <a href={p.url} target="_blank" rel="noreferrer" style={{ color: '#4a3fd0' }}>{p.url.replace(/^https?:\/\//, '')}</a> : '–'}</td><td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{p.words ? nf(p.words) : '–'}</td></tr>))}
+                  {!r.posts.length && <tr><td colSpan={5} style={{ ...td, color: MUTE }}>Chưa có bài nào đăng lên website qua Lumio.</td></tr>}</tbody>
+              </table>
+            </div>
+          </div>
         </div>
-        <div style={{ ...panel, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
-            <thead><tr>{['Ngày đăng', 'Tiêu đề', 'Chuyên mục', 'Số từ', 'Link'].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-            <tbody>{r.posts.map((p, i) => (
-              <tr key={p.date + p.title + i}><td style={{ ...td, whiteSpace: 'nowrap' }}>{dmy(p.date)}</td><td style={{ ...td, fontWeight: 500 }}>{p.title}</td><td style={td}>{p.category}</td><td style={{ ...td, fontVariantNumeric: 'tabular-nums' }}>{p.words ? nf(p.words) : '–'}</td>
-                <td style={{ ...td, overflowWrap: 'anywhere' }}>{p.url ? <a href={p.url} target="_blank" rel="noreferrer" style={{ color: '#4a3fd0' }}>{p.url.replace(/^https?:\/\//, '')}</a> : '–'}</td></tr>))}
-              {!r.posts.length && <tr><td colSpan={5} style={{ ...td, color: MUTE }}>Chưa có bài nào đăng lên website qua Lumio.</td></tr>}</tbody>
-          </table>
-        </div>
-        <div style={{ fontSize: 12, color: MUTE }}>Danh sách gồm các bài Lumio đã đăng lên website. Bài có sẵn trên website từ trước không nằm trong danh sách này.</div>
+        <div style={{ fontSize: 12, color: MUTE }}>Danh sách gồm các bài Lumio đã đăng lên website. Bài có sẵn trên website từ trước chưa nằm trong danh sách này.</div>
       </>)}
 
       {can && (

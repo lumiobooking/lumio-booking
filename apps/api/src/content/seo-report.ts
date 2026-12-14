@@ -4,7 +4,7 @@
  * "tôi muốn mọi tiệm đều có bản báo cáo kiểu như này. lộ trình kế hoạch rõ
  * ràng và chuyên nghiệp" — the agency's own Looker report (overview, Google
  * Search, on-page/off-page work log, target keywords, daily articles), built
- * from what Lumio already knows about ONE salon, plus a 90-day roadmap.
+ * from what Lumio already knows about ONE salon. Its work plan is the standard checklist (page 3 of that report).
  *
  * Pure rules here. Nothing in the report is typed in by the model or made up:
  * a number Lumio does not have is shown as "chưa nối", never as zero.
@@ -19,14 +19,16 @@ export const GSC_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 export const GA4_SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
 
 export type LogGroup = 'tech' | 'onpage' | 'offpage';
-export type LogStatus = 'done' | 'doing' | 'todo' | 'client';
-export interface LogItem { id: string; month: string; group: LogGroup; item: string; detail: string; status: LogStatus; date: string | null; auto?: boolean }
-export interface ReportSettings { token: string | null; gscSite: string | null; ga4Property: string | null; log: LogItem[] }
-export const EMPTY_REPORT: ReportSettings = { token: null, gscSite: null, ga4Property: null, log: [] };
+export type LogStatus = 'done' | 'running' | 'doing' | 'todo' | 'client';
+export interface LogItem { id: string; month: string; group: LogGroup; item: string; detail: string; status: LogStatus; date: string | null; auto?: boolean; std?: boolean; locked?: boolean }
+/** The owner's own mark on a line of the standard checklist. */
+export interface StdMark { status: LogStatus; detail: string; date: string | null }
+export interface ReportSettings { token: string | null; gscSite: string | null; ga4Property: string | null; log: LogItem[]; std: Record<string, StdMark> }
+export const EMPTY_REPORT: ReportSettings = { token: null, gscSite: null, ga4Property: null, log: [], std: {} };
 
 const one = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const GROUPS: LogGroup[] = ['tech', 'onpage', 'offpage'];
-const STATUSES: LogStatus[] = ['done', 'doing', 'todo', 'client'];
+const STATUSES: LogStatus[] = ['done', 'running', 'doing', 'todo', 'client'];
 const dayOk = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
 /** A Search Console property as Google names it: `sc-domain:example.com` or `https://example.com/`. */
@@ -51,15 +53,39 @@ export function cleanLogItem(raw: unknown, today: string): LogItem | null {
     group: GROUPS.includes(o.group as LogGroup) ? (o.group as LogGroup) : 'onpage', item, detail, status, date: status === 'done' ? date ?? today : date,
   };
 }
+export function cleanMark(raw: unknown, today: string): StdMark | null {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  if (!STATUSES.includes(o.status as LogStatus)) return null;
+  const status = o.status as LogStatus;
+  return { status, detail: one(o.detail, 240), date: status === 'done' || status === 'running' ? dayOk(o.date) ?? today : null };
+}
 export function cleanReportSettings(raw: unknown): ReportSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const log = (Array.isArray(r.log) ? r.log : []).map((x) => cleanLogItem(x, '1970-01-01')).filter(Boolean).slice(0, LOG_MAX) as LogItem[];
-  return { token: typeof r.token === 'string' && /^[a-f0-9]{32,64}$/.test(r.token) ? r.token : null, gscSite: cleanGscSite(r.gscSite), ga4Property: cleanGa4(r.ga4Property), log };
+  const std: Record<string, StdMark> = {};
+  for (const [k, v] of Object.entries((r.std && typeof r.std === 'object' ? r.std : {}) as Record<string, unknown>)) { const m = cleanMark(v, '1970-01-01'); if (/^s-[a-z0-9-]{2,24}$/.test(k) && m) std[k] = m; }
+  return { token: typeof r.token === 'string' && /^[a-f0-9]{32,64}$/.test(r.token) ? r.token : null, gscSite: cleanGscSite(r.gscSite), ga4Property: cleanGa4(r.ga4Property), log, std };
 }
 
 // ------------------------------------------------------------------ what Lumio knows about the salon's SEO
 
 export interface ArticleRow { id: string; status: string; topic: string; title: string | null; lang?: string; scheduledAt: Date | string; publishedAt: Date | string | null; wpUrl: string | null; createdAt?: Date | string; content?: Record<string, unknown> | null }
+/**
+ * "Ngày đăng dự kiến" for the keywords nobody scheduled yet: the owner's next publishing days that are still free,
+ * one keyword a day, in the plan's order. Empty when the schedule is off (a date Lumio cannot keep is not shown).
+ */
+export function projectDays(on: boolean, days: boolean[], today: string, taken: Set<string>, count: number): string[] {
+  const out: string[] = [];
+  if (!on || !days.some(Boolean)) return out;
+  const d = new Date(`${today}T12:00:00Z`);
+  for (let i = 0; i < 500 && out.length < count; i++) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const k = d.toISOString().slice(0, 10);
+    if (days[(d.getUTCDay() + 6) % 7] && !taken.has(k)) out.push(k);
+  }
+  return out;
+}
+
 export interface State {
   today: string;                       // the salon's own day
   siteState: 'no_key' | 'waiting' | 'quiet' | 'ok'; siteUrl: string | null; pluginVersion: string | null;
@@ -71,6 +97,7 @@ export interface State {
   bookingUrl: string | null;
   gsc: boolean; ga4: boolean;          // settings filled AND Google answered
   gscSet: boolean; ga4Set: boolean;
+  projected?: string[];              // the next free publishing days, for keywords not scheduled yet
 }
 
 const day = (v: Date | string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : null);
@@ -87,18 +114,19 @@ export function posts(articles: ArticleRow[]): PostRow[] {
 
 export interface KeywordRow { n: number; keyword: string; title: string; category: string; status: 'published' | 'approved' | 'draft' | 'writing' | 'waiting'; date: string | null; url: string | null }
 /** The month's target keywords with where each one stands (the reference report's pages 4 and 5). */
-export function keywordRows(plan: PlanItem[], articles: ArticleRow[]): KeywordRow[] {
+export function keywordRows(plan: PlanItem[], articles: ArticleRow[], projected: string[] = []): KeywordRow[] {
   const by = new Map(articles.map((a) => [a.id, a]));
+  let next = 0;
   return plan.map((k, i) => {
     const a = k.articleId ? by.get(k.articleId) : undefined;
     const status: KeywordRow['status'] = !a || a.status === 'dropped' ? 'waiting' : a.status === 'published' ? 'published' : a.status === 'approved' ? 'approved' : a.status === 'draft' || a.status === 'failed' ? 'draft' : 'writing';
-    return { n: i + 1, keyword: k.keyword, title: a?.title ?? k.title, category: k.category, status, date: a ? day(a.publishedAt ?? a.scheduledAt) : null, url: a?.status === 'published' ? a.wpUrl : null };
+    return { n: i + 1, keyword: k.keyword, title: a?.title ?? k.title, category: k.category, status, date: a && status !== 'waiting' ? day(a.publishedAt ?? a.scheduledAt) : projected[next++] ?? null, url: a?.status === 'published' ? a.wpUrl : null };
   });
 }
 
 export interface Totals { posts: number; words: number; longPosts: number; keywords: number; keywordsPublished: number; keywordsLeft: number; posts30: number; words30: number; avgWords: number; lastPost: string | null; categories: { name: string; posts: number; words: number }[]; perWeek: { week: string; posts: number }[] }
 export function totals(s: State): Totals {
-  const p = posts(s.articles), k = keywordRows(s.plan, s.articles);
+  const p = posts(s.articles), k = keywordRows(s.plan, s.articles, s.projected);
   const since = new Date(`${s.today}T00:00:00Z`); since.setUTCDate(since.getUTCDate() - 30);
   const cut = since.toISOString().slice(0, 10);
   const recent = p.filter((x) => x.date > cut);
@@ -123,76 +151,77 @@ export function totals(s: State): Totals {
 const verGte = (v: string | null, min: [number, number, number]) => { const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v ?? ''); if (!m) return false; const a = [Number(m[1]), Number(m[2]), Number(m[3])]; for (let i = 0; i < 3; i++) { if (a[i] !== min[i]) return a[i] > min[i]; } return true; };
 
 /**
- * Work the system can see for itself. A line is "done" only when the data
- * says so; the rest is "todo" or "client" (waiting on the salon) — so the log
- * can never claim work that did not happen.
+ * THE STANDARD CHECKLIST — the agency's own work plan (its report's page 3),
+ * the same lines for every salon, so nobody has to write a plan by hand.
+ *
+ * Where Lumio can see the answer in the salon's data, the line states it and
+ * cannot be edited ("locked"): the checklist never claims work that did not
+ * happen. Where it cannot (a plugin installed on the site, a sitemap sent),
+ * the line starts as "Chưa làm" and the owner or the agency marks it with one
+ * choice.
  */
-export function autoLog(s: State): LogItem[] {
-  const month = s.today.slice(0, 7);
+export function standardLog(s: State, marks: Record<string, StdMark> = {}): LogItem[] {
   const p = posts(s.articles);
   const first = p.length ? p[p.length - 1].date : null;
   const firstLong = [...p].reverse().find((x) => x.long)?.date ?? null;
-  const L = (id: string, group: LogGroup, item: string, detail: string, status: LogStatus, date: string | null = null): LogItem => ({ id, month: (date ?? s.today).slice(0, 7) || month, group, item, detail, status, date, auto: true });
+  const planDay = s.plan.length ? (s.planMadeAt ?? '').slice(0, 10) || null : null;
   const site = s.siteUrl ? s.siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '') : 'website';
-  return [
-    L('a-site', 'tech', 'Nối website WordPress với Lumio', s.siteState === 'ok' ? `${site}, plugin Lumio ${s.pluginVersion ?? ''}`.trim() : s.siteState === 'no_key' ? 'Cần tạo khoá và cài plugin Lumio trên website' : 'Đã có khoá, website chưa hỏi Lumio', s.siteState === 'ok' ? 'done' : s.siteState === 'no_key' ? 'client' : 'doing'),
-    L('a-gsc', 'tech', 'Google Search Console', s.gsc ? 'Lumio đang đọc số liệu tìm kiếm' : s.gscSet ? 'Đã nhập, Google chưa cho đọc (cần thêm email Lumio vào Search Console)' : 'Chưa nối: cần thêm email Lumio vào Search Console của website', s.gsc ? 'done' : 'client'),
-    L('a-ga4', 'tech', 'Google Analytics 4', s.ga4 ? 'Lumio đang đọc số liệu truy cập' : s.ga4Set ? 'Đã nhập, Google chưa cho đọc (cần thêm email Lumio vào GA4)' : 'Chưa nối: cần thêm email Lumio vào GA4 của website', s.ga4 ? 'done' : 'client'),
-    L('a-plan', 'onpage', 'Nghiên cứu từ khoá và lịch nội dung', s.plan.length ? `${s.plan.length} từ khoá mục tiêu, ${new Set(s.plan.map((k) => k.category)).size} chuyên mục` : 'Chưa lập lịch từ khoá', s.plan.length ? 'done' : 'todo', s.plan.length ? (s.planMadeAt ?? '').slice(0, 10) || null : null),
-    L('a-standard', 'onpage', 'Chuẩn hoá nội dung bài mới', '2.000–2.600 từ, H2/H3, bảng, hỏi đáp, mở bài trả lời thẳng', firstLong ? 'done' : s.plan.length ? 'doing' : 'todo', firstLong),
-    L('a-meta', 'onpage', 'Tiêu đề SEO và mô tả', 'Viết riêng cho từng bài: tiêu đề tối đa 65 ký tự, mô tả 120–160 ký tự', firstLong ? 'done' : 'todo', firstLong),
-    L('a-schema', 'onpage', 'Schema bài viết', verGte(s.pluginVersion, [1, 8, 1]) ? 'BlogPosting + FAQPage trên mỗi bài' : verGte(s.pluginVersion, [1, 8, 0]) ? 'FAQPage trên mỗi bài (BlogPosting cần plugin 1.8.1)' : 'Cần plugin Lumio 1.8.1 trên website', verGte(s.pluginVersion, [1, 8, 1]) && p.length ? 'done' : verGte(s.pluginVersion, [1, 8, 0]) ? 'doing' : 'todo', verGte(s.pluginVersion, [1, 8, 1]) ? first : null),
-    L('a-images', 'onpage', 'Hình ảnh trong bài', 'Ảnh của tiệm trước, có chú thích (alt); ảnh minh hoạ có ghi nguồn', firstLong ? 'done' : 'todo', firstLong),
-    L('a-daily', 'onpage', 'Đăng bài theo lịch', s.postingOn ? `${s.perWeek} bài mỗi tuần, ${s.auto ? 'máy tự đăng' : 'chủ tiệm duyệt trước'}` : 'Đang tắt', s.postingOn ? 'doing' : 'todo', first),
-    L('a-gbp', 'offpage', 'Hồ sơ Google Business', s.googleProfile ? `Đã nối với Lumio${s.rating ? `, ${s.rating} sao / ${s.ratingCount ?? 0} đánh giá` : ''}` : 'Chưa nối: chủ hồ sơ cần cấp quyền cho Lumio', s.googleProfile ? 'done' : 'client'),
-    L('a-book', 'offpage', 'Link đặt lịch trong mỗi bài', s.bookingUrl ? 'Mỗi bài kết bằng link đặt lịch của tiệm' : 'Tiệm chưa có link đặt lịch', s.bookingUrl && p.length ? 'done' : s.bookingUrl ? 'doing' : 'todo', s.bookingUrl ? first : null),
-  ];
-}
+  const cats = new Set(s.plan.map((k) => k.category)).size;
+  const out: LogItem[] = [];
+  /** A line Lumio knows the answer to. `known` false = Lumio cannot tell, the mark (if any) speaks. */
+  const sys = (id: string, group: LogGroup, item: string, detail: string, status: LogStatus, date: string | null, known: boolean) => {
+    const m = marks[id];
+    const use = known || !m ? { status, detail, date } : { status: m.status, detail: m.detail || detail, date: m.date };
+    out.push({ id, month: (use.date ?? s.today).slice(0, 7), group, item, detail: use.detail, status: use.status, date: use.date, std: true, auto: known, locked: known });
+  };
+  /** A line only a person can vouch for. */
+  const man = (id: string, group: LogGroup, item: string, detail: string, waitsOnClient = false) => sys(id, group, item, detail, waitsOnClient ? 'client' : 'todo', null, false);
 
-export function mergeLog(auto: LogItem[], manual: LogItem[]): LogItem[] {
-  const rank: Record<LogStatus, number> = { doing: 0, client: 1, todo: 2, done: 3 };
-  return [...auto, ...manual].sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : rank[a.status] - rank[b.status] || GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group)));
+  // Kỹ thuật & đo lường
+  sys('s-site', 'tech', 'Nối website với Lumio', s.siteState === 'ok' ? `${site}, plugin Lumio ${s.pluginVersion ?? ''}`.trim() : s.siteState === 'no_key' ? 'Cần tạo khoá và cài plugin Lumio trên website' : 'Đã có khoá, website chưa hỏi Lumio', s.siteState === 'ok' ? 'done' : s.siteState === 'no_key' ? 'client' : 'doing', null, true);
+  sys('s-gsc', 'tech', 'Xác minh Google Search Console', s.gsc ? 'Lumio đang đọc số liệu tìm kiếm' : 'Xác minh website và thêm email Lumio làm người xem', s.gsc ? 'done' : 'client', null, s.gsc);
+  man('s-sitemap', 'tech', 'Gửi sơ đồ trang (sitemap) lên GSC', 'wp-sitemap.xml hoặc sitemap của plugin SEO');
+  sys('s-ga4', 'tech', 'Google Analytics 4', s.ga4 ? 'Lumio đang đọc số liệu truy cập' : 'Tạo tài sản GA4 và thêm email Lumio làm người xem', s.ga4 ? 'done' : 'client', null, s.ga4);
+  man('s-gtm', 'tech', 'Google Tag Manager', 'Cài và publish container trên website');
+  man('s-conv', 'tech', 'Đo chuyển đổi', 'Bấm gọi, bấm nhắn tin, gửi form đặt lịch');
+  man('s-keyev', 'tech', 'Đánh dấu sự kiện chính GA4', 'Gọi, nhắn tin, đặt lịch');
+  man('s-bing', 'tech', 'Bing Webmaster Tools', 'Nhập site từ GSC, gửi sitemap');
+  sys('s-report', 'tech', 'Báo cáo tự động', s.gsc && s.ga4 ? 'Kết nối GA4 + Search Console' : s.gsc || s.ga4 ? 'Mới nối một trong hai nguồn Google' : 'Chờ nối GA4 và Search Console', s.gsc && s.ga4 ? 'done' : s.gsc || s.ga4 ? 'doing' : 'todo', null, true);
+  // Onpage
+  sys('s-plan', 'onpage', 'Nghiên cứu từ khóa & lịch nội dung', s.plan.length ? `${s.plan.length} từ khóa chính, ${cats} cụm chủ đề` : 'Chưa lập lịch từ khóa', s.plan.length ? 'done' : 'todo', planDay, true);
+  man('s-seoplugin', 'onpage', 'Cài plugin SEO (Rank Math)', 'Cài và bật trên website');
+  man('s-seoconf', 'onpage', 'Cấu hình plugin SEO', 'Tiêu đề/mô tả mặc định, schema LocalBusiness, sitemap');
+  sys('s-standard', 'onpage', 'Chuẩn hóa nội dung bài mới', '2.000–2.600 từ, H2/H3, bảng, FAQ, mở bài trả lời thẳng', firstLong ? 'done' : s.plan.length ? 'doing' : 'todo', firstLong, true);
+  sys('s-meta', 'onpage', 'Tiêu đề SEO & meta description', 'Viết riêng cho từng bài mới (≤65 / 120–160 ký tự)', firstLong ? 'done' : 'todo', firstLong, true);
+  sys('s-schema', 'onpage', 'Schema bài viết', verGte(s.pluginVersion, [1, 8, 1]) ? 'BlogPosting + FAQPage' : verGte(s.pluginVersion, [1, 8, 0]) ? 'FAQPage (BlogPosting cần plugin Lumio 1.8.1)' : 'Cần plugin Lumio 1.8.1 trên website', verGte(s.pluginVersion, [1, 8, 1]) && p.length ? 'done' : verGte(s.pluginVersion, [1, 8, 0]) ? 'doing' : 'todo', verGte(s.pluginVersion, [1, 8, 1]) && p.length ? first : null, true);
+  sys('s-images', 'onpage', 'Tối ưu hình ảnh', 'Ảnh có alt + chú thích, ảnh minh hoạ ghi nguồn, tải về thư viện của website', firstLong ? 'done' : 'todo', firstLong, true);
+  sys('s-internal', 'onpage', 'Liên kết nội bộ', 'Mục "Bài liên quan" cuối mỗi bài (tối đa 5 bài đã đăng)', p.length >= 2 ? 'running' : 'todo', p.length >= 2 ? p[p.length - 2].date : null, true);
+  sys('s-daily', 'onpage', 'Đăng bài tự động theo lịch', s.postingOn ? `${s.perWeek === 7 ? '1 bài/ngày' : `${s.perWeek} bài/tuần`}, ${s.auto ? 'máy tự đăng' : 'duyệt trước khi đăng'}` : 'Lịch đăng đang tắt', s.postingOn ? 'running' : 'todo', s.postingOn ? first : null, true);
+  man('s-oldmeta', 'onpage', 'Tối ưu tiêu đề/meta bài cũ', 'Các bài có sẵn chưa có tiêu đề SEO và mô tả riêng');
+  man('s-mapbtn', 'onpage', 'Nút bản đồ trỏ về hồ sơ Google Maps', 'Trỏ tới hồ sơ doanh nghiệp, không trỏ tới toạ độ');
+  // Offpage
+  sys('s-gbp', 'offpage', 'Quyền quản lý Google Business Profile', s.googleProfile ? `Đã nối với Lumio${s.rating ? `, ${s.rating} sao / ${s.ratingCount ?? 0} đánh giá` : ''}` : 'Chủ hồ sơ cần cấp quyền cho Lumio', s.googleProfile ? 'done' : 'client', null, s.googleProfile);
+  man('s-gbpsite', 'offpage', 'Gắn website vào Google Business Profile', 'Link kèm UTM google/organic/gbp');
+  man('s-nap', 'offpage', 'Đồng nhất NAP (tên, địa chỉ, SĐT)', 'Thống nhất giữa website, Maps và các danh bạ');
+  man('s-backlink', 'offpage', 'Xây dựng backlink', 'Danh bạ địa phương, báo và trang ngành');
+  return out;
+}
+/** Ids of the standard lines a person may mark (Lumio cannot see their answer). */
+export function markable(s: State): Set<string> { return new Set(standardLog(s).filter((x) => !x.locked).map((x) => x.id)); }
+
+export function mergeLog(std: LogItem[], manual: LogItem[]): LogItem[] {
+  const rank: Record<LogStatus, number> = { running: 0, doing: 1, client: 2, todo: 3, done: 4 };
+  return [...std, ...manual].sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || rank[a.status] - rank[b.status]));
 }
 export function logSummary(log: LogItem[]): { month: string; group: LogGroup; total: number; done: number }[] {
   const m = new Map<string, { month: string; group: LogGroup; total: number; done: number }>();
-  for (const x of log) { const k = `${x.month}|${x.group}`; const r = m.get(k) ?? { month: x.month, group: x.group, total: 0, done: 0 }; r.total++; if (x.status === 'done') r.done++; m.set(k, r); }
+  for (const x of log) { const k = `${x.month}|${x.group}`; const r = m.get(k) ?? { month: x.month, group: x.group, total: 0, done: 0 }; r.total++; if (x.status === 'done' || x.status === 'running') r.done++; m.set(k, r); }
   return [...m.values()].sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group)));
 }
-
-// ------------------------------------------------------------------ the 90-day roadmap
-
-export interface Step { title: string; detail: string; status: LogStatus; who: 'Lumio' | 'Tiệm' | 'Lumio + tiệm' }
-export interface Phase { n: number; name: string; when: string; goal: string; steps: Step[]; done: number }
-/**
- * Three phases, the same for every salon, each step's status read from the
- * salon's own data. A step nobody can verify from data stays "todo" until
- * someone records it in the work log — the roadmap never ticks itself.
- */
-export function roadmap(s: State, manual: LogItem[] = []): Phase[] {
-  const t = totals(s);
-  const logged = (re: RegExp): LogStatus | null => manual.find((x) => re.test(x.item))?.status ?? null;
-  const st = (done: boolean, doing = false, client = false): LogStatus => (done ? 'done' : doing ? 'doing' : client ? 'client' : 'todo');
-  const phases: Omit<Phase, 'done'>[] = [
-    { n: 1, name: 'Nền tảng', when: 'Tuần 1–2', goal: 'Website nối với Lumio, đo được kết quả, có lịch từ khoá.', steps: [
-      { title: 'Nối website WordPress', detail: 'Cài plugin Lumio, dán khoá của tiệm.', status: st(s.siteState === 'ok', s.siteState === 'waiting' || s.siteState === 'quiet', s.siteState === 'no_key'), who: 'Lumio + tiệm' },
-      { title: 'Đo lường: Search Console và GA4', detail: 'Thêm email Lumio vào hai công cụ để báo cáo tự cập nhật.', status: st(s.gsc && s.ga4, s.gsc || s.ga4, true), who: 'Lumio + tiệm' },
-      { title: 'Lịch 30 từ khoá mục tiêu', detail: 'Theo dịch vụ và khu vực của tiệm, chia chuyên mục.', status: st(s.plan.length >= 10, s.plan.length > 0), who: 'Lumio' },
-      { title: 'Hồ sơ Google Business nối với Lumio', detail: 'Để theo dõi đánh giá và trả lời đúng hạn.', status: st(s.googleProfile, false, true), who: 'Tiệm' },
-    ] },
-    { n: 2, name: 'Nội dung', when: 'Tuần 3–8', goal: 'Đăng đều theo lịch cho tới khi phủ hết 30 từ khoá.', steps: [
-      { title: 'Đăng bài theo lịch', detail: s.postingOn ? `${s.perWeek} bài mỗi tuần.` : 'Bật lịch đăng bài.', status: st(false, s.postingOn && t.posts > 0), who: 'Lumio' },
-      { title: '10 bài dài đầu tiên', detail: `${Math.min(t.longPosts, 10)}/10 bài đã đăng.`, status: st(t.longPosts >= 10, t.longPosts > 0), who: 'Lumio' },
-      { title: 'Phủ hết lịch từ khoá', detail: t.keywords ? `${t.keywordsPublished}/${t.keywords} từ khoá đã có bài.` : 'Chờ lịch từ khoá.', status: st(t.keywords > 0 && t.keywordsPublished >= t.keywords, t.keywordsPublished > 0), who: 'Lumio' },
-      { title: 'Schema và hỏi đáp trên mỗi bài', detail: 'BlogPosting + FAQPage để Google và AI đọc được.', status: st(verGte(s.pluginVersion, [1, 8, 1]) && t.posts > 0, verGte(s.pluginVersion, [1, 8, 0])), who: 'Lumio' },
-    ] },
-    { n: 3, name: 'Mở rộng', when: 'Tuần 9–12', goal: 'Dựa vào số Google Search để viết tiếp và sửa bài cũ.', steps: [
-      { title: 'Đọc số Google Search hằng tháng', detail: 'Từ khoá nào đã có lượt hiển thị thì viết thêm bài hỗ trợ.', status: logged(/google search|search console/i) ?? st(false, s.gsc && t.posts >= 10), who: 'Lumio' },
-      { title: 'Lịch từ khoá đợt 2', detail: 'Thêm 30 từ khoá theo những gì khách thật sự tìm.', status: logged(/đợt 2|dot 2/i) ?? st(s.plan.length > 30, false), who: 'Lumio' },
-      { title: 'Cập nhật bài cũ', detail: 'Bổ sung giá, hỏi đáp và link nội bộ cho bài đã đăng trên 60 ngày.', status: logged(/cập nhật bài cũ|bài cũ/i) ?? 'todo', who: 'Lumio' },
-      { title: 'Danh bạ địa phương và liên kết', detail: 'Yelp, Bing Places, Apple Maps trỏ về website và link đặt lịch.', status: logged(/yelp|bing|apple|danh bạ|liên kết/i) ?? 'todo', who: 'Lumio + tiệm' },
-    ] },
-  ];
-  return phases.map((p) => ({ ...p, done: p.steps.filter((x) => x.status === 'done').length }));
+export function statusCounts(log: LogItem[]): Record<LogStatus, number> {
+  const c: Record<LogStatus, number> = { done: 0, running: 0, doing: 0, todo: 0, client: 0 };
+  for (const x of log) c[x.status]++;
+  return c;
 }
 
 // ------------------------------------------------------------------ Google's answers, read defensively
@@ -209,12 +238,13 @@ export function gscData(byQuery: unknown, byDate: unknown): GscData {
     queries: rows(byQuery).map((r) => ({ query: one(r.keys?.[0], 120), clicks: num(r.clicks), impressions: num(r.impressions), ctr: num(r.ctr), position: Math.round(num(r.position) * 10) / 10 })).filter((q) => q.query).slice(0, 25), days,
   };
 }
-export interface Ga4Data { sessions: number; views: number; users: number; pages: { path: string; sessions: number; views: number }[] }
-export function ga4Data(byPage: unknown, total: unknown): Ga4Data {
+export interface Ga4Data { sessions: number; views: number; users: number; pages: { path: string; sessions: number; views: number }[]; days: { date: string; sessions: number; views: number }[] }
+export function ga4Data(byPage: unknown, total: unknown, byDate?: unknown): Ga4Data {
   const rows = (j: unknown) => ((j as { rows?: unknown[] } | null)?.rows ?? []) as { dimensionValues?: { value?: string }[]; metricValues?: { value?: string }[] }[];
   const pages = rows(byPage).map((r) => ({ path: one(r.dimensionValues?.[0]?.value, 160), sessions: num(r.metricValues?.[0]?.value), views: num(r.metricValues?.[1]?.value) })).filter((p) => p.path).slice(0, 15);
   const t = rows(total)[0]?.metricValues ?? [];
-  return { sessions: num(t[0]?.value), views: num(t[1]?.value), users: num(t[2]?.value), pages };
+  const days = rows(byDate).map((r) => { const d = String(r.dimensionValues?.[0]?.value ?? ''); return { date: /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : '', sessions: num(r.metricValues?.[0]?.value), views: num(r.metricValues?.[1]?.value) }; }).filter((x) => x.date).sort((a, b) => (a.date < b.date ? -1 : 1));
+  return { sessions: num(t[0]?.value), views: num(t[1]?.value), users: num(t[2]?.value), pages, days };
 }
 /** A plain reason the owner can act on, never Google's raw error text. */
 export function googleProblem(status: number, what: 'gsc' | 'ga4', email: string | null): string {

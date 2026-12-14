@@ -11,7 +11,7 @@ import { SEO_PLAN_KEY, cleanPlan } from './seo-article';
 import { SITE_ARTICLES_KEY, SITE_STATE_KEY, cleanSettings } from './site-articles';
 import {
   GA4_SCOPE, GOOGLE_CACHE_HOURS, GSC_SCOPE, LOG_MAX, SEO_REPORT_CACHE_KEY, SEO_REPORT_KEY, type Ga4Data, type GscData, type ReportSettings, type State,
-  autoLog, cleanGa4, cleanGscSite, cleanLogItem, cleanReportSettings, ga4Data, googleProblem, gscData, keywordRows, logSummary, mergeLog, posts, roadmap, totals,
+  cleanGa4, cleanGscSite, cleanLogItem, cleanMark, cleanReportSettings, ga4Data, googleProblem, gscData, keywordRows, logSummary, mergeLog, posts, projectDays, standardLog, statusCounts, totals,
 } from './seo-report';
 
 type Row = Record<string, any>;
@@ -19,7 +19,7 @@ interface GoogleCache { at: string; key: string; gsc: GscData | null; gscError: 
 
 /**
  * rt416 — the SEO report of ONE salon: what was published, which keywords are
- * covered, the work done, the 90-day roadmap, and Google's own numbers when
+ * covered, the standard checklist of work, and Google's own numbers when
  * the salon shared them with Lumio's read-only Google account. The owner sees
  * it in Lumio; anyone with the salon's report link sees the same report and
  * nothing else of the salon.
@@ -86,11 +86,12 @@ export class SeoReportService {
       const url = `https://analyticsdata.googleapis.com/v1beta/properties/${s.ga4Property}:runReport`;
       const range = [{ startDate: from, endDate: to }];
       const metrics = [{ name: 'sessions' }, { name: 'screenPageViews' }];
-      const [p, t] = await Promise.all([
+      const [p, t, d] = await Promise.all([
         this.googlePost(GA4_SCOPE, url, { dateRanges: range, dimensions: [{ name: 'pagePath' }], metrics, orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 15 }),
         this.googlePost(GA4_SCOPE, url, { dateRanges: range, metrics: [...metrics, { name: 'totalUsers' }] }),
+        this.googlePost(GA4_SCOPE, url, { dateRanges: range, dimensions: [{ name: 'date' }], metrics, limit: 60 }),
       ]);
-      if (p.ok && t.ok) out.ga4 = ga4Data(p.json, t.json); else out.ga4Error = googleProblem(!p.ok ? p.status : !t.ok ? t.status : 599, 'ga4', email);
+      if (p.ok && t.ok) out.ga4 = ga4Data(p.json, t.json, d.ok ? d.json : null); else out.ga4Error = googleProblem(!p.ok ? p.status : !t.ok ? t.status : 599, 'ga4', email);
     }
     await this.store(tenantId, SEO_REPORT_CACHE_KEY, out).catch(() => undefined);
     return out;
@@ -118,13 +119,17 @@ export class SeoReportService {
       googleProfile: !!facts?.googleConnected, rating: facts?.rating ?? null, ratingCount: facts?.ratingCount ?? null, bookingUrl: facts?.bookingUrl ?? null,
       gsc: !!g?.gsc, ga4: !!g?.ga4, gscSet: !!(s as ReportSettings).gscSite, ga4Set: !!(s as ReportSettings).ga4Property,
     };
+    // "Ngày đăng dự kiến" of the keywords not scheduled yet: the owner's next free publishing days.
+    const takenDays = new Set<string>((articles as Row[]).filter((a) => ['planned', 'draft', 'approved'].includes(a.status)).map((a) => dayKeyTz(new Date(a.scheduledAt), tenant?.timezone || 'UTC')));
+    state.projected = projectDays(posting.on, posting.days, today, takenDays, plan.items.filter((k) => k.status === 'todo').length);
     const manual = (s as ReportSettings).log;
-    const log = mergeLog(autoLog(state), manual);
+    const log = mergeLog(standardLog(state, (s as ReportSettings).std), manual);
     const strip = <T extends { id?: string }>(rows: T[]) => (opts.internal ? rows : rows.map(({ id: _id, ...r }) => r));
     return {
       salon: tenant?.name ?? facts?.salon ?? '', site: state.siteUrl ? state.siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '') : null, today, updatedAt: new Date().toISOString(),
-      totals: totals(state), roadmap: roadmap(state, manual), keywords: keywordRows(plan.items, articles), posts: strip(posts(articles)).slice(0, 200),
-      log: opts.internal ? log : log.map(({ id: _id, ...r }) => r), logSummary: logSummary(log),
+      totals: totals(state), keywords: keywordRows(plan.items, articles, state.projected), posts: strip(posts(articles)).slice(0, 200),
+      log: opts.internal ? log : log.map(({ id: _id, locked: _l, ...r }) => r), logSummary: logSummary(log), logStatus: statusCounts(log),
+      posting: { on: posting.on, perWeek: state.perWeek, hour: posting.hour, auto: posting.auto },
       google: { range: g ? { from: g.from, to: g.to } : null, gsc: g?.gsc ?? null, gscError: g?.gscError ?? null, ga4: g?.ga4 ?? null, ga4Error: g?.ga4Error ?? null, gscSet: state.gscSet, ga4Set: state.ga4Set, readAt: g?.at ?? null },
       profile: { connected: state.googleProfile, rating: state.rating, ratingCount: state.ratingCount },
     };
@@ -197,6 +202,26 @@ export class SeoReportService {
     const log = body?.remove === true ? cur.log.filter((x) => x !== hit) : cur.log.map((x) => (x === hit ? cleanLogItem({ ...x, ...body, id: x.id }, x.date ?? `${x.month}-01`) ?? x : x));
     await this.store(tenantId, SEO_REPORT_KEY, { ...cur, log });
     await this.audit.log({ tenantId, userId: user.userId, action: body?.remove === true ? 'seo_report.log_removed' : 'seo_report.log_changed', resourceType: 'setting', resourceId: tenantId, metadata: { item: hit.item } });
+    return this.view(user);
+  }
+
+  /** One choice on a line of the standard checklist that Lumio cannot check by itself. */
+  async setStd(user: AuthenticatedUser, id: string, body: Row) {
+    const tenantId = this.scope(user);
+    this.ownerOnly(user);
+    const cur = await this.settingsOf(tenantId);
+    const tz: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }).catch(() => null);
+    const today = dayKeyTz(new Date(), tz?.timezone || 'UTC');
+    const key = String(id ?? '');
+    // Which lines are a person's to mark depends on what Lumio can see right now; ask the same rules the report uses.
+    const report = await this.build(tenantId, { internal: true });
+    const line = (report.log as Row[]).find((x) => x.id === key && x.std);
+    if (!line) throw new NotFoundException('Không tìm thấy hạng mục này.');
+    if (line.locked) throw new BadRequestException('Hạng mục này Lumio tự kiểm tra từ dữ liệu của tiệm nên không sửa tay được.');
+    const mark = cleanMark(body, today);
+    if (!mark) throw new BadRequestException('Chọn một trạng thái: Hoàn thành, Đang chạy, Đang làm, Chưa làm hoặc Chờ khách.');
+    await this.store(tenantId, SEO_REPORT_KEY, { ...cur, std: { ...cur.std, [key]: mark } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'seo_report.checklist_marked', resourceType: 'setting', resourceId: tenantId, metadata: { item: line.item, status: mark.status } });
     return this.view(user);
   }
 

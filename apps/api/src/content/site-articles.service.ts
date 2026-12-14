@@ -14,8 +14,7 @@ import { type Facts, answerOk, hoursSentence, money } from './ai-answers';
 import {
   INDUSTRY_KEY, type IndustryKw, cleanIndustry, coveredPhrases, industryClusters, pickPhrases,
   BRIEF_KEY, type Brief, EMPTY_BRIEF, EMPTY_PLAN, LONG_SYSTEM, briefReady, cleanBrief, type LongArticle, PLAN_SIZE, PLAN_SYSTEM, type PlanItem, SEO_PLAN_KEY, type SeoPlan,
-  cleanLong, cleanPlan, longChecks, longProblems, longPrompt, nextKeyword, planPrompt, renderLong, stockImage, wordCount,
-} from './seo-article';
+  cleanLong, cleanPlan, longChecks, longProblems, longPrompt, nextKeyword, planPrompt, renderLong, stockImage, wordCount, nfc } from './seo-article';
 import {
   type Article, type ArticleSettings, DEFAULT_SETTINGS, PLAN_AHEAD_DAYS, SITE_ARTICLES_KEY, SITE_STATE_KEY, WRITE_AHEAD_HOURS, WRITER_SYSTEM,
   articleChecks, articleCity, articleOk, cleanEdit, cleanSettings, mondayOf, pickImages, pickTopic, renderHtml, slotDays, templateArticle,
@@ -220,7 +219,7 @@ export class SiteArticlesService {
       this.usage?.record({ feature: 'ai-answers', tenantId, model: agentModel(), input: Number(data.usage?.input_tokens ?? 0) || 0, output: Number(data.usage?.output_tokens ?? 0) || 0 });
       const text = (data.content ?? []).map((c) => c.text ?? '').join('');
       const a = text.indexOf('{'), b = text.lastIndexOf('}');
-      return a >= 0 && b > a ? JSON.parse(text.slice(a, b + 1)) : null;
+      return a >= 0 && b > a ? nfc(JSON.parse(text.slice(a, b + 1))) : null;
     } catch (e) { this.log.warn(`site-articles model call failed: ${String(e).slice(0, 120)}`); return null; }
   }
 
@@ -294,7 +293,9 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     };
   }
 
-  async view(user: AuthenticatedUser, weekRaw?: string) {
+  async view(user: AuthenticatedUser, weekRaw?: string) { return nfc(await this.viewRaw(user, weekRaw)); }
+
+  private async viewRaw(user: AuthenticatedUser, weekRaw?: string) {
     const tenantId = this.scope(user);
     const [settings, tz, site] = await Promise.all([this.settingsOf(tenantId), this.tzOf(tenantId), this.siteOf(tenantId)]);
     if (settings.on) await this.planTenant(tenantId, new Date(), false).catch((e) => this.log.warn(`plan on view: ${String(e).slice(0, 120)}`));
@@ -451,7 +452,9 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
     return { tenantId, row };
   }
 
-  async get(user: AuthenticatedUser, id: string) {
+  async get(user: AuthenticatedUser, id: string) { return nfc(await this.getRaw(user, id)); }
+
+  private async getRaw(user: AuthenticatedUser, id: string) {
     const { tenantId, row } = await this.mine(user, id);
     const facts = await this.factsOf(tenantId);
     const written = row.status !== 'planned';
@@ -643,7 +646,7 @@ Your previous draft was refused for: ${problems.map((p) => `${p.where}: ${p.why}
         images: a.content.images.slice(0, 3), faq: a.content.qa.filter((x) => answerOk(x.q, x.a, facts)),
       });
     }
-    return { articles: out };
+    return { articles: nfc(out) };
   }
 
   async result(tenantId: string, id: string, body: Row) {

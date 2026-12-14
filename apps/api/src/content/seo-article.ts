@@ -271,7 +271,21 @@ export function longChecks(a: LongArticle, f: Facts): Check[] {
   ];
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/**
+ * rt426 — Vietnamese tone marks written by the model sometimes come as separate combining marks
+ * ("yê" + "◌́" instead of "yế"), which many fonts draw apart ("yế´u"). Every text is put in the composed form.
+ */
+export function nfc<T>(x: T): T {
+  if (typeof x === 'string') return x.normalize('NFC') as unknown as T;
+  if (Array.isArray(x)) return x.map((v) => nfc(v)) as unknown as T;
+  if (x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype) {
+    const o: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(x as Record<string, unknown>)) o[k] = nfc(v);
+    return o as T;
+  }
+  return x;
+}
+const esc = (s: string) => s.normalize('NFC').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const safeUrl = (u: string) => (/^https:\/\/[^\s"'<>]+$/.test(u) ? u : '');
 /** The booking link inside a paragraph becomes a real link; everything else stays escaped text. */
 function para(text: string, bookingUrl: string | null): string {

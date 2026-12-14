@@ -383,3 +383,15 @@ describe('rt425 start over in another language', () => {
     expect((await h.svc.view(h.user('t2'))).settings.lang).toBe('en');
   });
 });
+
+describe('rt426 Vietnamese tone marks are always composed', () => {
+  it('turns separate combining marks into single letters, everywhere in a nested answer', () => {
+    const { nfc } = require('./seo-article');
+    const split = 'chu\u0309 ye\u0302\u0301u go\u0302\u0300m';
+    const x = nfc({ a: split, list: [split], at: new Date(0), n: 3 });
+    expect(x.a).toBe('chủ yếu gồm');
+    expect(x.list[0]).toBe('chủ yếu gồm');
+    expect(x.at).toBeInstanceOf(Date);
+    expect(x.n).toBe(3);
+  });
+});

@@ -133,7 +133,7 @@ export function articleChecks(a: Article, f: Facts): Check[] {
   ];
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = (s: string) => s.normalize('NFC').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const safeUrl = (u: string) => (/^https:\/\/[^\s"'<>]+$/.test(u) ? u : '');
 
 /** The post body the plugin inserts: plain, escaped HTML — paragraphs, headings, the salon's photos, a booking link. */

@@ -15,6 +15,7 @@ import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } 
 import { MEDIA_STORE, type MediaStore } from './media-store';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
 import { publicWebBase } from '../common/public-url.util';
+import { bookingLinkFor } from '../common/booking-link';
 import { explainPublishGap, type GapCause, type PublishGrant } from '../messenger/publish-grant';
 import { classifyPageError } from '../messenger/page-health';
 import { MessengerService } from '../messenger/messenger.service';
@@ -451,7 +452,9 @@ export class SocialPublishService {
       website: extra.website ?? null,
       // Checked, never printed — a writer who pastes a booking CTA by hand can
       // paste another salon's, and that is unambiguous when it is wrong.
-      bookingUrl: tenant.slug ? `${publicWebBase()}/book/${tenant.slug}` : null,
+      // rt407: the salon's chosen booking link — its Lumio page, its own link, or
+      // none at all for a marketing-only client that does not book through Lumio.
+      bookingUrl: (await bookingLinkFor(this.prisma, tenantId)).url,
     };
     // The declared trade wins over the enum default: `businessType` is SALON
     // for every shop that never said otherwise, and generic salon hashtags on a
@@ -607,7 +610,8 @@ export class SocialPublishService {
     const ex = await this.prisma.setting.findFirst({ where: { tenantId, key: 'company_extra' }, select: { value: true } }).catch(() => null) as { value?: unknown } | null;
     const website = (ex?.value as { website?: string } | null)?.website ?? null;
     return {
-      bookingUrl: t?.slug ? `${publicWebBase()}/book/${t.slug}` : null,
+      // rt407: no Lumio button on Google for a salon that does not book through Lumio.
+      bookingUrl: (await bookingLinkFor(this.prisma, tenantId)).url,
       website: typeof website === 'string' && website.trim() ? website.trim() : null,
     };
   }

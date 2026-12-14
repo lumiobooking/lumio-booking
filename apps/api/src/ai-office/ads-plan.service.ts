@@ -5,7 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { decryptSecret } from '../payments-hub/crypto.util';
 import { getJson } from '../marketing/connectors/social-connector.interface';
-import { publicWebBase } from '../common/public-url.util';
+import { bookingLinkFor } from '../common/booking-link';
 import { addDaysToKey, dayKeyTz, wallTimeToUtcTz } from '../common/salon-time';
 import { currentApproved } from './ads-watch';
 import { type MetaCall, type PlanInput, fillIds, metaCalls, planProblems, shouldPause, writesEnabled } from './ads-plan';
@@ -73,14 +73,16 @@ export class AdsPlanService {
   }
 
   private async defaults(tenantId: string) {
-    const [t, extra, page]: Row[] = await Promise.all([
+    const [t, extra, page, link]: Row[] = await Promise.all([
       this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, slug: true } }).catch(() => null),
       this.db.setting.findFirst({ where: { tenantId, key: 'company_extra' }, select: { value: true } }).catch(() => null),
       this.db.messengerPage.findFirst({ where: { tenantId }, orderBy: { createdAt: 'asc' }, select: { pageId: true } }).catch(() => null),
+      // rt407: an ad never points at a Lumio booking page the salon does not use.
+      bookingLinkFor(this.prisma, tenantId).catch(() => ({ url: null })),
     ]);
     return {
       address: String((extra?.value as { address?: string } | null)?.address ?? ''),
-      destination: t?.slug ? `${publicWebBase()}/book/${t.slug}` : '',
+      destination: String(link?.url ?? ''),
       pageId: page?.pageId ? String(page.pageId) : null,
       salon: String(t?.name ?? ''),
     };

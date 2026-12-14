@@ -21,6 +21,7 @@ import { PinterestController } from './trends/pinterest.controller';
 import { SuggestionsService } from './suggestions.service';
 import { PlacesService } from './places.service';
 import { AutopilotService } from './autopilot.service';
+import { BookButtonsService } from './book-buttons.service';
 import { AutopilotScheduler } from './autopilot.scheduler';
 import { AutopilotController } from './autopilot.controller';
 import { AutopilotQaController } from './autopilot-qa.controller';
@@ -37,7 +38,7 @@ import { MessengerModule } from '../messenger/messenger.module';
     SuggestionsService,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).
-    AutopilotService, AutopilotScheduler,
+    AutopilotService, AutopilotScheduler, BookButtonsService,
     // The compiler checks here that UploadsService really satisfies the port,
     // so the two-line stub used in tests cannot drift away from the real thing.
     { provide: MEDIA_STORE, useExisting: UploadsService },

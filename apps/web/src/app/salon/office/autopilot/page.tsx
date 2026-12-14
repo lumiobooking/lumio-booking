@@ -17,6 +17,7 @@ import { designAny, type DesignSpec } from '../../../../lib/autopilot-design';
 import { designFontClass, useDesignFonts } from '../../../../lib/design-fonts';
 import { clipFormat } from '../../../../components/office/studio-render';
 import { Card, PageTitle, PreviewNote, btn, useVi } from '../../../../components/office/OfficeKit';
+import { BookButtonsCard } from '../../../../components/office/BookButtonsCard';
 import { VIDEO_MAX_SEC, preparePhoto, prepareVideo } from '../../../../lib/autopilot-media';
 
 type Mode = 'off' | 'review' | 'auto';
@@ -311,6 +312,8 @@ function Inner() {
       </Card>
 
       {/* ---------------------------------------------------------- rt364: where pictures come from */}
+      <BookButtonsCard token={token} />
+
       <Card>
         <h2 style={h2}>{L('Nguồn ảnh, video', 'Where pictures come from')}</h2>
         <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, color: 'var(--ce2e8f0)' }}>

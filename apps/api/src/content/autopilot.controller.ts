@@ -7,6 +7,7 @@ import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { FeaturePolicyGuard } from '../feature-policy/feature-policy.guard';
 import { RequiresFeature } from '../feature-policy/requires-feature.decorator';
 import { AutopilotService } from './autopilot.service';
+import { BookButtonsService } from './book-buttons.service';
 
 /**
  * rt357: the content autopilot. Part of the AI office, so behind the same
@@ -18,7 +19,15 @@ import { AutopilotService } from './autopilot.service';
 @RequiresFeature('aiOffice')
 @Controller('autopilot')
 export class AutopilotController {
-  constructor(private readonly svc: AutopilotService) {}
+  constructor(private readonly svc: AutopilotService, private readonly buttons: BookButtonsService) {}
+
+  /** rt407: do the Page button and the Instagram profile link lead to the booking page? Read-only. */
+  @Get('book-buttons')
+  bookButtons(@CurrentUser() user: AuthenticatedUser) { return this.buttons.check(user); }
+
+  /** rt407: which booking link may go out for this salon — its Lumio page, its own link, or none. */
+  @Patch('booking-link')
+  bookingLink(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.buttons.setLink(user, body); }
 
   @Get()
   view(@CurrentUser() user: AuthenticatedUser) { return this.svc.view(user); }

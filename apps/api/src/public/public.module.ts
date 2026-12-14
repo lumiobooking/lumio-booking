@@ -7,6 +7,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { SettingsModule } from '../settings/settings.module';
 import { PaymentsHubModule } from '../payments-hub/payments-hub.module';
 import { OnlineDepositService } from './online-deposit.service';
+import { AiAnswersService } from '../content/ai-answers.service';
 
 // Reuses BookingsService + PaymentsService + SettingsService for both public
 // flows: the API-key WordPress plugin (PublicController) and the slug-based
@@ -15,6 +16,7 @@ import { OnlineDepositService } from './online-deposit.service';
   imports: [BookingsModule, PaymentsModule, SettingsModule, PaymentsHubModule],
   controllers: [PublicController, PublicSalonController],
   // OnlineDepositService: records online deposits from every source and lets unpaid holds go.
-  providers: [ApiKeyGuard, OnlineDepositService],
+  // rt412 AiAnswersService: the salon's live questions and answers on its public page.
+  providers: [ApiKeyGuard, OnlineDepositService, AiAnswersService],
 })
 export class PublicModule {}

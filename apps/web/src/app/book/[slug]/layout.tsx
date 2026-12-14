@@ -40,6 +40,9 @@ interface Seo {
   menu?: { id: string; name: string; priceCents: number; priceFrom: boolean; durationMinutes: number; category: string | null }[];
   /** The salon's cancellation rule (older API builds do not send it). */
   policy?: SeoPolicy | null;
+  /** rt412: the salon's own live questions and answers, and its profiles on other sites (older API builds send neither). */
+  faqs?: { q: string; a: string }[];
+  sameAs?: string[];
 }
 
 async function getSeo(slug: string): Promise<Seo | null> {
@@ -98,7 +101,7 @@ function buildJsonLd(s: Seo): Record<string, unknown> {
     url,
     ...(s.contactPhone ? { telephone: s.contactPhone } : {}),
     ...(s.contactEmail ? { email: s.contactEmail } : {}),
-    ...(s.website ? { sameAs: [s.website] } : {}),
+    ...(sameAsOf(s).length ? { sameAs: sameAsOf(s) } : {}),
     ...(s.address ? { address: { '@type': 'PostalAddress', streetAddress: s.address } } : {}),
     ...(s.logoUrl && s.logoUrl.startsWith('http') ? { image: s.logoUrl, logo: s.logoUrl } : {}),
     priceRange: s.priceFromCents ? `${money(s.priceFromCents, s.currency)}+` : '$$',
@@ -115,6 +118,20 @@ function buildJsonLd(s: Seo): Record<string, unknown> {
     } : {}),
     ...(s.rating ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: s.rating.value, reviewCount: s.rating.count } } : {}),
   };
+}
+
+/** The salon's website and its profiles elsewhere: only well-formed https links, no duplicates. */
+function sameAsOf(s: Seo): string[] {
+  const all = [s.website, ...(Array.isArray(s.sameAs) ? s.sameAs : [])].filter((u): u is string => typeof u === 'string' && /^https:\/\/[^\s<>"]+$/.test(u));
+  return [...new Set(all)].slice(0, 10);
+}
+
+/** rt412: questions and answers as schema.org FAQPage — the same sentences shown on the page below. */
+function faqsOf(s: Seo | null): { q: string; a: string }[] {
+  return (Array.isArray(s?.faqs) ? s!.faqs! : []).filter((f) => f && typeof f.q === 'string' && typeof f.a === 'string' && f.q.trim() && f.a.trim()).slice(0, 14);
+}
+function buildFaqLd(faqs: { q: string; a: string }[]): Record<string, unknown> {
+  return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) };
 }
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
@@ -150,6 +167,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function BookSlugLayout({ children, params }: { children: ReactNode; params: { slug: string } }) {
   const s = await getSeo(params.slug);
   const jsonLd = s ? buildJsonLd(s) : null;
+  const faqs = faqsOf(s);
   // Validate the shape before it ever reaches the page — belt & suspenders XSS guard.
   const ga4IdRaw = /^G-[A-Z0-9]{4,20}$/i.test(s?.analytics?.ga4Id ?? '') ? s!.analytics!.ga4Id! : '';
   const gtmIdRaw = /^GTM-[A-Z0-9]{4,12}$/i.test(s?.analytics?.gtmId ?? '') ? s!.analytics!.gtmId! : '';
@@ -195,6 +213,10 @@ export default async function BookSlugLayout({ children, params }: { children: R
       {jsonLd && (
         // eslint-disable-next-line react/no-danger
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      )}
+      {faqs.length > 0 && (
+        // eslint-disable-next-line react/no-danger
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildFaqLd(faqs)).replace(/</g, '\\u003c') }} />
       )}
       {/* Per-salon web analytics. Only well-formed IDs are injected (validated here and
           server-side) so a stored value can never smuggle in script. Each salon loads
@@ -245,6 +267,20 @@ export default async function BookSlugLayout({ children, params }: { children: R
           transparent (Shell adds .lumio-embed to <html>). */}
       <style dangerouslySetInnerHTML={{ __html: 'html:not(.lumio-embed),html:not(.lumio-embed) body{background:#eef2f8 !important}' }} />
       <div id="book">{children}</div>
+      {/* rt412: the salon's own questions and answers, in the HTML the server sends — a customer reads them
+          under the booking form, and a search engine or AI assistant reads the same sentences. Text only
+          (React escapes it); shown only for a salon that switched this on and put answers live. */}
+      {faqs.length > 0 && (
+        <section id="salon-faq" aria-label="Questions and answers" style={{ maxWidth: 760, margin: '0 auto', padding: '8px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px))', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: '#0f172a' }}>
+          <h2 style={{ fontSize: 20, margin: '0 0 10px', fontWeight: 800 }}>Questions &amp; answers</h2>
+          {faqs.map((f) => (
+            <details key={f.q} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '0 14px', marginBottom: 8 }}>
+              <summary style={{ cursor: 'pointer', fontSize: 15, fontWeight: 700, padding: '13px 0', minHeight: 44 }}>{f.q}</summary>
+              <p style={{ margin: '0 0 14px', fontSize: 15, lineHeight: 1.55, color: '#334155' }}>{f.a}</p>
+            </details>
+          ))}
+        </section>
+      )}
     </>
   );
 }

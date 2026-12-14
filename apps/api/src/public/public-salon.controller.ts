@@ -3,7 +3,7 @@ import { venmoOption } from './venmo-option';
 import { OnlineDepositService } from './online-deposit.service';
 import { HOLD_REF } from '../payments/deposit-hold';
 import { holdAmount } from '../bookings/pay-in-full';
-import { BadRequestException, Body, Controller, Get, Header, Headers, NotFoundException, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, Headers, NotFoundException, Param, Post, Query, Req, Res, Optional } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { TenantStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -26,6 +26,7 @@ import { appliesOn, dateRulesFor, programFor } from '../settings/promo-channel';
 import { partyGuests } from './party-guests';
 import { PictureCache, decodeRaster, pictureVersion, publicPicture } from './public-images';
 import { pageContact, type ListingAddress } from './listing-contact';
+import { AiAnswersService } from '../content/ai-answers.service';
 
 const pictures = new PictureCache();
 
@@ -46,6 +47,7 @@ export class PublicSalonController {
     private readonly settings: SettingsService,
     private readonly hub: PaymentOrchestrator,
     private readonly online: OnlineDepositService,
+    @Optional() private readonly answers?: AiAnswersService,
   ) {}
 
   /** A salon is reachable only if ACTIVE and not past its access expiry. */
@@ -413,6 +415,8 @@ export class PublicSalonController {
     const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
     const hours = (booking.businessHours ?? []).map((h: any, i: number) => ({ day: i, closed: h.closed, open: hm(h.openMinutes), close: hm(h.closeMinutes), intervals: Array.isArray(h.intervals) ? h.intervals.map((iv: { open: number; close: number }) => ({ open: hm(iv.open), close: hm(iv.close) })) : [] }));
     const ratingCount = agg?._count?._all ?? 0;
+    // rt412: the salon's own live questions and answers, and its profiles elsewhere (empty unless the owner switched this on).
+    const answers = (await this.answers?.publicFor(tenant.id).catch(() => null)) ?? { faqs: [], sameAs: [] };
     const ratingValue = agg?._avg?.rating ?? 0;
 
     return {
@@ -443,6 +447,8 @@ export class PublicSalonController {
       menu,
       // The salon's own cancellation rule, printed beside the menu on the
       // server-rendered page: Google's merchant-page review looks for it there.
+      faqs: answers.faqs,
+      sameAs: answers.sameAs,
       policy: {
         selfCancel: Boolean(booking.selfCancelEnabled),
         cancelNoticeHours: booking.selfCancelEnabled ? (booking.selfCancelNoticeHours ?? 24) : null,

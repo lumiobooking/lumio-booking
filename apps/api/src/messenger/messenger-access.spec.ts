@@ -41,7 +41,7 @@ const STAFF_MAY = [
   'sendPhoto',
   // Thư viện ảnh gửi khách (19/11/2026): seeing the library to pick from, the suggestions beside a chat,
   // sending one picture (server re-checks it is this salon's and not locked) and dismissing a waiting one.
-  'photoLibrary', 'photoSuggest', 'sendLibraryPhoto', 'clearPhotoWaiting',
+  'photoLibrary', 'photoFile', 'photoSuggest', 'sendLibraryPhoto', 'clearPhotoWaiting',
   // The deposit QR: seeing the panel and sending it (a person, never the AI; the server picks the salon's own account).
   'payPanel', 'sendPayQr',
   // The top of the AI page (which staff may already view): this salon's numbers, nothing to change.

@@ -1,5 +1,5 @@
 import { InboxAccessGuard } from './inbox-access.guard';
-import { BadRequestException, Body, Controller, Get, Optional, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Optional, Param, Post, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { MessengerService } from './messenger.service';
@@ -106,6 +106,17 @@ export class MessengerController {
   @Post('photo-library/rules')
   savePhotoRules(@CurrentUser() user: AuthenticatedUser, @Body() dto: unknown) {
     return libOf(this.photos).setRules(user, dto);
+  }
+
+  /** rt410: one picture's bytes, for the studio's canvas (the caller's own salon only). */
+  @Roles(...INBOX_ROLES)
+  @Get('photo-library/:id/file')
+  async photoFile(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const f = await libOf(this.photos).fileOf(user, id);
+    res.setHeader('Content-Type', f.type);
+    res.setHeader('Cache-Control', 'private, max-age=600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return new StreamableFile(f.bytes);
   }
 
   @Post('photo-library/:id')

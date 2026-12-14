@@ -11,10 +11,10 @@
  * else) for more editing — Lumio does not pretend to be CapCut.
  */
 
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
-import { apiFetch, apiUploadForm } from '../../../../lib/api';
+import { apiBlob, apiFetch, apiUploadForm } from '../../../../lib/api';
 import { useVi } from '../../../../components/office/OfficeKit';
 import { Look, Words, clipFormat, drawCover, drawWords, loadImage, recordClip } from '../../../../components/office/studio-render';
 
@@ -54,6 +54,21 @@ function Inner() {
       .then((t) => { if (t?.slug) setLink(`${window.location.host}/${t.slug}`); }).catch(() => undefined);
   }, [token]);
 
+  // rt410: a library picture whose host does not allow canvas use (no CORS) is fetched through Lumio instead.
+  const viaLumio = useRef(new Map<string, string>());
+  const openPic = useCallback(async (p: Pic): Promise<HTMLImageElement> => {
+    const known = viaLumio.current.get(p.id);
+    if (known) return loadImage(known);
+    try { return await loadImage(p.url); }
+    catch (e) {
+      if ((p as { local?: boolean }).local || !token) throw e;
+      const blob = await apiBlob(`/messenger/photo-library/${encodeURIComponent(p.id)}/file`, token, 30_000);
+      const url = URL.createObjectURL(blob);
+      viaLumio.current.set(p.id, url);
+      return loadImage(url);
+    }
+  }, [token]);
+
   // Live preview of the picture (and the first frame of the clip).
   useEffect(() => {
     const c = canvas.current;
@@ -64,13 +79,13 @@ function Inner() {
     const first = picked[0];
     if (!first) { drawWords(ctx, c.width, c.height, look, words); return; }
     let off = false;
-    loadImage(first.url).then((img) => { if (off) return; drawCover(ctx, img, c.width, c.height); drawWords(ctx, c.width, c.height, look, mode === 'image' ? words : { ...words, link: '' }); })
+    openPic(first).then((img) => { if (off) return; drawCover(ctx, img, c.width, c.height); drawWords(ctx, c.width, c.height, look, mode === 'image' ? words : { ...words, link: '' }); })
       .catch(() => setMsg({ ok: false, text: L('Không mở được ảnh này để dựng. Thử tải ảnh từ máy.', 'This photo cannot be used here. Try one from your device.') }));
     return () => { off = true; };
-  }, [picked, look, words, mode, L]);
+  }, [picked, look, words, mode, L, openPic]);
 
   const toggle = (p: Pic) => {
-    setClip(null);
+    setClip(null); setMsg(null);
     setPicked((xs) => {
       if (mode === 'image') return [p];
       if (xs.some((x) => x.id === p.id)) return xs.filter((x) => x.id !== p.id);
@@ -93,7 +108,7 @@ function Inner() {
     if (picked.length < 2) { setMsg({ ok: false, text: L('Chọn ít nhất 2 ảnh để dựng video.', 'Pick at least 2 photos.') }); return; }
     setBusy(L('Ngọc đang dựng video… 0%', 'Ngọc is making the clip… 0%')); setMsg(null); setClip(null);
     try {
-      const imgs = await Promise.all(picked.map((p) => loadImage(p.url)));
+      const imgs = await Promise.all(picked.map((p) => openPic(p)));
       const c = canvas.current!; c.width = 1080; c.height = 1920;
       const out = await recordClip(c, imgs, look, words, (p) => setBusy(L(`Ngọc đang dựng video… ${Math.round(p * 100)}%`, `Making the clip… ${Math.round(p * 100)}%`)));
       setClip({ url: URL.createObjectURL(out.blob), blob: out.blob, ext: out.ext });

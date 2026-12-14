@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { fetchablePhotoUrl, PHOTO_MAX_BYTES, PHOTO_MAX_HOPS, sniffImage } from './photo-bytes';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
@@ -420,6 +421,31 @@ export class PhotoLibraryService {
   }
 
   /** A person is about to send this library picture: it must be this salon's, and not one held back for privacy or age. */
+  /**
+   * rt410: the bytes of ONE picture of the caller's own salon, for the browser's canvas.
+   * The address comes from this salon's own row, is fetched only if it is a public https
+   * address (each redirect checked again), and is handed back only if it really is a picture.
+   */
+  async fileOf(user: AuthenticatedUser, itemId: string): Promise<{ bytes: Buffer; type: string }> {
+    const tenantId = this.tenantOf(user);
+    const r = await this.db.findFirst({ where: { id: String(itemId ?? ''), tenantId } });
+    if (!r) throw new NotFoundException('Không tìm thấy ảnh.');
+    let url = fetchablePhotoUrl(r.url);
+    for (let hop = 0; url && hop <= PHOTO_MAX_HOPS; hop++) {
+      let res: Response;
+      try { res = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'manual' }); } catch { break; }
+      if (res.status >= 300 && res.status < 400) { const to = res.headers.get('location'); url = to ? fetchablePhotoUrl(new URL(to, url).toString()) : null; continue; }
+      if (!res.ok) break;
+      if (Number(res.headers.get('content-length') ?? 0) > PHOTO_MAX_BYTES) throw new BadRequestException('Ảnh này quá lớn để dựng. Tải ảnh nhỏ hơn từ máy.');
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (bytes.length > PHOTO_MAX_BYTES) throw new BadRequestException('Ảnh này quá lớn để dựng. Tải ảnh nhỏ hơn từ máy.');
+      const type = sniffImage(bytes);
+      if (!type) break;
+      return { bytes, type };
+    }
+    throw new BadRequestException('Không mở được ảnh này từ nơi lưu. Tải ảnh từ máy để dựng.');
+  }
+
   async sendable(user: AuthenticatedUser, itemId: string): Promise<{ tenantId: string; url: string; id: string }> {
     const tenantId = this.tenantOf(user);
     const r = await this.db.findFirst({ where: { id: String(itemId ?? ''), tenantId } });

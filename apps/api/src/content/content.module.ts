@@ -27,6 +27,8 @@ import { AiAnswersController } from './ai-answers.controller';
 import { SiteArticlesService } from './site-articles.service';
 import { SiteArticlesController, SiteArticlesPluginController } from './site-articles.controller';
 import { SeoReportService } from './seo-report.service';
+import { ClientEvalService } from './client-eval.service';
+import { ClientEvalController, ClientEvalLinkController } from './client-eval.controller';
 import { SeoReportController, SeoReportPublicController } from './seo-report.controller';
 import { ApiKeyGuard } from '../common/guards/api-key.guard';
 import { AutopilotScheduler } from './autopilot.scheduler';
@@ -39,13 +41,13 @@ import { MessengerModule } from '../messenger/messenger.module';
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
   imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, PushModule, MessengerModule],
-  controllers: [ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController],
+  controllers: [ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).
-    AutopilotService, AutopilotScheduler, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, ApiKeyGuard,
+    AutopilotService, AutopilotScheduler, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, ClientEvalService, ApiKeyGuard,
     // The compiler checks here that UploadsService really satisfies the port,
     // so the two-line stub used in tests cannot drift away from the real thing.
     { provide: MEDIA_STORE, useExisting: UploadsService },

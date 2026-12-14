@@ -276,6 +276,9 @@ export class SeoReportService {
     return this.view(user);
   }
 
+  /** rt421: the same read-only report inside the salon's plan link (the link's own token was resolved by the caller). */
+  async forLink(tenantId: string) { return this.build(tenantId, { internal: false }); }
+
   /** No login: the token is the credential and belongs to one salon's row or to none. */
   async publicReport(token: string) {
     const t = String(token ?? '');

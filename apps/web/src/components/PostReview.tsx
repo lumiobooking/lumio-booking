@@ -82,6 +82,9 @@ export interface ReviewApi {
   /** rt344, the plan link only: trending samples the salon can pick for the team to make. */
   samples?: SampleApi['samples'];
   /** rt375, the plan link only: the team's ads proposal. */
+  /** rt421, the plan link only: the team's published assessment and plan, and the results report. */
+  evalView?: () => Promise<{ eval: { eval: unknown; prices: unknown[]; priceNote: string; updatedAt: string | null } | null }>;
+  report?: () => Promise<unknown>;
   adsView?: AdsApi['adsView'];
   adsDecide?: AdsApi['adsDecide'];
   adsVoiceUrl?: AdsApi['adsVoiceUrl'];

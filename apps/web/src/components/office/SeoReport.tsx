@@ -94,7 +94,7 @@ function Share({ parts }: { parts: { name: string; value: number; color: string 
   );
 }
 
-export function SeoReport({ publicToken }: { publicToken?: string }) {
+export function SeoReport({ publicToken, load, bare }: { publicToken?: string; /** rt421: inside the client's plan link — the link's own door fetches the report */ load?: () => Promise<unknown>; /** no title band: the page around it already names the salon */ bare?: boolean }) {
   const { token } = useAuth();
   const phone = useIsMobile();
   const [r, setR] = useState<Report | null>(null);
@@ -106,14 +106,15 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
   const [allKw, setAllKw] = useState(false);
   const [allInd, setAllInd] = useState(false);
   const [month, setMonth] = useState('');
-  const isPublic = publicToken !== undefined;
+  const isPublic = publicToken !== undefined || !!load;
 
   const take = useCallback((x: Report) => { setR(x); setGsc(x.settings?.gscSite ?? ''); setGa4(x.settings?.ga4Property ?? ''); }, []);
   useEffect(() => {
+    if (load) { load().then((x) => take(x as Report)).catch(() => setMsg({ ok: false, text: 'Chưa tải được báo cáo. Anh/chị thử lại sau ít phút.' })); return; }
     if (isPublic) { apiFetch<Report>(`/public/seo-report/${encodeURIComponent(publicToken ?? '')}`, { quiet: true } as never).then(take).catch(() => setMsg({ ok: false, text: 'Link báo cáo này không còn dùng được. Anh/chị hỏi lại tiệm hoặc Lumio để lấy link mới.' })); return; }
     if (!token) return;
     apiFetch<Report>('/ai-office/seo-report', { token, quiet: true } as never).then(take).catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : 'Không tải được báo cáo.' }));
-  }, [isPublic, publicToken, token, take]);
+  }, [isPublic, publicToken, token, take, load]);
 
   const act = async (key: string, path: string, body: unknown, done?: string) => {
     setBusy(key); setMsg(null);
@@ -136,14 +137,15 @@ export function SeoReport({ publicToken }: { publicToken?: string }) {
 
   return (
     <div style={wrap}>
-      <div style={{ background: INK, color: '#fff', borderRadius: 8, padding: phone ? '14px 16px' : '16px 20px', display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+      {!bare && <div style={{ background: INK, color: '#fff', borderRadius: 8, padding: phone ? '14px 16px' : '16px 20px', display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <div style={{ marginRight: 'auto', minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.8, textTransform: 'uppercase', color: '#b9c2d8' }}>Báo cáo & Lộ trình</div>
           <h1 style={{ margin: '2px 0 0', fontSize: phone ? 20 : 22, fontWeight: 700, letterSpacing: -0.2, color: '#fff' }}>{r.salon}</h1>
           <div style={{ fontSize: 13, color: '#c8d0e3', marginTop: 4, lineHeight: 1.5 }}>{r.site ?? 'Chưa nối website'} · Thực hiện bởi Lumio · Dữ liệu tự động cập nhật từ Google Search Console, GA4 và website · {dmy(r.today)}</div>
         </div>
+        {can && <Link href="/salon/office/eval" style={{ ...sec, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Đánh giá & kế hoạch cho khách</Link>}
         {can && <Link href="/salon/office/site-articles" style={{ ...sec, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>Lịch từ khoá và bài viết</Link>}
-      </div>
+      </div>}
 
       {msg && <div role="status" style={{ ...panel, padding: '10px 14px', borderColor: msg.ok ? '#a7f3d0' : '#fecaca', background: msg.ok ? '#f0fdf4' : '#fef2f2', color: msg.ok ? '#065f46' : '#991b1b' }}>{msg.text}</div>}
 

@@ -22,7 +22,9 @@
  * salon or to nothing.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type EvalData, EvalView, type PriceRow } from './office/EvalView';
+import { SeoReport } from './office/SeoReport';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMobile } from '../lib/responsive';
 import { ind } from '../lib/ui-industry';
 import { byDayOf, countsOf, dayKeyAsDate, dayKeyIn, monthCells, openingMonthWithIdeas, shiftYm, type PlanStatus } from '../lib/plan-link';
@@ -71,7 +73,15 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   const [hot, setHot] = useState(0);
   const [armedIdeas, setArmedIdeas] = useState(false);
   const [ym, setYm] = useState<string | null>(null);
-  const [tab, setTab] = useState<'todo' | 'cal' | 'hot' | 'ads'>('todo');
+  const [tab, setTab] = useState<TabKey>('todo');
+  // rt421: the team's assessment and plan, once someone published it; and the results report.
+  const [evalData, setEvalData] = useState<{ eval: EvalData; prices: PriceRow[]; priceNote: string; updatedAt: string | null } | null>(null);
+  const touched = useRef(false);
+  const pick = (k: TabKey) => { touched.current = true; setTab(k); };
+  useEffect(() => {
+    if (!api.evalView) return;
+    api.evalView().then((x) => { const e = (x?.eval ?? null) as typeof evalData; setEvalData(e); if (e && !touched.current) setTab((cur) => (cur === 'todo' ? 'eval' : cur)); }).catch(() => undefined);
+  }, [api]);
   /** rt395: show only one pillar's ideas (its English name), or all. */
   const [topicF, setTopicF] = useState<string | null>(null);
   /** Phone: which waiting item is in front (one at a time). */
@@ -256,6 +266,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   };
 
   // ---------------------------------------------------------------- header
+  const shownTabs = TABS.filter((k) => (k === 'ads' ? !!ads : k === 'eval' ? !!evalData : k === 'report' ? !!api.report : true));
   const header = (
     <div style={{ background: PAPER, borderBottom: `1px solid ${LINE}` }}>
       <div style={{ background: INK, color: '#fff' }}>
@@ -309,10 +320,10 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
 
         {!phone && (
           <div role="tablist" style={{ display: 'flex', gap: 28, marginTop: 14 }}>
-            {TABS.filter((k) => k !== 'ads' || ads).map((k) => {
+            {shownTabs.map((k) => {
               const n = k === 'todo' ? need : k === 'hot' ? hot : 0;
               return (
-                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => pick(k)}
                   style={{ minHeight: 48, padding: '0 2px', border: 0, borderBottom: `3px solid ${tab === k ? ACCENT : 'transparent'}`, background: 'transparent', color: tab === k ? INK : SOFT, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
                   {tabLabel(k)}
                   {n > 0 && <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: '#ffe3dc', color: INK }}>{n}</span>}
@@ -326,6 +337,8 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
     </div>
   );
   function tabLabel(k: typeof TABS[number]) {
+    if (k === 'eval') return T(phone ? 'Đánh giá' : 'Đánh giá & kế hoạch', phone ? 'Review' : 'Assessment & plan');
+    if (k === 'report') return T('Báo cáo', 'Report');
     return k === 'todo' ? T(phone ? 'Duyệt' : 'Cần duyệt', phone ? 'Review' : 'To approve')
       : k === 'cal' ? T(phone ? 'Lịch' : 'Lịch tháng', phone ? 'Calendar' : 'Calendar')
         : k === 'hot' ? T(phone ? 'Mẫu hot' : 'Mẫu đang hot', 'Trending')
@@ -638,6 +651,8 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
       {header}
       <div style={{ maxWidth: WIDE, margin: '0 auto', padding: phone ? '16px 16px 24px' : '26px 24px 60px' }}>
         {note && <div role="status" style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, fontSize: 15, background: '#e8f4ec', border: '1px solid #b9dcc6' }}>{note}</div>}
+        {tab === 'eval' && evalData && <EvalView data={evalData.eval} prices={evalData.prices} priceNote={evalData.priceNote} updatedAt={evalData.updatedAt} vi={vi} phone={phone} onReport={api.report ? () => { pick('report'); window.scrollTo({ top: 0 }); } : undefined} />}
+        {tab === 'report' && api.report && <SeoReport load={api.report} bare />}
         {tab === 'todo' && (phone ? todoPhone : todoLaptop)}
         {tab === 'cal' && (phone ? calPhone : calLaptop)}
         {/* Mounted always (hidden off its tab), so the counts for the tabs and the teaser are known. */}
@@ -659,14 +674,14 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
 
       {phone && (
         <nav aria-label={T('Các mục', 'Sections')} style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 150, display: 'flex', background: PAPER, borderTop: `1px solid ${LINE}`, paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
-          {TABS.filter((k) => k !== 'ads' || ads).map((k) => {
+          {shownTabs.map((k) => {
             const n = k === 'todo' ? need : k === 'hot' ? hot : 0;
             const on = tab === k;
             return (
-              <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { setTab(k); window.scrollTo({ top: 0 }); }}
+              <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { pick(k); window.scrollTo({ top: 0 }); }}
                 style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, font: 'inherit', fontSize: 12, fontWeight: 600, color: on ? ACCENT : SOFT, cursor: 'pointer' }}>
                 <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, background: on ? ACCENT : '#eceef6', color: on ? '#fff' : INK }}>
-                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : '$'}
+                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : k === 'eval' ? '✓' : k === 'report' ? '≡' : '$'}
                 </span>
                 {tabLabel(k)}
               </button>
@@ -792,7 +807,8 @@ function Dot({ c }: { c: string }) {
   return <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: c, marginRight: 2 }} />;
 }
 
-const TABS = ['todo', 'cal', 'hot', 'ads'] as const;
+const TABS = ['eval', 'todo', 'cal', 'hot', 'ads', 'report'] as const;
+type TabKey = (typeof TABS)[number];
 /**
  * rt395: a livelier page. Deep navy ink, a coral for the one action that
  * matters (approve), a sunny band for "things waiting", and one colour per

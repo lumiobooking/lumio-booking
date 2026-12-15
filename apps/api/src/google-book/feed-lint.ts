@@ -161,7 +161,13 @@ export function lintTenant(t: FeedTenant, opts: { googleLinked: boolean; googleM
   const raw = feedableServices(t);
   const { tenant: clean, notes } = cleanForFeed(t);
   const feedable = clean.services;
-  if (!raw.length) issues.push({ code: 'no_services', level: 'error', message: t.services.length && t.services.every((s) => s.isActive === false) ? `Cả ${t.services.length} dịch vụ đang tắt (ẩn) — bật lại các dịch vụ khách đặt được` : t.services.length ? 'Không có dịch vụ nào đặt online được (cần giá > 0, không phải chỉ walk-in)' : 'Tiệm chưa có dịch vụ nào trong menu' });
+  // rt427: services the salon's own booking page takes (on, not walk-in only) but with no price set.
+  // Many salons keep prices off on purpose: that is not a mistake. It keeps the salon out of Google's
+  // partner feed (Google needs a price per service there), but the Book link on its own Google profile,
+  // which opens Lumio's booking page, still goes on.
+  const bookable = t.services.filter((s) => s.isActive !== false && !s.walkInOnly);
+  if (!raw.length && bookable.length) issues.push({ code: 'no_priced_services', level: 'error', message: `${bookable.length} dịch vụ đặt online được nhưng chưa để giá — chưa vào feed Đặt lịch của Google (cần giá). Link Đặt lịch trên hồ sơ Google vẫn gắn được.` });
+  else if (!raw.length) issues.push({ code: 'no_services', level: 'error', message: t.services.length && t.services.every((s) => s.isActive === false) ? `Cả ${t.services.length} dịch vụ đang tắt (ẩn) — bật lại các dịch vụ khách đặt được` : t.services.length ? 'Mọi dịch vụ đều là “chỉ walk-in” — bật đặt online cho ít nhất một dịch vụ' : 'Tiệm chưa có dịch vụ nào trong menu' });
   else if (!feedable.length) issues.push({ code: 'no_clean_services', level: 'error', message: 'Mọi dịch vụ đều có giá / link / số điện thoại / emoji trong tên — sửa ít nhất một dịch vụ' });
   issues.push(...notes);
   const status = outside ? 'off' : issues.some((i) => i.level === 'error') ? 'fix' : 'ready';

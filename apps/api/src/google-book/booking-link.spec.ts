@@ -91,3 +91,25 @@ describe('the Book link on each salon\'s Google profile', () => {
     expect(bookingLinkBlock({ tenantId: 'x', status: 'fix', issues: [{ code: 'google_mismatch', level: 'error', message: 'wrong listing' }], feedable: 1 } as never)).toBe('wrong listing');
   });
 });
+
+describe('rt427 a salon that keeps its prices off still gets its Book link', () => {
+  const { lintTenant } = require('./feed-lint');
+  const base = {
+    id: 't-vn', slug: 'vn-nails-spa-salon', name: 'VN Nails & Spa Salon', phone: '+14035550100', website: null,
+    address: { country: 'CA', locality: 'Calgary', region: 'AB', postalCode: 'T2X 1A1', street: '1 Main St' },
+    lat: 51, lng: -114, currency: 'CAD', locale: 'en', cancelNoticeHours: 24, depositRequired: false,
+  };
+  it('no price → held out of the feed, but the link is not blocked', () => {
+    const lint = lintTenant({ ...base, services: [{ id: 's1', name: 'Gel Manicure', priceCents: 0, durationMinutes: 0 }, { id: 's2', name: 'Pedicure', priceCents: 0, durationMinutes: 45 }] }, { googleLinked: true, enabled: true });
+    expect(lint.status).toBe('fix');
+    expect(lint.feedable).toBe(0);
+    expect(lint.issues.map((i: { code: string }) => i.code)).toContain('no_priced_services');
+    expect(bookingLinkBlock(lint)).toBeNull();
+  });
+  it('nothing bookable online at all → still blocked', () => {
+    const walk = lintTenant({ ...base, services: [{ id: 's1', name: 'Gel', priceCents: 3000, durationMinutes: 30, walkInOnly: true }] }, { googleLinked: true, enabled: true });
+    expect(bookingLinkBlock(walk)).toMatch(/walk-in/);
+    const none = lintTenant({ ...base, services: [] }, { googleLinked: true, enabled: true });
+    expect(bookingLinkBlock(none)).toMatch(/chưa có dịch vụ/);
+  });
+});

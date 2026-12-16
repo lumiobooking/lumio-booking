@@ -43,7 +43,7 @@ import { adsConfigFrom, conversionRoute, loadAdsTag, sendAdsConversion, type Ads
 import { smartMode, smartVisible } from '../../../lib/smart-slots';
 import { ProofPopup } from './ProofPopup';
 import { seasonCountry, seasonFor, seasonLine } from '../../../lib/season';
-import { SeasonDecor } from '../../../components/SeasonDecor';
+import { SantaHat, SeasonCardTop, SeasonDecor, SeasonMark, SNOW_PATTERN } from '../../../components/SeasonDecor';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52';        // ink for text (headings, rows)
@@ -1321,7 +1321,7 @@ export default function PublicBookingPage() {
   }
 
   return (
-    <Shell accent={accent} fullscreen={fullscreen} vars={btnVars}>
+    <Shell accent={accent} fullscreen={fullscreen} vars={btnVars} snow={season?.deco === 'pine' || season?.deco === 'snow'}>
       <div className="lumio-book" style={{ width: '100%', maxWidth: 1120, margin: '0 auto', ['--accent' as string]: accent } as React.CSSProperties}>
         {/* Top bar — salon name (step 1) or the step name with a back arrow.
             Sticky only where a real viewport exists (hosted page / full-screen). */}
@@ -1335,7 +1335,12 @@ export default function PublicBookingPage() {
           {step > 1 && step < 5 && (
             <button onClick={goBack} aria-label="Back" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.12)', color: '#fff', fontSize: 16, cursor: 'pointer', flexShrink: 0 }}>←</button>
           )}
-          {step === 1 && <Logo url={salon?.branding?.logoUrl} scale={salon?.branding?.logoScale} size={38} />}
+          {step === 1 && (
+            <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
+              <Logo url={salon?.branding?.logoUrl} scale={salon?.branding?.logoScale} size={38} />
+              {season?.deco === 'pine' && <SantaHat size={22} />}
+            </span>
+          )}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: isMobile ? 16 : 19, letterSpacing: -0.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {step === 1 ? (salon?.name ?? barTitle) : barTitle}
@@ -1421,7 +1426,7 @@ export default function PublicBookingPage() {
               )}
               {step === 1 && season && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', padding: '10px 14px', borderRadius: 12, background: tint(season.accent, 0.07), border: `1px solid ${tint(season.accent, 0.25)}`, color: INK, fontSize: 14, fontWeight: 600, lineHeight: 1.4 }}>
-                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: season.accent2, transform: 'rotate(45deg)', flexShrink: 0 }} />
+                  <SeasonMark season={season} />
                   {seasonLine(season, bookLang() === 'vi' ? 'vi' : 'en', salon?.branding?.seasonBanner)}
                 </div>
               )}
@@ -1591,6 +1596,7 @@ export default function PublicBookingPage() {
                 </div>
               ) : (
                 <div style={{ position: 'sticky', top: 92, height: 'calc(100dvh - 124px)', minHeight: 420, marginTop: 16 }}>
+                  <SeasonCardTop season={season} />
                   {summary}
                 </div>
               )
@@ -3970,7 +3976,7 @@ function BookingSkeleton() {
     </div>
   );
 }
-function Shell({ children, accent, fullscreen, vars }: { children: React.ReactNode; accent: string; fullscreen: boolean; vars?: Record<string, string> }) {
+function Shell({ children, accent, fullscreen, vars, snow }: { children: React.ReactNode; accent: string; fullscreen: boolean; vars?: Record<string, string>; snow?: boolean }) {
   const [embedded, setEmbedded] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -4021,7 +4027,8 @@ function Shell({ children, accent, fullscreen, vars }: { children: React.ReactNo
         // A soft gradient-mesh in the salon's own colour — three overlapping blobs
         // instead of one flat wash, so the page has depth the flat-white competitors
         // don't. Still just CSS gradients: zero paint cost while scrolling.
-        background: `radial-gradient(1200px 560px at 8% -10%, ${tint(accent, 0.20)}, transparent 58%),
+        // rt439: faint snowflakes on top of the stage in a snowy season (pattern only).
+        background: `${snow ? `${SNOW_PATTERN}, ` : ''}radial-gradient(1200px 560px at 8% -10%, ${tint(accent, 0.20)}, transparent 58%),
              radial-gradient(1000px 520px at 108% 4%, ${tint(accent, 0.13)}, transparent 55%),
              radial-gradient(820px 620px at 78% 118%, ${tint(shade(accent, 0.32), 0.12)}, transparent 60%),
              linear-gradient(180deg, #f8fafe 0%, #eef2f8 100%)`,

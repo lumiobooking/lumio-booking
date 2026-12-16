@@ -13,7 +13,7 @@ import { useParams } from 'next/navigation';
 import { bookLangForCountry } from '../../../lib/i18n-book';
 import { isZeroDecimalCurrency } from '../../../lib/money';
 import { seasonCountry, seasonFor, seasonLine } from '../../../lib/season';
-import { SeasonDecor } from '../../../components/SeasonDecor';
+import { SantaHat, SeasonDecor, SeasonMark } from '../../../components/SeasonDecor';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52'; const MUTE = '#5b6b85'; const LINE = '#e6eaf2'; const BG = '#f4f6fa';
@@ -108,8 +108,11 @@ export default function CustomerAccountPage() {
       background: `linear-gradient(120deg, ${accent} 0%, ${tint(accent, 0.85)} 100%)` }}>
       <SeasonDecor season={season} />
       {salon.branding?.logoUrl && /^https?:\/\//.test(salon.branding.logoUrl) && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={salon.branding.logoUrl} alt="" width={40} height={40} style={{ width: 40, height: 40, borderRadius: 10, background: '#fff', objectFit: 'contain', flexShrink: 0 }} />
+        <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={salon.branding.logoUrl} alt="" width={40} height={40} style={{ width: 40, height: 40, borderRadius: 10, background: '#fff', objectFit: 'contain' }} />
+          {season?.deco === 'pine' && <SantaHat size={22} />}
+        </span>
       )}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 12, opacity: 0.85, fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase' }}>{L('Tài khoản của tôi', 'My account')}</div>
@@ -120,7 +123,7 @@ export default function CustomerAccountPage() {
   );
   const band = season && (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 12, background: tint(season.accent, 0.07), border: `1px solid ${tint(season.accent, 0.25)}`, color: INK, fontSize: 14, fontWeight: 600 }}>
-      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: season.accent2, transform: 'rotate(45deg)', flexShrink: 0 }} />
+      <SeasonMark season={season} />
       {seasonLine(season, vi ? 'vi' : 'en', salon.branding?.seasonBanner)}
     </div>
   );

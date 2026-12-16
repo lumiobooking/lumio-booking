@@ -377,6 +377,7 @@ model Tenant {
   adPlans         AdPlan[]
   adRuns          AdRun[]
   siteArticles    SiteArticle[]
+  growthDays      GrowthDay[]
   adHelperLinks   AdHelperLink[]
   adRunFrames     AdRunFrame[]
 }
@@ -4872,4 +4873,19 @@ model SiteArticle {
   @@index([tenantId, scheduledAt])
   @@index([tenantId, status])
   @@map("site_articles")
+}
+
+/// rt430 — Sổ tăng trưởng: one salon-local day of counted numbers (see src/growth/growth.ts).
+/// The last few days are recounted; older days stay as counted.
+model GrowthDay {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  day       String
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, day])
+  @@map("growth_days")
 }

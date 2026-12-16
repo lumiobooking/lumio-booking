@@ -29,6 +29,7 @@ import { GoogleSetupService } from './google-setup.service';
 import { SiteArticlesController, SiteArticlesPluginController } from './site-articles.controller';
 import { SeoReportService } from './seo-report.service';
 import { ClientEvalService } from './client-eval.service';
+import { GrowthModule } from '../growth/growth.module';
 import { ClientEvalController, ClientEvalLinkController } from './client-eval.controller';
 import { SeoReportController, SeoReportPublicController } from './seo-report.controller';
 import { ApiKeyGuard } from '../common/guards/api-key.guard';
@@ -41,7 +42,7 @@ import { MessengerModule } from '../messenger/messenger.module';
 @Module({
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
-  imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, PushModule, MessengerModule],
+  imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, PushModule, MessengerModule, GrowthModule],
   controllers: [ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, PinterestConnectService, PostReviewService,

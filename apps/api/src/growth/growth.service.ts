@@ -1,0 +1,204 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
+import { addDaysToKey, dayKeyTz, monthRangeTz, startOfDayTz } from '../common/salon-time';
+import { CHANNEL_VI } from '../common/booking-channel';
+import {
+  type DayMetrics, RECOMPUTE_DAYS, cleanDay, countDays, delta, inputChecks, sumDays, visitsOf,
+} from './growth';
+
+type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const SHOWED = ['ARRIVED', 'COMPLETED'];
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function daysOfMonth(month: string): string[] {
+  const [y, m] = month.split('-').map(Number);
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: n }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+}
+function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const t = y * 12 + (m - 1) + by;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
+}
+
+/**
+ * rt430 — Sổ tăng trưởng. Counts each salon day from Lumio's own rows and
+ * keeps it in growth_days: the last RECOMPUTE_DAYS days are recounted (a desk
+ * marks no-shows late), older days stay as they were counted.
+ */
+@Injectable()
+export class GrowthService {
+  private readonly logger = new Logger(GrowthService.name);
+  constructor(private readonly prisma: PrismaService) {}
+  private get db(): Row { return this.prisma as Row; }
+
+  private scope(user: AuthenticatedUser): string {
+    const id = resolveTenantScope(user);
+    if (!id) throw new NotFoundException('No tenant context');
+    return id;
+  }
+
+  private async tenant(tenantId: string): Promise<{ tz: string; name: string; createdAt: Date }> {
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true, name: true, createdAt: true } });
+    if (!t) throw new NotFoundException('Salon not found');
+    return { tz: t.timezone || 'UTC', name: t.name, createdAt: t.createdAt };
+  }
+
+  /** Count salon days [fromKey..toKey] straight from the rows. */
+  async countRange(tenantId: string, tz: string, fromKey: string, toKey: string, now = new Date()): Promise<Map<string, DayMetrics>> {
+    const from = startOfDayTz(fromKey, tz);
+    const to = startOfDayTz(addDaysToKey(toKey, 1), tz);
+    const days: string[] = [];
+    for (let d = fromKey; d <= toKey; d = addDaysToKey(d, 1)) days.push(d);
+    const win = { gte: from, lt: to };
+    const [appts, walkIns, orders, calls, reviews, posEver] = await Promise.all([
+      this.db.appointment.findMany({ where: { tenantId, OR: [{ createdAt: win }, { startTime: win }] }, select: { id: true, customerId: true, status: true, startTime: true, endTime: true, createdAt: true, source: true, utmSource: true, attrReferrer: true, attrLandingUrl: true } }),
+      this.db.walkIn.findMany({ where: { tenantId, createdAt: win }, select: { id: true, customerId: true, phone: true, customerName: true, status: true, createdAt: true, appointmentId: true } }),
+      this.db.order.findMany({ where: { tenantId, status: 'PAID', paidAt: win }, select: { status: true, paidAt: true, subtotalCents: true, discountCents: true, tipCents: true, customerId: true } }),
+      this.db.voiceCall.findMany({ where: { tenantId, createdAt: win }, select: { createdAt: true, appointmentId: true } }).catch(() => []),
+      this.db.googleReview.findMany({ where: { tenantId, OR: [{ reviewCreatedAt: win }, { reviewCreatedAt: null, createdAt: win }] }, select: { reviewCreatedAt: true, createdAt: true, starRating: true } }).catch(() => []),
+      this.db.order.count({ where: { tenantId, status: 'PAID', paidAt: { lt: to } } }),
+    ]);
+    const dayOf = (d: Date) => dayKeyTz(d, tz);
+    const ids = [...new Set(visitsOf(appts, walkIns, dayOf).map((v) => v.customerId).filter((x): x is string => !!x))];
+    const firstVisitDay = new Map<string, string>();
+    const hadHistory = new Set<string>();
+    if (ids.length) {
+      const [a, w, c] = await Promise.all([
+        this.db.appointment.groupBy({ by: ['customerId'], where: { tenantId, customerId: { in: ids }, status: { in: SHOWED } }, _min: { startTime: true } }),
+        this.db.walkIn.groupBy({ by: ['customerId'], where: { tenantId, customerId: { in: ids }, status: { not: 'CANCELLED' } }, _min: { createdAt: true } }),
+        this.db.customer.findMany({ where: { tenantId, id: { in: ids }, OR: [{ importedVisits: { gt: 0 } }, { importedSpentCents: { gt: 0 } }] }, select: { id: true } }),
+      ]);
+      const first = new Map<string, Date>();
+      for (const r of a as Row[]) if (r.customerId && r._min?.startTime) first.set(r.customerId, r._min.startTime);
+      for (const r of w as Row[]) {
+        const at: Date | undefined = r._min?.createdAt;
+        if (!r.customerId || !at) continue;
+        const cur = first.get(r.customerId);
+        if (!cur || at < cur) first.set(r.customerId, at);
+      }
+      for (const [id, at] of first) firstVisitDay.set(id, dayOf(at));
+      for (const r of c as Row[]) hadHistory.add(r.id);
+    }
+    return countDays({
+      days, dayOf, now, appts, walkIns, orders, calls,
+      reviews: (reviews as Row[]).map((r) => ({ at: r.reviewCreatedAt ?? r.createdAt, stars: Number(r.starRating) || 0 })),
+      firstVisitDay, hadHistory, posUsed: posEver > 0,
+    });
+  }
+
+  /**
+   * The stored days of a month, counting the ones that are missing or still
+   * young. Future days are never stored.
+   */
+  async ensureMonth(tenantId: string, tz: string, month: string, now = new Date()): Promise<Map<string, DayMetrics>> {
+    const today = dayKeyTz(now, tz);
+    const frozenBefore = addDaysToKey(today, -RECOMPUTE_DAYS);
+    const all = daysOfMonth(month).filter((d) => d <= today);
+    const out = new Map<string, DayMetrics>();
+    if (!all.length) return out;
+    const stored: Row[] = await this.db.growthDay.findMany({ where: { tenantId, day: { gte: all[0], lte: all[all.length - 1] } }, select: { day: true, data: true } });
+    for (const r of stored) out.set(r.day, cleanDay(r.data));
+    const need = all.filter((d) => !out.has(d) || d >= frozenBefore);
+    if (!need.length) return out;
+    const counted = await this.countRange(tenantId, tz, need[0], need[need.length - 1], now);
+    for (const d of need) {
+      const m = counted.get(d);
+      if (!m) continue;
+      out.set(d, m);
+      const data = m as never;
+      await this.db.growthDay.upsert({ where: { tenantId_day: { tenantId, day: d } }, update: { data }, create: { tenantId, day: d, data } }).catch((e: Error) => this.logger.warn(`growth_days ${tenantId} ${d}: ${e.message}`));
+    }
+    return out;
+  }
+
+  async build(tenantId: string, monthReq?: string | null, now = new Date()) {
+    const t = await this.tenant(tenantId);
+    const today = dayKeyTz(now, t.tz);
+    const current = today.slice(0, 7);
+    const month = monthReq && MONTH_RE.test(monthReq) ? monthReq : current;
+    const state: 'live' | 'closed' | 'future' = month === current ? 'live' : month < current ? 'closed' : 'future';
+    const started = dayKeyTz(t.createdAt, t.tz).slice(0, 7);
+    const nav = { prev: month > started ? shiftMonth(month, -1) : null, next: month < shiftMonth(current, 1) ? shiftMonth(month, 1) : null };
+    const base = { month, state, tz: t.tz, today, salon: t.name, nav, timezoneSet: t.tz !== 'UTC' };
+    if (state === 'future') return { ...base, days: [], totals: null, compare: null, channels: [], checks: await this.checks(tenantId, t.tz, now) };
+
+    const days = await this.ensureMonth(tenantId, t.tz, month, now);
+    const keys = [...days.keys()].sort();
+    const totals = sumDays(keys.map((k) => days.get(k)!));
+    // Compare like with like: a running month against the same days of the month before.
+    const prevMonth = shiftMonth(month, -1);
+    const upto = state === 'live' ? Number(today.slice(8, 10)) : 31;
+    let compare: { label: string; totals: DayMetrics } | null = null;
+    {
+      const prevDays = await this.ensureMonth(tenantId, t.tz, prevMonth, now);
+      const pk = [...prevDays.keys()].sort().filter((k) => Number(k.slice(8, 10)) <= upto);
+      if (pk.length) compare = { label: state === 'live' ? `1–${upto}/${Number(prevMonth.slice(5))}` : `Tháng ${Number(prevMonth.slice(5))}/${prevMonth.slice(0, 4)}`, totals: sumDays(pk.map((k) => prevDays.get(k)!)) };
+    }
+    const c = compare?.totals ?? null;
+    const kpis = {
+      newClients: delta(totals.newClients, c ? c.newClients : null),
+      returning: delta(totals.returning, c ? c.returning : null),
+      visits: delta(totals.visits, c ? c.visits : null),
+      booked: delta(totals.booked, c ? c.booked : null),
+      noShow: delta(totals.noShow, c ? c.noShow : null),
+      sales: delta(totals.salesCents, c ? c.salesCents : null),
+      calls: delta(totals.calls, c ? c.calls : null),
+      reviews: delta(totals.reviews, c ? c.reviews : null),
+    };
+    const channels = Object.entries(totals.byChannel).map(([k, n]) => ({ key: k, label: CHANNEL_VI[k as keyof typeof CHANNEL_VI] ?? k, n: Number(n) })).sort((a, b) => b.n - a.n);
+    return {
+      ...base,
+      days: keys.map((k) => ({ day: k, ...days.get(k)! })),
+      totals, compare, kpis, channels,
+      todayLive: state === 'live' ? days.get(today) ?? null : null,
+      frozenBefore: addDaysToKey(today, -RECOMPUTE_DAYS),
+      checks: await this.checks(tenantId, t.tz, now),
+      countedAt: now.toISOString(),
+    };
+  }
+
+  /** The input checks, over the last 30 salon days. */
+  async checks(tenantId: string, tz: string, now = new Date()) {
+    const today = dayKeyTz(now, tz);
+    const fromKey = addDaysToKey(today, -29);
+    const m = sumDays([...(await this.countRange(tenantId, tz, fromKey, today, now)).values()]);
+    const from = startOfDayTz(fromKey, tz);
+    const [services, ticketsWithClient, reviewsKnown, voiceLines] = await Promise.all([
+      this.db.service.count({ where: { tenantId, isActive: true } }),
+      this.db.order.count({ where: { tenantId, status: 'PAID', paidAt: { gte: from }, customerId: { not: null } } }),
+      this.db.googleReview.count({ where: { tenantId } }).catch(() => 0),
+      this.db.voiceLine.count({ where: { tenantId } }).catch(() => 0),
+    ]);
+    return inputChecks({
+      timezone: tz, activeServices: services,
+      apptsDue30: m.due - m.cancelled, unclosed30: m.unclosed,
+      booked30: m.booked, unknownSource30: m.byChannel.online ?? 0,
+      walkIns30: m.walkIns, walkInsNamed30: m.walkInsNamed,
+      visits30: m.visits, unknownVisits30: m.unknownVisits,
+      paidTickets30: m.tickets, ticketsWithClient30: ticketsWithClient,
+      googleReviewsKnown: reviewsKnown, voiceLines,
+    });
+  }
+
+  view(user: AuthenticatedUser, month?: string | null) { return this.build(this.scope(user), month); }
+  forLink(tenantId: string, month?: string | null) { return this.build(tenantId, month); }
+
+  /** Hourly: keep every active salon's recent days counted, so the book is there when it is opened. */
+  async sweep(limit = 400) {
+    const tenants: Row[] = await this.db.tenant.findMany({ where: { status: 'ACTIVE' }, select: { id: true, timezone: true }, take: limit });
+    let n = 0;
+    for (const t of tenants) {
+      const tz = t.timezone || 'UTC';
+      const today = dayKeyTz(new Date(), tz);
+      try {
+        await this.ensureMonth(t.id, tz, today.slice(0, 7));
+        // Early in a month, the tail of last month is still young: recount it too.
+        if (Number(today.slice(8, 10)) <= RECOMPUTE_DAYS) await this.ensureMonth(t.id, tz, monthRangeTz(new Date(), tz, -1).key);
+        n++;
+      } catch (e) { this.logger.warn(`growth sweep ${t.id}: ${(e as Error).message}`); }
+    }
+    return n;
+  }
+}

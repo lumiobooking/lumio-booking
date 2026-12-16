@@ -226,6 +226,7 @@ const DICT: Record<string, { en: string; vi: string }> = {
   'navt.officeEasy': { en: 'Marketing on autopilot', vi: 'Marketing tự động' },
   'navt.officeSite': { en: 'Website articles', vi: 'Bài viết website' },
   'navt.officeReport': { en: 'Report & roadmap', vi: 'Báo cáo & Lộ trình' },
+  'navt.officeGrowth': { en: 'Growth book', vi: 'Sổ tăng trưởng' },
   'navt.officeAuto': { en: 'Auto posting', vi: 'Tự động đăng bài' },
   'navt.officeAds': { en: 'Ads', vi: 'Quảng cáo' },
   'navt.officeStory': { en: 'Share a story', vi: 'Chia sẻ story' },

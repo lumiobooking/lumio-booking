@@ -85,6 +85,8 @@ export interface ReviewApi {
   /** rt421, the plan link only: the team's published assessment and plan, and the results report. */
   evalView?: () => Promise<{ eval: { eval: unknown; prices: unknown[]; priceNote: string; updatedAt: string | null } | null }>;
   report?: () => Promise<unknown>;
+  /** rt430: the growth book through the link's own door. */
+  growth?: (month?: string) => Promise<unknown>;
   adsView?: AdsApi['adsView'];
   adsDecide?: AdsApi['adsDecide'];
   adsVoiceUrl?: AdsApi['adsVoiceUrl'];

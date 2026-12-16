@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -10,6 +10,7 @@ import { RateLimit } from '../common/security/rate-limit.guard';
 import { PostReviewService } from './post-review.service';
 import { ClientEvalService } from './client-eval.service';
 import { SeoReportService } from './seo-report.service';
+import { GrowthService } from '../growth/growth.service';
 
 /** rt421 — "Đánh giá & kế hoạch": written inside the salon's account (its owner, or Lumio's staff in a support session). */
 @Roles(UserRole.SALON_ADMIN, UserRole.SUPER_ADMIN)
@@ -52,7 +53,7 @@ export class ClientEvalController {
 @Public()
 @Controller('public/review')
 export class ClientEvalLinkController {
-  constructor(private readonly review: PostReviewService, private readonly evals: ClientEvalService, private readonly report: SeoReportService) {}
+  constructor(private readonly review: PostReviewService, private readonly evals: ClientEvalService, private readonly report: SeoReportService, private readonly growth: GrowthService) {}
 
   private async tenantOf(token: string): Promise<string> {
     const tenantId = await this.review.resolveToken(String(token ?? ''));
@@ -68,4 +69,9 @@ export class ClientEvalLinkController {
   @Get(':token/report/view')
   @RateLimit(30, 60_000)
   async reportOf(@Param('token') token: string) { return this.report.forLink(await this.tenantOf(token)); }
+
+  /** rt430 — the growth book, read-only, through the same token. */
+  @Get(':token/growth/view')
+  @RateLimit(30, 60_000)
+  async growthOf(@Param('token') token: string, @Query('month') month?: string) { return this.growth.forLink(await this.tenantOf(token), month ?? null); }
 }

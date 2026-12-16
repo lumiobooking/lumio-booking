@@ -24,6 +24,7 @@
 
 import { type EvalData, EvalView, type PriceRow } from './office/EvalView';
 import { SeoReport } from './office/SeoReport';
+import { GrowthBook } from './office/GrowthBook';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMobile } from '../lib/responsive';
 import { ind } from '../lib/ui-industry';
@@ -266,7 +267,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   };
 
   // ---------------------------------------------------------------- header
-  const shownTabs = TABS.filter((k) => (k === 'ads' ? !!ads : k === 'eval' ? !!evalData : k === 'report' ? !!api.report : true));
+  const shownTabs = TABS.filter((k) => (k === 'ads' ? !!ads : k === 'eval' ? !!evalData : k === 'report' ? !!api.report : k === 'growth' ? !!api.growth : true));
   const header = (
     <div style={{ background: PAPER, borderBottom: `1px solid ${LINE}` }}>
       <div style={{ background: INK, color: '#fff' }}>
@@ -339,6 +340,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   function tabLabel(k: typeof TABS[number]) {
     if (k === 'eval') return T(phone ? 'Đánh giá' : 'Đánh giá & kế hoạch', phone ? 'Review' : 'Assessment & plan');
     if (k === 'report') return T('Báo cáo', 'Report');
+    if (k === 'growth') return T(phone ? 'Tăng trưởng' : 'Sổ tăng trưởng', phone ? 'Growth' : 'Growth book');
     return k === 'todo' ? T(phone ? 'Duyệt' : 'Cần duyệt', phone ? 'Review' : 'To approve')
       : k === 'cal' ? T(phone ? 'Lịch' : 'Lịch tháng', phone ? 'Calendar' : 'Calendar')
         : k === 'hot' ? T(phone ? 'Mẫu hot' : 'Mẫu đang hot', 'Trending')
@@ -653,6 +655,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         {note && <div role="status" style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, fontSize: 15, background: '#e8f4ec', border: '1px solid #b9dcc6' }}>{note}</div>}
         {tab === 'eval' && evalData && <EvalView data={evalData.eval} prices={evalData.prices} priceNote={evalData.priceNote} updatedAt={evalData.updatedAt} vi={vi} phone={phone} onReport={api.report ? () => { pick('report'); window.scrollTo({ top: 0 }); } : undefined} />}
         {tab === 'report' && api.report && <SeoReport load={api.report} bare />}
+        {tab === 'growth' && api.growth && <GrowthBook load={api.growth} bare />}
         {tab === 'todo' && (phone ? todoPhone : todoLaptop)}
         {tab === 'cal' && (phone ? calPhone : calLaptop)}
         {/* Mounted always (hidden off its tab), so the counts for the tabs and the teaser are known. */}
@@ -681,7 +684,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
               <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { pick(k); window.scrollTo({ top: 0 }); }}
                 style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, font: 'inherit', fontSize: 12, fontWeight: 600, color: on ? ACCENT : SOFT, cursor: 'pointer' }}>
                 <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 99, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, background: on ? ACCENT : '#eceef6', color: on ? '#fff' : INK }}>
-                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : k === 'eval' ? '✓' : k === 'report' ? '≡' : '$'}
+                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : k === 'eval' ? '✓' : k === 'report' ? '≡' : k === 'growth' ? '↗' : '$'}
                 </span>
                 {tabLabel(k)}
               </button>
@@ -807,7 +810,7 @@ function Dot({ c }: { c: string }) {
   return <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: c, marginRight: 2 }} />;
 }
 
-const TABS = ['eval', 'todo', 'cal', 'hot', 'ads', 'report'] as const;
+const TABS = ['eval', 'growth', 'todo', 'cal', 'hot', 'ads', 'report'] as const;
 type TabKey = (typeof TABS)[number];
 /**
  * rt395: a livelier page. Deep navy ink, a coral for the one action that

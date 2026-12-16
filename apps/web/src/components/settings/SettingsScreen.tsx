@@ -23,6 +23,7 @@ import { VietQrSetup } from './VietQrSetup';
 import { BankFeedBox } from './BankFeedBox';
 import { bankLabel } from '../../lib/vietqr';
 import { isZeroDecimalCurrency } from '../../lib/money';
+import { seasonFor, seasonLine } from '../../lib/season';
 
 interface DayHours { closed: boolean; openMinutes: number; closeMinutes: number; intervals?: { open: number; close: number }[] }
 interface Booking {
@@ -56,7 +57,7 @@ interface SettingsData {
   market?: string;
   company: { name: string; slug: string; contactEmail: string | null; contactPhone: string | null; timezone: string; address: string; website: string; country?: string };
   booking: Booking;
-  branding: { accentColor: string; logoUrl: string; logoScale?: number; welcomeImageUrl?: string; priceListImageUrl?: string; storefrontImageUrl?: string; seasonalTheme?: string; ratingMode?: string; ratingValue?: number; ratingCount?: number; cartArt?: string; cartTitle?: string; cartHint?: string; checkinQr?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string };
+  branding: { accentColor: string; logoUrl: string; logoScale?: number; welcomeImageUrl?: string; priceListImageUrl?: string; storefrontImageUrl?: string; seasonalTheme?: string; seasonBanner?: string; ratingMode?: string; ratingValue?: number; ratingCount?: number; cartArt?: string; cartTitle?: string; cartHint?: string; checkinQr?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string };
   rebooking?: { enabled: boolean; daysAfter: number; email: boolean; sms: boolean };
   /** How the technician app shows client phones / emails (server-side masking). */
   staffPrivacy?: { contact: 'hidden' | 'last4' | 'full' };
@@ -1842,16 +1843,8 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
   );
 }
 
-const SEASON_HUES: Record<string, string> = { holiday: '#c81e3a', valentine: '#e8467f', spring: '#0ea371', fall: '#e07b1a', winter: '#2563eb' };
 function effectiveAccent(theme: string | undefined, base: string): string {
-  if (!theme || theme === 'off') return base;
-  if (theme !== 'auto') return SEASON_HUES[theme] || base;
-  const d = new Date(); const m = d.getMonth() + 1; const day = d.getDate();
-  if (m === 12 || (m === 1 && day <= 6)) return SEASON_HUES.holiday;
-  if (m === 2) return SEASON_HUES.valentine;
-  if (m >= 3 && m <= 5) return SEASON_HUES.spring;
-  if (m >= 9 && m <= 11) return SEASON_HUES.fall;
-  return base;
+  return seasonFor(theme)?.accent ?? base;
 }
 let _logoStorageReady: Promise<boolean> | null = null;
 function logoStorageConfigured(token: string): Promise<boolean> {
@@ -2065,13 +2058,24 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
           <select style={ui.input} value={season} onChange={(e) => setF({ ...f, seasonalTheme: e.target.value })}>
             <option value="off">{lang === 'vi' ? 'Tắt — giữ màu thương hiệu' : 'Off — keep my brand color'}</option>
             <option value="auto">{lang === 'vi' ? 'Tự động theo mùa (US/CA)' : 'Auto by season (US/CA)'}</option>
-            <option value="holiday">{lang === 'vi' ? 'Lễ cuối năm (đỏ)' : 'Holiday (red)'}</option>
+            <option value="christmas">{lang === 'vi' ? 'Giáng sinh' : 'Christmas'}</option>
+            <option value="newyear">{lang === 'vi' ? 'Năm mới' : 'New Year'}</option>
             <option value="valentine">Valentine</option>
             <option value="spring">{lang === 'vi' ? 'Mùa xuân' : 'Spring'}</option>
+            <option value="mother">Mother&apos;s Day</option>
+            <option value="halloween">Halloween</option>
+            <option value="thanksgiving">{lang === 'vi' ? 'Lễ Tạ ơn' : 'Thanksgiving'}</option>
             <option value="fall">{lang === 'vi' ? 'Mùa thu' : 'Fall'}</option>
             <option value="winter">{lang === 'vi' ? 'Mùa đông' : 'Winter'}</option>
+            {season === 'holiday' && <option value="holiday">{lang === 'vi' ? 'Lễ cuối năm' : 'Holiday'}</option>}
           </select>
         </Field>
+        {seasonFor(season) && (
+          <Field label={lang === 'vi' ? 'Dòng chữ mùa lễ trên trang đặt lịch' : 'Season line on the booking page'}>
+            <input style={ui.input} maxLength={120} value={f.seasonBanner ?? ''} placeholder={seasonLine(seasonFor(season)!, lang === 'vi' ? 'vi' : 'en')}
+              onChange={(e) => setF({ ...f, seasonBanner: e.target.value })} />
+          </Field>
+        )}
       </div>
 
       <ButtonColors vi={lang === 'vi'} accent={prevAccent} f={f} set={(patch) => setF((prev) => ({ ...prev, ...patch }))} />

@@ -87,6 +87,7 @@ export class UpdateBrandingDto {
   @IsOptional() @IsHexColor() accentColor?: string;
   @IsOptional() @IsString() @MaxLength(900000) logoUrl?: string;
   @IsOptional() @IsString() @MaxLength(20) seasonalTheme?: string;
+  @IsOptional() @IsString() @MaxLength(120) seasonBanner?: string;
   @IsOptional() @IsInt() @Min(50) @Max(200) logoScale?: number;
   @IsOptional() @IsString() @MaxLength(2_000_000) welcomeImageUrl?: string;
   @IsOptional() @IsString() @MaxLength(2000) priceListImageUrl?: string;

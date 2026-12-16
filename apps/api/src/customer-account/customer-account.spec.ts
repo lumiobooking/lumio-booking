@@ -1,0 +1,122 @@
+import {
+  bookedTogether, cardIsTheirs, codeMessage, hashCode, heldOffers, maskContact, newCode, parseContact, pointsView,
+  sameHash, signSession, verifySession,
+} from './customer-account';
+
+const SECRET = 'test-secret';
+
+describe('customer account — contact and code', () => {
+  it('reads a phone or an email, and nothing else', () => {
+    expect(parseContact('(780) 555-1234')).toEqual({ kind: 'phone', value: '(780) 555-1234' });
+    expect(parseContact(' Lan@Gmail.com ')).toEqual({ kind: 'email', value: 'lan@gmail.com' });
+    expect(parseContact('12345')).toBeNull();
+    expect(parseContact('call me 7805551234')).toBeNull();
+    expect(parseContact('lan@')).toBeNull();
+  });
+
+  it('codes are 6 digits and stored only as a hash tied to salon and client', () => {
+    for (let i = 0; i < 50; i++) expect(newCode()).toMatch(/^\d{6}$/);
+    const h = hashCode(SECRET, 't1', 'c1', '123456');
+    expect(h).not.toContain('123456');
+    expect(sameHash(h, hashCode(SECRET, 't1', 'c1', '123456'))).toBe(true);
+    expect(sameHash(h, hashCode(SECRET, 't2', 'c1', '123456'))).toBe(false);
+    expect(sameHash(h, hashCode(SECRET, 't1', 'c1', '123457'))).toBe(false);
+  });
+
+  it('only shows where the code went, not the full contact', () => {
+    expect(maskContact({ kind: 'phone', value: '+17805551234' })).toBe('•••• 1234');
+    expect(maskContact({ kind: 'email', value: 'lan@gmail.com' })).toBe('l•••@gmail.com');
+  });
+
+  it('the SMS fits one part and names the salon', () => {
+    const en = codeMessage('en', 'Fremantle Nail Spa', '042913');
+    expect(en.sms).toContain('042913');
+    expect(en.sms.length).toBeLessThanOrEqual(153);
+    expect(codeMessage('vi', 'Tiệm An', '042913').subject).toContain('042913');
+  });
+});
+
+describe('customer account — session isolation', () => {
+  it('a session opens one client of one salon, and only until it expires', () => {
+    const tok = signSession(SECRET, 'salon-A', 'cust-1', 1_000);
+    expect(verifySession(SECRET, tok, 2_000)).toEqual({ tenantId: 'salon-A', customerId: 'cust-1' });
+    expect(verifySession(SECRET, tok, 1_000 + 31 * 86400_000)).toBeNull();
+  });
+
+  it('a tampered session — another salon or another client — is refused', () => {
+    const tok = signSession(SECRET, 'salon-A', 'cust-1');
+    const [, sig] = tok.split('.');
+    const forged = Buffer.from(JSON.stringify({ t: 'salon-B', c: 'cust-1', exp: Date.now() + 1e9 })).toString('base64url');
+    expect(verifySession(SECRET, `${forged}.${sig}`)).toBeNull();
+    expect(verifySession('other-secret', tok)).toBeNull();
+    expect(verifySession(SECRET, 'garbage')).toBeNull();
+  });
+});
+
+describe('customer account — points, codes, gift cards', () => {
+  const loyalty = { enabled: true, redeemCentsPerPoint: 5, minRedeemPoints: 100, earnPointsPerDollar: 1 };
+  it('points say what they are worth and how far the next reward is', () => {
+    expect(pointsView(60, loyalty)).toMatchObject({ points: 60, worthCents: 0, toNext: 40, nextRewardCents: 500 });
+    expect(pointsView(240, loyalty)).toMatchObject({ worthCents: 1200, toNext: 0 });
+  });
+
+  it('a code is held only when it was sent and has not run out', () => {
+    const offers = { 'campaign:winBack': { enabled: true, code: 'back15', kind: 'percent', value: 15, expiryDays: 21 }, 'campaign:birthday': { enabled: false, code: 'BDAY' } };
+    const now = new Date('2026-12-16T00:00:00Z');
+    const held = heldOffers([
+      { key: 'campaign:winBack', at: new Date('2026-12-10T00:00:00Z') },
+      { key: 'campaign:winBack', at: new Date('2026-10-01T00:00:00Z') },
+      { key: 'campaign:birthday', at: new Date('2026-12-12T00:00:00Z') },
+    ], offers, (o) => `${o.value}% off`, now);
+    expect(held).toEqual([{ code: 'BACK15', label: '15% off', until: '2026-12-31', campaign: 'campaign:winBack' }]);
+    expect(heldOffers([{ key: 'campaign:winBack', at: new Date('2026-10-01T00:00:00Z') }], offers, () => '', now)).toEqual([]);
+  });
+
+  it('a gift card is theirs when made out to their phone or email', () => {
+    expect(cardIsTheirs('780-555-1234', '+17805551234', null)).toBe(true);
+    expect(cardIsTheirs('LAN@gmail.com', null, 'lan@gmail.com')).toBe(true);
+    expect(cardIsTheirs('780-555-9999', '+17805551234', 'lan@gmail.com')).toBe(false);
+    expect(cardIsTheirs(null, '+17805551234', null)).toBe(false);
+  });
+});
+
+import { CustomerAccountService } from './customer-account.service';
+import { signingSecret } from '../common/secret.util';
+
+describe('customer account — a session from one salon never opens another', () => {
+  beforeAll(() => { process.env.JWT_SECRET = process.env.JWT_SECRET || 'spec-secret-123456'; });
+  const tenants: Record<string, { id: string }> = { 'salon-a': { id: 'A' }, 'salon-b': { id: 'B' } };
+  const prisma = {
+    tenant: { findFirst: jest.fn(async ({ where }: { where: { slug: string } }) => tenants[where.slug] ? { ...tenants[where.slug], name: 'X', slug: where.slug, timezone: 'UTC', status: 'ACTIVE', billingExempt: true, accessUntil: null } : null) },
+    customer: { findFirst: jest.fn(async ({ where }: { where: { id: string; tenantId: string } }) => (where.id === 'c1' && where.tenantId === 'A' ? { id: 'c1' } : null)) },
+    giftCard: { findFirst: jest.fn(async () => ({ code: 'G1', balanceCents: 500, currency: 'USD', status: 'ACTIVE', expiresAt: null })) },
+  };
+  const svc = new CustomerAccountService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+
+  it('opens its own salon', async () => {
+    const tok = signSession(signingSecret(), 'A', 'c1');
+    await expect(svc.cardBalance('salon-a', tok, 'G1')).resolves.toMatchObject({ code: 'G1' });
+  });
+
+  it('is refused at another salon, and reads nothing there', async () => {
+    const tok = signSession(signingSecret(), 'A', 'c1');
+    prisma.giftCard.findFirst.mockClear();
+    await expect(svc.cardBalance('salon-b', tok, 'G1')).rejects.toThrow();
+    expect(prisma.giftCard.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe('bán thêm — services booked together', () => {
+  it('suggests the partner clients really book, both ways, and ignores one-offs', () => {
+    const rows = [
+      ...Array(6).fill({ serviceId: 'pedi', extras: ['mani'] }),
+      ...Array(4).fill({ serviceId: 'pedi', extras: [] }),
+      { serviceId: 'pedi', extras: ['wax'] },
+      ...Array(2).fill({ serviceId: 'mani', extras: [] }),
+    ];
+    const p = bookedTogether(rows);
+    expect(p.pedi).toEqual({ with: 'mani', n: 6, share: 0.55 });
+    expect(p.mani).toEqual({ with: 'pedi', n: 6, share: 0.75 });
+    expect(p.wax).toBeUndefined();
+  });
+});

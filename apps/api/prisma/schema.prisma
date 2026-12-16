@@ -378,6 +378,7 @@ model Tenant {
   adRuns          AdRun[]
   siteArticles    SiteArticle[]
   growthDays      GrowthDay[]
+  customerLoginCodes CustomerLoginCode[]
   adHelperLinks   AdHelperLink[]
   adRunFrames     AdRunFrame[]
 }
@@ -1185,6 +1186,7 @@ model Customer {
 
   appointments        Appointment[]
   loyaltyTransactions LoyaltyTransaction[]
+  loginCodes CustomerLoginCode[]
   feedbacks           Feedback[]
   walkIns             WalkIn[]
 
@@ -4888,4 +4890,23 @@ model GrowthDay {
 
   @@unique([tenantId, day])
   @@map("growth_days")
+}
+
+/// rt432 — one-time sign-in codes for a salon client's account ("Tài khoản của tôi").
+/// Only a salted hash of the code is kept; a code lives 10 minutes and dies after 5 wrong tries.
+model CustomerLoginCode {
+  id         String    @id @default(uuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  codeHash   String
+  channel    String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([tenantId, customerId, createdAt])
+  @@map("customer_login_codes")
 }

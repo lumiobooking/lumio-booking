@@ -1,0 +1,364 @@
+'use client';
+
+/**
+ * rt432 — "Tài khoản của tôi": a salon client's own page.
+ *
+ * Sign in with the phone or email used when booking and a 6-digit code (no
+ * password). Inside: appointments (change / cancel / book again), points,
+ * wallet (gift cards and codes held), and the invite-a-friend link. One
+ * account per salon: the session is for this salon's address only.
+ */
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useParams } from 'next/navigation';
+import { bookLangForCountry } from '../../../lib/i18n-book';
+import { isZeroDecimalCurrency } from '../../../lib/money';
+import { seasonFor, seasonLine } from '../../../lib/season';
+import { SeasonDecor } from '../../../components/SeasonDecor';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
+const INK = '#0f2a52'; const MUTE = '#5b6b85'; const LINE = '#e6eaf2'; const BG = '#f4f6fa';
+
+type Salon = { name: string; slug: string; timezone: string; country?: string; contactPhone?: string | null; branding?: { accentColor?: string; logoUrl?: string; seasonalTheme?: string; seasonBanner?: string }; booking?: { currency?: string } };
+type Appt = { when: string; status: string; services: string[]; staff: string | null; priceCents: number; currency: string; rebookUrl: string; manageUrl?: string };
+type Me = {
+  salon: { name: string; slug: string; bookUrl: string };
+  me: { firstName: string; lastName: string | null; phone: string | null; email: string | null };
+  upcoming: Appt[]; past: Appt[];
+  points: { enabled: boolean; points: number; worthCents: number; minRedeem: number; toNext: number; nextRewardCents: number; earnPerDollar: number; history: { points: number; reason: string; at: string }[] };
+  wallet: { giftCards: { code: string; balanceCents: number; initialCents: number; currency: string; expiresAt: string | null }[]; offers: { code: string; label: string; until: string | null; bookUrl: string }[] };
+  referral: { enabled: boolean; link?: string | null; youGet?: number; friendGets?: number; invited?: number; rewarded?: number };
+};
+type Tab = 'appts' | 'points' | 'wallet' | 'invite';
+
+function tint(hex: string, a: number): string {
+  const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+export default function CustomerAccountPage() {
+  const slug = String(useParams()?.slug ?? '');
+  const KEY = `lumio_cust_${slug}`;
+  const [salon, setSalon] = useState<Salon | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [token, setToken] = useState<string>('');
+  const [me, setMe] = useState<Me | null>(null);
+  const [tab, setTab] = useState<Tab>('appts');
+  const [contact, setContact] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const vi = bookLangForCountry(salon?.country) === 'vi';
+  const L = (v: string, e: string) => (vi ? v : e);
+  const accent = useMemo(() => seasonFor(salon?.branding?.seasonalTheme)?.accent ?? salon?.branding?.accentColor ?? '#6366f1', [salon]);
+  const season = useMemo(() => seasonFor(salon?.branding?.seasonalTheme), [salon]);
+  const currency = salon?.booking?.currency || 'USD';
+  const money = (c: number, cur = currency) => {
+    const zero = isZeroDecimalCurrency(cur);
+    try { return new Intl.NumberFormat(vi ? 'vi-VN' : 'en-US', { style: 'currency', currency: cur, maximumFractionDigits: zero ? 0 : 2, minimumFractionDigits: 0 }).format(zero ? c : c / 100); }
+    catch { return `${(zero ? c : c / 100).toFixed(zero ? 0 : 2)} ${cur}`; }
+  };
+  const when = (iso: string) => new Date(iso).toLocaleString(vi ? 'vi-VN' : 'en-US', { timeZone: salon?.timezone || undefined, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+  useEffect(() => {
+    if (!slug) return;
+    try { setToken(localStorage.getItem(KEY) || ''); } catch { /* private window */ }
+    fetch(`${API_URL}/public/salons/${encodeURIComponent(slug)}`).then(async (r) => {
+      if (!r.ok) { setMissing(true); return; }
+      setSalon(await r.json());
+    }).catch(() => setMissing(true));
+  }, [slug, KEY]);
+
+  const signOut = useCallback(() => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } setToken(''); setMe(null); setSentTo(''); setCode(''); }, [KEY]);
+
+  const loadMe = useCallback(async (tok: string) => {
+    const r = await fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/me`, { headers: { 'x-lumio-customer': tok } });
+    if (r.status === 401) { signOut(); return; }
+    if (r.ok) setMe(await r.json());
+  }, [slug, signOut]);
+  useEffect(() => { if (token) void loadMe(token); }, [token, loadMe]);
+
+  const post = async (path: string, body: object, headers: Record<string, string> = {}) => {
+    const r = await fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof d?.message === 'string' ? d.message : L('Có lỗi, thử lại sau.', 'Something went wrong. Try again.'));
+    return d;
+  };
+  const sendCode = async () => {
+    setBusy(true); setErr('');
+    try { const d = await post('code', { contact }); setSentTo(d.to || contact); setCode(''); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const verify = async () => {
+    setBusy(true); setErr('');
+    try {
+      const d = await post('verify', { contact, code });
+      try { localStorage.setItem(KEY, d.token); } catch { /* the session still works for this visit */ }
+      setToken(d.token);
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+
+  if (missing) return <Page><div style={{ ...card, padding: 24, textAlign: 'center', color: MUTE }}>{L('Không tìm thấy tiệm.', 'Salon not found.')}</div></Page>;
+  if (!salon) return <Page><div style={{ padding: 40, textAlign: 'center', color: MUTE }}>…</div></Page>;
+
+  const bookUrl = `/book/${encodeURIComponent(slug)}`;
+  const header = (
+    <div style={{ position: 'relative', isolation: 'isolate', overflow: 'hidden', borderRadius: 18, padding: '16px 18px', color: '#fff', display: 'flex', alignItems: 'center', gap: 12,
+      background: `linear-gradient(120deg, ${accent} 0%, ${tint(accent, 0.85)} 100%)` }}>
+      <SeasonDecor season={season} />
+      {salon.branding?.logoUrl && /^https?:\/\//.test(salon.branding.logoUrl) && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={salon.branding.logoUrl} alt="" width={40} height={40} style={{ width: 40, height: 40, borderRadius: 10, background: '#fff', objectFit: 'contain', flexShrink: 0 }} />
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 12, opacity: 0.85, fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase' }}>{L('Tài khoản của tôi', 'My account')}</div>
+        <div style={{ fontSize: 20, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{salon.name}</div>
+      </div>
+      <a href={bookUrl} style={{ padding: '9px 14px', borderRadius: 999, background: '#fff', color: accent, fontWeight: 700, fontSize: 14, textDecoration: 'none', whiteSpace: 'nowrap' }}>{L('Đặt lịch', 'Book')}</a>
+    </div>
+  );
+  const band = season && (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 12, background: tint(season.accent, 0.07), border: `1px solid ${tint(season.accent, 0.25)}`, color: INK, fontSize: 14, fontWeight: 600 }}>
+      <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: season.accent2, transform: 'rotate(45deg)', flexShrink: 0 }} />
+      {seasonLine(season, vi ? 'vi' : 'en', salon.branding?.seasonBanner)}
+    </div>
+  );
+
+  // ---------- sign in ----------
+  if (!token || !me) {
+    return (
+      <Page>
+        {header}{band}
+        <div style={{ ...card, padding: '22px 20px', display: 'grid', gap: 14 }}>
+          {!token ? (
+            !sentTo ? (
+              <>
+                <div>
+                  <h1 style={{ margin: 0, fontSize: 22, color: INK }}>{L('Đăng nhập', 'Sign in')}</h1>
+                  <p style={{ margin: '4px 0 0', color: MUTE, fontSize: 15 }}>{L('Nhập số điện thoại hoặc email bạn đã dùng khi đặt lịch. Tiệm sẽ gửi cho bạn một mã 6 số.', 'Enter the phone or email you booked with. We will send you a 6-digit code.')}</p>
+                </div>
+                <input value={contact} onChange={(e) => setContact(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && contact.trim()) void sendCode(); }}
+                  inputMode="email" autoComplete="tel email" placeholder={L('Số điện thoại hoặc email', 'Phone or email')} style={input} />
+                <button type="button" disabled={busy || !contact.trim()} onClick={() => void sendCode()} style={primary(accent, busy || !contact.trim())}>{busy ? '…' : L('Gửi mã', 'Send code')}</button>
+                <p style={{ margin: 0, fontSize: 14, color: MUTE }}>{L('Chưa từng đặt lịch ở tiệm?', 'Never booked here?')} <a href={bookUrl} style={{ color: accent, fontWeight: 600 }}>{L('Đặt lịch lần đầu', 'Book your first visit')}</a></p>
+              </>
+            ) : (
+              <>
+                <div>
+                  <h1 style={{ margin: 0, fontSize: 22, color: INK }}>{L('Nhập mã', 'Enter the code')}</h1>
+                  <p style={{ margin: '4px 0 0', color: MUTE, fontSize: 15 }}>{L(`Nếu ${sentTo} đã từng đặt lịch ở tiệm, mã 6 số sẽ đến trong khoảng 1 phút.`, `If ${sentTo} has booked here, a 6-digit code arrives within a minute.`)}</p>
+                </div>
+                <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(e) => { if (e.key === 'Enter' && code.length === 6) void verify(); }}
+                  inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" style={{ ...input, fontSize: 24, letterSpacing: 8, textAlign: 'center' }} />
+                <button type="button" disabled={busy || code.length !== 6} onClick={() => void verify()} style={primary(accent, busy || code.length !== 6)}>{busy ? '…' : L('Đăng nhập', 'Sign in')}</button>
+                <div style={{ display: 'flex', gap: 16, fontSize: 14 }}>
+                  <button type="button" onClick={() => void sendCode()} disabled={busy} style={link(accent)}>{L('Gửi lại mã', 'Send again')}</button>
+                  <button type="button" onClick={() => { setSentTo(''); setCode(''); setErr(''); }} style={link(MUTE)}>{L('Đổi số / email', 'Use another')}</button>
+                </div>
+              </>
+            )
+          ) : (
+            <div style={{ color: MUTE, textAlign: 'center' }}>…</div>
+          )}
+          {err && <div style={{ color: '#b42318', fontSize: 14 }}>{err}</div>}
+        </div>
+      </Page>
+    );
+  }
+
+  // ---------- signed in ----------
+  const tabs: [Tab, string][] = [['appts', L('Lịch hẹn', 'Visits')], ['points', L('Điểm', 'Points')], ['wallet', L('Ví', 'Wallet')], ['invite', L('Rủ bạn', 'Invite')]];
+  return (
+    <Page>
+      {header}{band}
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '0 4px' }}>
+        <div style={{ fontSize: 20, fontWeight: 700, color: INK }}>{L('Chào', 'Hi')} {me.me.firstName}</div>
+        <button type="button" onClick={signOut} style={link(MUTE)}>{L('Đăng xuất', 'Sign out')}</button>
+      </div>
+      <nav role="tablist" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', background: '#fff', border: `1px solid ${LINE}`, borderRadius: 12, padding: 4, gap: 4 }}>
+        {tabs.map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
+            style={{ border: 0, borderRadius: 9, padding: '10px 4px', fontSize: 14, fontWeight: tab === k ? 700 : 500, background: tab === k ? accent : 'transparent', color: tab === k ? '#fff' : MUTE, cursor: 'pointer' }}>{t}</button>
+        ))}
+      </nav>
+
+      {tab === 'appts' && (
+        <>
+          <Section title={L('Sắp tới', 'Coming up')}>
+            {me.upcoming.length === 0 ? <Empty>{L('Chưa có lịch hẹn nào sắp tới.', 'No upcoming visits.')} <a href={bookUrl} style={{ color: accent, fontWeight: 600 }}>{L('Đặt lịch', 'Book now')}</a></Empty> : me.upcoming.map((a, i) => (
+              <div key={i} style={{ ...card, padding: '14px 16px', display: 'grid', gap: 8, borderLeft: `4px solid ${accent}` }}>
+                <div style={{ fontWeight: 700, color: INK, fontSize: 16 }}>{when(a.when)}</div>
+                <div style={{ color: INK, fontSize: 15 }}>{a.services.join(' + ')}</div>
+                <div style={{ color: MUTE, fontSize: 14 }}>{[a.staff ? L(`Thợ: ${a.staff}`, `With ${a.staff}`) : null, a.priceCents > 0 ? money(a.priceCents, a.currency) : null].filter(Boolean).join(' · ')}</div>
+                {a.manageUrl && <a href={a.manageUrl} style={{ ...secondary(accent), justifySelf: 'start' }}>{L('Xác nhận, đổi hoặc huỷ', 'Confirm, change or cancel')}</a>}
+              </div>
+            ))}
+          </Section>
+          {me.past.length > 0 && (
+            <Section title={L('Đã làm', 'Past visits')}>
+              <div style={{ ...card, padding: '2px 16px' }}>
+                {me.past.map((a, i) => (
+                  <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 10, alignItems: 'center', padding: '12px 0', borderTop: i ? `1px solid ${LINE}` : 0 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ color: INK, fontSize: 15, fontWeight: 600 }}>{a.services.join(' + ')}</div>
+                      <div style={{ color: MUTE, fontSize: 13 }}>{when(a.when)}{a.staff ? ` · ${a.staff}` : ''}</div>
+                    </div>
+                    <a href={a.rebookUrl} style={secondary(accent)}>{L('Đặt lại', 'Book again')}</a>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+        </>
+      )}
+
+      {tab === 'points' && (
+        <Section title={L('Điểm tích luỹ', 'Points')}>
+          {!me.points.enabled ? <Empty>{L('Tiệm chưa bật chương trình tích điểm.', 'This salon has no points program yet.')}</Empty> : (
+            <>
+              <div style={{ ...card, padding: '18px 18px', display: 'grid', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                  <span style={{ fontSize: 40, fontWeight: 800, color: INK, lineHeight: 1 }}>{me.points.points}</span>
+                  <span style={{ color: MUTE, fontSize: 15 }}>{L('điểm', 'points')}</span>
+                </div>
+                {me.points.worthCents > 0
+                  ? <div style={{ fontSize: 15, color: INK }}>{L(`Đổi được ${money(me.points.worthCents)} ở lần đến tiếp theo. Báo quầy khi tính tiền.`, `Worth ${money(me.points.worthCents)} off your next visit. Ask at checkout.`)}</div>
+                  : <>
+                      <div style={{ height: 10, background: BG, borderRadius: 6, overflow: 'hidden' }}><div style={{ width: `${Math.min(100, (me.points.points / me.points.minRedeem) * 100)}%`, height: '100%', background: accent }} /></div>
+                      <div style={{ fontSize: 15, color: INK }}>{L(`Còn ${me.points.toNext} điểm nữa để được giảm ${money(me.points.nextRewardCents)}.`, `${me.points.toNext} more points to get ${money(me.points.nextRewardCents)} off.`)}</div>
+                    </>}
+                <div style={{ fontSize: 13, color: MUTE }}>{L(`Mỗi $1 chi tiêu được ${me.points.earnPerDollar} điểm.`, `You earn ${me.points.earnPerDollar} point per $1 spent.`)}</div>
+              </div>
+              {me.points.history.length > 0 && (
+                <div style={{ ...card, padding: '2px 16px' }}>
+                  {me.points.history.map((h, i) => (
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '11px 0', borderTop: i ? `1px solid ${LINE}` : 0, fontSize: 14 }}>
+                      <span style={{ color: INK }}>{reasonVi(h.reason, vi)}<span style={{ color: MUTE }}> · {new Date(h.at).toLocaleDateString(vi ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short' })}</span></span>
+                      <b style={{ color: h.points >= 0 ? '#17723f' : '#b42318', fontVariantNumeric: 'tabular-nums' }}>{h.points >= 0 ? '+' : ''}{h.points}</b>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </Section>
+      )}
+
+      {tab === 'wallet' && <Wallet me={me} accent={accent} money={money} L={L} slug={slug} token={token} vi={vi} />}
+
+      {tab === 'invite' && (
+        <Section title={L('Rủ bạn', 'Invite a friend')}>
+          {!me.referral.enabled || !me.referral.link ? <Empty>{L('Tiệm chưa bật chương trình giới thiệu bạn.', 'This salon has no referral program yet.')}</Empty> : (
+            <div style={{ ...card, padding: '18px 18px', display: 'grid', gap: 12 }}>
+              <div style={{ fontSize: 16, color: INK, lineHeight: 1.5 }}>
+                {L(`Gửi link này cho bạn bè. Khi bạn của bạn đến tiệm lần đầu, bạn nhận ${me.referral.youGet} điểm và bạn của bạn nhận ${me.referral.friendGets} điểm.`,
+                  `Send this link to friends. When a friend makes their first visit, you get ${me.referral.youGet} points and they get ${me.referral.friendGets}.`)}
+              </div>
+              <CopyBox text={me.referral.link} accent={accent} L={L} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <Stat n={me.referral.invited ?? 0} label={L('bạn đã đặt lịch qua link', 'friends booked')} />
+                <Stat n={me.referral.rewarded ?? 0} label={L('lần bạn được thưởng', 'rewards earned')} />
+              </div>
+            </div>
+          )}
+        </Section>
+      )}
+    </Page>
+  );
+}
+
+function reasonVi(r: string, vi: boolean): string {
+  if (!vi) return r;
+  if (/^Earned/i.test(r)) return 'Tích điểm khi thanh toán';
+  if (/Referral reward/i.test(r)) return 'Thưởng giới thiệu bạn';
+  if (/welcome/i.test(r)) return 'Quà chào mừng';
+  if (/redeem/i.test(r)) return 'Đổi điểm';
+  if (/revers/i.test(r)) return 'Hoàn điểm';
+  return r;
+}
+
+function Wallet({ me, accent, money, L, slug, token, vi }: { me: Me; accent: string; money: (c: number, cur?: string) => string; L: (v: string, e: string) => string; slug: string; token: string; vi: boolean }) {
+  const [code, setCode] = useState('');
+  const [found, setFound] = useState<{ code: string; balanceCents: number; currency: string } | null>(null);
+  const [msg, setMsg] = useState('');
+  const check = async () => {
+    setMsg(''); setFound(null);
+    const r = await fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/gift-card`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lumio-customer': token }, body: JSON.stringify({ code }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) setFound(d); else setMsg(typeof d?.message === 'string' ? d.message : L('Không tìm thấy thẻ.', 'Card not found.'));
+  };
+  const date = (s: string) => new Date(s).toLocaleDateString(vi ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  return (
+    <>
+      <Section title={L('Mã giảm giá của bạn', 'Your codes')}>
+        {me.wallet.offers.length === 0 ? <Empty>{L('Bạn chưa có mã giảm giá nào.', 'No codes right now.')}</Empty> : me.wallet.offers.map((o) => (
+          <div key={o.code} style={{ ...card, padding: '14px 16px', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 10, alignItems: 'center', borderStyle: 'dashed', borderColor: tint(accent, 0.5) }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: accent, letterSpacing: 1 }}>{o.code}</div>
+              <div style={{ fontSize: 14, color: INK }}>{o.label}</div>
+              {o.until && <div style={{ fontSize: 13, color: MUTE }}>{L('Dùng trước', 'Use by')} {date(o.until)}</div>}
+            </div>
+            <a href={o.bookUrl} style={secondary(accent)}>{L('Dùng mã', 'Use it')}</a>
+          </div>
+        ))}
+      </Section>
+      <Section title={L('Thẻ quà tặng', 'Gift cards')}>
+        {me.wallet.giftCards.map((g) => (
+          <div key={g.code} style={{ ...card, padding: '14px 16px', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', background: `linear-gradient(120deg, ${tint(accent, 0.1)}, #fff)` }}>
+            <div><div style={{ fontWeight: 700, color: INK, letterSpacing: 1 }}>{g.code}</div>{g.expiresAt && <div style={{ fontSize: 13, color: MUTE }}>{L('Hết hạn', 'Expires')} {date(g.expiresAt)}</div>}</div>
+            <div style={{ textAlign: 'right' }}><div style={{ fontSize: 20, fontWeight: 800, color: INK }}>{money(g.balanceCents, g.currency)}</div><div style={{ fontSize: 13, color: MUTE }}>{L('còn lại', 'left')}</div></div>
+          </div>
+        ))}
+        <div style={{ ...card, padding: '14px 16px', display: 'grid', gap: 8 }}>
+          <div style={{ fontSize: 14, color: MUTE }}>{L('Có thẻ quà tặng của tiệm? Nhập mã để xem số dư.', 'Have a gift card from this salon? Check its balance.')}</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={L('Mã thẻ', 'Card code')} style={{ ...input, flex: 1, minWidth: 0 }} />
+            <button type="button" disabled={!code.trim()} onClick={() => void check()} style={{ ...primary(accent, !code.trim()), width: 'auto', padding: '0 16px' }}>{L('Xem', 'Check')}</button>
+          </div>
+          {found && <div style={{ fontSize: 15, color: INK }}>{L('Số dư', 'Balance')}: <b>{money(found.balanceCents, found.currency)}</b></div>}
+          {msg && <div style={{ fontSize: 14, color: '#b42318' }}>{msg}</div>}
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function CopyBox({ text, accent, L }: { text: string; accent: string; L: (v: string, e: string) => string }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1800); } catch { /* the text stays selectable */ } };
+  const share = async () => { try { await (navigator as Navigator & { share?: (d: object) => Promise<void> }).share?.({ url: text }); } catch { /* cancelled */ } };
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <div style={{ padding: '11px 12px', borderRadius: 10, background: BG, border: `1px solid ${LINE}`, fontSize: 14, color: INK, wordBreak: 'break-all', userSelect: 'all' }}>{text}</div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={() => void copy()} style={{ ...primary(accent, false), flex: 1 }}>{done ? L('Đã chép', 'Copied') : L('Chép link', 'Copy link')}</button>
+        {canShare && <button type="button" onClick={() => void share()} style={{ ...secondary(accent), flex: 1, textAlign: 'center' }}>{L('Chia sẻ', 'Share')}</button>}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ n, label }: { n: number; label: string }) {
+  return <div style={{ background: BG, borderRadius: 12, padding: '12px 14px' }}><div style={{ fontSize: 24, fontWeight: 800, color: INK }}>{n}</div><div style={{ fontSize: 13, color: MUTE }}>{label}</div></div>;
+}
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section style={{ display: 'grid', gap: 10 }}><h2 style={{ margin: '6px 4px 0', fontSize: 16, color: INK }}>{title}</h2>{children}</section>;
+}
+function Empty({ children }: { children: ReactNode }) {
+  return <div style={{ ...card, padding: '16px', color: MUTE, fontSize: 15 }}>{children}</div>;
+}
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <main style={{ minHeight: '100vh', background: BG, padding: '16px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px))', fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <div style={{ maxWidth: 640, margin: '0 auto', display: 'grid', gap: 14 }}>{children}</div>
+    </main>
+  );
+}
+
+const card: CSSProperties = { background: '#fff', border: `1px solid ${LINE}`, borderRadius: 14 };
+const input: CSSProperties = { width: '100%', boxSizing: 'border-box', minHeight: 48, padding: '0 14px', borderRadius: 12, border: `1.5px solid ${LINE}`, fontSize: 16, color: INK, background: '#fff' };
+const primary = (accent: string, off: boolean): CSSProperties => ({ width: '100%', minHeight: 48, borderRadius: 12, border: 0, background: accent, color: '#fff', fontSize: 16, fontWeight: 700, cursor: off ? 'default' : 'pointer', opacity: off ? 0.55 : 1 });
+const secondary = (accent: string): CSSProperties => ({ display: 'inline-block', padding: '9px 14px', borderRadius: 10, border: `1.5px solid ${accent}`, color: accent, background: '#fff', fontSize: 14, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap', cursor: 'pointer' });
+const link = (color: string): CSSProperties => ({ border: 0, background: 'none', padding: 0, color, fontSize: 14, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer' });

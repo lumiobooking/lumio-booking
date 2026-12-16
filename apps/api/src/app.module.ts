@@ -62,6 +62,7 @@ import { MessengerModule } from './messenger/messenger.module';
 import { VoiceModule } from './voice/voice.module';
 import { ContentModule } from './content/content.module';
 import { GrowthModule } from './growth/growth.module';
+import { CustomerAccountModule } from './customer-account/customer-account.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { FeaturePolicyModule } from './feature-policy/feature-policy.module';
 import { AiUsageModule } from './common/ai-usage.module';
@@ -159,6 +160,7 @@ import { AiUsageModule } from './common/ai-usage.module';
     VoiceModule,
     ContentModule,
     GrowthModule,
+    CustomerAccountModule,
     // Automatic invoices: month-end usage overage + plan renewal, emailed with a
     // hosted pay page. Idempotent daily sweep (INVOICES_ENABLED).
     InvoicesModule,

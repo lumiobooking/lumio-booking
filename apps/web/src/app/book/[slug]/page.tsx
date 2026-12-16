@@ -42,6 +42,8 @@ import { readCookie, RWG_COOKIE, rwgConversion, rwgCookies, rwgRequest, rwgToken
 import { adsConfigFrom, conversionRoute, loadAdsTag, sendAdsConversion, type AdsConfig, type TagDocument, type TagWindow } from '../../../lib/ads-tag';
 import { smartMode, smartVisible } from '../../../lib/smart-slots';
 import { ProofPopup } from './ProofPopup';
+import { seasonFor, seasonLine } from '../../../lib/season';
+import { SeasonDecor } from '../../../components/SeasonDecor';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52';        // ink for text (headings, rows)
@@ -68,29 +70,7 @@ function shade(hex: string, amount = 0.28): string {
   return `rgb(${f(0)}, ${f(2)}, ${f(4)})`;
 }
 
-/**
- * Optional festive accent for the customer-facing booking page. The salon opts in
- * from Settings → Branding; 'off' (the default) keeps their own brand colour, so a
- * white-label tenant is never overridden without asking. 'auto' rotates by the US/CA
- * calendar; a fixed key pins one season. Admin screens are untouched.
- */
-const SEASON_HUES: Record<string, string> = {
-  holiday: '#c81e3a',   // late-year holidays (red/green season)
-  valentine: '#e8467f', // February
-  spring: '#0ea371',    // spring / Easter
-  fall: '#e07b1a',      // autumn / Halloween
-  winter: '#2563eb',    // deep winter
-};
-function seasonalAccent(theme: string | undefined | null, base: string): string {
-  if (!theme || theme === 'off') return base;
-  if (theme !== 'auto') return SEASON_HUES[theme] || base;
-  const d = new Date(); const m = d.getMonth() + 1; const day = d.getDate();
-  if (m === 12 || (m === 1 && day <= 6)) return SEASON_HUES.holiday;
-  if (m === 2) return SEASON_HUES.valentine;
-  if (m >= 3 && m <= 5) return SEASON_HUES.spring;
-  if (m >= 9 && m <= 11) return SEASON_HUES.fall;
-  return base;
-}
+// rt432: the season (colour, decoration, band) lives in lib/season.ts.
 
 interface DayHours { closed: boolean; openMinutes: number; closeMinutes: number; intervals?: { open: number; close: number }[] }
 interface BookingRules {
@@ -140,7 +120,7 @@ interface DateDiscounts { enabled: boolean; rules: DateRule[] }
 interface DepositPolicy { enabled: boolean; type: 'percent' | 'fixed'; percent: number; fixedCents: number; scope: 'all' | 'new' | 'repeat_noshow'; noShowThreshold: number; refundHours?: number; holdMinutes?: number; allowPayInFull?: boolean; fullLateKeep?: 'deposit' | 'all' }
 interface Salon {
   name: string; slug: string; businessType?: string; timezone: string; address?: string | null; contactPhone?: string | null;
-  branding?: { accentColor: string; logoUrl: string; logoScale?: number; seasonalTheme?: string; cartArt?: string; cartTitle?: string; cartHint?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string }; booking?: BookingRules;
+  branding?: { accentColor: string; logoUrl: string; logoScale?: number; seasonalTheme?: string; seasonBanner?: string; cartArt?: string; cartTitle?: string; cartHint?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string }; booking?: BookingRules;
   /** The salon's connected channels (api common/social-links) — follow buttons. */
   social?: SocialLink[];
   weekdayDiscounts?: WeekdayDiscounts; dateDiscounts?: DateDiscounts; deposit?: DepositPolicy; cardFee?: { enabled: boolean; percent: number }; tax?: { servicePercent: number };
@@ -333,6 +313,9 @@ export default function PublicBookingPage() {
   const [walkInOnly, setWalkInOnly] = useState<{ id: string; name: string }[]>([]);
   // "Would you like a design?" — the salon requires an answer (yes or no) before the booking goes on.
   const [askAnswers, setAskAnswers] = useState<Record<string, 'yes' | 'no'>>({});
+  // rt432 — bán thêm: "clients who book X often add Y", from this salon's own bookings. Offered once.
+  const [pairs, setPairs] = useState<Record<string, { with: string; n: number; share: number }>>({});
+  const [upsellDone, setUpsellDone] = useState(false);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -489,7 +472,8 @@ export default function PublicBookingPage() {
   const rules = salon?.booking ?? DEFAULT_RULES;
   const baseAccent = salon?.branding?.accentColor || '#6366f1';
   // Effective accent = the salon's colour, unless they turned on a seasonal theme.
-  const accent = seasonalAccent(salon?.branding?.seasonalTheme, baseAccent);
+  const season = useMemo(() => seasonFor(salon?.branding?.seasonalTheme), [salon?.branding?.seasonalTheme]);
+  const accent = season?.accent ?? baseAccent;
   // The salon's own button colours (Settings → Branding); empty = the accent.
   const btnVars = buttonVars(salon?.branding, accent);
   const service = services.find((s) => s.id === serviceId) ?? null;
@@ -658,6 +642,11 @@ export default function PublicBookingPage() {
     finally { setLoading(false); }
   }, [base]);
   useEffect(() => { if (slug) load(); }, [slug, load]);
+  useEffect(() => {
+    if (!slug) return;
+    fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/upsell`).then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.pairs && typeof d.pairs === 'object') setPairs(d.pairs); }).catch(() => undefined);
+  }, [slug]);
 
   useEffect(() => {
     if (!salon) return;
@@ -1195,6 +1184,39 @@ export default function PublicBookingPage() {
     );
   };
 
+  // The one suggestion: for the first service picked that has a real partner the client has not picked.
+  const upsellTarget = (() => {
+    if (upsellDone || activeGuest !== 0) return null;
+    for (const id of pickedServiceIds) {
+      const p = pairs[id];
+      const partner = p ? services.find((x) => x.id === p.with) : undefined;
+      if (partner && !pickedServiceIds.includes(partner.id)) return { from: id, partner };
+    }
+    return null;
+  })();
+  const upsellFor = (sv: Service) => {
+    if (!upsellTarget || upsellTarget.from !== sv.id) return null;
+    const b = upsellTarget.partner;
+    return (
+      <div style={{ margin: '8px 0 6px', padding: '12px 14px', borderRadius: 12, border: `1.5px dashed ${tint(accent, 0.55)}`, background: tint(accent, 0.05) }}>
+        <div style={{ fontSize: 13, color: '#5b6b85', marginBottom: 4 }}>{btf('Clients who book {a} often add', { a: sv.name })}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+            <div style={{ fontWeight: 700, color: INK, fontSize: 15 }}>{b.name}</div>
+            <div style={{ fontSize: 13, color: '#5b6b85' }}>
+              {b.priceCents > 0 && !b.isFree ? <b style={{ color: accent }}>+{fmt(salePrice(b))}</b> : null}
+              {b.durationMinutes > 0 ? <> · +{b.durationMinutes} min</> : null}
+            </div>
+          </div>
+          <button type="button" onClick={() => { toggleService(b.id); setUpsellDone(true); }}
+            style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: accent, color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>{bt('Add')}</button>
+          <button type="button" onClick={() => setUpsellDone(true)}
+            style={{ padding: '9px 10px', borderRadius: 10, border: 'none', background: 'none', color: '#5b6b85', fontSize: 14, cursor: 'pointer' }}>{bt('No thanks')}</button>
+        </div>
+      </div>
+    );
+  };
+
   const ctaLabel =
     step === 4 ? (submitting ? (depositCents > 0 ? bt('Holding your time\u2026') : bt("Booking\u2026")) : depositCents > 0 ? btf('Continue to payment · {amount}', { amount: fmt(depositDueCents) }) : isGroup ? btf('Book for {n}', { n: extraGuests.length + 1 }) : visitCart.length > 0 ? btf('Book {n} visits', { n: visitCart.length + 1 }) : bt("Book")) :
     step === 1 ? (pickedServiceIds.length > 0 ? (isGroup ? btf('Book for {n}', { n: extraGuests.length + 1 }) : bt('Book for Me')) : bt("Select a service")) : bt("Continue");
@@ -1303,12 +1325,13 @@ export default function PublicBookingPage() {
       <div className="lumio-book" style={{ width: '100%', maxWidth: 1120, margin: '0 auto', ['--accent' as string]: accent } as React.CSSProperties}>
         {/* Top bar — salon name (step 1) or the step name with a back arrow.
             Sticky only where a real viewport exists (hosted page / full-screen). */}
-        <div style={{ position: asPage ? 'sticky' : 'static', top: 0, zIndex: 30, flexShrink: 0,
+        <div style={{ position: asPage ? 'sticky' : 'relative', isolation: 'isolate', top: 0, zIndex: 30, flexShrink: 0,
           background: `linear-gradient(120deg, ${accent} 0%, ${shade(accent, 0.18)} 55%, ${shade(accent, 0.42)} 100%)`,
           color: '#fff',
           borderRadius: fullscreen ? 0 : '18px 18px 0 0', padding: isMobile ? '12px 14px' : '16px 20px',
           display: 'flex', alignItems: 'center', gap: 13, marginBottom: 0,
           boxShadow: `0 14px 34px -18px ${tint(accent, 0.95)}, inset 0 1px 0 rgba(255,255,255,0.22)` }}>
+          <SeasonDecor season={season} />
           {step > 1 && step < 5 && (
             <button onClick={goBack} aria-label="Back" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.12)', color: '#fff', fontSize: 16, cursor: 'pointer', flexShrink: 0 }}>←</button>
           )}
@@ -1336,6 +1359,11 @@ export default function PublicBookingPage() {
               <Avatar name={employee ? `${employee.firstName} ${employee.lastName ?? ''}` : 'Any'} url={employee?.avatarUrl ?? null} size={26} accent={accent} />
               {employee ? employee.firstName : bt('Any nail tech')} ▾
             </button>
+          )}
+          {step === 1 && !embedded && (
+            <a href={`/c/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.4)', background: 'rgba(255,255,255,0.14)', color: '#fff', fontSize: 13, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+              {isMobile ? bt('Account') : bt('My account')}
+            </a>
           )}
           {step === 1 && !embedded && !isMobile && <InstallAppButton label={bt("Get the app")} />}
           {fullscreen && (
@@ -1390,6 +1418,12 @@ export default function PublicBookingPage() {
               {isMobile && step === 1 && salon && (
                 <SalonCard compact name={salon.name} address={salon.address} phone={salon.contactPhone}
                   rating={salon.rating} accent={accent} timezone={salon.timezone} today={cardToday} />
+              )}
+              {step === 1 && season && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 12px', padding: '10px 14px', borderRadius: 12, background: tint(season.accent, 0.07), border: `1px solid ${tint(season.accent, 0.25)}`, color: INK, fontSize: 14, fontWeight: 600, lineHeight: 1.4 }}>
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: season.accent2, transform: 'rotate(45deg)', flexShrink: 0 }} />
+                  {seasonLine(season, bookLang() === 'vi' ? 'vi' : 'en', salon?.branding?.seasonBanner)}
+                </div>
               )}
               <Progress step={step} accent={accent} allowStaff={chooseStaff} />
               {/* The way into a group booking is the "Who's coming?" choice right above
@@ -1471,7 +1505,7 @@ export default function PublicBookingPage() {
                     }}
                     fmt={fmt} accent={accent} cardFee={salon?.cardFee} vatPct={salon?.tax?.servicePercent ?? 0} dealFor={menuDeal}
                     subscribe={subscribe} pinning={pinning} stickyTop={fullscreen ? 58 : 64}
-                    renderAfter={addonBlockFor}
+                    renderAfter={(sv) => <>{addonBlockFor(sv)}{upsellFor(sv)}</>}
                   />
                   {walkInOnly.length > 0 && (
                     <div style={{ marginTop: 14, padding: '10px 14px', borderRadius: 12, background: '#f8fafc', border: '1px dashed #cbd5e1', color: '#475569', fontSize: 13, lineHeight: 1.5 }}>

@@ -1,0 +1,179 @@
+/**
+ * rt432 — CUSTOMER ACCOUNT ("Tài khoản của tôi"): pure helpers.
+ *
+ * A salon's client signs in with the phone or email they booked with and a
+ * 6-digit code; no password. One account per salon: the session names one
+ * tenant and one customer, and every read is filtered by both, so the same
+ * phone at two salons is two separate accounts that never see each other.
+ */
+import { createHash, createHmac, randomInt, timingSafeEqual } from 'crypto';
+
+export const CODE_TTL_MS = 10 * 60_000;
+export const CODE_MAX_TRIES = 5;
+export const SESSION_TTL_MS = 30 * 86400_000;
+
+export type Contact = { kind: 'email'; value: string } | { kind: 'phone'; value: string } | null;
+
+/** What the client typed: an email, or a phone number (7–15 digits). Anything else is nothing. */
+export function parseContact(raw: unknown): Contact {
+  const s = String(raw ?? '').trim();
+  if (!s || s.length > 120) return null;
+  if (s.includes('@')) {
+    const e = s.toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? { kind: 'email', value: e } : null;
+  }
+  const digits = s.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) return null;
+  if (/[^\d\s()+.-]/.test(s)) return null;
+  return { kind: 'phone', value: s };
+}
+
+/** A fresh 6-digit code (leading zeros kept). */
+export function newCode(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, '0');
+}
+
+/** Codes are kept only as a salted hash: a database read never shows a usable code. */
+export function hashCode(secret: string, tenantId: string, customerId: string, code: string): string {
+  return createHash('sha256').update(`${secret}|login-code|${tenantId}|${customerId}|${code}`).digest('hex');
+}
+
+export function sameHash(a: string, b: string): boolean {
+  const x = Buffer.from(a); const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/** "•••• 4521" / "n•••@gmail.com": enough for the client to know where the code went. */
+export function maskContact(c: Contact): string {
+  if (!c) return '';
+  if (c.kind === 'phone') return `•••• ${c.value.replace(/\D/g, '').slice(-4)}`;
+  const [u, d] = c.value.split('@');
+  return `${u.slice(0, 1)}•••@${d}`;
+}
+
+type Session = { t: string; c: string; exp: number };
+
+/** A signed session for one customer of one salon. Its own label, so no other Lumio token can pass as one. */
+export function signSession(secret: string, tenantId: string, customerId: string, now = Date.now()): string {
+  const payload = Buffer.from(JSON.stringify({ t: tenantId, c: customerId, exp: now + SESSION_TTL_MS } satisfies Session)).toString('base64url');
+  const sig = createHmac('sha256', secret).update(`cust-acct:${payload}`).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifySession(secret: string, token: unknown, now = Date.now()): { tenantId: string; customerId: string } | null {
+  const [payload, sig] = String(token ?? '').split('.');
+  if (!payload || !sig) return null;
+  const want = createHmac('sha256', secret).update(`cust-acct:${payload}`).digest('base64url');
+  if (!sameHash(want, sig)) return null;
+  try {
+    const d = JSON.parse(Buffer.from(payload, 'base64url').toString()) as Session;
+    if (!d.t || !d.c || !d.exp || now > d.exp) return null;
+    return { tenantId: d.t, customerId: d.c };
+  } catch {
+    return null;
+  }
+}
+
+/** The text that carries the code. Short (one SMS part) and in the salon's language. */
+export function codeMessage(lang: 'vi' | 'en', salon: string, code: string): { sms: string; subject: string; text: string } {
+  if (lang === 'vi') {
+    return {
+      sms: `${salon}: ma dang nhap cua ban la ${code}. Het han sau 10 phut.`,
+      subject: `Mã đăng nhập ${salon}: ${code}`,
+      text: `Mã đăng nhập tài khoản của bạn tại ${salon} là ${code}.\nMã hết hạn sau 10 phút. Nếu bạn không yêu cầu mã này, hãy bỏ qua email.`,
+    };
+  }
+  return {
+    sms: `${salon}: your sign-in code is ${code}. It expires in 10 minutes.`,
+    subject: `Your ${salon} sign-in code: ${code}`,
+    text: `Your sign-in code for your account at ${salon} is ${code}.\nIt expires in 10 minutes. If you did not ask for it, ignore this email.`,
+  };
+}
+
+/** Points: what they are worth now, and how far the next reward is. */
+export function pointsView(points: number, s: { enabled: boolean; redeemCentsPerPoint: number; minRedeemPoints: number; earnPointsPerDollar: number }) {
+  const p = Math.max(0, Math.floor(points || 0));
+  const min = Math.max(1, s.minRedeemPoints || 1);
+  return {
+    enabled: !!s.enabled,
+    points: p,
+    worthCents: p >= min ? p * s.redeemCentsPerPoint : 0,
+    minRedeem: min,
+    toNext: p >= min ? 0 : min - p,
+    nextRewardCents: min * s.redeemCentsPerPoint,
+    earnPerDollar: s.earnPointsPerDollar,
+  };
+}
+
+export interface OfferLike { enabled?: boolean; code?: string; kind?: string; value?: number; gift?: string; expiryDays?: number }
+
+/**
+ * The codes a client holds: every campaign offer that was actually sent to
+ * them and has not run out. Newest first, one line per code.
+ */
+export function heldOffers(
+  sent: { key: string; at: Date }[],
+  offers: Record<string, OfferLike | undefined>,
+  label: (o: OfferLike) => string,
+  now = new Date(),
+): { code: string; label: string; until: string | null; campaign: string }[] {
+  const out = new Map<string, { code: string; label: string; until: string | null; campaign: string; at: number }>();
+  for (const s of sent) {
+    const o = offers[s.key];
+    if (!o?.enabled || !o.code) continue;
+    const code = o.code.trim().toUpperCase();
+    const days = Math.max(0, Math.floor(o.expiryDays ?? 0));
+    const until = days ? new Date(s.at.getTime() + days * 86400_000) : null;
+    if (until && until < now) continue;
+    const prev = out.get(code);
+    if (prev && prev.at >= s.at.getTime()) continue;
+    out.set(code, { code, label: label(o), until: until ? until.toISOString().slice(0, 10) : null, campaign: s.key, at: s.at.getTime() });
+  }
+  return [...out.values()].sort((a, b) => b.at - a.at).map(({ at: _at, ...r }) => r);
+}
+
+/** A gift card belongs to the client when it was made out to their phone or email. */
+export function cardIsTheirs(recipientContact: string | null | undefined, phone: string | null | undefined, email: string | null | undefined): boolean {
+  const rc = String(recipientContact ?? '').trim().toLowerCase();
+  if (!rc) return false;
+  if (email && rc === email.trim().toLowerCase()) return true;
+  const a = rc.replace(/\D/g, ''); const b = String(phone ?? '').replace(/\D/g, '');
+  if (a.length < 7 || b.length < 7) return false;
+  const n = Math.min(9, a.length, b.length);
+  return a.slice(-n) === b.slice(-n);
+}
+
+/**
+ * Bán thêm: for each service, the one other service clients most often book
+ * with it at this salon. Counted both ways (pedicure → manicure and back) over
+ * real bookings; a pair must have happened at least `minN` times and in at
+ * least `minShare` of that service's bookings, so one odd booking never
+ * becomes a suggestion.
+ */
+export function bookedTogether(
+  rows: { serviceId: string; extras: string[] }[],
+  minN = 3,
+  minShare = 0.15,
+): Record<string, { with: string; n: number; share: number }> {
+  const total = new Map<string, number>();
+  const pair = new Map<string, Map<string, number>>();
+  const bump = (a: string, b: string) => {
+    if (a === b) return;
+    const m = pair.get(a) ?? new Map<string, number>();
+    m.set(b, (m.get(b) ?? 0) + 1);
+    pair.set(a, m);
+  };
+  for (const r of rows) {
+    const ids = [...new Set([r.serviceId, ...r.extras].filter(Boolean))];
+    for (const id of ids) total.set(id, (total.get(id) ?? 0) + 1);
+    for (const a of ids) for (const b of ids) bump(a, b);
+  }
+  const out: Record<string, { with: string; n: number; share: number }> = {};
+  for (const [a, m] of pair) {
+    const best = [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
+    if (!best) continue;
+    const share = best[1] / (total.get(a) ?? 1);
+    if (best[1] >= minN && share >= minShare) out[a] = { with: best[0], n: best[1], share: Math.round(share * 100) / 100 };
+  }
+  return out;
+}

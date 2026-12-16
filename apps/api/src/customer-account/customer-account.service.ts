@@ -1,0 +1,240 @@
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { AppointmentStatus, NotificationChannel, TenantStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ReferralService } from '../referral/referral.service';
+import { CampaignsService } from '../campaigns/campaigns.service';
+import { BookingsService } from '../bookings/bookings.service';
+import { AuditService } from '../audit/audit.service';
+import { signingSecret } from '../common/secret.util';
+import { publicWebBase } from '../common/public-url.util';
+import { dialCodeFor, toE164 } from '../common/phone';
+import { CAMPAIGN_KEYS, campaignRelatedType, offerLabel, type CampaignOffer } from '../campaigns/campaigns.constants';
+import {
+  CODE_MAX_TRIES, CODE_TTL_MS, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
+  bookedTogether, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
+} from './customer-account';
+
+type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const OPEN: AppointmentStatus[] = [AppointmentStatus.PENDING, AppointmentStatus.ASSIGNED, AppointmentStatus.ACCEPTED, AppointmentStatus.CONFIRMED];
+const DONE: AppointmentStatus[] = [AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED];
+
+/**
+ * rt432 — the salon client's own account. Sign in with the phone or email
+ * they booked with and a 6-digit code; see their appointments, points,
+ * gift cards, codes, and their invite-a-friend link. Everything is read
+ * through (tenantId, customerId) taken from the signed session, never from
+ * the request body.
+ */
+@Injectable()
+export class CustomerAccountService {
+  private readonly logger = new Logger(CustomerAccountService.name);
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+    private readonly notifications: NotificationsService,
+    private readonly referral: ReferralService,
+    private readonly campaigns: CampaignsService,
+    private readonly bookings: BookingsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private get db(): Row { return this.prisma as Row; }
+
+  private async openTenant(slug: string) {
+    const t = await this.prisma.tenant.findFirst({
+      where: { slug: String(slug || '').slice(0, 80), deletedAt: null },
+      select: { id: true, name: true, slug: true, timezone: true, status: true, billingExempt: true, accessUntil: true },
+    });
+    if (!t || t.status !== TenantStatus.ACTIVE || (!t.billingExempt && t.accessUntil && t.accessUntil.getTime() < Date.now())) throw new NotFoundException('Salon not found');
+    return t;
+  }
+
+  private async country(tenantId: string): Promise<string> {
+    const extra = await this.prisma.setting.findFirst({ where: { tenantId, key: 'company_extra' }, select: { value: true } }).catch(() => null);
+    return String((extra?.value as { country?: string } | null)?.country ?? '');
+  }
+
+  /** The client the typed contact belongs to, at this salon only. */
+  private async findCustomer(tenantId: string, tz: string, c: NonNullable<Contact>) {
+    if (c.kind === 'email') {
+      return this.prisma.customer.findFirst({ where: { tenantId, email: c.value }, select: { id: true, firstName: true, phone: true, email: true } });
+    }
+    const e164 = toE164(c.value, dialCodeFor(await this.country(tenantId), tz)) ?? c.value;
+    const raw = c.value.trim();
+    return this.prisma.customer.findFirst({
+      where: { tenantId, OR: raw !== e164 ? [{ phone: e164 }, { phone: raw }] : [{ phone: e164 }] },
+      select: { id: true, firstName: true, phone: true, email: true },
+      // The profile that has actually been used, when a number was entered twice.
+      orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'asc' }],
+    });
+  }
+
+  /**
+   * Send a sign-in code. The answer is the same whether or not the number is
+   * a client of this salon, so the page cannot be used to test who is.
+   */
+  async sendCode(slug: string, rawContact: unknown) {
+    const contact = parseContact(rawContact);
+    if (!contact) throw new BadRequestException('Nhập số điện thoại hoặc email bạn đã dùng khi đặt lịch.');
+    const t = await this.openTenant(slug);
+    const answer = { sent: true, to: maskContact(contact), via: contact.kind };
+    const cust = await this.findCustomer(t.id, t.timezone, contact);
+    if (!cust) return answer;
+
+    const since = new Date(Date.now() - 60 * 60_000);
+    const recent: Row[] = await this.db.customerLoginCode.findMany({ where: { tenantId: t.id, customerId: cust.id, createdAt: { gte: since } }, select: { createdAt: true }, orderBy: { createdAt: 'desc' } });
+    if (recent.length && Date.now() - new Date(recent[0].createdAt).getTime() < 45_000) {
+      throw new HttpException('Mã vừa được gửi. Đợi một chút rồi thử lại.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    if (recent.length >= 5) throw new HttpException('Bạn đã yêu cầu nhiều mã. Thử lại sau 1 giờ.', HttpStatus.TOO_MANY_REQUESTS);
+
+    const code = newCode();
+    const row = await this.db.customerLoginCode.create({
+      data: { tenantId: t.id, customerId: cust.id, codeHash: hashCode(signingSecret(), t.id, cust.id, code), channel: contact.kind, expiresAt: new Date(Date.now() + CODE_TTL_MS) },
+      select: { id: true },
+    });
+    const lang = (await this.country(t.id)).toUpperCase() === 'VN' ? 'vi' : 'en';
+    const msg = codeMessage(lang, t.name, code);
+    const n = await this.settings.getNotificationSettings(t.id);
+    const related = { relatedType: 'customer_login', relatedId: row.id };
+    try {
+      if (contact.kind === 'phone') {
+        await this.notifications.send({ tenantId: t.id, channel: NotificationChannel.SMS, recipient: cust.phone || contact.value, body: msg.sms, twilio: n.twilio, ...related } as never);
+      } else {
+        const senderName = n.senderName || t.name;
+        const replyTo = n.replyTo || n.senderEmail || undefined;
+        const smtp = n.smtp.user && n.smtp.pass ? { host: n.smtp.host, port: n.smtp.port, user: n.smtp.user, pass: n.smtp.pass, secure: n.smtp.secure, replyTo: n.replyTo || undefined, from: `${senderName} <${n.senderEmail || n.smtp.user}>` } : undefined;
+        const brevo = n.brevo.apiKey && n.senderEmail ? { apiKey: n.brevo.apiKey, senderEmail: n.senderEmail, replyTo: n.replyTo || undefined, senderName: n.brevo.senderName || senderName } : undefined;
+        const gmail = n.gmail.clientId && n.gmail.clientSecret && n.gmail.refreshToken && n.gmail.senderEmail
+          ? { clientId: n.gmail.clientId, clientSecret: n.gmail.clientSecret, refreshToken: n.gmail.refreshToken, senderEmail: n.gmail.senderEmail, senderName, replyTo } : undefined;
+        const html = `<p>${msg.text.split('\n')[0].replace(code, `<b style="font-size:22px;letter-spacing:4px">${code}</b>`)}</p><p style="color:#64748b">${msg.text.split('\n')[1]}</p>`;
+        await this.notifications.send({ tenantId: t.id, channel: NotificationChannel.EMAIL, recipient: contact.value, subject: msg.subject, body: msg.text, html, smtp, brevo, gmail, mailService: n.mailService, senderName, replyTo, ...related } as never);
+      }
+    } catch (e) {
+      this.logger.warn(`login code ${t.id}: ${(e as Error).message}`);
+    }
+    return answer;
+  }
+
+  /** Check the code and open a 30-day session. Five wrong tries burn the code. */
+  async verify(slug: string, rawContact: unknown, rawCode: unknown) {
+    const contact = parseContact(rawContact);
+    const code = String(rawCode ?? '').replace(/\D/g, '');
+    const fail = () => new UnauthorizedException('Mã không đúng hoặc đã hết hạn. Bấm "Gửi lại mã".');
+    if (!contact || code.length !== 6) throw fail();
+    const t = await this.openTenant(slug);
+    const cust = await this.findCustomer(t.id, t.timezone, contact);
+    if (!cust) throw fail();
+    const row: Row = await this.db.customerLoginCode.findFirst({
+      where: { tenantId: t.id, customerId: cust.id, usedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!row || row.attempts >= CODE_MAX_TRIES) throw fail();
+    if (!sameHash(row.codeHash, hashCode(signingSecret(), t.id, cust.id, code))) {
+      await this.db.customerLoginCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
+      throw fail();
+    }
+    await this.db.customerLoginCode.update({ where: { id: row.id }, data: { usedAt: new Date() } });
+    await this.audit.log({ tenantId: t.id, userId: null, action: 'customer.account_login', resourceType: 'customer', resourceId: cust.id, metadata: { via: contact.kind } });
+    return { token: signSession(signingSecret(), t.id, cust.id), firstName: cust.firstName };
+  }
+
+  /** The session, checked against the salon in the address: a token from one salon never opens another. */
+  private async session(slug: string, token: unknown) {
+    const s = verifySession(signingSecret(), token);
+    if (!s) throw new UnauthorizedException('Phiên đăng nhập đã hết. Đăng nhập lại.');
+    const t = await this.openTenant(slug);
+    if (t.id !== s.tenantId) throw new UnauthorizedException('Phiên đăng nhập đã hết. Đăng nhập lại.');
+    const c = await this.prisma.customer.findFirst({
+      where: { id: s.customerId, tenantId: t.id },
+      select: { id: true, firstName: true, lastName: true, phone: true, email: true, loyaltyPoints: true, referralCode: true },
+    });
+    if (!c) throw new UnauthorizedException('Phiên đăng nhập đã hết. Đăng nhập lại.');
+    return { t, c };
+  }
+
+  async me(slug: string, token: unknown) {
+    const { t, c } = await this.session(slug, token);
+    const now = new Date();
+    const apptSelect = {
+      id: true, startTime: true, status: true, priceCents: true, currency: true, serviceId: true, addons: true,
+      service: { select: { name: true } }, assignedStaff: { select: { firstName: true } },
+    };
+    const [upcoming, past, loyalty, txs, cards, sentRows, campaignCfg, refCfg, referred, rewarded] = await Promise.all([
+      this.db.appointment.findMany({ where: { tenantId: t.id, customerId: c.id, status: { in: OPEN }, startTime: { gte: new Date(now.getTime() - 2 * 3600_000) } }, select: apptSelect, orderBy: { startTime: 'asc' }, take: 10 }),
+      this.db.appointment.findMany({ where: { tenantId: t.id, customerId: c.id, status: { in: DONE } }, select: apptSelect, orderBy: { startTime: 'desc' }, take: 10 }),
+      this.settings.getLoyaltySettings(t.id),
+      this.db.loyaltyTransaction.findMany({ where: { tenantId: t.id, customerId: c.id }, select: { points: true, reason: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 12 }),
+      this.db.giftCard.findMany({ where: { tenantId: t.id, status: 'ACTIVE', balanceCents: { gt: 0 }, recipientContact: { not: null } }, select: { code: true, balanceCents: true, initialCents: true, currency: true, expiresAt: true, recipientContact: true }, take: 500 }),
+      this.db.notification.findMany({ where: { tenantId: t.id, relatedId: c.id, relatedType: { in: CAMPAIGN_KEYS.map(campaignRelatedType) }, status: { not: 'FAILED' }, createdAt: { gte: new Date(now.getTime() - 180 * 86400_000) } }, select: { relatedType: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 40 }).catch(() => []),
+      this.campaigns.getForTenant(t.id),
+      this.referral.getForTenant(t.id),
+      this.prisma.customer.count({ where: { tenantId: t.id, referredById: c.id } }),
+      this.prisma.customer.count({ where: { tenantId: t.id, referredById: c.id, referralRewardedAt: { not: null } } }),
+    ]);
+
+    const line = (a: Row) => {
+      const extras = (Array.isArray(a.addons) ? a.addons : []).filter(Boolean) as Row[];
+      const services = [a.service?.name, ...extras.map((x) => x.name)].filter(Boolean) as string[];
+      const rebook = [a.serviceId, ...extras.filter((x) => x.kind === 'service' && x.id).map((x) => x.id)];
+      return {
+        when: a.startTime, status: a.status, services, staff: a.assignedStaff?.firstName ?? null,
+        priceCents: a.priceCents, currency: a.currency,
+        rebookUrl: `${publicWebBase()}/book/${t.slug}?services=${encodeURIComponent([...new Set(rebook)].join(','))}`,
+      };
+    };
+
+    const offers = Object.fromEntries(CAMPAIGN_KEYS.map((k) => [campaignRelatedType(k), (campaignCfg as Row)[k]?.offer as CampaignOffer | undefined]));
+    const held = heldOffers((sentRows as Row[]).map((r) => ({ key: r.relatedType, at: new Date(r.createdAt) })), offers, (o) => offerLabel(o as CampaignOffer), now)
+      .map((o) => ({ ...o, bookUrl: `${publicWebBase()}/book/${t.slug}?offer=${encodeURIComponent(o.code)}` }));
+
+    const link = refCfg.enabled ? await this.referral.ensureLinkForCustomer(t.id, c.id).catch(() => null) : null;
+
+    return {
+      salon: { name: t.name, slug: t.slug, bookUrl: `${publicWebBase()}/book/${t.slug}` },
+      me: { firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email },
+      upcoming: (upcoming as Row[]).map((a) => ({ ...line(a), manageUrl: this.bookings.buildApptManageUrl(a.id) })),
+      past: (past as Row[]).map(line),
+      points: { ...pointsView(c.loyaltyPoints, loyalty), history: (txs as Row[]).map((x) => ({ points: x.points, reason: x.reason, at: x.createdAt })) },
+      wallet: {
+        giftCards: (cards as Row[]).filter((g) => cardIsTheirs(g.recipientContact, c.phone, c.email))
+          .filter((g) => !g.expiresAt || new Date(g.expiresAt) > now)
+          .map((g) => ({ code: g.code, balanceCents: g.balanceCents, initialCents: g.initialCents, currency: g.currency, expiresAt: g.expiresAt })),
+        offers: held,
+      },
+      referral: refCfg.enabled
+        ? { enabled: true, link: link?.link ?? null, code: link?.code ?? null, youGet: refCfg.referrerPoints, friendGets: refCfg.refereePoints, invited: referred, rewarded }
+        : { enabled: false },
+    };
+  }
+
+  /** Bán thêm: which service clients book together with which, at this salon (last 180 days, cached 6h). */
+  private pairCache = new Map<string, { at: number; v: Record<string, { with: string; n: number; share: number }> }>();
+  async upsell(slug: string) {
+    const t = await this.openTenant(slug);
+    const hit = this.pairCache.get(t.id);
+    if (hit && Date.now() - hit.at < 6 * 3600_000) return { pairs: hit.v };
+    const rows: Row[] = await this.db.appointment.findMany({
+      where: { tenantId: t.id, startTime: { gte: new Date(Date.now() - 180 * 86400_000) }, status: { notIn: ['CANCELLED', 'REJECTED'] } },
+      select: { serviceId: true, addons: true }, take: 5000, orderBy: { startTime: 'desc' },
+    });
+    const v = bookedTogether(rows.map((r) => ({
+      serviceId: r.serviceId,
+      extras: (Array.isArray(r.addons) ? r.addons : []).filter((x: Row) => x && x.kind === 'service' && x.id).map((x: Row) => String(x.id)),
+    })));
+    this.pairCache.set(t.id, { at: Date.now(), v });
+    return { pairs: v };
+  }
+
+  /** A gift card's balance by its code, for a card someone gave the client in person. */
+  async cardBalance(slug: string, token: unknown, rawCode: unknown) {
+    const { t } = await this.session(slug, token);
+    const code = String(rawCode ?? '').trim().toUpperCase().slice(0, 40);
+    if (!code) throw new BadRequestException('Nhập mã thẻ.');
+    const g: Row = await this.db.giftCard.findFirst({ where: { tenantId: t.id, code }, select: { code: true, balanceCents: true, currency: true, status: true, expiresAt: true } });
+    if (!g) throw new NotFoundException('Không tìm thấy thẻ này ở tiệm.');
+    return { code: g.code, balanceCents: g.status === 'VOID' ? 0 : g.balanceCents, currency: g.currency, status: g.status, expiresAt: g.expiresAt };
+  }
+}

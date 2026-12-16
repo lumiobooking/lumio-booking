@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * rt430 / rt431 — Sổ tăng trưởng: the salon's numbers, counted each salon day
+ * rt430 / rt431 / rt440 — Báo cáo tăng trưởng (was Sổ tăng trưởng): the salon's numbers, counted each salon day
  * from Lumio's own records (appointments, check-in, tickets, AI calls, Google
  * reviews). Month by month, the running month live.
  *
@@ -17,6 +17,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, us
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
+import { describeAction } from './OfficeKit';
 
 type Delta = { cur: number | null; prev: number | null; pct: number | null };
 type Day = {
@@ -35,6 +36,8 @@ export type GrowthView = {
   kpis?: Record<KpiKey, Delta>;
   channels: { key: string; label: string; n: number }[];
   todayLive?: Day | null; frozenBefore?: string; checks: Check[]; countedAt?: string;
+  /** rt440: the month's work, from the salon's audit log */
+  work?: { action: string; n: number; last: string | null }[];
 };
 
 const C = {
@@ -70,15 +73,22 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
   return <span style={{ fontSize: 13, fontWeight: 600, color }}>{txt} <span style={{ fontWeight: 400, color: C.faint }}>· trước {prev}</span></span>;
 }
 
+// rt440: one report, in the order an owner asks: what did I get, where do I stand,
+// what is being fixed, what was done, then the detail by stage.
 const SECTIONS = [
-  { id: 'tom-tat', no: '', t: 'Tóm tắt' },
-  { id: 'du-lieu', no: '', t: 'Dữ liệu đầu vào' },
-  { id: 'tim-thay', no: '01', t: 'Khách tìm thấy tiệm' },
-  { id: 'tin-tuong', no: '02', t: 'Khách tin tưởng' },
-  { id: 'dat-lich', no: '03', t: 'Khách đặt lịch' },
-  { id: 'den-tiem', no: '04', t: 'Khách đến tiệm' },
-  { id: 'quay-lai', no: '05', t: 'Khách quay lại' },
-  { id: 'tien', no: '06', t: 'Kết quả bằng tiền' },
+  { id: 'tom-tat', no: '', t: 'Tóm tắt tháng' },
+  { id: 'danh-gia', no: '', t: 'Nhận xét & kế hoạch' },
+  { id: 'o-dau', no: '01', t: 'Tiệm đang ở đâu' },
+  { id: 'uu-tien', no: '02', t: 'Việc ưu tiên' },
+  { id: 'da-lam', no: '03', t: 'Lumio đã làm gì' },
+  { id: 'tim-thay', no: '04', t: 'Khách thấy tiệm trên Google' },
+  { id: 'tin-tuong', no: '05', t: 'Đánh giá của khách' },
+  { id: 'dat-lich', no: '06', t: 'Khách đặt lịch' },
+  { id: 'den-tiem', no: '07', t: 'Khách đến tiệm' },
+  { id: 'quay-lai', no: '08', t: 'Khách quay lại' },
+  { id: 'tien', no: '09', t: 'Kết quả bằng tiền' },
+  { id: 'du-lieu', no: '', t: 'Để số liệu chính xác' },
+  { id: 'cam-ket', no: '', t: 'Cam kết của Lumio' },
 ];
 
 function Section({ id, no, title, lead, status, children }: { id: string; no?: string; title: string; lead?: string; status?: 'full' | 'part' | 'none'; children: ReactNode }) {
@@ -123,7 +133,14 @@ function Soon({ items }: { items: [string, string][] }) {
   );
 }
 
-export function GrowthBook({ load, bare }: { /** the client's plan link passes its own door; inside the salon this is left out */ load?: (month?: string) => Promise<unknown>; bare?: boolean }) {
+export function GrowthBook({ load, bare, evalSlot, googleSlot }: {
+  /** the client's plan link passes its own door; inside the salon this is left out */
+  load?: (month?: string) => Promise<unknown>; bare?: boolean;
+  /** rt440: the specialist's written assessment & plan (client link) */
+  evalSlot?: ReactNode;
+  /** rt440: the Google / SEO report, shown as section 04 */
+  googleSlot?: ReactNode;
+}) {
   const { token } = useAuth();
   const phone = useIsMobile();
   const [month, setMonth] = useState<string | undefined>(undefined);
@@ -138,7 +155,7 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
     try {
       const x = load ? await load(m) : await apiFetch<GrowthView>(`/growth${m ? `?month=${m}` : ''}`, { token, quiet: true } as never);
       setV(x as GrowthView); setErr('');
-    } catch (e) { setErr(e instanceof Error ? e.message : 'Chưa tải được sổ tăng trưởng.'); }
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Chưa tải được báo cáo tăng trưởng.'); }
     finally { setBusy(false); }
   }, [load, token]);
 
@@ -167,10 +184,33 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
   const retShare = t && t.newClients + t.returning ? Math.round((t.returning / (t.newClients + t.returning)) * 100) : null;
   const avgTicket = t && t.salesCents !== null && t.tickets ? t.salesCents / t.tickets : null;
 
+  type St = { name: string; fact: string; state: 'good' | 'fix' | 'none' };
+  const checksOk = v.checks.filter((c) => c.state === 'ok').length;
+  const showRate = t && t.showed !== undefined && (n0(t.showed) + t.noShow) > 0 ? Math.round((n0(t.showed) / (n0(t.showed) + t.noShow)) * 100) : null;
+  const stages: St[] = t ? [
+    { name: 'Khách tìm thấy tiệm', fact: googleSlot ? 'Thứ hạng Google ở mục 04' : 'Chưa nối số liệu Google', state: 'none' },
+    { name: 'Khách tin tưởng', fact: t.reviews ? `${t.reviews} đánh giá mới · trung bình ${avgStars}★${n0(t.reviewsLow) ? ` · ${n0(t.reviewsLow)} đánh giá thấp` : ''}` : 'Chưa có đánh giá Google mới trong tháng', state: t.reviews ? (n0(t.reviewsLow) ? 'fix' : 'good') : 'fix' },
+    { name: 'Khách đặt lịch', fact: `${t.booked} lịch hẹn mới${k?.booked.pct !== null && k?.booked.pct !== undefined ? ` · ${k.booked.pct >= 0 ? '+' : ''}${k.booked.pct}% so với cùng kỳ` : ''}`, state: k?.booked.pct === null || k?.booked.pct === undefined ? 'none' : k.booked.pct >= 0 ? 'good' : 'fix' },
+    { name: 'Khách đến tiệm', fact: unknownShow ? `${unknownShow} lịch hẹn chưa biết khách có đến không` : showRate !== null ? `${showRate}% lịch hẹn khách đã đến` : `${t.visits} lượt khách`, state: unknownShow ? 'fix' : showRate !== null && showRate < 85 ? 'fix' : 'good' },
+    { name: 'Khách quay lại', fact: retShare === null ? 'Chưa đủ khách biết là ai để tính' : `${retShare}% lượt khách là khách cũ quay lại`, state: retShare === null ? 'none' : retShare >= 40 ? 'good' : 'fix' },
+    { name: 'Đo lường được', fact: `${checksOk}/${v.checks.length} mục ghi số liệu đang đúng`, state: warn.length ? 'fix' : 'good' },
+  ] : [];
+  const priorities = warn.slice(0, 3).map((c) => ({ title: c.title, why: c.detail, fix: c.fix }));
+  // A stage whose trouble an input check already names is not listed twice.
+  const covered = new Set<string>(['Đo lường được', ...(warn.some((c) => c.key === 'closing') ? ['Khách đến tiệm'] : [])]);
+  if (priorities.length < 3) for (const x of stages) if (x.state === 'fix' && priorities.length < 3 && !covered.has(x.name) && !priorities.some((p) => p.title === x.name)) {
+    const fix = x.name === 'Khách tin tưởng' ? 'Xin đánh giá sau mỗi lượt làm (tin nhắn tự động), trả lời mọi đánh giá trong ngày.'
+      : x.name === 'Khách quay lại' ? 'Bật nhắc làm lại sau 3 tuần và tin cho khách lâu chưa quay lại.'
+      : x.name === 'Khách đặt lịch' ? 'Kiểm tra link đặt lịch đã gắn ở Google, Facebook, Instagram; quảng cáo cho giờ còn trống.'
+      : x.name === 'Khách đến tiệm' ? 'Nhắc giờ hẹn trước 24 giờ và 2 giờ; đặt cọc cho dịch vụ dài.'
+      : 'Chuyên viên kiểm tra và báo lại trong tuần.';
+    priorities.push({ title: x.name, why: x.fact, fix });
+  }
+
   const toc = !phone && (
     <nav aria-label="Mục lục" style={{ position: 'sticky', top: 16, alignSelf: 'start', fontSize: 14 }}>
-      <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: C.faint, margin: '0 0 8px' }}>Trong sổ</div>
-      {SECTIONS.map((s) => (
+      <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: C.faint, margin: '0 0 8px' }}>Trong báo cáo</div>
+      {SECTIONS.filter((x) => x.id !== 'danh-gia' || evalSlot).map((s) => (
         <button key={s.id} type="button" onClick={() => go(s.id)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderLeft: `2px solid ${C.line}`, background: 'none', color: C.mute, padding: '5px 0 5px 12px', fontSize: 14, lineHeight: 1.35, cursor: 'pointer' }}>
           {s.no && <span style={{ color: C.faint, marginRight: 6, fontVariantNumeric: 'tabular-nums' }}>{s.no}</span>}{s.t}
         </button>
@@ -185,10 +225,10 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
         {/* Title and month */}
         <header style={{ display: 'flex', gap: 14, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div style={{ display: 'grid', gap: 2 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint }}>Sổ tăng trưởng{bare ? '' : ` · ${v.salon}`}</div>
+            <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint }}>Báo cáo tăng trưởng{bare ? '' : ` · ${v.salon}`}</div>
             <h1 style={{ fontSize: phone ? 26 : 32, lineHeight: 1.2, margin: 0, letterSpacing: '-0.01em' }}>{monthVi(v.month)}</h1>
             <div style={{ fontSize: 13, color: v.state === 'live' ? C.go : C.mute }}>
-              {v.state === 'live' ? `● Đang cập nhật trực tiếp · đếm lúc ${at}` : v.state === 'closed' ? 'Đã chốt sổ: số của tháng này không đổi nữa' : 'Tháng chưa bắt đầu'}
+              {v.state === 'live' ? `● Đang cập nhật trực tiếp · đếm lúc ${at}` : v.state === 'closed' ? 'Đã chốt: số của tháng này không đổi nữa' : 'Tháng chưa bắt đầu'}
               {v.compare && v.state !== 'future' && <span style={{ color: C.faint }}> · so với {v.compare.label}</span>}
             </div>
           </div>
@@ -198,7 +238,7 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
           </div>
         </header>
 
-        {v.state === 'future' && <div style={{ ...box, padding: 16, background: C.blueBg, color: C.blue }}>{monthVi(v.month)} chưa bắt đầu. Số thật sẽ hiện từ ngày đầu tháng; mục tiêu và việc cần làm nằm ở tab Đánh giá & kế hoạch.</div>}
+        {v.state === 'future' && <div style={{ ...box, padding: 16, background: C.blueBg, color: C.blue }}>{monthVi(v.month)} chưa bắt đầu. Số thật sẽ hiện từ ngày đầu tháng; mục tiêu và việc cần làm nằm ở phần Nhận xét & kế hoạch.</div>}
 
         {v.state === 'live' && v.todayLive && (
           <div style={{ ...box, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: '6px 22px', alignItems: 'baseline', fontSize: 14, color: C.mute }}>
@@ -213,7 +253,7 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
 
         {t && k && (
           <>
-            <Section id="tom-tat" title="Tóm tắt" lead={period}>
+            <Section id="tom-tat" title="Tóm tắt tháng" lead={period}>
               <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
                 <Stat label="Khách mới đã đến" value={String(t.newClients)} who="lumio" change={<Change d={k.newClients} />} />
                 <Stat label="Khách cũ quay lại" value={String(t.returning)} who="lumio" change={<Change d={k.returning} />} />
@@ -222,35 +262,62 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
               </div>
             </Section>
 
-            <Section id="du-lieu" title="Dữ liệu đầu vào" lead={warn.length ? `${warn.length} việc quầy cần làm để số trong sổ đúng (30 ngày gần nhất).` : 'Quầy đang ghi đúng (30 ngày gần nhất).'}>
-              <div style={{ ...box, padding: '0 16px' }}>
-                {[...v.checks].sort((a, b) => ['warn', 'off', 'ok'].indexOf(a.state) - ['warn', 'off', 'ok'].indexOf(b.state))
-                  .filter((c) => showOk || c.state !== 'ok').map((c, i) => (
-                    <div key={c.key} style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr)', gap: 10, padding: '12px 0', borderTop: i ? `1px solid ${C.line}` : 0 }}>
-                      <span style={{ width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: c.state === 'ok' ? C.go : c.state === 'warn' ? C.warn : '#b8bec9', marginTop: 2 }}>{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '–'}</span>
-                      <div style={{ display: 'grid', gap: 2 }}>
-                        <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
-                        <div style={{ fontSize: 14, color: c.state === 'warn' ? C.warn : C.mute }}>{c.detail}</div>
-                        {c.state !== 'ok' && <div style={{ fontSize: 14 }}><b>Cách sửa:</b> {c.fix}</div>}
-                      </div>
-                    </div>
-                  ))}
-                {v.checks.some((c) => c.state === 'ok') && (
-                  <button type="button" onClick={() => setShowOk((x) => !x)} style={linkBtn}>{showOk ? 'Ẩn các mục đã đúng' : `Xem ${v.checks.filter((c) => c.state === 'ok').length} mục đã đúng`}</button>
-                )}
+            {evalSlot && (
+              <Section id="danh-gia" title="Nhận xét & kế hoạch" lead="Chuyên viên phụ trách đánh giá tiệm và kế hoạch đã thống nhất.">
+                <div style={{ minWidth: 0 }}>{evalSlot}</div>
+              </Section>
+            )}
+
+            <Section id="o-dau" no="01" title="Tiệm đang ở đâu" lead="Sáu chặng khách đi qua, từ lúc thấy tiệm đến lúc quay lại. Mỗi chặng một con số thật.">
+              <div style={{ ...box, padding: '2px 16px' }}>
+                {stages.map((x, i) => (
+                  <div key={x.name} style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr) auto' : '200px minmax(0,1fr) auto', gap: 12, alignItems: 'center', padding: '12px 0', borderTop: i ? `1px solid ${C.line}` : 0 }}>
+                    <div><b style={{ fontSize: 15 }}>{x.name}</b>{phone && <div style={{ fontSize: 13, color: C.mute }}>{x.fact}</div>}</div>
+                    {!phone && <div style={{ fontSize: 14, color: C.mute }}>{x.fact}</div>}
+                    <span style={{ fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap', color: x.state === 'good' ? C.go : x.state === 'fix' ? C.warn : C.faint, background: x.state === 'good' ? C.goBg : x.state === 'fix' ? C.warnBg : C.soft }}>
+                      {x.state === 'good' ? 'Tốt' : x.state === 'fix' ? 'Cần cải thiện' : 'Chưa đo'}
+                    </span>
+                  </div>
+                ))}
               </div>
             </Section>
 
-            <Section id="tim-thay" no="01" title="Khách tìm thấy tiệm" status="none" lead="Bao nhiêu người quanh tiệm thấy tiệm trên Google, Maps và AI.">
-              <Soon items={[
+            <Section id="uu-tien" no="02" title="Việc ưu tiên" lead="Những chỗ tiệm đang mất khách hoặc đang đếm thiếu, và cách sửa.">
+              {priorities.length === 0 ? <div style={{ ...box, padding: 16, fontSize: 15, color: C.mute }}>Không có chỗ nào cần sửa gấp trong 30 ngày qua.</div> : priorities.map((p, i) => (
+                <div key={p.title} style={{ ...box, padding: '14px 16px', display: 'grid', gridTemplateColumns: '32px minmax(0,1fr)', gap: 12 }}>
+                  <span style={{ width: 30, height: 30, borderRadius: 9, background: C.ink, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14 }}>{i + 1}</span>
+                  <div style={{ display: 'grid', gap: 3 }}>
+                    <b style={{ fontSize: 15 }}>{p.title}</b>
+                    <div style={{ fontSize: 14, color: C.mute }}>{p.why}</div>
+                    <div style={{ fontSize: 14 }}><b>Cách sửa:</b> {p.fix}</div>
+                  </div>
+                </div>
+              ))}
+            </Section>
+
+            <Section id="da-lam" no="03" title="Lumio đã làm gì" lead={`${period}. Từng loại việc đội Lumio và các trợ lý AI đã làm cho tiệm, ghi từ nhật ký của tiệm.`}>
+              {(v.work ?? []).length === 0 ? <div style={{ ...box, padding: 16, fontSize: 15, color: C.mute }}>Chưa có việc nào được ghi trong tháng này.</div> : (
+                <div style={{ ...box, padding: '2px 16px' }}>
+                  {(v.work ?? []).map((w, i) => (
+                    <div key={w.action} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, alignItems: 'baseline', padding: '11px 0', borderTop: i ? `1px solid ${C.line}` : 0 }}>
+                      <span style={{ fontSize: 15 }}>{describeAction(w.action, true)}</span>
+                      <span style={{ fontSize: 13, color: C.mute, whiteSpace: 'nowrap' }}><b style={{ color: C.ink, fontSize: 15 }}>{w.n}</b> lần{w.last ? ` · gần nhất ${dShort(w.last.slice(0, 10))}` : ''}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Section>
+
+            <Section id="tim-thay" no="04" title="Khách thấy tiệm trên Google" status={googleSlot ? undefined : 'none'} lead="Thứ hạng khi khách tìm, việc tối ưu Google đã làm và còn làm.">
+              {googleSlot ? <div style={{ minWidth: 0 }}>{googleSlot}</div> : <Soon items={[
                 ['Lượt xem hồ sơ Google Maps', 'Google Business Profile: tìm kiếm và Maps, theo ngày'],
                 ['Cuộc gọi, chỉ đường, bấm website từ Google', 'Google Business Profile'],
                 ['Thứ hạng từ khoá quanh tiệm', 'Lưới khu vực 5×5, đo bằng DataForSEO như phần mềm audit'],
                 ['AI có giới thiệu tiệm không', 'ChatGPT, Gemini, Perplexity trả lời "tiệm nail gần đây"'],
-              ]} />
+              ]} />}
             </Section>
 
-            <Section id="tin-tuong" no="02" title="Khách tin tưởng" status="part" lead="Đánh giá Google mới trong tháng.">
+            <Section id="tin-tuong" no="05" title="Đánh giá của khách" status="part" lead="Đánh giá Google mới trong tháng.">
               <div style={grid3(phone)}>
                 <Stat label="Đánh giá Google mới" value={String(t.reviews)} who="lumio" change={<Change d={k.reviews} />} />
                 <Stat label="Điểm trung bình" value={avgStars ? `${avgStars}★` : '—'} who={avgStars ? 'lumio' : 'none'} sub={avgStars ? 'của đánh giá mới trong tháng' : 'chưa có đánh giá mới'} />
@@ -259,7 +326,7 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
               <Soon items={[['So với 3 tiệm gần nhất', 'Số đánh giá, điểm sao, ảnh thật trên hồ sơ']]} />
             </Section>
 
-            <Section id="dat-lich" no="03" title="Khách đặt lịch" status="full" lead="Lịch hẹn mới đến từ kênh nào, và tổng đài AI giữ được bao nhiêu cuộc gọi.">
+            <Section id="dat-lich" no="06" title="Khách đặt lịch" status="full" lead="Lịch hẹn mới đến từ kênh nào, và tổng đài AI giữ được bao nhiêu cuộc gọi.">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <Stat label="Cuộc gọi AI nghe" value={String(t.calls)} who="lumio" change={<Change d={k.calls} />} />
                 <Stat label="Cuộc gọi thành lịch hẹn" value={String(t.callsBooked)} who="lumio" sub={t.calls ? `${Math.round((t.callsBooked / t.calls) * 100)}% cuộc gọi` : 'tiệm chưa bật tổng đài AI hoặc chưa có cuộc gọi'} />
@@ -280,7 +347,7 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
               )}
             </Section>
 
-            <Section id="den-tiem" no="04" title="Khách đến tiệm" status={unknownShow ? 'part' : 'full'} lead="Lịch hẹn đã thành khách đến tiệm hay chưa.">
+            <Section id="den-tiem" no="07" title="Khách đến tiệm" status={unknownShow ? 'part' : 'full'} lead="Lịch hẹn đã thành khách đến tiệm hay chưa.">
               <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
                 <Stat label="Lượt khách" value={String(t.visits)} who="lumio" change={<Change d={k.visits} />} sub="lịch hẹn đã đến + khách vào thẳng" />
                 <Stat label="Khách vào thẳng" value={String(t.walkIns)} who="tiem" sub={t.walkIns ? `${n0(t.walkInsNamed)} có tên hoặc số điện thoại` : 'check-in tại quầy'} />
@@ -327,15 +394,15 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
               )}
             </Section>
 
-            <Section id="quay-lai" no="05" title="Khách quay lại" status="part" lead="Khách đã từng đến, kể cả lịch sử từ phần mềm cũ, không bị tính là khách mới.">
+            <Section id="quay-lai" no="08" title="Khách quay lại" status="part" lead="Khách đã từng đến, kể cả lịch sử từ phần mềm cũ, không bị tính là khách mới.">
               <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: 10 }}>
                 <Stat label="Tỉ lệ khách quay lại" value={retShare === null ? '—' : `${retShare}%`} who={retShare === null ? 'none' : 'lumio'} sub="trong số lượt khách biết là ai" />
               </div>
               <Soon items={[['Tin nhắn chăm sóc khách và kết quả', 'Mỗi mốc nhắc: đã gửi bao nhiêu, bao nhiêu khách đặt lại']]} />
             </Section>
 
-            <Section id="tien" no="06" title="Kết quả bằng tiền" status={t.salesCents === null ? 'none' : 'full'} lead="Hoá đơn đã thanh toán trên Lumio. Tổng doanh thu nằm ở phần Tóm tắt.">
-              {t.salesCents === null ? <p style={{ margin: 0, fontSize: 14, color: C.faint }}>Chưa có số: tiệm chưa tính tiền trên Lumio (xem Dữ liệu đầu vào).</p> : (
+            <Section id="tien" no="09" title="Kết quả bằng tiền" status={t.salesCents === null ? 'none' : 'full'} lead="Hoá đơn đã thanh toán trên Lumio. Tổng doanh thu nằm ở phần Tóm tắt.">
+              {t.salesCents === null ? <p style={{ margin: 0, fontSize: 14, color: C.faint }}>Chưa có số: tiệm chưa tính tiền trên Lumio (xem mục Để số liệu chính xác).</p> : (
               <div style={{ ...box, overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: phone ? 0 : 520 }}>
                   <thead><tr><th style={{ ...th, textAlign: 'left' }}>Chỉ số</th><th style={{ ...th, textAlign: 'right' }}>{v.state === 'live' ? 'Đến hôm nay' : 'Cả tháng'}</th>{!phone && <th style={{ ...th, textAlign: 'left' }}>So với {v.compare?.label ?? 'tháng trước'}</th>}<th style={{ ...th, textAlign: 'right' }}>Ai đếm</th></tr></thead>
@@ -356,6 +423,36 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
                 </table>
               </div>
               )}
+            </Section>
+
+            <Section id="du-lieu" title="Để số liệu chính xác" lead={warn.length ? `${warn.length} việc quầy cần làm để số trong báo cáo đúng (30 ngày gần nhất).` : 'Quầy đang ghi đúng (30 ngày gần nhất).'}>
+              <div style={{ ...box, padding: '0 16px' }}>
+                {[...v.checks].sort((a, b) => ['warn', 'off', 'ok'].indexOf(a.state) - ['warn', 'off', 'ok'].indexOf(b.state))
+                  .filter((c) => showOk || c.state !== 'ok').map((c, i) => (
+                    <div key={c.key} style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr)', gap: 10, padding: '12px 0', borderTop: i ? `1px solid ${C.line}` : 0 }}>
+                      <span style={{ width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: c.state === 'ok' ? C.go : c.state === 'warn' ? C.warn : '#b8bec9', marginTop: 2 }}>{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '–'}</span>
+                      <div style={{ display: 'grid', gap: 2 }}>
+                        <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
+                        <div style={{ fontSize: 14, color: c.state === 'warn' ? C.warn : C.mute }}>{c.detail}</div>
+                        {c.state !== 'ok' && <div style={{ fontSize: 14 }}><b>Cách sửa:</b> {c.fix}</div>}
+                      </div>
+                    </div>
+                  ))}
+                {v.checks.some((c) => c.state === 'ok') && (
+                  <button type="button" onClick={() => setShowOk((x) => !x)} style={linkBtn}>{showOk ? 'Ẩn các mục đã đúng' : `Xem ${v.checks.filter((c) => c.state === 'ok').length} mục đã đúng`}</button>
+                )}
+              </div>
+            </Section>
+
+            <Section id="cam-ket" title="Cam kết của Lumio">
+              <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: 10 }}>
+                {[['Đo bằng khách thật', 'Lịch hẹn, khách đến tiệm, tiền — không đo bằng lượt thích hay số bài đăng.'],
+                  ['Mỗi việc có lý do', 'Làm vì chặng nào đang yếu, và báo lại kết quả của việc đó.'],
+                  ['Một người phụ trách', 'Một chuyên viên theo tiệm từ đầu đến cuối, trả lời trong ngày.'],
+                  ['Số liệu mở', 'Anh/chị xem được mọi lúc, đúng như đội Lumio đang xem.']].map(([a2, b2]) => (
+                  <div key={a2} style={{ ...box, padding: '14px 16px' }}><b style={{ fontSize: 15 }}>{a2}</b><div style={{ fontSize: 14, color: C.mute }}>{b2}</div></div>
+                ))}
+              </div>
             </Section>
           </>
         )}

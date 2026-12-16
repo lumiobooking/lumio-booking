@@ -10,6 +10,8 @@ import {
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const SHOWED = ['ARRIVED', 'COMPLETED'];
+/** Kinds of work shown under "Lumio đã làm gì" (same families as the AI office's activity log). */
+const WORK_PREFIXES = ['ai_office.', 'ai_task.', 'ai_callback.', 'ai_instruction.', 'google_review.', 'post.', 'content.', 'campaign', 'upsell.', 'site_article', 'ads.', 'ad_'];
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 function daysOfMonth(month: string): string[] {
@@ -164,8 +166,28 @@ export class GrowthService {
       todayLive: state === 'live' ? days.get(today) ?? null : null,
       frozenBefore: addDaysToKey(today, -RECOMPUTE_DAYS),
       checks: await this.checks(tenantId, t.tz, now),
+      work: await this.work(tenantId, t.tz, keys),
       countedAt: now.toISOString(),
     };
+  }
+
+  /**
+   * rt440 — what the team (people and the AI desks) did for the salon in these
+   * days, from the salon's own audit log: one line per kind of work, with how
+   * many times and when last. The report names the work, never a post count alone.
+   */
+  async work(tenantId: string, tz: string, keys: string[]) {
+    if (!keys.length) return [];
+    const from = startOfDayTz(keys[0], tz);
+    const to = startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz);
+    const rows: Row[] = await this.db.auditLog.groupBy({
+      by: ['action'],
+      where: { tenantId, createdAt: { gte: from, lt: to }, OR: WORK_PREFIXES.map((p) => ({ action: { startsWith: p } })) },
+      _count: { _all: true }, _max: { createdAt: true },
+    }).catch(() => []);
+    return rows
+      .map((r) => ({ action: String(r.action), n: Number(r._count?._all ?? 0), last: r._max?.createdAt ? new Date(r._max.createdAt).toISOString() : null }))
+      .sort((a, b) => b.n - a.n).slice(0, 14);
   }
 
   /** The input checks, over the last 30 salon days. */

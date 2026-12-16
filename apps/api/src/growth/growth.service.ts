@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { addDaysToKey, dayKeyTz, monthRangeTz, startOfDayTz } from '../common/salon-time';
 import { CHANNEL_VI } from '../common/booking-channel';
+import { buildSystems, type SystemFacts } from './systems';
 import {
   type DayMetrics, RECOMPUTE_DAYS, cleanDay, countDays, delta, inputChecks, sumDays, visitsOf,
   COUNT_VERSION,
@@ -167,7 +168,59 @@ export class GrowthService {
       frozenBefore: addDaysToKey(today, -RECOMPUTE_DAYS),
       checks: await this.checks(tenantId, t.tz, now),
       work: await this.work(tenantId, t.tz, keys),
+      systems: buildSystems(await this.systemFacts(tenantId, t.tz, keys, totals)),
       countedAt: now.toISOString(),
+    };
+  }
+
+  /**
+   * rt457 — the counts behind "Hệ thống Lumio đang chạy cho tiệm". Every query
+   * is this salon's own rows, inside the month shown; a table a deploy lacks
+   * reads as zero instead of failing the report.
+   */
+  async systemFacts(tenantId: string, tz: string, keys: string[], totals: Row): Promise<SystemFacts> {
+    const win = { gte: startOfDayTz(keys[0], tz), lt: startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz) };
+    const z = <T>(f: () => Promise<T>, d: T): Promise<T> => { try { return Promise.resolve(f()).catch(() => d); } catch { return Promise.resolve(d); } };
+    const [settings, conns, websites, posts, views, threads, replies, customers, newProfiles, sms, emails, loyaltyRows, referred, gifts, replied, staff] = await Promise.all([
+      z(() => this.db.setting.findMany({ where: { tenantId, key: { in: ['googleReviews', 'deposit_settings', 'loyalty_settings', 'referral_settings', 'visibility_scans'] } }, select: { key: true, value: true } }), [] as Row[]),
+      z(() => this.db.marketingChannelConnection.findMany({ where: { tenantId }, select: { platform: true, status: true } }), [] as Row[]),
+      z(() => this.db.wordpressSite.count({ where: { tenantId, isActive: true } }), 0),
+      z(() => this.db.socialPost.count({ where: { tenantId, publishedAt: win, deletedAt: null } }), 0),
+      z(() => this.db.socialPost.aggregate({ where: { tenantId, publishedAt: win, deletedAt: null }, _sum: { views: true } }), null as Row | null),
+      z(() => this.db.messengerThread.count({ where: { tenantId, lastCustomerAt: win } }), 0),
+      z(() => this.db.messengerMessageLog.count({ where: { tenantId, role: 'assistant', at: win } }), 0),
+      z(() => this.db.customer.count({ where: { tenantId } }), 0),
+      z(() => this.db.customer.count({ where: { tenantId, createdAt: win } }), 0),
+      z(() => this.db.notification.count({ where: { tenantId, channel: 'SMS', status: 'SENT', createdAt: win } }), 0),
+      z(() => this.db.notification.count({ where: { tenantId, channel: 'EMAIL', status: 'SENT', createdAt: win } }), 0),
+      z(() => this.db.loyaltyTransaction.findMany({ where: { tenantId, createdAt: win }, select: { customerId: true }, distinct: ['customerId'], take: 5000 }), [] as Row[]),
+      z(() => this.db.customer.count({ where: { tenantId, referredById: { not: null }, createdAt: win } }), 0),
+      z(() => this.db.giftCard.aggregate({ where: { tenantId, createdAt: win }, _count: { _all: true }, _sum: { initialCents: true } }), null as Row | null),
+      z(() => this.db.auditLog.count({ where: { tenantId, action: { startsWith: 'google_review' }, createdAt: win } }), 0),
+      z(() => this.db.staffMember.count({ where: { tenantId, isActive: true } }), 0),
+    ]);
+    const set = new Map((settings as Row[]).map((r) => [r.key as string, r.value as Row]));
+    const on = (k: string) => !!set.get(k)?.enabled;
+    const scan = Array.isArray(set.get('visibility_scans')) ? (set.get('visibility_scans') as unknown as Row[])[0] : null;
+    const live = (p: string) => (conns as Row[]).some((c) => c.platform === p && !/disconnect|revok|error|inactive/i.test(String(c.status ?? '')));
+    return {
+      booked: Number(totals.booked) || 0, byChannel: (totals.byChannel ?? {}) as Record<string, number>,
+      calls: Number(totals.calls) || 0, callsBooked: Number(totals.callsBooked) || 0, noShow: Number(totals.noShow) || 0,
+      salesCents: totals.salesCents ?? null, tickets: Number(totals.tickets) || 0,
+      reviews: Number(totals.reviews) || 0, reviewReplies: replied as number,
+      gbpConnected: !!set.get('googleReviews')?.connected,
+      mapTop3: scan?.grid ? { top3: Number(scan.grid.top3) || 0, of: (scan.grid.points ?? []).length, keyword: String(scan.grid.keyword ?? '') } : null,
+      googleAds: live('google_ads'), metaAds: live('meta'),
+      websites: websites as number,
+      posts: posts as number, postViews: (views as Row | null)?._sum?.views ?? null,
+      messengerThreads: threads as number, messengerReplies: replies as number,
+      customers: customers as number, newProfiles: newProfiles as number,
+      sms: sms as number, emails: emails as number,
+      depositOn: on('deposit_settings'),
+      loyaltyOn: on('loyalty_settings'), loyaltyClients: (loyaltyRows as Row[]).length,
+      referralOn: on('referral_settings'), referred: referred as number,
+      giftCards: Number((gifts as Row | null)?._count?._all) || 0, giftCardCents: Number((gifts as Row | null)?._sum?.initialCents) || 0,
+      staff: staff as number,
     };
   }
 

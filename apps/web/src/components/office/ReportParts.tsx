@@ -197,8 +197,8 @@ export function KeywordsAndPosts({ r }: { r: ReportData | null }) {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
-        {([['Từ khoá mục tiêu', t.keywords], ['Đã có bài', t.keywordsPublished], ['Còn lại', t.keywordsLeft], ['Bài 30 ngày qua', t.posts30]] as [string, number][]).map(([l, n]) => (
-          <div key={l} style={{ ...box, padding: '12px 14px' }}><div style={{ fontSize: 13, color: C.mute }}>{l}</div><div style={{ fontSize: 26, fontWeight: 700 }}>{n}</div></div>
+        {([['Từ khoá mục tiêu', t.keywords], ['Từ khoá đã có trang trả lời', t.keywordsPublished], ['Từ khoá còn lại', t.keywordsLeft], ['Lượt bấm từ Google', r.google.gsc ? r.google.gsc.clicks : '—']] as [string, number | string][]).map(([l, n]) => (
+          <div key={l} style={{ ...box, padding: '12px 14px' }}><div style={{ fontSize: 13, color: C.mute }}>{l}</div><div style={{ fontSize: 26, fontWeight: 700 }}>{typeof n === 'number' ? nf(n) : n}</div></div>
         ))}
       </div>
       {r.posts.length > 0 && (

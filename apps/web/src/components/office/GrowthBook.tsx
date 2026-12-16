@@ -41,6 +41,8 @@ export type GrowthView = {
   todayLive?: Day | null; frozenBefore?: string; checks: Check[]; countedAt?: string;
   /** rt440: the month's work, from the salon's audit log */
   work?: { action: string; n: number; last: string | null }[];
+  /** rt457: the systems Lumio runs for the salon and what each brought this month */
+  systems?: { key: string; name: string; value: string; state: 'on' | 'off' | 'partial'; result: string; who: 'lumio' | 'none' }[];
 };
 
 const C = {
@@ -84,6 +86,7 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
 // Looker report (what Lumio did, the plan). `p` = the part it belongs to.
 const SECTIONS = [
   { id: 'tom-tat', no: '', t: 'Tóm tắt tháng', s: 'Tóm tắt' },
+  { id: 'he-thong', no: '', t: 'Hệ thống Lumio đang chạy cho tiệm', s: 'Hệ thống' },
   { id: 'thay-gi', no: '01', t: 'Khách mới nhìn thấy gì trên Google', s: 'Google' },
   { id: 'khu-vuc', no: '02', t: 'Thứ hạng theo từng khu vực', s: 'Khu vực' },
   { id: 'danh-gia', no: '03', t: 'Đánh giá so với tiệm xung quanh', s: 'Đánh giá' },
@@ -290,6 +293,12 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               <SpecialistNote ev={ev} />
             </Section>
 
+            {(v.systems ?? []).length > 0 && (
+              <Section id="he-thong" title="Hệ thống Lumio đang chạy cho tiệm" lead={`Lumio không bán số bài đăng. Lumio vận hành ${(v.systems ?? []).length} hệ thống để khách tìm thấy, đặt lịch, đến tiệm và quay lại. Mỗi hệ thống được đo bằng kết quả thật trong ${period.toLowerCase()}.`}>
+                <Systems rows={v.systems ?? []} phone={phone} />
+              </Section>
+            )}
+
             <div style={partHead}><span style={partNo}>Phần 1</span>Tiệm đang ở đâu trong mắt khách mới</div>
             <VisBar vis={vis} />
 
@@ -482,3 +491,42 @@ const linkBtn: CSSProperties = { border: 0, background: 'none', color: C.blue, p
 const dot = (c: string): CSSProperties => ({ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: c, marginRight: 6, verticalAlign: -1 });
 const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '8px 12px', borderBottom: `1px solid ${C.line}`, whiteSpace: 'nowrap' };
 const td: CSSProperties = { padding: '9px 12px', borderBottom: `1px solid ${C.line}`, fontVariantNumeric: 'tabular-nums' };
+
+/** rt457: one row per system — what it is for, on or off, what it brought. */
+function Systems({ rows, phone }: { rows: NonNullable<GrowthView['systems']>; phone: boolean }) {
+  const on = rows.filter((r) => r.state === 'on').length;
+  const chip = (st: 'on' | 'off' | 'partial') => {
+    const [t, c, bg] = st === 'on' ? ['Đang chạy', C.go, C.goBg] : st === 'partial' ? ['Một phần', C.warn, C.warnBg] : ['Chưa bật', C.faint, C.soft];
+    return <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{t}</span>;
+  };
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ fontSize: 15 }}><b style={{ fontSize: 20 }}>{on}/{rows.length}</b> hệ thống đang chạy cho tiệm. Hệ thống “Chưa bật” là phần tiệm còn được thêm khách khi bật.</div>
+      {phone ? (
+        <div style={{ display: 'grid', gap: 8 }}>
+          {rows.map((r) => (
+            <div key={r.key} style={{ ...box, padding: '12px 14px', display: 'grid', gap: 4, opacity: r.state === 'off' ? 0.85 : 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}><b style={{ fontSize: 15 }}>{r.name}</b>{chip(r.state)}</div>
+              <div style={{ fontSize: 13, color: C.mute }}>{r.value}</div>
+              <div style={{ fontSize: 14, color: r.state === 'off' ? C.faint : C.ink }}>{r.result}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ ...box, overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+            <thead><tr><th style={{ ...th, textAlign: 'left' }}>Hệ thống</th><th style={{ ...th, textAlign: 'left' }}>Giá trị đối với chủ tiệm</th><th style={{ ...th, textAlign: 'left' }}>Tình trạng</th><th style={{ ...th, textAlign: 'left' }}>Kết quả tháng này</th></tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.key}>
+                <td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap' }}>{r.name}</td>
+                <td style={{ ...td, color: C.mute }}>{r.value}</td>
+                <td style={td}>{chip(r.state)}</td>
+                <td style={{ ...td, color: r.state === 'off' ? C.faint : C.ink }}>{r.result}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

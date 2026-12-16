@@ -207,21 +207,21 @@ export function GrowthBook({ load, bare, evalSlot, googleSlot }: {
     priorities.push({ title: x.name, why: x.fact, fix });
   }
 
-  const toc = !phone && (
-    <nav aria-label="Mục lục" style={{ position: 'sticky', top: 16, alignSelf: 'start', fontSize: 14 }}>
-      <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: C.faint, margin: '0 0 8px' }}>Trong báo cáo</div>
+  // rt443: the contents run across the top (one row, scrolls sideways on a phone) —
+  // a side column left an empty strip down the left of the page.
+  const toc = (
+    <nav aria-label="Mục lục" style={{ position: 'sticky', top: 0, zIndex: 5, display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 0', margin: '0 0 -8px', background: 'var(--c0b1120, #f5f6f8)', scrollbarWidth: 'none' }}>
       {SECTIONS.filter((x) => x.id !== 'danh-gia' || evalSlot).map((s) => (
-        <button key={s.id} type="button" onClick={() => go(s.id)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderLeft: `2px solid ${C.line}`, background: 'none', color: C.mute, padding: '5px 0 5px 12px', fontSize: 14, lineHeight: 1.35, cursor: 'pointer' }}>
-          {s.no && <span style={{ color: C.faint, marginRight: 6, fontVariantNumeric: 'tabular-nums' }}>{s.no}</span>}{s.t}
+        <button key={s.id} type="button" onClick={() => go(s.id)} style={{ flex: 'none', border: `1px solid ${C.line}`, borderRadius: 999, background: C.panel, color: C.mute, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          {s.no && <span style={{ color: C.faint, marginRight: 5, fontVariantNumeric: 'tabular-nums' }}>{s.no}</span>}{s.t}
         </button>
       ))}
     </nav>
   );
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : '190px minmax(0,1fr)', gap: phone ? 0 : 36, color: C.ink, fontSize: 15, lineHeight: 1.55 }}>
-      {toc}
-      <div style={{ display: 'grid', gap: 22, maxWidth: 880, minWidth: 0 }}>
+    <div style={{ color: C.ink, fontSize: 15, lineHeight: 1.55 }}>
+      <div style={{ display: 'grid', gap: 22, minWidth: 0 }}>
         {/* Title and month */}
         <header style={{ display: 'flex', gap: 14, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div style={{ display: 'grid', gap: 2 }}>
@@ -237,6 +237,7 @@ export function GrowthBook({ load, bare, evalSlot, googleSlot }: {
             <button type="button" disabled={!v.nav.next || busy} onClick={() => v.nav.next && setMonth(v.nav.next)} style={navBtn(!v.nav.next)}>{v.nav.next ? monthVi(v.nav.next).replace('Tháng ', 'T') : ''} ›</button>
           </div>
         </header>
+        {toc}
 
         {v.state === 'future' && <div style={{ ...box, padding: 16, background: C.blueBg, color: C.blue }}>{monthVi(v.month)} chưa bắt đầu. Số thật sẽ hiện từ ngày đầu tháng; mục tiêu và việc cần làm nằm ở phần Nhận xét & kế hoạch.</div>}
 

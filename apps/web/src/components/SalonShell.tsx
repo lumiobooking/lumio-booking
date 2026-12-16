@@ -17,7 +17,8 @@ import { useAuth } from '../lib/auth';
 import { leaveSupportSession } from '../lib/support-session';
 import { apiFetch } from '../lib/api';
 import { SeasonStrip } from './SeasonStrip';
-import { seasonCountry } from '../lib/season';
+import { seasonCountry, seasonFor } from '../lib/season';
+import { seasonAdminCss } from '../lib/season-admin';
 import { useIsMobile } from '../lib/responsive';
 import { useLang, tr, NAV_KEY, defaultLangForMarket, setUiCurrencySymbol } from '../lib/i18n';
 import { setUiCurrency } from '../lib/ui-currency';
@@ -564,7 +565,8 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
     </NavAccessContext.Provider>
   );
 
-  const seasonStrip = seasonTheme ? <SeasonStrip theme={seasonTheme} vi={lang === 'vi'} canChange={isSupport || user?.role === 'SALON_ADMIN'} country={seasonCtx.country} pickedAt={seasonCtx.pickedAt} /> : null;
+  const seasonCss = seasonTheme ? seasonAdminCss(seasonFor(seasonTheme, new Date(), seasonCtx)) : '';
+  const seasonStrip = seasonTheme ? <>{seasonCss && <style dangerouslySetInnerHTML={{ __html: seasonCss }} />}<SeasonStrip theme={seasonTheme} vi={lang === 'vi'} canChange={isSupport || user?.role === 'SALON_ADMIN'} country={seasonCtx.country} pickedAt={seasonCtx.pickedAt} /></> : null;
   const supportBanner = user?.supportSession ? (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c312e81)', border: '1px solid #6366f1', color: 'var(--ce0e7ff)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 14 }}>
       <span style={{ fontWeight: 600 }}>🛠 Lumio Support</span>
@@ -746,7 +748,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--c0b1120)' }}>
         {/* Sticky top bar */}
-        <header style={{ position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 30, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 16px', background: 'var(--c111827)', borderBottom: '1px solid var(--c1f2937)' }}>
+        <header className="sn-top" style={{ position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 30, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 16px', background: 'var(--c111827)', borderBottom: '1px solid var(--c1f2937)' }}>
           {/* Bookings waiting for a yes take the logo's place — the bar has no room for both (canvas 2C). */}
           {bookingInbox.needs.length > 0 ? <ConfirmPill vi={lang === 'vi'} compact /> : <LumioLogo size={28} />}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -805,7 +807,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
         {/* Left-anchored and wrapping: right-aligned with no wrap, a top bar wider
             than the screen (an iPad with the menu open) pushed its FIRST items —
             the ☰ menu button itself — off the left edge, under the menu. */}
-        <header style={{ position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', rowGap: 8, gap: tablet ? 8 : 12, padding: tablet ? '10px 16px' : '10px 32px', background: 'var(--glass)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', borderBottom: '1px solid var(--c1f2937)' }}>
+        <header className="sn-top" style={{ position: 'sticky', top: 'env(safe-area-inset-top, 0px)', zIndex: 40, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', rowGap: 8, gap: tablet ? 8 : 12, padding: tablet ? '10px 16px' : '10px 32px', background: 'var(--glass)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', borderBottom: '1px solid var(--c1f2937)' }}>
           {/* One icon, as drawn: the menu toggle used to be a labelled pill that
               read as a page action. The two things an owner does most from any
               page - book someone, open the till - sit here instead. */}

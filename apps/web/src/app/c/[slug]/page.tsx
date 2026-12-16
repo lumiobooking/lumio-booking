@@ -87,7 +87,12 @@ export default function CustomerAccountPage() {
   };
   const sendCode = async () => {
     setBusy(true); setErr('');
-    try { const d = await post('code', { contact }); setSentTo(d.to || contact); setCode(''); }
+    try {
+      const d = await post('code', { contact });
+      if (d.notFound) { setErr(L(`${d.to || contact} chưa có lịch hẹn ở ${salon?.name ?? 'tiệm'}. Dùng đúng số hoặc email đã đặt lịch, hoặc đặt lịch lần đầu.`, `${d.to || contact} has no bookings at ${salon?.name ?? 'this salon'}. Use the phone or email you booked with, or book your first visit.`)); return; }
+      if (d.failed) { setErr(L('Không gửi được tin nhắn tới số này. Thử lại sau ít phút, hoặc đăng nhập bằng email.', 'The text could not be sent to this number. Try again in a few minutes, or sign in with your email.')); return; }
+      setSentTo(d.to || contact); setCode('');
+    }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const verify = async () => {
@@ -150,7 +155,7 @@ export default function CustomerAccountPage() {
               <>
                 <div>
                   <h1 style={{ margin: 0, fontSize: 22, color: INK }}>{L('Nhập mã', 'Enter the code')}</h1>
-                  <p style={{ margin: '4px 0 0', color: MUTE, fontSize: 15 }}>{L(`Nếu ${sentTo} đã từng đặt lịch ở tiệm, mã 6 số sẽ đến trong khoảng 1 phút.`, `If ${sentTo} has booked here, a 6-digit code arrives within a minute.`)}</p>
+                  <p style={{ margin: '4px 0 0', color: MUTE, fontSize: 15 }}>{L(`Đã gửi mã 6 số tới ${sentTo}. Mã đến trong khoảng 1 phút.`, `A 6-digit code is on its way to ${sentTo}. It arrives within a minute.`)}</p>
                 </div>
                 <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={(e) => { if (e.key === 'Enter' && code.length === 6) void verify(); }}
                   inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" style={{ ...input, fontSize: 24, letterSpacing: 8, textAlign: 'center' }} />

@@ -154,3 +154,20 @@ describe('bán thêm — a salon can only name its own services', () => {
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'A', action: 'upsell.updated' }));
   });
 });
+
+describe('sign-in finds the client however the phone was typed', () => {
+  it('matches +1 (210) 555-6789 to a profile stored as 2105556789, at this salon only', async () => {
+    const prisma = {
+      customer: {
+        findMany: jest.fn(async ({ where }: { where: { tenantId: string; phone: { endsWith: string } } }) =>
+          [{ id: 'c1', tenantId: 'A', firstName: 'Lan', phone: '2105556789', email: null }, { id: 'c2', tenantId: 'B', firstName: 'X', phone: '+12105556789', email: null }]
+            .filter((r) => r.tenantId === where.tenantId && r.phone.endsWith(where.phone.endsWith))),
+        findFirst: jest.fn(),
+      },
+    };
+    const svc = new CustomerAccountService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    const find = (svc as unknown as { findCustomer: (t: string, tz: string, c: unknown) => Promise<{ id: string } | null> }).findCustomer.bind(svc);
+    await expect(find('A', 'America/Chicago', { kind: 'phone', value: '+1 (210) 555-6789' })).resolves.toMatchObject({ id: 'c1' });
+    await expect(find('A', 'America/Chicago', { kind: 'phone', value: '210 555 0000' })).resolves.toBeNull();
+  });
+});

@@ -10,7 +10,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { signingSecret } from '../common/secret.util';
 import { publicWebBase } from '../common/public-url.util';
-import { dialCodeFor, toE164 } from '../common/phone';
+import { samePhone } from '../customers/record-alerts';
 import { CAMPAIGN_KEYS, campaignRelatedType, offerLabel, type CampaignOffer } from '../campaigns/campaigns.constants';
 import {
   CODE_MAX_TRIES, CODE_TTL_MS, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
@@ -58,23 +58,69 @@ export class CustomerAccountService {
   }
 
   /** The client the typed contact belongs to, at this salon only. */
-  private async findCustomer(tenantId: string, tz: string, c: NonNullable<Contact>) {
+  /**
+   * The client the typed contact belongs to, at this salon only. A phone is
+   * matched on its last digits however it was typed or stored (+1 (780)…,
+   * 780-…, 0412…), an email whatever its capitals.
+   */
+  private async findCustomer(tenantId: string, _tz: string, c: NonNullable<Contact>) {
+    const select = { id: true, firstName: true, phone: true, email: true } as const;
     if (c.kind === 'email') {
-      return this.prisma.customer.findFirst({ where: { tenantId, email: c.value }, select: { id: true, firstName: true, phone: true, email: true } });
+      return this.prisma.customer.findFirst({ where: { tenantId, email: { equals: c.value, mode: 'insensitive' } }, select, orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'asc' }] });
     }
-    const e164 = toE164(c.value, dialCodeFor(await this.country(tenantId), tz)) ?? c.value;
-    const raw = c.value.trim();
-    return this.prisma.customer.findFirst({
-      where: { tenantId, OR: raw !== e164 ? [{ phone: e164 }, { phone: raw }] : [{ phone: e164 }] },
+    const rows = await this.phoneMatches(tenantId, c.value);
+    return rows[0] ?? null;
+  }
+
+  /** Every profile at this salon whose phone is this number, most used first. */
+  private async phoneMatches(tenantId: string, phone: string) {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 7) return [];
+    const rows = await this.prisma.customer.findMany({
+      where: { tenantId, phone: { endsWith: digits.slice(-4) } },
       select: { id: true, firstName: true, phone: true, email: true },
-      // The profile that has actually been used, when a number was entered twice.
-      orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'asc' }],
+      orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'asc' }], take: 200,
     });
+    return rows.filter((r) => samePhone(phone, r.phone));
+  }
+
+  /**
+   * One person can have more than one profile at a salon (booked once with a
+   * new email, once from the counter by phone). The account shows all the
+   * profiles that share the signed-in profile's email or phone, and every
+   * booking whose confirmation went to that email or phone.
+   */
+  private async samePerson(tenantId: string, c: { id: string; email: string | null; phone: string | null }) {
+    const ids = new Set<string>([c.id]);
+    if (c.email) {
+      const byEmail = await this.prisma.customer.findMany({ where: { tenantId, email: { equals: c.email, mode: 'insensitive' } }, select: { id: true } });
+      byEmail.forEach((x) => ids.add(x.id));
+    }
+    if (c.phone) (await this.phoneMatches(tenantId, c.phone)).forEach((x) => ids.add(x.id));
+    const apptIds = new Set<string>();
+    const or: Row[] = [];
+    if (c.email) or.push({ recipient: { equals: c.email, mode: 'insensitive' } });
+    const tail = (c.phone ?? '').replace(/\D/g, '').slice(-7);
+    if (tail.length === 7) or.push({ recipient: { endsWith: tail } });
+    if (or.length) {
+      const rows: Row[] = await this.db.notification.findMany({
+        where: { tenantId, relatedType: 'appointment', relatedId: { not: null }, OR: or, createdAt: { gte: new Date(Date.now() - 400 * 86400_000) } },
+        select: { relatedId: true, recipient: true }, take: 500,
+      }).catch(() => []);
+      for (const r of rows) {
+        const rc = String(r.recipient ?? '');
+        if (rc.includes('@') ? rc.toLowerCase() === (c.email ?? '').toLowerCase() : samePhone(rc, c.phone)) apptIds.add(String(r.relatedId));
+      }
+    }
+    return { ids: [...ids], apptIds: [...apptIds] };
   }
 
   /**
    * Send a sign-in code. The answer is the same whether or not the number is
-   * a client of this salon, so the page cannot be used to test who is.
+   * rt442: a number or email the salon has never seen gets a plain answer
+   * ("not on file at this salon") instead of a silent "sent" — owners and
+   * clients were left waiting for a code that was never going to come. The
+   * per-IP rate limit keeps it from being used to list the salon's clients.
    */
   async sendCode(slug: string, rawContact: unknown) {
     const contact = parseContact(rawContact);
@@ -82,7 +128,7 @@ export class CustomerAccountService {
     const t = await this.openTenant(slug);
     const answer = { sent: true, to: maskContact(contact), via: contact.kind };
     const cust = await this.findCustomer(t.id, t.timezone, contact);
-    if (!cust) return answer;
+    if (!cust) return { sent: false, notFound: true, to: maskContact(contact), via: contact.kind };
 
     const since = new Date(Date.now() - 60 * 60_000);
     const recent: Row[] = await this.db.customerLoginCode.findMany({ where: { tenantId: t.id, customerId: cust.id, createdAt: { gte: since } }, select: { createdAt: true }, orderBy: { createdAt: 'desc' } });
@@ -102,7 +148,9 @@ export class CustomerAccountService {
     const related = { relatedType: 'customer_login', relatedId: row.id };
     try {
       if (contact.kind === 'phone') {
-        await this.notifications.send({ tenantId: t.id, channel: NotificationChannel.SMS, recipient: cust.phone || contact.value, body: msg.sms, twilio: n.twilio, ...related } as never);
+        // Sent to the number the client typed (it matched the profile on its last digits).
+        const r = (await this.notifications.send({ tenantId: t.id, channel: NotificationChannel.SMS, recipient: contact.value, body: msg.sms, twilio: n.twilio, ...related } as never)) as { status?: string } | null;
+        if (r?.status === 'FAILED') return { sent: false, failed: true, to: maskContact(contact), via: contact.kind };
       } else {
         const senderName = n.senderName || t.name;
         const replyTo = n.replyTo || n.senderEmail || undefined;
@@ -163,17 +211,20 @@ export class CustomerAccountService {
       id: true, startTime: true, status: true, priceCents: true, currency: true, serviceId: true, addons: true,
       service: { select: { name: true } }, assignedStaff: { select: { firstName: true } },
     };
-    const [upcoming, past, loyalty, txs, cards, sentRows, campaignCfg, refCfg, referred, rewarded] = await Promise.all([
-      this.db.appointment.findMany({ where: { tenantId: t.id, customerId: c.id, status: { in: OPEN }, startTime: { gte: new Date(now.getTime() - 2 * 3600_000) } }, select: apptSelect, orderBy: { startTime: 'asc' }, take: 10 }),
-      this.db.appointment.findMany({ where: { tenantId: t.id, customerId: c.id, status: { in: DONE } }, select: apptSelect, orderBy: { startTime: 'desc' }, take: 10 }),
+    const person = await this.samePerson(t.id, c);
+    const mine = { tenantId: t.id, OR: [{ customerId: { in: person.ids } }, ...(person.apptIds.length ? [{ id: { in: person.apptIds } }] : [])] };
+    const [upcoming, past, loyalty, txs, cards, sentRows, campaignCfg, refCfg, referred, rewarded, profiles] = await Promise.all([
+      this.db.appointment.findMany({ where: { ...mine, status: { in: OPEN }, startTime: { gte: new Date(now.getTime() - 2 * 3600_000) } }, select: apptSelect, orderBy: { startTime: 'asc' }, take: 10 }),
+      this.db.appointment.findMany({ where: { ...mine, status: { in: DONE } }, select: apptSelect, orderBy: { startTime: 'desc' }, take: 10 }),
       this.settings.getLoyaltySettings(t.id),
-      this.db.loyaltyTransaction.findMany({ where: { tenantId: t.id, customerId: c.id }, select: { points: true, reason: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 12 }),
+      this.db.loyaltyTransaction.findMany({ where: { tenantId: t.id, customerId: { in: person.ids } }, select: { points: true, reason: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 12 }),
       this.db.giftCard.findMany({ where: { tenantId: t.id, status: 'ACTIVE', balanceCents: { gt: 0 }, recipientContact: { not: null } }, select: { code: true, balanceCents: true, initialCents: true, currency: true, expiresAt: true, recipientContact: true }, take: 500 }),
-      this.db.notification.findMany({ where: { tenantId: t.id, relatedId: c.id, relatedType: { in: CAMPAIGN_KEYS.map(campaignRelatedType) }, status: { not: 'FAILED' }, createdAt: { gte: new Date(now.getTime() - 180 * 86400_000) } }, select: { relatedType: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 40 }).catch(() => []),
+      this.db.notification.findMany({ where: { tenantId: t.id, relatedId: { in: person.ids }, relatedType: { in: CAMPAIGN_KEYS.map(campaignRelatedType) }, status: { not: 'FAILED' }, createdAt: { gte: new Date(now.getTime() - 180 * 86400_000) } }, select: { relatedType: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 40 }).catch(() => []),
       this.campaigns.getForTenant(t.id),
       this.referral.getForTenant(t.id),
       this.prisma.customer.count({ where: { tenantId: t.id, referredById: c.id } }),
       this.prisma.customer.count({ where: { tenantId: t.id, referredById: c.id, referralRewardedAt: { not: null } } }),
+      this.prisma.customer.findMany({ where: { tenantId: t.id, id: { in: person.ids } }, select: { email: true, phone: true, loyaltyPoints: true } }),
     ]);
 
     const line = (a: Row) => {
@@ -198,9 +249,9 @@ export class CustomerAccountService {
       me: { firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email },
       upcoming: (upcoming as Row[]).map((a) => ({ ...line(a), manageUrl: this.bookings.buildApptManageUrl(a.id) })),
       past: (past as Row[]).map(line),
-      points: { ...pointsView(c.loyaltyPoints, loyalty), history: (txs as Row[]).map((x) => ({ points: x.points, reason: x.reason, at: x.createdAt })) },
+      points: { ...pointsView((profiles as Row[]).reduce((a, x) => a + Number(x.loyaltyPoints || 0), 0), loyalty), history: (txs as Row[]).map((x) => ({ points: x.points, reason: x.reason, at: x.createdAt })) },
       wallet: {
-        giftCards: (cards as Row[]).filter((g) => cardIsTheirs(g.recipientContact, c.phone, c.email))
+        giftCards: (cards as Row[]).filter((g) => (profiles as Row[]).some((x) => cardIsTheirs(g.recipientContact, x.phone, x.email)))
           .filter((g) => !g.expiresAt || new Date(g.expiresAt) > now)
           .map((g) => ({ code: g.code, balanceCents: g.balanceCents, initialCents: g.initialCents, currency: g.currency, expiresAt: g.expiresAt })),
         offers: held,

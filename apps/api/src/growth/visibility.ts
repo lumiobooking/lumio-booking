@@ -30,6 +30,8 @@ export interface VisibilityScan {
   keywords: KeywordRank[];
   grid: { keyword: string; size: number; stepMi: number; points: GridPoint[]; top3: number; competitors: { name: string; top3: number; lat?: number | null; lng?: number | null }[] } | null;
   ai: { prompt: string; answers: AiAnswer[] } | null;
+  /** rt454: one area grid per keyword (older scans have only `grid`). */
+  grids?: NonNullable<VisibilityScan['grid']>[];
 }
 
 /** What a customer types, by trade — short "near me" searches, the way people search Maps. */

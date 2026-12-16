@@ -22,6 +22,7 @@ interface Scan {
   at: string; name: string; city: string | null; center: { lat: number; lng: number }; keywords: Kw[];
   grid: { keyword: string; size: number; stepMi: number; points: Pt[]; top3: number; competitors: { name: string; top3: number; lat?: number | null; lng?: number | null }[] } | null;
   ai: { prompt: string; answers: Ai[] } | null;
+  grids?: NonNullable<Scan['grid']>[];
 }
 interface View { latest: Scan | null; previous: Scan | null; keywords: string[]; configured: boolean; mapsKey?: string | null; center?: { lat: number; lng: number; name: string } | null }
 
@@ -31,7 +32,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { day: '2-di
 const dotColor = (p: number | null) => (p === null ? '#9aa0a8' : p <= 3 ? '#2e7d32' : p <= 7 ? '#f5a623' : p <= 12 ? '#ef6c00' : '#c62828');
 const posText = (p: number | null) => (p === null ? 'Ngoài top 20' : `#${p}`);
 
-export type VisState = { v: View | null; err: string; busy: boolean; canScan: boolean; scan: () => Promise<void> };
+export type VisState = { v: View | null; err: string; busy: boolean; canScan: boolean; scan: () => Promise<void>; saveKeywords: (k: string[]) => Promise<boolean> };
 
 /** rt450: one reader for the three report sections that use the measurement. */
 export function useVisibility(load?: () => Promise<unknown>, enabled = true): VisState {
@@ -52,7 +53,12 @@ export function useVisibility(load?: () => Promise<unknown>, enabled = true): Vi
     catch (e) { setErr(e instanceof Error ? e.message : 'Chưa đo được.'); }
     finally { setBusy(false); }
   };
-  return { v, err, busy, canScan: !load, scan };
+  const saveKeywords = async (keywords: string[]) => {
+    setErr('');
+    try { setV(await apiFetch<View>('/growth/visibility/keywords', { method: 'PATCH', token, body: { keywords } } as never)); return true; }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Chưa lưu được từ khoá.'); return false; }
+  };
+  return { v, err, busy, canScan: !load, scan, saveKeywords };
 }
 
 /** When it was measured, and the owner's button. */
@@ -63,7 +69,7 @@ export function VisBar({ vis }: { vis: VisState }) {
   const btn = canScan && (
     <button type="button" onClick={scan} disabled={busy || !v.configured}
       style={{ border: `1px solid ${C.line}`, background: C.panel, borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, color: C.ink, cursor: busy ? 'wait' : 'pointer' }}>
-      {busy ? 'Đang đo… (khoảng 1 phút)' : s ? 'Đo lại' : 'Đo ngay'}
+      {busy ? 'Đang đo… (1–2 phút)' : s ? 'Đo lại' : 'Đo ngay'}
     </button>
   );
   return (
@@ -72,7 +78,50 @@ export function VisBar({ vis }: { vis: VisState }) {
         <span>{s ? `Đo lúc ${when(s.at)}${v.previous ? ` · so với lần đo ${when(v.previous.at)}` : ''} · nguồn: Google Maps và các trợ lý AI, qua DataForSEO` : `Chưa đo lần nào. Lumio sẽ tìm ${v.keywords.map((k) => `“${k}”`).join(', ')} trên Google Maps tại tiệm và ở 25 điểm quanh tiệm, rồi hỏi ChatGPT, Gemini, Claude. Tự đo mỗi tháng; cần tiệm đã nối Google Business Profile.`}</span>
         {btn}
       </div>
+      {canScan && <KeywordEditor vis={vis} />}
       {err && <div style={{ fontSize: 13, color: C.bad }}>{err}</div>}
+    </div>
+  );
+}
+
+/** rt454: the keywords measured (up to 4) — the salon or Lumio's staff picks them. */
+function KeywordEditor({ vis }: { vis: VisState }) {
+  const cur = vis.v?.keywords ?? [];
+  const [list, setList] = useState<string[]>(cur);
+  const [draft, setDraft] = useState('');
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { setList(vis.v?.keywords ?? []); }, [vis.v?.keywords]);
+  const changed = JSON.stringify(list) !== JSON.stringify(cur);
+  const add = () => {
+    const k = draft.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (k && !list.includes(k) && list.length < 4) setList([...list, k]);
+    setDraft(''); setSaved(false);
+  };
+  return (
+    <div style={{ ...box, padding: '12px 14px', display: 'grid', gap: 8 }}>
+      <div style={{ fontSize: 14, fontWeight: 600 }}>Từ khoá đo (tối đa 4)</div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        {list.map((k) => (
+          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: `1px solid ${C.line}`, background: C.soft, borderRadius: 999, padding: '5px 6px 5px 12px', fontSize: 14 }}>
+            {k}
+            <button type="button" aria-label={`Bỏ ${k}`} onClick={() => { setList(list.filter((x) => x !== k)); setSaved(false); }}
+              style={{ border: 0, background: 'transparent', cursor: 'pointer', fontSize: 15, lineHeight: 1, color: C.mute, padding: '0 4px' }}>×</button>
+          </span>
+        ))}
+        {list.length < 4 && (
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} onBlur={add}
+            placeholder="Thêm từ khoá, ví dụ: nail salon fremantle" maxLength={80}
+            style={{ minWidth: 220, flex: '1 1 220px', border: `1px solid ${C.line}`, borderRadius: 999, padding: '7px 12px', fontSize: 14 }} />
+        )}
+      </div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        {changed && (
+          <button type="button" disabled={!list.length} onClick={async () => { if (await vis.saveKeywords(list)) setSaved(true); }}
+            style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Lưu từ khoá</button>
+        )}
+        {saved && !changed && <span style={{ fontSize: 13, color: C.go }}>Đã lưu. Bấm “Đo lại” để đo các từ khoá mới.</span>}
+        {!changed && !saved && <span style={{ fontSize: 13, color: C.faint }}>Khách thường gõ “... near me” hoặc kèm tên khu (ví dụ “nails fremantle”). Để trống thì Lumio tự chọn theo ngành.</span>}
+      </div>
     </div>
   );
 }
@@ -155,7 +204,33 @@ export function VisGrid({ vis }: { vis: VisState }) {
       </div>
     );
   }
-  return <AreaGrid s={s} phone={phone} mapsKey={vis.v?.mapsKey ?? null} />;
+  return <KeywordGrids s={s} phone={phone} mapsKey={vis.v?.mapsKey ?? null} canEdit={vis.canScan} />;
+}
+
+/** rt454: one grid per keyword; the owner switches between them. */
+function KeywordGrids({ s, phone, mapsKey, canEdit }: { s: Scan; phone: boolean; mapsKey: string | null; canEdit: boolean }) {
+  const grids = s.grids?.length ? s.grids : s.grid ? [s.grid] : [];
+  const [i, setI] = useState(0);
+  const g = grids[Math.min(i, grids.length - 1)];
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      {grids.length > 1 && (
+        <div role="tablist" aria-label="Từ khoá" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {grids.map((x, k) => {
+            const on = x === g;
+            return (
+              <button key={x.keyword} type="button" role="tab" aria-selected={on} onClick={() => setI(k)}
+                style={{ border: `1px solid ${on ? C.ink : C.line}`, background: on ? C.ink : C.panel, color: on ? '#fff' : C.ink, borderRadius: 999, padding: '7px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                {x.keyword} <span style={{ opacity: 0.7, fontWeight: 500 }}>· {x.top3}/{x.points.length}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {grids.length === 1 && canEdit && <div style={{ fontSize: 13, color: C.faint }}>Lần đo này chỉ có lưới cho 1 từ khoá. Bấm “Đo lại” để đo lưới cho mọi từ khoá.</div>}
+      {g && <AreaGrid key={g.keyword} s={s} g={g} phone={phone} mapsKey={mapsKey} canEdit={canEdit} />}
+    </div>
+  );
 }
 
 /** The salon's rating against the three a customer sees first. */
@@ -234,17 +309,17 @@ function loadMaps(key: string): Promise<GMaps> {
  * the 25 numbered points, the shop's pin and the leading rivals (A, B, C…).
  * Without one (or if it fails to load), the still map below.
  */
-function LiveMap({ s, mapsKey, size, zoom }: { s: Scan; mapsKey: string; size: number; zoom: number }) {
+function LiveMap({ s, g: grid, mapsKey, size, zoom, onFail }: { s: Scan; g?: Scan['grid']; mapsKey: string; size: number; zoom: number; onFail?: () => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let gone = false;
     // A key Google refuses (website not allowed, API off) does not reject the
     // script: Google calls this instead. Then fall back to the embedded map.
-    (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => { if (!gone) setFailed(true); };
+    (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => { if (!gone) { setFailed(true); onFail?.(); } };
     loadMaps(mapsKey).then((gm) => {
       if (gone || !ref.current) return;
-      const g = s.grid ?? { points: [], competitors: [] };
+      const g = grid ?? { points: [], competitors: [] };
       const map = new gm.Map(ref.current, { center: s.center, zoom, mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'cooperative' });
       g.points.forEach((p) => new gm.Marker({
         map, position: { lat: p.lat, lng: p.lng }, title: p.leader ? `Vị trí ${p.position ?? 'ngoài 20'} · đứng đầu: ${p.leader}` : undefined,
@@ -264,9 +339,9 @@ function LiveMap({ s, mapsKey, size, zoom }: { s: Scan; mapsKey: string; size: n
       const info = new gm.InfoWindow({ content: `<div style="font:14px system-ui;max-width:240px"><b>${esc(s.name)}</b>${main ? `<br><span style="color:#566075">${main.position ? `Vị trí #${main.position} ngay tại tiệm` : 'Ngoài top 20 ngay tại tiệm'}</span>` : ''}</div>` });
       info.open({ map, anchor: pin });
       pin.addListener('click', () => info.open({ map, anchor: pin }));
-    }).catch(() => { if (!gone) setFailed(true); });
+    }).catch(() => { if (!gone) { setFailed(true); onFail?.(); } });
     return () => { gone = true; };
-  }, [s, mapsKey, zoom]);
+  }, [s, grid, mapsKey, zoom, onFail]);
   if (failed) return <EmbedMap lat={s.center.lat} lng={s.center.lng} size={size} zoom={zoom} />;
   return <div ref={ref} style={{ width: size, height: size, maxWidth: '100%', borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.line}` }} />;
 }
@@ -281,8 +356,10 @@ function EmbedMap({ lat, lng, size, zoom }: { lat: number; lng: number; size: nu
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 /** The 25 points over the map, each placed by its own lat/lng. */
-function AreaGrid({ s, phone, mapsKey }: { s: Scan; phone: boolean; mapsKey: string | null }) {
-  const g = s.grid!;
+function AreaGrid({ s, g, phone, mapsKey, canEdit }: { s: Scan; g: NonNullable<Scan['grid']>; phone: boolean; mapsKey: string | null; canEdit: boolean }) {
+  // rt454: a key Google refuses → the still map with the points drawn over it, and a note for Lumio's staff.
+  const [keyFailed, setKeyFailed] = useState(false);
+  const onFail = useCallback(() => setKeyFailed(true), []);
   const size = phone ? 320 : 440;
   const { lat, lng } = s.center;
   const lats = g.points.map((p) => p.lat);
@@ -302,7 +379,7 @@ function AreaGrid({ s, phone, mapsKey }: { s: Scan; phone: boolean; mapsKey: str
       <div style={{ fontSize: 14, color: C.mute }}>Từ khoá “{g.keyword}”. Số trong mỗi chấm là vị trí của tiệm tại điểm đó.</div>
       <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : `${size}px 1fr`, gap: 16, alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 6 }}>
-          {mapsKey ? <LiveMap s={s} mapsKey={mapsKey} size={size} zoom={zoom} /> : (
+          {mapsKey && !keyFailed ? <LiveMap s={s} g={g} mapsKey={mapsKey} size={size} zoom={zoom} onFail={onFail} /> : (
           <div style={{ position: 'relative', width: size, height: size, maxWidth: '100%', borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.line}` }}>
             <iframe title="Bản đồ quanh tiệm" src={src} width={size} height={size} style={{ border: 0, display: 'block', pointerEvents: 'none' }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
             {g.points.map((p, i) => {
@@ -316,7 +393,8 @@ function AreaGrid({ s, phone, mapsKey }: { s: Scan; phone: boolean; mapsKey: str
             })}
           </div>
           )}
-          <div style={{ fontSize: 13, color: C.faint }}>Lưới {g.size}×{g.size}, mỗi điểm cách nhau {g.stepMi} mi, phủ khoảng {(g.stepMi * (g.size - 1)) / 2} mi mỗi hướng.{mapsKey ? ' Phóng to / thu nhỏ để xem từng khu.' : ''}</div>
+          <div style={{ fontSize: 13, color: C.faint }}>Lưới {g.size}×{g.size}, mỗi điểm cách nhau {g.stepMi} mi, phủ khoảng {(g.stepMi * (g.size - 1)) / 2} mi mỗi hướng.{mapsKey && !keyFailed ? ' Phóng to / thu nhỏ để xem từng khu.' : ''}</div>
+          {keyFailed && canEdit && <div style={{ fontSize: 13, color: C.bad }}>Google chưa cho khoá bản đồ chạy trên lumiobooking.com nên bản đồ chưa phóng to được. Thêm https://lumiobooking.com/* vào “Website restrictions” của khoá Maps trong Google Cloud.</div>}
         </div>
         <div style={{ ...box, background: C.soft, padding: 16, display: 'grid', gap: 12 }}>
           <div style={{ fontWeight: 700 }}>{s.name}</div>

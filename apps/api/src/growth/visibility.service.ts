@@ -139,8 +139,10 @@ export class VisibilityService {
   async scanNow(user: AuthenticatedUser) {
     const tenantId = this.scope(user);
     const last = (await this.scans(tenantId))[0];
-    if (last && Date.now() - new Date(last.at).getTime() < 20 * 3600_000) {
-      throw new BadRequestException('Đã đo trong 20 giờ qua. Số Google thay đổi chậm, đo lại vào ngày mai.');
+    // rt454: new keywords are measured at once; the same keywords at most once in 20 hours.
+    const same = last && JSON.stringify(last.keywords.map((k) => k.keyword)) === JSON.stringify(await this.keywords(tenantId));
+    if (last && same && Date.now() - new Date(last.at).getTime() < 20 * 3600_000) {
+      throw new BadRequestException('Đã đo các từ khoá này trong 20 giờ qua. Thứ hạng Google thay đổi chậm, đo lại vào ngày mai (đổi từ khoá thì đo được ngay).');
     }
     const scan = await this.scan(tenantId);
     await this.audit.log({ tenantId, userId: user.userId, action: 'visibility.scan', resourceType: 'setting', resourceId: VIS_KEY, metadata: { keywords: scan.keywords.length } }).catch(() => undefined);
@@ -169,23 +171,24 @@ export class VisibilityService {
       return { keyword, position: list ? positionOf(list, us) : null, top: (list ?? []).slice(0, 3), leader: list?.[0]?.name ?? null };
     }));
 
-    // 2. The first keyword at 25 points around the shop.
-    let grid: VisibilityScan['grid'] = null;
-    if (kws[0]) {
-      const pts = gridPoints(p.lat, p.lng);
+    // 2. rt454: every keyword at 25 points around the shop (the report lets the owner switch keyword).
+    const pts = gridPoints(p.lat, p.lng);
+    const grids: NonNullable<VisibilityScan['grid']>[] = [];
+    for (const kw of kws) {
       const res: (GridPoint & { top3: string[] })[] = [];
       const where = new Map<string, { lat: number; lng: number }>();
-      for (let i = 0; i < pts.length; i += 5) {
-        const part = await Promise.all(pts.slice(i, i + 5).map(async (pt) => {
-          const list = await this.maps(kws[0], pt.lat, pt.lng, lang);
+      for (let i = 0; i < pts.length; i += 10) {
+        const part = await Promise.all(pts.slice(i, i + 10).map(async (pt) => {
+          const list = await this.maps(kw, pt.lat, pt.lng, lang);
           for (const x of (list ?? []).slice(0, 3)) if (x.lat != null && x.lng != null && !where.has(x.name)) where.set(x.name, { lat: x.lat, lng: x.lng });
           return { ...pt, position: list ? positionOf(list, us) : null, leader: list?.[0]?.name ?? null, top3: (list ?? []).slice(0, 3).map((x) => x.name) };
         }));
         res.push(...part);
       }
       const sum = gridSummary(res, us.name);
-      grid = { keyword: kws[0], size: GRID, stepMi: STEP_MI, points: res.map(({ top3: _t, ...x }) => x), top3: sum.top3, competitors: sum.competitors.map((c) => ({ ...c, ...(where.get(c.name) ?? {}) })) };
+      grids.push({ keyword: kw, size: GRID, stepMi: STEP_MI, points: res.map(({ top3: _t, ...x }) => x), top3: sum.top3, competitors: sum.competitors.map((c) => ({ ...c, ...(where.get(c.name) ?? {}) })) });
     }
+    const grid = grids[0] ?? null;
 
     // 3. The AI assistants, asked as a customer would.
     const ind: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null);
@@ -198,7 +201,7 @@ export class VisibilityService {
       ai = { prompt, answers };
     }
 
-    const scan: VisibilityScan = { at: new Date().toISOString(), name: us.name, city, center: { lat: p.lat, lng: p.lng }, keywords, grid, ai };
+    const scan: VisibilityScan = { at: new Date().toISOString(), name: us.name, city, center: { lat: p.lat, lng: p.lng }, keywords, grid, grids, ai };
     const keep = [scan, ...(await this.scans(tenantId))].slice(0, KEEP_SCANS);
     await this.db.setting.upsert({
       where: { tenantId_key: { tenantId, key: VIS_KEY } },

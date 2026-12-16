@@ -1,3 +1,5 @@
+// rt428: must run before anything formats a time (Alberta's year-round UTC-6).
+import './common/tz-fix';
 import { partnerLinkHost } from './google-book/partner-host';
 import { timingMiddleware } from './health/request-timing';
 import { NestFactory } from '@nestjs/core';

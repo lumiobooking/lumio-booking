@@ -1,3 +1,4 @@
+import { industryText } from '../common/industry-words';
 // ===========================================================================
 // Booking notification templates. Renders a polished, branded HTML email and a
 // plain-text fallback, plus SMS text. All copy supports {placeholders}.
@@ -5,6 +6,8 @@
 
 export interface BookingTemplateData {
   salon: string;
+  /** rt429: the salon's line of business (common/industry) — its own words for "technician", "salon". */
+  industry?: string;
   customer: string;
   service: string;
   date: string;
@@ -89,6 +92,15 @@ const LABELS = {
 
 export type EmailLang = keyof typeof LABELS;
 
+/** The row labels in this salon's own words ("Therapist" for a massage studio). NAIL: unchanged. */
+function labelsFor(lang: EmailLang, industry?: string) {
+  const L = LABELS[lang] ?? LABELS.en;
+  if (!industry || String(industry).toUpperCase() === 'NAIL') return L;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(L)) out[k] = typeof v === 'string' ? industryText(v, industry) : v;
+  return out as unknown as typeof L;
+}
+
 /**
  * The detail rows, in reading order, for one audience.
  *
@@ -99,7 +111,7 @@ export type EmailLang = keyof typeof LABELS;
  * sees where the booking came from.
  */
 export function bookingRowValues(d: BookingTemplateData, audience: EmailAudience, lang: EmailLang): Array<[string, string, boolean]> {
-  const L = LABELS[lang] ?? LABELS.en;
+  const L = labelsFor(lang, d.industry);
   const addons = d.addonsOnly != null ? d.addonsOnly : d.addons;
   const rows: Array<[string, string, boolean]> = [];
   const put = (label: string, value: string | undefined, strong = false) => {
@@ -149,6 +161,8 @@ export function personLine(p: PartyPerson, tbd: string): string {
 
 /** Replaces {key} tokens in a template string. Unknown tokens are left blank. */
 export function fill(template: string, d: BookingTemplateData): string {
+  // rt429: the salon's trade words, before the slots are filled (a name never gets re-worded).
+  if (d.industry) template = industryText(template, d.industry, [d.salon]);
   return template.replace(/\{(\w+)\}/g, (_m, key: string) => {
     const v = (d as unknown as Record<string, string>)[key];
     return v == null ? '' : String(v);
@@ -211,7 +225,7 @@ export function renderBookingEmailHtml(args: {
   const { heading, intro, footer, d, referral } = args;
   const audience = args.audience ?? 'customer';
   const lang: EmailLang = args.lang === 'vi' ? 'vi' : 'en';
-  const L = LABELS[lang] ?? LABELS.en;
+  const L = labelsFor(lang, d.industry);
   const accent = esc(d.accent || '#6366f1');
   const rows = bookingRowValues(d, audience, lang)
     // Date and time are the hero line when the short forms are known.
@@ -357,6 +371,8 @@ export function pctValue(data: Record<string, string>, key: string): string {
 }
 
 export function fillPct(template: string, data: Record<string, string>): string {
+  // rt429: the salon's trade words ("Therapist:" at a massage studio); names and %slots% stay.
+  if (data.__industry) template = industryText(template, data.__industry, [data.salon_name].filter(Boolean));
   const value = (key: string) => pctValue(data, key);
   // Split on line AND paragraph boundaries, keeping them, so the shape of the
   // body survives. Paragraph tags matter: the editor joins paragraphs with no
@@ -458,7 +474,7 @@ export function renderBookingEmailText(
   audience: EmailAudience = 'customer',
   lang: EmailLang = 'en',
 ): string {
-  const L = LABELS[lang] ?? LABELS.en;
+  const L = labelsFor(lang, d.industry);
   const lines = [
     heading,
     '',

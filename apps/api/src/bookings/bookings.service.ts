@@ -38,6 +38,7 @@ import { canSelfCancel } from './self-cancel';
 import { cancelMoney, DEFAULT_REFUND_HOURS, refundable, refundDeadline, type MoneyChoice } from './deposit-policy';
 import { bufferOf, padSpan } from './buffer';
 import { changeNoticeTargets, changePushText, ownerNoticeText } from './change-notices';
+import { industryText } from '../common/industry-words';
 import { AppointmentStatus, NotificationChannel, OrderStatus, PaymentStatus, Prisma, RejectionType, UserRole, WalkInStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -1784,10 +1785,12 @@ export class BookingsService {
     // customer as ₫2,000 — a hundredth of the real price, in the message that
     // is supposed to confirm what they will pay.
     const vi = loc.toLowerCase().startsWith('vi');
+    // rt429: a massage studio's client reads "therapist", not the nail words.
+    const industry = await this.industryOfTenant(tenantId);
     // rt355: the customer reads who picked the technician — "Lan (bạn chọn)" / "Mai (tiệm xếp)".
     const pickView = staffPickView({ ...appointment, assignedStaffId: appointment.assignedStaffId ?? (appointment.assignedStaff ? 'set' : null) });
     const primaryTech = primaryTechName && pickView !== 'pending' && (appointment.staffPick || appointment.preferredStaffId !== undefined)
-      ? `${primaryTechName} (${staffPickWords(pickView, vi ? 'vi' : 'en')})`
+      ? `${primaryTechName} (${staffPickWords(pickView, vi ? 'vi' : 'en', industry)})`
       : primaryTechName;
     // 0 = priced at the salon (never "$0.00", which reads as free).
     // Shown in the salon's currency even for a booking stored with a stale label.
@@ -1799,6 +1802,7 @@ export class BookingsService {
     const custFull = `${appointment.customer?.firstName ?? ''} ${appointment.customer?.lastName ?? ''}`.trim();
 
     const d: BookingTemplateData = {
+      industry,
       salon: tenant?.name ?? 'Our salon',
       customer: appointment.customer?.firstName ?? 'there',
       service: appointment.service?.name ?? 'your appointment',
@@ -1906,6 +1910,7 @@ export class BookingsService {
     // Narrowable nullable: when present + enabled, drive the message from it.
     const tpl = opts.techUpdate ? staffTpl : confirmTpl && confirmTpl.enabled ? confirmTpl : null;
     const pct: Record<string, string> = {
+      __industry: industry,
       salon_name: d.salon,
       customer_name: d.customer,
       service_name: d.service,
@@ -2650,6 +2655,7 @@ export class BookingsService {
       : '';
 
     const pct: Record<string, string> = {
+      __industry: await this.industryOfTenant(tenantId),
       salon_name: salon,
       customer_name: customerName,
       service_name: appt.service?.name ?? 'a service',
@@ -3576,6 +3582,7 @@ export class BookingsService {
     const lineItems: Array<Record<string, unknown>> = Array.isArray(appt.addons) ? (appt.addons as Array<Record<string, unknown>>).filter(Boolean) : [];
     const extra = await this.settings.getCompanyExtra(tenantId).catch(() => ({ address: '' } as { address?: string }));
     const pct: Record<string, string> = {
+      __industry: await this.industryOfTenant(tenantId),
       salon_name: salon,
       customer_name: appt.customer?.firstName ?? (vi ? 'bạn' : 'there'),
       customer_full_name: custFull || (vi ? 'Khách' : 'A customer'),
@@ -3616,10 +3623,13 @@ export class BookingsService {
       staffTpl: staffTpl ? { enabled: staffTpl.enabled, email: staffTpl.email, sms: staffTpl.sms } : null,
       owner: { email: adminTo || null, phone: n.adminPhone || null, emailOn: !!n.emailAdminOnBooking, smsOn: !!n.smsAdminOnBooking },
     });
-    const ownerText = ownerNoticeText({
+    const ownerRaw = ownerNoticeText({
       kind, vi, salon, customer: custFull || pct.customer_name, phone: pct.customer_phone, service: pct.service_name,
       staff: pct.staff_name, when: fmtShort(appt.startTime), from: ctx.from ? fmtShort(ctx.from) : undefined, by: ctx.by ?? null, byName: ctx.byName ?? null,
     });
+    // rt429: the owner's notice in the salon's own words too.
+    const keepNames = [salon, custFull, pct.customer_name, pct.service_name, pct.staff_name].filter(Boolean) as string[];
+    const ownerText = { ...ownerRaw, subject: industryText(ownerRaw.subject, pct.__industry, keepNames), body: industryText(ownerRaw.body, pct.__industry, keepNames) };
 
     const smtp = n.smtp.user && n.smtp.pass
       ? { host: n.smtp.host, port: n.smtp.port, user: n.smtp.user, pass: n.smtp.pass, secure: n.smtp.secure, replyTo: n.replyTo || undefined, from: `${n.senderName || salon} <${n.senderEmail || n.smtp.user}>` }

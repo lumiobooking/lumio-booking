@@ -1,3 +1,4 @@
+import { industryText } from '../common/industry-words';
 /**
  * rt355: who picked the technician on a booking.
  *
@@ -37,7 +38,10 @@ export function staffPickView(b: { staffPick?: string | null; preferredStaffId?:
 }
 
 /** The words a customer reads next to the technician's name (confirmation, SMS, email). */
-export function staffPickWords(view: StaffPickView, lang: 'vi' | 'en'): string {
+export function staffPickWords(view: StaffPickView, lang: 'vi' | 'en', industry?: string): string {
+  return industry ? industryText(pickWords(view, lang), industry) : pickWords(view, lang);
+}
+function pickWords(view: StaffPickView, lang: 'vi' | 'en'): string {
   const vi = lang === 'vi';
   if (view === 'chosen') return vi ? 'bạn chọn' : 'your choice';
   if (view === 'changed') return vi ? 'tiệm đổi thợ, đã báo bạn' : 'changed by the salon';

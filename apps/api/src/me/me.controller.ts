@@ -39,9 +39,12 @@ export class MeController {
     }
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { id: true, name: true, slug: true, status: true, market: true, timezone: true, businessType: true },
+      select: { id: true, name: true, slug: true, status: true, market: true, timezone: true, businessType: true, branding: true },
     });
     if (!tenant) return null;
+    // rt434: the salon's seasonal look reaches its admin screens too ('off' = none; unset = on).
+    const { branding, ...rest } = tenant as typeof tenant & { branding: unknown };
+    const seasonalTheme = String((branding as { seasonalTheme?: string } | null)?.seasonalTheme || 'auto');
     // The currency every money figure on every salon screen is formatted with.
     // Sent from here because the shell already calls this route once per load,
     // and guessing it from the market would be a hint where a fact is available.
@@ -57,7 +60,7 @@ export class MeController {
       select: { value: true },
     }).catch(() => null);
     const industry = resolveIndustry(ind?.value ?? null, tenant.businessType);
-    return { ...tenant, currency, industry };
+    return { ...rest, currency, industry, seasonalTheme };
   }
 
   // GET /api/me/plan -> the salon's plan feature flags (for UI gating).

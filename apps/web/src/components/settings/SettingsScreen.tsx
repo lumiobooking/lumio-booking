@@ -135,6 +135,14 @@ export function SettingsScreen({ only, exclude, bare }: { only?: string[]; exclu
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const sections = SECTIONS.filter((x) => (!only || only.includes(x.id)) && !(exclude ?? []).includes(x.id));
   const [tab, setTab] = useState<SectionId>(() => (sections[0]?.id ?? 'company') as SectionId);
+  // rt434: a link can open one section directly (?tab=branding from the season band).
+  useEffect(() => {
+    try {
+      const want = new URLSearchParams(window.location.search).get('tab');
+      if (want && sections.some((x) => x.id === want)) setTab(want as SectionId);
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // One section inside another page: no title, no side menu.
   const single = !!bare && sections.length === 1;
   const isMobile = useIsMobile();

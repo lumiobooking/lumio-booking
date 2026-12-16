@@ -16,6 +16,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../lib/auth';
 import { leaveSupportSession } from '../lib/support-session';
 import { apiFetch } from '../lib/api';
+import { SeasonStrip } from './SeasonStrip';
 import { useIsMobile } from '../lib/responsive';
 import { useLang, tr, NAV_KEY, defaultLangForMarket, setUiCurrencySymbol } from '../lib/i18n';
 import { setUiCurrency } from '../lib/ui-currency';
@@ -215,6 +216,8 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   // Routes hidden because Super Admin set the feature to platform-managed.
   const [hiddenHrefs, setHiddenHrefs] = useState<string[]>(() => readCachedHidden());
   const [isRestaurant, setIsRestaurant] = useState<boolean>(() => readCachedRestaurant());
+  // rt434: the salon's seasonal look, shown on its own admin screens as one band.
+  const [seasonTheme, setSeasonTheme] = useState<string | null>(null);
   // React state as well as the module-level store, because a module variable
   // changing does not re-render anything: the menu would keep the wrong
   // country's items until some unrelated state happened to update it. Seeded
@@ -403,8 +406,9 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
         setHiddenHrefs(hidden); writeCachedHidden(hidden);
       })
       .catch(() => {});
-    apiFetch<{ businessType?: string; timezone?: string; market?: string; currency?: string; industry?: string; name?: string }>('/me/tenant', { token })
+    apiFetch<{ businessType?: string; timezone?: string; market?: string; currency?: string; industry?: string; name?: string; seasonalTheme?: string }>('/me/tenant', { token })
       .then((r) => {
+        setSeasonTheme(r?.seasonalTheme ?? null);
         const on = r?.businessType === 'RESTAURANT'; setIsRestaurant(on); writeCachedRestaurant(on);
         // The salon's own name stays as written inside re-worded labels.
         setUiIndustryNames([r?.name]);
@@ -557,6 +561,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
     </NavAccessContext.Provider>
   );
 
+  const seasonStrip = seasonTheme ? <SeasonStrip theme={seasonTheme} vi={lang === 'vi'} canChange={isSupport || user?.role === 'SALON_ADMIN'} /> : null;
   const supportBanner = user?.supportSession ? (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c312e81)', border: '1px solid #6366f1', color: 'var(--ce0e7ff)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 14 }}>
       <span style={{ fontWeight: 600 }}>🛠 Lumio Support</span>
@@ -702,7 +707,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   if (ui2) {
     return (
       <ShellV2
-        banner={supportBanner}
+        banner={<>{supportBanner}{seasonStrip}</>}
         visible={itemVisible}
         screenVisible={screenVisible}
         go={go}
@@ -776,7 +781,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
           </>
         )}
 
-        <main style={{ padding: '18px 16px 88px', color: 'var(--ce2e8f0)', minWidth: 0 }}>{supportBanner}{gated}</main>
+        <main style={{ padding: '18px 16px 88px', color: 'var(--ce2e8f0)', minWidth: 0 }}>{supportBanner}{seasonStrip}{gated}</main>
         <MobileTabBar />
       </div>
     );
@@ -828,7 +833,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
           {inboxAlerts(false)}
           <NotificationBell />
         </header>
-        <main style={{ padding: tablet ? '18px 18px 40px' : '22px 32px 40px', color: 'var(--ce2e8f0)', minWidth: 0 }}>{supportBanner}{gated}</main>
+        <main style={{ padding: tablet ? '18px 18px 40px' : '22px 32px 40px', color: 'var(--ce2e8f0)', minWidth: 0 }}>{supportBanner}{seasonStrip}{gated}</main>
       </div>
     </div>
   );

@@ -164,10 +164,77 @@ describe('sign-in finds the client however the phone was typed', () => {
             .filter((r) => r.tenantId === where.tenantId && r.phone.endsWith(where.phone.endsWith))),
         findFirst: jest.fn(),
       },
+      notification: { findMany: jest.fn(async () => []) },
     };
     const svc = new CustomerAccountService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     const find = (svc as unknown as { findCustomer: (t: string, tz: string, c: unknown) => Promise<{ id: string } | null> }).findCustomer.bind(svc);
     await expect(find('A', 'America/Chicago', { kind: 'phone', value: '+1 (210) 555-6789' })).resolves.toMatchObject({ id: 'c1' });
     await expect(find('A', 'America/Chicago', { kind: 'phone', value: '210 555 0000' })).resolves.toBeNull();
+  });
+});
+
+describe('rt444 — booking as the signed-in client', () => {
+  beforeAll(() => { process.env.JWT_SECRET = process.env.JWT_SECRET || 'spec-secret-123456'; });
+  const tenants: Record<string, { id: string }> = { 'salon-a': { id: 'A' }, 'salon-b': { id: 'B' } };
+  const prisma = {
+    tenant: { findFirst: jest.fn(async ({ where }: { where: { slug: string } }) => tenants[where.slug] ? { ...tenants[where.slug], name: 'X', slug: where.slug, timezone: 'UTC', status: 'ACTIVE', billingExempt: true, accessUntil: null } : null) },
+    customer: { findFirst: jest.fn(async ({ where }: { where: { id: string; tenantId: string } }) => (where.id === 'c1' && where.tenantId === 'A' ? { id: 'c1', firstName: 'Lan', lastName: 'Ng', phone: '+15128868189', email: 'lan@x.com', referralCode: 'LAN7' } : null)) },
+  };
+  const referral = {
+    getForTenant: jest.fn(async () => ({ enabled: true, referrerPoints: 50, refereePoints: 25 })),
+    ensureLinkForCustomer: jest.fn(async (tid: string, cid: string) => (tid === 'A' && cid === 'c1' ? { code: 'LAN7', link: 'x' } : null)),
+  };
+  const svc = new CustomerAccountService(prisma as never, {} as never, {} as never, referral as never, {} as never, {} as never, {} as never);
+
+  it('fills the form with their own details and their invite code', async () => {
+    const tok = signSession(signingSecret(), 'A', 'c1');
+    await expect(svc.profile('salon-a', tok)).resolves.toEqual({
+      firstName: 'Lan', lastName: 'Ng', phone: '+15128868189', email: 'lan@x.com',
+      referral: { code: 'LAN7', youGet: 50, friendGets: 25 },
+    });
+  });
+
+  it('no invite code when the salon has referrals off', async () => {
+    referral.getForTenant.mockResolvedValueOnce({ enabled: false, referrerPoints: 0, refereePoints: 0 });
+    const tok = signSession(signingSecret(), 'A', 'c1');
+    await expect(svc.profile('salon-a', tok)).resolves.toMatchObject({ referral: null });
+  });
+
+  it("another salon's page gets nothing", async () => {
+    const tok = signSession(signingSecret(), 'A', 'c1');
+    await expect(svc.profile('salon-b', tok)).rejects.toThrow();
+    await expect(svc.profile('salon-a', 'garbage')).rejects.toThrow();
+  });
+});
+
+describe('rt445 — sign-in by the email or phone a booking was confirmed to', () => {
+  const notes = [
+    { tenantId: 'A', relatedId: 'ap1', recipient: 'lu@gmail.com' },
+    { tenantId: 'B', relatedId: 'apB', recipient: 'other@gmail.com' },
+  ];
+  const appts: Record<string, { tenantId: string; customerId: string }> = { ap1: { tenantId: 'A', customerId: 'c9' }, apB: { tenantId: 'B', customerId: 'cB' } };
+  const prisma = {
+    customer: {
+      findFirst: jest.fn(async ({ where }: { where: { id?: string; tenantId: string; email?: unknown } }) => {
+        if (where.email) return null; // the email is on no profile
+        if (where.id === 'c9' && where.tenantId === 'A') return { id: 'c9', firstName: 'Nguyen', phone: '+15128868189', email: null };
+        return null;
+      }),
+      findMany: jest.fn(async () => []),
+    },
+    notification: { findMany: jest.fn(async ({ where }: { where: { tenantId: string; recipient: { equals?: string; endsWith?: string } } }) =>
+      notes.filter((n) => n.tenantId === where.tenantId && (where.recipient.equals ? n.recipient === where.recipient.equals : n.recipient.endsWith(where.recipient.endsWith!)))) },
+    appointment: { findFirst: jest.fn(async ({ where }: { where: { id: string; tenantId: string } }) => (appts[where.id]?.tenantId === where.tenantId ? appts[where.id] : null)) },
+  };
+  const svc = new CustomerAccountService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+  const find = (tid: string, v: string) => (svc as unknown as { findCustomer: (t: string, z: string, c: unknown) => Promise<{ id: string } | null> })
+    .findCustomer(tid, 'UTC', { kind: 'email', value: v });
+
+  it('finds the client through the booking confirmed to that email', async () => {
+    await expect(find('A', 'lu@gmail.com')).resolves.toMatchObject({ id: 'c9' });
+  });
+
+  it("never reaches another salon's booking", async () => {
+    await expect(find('A', 'other@gmail.com')).resolves.toBeNull();
   });
 });

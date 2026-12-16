@@ -647,6 +647,42 @@ export default function PublicBookingPage() {
     fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/upsell`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d && d.pairs && typeof d.pairs === 'object') setPairs(d.pairs); }).catch(() => undefined);
   }, [slug]);
+  // rt444 — a client signed in to "Tài khoản của tôi" books AS themselves: their
+  // name, phone and email are filled in, so the visit lands on their profile and
+  // shows in their account with its points. "Đặt cho bạn" empties the boxes for
+  // the friend and sends the client's invite code, so the referral is credited.
+  const [acct, setAcct] = useState<{ firstName: string; lastName: string; phone: string; email: string; referral: { code: string; youGet: number; friendGets: number } | null } | null>(null);
+  const [forFriend, setForFriend] = useState(false);
+  const acctKey = `lumio_cust_${slug}`;
+  useEffect(() => {
+    if (!slug) return;
+    let tok = '';
+    try { tok = window.localStorage.getItem(acctKey) || ''; } catch { /* storage blocked */ }
+    if (!tok) return;
+    fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/profile`, { headers: { 'x-lumio-customer': tok } })
+      .then((r) => {
+        if (r.status === 401) { try { window.localStorage.removeItem(acctKey); } catch { /* */ } return null; }
+        return r.ok ? r.json() : null;
+      })
+      .then((d) => {
+        if (!d || typeof d.firstName !== 'string') return;
+        setAcct(d);
+        setForm((f) => ({ ...f, firstName: f.firstName || d.firstName, lastName: f.lastName || d.lastName, phone: f.phone || d.phone, email: f.email || d.email }));
+      })
+      .catch(() => undefined);
+  }, [slug, acctKey]);
+  const pickWho = (friend: boolean) => {
+    if (!acct || friend === forFriend) return;
+    setForFriend(friend);
+    setForm((f) => (friend
+      ? { ...f, firstName: '', lastName: '', phone: '', email: '', birthDate: '' }
+      : { ...f, firstName: acct.firstName, lastName: acct.lastName, phone: acct.phone, email: acct.email }));
+  };
+  const signOutAcct = () => {
+    try { window.localStorage.removeItem(acctKey); } catch { /* */ }
+    setAcct(null); setForFriend(false);
+    setForm((f) => ({ ...f, firstName: '', lastName: '', phone: '', email: '' }));
+  };
 
   useEffect(() => {
     if (!salon) return;
@@ -856,7 +892,7 @@ export default function PublicBookingPage() {
           // and a separate public booking without one is refused).
           ...(isGroup ? { guests: extraGuests.map((g, gi) => ({ firstName: g.name.trim() || `Guest ${gi + 2}`, serviceIds: g.serviceIds, ...(guestPicked(g).length ? { addonIds: guestPicked(g).map((a) => a.id) } : {}) })) } : {}),
           smsConsent,
-          referralCode: (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('ref') : null) || undefined,
+          referralCode: (forFriend && acct?.referral?.code) || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('ref') : null) || undefined,
           // Campaign attribution: capture UTM from THIS page's URL. For plugin
           // embeds the plugin forwards the parent page's UTM into the iframe src,
           // so window.location.search has them in both flows.
@@ -1569,6 +1605,7 @@ export default function PublicBookingPage() {
                   form={form} setForm={setForm} smsConsent={smsConsent} setSmsConsent={setSmsConsent}
                   accent={accent} error={error} infoOk={infoOk} isMobile={isMobile}
                   address={askAddress ? address : undefined} setAddress={setAddress}
+                  who={acct && !isGroup ? { name: [acct.firstName, acct.lastName].filter(Boolean).join(' '), forFriend, pick: pickWho, signOut: signOutAcct, referral: acct.referral } : undefined}
                 />
                 {/* The escape hatch for "I also want another day/time" — offered
                     AFTER a visit is fully specified, never asked up front. Groups
@@ -2912,7 +2949,9 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
 // ---------------------------------------------------------------------------
 // Step 4 · Confirm — appointment card, services, your details, payment.
 // ---------------------------------------------------------------------------
-function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress }: {
+function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress, who }: {
+  /** rt444 — signed in: book as me, or for a friend (credits my invite). */
+  who?: { name: string; forFriend: boolean; pick: (friend: boolean) => void; signOut: () => void; referral: { code: string; youGet: number; friendGets: number } | null };
   salon: Salon | null; slot: Slot; employee: Staff | null; lines: Line[]; fmt: (c: number) => string; totalCents: number; party?: Party | null;
   /** rt278: the time was refused by the salon's calendar — go back and pick another. */
   onRepick?: () => void;
@@ -2998,6 +3037,33 @@ function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, to
       </Card>
 
       <Card title={bt("YOUR DETAILS")}>
+        {who && (
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 13.5, color: '#475569', marginBottom: 8 }}>
+              <span>{btf('Signed in as {name}', { name: who.name || '…' })}</span>
+              <button type="button" onClick={who.signOut} style={{ background: 'none', border: 0, padding: 0, color: '#64748b', fontSize: 13, textDecoration: 'underline', cursor: 'pointer' }}>{bt('Not you?')}</button>
+            </div>
+            <div role="radiogroup" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {([false, true] as const).map((friend) => {
+                const on = who.forFriend === friend;
+                return (
+                  <button key={String(friend)} type="button" role="radio" aria-checked={on} onClick={() => who.pick(friend)}
+                    style={{ padding: '10px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 14, fontWeight: 600, textAlign: 'center',
+                      border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? tint(accent, 0.08) : '#fff', color: on ? accent : INK }}>
+                    {friend ? bt('For a friend') : bt('For me')}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 8, lineHeight: 1.5 }}>
+              {who.forFriend
+                ? (who.referral
+                  ? btf("Enter your friend's name and phone. If it is their first visit, you get {you} points when they come in.", { you: who.referral.youGet })
+                  : bt("Enter your friend's name and phone."))
+                : bt('This visit is saved to your account and earns your points.')}
+            </div>
+          </div>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 12 }}>
           <Field label={bt("First name")} required><input style={inputStyle} name={nm('given-name', 'lb-first')} autoComplete={ac('given-name')} data-own-autofill={shared ? undefined : '1'} value={form.firstName} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, firstName: v })); }} /></Field>
           <Field label={bt("Last name")}><input style={inputStyle} name={nm('family-name', 'lb-last')} autoComplete={ac('family-name')} data-own-autofill={shared ? undefined : '1'} value={form.lastName} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, lastName: v })); }} /></Field>

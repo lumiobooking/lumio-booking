@@ -66,10 +66,39 @@ export class CustomerAccountService {
   private async findCustomer(tenantId: string, _tz: string, c: NonNullable<Contact>) {
     const select = { id: true, firstName: true, phone: true, email: true } as const;
     if (c.kind === 'email') {
-      return this.prisma.customer.findFirst({ where: { tenantId, email: { equals: c.value, mode: 'insensitive' } }, select, orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'asc' }] });
+      const hit = await this.prisma.customer.findFirst({ where: { tenantId, email: { equals: c.value, mode: 'insensitive' } }, select, orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'asc' }] });
+      return hit ?? this.byConfirmation(tenantId, c);
     }
     const rows = await this.phoneMatches(tenantId, c.value);
-    return rows[0] ?? null;
+    return rows[0] ?? this.byConfirmation(tenantId, c);
+  }
+
+  /**
+   * rt445 — the contact is on no profile, but a booking confirmation was sent
+   * to it (an email already used by another profile is not copied onto the new
+   * one when the phone differs). The client still gets in: to the profile of
+   * the newest booking confirmed to that email or phone, at this salon only.
+   */
+  private async byConfirmation(tenantId: string, c: NonNullable<Contact>) {
+    const isEmail = c.kind === 'email';
+    const tail = c.value.replace(/\D/g, '').slice(-7);
+    if (!isEmail && tail.length < 7) return null;
+    const rows: Row[] = await this.db.notification.findMany({
+      where: {
+        tenantId, relatedType: 'appointment', relatedId: { not: null }, status: { not: 'FAILED' },
+        recipient: isEmail ? { equals: c.value, mode: 'insensitive' } : { endsWith: tail },
+        createdAt: { gte: new Date(Date.now() - 400 * 86400_000) },
+      },
+      select: { relatedId: true, recipient: true }, orderBy: { createdAt: 'desc' }, take: 20,
+    }).catch(() => []);
+    for (const r of rows) {
+      if (!isEmail && !samePhone(String(r.recipient ?? ''), c.value)) continue;
+      const a: Row | null = await this.db.appointment.findFirst({ where: { id: String(r.relatedId), tenantId }, select: { customerId: true } });
+      if (!a?.customerId) continue;
+      const cust = await this.prisma.customer.findFirst({ where: { id: a.customerId, tenantId }, select: { id: true, firstName: true, phone: true, email: true } });
+      if (cust) return cust;
+    }
+    return null;
   }
 
   /** Every profile at this salon whose phone is this number, most used first. */
@@ -259,6 +288,21 @@ export class CustomerAccountService {
       referral: refCfg.enabled
         ? { enabled: true, link: link?.link ?? null, code: link?.code ?? null, youGet: refCfg.referrerPoints, friendGets: refCfg.refereePoints, invited: referred, rewarded }
         : { enabled: false },
+    };
+  }
+
+  /**
+   * rt444 — what the booking page needs to book as this client: their own name,
+   * phone and email (so the visit lands on THIS profile and earns their points),
+   * and their invite code for "đặt cho bạn". Only the session holder sees it.
+   */
+  async profile(slug: string, token: unknown) {
+    const { t, c } = await this.session(slug, token);
+    const refCfg = await this.referral.getForTenant(t.id);
+    const link = refCfg.enabled ? await this.referral.ensureLinkForCustomer(t.id, c.id).catch(() => null) : null;
+    return {
+      firstName: c.firstName ?? '', lastName: c.lastName ?? '', phone: c.phone ?? '', email: c.email ?? '',
+      referral: link?.code ? { code: link.code, youGet: refCfg.referrerPoints, friendGets: refCfg.refereePoints } : null,
     };
   }
 

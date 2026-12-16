@@ -36,6 +36,13 @@ export class CustomerAccountController {
     return this.svc.me(slug, token);
   }
 
+  /** rt444 — the signed-in client's own details, to fill the booking form. */
+  @Get(':slug/profile')
+  @RateLimit(60, 60_000)
+  profile(@Param('slug') slug: string, @Headers('x-lumio-customer') token: string) {
+    return this.svc.profile(slug, token);
+  }
+
   /** Bán thêm: "clients who book X often add Y" — counts only, no client data. */
   @Get(':slug/upsell')
   @RateLimit(60, 60_000)

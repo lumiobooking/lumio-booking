@@ -13,6 +13,9 @@ import {
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const DFS = 'https://api.dataforseo.com/v3';
+const VIS_PIN_KEY = 'visibility_pin';
+/** DataForSEO location codes for the markets Lumio serves. */
+const LOCATION_CODE: Record<string, number> = { US: 2840, CA: 2124, AU: 2036, VN: 2704, NZ: 2554, GB: 2826 };
 const ENGINES: { key: 'chat_gpt' | 'gemini' | 'claude'; label: AiAnswer['engine']; prefer: RegExp; fallback: string }[] = [
   { key: 'chat_gpt', label: 'ChatGPT', prefer: /^gpt-4\.1-mini|^gpt-4o-mini|^gpt-4\.1|^gpt-4o/, fallback: 'gpt-4.1-mini' },
   { key: 'gemini', label: 'Gemini', prefer: /flash/, fallback: 'gemini-2.5-flash' },
@@ -86,11 +89,35 @@ export class VisibilityService {
       if (hit && Date.now() - hit.at < 6 * 3600_000) center = hit.v;
       else {
         const p = await this.google.fetchProfile(tenantId).catch(() => null);
-        center = p && p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng, name: p.title } : null;
+        this.auth = await this.authOf();
+        const at = p ? await this.pinOf(tenantId, p).catch(() => null) : null;
+        center = p && at ? { lat: at.lat, lng: at.lng, name: p.title } : null;
         this.centerCache.set(tenantId, { at: Date.now(), v: center });
       }
     }
     return { latest: list[0] ?? null, previous: list[1] ?? null, keywords: kws, configured: !!(await this.authOf()), mapsKey, center };
+  }
+
+  /**
+   * rt453: Google's Business Information API leaves latlng empty for most
+   * listings (it is only set when the owner moved the pin by hand). The shop's
+   * point then comes from its place id through DataForSEO, once, and is kept in
+   * the salon's own settings.
+   */
+  private async pinOf(tenantId: string, p: { lat: number | null; lng: number | null; placeId: string | null; address: { country: string } | null }): Promise<{ lat: number; lng: number } | null> {
+    if (p.lat !== null && p.lng !== null) return { lat: p.lat, lng: p.lng };
+    if (!p.placeId) return null;
+    const row: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: VIS_PIN_KEY } } }).catch(() => null);
+    const kept = row?.value as { placeId?: string; lat?: number; lng?: number } | undefined;
+    if (kept?.placeId === p.placeId && typeof kept.lat === 'number' && typeof kept.lng === 'number') return { lat: kept.lat, lng: kept.lng };
+    if (!this.auth) return null;
+    const code = LOCATION_CODE[(p.address?.country ?? '').toUpperCase()] ?? 2840;
+    const r = await this.post('/business_data/google/my_business_info/live', [{ keyword: `place_id:${p.placeId}`, location_code: code, language_code: 'en' }]);
+    const it = r?.tasks?.[0]?.result?.[0]?.items?.[0];
+    if (typeof it?.latitude !== 'number' || typeof it?.longitude !== 'number') return null;
+    const pin = { placeId: p.placeId, lat: it.latitude as number, lng: it.longitude as number };
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: VIS_PIN_KEY } }, create: { tenantId, key: VIS_PIN_KEY, value: pin }, update: { value: pin } }).catch(() => undefined);
+    return { lat: pin.lat, lng: pin.lng };
   }
 
   private centerCache = new Map<string, { at: number; v: { lat: number; lng: number; name: string } | null }>();
@@ -125,7 +152,11 @@ export class VisibilityService {
     this.auth = await this.authOf();
     if (!this.auth) throw new BadRequestException('Máy chủ chưa có khoá DataForSEO.');
     const p = await this.google.fetchProfile(tenantId);
-    if (!p || p.lat === null || p.lng === null) throw new BadRequestException('Tiệm chưa nối Google Business Profile (cần vị trí trên bản đồ).');
+    if (!p) throw new BadRequestException('Chưa đọc được hồ sơ Google Business Profile của tiệm. Kiểm tra lại kết nối Google trong Tích hợp.');
+    this.auth = await this.authOf();
+    const at = await this.pinOf(tenantId, p);
+    if (!at) throw new BadRequestException('Hồ sơ Google của tiệm chưa có vị trí trên bản đồ (chưa có địa chỉ hoặc place id).');
+    p.lat = at.lat; p.lng = at.lng;
     const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, businessType: true, market: true, city: true } });
     const vi = String(t?.market ?? '').toUpperCase() === 'VN' || p.address?.country === 'VN';
     const us = { name: p.title || t?.name || '', placeId: p.placeId };

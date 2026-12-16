@@ -92,3 +92,29 @@ describe('rt452 the name decides a generic trade', () => {
     expect(refineTrade('BEAUTY', 'Glow Studio')).toBe('BEAUTY');
   });
 });
+
+describe('rt453 the shop pin comes from its place id when Google leaves latlng empty', () => {
+  it('asks DataForSEO once, keeps the pin in this salon only, reuses it after', async () => {
+    const saved: Record<string, unknown> = {};
+    const prisma = {
+      setting: {
+        findUnique: jest.fn(async ({ where }: { where: { tenantId_key: { tenantId: string; key: string } } }) => {
+          const v = saved[`${where.tenantId_key.tenantId}:${where.tenantId_key.key}`];
+          return v ? { value: v } : null;
+        }),
+        upsert: jest.fn(async ({ where, create }: { where: { tenantId_key: { tenantId: string; key: string } }; create: { value: unknown } }) => { saved[`${where.tenantId_key.tenantId}:${where.tenantId_key.key}`] = create.value; return {}; }),
+      },
+    };
+    const svc = new VisibilityService(prisma as never, {} as never, { log: jest.fn() } as never, { get: async () => undefined } as never);
+    const post = jest.fn(async () => ({ tasks: [{ result: [{ items: [{ latitude: -32.05, longitude: 115.75 }] }] }] }));
+    Object.assign(svc as unknown as Record<string, unknown>, { auth: 'x', post });
+    const pinOf = (svc as unknown as { pinOf: (t: string, p: unknown) => Promise<unknown> }).pinOf.bind(svc);
+    const prof = { lat: null, lng: null, placeId: 'P1', address: { country: 'AU' } };
+    await expect(pinOf('A', prof)).resolves.toEqual({ lat: -32.05, lng: 115.75 });
+    await expect(pinOf('A', prof)).resolves.toEqual({ lat: -32.05, lng: 115.75 });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0]).toEqual(['/business_data/google/my_business_info/live', [{ keyword: 'place_id:P1', location_code: 2036, language_code: 'en' }]]);
+    expect(Object.keys(saved)).toEqual(['A:visibility_pin']);
+    await expect(pinOf('A', { lat: 1, lng: 2, placeId: 'P1', address: null })).resolves.toEqual({ lat: 1, lng: 2 });
+  });
+});

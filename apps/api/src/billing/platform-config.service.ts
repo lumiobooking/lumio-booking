@@ -52,6 +52,10 @@ export class PlatformConfigService {
     gdrive_refresh_token: 'GDRIVE_REFRESH_TOKEN',
     gdrive_email: 'GDRIVE_EMAIL',
     gdrive_root_folder_id: 'GDRIVE_ROOT_FOLDER_ID',
+    // rt449 — the growth report's Google Maps position / area grid / AI mentions.
+    dataforseo_login: 'DATAFORSEO_LOGIN',
+    dataforseo_password: 'DATAFORSEO_PASSWORD',
+    google_maps_browser_key: 'GOOGLE_MAPS_BROWSER_KEY',
   };
 
   constructor(private readonly prisma: PrismaService, private readonly config: ConfigService) {}

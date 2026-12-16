@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Query } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -29,6 +29,6 @@ export class GrowthController {
   scan(@CurrentUser() user: AuthenticatedUser) { return this.vis.scanNow(user); }
 
   /** The keywords to measure (up to 4); empty = the ones Lumio picks for the trade. */
-  @Put('visibility/keywords')
+  @Patch('visibility/keywords')
   keywords(@CurrentUser() user: AuthenticatedUser, @Body() body: { keywords?: unknown }) { return this.vis.setKeywords(user, body?.keywords); }
 }

@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { AuditService } from '../audit/audit.service';
 import { GoogleReviewsService } from '../google-reviews/google-reviews.service';
+import { PlatformConfigService } from '../billing/platform-config.service';
 import { INDUSTRY_KEY, seoTrade } from '../public/seo-trade';
 import {
   aiCategory, aiPrompt, answerNames, cleanKeywords, defaultKeywords, gridPoints, gridSummary, GRID, KEEP_SCANS,
@@ -31,13 +32,20 @@ export class VisibilityService {
     private readonly prisma: PrismaService,
     private readonly google: GoogleReviewsService,
     private readonly audit: AuditService,
+    private readonly platform: PlatformConfigService,
   ) {}
   private get db(): Row { return this.prisma as Row; }
-  private get auth() {
-    const l = process.env.DATAFORSEO_LOGIN || '';
-    const p = process.env.DATAFORSEO_PASSWORD || '';
-    return l && p ? Buffer.from(`${l}:${p}`).toString('base64') : '';
+  /** rt449: the keys the Super Admin typed in (Billing & keys page), else the env vars. Read per call. */
+  private authCache: { at: number; v: string } | null = null;
+  private async authOf(): Promise<string> {
+    if (this.authCache && Date.now() - this.authCache.at < 60_000) return this.authCache.v;
+    const l = ((await this.platform.get('dataforseo_login').catch(() => undefined)) ?? '').trim();
+    const p = ((await this.platform.get('dataforseo_password').catch(() => undefined)) ?? '').trim();
+    const v = l && p ? Buffer.from(`${l}:${p}`).toString('base64') : '';
+    this.authCache = { at: Date.now(), v };
+    return v;
   }
+  private auth = '';
 
   private scope(user: AuthenticatedUser) {
     const id = resolveTenantScope(user);
@@ -70,8 +78,8 @@ export class VisibilityService {
     const [list, kws] = await Promise.all([this.scans(tenantId), this.keywords(tenantId)]);
     // A browser key for the Maps JavaScript API (restricted by website in Google Cloud),
     // so the area grid sits on a real map that zooms. Without it: a still map.
-    const mapsKey = (process.env.GOOGLE_MAPS_BROWSER_KEY || '').trim() || null;
-    return { latest: list[0] ?? null, previous: list[1] ?? null, keywords: kws, configured: !!this.auth, mapsKey };
+    const mapsKey = ((await this.platform.get('google_maps_browser_key').catch(() => undefined)) ?? '').trim() || null;
+    return { latest: list[0] ?? null, previous: list[1] ?? null, keywords: kws, configured: !!(await this.authOf()), mapsKey };
   }
 
   async viewFor(user: AuthenticatedUser) { return this.view(this.scope(user)); }
@@ -101,6 +109,7 @@ export class VisibilityService {
 
   /** One full measurement for one salon, saved. */
   async scan(tenantId: string): Promise<VisibilityScan> {
+    this.auth = await this.authOf();
     if (!this.auth) throw new BadRequestException('Máy chủ chưa có khoá DataForSEO.');
     const p = await this.google.fetchProfile(tenantId);
     if (!p || p.lat === null || p.lng === null) throw new BadRequestException('Tiệm chưa nối Google Business Profile (cần vị trí trên bản đồ).');
@@ -202,9 +211,42 @@ export class VisibilityService {
     }
   }
 
+  /** rt449 — Super Admin: which keys are set (masked, never the full value). */
+  async keysStatus() {
+    const g = async (k: string) => ((await this.platform.get(k).catch(() => undefined)) ?? '').trim();
+    const [login, pass, maps] = await Promise.all([g('dataforseo_login'), g('dataforseo_password'), g('google_maps_browser_key')]);
+    return { dataforseoLogin: login ? maskKey(login, false) : null, dataforseoPassword: pass ? maskKey(pass) : null, mapsKey: maps ? maskKey(maps) : null };
+  }
+
+  async saveKeys(userId: string | null, dto: { dataforseoLogin?: unknown; dataforseoPassword?: unknown; mapsKey?: unknown }) {
+    const val = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : undefined);
+    const updates = { dataforseo_login: val(dto.dataforseoLogin), dataforseo_password: val(dto.dataforseoPassword), google_maps_browser_key: val(dto.mapsKey) };
+    await this.platform.setMany(updates);
+    this.authCache = null;
+    await this.audit.log({ tenantId: null, userId, action: 'platform.visibility_keys_updated', resourceType: 'platform_config', resourceId: 'visibility_keys', metadata: { changed: Object.keys(updates).filter((k) => updates[k as keyof typeof updates]) } }).catch(() => undefined);
+    return this.keysStatus();
+  }
+
+  /** "Kiểm tra kết nối": DataForSEO answers with the account's balance when the login is right. */
+  async testKeys() {
+    this.authCache = null;
+    const a = await this.authOf();
+    if (!a) return { ok: false, message: 'Chưa nhập Login và API password.' };
+    try {
+      const r = await fetch(`${DFS}/appendix/user_data`, { headers: { authorization: `Basic ${a}` }, signal: AbortSignal.timeout(20_000) });
+      const j = (await r.json().catch(() => null)) as Row | null;
+      const task = j?.tasks?.[0];
+      if (r.status === 401 || (task && task.status_code !== 20000)) return { ok: false, message: `DataForSEO từ chối: ${String(task?.status_message ?? j?.status_message ?? r.status).slice(0, 120)}` };
+      const bal = task?.result?.[0]?.money?.balance;
+      return { ok: true, message: typeof bal === 'number' ? `Kết nối được. Số dư DataForSEO: $${bal.toFixed(2)}.` : 'Kết nối được.' };
+    } catch (e) {
+      return { ok: false, message: `Không gọi được DataForSEO: ${String(e).slice(0, 100)}` };
+    }
+  }
+
   /** Monthly: every active salon with a linked Google profile and no scan this month. */
   async sweep(limit = 120) {
-    if (!this.auth) return 0;
+    if (!(await this.authOf())) return 0;
     const month = new Date().toISOString().slice(0, 7);
     const rows: Row[] = await this.db.setting.findMany({ where: { key: 'googleReviews' }, select: { tenantId: true, value: true }, take: 2000 });
     let n = 0;
@@ -220,4 +262,10 @@ export class VisibilityService {
     }
     return n;
   }
+}
+
+/** "Alza••••FjOY": enough to recognise a key, never enough to use it. */
+export function maskKey(v: string, secret = true): string {
+  if (!secret) return v;
+  return v.length <= 8 ? '••••' : `${v.slice(0, 4)}••••${v.slice(-4)}`;
 }

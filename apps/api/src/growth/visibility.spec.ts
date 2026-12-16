@@ -68,9 +68,18 @@ describe('rt447 visibility — one salon only', () => {
       service: { findMany: jest.fn(async () => [{ name: 'Gel manicure' }]) },
     };
     const audit = { log: jest.fn(async () => undefined) };
-    const svc = new VisibilityService(prisma as never, {} as never, audit as never);
+    const svc = new VisibilityService(prisma as never, {} as never, audit as never, { get: async () => undefined } as never);
     await svc.setKeywords({ userId: 'u', role: 'SALON_ADMIN', tenantId: 'A' } as never, ['nails near me']);
     expect(new Set(seen)).toEqual(new Set(['A']));
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'A', action: 'visibility.keywords' }));
+  });
+});
+
+describe('rt449 keys are shown masked', () => {
+  it('never shows a whole secret', () => {
+    const { maskKey } = jest.requireActual('./visibility.service');
+    expect(maskKey('AIzaSyD-1234567890FjOY')).toBe('AIza••••FjOY');
+    expect(maskKey('short')).toBe('••••');
+    expect(maskKey('5cxmuhavsqad1kbvxp', false)).toBe('5cxmuhavsqad1kbvxp');
   });
 });

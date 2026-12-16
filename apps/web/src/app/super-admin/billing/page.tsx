@@ -399,8 +399,66 @@ export default function GatewaysPage() {
       {/* -------- Pinterest Trends, one account for every salon -------- */}
       <PinterestCard token={token} />
 
+      {/* -------- rt449: Google Maps rank, area grid, AI mentions -------- */}
+      <VisibilityKeysCard token={token} />
+
       <p style={{ color: 'var(--c64748b)', fontSize: 12 }}>Tip: start with Stripe TEST keys + the test card 4242 4242 4242 4242 to verify, then switch to LIVE keys to receive real money. Renewals are automatic.</p>
     </main>
+  );
+}
+
+/**
+ * rt449 — the keys the growth report measures with: DataForSEO (Maps position,
+ * 5×5 area grid, ChatGPT / Gemini / Claude answers) and a Google Maps browser key
+ * for the zoomable map. Typed here, saved to platform_config, shown back masked.
+ */
+function VisibilityKeysCard({ token }: { token: string | null }) {
+  type S = { dataforseoLogin: string | null; dataforseoPassword: string | null; mapsKey: string | null };
+  const [st, setSt] = useState<S | null>(null);
+  const [login, setLogin] = useState('');
+  const [pass, setPass] = useState('');
+  const [maps, setMaps] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => { if (token) apiFetch<S>('/admin/visibility-keys', { token }).then(setSt).catch(() => undefined); }, [token]);
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      setSt(await apiFetch<S>('/admin/visibility-keys', { method: 'PATCH', token, body: { dataforseoLogin: login, dataforseoPassword: pass, mapsKey: maps } }));
+      setLogin(''); setPass(''); setMaps('');
+      setMsg({ ok: true, text: 'Đã lưu.' });
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Chưa lưu được.' }); }
+    finally { setBusy(false); }
+  };
+  const test = async () => {
+    setBusy(true); setMsg(null);
+    try { const r = await apiFetch<{ ok: boolean; message: string }>('/admin/visibility-keys/test', { method: 'POST', token }); setMsg({ ok: r.ok, text: r.message }); }
+    catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Chưa kiểm tra được.' }); }
+    finally { setBusy(false); }
+  };
+  const tag = (v: string | null | undefined) => (v ? <span style={savedTag}>Đã nhập trong app</span> : null);
+  const ph = (v: string | null | undefined, empty: string) => (v ? `Hiện tại: ${v} — nhập để thay đổi` : empty);
+  return (
+    <section id="visibility-keys" style={card}>
+      <h2 style={{ fontSize: 18, margin: '0 0 6px' }}>📍 Báo cáo tăng trưởng — Google Maps &amp; AI</h2>
+      <p style={{ color: 'var(--c94a3b8)', fontSize: 13, marginTop: 0 }}>
+        Dùng cho mục 04 của Báo cáo tăng trưởng: vị trí trên Google Maps theo từ khoá, lưới 5×5 quanh tiệm, và ChatGPT / Gemini / Claude có giới thiệu tiệm không. Có thể dùng lại khoá của phần mềm audit.
+      </p>
+      <label style={lbl}>DataForSEO — Login (email API) {tag(st?.dataforseoLogin)}</label>
+      <input style={inp} value={login} onChange={(e) => setLogin(e.target.value)} placeholder={ph(st?.dataforseoLogin, 'email API ở app.dataforseo.com → API Access')} autoComplete="off" />
+      <label style={lbl}>DataForSEO — API password {tag(st?.dataforseoPassword)}</label>
+      <input style={inp} type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={ph(st?.dataforseoPassword, 'API password (khác mật khẩu đăng nhập)')} autoComplete="new-password" />
+      <label style={lbl}>Google Maps — khoá bản đồ cho trình duyệt {tag(st?.mapsKey)}</label>
+      <input style={inp} type="password" value={maps} onChange={(e) => setMaps(e.target.value)} placeholder={ph(st?.mapsKey, 'AIza… — để trống thì dùng bản đồ tĩnh')} autoComplete="new-password" />
+      <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: -6, marginBottom: 12, lineHeight: 1.6 }}>
+        Khoá này hiện trong trình duyệt của người xem báo cáo, nên BẮT BUỘC giới hạn trong Google Cloud: Websites = <code style={code}>lumiobooking.com/*</code> và <code style={code}>*.lumiobooking.com/*</code>; API = chỉ Maps JavaScript API.
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" style={primaryBtn} disabled={busy || !(login || pass || maps)} onClick={save}>Lưu</button>
+        <button type="button" style={ghost} disabled={busy} onClick={test}>Kiểm tra kết nối DataForSEO</button>
+        {msg && <span style={{ fontSize: 13, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</span>}
+      </div>
+    </section>
   );
 }
 

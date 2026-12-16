@@ -267,6 +267,7 @@ const VI: Record<string, string> = {
   'Account': 'Tài khoản',
   'Clients who book {a} often add': 'Khách đặt {a} thường làm thêm',
   'No thanks': 'Không, cảm ơn',
+  'Popular add-on at this salon': 'Khách của tiệm hay làm thêm',
   'Signed in as {name}': 'Đang đặt bằng tài khoản {name}',
   'Not you?': 'Không phải bạn?',
   'For me': 'Đặt cho tôi',

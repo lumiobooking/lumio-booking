@@ -14,7 +14,7 @@ import { samePhone } from '../customers/record-alerts';
 import { CAMPAIGN_KEYS, campaignRelatedType, offerLabel, type CampaignOffer } from '../campaigns/campaigns.constants';
 import {
   CODE_MAX_TRIES, CODE_TTL_MS, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
-  UPSELL_KEY, applyUpsell, bookedTogether, cleanUpsell, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
+  UPSELL_KEY, applyUpsell, bookedTogether, visitsOf, cleanUpsell, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
 } from './customer-account';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -307,18 +307,27 @@ export class CustomerAccountService {
   }
 
   /** Bán thêm: which service clients book together with which, at this salon (last 180 days, cached 6h). */
-  private pairCache = new Map<string, { at: number; v: Record<string, { with: string; n: number; share: number }> }>();
+  private pairCache = new Map<string, { at: number; v: { pairs: Record<string, { with: string; n: number; share: number; alts?: string[] }>; popular: string[] } }>();
   private async autoPairs(tenantId: string) {
     const hit = this.pairCache.get(tenantId);
     if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.v;
     const rows: Row[] = await this.db.appointment.findMany({
       where: { tenantId, startTime: { gte: new Date(Date.now() - 180 * 86400_000) }, status: { notIn: ['CANCELLED', 'REJECTED'] } },
-      select: { serviceId: true, addons: true }, take: 5000, orderBy: { startTime: 'desc' },
+      select: { id: true, customerId: true, startTime: true, serviceId: true, addons: true }, take: 8000, orderBy: { startTime: 'desc' },
     });
-    const v = bookedTogether(rows.map((r) => ({
-      serviceId: r.serviceId,
+    const flat = rows.map((r) => ({
+      id: String(r.id), customerId: r.customerId ? String(r.customerId) : null, startTime: r.startTime, serviceId: String(r.serviceId),
       extras: (Array.isArray(r.addons) ? r.addons : []).filter((x: Row) => x && x.kind === 'service' && x.id).map((x: Row) => String(x.id)),
-    })));
+    }));
+    const pairs = bookedTogether(visitsOf(flat));
+    // rt458: when a service has no partner yet, the page can still offer one of
+    // the salon's most-booked short services (30 minutes or less).
+    const count = new Map<string, number>();
+    for (const r of flat) for (const id of [r.serviceId, ...r.extras]) count.set(id, (count.get(id) ?? 0) + 1);
+    const short: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true, durationMinutes: { gt: 0, lte: 30 } }, select: { id: true }, take: 200 }).catch(() => []);
+    const popular = short.map((x) => String(x.id)).filter((id) => (count.get(id) ?? 0) >= 2)
+      .sort((x, y) => (count.get(y) ?? 0) - (count.get(x) ?? 0)).slice(0, 5);
+    const v = { pairs, popular };
     this.pairCache.set(tenantId, { at: Date.now(), v });
     return v;
   }
@@ -332,7 +341,7 @@ export class CustomerAccountService {
   async upsell(slug: string) {
     const t = await this.openTenant(slug);
     const [auto, rules] = await Promise.all([this.autoPairs(t.id), this.rules(t.id)]);
-    return { pairs: applyUpsell(auto, rules) };
+    return { pairs: applyUpsell(auto.pairs, rules), popular: rules.enabled ? auto.popular : [] };
   }
 
   private scope(user: AuthenticatedUser): string {
@@ -351,7 +360,7 @@ export class CustomerAccountService {
     const known = new Set(services.map((x) => x.id));
     return {
       rules: { ...rules, manual: rules.manual.filter((m) => known.has(m.from) && known.has(m.to)) },
-      auto: Object.entries(auto).filter(([a, p]) => known.has(a) && known.has(p.with)).map(([from, p]) => ({ from, to: p.with, n: p.n, share: p.share })),
+      auto: Object.entries(auto.pairs).filter(([a, p]) => known.has(a) && known.has(p.with)).map(([from, p]) => ({ from, to: p.with, n: p.n, share: p.share })),
       services,
     };
   }

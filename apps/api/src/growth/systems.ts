@@ -25,6 +25,8 @@ export interface SystemFacts {
   referralOn: boolean; referred: number;
   giftCards: number; giftCardCents: number;
   staff: number;
+  /** rt459: for the rollout steps */
+  competitors?: number; ownKeywords?: number; keywordsMeasured?: number; bookableServices?: number;
 }
 
 export type SysState = 'on' | 'off' | 'partial';

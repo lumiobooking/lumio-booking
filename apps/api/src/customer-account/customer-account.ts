@@ -152,9 +152,9 @@ export function cardIsTheirs(recipientContact: string | null | undefined, phone:
  */
 export function bookedTogether(
   rows: { serviceId: string; extras: string[] }[],
-  minN = 3,
-  minShare = 0.15,
-): Record<string, { with: string; n: number; share: number }> {
+  minN = 2,
+  minShare = 0.1,
+): Record<string, { with: string; n: number; share: number; alts?: string[] }> {
   const total = new Map<string, number>();
   const pair = new Map<string, Map<string, number>>();
   const bump = (a: string, b: string) => {
@@ -168,14 +168,32 @@ export function bookedTogether(
     for (const id of ids) total.set(id, (total.get(id) ?? 0) + 1);
     for (const a of ids) for (const b of ids) bump(a, b);
   }
-  const out: Record<string, { with: string; n: number; share: number }> = {};
+  const out: Record<string, { with: string; n: number; share: number; alts?: string[] }> = {};
   for (const [a, m] of pair) {
-    const best = [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
-    if (!best) continue;
-    const share = best[1] / (total.get(a) ?? 1);
-    if (best[1] >= minN && share >= minShare) out[a] = { with: best[0], n: best[1], share: Math.round(share * 100) / 100 };
+    // rt458: the best partner first, then up to 3 more — the page skips one the
+    // client already picked or that is not bookable online.
+    const ok = [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+      .filter(([, n]) => n >= minN && n / (total.get(a) ?? 1) >= minShare);
+    if (!ok.length) continue;
+    const [best, n] = ok[0];
+    const alts = ok.slice(1, 4).map(([id]) => id);
+    out[a] = { with: best, n, share: Math.round((n / (total.get(a) ?? 1)) * 100) / 100, ...(alts.length ? { alts } : {}) };
   }
   return out;
+}
+
+/**
+ * rt458: one visit = every booking of the same client on the same day. Salons
+ * often enter a pedicure and a manicure as two bookings; counted apart, they
+ * never looked "booked together".
+ */
+export function visitsOf(rows: { id: string; customerId: string | null; startTime: Date | string; serviceId: string; extras: string[] }[]): { serviceId: string; extras: string[] }[] {
+  const by = new Map<string, string[]>();
+  for (const r of rows) {
+    const k = r.customerId ? `${r.customerId}|${new Date(r.startTime).toISOString().slice(0, 10)}` : r.id;
+    by.set(k, [...(by.get(k) ?? []), r.serviceId, ...r.extras]);
+  }
+  return [...by.values()].map((ids) => ({ serviceId: ids[0], extras: ids.slice(1) }));
 }
 
 /** rt436 — the salon's own say over "bán thêm". */
@@ -202,9 +220,9 @@ export function cleanUpsell(raw: unknown): UpsellRules {
 }
 
 /** What the booking page gets: hand-set pairs first, then the bookings' pairs not turned off. */
-export function applyUpsell(auto: Record<string, { with: string; n: number; share: number }>, rules: UpsellRules): Record<string, { with: string; n: number; share: number; manual?: boolean }> {
+export function applyUpsell(auto: Record<string, { with: string; n: number; share: number; alts?: string[] }>, rules: UpsellRules): Record<string, { with: string; n: number; share: number; alts?: string[]; manual?: boolean }> {
   if (!rules.enabled) return {};
-  const out: Record<string, { with: string; n: number; share: number; manual?: boolean }> = {};
+  const out: Record<string, { with: string; n: number; share: number; alts?: string[]; manual?: boolean }> = {};
   for (const [from, p] of Object.entries(auto)) if (!rules.hidden.includes(from)) out[from] = p;
   for (const m of rules.manual) out[m.from] = { with: m.to, n: 0, share: 0, manual: true };
   return out;

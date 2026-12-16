@@ -1,9 +1,11 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { addDaysToKey, dayKeyTz, monthRangeTz, startOfDayTz } from '../common/salon-time';
 import { CHANNEL_VI } from '../common/booking-channel';
 import { buildSystems, type SystemFacts } from './systems';
+import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import {
   type DayMetrics, RECOMPUTE_DAYS, cleanDay, countDays, delta, inputChecks, sumDays, visitsOf,
   COUNT_VERSION,
@@ -34,7 +36,7 @@ function shiftMonth(month: string, by: number): string {
 @Injectable()
 export class GrowthService {
   private readonly logger = new Logger(GrowthService.name);
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly audit?: AuditService) {}
   private get db(): Row { return this.prisma as Row; }
 
   private scope(user: AuthenticatedUser): string {
@@ -168,7 +170,20 @@ export class GrowthService {
       frozenBefore: addDaysToKey(today, -RECOMPUTE_DAYS),
       checks: await this.checks(tenantId, t.tz, now),
       work: await this.work(tenantId, t.tz, keys),
-      systems: buildSystems(await this.systemFacts(tenantId, t.tz, keys, totals)),
+      ...(await (async () => {
+        const f = await this.systemFacts(tenantId, t.tz, keys, totals);
+        const checks = await this.checks(tenantId, t.tz, now);
+        const marks = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: ROLLOUT_KEY } } }).then((r: Row) => (r?.value ?? {}) as Record<string, StepMark>).catch(() => ({}));
+        const linkSources = Object.entries(f.byChannel).filter(([k, n]) => n > 0 && !['staff', 'walkin', 'hotline'].includes(k)).length;
+        return {
+          systems: buildSystems(f),
+          rollout: buildRollout({
+            competitors: f.competitors ?? 0, gbpConnected: f.gbpConnected, reviews: f.reviews, reviewReplies: f.reviewReplies,
+            ownKeywords: f.ownKeywords ?? 0, keywordsMeasured: f.keywordsMeasured ?? 0, bookableServices: f.bookableServices ?? 0, bookingLinkSources: linkSources,
+            googleAds: f.googleAds, trackingOk: (checks as Row[]).some((c) => c.key === 'closing' && c.state === 'ok'), calls: f.calls, booked: f.booked,
+          }, marks),
+        };
+      })()),
       countedAt: now.toISOString(),
     };
   }
@@ -181,8 +196,8 @@ export class GrowthService {
   async systemFacts(tenantId: string, tz: string, keys: string[], totals: Row): Promise<SystemFacts> {
     const win = { gte: startOfDayTz(keys[0], tz), lt: startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz) };
     const z = <T>(f: () => Promise<T>, d: T): Promise<T> => { try { return Promise.resolve(f()).catch(() => d); } catch { return Promise.resolve(d); } };
-    const [settings, conns, websites, posts, views, threads, replies, customers, newProfiles, sms, emails, loyaltyRows, referred, gifts, replied, staff] = await Promise.all([
-      z(() => this.db.setting.findMany({ where: { tenantId, key: { in: ['googleReviews', 'deposit_settings', 'loyalty_settings', 'referral_settings', 'visibility_scans'] } }, select: { key: true, value: true } }), [] as Row[]),
+    const [settings, conns, websites, posts, views, threads, replies, customers, newProfiles, sms, emails, loyaltyRows, referred, gifts, replied, staff, services] = await Promise.all([
+      z(() => this.db.setting.findMany({ where: { tenantId, key: { in: ['googleReviews', 'deposit_settings', 'loyalty_settings', 'referral_settings', 'visibility_scans', 'visibility_keywords'] } }, select: { key: true, value: true } }), [] as Row[]),
       z(() => this.db.marketingChannelConnection.findMany({ where: { tenantId }, select: { platform: true, status: true } }), [] as Row[]),
       z(() => this.db.wordpressSite.count({ where: { tenantId, isActive: true } }), 0),
       z(() => this.db.socialPost.count({ where: { tenantId, publishedAt: win, deletedAt: null } }), 0),
@@ -198,6 +213,7 @@ export class GrowthService {
       z(() => this.db.giftCard.aggregate({ where: { tenantId, createdAt: win }, _count: { _all: true }, _sum: { initialCents: true } }), null as Row | null),
       z(() => this.db.auditLog.count({ where: { tenantId, action: { startsWith: 'google_review' }, createdAt: win } }), 0),
       z(() => this.db.staffMember.count({ where: { tenantId, isActive: true } }), 0),
+      z(() => this.db.service.count({ where: { tenantId, isActive: true } }), 0),
     ]);
     const set = new Map((settings as Row[]).map((r) => [r.key as string, r.value as Row]));
     const on = (k: string) => !!set.get(k)?.enabled;
@@ -221,6 +237,10 @@ export class GrowthService {
       referralOn: on('referral_settings'), referred: referred as number,
       giftCards: Number((gifts as Row | null)?._count?._all) || 0, giftCardCents: Number((gifts as Row | null)?._sum?.initialCents) || 0,
       staff: staff as number,
+      competitors: new Set(((scan?.grids ?? (scan?.grid ? [scan.grid] : [])) as Row[]).flatMap((g) => (g.competitors ?? []).map((c: Row) => c.name))).size,
+      ownKeywords: Array.isArray(set.get('visibility_keywords')) ? (set.get('visibility_keywords') as unknown as unknown[]).length : 0,
+      keywordsMeasured: (scan?.keywords ?? []).length,
+      bookableServices: services as number,
     };
   }
 
@@ -267,6 +287,19 @@ export class GrowthService {
   }
 
   view(user: AuthenticatedUser, month?: string | null) { return this.build(this.scope(user), month); }
+
+  /** rt459 — the specialist marks a rollout step (status + short note). This salon's own row only. */
+  async markStep(user: AuthenticatedUser, key: string, body: { status?: unknown; note?: unknown }) {
+    const tenantId = this.scope(user);
+    const by = String((user as Row).name ?? user.email ?? 'Lumio');
+    const mark = cleanMark(key, body, by);
+    if (!mark) throw new BadRequestException('Bước hoặc trạng thái không hợp lệ.');
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: ROLLOUT_KEY } } }).catch(() => null);
+    const value = { ...((row?.value ?? {}) as Record<string, StepMark>), [key]: mark };
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: ROLLOUT_KEY } }, create: { tenantId, key: ROLLOUT_KEY, value }, update: { value } });
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.rollout_step', resourceType: 'setting', resourceId: key, metadata: { status: mark.status } }).catch(() => undefined);
+    return { ok: true, mark };
+  }
   forLink(tenantId: string, month?: string | null) { return this.build(tenantId, month); }
 
   /** Hourly: keep every active salon's recent days counted, so the book is there when it is opened. */

@@ -41,6 +41,8 @@ export type GrowthView = {
   todayLive?: Day | null; frozenBefore?: string; checks: Check[]; countedAt?: string;
   /** rt440: the month's work, from the salon's audit log */
   work?: { action: string; n: number; last: string | null }[];
+  /** rt459: the agency's 8 rollout steps */
+  rollout?: RolloutStep[];
   /** rt457: the systems Lumio runs for the salon and what each brought this month */
   systems?: { key: string; name: string; value: string; state: 'on' | 'off' | 'partial'; result: string; who: 'lumio' | 'none' }[];
 };
@@ -87,6 +89,7 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
 const SECTIONS = [
   { id: 'tom-tat', no: '', t: 'Tóm tắt tháng', s: 'Tóm tắt' },
   { id: 'he-thong', no: '', t: 'Hệ thống Lumio đang chạy cho tiệm', s: 'Hệ thống' },
+  { id: 'quy-trinh', no: '', t: 'Quy trình triển khai', s: 'Quy trình' },
   { id: 'thay-gi', no: '01', t: 'Khách mới nhìn thấy gì trên Google', s: 'Google' },
   { id: 'khu-vuc', no: '02', t: 'Thứ hạng theo từng khu vực', s: 'Khu vực' },
   { id: 'danh-gia', no: '03', t: 'Đánh giá so với tiệm xung quanh', s: 'Đánh giá' },
@@ -299,6 +302,12 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               </Section>
             )}
 
+            {(v.rollout ?? []).length > 0 && (
+              <Section id="quy-trinh" title="Quy trình triển khai" lead="8 bước Lumio làm cho mỗi tiệm, theo thứ tự. Mỗi bước gắn với tháng trong lộ trình, với số liệu hệ thống thấy, và ghi chú của chuyên viên. Không dùng một danh sách từ khoá chung cho tất cả các tiệm.">
+                <Rollout steps={v.rollout ?? []} phone={phone} canEdit={!isLink} go={go} onSaved={() => void fetchIt(month)} />
+              </Section>
+            )}
+
             <div style={partHead}><span style={partNo}>Phần 1</span>Tiệm đang ở đâu trong mắt khách mới</div>
             <VisBar vis={vis} />
 
@@ -435,7 +444,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               <KeywordsAndPosts r={report} />
             </Section>
 
-            <Section id="lo-trinh" no="10" title="Lộ trình 6 tháng" lead="Mỗi tháng một nhóm việc, theo thứ tự: sửa nền tảng trước, rồi đưa tiệm lên Google, rồi giữ khách quay lại.">
+            <Section id="lo-trinh" no="10" title="Lộ trình 6 tháng" lead="Mỗi tháng một nhóm việc, theo thứ tự: sửa nền tảng trước, rồi đưa tiệm lên Google, rồi giữ khách quay lại. 8 bước triển khai nằm ở mục Quy trình triển khai, mỗi bước ghi tháng của nó.">
               <Roadmap r={report} ev={ev} month={v.month} />
             </Section>
 
@@ -527,6 +536,77 @@ function Systems({ rows, phone }: { rows: NonNullable<GrowthView['systems']>; ph
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+type RolloutStep = { key: string; no: number; name: string; work: string; when: string; see: string | null; status: 'done' | 'doing' | 'todo' | 'client'; auto: boolean; evidence: string; note: string; markedAt: string | null; markedBy: string | null };
+const STEP_ST: Record<RolloutStep['status'], [string, string, string]> = { done: ['Hoàn thành', C.go, C.goBg], doing: ['Đang làm', C.blue, C.blueBg], todo: ['Chưa làm', C.faint, C.soft], client: ['Chờ tiệm', C.warn, C.warnBg] };
+const SEE_NAME: Record<string, string> = { 'khu-vuc': 'Thứ hạng theo khu vực', 'thay-gi': 'Khách thấy gì trên Google', 'danh-gia': 'Đánh giá', khach: 'Khách đặt lịch, đến tiệm', 'he-thong': 'Hệ thống' };
+
+/** rt459: the 8 steps — what each means, its month, what the system sees, the specialist's mark. */
+function Rollout({ steps, phone, canEdit, go, onSaved }: { steps: RolloutStep[]; phone: boolean; canEdit: boolean; go: (id: string) => void; onSaved: () => void }) {
+  const { token } = useAuth();
+  const [open, setOpen] = useState<string | null>(null);
+  const [st, setSt] = useState<RolloutStep['status']>('doing');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const done = steps.filter((x) => x.status === 'done').length;
+  const edit = (x: RolloutStep) => { setOpen(x.key); setSt(x.status); setNote(x.note); setErr(''); };
+  const save = async (key: string) => {
+    setBusy(true); setErr('');
+    try { await apiFetch(`/growth/rollout/${key}`, { method: 'PATCH', token, body: { status: st, note } } as never); setOpen(null); onSaved(); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Chưa lưu được.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <b style={{ fontSize: 20 }}>{done}/{steps.length}</b><span style={{ fontSize: 15 }}>bước đã hoàn thành</span>
+        <span style={{ flex: '1 1 160px', height: 8, background: C.soft, borderRadius: 4, overflow: 'hidden', maxWidth: 320 }}><i style={{ display: 'block', height: '100%', width: `${(done / Math.max(1, steps.length)) * 100}%`, background: C.go }} /></span>
+      </div>
+      <div style={{ ...box, padding: '0 16px' }}>
+        {steps.map((x, i) => {
+          const [t, c, bg] = STEP_ST[x.status];
+          return (
+            <div key={x.key} style={{ display: 'grid', gridTemplateColumns: phone ? '30px minmax(0,1fr)' : '30px 190px minmax(0,1fr) 130px', gap: phone ? 10 : 14, padding: '14px 0', borderTop: i ? `1px solid ${C.line}` : 0, alignItems: 'start' }}>
+              <span style={{ width: 28, height: 28, borderRadius: 999, background: x.status === 'done' ? C.go : C.ink, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13 }}>{x.status === 'done' ? '✓' : x.no}</span>
+              <div style={{ display: 'grid', gap: 2 }}>
+                <b style={{ fontSize: 15 }}>{x.name}</b>
+                <span style={{ fontSize: 13, color: C.faint }}>Lộ trình: {x.when}</span>
+                {phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '2px 9px', justifySelf: 'start', marginTop: 4 }}>{t}</span>}
+              </div>
+              <div style={{ display: 'grid', gap: 4, gridColumn: phone ? '2' : undefined }}>
+                <div style={{ fontSize: 15 }}>{x.work}</div>
+                {x.evidence && <div style={{ fontSize: 14, color: C.mute }}><span style={{ color: C.faint }}>Hệ thống thấy:</span> {x.evidence}</div>}
+                {x.note && <div style={{ fontSize: 14 }}><span style={{ color: C.faint }}>Chuyên viên:</span> {x.note}{x.markedBy ? <span style={{ color: C.faint }}> · {x.markedBy}{x.markedAt ? `, ${dShort(x.markedAt.slice(0, 10))}` : ''}</span> : null}</div>}
+                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                  {x.see && <button type="button" onClick={() => go(x.see!)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Xem: {SEE_NAME[x.see] ?? 'mục liên quan'}</button>}
+                  {canEdit && open !== x.key && <button type="button" onClick={() => edit(x)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Cập nhật bước này</button>}
+                </div>
+                {canEdit && open === x.key && (
+                  <div style={{ display: 'grid', gap: 8, marginTop: 6, padding: 12, borderRadius: 10, background: C.soft }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {(Object.keys(STEP_ST) as RolloutStep['status'][]).map((k) => (
+                        <button key={k} type="button" onClick={() => setSt(k)} style={{ border: `1px solid ${st === k ? C.ink : C.line}`, background: st === k ? C.ink : C.panel, color: st === k ? '#fff' : C.ink, borderRadius: 999, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{STEP_ST[k][0]}</button>
+                      ))}
+                    </div>
+                    <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder="Ghi chú cho khách đọc, ví dụ: Đã sửa danh mục chính thành Nail salon, thêm 18 dịch vụ và giờ lễ."
+                      style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 8, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit', resize: 'vertical' }} />
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                      <button type="button" disabled={busy} onClick={() => void save(x.key)} style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+                      <button type="button" onClick={() => setOpen(null)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Huỷ</button>
+                      {err && <span style={{ fontSize: 13, color: C.bad }}>{err}</span>}
+                    </div>
+                  </div>
+                )}
+              </div>
+              {!phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '4px 10px', justifySelf: 'end', whiteSpace: 'nowrap' }}>{t}{x.auto ? ' · tự động' : ''}</span>}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

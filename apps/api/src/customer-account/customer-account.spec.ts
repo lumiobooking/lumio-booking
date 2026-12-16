@@ -1,5 +1,5 @@
 import {
-  applyUpsell, cleanUpsell, bookedTogether, cardIsTheirs, codeMessage, hashCode, heldOffers, maskContact, newCode, parseContact, pointsView,
+  applyUpsell, cleanUpsell, bookedTogether, visitsOf, cardIsTheirs, codeMessage, hashCode, heldOffers, maskContact, newCode, parseContact, pointsView,
   sameHash, signSession, verifySession,
 } from './customer-account';
 
@@ -236,5 +236,27 @@ describe('rt445 — sign-in by the email or phone a booking was confirmed to', (
 
   it("never reaches another salon's booking", async () => {
     await expect(find('A', 'other@gmail.com')).resolves.toBeNull();
+  });
+});
+
+describe('rt458 bán thêm — more real pairs', () => {
+  it('two bookings of the same client on the same day count as one visit', () => {
+    const rows = [
+      { id: '1', customerId: 'c1', startTime: '2026-12-01T10:00:00Z', serviceId: 'pedi', extras: [] },
+      { id: '2', customerId: 'c1', startTime: '2026-12-01T11:00:00Z', serviceId: 'mani', extras: [] },
+      { id: '3', customerId: 'c2', startTime: '2026-12-02T10:00:00Z', serviceId: 'pedi', extras: [] },
+      { id: '4', customerId: 'c2', startTime: '2026-12-02T10:30:00Z', serviceId: 'mani', extras: [] },
+      { id: '5', customerId: 'c1', startTime: '2026-12-09T10:00:00Z', serviceId: 'mani', extras: [] },
+    ];
+    const v = visitsOf(rows);
+    expect(v).toHaveLength(3);
+    expect(bookedTogether(v).pedi).toMatchObject({ with: 'mani', n: 2 });
+  });
+  it('keeps the next partners, so a partner the client already picked is skipped', () => {
+    const rows = [
+      ...Array(5).fill({ serviceId: 'pedi', extras: ['mani'] }),
+      ...Array(3).fill({ serviceId: 'pedi', extras: ['gel-off'] }),
+    ];
+    expect(bookedTogether(rows).pedi).toEqual({ with: 'mani', n: 5, share: 0.63, alts: ['gel-off'] });
   });
 });

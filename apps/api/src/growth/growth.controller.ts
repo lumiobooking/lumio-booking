@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -18,6 +18,10 @@ export class GrowthController {
 
   @Get()
   view(@CurrentUser() user: AuthenticatedUser, @Query('month') month?: string) { return this.svc.view(user, month ?? null); }
+
+  /** rt459 — the specialist marks a rollout step (done / doing / todo / waiting on the salon) with a note. */
+  @Patch('rollout/:key')
+  markStep(@CurrentUser() user: AuthenticatedUser, @Param('key') key: string, @Body() body: { status?: unknown; note?: unknown }) { return this.svc.markStep(user, key, body ?? {}); }
 
   /** rt447 — Google Maps position, the 5×5 area grid and AI mentions (latest measurement). */
   @Get('visibility')

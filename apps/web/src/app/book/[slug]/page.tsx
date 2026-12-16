@@ -314,7 +314,8 @@ export default function PublicBookingPage() {
   // "Would you like a design?" — the salon requires an answer (yes or no) before the booking goes on.
   const [askAnswers, setAskAnswers] = useState<Record<string, 'yes' | 'no'>>({});
   // rt432 — bán thêm: "clients who book X often add Y", from this salon's own bookings. Offered once.
-  const [pairs, setPairs] = useState<Record<string, { with: string; n: number; share: number }>>({});
+  const [pairs, setPairs] = useState<Record<string, { with: string; n: number; share: number; alts?: string[] }>>({});
+  const [popular, setPopular] = useState<string[]>([]);
   const [upsellDone, setUpsellDone] = useState(false);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
@@ -645,7 +646,7 @@ export default function PublicBookingPage() {
   useEffect(() => {
     if (!slug) return;
     fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/upsell`).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d && d.pairs && typeof d.pairs === 'object') setPairs(d.pairs); }).catch(() => undefined);
+      .then((d) => { if (d && d.pairs && typeof d.pairs === 'object') setPairs(d.pairs); if (d && Array.isArray(d.popular)) setPopular(d.popular); }).catch(() => undefined);
   }, [slug]);
   // rt444 — a client signed in to "Tài khoản của tôi" books AS themselves: their
   // name, phone and email are filled in, so the visit lands on their profile and
@@ -1223,10 +1224,19 @@ export default function PublicBookingPage() {
   // The one suggestion: for the first service picked that has a real partner the client has not picked.
   const upsellTarget = (() => {
     if (upsellDone || activeGuest !== 0) return null;
+    // rt458: the best partner the client has not picked and can book online, then the next ones.
     for (const id of pickedServiceIds) {
       const p = pairs[id];
-      const partner = p ? services.find((x) => x.id === p.with) : undefined;
-      if (partner && !pickedServiceIds.includes(partner.id)) return { from: id, partner };
+      for (const cand of p ? [p.with, ...(p.alts ?? [])] : []) {
+        const partner = services.find((x) => x.id === cand);
+        if (partner && !pickedServiceIds.includes(partner.id)) return { from: id, partner, often: true };
+      }
+    }
+    // No partner known yet: one of the salon's most-booked short services.
+    const first = pickedServiceIds[0];
+    if (first) for (const cand of popular) {
+      const partner = services.find((x) => x.id === cand);
+      if (partner && !pickedServiceIds.includes(partner.id)) return { from: first, partner, often: false };
     }
     return null;
   })();
@@ -1235,7 +1245,7 @@ export default function PublicBookingPage() {
     const b = upsellTarget.partner;
     return (
       <div style={{ margin: '8px 0 6px', padding: '12px 14px', borderRadius: 12, border: `1.5px dashed ${tint(accent, 0.55)}`, background: tint(accent, 0.05) }}>
-        <div style={{ fontSize: 13, color: '#5b6b85', marginBottom: 4 }}>{btf('Clients who book {a} often add', { a: sv.name })}</div>
+        <div style={{ fontSize: 13, color: '#5b6b85', marginBottom: 4 }}>{upsellTarget.often ? btf('Clients who book {a} often add', { a: sv.name }) : bt('Popular add-on at this salon')}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 160px', minWidth: 0 }}>
             <div style={{ fontWeight: 700, color: INK, fontSize: 15 }}>{b.name}</div>

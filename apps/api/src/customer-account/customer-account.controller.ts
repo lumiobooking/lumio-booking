@@ -1,4 +1,8 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
 import { CustomerAccountService } from './customer-account.service';
@@ -44,4 +48,17 @@ export class CustomerAccountController {
   giftCard(@Param('slug') slug: string, @Headers('x-lumio-customer') token: string, @Body() body: { code?: string }) {
     return this.svc.cardBalance(slug, token, body?.code);
   }
+}
+
+/** rt436 — the owner's control over "bán thêm" (salon admin, or Lumio support inside the salon). */
+@Roles(UserRole.SALON_ADMIN, UserRole.SUPER_ADMIN)
+@Controller('upsell')
+export class UpsellAdminController {
+  constructor(private readonly svc: CustomerAccountService) {}
+
+  @Get()
+  view(@CurrentUser() user: AuthenticatedUser) { return this.svc.upsellAdmin(user); }
+
+  @Patch()
+  save(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.saveUpsell(user, body); }
 }

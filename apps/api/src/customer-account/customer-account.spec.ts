@@ -1,5 +1,5 @@
 import {
-  bookedTogether, cardIsTheirs, codeMessage, hashCode, heldOffers, maskContact, newCode, parseContact, pointsView,
+  applyUpsell, cleanUpsell, bookedTogether, cardIsTheirs, codeMessage, hashCode, heldOffers, maskContact, newCode, parseContact, pointsView,
   sameHash, signSession, verifySession,
 } from './customer-account';
 
@@ -118,5 +118,39 @@ describe('bán thêm — services booked together', () => {
     expect(p.pedi).toEqual({ with: 'mani', n: 6, share: 0.55 });
     expect(p.mani).toEqual({ with: 'pedi', n: 6, share: 0.75 });
     expect(p.wax).toBeUndefined();
+  });
+});
+
+describe('bán thêm — the owner decides', () => {
+  const A = '11111111-aaaa', B = '22222222-bbbb', C = '33333333-cccc';
+  const auto = { [A]: { with: B, n: 6, share: 0.5 }, [B]: { with: A, n: 6, share: 0.6 } };
+  it('on by default, hand-set pairs win, hidden ones go, off means none', () => {
+    expect(applyUpsell(auto, cleanUpsell(null))).toEqual(auto);
+    const r = cleanUpsell({ enabled: true, manual: [{ from: A, to: C }], hidden: [B] });
+    expect(applyUpsell(auto, r)).toEqual({ [A]: { with: C, n: 0, share: 0, manual: true } });
+    expect(applyUpsell(auto, cleanUpsell({ enabled: false }))).toEqual({});
+  });
+  it('drops junk: self-pairs, repeats, non-ids', () => {
+    const r = cleanUpsell({ manual: [{ from: A, to: A }, { from: A, to: B }, { from: A, to: C }, { from: 'x', to: B }], hidden: ['<script>', C, C] });
+    expect(r.manual).toEqual([{ from: A, to: B }]);
+    expect(r.hidden).toEqual([C]);
+  });
+});
+
+describe('bán thêm — a salon can only name its own services', () => {
+  beforeAll(() => { process.env.JWT_SECRET = process.env.JWT_SECRET || 'spec-secret-123456'; });
+  it("another salon's service ids are dropped before saving", async () => {
+    const mine = '11111111-0000', theirs = '99999999-0000';
+    let saved: unknown = null;
+    const prisma = {
+      service: { findMany: jest.fn(async ({ where }: { where: { tenantId: string; id?: { in: string[] } } }) => (where.tenantId === 'A' ? [{ id: mine, name: 'Mani', priceCents: 0, durationMinutes: 30 }, { id: '22222222-0000', name: 'Pedi', priceCents: 0, durationMinutes: 30 }].filter((x) => !where.id || where.id.in.includes(x.id)) : [])) },
+      setting: { upsert: jest.fn(async (a: { create: { value: unknown } }) => { saved = a.create.value; }), findUnique: jest.fn(async () => null) },
+      appointment: { findMany: jest.fn(async () => []) },
+    };
+    const audit = { log: jest.fn(async () => undefined) };
+    const svc = new CustomerAccountService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, audit as never);
+    await svc.saveUpsell({ role: 'SALON_ADMIN', tenantId: 'A', userId: 'u1' } as never, { manual: [{ from: mine, to: theirs }, { from: mine, to: '22222222-0000' }].slice(0, 2) });
+    expect((saved as { manual: unknown[] }).manual).toEqual([]); // first pair named another salon's service; repeats of `from` are dropped
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'A', action: 'upsell.updated' }));
   });
 });

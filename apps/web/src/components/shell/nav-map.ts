@@ -92,6 +92,8 @@ const S = {
   giftCards: { href: '/salon/gift-cards', label: 'Gift cards', icon: 'gift', feature: 'pos' },
   // Event / opening discounts and holiday surcharges by date (restaurant till, 10/11/2026).
   promotions: { href: '/salon/promotions', label: 'Discounts & surcharges', icon: 'tag', biz: 'restaurant' },
+  // rt436: one suggestion under the service a client picks on the booking page.
+  upsell: { href: '/salon/upsell', label: 'Upsell at booking', icon: 'upsell' },
   services: { href: '/salon/services', label: 'Services', icon: 'nailPolish' },
   products: { href: '/salon/products', label: 'Products', icon: 'bag', feature: 'pos' },
   inventory: { href: '/salon/inventory', label: 'Inventory', icon: 'box', feature: 'pos' },
@@ -171,6 +173,7 @@ export const GROUPS: NavGroup[] = [
     hub('navh.posts', 'Posts', [S.content, S.approvePosts]),
     S.channels,
     hub('navh.campaigns', 'Campaigns', [S.marketing, S.email]),
+    S.upsell,
     S.marketingReport,
     // The brain is what the hotline and the Messenger bot both read.
     hub('navh.ai', 'AI assistant', [S.ai, S.messenger, S.voice]),
@@ -226,7 +229,7 @@ export const SECTIONS: Section[] = [
   { id: 'catalog', vi: 'Dịch vụ & Thợ', en: 'Services & team', viDesc: 'Menu, sản phẩm, đội thợ', enDesc: 'Menu, products, team', icon: 'nailPolish',
     hrefs: ['/salon/services', '/salon/products', '/salon/staff'] },
   { id: 'growth', vi: 'Marketing & AI', en: 'Marketing & AI', viDesc: 'Kéo khách mới, giữ khách cũ', enDesc: 'Win and keep clients', icon: 'megaphone',
-    hrefs: ['/salon/content', '/salon/channels', '/salon/marketing', '/salon/marketing/monthly', '/salon/ai'] },
+    hrefs: ['/salon/content', '/salon/channels', '/salon/marketing', '/salon/marketing/monthly', '/salon/ai', '/salon/upsell'] },
   { id: 'finance', vi: 'Tài chính', en: 'Finance', viDesc: 'Báo cáo, thu chi, lương', enDesc: 'Reports, money in & out, pay', icon: 'wallet',
     hrefs: ['/salon/reports', '/salon/finance', '/salon/payroll'] },
   { id: 'account', vi: 'Cài đặt', en: 'Settings', viDesc: 'Làm một lần, ít khi quay lại', enDesc: 'Set once, rarely revisited', icon: 'cog',

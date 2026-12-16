@@ -177,3 +177,35 @@ export function bookedTogether(
   }
   return out;
 }
+
+/** rt436 — the salon's own say over "bán thêm". */
+export const UPSELL_KEY = 'upsell_rules';
+export interface UpsellRules {
+  enabled: boolean;
+  /** pairs the owner set by hand: after `from`, suggest `to` (wins over what the bookings show) */
+  manual: { from: string; to: string }[];
+  /** services whose automatic suggestion the owner turned off */
+  hidden: string[];
+}
+export const DEFAULT_UPSELL: UpsellRules = { enabled: true, manual: [], hidden: [] };
+
+export function cleanUpsell(raw: unknown): UpsellRules {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const id = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{8,40}$/i.test(v) ? v : null);
+  const seen = new Set<string>();
+  const manual = (Array.isArray(o.manual) ? o.manual : []).map((m) => {
+    const r = (m ?? {}) as Record<string, unknown>;
+    return { from: id(r.from), to: id(r.to) };
+  }).filter((m): m is { from: string; to: string } => !!m.from && !!m.to && m.from !== m.to && !seen.has(m.from) && !!seen.add(m.from)).slice(0, 100);
+  const hidden = [...new Set((Array.isArray(o.hidden) ? o.hidden : []).map(id).filter((x): x is string => !!x))].slice(0, 300);
+  return { enabled: o.enabled !== false, manual, hidden };
+}
+
+/** What the booking page gets: hand-set pairs first, then the bookings' pairs not turned off. */
+export function applyUpsell(auto: Record<string, { with: string; n: number; share: number }>, rules: UpsellRules): Record<string, { with: string; n: number; share: number; manual?: boolean }> {
+  if (!rules.enabled) return {};
+  const out: Record<string, { with: string; n: number; share: number; manual?: boolean }> = {};
+  for (const [from, p] of Object.entries(auto)) if (!rules.hidden.includes(from)) out[from] = p;
+  for (const m of rules.manual) out[m.from] = { with: m.to, n: 0, share: 0, manual: true };
+  return out;
+}

@@ -7,13 +7,14 @@ import { ReferralService } from '../referral/referral.service';
 import { CampaignsService } from '../campaigns/campaigns.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { AuditService } from '../audit/audit.service';
+import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { signingSecret } from '../common/secret.util';
 import { publicWebBase } from '../common/public-url.util';
 import { dialCodeFor, toE164 } from '../common/phone';
 import { CAMPAIGN_KEYS, campaignRelatedType, offerLabel, type CampaignOffer } from '../campaigns/campaigns.constants';
 import {
   CODE_MAX_TRIES, CODE_TTL_MS, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
-  bookedTogether, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
+  UPSELL_KEY, applyUpsell, bookedTogether, cleanUpsell, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
 } from './customer-account';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -212,20 +213,69 @@ export class CustomerAccountService {
 
   /** Bán thêm: which service clients book together with which, at this salon (last 180 days, cached 6h). */
   private pairCache = new Map<string, { at: number; v: Record<string, { with: string; n: number; share: number }> }>();
-  async upsell(slug: string) {
-    const t = await this.openTenant(slug);
-    const hit = this.pairCache.get(t.id);
-    if (hit && Date.now() - hit.at < 6 * 3600_000) return { pairs: hit.v };
+  private async autoPairs(tenantId: string) {
+    const hit = this.pairCache.get(tenantId);
+    if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.v;
     const rows: Row[] = await this.db.appointment.findMany({
-      where: { tenantId: t.id, startTime: { gte: new Date(Date.now() - 180 * 86400_000) }, status: { notIn: ['CANCELLED', 'REJECTED'] } },
+      where: { tenantId, startTime: { gte: new Date(Date.now() - 180 * 86400_000) }, status: { notIn: ['CANCELLED', 'REJECTED'] } },
       select: { serviceId: true, addons: true }, take: 5000, orderBy: { startTime: 'desc' },
     });
     const v = bookedTogether(rows.map((r) => ({
       serviceId: r.serviceId,
       extras: (Array.isArray(r.addons) ? r.addons : []).filter((x: Row) => x && x.kind === 'service' && x.id).map((x: Row) => String(x.id)),
     })));
-    this.pairCache.set(t.id, { at: Date.now(), v });
-    return { pairs: v };
+    this.pairCache.set(tenantId, { at: Date.now(), v });
+    return v;
+  }
+
+  private async rules(tenantId: string) {
+    const row = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: UPSELL_KEY } }, select: { value: true } }).catch(() => null);
+    return cleanUpsell(row?.value ?? null);
+  }
+
+  /** Public: what the booking page suggests. */
+  async upsell(slug: string) {
+    const t = await this.openTenant(slug);
+    const [auto, rules] = await Promise.all([this.autoPairs(t.id), this.rules(t.id)]);
+    return { pairs: applyUpsell(auto, rules) };
+  }
+
+  private scope(user: AuthenticatedUser): string {
+    const id = resolveTenantScope(user);
+    if (!id) throw new BadRequestException('Chọn tiệm trước.');
+    return id;
+  }
+
+  /** Salon admin: the switch, the hand-set pairs, and what the bookings show (with names). */
+  async upsellAdmin(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const [auto, rules, services] = await Promise.all([
+      this.autoPairs(tenantId), this.rules(tenantId),
+      this.prisma.service.findMany({ where: { tenantId, isActive: true }, select: { id: true, name: true, priceCents: true, durationMinutes: true }, orderBy: { name: 'asc' } }),
+    ]);
+    const known = new Set(services.map((x) => x.id));
+    return {
+      rules: { ...rules, manual: rules.manual.filter((m) => known.has(m.from) && known.has(m.to)) },
+      auto: Object.entries(auto).filter(([a, p]) => known.has(a) && known.has(p.with)).map(([from, p]) => ({ from, to: p.with, n: p.n, share: p.share })),
+      services,
+    };
+  }
+
+  async saveUpsell(user: AuthenticatedUser, body: unknown) {
+    const tenantId = this.scope(user);
+    const rules = cleanUpsell(body);
+    // Only this salon's own active services can be named.
+    const ids = [...new Set([...rules.manual.flatMap((m) => [m.from, m.to]), ...rules.hidden])];
+    const mine = ids.length ? await this.prisma.service.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true } }) : [];
+    const ok = new Set(mine.map((x) => x.id));
+    const clean = { ...rules, manual: rules.manual.filter((m) => ok.has(m.from) && ok.has(m.to)), hidden: rules.hidden.filter((h) => ok.has(h)) };
+    await this.prisma.setting.upsert({
+      where: { tenantId_key: { tenantId, key: UPSELL_KEY } },
+      update: { value: clean as never },
+      create: { tenantId, key: UPSELL_KEY, value: clean as never },
+    });
+    await this.audit.log({ tenantId, userId: user.userId ?? null, action: 'upsell.updated', resourceType: 'setting', resourceId: UPSELL_KEY, metadata: { enabled: clean.enabled, manual: clean.manual.length, hidden: clean.hidden.length } });
+    return this.upsellAdmin(user);
   }
 
   /** A gift card's balance by its code, for a card someone gave the client in person. */

@@ -26,7 +26,7 @@ const lnk: CSSProperties = { background: 'none', border: 0, padding: 0, color: '
 const inp: CSSProperties = { display: 'block', width: '100%', boxSizing: 'border-box', minHeight: 36, padding: '6px 9px', border: '1px solid #c9cfda', borderRadius: 6, fontSize: 14, fontFamily: 'inherit', color: INK, background: '#fff', lineHeight: 1.45 };
 const EMPTY: EvalData = { summary: '', channels: [], problems: [], plan: [], prepare: [] };
 
-export function ClientEval() {
+export function ClientEval({ onChange }: { /** rt456: the report around it re-reads after a publish */ onChange?: () => void } = {}) {
   const { token } = useAuth();
   const phone = useIsMobile();
   const [v, setV] = useState<View | null>(null);
@@ -44,7 +44,7 @@ export function ClientEval() {
 
   const post = async (key: string, path: string, body: unknown, done?: string) => {
     setBusy(key); setMsg(null);
-    try { const x = await apiFetch<View>(`/ai-office/client-eval${path}`, { token, method: 'POST', body: body ?? {} }); take(x); if (done) setMsg({ ok: true, text: done }); return x; }
+    try { const x = await apiFetch<View>(`/ai-office/client-eval${path}`, { token, method: 'POST', body: body ?? {} }); take(x); if (done) setMsg({ ok: true, text: done }); if (path === '/publish' || path === '/unpublish') onChange?.(); return x; }
     catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Có lỗi, thử lại.' }); return null; }
     finally { setBusy(null); }
   };

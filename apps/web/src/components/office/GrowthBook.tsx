@@ -18,6 +18,7 @@ import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
 import { describeAction } from './OfficeKit';
+import { ClientEval } from './ClientEval';
 import { AiMentions, RivalsRating, SeeOnGoogle, useVisibility, VisBar, VisGrid } from './VisibilityPanel';
 import { ChannelAssessment, KeywordsAndPosts, Roadmap, SalonToDo, SearchResults, SpecialistNote, useReportSources, WorkLog } from './ReportParts';
 
@@ -158,7 +159,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   const [showOk, setShowOk] = useState(false);
   const isLink = !!load;
   const vis = useVisibility(loadVisibility, !isLink || !!loadVisibility);
-  const { report, ev } = useReportSources(loadReport, loadEval, isLink);
+  const [evTick, setEvTick] = useState(0);
+  const { report, ev } = useReportSources(loadReport, loadEval, isLink, evTick);
 
   const fetchIt = useCallback(async (m?: string) => {
     setBusy(true);
@@ -313,7 +315,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
             </Section>
 
             <Section id="kenh" no="05" title="Đánh giá từng kênh" lead="Chuyên viên xem từng kênh của tiệm: kênh nào ổn, kênh nào cần đẩy, và những vấn đề tìm thấy.">
-              <ChannelAssessment ev={ev} />
+              <ChannelAssessment ev={ev} editor={isLink ? undefined : <ClientEval onChange={() => setEvTick((x) => x + 1)} />} />
             </Section>
 
             <Section id="khach" no="06" title="Khách đặt lịch, đến tiệm, quay lại" status={unknownShow ? 'part' : 'full'} lead="Số khách thật trong phần mềm Lumio của tiệm.">

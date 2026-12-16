@@ -6,7 +6,7 @@
  * the SEO report (the same data as the Looker-style report) and the published
  * assessment; the owner's page reads its own, the client link passes its door.
  */
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
@@ -40,7 +40,7 @@ const Dot = ({ c }: { c: string }) => <span style={{ display: 'inline-block', wi
 const empty = (t: string) => <div style={{ ...box, padding: 16, fontSize: 14, color: C.faint }}>{t}</div>;
 
 /** The SEO report's data and the published assessment, for the salon page or the client link. */
-export function useReportSources(loadReport?: () => Promise<unknown>, loadEval?: () => Promise<unknown>, isLink = false) {
+export function useReportSources(loadReport?: () => Promise<unknown>, loadEval?: () => Promise<unknown>, isLink = false, tick = 0) {
   const { token } = useAuth();
   const [report, setReport] = useState<ReportData | null>(null);
   const [ev, setEv] = useState<EvalData | null>(null);
@@ -53,7 +53,7 @@ export function useReportSources(loadReport?: () => Promise<unknown>, loadEval?:
     if (!token) return;
     apiFetch<ReportData>('/ai-office/seo-report', { token, quiet: true } as never).then(setReport).catch(() => undefined);
     apiFetch<{ published?: EvalData | null }>('/ai-office/client-eval', { token, quiet: true } as never).then((x) => setEv(x?.published ?? null)).catch(() => undefined);
-  }, [token, loadReport, loadEval, isLink]);
+  }, [token, loadReport, loadEval, isLink, tick]);
   return { report, ev };
 }
 
@@ -69,12 +69,33 @@ export function SpecialistNote({ ev }: { ev: EvalData | null }) {
 }
 
 /** Each channel: how it stands and what is being done. Then the problems found. */
-export function ChannelAssessment({ ev }: { ev: EvalData | null }) {
+export function ChannelAssessment({ ev, editor }: { ev: EvalData | null; editor?: ReactNode }) {
   const phone = useIsMobile();
-  if (!ev || (!ev.channels.length && !ev.problems.length)) return empty('Chuyên viên chưa gửi bản đánh giá kênh.');
+  const [open, setOpen] = useState(false);
+  const none = !ev || (!ev.channels.length && !ev.problems.length);
+  // rt456: the specialist writes the assessment right here, inside the report.
+  const edit = editor && (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <button type="button" onClick={() => setOpen((x) => !x)}
+        style={{ justifySelf: 'start', border: `1px solid ${open ? C.line : C.ink}`, background: open ? C.panel : C.ink, color: open ? C.ink : '#fff', borderRadius: 999, padding: '8px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+        {open ? 'Đóng khung soạn' : none ? 'Viết đánh giá & kế hoạch' : 'Sửa đánh giá & kế hoạch'}
+      </button>
+      {open && <div style={{ ...box, padding: 14, background: C.soft }}>{editor}</div>}
+    </div>
+  );
+  if (none) {
+    if (!editor) return empty('Chuyên viên chưa gửi bản đánh giá kênh.');
+    return (
+      <div style={{ display: 'grid', gap: 10 }}>
+        {!open && <div style={{ ...box, padding: 16, fontSize: 14, color: C.mute }}>Chưa có bản đánh giá. Chuyên viên ghi nhận xét thô (kênh nào ổn, kênh nào cần đẩy, giá so với khu vực…), AI viết lại cho khách dễ đọc, chuyên viên sửa rồi bấm “Gửi lên link khách”. Bản đã gửi hiện ở mục này, ở phần Tóm tắt, Lộ trình và Tiệm cần chuẩn bị.</div>}
+        {edit}
+      </div>
+    );
+  }
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      {ev.channels.length > 0 && (
+      {edit}
+      {ev && ev.channels.length > 0 && (
         <div style={{ ...box, overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: phone ? 560 : 0 }}>
             <thead><tr><th style={th}>Kênh</th><th style={th}>Đánh giá</th><th style={th}>Nhận xét</th><th style={th}>Lumio làm</th></tr></thead>
@@ -89,7 +110,7 @@ export function ChannelAssessment({ ev }: { ev: EvalData | null }) {
           </table>
         </div>
       )}
-      {ev.problems.length > 0 && (
+      {ev && ev.problems.length > 0 && (
         <div style={{ display: 'grid', gap: 8 }}>
           {ev.problems.map((p, i) => (
             <div key={i} style={{ ...box, padding: '12px 16px', display: 'grid', gridTemplateColumns: '28px minmax(0,1fr)', gap: 10 }}>

@@ -5,6 +5,7 @@ import { addDaysToKey, dayKeyTz, monthRangeTz, startOfDayTz } from '../common/sa
 import { CHANNEL_VI } from '../common/booking-channel';
 import {
   type DayMetrics, RECOMPUTE_DAYS, cleanDay, countDays, delta, inputChecks, sumDays, visitsOf,
+  COUNT_VERSION,
 } from './growth';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -61,6 +62,13 @@ export class GrowthService {
       this.db.order.count({ where: { tenantId, status: 'PAID', paidAt: { lt: to } } }),
     ]);
     const dayOf = (d: Date) => dayKeyTz(d, tz);
+    // Which no-shows the midnight sweep wrote (nobody at the desk marked them): not a real no-show.
+    const noShowIds = (appts as Row[]).filter((a) => a.status === 'NO_SHOW').map((a) => a.id as string);
+    const autoNoShowIds = new Set<string>();
+    if (noShowIds.length) {
+      const logs: Row[] = await this.db.auditLog.findMany({ where: { tenantId, action: 'booking.no_show_auto', resourceId: { in: noShowIds } }, select: { resourceId: true } }).catch(() => []);
+      for (const l of logs) if (l.resourceId) autoNoShowIds.add(l.resourceId);
+    }
     const ids = [...new Set(visitsOf(appts, walkIns, dayOf).map((v) => v.customerId).filter((x): x is string => !!x))];
     const firstVisitDay = new Map<string, string>();
     const hadHistory = new Set<string>();
@@ -84,7 +92,7 @@ export class GrowthService {
     return countDays({
       days, dayOf, now, appts, walkIns, orders, calls,
       reviews: (reviews as Row[]).map((r) => ({ at: r.reviewCreatedAt ?? r.createdAt, stars: Number(r.starRating) || 0 })),
-      firstVisitDay, hadHistory, posUsed: posEver > 0,
+      firstVisitDay, hadHistory, posUsed: posEver > 0, autoNoShowIds,
     });
   }
 
@@ -99,7 +107,8 @@ export class GrowthService {
     const out = new Map<string, DayMetrics>();
     if (!all.length) return out;
     const stored: Row[] = await this.db.growthDay.findMany({ where: { tenantId, day: { gte: all[0], lte: all[all.length - 1] } }, select: { day: true, data: true } });
-    for (const r of stored) out.set(r.day, cleanDay(r.data));
+    // A day counted the old way (before auto no-shows were told apart, rt431) is counted again.
+    for (const r of stored) if ((r.data as Row)?.v === COUNT_VERSION) out.set(r.day, cleanDay(r.data));
     const need = all.filter((d) => !out.has(d) || d >= frozenBefore);
     if (!need.length) return out;
     const counted = await this.countRange(tenantId, tz, need[0], need[need.length - 1], now);
@@ -107,7 +116,7 @@ export class GrowthService {
       const m = counted.get(d);
       if (!m) continue;
       out.set(d, m);
-      const data = m as never;
+      const data = { ...m, v: COUNT_VERSION } as never;
       await this.db.growthDay.upsert({ where: { tenantId_day: { tenantId, day: d } }, update: { data }, create: { tenantId, day: d, data } }).catch((e: Error) => this.logger.warn(`growth_days ${tenantId} ${d}: ${e.message}`));
     }
     return out;
@@ -173,7 +182,7 @@ export class GrowthService {
     ]);
     return inputChecks({
       timezone: tz, activeServices: services,
-      apptsDue30: m.due - m.cancelled, unclosed30: m.unclosed,
+      apptsDue30: m.due - m.cancelled, unclosed30: m.unclosed, autoNoShow30: m.autoNoShow,
       booked30: m.booked, unknownSource30: m.byChannel.online ?? 0,
       walkIns30: m.walkIns, walkInsNamed30: m.walkInsNamed,
       visits30: m.visits, unknownVisits30: m.unknownVisits,

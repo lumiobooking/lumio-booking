@@ -30,7 +30,10 @@ export interface DayMetrics {
   /** Appointments that were due that day, and how they ended. */
   due: number;
   showed: number;
+  /** No-shows the desk confirmed. */
   noShow: number;
+  /** Marked "no-show" by Lumio's midnight sweep because nobody checked the client in or out: it is NOT known whether they came. */
+  autoNoShow: number;
   cancelled: number;
   /** Still open although the time has passed (nobody marked arrived/no-show). */
   unclosed: number;
@@ -58,7 +61,7 @@ export interface DayMetrics {
 }
 
 export const EMPTY_DAY: DayMetrics = {
-  booked: 0, byChannel: {}, due: 0, showed: 0, noShow: 0, cancelled: 0, unclosed: 0,
+  booked: 0, byChannel: {}, due: 0, showed: 0, noShow: 0, autoNoShow: 0, cancelled: 0, unclosed: 0,
   walkIns: 0, walkInsNamed: 0, visits: 0, newClients: 0, returning: 0, unknownVisits: 0,
   tickets: 0, salesCents: null, tipsCents: 0, calls: 0, callsBooked: 0, reviews: 0, reviewStars: 0, reviewsLow: 0,
 };
@@ -116,6 +119,8 @@ export function countDays(input: {
   firstVisitDay: Map<string, string>;
   hadHistory: Set<string>;
   posUsed: boolean;
+  /** Appointments the midnight sweep marked NO_SHOW (audit 'booking.no_show_auto'). */
+  autoNoShowIds?: Set<string>;
 }): Map<string, DayMetrics> {
   const m = new Map<string, DayMetrics>();
   for (const d of input.days) m.set(d, { ...EMPTY_DAY, byChannel: {}, salesCents: input.posUsed ? 0 : null });
@@ -133,7 +138,7 @@ export function countDays(input: {
     if (!due) continue;
     due.due++;
     if (SHOWED.has(a.status)) due.showed++;
-    else if (a.status === 'NO_SHOW') due.noShow++;
+    else if (a.status === 'NO_SHOW') { if (input.autoNoShowIds?.has(a.id)) due.autoNoShow++; else due.noShow++; }
     else if (a.status === 'CANCELLED' || a.status === 'REJECTED') due.cancelled++;
     else if (OPEN.has(a.status) && a.endTime.getTime() < stale) due.unclosed++;
   }
@@ -196,6 +201,9 @@ export function sumDays(days: DayMetrics[]): DayMetrics {
 }
 
 /** Read a stored day back, tolerating rows written by an older version. */
+/** Bump when the way a day is counted changes: stored days of another version are counted again. */
+export const COUNT_VERSION = 2;
+
 export function cleanDay(raw: unknown): DayMetrics {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const d: DayMetrics = { ...EMPTY_DAY, byChannel: {} };
@@ -237,6 +245,8 @@ export interface InputFacts {
   /** Last 30 days. */
   apptsDue30: number;
   unclosed30: number;
+  /** Marked no-show by the midnight sweep, nobody checked them in or out. */
+  autoNoShow30: number;
   booked30: number;
   unknownSource30: number;
   walkIns30: number;
@@ -270,10 +280,14 @@ export function inputChecks(f: InputFacts): InputCheck[] {
 
   if (f.apptsDue30 === 0) out.push({ key: 'closing', state: 'off', title: 'Đánh dấu khách đến hay không đến', detail: '30 ngày qua chưa có lịch hẹn nào.', fix: 'Không cần làm gì lúc này.', affects: 'Khách đến, khách bỏ hẹn' });
   else {
-    const p = pct(f.unclosed30, f.apptsDue30);
-    out.push({ key: 'closing', state: f.unclosed30 === 0 ? 'ok' : 'warn', title: 'Đánh dấu khách đến hay không đến',
-      detail: f.unclosed30 === 0 ? `Cả ${f.apptsDue30} lịch hẹn 30 ngày qua đã được đánh dấu.` : `${f.unclosed30}/${f.apptsDue30} lịch hẹn (${p}%) đã qua giờ mà chưa đánh dấu đến hay không đến.`,
-      fix: 'Cuối ngày, quầy bấm "Đã đến" hoặc "Không đến" cho từng lịch hẹn, hoặc tính tiền trên Lumio (tự đánh dấu đã đến).', affects: 'Khách đến, khách bỏ hẹn, khách mới' });
+    const open = f.unclosed30 + f.autoNoShow30;
+    const p = pct(open, f.apptsDue30);
+    const parts: string[] = [];
+    if (f.autoNoShow30) parts.push(`${f.autoNoShow30} lịch bị máy tự ghi "không đến" lúc nửa đêm vì quầy không bấm "Đã đến"`);
+    if (f.unclosed30) parts.push(`${f.unclosed30} lịch đã qua giờ mà chưa ai đánh dấu`);
+    out.push({ key: 'closing', state: open === 0 ? 'ok' : 'warn', title: 'Đánh dấu khách đến hay không đến',
+      detail: open === 0 ? `Cả ${f.apptsDue30} lịch hẹn 30 ngày qua đã được quầy đánh dấu.` : `${open}/${f.apptsDue30} lịch hẹn (${p}%) chưa biết khách có đến không: ${parts.join('; ')}. Vì vậy số lượt khách và khách mới đang thấp hơn thực tế.`,
+      fix: 'Quầy bấm "Đã đến" khi khách tới (hoặc tính tiền trên Lumio, tự đánh dấu đã đến). Nếu tiệm không check-in trên Lumio, tắt "Tự ghi không đến" trong Cài đặt › Lịch hẹn để số bỏ hẹn không bị sai.', affects: 'Lượt khách, khách mới, khách bỏ hẹn' });
   }
 
   if (f.booked30 === 0) out.push({ key: 'source', state: 'off', title: 'Nguồn của lịch hẹn', detail: '30 ngày qua chưa có lịch hẹn mới.', fix: 'Gắn nút đặt lịch lên Google Maps, Facebook, Instagram, website.', affects: 'Khách đến từ đâu' });

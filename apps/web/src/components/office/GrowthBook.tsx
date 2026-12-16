@@ -1,38 +1,63 @@
 'use client';
 
 /**
- * rt430 — Sổ tăng trưởng: the salon's numbers, counted each salon day from
- * Lumio's own records (appointments, check-in, tickets, AI calls, Google
- * reviews). Month by month, the running month live; each number says what it
- * is compared with, and the input checks say what the desk must do for the
- * numbers to be right. Used inside the salon (/salon/office/growth) and in the
- * client's plan link (read-only).
+ * rt430 / rt431 — Sổ tăng trưởng: the salon's numbers, counted each salon day
+ * from Lumio's own records (appointments, check-in, tickets, AI calls, Google
+ * reviews). Month by month, the running month live.
+ *
+ * rt431 lays it out like the approved mockup: a document read top to bottom,
+ * a contents list on the side, four headline numbers, then the six stages a
+ * client goes through. Each number appears once, in one place. A stage
+ * Lumio cannot measure yet says so plainly instead of showing a 0. No-shows the
+ * midnight sweep wrote because nobody checked the client in are kept apart
+ * from real no-shows: they mean "nobody knows", not "the client stayed away".
+ * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
 
 type Delta = { cur: number | null; prev: number | null; pct: number | null };
-type Day = { day: string; booked: number; visits: number; newClients: number; returning: number; unknownVisits: number; noShow: number; unclosed: number; walkIns: number; salesCents: number | null; tickets: number; calls: number; callsBooked: number; reviews: number; reviewStars: number };
+type Day = {
+  day: string; booked: number; visits: number; newClients: number; returning: number; unknownVisits: number;
+  due?: number; showed?: number; noShow: number; autoNoShow?: number; cancelled?: number; unclosed: number;
+  walkIns: number; walkInsNamed?: number; salesCents: number | null; tickets: number; tipsCents?: number;
+  calls: number; callsBooked: number; reviews: number; reviewStars: number; reviewsLow?: number;
+};
 type Check = { key: string; state: 'ok' | 'warn' | 'off'; title: string; detail: string; fix: string; affects: string };
+type KpiKey = 'newClients' | 'returning' | 'visits' | 'booked' | 'noShow' | 'sales' | 'calls' | 'reviews';
 export type GrowthView = {
   month: string; state: 'live' | 'closed' | 'future'; tz: string; today: string; salon: string;
   nav: { prev: string | null; next: string | null };
-  days: Day[]; totals: (Day & { tipsCents: number; reviewsLow: number }) | null;
+  days: Day[]; totals: Day | null;
   compare: { label: string } | null;
-  kpis?: Record<'newClients' | 'returning' | 'visits' | 'booked' | 'noShow' | 'sales' | 'calls' | 'reviews', Delta>;
+  kpis?: Record<KpiKey, Delta>;
   channels: { key: string; label: string; n: number }[];
   todayLive?: Day | null; frozenBefore?: string; checks: Check[]; countedAt?: string;
 };
 
-const C = { ink: '#1c2333', mute: '#5b6477', faint: '#8a92a3', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff', go: '#17723f', goBg: '#e9f5ee', warn: '#975f0b', warnBg: '#fdf5e6', bad: '#b42318', blue: '#3d5bd9', blueBg: '#edf0fc' };
-const card: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
-const h2: CSSProperties = { fontSize: 18, fontWeight: 700, margin: '0 0 4px', color: C.ink };
-const note: CSSProperties = { fontSize: 14, color: C.mute };
+const C = {
+  ink: '#1c2333', mute: '#566075', faint: '#848c9d', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff',
+  go: '#17723f', goBg: '#e9f5ee', warn: '#975f0b', warnBg: '#fdf5e6', bad: '#b42318', badBg: '#fdeceb',
+  blue: '#3d5bd9', blueBg: '#edf0fc', grey: '#c9ced8',
+};
+const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
 const money = (c: number | null | undefined) => (c === null || c === undefined ? '—' : '$' + Math.round(c / 100).toLocaleString('en-US'));
 const monthVi = (m: string) => `Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`;
 const dShort = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+const n0 = (x: number | undefined) => x ?? 0;
+
+type Who = 'lumio' | 'tiem' | 'none';
+const WHO: Record<Who, { t: string; c: string; bg: string }> = {
+  lumio: { t: 'Lumio đếm', c: C.go, bg: C.goBg },
+  tiem: { t: 'Quầy ghi', c: C.blue, bg: C.blueBg },
+  none: { t: 'Chưa đo', c: C.faint, bg: C.soft },
+};
+function Tag({ who }: { who: Who }) {
+  const w = WHO[who];
+  return <span style={{ fontSize: 12, fontWeight: 600, color: w.c, background: w.bg, borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>{w.t}</span>;
+}
 
 function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: boolean; isMoney?: boolean }) {
   if (!d || d.prev === null) return <span style={{ fontSize: 13, color: C.faint }}>chưa có số để so</span>;
@@ -45,6 +70,59 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
   return <span style={{ fontSize: 13, fontWeight: 600, color }}>{txt} <span style={{ fontWeight: 400, color: C.faint }}>· trước {prev}</span></span>;
 }
 
+const SECTIONS = [
+  { id: 'tom-tat', no: '', t: 'Tóm tắt' },
+  { id: 'du-lieu', no: '', t: 'Dữ liệu đầu vào' },
+  { id: 'tim-thay', no: '01', t: 'Khách tìm thấy tiệm' },
+  { id: 'tin-tuong', no: '02', t: 'Khách tin tưởng' },
+  { id: 'dat-lich', no: '03', t: 'Khách đặt lịch' },
+  { id: 'den-tiem', no: '04', t: 'Khách đến tiệm' },
+  { id: 'quay-lai', no: '05', t: 'Khách quay lại' },
+  { id: 'tien', no: '06', t: 'Kết quả bằng tiền' },
+];
+
+function Section({ id, no, title, lead, status, children }: { id: string; no?: string; title: string; lead?: string; status?: 'full' | 'part' | 'none'; children: ReactNode }) {
+  const st = status === 'full' ? { t: 'Đang đo', c: C.go, bg: C.goBg } : status === 'part' ? { t: 'Đo một phần', c: C.warn, bg: C.warnBg } : status === 'none' ? { t: 'Chưa đo', c: C.faint, bg: C.soft } : null;
+  return (
+    <section id={id} style={{ scrollMarginTop: 16, paddingTop: 28, borderTop: `1px solid ${C.line}`, display: 'grid', gap: 12 }}>
+      <header style={{ display: 'grid', gap: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+          {no && <span style={{ fontSize: 14, fontWeight: 700, color: C.faint, fontVariantNumeric: 'tabular-nums' }}>{no}</span>}
+          <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0, letterSpacing: '-0.01em' }}>{title}</h2>
+          {st && <span style={{ fontSize: 12, fontWeight: 600, color: st.c, background: st.bg, borderRadius: 999, padding: '2px 9px' }}>{st.t}</span>}
+        </div>
+        {lead && <p style={{ margin: 0, fontSize: 15, color: C.mute, maxWidth: 640 }}>{lead}</p>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Stat({ label, value, sub, who, change }: { label: string; value: string; sub?: string; who?: Who; change?: ReactNode }) {
+  return (
+    <div style={{ ...box, padding: '14px 16px', display: 'grid', gap: 3, alignContent: 'start' }}>
+      <span style={{ fontSize: 13, color: C.mute }}>{label}</span>
+      <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+      {change}
+      {sub && <div style={{ fontSize: 13, color: C.faint }}>{sub}</div>}
+      {who === 'tiem' && <div style={{ marginTop: 4 }}><Tag who={who} /></div>}
+    </div>
+  );
+}
+
+function Soon({ items }: { items: [string, string][] }) {
+  return (
+    <div style={{ ...box, padding: '4px 16px', background: C.soft }}>
+      {items.map(([a, b], i) => (
+        <div key={a} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, padding: '10px 0', borderTop: i ? `1px solid ${C.line}` : 0, alignItems: 'center' }}>
+          <div><div style={{ fontSize: 15, fontWeight: 600 }}>{a}</div><div style={{ fontSize: 13, color: C.mute }}>{b}</div></div>
+          <span style={{ fontSize: 12, fontWeight: 600, color: C.faint, border: `1px solid ${C.line}`, background: C.panel, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>Sắp có</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function GrowthBook({ load, bare }: { /** the client's plan link passes its own door; inside the salon this is left out */ load?: (month?: string) => Promise<unknown>; bare?: boolean }) {
   const { token } = useAuth();
   const phone = useIsMobile();
@@ -53,6 +131,7 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [showDays, setShowDays] = useState(false);
+  const [showOk, setShowOk] = useState(false);
 
   const fetchIt = useCallback(async (m?: string) => {
     setBusy(true);
@@ -71,151 +150,226 @@ export function GrowthBook({ load, bare }: { /** the client's plan link passes i
     return () => clearInterval(t);
   }, [v?.state, fetchIt, month]);
 
-  const maxVisits = useMemo(() => Math.max(1, ...(v?.days ?? []).map((d) => d.visits)), [v]);
-  if (err && !v) return <div style={{ ...card, padding: 18, color: C.bad }}>{err}</div>;
-  if (!v) return <div style={{ ...card, padding: 18, ...note }}>Đang đếm số của tiệm…</div>;
+  const maxVisits = useMemo(() => Math.max(1, ...(v?.days ?? []).map((d) => d.visits + n0(d.autoNoShow) + d.unclosed)), [v]);
+  if (err && !v) return <div style={{ ...box, padding: 18, color: C.bad }}>{err}</div>;
+  if (!v) return <div style={{ ...box, padding: 18, fontSize: 14, color: C.mute }}>Đang đếm số của tiệm…</div>;
 
   const t = v.totals;
   const k = v.kpis;
   const warn = v.checks.filter((c) => c.state === 'warn');
   const at = v.countedAt ? new Date(v.countedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
-  const cards: { label: string; value: string; d?: Delta; low?: boolean; money?: boolean; sub?: string }[] = t && k ? [
-    { label: 'Khách mới đã đến', value: String(t.newClients), d: k.newClients, sub: 'lần đầu đến tiệm' },
-    { label: 'Khách cũ quay lại', value: String(t.returning), d: k.returning },
-    { label: 'Lượt khách', value: String(t.visits), d: k.visits, sub: t.unknownVisits ? `${t.unknownVisits} lượt chưa biết là ai` : 'lịch hẹn đã đến + khách vào thẳng' },
-    { label: 'Lịch hẹn mới', value: String(t.booked), d: k.booked, sub: 'đặt trong tháng, mọi kênh' },
-    { label: 'Khách bỏ hẹn', value: String(t.noShow), d: k.noShow, low: true, sub: t.unclosed ? `${t.unclosed} lịch chưa đánh dấu` : undefined },
-    { label: 'Doanh thu trên Lumio', value: money(t.salesCents), d: k.sales, money: true, sub: t.salesCents === null ? 'tiệm chưa tính tiền trên Lumio' : `${t.tickets} hoá đơn, chưa gồm tip` },
-    { label: 'Cuộc gọi AI nghe', value: String(t.calls), d: k.calls, sub: `${t.callsBooked} thành lịch hẹn` },
-    { label: 'Đánh giá Google mới', value: String(t.reviews), d: k.reviews, sub: t.reviews ? `trung bình ${(t.reviewStars / t.reviews).toFixed(1)} sao` : undefined },
-  ] : [];
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const period = v.state === 'live' ? 'Tháng này, đến hôm nay' : 'Cả tháng';
+
+  // What nobody knows: bookings whose time passed with no one saying whether the client came.
+  const unknownShow = t ? n0(t.autoNoShow) + t.unclosed : 0;
+  const avgStars = t && t.reviews ? (t.reviewStars / t.reviews).toFixed(1) : null;
+  const retShare = t && t.newClients + t.returning ? Math.round((t.returning / (t.newClients + t.returning)) * 100) : null;
+  const avgTicket = t && t.salesCents !== null && t.tickets ? t.salesCents / t.tickets : null;
+
+  const toc = !phone && (
+    <nav aria-label="Mục lục" style={{ position: 'sticky', top: 16, alignSelf: 'start', fontSize: 14 }}>
+      <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: C.faint, margin: '0 0 8px' }}>Trong sổ</div>
+      {SECTIONS.map((s) => (
+        <button key={s.id} type="button" onClick={() => go(s.id)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderLeft: `2px solid ${C.line}`, background: 'none', color: C.mute, padding: '5px 0 5px 12px', fontSize: 14, lineHeight: 1.35, cursor: 'pointer' }}>
+          {s.no && <span style={{ color: C.faint, marginRight: 6, fontVariantNumeric: 'tabular-nums' }}>{s.no}</span>}{s.t}
+        </button>
+      ))}
+    </nav>
+  );
 
   return (
-    <div style={{ display: 'grid', gap: 16, color: C.ink, fontSize: 15 }}>
-      {/* month bar */}
-      <div style={{ ...card, padding: '12px 16px', display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <div>
-          {!bare && <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: C.faint }}>Sổ tăng trưởng · {v.salon}</div>}
-          <div style={{ fontSize: 20, fontWeight: 700 }}>{monthVi(v.month)}</div>
-          <div style={{ fontSize: 13, color: v.state === 'live' ? C.go : C.mute }}>
-            {v.state === 'live' ? `● Đang cập nhật · đếm lúc ${at}` : v.state === 'closed' ? 'Đã chốt sổ: số của tháng này không đổi nữa' : 'Tháng chưa bắt đầu'}
+    <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr)' : '190px minmax(0,1fr)', gap: phone ? 0 : 36, color: C.ink, fontSize: 15, lineHeight: 1.55 }}>
+      {toc}
+      <div style={{ display: 'grid', gap: 22, maxWidth: 880, minWidth: 0 }}>
+        {/* Title and month */}
+        <header style={{ display: 'flex', gap: 14, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <div style={{ display: 'grid', gap: 2 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint }}>Sổ tăng trưởng{bare ? '' : ` · ${v.salon}`}</div>
+            <h1 style={{ fontSize: phone ? 26 : 32, lineHeight: 1.2, margin: 0, letterSpacing: '-0.01em' }}>{monthVi(v.month)}</h1>
+            <div style={{ fontSize: 13, color: v.state === 'live' ? C.go : C.mute }}>
+              {v.state === 'live' ? `● Đang cập nhật trực tiếp · đếm lúc ${at}` : v.state === 'closed' ? 'Đã chốt sổ: số của tháng này không đổi nữa' : 'Tháng chưa bắt đầu'}
+              {v.compare && v.state !== 'future' && <span style={{ color: C.faint }}> · so với {v.compare.label}</span>}
+            </div>
           </div>
-        </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button type="button" disabled={!v.nav.prev || busy} onClick={() => v.nav.prev && setMonth(v.nav.prev)} style={navBtn(!v.nav.prev)}>‹ {v.nav.prev ? monthVi(v.nav.prev).replace('Tháng ', 'T') : ''}</button>
-          <button type="button" disabled={!v.nav.next || busy} onClick={() => v.nav.next && setMonth(v.nav.next)} style={navBtn(!v.nav.next)}>{v.nav.next ? monthVi(v.nav.next).replace('Tháng ', 'T') : ''} ›</button>
-        </div>
-      </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" disabled={!v.nav.prev || busy} onClick={() => v.nav.prev && setMonth(v.nav.prev)} style={navBtn(!v.nav.prev)}>‹ {v.nav.prev ? monthVi(v.nav.prev).replace('Tháng ', 'T') : ''}</button>
+            <button type="button" disabled={!v.nav.next || busy} onClick={() => v.nav.next && setMonth(v.nav.next)} style={navBtn(!v.nav.next)}>{v.nav.next ? monthVi(v.nav.next).replace('Tháng ', 'T') : ''} ›</button>
+          </div>
+        </header>
 
-      {v.state === 'future' && <div style={{ ...card, padding: 16, background: C.blueBg, color: C.blue }}>{monthVi(v.month)} chưa bắt đầu. Số thật sẽ hiện từ ngày đầu tháng; mục tiêu và việc cần làm nằm ở tab Đánh giá & kế hoạch.</div>}
+        {v.state === 'future' && <div style={{ ...box, padding: 16, background: C.blueBg, color: C.blue }}>{monthVi(v.month)} chưa bắt đầu. Số thật sẽ hiện từ ngày đầu tháng; mục tiêu và việc cần làm nằm ở tab Đánh giá & kế hoạch.</div>}
 
-      {v.state === 'live' && v.todayLive && (
-        <div style={{ ...card, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: '6px 22px', alignItems: 'center', fontSize: 14, color: C.mute }}>
-          <b style={{ color: C.go }}>Hôm nay {dShort(v.today)}</b>
-          <span><b style={{ color: C.ink, fontSize: 16 }}>{v.todayLive.booked}</b> lịch hẹn mới</span>
-          <span><b style={{ color: C.ink, fontSize: 16 }}>{v.todayLive.visits}</b> lượt khách</span>
-          <span><b style={{ color: C.ink, fontSize: 16 }}>{v.todayLive.newClients}</b> khách mới</span>
-          <span><b style={{ color: C.ink, fontSize: 16 }}>{v.todayLive.calls}</b> cuộc gọi</span>
-          {v.todayLive.salesCents !== null && <span><b style={{ color: C.ink, fontSize: 16 }}>{money(v.todayLive.salesCents)}</b> doanh thu</span>}
-        </div>
-      )}
+        {v.state === 'live' && v.todayLive && (
+          <div style={{ ...box, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: '6px 22px', alignItems: 'baseline', fontSize: 14, color: C.mute }}>
+            <b style={{ color: C.go }}>Hôm nay {dShort(v.today)}</b>
+            <span><b style={todayN}>{v.todayLive.booked}</b> lịch hẹn mới</span>
+            <span><b style={todayN}>{v.todayLive.visits}</b> lượt khách</span>
+            <span><b style={todayN}>{v.todayLive.newClients}</b> khách mới</span>
+            <span><b style={todayN}>{v.todayLive.calls}</b> cuộc gọi AI</span>
+            {v.todayLive.salesCents !== null && <span><b style={todayN}>{money(v.todayLive.salesCents)}</b> doanh thu</span>}
+          </div>
+        )}
 
-      {t && k && (
-        <section>
-          <h2 style={h2}>Kết quả {v.state === 'live' ? 'tháng này đến hôm nay' : 'cả tháng'}</h2>
-          <div style={note}>{v.compare ? `So với ${v.compare.label}${v.state === 'live' ? ' (cùng số ngày của tháng trước)' : ''}.` : 'Chưa có tháng trước để so.'}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10, marginTop: 10 }}>
-            {cards.map((c) => (
-              <div key={c.label} style={{ ...card, padding: '14px 16px', display: 'grid', gap: 2, alignContent: 'start' }}>
-                <div style={{ fontSize: 13, color: C.mute }}>{c.label}</div>
-                <div style={{ fontSize: 26, fontWeight: 700, fontVariantNumeric: 'tabular-nums', lineHeight: 1.2 }}>{c.value}</div>
-                <Change d={c.d} lowerIsBetter={c.low} isMoney={c.money} />
-                {c.sub && <div style={{ fontSize: 13, color: C.faint }}>{c.sub}</div>}
+        {t && k && (
+          <>
+            <Section id="tom-tat" title="Tóm tắt" lead={period}>
+              <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
+                <Stat label="Khách mới đã đến" value={String(t.newClients)} who="lumio" change={<Change d={k.newClients} />} />
+                <Stat label="Khách cũ quay lại" value={String(t.returning)} who="lumio" change={<Change d={k.returning} />} />
+                <Stat label="Lịch hẹn mới" value={String(t.booked)} who="lumio" change={<Change d={k.booked} />} />
+                <Stat label="Doanh thu trên Lumio" value={money(t.salesCents)} change={t.salesCents === null ? undefined : <Change d={k.sales} isMoney />} sub={t.salesCents === null ? 'tiệm chưa tính tiền trên Lumio' : undefined} />
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+            </Section>
 
-      {t && v.days.length > 0 && (
-        <section style={{ ...card, padding: '16px 18px' }}>
-          <h2 style={h2}>Lượt khách mỗi ngày</h2>
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: C.mute, margin: '4px 0 10px' }}>
-            <span><i style={dot(C.go)} />Khách mới</span><span><i style={dot(C.blue)} />Khách quay lại</span><span><i style={dot('#c9ced8')} />Chưa biết là ai</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 140, borderBottom: `1px solid ${C.line}` }}>
-            {v.days.map((d) => {
-              const h = (n: number) => `${(n / maxVisits) * 128}px`;
-              return (
-                <div key={d.day} title={`${dShort(d.day)}: ${d.visits} lượt · ${d.newClients} mới · ${d.returning} quay lại · ${d.booked} lịch hẹn mới`} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column-reverse', outline: d.day === v.today ? `2px solid ${C.ink}` : undefined, borderRadius: 3 }}>
-                  <div style={{ height: h(d.newClients), background: C.go }} />
-                  <div style={{ height: h(d.returning), background: C.blue }} />
-                  <div style={{ height: h(d.unknownVisits), background: '#c9ced8', borderRadius: '3px 3px 0 0' }} />
+            <Section id="du-lieu" title="Dữ liệu đầu vào" lead={warn.length ? `${warn.length} việc quầy cần làm để số trong sổ đúng (30 ngày gần nhất).` : 'Quầy đang ghi đúng (30 ngày gần nhất).'}>
+              <div style={{ ...box, padding: '0 16px' }}>
+                {[...v.checks].sort((a, b) => ['warn', 'off', 'ok'].indexOf(a.state) - ['warn', 'off', 'ok'].indexOf(b.state))
+                  .filter((c) => showOk || c.state !== 'ok').map((c, i) => (
+                    <div key={c.key} style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr)', gap: 10, padding: '12px 0', borderTop: i ? `1px solid ${C.line}` : 0 }}>
+                      <span style={{ width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: c.state === 'ok' ? C.go : c.state === 'warn' ? C.warn : '#b8bec9', marginTop: 2 }}>{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '–'}</span>
+                      <div style={{ display: 'grid', gap: 2 }}>
+                        <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
+                        <div style={{ fontSize: 14, color: c.state === 'warn' ? C.warn : C.mute }}>{c.detail}</div>
+                        {c.state !== 'ok' && <div style={{ fontSize: 14 }}><b>Cách sửa:</b> {c.fix}</div>}
+                      </div>
+                    </div>
+                  ))}
+                {v.checks.some((c) => c.state === 'ok') && (
+                  <button type="button" onClick={() => setShowOk((x) => !x)} style={linkBtn}>{showOk ? 'Ẩn các mục đã đúng' : `Xem ${v.checks.filter((c) => c.state === 'ok').length} mục đã đúng`}</button>
+                )}
+              </div>
+            </Section>
+
+            <Section id="tim-thay" no="01" title="Khách tìm thấy tiệm" status="none" lead="Bao nhiêu người quanh tiệm thấy tiệm trên Google, Maps và AI.">
+              <Soon items={[
+                ['Lượt xem hồ sơ Google Maps', 'Google Business Profile: tìm kiếm và Maps, theo ngày'],
+                ['Cuộc gọi, chỉ đường, bấm website từ Google', 'Google Business Profile'],
+                ['Thứ hạng từ khoá quanh tiệm', 'Lưới khu vực 5×5, đo bằng DataForSEO như phần mềm audit'],
+                ['AI có giới thiệu tiệm không', 'ChatGPT, Gemini, Perplexity trả lời "tiệm nail gần đây"'],
+              ]} />
+            </Section>
+
+            <Section id="tin-tuong" no="02" title="Khách tin tưởng" status="part" lead="Đánh giá Google mới trong tháng.">
+              <div style={grid3(phone)}>
+                <Stat label="Đánh giá Google mới" value={String(t.reviews)} who="lumio" change={<Change d={k.reviews} />} />
+                <Stat label="Điểm trung bình" value={avgStars ? `${avgStars}★` : '—'} who={avgStars ? 'lumio' : 'none'} sub={avgStars ? 'của đánh giá mới trong tháng' : 'chưa có đánh giá mới'} />
+                <Stat label="Đánh giá 1–3 sao" value={String(n0(t.reviewsLow))} who="lumio" sub={n0(t.reviewsLow) ? 'cần trả lời và gọi lại khách' : 'không có'} />
+              </div>
+              <Soon items={[['So với 3 tiệm gần nhất', 'Số đánh giá, điểm sao, ảnh thật trên hồ sơ']]} />
+            </Section>
+
+            <Section id="dat-lich" no="03" title="Khách đặt lịch" status="full" lead="Lịch hẹn mới đến từ kênh nào, và tổng đài AI giữ được bao nhiêu cuộc gọi.">
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <Stat label="Cuộc gọi AI nghe" value={String(t.calls)} who="lumio" change={<Change d={k.calls} />} />
+                <Stat label="Cuộc gọi thành lịch hẹn" value={String(t.callsBooked)} who="lumio" sub={t.calls ? `${Math.round((t.callsBooked / t.calls) * 100)}% cuộc gọi` : 'tiệm chưa bật tổng đài AI hoặc chưa có cuộc gọi'} />
+              </div>
+              {v.channels.length > 0 && (
+                <div style={{ ...box, padding: '14px 18px' }}>
+                  <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>Lịch hẹn mới đến từ đâu</div>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {v.channels.map((c) => (
+                      <div key={c.key} style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0,1fr) 44px' : '200px minmax(0,1fr) 44px', gap: 12, alignItems: 'center', fontSize: 14 }}>
+                        <span style={{ color: c.key === 'online' ? C.faint : C.ink }}>{c.label}{c.key === 'online' ? ' (chưa rõ nguồn)' : ''}</span>
+                        {!phone && <span style={{ height: 8, background: C.soft, borderRadius: 4, overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${(c.n / Math.max(1, t.booked)) * 100}%`, background: c.key === 'online' ? C.grey : C.ink }} /></span>}
+                        <b style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{c.n}</b>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: C.faint, marginTop: 4 }}><span>{dShort(v.days[0].day)}</span><span>{dShort(v.days[v.days.length - 1].day)}</span></div>
-          <button type="button" onClick={() => setShowDays((x) => !x)} style={{ marginTop: 10, border: 0, background: 'none', color: C.blue, padding: 0, fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}>{showDays ? 'Ẩn bảng từng ngày' : 'Xem bảng từng ngày'}</button>
-          {showDays && (
-            <div style={{ overflowX: 'auto', marginTop: 8 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 560 }}>
-                <thead><tr>{['Ngày', 'Lịch hẹn mới', 'Lượt khách', 'Mới', 'Quay lại', 'Bỏ hẹn', 'Doanh thu'].map((h, i) => <th key={h} style={{ ...th, textAlign: i ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
-                <tbody>{[...v.days].reverse().map((d) => (
-                  <tr key={d.day}>
-                    <td style={td}>{dShort(d.day)}{v.frozenBefore && d.day >= v.frozenBefore ? <span style={{ color: C.faint }}> · còn cập nhật</span> : null}</td>
-                    {[d.booked, d.visits, d.newClients, d.returning, d.noShow].map((n, i) => <td key={i} style={{ ...td, textAlign: 'right' }}>{n}</td>)}
-                    <td style={{ ...td, textAlign: 'right' }}>{money(d.salesCents)}</td>
-                  </tr>))}</tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
+              )}
+            </Section>
 
-      {t && v.channels.length > 0 && (
-        <section style={{ ...card, padding: '16px 18px' }}>
-          <h2 style={h2}>Lịch hẹn mới đến từ đâu</h2>
-          <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-            {v.channels.map((c) => (
-              <div key={c.key} style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 44px' : '220px 1fr 44px', gap: 10, alignItems: 'center', fontSize: 14 }}>
-                <span>{c.label}</span>
-                {!phone && <span style={{ height: 8, background: C.soft, borderRadius: 4, overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${(c.n / Math.max(1, t.booked)) * 100}%`, background: c.key === 'online' ? '#c9ced8' : C.ink }} /></span>}
-                <b style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{c.n}</b>
+            <Section id="den-tiem" no="04" title="Khách đến tiệm" status={unknownShow ? 'part' : 'full'} lead="Lịch hẹn đã thành khách đến tiệm hay chưa.">
+              <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
+                <Stat label="Lượt khách" value={String(t.visits)} who="lumio" change={<Change d={k.visits} />} sub="lịch hẹn đã đến + khách vào thẳng" />
+                <Stat label="Khách vào thẳng" value={String(t.walkIns)} who="tiem" sub={t.walkIns ? `${n0(t.walkInsNamed)} có tên hoặc số điện thoại` : 'check-in tại quầy'} />
+                <Stat label="Khách bỏ hẹn" value={String(t.noShow)} who="tiem" change={<Change d={k.noShow} lowerIsBetter />} sub="quầy xác nhận không đến" />
+                <Stat label="Chưa biết có đến không" value={String(unknownShow)} who={unknownShow ? 'none' : 'lumio'} sub={unknownShow ? `${n0(t.autoNoShow)} máy tự ghi lúc nửa đêm, ${t.unclosed} chưa ai đánh dấu` : 'mọi lịch hẹn đã được đánh dấu'} />
               </div>
-            ))}
-          </div>
-        </section>
-      )}
 
-      <section style={{ ...card, padding: '16px 18px' }}>
-        <h2 style={h2}>Kiểm tra dữ liệu đầu vào</h2>
-        <div style={note}>Số trong sổ chỉ đúng khi quầy ghi đúng. {warn.length ? `Có ${warn.length} việc cần sửa để số đúng từ hôm nay.` : 'Mọi phần đang ghi đúng.'} (30 ngày gần nhất)</div>
-        <div style={{ display: 'grid', marginTop: 8 }}>
-          {[...v.checks].sort((a, b) => ['warn', 'off', 'ok'].indexOf(a.state) - ['warn', 'off', 'ok'].indexOf(b.state)).map((c) => (
-            <div key={c.key} style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr)', gap: 10, padding: '11px 0', borderTop: `1px solid ${C.line}` }}>
-              <span style={{ width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: c.state === 'ok' ? C.go : c.state === 'warn' ? C.warn : '#b8bec9', marginTop: 2 }}>{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '–'}</span>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title} <span style={{ fontWeight: 400, fontSize: 13, color: C.faint }}>· ảnh hưởng: {c.affects}</span></div>
-                <div style={{ fontSize: 14, color: c.state === 'warn' ? C.warn : C.mute }}>{c.detail}</div>
-                {c.state !== 'ok' && <div style={{ fontSize: 14, color: C.ink, marginTop: 2 }}>Cách sửa: {c.fix}</div>}
+              {v.days.length > 0 && (
+                <div style={{ ...box, padding: '14px 18px' }}>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>Lượt khách mỗi ngày</div>
+                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: C.mute, margin: '4px 0 10px' }}>
+                    <span><i style={dot(C.go)} />Khách mới</span><span><i style={dot(C.blue)} />Quay lại</span><span><i style={dot(C.grey)} />Chưa biết là ai</span><span><i style={dot('#f0d9a8')} />Chưa biết có đến không</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 140, borderBottom: `1px solid ${C.line}` }}>
+                    {v.days.map((d) => {
+                      const h = (x: number) => `${(x / maxVisits) * 128}px`;
+                      const unk = n0(d.autoNoShow) + d.unclosed;
+                      return (
+                        <div key={d.day} title={`${dShort(d.day)}: ${d.visits} lượt · ${d.newClients} mới · ${d.returning} quay lại${unk ? ` · ${unk} chưa biết có đến không` : ''}`} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column-reverse', outline: d.day === v.today ? `2px solid ${C.ink}` : undefined, borderRadius: 3 }}>
+                          <div style={{ height: h(d.newClients), background: C.go }} />
+                          <div style={{ height: h(d.returning), background: C.blue }} />
+                          <div style={{ height: h(d.unknownVisits), background: C.grey }} />
+                          <div style={{ height: h(unk), background: '#f0d9a8', borderRadius: '3px 3px 0 0' }} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: C.faint, marginTop: 4 }}><span>{dShort(v.days[0].day)}</span><span>{dShort(v.days[v.days.length - 1].day)}</span></div>
+                  <button type="button" onClick={() => setShowDays((x) => !x)} style={{ ...linkBtn, marginTop: 6 }}>{showDays ? 'Ẩn bảng từng ngày' : 'Xem bảng từng ngày'}</button>
+                  {showDays && (
+                    <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 600 }}>
+                        <thead><tr>{['Ngày', 'Lịch mới', 'Lượt khách', 'Mới', 'Quay lại', 'Bỏ hẹn', 'Chưa biết', 'Doanh thu'].map((x, i) => <th key={x} style={{ ...th, textAlign: i ? 'right' : 'left' }}>{x}</th>)}</tr></thead>
+                        <tbody>{[...v.days].reverse().map((d) => (
+                          <tr key={d.day}>
+                            <td style={td}>{dShort(d.day)}{v.frozenBefore && d.day >= v.frozenBefore ? <span style={{ color: C.faint }}> · còn cập nhật</span> : null}</td>
+                            {[d.booked, d.visits, d.newClients, d.returning, d.noShow, n0(d.autoNoShow) + d.unclosed].map((x, i) => <td key={i} style={{ ...td, textAlign: 'right' }}>{x}</td>)}
+                            <td style={{ ...td, textAlign: 'right' }}>{money(d.salesCents)}</td>
+                          </tr>))}</tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </Section>
+
+            <Section id="quay-lai" no="05" title="Khách quay lại" status="part" lead="Khách đã từng đến, kể cả lịch sử từ phần mềm cũ, không bị tính là khách mới.">
+              <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: 10 }}>
+                <Stat label="Tỉ lệ khách quay lại" value={retShare === null ? '—' : `${retShare}%`} who={retShare === null ? 'none' : 'lumio'} sub="trong số lượt khách biết là ai" />
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+              <Soon items={[['Tin nhắn chăm sóc khách và kết quả', 'Mỗi mốc nhắc: đã gửi bao nhiêu, bao nhiêu khách đặt lại']]} />
+            </Section>
 
-      <p style={{ ...note, margin: 0 }}>
-        Cách đếm: từ lịch hẹn, check-in tại quầy, hoá đơn, cuộc gọi tổng đài AI và đánh giá Google mà Lumio đang giữ, theo giờ của tiệm ({v.tz}).
-        Khách mới là khách đến tiệm lần đầu tiên; khách đã có lịch sử từ phần mềm cũ không tính là khách mới.
-        7 ngày gần nhất còn được đếm lại mỗi giờ (quầy hay đánh dấu muộn); các ngày cũ hơn giữ nguyên.
-        Số Lumio chưa đo được ghi "—", không ghi 0.
-      </p>
+            <Section id="tien" no="06" title="Kết quả bằng tiền" status={t.salesCents === null ? 'none' : 'full'} lead="Hoá đơn đã thanh toán trên Lumio. Tổng doanh thu nằm ở phần Tóm tắt.">
+              {t.salesCents === null ? <p style={{ margin: 0, fontSize: 14, color: C.faint }}>Chưa có số: tiệm chưa tính tiền trên Lumio (xem Dữ liệu đầu vào).</p> : (
+              <div style={{ ...box, overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: phone ? 0 : 520 }}>
+                  <thead><tr><th style={{ ...th, textAlign: 'left' }}>Chỉ số</th><th style={{ ...th, textAlign: 'right' }}>{v.state === 'live' ? 'Đến hôm nay' : 'Cả tháng'}</th>{!phone && <th style={{ ...th, textAlign: 'left' }}>So với {v.compare?.label ?? 'tháng trước'}</th>}<th style={{ ...th, textAlign: 'right' }}>Ai đếm</th></tr></thead>
+                  <tbody>
+                    {([
+                      ['Số hoá đơn', t.salesCents === null ? '—' : String(t.tickets), undefined, false, t.salesCents === null ? 'none' : 'lumio'],
+                      ['Trung bình mỗi hoá đơn', money(avgTicket), undefined, false, avgTicket === null ? 'none' : 'lumio'],
+                      ['Tip', t.salesCents === null ? '—' : money(n0(t.tipsCents)), undefined, false, t.salesCents === null ? 'none' : 'lumio'],
+                    ] as [string, string, Delta | undefined, boolean, Who][]).map(([label, val, d, isMoney, who]) => (
+                      <tr key={label}>
+                        <td style={td}>{label}</td>
+                        <td style={{ ...td, textAlign: 'right', fontWeight: 600 }}>{val}</td>
+                        {!phone && <td style={td}>{d ? <Change d={d} isMoney={isMoney} /> : <span style={{ fontSize: 13, color: C.faint }}>—</span>}</td>}
+                        <td style={{ ...td, textAlign: 'right' }}><Tag who={who} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              )}
+            </Section>
+          </>
+        )}
+
+        <p style={{ fontSize: 13, color: C.faint, margin: 0, paddingTop: 16, borderTop: `1px solid ${C.line}` }}>Số không ghi nhãn là Lumio tự đếm. Đếm theo giờ của tiệm ({v.tz}); 7 ngày gần nhất còn được đếm lại mỗi giờ.</p>
+      </div>
     </div>
   );
 }
 
+const todayN: CSSProperties = { color: C.ink, fontSize: 16, fontVariantNumeric: 'tabular-nums' };
+const grid3 = (phone: boolean): CSSProperties => ({ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(3, minmax(0,1fr))', gap: 10 });
 const navBtn = (off: boolean): CSSProperties => ({ minHeight: 38, padding: '0 12px', border: `1px solid ${C.line}`, background: C.panel, borderRadius: 8, fontSize: 14, color: off ? C.faint : C.ink, cursor: off ? 'default' : 'pointer', opacity: off ? 0.5 : 1 });
+const linkBtn: CSSProperties = { border: 0, background: 'none', color: C.blue, padding: '10px 0', fontSize: 14, textDecoration: 'underline', cursor: 'pointer', textAlign: 'left' };
 const dot = (c: string): CSSProperties => ({ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: c, marginRight: 6, verticalAlign: -1 });
-const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '8px 10px', borderBottom: `1px solid ${C.line}`, whiteSpace: 'nowrap' };
-const td: CSSProperties = { padding: '8px 10px', borderBottom: `1px solid ${C.line}`, fontVariantNumeric: 'tabular-nums' };
+const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '8px 12px', borderBottom: `1px solid ${C.line}`, whiteSpace: 'nowrap' };
+const td: CSSProperties = { padding: '9px 12px', borderBottom: `1px solid ${C.line}`, fontVariantNumeric: 'tabular-nums' };

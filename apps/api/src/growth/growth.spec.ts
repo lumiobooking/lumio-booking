@@ -50,6 +50,13 @@ describe('growth book — counting a day', () => {
     expect(m.get('2026-12-15')!.visits).toBe(0);
   });
 
+  it('a no-show the midnight sweep wrote is not a real no-show', () => {
+    const a = appt({ status: 'NO_SHOW' }), b = appt({ status: 'NO_SHOW' });
+    const m = countDays({ ...base, appts: [a, b], autoNoShowIds: new Set([a.id]) });
+    expect(m.get('2026-12-15')!.noShow).toBe(1);
+    expect(m.get('2026-12-15')!.autoNoShow).toBe(1);
+  });
+
   it('no POS on Lumio: sales stay unknown (null), never $0', () => {
     const m = countDays({ ...base, appts: [], posUsed: false });
     expect(m.get('2026-12-15')!.salesCents).toBeNull();
@@ -82,7 +89,7 @@ describe('growth book — reading and comparing', () => {
 });
 
 describe('growth book — input checks', () => {
-  const facts = { timezone: 'America/Edmonton', activeServices: 12, apptsDue30: 40, unclosed30: 0, booked30: 30, unknownSource30: 3, walkIns30: 20, walkInsNamed30: 18, visits30: 60, unknownVisits30: 2, paidTickets30: 55, ticketsWithClient30: 50, googleReviewsKnown: 120, voiceLines: 1 };
+  const facts = { timezone: 'America/Edmonton', activeServices: 12, apptsDue30: 40, unclosed30: 0, autoNoShow30: 0, booked30: 30, unknownSource30: 3, walkIns30: 20, walkInsNamed30: 18, visits30: 60, unknownVisits30: 2, paidTickets30: 55, ticketsWithClient30: 50, googleReviewsKnown: 120, voiceLines: 1 };
   it('a salon doing it right passes', () => {
     expect(inputChecks(facts).every((c) => c.state === 'ok')).toBe(true);
   });
@@ -95,6 +102,13 @@ describe('growth book — input checks', () => {
     expect(by.identity.state).toBe('warn');
     expect(by.identity.fix).toMatch(/check-in/);
   });
+  it('auto no-shows are flagged as unmarked appointments, with the switch to turn it off', () => {
+    const c = inputChecks({ ...facts, autoNoShow30: 30 }).find((x) => x.key === 'closing')!;
+    expect(c.state).toBe('warn');
+    expect(c.detail).toContain('30/40');
+    expect(c.fix).toContain('Tự ghi không đến');
+  });
+
   it('no POS is "not measured", not a failure', () => {
     const c = inputChecks({ ...facts, paidTickets30: 0, ticketsWithClient30: 0 });
     expect(c.find((x) => x.key === 'pos')!.state).toBe('off');

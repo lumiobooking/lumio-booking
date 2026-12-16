@@ -785,6 +785,43 @@ export class GoogleReviewsService {
    * Google "Book online" feed (google-book), which must hand Google exactly
    * the facts that match the Maps listing. Null when not linked or unreachable.
    */
+  /**
+   * rt460 — what Google Maps did for the salon between two days (inclusive):
+   * calls and direction requests customers started from the listing, website
+   * clicks, and how often the listing was shown. Business Profile Performance
+   * API, with the salon's own consented connection. Null when not linked or
+   * Google refuses (the report then says "chưa đo được").
+   */
+  async fetchPerformance(tenantId: string, since: string, until: string): Promise<{ calls: number; directions: number; website: number; views: number } | null> {
+    try {
+      const s = await this.getSettings(tenantId);
+      if (!s.connected || !s.locationId) return null;
+      const tok = await this.accessToken(s);
+      const metrics = ['CALL_CLICKS', 'BUSINESS_DIRECTION_REQUESTS', 'WEBSITE_CLICKS', 'BUSINESS_IMPRESSIONS_MOBILE_MAPS', 'BUSINESS_IMPRESSIONS_DESKTOP_MAPS', 'BUSINESS_IMPRESSIONS_MOBILE_SEARCH', 'BUSINESS_IMPRESSIONS_DESKTOP_SEARCH'];
+      const [sy, sm, sd] = since.split('-').map(Number); const [uy, um, ud] = until.split('-').map(Number);
+      const q = metrics.map((m) => `dailyMetrics=${m}`).join('&')
+        + `&dailyRange.start_date.year=${sy}&dailyRange.start_date.month=${sm}&dailyRange.start_date.day=${sd}`
+        + `&dailyRange.end_date.year=${uy}&dailyRange.end_date.month=${um}&dailyRange.end_date.day=${ud}`;
+      const r = await fetch(`https://businessprofileperformance.googleapis.com/v1/${bareLocationId(s.locationId)}:fetchMultiDailyMetricsTimeSeries?${q}`, {
+        headers: { authorization: `Bearer ${tok}` }, signal: AbortSignal.timeout(20_000),
+      });
+      if (!r.ok) { this.logger.warn(`GBP performance ${tenantId}: ${r.status}`); return null; }
+      const j = (await r.json().catch(() => ({}))) as { multiDailyMetricTimeSeries?: { dailyMetricTimeSeries?: { dailyMetric?: string; timeSeries?: { datedValues?: { value?: string }[] } }[] }[] };
+      const sum: Record<string, number> = {};
+      for (const g of j.multiDailyMetricTimeSeries ?? []) for (const t of g.dailyMetricTimeSeries ?? []) {
+        const v = (t.timeSeries?.datedValues ?? []).reduce((n, d) => n + (Number(d.value) || 0), 0);
+        sum[t.dailyMetric ?? ''] = (sum[t.dailyMetric ?? ''] ?? 0) + v;
+      }
+      return {
+        calls: sum.CALL_CLICKS ?? 0, directions: sum.BUSINESS_DIRECTION_REQUESTS ?? 0, website: sum.WEBSITE_CLICKS ?? 0,
+        views: (sum.BUSINESS_IMPRESSIONS_MOBILE_MAPS ?? 0) + (sum.BUSINESS_IMPRESSIONS_DESKTOP_MAPS ?? 0) + (sum.BUSINESS_IMPRESSIONS_MOBILE_SEARCH ?? 0) + (sum.BUSINESS_IMPRESSIONS_DESKTOP_SEARCH ?? 0),
+      };
+    } catch (e) {
+      this.logger.warn(`GBP performance ${tenantId}: ${String(e).slice(0, 120)}`);
+      return null;
+    }
+  }
+
   async fetchProfile(tenantId: string): Promise<GbpProfile | null> {
     try {
       const s = await this.getSettings(tenantId);

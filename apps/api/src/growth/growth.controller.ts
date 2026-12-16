@@ -19,6 +19,10 @@ export class GrowthController {
   @Get()
   view(@CurrentUser() user: AuthenticatedUser, @Query('month') month?: string) { return this.svc.view(user, month ?? null); }
 
+  /** rt460 — the month's ad spend in cents, per platform (the specialist enters it). */
+  @Patch('ad-spend')
+  adSpend(@CurrentUser() user: AuthenticatedUser, @Body() body: { month?: unknown; meta?: unknown; google?: unknown }) { return this.svc.setAdSpend(user, body ?? {}); }
+
   /** rt459 — the specialist marks a rollout step (done / doing / todo / waiting on the salon) with a note. */
   @Patch('rollout/:key')
   markStep(@CurrentUser() user: AuthenticatedUser, @Param('key') key: string, @Body() body: { status?: unknown; note?: unknown }) { return this.svc.markStep(user, key, body ?? {}); }

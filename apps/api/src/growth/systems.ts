@@ -27,6 +27,8 @@ export interface SystemFacts {
   staff: number;
   /** rt459: for the rollout steps */
   competitors?: number; ownKeywords?: number; keywordsMeasured?: number; bookableServices?: number;
+  /** rt460: bookings whose landing link carried a Google Ads click id */
+  googleAdBookings?: number;
 }
 
 export type SysState = 'on' | 'off' | 'partial';

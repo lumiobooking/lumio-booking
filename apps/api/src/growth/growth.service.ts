@@ -6,6 +6,10 @@ import { addDaysToKey, dayKeyTz, monthRangeTz, startOfDayTz } from '../common/sa
 import { CHANNEL_VI } from '../common/booking-channel';
 import { buildSystems, type SystemFacts } from './systems';
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
+import { ownerQuestions } from './questions';
+import { GoogleReviewsService } from '../google-reviews/google-reviews.service';
+
+export const AD_SPEND_KEY = 'ad_spend';
 import {
   type DayMetrics, RECOMPUTE_DAYS, cleanDay, countDays, delta, inputChecks, sumDays, visitsOf,
   COUNT_VERSION,
@@ -36,7 +40,18 @@ function shiftMonth(month: string, by: number): string {
 @Injectable()
 export class GrowthService {
   private readonly logger = new Logger(GrowthService.name);
-  constructor(private readonly prisma: PrismaService, @Optional() private readonly audit?: AuditService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly audit?: AuditService, @Optional() private readonly google?: GoogleReviewsService) {}
+  private perfCache = new Map<string, { at: number; v: { calls: number; directions: number; website: number; views: number } | null }>();
+  /** rt460: Google Maps calls / directions for a span, cached 6 hours (Google itself is 2–3 days behind). */
+  private async perf(tenantId: string, since: string, until: string) {
+    if (!this.google) return null;
+    const k = `${tenantId}|${since}|${until}`;
+    const hit = this.perfCache.get(k);
+    if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.v;
+    const v = await this.google.fetchPerformance(tenantId, since, until).catch(() => null);
+    this.perfCache.set(k, { at: Date.now(), v });
+    return v;
+  }
   private get db(): Row { return this.prisma as Row; }
 
   private scope(user: AuthenticatedUser): string {
@@ -175,7 +190,34 @@ export class GrowthService {
         const checks = await this.checks(tenantId, t.tz, now);
         const marks = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: ROLLOUT_KEY } } }).then((r: Row) => (r?.value ?? {}) as Record<string, StepMark>).catch(() => ({}));
         const linkSources = Object.entries(f.byChannel).filter(([k, n]) => n > 0 && !['staff', 'walkin', 'hotline'].includes(k)).length;
+        // rt460: the six questions an owner asks, answered first.
+        const spendRow = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: AD_SPEND_KEY } } }).catch(() => null);
+        const spend = ((spendRow?.value ?? {}) as Record<string, { meta?: number; google?: number }>)[month];
+        const until = state === 'live' ? today : keys[keys.length - 1];
+        const prevM = shiftMonth(month, -1);
+        const prevLast = new Date(Date.UTC(Number(prevM.slice(0, 4)), Number(prevM.slice(5, 7)), 0)).getUTCDate();
+        const prevUntil = `${prevM}-${String(Math.min(state === 'live' ? Number(today.slice(8, 10)) : 31, prevLast)).padStart(2, '0')}`;
+        const [maps, mapsPrev] = f.gbpConnected ? await Promise.all([this.perf(tenantId, keys[0], until), this.perf(tenantId, `${prevM}-01`, prevUntil)]) : [null, null];
+        const tl = state === 'live' ? days.get(today) : undefined;
+        const unknown = (Number(totals.autoNoShow) || 0) + (Number(totals.unclosed) || 0);
+        const c0 = compare?.totals ?? null;
+        const questions = ownerQuestions({
+          state: state === 'live' ? 'live' : 'closed', dayCount: keys.length,
+          today: tl ? { booked: tl.booked, visits: tl.visits, newClients: tl.newClients } : null,
+          blind: totals.visits === 0 && unknown > 0, unknownShow: unknown,
+          now: { booked: totals.booked, visits: totals.visits, newClients: totals.newClients, returning: totals.returning, salesCents: totals.salesCents, aiCalls: totals.calls },
+          prev: c0 ? { booked: c0.booked, visits: c0.visits, newClients: c0.newClients, salesCents: c0.salesCents, aiCalls: c0.calls } : null,
+          compareLabel: compare?.label ?? null,
+          maps: maps ? { calls: maps.calls, directions: maps.directions } : null,
+          mapsPrev: mapsPrev ? { calls: mapsPrev.calls, directions: mapsPrev.directions } : null,
+          ads: spend && ((spend.meta ?? 0) + (spend.google ?? 0)) > 0 ? {
+            spendCents: (spend.meta ?? 0) + (spend.google ?? 0), metaCents: spend.meta ?? 0, googleCents: spend.google ?? 0,
+            metaBookings: (f.byChannel.facebook ?? 0) + (f.byChannel.instagram ?? 0), googleBookings: f.googleAdBookings ?? 0,
+          } : null,
+          adsRunning: f.googleAds || f.metaAds,
+        });
         return {
+          questions, adSpend: spend ?? null, mapsPerf: maps,
           systems: buildSystems(f),
           rollout: buildRollout({
             competitors: f.competitors ?? 0, gbpConnected: f.gbpConnected, reviews: f.reviews, reviewReplies: f.reviewReplies,
@@ -196,7 +238,7 @@ export class GrowthService {
   async systemFacts(tenantId: string, tz: string, keys: string[], totals: Row): Promise<SystemFacts> {
     const win = { gte: startOfDayTz(keys[0], tz), lt: startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz) };
     const z = <T>(f: () => Promise<T>, d: T): Promise<T> => { try { return Promise.resolve(f()).catch(() => d); } catch { return Promise.resolve(d); } };
-    const [settings, conns, websites, posts, views, threads, replies, customers, newProfiles, sms, emails, loyaltyRows, referred, gifts, replied, staff, services] = await Promise.all([
+    const [settings, conns, websites, posts, views, threads, replies, customers, newProfiles, sms, emails, loyaltyRows, referred, gifts, replied, staff, services, gclid] = await Promise.all([
       z(() => this.db.setting.findMany({ where: { tenantId, key: { in: ['googleReviews', 'deposit_settings', 'loyalty_settings', 'referral_settings', 'visibility_scans', 'visibility_keywords'] } }, select: { key: true, value: true } }), [] as Row[]),
       z(() => this.db.marketingChannelConnection.findMany({ where: { tenantId }, select: { platform: true, status: true } }), [] as Row[]),
       z(() => this.db.wordpressSite.count({ where: { tenantId, isActive: true } }), 0),
@@ -214,6 +256,7 @@ export class GrowthService {
       z(() => this.db.auditLog.count({ where: { tenantId, action: { startsWith: 'google_review' }, createdAt: win } }), 0),
       z(() => this.db.staffMember.count({ where: { tenantId, isActive: true } }), 0),
       z(() => this.db.service.count({ where: { tenantId, isActive: true } }), 0),
+      z(() => this.db.appointment.count({ where: { tenantId, createdAt: win, attrLandingUrl: { contains: 'gclid=' } } }), 0),
     ]);
     const set = new Map((settings as Row[]).map((r) => [r.key as string, r.value as Row]));
     const on = (k: string) => !!set.get(k)?.enabled;
@@ -241,6 +284,7 @@ export class GrowthService {
       ownKeywords: Array.isArray(set.get('visibility_keywords')) ? (set.get('visibility_keywords') as unknown as unknown[]).length : 0,
       keywordsMeasured: (scan?.keywords ?? []).length,
       bookableServices: services as number,
+      googleAdBookings: gclid as number,
     };
   }
 
@@ -287,6 +331,20 @@ export class GrowthService {
   }
 
   view(user: AuthenticatedUser, month?: string | null) { return this.build(this.scope(user), month); }
+
+  /** rt460 — the specialist enters the month's ad spend (cents), per platform. This salon's own row only. */
+  async setAdSpend(user: AuthenticatedUser, body: { month?: unknown; meta?: unknown; google?: unknown }) {
+    const tenantId = this.scope(user);
+    const month = String(body?.month ?? '');
+    if (!MONTH_RE.test(month)) throw new BadRequestException('Tháng không hợp lệ.');
+    const cents = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 100_000_000 ? n : 0; };
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: AD_SPEND_KEY } } }).catch(() => null);
+    const entry = { meta: cents(body?.meta), google: cents(body?.google), by: String((user as Row).name ?? user.email ?? 'Lumio').slice(0, 80), at: new Date().toISOString() };
+    const value = { ...((row?.value ?? {}) as Record<string, unknown>), [month]: entry };
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: AD_SPEND_KEY } }, create: { tenantId, key: AD_SPEND_KEY, value }, update: { value } });
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.ad_spend', resourceType: 'setting', resourceId: month, metadata: { meta: entry.meta, google: entry.google } }).catch(() => undefined);
+    return { ok: true, entry };
+  }
 
   /** rt459 — the specialist marks a rollout step (status + short note). This salon's own row only. */
   async markStep(user: AuthenticatedUser, key: string, body: { status?: unknown; note?: unknown }) {

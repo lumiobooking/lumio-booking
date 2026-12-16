@@ -41,6 +41,9 @@ export type GrowthView = {
   todayLive?: Day | null; frozenBefore?: string; checks: Check[]; countedAt?: string;
   /** rt440: the month's work, from the salon's audit log */
   work?: { action: string; n: number; last: string | null }[];
+  /** rt460: the six owner questions, answered */
+  questions?: OwnerQ[];
+  adSpend?: { meta?: number; google?: number; by?: string; at?: string } | null;
   /** rt459: the agency's 8 rollout steps */
   rollout?: RolloutStep[];
   /** rt457: the systems Lumio runs for the salon and what each brought this month */
@@ -87,7 +90,7 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
 // rt450: the order of the agency's audit (what a new customer sees) then the
 // Looker report (what Lumio did, the plan). `p` = the part it belongs to.
 const SECTIONS = [
-  { id: 'tom-tat', no: '', t: 'Tóm tắt tháng', s: 'Tóm tắt' },
+  { id: 'cau-hoi', no: '', t: '6 câu anh/chị hỏi', s: 'Kết quả' },
   { id: 'he-thong', no: '', t: 'Hệ thống Lumio đang chạy cho tiệm', s: 'Hệ thống' },
   { id: 'quy-trinh', no: '', t: 'Quy trình triển khai', s: 'Quy trình' },
   { id: 'thay-gi', no: '01', t: 'Khách mới nhìn thấy gì trên Google', s: 'Google' },
@@ -187,7 +190,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
 
   const maxVisits = useMemo(() => Math.max(1, ...(v?.days ?? []).map((d) => d.visits + n0(d.autoNoShow) + d.unclosed)), [v]);
   // rt446: the contents bar marks the part being read.
-  const [active, setActive] = useState('tom-tat');
+  const [active, setActive] = useState('cau-hoi');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
     const els = SECTIONS.map((x) => document.getElementById(x.id)).filter(Boolean) as HTMLElement[];
@@ -273,28 +276,15 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
 
         {v.state === 'future' && <div style={{ ...box, padding: 16, background: C.blueBg, color: C.blue }}>{monthVi(v.month)} chưa bắt đầu. Số thật sẽ hiện từ ngày đầu tháng; việc sẽ làm nằm ở mục Lộ trình 6 tháng.</div>}
 
-        {v.state === 'live' && v.todayLive && (
-          <div style={{ ...box, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: '6px 22px', alignItems: 'baseline', fontSize: 14, color: C.mute }}>
-            <b style={{ color: C.go }}>Hôm nay {dShort(v.today)}</b>
-            <span><b style={todayN}>{v.todayLive.booked}</b> lịch hẹn mới</span>
-            {!blind && <span><b style={todayN}>{v.todayLive.visits}</b> lượt khách</span>}
-            {!blind && <span><b style={todayN}>{v.todayLive.newClients}</b> khách mới</span>}
-            <span><b style={todayN}>{v.todayLive.calls}</b> cuộc gọi AI</span>
-            {v.todayLive.salesCents !== null && <span><b style={todayN}>{money(v.todayLive.salesCents)}</b> doanh thu</span>}
-          </div>
-        )}
-
         {t && k && (
           <>
-            <Section id="tom-tat" title="Tóm tắt tháng" lead={period}>
-              <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
-                <Stat label="Khách mới đã đến" value={blind ? '—' : String(t.newClients)} who={blind ? 'none' : 'lumio'} change={blind ? undefined : <Change d={k.newClients} />} sub={blind ? blindNote : undefined} />
-                <Stat label="Khách cũ quay lại" value={blind ? '—' : String(t.returning)} who={blind ? 'none' : 'lumio'} change={blind ? undefined : <Change d={k.returning} />} sub={blind ? blindNote : undefined} />
-                <Stat label="Lịch hẹn mới" value={String(t.booked)} who="lumio" change={<Change d={k.booked} />} />
-                <Stat label="Doanh thu trên Lumio" value={money(t.salesCents)} change={t.salesCents === null ? undefined : <Change d={k.sales} isMoney />} sub={t.salesCents === null ? 'tiệm chưa tính tiền trên Lumio' : undefined} />
-              </div>
+            <div style={{ ...partHead, marginTop: 0, borderTop: 0, paddingTop: 0 }}><span style={partNo}>Phần 1</span>Kết quả tháng này</div>
+            <Section id="cau-hoi" title="6 câu anh/chị hỏi" lead={`Báo cáo này đo khách và tiền của tiệm, không đếm số bài đăng. ${period}.`}>
+              <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
               <SpecialistNote ev={ev} />
             </Section>
+
+            <div style={partHead}><span style={partNo}>Phần 2</span>Lumio đang vận hành gì cho tiệm</div>
 
             {(v.systems ?? []).length > 0 && (
               <Section id="he-thong" title="Hệ thống Lumio đang chạy cho tiệm" lead={`Lumio không bán số bài đăng. Lumio vận hành ${(v.systems ?? []).length} hệ thống để khách tìm thấy, đặt lịch, đến tiệm và quay lại. Mỗi hệ thống được đo bằng kết quả thật trong ${period.toLowerCase()}.`}>
@@ -308,7 +298,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               </Section>
             )}
 
-            <div style={partHead}><span style={partNo}>Phần 1</span>Tiệm đang ở đâu trong mắt khách mới</div>
+            <div style={partHead}><span style={partNo}>Phần 3</span>Tiệm đang ở đâu trong mắt khách mới</div>
             <VisBar vis={vis} />
 
             <Section id="thay-gi" no="01" title="Khách mới nhìn thấy gì trên Google" lead="Khách gõ tìm trên điện thoại ngay tại tiệm: 3 tiệm hiện ra đầu tiên, và tiệm mình đứng thứ mấy.">
@@ -335,6 +325,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
             <Section id="kenh" no="05" title="Đánh giá từng kênh" lead="Chuyên viên xem từng kênh của tiệm: kênh nào ổn, kênh nào cần đẩy, và những vấn đề tìm thấy.">
               <ChannelAssessment ev={ev} editor={isLink ? undefined : <ClientEval onChange={() => setEvTick((x) => x + 1)} />} />
             </Section>
+
+            <div style={partHead}><span style={partNo}>Phần 4</span>Khách thật của tiệm</div>
 
             <Section id="khach" no="06" title="Khách đặt lịch, đến tiệm, quay lại" status={unknownShow ? 'part' : 'full'} lead="Số khách thật trong phần mềm Lumio của tiệm.">
               <h3 style={subHead}>Đặt lịch</h3>
@@ -430,7 +422,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               )}
             </Section>
 
-            <div style={partHead}><span style={partNo}>Phần 2</span>Lumio đã làm gì và sẽ làm gì</div>
+            <div style={partHead}><span style={partNo}>Phần 5</span>Việc đã làm và lộ trình sắp tới</div>
 
             <Section id="search" no="07" title="Hiệu quả Google Search" lead="Website của tiệm trên Google tìm kiếm: bao nhiêu người thấy, bao nhiêu người bấm vào.">
               <SearchResults r={report} />
@@ -607,6 +599,59 @@ function Rollout({ steps, phone, canEdit, go, onSaved }: { steps: RolloutStep[];
           );
         })}
       </div>
+    </div>
+  );
+}
+
+type OwnerQ = { key: string; q: string; answer: 'yes' | 'no' | 'same' | 'unknown' | 'none'; big: string; sub: string; source: string; fix?: string; see?: string };
+const ANS: Record<OwnerQ['answer'], [string, string, string]> = { yes: ['Có', C.go, C.goBg], no: ['Chưa', C.bad, '#fdeceb'], same: ['Như tháng trước', C.mute, C.soft], unknown: ['Chưa đo được', C.warn, C.warnBg], none: ['Không áp dụng', C.faint, C.soft] };
+
+/** rt460: the six questions an owner asks, each answered with one number and its source. */
+function Questions({ qs, phone, canEdit, month, spend, go, onSaved }: { qs: OwnerQ[]; phone: boolean; canEdit: boolean; month: string; spend: { meta?: number; google?: number } | null; go: (id: string) => void; onSaved: () => void }) {
+  const { token } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [meta, setMeta] = useState(spend?.meta ? String(spend.meta / 100) : '');
+  const [goog, setGoog] = useState(spend?.google ? String(spend.google / 100) : '');
+  const [err, setErr] = useState('');
+  const save = async () => {
+    setErr('');
+    try {
+      await apiFetch('/growth/ad-spend', { method: 'PATCH', token, body: { month, meta: Math.round((Number(meta) || 0) * 100), google: Math.round((Number(goog) || 0) * 100) } } as never);
+      setOpen(false); onSaved();
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Chưa lưu được.'); }
+  };
+  if (!qs.length) return null;
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(3, minmax(0,1fr))', gap: 10 }}>
+      {qs.map((q) => {
+        const [t, c, bg] = ANS[q.answer];
+        return (
+          <div key={q.key} style={{ ...box, padding: '14px 16px', display: 'grid', gap: 6, alignContent: 'start' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
+              <b style={{ fontSize: 15 }}>{q.q}</b>
+              <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{t}</span>
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2, color: q.answer === 'unknown' ? C.warn : C.ink }}>{q.big}</div>
+            {q.sub && <div style={{ fontSize: 14, color: C.mute }}>{q.sub}</div>}
+            {q.fix && <div style={{ fontSize: 14 }}><b>Cách đo được:</b> {q.fix}</div>}
+            <div style={{ fontSize: 12, color: C.faint }}>Nguồn: {q.source}</div>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              {q.see && <button type="button" onClick={() => go(q.see!)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Xem chi tiết</button>}
+              {canEdit && q.key === 'ads' && <button type="button" onClick={() => setOpen((x) => !x)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>{open ? 'Đóng' : 'Nhập tiền quảng cáo tháng này'}</button>}
+            </div>
+            {canEdit && q.key === 'ads' && open && (
+              <div style={{ display: 'grid', gap: 8, padding: 10, borderRadius: 10, background: C.soft }}>
+                <label style={{ display: 'grid', gap: 3, fontSize: 13 }}>Facebook / Instagram ($)<input inputMode="decimal" value={meta} onChange={(e) => setMeta(e.target.value)} style={{ border: `1px solid ${C.line}`, borderRadius: 8, padding: '7px 10px', fontSize: 14 }} /></label>
+                <label style={{ display: 'grid', gap: 3, fontSize: 13 }}>Google Ads ($)<input inputMode="decimal" value={goog} onChange={(e) => setGoog(e.target.value)} style={{ border: `1px solid ${C.line}`, borderRadius: 8, padding: '7px 10px', fontSize: 14 }} /></label>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                  <button type="button" onClick={() => void save()} style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Lưu</button>
+                  {err && <span style={{ fontSize: 13, color: C.bad }}>{err}</span>}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

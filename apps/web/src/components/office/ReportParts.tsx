@@ -208,9 +208,27 @@ export function KeywordsAndPosts({ r }: { r: ReportData | null }) {
  * The 6-month roadmap: one column a month, the work in each area with its
  * status, the current month marked. Months before work began are not shown.
  */
+/**
+ * rt451: work not started yet and not dated sits in the current month on the
+ * working sheet; the roadmap spreads it over the months ahead in the order the
+ * agency works — measuring first, then the website, then off-site — so the
+ * plan reads as a plan. Done, running, in-progress and "waiting on the salon"
+ * stay where they are.
+ */
+export function planMonths(log: LogItem[], month: string): (LogItem & { planned?: boolean })[] {
+  const start: Record<Group, number> = { tech: 1, onpage: 1, offpage: 2 };
+  const per: Record<Group, number> = { tech: 4, onpage: 3, offpage: 3 };
+  const seen: Record<Group, number> = { tech: 0, onpage: 0, offpage: 0 };
+  return log.map((x) => {
+    if (x.status !== 'todo' || x.date || x.month !== month) return x;
+    const k = seen[x.group]++;
+    return { ...x, month: addMonth(month, Math.min(5, start[x.group] + Math.floor(k / per[x.group]))), planned: true };
+  });
+}
+
 export function Roadmap({ r, ev, month }: { r: ReportData | null; ev: EvalData | null; month: string }) {
   const phone = useIsMobile();
-  const log = r?.log ?? [];
+  const log = planMonths(r?.log ?? [], month);
   const months = [...new Set(log.map((x) => x.month))].sort();
   let start = months[0] ?? month;
   if (months.length && addMonth(start, 5) < month) start = addMonth(month, -2);
@@ -228,11 +246,11 @@ export function Roadmap({ r, ev, month }: { r: ReportData | null; ev: EvalData |
             return (
               <div key={m} style={{ ...box, padding: 12, display: 'grid', gap: 8, alignContent: 'start', borderColor: now ? C.ink : C.line, boxShadow: now ? `inset 0 3px 0 ${C.ink}` : undefined }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 }}>
-                  <b style={{ fontSize: 15 }}>{monthShort(m)}{now ? ' · tháng này' : ''}</b>
+                  <b style={{ fontSize: 15 }}>{monthShort(m)}{now ? <span style={{ fontSize: 12, fontWeight: 600, color: C.mute }}> · tháng này</span> : ''}</b>
                   {items.length > 0 && <span style={{ fontSize: 13, color: C.mute }}>{done}/{items.length}</span>}
                 </div>
                 {items.length > 0 && <div style={{ height: 6, borderRadius: 3, background: C.soft, overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${(done / items.length) * 100}%`, background: C.go }} /></div>}
-                {items.length === 0 && <div style={{ fontSize: 13, color: C.faint }}>Chưa lên việc</div>}
+                {items.length === 0 && <div style={{ fontSize: 13, color: C.faint }}>Duy trì việc hằng tháng</div>}
                 {groups.map((g) => {
                   const gi = items.filter((x) => x.group === g);
                   if (!gi.length) return null;
@@ -254,6 +272,7 @@ export function Roadmap({ r, ev, month }: { r: ReportData | null; ev: EvalData |
       )}
       {log.length > 0 && (
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: C.mute }}>
+          <span>Việc “Chưa làm” ở các tháng sau là dự kiến; chuyên viên dời ngày trong bảng làm việc.</span>
           {(Object.keys(ST) as Status[]).map((k) => <span key={k} style={{ display: 'inline-flex', gap: 6 }}><Dot c={ST[k][1]} />{ST[k][0]}</span>)}
         </div>
       )}

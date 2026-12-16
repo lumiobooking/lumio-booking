@@ -6,7 +6,7 @@ import { GoogleReviewsService } from '../google-reviews/google-reviews.service';
 import { PlatformConfigService } from '../billing/platform-config.service';
 import { INDUSTRY_KEY, seoTrade } from '../public/seo-trade';
 import {
-  aiCategory, aiPrompt, answerNames, cleanKeywords, defaultKeywords, gridPoints, gridSummary, GRID, KEEP_SCANS,
+  aiCategory, aiPrompt, refineTrade, answerNames, cleanKeywords, defaultKeywords, gridPoints, gridSummary, GRID, KEEP_SCANS,
   MAX_KEYWORDS, namesFromAnswer, positionOf, readMapItems, STEP_MI, VIS_KEY, VIS_KW_KEY,
   type AiAnswer, type GridPoint, type KeywordRank, type VisibilityScan,
 } from './visibility';
@@ -69,7 +69,7 @@ export class VisibilityService {
       this.db.service.findMany({ where: { tenantId }, select: { name: true }, take: 60 }).catch(() => []),
     ]);
     const names = (services as Row[]).map((s) => s.name);
-    const trade = seoTrade({ businessType: t?.businessType, storedIndustry: ind?.value ?? null, tenantName: t?.name, serviceNames: names });
+    const trade = refineTrade(seoTrade({ businessType: t?.businessType, storedIndustry: ind?.value ?? null, tenantName: t?.name, serviceNames: names }), t?.name ?? '');
     return defaultKeywords(trade, `${t?.name ?? ''} ${names.join(' ')}`).slice(0, MAX_KEYWORDS);
   }
 
@@ -79,8 +79,21 @@ export class VisibilityService {
     // A browser key for the Maps JavaScript API (restricted by website in Google Cloud),
     // so the area grid sits on a real map that zooms. Without it: a still map.
     const mapsKey = ((await this.platform.get('google_maps_browser_key').catch(() => undefined)) ?? '').trim() || null;
-    return { latest: list[0] ?? null, previous: list[1] ?? null, keywords: kws, configured: !!(await this.authOf()), mapsKey };
+    // rt452: before the first measurement, the map still opens on the shop (from its Google profile).
+    let center: { lat: number; lng: number; name: string } | null = null;
+    if (!list[0]) {
+      const hit = this.centerCache.get(tenantId);
+      if (hit && Date.now() - hit.at < 6 * 3600_000) center = hit.v;
+      else {
+        const p = await this.google.fetchProfile(tenantId).catch(() => null);
+        center = p && p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng, name: p.title } : null;
+        this.centerCache.set(tenantId, { at: Date.now(), v: center });
+      }
+    }
+    return { latest: list[0] ?? null, previous: list[1] ?? null, keywords: kws, configured: !!(await this.authOf()), mapsKey, center };
   }
+
+  private centerCache = new Map<string, { at: number; v: { lat: number; lng: number; name: string } | null }>();
 
   async viewFor(user: AuthenticatedUser) { return this.view(this.scope(user)); }
 
@@ -145,7 +158,7 @@ export class VisibilityService {
 
     // 3. The AI assistants, asked as a customer would.
     const ind: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null);
-    const trade = seoTrade({ businessType: t?.businessType, storedIndustry: ind?.value ?? null, tenantName: t?.name });
+    const trade = refineTrade(seoTrade({ businessType: t?.businessType, storedIndustry: ind?.value ?? null, tenantName: t?.name }), t?.name ?? '');
     const city = p.address?.locality || t?.city || null;
     let ai: VisibilityScan['ai'] = null;
     if (city) {

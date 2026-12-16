@@ -1,5 +1,5 @@
 import {
-  answerNames, cleanKeywords, coreName, defaultKeywords, gridPoints, gridSummary, isUs, namesFromAnswer, positionOf, readMapItems,
+  refineTrade, answerNames, cleanKeywords, coreName, defaultKeywords, gridPoints, gridSummary, isUs, namesFromAnswer, positionOf, readMapItems,
 } from './visibility';
 import { VisibilityService } from './visibility.service';
 
@@ -68,7 +68,7 @@ describe('rt447 visibility — one salon only', () => {
       service: { findMany: jest.fn(async () => [{ name: 'Gel manicure' }]) },
     };
     const audit = { log: jest.fn(async () => undefined) };
-    const svc = new VisibilityService(prisma as never, {} as never, audit as never, { get: async () => undefined } as never);
+    const svc = new VisibilityService(prisma as never, { fetchProfile: async () => null } as never, audit as never, { get: async () => undefined } as never);
     await svc.setKeywords({ userId: 'u', role: 'SALON_ADMIN', tenantId: 'A' } as never, ['nails near me']);
     expect(new Set(seen)).toEqual(new Set(['A']));
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'A', action: 'visibility.keywords' }));
@@ -81,5 +81,14 @@ describe('rt449 keys are shown masked', () => {
     expect(maskKey('AIzaSyD-1234567890FjOY')).toBe('AIza••••FjOY');
     expect(maskKey('short')).toBe('••••');
     expect(maskKey('5cxmuhavsqad1kbvxp', false)).toBe('5cxmuhavsqad1kbvxp');
+  });
+});
+
+describe('rt452 the name decides a generic trade', () => {
+  it('a nail spa is a nail salon', () => {
+    expect(refineTrade('BEAUTY', 'Fremantle Nail Spa')).toBe('NAIL');
+    expect(refineTrade('BEAUTY', 'Kin Lash Studio')).toBe('LASH');
+    expect(refineTrade('RESTAURANT', 'Nail Cafe')).toBe('RESTAURANT');
+    expect(refineTrade('BEAUTY', 'Glow Studio')).toBe('BEAUTY');
   });
 });

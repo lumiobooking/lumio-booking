@@ -23,7 +23,7 @@ interface Scan {
   grid: { keyword: string; size: number; stepMi: number; points: Pt[]; top3: number; competitors: { name: string; top3: number; lat?: number | null; lng?: number | null }[] } | null;
   ai: { prompt: string; answers: Ai[] } | null;
 }
-interface View { latest: Scan | null; previous: Scan | null; keywords: string[]; configured: boolean; mapsKey?: string | null }
+interface View { latest: Scan | null; previous: Scan | null; keywords: string[]; configured: boolean; mapsKey?: string | null; center?: { lat: number; lng: number; name: string } | null }
 
 const C = { ink: '#1c2333', mute: '#566075', faint: '#848c9d', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff', go: '#17723f', bad: '#b42318', blue: '#1a55d6' };
 const box = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 } as const;
@@ -142,7 +142,19 @@ export function SeeOnGoogle({ vis }: { vis: VisState }) {
 export function VisGrid({ vis }: { vis: VisState }) {
   const phone = useIsMobile();
   const s = vis.v?.latest;
-  if (!s?.grid) return notYet('Chưa có lần đo theo khu vực.');
+  if (!s?.grid) {
+    // rt452: no measurement yet — the real map still opens on the shop, zoomable.
+    const c = s?.center ? { ...s.center, name: s.name } : vis.v?.center ?? null;
+    if (!c) return notYet('Chưa có lần đo theo khu vực. Cần tiệm nối Google Business Profile để biết vị trí tiệm.');
+    const size = phone ? 320 : 440;
+    const bare: Scan = { at: '', name: c.name, city: null, center: { lat: c.lat, lng: c.lng }, keywords: [], grid: null, ai: null };
+    return (
+      <div style={{ display: 'grid', gap: 8 }}>
+        {vis.v?.mapsKey ? <LiveMap s={bare} mapsKey={vis.v.mapsKey} size={size} zoom={13} /> : <EmbedMap lat={c.lat} lng={c.lng} size={size} zoom={13} />}
+        <div style={{ fontSize: 13, color: C.faint }}>Chưa đo thứ hạng quanh tiệm. {vis.canScan ? 'Bấm “Đo ngay” ở đầu Phần 1: sau khoảng 1 phút, 25 điểm có số thứ hạng sẽ hiện trên bản đồ này.' : 'Lumio sẽ đo và các điểm có số thứ hạng sẽ hiện trên bản đồ này.'}</div>
+      </div>
+    );
+  }
   return <AreaGrid s={s} phone={phone} mapsKey={vis.v?.mapsKey ?? null} />;
 }
 
@@ -227,9 +239,12 @@ function LiveMap({ s, mapsKey, size, zoom }: { s: Scan; mapsKey: string; size: n
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let gone = false;
+    // A key Google refuses (website not allowed, API off) does not reject the
+    // script: Google calls this instead. Then fall back to the embedded map.
+    (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => { if (!gone) setFailed(true); };
     loadMaps(mapsKey).then((gm) => {
       if (gone || !ref.current) return;
-      const g = s.grid!;
+      const g = s.grid ?? { points: [], competitors: [] };
       const map = new gm.Map(ref.current, { center: s.center, zoom, mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'cooperative' });
       g.points.forEach((p) => new gm.Marker({
         map, position: { lat: p.lat, lng: p.lng }, title: p.leader ? `Vị trí ${p.position ?? 'ngoài 20'} · đứng đầu: ${p.leader}` : undefined,
@@ -246,14 +261,22 @@ function LiveMap({ s, mapsKey, size, zoom }: { s: Scan; mapsKey: string; size: n
       });
       const pin = new gm.Marker({ map, position: s.center, zIndex: 10, title: s.name });
       const main = s.keywords[0];
-      const info = new gm.InfoWindow({ content: `<div style="font:14px system-ui;max-width:240px"><b>${esc(s.name)}</b><br><span style="color:#566075">${main?.position ? `Vị trí #${main.position} ngay tại tiệm` : 'Ngoài top 20 ngay tại tiệm'}</span></div>` });
+      const info = new gm.InfoWindow({ content: `<div style="font:14px system-ui;max-width:240px"><b>${esc(s.name)}</b>${main ? `<br><span style="color:#566075">${main.position ? `Vị trí #${main.position} ngay tại tiệm` : 'Ngoài top 20 ngay tại tiệm'}</span>` : ''}</div>` });
       info.open({ map, anchor: pin });
       pin.addListener('click', () => info.open({ map, anchor: pin }));
     }).catch(() => { if (!gone) setFailed(true); });
     return () => { gone = true; };
   }, [s, mapsKey, zoom]);
-  if (failed) return null;
+  if (failed) return <EmbedMap lat={s.center.lat} lng={s.center.lng} size={size} zoom={zoom} />;
   return <div ref={ref} style={{ width: size, height: size, maxWidth: '100%', borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.line}` }} />;
+}
+
+/** Google's own embedded map (no key): zoom and drag work, without the numbered points. */
+function EmbedMap({ lat, lng, size, zoom }: { lat: number; lng: number; size: number; zoom: number }) {
+  return (
+    <iframe title="Bản đồ quanh tiệm" src={`https://maps.google.com/maps?q=${lat},${lng}&z=${zoom}&output=embed`} width={size} height={size} loading="lazy"
+      referrerPolicy="no-referrer-when-downgrade" style={{ border: `1px solid ${C.line}`, borderRadius: 12, display: 'block', maxWidth: '100%' }} />
+  );
 }
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 

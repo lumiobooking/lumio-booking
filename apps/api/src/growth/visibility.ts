@@ -173,3 +173,17 @@ export function cleanKeywords(v: unknown): string[] {
   }
   return out;
 }
+
+/**
+ * rt452: the shop's own name decides when the trade came back generic —
+ * "Fremantle Nail Spa" is a nail salon, not a "beauty salon".
+ */
+export function refineTrade(trade: SeoTrade, name: string): SeoTrade {
+  if (trade !== 'BEAUTY' && trade !== 'SERVICE' && trade !== 'SPA') return trade;
+  const n = name.toLowerCase();
+  if (/\bnails?\b|manicure|pedicure/.test(n)) return 'NAIL';
+  if (/\blash(es)?\b|brow/.test(n)) return 'LASH';
+  if (/\bhair\b|barber|salon de coiffure/.test(n)) return 'HAIR';
+  if (/massage/.test(n)) return 'MASSAGE';
+  return trade;
+}

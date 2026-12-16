@@ -207,6 +207,10 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   const retShare = t && t.newClients + t.returning ? Math.round((t.returning / (t.newClients + t.returning)) * 100) : null;
   const avgTicket = t && t.salesCents !== null && t.tickets ? t.salesCents / t.tickets : null;
 
+  // rt451: no visit recorded but bookings whose outcome nobody marked — the desk does not
+  // check clients in on Lumio. "0 khách" would be false; say it is not counted yet.
+  const blind = t ? t.visits === 0 && unknownShow > 0 : false;
+  const blindNote = `chưa đếm được: ${unknownShow} lịch hẹn quầy chưa bấm "Đã đến"`;
   const work = (v.work ?? []).map((w) => ({ label: describeAction(w.action, true), n: w.n, last: w.last ? w.last.slice(0, 10) : null }));
 
   // rt443: the contents run across the top (one row, scrolls sideways on a phone) —
@@ -265,8 +269,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
           <div style={{ ...box, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', gap: '6px 22px', alignItems: 'baseline', fontSize: 14, color: C.mute }}>
             <b style={{ color: C.go }}>Hôm nay {dShort(v.today)}</b>
             <span><b style={todayN}>{v.todayLive.booked}</b> lịch hẹn mới</span>
-            <span><b style={todayN}>{v.todayLive.visits}</b> lượt khách</span>
-            <span><b style={todayN}>{v.todayLive.newClients}</b> khách mới</span>
+            {!blind && <span><b style={todayN}>{v.todayLive.visits}</b> lượt khách</span>}
+            {!blind && <span><b style={todayN}>{v.todayLive.newClients}</b> khách mới</span>}
             <span><b style={todayN}>{v.todayLive.calls}</b> cuộc gọi AI</span>
             {v.todayLive.salesCents !== null && <span><b style={todayN}>{money(v.todayLive.salesCents)}</b> doanh thu</span>}
           </div>
@@ -276,8 +280,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
           <>
             <Section id="tom-tat" title="Tóm tắt tháng" lead={period}>
               <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
-                <Stat label="Khách mới đã đến" value={String(t.newClients)} who="lumio" change={<Change d={k.newClients} />} />
-                <Stat label="Khách cũ quay lại" value={String(t.returning)} who="lumio" change={<Change d={k.returning} />} />
+                <Stat label="Khách mới đã đến" value={blind ? '—' : String(t.newClients)} who={blind ? 'none' : 'lumio'} change={blind ? undefined : <Change d={k.newClients} />} sub={blind ? blindNote : undefined} />
+                <Stat label="Khách cũ quay lại" value={blind ? '—' : String(t.returning)} who={blind ? 'none' : 'lumio'} change={blind ? undefined : <Change d={k.returning} />} sub={blind ? blindNote : undefined} />
                 <Stat label="Lịch hẹn mới" value={String(t.booked)} who="lumio" change={<Change d={k.booked} />} />
                 <Stat label="Doanh thu trên Lumio" value={money(t.salesCents)} change={t.salesCents === null ? undefined : <Change d={k.sales} isMoney />} sub={t.salesCents === null ? 'tiệm chưa tính tiền trên Lumio' : undefined} />
               </div>
@@ -313,11 +317,11 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
             </Section>
 
             <Section id="khach" no="06" title="Khách đặt lịch, đến tiệm, quay lại" status={unknownShow ? 'part' : 'full'} lead="Số khách thật trong phần mềm Lumio của tiệm.">
-              <h3 style={subHead}>Lịch hẹn mới đến từ đâu</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <h3 style={subHead}>Đặt lịch</h3>
+              {t.calls > 0 && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <Stat label="Cuộc gọi AI nghe" value={String(t.calls)} who="lumio" change={<Change d={k.calls} />} />
                 <Stat label="Cuộc gọi thành lịch hẹn" value={String(t.callsBooked)} who="lumio" sub={t.calls ? `${Math.round((t.callsBooked / t.calls) * 100)}% cuộc gọi` : 'tiệm chưa bật tổng đài AI hoặc chưa có cuộc gọi'} />
-              </div>
+              </div>}
               {v.channels.length > 0 && (
                 <div style={{ ...box, padding: '14px 18px' }}>
                   <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8 }}>Lịch hẹn mới đến từ đâu</div>
@@ -333,14 +337,15 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
                 </div>
               )}
               <h3 style={subHead}>Khách đến tiệm</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
+              {!blind && <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10 }}>
                 <Stat label="Lượt khách" value={String(t.visits)} who="lumio" change={<Change d={k.visits} />} sub="lịch hẹn đã đến + khách vào thẳng" />
                 <Stat label="Khách vào thẳng" value={String(t.walkIns)} who="tiem" sub={t.walkIns ? `${n0(t.walkInsNamed)} có tên hoặc số điện thoại` : 'check-in tại quầy'} />
                 <Stat label="Khách bỏ hẹn" value={String(t.noShow)} who="tiem" change={<Change d={k.noShow} lowerIsBetter />} sub="quầy xác nhận không đến" />
                 <Stat label="Chưa biết có đến không" value={String(unknownShow)} who={unknownShow ? 'none' : 'lumio'} sub={unknownShow ? `${n0(t.autoNoShow)} máy tự ghi lúc nửa đêm, ${t.unclosed} chưa ai đánh dấu` : 'mọi lịch hẹn đã được đánh dấu'} />
-              </div>
+              </div>}
 
-              {v.days.length > 0 && (
+              {blind && <div style={{ ...box, padding: '14px 16px', background: C.warnBg, color: C.warn, fontSize: 15 }}>Tiệm chưa đánh dấu khách đến trên Lumio, nên chưa đếm được lượt khách, khách mới và khách quay lại. Cách sửa ở mục “Để số liệu chính xác”.</div>}
+              {!blind && v.days.length > 0 && (
                 <div style={{ ...box, padding: '14px 18px' }}>
                   <div style={{ fontSize: 15, fontWeight: 600 }}>Lượt khách mỗi ngày</div>
                   <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: C.mute, margin: '4px 0 10px' }}>
@@ -377,10 +382,10 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
                   )}
                 </div>
               )}
-              <h3 style={subHead}>Khách quay lại</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: 10 }}>
+              {!blind && <h3 style={subHead}>Khách quay lại</h3>}
+              {!blind && <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: 10 }}>
                 <Stat label="Tỉ lệ khách quay lại" value={retShare === null ? '—' : `${retShare}%`} who={retShare === null ? 'none' : 'lumio'} sub="trong số lượt khách biết là ai" />
-              </div>
+              </div>}
               {t.salesCents !== null && <h3 style={subHead}>Hoá đơn</h3>}
               {t.salesCents !== null && (
               <div style={{ ...box, overflowX: 'auto' }}>

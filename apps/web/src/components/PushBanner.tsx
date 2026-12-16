@@ -100,20 +100,20 @@ export function PushBanner() {
 
   const canAsk = state === 'ask';
   return (
-    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '6px 0 10px', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--ink-warn)', background: 'var(--wash-amber-2)' }}>
-      <span style={{ fontSize: 18 }}>{state === 'denied' ? '🔕' : '🔔'}</span>
-      <div style={{ flex: 1, fontSize: 13, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>
+    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 8px', padding: '4px 6px 4px 10px', minHeight: 36, borderRadius: 10, border: '1px solid var(--ink-warn)', background: 'var(--wash-amber-2)' }}>
+      <span style={{ fontSize: 14 }}>{state === 'denied' ? '🔕' : '🔔'}</span>
+      <div style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 1.35, color: 'var(--ce2e8f0)' }}>
         {canAsk
-          ? (vi ? 'Bật thông báo để điện thoại reo khi có booking mới hoặc khách nhắn tin — kể cả khi đã đóng app.' : 'Turn on alerts so this phone rings for new bookings and messages — even with the app closed.')
+          ? (vi ? 'Bật thông báo để không lỡ booking và tin nhắn mới.' : 'Turn on alerts so you never miss a booking or message.')
           : pushMessage(state as PushState, vi)}
       </div>
       {canAsk && (
         <button type="button" onClick={enable} disabled={busy}
-          style={{ padding: '8px 14px', borderRadius: 9, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          style={{ padding: '5px 12px', borderRadius: 8, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}>
           {busy ? '…' : vi ? 'Bật' : 'Turn on'}
         </button>
       )}
-      <button type="button" onClick={dismiss} aria-label={vi ? 'Ẩn' : 'Hide'} style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
+      <button type="button" onClick={dismiss} aria-label={vi ? 'Ẩn' : 'Hide'} style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: '4px 6px' }}>×</button>
     </div>
   );
 }

@@ -16,7 +16,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../lib/auth';
 import { leaveSupportSession } from '../lib/support-session';
 import { apiFetch } from '../lib/api';
-import { SeasonStrip } from './SeasonStrip';
+import { SeasonChip } from './SeasonStrip';
 import { seasonCountry, seasonFor } from '../lib/season';
 import { seasonAdminCss } from '../lib/season-admin';
 import { useIsMobile } from '../lib/responsive';
@@ -566,7 +566,9 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   );
 
   const seasonCss = seasonTheme ? seasonAdminCss(seasonFor(seasonTheme, new Date(), seasonCtx)) : '';
-  const seasonStrip = seasonTheme ? <>{seasonCss && <style dangerouslySetInnerHTML={{ __html: seasonCss }} />}<SeasonStrip theme={seasonTheme} vi={lang === 'vi'} canChange={isSupport || user?.role === 'SALON_ADMIN'} country={seasonCtx.country} pickedAt={seasonCtx.pickedAt} /></> : null;
+  // rt438: no band any more (it took a row on every page) — the decoration says the season, a small pill in the top bar links to it.
+  const seasonStrip = seasonCss ? <style dangerouslySetInnerHTML={{ __html: seasonCss }} /> : null;
+  const seasonChip = seasonTheme ? <SeasonChip theme={seasonTheme} vi={lang === 'vi'} canChange={isSupport || user?.role === 'SALON_ADMIN'} country={seasonCtx.country} pickedAt={seasonCtx.pickedAt} /> : null;
   const supportBanner = user?.supportSession ? (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c312e81)', border: '1px solid #6366f1', color: 'var(--ce0e7ff)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 14 }}>
       <span style={{ fontWeight: 600 }}>🛠 Lumio Support</span>
@@ -834,6 +836,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
             </a>
           )}
           {tryNew}
+          {seasonChip}
           <ThemeToggle />
           {inboxAlerts(false)}
           <NotificationBell />

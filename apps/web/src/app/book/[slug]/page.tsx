@@ -42,7 +42,7 @@ import { readCookie, RWG_COOKIE, rwgConversion, rwgCookies, rwgRequest, rwgToken
 import { adsConfigFrom, conversionRoute, loadAdsTag, sendAdsConversion, type AdsConfig, type TagDocument, type TagWindow } from '../../../lib/ads-tag';
 import { smartMode, smartVisible } from '../../../lib/smart-slots';
 import { ProofPopup } from './ProofPopup';
-import { seasonFor, seasonLine } from '../../../lib/season';
+import { seasonCountry, seasonFor, seasonLine } from '../../../lib/season';
 import { SeasonDecor } from '../../../components/SeasonDecor';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
@@ -120,7 +120,7 @@ interface DateDiscounts { enabled: boolean; rules: DateRule[] }
 interface DepositPolicy { enabled: boolean; type: 'percent' | 'fixed'; percent: number; fixedCents: number; scope: 'all' | 'new' | 'repeat_noshow'; noShowThreshold: number; refundHours?: number; holdMinutes?: number; allowPayInFull?: boolean; fullLateKeep?: 'deposit' | 'all' }
 interface Salon {
   name: string; slug: string; businessType?: string; timezone: string; address?: string | null; contactPhone?: string | null;
-  branding?: { accentColor: string; logoUrl: string; logoScale?: number; seasonalTheme?: string; seasonBanner?: string; cartArt?: string; cartTitle?: string; cartHint?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string }; booking?: BookingRules;
+  branding?: { accentColor: string; logoUrl: string; logoScale?: number; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string; cartArt?: string; cartTitle?: string; cartHint?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string }; booking?: BookingRules;
   /** The salon's connected channels (api common/social-links) — follow buttons. */
   social?: SocialLink[];
   weekdayDiscounts?: WeekdayDiscounts; dateDiscounts?: DateDiscounts; deposit?: DepositPolicy; cardFee?: { enabled: boolean; percent: number }; tax?: { servicePercent: number };
@@ -472,7 +472,7 @@ export default function PublicBookingPage() {
   const rules = salon?.booking ?? DEFAULT_RULES;
   const baseAccent = salon?.branding?.accentColor || '#6366f1';
   // Effective accent = the salon's colour, unless they turned on a seasonal theme.
-  const season = useMemo(() => seasonFor(salon?.branding?.seasonalTheme), [salon?.branding?.seasonalTheme]);
+  const season = useMemo(() => seasonFor(salon?.branding?.seasonalTheme, new Date(), { country: seasonCountry(salon?.country, salon?.timezone), pickedAt: salon?.branding?.seasonPickedAt }), [salon?.branding?.seasonalTheme, salon?.branding?.seasonPickedAt, salon?.country, salon?.timezone]);
   const accent = season?.accent ?? baseAccent;
   // The salon's own button colours (Settings → Branding); empty = the accent.
   const btnVars = buttonVars(salon?.branding, accent);

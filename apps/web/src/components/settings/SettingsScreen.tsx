@@ -57,7 +57,7 @@ interface SettingsData {
   market?: string;
   company: { name: string; slug: string; contactEmail: string | null; contactPhone: string | null; timezone: string; address: string; website: string; country?: string };
   booking: Booking;
-  branding: { accentColor: string; logoUrl: string; logoScale?: number; welcomeImageUrl?: string; priceListImageUrl?: string; storefrontImageUrl?: string; seasonalTheme?: string; seasonBanner?: string; ratingMode?: string; ratingValue?: number; ratingCount?: number; cartArt?: string; cartTitle?: string; cartHint?: string; checkinQr?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string };
+  branding: { accentColor: string; logoUrl: string; logoScale?: number; welcomeImageUrl?: string; priceListImageUrl?: string; storefrontImageUrl?: string; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string; ratingMode?: string; ratingValue?: number; ratingCount?: number; cartArt?: string; cartTitle?: string; cartHint?: string; checkinQr?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string };
   rebooking?: { enabled: boolean; daysAfter: number; email: boolean; sms: boolean };
   /** How the technician app shows client phones / emails (server-side masking). */
   staffPrivacy?: { contact: 'hidden' | 'last4' | 'full' };
@@ -2063,14 +2063,16 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
           </div>
         </Field>
         <Field label={ind(lang === 'vi' ? 'Chủ đề theo mùa (trang khách)' : 'Seasonal theme (customer page)')}>
-          <select style={ui.input} value={season} onChange={(e) => setF({ ...f, seasonalTheme: e.target.value })}>
+          <select style={ui.input} value={season} onChange={(e) => setF({ ...f, seasonalTheme: e.target.value, seasonPickedAt: new Date().toISOString() })}>
             <option value="off">{lang === 'vi' ? 'Tắt — giữ màu thương hiệu' : 'Off — keep my brand color'}</option>
             <option value="auto">{lang === 'vi' ? 'Tự động theo mùa (US/CA)' : 'Auto by season (US/CA)'}</option>
             <option value="christmas">{lang === 'vi' ? 'Giáng sinh' : 'Christmas'}</option>
             <option value="newyear">{lang === 'vi' ? 'Năm mới' : 'New Year'}</option>
+            <option value="lunar">{lang === 'vi' ? 'Tết' : 'Lunar New Year'}</option>
             <option value="valentine">Valentine</option>
             <option value="spring">{lang === 'vi' ? 'Mùa xuân' : 'Spring'}</option>
             <option value="mother">Mother&apos;s Day</option>
+            <option value="summer">{lang === 'vi' ? 'Mùa hè' : 'Summer'}</option>
             <option value="halloween">Halloween</option>
             <option value="thanksgiving">{lang === 'vi' ? 'Lễ Tạ ơn' : 'Thanksgiving'}</option>
             <option value="fall">{lang === 'vi' ? 'Mùa thu' : 'Fall'}</option>

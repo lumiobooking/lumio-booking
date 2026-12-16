@@ -792,6 +792,8 @@ export interface Branding {
   seasonalTheme: string;
   /** rt432: the salon's own line for the season band on the booking page and the client's account (empty = the built-in line). */
   seasonBanner?: string;
+  /** rt435: when a fixed season was picked by hand (ISO). It holds 45 days past its own dates, then the calendar takes over. */
+  seasonPickedAt?: string;
   /** Rating badge source. 'auto' = aggregate of in-app reviews, 'manual' = the values
    *  below (a salon showing its own Google rating), 'off' = no badge. */
   ratingMode: string;

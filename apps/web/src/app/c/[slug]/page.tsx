@@ -12,13 +12,13 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 import { useParams } from 'next/navigation';
 import { bookLangForCountry } from '../../../lib/i18n-book';
 import { isZeroDecimalCurrency } from '../../../lib/money';
-import { seasonFor, seasonLine } from '../../../lib/season';
+import { seasonCountry, seasonFor, seasonLine } from '../../../lib/season';
 import { SeasonDecor } from '../../../components/SeasonDecor';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52'; const MUTE = '#5b6b85'; const LINE = '#e6eaf2'; const BG = '#f4f6fa';
 
-type Salon = { name: string; slug: string; timezone: string; country?: string; contactPhone?: string | null; branding?: { accentColor?: string; logoUrl?: string; seasonalTheme?: string; seasonBanner?: string }; booking?: { currency?: string } };
+type Salon = { name: string; slug: string; timezone: string; country?: string; contactPhone?: string | null; branding?: { accentColor?: string; logoUrl?: string; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string }; booking?: { currency?: string } };
 type Appt = { when: string; status: string; services: string[]; staff: string | null; priceCents: number; currency: string; rebookUrl: string; manageUrl?: string };
 type Me = {
   salon: { name: string; slug: string; bookUrl: string };
@@ -51,8 +51,8 @@ export default function CustomerAccountPage() {
 
   const vi = bookLangForCountry(salon?.country) === 'vi';
   const L = (v: string, e: string) => (vi ? v : e);
-  const accent = useMemo(() => seasonFor(salon?.branding?.seasonalTheme)?.accent ?? salon?.branding?.accentColor ?? '#6366f1', [salon]);
-  const season = useMemo(() => seasonFor(salon?.branding?.seasonalTheme), [salon]);
+  const season = useMemo(() => seasonFor(salon?.branding?.seasonalTheme, new Date(), { country: seasonCountry(salon?.country, salon?.timezone), pickedAt: salon?.branding?.seasonPickedAt }), [salon]);
+  const accent = season?.accent ?? salon?.branding?.accentColor ?? '#6366f1';
   const currency = salon?.booking?.currency || 'USD';
   const money = (c: number, cur = currency) => {
     const zero = isZeroDecimalCurrency(cur);

@@ -13,6 +13,8 @@ import { SeasonDecor } from './SeasonDecor';
 const NAME: Record<SeasonKey, { vi: string; en: string }> = {
   christmas: { vi: 'Giáng sinh', en: 'Christmas' },
   newyear: { vi: 'Năm mới', en: 'New Year' },
+  lunar: { vi: 'Tết', en: 'Lunar New Year' },
+  summer: { vi: 'Mùa hè', en: 'Summer' },
   valentine: { vi: 'Valentine', en: "Valentine's" },
   spring: { vi: 'Mùa xuân', en: 'Spring' },
   mother: { vi: "Mother's Day", en: "Mother's Day" },
@@ -25,8 +27,8 @@ const NAME: Record<SeasonKey, { vi: string; en: string }> = {
 const KEY = 'lumio_season_strip_hidden';
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function SeasonStrip({ theme, vi, canChange }: { theme: string | null | undefined; vi: boolean; canChange: boolean }) {
-  const season = seasonFor(theme);
+export function SeasonStrip({ theme, vi, canChange, country, pickedAt }: { theme: string | null | undefined; vi: boolean; canChange: boolean; country?: string | null; pickedAt?: string | null }) {
+  const season = seasonFor(theme, new Date(), { country, pickedAt });
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
     let h = false;

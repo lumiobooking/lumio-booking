@@ -17,6 +17,7 @@ import { useAuth } from '../lib/auth';
 import { leaveSupportSession } from '../lib/support-session';
 import { apiFetch } from '../lib/api';
 import { SeasonStrip } from './SeasonStrip';
+import { seasonCountry } from '../lib/season';
 import { useIsMobile } from '../lib/responsive';
 import { useLang, tr, NAV_KEY, defaultLangForMarket, setUiCurrencySymbol } from '../lib/i18n';
 import { setUiCurrency } from '../lib/ui-currency';
@@ -218,6 +219,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   const [isRestaurant, setIsRestaurant] = useState<boolean>(() => readCachedRestaurant());
   // rt434: the salon's seasonal look, shown on its own admin screens as one band.
   const [seasonTheme, setSeasonTheme] = useState<string | null>(null);
+  const [seasonCtx, setSeasonCtx] = useState<{ country?: string | null; pickedAt?: string | null }>({});
   // React state as well as the module-level store, because a module variable
   // changing does not re-render anything: the menu would keep the wrong
   // country's items until some unrelated state happened to update it. Seeded
@@ -406,9 +408,10 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
         setHiddenHrefs(hidden); writeCachedHidden(hidden);
       })
       .catch(() => {});
-    apiFetch<{ businessType?: string; timezone?: string; market?: string; currency?: string; industry?: string; name?: string; seasonalTheme?: string }>('/me/tenant', { token })
+    apiFetch<{ businessType?: string; timezone?: string; market?: string; currency?: string; industry?: string; name?: string; seasonalTheme?: string; seasonPickedAt?: string | null }>('/me/tenant', { token })
       .then((r) => {
         setSeasonTheme(r?.seasonalTheme ?? null);
+        setSeasonCtx({ country: seasonCountry(r?.market, r?.timezone), pickedAt: r?.seasonPickedAt ?? null });
         const on = r?.businessType === 'RESTAURANT'; setIsRestaurant(on); writeCachedRestaurant(on);
         // The salon's own name stays as written inside re-worded labels.
         setUiIndustryNames([r?.name]);
@@ -561,7 +564,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
     </NavAccessContext.Provider>
   );
 
-  const seasonStrip = seasonTheme ? <SeasonStrip theme={seasonTheme} vi={lang === 'vi'} canChange={isSupport || user?.role === 'SALON_ADMIN'} /> : null;
+  const seasonStrip = seasonTheme ? <SeasonStrip theme={seasonTheme} vi={lang === 'vi'} canChange={isSupport || user?.role === 'SALON_ADMIN'} country={seasonCtx.country} pickedAt={seasonCtx.pickedAt} /> : null;
   const supportBanner = user?.supportSession ? (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c312e81)', border: '1px solid #6366f1', color: 'var(--ce0e7ff)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 14 }}>
       <span style={{ fontWeight: 600 }}>🛠 Lumio Support</span>

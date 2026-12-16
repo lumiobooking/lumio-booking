@@ -44,7 +44,9 @@ export class MeController {
     if (!tenant) return null;
     // rt434: the salon's seasonal look reaches its admin screens too ('off' = none; unset = on).
     const { branding, ...rest } = tenant as typeof tenant & { branding: unknown };
-    const seasonalTheme = String((branding as { seasonalTheme?: string } | null)?.seasonalTheme || 'auto');
+    const b = (branding ?? {}) as { seasonalTheme?: string; seasonPickedAt?: string };
+    const seasonalTheme = String(b.seasonalTheme || 'auto');
+    const seasonPickedAt = typeof b.seasonPickedAt === 'string' ? b.seasonPickedAt : null;
     // The currency every money figure on every salon screen is formatted with.
     // Sent from here because the shell already calls this route once per load,
     // and guessing it from the market would be a hint where a fact is available.
@@ -60,7 +62,7 @@ export class MeController {
       select: { value: true },
     }).catch(() => null);
     const industry = resolveIndustry(ind?.value ?? null, tenant.businessType);
-    return { ...rest, currency, industry, seasonalTheme };
+    return { ...rest, currency, industry, seasonalTheme, seasonPickedAt };
   }
 
   // GET /api/me/plan -> the salon's plan feature flags (for UI gating).

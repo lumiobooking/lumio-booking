@@ -60,6 +60,7 @@ export function PlanLinkPage() {
       evalView: () => call(`${base}/eval/view`),
       report: () => call(`${base}/report/view`),
       growth: (month?: string) => call(`${base}/growth/view${month ? `?month=${month}` : ''}`),
+      visibility: () => call(`${base}/growth/visibility`),
       adsView: () => call(`${base}/ads/view`),
       adsVoiceUrl: (budget, lang) => `${API_URL}${base}/ads/voice?budget=${encodeURIComponent(String(budget))}&lang=${lang}`,
       adsDecide: (choice, plan, name) => call(`${base}/ads/decide`, { method: 'POST', body: JSON.stringify({ choice, plan, name }) }),

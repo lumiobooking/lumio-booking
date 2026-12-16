@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { GrowthService } from './growth.service';
+import { VisibilityService } from './visibility.service';
 
 /**
  * rt430: once an hour, recount the young days of every active salon's growth
@@ -12,7 +13,7 @@ export class GrowthScheduler implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(GrowthScheduler.name);
   private timer: NodeJS.Timeout | null = null;
   private running = false;
-  constructor(private readonly growth: GrowthService) {}
+  constructor(private readonly growth: GrowthService, private readonly vis: VisibilityService) {}
 
   onModuleInit() {
     const on = process.env.GROWTH_BOOK_SWEEP ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false');
@@ -26,8 +27,15 @@ export class GrowthScheduler implements OnModuleInit, OnModuleDestroy {
   private async tick() {
     if (this.running) return;
     this.running = true;
+    try {
     try { const n = await this.growth.sweep(); this.logger.log(`Growth book: ${n} salons counted.`); }
     catch (e) { this.logger.warn(`Growth book sweep: ${(e as Error).message}`); }
+    // rt447: once a month per salon, a few salons an hour (each is ~32 paid calls).
+    if (process.env.VISIBILITY_SWEEP !== 'false') {
+      try { const n = await this.vis.sweep(4); if (n) this.logger.log(`Visibility: ${n} salons measured.`); }
+      catch (e) { this.logger.warn(`Visibility sweep: ${(e as Error).message}`); }
+    }
+    }
     finally { this.running = false; }
   }
 }

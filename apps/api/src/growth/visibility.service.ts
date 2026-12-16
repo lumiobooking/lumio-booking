@@ -1,0 +1,223 @@
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
+import { AuditService } from '../audit/audit.service';
+import { GoogleReviewsService } from '../google-reviews/google-reviews.service';
+import { INDUSTRY_KEY, seoTrade } from '../public/seo-trade';
+import {
+  aiCategory, aiPrompt, answerNames, cleanKeywords, defaultKeywords, gridPoints, gridSummary, GRID, KEEP_SCANS,
+  MAX_KEYWORDS, namesFromAnswer, positionOf, readMapItems, STEP_MI, VIS_KEY, VIS_KW_KEY,
+  type AiAnswer, type GridPoint, type KeywordRank, type VisibilityScan,
+} from './visibility';
+
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const DFS = 'https://api.dataforseo.com/v3';
+const ENGINES: { key: 'chat_gpt' | 'gemini' | 'claude'; label: AiAnswer['engine']; prefer: RegExp; fallback: string }[] = [
+  { key: 'chat_gpt', label: 'ChatGPT', prefer: /^gpt-4\.1-mini|^gpt-4o-mini|^gpt-4\.1|^gpt-4o/, fallback: 'gpt-4.1-mini' },
+  { key: 'gemini', label: 'Gemini', prefer: /flash/, fallback: 'gemini-2.5-flash' },
+  { key: 'claude', label: 'Claude', prefer: /sonnet|haiku/, fallback: 'claude-sonnet-4-0' },
+];
+
+/**
+ * rt447 — measures where the salon stands on Google Maps and in AI answers,
+ * and keeps the last 12 measurements in the salon's own settings row (one salon
+ * never reads another's). Runs on the owner's button (once a day at most) and
+ * once a month for every salon with a linked Google profile.
+ */
+@Injectable()
+export class VisibilityService {
+  private readonly logger = new Logger(VisibilityService.name);
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly google: GoogleReviewsService,
+    private readonly audit: AuditService,
+  ) {}
+  private get db(): Row { return this.prisma as Row; }
+  private get auth() {
+    const l = process.env.DATAFORSEO_LOGIN || '';
+    const p = process.env.DATAFORSEO_PASSWORD || '';
+    return l && p ? Buffer.from(`${l}:${p}`).toString('base64') : '';
+  }
+
+  private scope(user: AuthenticatedUser) {
+    const id = resolveTenantScope(user);
+    if (!id) throw new NotFoundException('No tenant context');
+    return id;
+  }
+
+  /** The stored measurements, newest first. */
+  async scans(tenantId: string): Promise<VisibilityScan[]> {
+    const row: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: VIS_KEY } } }).catch(() => null);
+    return Array.isArray(row?.value) ? (row!.value as VisibilityScan[]) : [];
+  }
+
+  async keywords(tenantId: string): Promise<string[]> {
+    const row: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: VIS_KW_KEY } } }).catch(() => null);
+    const own = cleanKeywords(row?.value);
+    if (own.length) return own;
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, businessType: true } });
+    const [ind, services] = await Promise.all([
+      this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null),
+      this.db.service.findMany({ where: { tenantId }, select: { name: true }, take: 60 }).catch(() => []),
+    ]);
+    const names = (services as Row[]).map((s) => s.name);
+    const trade = seoTrade({ businessType: t?.businessType, storedIndustry: ind?.value ?? null, tenantName: t?.name, serviceNames: names });
+    return defaultKeywords(trade, `${t?.name ?? ''} ${names.join(' ')}`).slice(0, MAX_KEYWORDS);
+  }
+
+  /** What the report shows: the latest scan and the one before it, plus the keywords in use. */
+  async view(tenantId: string) {
+    const [list, kws] = await Promise.all([this.scans(tenantId), this.keywords(tenantId)]);
+    // A browser key for the Maps JavaScript API (restricted by website in Google Cloud),
+    // so the area grid sits on a real map that zooms. Without it: a still map.
+    const mapsKey = (process.env.GOOGLE_MAPS_BROWSER_KEY || '').trim() || null;
+    return { latest: list[0] ?? null, previous: list[1] ?? null, keywords: kws, configured: !!this.auth, mapsKey };
+  }
+
+  async viewFor(user: AuthenticatedUser) { return this.view(this.scope(user)); }
+
+  async setKeywords(user: AuthenticatedUser, v: unknown) {
+    const tenantId = this.scope(user);
+    const kws = cleanKeywords(v);
+    await this.db.setting.upsert({
+      where: { tenantId_key: { tenantId, key: VIS_KW_KEY } },
+      create: { tenantId, key: VIS_KW_KEY, value: kws }, update: { value: kws },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'visibility.keywords', resourceType: 'setting', resourceId: VIS_KW_KEY, metadata: { keywords: kws } }).catch(() => undefined);
+    return this.view(tenantId);
+  }
+
+  /** The owner's "Đo lại" button: at most once in 20 hours. */
+  async scanNow(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const last = (await this.scans(tenantId))[0];
+    if (last && Date.now() - new Date(last.at).getTime() < 20 * 3600_000) {
+      throw new BadRequestException('Đã đo trong 20 giờ qua. Số Google thay đổi chậm, đo lại vào ngày mai.');
+    }
+    const scan = await this.scan(tenantId);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'visibility.scan', resourceType: 'setting', resourceId: VIS_KEY, metadata: { keywords: scan.keywords.length } }).catch(() => undefined);
+    return this.view(tenantId);
+  }
+
+  /** One full measurement for one salon, saved. */
+  async scan(tenantId: string): Promise<VisibilityScan> {
+    if (!this.auth) throw new BadRequestException('Máy chủ chưa có khoá DataForSEO.');
+    const p = await this.google.fetchProfile(tenantId);
+    if (!p || p.lat === null || p.lng === null) throw new BadRequestException('Tiệm chưa nối Google Business Profile (cần vị trí trên bản đồ).');
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, businessType: true, market: true, city: true } });
+    const vi = String(t?.market ?? '').toUpperCase() === 'VN' || p.address?.country === 'VN';
+    const us = { name: p.title || t?.name || '', placeId: p.placeId };
+    const kws = await this.keywords(tenantId);
+    const lang = vi ? 'vi' : 'en';
+
+    // 1. Each keyword, searched at the shop's own door.
+    const keywords: KeywordRank[] = await Promise.all(kws.map(async (keyword) => {
+      const list = await this.maps(keyword, p.lat!, p.lng!, lang);
+      return { keyword, position: list ? positionOf(list, us) : null, top: (list ?? []).slice(0, 3), leader: list?.[0]?.name ?? null };
+    }));
+
+    // 2. The first keyword at 25 points around the shop.
+    let grid: VisibilityScan['grid'] = null;
+    if (kws[0]) {
+      const pts = gridPoints(p.lat, p.lng);
+      const res: (GridPoint & { top3: string[] })[] = [];
+      const where = new Map<string, { lat: number; lng: number }>();
+      for (let i = 0; i < pts.length; i += 5) {
+        const part = await Promise.all(pts.slice(i, i + 5).map(async (pt) => {
+          const list = await this.maps(kws[0], pt.lat, pt.lng, lang);
+          for (const x of (list ?? []).slice(0, 3)) if (x.lat != null && x.lng != null && !where.has(x.name)) where.set(x.name, { lat: x.lat, lng: x.lng });
+          return { ...pt, position: list ? positionOf(list, us) : null, leader: list?.[0]?.name ?? null, top3: (list ?? []).slice(0, 3).map((x) => x.name) };
+        }));
+        res.push(...part);
+      }
+      const sum = gridSummary(res, us.name);
+      grid = { keyword: kws[0], size: GRID, stepMi: STEP_MI, points: res.map(({ top3: _t, ...x }) => x), top3: sum.top3, competitors: sum.competitors.map((c) => ({ ...c, ...(where.get(c.name) ?? {}) })) };
+    }
+
+    // 3. The AI assistants, asked as a customer would.
+    const ind: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null);
+    const trade = seoTrade({ businessType: t?.businessType, storedIndustry: ind?.value ?? null, tenantName: t?.name });
+    const city = p.address?.locality || t?.city || null;
+    let ai: VisibilityScan['ai'] = null;
+    if (city) {
+      const prompt = aiPrompt(aiCategory(trade, `${t?.name ?? ''} ${kws.join(' ')}`, vi), city, vi);
+      const answers = await Promise.all(ENGINES.map((e) => this.askAi(e, prompt, us.name)));
+      ai = { prompt, answers };
+    }
+
+    const scan: VisibilityScan = { at: new Date().toISOString(), name: us.name, city, center: { lat: p.lat, lng: p.lng }, keywords, grid, ai };
+    const keep = [scan, ...(await this.scans(tenantId))].slice(0, KEEP_SCANS);
+    await this.db.setting.upsert({
+      where: { tenantId_key: { tenantId, key: VIS_KEY } },
+      create: { tenantId, key: VIS_KEY, value: keep }, update: { value: keep },
+    });
+    return scan;
+  }
+
+  /** Google Maps results at one point (top 20), or null when the call failed. */
+  private async maps(keyword: string, lat: number, lng: number, lang: string) {
+    const r = await this.post('/serp/google/maps/live/advanced', [{ keyword, location_coordinate: `${lat},${lng},15z`, language_code: lang, depth: 20, device: 'mobile' }]);
+    const items = r?.tasks?.[0]?.result?.[0]?.items;
+    return Array.isArray(items) ? readMapItems(items).slice(0, 20) : null;
+  }
+
+  private modelCache = new Map<string, { at: number; name: string }>();
+  private async model(e: (typeof ENGINES)[number]): Promise<string> {
+    const hit = this.modelCache.get(e.key);
+    if (hit && Date.now() - hit.at < 24 * 3600_000) return hit.name;
+    let name = e.fallback;
+    try {
+      const r = await fetch(`${DFS}/ai_optimization/${e.key}/llm_responses/models`, { headers: { authorization: `Basic ${this.auth}` }, signal: AbortSignal.timeout(20_000) });
+      const j = (await r.json().catch(() => null)) as Row | null;
+      const list: string[] = (j?.tasks?.[0]?.result ?? []).map((x: Row) => String(x.model_name ?? '')).filter(Boolean);
+      name = list.find((m) => e.prefer.test(m)) ?? list[0] ?? e.fallback;
+    } catch { /* keep the fallback */ }
+    this.modelCache.set(e.key, { at: Date.now(), name });
+    return name;
+  }
+
+  private async askAi(e: (typeof ENGINES)[number], prompt: string, salonName: string): Promise<AiAnswer> {
+    const model = await this.model(e);
+    const r = await this.post(`/ai_optimization/${e.key}/llm_responses/live`, [{ user_prompt: prompt, model_name: model, max_output_tokens: 600 }]);
+    const task = r?.tasks?.[0];
+    if (!task || (task.status_code && task.status_code !== 20000)) {
+      return { engine: e.label, model, names: [], mentioned: false, error: String(task?.status_message ?? 'Không gọi được').slice(0, 120) };
+    }
+    const text = ((task.result?.[0]?.items ?? []) as Row[])
+      .flatMap((it) => (Array.isArray(it.sections) ? it.sections : []))
+      .map((s: Row) => String(s.text ?? '')).join('\n');
+    return { engine: e.label, model, names: namesFromAnswer(text).slice(0, 5), mentioned: answerNames(text, salonName) };
+  }
+
+  private async post(path: string, body: unknown): Promise<Row | null> {
+    try {
+      const r = await fetch(`${DFS}${path}`, {
+        method: 'POST', headers: { authorization: `Basic ${this.auth}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(90_000),
+      });
+      return (await r.json().catch(() => null)) as Row | null;
+    } catch (err) {
+      this.logger.warn(`DataForSEO ${path}: ${String(err).slice(0, 120)}`);
+      return null;
+    }
+  }
+
+  /** Monthly: every active salon with a linked Google profile and no scan this month. */
+  async sweep(limit = 120) {
+    if (!this.auth) return 0;
+    const month = new Date().toISOString().slice(0, 7);
+    const rows: Row[] = await this.db.setting.findMany({ where: { key: 'googleReviews' }, select: { tenantId: true, value: true }, take: 2000 });
+    let n = 0;
+    for (const r of rows) {
+      if (n >= limit) break;
+      const v = r.value as Row;
+      if (!v?.connected || !v?.locationId) continue;
+      const t: Row | null = await this.db.tenant.findUnique({ where: { id: r.tenantId }, select: { status: true } });
+      if (!t || t.status !== 'ACTIVE') continue;
+      const last = (await this.scans(r.tenantId))[0];
+      if (last && last.at.slice(0, 7) === month) continue;
+      try { await this.scan(r.tenantId); n++; } catch (e) { this.logger.warn(`Visibility ${r.tenantId}: ${(e as Error).message}`); }
+    }
+    return n;
+  }
+}

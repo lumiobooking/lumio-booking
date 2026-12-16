@@ -1,9 +1,10 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { GrowthService } from './growth.service';
+import { VisibilityService } from './visibility.service';
 
 /**
  * rt430 — the salon's growth book. Read-only: every number is counted from the
@@ -13,8 +14,21 @@ import { GrowthService } from './growth.service';
 @Roles(UserRole.SALON_ADMIN, UserRole.SUPER_ADMIN)
 @Controller('growth')
 export class GrowthController {
-  constructor(private readonly svc: GrowthService) {}
+  constructor(private readonly svc: GrowthService, private readonly vis: VisibilityService) {}
 
   @Get()
   view(@CurrentUser() user: AuthenticatedUser, @Query('month') month?: string) { return this.svc.view(user, month ?? null); }
+
+  /** rt447 — Google Maps position, the 5×5 area grid and AI mentions (latest measurement). */
+  @Get('visibility')
+  visibility(@CurrentUser() user: AuthenticatedUser) { return this.vis.viewFor(user); }
+
+  /** Measure now (at most once in 20 hours; a measurement costs DataForSEO calls). */
+  @Post('visibility/scan')
+  @HttpCode(200)
+  scan(@CurrentUser() user: AuthenticatedUser) { return this.vis.scanNow(user); }
+
+  /** The keywords to measure (up to 4); empty = the ones Lumio picks for the trade. */
+  @Put('visibility/keywords')
+  keywords(@CurrentUser() user: AuthenticatedUser, @Body() body: { keywords?: unknown }) { return this.vis.setKeywords(user, body?.keywords); }
 }

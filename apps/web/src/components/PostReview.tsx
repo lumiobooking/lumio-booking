@@ -87,6 +87,7 @@ export interface ReviewApi {
   report?: () => Promise<unknown>;
   /** rt430: the growth book through the link's own door. */
   growth?: (month?: string) => Promise<unknown>;
+  visibility?: () => Promise<unknown>;
   adsView?: AdsApi['adsView'];
   adsDecide?: AdsApi['adsDecide'];
   adsVoiceUrl?: AdsApi['adsVoiceUrl'];

@@ -653,7 +653,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         {note && <div role="status" style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, fontSize: 15, background: '#e8f4ec', border: '1px solid #b9dcc6' }}>{note}</div>}
         {/* rt440: one report — the specialist's assessment, the numbers and the Google work in one place. */}
         {tab === 'growth' && api.growth && (
-          <GrowthBook load={api.growth} bare
+          <GrowthBook load={api.growth} bare loadVisibility={api.visibility}
             evalSlot={evalData ? <EvalView data={evalData.eval} prices={evalData.prices} priceNote={evalData.priceNote} updatedAt={evalData.updatedAt} vi={vi} phone={phone} /> : undefined}
             googleSlot={api.report ? <SeoReport load={api.report} bare /> : undefined} />
         )}

@@ -18,6 +18,7 @@ import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
 import { describeAction } from './OfficeKit';
+import { VisibilityPanel } from './VisibilityPanel';
 
 type Delta = { cur: number | null; prev: number | null; pct: number | null };
 type Day = {
@@ -75,26 +76,28 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
 
 // rt440: one report, in the order an owner asks: what did I get, where do I stand,
 // what is being fixed, what was done, then the detail by stage.
+// rt446: `s` is the short name the contents bar shows, so every item fits on
+// one line on a laptop — nothing hides off the edge.
 const SECTIONS = [
-  { id: 'tom-tat', no: '', t: 'Tóm tắt tháng' },
-  { id: 'danh-gia', no: '', t: 'Nhận xét & kế hoạch' },
-  { id: 'o-dau', no: '01', t: 'Tiệm đang ở đâu' },
-  { id: 'uu-tien', no: '02', t: 'Việc ưu tiên' },
-  { id: 'da-lam', no: '03', t: 'Lumio đã làm gì' },
-  { id: 'tim-thay', no: '04', t: 'Khách thấy tiệm trên Google' },
-  { id: 'tin-tuong', no: '05', t: 'Đánh giá của khách' },
-  { id: 'dat-lich', no: '06', t: 'Khách đặt lịch' },
-  { id: 'den-tiem', no: '07', t: 'Khách đến tiệm' },
-  { id: 'quay-lai', no: '08', t: 'Khách quay lại' },
-  { id: 'tien', no: '09', t: 'Kết quả bằng tiền' },
-  { id: 'du-lieu', no: '', t: 'Để số liệu chính xác' },
-  { id: 'cam-ket', no: '', t: 'Cam kết của Lumio' },
+  { id: 'tom-tat', no: '', t: 'Tóm tắt tháng', s: 'Tóm tắt' },
+  { id: 'danh-gia', no: '', t: 'Nhận xét & kế hoạch', s: 'Kế hoạch' },
+  { id: 'o-dau', no: '01', t: 'Tiệm đang ở đâu', s: 'Vị trí' },
+  { id: 'uu-tien', no: '02', t: 'Việc ưu tiên', s: 'Ưu tiên' },
+  { id: 'da-lam', no: '03', t: 'Lumio đã làm gì', s: 'Đã làm' },
+  { id: 'tim-thay', no: '04', t: 'Khách thấy tiệm trên Google', s: 'Google' },
+  { id: 'tin-tuong', no: '05', t: 'Đánh giá của khách', s: 'Đánh giá' },
+  { id: 'dat-lich', no: '06', t: 'Khách đặt lịch', s: 'Đặt lịch' },
+  { id: 'den-tiem', no: '07', t: 'Khách đến tiệm', s: 'Đến tiệm' },
+  { id: 'quay-lai', no: '08', t: 'Khách quay lại', s: 'Quay lại' },
+  { id: 'tien', no: '09', t: 'Kết quả bằng tiền', s: 'Doanh thu' },
+  { id: 'du-lieu', no: '', t: 'Để số liệu chính xác', s: 'Số liệu' },
+  { id: 'cam-ket', no: '', t: 'Cam kết của Lumio', s: 'Cam kết' },
 ];
 
 function Section({ id, no, title, lead, status, children }: { id: string; no?: string; title: string; lead?: string; status?: 'full' | 'part' | 'none'; children: ReactNode }) {
   const st = status === 'full' ? { t: 'Đang đo', c: C.go, bg: C.goBg } : status === 'part' ? { t: 'Đo một phần', c: C.warn, bg: C.warnBg } : status === 'none' ? { t: 'Chưa đo', c: C.faint, bg: C.soft } : null;
   return (
-    <section id={id} style={{ scrollMarginTop: 16, paddingTop: 28, borderTop: `1px solid ${C.line}`, display: 'grid', gap: 12 }}>
+    <section id={id} style={{ scrollMarginTop: 72, paddingTop: 28, borderTop: `1px solid ${C.line}`, display: 'grid', gap: 12 }}>
       <header style={{ display: 'grid', gap: 4 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
           {no && <span style={{ fontSize: 14, fontWeight: 700, color: C.faint, fontVariantNumeric: 'tabular-nums' }}>{no}</span>}
@@ -133,13 +136,15 @@ function Soon({ items }: { items: [string, string][] }) {
   );
 }
 
-export function GrowthBook({ load, bare, evalSlot, googleSlot }: {
+export function GrowthBook({ load, bare, evalSlot, googleSlot, loadVisibility }: {
   /** the client's plan link passes its own door; inside the salon this is left out */
   load?: (month?: string) => Promise<unknown>; bare?: boolean;
   /** rt440: the specialist's written assessment & plan (client link) */
   evalSlot?: ReactNode;
   /** rt440: the Google / SEO report, shown as section 04 */
   googleSlot?: ReactNode;
+  /** rt447: Maps position / area grid / AI mentions — the client link's reader (the salon page reads its own) */
+  loadVisibility?: () => Promise<unknown>;
 }) {
   const { token } = useAuth();
   const phone = useIsMobile();
@@ -168,6 +173,19 @@ export function GrowthBook({ load, bare, evalSlot, googleSlot }: {
   }, [v?.state, fetchIt, month]);
 
   const maxVisits = useMemo(() => Math.max(1, ...(v?.days ?? []).map((d) => d.visits + n0(d.autoNoShow) + d.unclosed)), [v]);
+  // rt446: the contents bar marks the part being read.
+  const [active, setActive] = useState('tom-tat');
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const els = SECTIONS.map((x) => document.getElementById(x.id)).filter(Boolean) as HTMLElement[];
+    if (!els.length) return;
+    const io = new IntersectionObserver((es) => {
+      const vis = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (vis[0]) setActive(vis[0].target.id);
+    }, { rootMargin: '-90px 0px -65% 0px' });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [v]);
   if (err && !v) return <div style={{ ...box, padding: 18, color: C.bad }}>{err}</div>;
   if (!v) return <div style={{ ...box, padding: 18, fontSize: 14, color: C.mute }}>Đang đếm số của tiệm…</div>;
 
@@ -175,7 +193,7 @@ export function GrowthBook({ load, bare, evalSlot, googleSlot }: {
   const k = v.kpis;
   const warn = v.checks.filter((c) => c.state === 'warn');
   const at = v.countedAt ? new Date(v.countedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
-  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const go = (id: string) => { setActive(id); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const period = v.state === 'live' ? 'Tháng này, đến hôm nay' : 'Cả tháng';
 
   // What nobody knows: bookings whose time passed with no one saying whether the client came.
@@ -209,13 +227,31 @@ export function GrowthBook({ load, bare, evalSlot, googleSlot }: {
 
   // rt443: the contents run across the top (one row, scrolls sideways on a phone) —
   // a side column left an empty strip down the left of the page.
-  const toc = (
-    <nav aria-label="Mục lục" style={{ position: 'sticky', top: 0, zIndex: 5, display: 'flex', gap: 6, overflowX: 'auto', padding: '8px 0', margin: '0 0 -8px', background: 'var(--c0b1120, #f5f6f8)', scrollbarWidth: 'none' }}>
-      {SECTIONS.filter((x) => x.id !== 'danh-gia' || evalSlot).map((s) => (
-        <button key={s.id} type="button" onClick={() => go(s.id)} style={{ flex: 'none', border: `1px solid ${C.line}`, borderRadius: 999, background: C.panel, color: C.mute, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-          {s.no && <span style={{ color: C.faint, marginRight: 5, fontVariantNumeric: 'tabular-nums' }}>{s.no}</span>}{s.t}
-        </button>
-      ))}
+  const items = SECTIONS.filter((x) => x.id !== 'danh-gia' || evalSlot);
+  const cur = items.find((x) => x.id === active) ?? items[0];
+  const toc = phone ? (
+    // Phone: one sticky line naming the part being read; tap to jump anywhere.
+    <label style={{ position: 'sticky', top: 0, zIndex: 5, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', background: 'var(--c0b1120, #f5f6f8)' }}>
+      <span style={{ fontSize: 13, color: C.faint, flex: 'none' }}>Mục</span>
+      <select value={cur.id} onChange={(e) => go(e.target.value)}
+        style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, color: C.ink, padding: '9px 12px', borderRadius: 10, border: `1px solid ${C.line}`, background: C.panel }}>
+        {items.map((x) => <option key={x.id} value={x.id}>{x.no ? `${x.no} · ` : ''}{x.t}</option>)}
+      </select>
+    </label>
+  ) : (
+    <nav aria-label="Mục lục" style={{ position: 'sticky', top: 0, zIndex: 5, padding: '8px 0', background: 'var(--c0b1120, #f5f6f8)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, padding: 4, borderRadius: 12, border: `1px solid ${C.line}`, background: C.panel }}>
+        {items.map((x) => {
+          const on = x.id === cur.id;
+          return (
+            <button key={x.id} type="button" title={x.t} aria-current={on ? 'true' : undefined} onClick={() => go(x.id)}
+              style={{ flex: '1 1 auto', border: 0, borderRadius: 8, padding: '7px 6px', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
+                background: on ? C.ink : 'transparent', color: on ? '#fff' : C.mute }}>
+              {x.no && <span style={{ opacity: on ? 0.7 : 1, color: on ? '#fff' : C.faint, marginRight: 4, fontVariantNumeric: 'tabular-nums' }}>{x.no}</span>}{x.s}
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 
@@ -309,12 +345,11 @@ export function GrowthBook({ load, bare, evalSlot, googleSlot }: {
               )}
             </Section>
 
-            <Section id="tim-thay" no="04" title="Khách thấy tiệm trên Google" status={googleSlot ? undefined : 'none'} lead="Thứ hạng khi khách tìm, việc tối ưu Google đã làm và còn làm.">
+            <Section id="tim-thay" no="04" title="Khách thấy tiệm trên Google" status="part" lead="Vị trí trên Google Maps khi khách tìm, theo từng khu vực quanh tiệm, AI có giới thiệu tiệm không, và việc tối ưu Google đã làm.">
+              {(!load || loadVisibility) && <VisibilityPanel load={loadVisibility} />}
               {googleSlot ? <div style={{ minWidth: 0 }}>{googleSlot}</div> : <Soon items={[
                 ['Lượt xem hồ sơ Google Maps', 'Google Business Profile: tìm kiếm và Maps, theo ngày'],
                 ['Cuộc gọi, chỉ đường, bấm website từ Google', 'Google Business Profile'],
-                ['Thứ hạng từ khoá quanh tiệm', 'Lưới khu vực 5×5, đo bằng DataForSEO như phần mềm audit'],
-                ['AI có giới thiệu tiệm không', 'ChatGPT, Gemini, Perplexity trả lời "tiệm nail gần đây"'],
               ]} />}
             </Section>
 

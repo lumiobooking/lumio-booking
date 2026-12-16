@@ -11,6 +11,7 @@ import { PostReviewService } from './post-review.service';
 import { ClientEvalService } from './client-eval.service';
 import { SeoReportService } from './seo-report.service';
 import { GrowthService } from '../growth/growth.service';
+import { VisibilityService } from '../growth/visibility.service';
 
 /** rt421 — "Đánh giá & kế hoạch": written inside the salon's account (its owner, or Lumio's staff in a support session). */
 @Roles(UserRole.SALON_ADMIN, UserRole.SUPER_ADMIN)
@@ -53,7 +54,7 @@ export class ClientEvalController {
 @Public()
 @Controller('public/review')
 export class ClientEvalLinkController {
-  constructor(private readonly review: PostReviewService, private readonly evals: ClientEvalService, private readonly report: SeoReportService, private readonly growth: GrowthService) {}
+  constructor(private readonly review: PostReviewService, private readonly evals: ClientEvalService, private readonly report: SeoReportService, private readonly growth: GrowthService, private readonly vis: VisibilityService) {}
 
   private async tenantOf(token: string): Promise<string> {
     const tenantId = await this.review.resolveToken(String(token ?? ''));
@@ -74,4 +75,9 @@ export class ClientEvalLinkController {
   @Get(':token/growth/view')
   @RateLimit(30, 60_000)
   async growthOf(@Param('token') token: string, @Query('month') month?: string) { return this.growth.forLink(await this.tenantOf(token), month ?? null); }
+
+  /** rt447 — Google Maps position and AI mentions, read-only (measuring stays with the salon and Lumio). */
+  @Get(':token/growth/visibility')
+  @RateLimit(30, 60_000)
+  async visibilityOf(@Param('token') token: string) { return this.vis.view(await this.tenantOf(token)); }
 }

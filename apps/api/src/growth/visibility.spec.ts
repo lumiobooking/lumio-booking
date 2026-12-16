@@ -1,0 +1,76 @@
+import {
+  answerNames, cleanKeywords, coreName, defaultKeywords, gridPoints, gridSummary, isUs, namesFromAnswer, positionOf, readMapItems,
+} from './visibility';
+import { VisibilityService } from './visibility.service';
+
+describe('rt447 visibility — pure parts', () => {
+  it('keywords follow the trade, Vietnamese food gets Vietnamese searches', () => {
+    expect(defaultKeywords('NAIL', 'Kim Nails')[0]).toBe('nail salon near me');
+    expect(defaultKeywords('RESTAURANT', "Alysa's Pho and Banh Mi")).toEqual(['vietnamese restaurant near me', 'pho near me', 'banh mi near me']);
+    expect(defaultKeywords('RESTAURANT', 'Steak House')).toEqual(['restaurant near me', 'food near me']);
+  });
+
+  it('the grid is 5×5, centred on the shop, 0.7 mi apart', () => {
+    const g = gridPoints(48.47, -123.36);
+    expect(g).toHaveLength(25);
+    expect(g[12]).toEqual({ lat: 48.47, lng: -123.36 });
+    const dKm = (g[13].lng - g[12].lng) * 111.32 * Math.cos((48.47 * Math.PI) / 180);
+    expect(dKm).toBeCloseTo(0.7 * 1.609344, 2);
+    expect(g[0].lat).toBeGreaterThan(48.47); // north-west first
+  });
+
+  it('finds the salon by place id first, else by its core name', () => {
+    const list = readMapItems([
+      { type: 'maps_search', rank_group: 2, title: 'Pho Halong', place_id: 'P2', rating: { value: 4.3, votes_count: 124 } },
+      { type: 'maps_search', rank_group: 1, title: "Alysa's Pho and Banh Mi (Broadmead Location)", place_id: 'P1' },
+    ]);
+    expect(list.map((x) => x.name)).toEqual(["Alysa's Pho and Banh Mi (Broadmead Location)", 'Pho Halong']);
+    expect(positionOf(list, { name: 'Other', placeId: 'P2' })).toBe(2);
+    expect(positionOf(list, { name: "Alysa's Pho and Banh Mi", placeId: null })).toBe(1);
+    expect(positionOf(list, { name: 'Pho Victoria', placeId: null })).toBeNull();
+    expect(isUs({ name: 'Pho' }, { name: 'Pho Halong', placeId: null })).toBe(false); // too short to be a prefix match
+    expect(coreName('Phở Hà Nội (Downtown)')).toBe('pho ha noi');
+  });
+
+  it('reads the names an AI listed and whether it named the salon', () => {
+    const text = 'Here are some:\n1. **Pho 10** – great broth\n2. Nguyen\'s Vietnamese Restaurant: cosy\n3. [Bun Bo Hue Viet](http://x)\n- Pho Victoria (downtown)';
+    expect(namesFromAnswer(text)).toEqual(['Pho 10', "Nguyen's Vietnamese Restaurant", 'Bun Bo Hue Viet', 'Pho Victoria']);
+    expect(answerNames(text, "Alysa's Pho and Banh Mi (Broadmead Location)")).toBe(false);
+    expect(answerNames(`${text}\n5. Alysa's Pho and Banh Mi`, "Alysa's Pho and Banh Mi (Broadmead Location)")).toBe(true);
+  });
+
+  it('the grid summary counts top-3 points and the rivals that lead, never the salon itself', () => {
+    const s = gridSummary([
+      { position: 1, top3: ['Us', 'Pho Halong', 'B'] },
+      { position: 5, top3: ['Pho Halong', 'B', 'C'] },
+      { position: null, top3: ['Pho Halong'] },
+    ], 'Us');
+    expect(s.top3).toBe(1);
+    expect(s.competitors[0]).toEqual({ name: 'Pho Halong', top3: 3 });
+    expect(s.competitors.some((c) => c.name === 'Us')).toBe(false);
+  });
+
+  it('owner keywords are cleaned and capped at 4', () => {
+    expect(cleanKeywords([' Nail  Salon near me ', 'nail salon near me', '', 'a', 'b', 'c', 'd'])).toEqual(['nail salon near me', 'a', 'b', 'c']);
+    expect(cleanKeywords('x')).toEqual([]);
+  });
+});
+
+describe('rt447 visibility — one salon only', () => {
+  it("reads and writes the signed-in salon's own settings row", async () => {
+    const seen: string[] = [];
+    const prisma = {
+      setting: {
+        findUnique: jest.fn(async ({ where }: { where: { tenantId_key: { tenantId: string } } }) => { seen.push(where.tenantId_key.tenantId); return null; }),
+        upsert: jest.fn(async ({ where }: { where: { tenantId_key: { tenantId: string } } }) => { seen.push(where.tenantId_key.tenantId); return {}; }),
+      },
+      tenant: { findUnique: jest.fn(async () => ({ name: 'Kim Nails', businessType: 'SALON' })) },
+      service: { findMany: jest.fn(async () => [{ name: 'Gel manicure' }]) },
+    };
+    const audit = { log: jest.fn(async () => undefined) };
+    const svc = new VisibilityService(prisma as never, {} as never, audit as never);
+    await svc.setKeywords({ userId: 'u', role: 'SALON_ADMIN', tenantId: 'A' } as never, ['nails near me']);
+    expect(new Set(seen)).toEqual(new Set(['A']));
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'A', action: 'visibility.keywords' }));
+  });
+});

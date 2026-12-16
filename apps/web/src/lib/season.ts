@@ -1,8 +1,8 @@
 /**
  * rt432 — THE SEASON on the client-facing pages (booking page, client account).
  *
- * The salon chooses in Settings → Branding: 'off' (its own colours, the
- * default), 'auto' (follows the calendar) or one fixed season. Only the pages
+ * The salon chooses in Settings → Branding: 'auto' (follows the calendar, the
+ * default for every salon since rt433), one fixed season, or 'off' (its own colours). Only the pages
  * a client sees change; admin screens never do. A season brings a colour, a
  * light decoration and a one-line band the salon can rewrite.
  */
@@ -64,8 +64,9 @@ const ALIAS: Record<string, SeasonKey | 'byDate'> = { holiday: 'byDate', valenti
  * calendar (Christmas, then New Year) as it always meant "the holidays".
  */
 export function seasonFor(setting: string | null | undefined, now = new Date()): Season | null {
-  const v = String(setting ?? 'off');
-  if (!v || v === 'off') return null;
+  // Unset means the default, which is on (rt433): only an explicit 'off' turns it off.
+  const v = String(setting || 'auto');
+  if (v === 'off') return null;
   if (v === 'auto') { const k = seasonByDate(now); return k ? S[k] : null; }
   if (v in S) return S[v as SeasonKey];
   const a = ALIAS[v];

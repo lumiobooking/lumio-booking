@@ -1992,7 +1992,7 @@ function BrandingSection({ data, onSave }: { data: SettingsData; onSave: SaveFn 
   const { lang } = useLang();
   const t = (k: string) => tr(k, lang);
   const [f, setF] = useState(data.branding);
-  const season = f.seasonalTheme ?? 'off';
+  const season = f.seasonalTheme ?? 'auto';
   const prevAccent = effectiveAccent(season, f.accentColor);
   const { token } = useAuth();
   const logoRef = useRef<HTMLInputElement | null>(null);

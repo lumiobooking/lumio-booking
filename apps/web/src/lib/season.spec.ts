@@ -14,9 +14,9 @@ describe('season on client pages', () => {
     expect(seasonByDate(d('2026-07-04'))).toBeNull();
   });
 
-  it('off keeps the brand; the old "holiday" choice means Christmas then New Year', () => {
+  it('on by default, off keeps the brand; the old "holiday" choice means Christmas then New Year', () => {
     expect(seasonFor('off')).toBeNull();
-    expect(seasonFor(undefined)).toBeNull();
+    expect(seasonFor(undefined, d('2026-12-16'))?.key).toBe('christmas');
     expect(seasonFor('holiday', d('2026-12-16'))?.key).toBe('christmas');
     expect(seasonFor('holiday', d('2026-12-30'))?.key).toBe('newyear');
     expect(seasonFor('auto', d('2026-12-16'))?.deco).toBe('pine');

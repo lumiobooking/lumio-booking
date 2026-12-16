@@ -786,7 +786,7 @@ export interface Branding {
   accentColor: string;
   logoUrl: string;
   /** Optional seasonal accent overlay for the public booking page. 'off' keeps the
-   *  salon's own accent (the default — white-label first). 'auto' picks a festive
+   *  salon's own accent. 'auto' (the default since rt433) picks a festive
    *  hue by the calendar date; a fixed value (holiday/valentine/fall/spring/winter)
    *  pins one. It never touches the admin UI, only the customer-facing page. */
   seasonalTheme: string;
@@ -836,7 +836,8 @@ export interface Branding {
 export const DEFAULT_BRANDING: Branding = {
   accentColor: '#6366f1',
   logoUrl: '',
-  seasonalTheme: 'off',
+  // rt433: on for every salon by default (follows the calendar); a salon that does not want it turns it off.
+  seasonalTheme: 'auto',
   seasonBanner: '',
   ratingMode: 'auto',
   ratingValue: 0,

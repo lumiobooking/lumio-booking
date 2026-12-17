@@ -73,7 +73,8 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   const [hot, setHot] = useState(0);
   const [armedIdeas, setArmedIdeas] = useState(false);
   const [ym, setYm] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabKey>('todo');
+  // rt484: the link opens on the document. Approvals stay one tap away in the banner above.
+  const [tab, setTab] = useState<TabKey>(api.growth ? 'growth' : 'todo');
   // rt421: the team's assessment and plan, once someone published it; and the results report.
   const [evalData, setEvalData] = useState<{ eval: EvalData; prices: PriceRow[]; priceNote: string; updatedAt: string | null } | null>(null);
   const touched = useRef(false);

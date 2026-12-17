@@ -338,7 +338,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
     </label>
   ) : (
     <nav aria-label="Mục lục" style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--c0b1120, #f5f6f8)', borderBottom: `1px solid ${C.line}` }}>
-      <div style={{ display: 'flex', gap: 28, overflowX: 'auto' }}>
+      <div style={{ display: 'flex', gap: 28, overflowX: 'auto', overflowY: 'hidden' }}>
         {items.map((x) => {
           const on = x.id === cur.id;
           return (
@@ -400,7 +400,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
         )}
         {(view === 'report' || isLink) && !printing && v.state !== 'future' && (
           <nav aria-label="Các phần" className="lumio-doc-noprint" style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--c0b1120, #f5f6f8)', paddingTop: 6, borderBottom: `1px solid ${C.line}` }}>
-            <div role="tablist" style={{ display: 'flex', gap: phone ? 18 : 30, overflowX: 'auto' }}>
+            <div role="tablist" style={{ display: 'flex', gap: phone ? 18 : 30, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }}>
               {PARTS.map((x) => {
                 const on = x.key === part;
                 return (

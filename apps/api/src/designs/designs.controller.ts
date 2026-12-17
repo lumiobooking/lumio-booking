@@ -13,6 +13,13 @@ import { DesignsService } from './designs.service';
 export class PublicDesignsController {
   constructor(private readonly designs: DesignsService) {}
 
+  /** rt472 — the salon's design menu, for the booking page before anyone books. */
+  @RateLimit(120, 60_000)
+  @Get('salon/:slug')
+  menu(@Param('slug') slug: string) {
+    return this.designs.publicMenu(slug);
+  }
+
   @RateLimit(60, 60_000)
   @Get(':token')
   get(@Param('token') token: string) {

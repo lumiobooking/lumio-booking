@@ -12,7 +12,7 @@ import { useLang } from '../lib/i18n';
 import { ui } from '../lib/ui';
 
 interface Level { key: string; name: string; example: string; minCents: number; maxCents: number; minutes: number }
-interface S { enabled: boolean; showPrices: boolean; levels: Level[]; currency: string }
+interface S { enabled: boolean; showPrices: boolean; levels: Level[]; currency: string; /** rt471: only nail, lash and hair salons */ allowed?: boolean }
 interface Draft { key: string; name: string; example: string; min: string; max: string; minutes: string }
 
 const toDraft = (l: Level): Draft => ({ key: l.key, name: l.name, example: l.example, min: String(l.minCents / 100), max: String(l.maxCents / 100), minutes: String(l.minutes || '') });
@@ -34,7 +34,8 @@ export function DesignPriceCard() {
       .catch(() => setS(null));
   }, [token]);
 
-  if (!s) return null;
+  // rt471: massage, spa, restaurants… have no design to send — the card is not shown at all.
+  if (!s || s.allowed === false) return null;
   const sym = (() => { try { return (0).toLocaleString(s.currency === 'VND' ? 'vi-VN' : 'en-US', { style: 'currency', currency: s.currency || 'USD', maximumFractionDigits: 0 }).replace(/[\d\s.,]/g, '') || '$'; } catch { return '$'; } })();
   const fmt = (c: number) => { try { return new Intl.NumberFormat(s.currency === 'VND' ? 'vi-VN' : 'en-US', { style: 'currency', currency: s.currency || 'USD', maximumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100); } catch { return `$${c / 100}`; } };
   const valid = rows.filter((r) => r.name.trim());

@@ -661,6 +661,25 @@ export default function PublicBookingPage() {
     fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/upsell`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d && d.pairs && typeof d.pairs === 'object') setPairs(d.pairs); if (d && Array.isArray(d.popular)) setPopular(d.popular); if (d && d.upgrades && typeof d.upgrades === 'object') setUpgrades(d.upgrades); }).catch(() => undefined);
   }, [slug]);
+  // rt472 — does this salon work from a client's design (nail, lash, hair only),
+  // and what does a design cost? Said BEFORE booking, so a client with a picture
+  // knows the salon does it and does not leave; the photo is sent after booking.
+  const [designMenu, setDesignMenu] = useState<{ enabled: boolean; currency?: string; minCents?: number | null; maxCents?: number | null } | null>(null);
+  useEffect(() => {
+    if (!slug) return;
+    fetch(`${API_URL}/public/design/salon/${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && typeof d.enabled === 'boolean') setDesignMenu(d); }).catch(() => undefined);
+  }, [slug]);
+  const designOn = !!designMenu?.enabled;
+  const designFee = (() => {
+    const d = designMenu;
+    if (!d?.enabled || d.minCents == null || d.maxCents == null) return '';
+    const m = (c: number) => { try { return new Intl.NumberFormat(d.currency === 'VND' ? 'vi-VN' : 'en-US', { style: 'currency', currency: d.currency || 'USD', maximumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100); } catch { return `$${Math.round(c / 100)}`; } };
+    return d.minCents === d.maxCents ? `+${m(d.minCents)}` : `+${m(d.minCents)} – ${m(d.maxCents)}`;
+  })();
+  /** A service that IS design work (nail art, 3D, charms…): the hint sits right under it. */
+  const designNote = <><span aria-hidden>📷</span><span><b style={{ color: INK }}>{bt('Next:')}</b> {bt('send your design photo · optional')}</span></>;
+  const isDesignService = (name: string) => /\b(design|art|nail art|3d|charm|hand[- ]?paint|vẽ|ve mong|french|ombre|chrome)\b/i.test(name);
   // rt444 — a client signed in to "Tài khoản của tôi" books AS themselves: their
   // name, phone and email are filled in, so the visit lands on their profile and
   // shows in their account with its points. "Đặt cho bạn" empties the boxes for
@@ -1366,6 +1385,7 @@ export default function PublicBookingPage() {
   }
   const summary = (
     <CartPanel
+      note={step === 4 && designOn ? designNote : null}
       promises={step <= 3 && allLines.length > 0 ? promises : []}
       today={cardToday}
       fill={!isMobile && !embedded}
@@ -1504,6 +1524,15 @@ export default function PublicBookingPage() {
                 <h1 key={step} className="lumio-step" style={{ fontSize: isMobile ? 22 : 27, fontWeight: 700, color: INK, margin: 0 }}>{stepTitle}</h1>
               </div>
               {stepHint && <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#8fa0bb', lineHeight: 1.5 }}>{stepHint}</p>}
+              {step === 1 && designOn && (
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', margin: '-4px 0 14px', padding: '10px 12px', borderRadius: 12, background: tint(accent, 0.06), border: `1px solid ${tint(accent, 0.22)}`, fontSize: 13.5, lineHeight: 1.45, color: '#334155' }}>
+                  <span aria-hidden style={{ fontSize: 18, lineHeight: 1.2 }}>📷</span>
+                  <span>
+                    <b style={{ color: INK }}>{bt('Have your own design?')}</b> {bt('We work from your photo. Send it to your tech right after booking')}
+                    {designFee ? <> · {bt('design')} <b style={{ color: INK }}>{designFee}</b> {bt('by level')}</> : null}.
+                  </span>
+                </div>
+              )}
 
               {step === 1 && (
                 <>
@@ -1577,7 +1606,12 @@ export default function PublicBookingPage() {
                     }}
                     fmt={fmt} accent={accent} cardFee={salon?.cardFee} vatPct={salon?.tax?.servicePercent ?? 0} dealFor={menuDeal}
                     subscribe={subscribe} pinning={pinning} stickyTop={fullscreen ? 58 : 64}
-                    renderAfter={(sv) => <>{addonBlockFor(sv)}{upsellFor(sv)}</>}
+                    renderAfter={(sv) => <>{addonBlockFor(sv)}{designOn && isDesignService(sv.name) && (
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0 10px', padding: '9px 12px', borderRadius: 12, background: tint(accent, 0.05), border: `1px dashed ${tint(accent, 0.3)}`, fontSize: 13, color: '#475569' }}>
+                        <span aria-hidden>📷</span>
+                        <span>{bt('Have a design?')} <b style={{ color: INK }}>{bt('Send the photo right after booking')}</b>{designFee ? ` · ${designFee} ${bt('by level')}` : ''}</span>
+                      </div>
+                    )}{upsellFor(sv)}</>}
                   />
                   {walkInOnly.length > 0 && (
                     <div style={{ marginTop: 14, padding: '10px 14px', borderRadius: 12, background: '#f8fafc', border: '1px dashed #cbd5e1', color: '#475569', fontSize: 13, lineHeight: 1.5 }}>
@@ -1681,6 +1715,7 @@ export default function PublicBookingPage() {
             durationMinutes={totalDuration} canContinue={canContinue} label={ctaLabel} onContinue={goNext} accent={accent}
             art={cartArtOf(salon)}
             who={isMobile ? who : null}
+            note={step === 4 && designOn ? designNote : null}
           />
         )}
 
@@ -1798,10 +1833,12 @@ function WhoPicker({ who, accent, compact }: { who: WhoProps; accent: string; co
   );
 }
 
-function CartPanel({ promises = [], unpriced, today, salon, lines, fmt, totalCents, fullCents, anyDiscount, totalDuration, employee, slot, selectedDate, onRemove, canContinue, ctaLabel, onContinue, step, accent, fill, grand, party, activeGuest, onPickGuest, onRemoveFor, who }: {
+function CartPanel({ promises = [], unpriced, today, salon, lines, fmt, totalCents, fullCents, anyDiscount, totalDuration, employee, slot, selectedDate, onRemove, canContinue, ctaLabel, onContinue, step, accent, fill, grand, party, activeGuest, onPickGuest, onRemoveFor, who, note }: {
   salon: Salon | null; lines: Line[]; fmt: (c: number) => string; totalCents: number; fullCents: number; anyDiscount: boolean;
   /** rt282: the salon's real promises (no prepayment, free reschedule), shown above Total. */
   promises?: string[];
+  /** rt472: one line above the button ("Next: send your design photo"). */
+  note?: React.ReactNode;
   /** How many lines in the cart are priced at the salon. */
   unpriced?: number;
   /** Today's hours for the salon card's open/closed line. */
@@ -1943,6 +1980,7 @@ function CartPanel({ promises = [], unpriced, today, salon, lines, fmt, totalCen
           </div>
         )}
         {who && <WhoPicker who={who} accent={accent} />}
+        {note && <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14, padding: '9px 12px', borderRadius: 10, background: tint(accent, 0.06), fontSize: 13, color: '#475569' }}>{note}</div>}
         <button onClick={onContinue} disabled={!canContinue} className="lumio-cta"
           style={{ ...ctaBtn, marginTop: 14, opacity: canContinue ? 1 : 0.45, cursor: canContinue ? 'pointer' : 'not-allowed' }}>
           {step === 1 && canContinue ? '👤 ' : ''}{ctaLabel}
@@ -2061,7 +2099,7 @@ function EmptyCart({ accent, salon }: { accent: string; salon: Salon | null }) {
 }
 
 /** Mobile: floating action bar. Always on screen, never behind the content. */
-function MobileBar({ unpriced, embedded, count, totalCents, fmt, durationMinutes, canContinue, label, onContinue, accent, pinRef, grandLabel, art, who }: {
+function MobileBar({ unpriced, embedded, count, totalCents, fmt, durationMinutes, canContinue, label, onContinue, accent, pinRef, grandLabel, art, who, note }: {
   embedded: boolean; count: number; totalCents: number; fmt: (c: number) => string; durationMinutes: number;
   unpriced?: number;
   canContinue: boolean; label: string; onContinue: () => void; accent: string;
@@ -2073,6 +2111,8 @@ function MobileBar({ unpriced, embedded, count, totalCents, fmt, durationMinutes
   pinRef?: React.MutableRefObject<HTMLDivElement | null>;
   /** Step 1 on a phone: the "Who's coming?" row, attached to the top of the bar. */
   who?: WhoProps | null;
+  /** rt472: one line above the button ("Next: send your design photo"). */
+  note?: React.ReactNode;
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -2116,6 +2156,7 @@ function MobileBar({ unpriced, embedded, count, totalCents, fmt, durationMinutes
           }),
     } as React.CSSProperties}>
       {who && <WhoPicker who={who} accent={accent} compact />}
+      {note && <div style={{ flexBasis: '100%', display: 'flex', gap: 8, alignItems: 'center', padding: '0 2px 8px', borderBottom: '1px solid #eef1f6', fontSize: 13, color: '#475569' }}>{note}</div>}
       {/* Same drawn picture as the cart on a computer — not a stock emoji bag. */}
       <span style={{ position: 'relative', width: 44, height: 44, flexShrink: 0 }}>
         <CartArt kind={art ?? 'bag'} color={accent} size={44} tile />

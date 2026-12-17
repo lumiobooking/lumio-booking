@@ -13,6 +13,7 @@
  * from real no-shows: they mean "nobody knows", not "the client stayed away".
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
+import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
@@ -49,6 +50,8 @@ export type GrowthView = {
   contentMix?: { trade: string; pillars: { label: string; detail: string; pct: number; color: string }[]; swaps: { generic: string; better: string }[]; note: string };
   /** rt457: the systems Lumio runs for the salon and what each brought this month */
   systems?: { key: string; name: string; value: string; state: 'on' | 'off' | 'partial'; result: string; who: 'lumio' | 'none' }[];
+  /** rt470: the agency playbook read against the salon's numbers */
+  leaks?: LeakView; situations?: SituationRow[]; tradeChannels?: TradeView; adPlan?: AdPlanView;
 };
 
 const C = {
@@ -92,9 +95,13 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
 // Looker report (what Lumio did, the plan). `p` = the part it belongs to.
 const SECTIONS = [
   { id: 'cau-hoi', no: '', t: '6 câu anh/chị hỏi', s: 'Kết quả' },
+  { id: 'mat-khach', no: '', t: 'Khách đang mất ở bước nào', s: 'Mất khách' },
   { id: 'he-thong', no: '', t: 'Hệ thống Lumio đang chạy cho tiệm', s: 'Hệ thống' },
+  { id: 'giu-khach', no: '', t: 'Không để mất khách đã có nhu cầu', s: 'Giữ khách' },
+  { id: 'kenh-nganh', no: '', t: 'Kênh ưu tiên cho ngành của tiệm', s: 'Ngành' },
   { id: 'quy-trinh', no: '', t: 'Quy trình triển khai', s: 'Quy trình' },
   { id: 'noi-dung', no: '', t: 'Cơ cấu nội dung marketing', s: 'Nội dung' },
+  { id: 'quang-cao', no: '', t: 'Ngân sách & mẫu quảng cáo', s: 'Quảng cáo' },
   { id: 'thay-gi', no: '01', t: 'Khách mới nhìn thấy gì trên Google', s: 'Google' },
   { id: 'khu-vuc', no: '02', t: 'Thứ hạng theo từng khu vực', s: 'Khu vực' },
   { id: 'danh-gia', no: '03', t: 'Đánh giá so với tiệm xung quanh', s: 'Đánh giá' },
@@ -286,11 +293,29 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               <SpecialistNote ev={ev} />
             </Section>
 
+            {v.leaks && (
+              <Section id="mat-khach" title="Khách đang mất ở bước nào" lead="Đường đi của khách từ lúc thấy tiệm đến lúc quay lại. Bước nào rơi nhiều là chỗ cần sửa trước khi tăng ngân sách.">
+                <Leaks v={v.leaks} phone={phone} />
+              </Section>
+            )}
+
             <div style={partHead}><span style={partNo}>Phần 2</span>Lumio đang vận hành gì cho tiệm</div>
 
             {(v.systems ?? []).length > 0 && (
               <Section id="he-thong" title="Hệ thống Lumio đang chạy cho tiệm" lead={`Lumio không bán số bài đăng. Lumio vận hành ${(v.systems ?? []).length} hệ thống để khách tìm thấy, đặt lịch, đến tiệm và quay lại. Mỗi hệ thống được đo bằng kết quả thật trong ${period.toLowerCase()}.`}>
                 <Systems rows={v.systems ?? []} phone={phone} />
+              </Section>
+            )}
+
+            {(v.situations ?? []).length > 0 && (
+              <Section id="giu-khach" title="Không để mất khách đã có nhu cầu" lead="Khách đã muốn đến mà không liên lạc được, quên lịch hay hết chỗ thì vẫn mất. Mỗi tình huống có một hệ thống Lumio đón khách, và kết quả của nó trong tháng.">
+                <Situations rows={v.situations ?? []} phone={phone} />
+              </Section>
+            )}
+
+            {v.tradeChannels && (
+              <Section id="kenh-nganh" title="Kênh ưu tiên cho ngành của tiệm" lead={`Mỗi ngành cần một công thức riêng. Đây là mức quan trọng của từng kênh với ${v.tradeChannels.group}, và tiệm đã có kênh đó chưa.`}>
+                <TradeChannels v={v.tradeChannels} phone={phone} />
               </Section>
             )}
 
@@ -303,6 +328,12 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
             {v.contentMix && (
               <Section id="noi-dung" title="Cơ cấu nội dung marketing" lead={`Nội dung làm ra để khách đặt lịch, không làm cho đủ số bài. Đây là tỷ trọng cho ${v.contentMix.trade}, viết theo đúng ngành.`}>
                 <ContentMix mix={v.contentMix} phone={phone} />
+              </Section>
+            )}
+
+            {v.adPlan && (
+              <Section id="quang-cao" title="Ngân sách & mẫu quảng cáo" lead="Tiền quảng cáo tháng này ra bao nhiêu lịch hẹn, tiệm đang ở mức ngân sách nào, và mẫu quảng cáo nên chạy.">
+                <AdPlan v={v.adPlan} phone={phone} />
               </Section>
             )}
 

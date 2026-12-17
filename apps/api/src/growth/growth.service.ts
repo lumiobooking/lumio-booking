@@ -5,6 +5,7 @@ import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-c
 import { addDaysToKey, dayKeyTz, monthRangeTz, startOfDayTz } from '../common/salon-time';
 import { CHANNEL_VI } from '../common/booking-channel';
 import { buildSystems, type SystemFacts } from './systems';
+import { adPlan, leaks, situations, tradeChannels, tradeGroup, type PlaybookFacts } from './playbook';
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentMix } from './content-mix';
@@ -223,7 +224,20 @@ export class GrowthService {
         const tr: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true, market: true } }).catch(() => null);
         const ind: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null);
         const trade = refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '');
+        // rt470: the agency playbook read against these numbers.
+        const extra = await this.playbookExtras(tenantId, t.tz, keys);
+        const pf: PlaybookFacts = {
+          ...f,
+          gbp: maps ? { views: Number(maps.views) || 0, calls: Number(maps.calls) || 0, directions: Number(maps.directions) || 0, website: Number(maps.website) || 0 } : null,
+          gbpPrev: mapsPrev ? { views: Number(mapsPrev.views) || 0 } : null,
+          visits: Number(totals.visits) || 0, returning: Number(totals.returning) || 0, newClients: Number(totals.newClients) || 0,
+          unknownShow: unknown, salesPrevCents: c0 ? c0.salesCents ?? null : null,
+          spend: spend ? { metaCents: spend.meta ?? 0, googleCents: spend.google ?? 0 } : null,
+          ...extra,
+        };
+        const group = tradeGroup(String(trade));
         return {
+          leaks: leaks(pf), situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
           questions, adSpend: spend ?? null, mapsPerf: maps,
           contentMix: contentMix(trade, String(tr?.market ?? '').toUpperCase() === 'VN'),
           systems: buildSystems(f),
@@ -243,6 +257,29 @@ export class GrowthService {
    * is this salon's own rows, inside the month shown; a table a deploy lacks
    * reads as zero instead of failing the report.
    */
+  /**
+   * rt470 — the counts the playbook adds: bookings made outside opening hours,
+   * clients who moved their own booking, the waitlist filling cancelled
+   * slots, and whether TikTok is connected. This salon's rows, this month.
+   */
+  async playbookExtras(tenantId: string, tz: string, keys: string[]): Promise<{ afterHours: number; selfMoves: number; waitNotified: number; waitConverted: number; tiktok: boolean }> {
+    const win = { gte: startOfDayTz(keys[0], tz), lt: startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz) };
+    const z = <T>(f: () => Promise<T>, d: T): Promise<T> => { try { return Promise.resolve(f()).catch(() => d); } catch { return Promise.resolve(d); } };
+    const [online, moves, notified, converted, conns] = await Promise.all([
+      z(() => this.db.appointment.findMany({ where: { tenantId, createdAt: win, attrLandingUrl: { not: null } }, select: { createdAt: true }, take: 5000 }), [] as Row[]),
+      z(() => this.db.auditLog.count({ where: { tenantId, action: 'booking.self_rescheduled', createdAt: win } }), 0),
+      z(() => this.db.waitlistEntry.count({ where: { tenantId, notifiedAt: win } }), 0),
+      z(() => this.db.waitlistEntry.count({ where: { tenantId, status: 'CONVERTED', createdAt: { lt: win.lt }, OR: [{ notifiedAt: win }, { createdAt: win }] } }), 0),
+      z(() => this.db.marketingChannelConnection.findMany({ where: { tenantId, platform: { in: ['tiktok', 'TIKTOK'] } }, select: { status: true } }), [] as Row[]),
+    ]);
+    const hour = (d: Date) => { try { return Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(d)); } catch { return d.getUTCHours(); } };
+    return {
+      afterHours: (online as Row[]).filter((a) => { const h = hour(new Date(a.createdAt)); return h >= 20 || h < 8; }).length,
+      selfMoves: moves as number, waitNotified: notified as number, waitConverted: converted as number,
+      tiktok: (conns as Row[]).some((c) => !/disconnect|revok|error|inactive/i.test(String(c.status ?? ''))),
+    };
+  }
+
   async systemFacts(tenantId: string, tz: string, keys: string[], totals: Row): Promise<SystemFacts> {
     const win = { gte: startOfDayTz(keys[0], tz), lt: startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz) };
     const z = <T>(f: () => Promise<T>, d: T): Promise<T> => { try { return Promise.resolve(f()).catch(() => d); } catch { return Promise.resolve(d); } };

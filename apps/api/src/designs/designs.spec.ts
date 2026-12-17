@@ -156,3 +156,37 @@ describe('rt469 — design photos, scoped to one salon and one appointment', () 
     expect(where.appointment).toMatchObject({ tenantId: 'tA', assignedStaffId: 's2' });
   });
 });
+
+describe('rt471 — only trades where a client brings a picture', () => {
+  it('massage, spa, restaurants never get it, even if it was stored as on', () => {
+    for (const t of ['MASSAGE', 'SPA', 'DENTAL', 'RESTAURANT', 'CAFE', 'SERVICE']) {
+      expect(cleanDesignSettings({ enabled: true, showPrices: true, levels: [{ name: 'X', minCents: 0, maxCents: 100 }] }, t)).toEqual({ enabled: false, showPrices: true, levels: [] });
+    }
+    for (const t of ['NAIL', 'LASH', 'HAIR']) expect(cleanDesignSettings(null, t).enabled).toBe(true);
+  });
+
+  it('a massage salon\'s booking page shows no "send a design" card, and the owner cannot switch it on', async () => {
+    const { svc, db } = make();
+    db.tenant.findUnique = jest.fn(async () => ({ businessType: 'SALON', currency: 'USD' }));
+    db.setting.findUnique = jest.fn(async ({ where }: Row) => (where.tenantId_key.key === 'industry' ? { value: { key: 'MASSAGE' } } : where.tenantId_key.key === 'design_photos' ? { value: { enabled: true, levels: [{ name: 'X' }] } } : null));
+    const g = await svc.publicGet('good');
+    expect(g.enabled).toBe(false);
+    expect(g.open).toBe(false);
+    await expect(svc.saveSettings(owner('tA'), { enabled: true })).rejects.toThrow('only for nail');
+  });
+});
+
+describe('rt472 — the design menu before booking', () => {
+  it('a nail salon says it takes designs and the fee span; an unknown salon says nothing', async () => {
+    const { svc, db } = make();
+    db.tenant.findFirst = jest.fn(async ({ where }: Row) => (where.slug === 'vyvy' ? { id: 'tA', currency: 'USD' } : null));
+    expect(await svc.publicMenu('vyvy')).toEqual({ enabled: true, currency: 'USD', minCents: 500, maxCents: 5000 });
+    expect(await svc.publicMenu('nope')).toEqual({ enabled: false });
+  });
+  it('a massage salon never says it', async () => {
+    const { svc, db } = make();
+    db.tenant.findFirst = jest.fn(async () => ({ id: 'tA', currency: 'USD' }));
+    db.setting.findUnique = jest.fn(async ({ where }: Row) => (where.tenantId_key.key === 'industry' ? { value: { key: 'MASSAGE' } } : null));
+    expect(await svc.publicMenu('x')).toEqual({ enabled: false });
+  });
+});

@@ -549,6 +549,15 @@ const VI: Record<string, string> = {
   'Sending…': 'Đang gửi…',
   'Send to salon': 'Gửi cho tiệm',
   'Your tech charges within this range. Only above it would they ask you first.': 'Thợ tính trong khoảng này. Chỉ khi vượt mức cao nhất thợ mới hỏi bạn trước.',
+  // rt472 — design hint before booking
+  'Have your own design?': 'Có mẫu riêng?',
+  'We work from your photo. Send it to your tech right after booking': 'Tiệm làm theo mẫu của bạn. Đặt lịch xong gửi ảnh cho thợ',
+  'design': 'phí vẽ',
+  'by level': 'tuỳ mức',
+  'Have a design?': 'Có mẫu?',
+  'Send the photo right after booking': 'Gửi ảnh ngay sau khi đặt',
+  'Next:': 'Tiếp theo:',
+  'send your design photo · optional': 'gửi ảnh mẫu · không bắt buộc',
 };
 
 const TABLES: Record<BookLang, Record<string, string>> = { en: {}, vi: VI };

@@ -38,6 +38,17 @@ export interface DesignSettings {
 const L = (key: string, name: string, example: string, min: number, max: number, minutes: number): DesignLevel =>
   ({ key, name, example, minCents: min * 100, maxCents: max * 100, minutes });
 
+/**
+ * The trades where a client brings a picture of the look they want. Massage,
+ * spa, dental, restaurants… never show "send a design photo": there is no
+ * design to send, and the box would only confuse the client. The owner cannot
+ * switch it on for those trades either (cleanDesignSettings).
+ */
+export const DESIGN_TRADES = ['NAIL', 'LASH', 'HAIR'] as const;
+export function designAllowed(industry: string | null | undefined): boolean {
+  return (DESIGN_TRADES as readonly string[]).includes(String(industry ?? '').toUpperCase());
+}
+
 /** What a new salon starts with, by trade. Only nail, lash and hair have it on. */
 export function defaultDesignSettings(industry: string | null | undefined): DesignSettings {
   switch (String(industry ?? '').toUpperCase()) {
@@ -77,6 +88,8 @@ const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
  */
 export function cleanDesignSettings(raw: unknown, industry: string | null | undefined): DesignSettings {
   const def = defaultDesignSettings(industry);
+  // Not a design trade: always off, whatever was stored before the trade changed.
+  if (!designAllowed(industry)) return { enabled: false, showPrices: true, levels: [] };
   if (!raw || typeof raw !== 'object') return def;
   const r = raw as Partial<DesignSettings>;
   const seen = new Set<string>();

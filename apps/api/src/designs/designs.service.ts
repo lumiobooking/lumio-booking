@@ -8,7 +8,7 @@ import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-c
 import { hasCapability } from '../auth/capabilities';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import {
-  DESIGN_KEY, KEEP_DAYS, MAX_PHOTOS, DesignSettings, cleanDesignInput, cleanDesignSettings, designRange, storagePath,
+  DESIGN_KEY, KEEP_DAYS, MAX_PHOTOS, DesignSettings, cleanDesignInput, cleanDesignSettings, designAllowed, designRange, storagePath,
 } from './design-photos';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -64,19 +64,22 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
 
   async getSettings(user: AuthenticatedUser) {
     const tenantId = this.scope(user);
-    return { ...(await this.settingsFor(tenantId)), currency: await this.currencyOf(tenantId) };
+    const allowed = designAllowed(await this.industryOf(tenantId));
+    return { ...(await this.settingsFor(tenantId)), allowed, currency: await this.currencyOf(tenantId) };
   }
 
   async saveSettings(user: AuthenticatedUser, raw: unknown) {
     const tenantId = this.scope(user);
-    const value = cleanDesignSettings(raw, await this.industryOf(tenantId));
+    const industry = await this.industryOf(tenantId);
+    if (!designAllowed(industry)) throw new BadRequestException('Design photos are only for nail, lash and hair salons.');
+    const value = cleanDesignSettings(raw, industry);
     await this.db.setting.upsert({
       where: { tenantId_key: { tenantId, key: DESIGN_KEY } },
       create: { tenantId, key: DESIGN_KEY, value },
       update: { value },
     });
     await this.audit.log({ tenantId, userId: user.userId, action: 'design.settings_saved', resourceType: 'setting', resourceId: DESIGN_KEY, metadata: { enabled: value.enabled, levels: value.levels.length } });
-    return { ...value, currency: await this.currencyOf(tenantId) };
+    return { ...value, allowed: true, currency: await this.currencyOf(tenantId) };
   }
 
   // ----------------------------------------------------------------- public
@@ -115,6 +118,25 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
       seen: Boolean(row.seenAt),
       seenAt: row.seenAt ?? null,
       updatedAt: row.updatedAt ?? null,
+    };
+  }
+
+  /**
+   * rt472 — before booking: does this salon take design photos, and what does
+   * a design cost (the whole span of its levels)? So a client with a picture
+   * knows the salon works from one BEFORE booking, instead of leaving.
+   */
+  async publicMenu(slug: string) {
+    const t: Row = await this.db.tenant.findFirst({ where: { slug: String(slug ?? '').toLowerCase() }, select: { id: true, currency: true } }).catch(() => null);
+    if (!t) return { enabled: false };
+    const s = await this.settingsFor(t.id);
+    if (!s.enabled) return { enabled: false };
+    const prices = s.showPrices && s.levels.length > 0;
+    return {
+      enabled: true,
+      currency: t.currency || 'USD',
+      minCents: prices ? Math.min(...s.levels.map((l) => l.minCents)) : null,
+      maxCents: prices ? Math.max(...s.levels.map((l) => l.maxCents)) : null,
     };
   }
 

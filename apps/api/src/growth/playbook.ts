@@ -1,0 +1,249 @@
+/**
+ * rt470 — the agency playbook, read against the salon's own numbers.
+ *
+ *  1. leaks()       — "Khách đang mất ở bước nào": the path from being seen to
+ *                     coming back, and which of the seven known leaks is open.
+ *  2. situations()  — "Không để mất khách đã có nhu cầu": each moment a client
+ *                     with a need could be lost, the Lumio system that catches
+ *                     it, and what it caught this month.
+ *  3. tradeChannels() — the channels that matter for THIS trade (nail & beauty,
+ *                     spa & massage, F&B), and whether the salon has them.
+ *  4. adPlan()      — how an ad budget is split at each level, where the salon
+ *                     is, and the Meta ad formats to run.
+ *
+ * Pure. The numbers are counted in GrowthService; nothing here is invented: a
+ * step that cannot be measured says so and says what would measure it.
+ */
+import type { SystemFacts } from './systems';
+
+export interface PlaybookFacts extends SystemFacts {
+  /** Google Business Profile: people who saw the listing, and who acted on it. */
+  gbp: { views: number; calls: number; directions: number; website: number } | null;
+  gbpPrev: { views: number } | null;
+  visits: number; returning: number; newClients: number;
+  /** Appointments the counter never closed (arrived / no-show unknown). */
+  unknownShow: number;
+  salesPrevCents: number | null;
+  spend: { metaCents: number; googleCents: number } | null;
+  afterHours: number;
+  selfMoves: number;
+  waitNotified: number; waitConverted: number;
+  tiktok: boolean;
+}
+
+const ch = (f: SystemFacts, ...k: string[]) => k.reduce((n, x) => n + (f.byChannel[x] ?? 0), 0);
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+const n = (x: number) => x.toLocaleString('en-US');
+const money = (c: number) => '$' + Math.round(c / 100).toLocaleString('en-US');
+const ONLINE = ['gmap', 'facebook', 'instagram', 'messenger', 'zalo', 'website', 'lumiolink', 'online'];
+
+// ------------------------------------------------------------------ 1. leaks
+
+export interface FunnelStep { key: string; label: string; value: number | null; note: string }
+export type LeakState = 'warn' | 'ok' | 'unknown';
+export interface Leak { key: string; symptom: string; sign: string; state: LeakState; check: string; lumio: string }
+export interface LeakReport { steps: FunnelStep[]; leaks: Leak[]; worst: string | null }
+
+export function leaks(f: PlaybookFacts): LeakReport {
+  const g = f.gbp;
+  const interested = g ? g.calls + g.directions + g.website : null;
+  const blind = f.visits === 0 && f.unknownShow > 0;
+  const steps: FunnelStep[] = [
+    { key: 'seen', label: 'Thấy tiệm trên Google', value: g ? g.views : null, note: g ? 'Lượt hiện trên Google Maps và tìm kiếm' : 'Cần nối hồ sơ Google' },
+    { key: 'act', label: 'Gọi, chỉ đường, nhắn tin', value: interested === null && !f.messengerThreads && !f.calls ? null : (interested ?? 0) + f.messengerThreads + f.calls, note: 'Bấm gọi, chỉ đường, vào web, nhắn tin, gọi tổng đài AI' },
+    { key: 'booked', label: 'Đặt lịch', value: f.booked, note: `${ch(f, ...ONLINE)} lịch khách tự đặt online` },
+    { key: 'came', label: 'Đến tiệm', value: blind ? null : f.visits, note: blind ? 'Quầy chưa bấm "Đã đến"' : `${f.noShow} khách bỏ hẹn` },
+    { key: 'back', label: 'Quay lại', value: blind ? null : f.returning, note: 'Khách cũ quay lại trong tháng' },
+  ];
+
+  const L: Leak[] = [];
+  // 1. Ít lượt hiển thị
+  {
+    const top = f.mapTop3;
+    const weakGrid = top && top.of > 0 && top.top3 / top.of < 0.2;
+    const fell = g && f.gbpPrev && f.gbpPrev.views > 0 && g.views < f.gbpPrev.views * 0.8;
+    L.push({
+      key: 'views', symptom: 'Ít lượt hiển thị',
+      sign: g ? [`${n(g.views)} lượt thấy tiệm`, f.gbpPrev ? `tháng trước ${n(f.gbpPrev.views)}` : '', top ? `top 3 ở ${top.top3}/${top.of} điểm quanh tiệm` : ''].filter(Boolean).join(' · ') : (top ? `Top 3 ở ${top.top3}/${top.of} điểm quanh tiệm` : 'Chưa đọc được lượt hiển thị'),
+      state: !g && !top ? 'unknown' : fell || weakGrid ? 'warn' : 'ok',
+      check: 'Nhu cầu, ngân sách, khu vực, từ khoá',
+      lumio: 'Tối ưu hồ sơ Google, thêm từ khoá theo khu vực, mở rộng bán kính quảng cáo',
+    });
+  }
+  // 2. Có hiển thị nhưng ít click
+  {
+    const rate = g && g.views >= 200 ? (g.calls + g.directions + g.website) / g.views : null;
+    L.push({
+      key: 'clicks', symptom: 'Có hiển thị nhưng ít người bấm',
+      sign: g ? `${n(g.calls + g.directions + g.website)} lượt bấm gọi, chỉ đường, vào web · ${g.views ? ((100 * (g.calls + g.directions + g.website)) / g.views).toFixed(1) : '0'}% số người thấy` : 'Chưa đọc được lượt bấm',
+      state: rate === null ? 'unknown' : rate < 0.03 ? 'warn' : 'ok',
+      check: 'Mẫu quảng cáo, ưu đãi, thông điệp, ảnh đại diện',
+      lumio: 'Đổi ảnh bìa và ảnh dịch vụ, viết lại ưu đãi, thử mẫu quảng cáo mới',
+    });
+  }
+  // 3. Nhiều click nhưng không liên hệ / đặt
+  {
+    const web = g?.website ?? 0;
+    const viaWeb = ch(f, 'website', 'lumiolink', 'online');
+    L.push({
+      key: 'web', symptom: 'Nhiều người vào web nhưng không đặt lịch',
+      sign: g ? `${n(web)} lượt vào web · ${viaWeb} lịch đặt từ web và link` : 'Chưa đọc được lượt vào web',
+      state: !g || web < 20 ? (g ? 'ok' : 'unknown') : viaWeb / web < 0.05 ? 'warn' : 'ok',
+      check: 'Website, giá, đánh giá, trải nghiệm đặt lịch',
+      lumio: 'Gắn nút đặt lịch rõ trên web, hiện giá và đánh giá, rút gọn các bước đặt',
+    });
+  }
+  // 4. Nhiều tin nhắn nhưng không đặt lịch
+  {
+    const fromChat = ch(f, 'messenger', 'facebook', 'instagram', 'zalo');
+    L.push({
+      key: 'chat', symptom: 'Nhiều tin nhắn nhưng không đặt lịch',
+      sign: f.messengerThreads ? `${f.messengerThreads} khách nhắn · ${fromChat} lịch hẹn từ tin nhắn và mạng xã hội (${pct(fromChat, f.messengerThreads)}%)` : 'Chưa có tin nhắn trong tháng',
+      state: f.messengerThreads < 10 ? (f.messengerThreads ? 'ok' : 'unknown') : fromChat / f.messengerThreads < 0.15 ? 'warn' : 'ok',
+      check: 'Cách tư vấn, mức giá, lịch trống',
+      lumio: 'Xem lại hội thoại, cho AI gửi link đặt lịch và giờ trống ngay trong tin nhắn',
+    });
+  }
+  // 5. Nhiều booking nhưng không đến
+  L.push({
+    key: 'noshow', symptom: 'Nhiều lịch hẹn nhưng khách không đến',
+    sign: blind ? `${f.unknownShow} lịch hẹn chưa biết khách có đến không` : `${f.noShow} khách bỏ hẹn / ${f.booked} lịch hẹn (${pct(f.noShow, f.booked)}%)`,
+    state: blind ? 'unknown' : f.booked >= 10 && f.noShow / f.booked > 0.1 ? 'warn' : 'ok',
+    check: 'Nhắc lịch, đặt cọc, chất lượng lịch đặt',
+    lumio: f.depositOn ? 'Kiểm tra tin nhắc lịch đã gửi, siết đặt cọc cho dịch vụ dài' : 'Bật đặt cọc cho dịch vụ dài, nhắc lịch trước 24 giờ và 2 giờ',
+  });
+  // 6. Có khách mới nhưng không quay lại
+  L.push({
+    key: 'return', symptom: 'Có khách mới nhưng không quay lại',
+    sign: blind ? 'Chưa đếm được lượt khách đến' : `${f.returning} khách cũ quay lại / ${f.visits} lượt khách (${pct(f.returning, f.visits)}%)`,
+    state: blind || f.visits < 10 ? 'unknown' : f.returning / f.visits < 0.3 ? 'warn' : 'ok',
+    check: 'Chất lượng dịch vụ, chăm sóc sau khi làm',
+    lumio: 'Tin cảm ơn và mời quay lại đúng nhịp, tích điểm, nhắc khách lâu chưa quay lại',
+  });
+  // 7. Doanh thu tăng nhưng lợi nhuận giảm
+  {
+    const spend = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
+    const share = spend && f.salesCents ? spend / f.salesCents : null;
+    const up = f.salesCents !== null && f.salesPrevCents !== null && f.salesCents > f.salesPrevCents;
+    L.push({
+      key: 'profit', symptom: 'Doanh thu tăng nhưng lợi nhuận giảm',
+      sign: share !== null ? `Quảng cáo ${money(spend)} = ${Math.round(share * 100)}% doanh thu ${money(f.salesCents ?? 0)}` : f.salesCents === null ? 'Tiệm chưa tính tiền trên Lumio' : 'Chưa nhập tiền quảng cáo tháng này',
+      state: share === null ? 'unknown' : up && share > 0.3 ? 'warn' : 'ok',
+      check: 'Giá dịch vụ, giảm giá, chi phí thu hút một khách',
+      lumio: 'Giảm ưu đãi giảm giá sâu, dồn ngân sách vào kênh có giá mỗi lịch hẹn thấp',
+    });
+  }
+  const worst = L.find((x) => x.state === 'warn')?.key ?? null;
+  return { steps, leaks: L, worst };
+}
+
+// -------------------------------------------------------------- 2. situations
+
+export type SitState = 'on' | 'off' | 'partial';
+export interface Situation { key: string; situation: string; solution: string; state: SitState; result: string }
+
+export function situations(f: PlaybookFacts): Situation[] {
+  const online = ch(f, ...ONLINE);
+  const chat = ch(f, 'messenger', 'facebook', 'instagram', 'zalo');
+  return [
+    { key: 'busy', situation: 'Khách gọi lúc tiệm bận', solution: 'AI Hotline nghe máy, đặt lịch giúp', state: f.calls ? 'on' : 'off', result: f.calls ? `${f.calls} cuộc AI nghe · ${f.callsBooked} thành lịch hẹn` : 'Chưa bật tổng đài AI' },
+    { key: 'after', situation: 'Khách gọi hoặc tìm tiệm ngoài giờ', solution: 'AI tư vấn và đặt lịch online 24/7', state: online ? 'on' : 'partial', result: `${f.afterHours} lịch đặt ngoài giờ (20h–8h)` },
+    { key: 'price', situation: 'Khách hỏi giá trên Facebook, Instagram', solution: 'AI Messenger trả lời và gửi link đặt', state: f.messengerThreads ? 'on' : 'off', result: f.messengerThreads ? `${f.messengerThreads} khách nhắn · ${f.messengerReplies} tin AI trả lời · ${chat} lịch hẹn` : 'Chưa bật trả lời tin nhắn' },
+    { key: 'slots', situation: 'Khách hỏi còn giờ trống không', solution: 'Lịch trống đồng bộ, khách tự xem', state: 'on', result: `${online} lịch khách tự chọn giờ` },
+    { key: 'nocall', situation: 'Khách không muốn gọi điện', solution: 'Đặt lịch online', state: online ? 'on' : 'partial', result: f.booked ? `${online}/${f.booked} lịch hẹn đặt online (${pct(online, f.booked)}%)` : 'Chưa có lịch hẹn trong tháng' },
+    { key: 'forget', situation: 'Khách quên lịch', solution: 'SMS và email nhắc lịch', state: f.sms + f.emails ? 'on' : 'off', result: f.sms + f.emails ? `${f.sms} tin SMS · ${f.emails} email đã gửi` : 'Chưa gửi tin nhắc trong tháng' },
+    { key: 'noshow', situation: 'Khách thường xuyên bỏ hẹn', solution: 'Đặt cọc khi đặt lịch', state: f.depositOn ? 'on' : 'off', result: f.depositOn ? `Đang bật · ${f.noShow} khách bỏ hẹn` : `Chưa bật${f.noShow ? ` · ${f.noShow} khách bỏ hẹn trong tháng` : ''}` },
+    { key: 'move', situation: 'Khách muốn đổi lịch', solution: 'Khách tự đổi lịch theo chính sách của tiệm', state: 'on', result: `${f.selfMoves} lần khách tự đổi, quầy không phải nghe máy` },
+    { key: 'cancel', situation: 'Tiệm có lịch vừa bị huỷ', solution: 'Danh sách chờ báo khách vào chỗ trống', state: f.waitNotified || f.waitConverted ? 'on' : 'partial', result: f.waitNotified || f.waitConverted ? `${f.waitNotified} khách được báo · ${f.waitConverted} khách vào chỗ trống` : 'Chưa có khách trong danh sách chờ' },
+  ];
+}
+
+// ---------------------------------------------------------- 3. trade channels
+
+export type TradeGroup = 'beauty' | 'spa' | 'fnb';
+export const GROUP_NAME: Record<TradeGroup, string> = { beauty: 'Nail & Beauty', spa: 'Spa & Massage', fnb: 'Nhà hàng & F&B' };
+
+/** The trade's column in the agency's channel table. */
+export function tradeGroup(trade: string): TradeGroup {
+  const t = String(trade ?? '').toUpperCase();
+  if (['SPA', 'MASSAGE'].includes(t)) return 'spa';
+  if (['RESTAURANT', 'FAST_FOOD', 'CAFE', 'BAKERY', 'BUBBLE_TEA'].includes(t)) return 'fnb';
+  return 'beauty';
+}
+
+type Prio = 'Rất cao' | 'Cao' | 'Khá cao' | 'Hỗ trợ' | 'Tuỳ mô hình' | 'Không cần' | 'Cao nếu có dữ liệu phù hợp';
+const CHANNELS: { key: string; name: string; prio: Record<TradeGroup, Prio>; why: string }[] = [
+  { key: 'maps', name: 'Google Maps', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Rất cao' }, why: 'Khách quanh tiệm tìm và chọn ngay trên bản đồ' },
+  { key: 'gads', name: 'Google Search Ads', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Tuỳ mô hình' }, why: 'Đón người đang tìm đúng dịch vụ' },
+  { key: 'meta', name: 'Facebook Ads', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Cao' }, why: 'Tạo nhu cầu bằng hình ảnh và ưu đãi' },
+  { key: 'ig', name: 'Instagram', prio: { beauty: 'Cao', spa: 'Khá cao', fnb: 'Cao' }, why: 'Khách xem mẫu và không khí tiệm' },
+  { key: 'tiktok', name: 'TikTok', prio: { beauty: 'Hỗ trợ', spa: 'Hỗ trợ', fnb: 'Cao' }, why: 'Video ngắn kéo khách trẻ' },
+  { key: 'booking', name: 'Booking', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Tuỳ mô hình' }, why: 'Biến người quan tâm thành lịch hẹn' },
+  { key: 'order', name: 'Online Ordering', prio: { beauty: 'Không cần', spa: 'Không cần', fnb: 'Rất cao' }, why: 'Khách đặt món mang về, giao tận nơi' },
+  { key: 'sms', name: 'SMS mời khách quay lại', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Cao nếu có dữ liệu phù hợp' }, why: 'Gọi lại khách cũ, chi phí thấp nhất' },
+  { key: 'loyalty', name: 'Tích điểm (Loyalty)', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Rất cao' }, why: 'Cho khách lý do quay lại' },
+  { key: 'review', name: 'Đánh giá Google', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Rất cao' }, why: 'Khách so sao trước khi chọn tiệm' },
+];
+const RANK: Record<Prio, number> = { 'Rất cao': 0, 'Cao': 1, 'Cao nếu có dữ liệu phù hợp': 1, 'Khá cao': 2, 'Tuỳ mô hình': 3, 'Hỗ trợ': 4, 'Không cần': 9 };
+
+export interface TradeChannel { key: string; name: string; priority: Prio; why: string; has: boolean | null; gap: boolean }
+
+export function tradeChannels(group: TradeGroup, f: PlaybookFacts): { group: string; rows: TradeChannel[] } {
+  const has: Record<string, boolean | null> = {
+    maps: f.gbpConnected, gads: f.googleAds, meta: f.metaAds, ig: f.posts > 0 || f.metaAds || ch(f, 'instagram') > 0,
+    tiktok: f.tiktok, booking: true, order: null, sms: f.sms > 0, loyalty: f.loyaltyOn, review: f.gbpConnected,
+  };
+  const rows = CHANNELS
+    .map((c) => ({ key: c.key, name: c.name, priority: c.prio[group], why: c.why, has: has[c.key] ?? null, gap: false }))
+    .filter((r) => r.priority !== 'Không cần')
+    .map((r) => ({ ...r, gap: r.has === false && RANK[r.priority] <= 1 }))
+    .sort((a, b) => RANK[a.priority] - RANK[b.priority]);
+  return { group: GROUP_NAME[group], rows };
+}
+
+// ---------------------------------------------------------------- 4. ad plan
+
+export interface AdTier { budget: string; minCents: number; google: string; meta: string; aim: string }
+export const AD_TIERS: AdTier[] = [
+  { budget: '$150', minCents: 1, google: 'Chọn một kênh', meta: 'hoặc chọn Meta', aim: 'Kiểm tra nhu cầu' },
+  { budget: '$300', minCents: 22_500, google: '$300', meta: '$0', aim: 'Ưu tiên Search cho ngành có nhu cầu tìm kiếm' },
+  { budget: '$500', minCents: 40_000, google: '$350', meta: '$150', aim: 'Tìm khách và tạo nhu cầu' },
+  { budget: '$750', minCents: 62_500, google: '$450', meta: '$300', aim: 'Kết hợp hai kênh' },
+  { budget: '$1.000', minCents: 87_500, google: '$600', meta: '$400', aim: 'Mở rộng chiến dịch hiệu quả' },
+  { budget: '$1.500+', minCents: 125_000, google: 'Theo dữ liệu', meta: 'Theo dữ liệu', aim: 'Tăng trưởng có kiểm soát' },
+];
+export const META_FORMATS = [
+  { name: 'Video trải nghiệm tại tiệm', aim: 'Tạo nhu cầu' },
+  { name: 'Ảnh dịch vụ đẹp', aim: 'Thu hút sự quan tâm' },
+  { name: 'Feedback khách thật', aim: 'Tăng niềm tin' },
+  { name: 'Ưu đãi hoặc giờ trống', aim: 'Thúc đẩy hành động' },
+];
+
+export interface AdPlan {
+  tiers: AdTier[]; current: number | null;
+  spend: { metaCents: number; googleCents: number; totalCents: number } | null;
+  bookings: { meta: number; google: number };
+  perBooking: { meta: number | null; google: number | null };
+  formats: typeof META_FORMATS; note: string;
+}
+
+export function adPlan(group: TradeGroup, f: PlaybookFacts): AdPlan {
+  const total = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
+  let current: number | null = null;
+  if (total > 0) AD_TIERS.forEach((t, i) => { if (total >= t.minCents) current = i; });
+  const meta = ch(f, 'facebook', 'instagram');
+  const google = f.googleAdBookings ?? 0;
+  return {
+    tiers: AD_TIERS, current,
+    spend: f.spend && total ? { metaCents: f.spend.metaCents, googleCents: f.spend.googleCents, totalCents: total } : null,
+    bookings: { meta, google },
+    perBooking: {
+      meta: f.spend?.metaCents && meta ? Math.round(f.spend.metaCents / meta) : null,
+      google: f.spend?.googleCents && google ? Math.round(f.spend.googleCents / google) : null,
+    },
+    formats: META_FORMATS,
+    note: group === 'fnb'
+      ? 'Nhà hàng có hình ảnh tốt và chương trình bán hàng hấp dẫn có thể ưu tiên Meta hơn Google.'
+      : 'Không bắt buộc mọi tiệm chia như bảng. Ngân sách thấp thì dồn vào một kênh, không chia nhỏ cho nhiều chiến dịch cùng lúc.',
+  };
+}

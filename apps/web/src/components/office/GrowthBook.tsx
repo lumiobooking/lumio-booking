@@ -13,6 +13,7 @@
  * from real no-shows: they mean "nobody knows", not "the client stayed away".
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
+import { TeamTasks } from './TeamTasks';
 import { MonthSummary } from './MonthSummary';
 import { clientWork } from '../../lib/client-work';
 import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
@@ -54,6 +55,8 @@ export type GrowthView = {
   systems?: { key: string; name: string; value: string; state: 'on' | 'off' | 'partial'; result: string; who: 'lumio' | 'none' }[];
   /** rt470: the agency playbook read against the salon's numbers */
   leaks?: LeakView; situations?: SituationRow[]; tradeChannels?: TradeView; adPlan?: AdPlanView;
+  /** rt475: tasks the team ticked done this month (client-visible ones) */
+  teamDone?: { title: string; detail: string; owner: string; at: string }[];
 };
 
 const C = {
@@ -236,13 +239,24 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   const blindNote = `chưa đếm được: ${unknownShow} lịch hẹn quầy chưa bấm "Đã đến"`;
   // rt474: the machine's work in plain words — never an audit code, no housekeeping.
   const work = clientWork(v.work ?? [], (a) => describeAction(a, true));
-  const monthLog = (report?.log ?? []).filter((x) => x.month === v.month && (x.status === 'done' || x.status === 'running'));
+  const monthLog = [
+    ...(v.teamDone ?? []).map((x) => ({ item: x.title, detail: x.detail, status: 'done', date: x.at, who: x.owner || 'Chuyên viên' })),
+    ...(report?.log ?? []).filter((x) => x.month === v.month && (x.status === 'done' || x.status === 'running')),
+  ];
   const oweN = (v.rollout ?? []).filter((x) => x.status === 'client').length
     + (report?.log ?? []).filter((x) => x.month === v.month && x.status === 'client').length;
 
   // rt443: the contents run across the top (one row, scrolls sideways on a phone) —
   // a side column left an empty strip down the left of the page.
-  const items = SECTIONS;
+  // rt475: on the client's link, a section with nothing measured yet is not shown; it is listed once instead.
+  const visReady = !!vis.v || !!vis.err;
+  const unmeasured = isLink ? [
+    ...(!visReady || vis.v?.latest?.grid ? [] : [{ id: 'khu-vuc', t: 'Thứ hạng theo từng khu vực', why: 'cần tiệm nối Google Business Profile' }]),
+    ...(!visReady || vis.v?.latest?.ai ? [] : [{ id: 'ai', t: 'AI có giới thiệu tiệm không', why: 'Lumio sẽ hỏi các trợ lý AI trong tuần' }]),
+    ...(ev && ev.channels.length + ev.problems.length > 0 ? [] : [{ id: 'kenh', t: 'Đánh giá từng kênh', why: 'chuyên viên đang viết' }]),
+  ] : [];
+  const hidden = new Set(unmeasured.map((u) => u.id));
+  const items = SECTIONS.filter((x) => !hidden.has(x.id));
   const cur = items.find((x) => x.id === active) ?? items[0];
   const toc = phone ? (
     // Phone: one sticky line naming the part being read; tap to jump anywhere.
@@ -295,6 +309,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
         {t && k && (
           <>
             <div style={{ ...partHead, marginTop: 0, borderTop: 0, paddingTop: 0 }}><span style={partNo}>Phần 1</span>Tóm tắt tháng</div>
+            {!isLink && v.state !== 'future' && <TeamTasks today={v.today} phone={phone} onDone={() => void fetchIt(month)} />}
             <Section id="tom-tat" title="Lumio đã làm gì, kết quả ra sao, tháng tới làm gì" lead={`Báo cáo đo khách và tiền của tiệm, không đếm số bài đăng. ${period}.`}>
               <MonthSummary phone={phone} period={period} log={monthLog} work={work} kpis={k}
                 steps={(v.rollout ?? []).map((x) => ({ no: x.no, name: x.name, work: x.work, when: x.when, status: x.status }))}
@@ -353,14 +368,19 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
 
             <div style={partHead}><span style={partNo}>Phần 4</span>Tiệm đang ở đâu trong mắt khách mới</div>
             <VisBar vis={vis} />
+            {isLink && unmeasured.length > 0 && (
+              <div style={{ ...box, padding: '10px 14px', fontSize: 14, color: C.mute }}>
+                <b style={{ color: C.ink }}>Chưa đo được:</b> {unmeasured.map((u) => `${u.t} (${u.why})`).join(' · ')}.
+              </div>
+            )}
 
             <Section id="thay-gi" title="Khách mới nhìn thấy gì trên Google" lead="Khách gõ tìm trên điện thoại ngay tại tiệm: 3 tiệm hiện ra đầu tiên, và tiệm mình đứng thứ mấy.">
               <SeeOnGoogle vis={vis} />
             </Section>
 
-            <Section id="khu-vuc" title="Thứ hạng theo từng khu vực" lead="Cùng một từ khoá, tìm ở 25 điểm quanh tiệm. Khách ở xa hơn vài con đường có thể thấy kết quả khác.">
+            {!hidden.has('khu-vuc') && <Section id="khu-vuc" title="Thứ hạng theo từng khu vực" lead="Cùng một từ khoá, tìm ở 25 điểm quanh tiệm. Khách ở xa hơn vài con đường có thể thấy kết quả khác.">
               <VisGrid vis={vis} />
-            </Section>
+            </Section>}
 
             <Section id="danh-gia" title="Đánh giá so với tiệm xung quanh" lead="Khách so sao và số đánh giá trước khi chọn. Đây là các tiệm khách thấy cùng lúc với tiệm mình.">
               <RivalsRating vis={vis} ours={report?.profile ? { rating: report.profile.rating, count: report.profile.ratingCount } : null} />
@@ -371,11 +391,11 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               </div>
             </Section>
 
-            <Section id="ai" title="AI có giới thiệu tiệm không" lead="Hỏi ChatGPT, Gemini và Claude như một khách đang tìm tiệm trong thành phố.">
+            {!hidden.has('ai') && <Section id="ai" title="AI có giới thiệu tiệm không" lead="Hỏi ChatGPT, Gemini và Claude như một khách đang tìm tiệm trong thành phố.">
               <AiMentions vis={vis} />
-            </Section>
+            </Section>}
 
-            {(!isLink || (ev ? ev.channels.length + ev.problems.length > 0 : false)) && <Section id="kenh" title="Đánh giá từng kênh" lead="Chuyên viên xem từng kênh của tiệm: kênh nào ổn, kênh nào cần đẩy, và những vấn đề tìm thấy.">
+            {!hidden.has('kenh') && <Section id="kenh" title="Đánh giá từng kênh" lead="Chuyên viên xem từng kênh của tiệm: kênh nào ổn, kênh nào cần đẩy, và những vấn đề tìm thấy.">
               <ChannelAssessment ev={ev} editor={isLink ? undefined : <ClientEval onChange={() => setEvTick((x) => x + 1)} />} />
             </Section>}
 

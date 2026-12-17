@@ -6,6 +6,7 @@ import { addDaysToKey, dayKeyTz, monthRangeTz, startOfDayTz } from '../common/sa
 import { CHANNEL_VI } from '../common/booking-channel';
 import { buildSystems, type SystemFacts } from './systems';
 import { adPlan, leaks, situations, tradeChannels, tradeGroup, type PlaybookFacts } from './playbook';
+import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTask } from './team-tasks';
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentMix } from './content-mix';
@@ -238,6 +239,8 @@ export class GrowthService {
         const group = tradeGroup(String(trade));
         return {
           leaks: leaks(pf), situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
+          // rt475: what the team ticked done this month — the client's "Lumio đã làm".
+          teamDone: doneInMonth(await this.loadTasks(tenantId), month),
           questions, adSpend: spend ?? null, mapsPerf: maps,
           contentMix: contentMix(trade, String(tr?.market ?? '').toUpperCase() === 'VN'),
           systems: buildSystems(f),
@@ -389,6 +392,76 @@ export class GrowthService {
     await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: AD_SPEND_KEY } }, create: { tenantId, key: AD_SPEND_KEY, value }, update: { value } });
     await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.ad_spend', resourceType: 'setting', resourceId: month, metadata: { meta: entry.meta, google: entry.google } }).catch(() => undefined);
     return { ok: true, entry };
+  }
+
+  // ------------------------------------------------------------ rt475 tasks
+
+  private async loadTasks(tenantId: string): Promise<TeamTask[]> {
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: TASKS_KEY } } }).catch(() => null);
+    const list = Array.isArray(row?.value) ? row.value : [];
+    return list.map((x: unknown) => cleanTask(x, x as Partial<TeamTask>)).filter((x: TeamTask | null): x is TeamTask => !!x && !!x.id);
+  }
+
+  private async saveTasks(tenantId: string, list: TeamTask[]) {
+    const value = list.slice(-MAX_TASKS);
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: TASKS_KEY } }, create: { tenantId, key: TASKS_KEY, value }, update: { value } });
+  }
+
+  private async nameOf(user: AuthenticatedUser): Promise<string> {
+    const u: Row = await this.db.user.findUnique({ where: { id: user.userId }, select: { firstName: true, lastName: true, email: true } }).catch(() => null);
+    return String(u?.firstName || (u?.email ?? user.email ?? 'Lumio').split('@')[0]).slice(0, 60);
+  }
+
+  /** The salon's to-do list, with what the report suggests doing next. */
+  async tasks(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const list = await this.loadTasks(tenantId);
+    const v: Row = await this.build(tenantId, null).catch(() => null);
+    const rollout = (v?.rollout ?? []) as { key: string; no: number; name: string; work: string; status: string }[];
+    const worst = v?.leaks?.worst ? (v.leaks.leaks as Row[]).find((l) => l.key === v.leaks.worst) ?? null : null;
+    const owe = rollout.filter((x) => x.status === 'client').map((x) => ({ item: x.name, detail: x.work }));
+    return {
+      me: await this.nameOf(user),
+      tasks: list.sort((a, b) => (a.status === b.status ? (a.due ?? '9').localeCompare(b.due ?? '9') : a.status === 'todo' ? -1 : 1)),
+      suggestions: suggestTasks({ worstLeak: worst, rollout, owe, checks: v?.checks ?? [] }, list),
+    };
+  }
+
+  async addTask(user: AuthenticatedUser, body: unknown) {
+    const tenantId = this.scope(user);
+    const me = await this.nameOf(user);
+    const t = cleanTask(body, { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, owner: me, createdBy: me, createdAt: new Date().toISOString() });
+    if (!t) throw new BadRequestException('Cần tên việc.');
+    if (t.status === 'done') { t.doneAt = new Date().toISOString(); t.doneBy = me; }
+    const list = await this.loadTasks(tenantId);
+    await this.saveTasks(tenantId, [...list, t]);
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.task_added', resourceType: 'setting', resourceId: t.id, metadata: { title: t.title } }).catch(() => undefined);
+    return t;
+  }
+
+  async updateTask(user: AuthenticatedUser, id: string, body: unknown) {
+    const tenantId = this.scope(user);
+    const list = await this.loadTasks(tenantId);
+    const i = list.findIndex((x) => x.id === id);
+    if (i < 0) throw new NotFoundException('Không tìm thấy việc này.');
+    const before = list[i];
+    const t = cleanTask(body, before);
+    if (!t) throw new BadRequestException('Cần tên việc.');
+    if (t.status === 'done' && before.status !== 'done') { t.doneAt = new Date().toISOString(); t.doneBy = await this.nameOf(user); }
+    list[i] = t;
+    await this.saveTasks(tenantId, list);
+    if (t.status !== before.status) await this.audit?.log({ tenantId, userId: user.userId, action: t.status === 'done' ? 'growth.task_done' : 'growth.task_reopened', resourceType: 'setting', resourceId: id, metadata: { title: t.title } }).catch(() => undefined);
+    return t;
+  }
+
+  async removeTask(user: AuthenticatedUser, id: string) {
+    const tenantId = this.scope(user);
+    const list = await this.loadTasks(tenantId);
+    const next = list.filter((x) => x.id !== id);
+    if (next.length === list.length) throw new NotFoundException('Không tìm thấy việc này.');
+    await this.saveTasks(tenantId, next);
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.task_removed', resourceType: 'setting', resourceId: id }).catch(() => undefined);
+    return { ok: true };
   }
 
   /** rt459 — the specialist marks a rollout step (status + short note). This salon's own row only. */

@@ -18,7 +18,7 @@ const dm = (d: string | null) => (d ? `${Number(d.slice(8, 10))}/${Number(d.slic
 const link: CSSProperties = { border: 0, background: 'none', padding: 0, color: C.blue, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' };
 
 export type SummaryDelta = { cur: number | null; prev: number | null; pct: number | null };
-export type SummaryLog = { item: string; detail: string; status: string; date: string | null };
+export type SummaryLog = { item: string; detail: string; status: string; date: string | null; who?: string };
 export type SummaryStep = { no: number; name: string; work: string; when: string; status: string };
 
 function Head({ n, t, s }: { n: string; t: string; s: string }) {
@@ -55,7 +55,7 @@ export function MonthSummary({ phone, period, log, work, kpis, steps, owe, go }:
 }) {
   // The specialist's work first (it has names and dates), then the machine's.
   const done = [
-    ...log.map((x) => ({ t: x.item, d: x.date, who: x.status === 'running' ? 'Đang chạy' : 'Chuyên viên' })),
+    ...log.map((x) => ({ t: x.item, d: x.date, who: x.who ?? (x.status === 'running' ? 'Đang chạy' : 'Chuyên viên') })),
     ...work.map((w) => ({ t: `${w.label}${w.n > 1 ? ` · ${w.n} lần` : ''}`, d: w.last, who: 'Tự động' })),
   ].sort((a, b) => (b.d ?? '').localeCompare(a.d ?? ''));
   const total = done.length;

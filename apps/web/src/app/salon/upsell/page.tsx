@@ -13,7 +13,7 @@ import { ui } from '../../../lib/ui';
 
 type Svc = { id: string; name: string; priceCents: number; durationMinutes: number };
 type Rules = { enabled: boolean; manual: { from: string; to: string }[]; hidden: string[] };
-type View = { rules: Rules; auto: { from: string; to: string; n: number; share: number }[]; services: Svc[] };
+type View = { rules: Rules; auto: { from: string; to: string; n: number; share: number; kind?: 'upgrade' | 'extra' }[]; services: Svc[] };
 
 export default function UpsellPage() {
   return <SalonShell><Upsell /></SalonShell>;
@@ -60,8 +60,8 @@ function Upsell() {
       <div>
         <h1 style={{ fontSize: 22, margin: '0 0 4px' }}>{L('Bán thêm khi đặt lịch', 'Upsell at booking')}</h1>
         <p style={{ color: 'var(--c94a3b8)', fontSize: 14, margin: 0 }}>
-          {L('Khi khách chọn một dịch vụ trên trang đặt lịch, ngay bên dưới hiện một gợi ý: "Khách đặt X thường làm thêm Y", kèm nút Thêm. Mỗi lần đặt chỉ gợi ý một lần.',
-            'When a client picks a service on the booking page, one suggestion shows right under it: "Clients who book X often add Y", with an Add button. Once per booking.')}
+          {L('Khi khách chọn một dịch vụ, ngay bên dưới hiện một gợi ý cho chính dịch vụ đó: nâng cấp lên bản tốt hơn (VD: Manicure → Gel Manicure, massage 60 → 90 phút), hoặc món thêm làm trên dịch vụ đó (vẽ móng, paraffin, đá nóng, mặt nạ). Không bao giờ gợi ý sang một dịch vụ khác. Mỗi lần đặt chỉ gợi ý một lần.',
+            'When a client picks a service, one suggestion for that same service shows right under it: the better version of it (e.g. Manicure → Gel Manicure, 60 → 90 min massage), or an extra done on it (nail art, paraffin, hot stones, a mask). Never a different service. Once per booking.')}
         </p>
       </div>
 
@@ -103,20 +103,20 @@ function Upsell() {
           </div>
 
           <div style={{ ...ui.card }}>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{L('Máy tìm từ lịch hẹn của tiệm', 'Found in your bookings')}</div>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>{L('Máy tự ghép từ menu của tiệm', 'Matched from your menu')}</div>
             <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginBottom: 8 }}>
-              {L('Hai dịch vụ khách thật sự hay đặt cùng nhau trong 6 tháng qua (ít nhất 3 lần và 15% số lịch). Tự cập nhật, tắt được từng cặp.', 'Services your clients really book together over the last 6 months (at least 3 times and 15% of bookings). Updates by itself; turn any pair off.')}
+              {L('Nâng cấp: cùng loại dịch vụ, giá cao hơn kế tiếp. Món thêm: các món làm trên dịch vụ đó; món khách hay lấy cùng nhất (đặt online và tính tiền tại quầy, 6 tháng) đứng trước. Tự cập nhật, tắt được từng dịch vụ.', 'Upgrade: the same kind of service, the next price up. Extras: the ones done on that service; the ones clients take most (online and at the till, 6 months) first. Updates by itself; turn any service off.')}
             </div>
             {view.auto.length === 0 ? (
-              <div style={{ fontSize: 14, color: 'var(--c94a3b8)', padding: '8px 0' }}>{L('Chưa đủ lịch hẹn để tìm cặp nào. Dùng "Gợi ý tự chọn" ở trên trong lúc chờ.', 'Not enough bookings yet to find a pair. Use "Your own suggestions" above meanwhile.')}</div>
+              <div style={{ fontSize: 14, color: 'var(--c94a3b8)', padding: '8px 0' }}>{L('Menu chưa có bản nâng cấp hay món thêm nào ghép được (VD: Gel Manicure cạnh Manicure, Nail Art, Paraffin). Thêm vào menu, hoặc dùng "Gợi ý tự chọn" ở trên.', 'Your menu has no upgrade or extra to match yet (e.g. Gel Manicure next to Manicure, Nail Art, Paraffin). Add them, or use "Your own suggestions" above.')}</div>
             ) : view.auto.map((a) => {
               const off = rules.hidden.includes(a.from);
               const overridden = manualFrom.has(a.from);
               return (
-                <div key={a.from} style={{ ...row, opacity: off || overridden ? 0.55 : 1 }}>
+                <div key={`${a.kind ?? 'extra'}-${a.from}`} style={{ ...row, opacity: off || overridden ? 0.55 : 1 }}>
                   <span style={{ flex: '1 1 260px', fontSize: 14 }}>
-                    {L('Khách đặt', 'Books')} <b>{name.get(a.from)}</b> → <b>{name.get(a.to)}</b>
-                    <span style={{ color: 'var(--c94a3b8)' }}> · {a.n} {L('lần', 'times')}, {Math.round(a.share * 100)}%</span>
+                    <b>{name.get(a.from)}</b> → {a.kind === 'upgrade' ? L('nâng cấp lên', 'upgrade to') : L('thêm', 'add')} <b>{name.get(a.to)}</b>
+                    <span style={{ color: 'var(--c94a3b8)' }}> · {a.n > 0 ? `${a.n} ${L('lần', 'times')}, ${Math.round(a.share * 100)}%` : a.kind === 'upgrade' ? L('cùng loại, giá kế tiếp', 'same kind, next price') : L('theo menu', 'from the menu')}</span>
                     {overridden && <span style={{ color: 'var(--c94a3b8)' }}> · {L('đang dùng gợi ý tự chọn', 'your own suggestion is used')}</span>}
                   </span>
                   <button type="button" role="switch" aria-checked={!off} onClick={() => edit({ ...rules, hidden: off ? rules.hidden.filter((h) => h !== a.from) : [...rules.hidden, a.from] })}

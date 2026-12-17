@@ -15,7 +15,7 @@ import { samePhone } from '../customers/record-alerts';
 import { CAMPAIGN_KEYS, campaignRelatedType, offerLabel, type CampaignOffer } from '../campaigns/campaigns.constants';
 import {
   CODE_MAX_TRIES, CODE_TTL_MS, giftCardMessage, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
-  UPSELL_KEY, applyUpsell, CLIENT_APP_KEY, needsRenew, signHandoff, verifyHandoff, useHandoff, bookedTogether, visitsOf, cleanUpsell, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
+  UPSELL_KEY, applyUpsell, tradeUpsell, CLIENT_APP_KEY, needsRenew, signHandoff, verifyHandoff, useHandoff, bookedTogether, visitsOf, cleanUpsell, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
 } from './customer-account';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -459,7 +459,7 @@ export class CustomerAccountService {
   }
 
   /** Bán thêm: which service clients book together with which, at this salon (last 180 days, cached 6h). */
-  private pairCache = new Map<string, { at: number; v: { pairs: Record<string, { with: string; n: number; share: number; alts?: string[] }>; popular: string[] } }>();
+  private pairCache = new Map<string, { at: number; v: { pairs: Record<string, { with: string; n: number; share: number; alts?: string[] }>; popular: string[]; upgrades: Record<string, string> } }>();
   private async autoPairs(tenantId: string) {
     const hit = this.pairCache.get(tenantId);
     if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.v;
@@ -471,15 +471,38 @@ export class CustomerAccountService {
       id: String(r.id), customerId: r.customerId ? String(r.customerId) : null, startTime: r.startTime, serviceId: String(r.serviceId),
       extras: (Array.isArray(r.addons) ? r.addons : []).filter((x: Row) => x && x.kind === 'service' && x.id).map((x: Row) => String(x.id)),
     }));
-    const pairs = bookedTogether(visitsOf(flat));
-    // rt458: when a service has no partner yet, the page can still offer one of
-    // the salon's most-booked short services (30 minutes or less).
+    // rt467: till sales count too (most visits never go through online booking).
+    const orders: Row[] = await Promise.resolve().then(() => this.db.order.findMany({
+      where: { tenantId, status: 'PAID', createdAt: { gte: new Date(Date.now() - 180 * 86400_000) } },
+      select: { appointmentId: true, appointmentIds: true, items: { select: { kind: true, serviceId: true } } }, take: 8000, orderBy: { createdAt: 'desc' },
+    })).catch(() => []);
+    const tillVisits = orders
+      .filter((o) => !o.appointmentId && !(o.appointmentIds ?? []).length)
+      .map((o) => (o.items as Row[]).filter((i) => i.kind === 'SERVICE' && i.serviceId).map((i) => String(i.serviceId)))
+      .filter((ids) => ids.length > 0)
+      .map((ids) => ({ serviceId: ids[0], extras: ids.slice(1) }));
+    const learned = bookedTogether([...visitsOf(flat), ...tillVisits]);
     const count = new Map<string, number>();
     for (const r of flat) for (const id of [r.serviceId, ...r.extras]) count.set(id, (count.get(id) ?? 0) + 1);
-    const short: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true, durationMinutes: { gt: 0, lte: 30 } }, select: { id: true }, take: 200 }).catch(() => []);
-    const popular = short.map((x) => String(x.id)).filter((id) => (count.get(id) ?? 0) >= 2)
-      .sort((x, y) => (count.get(y) ?? 0) - (count.get(x) ?? 0)).slice(0, 5);
-    const v = { pairs, popular };
+    for (const v of tillVisits) for (const id of [v.serviceId, ...v.extras]) count.set(id, (count.get(id) ?? 0) + 1);
+    // rt468: an upsell is about the service picked — its better version, or an
+    // extra that goes on it — never another service, whatever the bookings show.
+    const menu: Row[] = await Promise.resolve().then(() => this.db.service.findMany({
+      where: { tenantId, isActive: true, archivedAt: null, walkInOnly: false },
+      select: { id: true, name: true, durationMinutes: true, priceCents: true, category: { select: { name: true } } }, take: 400,
+    })).catch(() => []);
+    const trade = tradeUpsell(menu.map((m) => ({ id: String(m.id), name: String(m.name), category: m.category?.name ?? null, durationMinutes: m.durationMinutes, priceCents: m.priceCents })), count);
+    const pairs: Record<string, { with: string; n: number; share: number; alts?: string[] }> = {};
+    for (const [from, list] of Object.entries(trade.extras)) {
+      const l = learned[from];
+      const seen = l ? [l.with, ...(l.alts ?? [])].filter((id) => list.includes(id)) : [];
+      const ordered = [...seen, ...list.filter((id) => !seen.includes(id))];
+      const real = l && seen[0] === ordered[0] && l.with === ordered[0];
+      pairs[from] = { with: ordered[0], n: real ? l.n : 0, share: real ? l.share : 0, ...(ordered.length > 1 ? { alts: ordered.slice(1, 3) } : {}) };
+    }
+    const upgrades = trade.upgrades;
+    const popular: string[] = [];
+    const v = { pairs, popular, upgrades };
     this.pairCache.set(tenantId, { at: Date.now(), v });
     return v;
   }
@@ -493,7 +516,8 @@ export class CustomerAccountService {
   async upsell(slug: string) {
     const t = await this.openTenant(slug);
     const [auto, rules] = await Promise.all([this.autoPairs(t.id), this.rules(t.id)]);
-    return { pairs: applyUpsell(auto.pairs, rules), popular: rules.enabled ? auto.popular : [] };
+    const upgrades = rules.enabled ? Object.fromEntries(Object.entries(auto.upgrades).filter(([from]) => !rules.hidden.includes(from))) : {};
+    return { pairs: applyUpsell(auto.pairs, rules), popular: [], upgrades };
   }
 
   private scope(user: AuthenticatedUser): string {
@@ -512,7 +536,10 @@ export class CustomerAccountService {
     const known = new Set(services.map((x) => x.id));
     return {
       rules: { ...rules, manual: rules.manual.filter((m) => known.has(m.from) && known.has(m.to)) },
-      auto: Object.entries(auto.pairs).filter(([a, p]) => known.has(a) && known.has(p.with)).map(([from, p]) => ({ from, to: p.with, n: p.n, share: p.share })),
+      auto: [
+        ...Object.entries(auto.upgrades).filter(([a, b]) => known.has(a) && known.has(b)).map(([from, to]) => ({ from, to, n: 0, share: 0, kind: 'upgrade' as const })),
+        ...Object.entries(auto.pairs).filter(([a, p]) => known.has(a) && known.has(p.with)).map(([from, p]) => ({ from, to: p.with, n: p.n, share: p.share, kind: 'extra' as const })),
+      ],
       services,
     };
   }

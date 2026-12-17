@@ -315,7 +315,9 @@ export default function PublicBookingPage() {
   const [askAnswers, setAskAnswers] = useState<Record<string, 'yes' | 'no'>>({});
   // rt432 — bán thêm: "clients who book X often add Y", from this salon's own bookings. Offered once.
   const [pairs, setPairs] = useState<Record<string, { with: string; n: number; share: number; alts?: string[] }>>({});
-  const [popular, setPopular] = useState<string[]>([]);
+  const [, setPopular] = useState<string[]>([]);
+  /** rt468: the better version of a service (classic → gel manicure, 60 → 90 min). */
+  const [upgrades, setUpgrades] = useState<Record<string, string>>({});
   const [upsellDone, setUpsellDone] = useState(false);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
@@ -656,7 +658,7 @@ export default function PublicBookingPage() {
   useEffect(() => {
     if (!slug) return;
     fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/upsell`).then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d && d.pairs && typeof d.pairs === 'object') setPairs(d.pairs); if (d && Array.isArray(d.popular)) setPopular(d.popular); }).catch(() => undefined);
+      .then((d) => { if (d && d.pairs && typeof d.pairs === 'object') setPairs(d.pairs); if (d && Array.isArray(d.popular)) setPopular(d.popular); if (d && d.upgrades && typeof d.upgrades === 'object') setUpgrades(d.upgrades); }).catch(() => undefined);
   }, [slug]);
   // rt444 — a client signed in to "Tài khoản của tôi" books AS themselves: their
   // name, phone and email are filled in, so the visit lands on their profile and
@@ -1231,41 +1233,48 @@ export default function PublicBookingPage() {
     );
   };
 
-  // The one suggestion: for the first service picked that has a real partner the client has not picked.
-  const upsellTarget = (() => {
+  // rt468 — the one suggestion, about the service picked: its better version
+  // first, else an extra that goes on it. Never another service.
+  const upsellTarget = ((): { from: string; partner: Service; often: boolean; kind: 'upgrade' | 'extra' } | null => {
     if (upsellDone || activeGuest !== 0) return null;
-    // rt458: the best partner the client has not picked and can book online, then the next ones.
     for (const id of pickedServiceIds) {
+      const up = upgrades[id] ? services.find((x) => x.id === upgrades[id]) : undefined;
+      if (up && !pickedServiceIds.includes(up.id)) return { from: id, partner: up, often: false, kind: 'upgrade' };
+      // the salon's own add-ons for this service are already on screen
+      if ((services.find((x) => x.id === id)?.addons ?? []).length) continue;
       const p = pairs[id];
       for (const cand of p ? [p.with, ...(p.alts ?? [])] : []) {
         const partner = services.find((x) => x.id === cand);
-        if (partner && !pickedServiceIds.includes(partner.id)) return { from: id, partner, often: true };
+        if (partner && !pickedServiceIds.includes(partner.id)) return { from: id, partner, often: (p?.n ?? 0) > 0 && cand === p?.with, kind: 'extra' };
       }
-    }
-    // No partner known yet: one of the salon's most-booked short services.
-    const first = pickedServiceIds[0];
-    if (first) for (const cand of popular) {
-      const partner = services.find((x) => x.id === cand);
-      if (partner && !pickedServiceIds.includes(partner.id)) return { from: first, partner, often: false };
     }
     return null;
   })();
+  const takeUpgrade = (from: string, to: string) => {
+    if (serviceId === from) { setServiceId(to); setAddonIds([]); }
+    else setExtraServiceIds((prev) => prev.map((x) => (x === from ? to : x)));
+    setUpsellDone(true);
+  };
   const upsellFor = (sv: Service) => {
     if (!upsellTarget || upsellTarget.from !== sv.id) return null;
     const b = upsellTarget.partner;
     return (
       <div style={{ margin: '8px 0 6px', padding: '12px 14px', borderRadius: 12, border: `1.5px dashed ${tint(accent, 0.55)}`, background: tint(accent, 0.05) }}>
-        <div style={{ fontSize: 13, color: '#5b6b85', marginBottom: 4 }}>{upsellTarget.often ? btf('Clients who book {a} often add', { a: sv.name }) : bt('Popular add-on at this salon')}</div>
+        <div style={{ fontSize: 13, color: '#5b6b85', marginBottom: 4 }}>{upsellTarget.kind === 'upgrade' ? btf('Upgrade {a} to', { a: sv.name }) : upsellTarget.often ? btf('Clients who book {a} often add', { a: sv.name }) : btf('Add to your {a}', { a: sv.name })}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 160px', minWidth: 0 }}>
             <div style={{ fontWeight: 700, color: INK, fontSize: 15 }}>{b.name}</div>
             <div style={{ fontSize: 13, color: '#5b6b85' }}>
-              {b.priceCents > 0 && !b.isFree ? <b style={{ color: accent }}>+{fmt(salePrice(b))}</b> : null}
-              {b.durationMinutes > 0 ? <> · +{b.durationMinutes} min</> : null}
+              {upsellTarget.kind === 'upgrade'
+                ? (salePrice(b) > salePrice(sv) ? <b style={{ color: accent }}>+{fmt(salePrice(b) - salePrice(sv))}</b> : null)
+                : (b.priceCents > 0 && !b.isFree ? <b style={{ color: accent }}>+{fmt(salePrice(b))}</b> : null)}
+              {upsellTarget.kind === 'upgrade'
+                ? (b.durationMinutes > sv.durationMinutes && sv.durationMinutes > 0 ? <> · +{b.durationMinutes - sv.durationMinutes} min</> : null)
+                : (b.durationMinutes > 0 ? <> · +{b.durationMinutes} min</> : null)}
             </div>
           </div>
-          <button type="button" onClick={() => { toggleService(b.id); setUpsellDone(true); }}
-            style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: accent, color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>{bt('Add')}</button>
+          <button type="button" onClick={() => { if (upsellTarget.kind === 'upgrade') takeUpgrade(sv.id, b.id); else { toggleService(b.id); setUpsellDone(true); } }}
+            style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: accent, color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>{upsellTarget.kind === 'upgrade' ? bt('Upgrade') : bt('Add')}</button>
           <button type="button" onClick={() => setUpsellDone(true)}
             style={{ padding: '9px 10px', borderRadius: 10, border: 'none', background: 'none', color: '#5b6b85', fontSize: 14, cursor: 'pointer' }}>{bt('No thanks')}</button>
         </div>

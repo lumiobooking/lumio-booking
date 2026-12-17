@@ -389,3 +389,53 @@ describe('rt464 — the client wallet the salon sees is the one the client sees'
     await expect(svc.adminWallet(ownerA, 'b1')).rejects.toThrow();
   });
 });
+
+describe('rt468 — an upsell is about the service picked, never another one', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { tradeUpsell, serviceFamily } = require('./customer-account');
+  const sv = [
+    { id: 'm', name: 'Manicure', priceCents: 2000 },
+    { id: 'gm', name: 'Gel Manicure', priceCents: 3500 },
+    { id: 'p', name: 'Spa Pedicure', priceCents: 4500 },
+    { id: 'dp', name: 'Deluxe Spa Pedicure', priceCents: 6000 },
+    { id: 'art', name: 'Nail Art (per nail)', priceCents: 500 },
+    { id: 'fr', name: 'French Tip', priceCents: 1000 },
+    { id: 'pf', name: 'Paraffin Wax', priceCents: 1000 },
+    { id: 'x', name: 'Full Set Acrylic', priceCents: 5500 },
+    { id: 'bw', name: 'Eyebrow Wax', priceCents: 1500 },
+    { id: 'lw', name: 'Lip Wax', priceCents: 800 },
+    { id: 's60', name: 'Swedish Massage 60 min', priceCents: 7000 },
+    { id: 's90', name: 'Swedish Massage 90 min', priceCents: 9500 },
+    { id: 'hs', name: 'Hot Stone add-on', priceCents: 1500 },
+    { id: 'fa', name: 'Facial', priceCents: 8000 },
+    { id: 'mk', name: 'Collagen Mask', priceCents: 2000 },
+    { id: 'cb', name: 'Combo (P+M)', priceCents: 4000 },
+  ];
+  const r = tradeUpsell(sv);
+  const all = (id: string) => [r.upgrades[id], ...(r.extras[id] ?? [])].filter(Boolean);
+  it('upgrades to the better version of the same service', () => {
+    expect(r.upgrades.m).toBe('gm');
+    expect(r.upgrades.p).toBe('dp');
+    expect(r.upgrades.s60).toBe('s90');
+  });
+  it('adds only extras done on that service', () => {
+    expect(r.extras.x).toEqual(['art', 'fr']);
+    expect(r.extras.p[0]).toBe('pf');
+    expect(r.extras.s60).toEqual(['hs']);
+    expect(r.extras.fa).toEqual(['mk']);
+  });
+  it('never crosses to a different service', () => {
+    expect(all('m')).not.toContain('p');      // manicure never → pedicure
+    expect(all('p')).not.toContain('m');
+    expect(all('p')).not.toContain('mk');     // a face mask is not a pedicure extra
+    expect(all('bw')).not.toContain('lw');    // brow wax never → lip wax
+    expect(all('x')).not.toContain('pf');     // acrylic set → art, not paraffin
+    expect(all('cb')).not.toContain('m');
+    expect(r.upgrades.x).toBeUndefined();     // nothing of the same kind above it
+  });
+  it('knows the families in Vietnamese too', () => {
+    expect(serviceFamily('Sơn gel tay')).toBe('manicure');
+    expect(serviceFamily('Chăm sóc chân')).toBe('pedicure');
+    expect(serviceFamily('Nối mi volume')).toBe('lash-set');
+  });
+});

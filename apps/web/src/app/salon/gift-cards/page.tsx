@@ -144,6 +144,7 @@ function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone:
   const { lang } = useLang();
   const t = (k: string) => tr(k, lang);
   const [form, setForm] = useState({ amount: '', code: '', recipientName: '', recipientContact: '', purchaserName: '', paymentMethod: 'CASH' as 'CASH' | 'CARD' | 'OTHER', note: '', expiresAt: '' });
+  const [notify, setNotify] = useState(true);
   const [scan, setScan] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -167,6 +168,8 @@ function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone:
           expiresAt: form.expiresAt || undefined,
         },
       });
+      // rt465: tell the recipient they have it (SMS or email, with the link to their wallet).
+      if (notify && form.recipientContact.trim()) await apiFetch(`/customer-wallet/gift-card/${encodeURIComponent(card.code)}/notify`, { method: 'POST', token }).catch(() => undefined);
       onDone(card);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not issue gift card');
@@ -204,6 +207,12 @@ function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone:
           <input lang="en-US" style={ui.input} type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} /></label>
       </div>
 
+      {form.recipientContact.trim() && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
+          <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+          {lang === 'vi' ? 'Gửi tin báo cho người nhận (SMS hoặc email, kèm link xem thẻ)' : 'Tell the recipient (SMS or email, with a link to their card)'}
+        </label>
+      )}
       {error && <div style={ui.banner}>{error}</div>}
       <button type="submit" disabled={saving} style={ui.primaryBtn}>{saving ? t('gc.issuing') : t('gc.issueBtn')}</button>
 

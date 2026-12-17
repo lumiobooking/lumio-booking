@@ -81,7 +81,7 @@ interface SettingsData {
     sharedVn?: { active: boolean; zns: boolean; sms: boolean } | null;
   };
   pos?: { taxRatePercent: number; serviceTaxRatePercent?: number; cardSurchargePercent?: number; cardSurchargeEnabled?: boolean; receiptFooter: string; primaryCardGateway: string; transferInstructions: string; transferQrUrl: string; tipsEnabled?: boolean; requireShift?: boolean; resolvedPaymentMethods?: string[]; paymentDetails?: Record<string, { instructions?: string; qrUrl?: string }>; bankAccount?: { bin: string; accountNo: string; accountName: string } | null; printPayQr?: boolean };
-  loyalty?: { enabled: boolean; earnPointsPerDollar: number; redeemCentsPerPoint: number; minRedeemPoints: number };
+  loyalty?: { enabled: boolean; earnPointsPerDollar: number; redeemCentsPerPoint: number; minRedeemPoints: number; earnPointsPerVisit?: number };
   reminders?: { enabled: boolean; hoursBefore1: number; hoursBefore2: number; channelEmail: boolean; channelSms: boolean };
   deposit?: { enabled: boolean; type: 'percent' | 'fixed'; percent: number; fixedCents: number; scope: 'all' | 'new' | 'repeat_noshow'; noShowThreshold: number; refundHours?: number; holdMinutes?: number; provider?: string | null; allowPayInFull?: boolean; fullLateKeep?: 'deposit' | 'all' };
   gmailRedirectUri?: string;
@@ -1227,6 +1227,7 @@ function LoyaltyConfig({ data, onSave }: { data: SettingsData; onSave: SaveFn })
   const [earn, setEarn] = useState(String(l.earnPointsPerDollar));
   const [cpp, setCpp] = useState(String(l.redeemCentsPerPoint));
   const [minR, setMinR] = useState(String(l.minRedeemPoints));
+  const [perVisit, setPerVisit] = useState(String(l.earnPointsPerVisit ?? 0));
   const earnN = parseFloat(earn) || 0;
   const cppN = parseFloat(cpp) || 0;
   return (
@@ -1236,7 +1237,9 @@ function LoyaltyConfig({ data, onSave }: { data: SettingsData; onSave: SaveFn })
         <Field label={t('se.lo.earn')}><input style={ui.input} type="number" min={0} step="0.1" value={earn} onChange={(e) => setEarn(e.target.value)} /></Field>
         <Field label={t('se.lo.value')}><input style={ui.input} type="number" min={0} step="1" value={cpp} onChange={(e) => setCpp(e.target.value)} /></Field>
         <Field label={t('se.lo.minRedeem')}><input style={ui.input} type="number" min={0} value={minR} onChange={(e) => setMinR(e.target.value)} /></Field>
+        <Field label={lang === 'vi' ? 'Điểm mỗi lần đến (0 = tắt)' : 'Points per visit (0 = off)'}><input style={ui.input} type="number" min={0} max={1000} value={perVisit} onChange={(e) => setPerVisit(e.target.value)} /></Field>
       </div>
+      <p style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 8 }}>{lang === 'vi' ? 'Điểm mỗi lần đến: cộng khi bấm Hoàn tất lịch hẹn, kể cả dịch vụ không để giá hoặc tiệm tính tiền bằng máy khác.' : 'Points per visit: added when a booking is marked Complete, even with no price or another till.'}</p>
       <p style={{ color: 'var(--c64748b)', fontSize: 12, marginTop: 8 }}>
         {lang === 'vi'
           ? <>Ví dụ: nhận {earnN || 1} điểm/$ · {Math.round(100 / (cppN || 1))} điểm = ${((100 * (cppN || 1)) / 100).toFixed(2)} … tức <strong>100 điểm = ${((100 * (cppN || 0)) / 100).toFixed(2)}</strong> được giảm.</>
@@ -1244,7 +1247,7 @@ function LoyaltyConfig({ data, onSave }: { data: SettingsData; onSave: SaveFn })
       </p>
       <button
         style={{ ...ui.primaryBtn, marginTop: 6 }}
-        onClick={() => onSave('loyalty', { enabled, earnPointsPerDollar: earnN, redeemCentsPerPoint: cppN, minRedeemPoints: parseInt(minR, 10) || 0 }, 'Loyalty')}
+        onClick={() => onSave('loyalty', { enabled, earnPointsPerDollar: earnN, redeemCentsPerPoint: cppN, minRedeemPoints: parseInt(minR, 10) || 0, earnPointsPerVisit: Math.max(0, parseInt(perVisit, 10) || 0) }, 'Loyalty')}
       >
         {t('se.lo.save')}
       </button>

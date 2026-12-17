@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
+import { samePersonOf, splitSpend } from '../common/same-person';
 
 // Accepts either the base client or a transaction client so callers can run
 // earn/redeem inside their own transaction.
@@ -46,27 +47,59 @@ export class LoyaltyService {
     return points;
   }
 
+  /**
+   * rt465: the points one PERSON holds at this salon — every profile with the
+   * same phone or email — the same number the client sees on their phone.
+   */
+  async personBalance(tenantId: string, customerId: string): Promise<number> {
+    const p = await samePersonOf(this.prisma as never, tenantId, customerId);
+    return p?.points ?? 0;
+  }
+
   /** Validate a redemption (no write) and return the discount it would give, in cents. */
   async previewRedeem(tenantId: string, customerId: string, points: number): Promise<{ discountCents: number }> {
     const s = await this.settings.getLoyaltySettings(tenantId);
     if (!s.enabled) throw new BadRequestException('Loyalty program is off');
     if (points < s.minRedeemPoints) throw new BadRequestException(`Minimum ${s.minRedeemPoints} points to redeem`);
-    const c = await this.prisma.customer.findFirst({ where: { id: customerId, tenantId }, select: { loyaltyPoints: true } });
-    if (!c || c.loyaltyPoints < points) throw new BadRequestException('Customer does not have enough points');
+    if ((await this.personBalance(tenantId, customerId)) < points) throw new BadRequestException('Customer does not have enough points');
     return { discountCents: points * s.redeemCentsPerPoint };
   }
 
-  /** Deduct points for a redemption (inside the caller's transaction). Returns discount cents. */
+  /**
+   * Deduct points for a redemption (inside the caller's transaction). Returns
+   * discount cents. rt465: spent from the chosen profile first, then the same
+   * person's other profiles, so what the client sees is what they can use.
+   */
   async redeem(db: Db, tenantId: string, customerId: string, points: number, refType: string, refId: string): Promise<number> {
     const s = await this.settings.getLoyaltySettings(tenantId);
-    const c = await db.customer.findFirst({ where: { id: customerId, tenantId }, select: { loyaltyPoints: true } });
-    if (!c || c.loyaltyPoints < points) throw new BadRequestException('Customer does not have enough points');
-    const balanceAfter = c.loyaltyPoints - points;
-    await db.customer.update({ where: { id: customerId }, data: { loyaltyPoints: balanceAfter } });
-    await db.loyaltyTransaction.create({
-      data: { tenantId, customerId, points: -points, balanceAfter, reason: 'Redeemed for discount', refType, refId },
-    });
+    const p = await samePersonOf(db as never, tenantId, customerId);
+    const plan = p ? splitSpend(customerId, p.byId, points) : [];
+    if (!plan.length) throw new BadRequestException('Customer does not have enough points');
+    for (const part of plan) {
+      const c = await db.customer.findFirst({ where: { id: part.id, tenantId }, select: { loyaltyPoints: true } });
+      if (!c || c.loyaltyPoints < part.take) throw new BadRequestException('Customer does not have enough points');
+      const balanceAfter = c.loyaltyPoints - part.take;
+      await db.customer.update({ where: { id: part.id }, data: { loyaltyPoints: balanceAfter } });
+      await db.loyaltyTransaction.create({
+        data: { tenantId, customerId: part.id, points: -part.take, balanceAfter, reason: 'Redeemed for discount', refType, refId },
+      });
+    }
     return points * s.redeemCentsPerPoint;
+  }
+
+  /**
+   * rt465: points for the visit itself, for salons that show no prices or
+   * take the money on another till — "+10 points every visit". Once per
+   * appointment; taken back if the visit is reopened (see payments).
+   */
+  async creditVisit(db: Db, tenantId: string, customerId: string | null | undefined, appointmentId: string): Promise<number> {
+    if (!customerId) return 0;
+    const s = await this.settings.getLoyaltySettings(tenantId);
+    const per = Math.floor(Number(s.earnPointsPerVisit) || 0);
+    if (!s.enabled || per <= 0) return 0;
+    const done = await db.loyaltyTransaction.findMany({ where: { tenantId, refId: appointmentId, refType: { in: ['visit', 'visit-reversal'] } }, select: { points: true } });
+    if (done.reduce((a, t) => a + t.points, 0) > 0) return 0;
+    return this.credit(db, tenantId, customerId, per, 'Visit', 'visit', appointmentId);
   }
 
   /**

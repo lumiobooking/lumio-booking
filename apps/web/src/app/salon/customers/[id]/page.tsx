@@ -33,6 +33,7 @@ interface CustomerDetail {
   id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null;
   notes: string | null; birthDate: string | null; createdAt: string;
   loyaltyPoints?: number;
+  loyaltyPointsTotal?: number;
   loyaltyTransactions?: LoyaltyTxn[];
   appointments: Appt[];
   orders?: OrderRow[];
@@ -142,7 +143,7 @@ function Inner() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 14, marginBottom: 18 }}>
         <Kpi label={t('cu.kSpent')} value={formatPrice(c.stats.totalSpentCents, currency)} accent="#22c55e" />
-        <Kpi label={t('cu.kPoints')} value={`${c.loyaltyPoints ?? 0} ${t('cu.pts')}`} accent="#eab308" />
+        <Kpi label={t('cu.kPoints')} value={`${c.loyaltyPointsTotal ?? c.loyaltyPoints ?? 0} ${t('cu.pts')}`} accent="#eab308" />
         <Kpi label={t('cu.kVisits')} value={String(c.stats.visits ?? c.stats.completed)} accent="#3b82f6" />
         <Kpi label={t('cu.kBookings')} value={String(c.stats.bookings)} accent="#3b82f6" />
         <Kpi label={t('cu.kCompleted')} value={String(c.stats.completed)} accent="#a855f7" />

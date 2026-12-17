@@ -35,6 +35,7 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
   const [otherName, setOtherName] = useState('');
   const [otherContact, setOtherContact] = useState('');
   const [note, setNote] = useState('');
+  const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -71,9 +72,15 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
             note: note || (mode === 'give' ? (vi ? 'Tiệm tặng' : 'Gift from the salon') : undefined),
           },
         });
-        setMsg({ ok: true, text: toOther
+        // rt465: one message to whoever holds the card, with the link to their wallet.
+        let told = '';
+        if (notify) {
+          const r = await apiFetch<{ sent: boolean; to: string }>(`/customer-wallet/gift-card/${encodeURIComponent(card.code)}/notify`, { method: 'POST', token }).catch(() => null);
+          told = r?.sent ? L(` Đã gửi tin báo tới ${r.to}.`, ` Message sent to ${r.to}.`) : L(' Chưa gửi được tin báo.', ' The message could not be sent.');
+        }
+        setMsg({ ok: true, text: (toOther
           ? L(`Đã bán thẻ ${card.code}. Thẻ nằm trong ví của người nhận (theo số/email đã nhập).`, `Sold card ${card.code}. It is in the recipient's wallet (by the phone/email given).`)
-          : L(`Thẻ ${card.code} đã vào ví của khách. Khách xem ngay trong tài khoản hoặc icon tiệm trên điện thoại.`, `Card ${card.code} is in the client's wallet now, on their account page or the salon icon.`) });
+          : L(`Thẻ ${card.code} đã vào ví của khách. Khách xem ngay trong tài khoản hoặc icon tiệm trên điện thoại.`, `Card ${card.code} is in the client's wallet now, on their account page or the salon icon.`)) + told });
       }
       reset(); load(); onChanged?.();
     } catch (e) {
@@ -184,6 +191,12 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
               {w.contact ? L(`Thẻ gắn với ${w.contact}: khách thấy ngay trong ví, dùng khi đặt lịch hoặc tính tiền.`, `Made out to ${w.contact}: it shows in the client's wallet right away.`) : L('Khách chưa có số điện thoại/email.', 'No phone or email on file.')}
               {mode === 'give' ? L(' Thẻ tặng không tính vào doanh thu.', ' A gift card given is not counted as revenue.') : L(' Tiền bán thẻ được ghi vào doanh thu.', ' The sale is recorded as revenue.')}
             </div>
+          )}
+          {mode !== 'points' && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ccbd5e1)' }}>
+              <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+              {L('Gửi tin báo cho người nhận (SMS hoặc email, kèm link xem thẻ)', 'Tell the recipient (SMS or email, with a link to the card)')}
+            </label>
           )}
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" disabled={busy} onClick={submit} style={ui.primaryBtn}>{busy ? '…' : mode === 'points' ? L('Lưu điểm', 'Save points') : mode === 'give' ? L('Tặng thẻ', 'Give card') : L('Bán thẻ', 'Sell card')}</button>

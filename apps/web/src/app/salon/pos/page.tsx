@@ -387,6 +387,8 @@ function Register() {
   const [showScanner, setShowScanner] = useState(false);
   // Gift card redeemed toward this ticket (online-only — needs a live balance check).
   const [giftCard, setGiftCard] = useState<{ code: string; balanceCents: number } | null>(null);
+  /** rt465: the attached client's own gift cards, to pick instead of typing a code. */
+  const [customerCards, setCustomerCards] = useState<{ code: string; balanceCents: number; currency: string }[]>([]);
   const [giftInput, setGiftInput] = useState('');
   // Direct-tip logging: the customer tipped the tech directly (QR/cash) — we only
   // record the amount so payroll shows it. The salon never holds this money.
@@ -594,11 +596,17 @@ function Register() {
   useEffect(() => {
     if (!token || !customerId) return;
     let alive = true;
-    apiFetch<{ loyaltyPoints?: number }>(`/customers/${customerId}`, { token })
-      .then((c) => { if (alive) setCustomerPoints(c?.loyaltyPoints ?? 0); })
+    // rt465: the whole person's points (every profile with the same phone or
+    // email) — the number the client sees on their phone — and their gift cards.
+    apiFetch<{ loyaltyPoints?: number; loyaltyPointsTotal?: number }>(`/customers/${customerId}`, { token })
+      .then((c) => { if (alive) setCustomerPoints(c?.loyaltyPointsTotal ?? c?.loyaltyPoints ?? 0); })
       .catch(() => {});
+    apiFetch<{ code: string; balanceCents: number; currency: string }[]>(`/gift-cards/for-customer/${customerId}`, { token })
+      .then((cs) => { if (alive) setCustomerCards(Array.isArray(cs) ? cs : []); })
+      .catch(() => { if (alive) setCustomerCards([]); });
     return () => { alive = false; };
   }, [token, customerId]);
+  useEffect(() => { if (!customerId) setCustomerCards([]); }, [customerId]);
 
   // Pre-fill the ticket from a checkout link. A walk-in carries its full running
   // ticket — every service done this visit, each with the technician who did it —
@@ -2055,7 +2063,7 @@ function Register() {
           <span style={{ width: compactRow ? 40 : 44, height: compactRow ? 40 : 44, flexShrink: 0, borderRadius: '50%', background: 'rgba(219,39,119,.14)', color: 'var(--ce2e8f0)', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{initials(custName || '?')}</span>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
             <span style={{ fontSize: compactRow ? 15 : 16, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{custName || t('po.custAttached')}</span>
-            <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[custPhone, loyalty.enabled && customerId ? `${customerPoints} ${L('điểm', 'points')}` : ''].filter(Boolean).join(' · ') || (walkInId ? L('Khách tại tiệm', 'In the salon') : '')}</span>
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[custPhone, loyalty.enabled && customerId ? `${customerPoints} ${L('điểm', 'points')}` : '', customerId && customerCards.length ? `🎁 ${fmt(customerCards.reduce((a, c) => a + c.balanceCents, 0))} ${L('thẻ quà', 'gift card')}` : ''].filter(Boolean).join(' · ') || (walkInId ? L('Khách tại tiệm', 'In the salon') : '')}</span>
           </div>
           <button type="button" onClick={() => { setCustomerId(null); setCustomerLabel(null); setBookingCustomer(null); setCustomerPoints(0); setRedeemInput(''); }} style={{ height: 36, padding: '0 12px', borderRadius: 9, border: '1px solid var(--line)', background: 'var(--c0f172a)', fontSize: 13, fontWeight: 600, color: 'var(--ccbd5e1)', cursor: 'pointer' }}>{L('Đổi', 'Change')}</button>
         </div>
@@ -2225,9 +2233,21 @@ function Register() {
           <button type="button" onClick={() => setGiftCard(null)} style={smallBtn}>{t('po.gcRemove')}</button>
         </div>
       ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {customerCards.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {customerCards.map((c) => (
+              <button key={c.code} type="button" onClick={() => { setGiftCard({ code: c.code, balanceCents: c.balanceCents }); setGiftInput(''); setError(null); }}
+                style={{ minHeight: 36, padding: '0 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', fontWeight: 600, cursor: 'pointer' }}>
+                🎁 {c.code} · {fmt(c.balanceCents)} — {L('Dùng', 'Use')}
+              </button>
+            ))}
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <input value={giftInput} autoFocus onChange={(e) => setGiftInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyGift(); } }} placeholder={t('po.gcPlaceholder')} style={{ ...adjInput, textAlign: 'left' }} />
           <button type="button" onClick={applyGift} style={{ height: 40, padding: '0 14px', borderRadius: 10, border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>{t('po.gcApply')}</button>
+        </div>
         </div>
       ))}
       {adj === 'charge' && (

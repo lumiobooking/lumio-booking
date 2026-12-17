@@ -18,7 +18,7 @@ function make(orderCount: number) {
       create: async (a: Row) => { touched.push(a); return { id: 'new' }; },
     },
   };
-  const svc = new PaymentsService(prisma as never, { log: async () => undefined } as never, { award: async () => undefined } as never);
+  const svc = new PaymentsService(prisma as never, { log: async () => undefined } as never, { award: async () => undefined, creditVisit: async () => 0 } as never);
   (svc as unknown as Row).provider = { name: 'mock' };
   return { svc, touched, counts };
 }

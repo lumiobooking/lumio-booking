@@ -87,3 +87,34 @@ describe('GiftCardsService tenant isolation + balance math', () => {
     expect(card.status).toBe('REDEEMED');
   });
 });
+
+describe('rt465 — the till lists only this client\'s cards at this salon', () => {
+  type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const people = [
+    { id: 'a1', tenantId: 'A', email: 'lan@x.com', phone: '+15128868189', loyaltyPoints: 0 },
+    { id: 'b1', tenantId: 'B', email: 'lan@x.com', phone: '+15128868189', loyaltyPoints: 0 },
+  ];
+  const cards = [
+    { tenantId: 'A', code: 'A1', balanceCents: 3500, initialCents: 5000, currency: 'USD', expiresAt: null, recipientContact: '(512) 886-8189', status: 'ACTIVE' },
+    { tenantId: 'A', code: 'A2', balanceCents: 1000, initialCents: 1000, currency: 'USD', expiresAt: null, recipientContact: 'someone@else.com', status: 'ACTIVE' },
+    { tenantId: 'B', code: 'B1', balanceCents: 9900, initialCents: 9900, currency: 'USD', expiresAt: null, recipientContact: 'lan@x.com', status: 'ACTIVE' },
+  ];
+  const prisma = {
+    customer: {
+      findFirst: async ({ where }: Row) => people.find((r) => r.id === where.id && r.tenantId === where.tenantId) ?? null,
+      findMany: async ({ where }: Row) => people.filter((r) => r.tenantId === where.tenantId),
+    },
+    giftCard: { findMany: async ({ where }: Row) => cards.filter((c) => c.tenantId === where.tenantId) },
+  };
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { GiftCardsService } = require('./gift-cards.service');
+  const svc = new GiftCardsService(prisma as never, {} as never, {} as never);
+  it("shows the card made out to her phone, not another person's, not salon B's", async () => {
+    const out = await svc.forCustomer({ role: 'SALON_ADMIN', tenantId: 'A', userId: 'u' }, 'a1');
+    expect(out.map((c: Row) => c.code)).toEqual(['A1']);
+    expect(out[0].recipientContact).toBeUndefined();
+  });
+  it("salon A cannot list salon B's client", async () => {
+    await expect(svc.forCustomer({ role: 'SALON_ADMIN', tenantId: 'A', userId: 'u' }, 'b1')).rejects.toThrow();
+  });
+});

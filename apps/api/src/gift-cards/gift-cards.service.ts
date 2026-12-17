@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { randomInt } from 'crypto';
 import { PaymentStatus, PaymentType, Prisma } from '@prisma/client';
+import { samePersonOf } from '../common/same-person';
+import { cardIsTheirs } from '../customer-account/customer-account';
 import { PrismaService } from '../prisma/prisma.service';
 import { addDaysToKey, startOfDayTz } from '../common/salon-time';
 import { AuditService } from '../audit/audit.service';
@@ -90,6 +92,26 @@ export class GiftCardsService {
   }
 
   /** Issue (sell) a gift card. Records the sale as revenue unless recordSale=false. */
+  /**
+   * rt465 — the cards one client holds here (made out to any phone or email of
+   * the same person), for the till: pick one instead of typing its code.
+   */
+  async forCustomer(user: AuthenticatedUser, customerId: string) {
+    const tenantId = this.tenantId(user);
+    const p = await samePersonOf(this.prisma as never, tenantId, customerId);
+    if (!p) throw new NotFoundException('Customer not found');
+    const now = new Date();
+    const cards = await this.prisma.giftCard.findMany({
+      where: { tenantId, status: 'ACTIVE', balanceCents: { gt: 0 }, recipientContact: { not: null } },
+      select: { code: true, balanceCents: true, initialCents: true, currency: true, expiresAt: true, recipientContact: true },
+      take: 2000,
+    });
+    return cards
+      .filter((g) => p.byId.some((r) => cardIsTheirs(g.recipientContact, r.phone ?? null, r.email ?? null)))
+      .filter((g) => !g.expiresAt || g.expiresAt > now)
+      .map(({ recipientContact: _rc, ...g }) => g);
+  }
+
   async issue(user: AuthenticatedUser, dto: IssueGiftCardDto) {
     const tenantId = this.tenantId(user);
     const amount = Math.round(dto.amountCents);

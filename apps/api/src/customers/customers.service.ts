@@ -15,6 +15,7 @@ import { TrashService } from '../maintenance/trash.service';
 import { dialCodeFor, toE164 } from '../common/phone';
 import { appointmentServices, historiesOf, walkInServices, type CustomerHistory, type VisitRow } from './customer-history';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
+import { samePersonOf } from '../common/same-person';
 
 /** Clients the list returns at once (a salon's whole book; the page pages it). */
 export const CUSTOMER_LIST_MAX = 20_000;
@@ -665,8 +666,12 @@ export class CustomersService {
     // What the client spent and how often they came in the salon's previous system.
     const past = { spentCents: rec?.importedSpentCents ?? 0, visits: rec?.importedVisits ?? 0, lastVisitAt: rec?.lastVisitAt ?? null, source: rec?.importSource ?? null, importedAt: rec?.importedAt ?? null };
 
+    // rt465: the points of the whole person (every profile with the same phone
+    // or email) — what the client sees on their phone and what the till can spend.
+    const person = await samePersonOf(this.prisma as never, tenantId, customer.id).catch(() => null);
     return {
       ...customer,
+      loyaltyPointsTotal: person?.points ?? customer.loyaltyPoints,
       industryFields: (rec?.industryFields && typeof rec.industryFields === 'object' ? rec.industryFields : {}) as Record<string, string | number>,
       orders,
       profile,

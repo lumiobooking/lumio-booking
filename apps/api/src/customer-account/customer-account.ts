@@ -271,3 +271,17 @@ export function useHandoff(prev: unknown, nonce: string, customerId: string, now
   if (!installs[customerId]) installs[customerId] = new Date(now).toISOString();
   return { used, installs };
 }
+
+/** rt465: the message that tells someone they have a gift card, with the link to their wallet. */
+export function giftCardMessage(lang: 'vi' | 'en', salon: string, cents: number, currency: string, code: string, name: string | null, walletUrl: string) {
+  const amt = (() => { try { return new Intl.NumberFormat(lang === 'vi' && currency === 'VND' ? 'vi-VN' : 'en-US', { style: 'currency', currency, maximumFractionDigits: currency === 'VND' ? 0 : 2 }).format(cents / 100); } catch { return `${(cents / 100).toFixed(2)} ${currency}`; } })();
+  const hi = name ? (lang === 'vi' ? `Chào ${name.split(/\s+/)[0]}, ` : `Hi ${name.split(/\s+/)[0]}, `) : '';
+  const sms = lang === 'vi'
+    ? `${salon}: ${hi}bạn vừa nhận thẻ quà ${amt} (mã ${code}). Xem và đặt lịch: ${walletUrl}`
+    : `${salon}: ${hi}you have a ${amt} gift card (code ${code}). See it & book: ${walletUrl}`;
+  const subject = lang === 'vi' ? `Bạn vừa nhận thẻ quà ${amt} ở ${salon}` : `Your ${amt} gift card at ${salon}`;
+  const text = lang === 'vi'
+    ? `${hi}bạn vừa nhận thẻ quà ${amt} ở ${salon}.\nMã thẻ: ${code}\nXem thẻ, điểm và đặt lịch (đăng nhập bằng số điện thoại hoặc email này): ${walletUrl}`
+    : `${hi}you have a ${amt} gift card at ${salon}.\nCard code: ${code}\nSee it, your points and book (sign in with this phone or email): ${walletUrl}`;
+  return { sms, subject, text };
+}

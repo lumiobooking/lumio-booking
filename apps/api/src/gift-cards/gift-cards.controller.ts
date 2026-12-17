@@ -28,6 +28,12 @@ export class GiftCardsController {
     return this.giftCards.list(user, status);
   }
 
+  /** rt465: the client's own cards, for the till. Declared before ':id' routes. */
+  @Get('for-customer/:customerId')
+  forCustomer(@CurrentUser() user: AuthenticatedUser, @Param('customerId') customerId: string) {
+    return this.giftCards.forCustomer(user, customerId);
+  }
+
   @Get('lookup/:code')
   lookup(@CurrentUser() user: AuthenticatedUser, @Param('code') code: string) {
     return this.giftCards.lookup(user, code);

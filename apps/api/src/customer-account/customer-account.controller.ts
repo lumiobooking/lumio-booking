@@ -103,4 +103,9 @@ export class CustomerWalletAdminController {
 
   @Get(':id')
   view(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.adminWallet(user, id); }
+
+  /** rt465: tell the card's recipient they have it (SMS or email, the salon's usual sender). */
+  @Post('gift-card/:code/notify')
+  @RateLimit(30, 15 * 60_000)
+  notify(@CurrentUser() user: AuthenticatedUser, @Param('code') code: string) { return this.svc.notifyGiftCard(user, code); }
 }

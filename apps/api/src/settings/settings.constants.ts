@@ -14,6 +14,8 @@ export interface LoyaltySettings {
   earnPointsPerDollar: number; // points earned per $1 paid (e.g. 1)
   redeemCentsPerPoint: number; // value of 1 point when redeemed, in cents (e.g. 5 → 100 pts = $5)
   minRedeemPoints: number; // minimum points required to redeem (e.g. 100)
+  /** rt465: points for every finished visit (works with no prices or another till). 0 = off. */
+  earnPointsPerVisit?: number;
 }
 
 export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
@@ -21,6 +23,7 @@ export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
   earnPointsPerDollar: 1,
   redeemCentsPerPoint: 5,
   minRedeemPoints: 100,
+  earnPointsPerVisit: 0,
 };
 
 // Weekday auto-discounts: encourage bookings on quieter days. Each rule applies

@@ -95,7 +95,7 @@ export class SettingsController {
   @Patch('loyalty')
   updateLoyalty(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: { enabled?: boolean; earnPointsPerDollar?: number; redeemCentsPerPoint?: number; minRedeemPoints?: number },
+    @Body() dto: { enabled?: boolean; earnPointsPerDollar?: number; redeemCentsPerPoint?: number; minRedeemPoints?: number; earnPointsPerVisit?: number },
   ) {
     return this.settings.updateLoyalty(user, dto);
   }

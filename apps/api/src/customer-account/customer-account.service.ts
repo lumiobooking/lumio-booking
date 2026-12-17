@@ -14,7 +14,7 @@ import { publicWebBase } from '../common/public-url.util';
 import { samePhone } from '../customers/record-alerts';
 import { CAMPAIGN_KEYS, campaignRelatedType, offerLabel, type CampaignOffer } from '../campaigns/campaigns.constants';
 import {
-  CODE_MAX_TRIES, CODE_TTL_MS, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
+  CODE_MAX_TRIES, CODE_TTL_MS, giftCardMessage, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
   UPSELL_KEY, applyUpsell, CLIENT_APP_KEY, needsRenew, signHandoff, verifyHandoff, useHandoff, bookedTogether, visitsOf, cleanUpsell, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
 } from './customer-account';
 
@@ -344,6 +344,40 @@ export class CustomerAccountService {
     };
   }
 
+  /**
+   * rt465 — "Bạn vừa nhận thẻ quà". One message to whoever the card is made out
+   * to (the client, or the friend a client bought it for), with the link to
+   * their wallet. SMS goes through the salon's usual sender and limits.
+   */
+  async notifyGiftCard(user: AuthenticatedUser, code: string) {
+    const tenantId = this.scope(user);
+    const t = await this.prisma.tenant.findFirst({ where: { id: tenantId }, select: { id: true, name: true, slug: true } });
+    const card = t ? await this.db.giftCard.findFirst({ where: { tenantId, code: String(code ?? '').trim().toUpperCase() }, select: { id: true, code: true, balanceCents: true, currency: true, recipientName: true, recipientContact: true, expiresAt: true } }) : null;
+    if (!t || !card) throw new NotFoundException('Gift card not found');
+    const contact = parseContact(card.recipientContact);
+    if (!contact) throw new BadRequestException('Thẻ chưa có số điện thoại hoặc email người nhận.');
+    const vi = (await this.country(t.id)).toUpperCase() === 'VN';
+    const msg = giftCardMessage(vi ? 'vi' : 'en', t.name, card.balanceCents, card.currency, card.code, card.recipientName, `${publicWebBase()}/c/${t.slug}`);
+    const n = await this.settings.getNotificationSettings(t.id);
+    const related = { relatedType: 'gift_card', relatedId: card.id };
+    let status = 'SENT';
+    if (contact.kind === 'phone') {
+      const r = (await this.notifications.send({ tenantId: t.id, channel: NotificationChannel.SMS, recipient: contact.value, body: msg.sms, twilio: n.twilio, ...related } as never).catch(() => ({ status: 'FAILED' }))) as { status?: string } | null;
+      status = r?.status ?? 'SENT';
+    } else {
+      const senderName = n.senderName || t.name;
+      const replyTo = n.replyTo || n.senderEmail || undefined;
+      const smtp = n.smtp.user && n.smtp.pass ? { host: n.smtp.host, port: n.smtp.port, user: n.smtp.user, pass: n.smtp.pass, secure: n.smtp.secure, replyTo: n.replyTo || undefined, from: `${senderName} <${n.senderEmail || n.smtp.user}>` } : undefined;
+      const brevo = n.brevo.apiKey && n.senderEmail ? { apiKey: n.brevo.apiKey, senderEmail: n.senderEmail, replyTo: n.replyTo || undefined, senderName: n.brevo.senderName || senderName } : undefined;
+      const gmail = n.gmail.clientId && n.gmail.clientSecret && n.gmail.refreshToken && n.gmail.senderEmail
+        ? { clientId: n.gmail.clientId, clientSecret: n.gmail.clientSecret, refreshToken: n.gmail.refreshToken, senderEmail: n.gmail.senderEmail, senderName, replyTo } : undefined;
+      const r = (await this.notifications.send({ tenantId: t.id, channel: NotificationChannel.EMAIL, recipient: contact.value, subject: msg.subject, body: msg.text, smtp, brevo, gmail, mailService: n.mailService, senderName, replyTo, ...related } as never).catch(() => ({ status: 'FAILED' }))) as { status?: string } | null;
+      status = r?.status ?? 'SENT';
+    }
+    await this.audit.log({ tenantId, userId: user.userId, action: 'gift_card.notified', resourceType: 'gift_card', resourceId: card.id, metadata: { via: contact.kind, status } }).catch(() => undefined);
+    return { sent: status !== 'FAILED', via: contact.kind, to: maskContact(contact) };
+  }
+
   async me(slug: string, token: unknown) {
     const { t, c, s } = await this.session(slug, token);
     const now = new Date();
@@ -354,10 +388,32 @@ export class CustomerAccountService {
     const w = await this.walletOf(t, c, now);
     const person = w.person;
     const mine = { tenantId: t.id, OR: [{ customerId: { in: person.ids } }, ...(person.apptIds.length ? [{ id: { in: person.apptIds } }] : [])] };
-    const [upcoming, past] = await Promise.all([
+    const [upcoming, past, tillRows] = await Promise.all([
       this.db.appointment.findMany({ where: { ...mine, status: { in: OPEN }, startTime: { gte: new Date(now.getTime() - 2 * 3600_000) } }, select: apptSelect, orderBy: { startTime: 'asc' }, take: 10 }),
       this.db.appointment.findMany({ where: { ...mine, status: { in: DONE } }, select: apptSelect, orderBy: { startTime: 'desc' }, take: 10 }),
+      // rt465: a walk-in paid at the till is a visit too (no booking behind it).
+      this.db.order.findMany({
+        where: { tenantId: t.id, customerId: { in: person.ids }, status: 'PAID', appointmentId: null, appointmentIds: { isEmpty: true } },
+        select: { createdAt: true, paidAt: true, totalCents: true, currency: true, items: { select: { kind: true, name: true, serviceId: true, staffMemberId: true } } },
+        orderBy: { createdAt: 'desc' }, take: 10,
+      }).catch(() => []),
     ]);
+    const staffIds = [...new Set((tillRows as Row[]).flatMap((o) => (o.items as Row[]).map((i) => i.staffMemberId).filter(Boolean)))] as string[];
+    const staffRows: Row[] = staffIds.length ? await this.db.staffMember.findMany({ where: { tenantId: t.id, id: { in: staffIds } }, select: { id: true, firstName: true, isActive: true } }).catch(() => []) : [];
+    const staffById = new Map(staffRows.map((x) => [x.id, x]));
+    const tillLine = (o: Row) => {
+      const svc = (o.items as Row[]).filter((i) => i.kind === 'SERVICE');
+      const lines = svc.length ? svc : (o.items as Row[]);
+      const tech = staffById.get((svc.find((i) => i.staffMemberId)?.staffMemberId as string) ?? '');
+      const ids = [...new Set(svc.map((i) => i.serviceId).filter(Boolean))] as string[];
+      return {
+        when: o.paidAt ?? o.createdAt, status: 'COMPLETED', services: lines.map((i) => String(i.name)), staff: tech?.firstName ?? null,
+        priceCents: o.totalCents, currency: o.currency,
+        rebookUrl: ids.length
+          ? `${publicWebBase()}/book/${t.slug}?services=${encodeURIComponent(ids.join(','))}` + (tech && tech.isActive !== false ? `&staff=${encodeURIComponent(tech.id)}` : '') + '&go=time'
+          : `${publicWebBase()}/book/${t.slug}`,
+      };
+    };
 
     const line = (a: Row) => {
       const extras = (Array.isArray(a.addons) ? a.addons : []).filter(Boolean) as Row[];
@@ -376,7 +432,8 @@ export class CustomerAccountService {
       salon: { name: t.name, slug: t.slug, bookUrl: `${publicWebBase()}/book/${t.slug}` },
       me: { firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email },
       upcoming: (upcoming as Row[]).map((a) => ({ ...line(a), manageUrl: this.bookings.buildApptManageUrl(a.id) })),
-      past: (past as Row[]).map(line),
+      past: [...(past as Row[]).map(line), ...(tillRows as Row[]).map(tillLine)]
+        .sort((a, b) => new Date(b.when).getTime() - new Date(a.when).getTime()).slice(0, 10),
       points: w.points,
       wallet: {
         giftCards: w.giftCards.map((g: Row) => ({ code: g.code, balanceCents: g.balanceCents, initialCents: g.initialCents, currency: g.currency, expiresAt: g.expiresAt })),

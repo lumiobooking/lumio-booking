@@ -198,7 +198,7 @@ export class SettingsService implements OnApplicationBootstrap {
 
   async updateLoyalty(
     user: AuthenticatedUser,
-    dto: { enabled?: boolean; earnPointsPerDollar?: number; redeemCentsPerPoint?: number; minRedeemPoints?: number },
+    dto: { enabled?: boolean; earnPointsPerDollar?: number; redeemCentsPerPoint?: number; minRedeemPoints?: number; earnPointsPerVisit?: number },
   ) {
     const tenantId = this.tenantId(user);
     const cur = await this.getLoyaltySettings(tenantId);
@@ -208,6 +208,7 @@ export class SettingsService implements OnApplicationBootstrap {
       earnPointsPerDollar: num(dto.earnPointsPerDollar, cur.earnPointsPerDollar),
       redeemCentsPerPoint: num(dto.redeemCentsPerPoint, cur.redeemCentsPerPoint),
       minRedeemPoints: num(dto.minRedeemPoints, cur.minRedeemPoints),
+      earnPointsPerVisit: Math.min(1000, Math.floor(num(dto.earnPointsPerVisit, cur.earnPointsPerVisit ?? 0))),
     };
     await this.writeKey(tenantId, LOYALTY_SETTINGS_KEY, next);
     await this.audit.log({ tenantId, userId: user.userId, action: 'settings.loyalty_updated', resourceType: 'tenant', resourceId: tenantId });

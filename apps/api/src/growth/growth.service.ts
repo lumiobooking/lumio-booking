@@ -10,6 +10,8 @@ import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTa
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
+import { contentCalendar } from './content-calendar';
+import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings } from '../content/autopilot';
 import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
 import { contentMix } from './content-mix';
 import { refineTrade } from './visibility';
@@ -450,7 +452,36 @@ export class GrowthService {
       ]);
       return { ...w, out: { posts: Number(posts) || 0, articles: Number(articles) || 0 } };
     }));
-    return { ...plan, weeks };
+    // rt478: the month's calendar — the salon's own posting days, channels and real posts.
+    const [ap, conns, gbpRow, sites, posts] = await Promise.all([
+      this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: AUTOPILOT_KEY } } }).catch(() => null as Row | null),
+      this.db.marketingChannelConnection.findMany({ where: { tenantId }, select: { platform: true, status: true } }).catch(() => [] as Row[]),
+      this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'googleReviews' } } }).catch(() => null as Row | null),
+      this.db.wordpressSite.count({ where: { tenantId, isActive: true } }).catch(() => 0),
+      this.db.socialPost.findMany({ where: { tenantId, deletedAt: null, publishedDay: { gte: `${month}-01`, lte: `${month}-31` } }, orderBy: { publishedAt: 'asc' }, take: 200, select: { platform: true, permalink: true, thumbnailUrl: true, caption: true, publishedDay: true } }).catch(() => [] as Row[]),
+    ]);
+    const auto = cleanSettings(ap?.value ?? null);
+    const live = (p: string) => (conns as Row[]).some((c) => String(c.platform) === p && !/disconnect|revok|error|inactive/i.test(String(c.status ?? '')));
+    const posted: Record<string, { platform: string; href: string | null; img: string | null; text: string }[]> = {};
+    for (const r of posts as Row[]) {
+      const d = String(r.publishedDay ?? '');
+      if (!d) continue;
+      (posted[d] ??= []).push({ platform: String(r.platform), href: r.permalink ?? null, img: r.thumbnailUrl ?? null, text: String(r.caption ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) });
+    }
+    const calendar = contentCalendar({
+      trade, services: names.slice(0, 3), monthStart: `${month}-01`, daysInMonth, today: dayKeyTz(new Date(), tz),
+      postDays: DAYS_BY_COUNT[auto.perWeek] ?? DAYS_BY_COUNT[3], perWeek: auto.perWeek,
+      has: {
+        facebook: live('facebook') || live('meta_social') || auto.channels.includes('facebook'),
+        instagram: live('instagram') || auto.channels.includes('instagram'),
+        tiktok: live('tiktok') || auto.channels.includes('tiktok' as never),
+        youtube: live('youtube'),
+        gbp: !!(gbpRow?.value as Row | undefined)?.connected,
+        website: Number(sites) > 0,
+      },
+      posted,
+    });
+    return { ...plan, weeks, calendar };
   }
 
   /** rt476 — up to six months, ending with the month shown: the numbers an owner watches, as bars. */

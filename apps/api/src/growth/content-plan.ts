@@ -26,7 +26,7 @@ export interface PlanWeek { no: number; from: string; to: string; focus: string;
 export type Phase = 'nen-tang' | 'tim-thay' | 'giu-khach';
 export interface ContentPlan { trade: string; phase: Phase; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[] }
 
-type Fam = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'food' | 'dental';
+export type Fam = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'food' | 'dental';
 
 interface Kit {
   name: string;
@@ -52,7 +52,7 @@ interface Kit {
   seat: string;
 }
 
-const KIT: Record<Fam, Kit> = {
+export const KIT: Record<Fam, Kit> = {
   nail: {
     name: 'tiệm nail', book: 'đặt lịch', svc: ['Gel-X', 'Pedicure', 'Dip powder'],
     close: 'cận cảnh bộ móng dưới ánh sáng tự nhiên, thấy rõ form móng, độ bóng và màu thật',
@@ -143,7 +143,7 @@ const KIT: Record<Fam, Kit> = {
   },
 };
 
-function famOf(trade: SeoTrade | string): Fam {
+export function famOf(trade: SeoTrade | string): Fam {
   switch (String(trade).toUpperCase()) {
     case 'NAIL': return 'nail';
     case 'LASH': return 'lash';

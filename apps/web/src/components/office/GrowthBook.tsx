@@ -107,7 +107,7 @@ const SECTIONS = [
   { id: 'tong-quan', no: '1', t: 'Tổng quan', s: 'Tổng quan' },
   { id: 'da-lam', no: '2', t: 'Lumio đã làm gì cho tiệm', s: 'Lumio đã làm' },
   { id: 'ket-qua', no: '3', t: 'Kết quả và chỗ khách đang mất', s: 'Kết quả' },
-  { id: 'ke-hoach', no: '4', t: 'Kế hoạch nội dung tháng này', s: 'Kế hoạch nội dung' },
+  { id: 'ke-hoach', no: '4', t: 'Kế hoạch marketing tháng này', s: 'Kế hoạch' },
   { id: 'thang-toi', no: '5', t: 'Tháng tới', s: 'Tháng tới' },
   { id: 'chi-tiet', no: '6', t: 'Chi tiết', s: 'Chi tiết' },
 ];
@@ -393,7 +393,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
             </Section>
 
  {v.plan && v.plan.weeks.length > 0 && (
-              <Section id="ke-hoach" no="4" title="Kế hoạch nội dung tháng này" lead="Từng bài, từng video trong tháng: làm về cái gì, cần thể hiện gì, có giá trị gì với người xem, và đo bằng gì. Viết theo ngành và theo dịch vụ khách của tiệm đặt nhiều nhất.">
+              <Section id="ke-hoach" no="4" title="Kế hoạch marketing tháng này" lead="Kênh nào làm gì, chủ đề nào cho ngành của tiệm, mỗi thứ trong tuần đăng chủ đề gì, và lịch từng ngày trong tháng: bài đó là video hay ảnh, nói về dịch vụ nào, cần thể hiện gì, có giá trị gì với người xem, đo bằng gì.">
                 <ContentPlan plan={v.plan} today={v.today} phone={phone} />
               </Section>
             )}

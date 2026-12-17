@@ -223,11 +223,23 @@ export function Fold({ id, title, sub, open, onToggle, children }: { id: string;
   );
 }
 
-/* ── rt477: Kế hoạch nội dung tháng này ───────────────────────── */
+/* ── rt477 / rt478: Kế hoạch marketing tháng ─────────────────── */
 
 export type PlanItem = { kind: 'video' | 'photo' | 'carousel' | 'google' | 'web' | 'sms'; channel: string; title: string; show: string[]; value: string; measure: string };
 export type PlanWeek = { no: number; from: string; to: string; focus: string; why: string; items: PlanItem[]; out?: { posts: number; articles: number } };
-export type ContentPlanView = { trade: string; phase: string; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[] };
+export type CalDay = {
+  date: string; wd: number; weekNo: number; key: string; topic: string; goal: string;
+  kind: 'video' | 'photo' | 'carousel'; channel: string; title: string; show: string[]; value: string; measure: string;
+  status: 'done' | 'missed' | 'today' | 'planned'; posts: { platform: string; href: string | null; img: string | null; text: string }[];
+};
+export type CalendarView = {
+  perWeek: number;
+  channels: { key: string; name: string; duty: string; state: 'on' | 'missing' | 'optional' }[];
+  matrix: { topic: string; ours: string }[]; matrixTrade: string;
+  week: { wd: number; day: string; key: string; topic: string; goal: string; on: boolean }[];
+  days: CalDay[];
+};
+export type ContentPlanView = { trade: string; phase: string; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[]; calendar?: CalendarView };
 
 const KIND: Record<PlanItem['kind'], [string, string, string]> = {
   video: ['Video', '#7c2d92', '#f5e9f8'],
@@ -237,15 +249,141 @@ const KIND: Record<PlanItem['kind'], [string, string, string]> = {
   web: ['Bài website', '#975f0b', '#fdf5e6'],
   sms: ['Tin nhắn', '#566075', '#f3f5f8'],
 };
+const STATUS: Record<CalDay['status'], [string, string, string]> = {
+  done: ['Đã đăng', C.go, C.goBg],
+  missed: ['Chưa đăng', C.bad, '#fdeceb'],
+  today: ['Hôm nay', C.blue, C.blueBg],
+  planned: ['Sắp đăng', C.faint, C.soft],
+};
+const WD_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '9px 12px', borderBottom: `1px solid ${C.line}`, textAlign: 'left' };
+const td: CSSProperties = { padding: '10px 12px', borderBottom: `1px solid ${C.line}`, fontSize: 14, verticalAlign: 'top' };
+
+function Pill({ t }: { t: [string, string, string] }) {
+  return <span style={{ fontSize: 12, fontWeight: 700, color: t[1], background: t[2], borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>{t[0]}</span>;
+}
+
+/** What to show, why it matters, how it is measured — the body of one post. */
+function Brief({ show, value, measure }: { show: string[]; value: string; measure: string }) {
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <div style={{ display: 'grid', gap: 4 }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: C.faint, textTransform: 'uppercase', letterSpacing: '.06em' }}>Cần thể hiện</span>
+        {show.map((x, j) => (
+          <div key={j} style={{ display: 'grid', gridTemplateColumns: '14px minmax(0,1fr)', gap: 6, fontSize: 14 }}><span style={{ color: C.faint }}>•</span><span style={{ minWidth: 0 }}>{cap(x)}</span></div>
+        ))}
+      </div>
+      <div style={{ fontSize: 14, background: C.goBg, color: '#145c33', borderRadius: 10, padding: '8px 10px' }}><b>Giá trị cho người xem:</b> {value}</div>
+      <div style={{ fontSize: 13, color: C.mute }}><b style={{ color: C.ink }}>Đo bằng:</b> {measure}</div>
+    </div>
+  );
+}
+
+function Row({ head, open, onToggle, children }: { head: ReactNode; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div style={{ borderTop: `1px solid ${C.line}` }}>
+      <button type="button" onClick={onToggle} aria-expanded={open}
+        style={{ width: '100%', border: 0, background: open ? '#fafbfc' : 'none', padding: '10px 14px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: C.ink }}>
+        {head}
+      </button>
+      {open && <div style={{ padding: '4px 14px 14px', background: '#fafbfc' }}>{children}</div>}
+    </div>
+  );
+}
+
+function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal: CalendarView; today: string; phone: boolean }) {
+  const curWeek = plan.weeks.find((w) => today >= w.from && today <= w.to)?.no ?? 1;
+  const firstOpen = cal.days.find((d) => d.date >= today)?.date ?? null;
+  const [weeksOpen, setWeeksOpen] = useState<Set<number>>(() => new Set([curWeek]));
+  const [open, setOpen] = useState<string | null>(firstOpen);
+  const toggleWeek = (n: number) => setWeeksOpen((c) => { const x = new Set(c); if (x.has(n)) x.delete(n); else x.add(n); return x; });
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ fontSize: 14, color: C.mute }}>Tiệm đăng <b style={{ color: C.ink }}>{cal.perWeek} bài mỗi tuần</b> trên mạng xã hội. Mỗi ngày đăng có một chủ đề và một mục tiêu theo lịch trong tuần. Bấm vào từng ngày để xem bài đó làm gì.</div>
+      {plan.weeks.map((w) => {
+        const days = cal.days.filter((d) => d.weekNo === w.no);
+        const extra = w.items.filter((i) => i.kind === 'google' || i.kind === 'web' || i.kind === 'sms');
+        const done = days.filter((d) => d.status === 'done').length;
+        const isOpen = weeksOpen.has(w.no);
+        return (
+          <div key={w.no} style={{ ...box, overflow: 'hidden' }}>
+            <button type="button" onClick={() => toggleWeek(w.no)} aria-expanded={isOpen}
+              style={{ width: '100%', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', padding: '12px 14px', border: 0, background: w.no === curWeek ? C.blueBg : 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: C.ink }}>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>Tuần {w.no} · {dm(w.from)}–{dm(w.to)}{w.no === curWeek ? ' · tuần này' : ''}</span>
+                <span style={{ display: 'block', fontSize: 13, color: C.mute }}>Trọng tâm: {w.focus}</span>
+              </span>
+              <span style={{ flex: 'none', fontSize: 13, color: C.mute, textAlign: 'right' }}>
+                {days.length} bài{extra.length ? ` + ${extra.length} việc` : ''}{w.from <= today ? <><br /><b style={{ color: done === days.length ? C.go : C.ink }}>{done}/{days.length} đã đăng</b></> : null}
+              </span>
+            </button>
+            {isOpen && (
+              <div>
+                <div style={{ padding: '0 14px 10px', fontSize: 14, color: C.mute, background: w.no === curWeek ? C.blueBg : 'none' }}>{w.why}</div>
+                {days.map((d) => (
+                  <Row key={d.date} open={open === d.date} onToggle={() => setOpen(open === d.date ? null : d.date)}
+                    head={
+                      <span style={{ display: 'grid', gridTemplateColumns: phone ? '52px minmax(0,1fr)' : '64px 220px minmax(0,1fr) auto', gap: phone ? 8 : 12, alignItems: 'start' }}>
+                        <span style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}><b>{WD_SHORT[d.wd]}</b><span style={{ display: 'block', color: C.faint }}>{dm(d.date)}</span></span>
+                        {!phone && <span style={{ fontSize: 13, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{d.topic}</span><span style={{ color: C.faint }}>Mục tiêu: {d.goal}</span></span>}
+                        <span style={{ minWidth: 0, display: 'grid', gap: 4 }}>
+                          <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><Pill t={KIND[d.kind]} /><span style={{ fontSize: 12, color: C.faint }}>{d.channel}</span>{phone && <Pill t={STATUS[d.status]} />}</span>
+                          <span style={{ fontSize: 14, fontWeight: 600 }}>{d.title}</span>
+                          {phone && <span style={{ fontSize: 12, color: C.faint }}>{d.topic} · {d.goal}</span>}
+                        </span>
+                        {!phone && <Pill t={STATUS[d.status]} />}
+                      </span>
+                    }>
+                    <div style={{ display: 'grid', gap: 10, gridTemplateColumns: phone || !d.posts.length ? '1fr' : 'minmax(0,3fr) minmax(0,2fr)' }}>
+                      <Brief show={d.show} value={d.value} measure={d.measure} />
+                      {d.posts.length > 0 && (
+                        <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: C.faint, textTransform: 'uppercase', letterSpacing: '.06em' }}>Bài đã đăng</span>
+                          {d.posts.map((p, i) => (
+                            <a key={i} href={p.href ?? undefined} target="_blank" rel="noreferrer" style={{ display: 'flex', gap: 8, alignItems: 'center', textDecoration: 'none', color: C.ink, ...box, padding: 8 }}>
+                              {p.img && <img src={p.img} alt="" loading="lazy" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, flex: 'none' }} />}
+                              <span style={{ minWidth: 0, fontSize: 13 }}><b style={{ textTransform: 'capitalize' }}>{p.platform}</b><span style={{ display: 'block', color: C.mute, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.text || 'Xem bài'}</span></span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </Row>
+                ))}
+                {extra.map((it, i) => {
+                  const id = `w${w.no}-x${i}`;
+                  return (
+                    <Row key={id} open={open === id} onToggle={() => setOpen(open === id ? null : id)}
+                      head={
+                        <span style={{ display: 'grid', gridTemplateColumns: phone ? '52px minmax(0,1fr)' : '64px 220px minmax(0,1fr) auto', gap: phone ? 8 : 12, alignItems: 'start' }}>
+                          <span style={{ fontSize: 13, color: C.faint }}>Trong tuần</span>
+                          {!phone && <span style={{ fontSize: 13, color: C.faint }}>Việc thêm của tuần</span>}
+                          <span style={{ minWidth: 0, display: 'grid', gap: 4 }}>
+                            <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><Pill t={KIND[it.kind]} /><span style={{ fontSize: 12, color: C.faint }}>{it.channel}</span></span>
+                            <span style={{ fontSize: 14, fontWeight: 600 }}>{it.title}</span>
+                          </span>
+                          {!phone && <span />}
+                        </span>
+                      }>
+                      <Brief show={it.show} value={it.value} measure={it.measure} />
+                    </Row>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const TABS = [['thang', 'Lịch cả tháng'], ['tuan', 'Lịch chủ đề trong tuần'], ['nganh', 'Chủ đề theo ngành'], ['kenh', 'Nhiệm vụ từng kênh']] as const;
 
 export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; today: string; phone: boolean }) {
-  const cur = plan.weeks.find((w) => today >= w.from && today <= w.to)?.no ?? (today < (plan.weeks[0]?.from ?? '') ? 1 : plan.weeks.length);
-  const [sel, setSel] = useState<number>(cur);
-  const w = plan.weeks.find((x) => x.no === sel) ?? plan.weeks[0];
-  if (!w) return null;
-  const planned = w.items.filter((i) => i.kind !== 'sms' && i.kind !== 'web').length;
-  const plannedWeb = w.items.filter((i) => i.kind === 'web').length;
-  const past = w.from <= today;
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('thang');
+  const cal = plan.calendar;
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ ...box, padding: '14px 16px', display: 'grid', gap: 6 }}>
@@ -258,54 +396,69 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
         {plan.lean && <span style={{ fontSize: 14, color: C.warn, background: C.warnBg, borderRadius: 10, padding: '8px 12px' }}><b>Tháng này dồn vào:</b> {plan.lean}</span>}
       </div>
 
-      <div role="tablist" aria-label="Tuần" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6 }}>
-        {plan.weeks.map((x) => {
-          const on = x.no === sel;
-          return (
-            <button key={x.no} type="button" role="tab" aria-selected={on} onClick={() => setSel(x.no)}
-              style={{ border: `1px solid ${on ? C.ink : C.line}`, background: on ? C.ink : C.panel, color: on ? '#fff' : C.ink, borderRadius: 10, padding: phone ? '8px 4px' : '10px 12px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>Tuần {x.no}{x.no === cur ? (phone ? ' •' : ' · tuần này') : ''}</span>
-              <span style={{ display: 'block', fontSize: 12, opacity: 0.75 }}>{dm(x.from)}–{dm(x.to)}</span>
-              {!phone && <span style={{ display: 'block', fontSize: 12, opacity: 0.85, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.focus}</span>}
+      {cal && (
+        <div role="tablist" aria-label="Kế hoạch" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 12, background: C.soft, border: `1px solid ${C.line}`, overflowX: 'auto' }}>
+          {TABS.map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              style={{ flex: phone ? 'none' : 1, border: 0, borderRadius: 9, padding: '8px 12px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+                background: tab === k ? C.panel : 'transparent', color: tab === k ? C.ink : C.mute, boxShadow: tab === k ? '0 1px 2px rgba(16,24,40,.08)' : 'none' }}>
+              {label}
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
 
-      <div style={{ display: 'grid', gap: 4 }}>
-        <b style={{ fontSize: 18 }}>Tuần {w.no}: {w.focus}</b>
-        <span style={{ fontSize: 14, color: C.mute }}>{w.why}</span>
-        {w.out && past && (
-          <span style={{ fontSize: 13, color: C.faint }}>
-            Đã đăng trong tuần: <b style={{ color: C.ink }}>{w.out.posts}</b> bài mạng xã hội (kế hoạch {planned}){plannedWeb ? <> · <b style={{ color: C.ink }}>{w.out.articles}</b> bài website (kế hoạch {plannedWeb})</> : null}
-          </span>
-        )}
-      </div>
+      {cal && tab === 'thang' && <MonthCalendar plan={plan} cal={cal} today={today} phone={phone} />}
 
-      <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
-        {w.items.map((it, i) => {
-          const k = KIND[it.kind];
-          return (
-            <div key={i} style={{ ...box, padding: 16, display: 'grid', gap: 10, alignContent: 'start' }}>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: k[1], background: k[2], borderRadius: 999, padding: '2px 9px' }}>{k[0]}</span>
-                <span style={{ fontSize: 12, color: C.faint }}>{it.channel}</span>
-              </div>
-              <b style={{ fontSize: 16, lineHeight: 1.35 }}>{it.title}</b>
-              <div style={{ display: 'grid', gap: 4 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: C.faint, textTransform: 'uppercase', letterSpacing: '.06em' }}>Cần thể hiện</span>
-                {it.show.map((x, j) => (
-                  <div key={j} style={{ display: 'grid', gridTemplateColumns: '14px minmax(0,1fr)', gap: 6, fontSize: 14 }}>
-                    <span style={{ color: C.faint }}>•</span><span style={{ minWidth: 0 }}>{x.charAt(0).toUpperCase() + x.slice(1)}</span>
-                  </div>
-                ))}
-              </div>
-              <div style={{ fontSize: 14, background: C.goBg, color: '#145c33', borderRadius: 10, padding: '8px 10px' }}><b>Giá trị cho khách xem:</b> {it.value}</div>
-              <div style={{ fontSize: 13, color: C.mute }}><b style={{ color: C.ink }}>Đo bằng:</b> {it.measure}</div>
-            </div>
-          );
-        })}
-      </div>
+      {cal && tab === 'tuan' && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <div style={{ ...box, overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: phone ? 0 : 560 }}>
+              <thead><tr><th style={th}>Ngày</th><th style={th}>Chủ đề</th><th style={th}>Mục tiêu</th><th style={{ ...th, textAlign: 'right' }}>Tiệm đăng</th></tr></thead>
+              <tbody>{cal.week.map((w) => (
+                <tr key={w.wd} style={{ opacity: w.on ? 1 : 0.55 }}>
+                  <td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap' }}>{w.day}</td>
+                  <td style={td}>{w.topic}</td>
+                  <td style={td}>{w.goal}</td>
+                  <td style={{ ...td, textAlign: 'right' }}>{w.on ? <b style={{ color: C.go }}>✓</b> : <span style={{ color: C.faint }}>—</span>}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div style={{ fontSize: 13, color: C.faint }}>Lịch chủ đề luân phiên. Tiệm đăng {cal.perWeek} bài mỗi tuần nên chỉ đăng vào ngày có dấu ✓; gói đăng nhiều hơn sẽ dùng thêm các ngày còn lại.</div>
+        </div>
+      )}
+
+      {cal && tab === 'nganh' && (
+        <div style={{ ...box, overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr><th style={th}>Chủ đề</th><th style={th}>Với {cal.matrixTrade}</th></tr></thead>
+            <tbody>{cal.matrix.map((m) => (
+              <tr key={m.topic}><td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap' }}>{m.topic}</td><td style={td}>{m.ours}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+
+      {cal && tab === 'kenh' && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <div style={{ ...box, overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: phone ? 0 : 560 }}>
+              <thead><tr><th style={th}>Kênh</th><th style={th}>Nội dung ưu tiên</th><th style={{ ...th, textAlign: 'right' }}>Tiệm</th></tr></thead>
+              <tbody>{cal.channels.map((c) => (
+                <tr key={c.key}>
+                  <td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap' }}>{c.name}</td>
+                  <td style={td}>{c.duty}</td>
+                  <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {c.state === 'on' ? <span style={{ color: C.go, fontWeight: 600 }}>Đang chạy</span> : c.state === 'missing' ? <span style={{ color: C.bad, fontWeight: 600 }}>Chưa có · nên mở</span> : <span style={{ color: C.faint }}>Tuỳ chọn</span>}
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div style={{ fontSize: 13, color: C.faint }}>Một ý tưởng có thể dùng lại trên nhiều kênh, nhưng cách trình bày, kích thước và lời mời đặt lịch phải hợp với từng kênh.</div>
+        </div>
+      )}
     </div>
   );
 }

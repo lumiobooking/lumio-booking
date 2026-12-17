@@ -13,6 +13,8 @@
  * from real no-shows: they mean "nobody knows", not "the client stayed away".
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
+import { MonthSummary } from './MonthSummary';
+import { clientWork } from '../../lib/client-work';
 import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../lib/auth';
@@ -94,25 +96,25 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
 // rt450: the order of the agency's audit (what a new customer sees) then the
 // Looker report (what Lumio did, the plan). `p` = the part it belongs to.
 const SECTIONS = [
+  { id: 'tom-tat', no: '', t: 'Tóm tắt tháng', s: 'Tóm tắt' },
   { id: 'cau-hoi', no: '', t: '6 câu anh/chị hỏi', s: 'Kết quả' },
   { id: 'mat-khach', no: '', t: 'Khách đang mất ở bước nào', s: 'Mất khách' },
-  { id: 'he-thong', no: '', t: 'Hệ thống Lumio đang chạy cho tiệm', s: 'Hệ thống' },
   { id: 'giu-khach', no: '', t: 'Không để mất khách đã có nhu cầu', s: 'Giữ khách' },
   { id: 'kenh-nganh', no: '', t: 'Kênh ưu tiên cho ngành của tiệm', s: 'Ngành' },
   { id: 'quy-trinh', no: '', t: 'Quy trình triển khai', s: 'Quy trình' },
   { id: 'noi-dung', no: '', t: 'Cơ cấu nội dung marketing', s: 'Nội dung' },
   { id: 'quang-cao', no: '', t: 'Ngân sách & mẫu quảng cáo', s: 'Quảng cáo' },
-  { id: 'thay-gi', no: '01', t: 'Khách mới nhìn thấy gì trên Google', s: 'Google' },
-  { id: 'khu-vuc', no: '02', t: 'Thứ hạng theo từng khu vực', s: 'Khu vực' },
-  { id: 'danh-gia', no: '03', t: 'Đánh giá so với tiệm xung quanh', s: 'Đánh giá' },
-  { id: 'ai', no: '04', t: 'AI có giới thiệu tiệm không', s: 'AI' },
-  { id: 'kenh', no: '05', t: 'Đánh giá từng kênh', s: 'Kênh' },
-  { id: 'khach', no: '06', t: 'Khách đặt lịch, đến tiệm, quay lại', s: 'Khách' },
-  { id: 'search', no: '07', t: 'Hiệu quả Google Search', s: 'Search' },
-  { id: 'da-lam', no: '08', t: 'Lumio đã làm gì', s: 'Đã làm' },
-  { id: 'tu-khoa', no: '09', t: 'Từ khoá & bài viết', s: 'Từ khoá' },
-  { id: 'lo-trinh', no: '10', t: 'Lộ trình 6 tháng', s: 'Lộ trình' },
-  { id: 'tiem-can', no: '11', t: 'Tiệm cần chuẩn bị', s: 'Tiệm chuẩn bị' },
+  { id: 'thay-gi', no: '', t: 'Khách mới nhìn thấy gì trên Google', s: 'Google' },
+  { id: 'khu-vuc', no: '', t: 'Thứ hạng theo từng khu vực', s: 'Khu vực' },
+  { id: 'danh-gia', no: '', t: 'Đánh giá so với tiệm xung quanh', s: 'Đánh giá' },
+  { id: 'ai', no: '', t: 'AI có giới thiệu tiệm không', s: 'AI' },
+  { id: 'kenh', no: '', t: 'Đánh giá từng kênh', s: 'Kênh' },
+  { id: 'khach', no: '', t: 'Khách đặt lịch, đến tiệm, quay lại', s: 'Khách' },
+  { id: 'search', no: '', t: 'Hiệu quả Google Search', s: 'Search' },
+  { id: 'da-lam', no: '', t: 'Lumio đã làm gì', s: 'Đã làm' },
+  { id: 'tu-khoa', no: '', t: 'Từ khoá & bài viết', s: 'Từ khoá' },
+  { id: 'lo-trinh', no: '', t: 'Lộ trình 6 tháng', s: 'Lộ trình' },
+  { id: 'tiem-can', no: '', t: 'Tiệm cần chuẩn bị', s: 'Tiệm chuẩn bị' },
   { id: 'du-lieu', no: '', t: 'Để số liệu chính xác', s: 'Số liệu' },
 ];
 
@@ -175,6 +177,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   const [busy, setBusy] = useState(false);
   const [showDays, setShowDays] = useState(false);
   const [showOk, setShowOk] = useState(false);
+  const [showSys, setShowSys] = useState(false);
   const isLink = !!load;
   const vis = useVisibility(loadVisibility, !isLink || !!loadVisibility);
   const [evTick, setEvTick] = useState(0);
@@ -231,7 +234,11 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   // check clients in on Lumio. "0 khách" would be false; say it is not counted yet.
   const blind = t ? t.visits === 0 && unknownShow > 0 : false;
   const blindNote = `chưa đếm được: ${unknownShow} lịch hẹn quầy chưa bấm "Đã đến"`;
-  const work = (v.work ?? []).map((w) => ({ label: describeAction(w.action, true), n: w.n, last: w.last ? w.last.slice(0, 10) : null }));
+  // rt474: the machine's work in plain words — never an audit code, no housekeeping.
+  const work = clientWork(v.work ?? [], (a) => describeAction(a, true));
+  const monthLog = (report?.log ?? []).filter((x) => x.month === v.month && (x.status === 'done' || x.status === 'running'));
+  const oweN = (v.rollout ?? []).filter((x) => x.status === 'client').length
+    + (report?.log ?? []).filter((x) => x.month === v.month && x.status === 'client').length;
 
   // rt443: the contents run across the top (one row, scrolls sideways on a phone) —
   // a side column left an empty strip down the left of the page.
@@ -287,10 +294,17 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
 
         {t && k && (
           <>
-            <div style={{ ...partHead, marginTop: 0, borderTop: 0, paddingTop: 0 }}><span style={partNo}>Phần 1</span>Kết quả tháng này</div>
-            <Section id="cau-hoi" title="6 câu anh/chị hỏi" lead={`Báo cáo này đo khách và tiền của tiệm, không đếm số bài đăng. ${period}.`}>
-              <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
+            <div style={{ ...partHead, marginTop: 0, borderTop: 0, paddingTop: 0 }}><span style={partNo}>Phần 1</span>Tóm tắt tháng</div>
+            <Section id="tom-tat" title="Lumio đã làm gì, kết quả ra sao, tháng tới làm gì" lead={`Báo cáo đo khách và tiền của tiệm, không đếm số bài đăng. ${period}.`}>
+              <MonthSummary phone={phone} period={period} log={monthLog} work={work} kpis={k}
+                steps={(v.rollout ?? []).map((x) => ({ no: x.no, name: x.name, work: x.work, when: x.when, status: x.status }))}
+                owe={oweN} go={go} />
               <SpecialistNote ev={ev} />
+            </Section>
+
+            <div style={partHead}><span style={partNo}>Phần 2</span>Kết quả và chỗ khách đang mất</div>
+            <Section id="cau-hoi" title="6 câu anh/chị hỏi" lead="Mỗi câu trả lời bằng số thật, so với cùng kỳ tháng trước, và ghi rõ số lấy từ đâu.">
+              <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
             </Section>
 
             {v.leaks && (
@@ -299,17 +313,17 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               </Section>
             )}
 
-            <div style={partHead}><span style={partNo}>Phần 2</span>Lumio đang vận hành gì cho tiệm</div>
-
-            {(v.systems ?? []).length > 0 && (
-              <Section id="he-thong" title="Hệ thống Lumio đang chạy cho tiệm" lead={`Lumio không bán số bài đăng. Lumio vận hành ${(v.systems ?? []).length} hệ thống để khách tìm thấy, đặt lịch, đến tiệm và quay lại. Mỗi hệ thống được đo bằng kết quả thật trong ${period.toLowerCase()}.`}>
-                <Systems rows={v.systems ?? []} phone={phone} />
-              </Section>
-            )}
+            <div style={partHead}><span style={partNo}>Phần 3</span>Lumio đang vận hành gì cho tiệm</div>
 
             {(v.situations ?? []).length > 0 && (
-              <Section id="giu-khach" title="Không để mất khách đã có nhu cầu" lead="Khách đã muốn đến mà không liên lạc được, quên lịch hay hết chỗ thì vẫn mất. Mỗi tình huống có một hệ thống Lumio đón khách, và kết quả của nó trong tháng.">
+              <Section id="giu-khach" title="Không để mất khách đã có nhu cầu" lead={`Lumio không bán số bài đăng. Lumio vận hành ${(v.systems ?? []).length || 17} hệ thống để khách đã muốn đến không bị mất vì không liên lạc được, quên lịch hay hết chỗ. Mỗi tình huống có kết quả thật trong tháng.`}>
                 <Situations rows={v.situations ?? []} phone={phone} />
+                {(v.systems ?? []).length > 0 && (
+                  <>
+                    <button type="button" onClick={() => setShowSys((x) => !x)} style={linkBtn}>{showSys ? 'Ẩn danh sách hệ thống' : `Xem đủ ${(v.systems ?? []).length} hệ thống Lumio đang chạy cho tiệm`}</button>
+                    {showSys && <Systems rows={v.systems ?? []} phone={phone} />}
+                  </>
+                )}
               </Section>
             )}
 
@@ -337,18 +351,18 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               </Section>
             )}
 
-            <div style={partHead}><span style={partNo}>Phần 3</span>Tiệm đang ở đâu trong mắt khách mới</div>
+            <div style={partHead}><span style={partNo}>Phần 4</span>Tiệm đang ở đâu trong mắt khách mới</div>
             <VisBar vis={vis} />
 
-            <Section id="thay-gi" no="01" title="Khách mới nhìn thấy gì trên Google" lead="Khách gõ tìm trên điện thoại ngay tại tiệm: 3 tiệm hiện ra đầu tiên, và tiệm mình đứng thứ mấy.">
+            <Section id="thay-gi" title="Khách mới nhìn thấy gì trên Google" lead="Khách gõ tìm trên điện thoại ngay tại tiệm: 3 tiệm hiện ra đầu tiên, và tiệm mình đứng thứ mấy.">
               <SeeOnGoogle vis={vis} />
             </Section>
 
-            <Section id="khu-vuc" no="02" title="Thứ hạng theo từng khu vực" lead="Cùng một từ khoá, tìm ở 25 điểm quanh tiệm. Khách ở xa hơn vài con đường có thể thấy kết quả khác.">
+            <Section id="khu-vuc" title="Thứ hạng theo từng khu vực" lead="Cùng một từ khoá, tìm ở 25 điểm quanh tiệm. Khách ở xa hơn vài con đường có thể thấy kết quả khác.">
               <VisGrid vis={vis} />
             </Section>
 
-            <Section id="danh-gia" no="03" title="Đánh giá so với tiệm xung quanh" lead="Khách so sao và số đánh giá trước khi chọn. Đây là các tiệm khách thấy cùng lúc với tiệm mình.">
+            <Section id="danh-gia" title="Đánh giá so với tiệm xung quanh" lead="Khách so sao và số đánh giá trước khi chọn. Đây là các tiệm khách thấy cùng lúc với tiệm mình.">
               <RivalsRating vis={vis} ours={report?.profile ? { rating: report.profile.rating, count: report.profile.ratingCount } : null} />
               <div style={grid3(phone)}>
                 <Stat label="Đánh giá Google mới trong tháng" value={String(t.reviews)} who="lumio" change={<Change d={k.reviews} />} />
@@ -357,17 +371,17 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               </div>
             </Section>
 
-            <Section id="ai" no="04" title="AI có giới thiệu tiệm không" lead="Hỏi ChatGPT, Gemini và Claude như một khách đang tìm tiệm trong thành phố.">
+            <Section id="ai" title="AI có giới thiệu tiệm không" lead="Hỏi ChatGPT, Gemini và Claude như một khách đang tìm tiệm trong thành phố.">
               <AiMentions vis={vis} />
             </Section>
 
-            <Section id="kenh" no="05" title="Đánh giá từng kênh" lead="Chuyên viên xem từng kênh của tiệm: kênh nào ổn, kênh nào cần đẩy, và những vấn đề tìm thấy.">
+            {(!isLink || (ev ? ev.channels.length + ev.problems.length > 0 : false)) && <Section id="kenh" title="Đánh giá từng kênh" lead="Chuyên viên xem từng kênh của tiệm: kênh nào ổn, kênh nào cần đẩy, và những vấn đề tìm thấy.">
               <ChannelAssessment ev={ev} editor={isLink ? undefined : <ClientEval onChange={() => setEvTick((x) => x + 1)} />} />
-            </Section>
+            </Section>}
 
-            <div style={partHead}><span style={partNo}>Phần 4</span>Khách thật của tiệm</div>
+            <div style={partHead}><span style={partNo}>Phần 5</span>Khách thật của tiệm</div>
 
-            <Section id="khach" no="06" title="Khách đặt lịch, đến tiệm, quay lại" status={unknownShow ? 'part' : 'full'} lead="Số khách thật trong phần mềm Lumio của tiệm.">
+            <Section id="khach" title="Khách đặt lịch, đến tiệm, quay lại" status={unknownShow ? 'part' : 'full'} lead="Số khách thật trong phần mềm Lumio của tiệm.">
               <h3 style={subHead}>Đặt lịch</h3>
               {t.calls > 0 && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <Stat label="Cuộc gọi AI nghe" value={String(t.calls)} who="lumio" change={<Change d={k.calls} />} />
@@ -461,25 +475,25 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               )}
             </Section>
 
-            <div style={partHead}><span style={partNo}>Phần 5</span>Việc đã làm và lộ trình sắp tới</div>
+            <div style={partHead}><span style={partNo}>Phần 6</span>Việc đã làm và lộ trình sắp tới</div>
 
-            <Section id="search" no="07" title="Hiệu quả Google Search" lead="Website của tiệm trên Google tìm kiếm: bao nhiêu người thấy, bao nhiêu người bấm vào.">
+            <Section id="search" title="Hiệu quả Google Search" lead="Website của tiệm trên Google tìm kiếm: bao nhiêu người thấy, bao nhiêu người bấm vào.">
               <SearchResults r={report} />
             </Section>
 
-            <Section id="da-lam" no="08" title="Lumio đã làm gì" lead={`${period}. Việc chuyên viên ghi trong nhật ký, và việc các trợ lý AI tự làm cho tiệm.`}>
+            <Section id="da-lam" title="Lumio đã làm gì" lead={`${period}. Việc chuyên viên ghi trong nhật ký, và việc các trợ lý AI tự làm cho tiệm.`}>
               <WorkLog r={report} month={v.month} work={work} />
             </Section>
 
-            <Section id="tu-khoa" no="09" title="Từ khoá & bài viết" lead="Từ khoá khách hay tìm, và bài viết trên website để Google và AI hiểu tiệm.">
+            <Section id="tu-khoa" title="Từ khoá & bài viết" lead="Từ khoá khách hay tìm, và bài viết trên website để Google và AI hiểu tiệm.">
               <KeywordsAndPosts r={report} />
             </Section>
 
-            <Section id="lo-trinh" no="10" title="Lộ trình 6 tháng" lead="Mỗi tháng một nhóm việc, theo thứ tự: sửa nền tảng trước, rồi đưa tiệm lên Google, rồi giữ khách quay lại. 8 bước triển khai nằm ở mục Quy trình triển khai, mỗi bước ghi tháng của nó.">
+            <Section id="lo-trinh" title="Lộ trình 6 tháng" lead="Mỗi tháng một nhóm việc, theo thứ tự: sửa nền tảng trước, rồi đưa tiệm lên Google, rồi giữ khách quay lại. 8 bước triển khai nằm ở mục Quy trình triển khai, mỗi bước ghi tháng của nó.">
               <Roadmap r={report} ev={ev} month={v.month} />
             </Section>
 
-            <Section id="tiem-can" no="11" title="Tiệm cần chuẩn bị" lead="Những thứ Lumio cần từ tiệm để việc không bị chậm.">
+            <Section id="tiem-can" title="Tiệm cần chuẩn bị" lead="Những thứ Lumio cần từ tiệm để việc không bị chậm.">
               <SalonToDo r={report} ev={ev} />
             </Section>
 

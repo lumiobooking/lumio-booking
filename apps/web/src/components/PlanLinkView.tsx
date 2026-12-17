@@ -275,7 +275,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
           <span aria-hidden="true" style={{ width: phone ? 40 : 48, height: phone ? 40 : 48, flex: 'none', borderRadius: '50%', background: BRAND, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: phone ? 14 : 18 }}>{initials}</span>
           <div style={{ minWidth: 0, marginRight: 'auto' }}>
             <h1 style={{ margin: 0, fontSize: phone ? 18 : 22, fontWeight: 700, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{feed.salonName}</h1>
-            <div style={{ fontSize: phone ? 13 : 14, color: '#fff', opacity: 0.78, marginTop: 2 }}>{T(`Kế hoạch nội dung ${monthLabel}`, `Content plan · ${monthLabel}`)}{phone ? '' : T(' · do Lumio Agency thực hiện', ' · by Lumio Agency')}</div>
+            <div style={{ fontSize: phone ? 13 : 14, color: '#fff', opacity: 0.78, marginTop: 2 }}>{T('Kế hoạch & báo cáo marketing', 'Marketing plan & report')}{phone ? '' : T(' · do Lumio Agency thực hiện', ' · by Lumio Agency')}</div>
           </div>
           {!phone && ads && (ads.staffName || ads.staffPhone) && (
             <div style={{ textAlign: 'right' }}>

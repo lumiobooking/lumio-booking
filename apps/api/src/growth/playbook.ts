@@ -146,9 +146,9 @@ export function situations(f: PlaybookFacts): Situation[] {
   const online = ch(f, ...ONLINE);
   const chat = ch(f, 'messenger', 'facebook', 'instagram', 'zalo');
   return [
-    { key: 'busy', situation: 'Khách gọi lúc tiệm bận', solution: 'AI Hotline nghe máy, đặt lịch giúp', state: f.calls ? 'on' : 'off', result: f.calls ? `${f.calls} cuộc AI nghe · ${f.callsBooked} thành lịch hẹn` : 'Chưa bật tổng đài AI' },
+    { key: 'busy', situation: 'Khách gọi lúc tiệm bận', solution: 'Tổng đài AI nghe máy, đặt lịch giúp', state: f.calls ? 'on' : 'off', result: f.calls ? `${f.calls} cuộc AI nghe · ${f.callsBooked} thành lịch hẹn` : 'Chưa bật tổng đài AI' },
     { key: 'after', situation: 'Khách gọi hoặc tìm tiệm ngoài giờ', solution: 'AI tư vấn và đặt lịch online 24/7', state: online ? 'on' : 'partial', result: `${f.afterHours} lịch đặt ngoài giờ (20h–8h)` },
-    { key: 'price', situation: 'Khách hỏi giá trên Facebook, Instagram', solution: 'AI Messenger trả lời và gửi link đặt', state: f.messengerThreads ? 'on' : 'off', result: f.messengerThreads ? `${f.messengerThreads} khách nhắn · ${f.messengerReplies} tin AI trả lời · ${chat} lịch hẹn` : 'Chưa bật trả lời tin nhắn' },
+    { key: 'price', situation: 'Khách hỏi giá trên Facebook, Instagram', solution: 'AI trả lời tin nhắn và gửi link đặt', state: f.messengerReplies ? 'on' : f.messengerThreads ? 'partial' : 'off', result: f.messengerReplies ? `${f.messengerThreads} khách nhắn · ${f.messengerReplies} tin AI trả lời · ${chat} lịch hẹn` : f.messengerThreads ? `${f.messengerThreads} khách nhắn nhưng AI chưa trả lời tin nào: cần bật trả lời tự động` : 'Chưa bật trả lời tin nhắn' },
     { key: 'slots', situation: 'Khách hỏi còn giờ trống không', solution: 'Lịch trống đồng bộ, khách tự xem', state: 'on', result: `${online} lịch khách tự chọn giờ` },
     { key: 'nocall', situation: 'Khách không muốn gọi điện', solution: 'Đặt lịch online', state: online ? 'on' : 'partial', result: f.booked ? `${online}/${f.booked} lịch hẹn đặt online (${pct(online, f.booked)}%)` : 'Chưa có lịch hẹn trong tháng' },
     { key: 'forget', situation: 'Khách quên lịch', solution: 'SMS và email nhắc lịch', state: f.sms + f.emails ? 'on' : 'off', result: f.sms + f.emails ? `${f.sms} tin SMS · ${f.emails} email đã gửi` : 'Chưa gửi tin nhắc trong tháng' },

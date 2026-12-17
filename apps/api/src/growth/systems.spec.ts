@@ -11,7 +11,7 @@ const base: SystemFacts = {
 describe('rt457 the systems Lumio runs for the salon', () => {
   it('has the 17 systems, in the order of the agency table', () => {
     const r = buildSystems(base);
-    expect(r.map((x) => x.name)).toEqual(['Google Maps & Local SEO', 'Google Ads', 'Facebook & Instagram Ads', 'Website', 'Content, Design, Reels', 'Booking 24/7', 'AI Hotline', 'AI Messenger & Instagram', 'CRM', 'SMS & Email', 'Deposit', 'POS', 'Loyalty', 'Referral', 'Gift Card', 'Google Review', 'Quản lý nhân viên, ca làm']);
+    expect(r.map((x) => x.name)).toEqual(['Google Maps (tìm tiệm gần đây)', 'Quảng cáo Google', 'Quảng cáo Facebook & Instagram', 'Website', 'Nội dung, thiết kế, video', 'Đặt lịch online 24/7', 'Tổng đài AI', 'AI trả lời tin nhắn', 'Sổ khách hàng', 'Tin nhắn SMS & email', 'Đặt cọc', 'Máy tính tiền', 'Tích điểm', 'Giới thiệu bạn bè', 'Thẻ quà tặng', 'Đánh giá Google', 'Quản lý nhân viên, ca làm']);
   });
   it('every result is an outcome, never a post count', () => {
     const r = buildSystems(base);

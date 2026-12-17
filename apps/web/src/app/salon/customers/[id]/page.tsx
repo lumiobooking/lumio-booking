@@ -1,6 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+/**
+ * rt466 — one client, tidy. A header with the three things done most (book,
+ * gift card, check out), four numbers, and four tabs instead of ten boxes in
+ * a row: Tổng quan (what's next, the last visits, notes, the wallet at a
+ * glance), Lịch sử (bookings and till sales in one list), Ví & quà (points,
+ * gift cards, offers, invites — the one place to add or remove points), and
+ * Hồ sơ (the trade record, birthday, forms, the old system). Points and gift
+ * cards are the client's whole wallet: every profile with the same phone or
+ * email, the same numbers the client sees on their phone.
+ */
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import { SalonShell } from '../../../../components/SalonShell';
 import { useAuth } from '../../../../lib/auth';
@@ -13,22 +23,14 @@ import { IndustryRecordCard } from '../../../../components/IndustryRecordCard';
 import { PastHistoryCard, type Past } from '../../../../components/PastHistoryCard';
 import { ClientFormsPanel } from '../../../../components/forms/ClientFormsPanel';
 import { uiLocale } from '../../../../lib/datetime';
-import { CustomerWalletCard } from '../../../../components/CustomerWalletCard';
+import { CustomerWalletCard, type Wallet } from '../../../../components/CustomerWalletCard';
+import { clientVisits, type Visit, type VisitAppt, type VisitOrder } from '../../../../lib/client-visits';
+import { RebookSheet, type RebookService, type RebookStaff } from '../../../../components/RebookSheet';
 
 interface Pay { id: string; amountCents: number; currency: string; status: string; type: string; createdAt: string }
-interface Appt {
-  id: string; status: string; startTime: string;
-  service: { name: string } | null;
-  assignedStaff: { firstName: string; lastName: string | null } | null;
-  payments: Pay[];
-}
+type Appt = Omit<VisitAppt, 'payments'> & { payments: Pay[] };
 interface LoyaltyTxn { id: string; points: number; balanceAfter: number; reason: string; createdAt: string }
-/** A till sale. Walk-ins and retail have no appointment, so they only show here. */
-interface OrderItemRow { id: string; name: string; quantity: number; lineTotalCents: number }
-interface OrderRow {
-  id: string; orderNumber: number; createdAt: string; currency: string;
-  totalCents: number; tipCents: number; appointmentId: string | null; items: OrderItemRow[];
-}
+type OrderRow = VisitOrder & { orderNumber: number; currency: string; tipCents: number; items: { id?: string; name: string; quantity: number; lineTotalCents?: number; staffMemberId?: string | null }[] };
 interface CustomerDetail {
   id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null;
   notes: string | null; birthDate: string | null; createdAt: string;
@@ -38,20 +40,12 @@ interface CustomerDetail {
   appointments: Appt[];
   orders?: OrderRow[];
   stats: { bookings: number; completed: number; noShows?: number; visits?: number; walkInSales?: number; totalSpentCents: number; lastVisit: string | null };
-  /** The line-of-business record (api common/industry-fields). */
   industryFields?: Record<string, string | number>;
-  /** History from the salon's previous system (import or typed by the owner). */
   past?: Past;
   smsConsent?: boolean;
-  /** Her habits from finished visits (api common/customer-profile). */
   profile?: { visits: number; favourites: { name: string; count: number }[]; preferredStaff: { name: string; count: number } | null; usualWeekday: number | null; usualPart: 'morning' | 'afternoon' | 'evening' | null; avgSpendCents: number | null; lastServices: string[]; lastStaff: string | null };
 }
-
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: '#eab308', ASSIGNED: '#3b82f6', ACCEPTED: '#22c55e', CONFIRMED: '#22c55e',
-  REJECTED: '#ef4444', CANCELLED: 'var(--c94a3b8)', COMPLETED: '#a855f7', NO_SHOW: '#f97316',
-};
-const PAY_COLORS: Record<string, string> = { PAID: '#22c55e', PENDING: '#eab308', FAILED: '#ef4444', REFUNDED: 'var(--c94a3b8)' };
+type Tab = 'tq' | 'ls' | 'vi' | 'hs';
 
 export default function CustomerDetailPage() {
   return (
@@ -65,41 +59,66 @@ function Inner() {
   const { token, user } = useAuth();
   const isOwner = user?.role === 'SALON_ADMIN' || user?.role === 'SUPER_ADMIN';
   const { lang } = useLang();
+  const vi = lang === 'vi';
   const t = (k: string) => tr(k, lang);
+  const L = (v: string, e: string) => ind(vi ? v : e);
   const params = useParams();
   const id = String(params?.id ?? '');
   const [c, setC] = useState<CustomerDetail | null>(null);
-  // Same rule as the calendar: every date on this page reads on the salon's
-  // clock, so a visit never appears on the wrong day to a viewer abroad.
   const [salonTz, setSalonTz] = useState('');
-  const pgAppts = usePaged(c?.appointments ?? [], 15);
-  const pgLoyalty = usePaged(c?.loyaltyTransactions ?? [], 15);
+  const [currency, setCurrency] = useState('USD');
+  const [services, setServices] = useState<RebookService[]>([]);
+  const [staff, setStaff] = useState<RebookStaff[]>([]);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTabState] = useState<Tab>('tq');
+  const [walletMode, setWalletMode] = useState<'give' | undefined>(undefined);
+  const [walletKey, setWalletKey] = useState(0);
+  const [rebook, setRebook] = useState<Visit['rebook'] | null>(null);
+  const [booked, setBooked] = useState<string | null>(null);
   const [bday, setBday] = useState('');
   const [bdaySaved, setBdaySaved] = useState(false);
   const [refLink, setRefLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const setTab = (x: Tab) => {
+    setTabState(x);
+    try { window.history.replaceState(null, '', `#${x}`); } catch { /* ignore */ }
+  };
+  useEffect(() => {
+    const h = (typeof window !== 'undefined' ? window.location.hash.slice(1) : '') as Tab;
+    if (['tq', 'ls', 'vi', 'hs'].includes(h)) setTabState(h);
+    else if ((h as string) === 'give') { setWalletMode('give'); setTabState('vi'); }
+  }, []);
+
+  const loadWallet = useCallback(() => {
+    if (!token || !id) return;
+    apiFetch<Wallet>(`/customer-wallet/${id}`, { token }).then(setWallet).catch(() => setWallet(null));
+  }, [token, id]);
+
   const load = useCallback(async () => {
     if (!token || !id) return;
-    setLoading(true); setError(null);
+    setError(null);
     try {
       const data = await apiFetch<CustomerDetail>(`/customers/${id}`, { token });
       setC(data);
-      apiFetch<{ company?: { timezone?: string } }>('/settings', { token })
-        .then((st) => { if (st?.company?.timezone) setSalonTz(st.company.timezone); })
-        .catch(() => undefined);
       setBday(data.birthDate ? data.birthDate.slice(0, 10) : '');
-      apiFetch<{ code: string; link: string }>(`/referral/customer/${id}`, { token })
-        .then((r) => setRefLink(r.link))
-        .catch(() => setRefLink(null));
-    }
-    catch (err) { setError(err instanceof Error ? err.message : 'Failed to load customer'); }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to load customer'); }
     finally { setLoading(false); }
-  }, [token, id]);
+    loadWallet();
+  }, [token, id, loadWallet]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    void load();
+    if (!token) return;
+    apiFetch<{ company?: { timezone?: string }; booking?: { currency?: string } }>('/settings', { token })
+      .then((st) => { if (st?.company?.timezone) setSalonTz(st.company.timezone); if (st?.booking?.currency) setCurrency(st.booking.currency); })
+      .catch(() => undefined);
+    apiFetch<RebookService[]>('/services', { token }).then(setServices).catch(() => undefined);
+    apiFetch<RebookStaff[]>('/staff', { token }).then((s) => setStaff(s.filter((x) => x.isActive !== false))).catch(() => undefined);
+    apiFetch<{ code: string; link: string }>(`/referral/customer/${id}`, { token }).then((r) => setRefLink(r.link)).catch(() => setRefLink(null));
+  }, [load, token, id]);
 
   async function saveBirthday() {
     try {
@@ -107,197 +126,275 @@ function Inner() {
       setBdaySaved(true); setTimeout(() => setBdaySaved(false), 2500);
     } catch (err) { setError(err instanceof Error ? err.message : 'Save failed'); }
   }
-
   async function markPaid(paymentId: string) {
     try { await apiFetch(`/payments/${paymentId}/mark-paid`, { method: 'POST', token }); await load(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Action failed'); }
   }
 
+  const visits = c ? clientVisits(c.appointments, c.orders ?? [], services, new Date(), salonTz || undefined) : [];
+  const pgVisits = usePaged(visits, 15);
+  const pgLoyalty = usePaged(c?.loyaltyTransactions ?? [], 10);
+
   if (loading) return <p style={{ color: 'var(--c94a3b8)' }}>{t('cu.loading')}</p>;
-  if (error) return <div style={ui.banner}>{error}</div>;
+  if (error && !c) return <div style={ui.banner}>{error}</div>;
   if (!c) return <p style={{ color: 'var(--c94a3b8)' }}>{t('cu.notFound')}</p>;
 
-  const currency = c.appointments.flatMap((a) => a.payments)[0]?.currency ?? 'USD';
+  const name = `${c.firstName} ${c.lastName ?? ''}`.trim();
+  const upcoming = visits.filter((v) => v.kind === 'upcoming').sort((a, b) => a.at.localeCompare(b.at));
+  const done = visits.filter((v) => v.kind === 'done');
+  const lastDone = done.find((v) => v.rebook.length);
+  const visitCount = (c.stats.visits ?? c.stats.completed) + 0;
+  const spent = c.stats.totalSpentCents;
+  const points = wallet?.points.points ?? c.loyaltyPointsTotal ?? c.loyaltyPoints ?? 0;
+  const cardTotal = (wallet?.giftCards ?? []).reduce((a, g) => a + g.balanceCents, 0);
+  const regular = visitCount >= 2;
+  const warn = Object.entries(c.industryFields ?? {}).filter(([k, v]) => /allerg|health|medical|contra/i.test(k) && String(v).trim());
+  const fmtD = (s: string) => fmtDate(s, salonTz);
+  const fmtWhen = (s: string) => {
+    const d = new Date(s);
+    try { return d.toLocaleString(uiLocale(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit', ...(salonTz ? { timeZone: salonTz } : {}) }); }
+    catch { return d.toLocaleString(uiLocale()); }
+  };
+  const posHref = `/salon/pos?customerId=${c.id}&customer=${encodeURIComponent(name)}`;
+  const openGift = () => { setWalletMode('give'); setWalletKey((k) => k + 1); setTab('vi'); };
+
+  const btn: CSSProperties = { minHeight: 40, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c1e293b)', color: 'var(--ce2e8f0)', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, textDecoration: 'none', whiteSpace: 'nowrap' };
+  const primary: CSSProperties = { ...btn, background: '#4f46e5', borderColor: '#4f46e5', color: '#fff' };
+  const card: CSSProperties = { ...ui.card, marginBottom: 0 };
+  const row: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 10, padding: '9px 0', borderTop: '1px solid var(--c1f2937)', fontSize: 14 };
+  const muted: CSSProperties = { color: 'var(--c94a3b8)' };
+  const pill = (v: Visit) => v.kind === 'upcoming'
+    ? { t: L('Sắp tới', 'Upcoming'), bg: 'rgba(79,70,229,.12)', fg: 'var(--ink-link)' }
+    : v.kind === 'missed' ? { t: v.status === 'NO_SHOW' ? L('Vắng', 'No-show') : L('Đã huỷ', 'Cancelled'), bg: 'rgba(249,115,22,.14)', fg: 'var(--ink-warn)' }
+      : { t: L('Đã làm', 'Done'), bg: 'rgba(34,197,94,.14)', fg: 'var(--ink-good)' };
+  const Pill = ({ v }: { v: Visit }) => { const p = pill(v); return <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: p.bg, color: p.fg, whiteSpace: 'nowrap', alignSelf: 'flex-start' }}>{p.t}</span>; };
+  const H = ({ children, link }: { children: ReactNode; link?: ReactNode }) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+      <b style={{ fontSize: 15 }}>{children}</b>{link}
+    </div>
+  );
+  const linkBtn: CSSProperties = { background: 'none', border: 'none', color: 'var(--c818cf8)', fontSize: 13, cursor: 'pointer', padding: 0, fontFamily: 'inherit' };
+  const VisitRow = ({ v, withRebook }: { v: Visit; withRebook?: boolean }) => (
+    <div style={{ ...row, alignItems: 'flex-start' }}>
+      <div style={{ minWidth: 0 }}>
+        <b>{v.kind === 'upcoming' ? fmtWhen(v.at) : fmtD(v.at)}</b>
+        <div style={muted}>{v.lines.map((l) => `${l.name}${l.staff ? ` · ${l.staff}` : ''}`).join(', ') || '—'}</div>
+        {withRebook && v.rebook.length > 0 && v.kind !== 'upcoming' && (
+          <button type="button" onClick={() => { setBooked(null); setRebook(v.rebook); }} style={{ ...linkBtn, marginTop: 4 }}>↻ {L('Đặt lại', 'Book again')}</button>
+        )}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+        <Pill v={v} />
+        {v.paidCents > 0 && <span style={{ fontWeight: 600 }}>{formatPrice(v.paidCents, currency)}</span>}
+      </div>
+    </div>
+  );
 
   return (
     <section>
       <a href="/salon/customers" style={{ color: 'var(--c818cf8)', fontSize: 13, textDecoration: 'none' }}>{t('cu.back')}</a>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '12px 0 18px' }}>
-        <span style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--c334155)', color: 'var(--ce2e8f0)', display: 'grid', placeItems: 'center', fontSize: 22, fontWeight: 600 }}>
+      {/* Header: who, how to reach them, and the three things done most. */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '12px 0 16px', flexWrap: 'wrap' }}>
+        <span style={{ width: 52, height: 52, borderRadius: '50%', background: 'rgba(79,70,229,.14)', color: 'var(--ink-link)', display: 'grid', placeItems: 'center', fontSize: 22, fontWeight: 700, flexShrink: 0 }}>
           {(c.firstName || '?').charAt(0).toUpperCase()}
         </span>
-        <div style={{ flex: 1 }}>
-          <h1 style={{ fontSize: 24, margin: 0 }}>{c.firstName} {c.lastName ?? ''}</h1>
-          <div style={{ color: 'var(--c94a3b8)', fontSize: 14 }}>
-            {c.email ?? t('cu.noEmail')} · {c.phone ?? t('cu.noPhone')} · {t('cu.since')} {fmtDate(c.createdAt, salonTz)}
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <h1 style={{ fontSize: 24, margin: 0 }}>{name}</h1>
+          <div style={{ ...muted, fontSize: 14, display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 2 }}>
+            {c.phone ? <a href={`tel:${c.phone}`} style={{ color: 'inherit' }}>📞 {c.phone}</a> : <span>{t('cu.noPhone')}</span>}
+            {c.email && <span style={{ overflowWrap: 'anywhere' }}>✉️ {c.email}</span>}
+            <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: regular ? 'rgba(34,197,94,.14)' : 'var(--c1e293b)', color: regular ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>
+              {regular ? L('Khách quen', 'Regular') : L('Khách mới', 'New client')} · {L('từ', 'since')} {fmtD(c.createdAt)}
+            </span>
           </div>
         </div>
-        <a
-          href={`/salon/pos?customerId=${c.id}&customer=${encodeURIComponent(`${c.firstName} ${c.lastName ?? ''}`.trim())}`}
-          style={{ ...ui.primaryBtn, textDecoration: 'none', whiteSpace: 'nowrap' }}
-        >
-          {t('cu.newSale')}
-        </a>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" style={btn} onClick={() => { setBooked(null); setRebook(lastDone?.rebook ?? []); }}>📅 {L('Đặt lịch', 'Book')}</button>
+          <button type="button" style={btn} onClick={openGift}>🎁 {L('Thẻ quà', 'Gift card')}</button>
+          <a href={posHref} style={primary}>💳 {L('Tính tiền', 'Check out')}</a>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: 14, marginBottom: 18 }}>
-        <Kpi label={t('cu.kSpent')} value={formatPrice(c.stats.totalSpentCents, currency)} accent="#22c55e" />
-        <Kpi label={t('cu.kPoints')} value={`${c.loyaltyPointsTotal ?? c.loyaltyPoints ?? 0} ${t('cu.pts')}`} accent="#eab308" />
-        <Kpi label={t('cu.kVisits')} value={String(c.stats.visits ?? c.stats.completed)} accent="#3b82f6" />
-        <Kpi label={t('cu.kBookings')} value={String(c.stats.bookings)} accent="#3b82f6" />
-        <Kpi label={t('cu.kCompleted')} value={String(c.stats.completed)} accent="#a855f7" />
-        <Kpi label={t('cu.kNoShows')} value={String(c.stats.noShows ?? 0)} accent={(c.stats.noShows ?? 0) >= 2 ? '#ef4444' : 'var(--c64748b)'} />
-        <Kpi label={t('cu.kLastVisit')} value={c.stats.lastVisit ? fmtDate(c.stats.lastVisit, salonTz) : '—'} accent="#06b6d4" />
+      {booked && <div role="status" style={{ padding: 12, borderRadius: 12, background: 'rgba(34,197,94,.12)', color: 'var(--ink-good)', fontWeight: 600, fontSize: 14, marginBottom: 12 }}>✓ {booked}</div>}
+      {error && <div style={{ ...ui.banner, marginBottom: 12 }}>{error}</div>}
+
+      {/* Four numbers. Points and gift cards are the client's whole wallet. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12, marginBottom: 16 }}>
+        <Kpi label={L('Đã đến', 'Visits')} value={`${visitCount} ${L('lần', visitCount === 1 ? 'visit' : 'visits')}`}
+          sub={upcoming.length ? L(`${upcoming.length} lịch hẹn sắp tới`, `${upcoming.length} upcoming`) : c.stats.lastVisit ? `${L('lần cuối', 'last')} ${fmtD(c.stats.lastVisit)}` : '—'} />
+        <Kpi label={L('Đã chi', 'Spent')} value={formatPrice(spent, currency)}
+          sub={visitCount > 0 ? `${L('trung bình', 'avg')} ${formatPrice(Math.round(spent / Math.max(1, visitCount)), currency)}` : '—'} />
+        <Kpi label={L('Điểm', 'Points')} value={String(points)}
+          sub={wallet?.points.toNext ? L(`còn ${wallet.points.toNext} điểm tới quà`, `${wallet.points.toNext} to next reward`) : (c.stats.noShows ? L(`${c.stats.noShows} lần vắng`, `${c.stats.noShows} no-shows`) : '')} />
+        <Kpi label={L('Thẻ quà', 'Gift cards')} value={formatPrice(cardTotal, wallet?.giftCards[0]?.currency ?? currency)}
+          sub={wallet?.giftCards.length ? L(`${wallet.giftCards.length} thẻ`, `${wallet.giftCards.length} card(s)`) : L('chưa có thẻ', 'none yet')} />
       </div>
 
-      {/* rt464: everything the client holds here — the same wallet they see on their phone. */}
-      <CustomerWalletCard token={token} customerId={c.id} name={`${c.firstName} ${c.lastName ?? ''}`.trim()} currency={currency} isOwner={isOwner} vi={lang === 'vi'} onChanged={load} />
+      <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--c334155)', marginBottom: 16, overflowX: 'auto' }}>
+        {([['tq', L('Tổng quan', 'Overview')], ['ls', L('Lịch sử', 'History')], ['vi', L('Ví & quà', 'Wallet & gifts')], ['hs', L('Hồ sơ', 'Profile')]] as const).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
+            style={{ padding: '10px 14px', background: 'none', border: 'none', borderBottom: `2px solid ${tab === k ? '#6366f1' : 'transparent'}`, color: tab === k ? 'var(--cf1f5f9)' : 'var(--c94a3b8)', fontFamily: 'inherit', fontSize: 14, fontWeight: tab === k ? 700 : 500, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            {label}
+          </button>
+        ))}
+      </div>
 
-      {/* The record this line of business keeps: patient record, lead, guest notes, lash map… */}
-      <IndustryRecordCard token={token} customerId={c.id} values={c.industryFields} vi={lang === 'vi'} onSaved={load} />
-      <PastHistoryCard token={token} customerId={c.id} past={c.past} smsConsent={c.smsConsent} currency={currency} vi={lang === 'vi'} isOwner={isOwner} onSaved={load} />
-      {/* Massage / spa: intake, consent and SOAP notes on file (draws nothing elsewhere). */}
-      <ClientFormsPanel customerId={c.id} />
-
-      {/* Her habits — the same profile the chat bot reads to offer "same as last time?". */}
-      {c.profile && c.profile.visits >= 2 && (() => {
-        const p = c.profile;
-        const vi = lang === 'vi';
-        const days = vi ? ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'] : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        const part = p.usualPart ? (vi ? { morning: 'buổi sáng', afternoon: 'buổi chiều', evening: 'buổi tối' }[p.usualPart] : `${p.usualPart}s`) : '';
-        const chip = (label: string, value: string) => (
-          <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '8px 12px', minWidth: 0 }}>
-            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{value}</div>
-          </div>
-        );
-        return (
-          <div style={{ ...ui.card, marginBottom: 18 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', marginBottom: 8 }}>✨ {ind(vi ? 'Thói quen của khách' : 'Her habits')}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: 8 }}>
-              {p.favourites.length > 0 && chip(ind(vi ? 'Hay làm' : 'Usually books'), p.favourites.map((f) => `${f.name} ×${f.count}`).join(', '))}
-              {p.preferredStaff && chip(ind(vi ? 'Thợ quen' : 'Usual technician'), `${p.preferredStaff.name} (${p.preferredStaff.count}/${p.visits})`)}
-              {(p.usualWeekday != null || part) && chip(vi ? 'Hay đến' : 'Usually comes', [p.usualWeekday != null ? days[p.usualWeekday] : '', part].filter(Boolean).join(' '))}
-              {p.avgSpendCents != null && chip(vi ? 'Chi trung bình / lần' : 'Average per visit', formatPrice(p.avgSpendCents, currency))}
-              {p.lastServices.length > 0 && chip(vi ? 'Lần trước' : 'Last time', `${p.lastServices.join(' + ')}${p.lastStaff ? ` · ${p.lastStaff}` : ''}`)}
+      {tab === 'tq' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div style={card}>
+              <H>{L('Lịch hẹn sắp tới', 'Coming up')}</H>
+              {upcoming.length === 0 ? <div style={{ ...muted, fontSize: 14 }}>{L('Chưa có lịch hẹn.', 'Nothing booked.')}</div> : upcoming.slice(0, 3).map((v) => <VisitRow key={v.key} v={v} />)}
+            </div>
+            <div style={card}>
+              <H link={<button type="button" style={linkBtn} onClick={() => setTab('ls')}>{L('Xem tất cả', 'See all')}</button>}>{L('Lần gần đây', 'Recent visits')}</H>
+              {done.length === 0 ? <div style={{ ...muted, fontSize: 14 }}>{L('Chưa có lần làm nào.', 'No visits yet.')}{c.past?.visits ? L(` Hệ thống cũ: ${c.past.visits} lần.`, ` Old system: ${c.past.visits} visits.`) : ''}</div>
+                : done.slice(0, 3).map((v) => <VisitRow key={v.key} v={v} withRebook />)}
             </div>
           </div>
-        );
-      })()}
-
-      <div style={{ ...ui.card, marginBottom: 18, display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
-        <label>
-          <span style={ui.label}>🎂 {t('cu.birthday')}</span>
-          <input lang="en-US" type="date" value={bday} onChange={(e) => setBday(e.target.value)} style={{ ...ui.input, width: 190}} />
-        </label>
-        <button onClick={saveBirthday} style={ui.primaryBtn}>{t('cu.bdSave')}</button>
-        {bdaySaved && <span style={{ color: 'var(--ink-good)', fontSize: 13, paddingBottom: 8 }}>{t('cu.bdSaved')}</span>}
-        <span style={{ color: 'var(--c64748b)', fontSize: 12, paddingBottom: 8 }}>{t('cu.birthdayHint')}</span>
-      </div>
-
-      {refLink && (
-        <div style={{ ...ui.card, marginBottom: 18 }}>
-          <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', fontWeight: 600, marginBottom: 8 }}>🎁 {t('rf.linkTitle')}</div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <code style={{ flex: 1, minWidth: 220, padding: '10px 12px', background: 'var(--c0f172a)', borderRadius: 8, wordBreak: 'break-all', fontSize: 13 }}>{refLink}</code>
-            <button onClick={() => { navigator.clipboard?.writeText(refLink); setCopied(true); setTimeout(() => setCopied(false), 2000); }} style={ui.primaryBtn}>{copied ? t('rf.copied') : t('rf.copy')}</button>
-          </div>
-          <p style={{ color: 'var(--c64748b)', fontSize: 12, margin: '8px 0 0' }}>{t('rf.linkHint')}</p>
-        </div>
-      )}
-
-      {c.loyaltyTransactions && c.loyaltyTransactions.length > 0 && (
-        <div style={{ ...ui.card, marginBottom: 18 }}>
-          <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', fontWeight: 600, marginBottom: 8 }}>{t('cu.loyaltyHistory')}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {pgLoyalty.paged.map((tx) => (
-              <div key={tx.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, borderBottom: '1px solid var(--c1f2937)', paddingBottom: 4 }}>
-                <span style={{ color: 'var(--ccbd5e1)' }}>{fmtDate(tx.createdAt, salonTz)} · {tx.reason}</span>
-                <span style={{ color: tx.points >= 0 ? 'var(--ink-good)' : '#f97316', fontWeight: 600 }}>{tx.points >= 0 ? '+' : ''}{tx.points} {t('cu.pts')} <span style={{ color: 'var(--c64748b)', fontWeight: 400 }}>({t('cu.bal')} {tx.balanceAfter})</span></span>
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div style={card}>
+              <H link={<button type="button" style={linkBtn} onClick={() => setTab('hs')}>{L('Sửa', 'Edit')}</button>}>{L('Ghi chú nhanh', 'Quick notes')}</H>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {/* Her habits from finished visits — the same profile the chat bot reads. */}
+                {c.profile && c.profile.visits >= 2 && (
+                  <>
+                    {c.profile.preferredStaff && <Chip k={L('Thợ quen', 'Usual tech')} v={c.profile.preferredStaff.name} />}
+                    {c.profile.favourites[0] && <Chip k={L('Hay làm', 'Usually books')} v={c.profile.favourites.slice(0, 2).map((f) => f.name).join(', ')} />}
+                    {(c.profile.usualWeekday != null || c.profile.usualPart) && <Chip k={L('Hay đến', 'Usually comes')} v={[c.profile.usualWeekday != null ? (vi ? ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])[c.profile.usualWeekday] : '', c.profile.usualPart ? (vi ? { morning: 'sáng', afternoon: 'chiều', evening: 'tối' } : { morning: 'morning', afternoon: 'afternoon', evening: 'evening' })[c.profile.usualPart] : ''].filter(Boolean).join(' ')} />}
+                  </>
+                )}
+                {Object.entries(c.industryFields ?? {}).filter(([k, v]) => !/allerg|health|medical|contra/i.test(k) && String(v).trim()).slice(0, 3).map(([k, v]) => <Chip key={k} k={fieldLabel(k, vi)} v={String(v)} />)}
+                <Chip k={L('Sinh nhật', 'Birthday')} v={c.birthDate ? fmtD(c.birthDate) : '—'} />
               </div>
-            ))}
-            <Pager paged={pgLoyalty} />
+              {warn.length > 0
+                ? warn.map(([k, v]) => <div key={k} style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(234,179,8,.12)', border: '1px solid rgba(234,179,8,.35)', fontSize: 13, color: 'var(--ink-warn)' }}>⚠ {fieldLabel(k, vi)}: {String(v)}</div>)
+                : <div style={{ marginTop: 10, fontSize: 13, ...muted }}>⚠ {L('Dị ứng: chưa ghi', 'Allergies: not noted')}</div>}
+              {c.notes && <div style={{ marginTop: 10, fontSize: 14, whiteSpace: 'pre-wrap' }}>{c.notes}</div>}
+            </div>
+            <div style={card}>
+              <H link={<button type="button" style={linkBtn} onClick={() => setTab('vi')}>{L('Mở ví', 'Open wallet')}</button>}>{L('Ví của khách', "Client's wallet")}</H>
+              <div style={{ ...row, borderTop: 0 }}><span style={muted}>{L('Điểm', 'Points')}</span><b>{points}</b></div>
+              <div style={row}><span style={muted}>{L('Thẻ quà', 'Gift cards')}</span><b>{formatPrice(cardTotal, currency)}</b></div>
+              <div style={row}><span style={muted}>{L('Ưu đãi đang giữ', 'Offers held')}</span><b>{wallet?.offers.length ?? 0}</b></div>
+              <div style={row}><span style={muted}>{L('Icon tiệm trên điện thoại', 'Salon icon on phone')}</span><span style={{ fontSize: 13, ...(wallet?.app.has ? { color: 'var(--ink-good)' } : muted) }}>{wallet?.app.has ? L('Đã lưu', 'Yes') : L('Chưa lưu', 'Not yet')}</span></div>
+            </div>
           </div>
         </div>
       )}
 
-      {c.notes && (
-        <div style={{ ...ui.card, marginBottom: 18 }}>
-          <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginBottom: 4 }}>{t('cu.notesLabel')}</div>
-          <div style={{ fontSize: 14 }}>{c.notes}</div>
+      {tab === 'ls' && (
+        <div style={card}>
+          <H>{L('Lịch hẹn & lần làm', 'Bookings & visits')} <span style={{ ...muted, fontWeight: 500 }}>· {visits.length}</span></H>
+          {visits.length === 0 && <div style={{ ...muted, fontSize: 14 }}>{t('cu.noBookingsYet')}</div>}
+          {pgVisits.paged.map((v) => <VisitRow key={v.key} v={v} withRebook />)}
+          <Pager paged={pgVisits} />
+          {c.appointments.some((a) => a.payments?.some((p) => p.status === 'PENDING')) && (
+            <div style={{ marginTop: 14 }}>
+              <b style={{ fontSize: 14 }}>{L('Chưa ghi nhận thanh toán', 'Payments not recorded')}</b>
+              {c.appointments.flatMap((a) => a.payments.filter((p) => p.status === 'PENDING').map((p) => (
+                <div key={p.id} style={row}>
+                  <span>{fmtD(a.startTime)} · {a.service?.name ?? '—'} · {formatPrice(p.amountCents, p.currency)}</span>
+                  <button type="button" onClick={() => markPaid(p.id)} style={{ ...btn, minHeight: 30, padding: '0 10px', fontSize: 12 }}>{t('cu.markPaid')}</button>
+                </div>
+              )))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Till sales: a walk-in never creates a booking, so without this section a
-          regular customer looked like they had never been in. */}
-      <h2 style={{ fontSize: 16, margin: '0 0 10px' }}>{t('cu.salesHistory')}</h2>
-      <div style={{ border: '1px solid var(--c334155)', borderRadius: 12, overflowX: 'auto', marginBottom: 22 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-          <thead><tr style={{ background: 'var(--c1e293b)' }}>
-            <th style={ui.th}>{t('cu.bhWhen')}</th><th style={ui.th}>{t('cu.shOrder')}</th>
-            <th style={ui.th}>{t('cu.shItems')}</th><th style={{ ...ui.th, textAlign: 'right' }}>{t('cu.shTotal')}</th>
-          </tr></thead>
-          <tbody>
-            {(c.orders ?? []).length === 0 && <tr><td style={ui.td} colSpan={4}>{t('cu.noSales')}</td></tr>}
-            {(c.orders ?? []).map((o) => (
-              <tr key={o.id} style={{ borderTop: '1px solid var(--c334155)' }}>
-                <td style={ui.td}>{fmtDateTime(o.createdAt, salonTz)}</td>
-                <td style={ui.td}>#{o.orderNumber}</td>
-                <td style={ui.td}>
-                  {o.items.length === 0 ? '—' : o.items.map((it) => `${it.name}${it.quantity > 1 ? ` ×${it.quantity}` : ''}`).join(' · ')}
-                </td>
-                <td style={{ ...ui.td, textAlign: 'right', fontWeight: 600, color: 'var(--ink-good)' }}>{formatPrice(o.totalCents, o.currency)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {tab === 'vi' && (
+        <div style={{ display: 'grid', gap: 16 }}>
+          <CustomerWalletCard key={walletKey} token={token} customerId={c.id} name={name} currency={currency} isOwner={isOwner} vi={vi}
+            startMode={walletMode} onLoaded={setWallet} onChanged={load} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
+            <div style={card}>
+              <H>{t('cu.loyaltyHistory')}</H>
+              {(c.loyaltyTransactions ?? []).length === 0 && <div style={{ ...muted, fontSize: 14 }}>{L('Chưa có.', 'None yet.')}</div>}
+              {pgLoyalty.paged.map((tx) => (
+                <div key={tx.id} style={row}>
+                  <span style={muted}>{fmtD(tx.createdAt)} · {tx.reason}</span>
+                  <b style={{ color: tx.points >= 0 ? 'var(--ink-good)' : 'var(--ink-warn)', whiteSpace: 'nowrap' }}>{tx.points >= 0 ? '+' : ''}{tx.points}</b>
+                </div>
+              ))}
+              <Pager paged={pgLoyalty} />
+            </div>
+            {refLink && (
+              <div style={card}>
+                <H>🎁 {t('rf.linkTitle')}</H>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <code style={{ flex: 1, minWidth: 0, padding: '9px 10px', background: 'var(--c0f172a)', borderRadius: 8, wordBreak: 'break-all', fontSize: 12 }}>{refLink}</code>
+                  <button type="button" onClick={() => { navigator.clipboard?.writeText(refLink).catch(() => undefined); setCopied(true); setTimeout(() => setCopied(false), 2000); }} style={btn}>{copied ? t('rf.copied') : t('rf.copy')}</button>
+                </div>
+                <p style={{ ...muted, fontSize: 12, margin: '8px 0 0' }}>{t('rf.linkHint')}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
-      <h2 style={{ fontSize: 16, margin: '0 0 10px' }}>{t('cu.bookingHistory')}</h2>
-      <div style={{ border: '1px solid var(--c334155)', borderRadius: 12, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-          <thead><tr style={{ background: 'var(--c1e293b)' }}>
-            <th style={ui.th}>{t('cu.bhWhen')}</th><th style={ui.th}>{t('cu.bhService')}</th><th style={ui.th}>{t('cu.bhStaff')}</th><th style={ui.th}>{t('cu.bhStatus')}</th><th style={ui.th}>{t('cu.bhPayment')}</th>
-          </tr></thead>
-          <tbody>
-            {c.appointments.length === 0 && <tr><td style={ui.td} colSpan={5}>{t('cu.noBookingsYet')}</td></tr>}
-            {pgAppts.paged.map((a) => {
-              const pay = a.payments[0];
-              return (
-                <tr key={a.id} style={{ borderTop: '1px solid var(--c334155)' }}>
-                  <td style={ui.td}>{fmtDateTime(a.startTime, salonTz)}</td>
-                  <td style={ui.td}>{a.service?.name ?? '—'}</td>
-                  <td style={ui.td}>{a.assignedStaff ? `${a.assignedStaff.firstName} ${a.assignedStaff.lastName ?? ''}`.trim() : '—'}</td>
-                  <td style={ui.td}><span style={{ color: STATUS_COLORS[a.status] ?? 'var(--c94a3b8)', fontWeight: 600 }}>{a.status}</span></td>
-                  <td style={ui.td}>
-                    {pay ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ color: PAY_COLORS[pay.status] ?? 'var(--c94a3b8)' }}>{formatPrice(pay.amountCents, pay.currency)} · {pay.status}</span>
-                        {pay.status === 'PENDING' && (
-                          <button onClick={() => markPaid(pay.id)} style={{ padding: '3px 9px', borderRadius: 6, border: '1px solid #22c55e', background: 'transparent', color: 'var(--ink-good)', fontSize: 12, cursor: 'pointer' }}>{t('cu.markPaid')}</button>
-                        )}
-                      </span>
-                    ) : '—'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <Pager paged={pgAppts} />
+      {tab === 'hs' && (
+        <div style={{ display: 'grid', gap: 16 }}>
+          <IndustryRecordCard token={token} customerId={c.id} values={c.industryFields} vi={vi} onSaved={load} />
+          <div style={{ ...card, display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+            <label>
+              <span style={ui.label}>🎂 {t('cu.birthday')}</span>
+              <input lang="en-US" type="date" value={bday} onChange={(e) => setBday(e.target.value)} style={{ ...ui.input, width: 190 }} />
+            </label>
+            <button type="button" onClick={saveBirthday} style={ui.primaryBtn}>{t('cu.bdSave')}</button>
+            {bdaySaved && <span style={{ color: 'var(--ink-good)', fontSize: 13, paddingBottom: 8 }}>{t('cu.bdSaved')}</span>}
+            <span style={{ color: 'var(--c64748b)', fontSize: 12, paddingBottom: 8 }}>{t('cu.birthdayHint')}</span>
+          </div>
+          <ClientFormsPanel customerId={c.id} />
+          <PastHistoryCard token={token} customerId={c.id} past={c.past} smsConsent={c.smsConsent} currency={currency} vi={vi} isOwner={isOwner} onSaved={load} hidePoints />
+        </div>
+      )}
+
+      {rebook && token && (
+        <RebookSheet token={token} lang={lang} customerId={c.id} customerLabel={[name, c.phone].filter(Boolean).join(' · ')}
+          lines={rebook} services={services} staff={staff}
+          subtitle={rebook.length ? L('Dịch vụ và thợ lấy từ lần trước — đổi được, chỉ còn chọn ngày và giờ.', 'Services and technician from last time — change them if needed, then pick a day and time.') : undefined}
+          onClose={() => setRebook(null)}
+          onBooked={(r) => {
+            setRebook(null);
+            setBooked(`${L('Đã đặt', 'Booked')} ${r.serviceNames.join(', ')} · ${fmtWhen(r.startTime)}${r.staffName ? ` · ${r.staffName}` : ''}`);
+            void load();
+          }} />
+      )}
     </section>
   );
 }
 
-function Kpi({ label, value, accent }: { label: string; value: string; accent: string }) {
+function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div style={{ background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 12, padding: 16, borderLeft: `3px solid ${accent}` }}>
+    <div style={{ background: 'var(--c1e293b)', border: '1px solid var(--c334155)', borderRadius: 14, padding: '12px 16px', minWidth: 0 }}>
       <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{value}</div>
+      <div style={{ fontSize: 24, fontWeight: 700, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
+      {sub ? <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: 2 }}>{sub}</div> : null}
     </div>
   );
+}
+
+function Chip({ k, v }: { k: string; v: string }) {
+  return (
+    <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c334155)', borderRadius: 10, padding: '7px 10px', minWidth: 0, maxWidth: '100%' }}>
+      <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{k}</div>
+      <div style={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{v}</div>
+    </div>
+  );
+}
+
+/** A readable name for a trade-record key (nail shape, allergies…). */
+function fieldLabel(key: string, vi: boolean): string {
+  const m: Record<string, [string, string]> = {
+    allergies: ['Dị ứng', 'Allergies'], nailShape: ['Dáng móng', 'Nail shape'], shape: ['Dáng móng', 'Shape'],
+    colours: ['Màu hay chọn', 'Colours'], colors: ['Màu hay chọn', 'Colours'], favouriteColours: ['Màu hay chọn', 'Colours'],
+    health: ['Sức khoẻ', 'Health'], medical: ['Sức khoẻ', 'Medical'], lashMap: ['Kiểu mi', 'Lash map'], glue: ['Keo', 'Adhesive'], pressure: ['Lực massage', 'Pressure'], skinType: ['Loại da', 'Skin type'], hairType: ['Chất tóc', 'Hair type'], focus: ['Vùng tập trung', 'Focus'], colorFormula: ['Công thức màu', 'Colour formula'],
+  };
+  const hit = m[key];
+  if (hit) return vi ? hit[0] : hit[1];
+  return key.replace(/([A-Z])/g, ' $1').replace(/^./, (x) => x.toUpperCase());
 }
 
 /** Dates on the salon's own clock — never the viewer's. */
@@ -305,9 +402,4 @@ function fmtDate(iso: string, tz: string): string {
   const d = new Date(iso);
   try { return d.toLocaleDateString(uiLocale(), tz ? { timeZone: tz } : undefined); }
   catch { return d.toLocaleDateString(uiLocale()); }
-}
-function fmtDateTime(iso: string, tz: string): string {
-  const d = new Date(iso);
-  try { return d.toLocaleString(uiLocale(), tz ? { timeZone: tz } : undefined); }
-  catch { return d.toLocaleString(uiLocale()); }
 }

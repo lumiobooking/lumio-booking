@@ -13,8 +13,8 @@ import { ui, formatPrice } from '../lib/ui';
 
 export interface Past { spentCents: number; visits: number; lastVisitAt: string | null; source: string | null; importedAt: string | null }
 
-export function PastHistoryCard({ token, customerId, past, smsConsent, currency, vi, isOwner, onSaved }: {
-  token: string | null; customerId: string; past?: Past; smsConsent?: boolean; currency: string; vi: boolean; isOwner: boolean; onSaved: () => void;
+export function PastHistoryCard({ token, customerId, past, smsConsent, currency, vi, isOwner, onSaved, hidePoints }: {
+  token: string | null; customerId: string; past?: Past; smsConsent?: boolean; currency: string; vi: boolean; isOwner: boolean; onSaved: () => void; hidePoints?: boolean;
 }) {
   const p: Past = past ?? { spentCents: 0, visits: 0, lastVisitAt: null, source: null, importedAt: null };
   const [edit, setEdit] = useState(false);
@@ -64,7 +64,7 @@ export function PastHistoryCard({ token, customerId, past, smsConsent, currency,
   return (
     <div style={{ ...ui.card, marginTop: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <h3 style={{ margin: 0, fontSize: 15, flex: 1 }}>{L('Lịch sử từ hệ thống cũ & điểm', 'History from the old system & points')}</h3>
+        <h3 style={{ margin: 0, fontSize: 15, flex: 1 }}>{hidePoints ? L('Từ hệ thống cũ', 'From the old system') : L('Lịch sử từ hệ thống cũ & điểm', 'History from the old system & points')}</h3>
         {isOwner && !edit && <button type="button" onClick={() => setEdit(true)} style={{ background: 'none', border: 'none', color: 'var(--c818cf8)', cursor: 'pointer', fontSize: 13 }}>{L('Sửa', 'Edit')}</button>}
       </div>
       {!edit ? (
@@ -86,7 +86,7 @@ export function PastHistoryCard({ token, customerId, past, smsConsent, currency,
           </div>
         </div>
       )}
-      {isOwner && (
+      {isOwner && !hidePoints && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
           <label style={{ width: 110 }}><span style={ui.label}>{L('Điểm', 'Points')}</span><input style={ui.input} type="number" min={1} value={pts} onChange={(e) => setPts(e.target.value)} /></label>
           <label style={{ flex: '1 1 200px' }}><span style={ui.label}>{L('Lý do (tuỳ chọn)', 'Reason (optional)')}</span><input style={ui.input} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={L('VD: chuyển điểm từ thẻ giấy', 'e.g. moved from punch card')} /></label>

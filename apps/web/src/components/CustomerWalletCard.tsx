@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { apiFetch } from '../lib/api';
 import { ui, formatPrice } from '../lib/ui';
 
-type Wallet = {
+export type Wallet = {
   points: { enabled?: boolean; points: number; worthCents?: number; toNext?: number | null; nextRewardCents?: number | null };
   giftCards: { id: string; code: string; balanceCents: number; initialCents: number; currency: string; expiresAt: string | null; recipientName: string | null; createdAt: string }[];
   offers: { label: string; code: string; until: string | null }[];
@@ -23,12 +23,16 @@ type Wallet = {
 };
 type Mode = null | 'give' | 'sell' | 'points';
 
-export function CustomerWalletCard({ token, customerId, name, currency, isOwner, vi, onChanged }: {
+export function CustomerWalletCard({ token, customerId, name, currency, isOwner, vi, onChanged, startMode, onLoaded }: {
   token: string | null; customerId: string; name: string; currency: string; isOwner: boolean; vi: boolean; onChanged?: () => void;
+  /** rt466: open straight on a form (the header's "Thẻ quà" button). */
+  startMode?: 'give' | 'sell' | 'points';
+  /** rt466: the page shows the same numbers at the top. */
+  onLoaded?: (w: Wallet) => void;
 }) {
   const L = (v: string, e: string) => (vi ? v : e);
   const [w, setW] = useState<Wallet | null>(null);
-  const [mode, setMode] = useState<Mode>(null);
+  const [mode, setMode] = useState<Mode>(startMode ?? null);
   const [amount, setAmount] = useState('');
   const [pay, setPay] = useState<'CASH' | 'CARD' | 'OTHER'>('CASH');
   const [forOther, setForOther] = useState(false);
@@ -41,8 +45,8 @@ export function CustomerWalletCard({ token, customerId, name, currency, isOwner,
 
   const load = useCallback(() => {
     if (!token) return;
-    apiFetch<Wallet>(`/customer-wallet/${customerId}`, { token }).then(setW).catch(() => setW(null));
-  }, [token, customerId]);
+    apiFetch<Wallet>(`/customer-wallet/${customerId}`, { token }).then((x) => { setW(x); onLoaded?.(x); }).catch(() => setW(null));
+  }, [token, customerId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(load, [load]);
 
   const reset = () => { setMode(null); setAmount(''); setNote(''); setForOther(false); setOtherName(''); setOtherContact(''); };

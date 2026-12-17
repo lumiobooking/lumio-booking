@@ -19,7 +19,8 @@ import { RebookSheet, type RebookService, type RebookStaff } from './RebookSheet
 
 interface Detail {
   id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null;
-  notes: string | null; birthDate: string | null; createdAt: string; loyaltyPoints?: number;
+  notes: string | null; birthDate: string | null; createdAt: string; loyaltyPoints?: number; loyaltyPointsTotal?: number;
+  industryFields?: Record<string, string | number>;
   appointments: VisitAppt[];
   orders?: VisitOrder[];
   stats: { bookings: number; completed: number; noShows?: number; visits?: number; totalSpentCents: number; lastVisit: string | null };
@@ -52,10 +53,14 @@ export function ClientDrawer({ id, onClose }: { id: string; onClose: () => void 
   const [tz, setTz] = useState<string | undefined>(undefined);
   const [rebook, setRebook] = useState<Visit['rebook'] | null>(null);
   const [booked, setBooked] = useState<string | null>(null);
+  /** rt466: the client's gift-card balance (their whole wallet). */
+  const [cards, setCards] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
     try { setD(await apiFetch<Detail>(`/customers/${encodeURIComponent(id)}`, { token })); } catch (e) { setErr(e instanceof Error ? e.message : 'Failed'); }
+    apiFetch<{ giftCards: { balanceCents: number }[] }>(`/customer-wallet/${encodeURIComponent(id)}`, { token })
+      .then((w) => setCards(w.giftCards.reduce((a, g) => a + g.balanceCents, 0))).catch(() => setCards(null));
   }, [token, id]);
   useEffect(() => {
     void load();
@@ -105,12 +110,12 @@ export function ClientDrawer({ id, onClose }: { id: string; onClose: () => void 
           {booked && <div role="status" style={{ padding: 12, borderRadius: 12, background: 'rgba(34,197,94,.12)', color: 'var(--ink-good)', fontWeight: 700, fontSize: 14 }}>✓ {booked}</div>}
           {d && (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                 {[
-                  [L('Lượt ghé', 'Visits'), String(visitsCount)],
-                  [L('Tổng chi', 'Spent'), formatPrice(spent, currency)],
-                  [L('Lần cuối', 'Last visit'), d.stats.lastVisit ? fmtDate(d.stats.lastVisit) : d.past?.lastVisitAt ? fmtDate(d.past.lastVisitAt) : '—'],
-                  [d.stats.noShows ? L('Vắng', 'No-shows') : L('Điểm', 'Points'), String(d.stats.noShows ? d.stats.noShows : d.loyaltyPoints ?? 0)],
+                  [L('Đã đến', 'Visits'), `${visitsCount} ${L('lần', visitsCount === 1 ? 'visit' : 'visits')}`],
+                  [L('Đã chi', 'Spent'), formatPrice(spent, currency)],
+                  [L('Điểm', 'Points'), String(d.loyaltyPointsTotal ?? d.loyaltyPoints ?? 0)],
+                  [L('Thẻ quà', 'Gift cards'), cards == null ? '—' : formatPrice(cards, currency)],
                 ].map(([k, v]) => (
                   <div key={k} style={{ padding: '10px 10px', borderRadius: 12, background: 'var(--c1e293b)', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                     <span style={{ fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 700 }}>{k}</span>
@@ -119,15 +124,26 @@ export function ClientDrawer({ id, onClose }: { id: string; onClose: () => void 
                 ))}
               </div>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {lastDone && (
-                  <button type="button" onClick={() => { setBooked(null); setRebook(lastDone.rebook); }} style={{ ...btn, border: 'none', background: '#4f46e5', color: '#fff', flex: '1 1 200px', minHeight: 46 }}>
-                    {L('Đặt lại lần gần nhất', 'Book the last visit again')}
+                  <button type="button" onClick={() => { setBooked(null); setRebook(lastDone.rebook); }} style={{ ...btn, border: 'none', background: '#4f46e5', color: '#fff', minHeight: 46 }}>
+                    ↻ {L('Đặt lại lần gần nhất', 'Book the last visit again')}
                   </button>
                 )}
-                {d.phone && <a href={`tel:${d.phone}`} style={{ ...btn, minHeight: 46 }}>{L('Gọi', 'Call')}</a>}
-                <a href={`/salon/customers/${d.id}`} style={{ ...btn, minHeight: 46 }}>{L('Hồ sơ đầy đủ', 'Full profile')} ↗</a>
+                <div style={{ display: 'grid', gridTemplateColumns: d.phone ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                  {d.phone && <a href={`tel:${d.phone}`} style={btn}>📞 {L('Gọi', 'Call')}</a>}
+                  <a href={`/salon/customers/${d.id}#give`} style={btn}>🎁 {L('Thẻ quà', 'Gift card')}</a>
+                  <a href={`/salon/pos?customerId=${d.id}&customer=${encodeURIComponent(name)}`} style={{ ...btn, background: lastDone ? 'transparent' : '#4f46e5', color: lastDone ? 'var(--ce2e8f0)' : '#fff', border: lastDone ? btn.border : 'none' }}>💳 {L('Tính tiền', 'Check out')}</a>
+                </div>
               </div>
+              {(() => {
+                const w = Object.entries(d.industryFields ?? {}).filter(([k, v]) => /allerg|health|medical/i.test(k) && String(v).trim());
+                return w.length ? (
+                  <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(234,179,8,.12)', border: '1px solid rgba(234,179,8,.35)', fontSize: 13, color: 'var(--ink-warn)' }}>
+                    {w.map(([k, v]) => `⚠ ${/allerg/i.test(k) ? L('Dị ứng', 'Allergies') : L('Sức khoẻ', 'Health')}: ${String(v)}`).join(' · ')}
+                  </div>
+                ) : null;
+              })()}
 
               {(d.profile?.favourites?.length || d.profile?.preferredStaff || d.notes) ? (
                 <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -141,7 +157,10 @@ export function ClientDrawer({ id, onClose }: { id: string; onClose: () => void 
               ) : null}
 
               <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <b style={{ fontSize: 14 }}>{L('Lịch sử', 'History')} <span style={{ color: 'var(--c94a3b8)', fontWeight: 600 }}>· {visits.length}</span></b>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <b style={{ fontSize: 14 }}>{L('Lịch sử', 'History')} <span style={{ color: 'var(--c94a3b8)', fontWeight: 600 }}>· {visits.length}</span></b>
+                  <a href={`/salon/customers/${d.id}`} style={{ fontSize: 13, color: 'var(--ink-link)', textDecoration: 'none', fontWeight: 600 }}>{L('Hồ sơ đầy đủ', 'Full profile')} →</a>
+                </div>
                 {visits.length === 0 && <span style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L('Chưa có lần ghé nào trong hệ thống.', 'No visits recorded yet.')}{d.past?.visits ? L(` Hệ thống cũ: ${d.past.visits} lần.`, ` Old system: ${d.past.visits} visits.`) : ''}</span>}
                 {visits.slice(0, 40).map((v) => {
                   const p = pill(v);

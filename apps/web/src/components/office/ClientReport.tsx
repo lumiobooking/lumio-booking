@@ -222,3 +222,90 @@ export function Fold({ id, title, sub, open, onToggle, children }: { id: string;
     </div>
   );
 }
+
+/* ── rt477: Kế hoạch nội dung tháng này ───────────────────────── */
+
+export type PlanItem = { kind: 'video' | 'photo' | 'carousel' | 'google' | 'web' | 'sms'; channel: string; title: string; show: string[]; value: string; measure: string };
+export type PlanWeek = { no: number; from: string; to: string; focus: string; why: string; items: PlanItem[]; out?: { posts: number; articles: number } };
+export type ContentPlanView = { trade: string; phase: string; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[] };
+
+const KIND: Record<PlanItem['kind'], [string, string, string]> = {
+  video: ['Video', '#7c2d92', '#f5e9f8'],
+  photo: ['Ảnh', '#1d5fa8', '#e8f1fb'],
+  carousel: ['Bộ ảnh', '#1d5fa8', '#e8f1fb'],
+  google: ['Google Maps', '#17723f', '#e9f5ee'],
+  web: ['Bài website', '#975f0b', '#fdf5e6'],
+  sms: ['Tin nhắn', '#566075', '#f3f5f8'],
+};
+
+export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; today: string; phone: boolean }) {
+  const cur = plan.weeks.find((w) => today >= w.from && today <= w.to)?.no ?? (today < (plan.weeks[0]?.from ?? '') ? 1 : plan.weeks.length);
+  const [sel, setSel] = useState<number>(cur);
+  const w = plan.weeks.find((x) => x.no === sel) ?? plan.weeks[0];
+  if (!w) return null;
+  const planned = w.items.filter((i) => i.kind !== 'sms' && i.kind !== 'web').length;
+  const plannedWeb = w.items.filter((i) => i.kind === 'web').length;
+  const past = w.from <= today;
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ ...box, padding: '14px 16px', display: 'grid', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint }}>Giai đoạn</span>
+          <b style={{ fontSize: 16 }}>{plan.phaseName}</b>
+          <span style={{ fontSize: 13, color: C.faint }}>· viết cho {plan.trade}</span>
+        </div>
+        <span style={{ fontSize: 14, color: C.mute }}>{plan.phaseWhy}</span>
+        {plan.lean && <span style={{ fontSize: 14, color: C.warn, background: C.warnBg, borderRadius: 10, padding: '8px 12px' }}><b>Tháng này dồn vào:</b> {plan.lean}</span>}
+      </div>
+
+      <div role="tablist" aria-label="Tuần" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6 }}>
+        {plan.weeks.map((x) => {
+          const on = x.no === sel;
+          return (
+            <button key={x.no} type="button" role="tab" aria-selected={on} onClick={() => setSel(x.no)}
+              style={{ border: `1px solid ${on ? C.ink : C.line}`, background: on ? C.ink : C.panel, color: on ? '#fff' : C.ink, borderRadius: 10, padding: phone ? '8px 4px' : '10px 12px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>Tuần {x.no}{x.no === cur ? (phone ? ' •' : ' · tuần này') : ''}</span>
+              <span style={{ display: 'block', fontSize: 12, opacity: 0.75 }}>{dm(x.from)}–{dm(x.to)}</span>
+              {!phone && <span style={{ display: 'block', fontSize: 12, opacity: 0.85, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.focus}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ display: 'grid', gap: 4 }}>
+        <b style={{ fontSize: 18 }}>Tuần {w.no}: {w.focus}</b>
+        <span style={{ fontSize: 14, color: C.mute }}>{w.why}</span>
+        {w.out && past && (
+          <span style={{ fontSize: 13, color: C.faint }}>
+            Đã đăng trong tuần: <b style={{ color: C.ink }}>{w.out.posts}</b> bài mạng xã hội (kế hoạch {planned}){plannedWeb ? <> · <b style={{ color: C.ink }}>{w.out.articles}</b> bài website (kế hoạch {plannedWeb})</> : null}
+          </span>
+        )}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10 }}>
+        {w.items.map((it, i) => {
+          const k = KIND[it.kind];
+          return (
+            <div key={i} style={{ ...box, padding: 16, display: 'grid', gap: 10, alignContent: 'start' }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: k[1], background: k[2], borderRadius: 999, padding: '2px 9px' }}>{k[0]}</span>
+                <span style={{ fontSize: 12, color: C.faint }}>{it.channel}</span>
+              </div>
+              <b style={{ fontSize: 16, lineHeight: 1.35 }}>{it.title}</b>
+              <div style={{ display: 'grid', gap: 4 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: C.faint, textTransform: 'uppercase', letterSpacing: '.06em' }}>Cần thể hiện</span>
+                {it.show.map((x, j) => (
+                  <div key={j} style={{ display: 'grid', gridTemplateColumns: '14px minmax(0,1fr)', gap: 6, fontSize: 14 }}>
+                    <span style={{ color: C.faint }}>•</span><span style={{ minWidth: 0 }}>{x.charAt(0).toUpperCase() + x.slice(1)}</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontSize: 14, background: C.goBg, color: '#145c33', borderRadius: 10, padding: '8px 10px' }}><b>Giá trị cho khách xem:</b> {it.value}</div>
+              <div style={{ fontSize: 13, color: C.mute }}><b style={{ color: C.ink }}>Đo bằng:</b> {it.measure}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import { adPlan, leaks, situations, tradeChannels, tradeGroup, type PlaybookFact
 import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTask } from './team-tasks';
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
+import { contentPlan, phaseOf } from './content-plan';
 import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
 import { contentMix } from './content-mix';
 import { refineTrade } from './visibility';
@@ -238,6 +239,7 @@ export class GrowthService {
           ...extra,
         };
         const group = tradeGroup(String(trade));
+        const lk = leaks(pf);
         // rt476: every piece of work the system did this month, and six months of the numbers an owner watches.
         const teamDone = doneInMonth(await this.loadTasks(tenantId), month);
         const done = await this.monthWork(tenantId, t.tz, keys, {
@@ -249,20 +251,22 @@ export class GrowthService {
         const trend = await this.trend(tenantId, t.tz, month, started, f.gbpConnected, now);
         const curT = trend[trend.length - 1];
         const cmpT: TrendMonth | undefined = compare ? { month: prevM, booked: Number(compare.totals.booked) || 0, calls: mapsPrev ? Number(mapsPrev.calls) || 0 : null, directions: mapsPrev ? Number(mapsPrev.directions) || 0 : null, reviews: Number(compare.totals.reviews) || 0, posts: 0 } : undefined;
+        const rolloutSteps = buildRollout({
+          competitors: f.competitors ?? 0, gbpConnected: f.gbpConnected, reviews: f.reviews, reviewReplies: f.reviewReplies,
+          ownKeywords: f.ownKeywords ?? 0, keywordsMeasured: f.keywordsMeasured ?? 0, bookableServices: f.bookableServices ?? 0, bookingLinkSources: linkSources,
+          googleAds: f.googleAds, trackingOk: (checks as Row[]).some((c) => c.key === 'closing' && c.state === 'ok'), calls: f.calls, booked: f.booked,
+        }, marks);
+        const plan = await this.contentPlanFor(tenantId, t.tz, month, String(trade), rolloutSteps, lk.worst ? { key: lk.worst, label: lk.leaks.find((x) => x.key === lk.worst)?.symptom ?? '' } : null);
         return {
-          done, doneTotal: workTotal(done), trend,
+          plan, done, doneTotal: workTotal(done), trend,
           headline: headline(curT ? { ...curT, calls: maps ? Number(maps.calls) || 0 : null, directions: maps ? Number(maps.directions) || 0 : null } : undefined, cmpT, state === 'live'),
-          leaks: leaks(pf), situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
+          leaks: lk, situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
           // rt475: what the team ticked done this month — the client's "Lumio đã làm".
           teamDone,
           questions, adSpend: spend ?? null, mapsPerf: maps,
           contentMix: contentMix(trade, String(tr?.market ?? '').toUpperCase() === 'VN'),
           systems: buildSystems(f),
-          rollout: buildRollout({
-            competitors: f.competitors ?? 0, gbpConnected: f.gbpConnected, reviews: f.reviews, reviewReplies: f.reviewReplies,
-            ownKeywords: f.ownKeywords ?? 0, keywordsMeasured: f.keywordsMeasured ?? 0, bookableServices: f.bookableServices ?? 0, bookingLinkSources: linkSources,
-            googleAds: f.googleAds, trackingOk: (checks as Row[]).some((c) => c.key === 'closing' && c.state === 'ok'), calls: f.calls, booked: f.booked,
-          }, marks),
+          rollout: rolloutSteps,
         };
       })()),
       countedAt: now.toISOString(),
@@ -411,6 +415,42 @@ export class GrowthService {
       ads: k.ads,
       team: { total: k.team.length, samples: k.team },
     });
+  }
+
+  /**
+   * rt477 — the month's content plan for this salon: its trade, the services its
+   * clients book most, its city, how far the rollout has got and where it loses
+   * clients; with how many posts and articles went out in each week so far.
+   */
+  async contentPlanFor(tenantId: string, tz: string, month: string, trade: string, steps: { no: number; status: string }[], leak: { key: string; label: string } | null) {
+    const since = new Date(Date.now() - 90 * 86400_000);
+    const [top, tn] = await Promise.all([
+      this.db.appointment.groupBy({ by: ['serviceId'], where: { tenantId, createdAt: { gte: since } }, _count: { _all: true }, orderBy: { _count: { serviceId: 'desc' } }, take: 6 }).catch(() => [] as Row[]),
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { city: true } }).catch(() => null as Row | null),
+    ]);
+    const ids = (top as Row[]).map((r) => r.serviceId).filter(Boolean);
+    let names: string[] = [];
+    if (ids.length) {
+      const svc: Row[] = await this.db.service.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, name: true } }).catch(() => []);
+      const byId = new Map(svc.map((x) => [x.id, String(x.name ?? '').trim()]));
+      names = [...new Set(ids.map((id: string) => byId.get(id)).filter((x): x is string => !!x))];
+    }
+    if (names.length < 3) {
+      const more: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true }, orderBy: { priceCents: 'desc' }, take: 6, select: { name: true } }).catch(() => []);
+      for (const m of more) { const n = String(m.name ?? '').trim(); if (n && !names.includes(n)) names.push(n); }
+    }
+    const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+    const plan = contentPlan({ trade, services: names.slice(0, 3), city: tn?.city ? String(tn.city) : null, phase: phaseOf(steps), leak, monthStart: `${month}-01`, daysInMonth });
+    // What actually went out each week: posts on the salon's pages and articles on its website.
+    const weeks = await Promise.all(plan.weeks.map(async (w) => {
+      const win = { gte: startOfDayTz(w.from, tz), lt: startOfDayTz(addDaysToKey(w.to, 1), tz) };
+      const [posts, articles] = await Promise.all([
+        this.db.socialPost.count({ where: { tenantId, deletedAt: null, publishedAt: win } }).catch(() => 0),
+        this.db.siteArticle.count({ where: { tenantId, status: 'published', publishedAt: win } }).catch(() => 0),
+      ]);
+      return { ...w, out: { posts: Number(posts) || 0, articles: Number(articles) || 0 } };
+    }));
+    return { ...plan, weeks };
   }
 
   /** rt476 — up to six months, ending with the month shown: the numbers an owner watches, as bars. */

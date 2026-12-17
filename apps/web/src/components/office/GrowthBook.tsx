@@ -14,7 +14,7 @@
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
 import { TeamTasks } from './TeamTasks';
-import { Fold, NextMonth, Overview, WorkDone, type TrendMonth, type WorkGroup } from './ClientReport';
+import { ContentPlan, Fold, NextMonth, Overview, WorkDone, type ContentPlanView, type TrendMonth, type WorkGroup } from './ClientReport';
 import { clientWork } from '../../lib/client-work';
 import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
@@ -59,6 +59,8 @@ export type GrowthView = {
   teamDone?: { title: string; detail: string; owner: string; at: string }[];
   /** rt476: the month's work counted from what the system did; six months of numbers; one line on top */
   done?: WorkGroup[]; doneTotal?: number; trend?: TrendMonth[]; headline?: string;
+  /** rt477: the month's content plan, week by week */
+  plan?: ContentPlanView;
 };
 
 const C = {
@@ -105,8 +107,9 @@ const SECTIONS = [
   { id: 'tong-quan', no: '1', t: 'Tổng quan', s: 'Tổng quan' },
   { id: 'da-lam', no: '2', t: 'Lumio đã làm gì cho tiệm', s: 'Lumio đã làm' },
   { id: 'ket-qua', no: '3', t: 'Kết quả và chỗ khách đang mất', s: 'Kết quả' },
-  { id: 'thang-toi', no: '4', t: 'Tháng tới', s: 'Tháng tới' },
-  { id: 'chi-tiet', no: '5', t: 'Chi tiết', s: 'Chi tiết' },
+  { id: 'ke-hoach', no: '4', t: 'Kế hoạch nội dung tháng này', s: 'Kế hoạch nội dung' },
+  { id: 'thang-toi', no: '5', t: 'Tháng tới', s: 'Tháng tới' },
+  { id: 'chi-tiet', no: '6', t: 'Chi tiết', s: 'Chi tiết' },
 ];
 /** Old links inside the report (a question's "Xem chi tiết", a rollout step's "Xem") → where that now lives. */
 const MOVED: Record<string, string> = {
@@ -389,11 +392,17 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
               )}
             </Section>
 
-            <Section id="thang-toi" no="4" title="Tháng tới" lead="Lumio làm tiếp gì, theo lộ trình triển khai của tiệm, và tiệm cần làm gì để việc không bị chậm.">
+ {v.plan && v.plan.weeks.length > 0 && (
+              <Section id="ke-hoach" no="4" title="Kế hoạch nội dung tháng này" lead="Từng bài, từng video trong tháng: làm về cái gì, cần thể hiện gì, có giá trị gì với người xem, và đo bằng gì. Viết theo ngành và theo dịch vụ khách của tiệm đặt nhiều nhất.">
+                <ContentPlan plan={v.plan} today={v.today} phone={phone} />
+              </Section>
+            )}
+
+            <Section id="thang-toi" no="5" title="Tháng tới" lead="Lumio làm tiếp gì, theo lộ trình triển khai của tiệm, và tiệm cần làm gì để việc không bị chậm.">
               <NextMonth steps={(v.rollout ?? []).map((x) => ({ no: x.no, name: x.name, work: x.work, when: x.when, status: x.status }))} owe={owe} phone={phone} onOwe={() => go('f-tiem-can')} />
             </Section>
 
-            <Section id="chi-tiet" no="5" title="Chi tiết" lead="Số liệu đầy đủ phía sau các phần trên. Bấm để mở từng mục.">
+            <Section id="chi-tiet" no="6" title="Chi tiết" lead="Số liệu đầy đủ phía sau các phần trên. Bấm để mở từng mục.">
               <div style={{ display: 'grid', gap: 10 }}>
                 <Fold id="f-google" title="Tiệm trong mắt khách mới" sub="Google Maps, thứ hạng theo khu vực, đánh giá so với tiệm xung quanh, AI có giới thiệu tiệm không" open={folds.has('f-google')} onToggle={() => fold('f-google')}>
                   <VisBar vis={vis} />

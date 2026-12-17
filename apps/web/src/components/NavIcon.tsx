@@ -38,6 +38,8 @@ const P: Record<string, React.ReactNode> = {
   bag: <><path d="M5.5 8h13l-1 13h-11l-1-13Z" /><path d="M9 10.5V6.8a3 3 0 0 1 6 0v3.7" /></>,
   // rt436: bán thêm — a basket with a plus.
   upsell: <><path d="M4 9h16l-1.6 9.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8Z" /><path d="M8.5 9 11 4M15.5 9 13 4" /><path d="M12 12.5v4M10 14.5h4" /></>,
+  // rt462: a phone with a QR square.
+  qrPhone: <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M9 7h2.5v2.5H9ZM12.5 7H15v2.5h-2.5ZM9 10.5h2.5V13H9ZM13 11h2M13 13h1.5" /><path d="M10.5 18.5h3" /></>,
   tag: <><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.2 6.2a1.4 1.4 0 0 1-2 0Z" /><circle cx="8" cy="8" r="1.6" /></>,
   gift: <><rect x="4" y="10" width="16" height="11" rx="1.5" /><path d="M4 13.5h16M12 10v11M12 10c-4.5 0-5.5-2-5.5-3.5a2 2 0 0 1 4-.5c.4.9 1 2.4 1.5 4 .5-1.6 1.1-3.1 1.5-4a2 2 0 0 1 4 .5C17.5 8 16.5 10 12 10Z" /></>,
   scissors: <><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="6.5" cy="17.5" r="2.5" /><path d="m8.7 8 11.8 8.5M8.7 16 20.5 7.5" /></>,

@@ -94,6 +94,8 @@ const S = {
   promotions: { href: '/salon/promotions', label: 'Discounts & surcharges', icon: 'tag', biz: 'restaurant' },
   // rt436: one suggestion under the service a client picks on the booking page.
   upsell: { href: '/salon/upsell', label: 'Upsell at booking', icon: 'upsell' },
+  // rt462: the QR that puts the salon's icon on the client's phone.
+  clientApp: { href: '/salon/client-app', label: 'Client booking app', icon: 'qrPhone' },
   services: { href: '/salon/services', label: 'Services', icon: 'nailPolish' },
   products: { href: '/salon/products', label: 'Products', icon: 'bag', feature: 'pos' },
   inventory: { href: '/salon/inventory', label: 'Inventory', icon: 'box', feature: 'pos' },
@@ -163,7 +165,7 @@ export const GROUPS: NavGroup[] = [
     S.inbox,
     hub('navh.reviews', 'Reviews', [S.feedback, S.googleReviews, S.reviews]),
     S.forms,
-    S.giftCards,
+    hub('navh.giftsApp', 'Gift cards & client app', [S.clientApp, S.giftCards]),
     S.promotions,
     S.services,
     hub('navh.products', 'Products & stock', [S.products, S.inventory]),
@@ -225,7 +227,7 @@ export const SECTIONS: Section[] = [
   { id: 'ops', vi: 'Vận hành', en: 'Operations', viDesc: 'Điều hành tiệm hằng ngày', enDesc: 'Run the floor day to day', icon: 'store',
     hrefs: ['/salon', '/salon/front-desk', '/salon/calendar', '/salon/walkins', '/salon/tables', '/salon/menu', '/salon/pos', '/salon/orders'] },
   { id: 'clients', vi: 'Khách hàng', en: 'Clients', viDesc: 'Khách, tin nhắn, đánh giá', enDesc: 'Clients, messages, reviews', icon: 'users',
-    hrefs: ['/salon/customers', '/salon/inbox', '/salon/feedback', '/salon/forms', '/salon/gift-cards', '/salon/promotions'] },
+    hrefs: ['/salon/customers', '/salon/inbox', '/salon/feedback', '/salon/forms', '/salon/client-app', '/salon/promotions'] },
   { id: 'catalog', vi: 'Dịch vụ & Thợ', en: 'Services & team', viDesc: 'Menu, sản phẩm, đội thợ', enDesc: 'Menu, products, team', icon: 'nailPolish',
     hrefs: ['/salon/services', '/salon/products', '/salon/staff'] },
   { id: 'growth', vi: 'Marketing & AI', en: 'Marketing & AI', viDesc: 'Kéo khách mới, giữ khách cũ', enDesc: 'Win and keep clients', icon: 'megaphone',

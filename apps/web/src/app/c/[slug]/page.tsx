@@ -21,6 +21,7 @@ const INK = '#0f2a52'; const MUTE = '#5b6b85'; const LINE = '#e6eaf2'; const BG 
 type Salon = { name: string; slug: string; timezone: string; country?: string; contactPhone?: string | null; branding?: { accentColor?: string; logoUrl?: string; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string }; booking?: { currency?: string } };
 type Appt = { when: string; status: string; services: string[]; staff: string | null; priceCents: number; currency: string; rebookUrl: string; manageUrl?: string };
 type Me = {
+  renew?: string;
   salon: { name: string; slug: string; bookUrl: string };
   me: { firstName: string; lastName: string | null; phone: string | null; email: string | null };
   upcoming: Appt[]; past: Appt[];
@@ -63,7 +64,20 @@ export default function CustomerAccountPage() {
 
   useEffect(() => {
     if (!slug) return;
-    try { setToken(localStorage.getItem(KEY) || ''); } catch { /* private window */ }
+    let stored = '';
+    try { stored = localStorage.getItem(KEY) || ''; } catch { /* private window */ }
+    setToken(stored);
+    // rt462: the icon on the home screen opens with a one-time link the first time.
+    const h = new URLSearchParams(window.location.search).get('h');
+    if (h) {
+      const clean = () => { try { window.history.replaceState(null, '', `/c/${slug}`); } catch { /* ignore */ } };
+      if (stored || !standalone()) { if (stored && standalone()) clean(); }
+      else {
+        fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/app`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ h }) })
+          .then(async (r) => { if (!r.ok) return; const d = await r.json(); try { localStorage.setItem(KEY, d.token); } catch { /* still works this time */ } setToken(d.token); })
+          .catch(() => undefined).finally(clean);
+      }
+    }
     fetch(`${API_URL}/public/salons/${encodeURIComponent(slug)}`).then(async (r) => {
       if (!r.ok) { setMissing(true); return; }
       setSalon(await r.json());
@@ -75,8 +89,12 @@ export default function CustomerAccountPage() {
   const loadMe = useCallback(async (tok: string) => {
     const r = await fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/me`, { headers: { 'x-lumio-customer': tok } });
     if (r.status === 401) { signOut(); return; }
-    if (r.ok) setMe(await r.json());
-  }, [slug, signOut]);
+    if (r.ok) {
+      const d = (await r.json()) as Me;
+      if (d.renew) { try { localStorage.setItem(KEY, d.renew); } catch { /* ignore */ } }
+      setMe(d);
+    }
+  }, [slug, signOut, KEY]);
   useEffect(() => { if (token) void loadMe(token); }, [token, loadMe]);
 
   const post = async (path: string, body: object, headers: Record<string, string> = {}) => {
@@ -193,6 +211,14 @@ export default function CustomerAccountPage() {
 
       {tab === 'appts' && (
         <>
+          {me.past[0] && (
+            <a href={me.past[0].rebookUrl} style={{ ...card, padding: '16px 18px', display: 'grid', gap: 4, textDecoration: 'none', background: tint(accent, 0.06), borderColor: tint(accent, 0.35) }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: MUTE }}>{L('Đặt lại như lần trước', 'Book the same again')}</span>
+              <span style={{ fontSize: 18, fontWeight: 700, color: INK }}>{me.past[0].services.join(' + ')}{me.past[0].staff ? ` · ${me.past[0].staff}` : ''}</span>
+              <span style={{ ...primary(accent, false), display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>{L('Chọn giờ', 'Pick a time')}</span>
+            </a>
+          )}
+          <InstallCard slug={slug} token={token} accent={accent} L={L} />
           <Section title={L('Sắp tới', 'Coming up')}>
             {me.upcoming.length === 0 ? <Empty>{L('Chưa có lịch hẹn nào sắp tới.', 'No upcoming visits.')} <a href={bookUrl} style={{ color: accent, fontWeight: 600 }}>{L('Đặt lịch', 'Book now')}</a></Empty> : me.upcoming.map((a, i) => (
               <div key={i} style={{ ...card, padding: '14px 16px', display: 'grid', gap: 8, borderLeft: `4px solid ${accent}` }}>
@@ -274,6 +300,65 @@ export default function CustomerAccountPage() {
       )}
     </Page>
   );
+}
+
+/** rt462: opened from the icon on the home screen. */
+function standalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+/**
+ * rt462 — "Lưu tiệm vào điện thoại". Android: one button. iPhone: two taps in
+ * Safari (Share, then Add to Home Screen). The icon opens signed in: the link
+ * it starts from carries a one-time sign-in.
+ */
+function InstallCard({ slug, token, accent, L }: { slug: string; token: string; accent: string; L: (v: string, e: string) => string }) {
+  const [kind, setKind] = useState<'android' | 'ios' | 'ios-other' | null>(null);
+  const [evt, setEvt] = useState<InstallEvent | null>(null);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (standalone()) return;
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const onPrompt = (e: Event) => { e.preventDefault(); setEvt(e as InstallEvent); setKind('android'); };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    if (ios) setKind(/FBAN|FBAV|Instagram|Line\/|Zalo|Messenger/.test(ua) ? 'ios-other' : 'ios');
+    // The address the icon will open: this page with a one-time sign-in.
+    fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/app-link`, { headers: { 'x-lumio-customer': token } })
+      .then(async (r) => {
+        if (!r.ok) return;
+        const { h } = await r.json() as { h: string };
+        try { window.history.replaceState(null, '', `/c/${slug}?h=${encodeURIComponent(h)}`); } catch { /* ignore */ }
+        const link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
+        if (link) link.href = `/c/${slug}/manifest.webmanifest?h=${encodeURIComponent(h)}`;
+      }).catch(() => undefined);
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  }, [slug, token]);
+  if (!kind || done) return null;
+  const box: CSSProperties = { ...card, padding: '16px 18px', display: 'grid', gap: 10 };
+  const title = <div style={{ fontSize: 16, fontWeight: 700, color: INK }}>📲 {L('Lưu tiệm vào điện thoại', 'Add the salon to your phone')}</div>;
+  const why = <div style={{ fontSize: 14, color: MUTE }}>{L('Lần sau bấm icon của tiệm là đặt lịch, xem điểm và quà. Không cần tìm trên Google.', 'Next time, tap the salon icon to book and see your points. No searching needed.')}</div>;
+  if (kind === 'android') return (
+    <div style={box}>{title}{why}
+      <button type="button" style={primary(accent, false)} onClick={async () => { if (!evt) return; await evt.prompt(); const c = await evt.userChoice.catch(() => ({ outcome: '' })); if (c.outcome === 'accepted') setDone(true); }}>{L('Lưu vào điện thoại', 'Add to phone')}</button>
+    </div>
+  );
+  if (kind === 'ios-other') return (
+    <div style={box}>{title}<div style={{ fontSize: 14, color: MUTE }}>{L('Mở trang này bằng Safari (bấm ••• rồi "Mở trong trình duyệt") để lưu tiệm vào màn hình điện thoại.', 'Open this page in Safari (tap ••• then "Open in browser") to add the salon to your home screen.')}</div></div>
+  );
+  return (
+    <div style={box}>{title}{why}
+      <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6, fontSize: 15, color: INK }}>
+        <li>{L('Bấm nút Chia sẻ', 'Tap Share')} <ShareGlyph /> {L('ở thanh dưới trình duyệt', 'at the bottom of the browser')}</li>
+        <li>{L('Chọn', 'Choose')} <b>{L('“Thêm vào MH chính”', '“Add to Home Screen”')}</b>, {L('rồi bấm', 'then')} <b>{L('Thêm', 'Add')}</b></li>
+      </ol>
+    </div>
+  );
+}
+function ShareGlyph() {
+  return <svg width="16" height="18" viewBox="0 0 16 20" aria-hidden style={{ verticalAlign: '-3px' }}><path d="M8 1v11M4.5 4.5 8 1l3.5 3.5M3 8H1.5v10.5h13V8H13" fill="none" stroke="#0a84ff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 function reasonVi(r: string, vi: boolean): string {

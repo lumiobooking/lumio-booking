@@ -50,6 +50,19 @@ export class CustomerAccountController {
     return this.svc.upsell(slug);
   }
 
+  /** rt462: the one-time link that signs in the icon on the client's home screen. */
+  @Get(':slug/app-link')
+  @RateLimit(20, 15 * 60_000)
+  appLink(@Param('slug') slug: string, @Headers('x-lumio-customer') token: string) {
+    return this.svc.appLink(slug, token);
+  }
+
+  @Post(':slug/app')
+  @RateLimit(20, 15 * 60_000)
+  appStart(@Param('slug') slug: string, @Body() body: { h?: string }) {
+    return this.svc.appStart(slug, body?.h);
+  }
+
   @Post(':slug/gift-card')
   @RateLimit(20, 15 * 60_000)
   giftCard(@Param('slug') slug: string, @Headers('x-lumio-customer') token: string, @Body() body: { code?: string }) {
@@ -68,4 +81,14 @@ export class UpsellAdminController {
 
   @Patch()
   save(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.saveUpsell(user, body); }
+}
+
+/** rt462 — the QR that puts the salon on the client's phone, and how many have it. */
+@Roles(UserRole.SALON_ADMIN, UserRole.SUPER_ADMIN)
+@Controller('client-app')
+export class ClientAppAdminController {
+  constructor(private readonly svc: CustomerAccountService) {}
+
+  @Get()
+  view(@CurrentUser() user: AuthenticatedUser) { return this.svc.appAdmin(user); }
 }

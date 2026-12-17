@@ -11,6 +11,11 @@ import { createHash, createHmac, randomInt, timingSafeEqual } from 'crypto';
 export const CODE_TTL_MS = 10 * 60_000;
 export const CODE_MAX_TRIES = 5;
 export const SESSION_TTL_MS = 30 * 86400_000;
+/** rt462: the account installed on the phone's home screen stays signed in for a year (renewed on use). */
+export const APP_SESSION_TTL_MS = 365 * 86400_000;
+/** rt462: the one-time link that carries the sign-in into the home-screen app. */
+export const HANDOFF_TTL_MS = 3 * 86400_000;
+export const CLIENT_APP_KEY = 'client_app';
 
 export type Contact = { kind: 'email'; value: string } | { kind: 'phone'; value: string } | null;
 
@@ -51,16 +56,16 @@ export function maskContact(c: Contact): string {
   return `${u.slice(0, 1)}•••@${d}`;
 }
 
-type Session = { t: string; c: string; exp: number };
+type Session = { t: string; c: string; exp: number; k?: 'a' };
 
 /** A signed session for one customer of one salon. Its own label, so no other Lumio token can pass as one. */
-export function signSession(secret: string, tenantId: string, customerId: string, now = Date.now()): string {
-  const payload = Buffer.from(JSON.stringify({ t: tenantId, c: customerId, exp: now + SESSION_TTL_MS } satisfies Session)).toString('base64url');
+export function signSession(secret: string, tenantId: string, customerId: string, now = Date.now(), app = false): string {
+  const payload = Buffer.from(JSON.stringify({ t: tenantId, c: customerId, exp: now + (app ? APP_SESSION_TTL_MS : SESSION_TTL_MS), ...(app ? { k: 'a' as const } : {}) } satisfies Session)).toString('base64url');
   const sig = createHmac('sha256', secret).update(`cust-acct:${payload}`).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-export function verifySession(secret: string, token: unknown, now = Date.now()): { tenantId: string; customerId: string } | null {
+export function verifySession(secret: string, token: unknown, now = Date.now()): { tenantId: string; customerId: string; exp: number; app: boolean } | null {
   const [payload, sig] = String(token ?? '').split('.');
   if (!payload || !sig) return null;
   const want = createHmac('sha256', secret).update(`cust-acct:${payload}`).digest('base64url');
@@ -68,7 +73,7 @@ export function verifySession(secret: string, token: unknown, now = Date.now()):
   try {
     const d = JSON.parse(Buffer.from(payload, 'base64url').toString()) as Session;
     if (!d.t || !d.c || !d.exp || now > d.exp) return null;
-    return { tenantId: d.t, customerId: d.c };
+    return { tenantId: d.t, customerId: d.c, exp: d.exp, app: d.k === 'a' };
   } catch {
     return null;
   }
@@ -226,4 +231,43 @@ export function applyUpsell(auto: Record<string, { with: string; n: number; shar
   for (const [from, p] of Object.entries(auto)) if (!rules.hidden.includes(from)) out[from] = p;
   for (const m of rules.manual) out[m.from] = { with: m.to, n: 0, share: 0, manual: true };
   return out;
+}
+
+/** rt462: a session used past half its life is swapped for a fresh one, so a client who comes every few months stays signed in. */
+export function needsRenew(s: { exp: number; app: boolean }, now = Date.now()): boolean {
+  return s.exp - now < (s.app ? APP_SESSION_TTL_MS : SESSION_TTL_MS) / 2;
+}
+
+type Handoff = { t: string; c: string; n: string; exp: number };
+/** rt462: the one-time link that signs the home-screen app in. Its own label: it is not a session. */
+export function signHandoff(secret: string, tenantId: string, customerId: string, nonce: string, now = Date.now()): string {
+  const payload = Buffer.from(JSON.stringify({ t: tenantId, c: customerId, n: nonce, exp: now + HANDOFF_TTL_MS } satisfies Handoff)).toString('base64url');
+  const sig = createHmac('sha256', secret).update(`cust-app:${payload}`).digest('base64url');
+  return `${payload}.${sig}`;
+}
+export function verifyHandoff(secret: string, token: unknown, now = Date.now()): { tenantId: string; customerId: string; nonce: string } | null {
+  const [payload, sig] = String(token ?? '').split('.');
+  if (!payload || !sig) return null;
+  const want = createHmac('sha256', secret).update(`cust-app:${payload}`).digest('base64url');
+  if (!sameHash(want, sig)) return null;
+  try {
+    const d = JSON.parse(Buffer.from(payload, 'base64url').toString()) as Handoff;
+    if (!d.t || !d.c || !d.n || !d.exp || now > d.exp) return null;
+    return { tenantId: d.t, customerId: d.c, nonce: d.n };
+  } catch {
+    return null;
+  }
+}
+
+export type ClientAppState = { used: Record<string, number>; installs: Record<string, string> };
+/** Mark a link used (once only) and the client as having the app. Old marks are dropped. */
+export function useHandoff(prev: unknown, nonce: string, customerId: string, now = Date.now()): ClientAppState | null {
+  const p = (prev ?? {}) as Partial<ClientAppState>;
+  const used: Record<string, number> = {};
+  for (const [k, v] of Object.entries(p.used ?? {})) if (typeof v === 'number' && now - v < HANDOFF_TTL_MS) used[k] = v;
+  if (used[nonce]) return null;
+  used[nonce] = now;
+  const installs = { ...(p.installs ?? {}) };
+  if (!installs[customerId]) installs[customerId] = new Date(now).toISOString();
+  return { used, installs };
 }

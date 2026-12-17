@@ -7,6 +7,9 @@ import { CHANNEL_VI } from '../common/booking-channel';
 import { buildSystems, type SystemFacts } from './systems';
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
+import { contentMix } from './content-mix';
+import { refineTrade } from './visibility';
+import { INDUSTRY_KEY, seoTrade } from '../public/seo-trade';
 import { GoogleReviewsService } from '../google-reviews/google-reviews.service';
 
 export const AD_SPEND_KEY = 'ad_spend';
@@ -216,8 +219,13 @@ export class GrowthService {
           } : null,
           adsRunning: f.googleAds || f.metaAds,
         });
+        // rt461: the content mix, in the salon's own trade and its customers' language.
+        const tr: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true, market: true } }).catch(() => null);
+        const ind: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null);
+        const trade = refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '');
         return {
           questions, adSpend: spend ?? null, mapsPerf: maps,
+          contentMix: contentMix(trade, String(tr?.market ?? '').toUpperCase() === 'VN'),
           systems: buildSystems(f),
           rollout: buildRollout({
             competitors: f.competitors ?? 0, gbpConnected: f.gbpConnected, reviews: f.reviews, reviewReplies: f.reviewReplies,

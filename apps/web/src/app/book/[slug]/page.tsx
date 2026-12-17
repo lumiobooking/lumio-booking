@@ -386,7 +386,17 @@ export default function PublicBookingPage() {
     const valid = [...new Set(ids)].filter((id) => services.some((sv) => sv.id === id));
     if (!valid.length) return;
     setServiceId(valid[0]); setExtraServiceIds(valid.slice(1)); setAddonIds([]);
+    // rt462: "Đặt lại như lần trước" from the account app — straight to the times.
+    if (q.get('go') === 'time') setStep(3);
   }, [services]);
+  // …with the same technician, once the team is known.
+  const pickedTech = useRef(false);
+  useEffect(() => {
+    if (pickedTech.current || typeof window === 'undefined' || !staff.length) return;
+    pickedTech.current = true;
+    const tech = new URLSearchParams(window.location.search).get('staff') ?? '';
+    if (tech && staff.some((x) => x.id === tech)) setStaffId(tech);
+  }, [staff]);
 
   const [offerCode] = useState<string>(() => {
     if (typeof window === 'undefined') return '';

@@ -39,7 +39,7 @@ describe('customer account — contact and code', () => {
 describe('customer account — session isolation', () => {
   it('a session opens one client of one salon, and only until it expires', () => {
     const tok = signSession(SECRET, 'salon-A', 'cust-1', 1_000);
-    expect(verifySession(SECRET, tok, 2_000)).toEqual({ tenantId: 'salon-A', customerId: 'cust-1' });
+    expect(verifySession(SECRET, tok, 2_000)).toMatchObject({ tenantId: 'salon-A', customerId: 'cust-1', app: false });
     expect(verifySession(SECRET, tok, 1_000 + 31 * 86400_000)).toBeNull();
   });
 
@@ -258,5 +258,89 @@ describe('rt458 bán thêm — more real pairs', () => {
       ...Array(3).fill({ serviceId: 'pedi', extras: ['gel-off'] }),
     ];
     expect(bookedTogether(rows).pedi).toEqual({ with: 'mani', n: 5, share: 0.63, alts: ['gel-off'] });
+  });
+});
+
+describe('rt462 — the salon on the client\'s home screen', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const m = require('./customer-account');
+  const S = 'secret-x';
+  it('a one-time link signs in one client of one salon, and only once', () => {
+    const h = m.signHandoff(S, 'T1', 'C1', 'n1', 1000);
+    expect(m.verifyHandoff(S, h, 2000)).toEqual({ tenantId: 'T1', customerId: 'C1', nonce: 'n1' });
+    expect(m.verifyHandoff('other', h, 2000)).toBeNull();
+    expect(m.verifyHandoff(S, h, 1000 + m.HANDOFF_TTL_MS + 1)).toBeNull();
+    // a session token is not a link, and a link is not a session
+    expect(m.verifyHandoff(S, m.signSession(S, 'T1', 'C1', 1000), 2000)).toBeNull();
+    expect(m.verifySession(S, h, 2000)).toBeNull();
+    const first = m.useHandoff({}, 'n1', 'C1', 5000);
+    expect(first.installs.C1).toBeTruthy();
+    expect(m.useHandoff(first, 'n1', 'C1', 6000)).toBeNull();
+  });
+  it('the app session lasts a year and is renewed past half its life', () => {
+    const tok = m.signSession(S, 'T1', 'C1', 0, true);
+    const v = m.verifySession(S, tok, 10);
+    expect(v.app).toBe(true);
+    expect(m.needsRenew(v, 10)).toBe(false);
+    expect(m.needsRenew(v, 200 * 86400_000)).toBe(true);
+    expect(m.verifySession(S, tok, 366 * 86400_000)).toBeNull();
+  });
+});
+
+describe('rt462 — the icon of one salon never opens another', () => {
+  beforeAll(() => { process.env.JWT_SECRET = process.env.JWT_SECRET || 'spec-secret-123456'; });
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const m = require('./customer-account');
+  const tenants: Record<string, { id: string }> = { 'salon-a': { id: 'A' }, 'salon-b': { id: 'B' } };
+  const saved: Record<string, unknown> = {};
+  const prisma = {
+    tenant: { findFirst: jest.fn(async ({ where }: { where: { slug?: string; id?: string } }) => {
+      const slug = where.slug ?? Object.keys(tenants).find((k) => tenants[k].id === where.id);
+      return slug && tenants[slug] ? { ...tenants[slug], name: 'X', slug, timezone: 'UTC', status: 'ACTIVE', billingExempt: true, accessUntil: null } : null;
+    }) },
+    // client c1 belongs to salon A only; salon B has its own client c2
+    customer: { findFirst: jest.fn(async ({ where }: { where: { id: string; tenantId: string } }) => (
+      (where.id === 'c1' && where.tenantId === 'A') || (where.id === 'c2' && where.tenantId === 'B') ? { id: where.id, firstName: 'Lan', lastName: null, phone: null, email: null } : null)) },
+    setting: {
+      findUnique: jest.fn(async ({ where }: { where: { tenantId_key: { tenantId: string; key: string } } }) => {
+        const k = `${where.tenantId_key.tenantId}:${where.tenantId_key.key}`; return k in saved ? { value: saved[k] } : null;
+      }),
+      upsert: jest.fn(async ({ where, update }: { where: { tenantId_key: { tenantId: string; key: string } }; update: { value: unknown } }) => {
+        saved[`${where.tenantId_key.tenantId}:${where.tenantId_key.key}`] = update.value; return {};
+      }),
+    },
+  };
+  const svc = new CustomerAccountService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+
+  it('the link of salon A signs in at salon A, as the same client, only once', async () => {
+    const { h } = await svc.appLink('salon-a', signSession(signingSecret(), 'A', 'c1'));
+    const r = await svc.appStart('salon-a', h);
+    expect(m.verifySession(signingSecret(), r.token)).toMatchObject({ tenantId: 'A', customerId: 'c1', app: true });
+    await expect(svc.appStart('salon-a', h)).rejects.toThrow();
+  });
+
+  it("salon A's link is refused at salon B, and B records nothing", async () => {
+    const { h } = await svc.appLink('salon-a', signSession(signingSecret(), 'A', 'c1'));
+    prisma.setting.upsert.mockClear();
+    await expect(svc.appStart('salon-b', h)).rejects.toThrow();
+    expect(prisma.setting.upsert).not.toHaveBeenCalled();
+    expect(saved['B:client_app']).toBeUndefined();
+  });
+
+  it("a salon A session cannot ask salon B for a link", async () => {
+    await expect(svc.appLink('salon-b', signSession(signingSecret(), 'A', 'c1'))).rejects.toThrow();
+  });
+
+  it('the app session of salon A opens nothing at salon B', async () => {
+    const { h } = await svc.appLink('salon-a', signSession(signingSecret(), 'A', 'c1'));
+    const { token } = await svc.appStart('salon-a', h);
+    await expect(svc.appLink('salon-b', token)).rejects.toThrow();
+  });
+
+  it("each salon's installs are counted in its own record", async () => {
+    const { h } = await svc.appLink('salon-b', signSession(signingSecret(), 'B', 'c2'));
+    await svc.appStart('salon-b', h);
+    expect(Object.keys((saved['B:client_app'] as { installs: object }).installs)).toEqual(['c2']);
+    expect(Object.keys((saved['A:client_app'] as { installs: object }).installs)).toEqual(['c1']);
   });
 });

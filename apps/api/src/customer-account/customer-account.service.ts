@@ -9,12 +9,13 @@ import { BookingsService } from '../bookings/bookings.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { signingSecret } from '../common/secret.util';
+import { randomBytes } from 'crypto';
 import { publicWebBase } from '../common/public-url.util';
 import { samePhone } from '../customers/record-alerts';
 import { CAMPAIGN_KEYS, campaignRelatedType, offerLabel, type CampaignOffer } from '../campaigns/campaigns.constants';
 import {
   CODE_MAX_TRIES, CODE_TTL_MS, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
-  UPSELL_KEY, applyUpsell, bookedTogether, visitsOf, cleanUpsell, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
+  UPSELL_KEY, applyUpsell, CLIENT_APP_KEY, needsRenew, signHandoff, verifyHandoff, useHandoff, bookedTogether, visitsOf, cleanUpsell, maskContact, newCode, parseContact, pointsView, sameHash, signSession, verifySession,
 } from './customer-account';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -230,15 +231,62 @@ export class CustomerAccountService {
       select: { id: true, firstName: true, lastName: true, phone: true, email: true, loyaltyPoints: true, referralCode: true },
     });
     if (!c) throw new UnauthorizedException('Phiên đăng nhập đã hết. Đăng nhập lại.');
-    return { t, c };
+    return { t, c, s };
+  }
+
+  /**
+   * rt462 — "Thêm tiệm vào màn hình điện thoại". The signed-in client gets a
+   * one-time link; the icon on their home screen opens with it and is signed
+   * in from then on (a phone keeps the home-screen app's storage apart from
+   * the browser's, so the session cannot simply be shared).
+   */
+  async appLink(slug: string, token: unknown) {
+    const { t, c } = await this.session(slug, token);
+    return { h: signHandoff(signingSecret(), t.id, c.id, randomBytes(9).toString('base64url')) };
+  }
+
+  /** The icon opened for the first time: trade the one-time link for a long session. */
+  async appStart(slug: string, h: unknown) {
+    const d = verifyHandoff(signingSecret(), h);
+    const fail = () => new UnauthorizedException('Link đã dùng hoặc hết hạn. Đăng nhập bằng số điện thoại hoặc email.');
+    if (!d) throw fail();
+    const t = await this.openTenant(slug);
+    if (t.id !== d.tenantId) throw fail();
+    const c = await this.prisma.customer.findFirst({ where: { id: d.customerId, tenantId: t.id }, select: { id: true, firstName: true } });
+    if (!c) throw fail();
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId: t.id, key: CLIENT_APP_KEY } } }).catch(() => null);
+    const next = useHandoff(row?.value, d.nonce, c.id);
+    if (!next) throw fail();
+    await this.db.setting.upsert({
+      where: { tenantId_key: { tenantId: t.id, key: CLIENT_APP_KEY } },
+      create: { tenantId: t.id, key: CLIENT_APP_KEY, value: next },
+      update: { value: next },
+    });
+    return { token: signSession(signingSecret(), t.id, c.id, Date.now(), true), firstName: c.firstName };
+  }
+
+  /** rt462 — the owner's page: the QR to print and how many clients have the salon on their phone. */
+  async appAdmin(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const t = await this.prisma.tenant.findFirst({ where: { id: tenantId }, select: { slug: true, name: true } });
+    if (!t) throw new NotFoundException('Salon not found');
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_APP_KEY } } }).catch(() => null);
+    const installs = Object.values(((row?.value ?? {}) as { installs?: Record<string, string> }).installs ?? {});
+    const since = Date.now() - 30 * 86400_000;
+    return {
+      name: t.name,
+      url: `${publicWebBase()}/c/${t.slug}?src=qr`,
+      installs: installs.length,
+      last30: installs.filter((x) => new Date(x).getTime() >= since).length,
+    };
   }
 
   async me(slug: string, token: unknown) {
-    const { t, c } = await this.session(slug, token);
+    const { t, c, s } = await this.session(slug, token);
     const now = new Date();
     const apptSelect = {
       id: true, startTime: true, status: true, priceCents: true, currency: true, serviceId: true, addons: true,
-      service: { select: { name: true } }, assignedStaff: { select: { firstName: true } },
+      service: { select: { name: true } }, assignedStaff: { select: { id: true, firstName: true, isActive: true } },
     };
     const person = await this.samePerson(t.id, c);
     const mine = { tenantId: t.id, OR: [{ customerId: { in: person.ids } }, ...(person.apptIds.length ? [{ id: { in: person.apptIds } }] : [])] };
@@ -263,7 +311,8 @@ export class CustomerAccountService {
       return {
         when: a.startTime, status: a.status, services, staff: a.assignedStaff?.firstName ?? null,
         priceCents: a.priceCents, currency: a.currency,
-        rebookUrl: `${publicWebBase()}/book/${t.slug}?services=${encodeURIComponent([...new Set(rebook)].join(','))}`,
+        rebookUrl: `${publicWebBase()}/book/${t.slug}?services=${encodeURIComponent([...new Set(rebook)].join(','))}`
+          + (a.assignedStaff?.id && a.assignedStaff.isActive !== false ? `&staff=${encodeURIComponent(a.assignedStaff.id)}` : '') + '&go=time',
       };
     };
 
@@ -274,6 +323,7 @@ export class CustomerAccountService {
     const link = refCfg.enabled ? await this.referral.ensureLinkForCustomer(t.id, c.id).catch(() => null) : null;
 
     return {
+      ...(needsRenew(s) ? { renew: signSession(signingSecret(), t.id, c.id, Date.now(), s.app) } : {}),
       salon: { name: t.name, slug: t.slug, bookUrl: `${publicWebBase()}/book/${t.slug}` },
       me: { firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email },
       upcoming: (upcoming as Row[]).map((a) => ({ ...line(a), manageUrl: this.bookings.buildApptManageUrl(a.id) })),

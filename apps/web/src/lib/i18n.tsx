@@ -75,6 +75,7 @@ const DICT: Record<string, { en: string; vi: string }> = {
   'nav.giftCards': { en: 'Gift cards', vi: 'Thẻ quà tặng' },
   'nav.promotions': { en: 'Discounts & surcharges', vi: 'Giảm giá & phụ thu' },
   'nav.upsell': { en: 'Upsell at booking', vi: 'Bán thêm khi đặt lịch' },
+  'nav.clientApp': { en: 'Client booking app', vi: 'App đặt lịch cho khách' },
   // Shared list filter / pager / search (used on every list page)
   'lf.all': { en: 'All', vi: 'Tất cả' },
   'lf.month': { en: 'Month', vi: 'Tháng' },
@@ -207,6 +208,7 @@ const DICT: Record<string, { en: string; vi: string }> = {
   'navh.appointments': { en: 'Appointments', vi: 'Lịch hẹn' },
   'navh.orders': { en: 'Orders', vi: 'Đơn hàng' },
   'navh.reviews': { en: 'Reviews', vi: 'Đánh giá' },
+  'navh.giftsApp': { en: 'Gift cards & client app', vi: 'Thẻ quà & app khách' },
   'navh.products': { en: 'Products & stock', vi: 'Sản phẩm & kho' },
   'navh.staff': { en: 'Staff', vi: 'Nhân viên' },
   'navh.posts': { en: 'Posts', vi: 'Bài đăng' },
@@ -1998,6 +2000,7 @@ export const NAV_KEY: Record<string, string> = {
   '/salon/gift-cards': 'nav.giftCards',
   '/salon/promotions': 'nav.promotions',
   '/salon/upsell': 'nav.upsell',
+  '/salon/client-app': 'nav.clientApp',
   '/salon/staff': 'nav.staff',
   '/salon/tables': 'nav.tables',
   '/salon/menu': 'nav.menu',

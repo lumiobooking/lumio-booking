@@ -46,6 +46,7 @@ export type GrowthView = {
   adSpend?: { meta?: number; google?: number; by?: string; at?: string } | null;
   /** rt459: the agency's 8 rollout steps */
   rollout?: RolloutStep[];
+  contentMix?: { trade: string; pillars: { label: string; detail: string; pct: number; color: string }[]; swaps: { generic: string; better: string }[]; note: string };
   /** rt457: the systems Lumio runs for the salon and what each brought this month */
   systems?: { key: string; name: string; value: string; state: 'on' | 'off' | 'partial'; result: string; who: 'lumio' | 'none' }[];
 };
@@ -93,6 +94,7 @@ const SECTIONS = [
   { id: 'cau-hoi', no: '', t: '6 câu anh/chị hỏi', s: 'Kết quả' },
   { id: 'he-thong', no: '', t: 'Hệ thống Lumio đang chạy cho tiệm', s: 'Hệ thống' },
   { id: 'quy-trinh', no: '', t: 'Quy trình triển khai', s: 'Quy trình' },
+  { id: 'noi-dung', no: '', t: 'Cơ cấu nội dung marketing', s: 'Nội dung' },
   { id: 'thay-gi', no: '01', t: 'Khách mới nhìn thấy gì trên Google', s: 'Google' },
   { id: 'khu-vuc', no: '02', t: 'Thứ hạng theo từng khu vực', s: 'Khu vực' },
   { id: 'danh-gia', no: '03', t: 'Đánh giá so với tiệm xung quanh', s: 'Đánh giá' },
@@ -295,6 +297,12 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
             {(v.rollout ?? []).length > 0 && (
               <Section id="quy-trinh" title="Quy trình triển khai" lead="8 bước Lumio làm cho mỗi tiệm, theo thứ tự. Mỗi bước gắn với tháng trong lộ trình, với số liệu hệ thống thấy, và ghi chú của chuyên viên. Không dùng một danh sách từ khoá chung cho tất cả các tiệm.">
                 <Rollout steps={v.rollout ?? []} phone={phone} canEdit={!isLink} go={go} onSaved={() => void fetchIt(month)} />
+              </Section>
+            )}
+
+            {v.contentMix && (
+              <Section id="noi-dung" title="Cơ cấu nội dung marketing" lead={`Nội dung làm ra để khách đặt lịch, không làm cho đủ số bài. Đây là tỷ trọng cho ${v.contentMix.trade}, viết theo đúng ngành.`}>
+                <ContentMix mix={v.contentMix} phone={phone} />
               </Section>
             )}
 
@@ -652,6 +660,45 @@ function Questions({ qs, phone, canEdit, month, spend, go, onSaved }: { qs: Owne
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** rt461: what the posts are made of, in the trade's own words. */
+function ContentMix({ mix, phone }: { mix: NonNullable<GrowthView['contentMix']>; phone: boolean }) {
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      <div style={{ ...box, padding: 16, display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', height: 14, borderRadius: 7, overflow: 'hidden' }}>
+          {mix.pillars.map((p) => <div key={p.label} title={`${p.label} ${p.pct}%`} style={{ width: `${p.pct}%`, background: p.color }} />)}
+        </div>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {mix.pillars.map((p) => (
+            <div key={p.label} style={{ display: 'grid', gridTemplateColumns: '48px minmax(0,1fr)', gap: 10, alignItems: 'start' }}>
+              <div style={{ fontSize: 18, fontWeight: 700, color: p.color, fontVariantNumeric: 'tabular-nums' }}>{p.pct}%</div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 600, color: C.ink }}>{p.label}</div>
+                <div style={{ fontSize: 13, color: C.mute, lineHeight: 1.5 }}>{p.detail}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ fontSize: 12, color: C.faint }}>{mix.note}</div>
+      </div>
+      <div style={{ ...box, overflow: 'hidden' }}>
+        <div style={{ padding: '12px 16px', fontSize: 15, fontWeight: 600, borderBottom: `1px solid ${C.line}` }}>Bài thông thường và bài Lumio viết</div>
+        {!phone && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '8px 16px', fontSize: 12, color: C.faint, background: C.soft }}>
+            <div>Bài đăng thông thường</div><div>Bài hướng khách đặt lịch</div>
+          </div>
+        )}
+        {mix.swaps.map((x) => (
+          <div key={x.generic} style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: phone ? 4 : 12, padding: '10px 16px', borderTop: `1px solid ${C.line}`, fontSize: 14 }}>
+            <div style={{ color: C.faint, textDecoration: 'line-through' }}>{x.generic}</div>
+            <div style={{ color: C.go, fontWeight: 600 }}>{phone ? '→ ' : ''}{x.better}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

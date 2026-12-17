@@ -190,3 +190,14 @@ describe('rt472 — the design menu before booking', () => {
     expect(await svc.publicMenu('x')).toEqual({ enabled: false });
   });
 });
+
+describe('rt473 — the menu never asks the tenant row for a currency (it has none)', () => {
+  it('selects only the id, and reads the currency from the salon settings', async () => {
+    const { svc, db } = make();
+    db.tenant.findFirst = jest.fn(async () => ({ id: 'tA' }));
+    db.setting.findUnique = jest.fn(async ({ where }: Row) => (where.tenantId_key.key === 'booking_rules' ? { value: { currency: 'aud' } } : null));
+    const r = await svc.publicMenu('fremantle');
+    expect(db.tenant.findFirst.mock.calls[0][0].select).toEqual({ id: true });
+    expect(r).toMatchObject({ enabled: true, currency: 'AUD' });
+  });
+});

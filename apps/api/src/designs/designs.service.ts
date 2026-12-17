@@ -7,6 +7,8 @@ import { BookingsService } from '../bookings/bookings.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { hasCapability } from '../auth/capabilities';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
+import { BOOKING_RULES_KEY } from '../settings/settings.constants';
+import { currencyCode } from '../common/money';
 import {
   DESIGN_KEY, KEEP_DAYS, MAX_PHOTOS, DesignSettings, cleanDesignInput, cleanDesignSettings, designAllowed, designRange, storagePath,
 } from './design-photos';
@@ -57,9 +59,10 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     return cleanDesignSettings(row?.value ?? null, industry);
   }
 
+  /** The salon's own currency (Settings › booking rules), USD when none is set. */
   private async currencyOf(tenantId: string): Promise<string> {
-    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { currency: true } }).catch(() => null);
-    return t?.currency || 'USD';
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BOOKING_RULES_KEY } } }).catch(() => null);
+    return currencyCode(row?.value?.currency) ?? 'USD';
   }
 
   async getSettings(user: AuthenticatedUser) {
@@ -127,14 +130,16 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
    * knows the salon works from one BEFORE booking, instead of leaving.
    */
   async publicMenu(slug: string) {
-    const t: Row = await this.db.tenant.findFirst({ where: { slug: String(slug ?? '').toLowerCase() }, select: { id: true, currency: true } }).catch(() => null);
+    // rt473: tenants carry no currency column — selecting one made this lookup
+    // fail quietly, and every salon answered "no designs".
+    const t: Row = await this.db.tenant.findFirst({ where: { slug: String(slug ?? '').toLowerCase() }, select: { id: true } }).catch(() => null);
     if (!t) return { enabled: false };
     const s = await this.settingsFor(t.id);
     if (!s.enabled) return { enabled: false };
     const prices = s.showPrices && s.levels.length > 0;
     return {
       enabled: true,
-      currency: t.currency || 'USD',
+      currency: await this.currencyOf(t.id),
       minCents: prices ? Math.min(...s.levels.map((l) => l.minCents)) : null,
       maxCents: prices ? Math.max(...s.levels.map((l) => l.maxCents)) : null,
     };

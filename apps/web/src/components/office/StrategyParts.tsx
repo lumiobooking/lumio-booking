@@ -23,7 +23,7 @@ const money = (c: number) => '$' + Math.round(c / 100).toLocaleString('en-US');
 export type Point = { title: string; detail: string };
 export type Goal = { key: string; label: string; base: number | null; target: number | null; now: number | null; set: boolean; note: string };
 export type Source = { key: string; name: string; how: string; state: 'on' | 'off' | 'blocked'; brought: string; need: string | null };
-export type Stage = { no: number; name: string; days: string; from: string; to: string; state: 'done' | 'now' | 'next'; aim: string; tasks: { t: string; state: 'done' | 'doing' | 'todo' | 'client' }[]; need: string[]; measure: string };
+export type Stage = { no: number; name: string; days: string; from: string; to: string; state: 'done' | 'now' | 'next'; aim: string; tasks: { t: string; state: 'done' | 'doing' | 'todo' | 'client' }[]; need: string[]; without?: string; measure: string };
 export type Outcome = { key: string; work: string; result: string; state: 'good' | 'none' | 'unknown' };
 export type StrategyView = {
   start: string; day: number; startSet: boolean; note: string; endsOn: string; wrapOn: string;
@@ -210,7 +210,10 @@ export function Stages({ s, phone }: { s: StrategyView; phone: boolean }) {
                 ))}
               </div>
               <div style={{ fontSize: 13, color: C.mute }}><b style={{ color: C.ink }}>Đã xong {done}/{st.tasks.length}.</b> Đo bằng: {st.measure}.</div>
-              <div style={{ fontSize: 13, background: waiting ? C.warnBg : C.soft, color: waiting ? C.warn : C.mute, borderRadius: 10, padding: '8px 10px' }}><b>Tiệm cần đưa:</b> {st.need.join(' · ')}</div>
+              <div style={{ fontSize: 13, background: waiting ? C.warnBg : C.soft, color: waiting ? C.warn : C.mute, borderRadius: 10, padding: '8px 10px', display: 'grid', gap: 2 }}>
+                <span><b>Việc của tiệm:</b> {st.need.join(' · ')}</span>
+                {st.without && <span style={{ color: C.mute }}>Tiệm chưa làm kịp: {st.without}</span>}
+              </div>
             </div>
           );
         })}

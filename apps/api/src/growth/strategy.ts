@@ -22,7 +22,7 @@ export interface Point { title: string; detail: string }
 export interface Goal { key: 'booked' | 'reviews' | 'returning'; label: string; base: number | null; target: number | null; now: number | null; set: boolean; note: string }
 export interface Source { key: 'old' | 'maps' | 'ads'; name: string; how: string; state: 'on' | 'off' | 'blocked'; brought: string; need: string | null }
 export type TaskState = 'done' | 'doing' | 'todo' | 'client';
-export interface Stage { no: number; name: string; days: string; from: string; to: string; state: 'done' | 'now' | 'next'; aim: string; tasks: { t: string; state: TaskState }[]; need: string[]; measure: string }
+export interface Stage { no: number; name: string; days: string; from: string; to: string; state: 'done' | 'now' | 'next'; aim: string; tasks: { t: string; state: TaskState }[]; need: string[]; without: string; measure: string }
 export interface Outcome { key: string; work: string; result: string; state: 'good' | 'none' | 'unknown' }
 export interface Value { bookings: number; avgTicketCents: number | null; estCents: number | null; baseBooked: number | null; baseLabel: string | null; note: string }
 export interface WrapRow { label: string; target: number | null; now: number | null; verdict: 'reached' | 'short' | 'unknown' }
@@ -119,21 +119,22 @@ export function sources(f: PlaybookFacts): Source[] {
   return [
     {
       key: 'old', name: 'Khách cũ quay lại', how: 'Tin nhắn mời khách lâu chưa đến, nhắc khách đến hạn làm lại',
-      state: n(f.customers) < 20 ? 'blocked' : f.sms > 0 ? 'on' : 'off',
+      state: f.sms > 0 ? 'on' : 'off',
       brought: f.sms > 0 ? `${f.sms} tin nhắn đã gửi · ${blind ? 'chưa đếm được khách quay lại (quầy chưa bấm "Đã đến")' : `${f.returning} khách cũ quay lại`}` : 'Chưa gửi tin nào trong tháng',
-      need: n(f.customers) < 20 ? 'Tiệm gửi danh sách khách cũ (tên, số điện thoại)' : f.sms > 0 ? null : 'Tiệm duyệt nội dung tin nhắn mời khách cũ',
+      // rt482: nothing here needs skill from the owner — a yes, or a file in any shape.
+      need: f.sms > 0 ? null : n(f.customers) < 20 ? 'Có danh sách khách cũ thì gửi file hoặc ảnh chụp bất kỳ, Lumio nhập giúp' : 'Tiệm bấm "Đồng ý kế hoạch" là Lumio bắt đầu nhắn',
     },
     {
       key: 'maps', name: 'Google Maps', how: 'Khách quanh tiệm tìm và chọn ngay trên bản đồ',
       state: f.gbpConnected ? 'on' : 'blocked',
       brought: f.gbp ? `${ch(f, 'gmap')} lịch hẹn · ${f.gbp.calls} cuộc gọi · ${f.gbp.directions} lượt chỉ đường` : f.gbpConnected ? `${ch(f, 'gmap')} lịch hẹn từ Google` : 'Chưa đo được',
-      need: f.gbpConnected ? null : 'Tiệm cấp quyền quản lý Google Business Profile',
+      need: f.gbpConnected ? null : 'Tiệm bấm chấp nhận lời mời quản lý Google (Lumio gửi sẵn, mất 1 phút)',
     },
     {
       key: 'ads', name: 'Quảng cáo', how: 'Đưa một dịch vụ bán chạy đến người quanh tiệm chưa biết tiệm',
       state: adsOn ? 'on' : 'off',
       brought: adsOn ? `${adBook} lịch hẹn${spend ? ` · đã chi ${money(spend)}${adBook ? ` · ${money(spend / adBook)} mỗi lịch hẹn` : ''}` : ''}` : 'Chưa chạy quảng cáo',
-      need: adsOn ? null : 'Tiệm chốt ngân sách quảng cáo (mức thử từ $150 mỗi tháng cho 1 dịch vụ)',
+      need: adsOn ? null : 'Tiệm chốt ngân sách quảng cáo (mức thử từ $150 mỗi tháng cho 1 dịch vụ). Lumio lo phần còn lại',
     },
   ];
 }
@@ -148,27 +149,29 @@ export function stages(x: { start: string; today: string; f: PlaybookFacts; step
   const day = dayOfPlan(x.start, x.today);
   const gate = (ok: boolean, s: TaskState): TaskState => (ok ? s : 'client');
   const adsOn = f.googleAds || f.metaAds || (f.spend ? f.spend.metaCents + f.spend.googleCents > 0 : false);
+  // rt482: the team works online and the owner is not asked for anything that takes skill —
+  // each stage asks the salon for a tap or two, and says what Lumio does when even that does not happen.
   const raw: Omit<Stage, 'no' | 'from' | 'to' | 'state' | 'days'>[] = [
     {
       name: 'Nền và đo lường', aim: 'Khách muốn đến thì đặt được ngay, và mọi lịch hẹn đều đếm được.',
       tasks: [
-        { t: 'Trang đặt lịch có đủ dịch vụ và giá', state: n(f.bookableServices) > 0 ? 'done' : 'client' },
+        { t: 'Trang đặt lịch có đủ dịch vụ và giá (Lumio nhập từ menu, trang cũ của tiệm)', state: n(f.bookableServices) > 0 ? 'done' : 'todo' },
         { t: 'Link đặt lịch gắn trên Google, Facebook, Instagram', state: step(6) },
         { t: 'Google Maps: danh mục, giờ mở cửa, dịch vụ, thông tin', state: gate(f.gbpConnected, step(2)) },
-        { t: 'Đo khách đến: quầy bấm "Đã đến" hoặc chủ tiệm báo số tuần', state: x.trackingOk ? 'done' : 'client' },
+        { t: 'Đo khách đến: quầy bấm "Đã đến" (1 chạm mỗi khách)', state: x.trackingOk ? 'done' : 'client' },
         { t: 'Chốt số liệu trước khi bắt đầu để so sánh', state: x.hasBase ? 'done' : 'doing' },
       ],
-      need: ['Quyền quản lý Google Business Profile', 'Menu và giá mới nhất', 'Danh sách khách cũ'], measure: 'Đủ điều kiện đo: có hay chưa',
+      need: ['Bấm chấp nhận lời mời quản lý Google (Lumio gửi sẵn, 1 phút)', 'Bấm "Đồng ý kế hoạch"'], without: 'Lumio vẫn sửa trang đặt lịch và đo bằng lịch hẹn; riêng phần Google Maps phải chờ.', measure: 'Đủ điều kiện đo: có hay chưa',
     },
     {
       name: 'Khách nhanh', aim: 'Lấy những lịch hẹn gần nhất: khách cũ và người đang tìm trên Google.',
       tasks: [
-        { t: 'Nhắn mời khách cũ quay lại', state: n(f.customers) < 20 ? 'client' : f.sms > 0 ? 'doing' : 'todo' },
+        { t: 'Nhắn mời khách cũ quay lại (khách đã có trong Lumio)', state: f.sms > 0 ? 'doing' : 'todo' },
         { t: 'Xin đánh giá Google sau mỗi lượt làm', state: gate(f.gbpConnected, step(3)) },
         { t: 'Trả lời mọi đánh giá trong ngày', state: gate(f.gbpConnected, f.reviews > 0 && f.reviewReplies >= f.reviews ? 'done' : f.reviewReplies > 0 ? 'doing' : 'todo') },
-        { t: 'Ảnh thật của tiệm lên Google Maps mỗi tuần', state: gate(f.gbpConnected, step(4)) },
+        { t: 'Ảnh của tiệm lên Google Maps: ảnh có sẵn và ảnh thợ gửi qua mã QR', state: gate(f.gbpConnected, step(4)) },
       ],
-      need: ['Duyệt nội dung tin nhắn gửi khách cũ', 'Ảnh thật: mặt tiền, không gian, sản phẩm'], measure: 'Khách cũ đặt lại, đánh giá Google mới',
+      need: ['Dán mã QR gửi ảnh ở quầy (Lumio gửi file để in)'], without: 'Lumio dùng ảnh có sẵn trên trang của tiệm và bài thiết kế từ đánh giá, bảng giá.', measure: 'Khách cũ đặt lại, đánh giá Google mới',
     },
     {
       name: 'Khách mới', aim: 'Đưa tiệm đến người quanh tiệm chưa biết tiệm.',
@@ -176,9 +179,9 @@ export function stages(x: { start: string; today: string; f: PlaybookFacts; step
         { t: 'Quảng cáo nhỏ cho 1 dịch vụ bán chạy', state: adsOn ? 'doing' : 'client' },
         { t: 'Từ khoá riêng cho tiệm và khu vực', state: step(5) },
         { t: 'Nội dung theo lịch chủ đề của tháng', state: f.posts > 0 ? 'doing' : 'todo' },
-        { t: 'Bài viết website theo dịch vụ', state: f.websites ? 'doing' : 'client' },
+        { t: 'Bài viết website theo dịch vụ', state: f.websites ? 'doing' : 'todo' },
       ],
-      need: ['Ngân sách quảng cáo', 'Quyền đăng bài lên website'], measure: 'Lịch hẹn từ quảng cáo, giá mỗi lịch hẹn',
+      need: ['Chốt ngân sách quảng cáo'], without: 'Không có ngân sách thì khách mới đến chậm hơn, chỉ từ Google Maps và khách cũ.', measure: 'Lịch hẹn từ quảng cáo, giá mỗi lịch hẹn',
     },
     {
       name: 'Tối ưu và tổng kết', aim: 'Dồn sức vào thứ đang ra khách, bỏ thứ không ra, rồi cùng tiệm xem lại.',
@@ -187,7 +190,7 @@ export function stages(x: { start: string; today: string; f: PlaybookFacts; step
         { t: 'Dừng việc không mang lại lịch hẹn', state: day > 60 ? 'doing' : 'todo' },
         { t: 'Tổng kết 90 ngày cùng tiệm, lập kế hoạch 90 ngày tiếp theo', state: day > 90 ? 'done' : 'todo' },
       ],
-      need: ['15 phút cùng xem tổng kết'], measure: 'Từng mục tiêu 90 ngày: đạt hay chưa',
+      need: ['15 phút cùng xem tổng kết'], without: 'Lumio gửi tổng kết qua chính link này để anh/chị xem lúc rảnh.', measure: 'Từng mục tiêu 90 ngày: đạt hay chưa',
     },
   ];
   const spans: [number, number][] = [[1, 14], [15, 30], [31, 60], [61, 90]];

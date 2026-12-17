@@ -40,6 +40,21 @@ describe('rt478 content calendar', () => {
     expect(ch.find((c) => c.key === 'facebook')!.state).toBe('on');
     expect(contentCalendar({ ...base, trade: 'RESTAURANT' }).channels.find((c) => c.key === 'tiktok')!.state).toBe('missing');
   });
+  it('rt482: nothing asks anyone to film; an item that hopes for a new photo says what runs without it', () => {
+    for (const assets of [0, 40]) {
+      const c = contentCalendar({ ...base, postDays: [0, 1, 2, 3, 4, 5, 6], perWeek: 7, assets });
+      expect(JSON.stringify(c.days)).not.toMatch(/nhìn vào máy|Các bước:|Quay thật|quay từng/);
+      for (const d of c.days) {
+        expect(['lumio', 'existing', 'optional']).toContain(d.source);
+        if (d.source === 'optional') expect(d.fallback).toBeTruthy(); else expect(d.fallback).toBeNull();
+      }
+      if (assets === 0) {
+        expect(c.days.some((d) => d.source === 'existing')).toBe(false); // an empty bin: designed posts, plus the optional ones
+        expect(c.days.filter((d) => d.source === 'lumio').length).toBeGreaterThan(c.days.length / 2);
+      } else expect(c.days.some((d) => d.source === 'optional')).toBe(false);
+    }
+  });
+
   it('never invents a price', () => {
     expect(JSON.stringify(contentCalendar({ ...base, postDays: [0, 1, 2, 3, 4, 5, 6] }))).not.toMatch(/\$\d/);
   });

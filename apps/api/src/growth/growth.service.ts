@@ -508,6 +508,7 @@ export class GrowthService {
         website: Number(sites) > 0,
       },
       posted,
+      assets: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0)) || 0,
     });
     return { ...plan, weeks, calendar };
   }

@@ -230,6 +230,7 @@ export type PlanWeek = { no: number; from: string; to: string; focus: string; wh
 export type CalDay = {
   date: string; wd: number; weekNo: number; key: string; topic: string; goal: string;
   kind: 'video' | 'photo' | 'carousel'; channel: string; title: string; show: string[]; value: string; measure: string;
+  source?: 'lumio' | 'existing' | 'optional'; fallback?: string | null;
   status: 'done' | 'missed' | 'today' | 'planned'; posts: { platform: string; href: string | null; img: string | null; text: string }[];
 };
 export type CalendarView = {
@@ -255,6 +256,8 @@ const STATUS: Record<CalDay['status'], [string, string, string]> = {
   today: ['Hôm nay', C.blue, C.blueBg],
   planned: ['Sắp đăng', C.faint, C.soft],
 };
+/** rt482: where the material for a post comes from — the team works online and cannot shoot. */
+const SOURCE: Record<string, [string, string]> = { lumio: ['Lumio tự làm', C.go], existing: ['Dùng ảnh có sẵn của tiệm', C.blue], optional: ['Hay hơn nếu thợ gửi 1 ảnh · không bắt buộc', C.warn] };
 const WD_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '9px 12px', borderBottom: `1px solid ${C.line}`, textAlign: 'left' };
@@ -265,9 +268,10 @@ function Pill({ t }: { t: [string, string, string] }) {
 }
 
 /** What to show, why it matters, how it is measured — the body of one post. */
-function Brief({ show, value, measure }: { show: string[]; value: string; measure: string }) {
+function Brief({ show, value, measure, source, fallback }: { show: string[]; value: string; measure: string; source?: string; fallback?: string | null }) {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
+      {source && SOURCE[source] && <div style={{ fontSize: 13 }}><b style={{ color: C.ink }}>Tư liệu:</b> <span style={{ color: SOURCE[source][1], fontWeight: 600 }}>{SOURCE[source][0]}</span></div>}
       <div style={{ display: 'grid', gap: 4 }}>
         <span style={{ fontSize: 12, fontWeight: 700, color: C.faint, textTransform: 'uppercase', letterSpacing: '.06em' }}>Cần thể hiện</span>
         {show.map((x, j) => (
@@ -276,6 +280,7 @@ function Brief({ show, value, measure }: { show: string[]; value: string; measur
       </div>
       <div style={{ fontSize: 14, background: C.goBg, color: '#05603a', borderRadius: 10, padding: '8px 10px' }}><b>Giá trị cho người xem:</b> {value}</div>
       <div style={{ fontSize: 13, color: C.mute }}><b style={{ color: C.ink }}>Đo bằng:</b> {measure}</div>
+      {fallback && <div style={{ fontSize: 13, color: C.warn, background: C.warnBg, borderRadius: 10, padding: '8px 10px' }}>{fallback}</div>}
     </div>
   );
 }
@@ -300,7 +305,7 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
   const toggleWeek = (n: number) => setWeeksOpen((c) => { const x = new Set(c); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      <div style={{ fontSize: 14, color: C.mute }}>Tiệm đăng <b style={{ color: C.ink }}>{cal.perWeek} bài mỗi tuần</b> trên mạng xã hội. Mỗi ngày đăng có một chủ đề và một mục tiêu theo lịch trong tuần. Bấm vào từng ngày để xem bài đó làm gì.</div>
+      <div style={{ fontSize: 14, color: C.mute }}>Tiệm đăng <b style={{ color: C.ink }}>{cal.perWeek} bài mỗi tuần</b> trên mạng xã hội. Mỗi ngày đăng có một chủ đề và một mục tiêu theo lịch trong tuần. Bấm vào từng ngày để xem bài đó làm gì. Lumio tự làm từ tư liệu có sẵn; tiệm không phải quay chụp gì.</div>
       {plan.weeks.map((w) => {
         const days = cal.days.filter((d) => d.weekNo === w.no);
         const extra = w.items.filter((i) => i.kind === 'google' || i.kind === 'web' || i.kind === 'sms');
@@ -336,7 +341,7 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
                       </span>
                     }>
                     <div style={{ display: 'grid', gap: 10, gridTemplateColumns: phone || !d.posts.length ? '1fr' : 'minmax(0,3fr) minmax(0,2fr)' }}>
-                      <Brief show={d.show} value={d.value} measure={d.measure} />
+                      <Brief show={d.show} value={d.value} measure={d.measure} source={d.source} fallback={d.fallback} />
                       {d.posts.length > 0 && (
                         <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
                           <span style={{ fontSize: 12, fontWeight: 700, color: C.faint, textTransform: 'uppercase', letterSpacing: '.06em' }}>Bài đã đăng</span>

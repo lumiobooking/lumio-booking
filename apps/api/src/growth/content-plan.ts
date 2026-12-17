@@ -190,7 +190,7 @@ export function contentPlan(x: PlanInput): ContentPlan {
     W(`Khách ${k.book} được ngay`, 'Người đã muốn đến mà không biết giá, không thấy nút đặt thì bỏ đi. Tuần này mọi bài đều dẫn thẳng về trang đặt.', [
       { kind: 'video', channel: 'Reels · TikTok', title: `${s[0]} từ đầu đến cuối trong 20 giây`, show: [`Các bước: ${k.steps}`, `Kết quả: ${k.close}`, 'Chữ trên màn hình: tên dịch vụ, thời gian làm, giá từ menu của tiệm', `Cảnh cuối: màn hình ${bookSay} trên điện thoại`], value: `Người xem biết ngay ${s[0]} là gì, mất bao lâu, bao nhiêu tiền và ${k.book} ở đâu — không phải nhắn hỏi.`, measure: `Lượt bấm vào link ${k.book}` },
       { kind: 'carousel', channel: 'Facebook · Instagram', title: `3 dịch vụ được ${food ? 'gọi' : 'đặt'} nhiều nhất: ${s.join(', ')}`, show: ['Mỗi ảnh một dịch vụ, ảnh thật làm tại tiệm', 'Giá "từ" lấy đúng menu của tiệm', `Ảnh cuối: nút ${bookSay}, giờ mở cửa`], value: 'Khách so sánh và chọn được dịch vụ trong vài giây.', measure: `Lượt lưu bài, lượt bấm ${k.book}` },
-      { kind: 'google', channel: 'Google Maps', title: `Bài Google: ${bookSay} 24/7`, show: [`Ảnh ${k.seat} thật của tiệm`, `Nút "${food ? 'Order/Reserve' : 'Book'}" trỏ về trang đặt của tiệm`], value: 'Người tìm tiệm trên Google bấm đặt luôn, không cần gọi.', measure: 'Lượt bấm đặt từ Google Maps' },
+      { kind: 'google', channel: 'Google Maps', title: `Bài Google: ${bookSay} 24/7`, show: ['Ảnh có sẵn của tiệm hoặc ảnh thiết kế theo màu của tiệm', `Nút "${food ? 'Order/Reserve' : 'Book'}" trỏ về trang đặt của tiệm`], value: 'Người tìm tiệm trên Google bấm đặt luôn, không cần gọi.', measure: 'Lượt bấm đặt từ Google Maps' },
     ]),
     W('Mời khách cũ quay lại', 'Khách cũ là nguồn rẻ nhất. Một tin nhắn đúng lúc thường mang về lịch hẹn ngay trong tuần.', [
       { kind: 'sms', channel: 'Tin nhắn SMS', title: 'Mời khách lâu chưa quay lại', show: ['Gọi tên khách, nhắc dịch vụ lần trước', 'Một lý do để quay lại tuần này (chỗ trống, mẫu mới)', 'Link đặt lại đúng dịch vụ cũ'], value: 'Khách thấy tiệm nhớ mình, đặt lại bằng một chạm.', measure: 'Số khách cũ đặt lại trong 7 ngày' },
@@ -198,20 +198,20 @@ export function contentPlan(x: PlanInput): ContentPlan {
       { kind: 'video', channel: 'Reels · TikTok', title: `Giữ ${food ? 'món mang về ngon như tại quán' : `${s[0]} đẹp lâu`}`, show: [`Mẹo thật từ ${food ? 'đầu bếp' : 'thợ'}: ${k.again}`, 'Người nói là người của tiệm, nói ngắn, nhìn vào máy'], value: 'Khách cũ thấy tiệm quan tâm sau khi về, và nhớ đến lúc cần quay lại.', measure: 'Lượt xem hết video' },
     ]),
     W('Google Maps đủ và đẹp', `Khách quanh tiệm chọn trên bản đồ: ai có ảnh thật, đánh giá mới và trả lời đầy đủ thì được chọn${where}.`, [
-      { kind: 'google', channel: 'Google Maps', title: 'Ảnh thật của tiệm', show: ['Mặt tiền nhìn từ đường (để khách nhận ra)', `${k.seat}, quầy, chỗ ngồi chờ`, `${k.close}`], value: 'Khách yên tâm trước khi đến và tìm thấy tiệm dễ dàng.', measure: 'Lượt xem ảnh, lượt chỉ đường' },
+      { kind: 'google', channel: 'Google Maps', title: 'Ảnh của tiệm lên Google Maps', show: ['Chọn ảnh rõ nhất đang có trên trang và trong kho của tiệm', 'Thợ gửi thêm ảnh vừa làm qua mã QR ở quầy (không bắt buộc)', 'Đặt tên ảnh theo dịch vụ để Google hiểu'], value: 'Khách yên tâm trước khi đến và tìm thấy tiệm dễ dàng.', measure: 'Lượt xem ảnh, lượt chỉ đường' },
       { kind: 'video', channel: 'Reels · Google Maps', title: food ? 'Bếp sạch, nguyên liệu tươi' : 'Vệ sinh và dụng cụ', show: [k.clean, 'Quay thật, không dàn dựng'], value: 'Trả lời nỗi lo lớn nhất của khách mới trước khi họ phải hỏi.', measure: 'Lượt xem, câu hỏi về vệ sinh giảm' },
-      { kind: 'google', channel: 'Google Maps', title: `Bài Google: ${s[1]}${where}`, show: [`Ảnh thật của ${s[1]}`, 'Giá từ menu của tiệm, thời gian làm', 'Nút đặt'], value: `Tiệm hiện khi khách tìm "${s[1]}${x.city ? ' ' + x.city : ' near me'}".`, measure: 'Lượt hiển thị trên Maps, lượt gọi' },
+      { kind: 'google', channel: 'Google Maps', title: `Bài Google: ${s[1]}${where}`, show: [`Ảnh ${s[1]} có sẵn, hoặc ảnh thiết kế`, 'Giá từ menu của tiệm, thời gian làm', 'Nút đặt'], value: `Tiệm hiện khi khách tìm "${s[1]}${x.city ? ' ' + x.city : ' near me'}".`, measure: 'Lượt hiển thị trên Maps, lượt gọi' },
     ]),
     W('Quảng cáo nhỏ cho 1 dịch vụ', `Nền đã sẵn sàng. Chạy một quảng cáo nhỏ cho ${s[0]} để đo xem tiền bỏ ra mang về bao nhiêu lịch hẹn.`, [
       { kind: 'video', channel: 'Quảng cáo Facebook · Instagram', title: `Quảng cáo 15 giây: ${s[0]}`, show: [`3 giây đầu: ${k.close}`, 'Giá từ menu, khu vực của tiệm', 'Lý do đặt tuần này: khung giờ còn trống', `Nút ${k.book}`], value: 'Người quanh tiệm chưa biết tiệm thấy kết quả thật và đặt luôn.', measure: 'Số lịch hẹn từ quảng cáo, giá mỗi lịch hẹn' },
       { kind: 'photo', channel: 'Facebook · Instagram · Story', title: 'Còn chỗ tuần này', show: ['Các khung giờ còn trống thật (lấy từ lịch của tiệm)', `${s[0]} hoặc ${s[1]}`, `Link ${k.book}`], value: 'Khách thấy chỗ trống cụ thể, quyết định nhanh.', measure: 'Lịch hẹn vào khung giờ vắng' },
-      { kind: 'web', channel: 'Website', title: `${s[0]}${where}: giá, thời gian, cách chăm sóc`, show: ['Trả lời đúng câu khách hay hỏi: ' + k.ask, 'Ảnh thật, giá từ menu', 'Nút đặt ở đầu và cuối bài'], value: 'Google và các trợ lý AI đọc được tiệm làm gì, giá bao nhiêu, để giới thiệu tiệm.', measure: 'Lượt vào bài từ Google' },
+      { kind: 'web', channel: 'Website', title: `${s[0]}${where}: giá, thời gian, cách chăm sóc`, show: ['Trả lời đúng câu khách hay hỏi: ' + k.ask, 'Ảnh có sẵn của tiệm, giá từ menu', 'Nút đặt ở đầu và cuối bài'], value: 'Google và các trợ lý AI đọc được tiệm làm gì, giá bao nhiêu, để giới thiệu tiệm.', measure: 'Lượt vào bài từ Google' },
     ]),
   ] : x.phase === 'tim-thay' ? [
     W('Mẫu mới, xu hướng', 'Khách mới tìm cảm hứng trước khi tìm tiệm. Nội dung xu hướng làm trên khách thật kéo người chưa biết tiệm.', [
       { kind: 'video', channel: 'Reels · TikTok', title: `Xu hướng: ${k.trend}`, show: [k.close, 'Làm trên khách thật tại tiệm, ghi tên dịch vụ', 'Câu cuối: "đặt mẫu này" kèm link'], value: 'Người đang tìm ý tưởng thấy tiệm làm được đúng thứ họ muốn.', measure: 'Lượt xem, lượt theo dõi mới' },
-      { kind: 'web', channel: 'Website', title: `${s[1]}${where}`, show: ['Trả lời: ' + k.ask, 'Ảnh thật, giá từ menu'], value: 'Tiệm có mặt khi khách gõ tìm trên Google và hỏi AI.', measure: 'Lượt hiển thị trên Google Search' },
-      { kind: 'google', channel: 'Google Maps', title: 'Ảnh mới mỗi tuần', show: [k.close, 'Ít nhất 3 ảnh thật'], value: 'Hồ sơ sống động, Google ưu tiên hiện.', measure: 'Lượt xem hồ sơ' },
+      { kind: 'web', channel: 'Website', title: `${s[1]}${where}`, show: ['Trả lời: ' + k.ask, 'Ảnh có sẵn của tiệm, giá từ menu'], value: 'Tiệm có mặt khi khách gõ tìm trên Google và hỏi AI.', measure: 'Lượt hiển thị trên Google Search' },
+      { kind: 'google', channel: 'Google Maps', title: 'Ảnh mới mỗi tuần', show: ['Ảnh thợ gửi qua mã QR ở quầy', 'Chưa có ảnh mới thì dùng ảnh có sẵn chưa đăng'], value: 'Hồ sơ sống động, Google ưu tiên hiện.', measure: 'Lượt xem hồ sơ' },
     ]),
     W('Giải đáp trước khi đặt', 'Mỗi câu hỏi chưa được trả lời là một khách chưa đặt.', [
       { kind: 'video', channel: 'Reels · TikTok', title: `Hỏi thật đáp thật: ${k.ask}`, show: ['Người của tiệm trả lời, nhìn vào máy, dưới 30 giây', 'Chữ trên màn hình cho người xem không bật tiếng'], value: 'Khách bớt lo, tin tiệm hiểu nghề.', measure: 'Bình luận hỏi thêm, tin nhắn' },
@@ -225,7 +225,7 @@ export function contentPlan(x: PlanInput): ContentPlan {
     ]),
     W('Quảng cáo theo kết quả', 'Dồn tiền vào mẫu quảng cáo đã ra nhiều lịch hẹn nhất tháng trước.', [
       { kind: 'video', channel: 'Quảng cáo Facebook · Instagram', title: `Quảng cáo: ${s[0]} — mẫu đang hiệu quả nhất`, show: [`3 giây đầu: ${k.close}`, 'Giá từ menu, khu vực', `Nút ${k.book}`], value: 'Mỗi đồng quảng cáo đi vào thứ đã chứng minh ra khách.', measure: 'Giá mỗi lịch hẹn' },
-      { kind: 'web', channel: 'Website', title: `${s[2]}${where}`, show: ['Ảnh thật, giá, thời gian'], value: 'Thêm một cửa vào từ Google.', measure: 'Lượt vào bài' },
+      { kind: 'web', channel: 'Website', title: `${s[2]}${where}`, show: ['Ảnh có sẵn của tiệm, giá, thời gian'], value: 'Thêm một cửa vào từ Google.', measure: 'Lượt vào bài' },
     ]),
   ] : [
     W('Nhắc khách đến hạn quay lại', 'Khách cũ đến hạn làm lại là lịch hẹn dễ nhất.', [

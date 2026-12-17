@@ -33,10 +33,11 @@ describe('rt480 assessment and 90-day plan', () => {
   it('says where new clients come from and what each source waits for', () => {
     const s = sources(F());
     expect(s.map((x) => [x.key, x.state])).toEqual([['old', 'off'], ['maps', 'on'], ['ads', 'off']]);
-    expect(s[0].need).toContain('duyệt nội dung');
+    expect(s[0].need).toContain('Đồng ý kế hoạch');
     expect(s[2].need).toContain('ngân sách');
-    expect(sources(F({ customers: 3, gbpConnected: false, gbp: null }))[0]).toMatchObject({ state: 'blocked' });
-    expect(sources(F({ gbpConnected: false, gbp: null }))[1].need).toContain('Google Business Profile');
+    expect(sources(F({ customers: 3 }))[0]).toMatchObject({ state: 'off' }); // never blocked on a list the owner must prepare
+    expect(sources(F({ customers: 3 }))[0].need).toContain('Lumio nhập giúp');
+    expect(sources(F({ gbpConnected: false, gbp: null }))[1].need).toContain('chấp nhận lời mời');
     expect(sources(F({ spend: { metaCents: 30000, googleCents: 0 }, metaAds: true }))[2].brought).toContain('$300');
   });
   it('ninety days in four stages; what the salon has not given is marked as waiting on the salon', () => {
@@ -45,6 +46,9 @@ describe('rt480 assessment and 90-day plan', () => {
     expect(st[0].tasks.find((t) => t.t.startsWith('Google Maps'))!.state).toBe('client');
     expect(st[2].tasks[0].state).toBe('client'); // no ad budget yet
     expect(st[3].to).toBe('2027-02-28');
+    // rt482: a stage asks the salon for a tap or two, and says what happens without it
+    expect(st.every((x) => x.need.length <= 2 && x.without.length > 10)).toBe(true);
+    expect(JSON.stringify(st)).not.toMatch(/Ảnh thật: mặt tiền|Menu và giá mới nhất|Duyệt nội dung/);
     expect(dayOfPlan('2026-12-01', '2026-12-17')).toBe(17);
   });
   it('puts each piece of work next to what it brought, and says so when it brought nothing', () => {

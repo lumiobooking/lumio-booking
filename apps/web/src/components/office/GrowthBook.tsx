@@ -14,6 +14,7 @@
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
 import { TeamTasks } from './TeamTasks';
+import { PhotoDropCard } from './PhotoDropCard';
 import { Assessment, Outcomes, PlanEditor, Stages, Strategy, ValueCard, Wrap, type StrategyView } from './StrategyParts';
 import { ContentPlan, Fold, Overview, WorkDone, type ContentPlanView, type TrendMonth, type WorkGroup } from './ClientReport';
 import { clientWork } from '../../lib/client-work';
@@ -392,6 +393,9 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 <PlanEditor s={v.strategy} onSaved={() => void fetchIt(month)} />
               </Section>
             )}
+            <Section id="anh-team" title="Tư liệu của tiệm" lead="Team làm online nên không quay chụp được. Mã này để thợ gửi ảnh vừa làm xong, không cần nhờ chủ tiệm.">
+              <PhotoDropCard phone={phone} />
+            </Section>
             {(v.rollout ?? []).length > 0 && (
               <Section id="quy-trinh-team" title="Cập nhật 8 bước triển khai" lead="Đánh dấu bước đang làm, đã xong hay đang chờ tiệm. Khách thấy kết quả ở phần “Tháng tới”.">
                 <Rollout steps={v.rollout ?? []} phone={phone} canEdit go={go} onSaved={() => void fetchIt(month)} />
@@ -430,7 +434,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
             )}
 
             {v.strategy && (
-              <Section id="lo-trinh-90" no="3" title="Lộ trình triển khai" lead="90 ngày chia 4 chặng. Mỗi chặng ghi việc Lumio làm, điều tiệm cần đưa, và cách đo.">
+              <Section id="lo-trinh-90" no="3" title="Lộ trình triển khai" lead="90 ngày chia 4 chặng. Lumio làm từ xa gần như toàn bộ; mỗi chặng tiệm chỉ cần một hai lần bấm.">
                 <Stages s={v.strategy} phone={phone} />
                 {owe.length > 0 && (
                   <div style={{ ...box, padding: 16, display: 'grid', gap: 8, background: C.warnBg, borderColor: '#fedf89' }}>

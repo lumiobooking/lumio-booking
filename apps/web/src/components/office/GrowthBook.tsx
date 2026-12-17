@@ -14,7 +14,7 @@
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
 import { TeamTasks } from './TeamTasks';
-import { MonthSummary } from './MonthSummary';
+import { Fold, NextMonth, Overview, WorkDone, type TrendMonth, type WorkGroup } from './ClientReport';
 import { clientWork } from '../../lib/client-work';
 import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
@@ -57,6 +57,8 @@ export type GrowthView = {
   leaks?: LeakView; situations?: SituationRow[]; tradeChannels?: TradeView; adPlan?: AdPlanView;
   /** rt475: tasks the team ticked done this month (client-visible ones) */
   teamDone?: { title: string; detail: string; owner: string; at: string }[];
+  /** rt476: the month's work counted from what the system did; six months of numbers; one line on top */
+  done?: WorkGroup[]; doneTotal?: number; trend?: TrendMonth[]; headline?: string;
 };
 
 const C = {
@@ -98,28 +100,22 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
 // one line on a laptop — nothing hides off the edge.
 // rt450: the order of the agency's audit (what a new customer sees) then the
 // Looker report (what Lumio did, the plan). `p` = the part it belongs to.
+// rt476: five parts, read top to bottom. Everything behind them is folded in "Chi tiết".
 const SECTIONS = [
-  { id: 'tom-tat', no: '', t: 'Tóm tắt tháng', s: 'Tóm tắt' },
-  { id: 'cau-hoi', no: '', t: '6 câu anh/chị hỏi', s: 'Kết quả' },
-  { id: 'mat-khach', no: '', t: 'Khách đang mất ở bước nào', s: 'Mất khách' },
-  { id: 'giu-khach', no: '', t: 'Không để mất khách đã có nhu cầu', s: 'Giữ khách' },
-  { id: 'kenh-nganh', no: '', t: 'Kênh ưu tiên cho ngành của tiệm', s: 'Ngành' },
-  { id: 'quy-trinh', no: '', t: 'Quy trình triển khai', s: 'Quy trình' },
-  { id: 'noi-dung', no: '', t: 'Cơ cấu nội dung marketing', s: 'Nội dung' },
-  { id: 'quang-cao', no: '', t: 'Ngân sách & mẫu quảng cáo', s: 'Quảng cáo' },
-  { id: 'thay-gi', no: '', t: 'Khách mới nhìn thấy gì trên Google', s: 'Google' },
-  { id: 'khu-vuc', no: '', t: 'Thứ hạng theo từng khu vực', s: 'Khu vực' },
-  { id: 'danh-gia', no: '', t: 'Đánh giá so với tiệm xung quanh', s: 'Đánh giá' },
-  { id: 'ai', no: '', t: 'AI có giới thiệu tiệm không', s: 'AI' },
-  { id: 'kenh', no: '', t: 'Đánh giá từng kênh', s: 'Kênh' },
-  { id: 'khach', no: '', t: 'Khách đặt lịch, đến tiệm, quay lại', s: 'Khách' },
-  { id: 'search', no: '', t: 'Hiệu quả Google Search', s: 'Search' },
-  { id: 'da-lam', no: '', t: 'Lumio đã làm gì', s: 'Đã làm' },
-  { id: 'tu-khoa', no: '', t: 'Từ khoá & bài viết', s: 'Từ khoá' },
-  { id: 'lo-trinh', no: '', t: 'Lộ trình 6 tháng', s: 'Lộ trình' },
-  { id: 'tiem-can', no: '', t: 'Tiệm cần chuẩn bị', s: 'Tiệm chuẩn bị' },
-  { id: 'du-lieu', no: '', t: 'Để số liệu chính xác', s: 'Số liệu' },
+  { id: 'tong-quan', no: '1', t: 'Tổng quan', s: 'Tổng quan' },
+  { id: 'da-lam', no: '2', t: 'Lumio đã làm gì cho tiệm', s: 'Lumio đã làm' },
+  { id: 'ket-qua', no: '3', t: 'Kết quả và chỗ khách đang mất', s: 'Kết quả' },
+  { id: 'thang-toi', no: '4', t: 'Tháng tới', s: 'Tháng tới' },
+  { id: 'chi-tiet', no: '5', t: 'Chi tiết', s: 'Chi tiết' },
 ];
+/** Old links inside the report (a question's "Xem chi tiết", a rollout step's "Xem") → where that now lives. */
+const MOVED: Record<string, string> = {
+  'cau-hoi': 'ket-qua', 'mat-khach': 'ket-qua', 'tom-tat': 'tong-quan', 'tiem-can': 'thang-toi',
+  'thay-gi': 'f-google', 'khu-vuc': 'f-google', 'danh-gia': 'f-google', ai: 'f-google', kenh: 'f-google',
+  'giu-khach': 'f-he-thong', 'he-thong': 'f-he-thong', 'kenh-nganh': 'f-he-thong',
+  khach: 'f-khach', 'noi-dung': 'f-noi-dung', 'quang-cao': 'f-noi-dung', search: 'f-web', 'tu-khoa': 'f-web',
+  'lo-trinh': 'f-lo-trinh', 'quy-trinh': 'f-lo-trinh', 'du-lieu': 'f-so-lieu',
+};
 
 function Section({ id, no, title, lead, status, children }: { id: string; no?: string; title: string; lead?: string; status?: 'full' | 'part' | 'none'; children: ReactNode }) {
   const st = status === 'full' ? { t: 'Đang đo', c: C.go, bg: C.goBg } : status === 'part' ? { t: 'Đo một phần', c: C.warn, bg: C.warnBg } : status === 'none' ? { t: 'Chưa đo', c: C.faint, bg: C.soft } : null;
@@ -180,7 +176,10 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   const [busy, setBusy] = useState(false);
   const [showDays, setShowDays] = useState(false);
   const [showOk, setShowOk] = useState(false);
-  const [showSys, setShowSys] = useState(false);
+  // rt476: the team's own tools live on their own page, apart from the report a client reads.
+  const [view, setView] = useState<'report' | 'team'>('report');
+  const [folds, setFolds] = useState<Set<string>>(() => new Set());
+  const fold = (id: string) => setFolds((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const isLink = !!load;
   const vis = useVisibility(loadVisibility, !isLink || !!loadVisibility);
   const [evTick, setEvTick] = useState(0);
@@ -205,7 +204,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
 
   const maxVisits = useMemo(() => Math.max(1, ...(v?.days ?? []).map((d) => d.visits + n0(d.autoNoShow) + d.unclosed)), [v]);
   // rt446: the contents bar marks the part being read.
-  const [active, setActive] = useState('cau-hoi');
+  const [active, setActive] = useState('tong-quan');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
     const els = SECTIONS.map((x) => document.getElementById(x.id)).filter(Boolean) as HTMLElement[];
@@ -224,7 +223,12 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   const k = v.kpis;
   const warn = v.checks.filter((c) => c.state === 'warn');
   const at = v.countedAt ? new Date(v.countedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
-  const go = (id: string) => { setActive(id); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const go = (raw: string) => {
+    const id = MOVED[raw] ?? raw;
+    if (id.startsWith('f-')) { setView('report'); setFolds((cur) => new Set(cur).add(id)); setActive('chi-tiet'); }
+    else setActive(id);
+    setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), id.startsWith('f-') ? 60 : 0);
+  };
   const period = v.state === 'live' ? 'Tháng này, đến hôm nay' : 'Cả tháng';
 
   // What nobody knows: bookings whose time passed with no one saying whether the client came.
@@ -239,12 +243,41 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   const blindNote = `chưa đếm được: ${unknownShow} lịch hẹn quầy chưa bấm "Đã đến"`;
   // rt474: the machine's work in plain words — never an audit code, no housekeeping.
   const work = clientWork(v.work ?? [], (a) => describeAction(a, true));
-  const monthLog = [
-    ...(v.teamDone ?? []).map((x) => ({ item: x.title, detail: x.detail, status: 'done', date: x.at, who: x.owner || 'Chuyên viên' })),
-    ...(report?.log ?? []).filter((x) => x.month === v.month && (x.status === 'done' || x.status === 'running')),
+  const checksBox = (
+
+              <div style={{ ...box, padding: '0 16px' }}>
+                {[...v.checks].sort((a, b) => ['warn', 'off', 'ok'].indexOf(a.state) - ['warn', 'off', 'ok'].indexOf(b.state))
+                  .filter((c) => showOk || c.state !== 'ok').map((c, i) => (
+                    <div key={c.key} style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr)', gap: 10, padding: '12px 0', borderTop: i ? `1px solid ${C.line}` : 0 }}>
+                      <span style={{ width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: c.state === 'ok' ? C.go : c.state === 'warn' ? C.warn : '#b8bec9', marginTop: 2 }}>{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '–'}</span>
+                      <div style={{ display: 'grid', gap: 2 }}>
+                        <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
+                        <div style={{ fontSize: 14, color: c.state === 'warn' ? C.warn : C.mute }}>{c.detail}</div>
+                        {c.state !== 'ok' && <div style={{ fontSize: 14 }}><b>Cách sửa:</b> {c.fix}</div>}
+                      </div>
+                    </div>
+                  ))}
+                {v.checks.some((c) => c.state === 'ok') && (
+                  <button type="button" onClick={() => setShowOk((x) => !x)} style={linkBtn}>{showOk ? 'Ẩn các mục đã đúng' : `Xem ${v.checks.filter((c) => c.state === 'ok').length} mục đã đúng`}</button>
+                )}
+              </div>
+  );
+  // rt476: the specialist's log lines join the "Chuyên viên Lumio" group the server counted from ticked tasks.
+  const logDone = (report?.log ?? []).filter((x) => x.month === v.month && x.status === 'done')
+    .map((x) => ({ text: x.item, sub: 'Chuyên viên', at: x.date }));
+  const doneGroups: WorkGroup[] = (() => {
+    const g = [...(v.done ?? [])];
+    if (!logDone.length) return g;
+    const i = g.findIndex((x) => x.key === 'team');
+    if (i >= 0) g[i] = { ...g[i], n: g[i].n + logDone.length, samples: [...g[i].samples, ...logDone].sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? ''))) };
+    else g.push({ key: 'team', title: 'Chuyên viên Lumio', why: 'Những việc cần người làm: sửa hồ sơ Google, lên kế hoạch, kiểm tra số liệu, làm việc với tiệm.', n: logDone.length, unit: 'việc chuyên viên làm', lines: [], samples: logDone });
+    return g;
+  })();
+  const owe = [
+    ...(v.rollout ?? []).filter((x) => x.status === 'client').map((x) => ({ t: x.name, d: x.note || x.work })),
+    ...(report?.log ?? []).filter((x) => x.status === 'client').map((x) => ({ t: x.item, d: x.detail })),
+    ...(ev?.prepare ?? []).filter((p) => p.status === 'missing').map((p) => ({ t: p.item, d: p.purpose })),
   ];
-  const oweN = (v.rollout ?? []).filter((x) => x.status === 'client').length
-    + (report?.log ?? []).filter((x) => x.month === v.month && x.status === 'client').length;
 
   // rt443: the contents run across the top (one row, scrolls sideways on a phone) —
   // a side column left an empty strip down the left of the page.
@@ -302,106 +335,96 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
             <button type="button" disabled={!v.nav.next || busy} onClick={() => v.nav.next && setMonth(v.nav.next)} style={navBtn(!v.nav.next)}>{v.nav.next ? monthVi(v.nav.next).replace('Tháng ', 'T') : ''} ›</button>
           </div>
         </header>
-        {toc}
+        {!isLink && v.state !== 'future' && (
+          <div role="tablist" aria-label="Trang" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 12, background: C.soft, border: `1px solid ${C.line}`, width: phone ? '100%' : 'fit-content' }}>
+            {([['report', 'Báo cáo cho khách'], ['team', 'Việc của team']] as const).map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
+                style={{ flex: phone ? 1 : 'none', border: 0, borderRadius: 9, padding: '8px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                  background: view === key ? C.panel : 'transparent', color: view === key ? C.ink : C.mute, boxShadow: view === key ? '0 1px 2px rgba(16,24,40,.08)' : 'none' }}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {(view === 'report' || isLink) && toc}
 
         {v.state === 'future' && <div style={{ ...box, padding: 16, background: C.blueBg, color: C.blue }}>{monthVi(v.month)} chưa bắt đầu. Số thật sẽ hiện từ ngày đầu tháng; việc sẽ làm nằm ở mục Lộ trình 6 tháng.</div>}
 
-        {t && k && (
+        {t && k && view === 'team' && !isLink && (
           <>
-            <div style={{ ...partHead, marginTop: 0, borderTop: 0, paddingTop: 0 }}><span style={partNo}>Phần 1</span>Tóm tắt tháng</div>
-            {!isLink && v.state !== 'future' && <TeamTasks today={v.today} phone={phone} onDone={() => void fetchIt(month)} />}
-            <Section id="tom-tat" title="Lumio đã làm gì, kết quả ra sao, tháng tới làm gì" lead={`Báo cáo đo khách và tiền của tiệm, không đếm số bài đăng. ${period}.`}>
-              <MonthSummary phone={phone} period={period} log={monthLog} work={work} kpis={k}
-                steps={(v.rollout ?? []).map((x) => ({ no: x.no, name: x.name, work: x.work, when: x.when, status: x.status }))}
-                owe={oweN} go={go} />
-              <SpecialistNote ev={ev} />
-            </Section>
-
-            <div style={partHead}><span style={partNo}>Phần 2</span>Kết quả và chỗ khách đang mất</div>
-            <Section id="cau-hoi" title="6 câu anh/chị hỏi" lead="Mỗi câu trả lời bằng số thật, so với cùng kỳ tháng trước, và ghi rõ số lấy từ đâu.">
-              <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
-            </Section>
-
-            {v.leaks && (
-              <Section id="mat-khach" title="Khách đang mất ở bước nào" lead="Đường đi của khách từ lúc thấy tiệm đến lúc quay lại. Bước nào rơi nhiều là chỗ cần sửa trước khi tăng ngân sách.">
-                <Leaks v={v.leaks} phone={phone} />
-              </Section>
-            )}
-
-            <div style={partHead}><span style={partNo}>Phần 3</span>Lumio đang vận hành gì cho tiệm</div>
-
-            {(v.situations ?? []).length > 0 && (
-              <Section id="giu-khach" title="Không để mất khách đã có nhu cầu" lead={`Lumio không bán số bài đăng. Lumio vận hành ${(v.systems ?? []).length || 17} hệ thống để khách đã muốn đến không bị mất vì không liên lạc được, quên lịch hay hết chỗ. Mỗi tình huống có kết quả thật trong tháng.`}>
-                <Situations rows={v.situations ?? []} phone={phone} />
-                {(v.systems ?? []).length > 0 && (
-                  <>
-                    <button type="button" onClick={() => setShowSys((x) => !x)} style={linkBtn}>{showSys ? 'Ẩn danh sách hệ thống' : `Xem đủ ${(v.systems ?? []).length} hệ thống Lumio đang chạy cho tiệm`}</button>
-                    {showSys && <Systems rows={v.systems ?? []} phone={phone} />}
-                  </>
-                )}
-              </Section>
-            )}
-
-            {v.tradeChannels && (
-              <Section id="kenh-nganh" title="Kênh ưu tiên cho ngành của tiệm" lead={`Mỗi ngành cần một công thức riêng. Đây là mức quan trọng của từng kênh với ${v.tradeChannels.group}, và tiệm đã có kênh đó chưa.`}>
-                <TradeChannels v={v.tradeChannels} phone={phone} />
-              </Section>
-            )}
-
+            <div style={{ ...box, padding: '12px 16px', background: C.blueBg, color: C.blue, fontSize: 14 }}>Trang này chỉ team Lumio thấy. Link gửi khách chỉ có phần “Báo cáo cho khách”.</div>
+            <TeamTasks today={v.today} phone={phone} onDone={() => void fetchIt(month)} />
             {(v.rollout ?? []).length > 0 && (
-              <Section id="quy-trinh" title="Quy trình triển khai" lead="8 bước Lumio làm cho mỗi tiệm, theo thứ tự. Mỗi bước gắn với tháng trong lộ trình, với số liệu hệ thống thấy, và ghi chú của chuyên viên. Không dùng một danh sách từ khoá chung cho tất cả các tiệm.">
-                <Rollout steps={v.rollout ?? []} phone={phone} canEdit={!isLink} go={go} onSaved={() => void fetchIt(month)} />
+              <Section id="quy-trinh-team" title="Cập nhật 8 bước triển khai" lead="Đánh dấu bước đang làm, đã xong hay đang chờ tiệm. Khách thấy kết quả ở phần “Tháng tới”.">
+                <Rollout steps={v.rollout ?? []} phone={phone} canEdit go={go} onSaved={() => void fetchIt(month)} />
               </Section>
             )}
+            <Section id="danh-gia-team" title="Nhận xét của chuyên viên" lead="Viết nhận xét tháng, đánh giá từng kênh và việc tiệm cần chuẩn bị. Phần này hiện trong báo cáo khách.">
+              <ChannelAssessment ev={ev} editor={<ClientEval onChange={() => setEvTick((x) => x + 1)} />} />
+            </Section>
+            <Section id="du-lieu-team" title="Để số liệu chính xác" lead={warn.length ? `${warn.length} việc quầy cần làm để số trong báo cáo đúng (30 ngày gần nhất).` : 'Quầy đang ghi đúng (30 ngày gần nhất).'}>
+              {checksBox}
+            </Section>
+          </>
+        )}
 
-            {v.contentMix && (
-              <Section id="noi-dung" title="Cơ cấu nội dung marketing" lead={`Nội dung làm ra để khách đặt lịch, không làm cho đủ số bài. Đây là tỷ trọng cho ${v.contentMix.trade}, viết theo đúng ngành.`}>
-                <ContentMix mix={v.contentMix} phone={phone} />
-              </Section>
-            )}
-
-            {v.adPlan && (
-              <Section id="quang-cao" title="Ngân sách & mẫu quảng cáo" lead="Tiền quảng cáo tháng này ra bao nhiêu lịch hẹn, tiệm đang ở mức ngân sách nào, và mẫu quảng cáo nên chạy.">
-                <AdPlan v={v.adPlan} phone={phone} />
-              </Section>
-            )}
-
-            <div style={partHead}><span style={partNo}>Phần 4</span>Tiệm đang ở đâu trong mắt khách mới</div>
-            <VisBar vis={vis} />
-            {isLink && unmeasured.length > 0 && (
-              <div style={{ ...box, padding: '10px 14px', fontSize: 14, color: C.mute }}>
-                <b style={{ color: C.ink }}>Chưa đo được:</b> {unmeasured.map((u) => `${u.t} (${u.why})`).join(' · ')}.
-              </div>
-            )}
-
-            <Section id="thay-gi" title="Khách mới nhìn thấy gì trên Google" lead="Khách gõ tìm trên điện thoại ngay tại tiệm: 3 tiệm hiện ra đầu tiên, và tiệm mình đứng thứ mấy.">
-              <SeeOnGoogle vis={vis} />
+        {t && k && (view === 'report' || isLink) && (
+          <>
+            <Section id="tong-quan" no="1" title="Tổng quan" lead={`${period}. Bốn con số chủ tiệm cần biết, và 6 tháng gần nhất để thấy tiệm đang đi lên hay đi xuống.`}>
+              <Overview trend={v.trend ?? []} headline={v.headline ?? ''} live={v.state === 'live'} compareLabel={v.compare?.label ?? null} phone={phone} note={<SpecialistNote ev={ev} />} />
             </Section>
 
-            {!hidden.has('khu-vuc') && <Section id="khu-vuc" title="Thứ hạng theo từng khu vực" lead="Cùng một từ khoá, tìm ở 25 điểm quanh tiệm. Khách ở xa hơn vài con đường có thể thấy kết quả khác.">
-              <VisGrid vis={vis} />
-            </Section>}
-
-            <Section id="danh-gia" title="Đánh giá so với tiệm xung quanh" lead="Khách so sao và số đánh giá trước khi chọn. Đây là các tiệm khách thấy cùng lúc với tiệm mình.">
-              <RivalsRating vis={vis} ours={report?.profile ? { rating: report.profile.rating, count: report.profile.ratingCount } : null} />
-              <div style={grid3(phone)}>
-                <Stat label="Đánh giá Google mới trong tháng" value={String(t.reviews)} who="lumio" change={<Change d={k.reviews} />} />
-                <Stat label="Điểm trung bình đánh giá mới" value={avgStars ? `${avgStars}★` : '—'} who={avgStars ? 'lumio' : 'none'} sub={avgStars ? undefined : 'chưa có đánh giá mới'} />
-                <Stat label="Đánh giá 1–3 sao" value={String(n0(t.reviewsLow))} who="lumio" sub={n0(t.reviewsLow) ? 'cần trả lời và gọi lại khách' : 'không có'} />
-              </div>
+            <Section id="da-lam" no="2" title="Lumio đã làm gì cho tiệm" lead="Đếm từ chính những gì hệ thống và chuyên viên đã làm cho tiệm, không đếm cho đủ số. Bấm vào từng bài để xem.">
+              <WorkDone groups={doneGroups} phone={phone} period={period} />
             </Section>
 
-            {!hidden.has('ai') && <Section id="ai" title="AI có giới thiệu tiệm không" lead="Hỏi ChatGPT, Gemini và Claude như một khách đang tìm tiệm trong thành phố.">
-              <AiMentions vis={vis} />
-            </Section>}
+            <Section id="ket-qua" no="3" title="Kết quả và chỗ khách đang mất" lead="Mỗi câu trả lời bằng số thật, so với cùng kỳ tháng trước, và ghi rõ số lấy từ đâu. Số nào chưa đo được thì ghi “chưa đo được”, kèm cách đo.">
+              <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
+              {v.leaks && (
+                <>
+                  <h3 style={subHead}>Khách đang mất ở bước nào</h3>
+                  <p style={{ margin: 0, fontSize: 14, color: C.mute }}>Đường đi của khách từ lúc thấy tiệm đến lúc quay lại. Bước nào rơi nhiều là chỗ cần sửa trước khi tăng ngân sách.</p>
+                  <Leaks v={v.leaks} phone={phone} />
+                </>
+              )}
+            </Section>
 
-            {!hidden.has('kenh') && <Section id="kenh" title="Đánh giá từng kênh" lead="Chuyên viên xem từng kênh của tiệm: kênh nào ổn, kênh nào cần đẩy, và những vấn đề tìm thấy.">
-              <ChannelAssessment ev={ev} editor={isLink ? undefined : <ClientEval onChange={() => setEvTick((x) => x + 1)} />} />
-            </Section>}
+            <Section id="thang-toi" no="4" title="Tháng tới" lead="Lumio làm tiếp gì, theo lộ trình triển khai của tiệm, và tiệm cần làm gì để việc không bị chậm.">
+              <NextMonth steps={(v.rollout ?? []).map((x) => ({ no: x.no, name: x.name, work: x.work, when: x.when, status: x.status }))} owe={owe} phone={phone} onOwe={() => go('f-tiem-can')} />
+            </Section>
 
-            <div style={partHead}><span style={partNo}>Phần 5</span>Khách thật của tiệm</div>
+            <Section id="chi-tiet" no="5" title="Chi tiết" lead="Số liệu đầy đủ phía sau các phần trên. Bấm để mở từng mục.">
+              <div style={{ display: 'grid', gap: 10 }}>
+                <Fold id="f-google" title="Tiệm trong mắt khách mới" sub="Google Maps, thứ hạng theo khu vực, đánh giá so với tiệm xung quanh, AI có giới thiệu tiệm không" open={folds.has('f-google')} onToggle={() => fold('f-google')}>
+                  <VisBar vis={vis} />
+                  {isLink && unmeasured.length > 0 && (
+                    <div style={{ ...box, padding: '10px 14px', fontSize: 14, color: C.mute, marginTop: 12 }}>
+                      <b style={{ color: C.ink }}>Chưa đo được:</b> {unmeasured.map((u) => `${u.t} (${u.why})`).join(' · ')}.
+                    </div>
+                  )}
+                  <div><h3 style={subHead}>Khách mới nhìn thấy gì trên Google</h3><SeeOnGoogle vis={vis} /></div>
+                  {!hidden.has('khu-vuc') && <div><h3 style={subHead}>Thứ hạng theo từng khu vực</h3><VisGrid vis={vis} /></div>}
+                  <div style={{ display: 'grid', gap: 10 }}>
+                    <h3 style={subHead}>Đánh giá so với tiệm xung quanh</h3>
+                    <RivalsRating vis={vis} ours={report?.profile ? { rating: report.profile.rating, count: report.profile.ratingCount } : null} />
+                    <div style={grid3(phone)}>
+                      <Stat label="Đánh giá Google mới trong tháng" value={String(t.reviews)} who="lumio" change={<Change d={k.reviews} />} />
+                      <Stat label="Điểm trung bình đánh giá mới" value={avgStars ? `${avgStars}★` : '—'} who={avgStars ? 'lumio' : 'none'} sub={avgStars ? undefined : 'chưa có đánh giá mới'} />
+                      <Stat label="Đánh giá 1–3 sao" value={String(n0(t.reviewsLow))} who="lumio" sub={n0(t.reviewsLow) ? 'cần trả lời và gọi lại khách' : 'không có'} />
+                    </div>
+                  </div>
+                  {!hidden.has('ai') && <div><h3 style={subHead}>AI có giới thiệu tiệm không</h3><AiMentions vis={vis} /></div>}
+                  {!hidden.has('kenh') && <div><h3 style={subHead}>Đánh giá từng kênh</h3><ChannelAssessment ev={ev} /></div>}
+                </Fold>
 
-            <Section id="khach" title="Khách đặt lịch, đến tiệm, quay lại" status={unknownShow ? 'part' : 'full'} lead="Số khách thật trong phần mềm Lumio của tiệm.">
+                <Fold id="f-he-thong" title="Hệ thống Lumio đang chạy cho tiệm" sub="Tình huống khách hay bị mất và hệ thống nào giữ lại, kèm kết quả tháng này; kênh ưu tiên cho ngành của tiệm" open={folds.has('f-he-thong')} onToggle={() => fold('f-he-thong')}>
+                  {(v.situations ?? []).length > 0 && <Situations rows={v.situations ?? []} phone={phone} />}
+                  {(v.systems ?? []).length > 0 && <Systems rows={v.systems ?? []} phone={phone} />}
+                  {v.tradeChannels && <div><h3 style={subHead}>Kênh ưu tiên cho {v.tradeChannels.group}</h3><TradeChannels v={v.tradeChannels} phone={phone} /></div>}
+                </Fold>
+
+                <Fold id="f-khach" title="Khách đặt lịch, đến tiệm, quay lại" sub="Lịch hẹn đến từ đâu, lượt khách mỗi ngày, khách mới và khách quay lại, hoá đơn" open={folds.has('f-khach')} onToggle={() => fold('f-khach')}>
+
               <h3 style={subHead}>Đặt lịch</h3>
               {t.calls > 0 && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <Stat label="Cuộc gọi AI nghe" value={String(t.calls)} who="lumio" change={<Change d={k.calls} />} />
@@ -493,50 +516,39 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
                 </table>
               </div>
               )}
-            </Section>
+                </Fold>
 
-            <div style={partHead}><span style={partNo}>Phần 6</span>Việc đã làm và lộ trình sắp tới</div>
+                <Fold id="f-noi-dung" title="Nội dung & quảng cáo" sub={`Tỷ trọng nội dung cho ${v.contentMix?.trade ?? 'ngành của tiệm'}, ngân sách và mẫu quảng cáo nên chạy`} open={folds.has('f-noi-dung')} onToggle={() => fold('f-noi-dung')}>
+                  {v.contentMix && <ContentMix mix={v.contentMix} phone={phone} />}
+                  {v.adPlan && <div><h3 style={subHead}>Ngân sách & mẫu quảng cáo</h3><AdPlan v={v.adPlan} phone={phone} /></div>}
+                </Fold>
 
-            <Section id="search" title="Hiệu quả Google Search" lead="Website của tiệm trên Google tìm kiếm: bao nhiêu người thấy, bao nhiêu người bấm vào.">
-              <SearchResults r={report} />
-            </Section>
+                <Fold id="f-web" title="Website, từ khoá & Google Search" sub="Bao nhiêu người thấy và bấm vào website của tiệm; từ khoá và bài viết" open={folds.has('f-web')} onToggle={() => fold('f-web')}>
+                  <SearchResults r={report} />
+                  <KeywordsAndPosts r={report} />
+                </Fold>
 
-            <Section id="da-lam" title="Lumio đã làm gì" lead={`${period}. Việc chuyên viên ghi trong nhật ký, và việc các trợ lý AI tự làm cho tiệm.`}>
-              <WorkLog r={report} month={v.month} work={work} />
-            </Section>
+                <Fold id="f-lo-trinh" title="Lộ trình 6 tháng & 8 bước triển khai" sub="Việc theo từng tháng, bước nào đã xong, đang làm, đang chờ tiệm" open={folds.has('f-lo-trinh')} onToggle={() => fold('f-lo-trinh')}>
+                  <Roadmap r={report} ev={ev} month={v.month} />
+                  {(v.rollout ?? []).length > 0 && <Rollout steps={v.rollout ?? []} phone={phone} canEdit={false} go={go} onSaved={() => void fetchIt(month)} />}
+                </Fold>
 
-            <Section id="tu-khoa" title="Từ khoá & bài viết" lead="Từ khoá khách hay tìm, và bài viết trên website để Google và AI hiểu tiệm.">
-              <KeywordsAndPosts r={report} />
-            </Section>
+                <Fold id="f-nhat-ky" title="Nhật ký công việc" sub="Từng việc chuyên viên ghi, theo ngày" open={folds.has('f-nhat-ky')} onToggle={() => fold('f-nhat-ky')}>
+                  <WorkLog r={report} month={v.month} work={work} />
+                </Fold>
 
-            <Section id="lo-trinh" title="Lộ trình 6 tháng" lead="Mỗi tháng một nhóm việc, theo thứ tự: sửa nền tảng trước, rồi đưa tiệm lên Google, rồi giữ khách quay lại. 8 bước triển khai nằm ở mục Quy trình triển khai, mỗi bước ghi tháng của nó.">
-              <Roadmap r={report} ev={ev} month={v.month} />
-            </Section>
+                <Fold id="f-tiem-can" title="Tiệm cần chuẩn bị" sub="Những thứ Lumio cần từ tiệm" open={folds.has('f-tiem-can')} onToggle={() => fold('f-tiem-can')}>
+                  <SalonToDo r={report} ev={ev} />
+                </Fold>
 
-            <Section id="tiem-can" title="Tiệm cần chuẩn bị" lead="Những thứ Lumio cần từ tiệm để việc không bị chậm.">
-              <SalonToDo r={report} ev={ev} />
-            </Section>
-
-            <Section id="du-lieu" title="Để số liệu chính xác" lead={warn.length ? `${warn.length} việc quầy cần làm để số trong báo cáo đúng (30 ngày gần nhất).` : 'Quầy đang ghi đúng (30 ngày gần nhất).'}>
-              <div style={{ ...box, padding: '0 16px' }}>
-                {[...v.checks].sort((a, b) => ['warn', 'off', 'ok'].indexOf(a.state) - ['warn', 'off', 'ok'].indexOf(b.state))
-                  .filter((c) => showOk || c.state !== 'ok').map((c, i) => (
-                    <div key={c.key} style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr)', gap: 10, padding: '12px 0', borderTop: i ? `1px solid ${C.line}` : 0 }}>
-                      <span style={{ width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: c.state === 'ok' ? C.go : c.state === 'warn' ? C.warn : '#b8bec9', marginTop: 2 }}>{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '–'}</span>
-                      <div style={{ display: 'grid', gap: 2 }}>
-                        <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
-                        <div style={{ fontSize: 14, color: c.state === 'warn' ? C.warn : C.mute }}>{c.detail}</div>
-                        {c.state !== 'ok' && <div style={{ fontSize: 14 }}><b>Cách sửa:</b> {c.fix}</div>}
-                      </div>
-                    </div>
-                  ))}
-                {v.checks.some((c) => c.state === 'ok') && (
-                  <button type="button" onClick={() => setShowOk((x) => !x)} style={linkBtn}>{showOk ? 'Ẩn các mục đã đúng' : `Xem ${v.checks.filter((c) => c.state === 'ok').length} mục đã đúng`}</button>
-                )}
+                <Fold id="f-so-lieu" title="Để số liệu chính xác" sub={warn.length ? `${warn.length} việc quầy cần làm để số trong báo cáo đúng` : 'Quầy đang ghi đúng'} open={folds.has('f-so-lieu')} onToggle={() => fold('f-so-lieu')}>
+                  {checksBox}
+                </Fold>
               </div>
             </Section>
 
             <Section id="cam-ket" title="Cam kết của Lumio">
+
               <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: 10 }}>
                 {[['Đo bằng khách thật', 'Lịch hẹn, khách đến tiệm, tiền — không đo bằng lượt thích hay số bài đăng.'],
                   ['Mỗi việc có lý do', 'Làm vì chặng nào đang yếu, và báo lại kết quả của việc đó.'],

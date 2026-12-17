@@ -9,6 +9,7 @@ import { adPlan, leaks, situations, tradeChannels, tradeGroup, type PlaybookFact
 import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTask } from './team-tasks';
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
+import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
 import { contentMix } from './content-mix';
 import { refineTrade } from './visibility';
 import { INDUSTRY_KEY, seoTrade } from '../public/seo-trade';
@@ -237,10 +238,23 @@ export class GrowthService {
           ...extra,
         };
         const group = tradeGroup(String(trade));
+        // rt476: every piece of work the system did this month, and six months of the numbers an owner watches.
+        const teamDone = doneInMonth(await this.loadTasks(tenantId), month);
+        const done = await this.monthWork(tenantId, t.tz, keys, {
+          newReviews: Number(totals.reviews) || 0, calls: Number(totals.calls) || 0, callsBooked: Number(totals.callsBooked) || 0,
+          messengerReplies: f.messengerReplies, messengerThreads: f.messengerThreads, sms: f.sms, emails: f.emails,
+          ads: spend && ((spend.meta ?? 0) + (spend.google ?? 0)) > 0 ? { spendCents: (spend.meta ?? 0) + (spend.google ?? 0), bookings: (f.byChannel.facebook ?? 0) + (f.byChannel.instagram ?? 0) + (f.googleAdBookings ?? 0) } : null,
+          team: teamDone.map((x) => ({ text: x.title, sub: x.owner || 'Chuyên viên', at: x.at })),
+        });
+        const trend = await this.trend(tenantId, t.tz, month, started, f.gbpConnected, now);
+        const curT = trend[trend.length - 1];
+        const cmpT: TrendMonth | undefined = compare ? { month: prevM, booked: Number(compare.totals.booked) || 0, calls: mapsPrev ? Number(mapsPrev.calls) || 0 : null, directions: mapsPrev ? Number(mapsPrev.directions) || 0 : null, reviews: Number(compare.totals.reviews) || 0, posts: 0 } : undefined;
         return {
+          done, doneTotal: workTotal(done), trend,
+          headline: headline(curT ? { ...curT, calls: maps ? Number(maps.calls) || 0 : null, directions: maps ? Number(maps.directions) || 0 : null } : undefined, cmpT, state === 'live'),
           leaks: leaks(pf), situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
           // rt475: what the team ticked done this month — the client's "Lumio đã làm".
-          teamDone: doneInMonth(await this.loadTasks(tenantId), month),
+          teamDone,
           questions, adSpend: spend ?? null, mapsPerf: maps,
           contentMix: contentMix(trade, String(tr?.market ?? '').toUpperCase() === 'VN'),
           systems: buildSystems(f),
@@ -353,6 +367,66 @@ export class GrowthService {
     return rows
       .map((r) => ({ action: String(r.action), n: Number(r._count?._all ?? 0), last: r._max?.createdAt ? new Date(r._max.createdAt).toISOString() : null }))
       .sort((a, b) => b.n - a.n).slice(0, 14);
+  }
+
+  /**
+   * rt476 — what the system did for the salon in these days, from its own rows:
+   * posts on its pages, articles on its website, review replies, and a few real
+   * examples so the owner can open them.
+   */
+  async monthWork(tenantId: string, tz: string, keys: string[], k: {
+    newReviews: number; calls: number; callsBooked: number; messengerReplies: number; messengerThreads: number; sms: number; emails: number;
+    ads: { spendCents: number; bookings: number } | null; team: WorkSample[];
+  }) {
+    if (!keys.length) return [];
+    const win = { gte: startOfDayTz(keys[0], tz), lt: startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz) };
+    const z = <T>(f: () => Promise<T>, d: T): Promise<T> => { try { return Promise.resolve(f()).catch(() => d); } catch { return Promise.resolve(d); } };
+    const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
+    const cut = (x: unknown, n: number) => { const t = String(x ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+    const [byPlat, byLumio, views, postRows, artN, artRows, repN, repRows] = await Promise.all([
+      z(() => this.db.socialPost.groupBy({ by: ['platform'], where: { tenantId, publishedAt: win, deletedAt: null }, _count: { _all: true } }), [] as Row[]),
+      z(() => this.db.socialPost.count({ where: { tenantId, publishedAt: win, deletedAt: null, publishedVia: 'lumio' } }), 0),
+      z(() => this.db.socialPost.aggregate({ where: { tenantId, publishedAt: win, deletedAt: null }, _sum: { views: true } }), null as Row | null),
+      z(() => this.db.socialPost.findMany({ where: { tenantId, publishedAt: win, deletedAt: null }, orderBy: { publishedAt: 'desc' }, take: 4, select: { platform: true, caption: true, permalink: true, thumbnailUrl: true, publishedAt: true, views: true } }), [] as Row[]),
+      z(() => this.db.siteArticle.count({ where: { tenantId, status: 'published', publishedAt: win } }), 0),
+      z(() => this.db.siteArticle.findMany({ where: { tenantId, status: 'published', publishedAt: win }, orderBy: { publishedAt: 'desc' }, take: 3, select: { title: true, topic: true, wpUrl: true, publishedAt: true } }), [] as Row[]),
+      z(() => this.db.googleReview.count({ where: { tenantId, repliedAt: win } }), 0),
+      z(() => this.db.googleReview.findMany({ where: { tenantId, repliedAt: win, replyText: { not: null } }, orderBy: { repliedAt: 'desc' }, take: 2, select: { reviewerName: true, starRating: true, comment: true, replyText: true, repliedAt: true } }), [] as Row[]),
+    ]);
+    const byPlatform: Record<string, number> = {};
+    for (const r of byPlat as Row[]) byPlatform[String(r.platform)] = Number(r._count?._all) || 0;
+    const total = Object.values(byPlatform).reduce((a, b) => a + b, 0);
+    const PV: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' };
+    return workGroups({
+      posts: {
+        total, byLumio: byLumio as number, views: (views as Row | null)?._sum?.views ?? null, byPlatform,
+        samples: (postRows as Row[]).map((p) => ({ text: cut(p.caption, 90) || 'Bài đăng', sub: `${PV[p.platform] ?? p.platform}${p.views ? ` · ${Number(p.views).toLocaleString('en-US')} lượt xem` : ''}`, href: p.permalink ?? null, img: p.thumbnailUrl ?? null, at: iso(p.publishedAt) })),
+      },
+      articles: { total: artN as number, samples: (artRows as Row[]).map((a) => ({ text: cut(a.title || a.topic, 90), sub: 'Bài trên website', href: a.wpUrl ?? null, at: iso(a.publishedAt) })) },
+      reviewReplies: { total: repN as number, samples: (repRows as Row[]).map((r) => ({ text: `“${cut(r.replyText, 140)}”`, sub: `Trả lời ${r.reviewerName ?? 'khách'} · ${Number(r.starRating) || 0}★`, at: iso(r.repliedAt) })) },
+      newReviews: k.newReviews,
+      aiCalls: { total: k.calls, booked: k.callsBooked },
+      aiMessages: { replies: k.messengerReplies, threads: k.messengerThreads },
+      reminders: { sms: k.sms, emails: k.emails },
+      ads: k.ads,
+      team: { total: k.team.length, samples: k.team },
+    });
+  }
+
+  /** rt476 — up to six months, ending with the month shown: the numbers an owner watches, as bars. */
+  async trend(tenantId: string, tz: string, month: string, started: string, gbp: boolean, now = new Date()): Promise<TrendMonth[]> {
+    const months: string[] = [];
+    for (let i = 5; i >= 0; i--) { const m = shiftMonth(month, -i); if (m >= started) months.push(m); }
+    const out: TrendMonth[] = [];
+    for (const m of months) {
+      const days = await this.ensureMonth(tenantId, tz, m, now).catch(() => new Map<string, DayMetrics>());
+      const keys = [...days.keys()].sort();
+      const tot = keys.length ? sumDays(keys.map((x) => days.get(x)!)) : null;
+      const posts = keys.length ? await this.db.socialPost.count({ where: { tenantId, deletedAt: null, publishedAt: { gte: startOfDayTz(keys[0], tz), lt: startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz) } } }).catch(() => 0) : 0;
+      const mp = gbp && keys.length ? await this.perf(tenantId, keys[0], keys[keys.length - 1]) : null;
+      out.push({ month: m, booked: Number(tot?.booked) || 0, calls: mp ? Number(mp.calls) || 0 : null, directions: mp ? Number(mp.directions) || 0 : null, reviews: Number(tot?.reviews) || 0, posts });
+    }
+    return out;
   }
 
   /** The input checks, over the last 30 salon days. */

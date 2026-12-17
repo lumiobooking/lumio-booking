@@ -17,7 +17,7 @@ type Task = { id: string; title: string; detail: string; owner: string; due: str
 type Sug = { title: string; detail: string; source: string };
 type Resp = { me: string; tasks: Task[]; suggestions: Sug[] };
 
-const C = { ink: '#1c2333', mute: '#566075', faint: '#848c9d', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff', go: '#17723f', goBg: '#e9f5ee', warn: '#975f0b', warnBg: '#fdf5e6', bad: '#b42318', badBg: '#fdeceb', blue: '#3d5bd9', blueBg: '#edf0fc' };
+const C = { ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff', go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', badBg: '#fef3f2', blue: '#2d4fa8', blueBg: '#eef2fb' };
 const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14 };
 const inp: CSSProperties = { border: `1px solid ${C.line}`, borderRadius: 10, padding: '9px 10px', fontSize: 14, fontFamily: 'inherit', color: C.ink, background: '#fff', minWidth: 0 };
 const dm = (d: string | null) => (d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}` : '');

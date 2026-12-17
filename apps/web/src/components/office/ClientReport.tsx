@@ -17,10 +17,10 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 const C = {
-  ink: '#1c2333', mute: '#566075', faint: '#848c9d', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff',
-  go: '#17723f', goBg: '#e9f5ee', warn: '#975f0b', warnBg: '#fdf5e6', bad: '#b42318', blue: '#3d5bd9', blueBg: '#edf0fc',
+  ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff',
+  go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', blue: '#2d4fa8', blueBg: '#eef2fb',
 };
-const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14 };
+const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
 const linkBtn: CSSProperties = { border: 0, background: 'none', padding: 0, color: C.blue, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' };
 const dm = (d: string | null | undefined) => (d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}` : '');
 const mShort = (m: string) => `T${Number(m.slice(5))}`;
@@ -48,7 +48,7 @@ function Bars({ vals, months, live }: { vals: number[]; months: string[]; live: 
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 48 }}>
         {vals.map((v, i) => {
           const last = i === vals.length - 1;
-          return <div key={months[i]} title={`${mShort(months[i])}: ${v}`} style={{ flex: 1, minWidth: 0, height: `${Math.max(3, (v / max) * 48)}px`, borderRadius: 3, background: last ? C.ink : '#c9ced8', opacity: last && live ? 0.85 : 1 }} />;
+          return <div key={months[i]} title={`${mShort(months[i])}: ${v}`} style={{ flex: 1, minWidth: 0, height: `${Math.max(3, (v / max) * 48)}px`, borderRadius: 3, background: last ? C.blue : '#d0d5dd', opacity: last && live ? 0.85 : 1 }} />;
         })}
       </div>
       <div style={{ display: 'flex', gap: 4 }}>
@@ -67,9 +67,9 @@ export function Overview({ trend, headline, live, compareLabel, phone, note }: {
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       {headline && (
-        <div style={{ ...box, padding: phone ? '14px 16px' : '18px 22px', background: C.ink, color: '#fff', borderColor: C.ink }}>
-          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', opacity: 0.7 }}>Tóm tắt</div>
-          <div style={{ fontSize: phone ? 18 : 20, fontWeight: 600, lineHeight: 1.45, marginTop: 4 }}>{headline}</div>
+        <div style={{ ...box, padding: phone ? '16px 18px' : '20px 24px', borderLeft: `4px solid ${C.blue}`, display: 'grid', gap: 6 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: C.blue }}>Điểm chính của tháng</div>
+          <div style={{ fontSize: phone ? 16 : 18, fontWeight: 600, lineHeight: 1.55, color: C.ink, maxWidth: 820 }}>{headline}</div>
         </div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : `repeat(${Math.max(1, tiles.length)}, minmax(0,1fr))`, gap: 10 }}>
@@ -175,7 +175,7 @@ export function NextMonth({ steps, owe, phone, onOwe }: { steps: NextStep[]; owe
         </div>
         {steps.length > 0 && (
           <div style={{ display: 'flex', gap: 3 }}>
-            {[...steps].sort((a, b) => a.no - b.no).map((s) => <span key={s.no} title={`${s.no}. ${s.name}`} style={{ flex: 1, height: 6, borderRadius: 3, background: s.status === 'done' ? C.go : s.status === 'client' ? '#e8c27a' : s.status === 'doing' ? C.blue : C.line }} />)}
+            {[...steps].sort((a, b) => a.no - b.no).map((s) => <span key={s.no} title={`${s.no}. ${s.name}`} style={{ flex: 1, height: 6, borderRadius: 3, background: s.status === 'done' ? C.go : s.status === 'client' ? '#fdb022' : s.status === 'doing' ? C.blue : C.line }} />)}
           </div>
         )}
         {next.length ? next.map((s, i) => (
@@ -190,7 +190,7 @@ export function NextMonth({ steps, owe, phone, onOwe }: { steps: NextStep[]; owe
           </div>
         )) : <span style={{ fontSize: 14, color: C.faint }}>Các bước triển khai đã xong. Lumio giữ nhịp theo dõi hằng tuần.</span>}
       </div>
-      <div style={{ ...box, padding: 16, display: 'grid', gap: 10, background: owe.length ? C.warnBg : C.panel, borderColor: owe.length ? '#f0dcb4' : C.line }}>
+      <div style={{ ...box, padding: 16, display: 'grid', gap: 10, background: owe.length ? C.warnBg : C.panel, borderColor: owe.length ? '#fedf89' : C.line }}>
         <b style={{ fontSize: 16, color: owe.length ? C.warn : C.ink }}>{owe.length ? `Tiệm cần làm ${owe.length} việc` : 'Tiệm không phải làm gì thêm'}</b>
         <span style={{ fontSize: 13, color: C.mute }}>{owe.length ? 'Lumio cần những việc này từ tiệm để làm tiếp. Làm sớm thì kết quả đến sớm.' : 'Mọi thứ Lumio cần từ tiệm đã có.'}</span>
         {owe.slice(0, 5).map((o, i) => (
@@ -242,16 +242,16 @@ export type CalendarView = {
 export type ContentPlanView = { trade: string; phase: string; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[]; calendar?: CalendarView };
 
 const KIND: Record<PlanItem['kind'], [string, string, string]> = {
-  video: ['Video', '#7c2d92', '#f5e9f8'],
+  video: ['Video', '#6941c6', '#f4f3ff'],
   photo: ['Ảnh', '#1d5fa8', '#e8f1fb'],
   carousel: ['Bộ ảnh', '#1d5fa8', '#e8f1fb'],
-  google: ['Google Maps', '#17723f', '#e9f5ee'],
-  web: ['Bài website', '#975f0b', '#fdf5e6'],
-  sms: ['Tin nhắn', '#566075', '#f3f5f8'],
+  google: ['Google Maps', '#067647', '#ecfdf3'],
+  web: ['Bài website', '#b54708', '#fffaeb'],
+  sms: ['Tin nhắn', '#475467', '#f5f7fa'],
 };
 const STATUS: Record<CalDay['status'], [string, string, string]> = {
   done: ['Đã đăng', C.go, C.goBg],
-  missed: ['Chưa đăng', C.bad, '#fdeceb'],
+  missed: ['Chưa đăng', C.bad, '#fef3f2'],
   today: ['Hôm nay', C.blue, C.blueBg],
   planned: ['Sắp đăng', C.faint, C.soft],
 };
@@ -274,7 +274,7 @@ function Brief({ show, value, measure }: { show: string[]; value: string; measur
           <div key={j} style={{ display: 'grid', gridTemplateColumns: '14px minmax(0,1fr)', gap: 6, fontSize: 14 }}><span style={{ color: C.faint }}>•</span><span style={{ minWidth: 0 }}>{cap(x)}</span></div>
         ))}
       </div>
-      <div style={{ fontSize: 14, background: C.goBg, color: '#145c33', borderRadius: 10, padding: '8px 10px' }}><b>Giá trị cho người xem:</b> {value}</div>
+      <div style={{ fontSize: 14, background: C.goBg, color: '#05603a', borderRadius: 10, padding: '8px 10px' }}><b>Giá trị cho người xem:</b> {value}</div>
       <div style={{ fontSize: 13, color: C.mute }}><b style={{ color: C.ink }}>Đo bằng:</b> {measure}</div>
     </div>
   );

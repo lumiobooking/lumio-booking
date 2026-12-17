@@ -12,7 +12,7 @@
 import type { CSSProperties } from 'react';
 import type { ClientWorkRow } from '../../lib/client-work';
 
-const C = { ink: '#1c2333', mute: '#566075', faint: '#848c9d', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff', go: '#17723f', goBg: '#e9f5ee', warn: '#975f0b', warnBg: '#fdf5e6', bad: '#b42318', blue: '#3d5bd9', blueBg: '#edf0fc' };
+const C = { ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff', go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', blue: '#2d4fa8', blueBg: '#eef2fb' };
 const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14 };
 const dm = (d: string | null) => (d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}` : '');
 const link: CSSProperties = { border: 0, background: 'none', padding: 0, color: C.blue, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' };

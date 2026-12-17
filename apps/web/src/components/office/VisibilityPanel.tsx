@@ -26,7 +26,7 @@ interface Scan {
 }
 interface View { latest: Scan | null; previous: Scan | null; keywords: string[]; configured: boolean; mapsKey?: string | null; center?: { lat: number; lng: number; name: string } | null }
 
-const C = { ink: '#1c2333', mute: '#566075', faint: '#848c9d', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff', go: '#17723f', bad: '#b42318', blue: '#1a55d6' };
+const C = { ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff', go: '#067647', bad: '#b42318', blue: '#2d4fa8' };
 const box = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 } as const;
 const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const dotColor = (p: number | null) => (p === null ? '#9aa0a8' : p <= 3 ? '#2e7d32' : p <= 7 ? '#f5a623' : p <= 12 ? '#ef6c00' : '#c62828');
@@ -336,7 +336,7 @@ function LiveMap({ s, g: grid, mapsKey, size, zoom, onFail }: { s: Scan; g?: Sca
       });
       const pin = new gm.Marker({ map, position: s.center, zIndex: 10, title: s.name });
       const main = s.keywords[0];
-      const info = new gm.InfoWindow({ content: `<div style="font:14px system-ui;max-width:240px"><b>${esc(s.name)}</b>${main ? `<br><span style="color:#566075">${main.position ? `Vị trí #${main.position} ngay tại tiệm` : 'Ngoài top 20 ngay tại tiệm'}</span>` : ''}</div>` });
+      const info = new gm.InfoWindow({ content: `<div style="font:14px system-ui;max-width:240px"><b>${esc(s.name)}</b>${main ? `<br><span style="color:#475467">${main.position ? `Vị trí #${main.position} ngay tại tiệm` : 'Ngoài top 20 ngay tại tiệm'}</span>` : ''}</div>` });
       info.open({ map, anchor: pin });
       pin.addListener('click', () => info.open({ map, anchor: pin }));
     }).catch(() => { if (!gone) { setFailed(true); onFail?.(); } });

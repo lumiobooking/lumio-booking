@@ -64,9 +64,9 @@ export type GrowthView = {
 };
 
 const C = {
-  ink: '#1c2333', mute: '#566075', faint: '#848c9d', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff',
-  go: '#17723f', goBg: '#e9f5ee', warn: '#975f0b', warnBg: '#fdf5e6', bad: '#b42318', badBg: '#fdeceb',
-  blue: '#3d5bd9', blueBg: '#edf0fc', grey: '#c9ced8',
+  ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff',
+  go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', badBg: '#fef3f2',
+  blue: '#2d4fa8', blueBg: '#eef2fb', grey: '#d0d5dd',
 };
 const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
 const money = (c: number | null | undefined) => (c === null || c === undefined ? '—' : '$' + Math.round(c / 100).toLocaleString('en-US'));
@@ -104,12 +104,12 @@ function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: bool
 // Looker report (what Lumio did, the plan). `p` = the part it belongs to.
 // rt476: five parts, read top to bottom. Everything behind them is folded in "Chi tiết".
 const SECTIONS = [
-  { id: 'tong-quan', no: '1', t: 'Tổng quan', s: 'Tổng quan' },
+  { id: 'tong-quan', no: '1', t: 'Tổng quan tháng', s: 'Tổng quan' },
   { id: 'da-lam', no: '2', t: 'Lumio đã làm gì cho tiệm', s: 'Lumio đã làm' },
-  { id: 'ket-qua', no: '3', t: 'Kết quả và chỗ khách đang mất', s: 'Kết quả' },
+  { id: 'ket-qua', no: '3', t: 'Kết quả và chỗ cần sửa', s: 'Kết quả' },
   { id: 'ke-hoach', no: '4', t: 'Kế hoạch marketing tháng này', s: 'Kế hoạch' },
   { id: 'thang-toi', no: '5', t: 'Tháng tới', s: 'Tháng tới' },
-  { id: 'chi-tiet', no: '6', t: 'Chi tiết', s: 'Chi tiết' },
+  { id: 'chi-tiet', no: '6', t: 'Số liệu chi tiết', s: 'Chi tiết' },
 ];
 /** Old links inside the report (a question's "Xem chi tiết", a rollout step's "Xem") → where that now lives. */
 const MOVED: Record<string, string> = {
@@ -122,15 +122,16 @@ const MOVED: Record<string, string> = {
 
 function Section({ id, no, title, lead, status, children }: { id: string; no?: string; title: string; lead?: string; status?: 'full' | 'part' | 'none'; children: ReactNode }) {
   const st = status === 'full' ? { t: 'Đang đo', c: C.go, bg: C.goBg } : status === 'part' ? { t: 'Đo một phần', c: C.warn, bg: C.warnBg } : status === 'none' ? { t: 'Chưa đo', c: C.faint, bg: C.soft } : null;
+  // rt479: one heading style for the whole report — the part number in the accent, the title, one line of lead.
   return (
-    <section id={id} style={{ scrollMarginTop: 72, paddingTop: 28, borderTop: `1px solid ${C.line}`, display: 'grid', gap: 12 }}>
-      <header style={{ display: 'grid', gap: 4 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-          {no && <span style={{ fontSize: 14, fontWeight: 700, color: C.faint, fontVariantNumeric: 'tabular-nums' }}>{no}</span>}
-          <h2 style={{ fontSize: 22, fontWeight: 700, margin: 0, letterSpacing: '-0.01em' }}>{title}</h2>
+    <section id={id} style={{ scrollMarginTop: 72, paddingTop: 40, display: 'grid', gap: 16 }}>
+      <header style={{ display: 'grid', gap: 6, paddingBottom: 14, borderBottom: `1px solid ${C.line}` }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+          {no && <span style={{ fontSize: 13, fontWeight: 700, color: C.blue, letterSpacing: '.08em', fontVariantNumeric: 'tabular-nums' }}>{no.padStart(2, '0')}</span>}
+          <h2 style={{ fontSize: 24, fontWeight: 700, margin: 0, letterSpacing: '-0.015em', lineHeight: 1.25 }}>{title}</h2>
           {st && <span style={{ fontSize: 12, fontWeight: 600, color: st.c, background: st.bg, borderRadius: 999, padding: '2px 9px' }}>{st.t}</span>}
         </div>
-        {lead && <p style={{ margin: 0, fontSize: 15, color: C.mute, maxWidth: 640 }}>{lead}</p>}
+        {lead && <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: C.mute, maxWidth: 680 }}>{lead}</p>}
       </header>
       {children}
     </section>
@@ -300,19 +301,19 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
       <span style={{ fontSize: 13, color: C.faint, flex: 'none' }}>Mục</span>
       <select value={cur.id} onChange={(e) => go(e.target.value)}
         style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, color: C.ink, padding: '9px 12px', borderRadius: 10, border: `1px solid ${C.line}`, background: C.panel }}>
-        {items.map((x) => <option key={x.id} value={x.id}>{x.no ? `${x.no} · ` : ''}{x.t}</option>)}
+        {items.map((x) => <option key={x.id} value={x.id}>{x.no ? `${x.no.padStart(2, '0')} · ` : ''}{x.t}</option>)}
       </select>
     </label>
   ) : (
-    <nav aria-label="Mục lục" style={{ position: 'sticky', top: 0, zIndex: 5, padding: '8px 0', background: 'var(--c0b1120, #f5f6f8)' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, padding: 4, borderRadius: 12, border: `1px solid ${C.line}`, background: C.panel }}>
+    <nav aria-label="Mục lục" style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--c0b1120, #f5f6f8)', borderBottom: `1px solid ${C.line}` }}>
+      <div style={{ display: 'flex', gap: 28, overflowX: 'auto' }}>
         {items.map((x) => {
           const on = x.id === cur.id;
           return (
             <button key={x.id} type="button" title={x.t} aria-current={on ? 'true' : undefined} onClick={() => go(x.id)}
-              style={{ flex: '1 1 auto', border: 0, borderRadius: 8, padding: '7px 6px', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
-                background: on ? C.ink : 'transparent', color: on ? '#fff' : C.mute }}>
-              {x.no && <span style={{ opacity: on ? 0.7 : 1, color: on ? '#fff' : C.faint, marginRight: 4, fontVariantNumeric: 'tabular-nums' }}>{x.no}</span>}{x.s}
+              style={{ flex: 'none', border: 0, background: 'none', padding: '12px 0 10px', fontSize: 14, fontWeight: on ? 700 : 500, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: 'inherit',
+                color: on ? C.ink : C.mute, borderBottom: `2px solid ${on ? C.blue : 'transparent'}`, marginBottom: -1 }}>
+              {x.no && <span style={{ color: on ? C.blue : C.faint, marginRight: 6, fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{x.no.padStart(2, '0')}</span>}{x.s}
             </button>
           );
         })}
@@ -321,16 +322,20 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
   );
 
   return (
-    <div style={{ color: C.ink, fontSize: 15, lineHeight: 1.55 }}>
-      <div style={{ display: 'grid', gap: 22, minWidth: 0 }}>
-        {/* Title and month */}
-        <header style={{ display: 'flex', gap: 14, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div style={{ display: 'grid', gap: 2 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint }}>Báo cáo tăng trưởng{bare ? '' : ` · ${v.salon}`}</div>
-            <h1 style={{ fontSize: phone ? 26 : 32, lineHeight: 1.2, margin: 0, letterSpacing: '-0.01em' }}>{monthVi(v.month)}</h1>
-            <div style={{ fontSize: 13, color: v.state === 'live' ? C.go : C.mute }}>
-              {v.state === 'live' ? `● Đang cập nhật trực tiếp · đếm lúc ${at}` : v.state === 'closed' ? 'Đã chốt: số của tháng này không đổi nữa' : 'Tháng chưa bắt đầu'}
-              {v.compare && v.state !== 'future' && <span style={{ color: C.faint }}> · so với {v.compare.label}</span>}
+    <div style={{ color: C.ink, fontSize: 15, lineHeight: 1.55, maxWidth: 1120, margin: '0 auto' }}>
+      <div style={{ display: 'grid', gap: 20, minWidth: 0 }}>
+        {/* rt479: the cover — what this is, for whom, by whom, how fresh. */}
+        <header style={{ ...box, borderRadius: 16, padding: phone ? '20px 18px' : '28px 32px', display: 'flex', gap: 16, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: C.blue }}>Báo cáo marketing · {monthVi(v.month)}</div>
+            <h1 style={{ fontSize: phone ? 26 : 32, fontWeight: 700, lineHeight: 1.2, margin: 0, letterSpacing: '-0.02em' }}>{bare ? monthVi(v.month) : v.salon}</h1>
+            <div style={{ fontSize: 14, color: C.mute, display: 'flex', gap: phone ? 2 : 6, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'flex-start' : 'center' }}>
+              <span>Lumio Agency thực hiện</span>
+              {!phone && <span style={{ color: C.line }}>|</span>}
+              {v.state === 'live'
+                ? <span style={{ color: C.go }}><span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: 99, background: C.go, marginRight: 6, verticalAlign: 'middle' }} />Cập nhật trực tiếp lúc {at}</span>
+                : <span>{v.state === 'closed' ? 'Đã chốt số tháng' : 'Tháng chưa bắt đầu'}</span>}
+              {v.compare && v.state !== 'future' && <>{!phone && <span style={{ color: C.line }}>|</span>}<span>So với cùng kỳ {v.compare.label}</span></>}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -373,15 +378,15 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
 
         {t && k && (view === 'report' || isLink) && (
           <>
-            <Section id="tong-quan" no="1" title="Tổng quan" lead={`${period}. Bốn con số chủ tiệm cần biết, và 6 tháng gần nhất để thấy tiệm đang đi lên hay đi xuống.`}>
+            <Section id="tong-quan" no="1" title="Tổng quan tháng" lead={`${period}. Bốn con số quan trọng nhất của tiệm và xu hướng 6 tháng gần đây.`}>
               <Overview trend={v.trend ?? []} headline={v.headline ?? ''} live={v.state === 'live'} compareLabel={v.compare?.label ?? null} phone={phone} note={<SpecialistNote ev={ev} />} />
             </Section>
 
-            <Section id="da-lam" no="2" title="Lumio đã làm gì cho tiệm" lead="Đếm từ chính những gì hệ thống và chuyên viên đã làm cho tiệm, không đếm cho đủ số. Bấm vào từng bài để xem.">
+            <Section id="da-lam" no="2" title="Lumio đã làm gì cho tiệm" lead="Đếm từ chính những việc hệ thống và chuyên viên đã làm. Bấm vào từng mục để xem bài thật.">
               <WorkDone groups={doneGroups} phone={phone} period={period} />
             </Section>
 
-            <Section id="ket-qua" no="3" title="Kết quả và chỗ khách đang mất" lead="Mỗi câu trả lời bằng số thật, so với cùng kỳ tháng trước, và ghi rõ số lấy từ đâu. Số nào chưa đo được thì ghi “chưa đo được”, kèm cách đo.">
+            <Section id="ket-qua" no="3" title="Kết quả và chỗ cần sửa" lead="Mỗi câu trả lời bằng số thật, so với cùng kỳ tháng trước. Số nào chưa đo được, báo cáo ghi rõ cách đo.">
               <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
               {v.leaks && (
                 <>
@@ -393,16 +398,16 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval }:
             </Section>
 
  {v.plan && v.plan.weeks.length > 0 && (
-              <Section id="ke-hoach" no="4" title="Kế hoạch marketing tháng này" lead="Kênh nào làm gì, chủ đề nào cho ngành của tiệm, mỗi thứ trong tuần đăng chủ đề gì, và lịch từng ngày trong tháng: bài đó là video hay ảnh, nói về dịch vụ nào, cần thể hiện gì, có giá trị gì với người xem, đo bằng gì.">
+              <Section id="ke-hoach" no="4" title="Kế hoạch marketing tháng này" lead="Mỗi bài đăng có chủ đề, mục tiêu và lý do. Đây là lịch Lumio làm theo, và anh/chị theo dõi được từng ngày.">
                 <ContentPlan plan={v.plan} today={v.today} phone={phone} />
               </Section>
             )}
 
-            <Section id="thang-toi" no="5" title="Tháng tới" lead="Lumio làm tiếp gì, theo lộ trình triển khai của tiệm, và tiệm cần làm gì để việc không bị chậm.">
+            <Section id="thang-toi" no="5" title="Tháng tới" lead="Việc Lumio làm tiếp theo lộ trình, và những việc tiệm cần chuẩn bị.">
               <NextMonth steps={(v.rollout ?? []).map((x) => ({ no: x.no, name: x.name, work: x.work, when: x.when, status: x.status }))} owe={owe} phone={phone} onOwe={() => go('f-tiem-can')} />
             </Section>
 
-            <Section id="chi-tiet" no="6" title="Chi tiết" lead="Số liệu đầy đủ phía sau các phần trên. Bấm để mở từng mục.">
+            <Section id="chi-tiet" no="6" title="Số liệu chi tiết" lead="Phần dành cho anh/chị muốn xem sâu hơn. Bấm để mở từng mục.">
               <div style={{ display: 'grid', gap: 10 }}>
                 <Fold id="f-google" title="Tiệm trong mắt khách mới" sub="Google Maps, thứ hạng theo khu vực, đánh giá so với tiệm xung quanh, AI có giới thiệu tiệm không" open={folds.has('f-google')} onToggle={() => fold('f-google')}>
                   <VisBar vis={vis} />
@@ -698,7 +703,7 @@ function Rollout({ steps, phone, canEdit, go, onSaved }: { steps: RolloutStep[];
 }
 
 type OwnerQ = { key: string; q: string; answer: 'yes' | 'no' | 'same' | 'unknown' | 'none'; big: string; sub: string; source: string; fix?: string; see?: string };
-const ANS: Record<OwnerQ['answer'], [string, string, string]> = { yes: ['Có', C.go, C.goBg], no: ['Chưa', C.bad, '#fdeceb'], same: ['Như tháng trước', C.mute, C.soft], unknown: ['Chưa đo được', C.warn, C.warnBg], none: ['Không áp dụng', C.faint, C.soft] };
+const ANS: Record<OwnerQ['answer'], [string, string, string]> = { yes: ['Có', C.go, C.goBg], no: ['Chưa', C.bad, '#fef3f2'], same: ['Như tháng trước', C.mute, C.soft], unknown: ['Chưa đo được', C.warn, C.warnBg], none: ['Không áp dụng', C.faint, C.soft] };
 
 /** rt460: the six questions an owner asks, each answered with one number and its source. */
 function Questions({ qs, phone, canEdit, month, spend, go, onSaved }: { qs: OwnerQ[]; phone: boolean; canEdit: boolean; month: string; spend: { meta?: number; google?: number } | null; go: (id: string) => void; onSaved: () => void }) {

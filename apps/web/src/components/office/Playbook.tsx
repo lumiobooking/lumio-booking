@@ -11,8 +11,8 @@
 import type { CSSProperties } from 'react';
 
 const C = {
-  ink: '#1c2333', mute: '#566075', faint: '#848c9d', line: '#e1e5eb', soft: '#f3f5f8', panel: '#fff',
-  go: '#17723f', goBg: '#e9f5ee', warn: '#975f0b', warnBg: '#fdf5e6', bad: '#b42318', badBg: '#fdeceb', blue: '#3d5bd9', blueBg: '#edf0fc',
+  ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff',
+  go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', badBg: '#fef3f2', blue: '#2d4fa8', blueBg: '#eef2fb',
 };
 const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
 const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '8px 12px', borderBottom: `1px solid ${C.line}`, textAlign: 'left', whiteSpace: 'nowrap' };

@@ -31,6 +31,8 @@ export interface PlanSetting {
   start?: string;
   goals?: { booked?: number; reviews?: number; returning?: number };
   note?: string;
+  /** rt483: who answers for this salon — a document from an agency has a name on it */
+  lead?: string; contact?: string;
   approvedAt?: string; approvedBy?: string;
 }
 
@@ -50,7 +52,43 @@ export function cleanPlan(raw: unknown, prev: PlanSetting = {}): PlanSetting {
     out.goals = { booked: num(g.booked), reviews: num(g.reviews), returning: num(g.returning) };
   }
   if (typeof r.note === 'string') out.note = r.note.replace(/\s+/g, ' ').trim().slice(0, 600);
+  if (typeof r.lead === 'string') out.lead = r.lead.replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (typeof r.contact === 'string') out.contact = r.contact.replace(/\s+/g, ' ').trim().slice(0, 80);
   return out;
+}
+
+// ------------------------------------------------------------ 0. scorecard
+
+export type Level = 'good' | 'improve' | 'weak' | 'unknown';
+export interface Score { key: 'maps' | 'reviews' | 'booking' | 'social' | 'retain'; name: string; level: Level; proof: string }
+
+/**
+ * rt483 — the first thing an owner reads: five areas, each with a verdict and
+ * the one number behind it. A verdict nobody can back with a number is
+ * "unknown", with what would make it known — never a guess.
+ */
+export function scorecard(f: PlaybookFacts): Score[] {
+  const blind = f.visits === 0 && f.unknownShow > 0;
+  const online = ch(f, 'gmap', 'facebook', 'instagram', 'messenger', 'zalo', 'website', 'lumiolink', 'online');
+  const maps: Score = !f.gbpConnected
+    ? { key: 'maps', name: 'Google Maps', level: 'unknown', proof: 'Chưa nối hồ sơ Google của tiệm' }
+    : f.mapTop3 && f.mapTop3.of > 0
+      ? { key: 'maps', name: 'Google Maps', level: f.mapTop3.top3 / f.mapTop3.of >= 0.6 ? 'good' : f.mapTop3.top3 / f.mapTop3.of >= 0.2 ? 'improve' : 'weak', proof: `Top 3 ở ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm` }
+      : { key: 'maps', name: 'Google Maps', level: f.gbp && f.gbp.calls + f.gbp.directions > 0 ? 'improve' : 'unknown', proof: f.gbp ? `${f.gbp.calls} cuộc gọi · ${f.gbp.directions} lượt chỉ đường; chưa đo thứ hạng` : 'Chưa đo thứ hạng quanh tiệm' };
+  const reviews: Score = !f.gbpConnected
+    ? { key: 'reviews', name: 'Đánh giá Google', level: 'unknown', proof: 'Chưa nối hồ sơ Google của tiệm' }
+    : f.reviews === 0 ? { key: 'reviews', name: 'Đánh giá Google', level: 'weak', proof: 'Tháng này chưa có đánh giá mới' }
+      : f.reviewReplies >= f.reviews ? { key: 'reviews', name: 'Đánh giá Google', level: 'good', proof: `${f.reviews} đánh giá mới, đều đã trả lời` }
+        : { key: 'reviews', name: 'Đánh giá Google', level: 'improve', proof: `${f.reviews} đánh giá mới, ${f.reviews - f.reviewReplies} chưa trả lời` };
+  const booking: Score = !n(f.bookableServices) ? { key: 'booking', name: 'Đặt lịch online', level: 'weak', proof: 'Trang đặt lịch chưa có dịch vụ' }
+    : f.booked === 0 ? { key: 'booking', name: 'Đặt lịch online', level: 'weak', proof: 'Tháng này chưa có lịch hẹn nào' }
+      : { key: 'booking', name: 'Đặt lịch online', level: online / f.booked >= 0.3 ? 'good' : 'improve', proof: `${f.booked} lịch hẹn, ${online} do khách tự đặt` };
+  const social: Score = { key: 'social', name: 'Mạng xã hội', level: f.posts >= 8 ? 'good' : f.posts > 0 ? 'improve' : 'weak', proof: f.posts ? `${f.posts} bài trong tháng` : 'Tháng này chưa có bài mới' };
+  const seen = f.returning + f.newClients;
+  const retain: Score = blind ? { key: 'retain', name: 'Khách quay lại', level: 'unknown', proof: 'Quầy chưa bấm "Đã đến" nên chưa đếm được' }
+    : seen > 0 ? { key: 'retain', name: 'Khách quay lại', level: f.returning / seen >= 0.3 ? 'good' : 'improve', proof: `${f.returning}/${seen} khách đến là khách cũ` }
+      : { key: 'retain', name: 'Khách quay lại', level: f.sms > 0 ? 'improve' : 'weak', proof: f.sms > 0 ? `${f.sms} tin nhắc và mời khách cũ đã gửi` : 'Chưa nhắn mời khách cũ' };
+  return [maps, reviews, booking, social, retain];
 }
 
 // ------------------------------------------------------------ 1. assessment
@@ -72,7 +110,7 @@ export function assess(f: PlaybookFacts, worst: { symptom: string; check: string
   if (f.reviews > 0 && f.reviewReplies >= f.reviews) S.push({ title: 'Đánh giá Google được chăm đều', detail: `${f.reviews} đánh giá mới trong tháng, đều đã được trả lời.` });
   else if (f.reviews > f.reviewReplies) P.push({ title: `${f.reviews - f.reviewReplies} đánh giá Google chưa được trả lời`, detail: 'Khách đọc đánh giá trước khi chọn tiệm; đánh giá không ai trả lời làm mất lòng tin.', fix: 'Trả lời mọi đánh giá trong ngày, xin đánh giá sau mỗi lượt làm' });
   else if (f.gbpConnected && f.reviews === 0) P.push({ title: 'Tháng này chưa có đánh giá Google mới', detail: 'Google ưu tiên tiệm có đánh giá gần đây.', fix: 'Xin đánh giá sau mỗi lượt làm, bằng tin nhắn có sẵn link' });
-  if (blind) P.push({ title: 'Chưa đếm được khách đến tiệm', detail: `${f.unknownShow} lịch hẹn quầy chưa bấm "Đã đến", nên chưa biết khách mới và khách quay lại.`, fix: 'Quầy bấm "Đã đến" khi khách tới, hoặc chủ tiệm báo số mỗi tuần' });
+  if (blind) P.push({ title: 'Chưa đếm được khách đến tiệm', detail: `${f.unknownShow} lịch hẹn quầy chưa bấm "Đã đến", nên chưa biết khách mới và khách quay lại.`, fix: 'Thiết lập đo khách đến: hướng dẫn quầy bấm "Đã đến", một chạm mỗi khách' });
   if (n(f.customers) >= 100 && f.sms === 0) P.push({ title: 'Khách cũ chưa được mời quay lại', detail: `Sổ khách có ${f.customers.toLocaleString('en-US')} người nhưng tháng này chưa có tin nhắn nào mời họ quay lại.`, fix: 'Nhắn mời khách cũ quay lại: nguồn khách nhanh và rẻ nhất' });
   else if (f.sms > 0) S.push({ title: 'Khách cũ được nhắc lịch và mời quay lại', detail: `${f.sms} tin nhắn đã gửi trong tháng.` });
   if (f.messengerThreads > 0 && f.messengerReplies === 0) P.push({ title: 'Khách nhắn tin nhưng chưa ai trả lời tự động', detail: `${f.messengerThreads} khách đã nhắn trong tháng.`, fix: 'Bật AI trả lời tin nhắn, gửi link đặt lịch trong 5 phút' });

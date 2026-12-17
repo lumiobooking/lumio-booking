@@ -31,7 +31,7 @@ export type SituationRow = { key: string; situation: string; solution: string; s
 
 const leakChip = (s: 'warn' | 'ok' | 'unknown') => (s === 'warn' ? pill('Đang mất khách', C.bad, C.badBg) : s === 'ok' ? pill('Ổn', C.go, C.goBg) : pill('Chưa đo được', C.faint, C.soft));
 
-export function Leaks({ v, phone }: { v: LeakView; phone: boolean }) {
+export function Leaks({ v, phone, brief }: { v: LeakView; phone: boolean; /** rt483: the client's copy — the path and the conclusion, not the analyst's table */ brief?: boolean }) {
   const worst = v.leaks.find((l) => l.key === v.worst);
   const open = v.leaks.filter((l) => l.state === 'warn').length;
   return (
@@ -63,7 +63,7 @@ export function Leaks({ v, phone }: { v: LeakView; phone: boolean }) {
         <div style={{ ...box, padding: '12px 14px', background: C.goBg, color: C.go, fontWeight: 600 }}>Chưa thấy bước nào đang mất khách rõ rệt trong tháng này.</div>
       )}
 
-      {phone ? (
+      {brief ? null : phone ? (
         <div style={{ display: 'grid', gap: 8 }}>
           {v.leaks.map((l) => (
             <div key={l.key} style={{ ...box, padding: '12px 14px', display: 'grid', gap: 4 }}>
@@ -88,9 +88,11 @@ export function Leaks({ v, phone }: { v: LeakView; phone: boolean }) {
           </table>
         </div>
       )}
+      {!brief && (
       <p style={{ margin: 0, fontSize: 13, color: C.faint }}>
         {open ? `${open} chỗ đang mất khách. ` : ''}Đây là bảng nhân viên Ads và Account kiểm tra trước khi tăng ngân sách: sửa chỗ khách đang rơi trước, rồi mới đưa thêm người vào.
       </p>
+      )}
     </div>
   );
 }

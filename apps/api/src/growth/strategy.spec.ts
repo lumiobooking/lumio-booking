@@ -1,6 +1,6 @@
 import { UserRole } from '@prisma/client';
 import { GrowthService } from './growth.service';
-import { assess, cleanPlan, dayOfPlan, goals, outcomes, priorities, sources, stages, value, wrap } from './strategy';
+import { assess, cleanPlan, scorecard, dayOfPlan, goals, outcomes, priorities, sources, stages, value, wrap } from './strategy';
 import type { PlaybookFacts } from './playbook';
 
 const F = (o: Partial<PlaybookFacts> = {}): PlaybookFacts => ({
@@ -19,6 +19,16 @@ describe('rt480 assessment and 90-day plan', () => {
     expect(a.problems.map((p) => p.title)).toEqual(['Chưa đếm được khách đến tiệm', 'Khách cũ chưa được mời quay lại']);
     expect(priorities(a.problems).length).toBe(3);
     expect(priorities(a.problems)[1].title).toContain('khách cũ');
+  });
+  it('rt483 scorecard: five verdicts, each with its number; what cannot be counted is unknown, never guessed', () => {
+    const sc = scorecard(F({ mapTop3: { top3: 17, of: 25, keyword: 'nail salon' } }));
+    expect(sc.map((x) => [x.key, x.level])).toEqual([['maps', 'good'], ['reviews', 'good'], ['booking', 'good'], ['social', 'good'], ['retain', 'unknown']]);
+    expect(sc[0].proof).toBe('Top 3 ở 17/25 điểm quanh tiệm');
+    const bad = scorecard(F({ gbpConnected: false, gbp: null, posts: 0, bookableServices: 0, visits: 10, unknownShow: 0, returning: 1, newClients: 9 }));
+    expect(bad.map((x) => x.level)).toEqual(['unknown', 'unknown', 'weak', 'weak', 'improve']);
+  });
+  it('rt483: the plan carries the name of who answers for the salon', () => {
+    expect(cleanPlan({ lead: '  Yến   Nhi ', contact: 'Zalo 0900 000 000' })).toMatchObject({ lead: 'Yến Nhi', contact: 'Zalo 0900 000 000' });
   });
   it('a salon with nothing to book hears that first', () => {
     expect(assess(F({ bookableServices: 0 }), null).problems[0].title).toBe('Trang đặt lịch chưa có dịch vụ');

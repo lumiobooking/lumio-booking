@@ -11,7 +11,7 @@ import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
 import { contentCalendar } from './content-calendar';
-import { assess, cleanPlan, dayOfPlan, goals as planGoals, outcomes, priorities, sources, stages, value as planValue, wrap, type PlanSetting, type TaskState } from './strategy';
+import { assess, cleanPlan, dayOfPlan, scorecard, goals as planGoals, outcomes, priorities, sources, stages, value as planValue, wrap, type PlanSetting, type TaskState } from './strategy';
 import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings } from '../content/autopilot';
 import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
 import { contentMix } from './content-mix';
@@ -279,6 +279,8 @@ export class GrowthService {
         const planDay = dayOfPlan(planStart, today);
         const strategy = {
           start: planStart, day: planDay, startSet: !!ps.start, note: ps.note ?? '',
+          lead: ps.lead ?? '', contact: ps.contact ?? '', scorecard: scorecard(pf),
+          logo: await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).then((r: Row) => { const u = String((r?.branding as Row)?.logoUrl ?? ''); return /^https:\/\//.test(u) ? u : null; }).catch(() => null),
           approved: ps.approvedAt ? { at: ps.approvedAt, by: ps.approvedBy ?? '' } : null,
           strengths: as.strengths, problems: as.problems.map(({ title, detail }) => ({ title, detail })), priorities: priorities(as.problems),
           goals: gs, sources: sources(pf),

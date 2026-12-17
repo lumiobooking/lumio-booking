@@ -27,6 +27,9 @@ export type Stage = { no: number; name: string; days: string; from: string; to: 
 export type Outcome = { key: string; work: string; result: string; state: 'good' | 'none' | 'unknown' };
 export type StrategyView = {
   start: string; day: number; startSet: boolean; note: string; endsOn: string; wrapOn: string;
+  /** rt483: who answers for the salon, the five-area scorecard, the salon's logo */
+  lead?: string; contact?: string; logo?: string | null;
+  scorecard?: { key: string; name: string; level: 'good' | 'improve' | 'weak' | 'unknown'; proof: string }[];
   approved: { at: string; by: string } | null;
   strengths: Point[]; problems: Point[]; priorities: Point[];
   goals: Goal[]; sources: Source[]; stages: Stage[]; outcomes: Outcome[];
@@ -89,7 +92,7 @@ export function Strategy({ s, phone, onApprove }: { s: StrategyView; phone: bool
       <div style={{ ...box, overflow: 'hidden' }}>
         <div style={{ padding: '14px 18px 10px', display: 'grid', gap: 2 }}>
           <b style={{ fontSize: 16 }}>Mục tiêu 90 ngày</b>
-          <span style={{ fontSize: 13, color: C.mute }}>Mục tiêu phấn đấu để hai bên cùng theo dõi, không phải cam kết.{anySuggested ? ' Con số có chữ "đề xuất" do Lumio tính từ tháng trước khi bắt đầu; chuyên viên và tiệm sẽ chốt.' : ''}</span>
+          <span style={{ fontSize: 13, color: C.mute }}>Mục tiêu phấn đấu để hai bên cùng theo dõi, không phải cam kết.{anySuggested ? ' Lumio tính từ số của tiệm trước khi bắt đầu; chuyên viên sẽ chốt lại cùng anh/chị.' : ''}</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : `repeat(${s.goals.length}, minmax(0,1fr))`, borderTop: `1px solid ${C.line}` }}>
           {s.goals.map((g, i) => (
@@ -97,7 +100,7 @@ export function Strategy({ s, phone, onApprove }: { s: StrategyView; phone: bool
               <span style={{ fontSize: 13, color: C.mute }}>{g.label}</span>
               <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{g.target === null ? '—' : g.target.toLocaleString('en-US')}</span>
-                {g.target !== null && !g.set && <span style={{ fontSize: 12, fontWeight: 600, color: C.warn, background: C.warnBg, borderRadius: 999, padding: '2px 8px' }}>đề xuất</span>}
+
               </span>
               <span style={{ fontSize: 13, color: C.faint }}>
                 {g.base !== null ? `Trước khi bắt đầu: ${g.base}` : g.target === null ? g.note : 'Chưa có số trước khi bắt đầu'}
@@ -172,6 +175,35 @@ export function Strategy({ s, phone, onApprove }: { s: StrategyView; phone: bool
 
 /* ── 3. Lộ trình 90 ngày ──────────────────────────────────────── */
 
+/** The 90 days on one line: four stages to scale, with where today is. */
+export function Timeline({ s, phone }: { s: StrategyView; phone: boolean }) {
+  const pct = Math.min(100, Math.max(0, ((s.day - 0.5) / 90) * 100));
+  const inPlan = s.day >= 1 && s.day <= 90;
+  return (
+    <div style={{ ...box, padding: phone ? '16px 14px 12px' : '20px 22px 14px', display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 13, color: C.mute }}>
+        <span>Bắt đầu <b style={{ color: C.ink }}>{dmy(s.start)}</b></span>
+        {inPlan && <span style={{ color: C.blue, fontWeight: 700 }}>Hôm nay: ngày {s.day}/90</span>}
+        <span>Tổng kết <b style={{ color: C.ink }}>{dmy(s.endsOn)}</b></span>
+      </div>
+      <div style={{ position: 'relative', paddingTop: 6 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '14fr 16fr 30fr 30fr', gap: 3 }}>
+          {s.stages.map((st) => <span key={st.no} style={{ height: 10, borderRadius: 5, background: st.state === 'done' ? C.go : st.state === 'now' ? C.blue : C.line }} />)}
+        </div>
+        {inPlan && <span style={{ position: 'absolute', left: `${pct}%`, top: 0, width: 2, height: 22, background: C.ink, transform: 'translateX(-1px)' }} />}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '14fr 16fr 30fr 30fr', gap: 3 }}>
+        {s.stages.map((st) => (
+          <span key={st.no} style={{ minWidth: 0, display: 'grid', gap: 0 }}>
+            <span style={{ fontSize: phone ? 12 : 13, fontWeight: 700, color: st.state === 'now' ? C.blue : st.state === 'done' ? C.go : C.mute, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phone ? st.no : `${st.no}. ${st.name}`}</span>
+            {!phone && <span style={{ fontSize: 12, color: C.faint }}>{dm(st.from)}–{dm(st.to)}</span>}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const TS: Record<Stage['tasks'][number]['state'], [string, string, string]> = {
   done: ['✓', C.go, 'Đã xong'], doing: ['●', C.blue, 'Đang làm'], todo: ['○', C.faint, 'Chưa làm'], client: ['!', C.warn, 'Chờ tiệm'],
 };
@@ -179,15 +211,7 @@ const TS: Record<Stage['tasks'][number]['state'], [string, string, string]> = {
 export function Stages({ s, phone }: { s: StrategyView; phone: boolean }) {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      {/* the 90 days as one bar */}
-      <div style={{ display: 'grid', gridTemplateColumns: '14fr 16fr 30fr 30fr', gap: 4 }}>
-        {s.stages.map((st) => (
-          <div key={st.no} style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-            <span style={{ height: 6, borderRadius: 3, background: st.state === 'done' ? C.go : st.state === 'now' ? C.blue : C.line }} />
-            <span style={{ fontSize: 12, color: st.state === 'now' ? C.blue : C.faint, fontWeight: st.state === 'now' ? 700 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phone ? `Chặng ${st.no}` : `${st.no}. ${st.name}`}</span>
-          </div>
-        ))}
-      </div>
+      <Timeline s={s} phone={phone} />
       <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: 12 }}>
         {s.stages.map((st) => {
           const done = st.tasks.filter((t) => t.state === 'done').length;
@@ -303,13 +327,15 @@ export function PlanEditor({ s, onSaved }: { s: StrategyView; onSaved: () => voi
   const [reviews, setReviews] = useState(g('reviews'));
   const [returning, setReturning] = useState(g('returning'));
   const [note, setNote] = useState(s.note);
+  const [lead, setLead] = useState(s.lead ?? '');
+  const [contact, setContact] = useState(s.contact ?? '');
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const inp: CSSProperties = { border: `1px solid ${C.line}`, borderRadius: 10, padding: '9px 10px', fontSize: 14, fontFamily: 'inherit', color: C.ink, background: '#fff', minWidth: 0, width: '100%' };
   const save = async () => {
     setBusy(true); setMsg(null);
     try {
-      await apiFetch('/growth/plan', { method: 'PATCH', token, body: { ...(start ? { start } : {}), goals: { booked, reviews, returning }, note } } as never);
+      await apiFetch('/growth/plan', { method: 'PATCH', token, body: { ...(start ? { start } : {}), goals: { booked, reviews, returning }, note, lead, contact } } as never);
       setMsg({ ok: true, t: 'Đã lưu. Nếu đổi ngày bắt đầu hoặc mục tiêu, chủ tiệm cần bấm đồng ý lại.' }); onSaved();
     } catch (e) { setMsg({ ok: false, t: e instanceof Error ? e.message : 'Chưa lưu được.' }); }
     finally { setBusy(false); }
@@ -323,12 +349,135 @@ export function PlanEditor({ s, onSaved }: { s: StrategyView; onSaved: () => voi
         {F({ label: 'Mục tiêu đánh giá Google mỗi tháng', children: <input inputMode="numeric" value={reviews} onChange={(e) => setReviews(e.target.value)} placeholder="để trống = đề xuất" style={inp} /> })}
         {F({ label: 'Mục tiêu khách cũ quay lại mỗi tháng', children: <input inputMode="numeric" value={returning} onChange={(e) => setReturning(e.target.value)} placeholder="chốt khi đo được" style={inp} /> })}
       </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+        {F({ label: 'Chuyên viên phụ trách (tên hiện trên tài liệu)', children: <input value={lead} onChange={(e) => setLead(e.target.value)} maxLength={60} placeholder="ví dụ: Yến Nhi" style={inp} /> })}
+        {F({ label: 'Cách liên hệ chuyên viên', children: <input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={80} placeholder="Zalo, số điện thoại hoặc email" style={inp} /> })}
+      </div>
       {F({ label: 'Ghi chú chiến lược cho chủ tiệm (dịch vụ mũi nhọn, ưu đãi, điều cần lưu ý)', children: <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={600} style={{ ...inp, resize: 'vertical' }} /> })}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button type="button" disabled={busy} onClick={() => void save()} style={{ border: 0, borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', background: C.ink, color: '#fff', opacity: busy ? 0.6 : 1 }}>{busy ? 'Đang lưu…' : 'Lưu kế hoạch'}</button>
         {msg && <span style={{ fontSize: 14, color: msg.ok ? C.go : C.bad }}>{msg.t}</span>}
         <span style={{ fontSize: 13, color: C.faint }}>{s.approved ? `Chủ tiệm đã đồng ý: ${s.approved.by}, ${dmy(s.approved.at.slice(0, 10))}` : 'Chủ tiệm chưa đồng ý'}</span>
       </div>
+    </div>
+  );
+}
+
+
+/* ── rt483: Bảng điểm và trang Tóm tắt ────────────────────────── */
+
+const LV: Record<string, [string, string, string]> = { good: ['Tốt', C.go, C.goBg], improve: ['Cần cải thiện', C.warn, C.warnBg], weak: ['Yếu', C.bad, C.badBg], unknown: ['Chưa đo được', C.faint, C.soft] };
+
+export function Scorecard({ s, phone }: { s: StrategyView; phone: boolean }) {
+  const rows = s.scorecard ?? [];
+  if (!rows.length) return null;
+  return (
+    <div style={{ ...box, overflow: 'hidden', display: 'grid', gridTemplateColumns: phone ? '1fr' : `repeat(${rows.length}, minmax(0,1fr))` }}>
+      {rows.map((r, i) => (
+        <div key={r.key} style={{ padding: phone ? '12px 16px' : '16px 16px 18px', borderLeft: !phone && i ? `1px solid ${C.line}` : 0, borderTop: phone && i ? `1px solid ${C.line}` : 0, display: 'grid', gap: 6, alignContent: 'start', gridTemplateColumns: phone ? 'minmax(0,1fr) auto' : '1fr', alignItems: 'center' }}>
+          <span style={{ minWidth: 0, display: 'grid', gap: 2 }}>
+            <span style={{ fontSize: 15, fontWeight: 700 }}>{r.name}</span>
+            <span style={{ fontSize: 13, color: C.mute }}>{r.proof}</span>
+          </span>
+          <span style={{ justifySelf: phone ? 'end' : 'start', gridRow: phone ? undefined : 1, fontSize: 12, fontWeight: 700, color: LV[r.level][1], background: LV[r.level][2], borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{LV[r.level][0]}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Who answers for this salon. A plan from an agency carries a name. */
+export function LeadCard({ s }: { s: StrategyView }) {
+  return (
+    <div style={{ ...box, padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+      <span style={{ width: 40, height: 40, borderRadius: 99, background: C.blueBg, color: C.blue, fontWeight: 700, fontSize: 16, display: 'grid', placeItems: 'center', flex: 'none' }}>{(s.lead || 'L').trim().charAt(0).toUpperCase()}</span>
+      <span style={{ minWidth: 0, flex: 1 }}>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint }}>Phụ trách tiệm</span>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{s.lead || 'Đội Lumio Agency'}</span>
+        {s.contact && <span style={{ display: 'block', fontSize: 14, color: C.mute, overflowWrap: 'anywhere' }}>{s.contact}</span>}
+      </span>
+      <span style={{ fontSize: 13, color: C.faint }}>Anh/chị cần đổi điều gì trong kế hoạch, nhắn trực tiếp cho người phụ trách.</span>
+    </div>
+  );
+}
+
+export function Summary({ s, headline, phone, go }: { s: StrategyView; headline: string; phone: boolean; go: (id: string) => void }) {
+  const now = s.stages.find((x) => x.state === 'now') ?? null;
+  const link: CSSProperties = { border: 0, background: 'none', padding: 0, color: C.blue, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' };
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      {headline && (
+        <div style={{ ...box, padding: phone ? '16px 18px' : '20px 24px', borderLeft: `4px solid ${C.blue}`, display: 'grid', gap: 6 }}>
+          <span style={{ ...eyebrow, color: C.blue }}>Điểm chính</span>
+          <span style={{ fontSize: phone ? 16 : 18, fontWeight: 600, lineHeight: 1.55, maxWidth: 820 }}>{headline}</span>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+          <b style={{ fontSize: 18 }}>Tiệm đang ở đâu</b>
+          <button type="button" style={link} onClick={() => go('hien-trang')}>Xem đánh giá đầy đủ ›</button>
+        </div>
+        <Scorecard s={s} phone={phone} />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'minmax(0,3fr) minmax(0,2fr)', gap: 14, alignItems: 'start' }}>
+        <div style={{ ...box, padding: 18, display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+            <b style={{ fontSize: 18 }}>Lumio sẽ làm gì</b>
+            <button type="button" style={link} onClick={() => go('chien-luoc')}>Xem chiến lược và lộ trình ›</button>
+          </div>
+          {s.priorities.map((p, i) => (
+            <div key={i} style={{ display: 'grid', gridTemplateColumns: '28px minmax(0,1fr)', gap: 10 }}>
+              <span style={{ width: 26, height: 26, borderRadius: 99, background: C.blue, color: '#fff', fontSize: 13, fontWeight: 700, display: 'grid', placeItems: 'center' }}>{i + 1}</span>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{p.title}</span>
+                <span style={{ display: 'block', fontSize: 13, color: C.mute }}>{p.detail}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div style={{ ...box, padding: 18, display: 'grid', gap: 10 }}>
+            <b style={{ fontSize: 18 }}>Mục tiêu 90 ngày</b>
+            {s.goals.filter((g) => g.target !== null).map((g) => (
+              <div key={g.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline', borderTop: `1px solid ${C.line}`, paddingTop: 8 }}>
+                <span style={{ fontSize: 14, color: C.mute, minWidth: 0 }}>{g.label}{g.base !== null && <span style={{ display: 'block', fontSize: 12, color: C.faint }}>trước khi bắt đầu: {g.base}</span>}</span>
+                <span style={{ fontSize: 24, fontWeight: 700, fontVariantNumeric: 'tabular-nums', flex: 'none' }}>{g.target}</span>
+              </div>
+            ))}
+            <span style={{ fontSize: 12, color: C.faint }}>Mục tiêu phấn đấu, không phải cam kết. Đến {dmy(s.endsOn)}.</span>
+          </div>
+
+          <div style={{ ...box, padding: 18, display: 'grid', gap: 8, background: s.approved ? C.panel : C.warnBg, borderColor: s.approved ? C.line : '#fedf89' }}>
+            <b style={{ fontSize: 18 }}>Việc của tiệm</b>
+            {!s.approved && <span style={{ fontSize: 14 }}>□ Bấm “Đồng ý kế hoạch” để Lumio bắt đầu. <button type="button" style={link} onClick={() => go('chien-luoc')}>Mở kế hoạch ›</button></span>}
+            {now ? now.need.filter((x) => !/Đồng ý kế hoạch/.test(x)).map((x, i) => <span key={i} style={{ fontSize: 14 }}>□ {x}</span>) : null}
+            {s.approved && <span style={{ fontSize: 13, color: C.go }}>Kế hoạch đã được {s.approved.by || 'chủ tiệm'} đồng ý ngày {dmy(s.approved.at.slice(0, 10))}.</span>}
+            <span style={{ fontSize: 12, color: C.mute }}>Chỉ cần vài lần bấm. Tiệm không phải quay chụp hay chuẩn bị gì khác.</span>
+          </div>
+        </div>
+      </div>
+
+      <LeadCard s={s} />
+    </div>
+  );
+}
+
+/** One place for everything that cannot be counted yet, and what makes it countable. */
+export function NeedData({ rows }: { rows: { title: string; fix: string }[] }) {
+  if (!rows.length) return null;
+  return (
+    <div style={{ ...box, padding: 18, display: 'grid', gap: 10, background: C.soft }}>
+      <b style={{ fontSize: 16 }}>Để có đủ số liệu</b>
+      <span style={{ fontSize: 14, color: C.mute }}>Vài con số trong tài liệu này chưa đếm được. Làm {rows.length} việc dưới đây là đếm được ngay.</span>
+      {rows.map((r, i) => (
+        <div key={i} style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr)', gap: 8, fontSize: 14 }}>
+          <span style={{ color: C.faint, fontWeight: 700 }}>{i + 1}.</span>
+          <span style={{ minWidth: 0 }}><b>{r.title}.</b> {r.fix}</span>
+        </div>
+      ))}
     </div>
   );
 }

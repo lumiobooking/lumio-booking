@@ -467,3 +467,34 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
     </div>
   );
 }
+
+
+/* ── rt483: one large chart for the report tab ────────────────── */
+
+export function BigBars({ trend, live, phone }: { trend: TrendMonth[]; live: boolean; phone: boolean }) {
+  if (trend.length < 2) return null;
+  const max = Math.max(1, ...trend.map((t) => t.booked));
+  const H = phone ? 150 : 200;
+  return (
+    <div style={{ ...box, padding: phone ? '16px 14px' : '20px 22px', display: 'grid', gap: 12 }}>
+      <div style={{ display: 'grid', gap: 2 }}>
+        <b style={{ fontSize: 18 }}>Lịch hẹn mới theo tháng</b>
+        <span style={{ fontSize: 13, color: C.mute }}>Đặt online, gọi, nhắn và tại quầy.{live ? ' Cột cuối là tháng này, tính đến hôm nay.' : ''}</span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: phone ? 8 : 18, height: H + 26, borderBottom: `1px solid ${C.line}` }}>
+        {trend.map((t, i) => {
+          const last = i === trend.length - 1;
+          return (
+            <div key={t.month} style={{ flex: 1, minWidth: 0, display: 'grid', gap: 4, justifyItems: 'center', alignContent: 'end' }}>
+              <span style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: last ? C.blue : C.ink }}>{t.booked}</span>
+              <span style={{ width: '100%', maxWidth: 72, height: Math.max(4, (t.booked / max) * H), borderRadius: '6px 6px 0 0', background: last ? C.blue : '#d0d5dd', opacity: last && live ? 0.85 : 1 }} />
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: 'flex', gap: phone ? 8 : 18 }}>
+        {trend.map((t) => <span key={t.month} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 13, color: C.faint }}>T{Number(t.month.slice(5))}/{t.month.slice(2, 4)}</span>)}
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Be_Vietnam_Pro } from 'next/font/google';
+import { Be_Vietnam_Pro, Source_Serif_4 } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '../lib/auth';
 import { ThemeSync } from '../components/ThemeToggle';
@@ -40,6 +40,20 @@ const appFont = Be_Vietnam_Pro({
   // scaled to occupy the same space, so nothing on the page shifts when it
   // lands. Without this a whole inbox jumps once per cold load.
   adjustFontFallback: true,
+});
+
+/**
+ * rt485: the serif of the client document (titles and figures only). It has the
+ * Vietnamese marks; it is not preloaded, so pages that never show the document
+ * do not pay for it.
+ */
+const docFont = Source_Serif_4({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '600', '700'],
+  style: ['normal', 'italic'],
+  display: 'swap',
+  variable: '--font-doc',
+  preload: false,
 });
 
 export const metadata = {
@@ -83,7 +97,7 @@ export const viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-US" className={appFont.variable}>
+    <html lang="en-US" className={`${appFont.variable} ${docFont.variable}`}>
       <head>
         {/* The two palettes. Dark sits on :root with the ORIGINAL hex values,
             so a browser that never runs the boot script renders exactly what

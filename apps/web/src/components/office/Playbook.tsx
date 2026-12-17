@@ -9,16 +9,14 @@
  * Same look as the rest of the report: white cards, the report's palette.
  */
 import type { CSSProperties } from 'react';
+import { D, docBox, serif } from './doc-style';
 
-const C = {
-  ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff',
-  go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', badBg: '#fef3f2', blue: '#2d4fa8', blueBg: '#eef2fb',
-};
-const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
-const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '8px 12px', borderBottom: `1px solid ${C.line}`, textAlign: 'left', whiteSpace: 'nowrap' };
+const C = D;
+const box: CSSProperties = docBox;
+const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, padding: '8px 12px', borderBottom: `1px solid ${C.ink}`, textAlign: 'left', whiteSpace: 'nowrap' };
 const td: CSSProperties = { padding: '9px 12px', borderBottom: `1px solid ${C.line}`, verticalAlign: 'top' };
 const money = (c: number | null | undefined) => (c == null ? '—' : '$' + Math.round(c / 100).toLocaleString('en-US'));
-const pill = (t: string, c: string, bg: string) => <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{t}</span>;
+const pill = (t: string, c: string, bg: string) => <span style={{ fontSize: 12, fontWeight: 600, color: c, background: bg, borderRadius: 2, padding: '2px 8px', whiteSpace: 'nowrap' }}>{t}</span>;
 
 // ------------------------------------------------------------------ leaks
 
@@ -45,7 +43,7 @@ export function Leaks({ v, phone, brief }: { v: LeakView; phone: boolean; /** rt
             <div key={s.key} style={{ ...box, padding: '12px 14px', display: 'grid', gap: 2, alignContent: 'start', position: 'relative' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: C.faint }}>Bước {i + 1}</span>
               <span style={{ fontSize: 13, color: C.mute }}>{s.label}</span>
-              <span style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: s.value == null ? C.faint : C.ink }}>{s.value == null ? '—' : s.value.toLocaleString('en-US')}</span>
+              <span style={{ fontSize: 26, fontWeight: 600, fontFamily: serif, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: s.value == null ? C.faint : C.ink }}>{s.value == null ? '—' : s.value.toLocaleString('en-US')}</span>
               {rate !== null && <span style={{ fontSize: 12, fontWeight: 600, color: C.blue }}>{rate}% của bước trước</span>}
               <span style={{ fontSize: 12, color: C.faint }}>{s.note}</span>
             </div>
@@ -192,14 +190,14 @@ export function AdPlan({ v, phone }: { v: AdPlanView; phone: boolean }) {
         ].map((x) => (
           <div key={x.l} style={{ ...box, padding: '12px 14px', display: 'grid', gap: 2 }}>
             <span style={{ fontSize: 13, color: C.mute }}>{x.l}</span>
-            <span style={{ fontSize: 24, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{x.v}</span>
+            <span style={{ fontSize: 24, fontWeight: 600, fontFamily: serif, fontVariantNumeric: 'tabular-nums' }}>{x.v}</span>
             <span style={{ fontSize: 12, color: C.faint }}>{x.s}</span>
           </div>
         ))}
       </div>
 
       <div style={{ display: 'grid', gap: 6 }}>
-        <b style={{ fontSize: 16 }}>Phân bổ ngân sách theo mức</b>
+        <b style={{ fontFamily: serif, fontSize: 18, fontWeight: 600 }}>Phân bổ ngân sách theo mức</b>
         <span style={{ fontSize: 13, color: C.mute }}>Ngân sách thử nghiệm đề xuất, không phải mức đảm bảo có khách.{v.current != null ? ' Dòng tô màu là mức tiệm đang chạy.' : ''}</span>
         {phone ? (
           <div style={{ ...box, overflow: 'hidden' }}>
@@ -238,7 +236,7 @@ export function AdPlan({ v, phone }: { v: AdPlanView; phone: boolean }) {
       </div>
 
       <div style={{ display: 'grid', gap: 6 }}>
-        <b style={{ fontSize: 16 }}>Mẫu quảng cáo Meta nên chạy</b>
+        <b style={{ fontFamily: serif, fontSize: 18, fontWeight: 600 }}>Mẫu quảng cáo Meta nên chạy</b>
         <span style={{ fontSize: 13, color: C.mute }}>Bắt đầu với vài mẫu, ưu tiên video và ảnh thật của tiệm, không mở quá nhiều chiến dịch.</span>
         <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 8 }}>
           {v.formats.map((f, i) => (

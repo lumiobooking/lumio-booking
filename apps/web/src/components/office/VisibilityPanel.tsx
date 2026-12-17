@@ -10,6 +10,7 @@
  * Read-only in the client link; the salon page can measure again (once a day).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { D, serif } from './doc-style';
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
@@ -26,8 +27,8 @@ interface Scan {
 }
 interface View { latest: Scan | null; previous: Scan | null; keywords: string[]; configured: boolean; mapsKey?: string | null; center?: { lat: number; lng: number; name: string } | null }
 
-const C = { ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff', go: '#067647', bad: '#b42318', blue: '#2d4fa8' };
-const box = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 } as const;
+const C = D;
+const box = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 3 } as const;
 const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const dotColor = (p: number | null) => (p === null ? '#9aa0a8' : p <= 3 ? '#2e7d32' : p <= 7 ? '#f5a623' : p <= 12 ? '#ef6c00' : '#c62828');
 const posText = (p: number | null) => (p === null ? 'Ngoài top 20' : `#${p}`);
@@ -68,7 +69,7 @@ export function VisBar({ vis }: { vis: VisState }) {
   const s = v.latest;
   const btn = canScan && (
     <button type="button" onClick={scan} disabled={busy || !v.configured}
-      style={{ border: `1px solid ${C.line}`, background: C.panel, borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, color: C.ink, cursor: busy ? 'wait' : 'pointer' }}>
+      style={{ border: `1px solid ${C.line}`, background: C.panel, borderRadius: 2, padding: '7px 14px', fontSize: 13, fontWeight: 600, color: C.ink, cursor: busy ? 'wait' : 'pointer' }}>
       {busy ? 'Đang đo… (1–2 phút)' : s ? 'Đo lại' : 'Đo ngay'}
     </button>
   );
@@ -102,7 +103,7 @@ function KeywordEditor({ vis }: { vis: VisState }) {
       <div style={{ fontSize: 14, fontWeight: 600 }}>Từ khoá đo (tối đa 4)</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {list.map((k) => (
-          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: `1px solid ${C.line}`, background: C.soft, borderRadius: 999, padding: '5px 6px 5px 12px', fontSize: 14 }}>
+          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: `1px solid ${C.line}`, background: C.soft, borderRadius: 2, padding: '5px 6px 5px 12px', fontSize: 14 }}>
             {k}
             <button type="button" aria-label={`Bỏ ${k}`} onClick={() => { setList(list.filter((x) => x !== k)); setSaved(false); }}
               style={{ border: 0, background: 'transparent', cursor: 'pointer', fontSize: 15, lineHeight: 1, color: C.mute, padding: '0 4px' }}>×</button>
@@ -111,13 +112,13 @@ function KeywordEditor({ vis }: { vis: VisState }) {
         {list.length < 4 && (
           <input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} onBlur={add}
             placeholder="Thêm từ khoá, ví dụ: nail salon fremantle" maxLength={80}
-            style={{ minWidth: 220, flex: '1 1 220px', border: `1px solid ${C.line}`, borderRadius: 999, padding: '7px 12px', fontSize: 14 }} />
+            style={{ minWidth: 220, flex: '1 1 220px', border: `1px solid ${C.line}`, borderRadius: 2, padding: '7px 12px', fontSize: 14 }} />
         )}
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         {changed && (
           <button type="button" disabled={!list.length} onClick={async () => { if (await vis.saveKeywords(list)) setSaved(true); }}
-            style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Lưu từ khoá</button>
+            style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 2, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Lưu từ khoá</button>
         )}
         {saved && !changed && <span style={{ fontSize: 13, color: C.go }}>Đã lưu. Bấm “Đo lại” để đo các từ khoá mới.</span>}
         {!changed && !saved && <span style={{ fontSize: 13, color: C.faint }}>Khách thường gõ “... near me” hoặc kèm tên khu (ví dụ “nails fremantle”). Để trống thì Lumio tự chọn theo ngành.</span>}
@@ -154,7 +155,7 @@ export function SeeOnGoogle({ vis }: { vis: VisState }) {
         </div>
         <div style={{ ...box, background: C.soft, padding: 18, display: 'grid', alignContent: 'start', gap: 6 }}>
           <div style={{ fontSize: 13, color: C.faint }}>Vị trí của bạn khi khách tìm “{main.keyword}” ngay tại tiệm</div>
-          <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.1, color: main.position !== null && main.position <= 3 ? C.go : C.ink }}>{posText(main.position)}</div>
+          <div style={{ fontSize: 40, fontWeight: 600, fontFamily: serif, lineHeight: 1.1, color: main.position !== null && main.position <= 3 ? C.go : C.ink }}>{posText(main.position)}</div>
           <div style={{ fontSize: 15, color: C.mute, lineHeight: 1.6 }}>
             {main.position !== null && main.position <= 3
               ? 'Tiệm nằm trong 3 kết quả đầu: khách thấy tiệm ngay, không phải bấm xem thêm.'
@@ -220,7 +221,7 @@ function KeywordGrids({ s, phone, mapsKey, canEdit }: { s: Scan; phone: boolean;
             const on = x === g;
             return (
               <button key={x.keyword} type="button" role="tab" aria-selected={on} onClick={() => setI(k)}
-                style={{ border: `1px solid ${on ? C.ink : C.line}`, background: on ? C.ink : C.panel, color: on ? '#fff' : C.ink, borderRadius: 999, padding: '7px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                style={{ border: `1px solid ${on ? C.ink : C.line}`, background: on ? C.ink : C.panel, color: on ? '#fff' : C.ink, borderRadius: 2, padding: '7px 14px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
                 {x.keyword} <span style={{ opacity: 0.7, fontWeight: 500 }}>· {x.top3}/{x.points.length}</span>
               </button>
             );
@@ -343,14 +344,14 @@ function LiveMap({ s, g: grid, mapsKey, size, zoom, onFail }: { s: Scan; g?: Sca
     return () => { gone = true; };
   }, [s, grid, mapsKey, zoom, onFail]);
   if (failed) return <EmbedMap lat={s.center.lat} lng={s.center.lng} size={size} zoom={zoom} />;
-  return <div ref={ref} style={{ width: size, height: size, maxWidth: '100%', borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.line}` }} />;
+  return <div ref={ref} style={{ width: size, height: size, maxWidth: '100%', borderRadius: 3, overflow: 'hidden', border: `1px solid ${C.line}` }} />;
 }
 
 /** Google's own embedded map (no key): zoom and drag work, without the numbered points. */
 function EmbedMap({ lat, lng, size, zoom }: { lat: number; lng: number; size: number; zoom: number }) {
   return (
     <iframe title="Bản đồ quanh tiệm" src={`https://maps.google.com/maps?q=${lat},${lng}&z=${zoom}&output=embed`} width={size} height={size} loading="lazy"
-      referrerPolicy="no-referrer-when-downgrade" style={{ border: `1px solid ${C.line}`, borderRadius: 12, display: 'block', maxWidth: '100%' }} />
+      referrerPolicy="no-referrer-when-downgrade" style={{ border: `1px solid ${C.line}`, borderRadius: 3, display: 'block', maxWidth: '100%' }} />
   );
 }
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -380,13 +381,13 @@ function AreaGrid({ s, g, phone, mapsKey, canEdit }: { s: Scan; g: NonNullable<S
       <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : `${size}px 1fr`, gap: 16, alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 6 }}>
           {mapsKey && !keyFailed ? <LiveMap s={s} g={g} mapsKey={mapsKey} size={size} zoom={zoom} onFail={onFail} /> : (
-          <div style={{ position: 'relative', width: size, height: size, maxWidth: '100%', borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.line}` }}>
+          <div style={{ position: 'relative', width: size, height: size, maxWidth: '100%', borderRadius: 3, overflow: 'hidden', border: `1px solid ${C.line}` }}>
             <iframe title="Bản đồ quanh tiệm" src={src} width={size} height={size} style={{ border: 0, display: 'block', pointerEvents: 'none' }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
             {g.points.map((p, i) => {
               const { x, y } = px(p);
               return (
                 <div key={i} title={p.leader ? `Đứng đầu: ${p.leader}` : undefined}
-                  style={{ position: 'absolute', left: x - 15, top: y - 15, width: 30, height: 30, borderRadius: 999, background: dotColor(p.position), border: '2px solid #fff', boxShadow: '0 1px 3px rgba(0,0,0,.35)', color: '#fff', fontSize: 13, fontWeight: 700, display: 'grid', placeItems: 'center' }}>
+                  style={{ position: 'absolute', left: x - 15, top: y - 15, width: 30, height: 30, borderRadius: 2, background: dotColor(p.position), border: '2px solid #fff', boxShadow: '0 1px 3px rgba(0,0,0,.35)', color: '#fff', fontSize: 13, fontWeight: 700, display: 'grid', placeItems: 'center' }}>
                   {p.position ?? '–'}
                 </div>
               );
@@ -400,7 +401,7 @@ function AreaGrid({ s, g, phone, mapsKey, canEdit }: { s: Scan; g: NonNullable<S
           <div style={{ fontWeight: 700 }}>{s.name}</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', fontSize: 13, color: C.mute }}>
             {([[3, 'Top 3'], [7, '4–7'], [12, '8–12'], [20, '13–20'], [null, 'Ngoài top 20']] as const).map(([p, l]) => (
-              <span key={l} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 11, height: 11, borderRadius: 999, background: dotColor(p) }} />{l}</span>
+              <span key={l} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 11, height: 11, borderRadius: 2, background: dotColor(p) }} />{l}</span>
             ))}
           </div>
           <div>

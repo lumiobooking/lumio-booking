@@ -15,12 +15,10 @@
  * Everything else is detail, folded away until asked for.
  */
 import { type CSSProperties, type ReactNode, useState } from 'react';
+import { D, docBox, docLabel, serif } from './doc-style';
 
-const C = {
-  ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff',
-  go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', blue: '#2d4fa8', blueBg: '#eef2fb',
-};
-const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
+const C = D;
+const box: CSSProperties = docBox;
 const linkBtn: CSSProperties = { border: 0, background: 'none', padding: 0, color: C.blue, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' };
 const dm = (d: string | null | undefined) => (d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}` : '');
 const mShort = (m: string) => `T${Number(m.slice(5))}`;
@@ -48,7 +46,7 @@ function Bars({ vals, months, live }: { vals: number[]; months: string[]; live: 
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 48 }}>
         {vals.map((v, i) => {
           const last = i === vals.length - 1;
-          return <div key={months[i]} title={`${mShort(months[i])}: ${v}`} style={{ flex: 1, minWidth: 0, height: `${Math.max(3, (v / max) * 48)}px`, borderRadius: 3, background: last ? C.blue : '#d0d5dd', opacity: last && live ? 0.85 : 1 }} />;
+          return <div key={months[i]} title={`${mShort(months[i])}: ${v}`} style={{ flex: 1, minWidth: 0, height: `${Math.max(3, (v / max) * 48)}px`, borderRadius: 3, background: last ? C.ink : C.grey, opacity: last && live ? 0.85 : 1 }} />;
         })}
       </div>
       <div style={{ display: 'flex', gap: 4 }}>
@@ -79,7 +77,7 @@ export function Overview({ trend, headline, live, compareLabel, phone, note }: {
             <div key={t.key} style={{ ...box, padding: '14px 16px', display: 'grid', gap: 8, alignContent: 'start' }}>
               <div>
                 <div style={{ fontSize: 13, color: C.mute }}>{t.label}</div>
-                <div style={{ fontSize: phone ? 26 : 32, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{vals[vals.length - 1].toLocaleString('en-US')}</div>
+                <div style={{ fontSize: phone ? 28 : 36, fontWeight: 600, fontFamily: serif, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{vals[vals.length - 1].toLocaleString('en-US')}</div>
                 <div style={{ fontSize: 12, color: C.faint }}>{t.sub}</div>
               </div>
               {vals.length > 1 && <Bars vals={vals} months={months} live={live} />}
@@ -118,14 +116,14 @@ export function WorkDone({ groups, phone, period }: { groups: WorkGroup[]; phone
                   <div style={{ fontSize: 13, color: C.mute, marginTop: 2 }}>{g.why}</div>
                 </div>
                 <div style={{ textAlign: 'right', flex: 'none' }}>
-                  <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{g.n.toLocaleString('en-US')}</div>
+                  <div style={{ fontSize: 26, fontWeight: 600, fontFamily: serif, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{g.n.toLocaleString('en-US')}</div>
                   <div style={{ fontSize: 12, color: C.faint, maxWidth: 110 }}>{g.unit}</div>
                 </div>
               </div>
               {g.lines.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {g.lines.map((l) => (
-                    <span key={l.label} style={{ fontSize: 13, background: C.soft, borderRadius: 999, padding: '3px 10px', color: C.mute }}>
+                    <span key={l.label} style={{ fontSize: 13, background: C.soft, borderRadius: 2, padding: '3px 10px', color: C.mute }}>
                       {l.label} <b style={{ color: C.ink }}>{typeof l.n === 'number' ? l.n.toLocaleString('en-US') : l.n}</b>
                     </span>
                   ))}
@@ -136,7 +134,7 @@ export function WorkDone({ groups, phone, period }: { groups: WorkGroup[]; phone
                   {shown.map((s, i) => {
                     const body = (
                       <>
-                        {s.img && <img src={s.img} alt="" loading="lazy" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, flex: 'none', background: C.soft }} />}
+                        {s.img && <img src={s.img} alt="" loading="lazy" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 3, flex: 'none', background: C.soft }} />}
                         <span style={{ minWidth: 0, flex: 1 }}>
                           <span style={{ display: 'block', fontSize: 14, color: C.ink, overflowWrap: 'anywhere' }}>{s.text}</span>
                           <span style={{ display: 'block', fontSize: 12, color: C.faint }}>{[dm(s.at), s.sub].filter(Boolean).join(' · ')}</span>
@@ -170,7 +168,7 @@ export function NextMonth({ steps, owe, phone, onOwe }: { steps: NextStep[]; owe
     <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'minmax(0,3fr) minmax(0,2fr)', gap: 12, alignItems: 'start' }}>
       <div style={{ ...box, padding: 16, display: 'grid', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 16 }}>Lumio sẽ làm tiếp</b>
+          <b style={{ fontFamily: serif, fontSize: 18, fontWeight: 600 }}>Lumio sẽ làm tiếp</b>
           {steps.length > 0 && <span style={{ fontSize: 13, color: C.faint }}>Đã xong {doneN}/{steps.length} bước triển khai</span>}
         </div>
         {steps.length > 0 && (
@@ -260,11 +258,11 @@ const STATUS: Record<CalDay['status'], [string, string, string]> = {
 const SOURCE: Record<string, [string, string]> = { lumio: ['Lumio tự làm', C.go], existing: ['Dùng ảnh có sẵn của tiệm', C.blue], optional: ['Hay hơn nếu thợ gửi 1 ảnh · không bắt buộc', C.warn] };
 const WD_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '9px 12px', borderBottom: `1px solid ${C.line}`, textAlign: 'left' };
+const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, padding: '9px 12px', borderBottom: `1px solid ${C.ink}`, textAlign: 'left' };
 const td: CSSProperties = { padding: '10px 12px', borderBottom: `1px solid ${C.line}`, fontSize: 14, verticalAlign: 'top' };
 
 function Pill({ t }: { t: [string, string, string] }) {
-  return <span style={{ fontSize: 12, fontWeight: 700, color: t[1], background: t[2], borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>{t[0]}</span>;
+  return <span style={{ fontSize: 12, fontWeight: 600, color: t[1], border: `1px solid ${C.line}`, borderRadius: 2, padding: '1px 7px', whiteSpace: 'nowrap' }}>{t[0]}</span>;
 }
 
 /** What to show, why it matters, how it is measured — the body of one post. */
@@ -278,9 +276,9 @@ function Brief({ show, value, measure, source, fallback }: { show: string[]; val
           <div key={j} style={{ display: 'grid', gridTemplateColumns: '14px minmax(0,1fr)', gap: 6, fontSize: 14 }}><span style={{ color: C.faint }}>•</span><span style={{ minWidth: 0 }}>{cap(x)}</span></div>
         ))}
       </div>
-      <div style={{ fontSize: 14, background: C.goBg, color: '#05603a', borderRadius: 10, padding: '8px 10px' }}><b>Giá trị cho người xem:</b> {value}</div>
+      <div style={{ fontSize: 14, borderLeft: `2px solid ${C.go}`, paddingLeft: 12 }}><b>Giá trị cho người xem:</b> {value}</div>
       <div style={{ fontSize: 13, color: C.mute }}><b style={{ color: C.ink }}>Đo bằng:</b> {measure}</div>
-      {fallback && <div style={{ fontSize: 13, color: C.warn, background: C.warnBg, borderRadius: 10, padding: '8px 10px' }}>{fallback}</div>}
+      {fallback && <div style={{ fontSize: 13, color: C.warn, borderLeft: `2px solid ${C.warn}`, paddingLeft: 12 }}>{fallback}</div>}
     </div>
   );
 }
@@ -289,10 +287,10 @@ function Row({ head, open, onToggle, children }: { head: ReactNode; open: boolea
   return (
     <div style={{ borderTop: `1px solid ${C.line}` }}>
       <button type="button" onClick={onToggle} aria-expanded={open}
-        style={{ width: '100%', border: 0, background: open ? '#fafbfc' : 'none', padding: '10px 14px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: C.ink }}>
+        style={{ width: '100%', border: 0, background: open ? '#faf8f3' : 'none', padding: '10px 14px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: C.ink }}>
         {head}
       </button>
-      {open && <div style={{ padding: '4px 14px 14px', background: '#fafbfc' }}>{children}</div>}
+      {open && <div style={{ padding: '4px 14px 14px', background: '#faf8f3' }}>{children}</div>}
     </div>
   );
 }
@@ -314,9 +312,9 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
         return (
           <div key={w.no} style={{ ...box, overflow: 'hidden' }}>
             <button type="button" onClick={() => toggleWeek(w.no)} aria-expanded={isOpen}
-              style={{ width: '100%', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', padding: '12px 14px', border: 0, background: w.no === curWeek ? C.blueBg : 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: C.ink }}>
+              style={{ width: '100%', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', padding: '12px 14px', border: 0, background: w.no === curWeek ? C.soft : 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: C.ink }}>
               <span style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>Tuần {w.no} · {dm(w.from)}–{dm(w.to)}{w.no === curWeek ? ' · tuần này' : ''}</span>
+                <span style={{ display: 'block', fontFamily: serif, fontSize: 18, fontWeight: 600 }}>Tuần {w.no} · {dm(w.from)}–{dm(w.to)}{w.no === curWeek ? ' · tuần này' : ''}</span>
                 <span style={{ display: 'block', fontSize: 13, color: C.mute }}>Trọng tâm: {w.focus}</span>
               </span>
               <span style={{ flex: 'none', fontSize: 13, color: C.mute, textAlign: 'right' }}>
@@ -325,7 +323,7 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
             </button>
             {isOpen && (
               <div>
-                <div style={{ padding: '0 14px 10px', fontSize: 14, color: C.mute, background: w.no === curWeek ? C.blueBg : 'none' }}>{w.why}</div>
+                <div style={{ padding: '0 14px 10px', fontSize: 14, color: C.mute, background: w.no === curWeek ? C.soft : 'none' }}>{w.why}</div>
                 {days.map((d) => (
                   <Row key={d.date} open={open === d.date} onToggle={() => setOpen(open === d.date ? null : d.date)}
                     head={
@@ -347,7 +345,7 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
                           <span style={{ fontSize: 12, fontWeight: 700, color: C.faint, textTransform: 'uppercase', letterSpacing: '.06em' }}>Bài đã đăng</span>
                           {d.posts.map((p, i) => (
                             <a key={i} href={p.href ?? undefined} target="_blank" rel="noreferrer" style={{ display: 'flex', gap: 8, alignItems: 'center', textDecoration: 'none', color: C.ink, ...box, padding: 8 }}>
-                              {p.img && <img src={p.img} alt="" loading="lazy" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, flex: 'none' }} />}
+                              {p.img && <img src={p.img} alt="" loading="lazy" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 3, flex: 'none' }} />}
                               <span style={{ minWidth: 0, fontSize: 13 }}><b style={{ textTransform: 'capitalize' }}>{p.platform}</b><span style={{ display: 'block', color: C.mute, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.text || 'Xem bài'}</span></span>
                             </a>
                           ))}
@@ -391,22 +389,22 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
   const cal = plan.calendar;
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <div style={{ ...box, padding: '14px 16px', display: 'grid', gap: 6 }}>
+      <div style={{ borderTop: `2px solid ${C.ink}`, paddingTop: 12, display: 'grid', gap: 6, maxWidth: 820 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint }}>Giai đoạn</span>
-          <b style={{ fontSize: 16 }}>{plan.phaseName}</b>
+          <span style={docLabel}>Giai đoạn</span>
+          <b style={{ fontFamily: serif, fontSize: 18, fontWeight: 600 }}>{plan.phaseName}</b>
           <span style={{ fontSize: 13, color: C.faint }}>· viết cho {plan.trade}</span>
         </div>
         <span style={{ fontSize: 14, color: C.mute }}>{plan.phaseWhy}</span>
-        {plan.lean && <span style={{ fontSize: 14, color: C.warn, background: C.warnBg, borderRadius: 10, padding: '8px 12px' }}><b>Tháng này dồn vào:</b> {plan.lean}</span>}
+        {plan.lean && <span style={{ fontSize: 14, color: C.warn, borderLeft: `2px solid ${C.warn}`, paddingLeft: 12 }}><b>Tháng này dồn vào:</b> {plan.lean}</span>}
       </div>
 
       {cal && (
-        <div role="tablist" aria-label="Kế hoạch" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 12, background: C.soft, border: `1px solid ${C.line}`, overflowX: 'auto' }}>
+        <div role="tablist" aria-label="Kế hoạch" style={{ display: 'flex', gap: 28, borderBottom: `1px solid ${C.line}`, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }}>
           {TABS.map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-              style={{ flex: phone ? 'none' : 1, border: 0, borderRadius: 9, padding: '8px 12px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
-                background: tab === k ? C.panel : 'transparent', color: tab === k ? C.ink : C.mute, boxShadow: tab === k ? '0 1px 2px rgba(16,24,40,.08)' : 'none' }}>
+              style={{ flex: 'none', border: 0, borderBottom: `2px solid ${tab === k ? C.ink : 'transparent'}`, marginBottom: -1, padding: '8px 0', fontSize: 14, fontWeight: tab === k ? 700 : 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap',
+                background: 'none', color: tab === k ? C.ink : C.mute }}>
               {label}
             </button>
           ))}
@@ -478,7 +476,7 @@ export function BigBars({ trend, live, phone }: { trend: TrendMonth[]; live: boo
   return (
     <div style={{ ...box, padding: phone ? '16px 14px' : '20px 22px', display: 'grid', gap: 12 }}>
       <div style={{ display: 'grid', gap: 2 }}>
-        <b style={{ fontSize: 18 }}>Lịch hẹn mới theo tháng</b>
+        <b style={{ fontFamily: serif, fontSize: 18, fontWeight: 600 }}>Lịch hẹn mới theo tháng</b>
         <span style={{ fontSize: 13, color: C.mute }}>Đặt online, gọi, nhắn và tại quầy.{live ? ' Cột cuối là tháng này, tính đến hôm nay.' : ''}</span>
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: phone ? 8 : 18, height: H + 26, borderBottom: `1px solid ${C.line}` }}>
@@ -487,7 +485,7 @@ export function BigBars({ trend, live, phone }: { trend: TrendMonth[]; live: boo
           return (
             <div key={t.month} style={{ flex: 1, minWidth: 0, display: 'grid', gap: 4, justifyItems: 'center', alignContent: 'end' }}>
               <span style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: last ? C.blue : C.ink }}>{t.booked}</span>
-              <span style={{ width: '100%', maxWidth: 72, height: Math.max(4, (t.booked / max) * H), borderRadius: '6px 6px 0 0', background: last ? C.blue : '#d0d5dd', opacity: last && live ? 0.85 : 1 }} />
+              <span style={{ width: '100%', maxWidth: 72, height: Math.max(4, (t.booked / max) * H), borderRadius: 0, background: last ? C.ink : C.grey, opacity: last && live ? 0.85 : 1 }} />
             </div>
           );
         })}

@@ -7,6 +7,7 @@
  * assessment; the owner's page reads its own, the client link passes its door.
  */
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { D, docBox } from './doc-style';
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
@@ -25,9 +26,9 @@ export interface ReportData {
   profile: { connected: boolean; rating: number | null; ratingCount: number | null };
 }
 
-const C = { ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff', go: '#067647', warn: '#b54708', bad: '#b42318', blue: '#2d4fa8' };
-const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
-const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '9px 12px', borderBottom: `1px solid ${C.line}`, textAlign: 'left', whiteSpace: 'nowrap' };
+const C = D;
+const box: CSSProperties = docBox;
+const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, padding: '9px 12px', borderBottom: `1px solid ${C.ink}`, textAlign: 'left', whiteSpace: 'nowrap' };
 const td: CSSProperties = { padding: '10px 12px', borderBottom: `1px solid ${C.line}`, fontSize: 14, verticalAlign: 'top' };
 const ST: Record<Status, [string, string]> = { done: ['Hoàn thành', '#1f9d55'], running: ['Đang chạy', '#0e9aa7'], doing: ['Đang làm', '#2563eb'], todo: ['Chưa làm', '#9aa5bd'], client: ['Chờ tiệm', '#d9822b'] };
 const GR: Record<Group, string> = { tech: 'Kỹ thuật & đo lường', onpage: 'Website (Onpage)', offpage: 'Ngoài website (Offpage)' };
@@ -77,7 +78,7 @@ export function ChannelAssessment({ ev, editor }: { ev: EvalData | null; editor?
   const edit = editor && (
     <div style={{ display: 'grid', gap: 10 }}>
       <button type="button" onClick={() => setOpen((x) => !x)}
-        style={{ justifySelf: 'start', border: `1px solid ${open ? C.line : C.ink}`, background: open ? C.panel : C.ink, color: open ? C.ink : '#fff', borderRadius: 999, padding: '8px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+        style={{ justifySelf: 'start', border: `1px solid ${open ? C.line : C.ink}`, background: open ? C.panel : C.ink, color: open ? C.ink : '#fff', borderRadius: 2, padding: '8px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
         {open ? 'Đóng khung soạn' : none ? 'Viết đánh giá & kế hoạch' : 'Sửa đánh giá & kế hoạch'}
       </button>
       {open && <div style={{ ...box, padding: 14, background: C.soft }}>{editor}</div>}
@@ -114,7 +115,7 @@ export function ChannelAssessment({ ev, editor }: { ev: EvalData | null; editor?
         <div style={{ display: 'grid', gap: 8 }}>
           {ev.problems.map((p, i) => (
             <div key={i} style={{ ...box, padding: '12px 16px', display: 'grid', gridTemplateColumns: '28px minmax(0,1fr)', gap: 10 }}>
-              <span style={{ width: 26, height: 26, borderRadius: 8, background: C.ink, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13 }}>{i + 1}</span>
+              <span style={{ width: 26, height: 26, borderRadius: 3, background: C.ink, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13 }}>{i + 1}</span>
               <div><b style={{ fontSize: 15 }}>{p.title}</b><div style={{ fontSize: 14, color: C.mute }}>{p.detail}</div></div>
             </div>
           ))}

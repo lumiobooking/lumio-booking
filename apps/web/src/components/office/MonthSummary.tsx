@@ -10,10 +10,11 @@
  * Everything else in the report is the detail behind one of these.
  */
 import type { CSSProperties } from 'react';
+import { D, docBox, serif } from './doc-style';
 import type { ClientWorkRow } from '../../lib/client-work';
 
-const C = { ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff', go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', blue: '#2d4fa8', blueBg: '#eef2fb' };
-const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14 };
+const C = D;
+const box: CSSProperties = docBox;
 const dm = (d: string | null) => (d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}` : '');
 const link: CSSProperties = { border: 0, background: 'none', padding: 0, color: C.blue, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' };
 
@@ -36,9 +37,9 @@ function Stat({ label, d }: { label: string; d?: SummaryDelta }) {
   const diff = cur != null && prev != null ? cur - prev : null;
   const col = diff == null || diff === 0 ? C.faint : diff > 0 ? C.go : C.bad;
   return (
-    <div style={{ display: 'grid', gap: 0, padding: '10px 12px', borderRadius: 10, background: C.soft }}>
+    <div style={{ display: 'grid', gap: 0, padding: '10px 12px', borderRadius: 3, background: C.soft }}>
       <span style={{ fontSize: 13, color: C.mute }}>{label}</span>
-      <span style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>{cur == null ? '—' : cur.toLocaleString('en-US')}</span>
+      <span style={{ fontSize: 26, fontWeight: 600, fontFamily: serif, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>{cur == null ? '—' : cur.toLocaleString('en-US')}</span>
       <span style={{ fontSize: 12, fontWeight: 600, color: col }}>
         {diff == null ? 'chưa có số tháng trước' : diff === 0 ? `bằng tháng trước (${prev})` : `${diff > 0 ? '▲' : '▼'} ${Math.abs(diff)} so với tháng trước`}
       </span>
@@ -112,7 +113,7 @@ export function MonthSummary({ phone, period, log, work, kpis, steps, owe, go }:
         ) : <span style={{ fontSize: 14, color: C.faint }}>Các bước triển khai đã xong. Lumio giữ nhịp theo dõi hằng tuần.</span>}
         {owe > 0 && (
           <button type="button" onClick={() => go('tiem-can')}
-            style={{ ...link, color: C.warn, background: C.warnBg, borderRadius: 10, padding: '9px 12px' }}>
+            style={{ ...link, color: C.warn, background: C.warnBg, borderRadius: 3, padding: '9px 12px' }}>
             Tiệm cần làm {owe} việc để Lumio làm tiếp ›
           </button>
         )}

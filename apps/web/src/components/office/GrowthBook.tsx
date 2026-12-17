@@ -20,6 +20,7 @@ import { BigBars, ContentPlan, Fold, Overview, WorkDone, type ContentPlanView, t
 import { clientWork } from '../../lib/client-work';
 import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { D, docBox, Mark, serif } from './doc-style';
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
@@ -67,12 +68,8 @@ export type GrowthView = {
   strategy?: StrategyView;
 };
 
-const C = {
-  ink: '#101828', mute: '#475467', faint: '#667085', line: '#eaecf0', soft: '#f5f7fa', panel: '#fff',
-  go: '#067647', goBg: '#ecfdf3', warn: '#b54708', warnBg: '#fffaeb', bad: '#b42318', badBg: '#fef3f2',
-  blue: '#2d4fa8', blueBg: '#eef2fb', grey: '#d0d5dd',
-};
-const box: CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 12 };
+const C = D;
+const box: CSSProperties = docBox;
 const money = (c: number | null | undefined) => (c === null || c === undefined ? '—' : '$' + Math.round(c / 100).toLocaleString('en-US'));
 const monthVi = (m: string) => `Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`;
 const dShort = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
@@ -86,7 +83,7 @@ const WHO: Record<Who, { t: string; c: string; bg: string }> = {
 };
 function Tag({ who }: { who: Who }) {
   const w = WHO[who];
-  return <span style={{ fontSize: 12, fontWeight: 600, color: w.c, background: w.bg, borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>{w.t}</span>;
+  return <Mark t={w.t} c={w.c} />;
 }
 
 function Change({ d, lowerIsBetter, isMoney }: { d?: Delta; lowerIsBetter?: boolean; isMoney?: boolean }) {
@@ -137,15 +134,15 @@ const MOVED: Record<string, string> = {
 };
 
 function Section({ id, no, title, lead, status, children }: { id: string; no?: string; title: string; lead?: string; status?: 'full' | 'part' | 'none'; children: ReactNode }) {
-  const st = status === 'full' ? { t: 'Đang đo', c: C.go, bg: C.goBg } : status === 'part' ? { t: 'Đo một phần', c: C.warn, bg: C.warnBg } : status === 'none' ? { t: 'Chưa đo', c: C.faint, bg: C.soft } : null;
-  // rt479: one heading style for the whole report — the part number in the accent, the title, one line of lead.
+  const st = status === 'full' ? { t: 'Đang đo', c: C.go } : status === 'part' ? { t: 'Đo một phần', c: C.warn } : status === 'none' ? { t: 'Chưa đo', c: C.faint } : null;
+  // rt485: a chapter opening — the number set small in the serif, the title, one line of lead.
   return (
-    <section id={id} style={{ scrollMarginTop: 72, paddingTop: 40, display: 'grid', gap: 16 }}>
-      <header style={{ display: 'grid', gap: 6, paddingBottom: 14, borderBottom: `1px solid ${C.line}` }}>
+    <section id={id} style={{ scrollMarginTop: 72, paddingTop: 28, display: 'grid', gap: 18 }}>
+      <header style={{ display: 'grid', gap: 6 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-          {no && <span style={{ fontSize: 13, fontWeight: 700, color: C.blue, letterSpacing: '.08em', fontVariantNumeric: 'tabular-nums' }}>{no.padStart(2, '0')}</span>}
-          <h2 style={{ fontSize: 24, fontWeight: 700, margin: 0, letterSpacing: '-0.015em', lineHeight: 1.25 }}>{title}</h2>
-          {st && <span style={{ fontSize: 12, fontWeight: 600, color: st.c, background: st.bg, borderRadius: 999, padding: '2px 9px' }}>{st.t}</span>}
+          {no && <span style={{ fontFamily: serif, fontStyle: 'italic', fontSize: 18, color: C.faint, fontVariantNumeric: 'tabular-nums' }}>{no.padStart(2, '0')}</span>}
+          <h2 style={{ fontFamily: serif, fontSize: 28, fontWeight: 600, margin: 0, letterSpacing: '-0.01em', lineHeight: 1.2 }}>{title}</h2>
+          {st && <Mark t={st.t} c={st.c} />}
         </div>
         {lead && <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: C.mute, maxWidth: 680 }}>{lead}</p>}
       </header>
@@ -158,7 +155,7 @@ function Stat({ label, value, sub, who, change }: { label: string; value: string
   return (
     <div style={{ ...box, padding: '14px 16px', display: 'grid', gap: 3, alignContent: 'start' }}>
       <span style={{ fontSize: 13, color: C.mute }}>{label}</span>
-      <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+      <div style={{ fontSize: 28, fontWeight: 600, fontFamily: serif, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{value}</div>
       {change}
       {sub && <div style={{ fontSize: 13, color: C.faint }}>{sub}</div>}
       {who === 'tiem' && <div style={{ marginTop: 4 }}><Tag who={who} /></div>}
@@ -172,7 +169,7 @@ function Soon({ items }: { items: [string, string][] }) {
       {items.map(([a, b], i) => (
         <div key={a} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, padding: '10px 0', borderTop: i ? `1px solid ${C.line}` : 0, alignItems: 'center' }}>
           <div><div style={{ fontSize: 15, fontWeight: 600 }}>{a}</div><div style={{ fontSize: 13, color: C.mute }}>{b}</div></div>
-          <span style={{ fontSize: 12, fontWeight: 600, color: C.faint, border: `1px solid ${C.line}`, background: C.panel, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>Sắp có</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: C.faint, border: `1px solid ${C.line}`, background: C.panel, borderRadius: 2, padding: '2px 9px', whiteSpace: 'nowrap' }}>Sắp có</span>
         </div>
       ))}
     </div>
@@ -285,7 +282,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 {[...v.checks].sort((a, b) => ['warn', 'off', 'ok'].indexOf(a.state) - ['warn', 'off', 'ok'].indexOf(b.state))
                   .filter((c) => showOk || c.state !== 'ok').map((c, i) => (
                     <div key={c.key} style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr)', gap: 10, padding: '12px 0', borderTop: i ? `1px solid ${C.line}` : 0 }}>
-                      <span style={{ width: 20, height: 20, borderRadius: 6, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: c.state === 'ok' ? C.go : c.state === 'warn' ? C.warn : '#b8bec9', marginTop: 2 }}>{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '–'}</span>
+                      <span style={{ width: 20, height: 20, borderRadius: 3, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700, color: '#fff', background: c.state === 'ok' ? C.go : c.state === 'warn' ? C.warn : '#b8bec9', marginTop: 2 }}>{c.state === 'ok' ? '✓' : c.state === 'warn' ? '!' : '–'}</span>
                       <div style={{ display: 'grid', gap: 2 }}>
                         <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
                         <div style={{ fontSize: 14, color: c.state === 'warn' ? C.warn : C.mute }}>{c.detail}</div>
@@ -332,7 +329,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
     <label style={{ position: 'sticky', top: 0, zIndex: 5, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', background: 'var(--c0b1120, #f5f6f8)' }}>
       <span style={{ fontSize: 13, color: C.faint, flex: 'none' }}>Mục</span>
       <select value={cur.id} onChange={(e) => go(e.target.value)}
-        style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, color: C.ink, padding: '9px 12px', borderRadius: 10, border: `1px solid ${C.line}`, background: C.panel }}>
+        style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, color: C.ink, padding: '9px 12px', borderRadius: 3, border: `1px solid ${C.line}`, background: C.panel }}>
         {items.map((x) => <option key={x.id} value={x.id}>{x.no ? `${x.no.padStart(2, '0')} · ` : ''}{x.t}</option>)}
       </select>
     </label>
@@ -354,59 +351,63 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   );
 
   return (
-    <div id="lumio-doc" style={{ color: C.ink, fontSize: 15, lineHeight: 1.55, maxWidth: 1120, margin: '0 auto' }}>
+    <div id="lumio-doc" style={{ color: C.ink, fontSize: 15, lineHeight: 1.6, maxWidth: 1080, margin: '0 auto', background: C.panel, border: `1px solid ${C.line}`, borderRadius: 3, padding: phone ? '20px 16px 28px' : '44px 56px 56px', boxSizing: 'border-box' }}>
       {/* rt483: "Tải PDF" prints this document alone, every part in order. */}
-      <style>{`@media print { body * { visibility: hidden !important; } #lumio-doc, #lumio-doc * { visibility: visible !important; } #lumio-doc { position: absolute; left: 0; top: 0; width: 100%; max-width: none !important; } .lumio-doc-noprint { display: none !important; } @page { margin: 14mm; } }`}</style>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 20, minWidth: 0 }}>
+      <style>{`@media print { body * { visibility: hidden !important; } #lumio-doc, #lumio-doc * { visibility: visible !important; } #lumio-doc { position: absolute; left: 0; top: 0; width: 100%; max-width: none !important; border: 0 !important; padding: 0 !important; } .lumio-doc-noprint { display: none !important; } @page { margin: 14mm; } }`}</style>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 24, minWidth: 0 }}>
         {/* rt479: the cover — what this is, for whom, by whom, how fresh. */}
-        <header style={{ ...box, borderRadius: 16, padding: phone ? '20px 18px' : '28px 32px', display: 'flex', gap: 16, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+        <header style={{ display: 'grid', gap: phone ? 16 : 22 }}>
+          {/* the letterhead: who made this, for which month */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', paddingBottom: 12, borderBottom: `2px solid ${C.ink}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo/lumio-mark.png" alt="" width={24} height={24} style={{ borderRadius: 6 }} />
-              <span style={{ fontSize: 14, fontWeight: 700, letterSpacing: '.02em' }}>Lumio Agency</span>
+              <img src="/logo/lumio-mark.png" alt="" width={22} height={22} style={{ borderRadius: 3 }} />
+              <span style={{ fontSize: 14, fontWeight: 700 }}>Lumio Agency</span>
             </div>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: C.blue }}>Đánh giá · Chiến lược · Báo cáo marketing · {monthVi(v.month)}</div>
-            <h1 style={{ fontSize: phone ? 26 : 32, fontWeight: 700, lineHeight: 1.2, margin: 0, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {v.strategy?.logo && <img src={v.strategy.logo} alt="" style={{ height: phone ? 36 : 44, width: 'auto', maxWidth: 140, objectFit: 'contain', borderRadius: 6 }} />}
-              {v.salon}
-            </h1>
-            <div style={{ fontSize: 14, color: C.mute, display: 'flex', gap: phone ? 2 : 6, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'flex-start' : 'center' }}>
-              <span>{v.strategy?.lead ? `Phụ trách: ${v.strategy.lead}` : 'Lumio Agency thực hiện'}</span>
-              {!phone && <span style={{ color: C.line }}>|</span>}
-              {v.state === 'live'
-                ? <span style={{ color: C.go }}><span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: 99, background: C.go, marginRight: 6, verticalAlign: 'middle' }} />Cập nhật trực tiếp lúc {at}</span>
-                : <span>{v.state === 'closed' ? 'Đã chốt số tháng' : 'Tháng chưa bắt đầu'}</span>}
-              {v.compare && v.state !== 'future' && <>{!phone && <span style={{ color: C.line }}>|</span>}<span>So với cùng kỳ {v.compare.label}</span></>}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+              <button type="button" className="lumio-doc-noprint" aria-label="Tháng trước" disabled={!v.nav.prev || busy} onClick={() => v.nav.prev && setMonth(v.nav.prev)} style={navBtn(!v.nav.prev)}>‹</button>
+              <span style={{ fontSize: 14, fontWeight: 600, padding: '0 6px', fontVariantNumeric: 'tabular-nums' }}>{monthVi(v.month)}</span>
+              <button type="button" className="lumio-doc-noprint" aria-label="Tháng sau" disabled={!v.nav.next || busy} onClick={() => v.nav.next && setMonth(v.nav.next)} style={navBtn(!v.nav.next)}>›</button>
+              {v.state !== 'future' && <button type="button" className="lumio-doc-noprint" onClick={() => { setView('report'); setPrinting(true); }} style={{ ...navBtn(false), fontWeight: 600, marginLeft: 8, padding: '0 14px' }}>Tải PDF</button>}
             </div>
           </div>
-          <div className="lumio-doc-noprint" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {v.state !== 'future' && <button type="button" onClick={() => { setView('report'); setPrinting(true); }} style={{ ...navBtn(false), fontWeight: 600 }}>Tải PDF</button>}
-            <button type="button" disabled={!v.nav.prev || busy} onClick={() => v.nav.prev && setMonth(v.nav.prev)} style={navBtn(!v.nav.prev)}>‹ {v.nav.prev ? monthVi(v.nav.prev).replace('Tháng ', 'T') : ''}</button>
-            <button type="button" disabled={!v.nav.next || busy} onClick={() => v.nav.next && setMonth(v.nav.next)} style={navBtn(!v.nav.next)}>{v.nav.next ? monthVi(v.nav.next).replace('Tháng ', 'T') : ''} ›</button>
+          <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+            <div style={{ fontSize: 14, color: C.mute }}>Đánh giá, chiến lược và báo cáo marketing</div>
+            <h1 style={{ fontFamily: serif, fontSize: phone ? 32 : 44, fontWeight: 600, lineHeight: 1.12, margin: 0, letterSpacing: '-0.015em', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {v.strategy?.logo && <img src={v.strategy.logo} alt="" style={{ height: phone ? 36 : 48, width: 'auto', maxWidth: 140, objectFit: 'contain' }} />}
+              {v.salon}
+            </h1>
+            <div style={{ fontSize: 14, color: C.mute, display: 'flex', gap: phone ? 2 : 0, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap' }}>
+              <span>{v.strategy?.lead ? `Phụ trách: ${v.strategy.lead}` : 'Lumio Agency thực hiện'}</span>
+              {!phone && <span style={{ padding: '0 10px', color: C.grey }}>·</span>}
+              {v.state === 'live'
+                ? <span>Số liệu cập nhật lúc {at} hôm nay</span>
+                : <span>{v.state === 'closed' ? 'Đã chốt số tháng' : 'Tháng chưa bắt đầu'}</span>}
+              {v.compare && v.state !== 'future' && <>{!phone && <span style={{ padding: '0 10px', color: C.grey }}>·</span>}<span>So với cùng kỳ {v.compare.label}</span></>}
+            </div>
           </div>
         </header>
         {!isLink && v.state !== 'future' && (
-          <div role="tablist" aria-label="Trang" className="lumio-doc-noprint" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 12, background: C.soft, border: `1px solid ${C.line}`, width: phone ? '100%' : 'fit-content' }}>
+          <div role="tablist" aria-label="Trang" className="lumio-doc-noprint" style={{ display: 'flex', gap: 0, border: `1px solid ${C.ink}`, borderRadius: 3, overflow: 'hidden', width: phone ? '100%' : 'fit-content' }}>
             {([['report', 'Bản gửi khách'], ['team', 'Việc của team']] as const).map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)}
-                style={{ flex: phone ? 1 : 'none', border: 0, borderRadius: 9, padding: '8px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                  background: view === key ? C.panel : 'transparent', color: view === key ? C.ink : C.mute, boxShadow: view === key ? '0 1px 2px rgba(16,24,40,.08)' : 'none' }}>
+                style={{ flex: phone ? 1 : 'none', border: 0, borderRadius: 0, padding: '8px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+                  background: view === key ? C.ink : C.panel, color: view === key ? '#fff' : C.ink }}>
                 {label}
               </button>
             ))}
           </div>
         )}
         {(view === 'report' || isLink) && !printing && v.state !== 'future' && (
-          <nav aria-label="Các phần" className="lumio-doc-noprint" style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--c0b1120, #f5f6f8)', paddingTop: 6, borderBottom: `1px solid ${C.line}` }}>
-            <div role="tablist" style={{ display: 'flex', gap: phone ? 18 : 30, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }}>
+          <nav aria-label="Các phần" className="lumio-doc-noprint" style={{ position: 'sticky', top: 0, zIndex: 5, background: C.panel, borderTop: `1px solid ${C.line}`, borderBottom: `1px solid ${C.line}` }}>
+            <div role="tablist" style={{ display: 'flex', gap: phone ? 20 : 36, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }}>
               {PARTS.map((x) => {
                 const on = x.key === part;
                 return (
                   <button key={x.key} type="button" role="tab" aria-selected={on} onClick={() => { setPart(x.key); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                    style={{ flex: 'none', border: 0, background: 'none', padding: '10px 0', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: on ? C.ink : C.mute, borderBottom: `2px solid ${on ? C.blue : 'transparent'}`, marginBottom: -1, whiteSpace: 'nowrap' }}>
-                    <span style={{ display: 'block', fontSize: 15, fontWeight: on ? 700 : 600 }}>{x.tag && <span style={{ color: on ? C.blue : C.faint, marginRight: 6, fontWeight: 700 }}>{x.tag}</span>}{x.t}</span>
+                    style={{ flex: 'none', border: 0, background: 'none', padding: '12px 0 10px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: on ? C.ink : C.mute, borderBottom: `2px solid ${on ? C.ink : 'transparent'}`, marginBottom: -1, whiteSpace: 'nowrap' }}>
+                    <span style={{ display: 'block', fontSize: 15, fontWeight: on ? 700 : 500 }}>{x.tag && <span style={{ fontFamily: serif, fontStyle: 'italic', color: on ? C.ink : C.faint, marginRight: 7, fontWeight: 600 }}>{x.tag}.</span>}{x.t}</span>
                     {!phone && <span style={{ display: 'block', fontSize: 12, color: C.faint }}>{x.d}</span>}
                   </button>
                 );
@@ -706,16 +707,16 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   );
 }
 
-const printHead: CSSProperties = { marginTop: 28, paddingTop: 18, borderTop: `2px solid ${C.ink}`, fontSize: 22, fontWeight: 700, breakBefore: 'page' };
-const partHead: CSSProperties = { marginTop: 18, paddingTop: 18, borderTop: `2px solid ${C.ink}`, fontSize: 20, fontWeight: 700, display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' };
+const printHead: CSSProperties = { marginTop: 28, paddingTop: 18, borderTop: `2px solid ${C.ink}`, fontFamily: serif, fontSize: 26, fontWeight: 600, breakBefore: 'page' };
+const partHead: CSSProperties = { marginTop: 18, paddingTop: 18, borderTop: `2px solid ${C.ink}`, fontFamily: serif, fontSize: 24, fontWeight: 600, display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' };
 const partNo: CSSProperties = { fontSize: 13, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint };
 const subHead: CSSProperties = { margin: '8px 0 0', fontSize: 16, fontWeight: 700 };
 const todayN: CSSProperties = { color: C.ink, fontSize: 16, fontVariantNumeric: 'tabular-nums' };
 const grid3 = (phone: boolean): CSSProperties => ({ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(3, minmax(0,1fr))', gap: 10 });
-const navBtn = (off: boolean): CSSProperties => ({ minHeight: 38, padding: '0 12px', border: `1px solid ${C.line}`, background: C.panel, borderRadius: 8, fontSize: 14, color: off ? C.faint : C.ink, cursor: off ? 'default' : 'pointer', opacity: off ? 0.5 : 1 });
+const navBtn = (off: boolean): CSSProperties => ({ minHeight: 34, padding: '0 11px', border: `1px solid ${C.line}`, background: C.panel, borderRadius: 3, fontFamily: 'inherit', fontSize: 14, color: off ? C.faint : C.ink, cursor: off ? 'default' : 'pointer', opacity: off ? 0.5 : 1 });
 const linkBtn: CSSProperties = { border: 0, background: 'none', color: C.blue, padding: '10px 0', fontSize: 14, textDecoration: 'underline', cursor: 'pointer', textAlign: 'left' };
 const dot = (c: string): CSSProperties => ({ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: c, marginRight: 6, verticalAlign: -1 });
-const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, background: C.soft, padding: '8px 12px', borderBottom: `1px solid ${C.line}`, whiteSpace: 'nowrap' };
+const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, padding: '8px 12px', borderBottom: `1px solid ${C.ink}`, textAlign: 'left', whiteSpace: 'nowrap' };
 const td: CSSProperties = { padding: '9px 12px', borderBottom: `1px solid ${C.line}`, fontVariantNumeric: 'tabular-nums' };
 
 /** rt457: one row per system — what it is for, on or off, what it brought. */
@@ -723,7 +724,7 @@ function Systems({ rows, phone }: { rows: NonNullable<GrowthView['systems']>; ph
   const on = rows.filter((r) => r.state === 'on').length;
   const chip = (st: 'on' | 'off' | 'partial') => {
     const [t, c, bg] = st === 'on' ? ['Đang chạy', C.go, C.goBg] : st === 'partial' ? ['Một phần', C.warn, C.warnBg] : ['Chưa bật', C.faint, C.soft];
-    return <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{t}</span>;
+    return <span style={{ fontSize: 12, fontWeight: 600, color: c, background: bg, borderRadius: 2, padding: '2px 8px', whiteSpace: 'nowrap' }}>{t}</span>;
   };
   return (
     <div style={{ display: 'grid', gap: 10 }}>
@@ -788,11 +789,11 @@ function Rollout({ steps, phone, canEdit, go, onSaved }: { steps: RolloutStep[];
           const [t, c, bg] = STEP_ST[x.status];
           return (
             <div key={x.key} style={{ display: 'grid', gridTemplateColumns: phone ? '30px minmax(0,1fr)' : '30px 190px minmax(0,1fr) 130px', gap: phone ? 10 : 14, padding: '14px 0', borderTop: i ? `1px solid ${C.line}` : 0, alignItems: 'start' }}>
-              <span style={{ width: 28, height: 28, borderRadius: 999, background: x.status === 'done' ? C.go : C.ink, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13 }}>{x.status === 'done' ? '✓' : x.no}</span>
+              <span style={{ width: 28, height: 28, borderRadius: 2, background: x.status === 'done' ? C.go : C.ink, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13 }}>{x.status === 'done' ? '✓' : x.no}</span>
               <div style={{ display: 'grid', gap: 2 }}>
                 <b style={{ fontSize: 15 }}>{x.name}</b>
                 <span style={{ fontSize: 13, color: C.faint }}>Lộ trình: {x.when}</span>
-                {phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '2px 9px', justifySelf: 'start', marginTop: 4 }}>{t}</span>}
+                {phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 2, padding: '2px 9px', justifySelf: 'start', marginTop: 4 }}>{t}</span>}
               </div>
               <div style={{ display: 'grid', gap: 4, gridColumn: phone ? '2' : undefined }}>
                 <div style={{ fontSize: 15 }}>{x.work}</div>
@@ -803,23 +804,23 @@ function Rollout({ steps, phone, canEdit, go, onSaved }: { steps: RolloutStep[];
                   {canEdit && open !== x.key && <button type="button" onClick={() => edit(x)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Cập nhật bước này</button>}
                 </div>
                 {canEdit && open === x.key && (
-                  <div style={{ display: 'grid', gap: 8, marginTop: 6, padding: 12, borderRadius: 10, background: C.soft }}>
+                  <div style={{ display: 'grid', gap: 8, marginTop: 6, padding: 12, borderRadius: 3, background: C.soft }}>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {(Object.keys(STEP_ST) as RolloutStep['status'][]).map((k) => (
-                        <button key={k} type="button" onClick={() => setSt(k)} style={{ border: `1px solid ${st === k ? C.ink : C.line}`, background: st === k ? C.ink : C.panel, color: st === k ? '#fff' : C.ink, borderRadius: 999, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{STEP_ST[k][0]}</button>
+                        <button key={k} type="button" onClick={() => setSt(k)} style={{ border: `1px solid ${st === k ? C.ink : C.line}`, background: st === k ? C.ink : C.panel, color: st === k ? '#fff' : C.ink, borderRadius: 2, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{STEP_ST[k][0]}</button>
                       ))}
                     </div>
                     <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder="Ghi chú cho khách đọc, ví dụ: Đã sửa danh mục chính thành Nail salon, thêm 18 dịch vụ và giờ lễ."
-                      style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 8, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit', resize: 'vertical' }} />
+                      style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 3, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit', resize: 'vertical' }} />
                     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                      <button type="button" disabled={busy} onClick={() => void save(x.key)} style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+                      <button type="button" disabled={busy} onClick={() => void save(x.key)} style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 2, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
                       <button type="button" onClick={() => setOpen(null)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Huỷ</button>
                       {err && <span style={{ fontSize: 13, color: C.bad }}>{err}</span>}
                     </div>
                   </div>
                 )}
               </div>
-              {!phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '4px 10px', justifySelf: 'end', whiteSpace: 'nowrap' }}>{t}{x.auto ? ' · tự động' : ''}</span>}
+              {!phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 2, padding: '4px 10px', justifySelf: 'end', whiteSpace: 'nowrap' }}>{t}{x.auto ? ' · tự động' : ''}</span>}
             </div>
           );
         })}
@@ -854,9 +855,9 @@ function Questions({ qs, phone, canEdit, month, spend, go, onSaved }: { qs: Owne
           <div key={q.key} style={{ ...box, padding: '14px 16px', display: 'grid', gap: 6, alignContent: 'start' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
               <b style={{ fontSize: 15 }}>{q.q}</b>
-              <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 999, padding: '3px 10px', whiteSpace: 'nowrap' }}>{t}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: c, background: bg, borderRadius: 2, padding: '2px 8px', whiteSpace: 'nowrap' }}>{t}</span>
             </div>
-            <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2, color: q.answer === 'unknown' ? C.warn : C.ink }}>{q.big}</div>
+            <div style={{ fontSize: 24, fontWeight: 600, fontFamily: serif, lineHeight: 1.2, color: q.answer === 'unknown' ? C.warn : C.ink }}>{q.big}</div>
             {q.sub && <div style={{ fontSize: 14, color: C.mute }}>{q.sub}</div>}
             {q.fix && <div style={{ fontSize: 14 }}><b>Cách đo được:</b> {q.fix}</div>}
             <div style={{ fontSize: 12, color: C.faint }}>Nguồn: {q.source}</div>
@@ -865,11 +866,11 @@ function Questions({ qs, phone, canEdit, month, spend, go, onSaved }: { qs: Owne
               {canEdit && q.key === 'ads' && <button type="button" onClick={() => setOpen((x) => !x)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>{open ? 'Đóng' : 'Nhập tiền quảng cáo tháng này'}</button>}
             </div>
             {canEdit && q.key === 'ads' && open && (
-              <div style={{ display: 'grid', gap: 8, padding: 10, borderRadius: 10, background: C.soft }}>
-                <label style={{ display: 'grid', gap: 3, fontSize: 13 }}>Facebook / Instagram ($)<input inputMode="decimal" value={meta} onChange={(e) => setMeta(e.target.value)} style={{ border: `1px solid ${C.line}`, borderRadius: 8, padding: '7px 10px', fontSize: 14 }} /></label>
-                <label style={{ display: 'grid', gap: 3, fontSize: 13 }}>Google Ads ($)<input inputMode="decimal" value={goog} onChange={(e) => setGoog(e.target.value)} style={{ border: `1px solid ${C.line}`, borderRadius: 8, padding: '7px 10px', fontSize: 14 }} /></label>
+              <div style={{ display: 'grid', gap: 8, padding: 10, borderRadius: 3, background: C.soft }}>
+                <label style={{ display: 'grid', gap: 3, fontSize: 13 }}>Facebook / Instagram ($)<input inputMode="decimal" value={meta} onChange={(e) => setMeta(e.target.value)} style={{ border: `1px solid ${C.line}`, borderRadius: 3, padding: '7px 10px', fontSize: 14 }} /></label>
+                <label style={{ display: 'grid', gap: 3, fontSize: 13 }}>Google Ads ($)<input inputMode="decimal" value={goog} onChange={(e) => setGoog(e.target.value)} style={{ border: `1px solid ${C.line}`, borderRadius: 3, padding: '7px 10px', fontSize: 14 }} /></label>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <button type="button" onClick={() => void save()} style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Lưu</button>
+                  <button type="button" onClick={() => void save()} style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 2, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Lưu</button>
                   {err && <span style={{ fontSize: 13, color: C.bad }}>{err}</span>}
                 </div>
               </div>
@@ -886,7 +887,7 @@ function ContentMix({ mix, phone }: { mix: NonNullable<GrowthView['contentMix']>
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ ...box, padding: 16, display: 'grid', gap: 12 }}>
-        <div style={{ display: 'flex', height: 14, borderRadius: 7, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', height: 14, borderRadius: 3, overflow: 'hidden' }}>
           {mix.pillars.map((p) => <div key={p.label} title={`${p.label} ${p.pct}%`} style={{ width: `${p.pct}%`, background: p.color }} />)}
         </div>
         <div style={{ display: 'grid', gap: 10 }}>

@@ -344,3 +344,48 @@ describe('rt462 — the icon of one salon never opens another', () => {
     expect(Object.keys((saved['A:client_app'] as { installs: object }).installs)).toEqual(['c1']);
   });
 });
+
+describe('rt464 — the client wallet the salon sees is the one the client sees', () => {
+  beforeAll(() => { process.env.JWT_SECRET = process.env.JWT_SECRET || 'spec-secret-123456'; });
+  // salon A: Lan (two profiles, same phone); salon B: a client with the SAME phone
+  const customers = [
+    { id: 'a1', tenantId: 'A', email: 'lan@x.com', phone: '+15128868189', loyaltyPoints: 30 },
+    { id: 'a2', tenantId: 'A', email: null, phone: '(512) 886-8189', loyaltyPoints: 20 },
+    { id: 'b1', tenantId: 'B', email: 'lan@x.com', phone: '+15128868189', loyaltyPoints: 999 },
+  ];
+  const cards = [
+    { id: 'g1', tenantId: 'A', code: 'A-50', balanceCents: 5000, initialCents: 5000, currency: 'USD', expiresAt: null, recipientContact: '512-886-8189', recipientName: 'Lan', createdAt: new Date() },
+    { id: 'g2', tenantId: 'B', code: 'B-99', balanceCents: 9900, initialCents: 9900, currency: 'USD', expiresAt: null, recipientContact: 'lan@x.com', recipientName: 'Lan', createdAt: new Date() },
+  ];
+  const where = (rows: Row[], w: Row) => rows.filter((r) => r.tenantId === w.tenantId);
+  type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const prisma = {
+    tenant: { findFirst: jest.fn(async ({ where: w }: Row) => (['A', 'B'].includes(w.id) ? { id: w.id, slug: w.id.toLowerCase() } : null)) },
+    customer: {
+      findFirst: jest.fn(async ({ where: w }: Row) => customers.find((c) => c.id === w.id && c.tenantId === w.tenantId) ?? null),
+      findMany: jest.fn(async ({ where: w }: Row) => where(customers, w).filter((c) =>
+        w.id?.in ? w.id.in.includes(c.id) : w.email ? (c.email ?? '').toLowerCase() === w.email.equals.toLowerCase() : w.phone ? (c.phone ?? '').replace(/\D/g, '').endsWith(w.phone.endsWith) : false)),
+      count: jest.fn(async () => 0),
+    },
+    giftCard: { findMany: jest.fn(async ({ where: w }: Row) => where(cards, w)) },
+    loyaltyTransaction: { findMany: jest.fn(async () => []) },
+    notification: { findMany: jest.fn(async () => []) },
+    setting: { findUnique: jest.fn(async () => null) },
+  };
+  const settings = { getLoyaltySettings: jest.fn(async () => ({ enabled: true, pointsPerDollar: 1, redeemPoints: 100, redeemValueCents: 500 })) };
+  const campaigns = { getForTenant: jest.fn(async () => ({})) };
+  const referral = { getForTenant: jest.fn(async () => ({ enabled: false })), ensureLinkForCustomer: jest.fn(async () => null) };
+  const svc = new CustomerAccountService(prisma as never, settings as never, {} as never, referral as never, campaigns as never, {} as never, {} as never);
+  const ownerA = { role: 'SALON_ADMIN', tenantId: 'A', id: 'u1' } as never;
+
+  it('adds up every profile of the same person at this salon, and only this salon', async () => {
+    const w = await svc.adminWallet(ownerA, 'a1');
+    expect(w.points.points).toBe(50); // 30 + 20, never salon B's 999
+    expect(w.linkedProfiles).toBe(2);
+    expect(w.giftCards.map((g) => g.code)).toEqual(['A-50']); // B's card to the same email never shows
+  });
+
+  it("salon A cannot open salon B's client", async () => {
+    await expect(svc.adminWallet(ownerA, 'b1')).rejects.toThrow();
+  });
+});

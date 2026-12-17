@@ -13,6 +13,7 @@ import { IndustryRecordCard } from '../../../../components/IndustryRecordCard';
 import { PastHistoryCard, type Past } from '../../../../components/PastHistoryCard';
 import { ClientFormsPanel } from '../../../../components/forms/ClientFormsPanel';
 import { uiLocale } from '../../../../lib/datetime';
+import { CustomerWalletCard } from '../../../../components/CustomerWalletCard';
 
 interface Pay { id: string; amountCents: number; currency: string; status: string; type: string; createdAt: string }
 interface Appt {
@@ -148,6 +149,9 @@ function Inner() {
         <Kpi label={t('cu.kNoShows')} value={String(c.stats.noShows ?? 0)} accent={(c.stats.noShows ?? 0) >= 2 ? '#ef4444' : 'var(--c64748b)'} />
         <Kpi label={t('cu.kLastVisit')} value={c.stats.lastVisit ? fmtDate(c.stats.lastVisit, salonTz) : '—'} accent="#06b6d4" />
       </div>
+
+      {/* rt464: everything the client holds here — the same wallet they see on their phone. */}
+      <CustomerWalletCard token={token} customerId={c.id} name={`${c.firstName} ${c.lastName ?? ''}`.trim()} currency={currency} isOwner={isOwner} vi={lang === 'vi'} onChanged={load} />
 
       {/* The record this line of business keeps: patient record, lead, guest notes, lash map… */}
       <IndustryRecordCard token={token} customerId={c.id} values={c.industryFields} vi={lang === 'vi'} onSaved={load} />

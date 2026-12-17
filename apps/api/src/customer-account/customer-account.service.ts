@@ -281,6 +281,69 @@ export class CustomerAccountService {
     };
   }
 
+  /**
+   * rt464 — ONE wallet, read the same way for the client's own page and for
+   * the salon. The client never creates an account: every profile of this
+   * salon with the same phone or email is the same person, so points, gift
+   * cards made out to that phone or email, held offers and invites add up on
+   * their own from every booking.
+   */
+  private async walletOf(t: { id: string; slug: string }, c: { id: string; email: string | null; phone: string | null }, now = new Date()) {
+    const person = await this.samePerson(t.id, c);
+    const [loyalty, txs, cards, sentRows, campaignCfg, refCfg, referred, rewarded, profiles] = await Promise.all([
+      this.settings.getLoyaltySettings(t.id),
+      this.db.loyaltyTransaction.findMany({ where: { tenantId: t.id, customerId: { in: person.ids } }, select: { points: true, reason: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 12 }),
+      this.db.giftCard.findMany({ where: { tenantId: t.id, status: 'ACTIVE', balanceCents: { gt: 0 }, recipientContact: { not: null } }, select: { id: true, code: true, balanceCents: true, initialCents: true, currency: true, expiresAt: true, recipientContact: true, recipientName: true, createdAt: true }, take: 2000 }),
+      this.db.notification.findMany({ where: { tenantId: t.id, relatedId: { in: person.ids }, relatedType: { in: CAMPAIGN_KEYS.map(campaignRelatedType) }, status: { not: 'FAILED' }, createdAt: { gte: new Date(now.getTime() - 180 * 86400_000) } }, select: { relatedType: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 40 }).catch(() => []),
+      this.campaigns.getForTenant(t.id),
+      this.referral.getForTenant(t.id),
+      this.prisma.customer.count({ where: { tenantId: t.id, referredById: { in: person.ids } } }),
+      this.prisma.customer.count({ where: { tenantId: t.id, referredById: { in: person.ids }, referralRewardedAt: { not: null } } }),
+      this.prisma.customer.findMany({ where: { tenantId: t.id, id: { in: person.ids } }, select: { email: true, phone: true, loyaltyPoints: true } }),
+    ]);
+    const offers = Object.fromEntries(CAMPAIGN_KEYS.map((k) => [campaignRelatedType(k), (campaignCfg as Row)[k]?.offer as CampaignOffer | undefined]));
+    const held = heldOffers((sentRows as Row[]).map((r) => ({ key: r.relatedType, at: new Date(r.createdAt) })), offers, (o) => offerLabel(o as CampaignOffer), now)
+      .map((o) => ({ ...o, bookUrl: `${publicWebBase()}/book/${t.slug}?offer=${encodeURIComponent(o.code)}` }));
+    const link = refCfg.enabled ? await this.referral.ensureLinkForCustomer(t.id, c.id).catch(() => null) : null;
+    const mineCards = (cards as Row[]).filter((g) => (profiles as Row[]).some((x) => cardIsTheirs(g.recipientContact, x.phone, x.email)))
+      .filter((g) => !g.expiresAt || new Date(g.expiresAt) > now);
+    return {
+      person,
+      points: { ...pointsView((profiles as Row[]).reduce((a, x) => a + Number(x.loyaltyPoints || 0), 0), loyalty), history: (txs as Row[]).map((x) => ({ points: x.points, reason: x.reason, at: x.createdAt })) },
+      giftCards: mineCards,
+      offers: held,
+      referral: refCfg.enabled
+        ? { enabled: true as const, link: link?.link ?? null, code: link?.code ?? null, youGet: refCfg.referrerPoints, friendGets: refCfg.refereePoints, invited: referred, rewarded }
+        : { enabled: false as const },
+    };
+  }
+
+  /**
+   * rt464 — the salon's view of one client: the same wallet the client sees
+   * (points, gift cards, offers, invites), whether they use the account page
+   * or the icon on their phone, and the salon's own records only.
+   */
+  async adminWallet(user: AuthenticatedUser, customerId: string) {
+    const tenantId = this.scope(user);
+    const t = await this.prisma.tenant.findFirst({ where: { id: tenantId }, select: { id: true, slug: true } });
+    const c = t ? await this.prisma.customer.findFirst({ where: { id: customerId, tenantId }, select: { id: true, email: true, phone: true } }) : null;
+    if (!t || !c) throw new NotFoundException('Customer not found');
+    const w = await this.walletOf(t, c);
+    const app: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_APP_KEY } } }).catch(() => null);
+    const installs = ((app?.value ?? {}) as { installs?: Record<string, string> }).installs ?? {};
+    const appSince = w.person.ids.map((id) => installs[id]).filter(Boolean).sort()[0] ?? null;
+    return {
+      points: w.points,
+      giftCards: w.giftCards.map((g: Row) => ({ id: g.id, code: g.code, balanceCents: g.balanceCents, initialCents: g.initialCents, currency: g.currency, expiresAt: g.expiresAt, recipientName: g.recipientName, createdAt: g.createdAt })),
+      offers: w.offers.map((o) => ({ label: o.label, code: o.code, until: o.until })),
+      referral: w.referral,
+      linkedProfiles: w.person.ids.length,
+      app: { has: !!appSince, since: appSince },
+      contact: c.phone || c.email || null,
+      accountUrl: `${publicWebBase()}/c/${t.slug}`,
+    };
+  }
+
   async me(slug: string, token: unknown) {
     const { t, c, s } = await this.session(slug, token);
     const now = new Date();
@@ -288,20 +351,12 @@ export class CustomerAccountService {
       id: true, startTime: true, status: true, priceCents: true, currency: true, serviceId: true, addons: true,
       service: { select: { name: true } }, assignedStaff: { select: { id: true, firstName: true, isActive: true } },
     };
-    const person = await this.samePerson(t.id, c);
+    const w = await this.walletOf(t, c, now);
+    const person = w.person;
     const mine = { tenantId: t.id, OR: [{ customerId: { in: person.ids } }, ...(person.apptIds.length ? [{ id: { in: person.apptIds } }] : [])] };
-    const [upcoming, past, loyalty, txs, cards, sentRows, campaignCfg, refCfg, referred, rewarded, profiles] = await Promise.all([
+    const [upcoming, past] = await Promise.all([
       this.db.appointment.findMany({ where: { ...mine, status: { in: OPEN }, startTime: { gte: new Date(now.getTime() - 2 * 3600_000) } }, select: apptSelect, orderBy: { startTime: 'asc' }, take: 10 }),
       this.db.appointment.findMany({ where: { ...mine, status: { in: DONE } }, select: apptSelect, orderBy: { startTime: 'desc' }, take: 10 }),
-      this.settings.getLoyaltySettings(t.id),
-      this.db.loyaltyTransaction.findMany({ where: { tenantId: t.id, customerId: { in: person.ids } }, select: { points: true, reason: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 12 }),
-      this.db.giftCard.findMany({ where: { tenantId: t.id, status: 'ACTIVE', balanceCents: { gt: 0 }, recipientContact: { not: null } }, select: { code: true, balanceCents: true, initialCents: true, currency: true, expiresAt: true, recipientContact: true }, take: 500 }),
-      this.db.notification.findMany({ where: { tenantId: t.id, relatedId: { in: person.ids }, relatedType: { in: CAMPAIGN_KEYS.map(campaignRelatedType) }, status: { not: 'FAILED' }, createdAt: { gte: new Date(now.getTime() - 180 * 86400_000) } }, select: { relatedType: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 40 }).catch(() => []),
-      this.campaigns.getForTenant(t.id),
-      this.referral.getForTenant(t.id),
-      this.prisma.customer.count({ where: { tenantId: t.id, referredById: c.id } }),
-      this.prisma.customer.count({ where: { tenantId: t.id, referredById: c.id, referralRewardedAt: { not: null } } }),
-      this.prisma.customer.findMany({ where: { tenantId: t.id, id: { in: person.ids } }, select: { email: true, phone: true, loyaltyPoints: true } }),
     ]);
 
     const line = (a: Row) => {
@@ -316,28 +371,18 @@ export class CustomerAccountService {
       };
     };
 
-    const offers = Object.fromEntries(CAMPAIGN_KEYS.map((k) => [campaignRelatedType(k), (campaignCfg as Row)[k]?.offer as CampaignOffer | undefined]));
-    const held = heldOffers((sentRows as Row[]).map((r) => ({ key: r.relatedType, at: new Date(r.createdAt) })), offers, (o) => offerLabel(o as CampaignOffer), now)
-      .map((o) => ({ ...o, bookUrl: `${publicWebBase()}/book/${t.slug}?offer=${encodeURIComponent(o.code)}` }));
-
-    const link = refCfg.enabled ? await this.referral.ensureLinkForCustomer(t.id, c.id).catch(() => null) : null;
-
     return {
       ...(needsRenew(s) ? { renew: signSession(signingSecret(), t.id, c.id, Date.now(), s.app) } : {}),
       salon: { name: t.name, slug: t.slug, bookUrl: `${publicWebBase()}/book/${t.slug}` },
       me: { firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email },
       upcoming: (upcoming as Row[]).map((a) => ({ ...line(a), manageUrl: this.bookings.buildApptManageUrl(a.id) })),
       past: (past as Row[]).map(line),
-      points: { ...pointsView((profiles as Row[]).reduce((a, x) => a + Number(x.loyaltyPoints || 0), 0), loyalty), history: (txs as Row[]).map((x) => ({ points: x.points, reason: x.reason, at: x.createdAt })) },
+      points: w.points,
       wallet: {
-        giftCards: (cards as Row[]).filter((g) => (profiles as Row[]).some((x) => cardIsTheirs(g.recipientContact, x.phone, x.email)))
-          .filter((g) => !g.expiresAt || new Date(g.expiresAt) > now)
-          .map((g) => ({ code: g.code, balanceCents: g.balanceCents, initialCents: g.initialCents, currency: g.currency, expiresAt: g.expiresAt })),
-        offers: held,
+        giftCards: w.giftCards.map((g: Row) => ({ code: g.code, balanceCents: g.balanceCents, initialCents: g.initialCents, currency: g.currency, expiresAt: g.expiresAt })),
+        offers: w.offers,
       },
-      referral: refCfg.enabled
-        ? { enabled: true, link: link?.link ?? null, code: link?.code ?? null, youGet: refCfg.referrerPoints, friendGets: refCfg.refereePoints, invited: referred, rewarded }
-        : { enabled: false },
+      referral: w.referral,
     };
   }
 

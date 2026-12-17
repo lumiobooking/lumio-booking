@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, Param, Patch, Post } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { Caps } from '../auth/decorators/caps.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
@@ -91,4 +92,15 @@ export class ClientAppAdminController {
 
   @Get()
   view(@CurrentUser() user: AuthenticatedUser) { return this.svc.appAdmin(user); }
+}
+
+/** rt464 — the salon's view of one client's wallet (points, gift cards, offers, invites, app). */
+@Roles(UserRole.SALON_ADMIN, UserRole.STAFF, UserRole.SUPER_ADMIN)
+@Caps('customers')
+@Controller('customer-wallet')
+export class CustomerWalletAdminController {
+  constructor(private readonly svc: CustomerAccountService) {}
+
+  @Get(':id')
+  view(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) { return this.svc.adminWallet(user, id); }
 }

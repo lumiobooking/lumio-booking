@@ -337,7 +337,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
     </div>
   );
   function tabLabel(k: typeof TABS[number]) {
-    if (k === 'growth') return T(phone ? 'Kế hoạch' : 'Đánh giá & kế hoạch', phone ? 'Plan' : 'Assessment & plan');
+    if (k === 'growth') return T(phone ? 'Kế hoạch' : 'Đánh giá · Kế hoạch · Báo cáo', phone ? 'Plan' : 'Assessment · Plan · Report');
     return k === 'todo' ? T(phone ? 'Duyệt' : 'Cần duyệt', phone ? 'Review' : 'To approve')
       : k === 'cal' ? T(phone ? 'Lịch' : 'Lịch tháng', phone ? 'Calendar' : 'Calendar')
         : k === 'hot' ? T(phone ? 'Mẫu hot' : 'Mẫu đang hot', 'Trending')

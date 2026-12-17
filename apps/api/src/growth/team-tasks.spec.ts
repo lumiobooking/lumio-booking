@@ -14,6 +14,11 @@ describe('rt475 — the team\'s week', () => {
     expect(cleanTask({ status: 'todo' }, done)).toMatchObject({ status: 'todo', doneAt: null, doneBy: null });
   });
 
+  it('rt481: the open tasks of the plan stage the salon is in come first; what waits on the salon becomes a reminder', () => {
+    const s = suggestTasks({ stage: { no: 2, name: 'Khách nhanh', tasks: [{ t: 'Nhắn mời khách cũ quay lại', state: 'todo' }, { t: 'Trả lời mọi đánh giá', state: 'done' }, { t: 'Ảnh thật lên Google Maps', state: 'client' }] } }, []);
+    expect(s.map((x) => [x.title, x.source])).toEqual([['Nhắn mời khách cũ quay lại', 'stage:2:0'], ['Nhắc tiệm: Ảnh thật lên Google Maps', 'stage:2:2']]);
+  });
+
   it('week starts on Monday', () => {
     expect(weekStart('2026-12-17')).toBe('2026-12-14');
     expect(weekStart('2026-12-14')).toBe('2026-12-14');

@@ -82,8 +82,16 @@ export function suggestTasks(input: {
   rollout?: { key: string; no: number; name: string; work: string; status: string }[];
   owe?: { item: string; detail: string }[];
   checks?: { key: string; state: string; title: string; fix: string }[];
+  /** rt481: the stage of the 90-day plan the salon is in — its open tasks are the team's work this week */
+  stage?: { no: number; name: string; tasks: { t: string; state: string }[] } | null;
 }, open: TeamTask[]): TaskSuggestion[] {
   const out: TaskSuggestion[] = [];
+  if (input.stage) {
+    input.stage.tasks.forEach((t, i) => {
+      if (t.state === 'todo' || t.state === 'doing') out.push({ title: t.t, detail: `Chặng ${input.stage!.no} · ${input.stage!.name}`, source: `stage:${input.stage!.no}:${i}` });
+      else if (t.state === 'client') out.push({ title: `Nhắc tiệm: ${t.t}`, detail: `Chặng ${input.stage!.no} đang chờ tiệm`, source: `stage:${input.stage!.no}:${i}` });
+    });
+  }
   if (input.worstLeak) out.push({ title: `Sửa chỗ mất khách: ${input.worstLeak.symptom.toLowerCase()}`, detail: input.worstLeak.lumio, source: `leak:${input.worstLeak.key}` });
   for (const s of (input.rollout ?? []).filter((x) => x.status === 'todo' || x.status === 'doing').sort((a, b) => a.no - b.no).slice(0, 2)) {
     out.push({ title: `Bước ${s.no} · ${s.name}`, detail: s.work, source: `step:${s.key}` });

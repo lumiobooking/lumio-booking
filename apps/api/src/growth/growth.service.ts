@@ -626,7 +626,10 @@ export class GrowthService {
     return {
       me: await this.nameOf(user),
       tasks: list.sort((a, b) => (a.status === b.status ? (a.due ?? '9').localeCompare(b.due ?? '9') : a.status === 'todo' ? -1 : 1)),
-      suggestions: suggestTasks({ worstLeak: worst, rollout, owe, checks: v?.checks ?? [] }, list),
+      suggestions: suggestTasks({
+        worstLeak: worst, rollout, owe, checks: v?.checks ?? [],
+        stage: ((v?.strategy?.stages ?? []) as { no: number; name: string; state: string; tasks: { t: string; state: string }[] }[]).find((x) => x.state === 'now') ?? null,
+      }, list),
     };
   }
 

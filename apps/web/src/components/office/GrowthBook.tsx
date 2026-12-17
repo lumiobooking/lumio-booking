@@ -334,7 +334,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
         {/* rt479: the cover — what this is, for whom, by whom, how fresh. */}
         <header style={{ ...box, borderRadius: 16, padding: phone ? '20px 18px' : '28px 32px', display: 'flex', gap: 16, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: C.blue }}>Đánh giá &amp; kế hoạch marketing · {monthVi(v.month)}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: C.blue }}>Đánh giá · Chiến lược · Báo cáo marketing · {monthVi(v.month)}</div>
             <h1 style={{ fontSize: phone ? 26 : 32, fontWeight: 700, lineHeight: 1.2, margin: 0, letterSpacing: '-0.02em' }}>{bare ? monthVi(v.month) : v.salon}</h1>
             <div style={{ fontSize: 14, color: C.mute, display: 'flex', gap: phone ? 2 : 6, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'flex-start' : 'center' }}>
               <span>Lumio Agency thực hiện</span>
@@ -357,6 +357,24 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 style={{ flex: phone ? 1 : 'none', border: 0, borderRadius: 9, padding: '8px 16px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
                   background: view === key ? C.panel : 'transparent', color: view === key ? C.ink : C.mute, boxShadow: view === key ? '0 1px 2px rgba(16,24,40,.08)' : 'none' }}>
                 {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {(view === 'report' || isLink) && v.strategy && (
+          <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(3, minmax(0,1fr))', gap: 10 }}>
+            {([
+              ['A', 'Đánh giá', 'Tiệm đang ở đâu, điều gì cản khách đến', 'hien-trang'],
+              ['B', 'Chiến lược và kế hoạch', 'Mục tiêu 90 ngày, lộ trình, lịch từng tháng', 'chien-luoc'],
+              ['C', 'Báo cáo kết quả', 'Việc đã làm, mang lại gì, tổng kết 90 ngày', 'tien-do'],
+            ] as const).map(([k, t, d, id]) => (
+              <button key={k} type="button" onClick={() => go(id)}
+                style={{ ...box, padding: '12px 14px', display: 'grid', gridTemplateColumns: '32px minmax(0,1fr)', gap: 10, alignItems: 'center', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: C.ink }}>
+                <span style={{ width: 32, height: 32, borderRadius: 8, background: C.blueBg, color: C.blue, fontSize: 15, fontWeight: 700, display: 'grid', placeItems: 'center' }}>{k}</span>
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{t}</span>
+                  <span style={{ display: 'block', fontSize: 13, color: C.mute }}>{d}</span>
+                </span>
               </button>
             ))}
           </div>

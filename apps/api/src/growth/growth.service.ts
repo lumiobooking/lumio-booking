@@ -11,6 +11,7 @@ import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
 import { contentCalendar } from './content-calendar';
+import { assess, cleanPlan, dayOfPlan, goals as planGoals, outcomes, priorities, sources, stages, value as planValue, wrap, type PlanSetting, type TaskState } from './strategy';
 import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings } from '../content/autopilot';
 import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
 import { contentMix } from './content-mix';
@@ -28,6 +29,7 @@ type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const SHOWED = ['ARRIVED', 'COMPLETED'];
 /** Kinds of work shown under "Lumio đã làm gì" (same families as the AI office's activity log). */
 const WORK_PREFIXES = ['ai_office.', 'ai_task.', 'ai_callback.', 'ai_instruction.', 'google_review.', 'post.', 'content.', 'campaign', 'upsell.', 'site_article', 'ads.', 'ad_'];
+const PLAN_KEY = 'marketing_plan';
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 function daysOfMonth(month: string): string[] {
@@ -259,8 +261,34 @@ export class GrowthService {
           googleAds: f.googleAds, trackingOk: (checks as Row[]).some((c) => c.key === 'closing' && c.state === 'ok'), calls: f.calls, booked: f.booked,
         }, marks);
         const plan = await this.contentPlanFor(tenantId, t.tz, month, String(trade), rolloutSteps, lk.worst ? { key: lk.worst, label: lk.leaks.find((x) => x.key === lk.worst)?.symptom ?? '' } : null);
+        // rt480: the assessment and the 90-day plan the salon agreed to.
+        const ps = await this.loadPlan(tenantId);
+        const createdDay = dayKeyTz(t.createdAt, t.tz);
+        const planStart = ps.start ?? (dayOfPlan(createdDay, today) <= 90 ? createdDay : `${current}-01`);
+        const baseMonth = shiftMonth(planStart.slice(0, 7), -1);
+        let base: { booked: number | null; reviews: number | null } = { booked: null, reviews: null };
+        if (baseMonth >= started) {
+          const bd = await this.ensureMonth(tenantId, t.tz, baseMonth, now).catch(() => new Map<string, DayMetrics>());
+          if (bd.size) { const bt = sumDays([...bd.values()]); base = { booked: Number(bt.booked) || 0, reviews: Number(bt.reviews) || 0 }; }
+        }
+        const blindNow = Number(totals.visits) === 0 && unknown > 0;
+        const worstLeak = lk.worst ? lk.leaks.find((x) => x.key === lk.worst) ?? null : null;
+        const as = assess(pf, worstLeak ? { symptom: worstLeak.symptom, check: worstLeak.check } : null);
+        const gs = planGoals({ base, now: { booked: Number(totals.booked) || 0, reviews: Number(totals.reviews) || 0, returning: blindNow ? null : Number(totals.returning) || 0 }, set: ps.goals });
+        const stepOf = (no: number): TaskState => (rolloutSteps.find((x) => x.no === no)?.status ?? 'todo') as TaskState;
+        const planDay = dayOfPlan(planStart, today);
+        const strategy = {
+          start: planStart, day: planDay, startSet: !!ps.start, note: ps.note ?? '',
+          approved: ps.approvedAt ? { at: ps.approvedAt, by: ps.approvedBy ?? '' } : null,
+          strengths: as.strengths, problems: as.problems.map(({ title, detail }) => ({ title, detail })), priorities: priorities(as.problems),
+          goals: gs, sources: sources(pf),
+          stages: stages({ start: planStart, today, f: pf, step: stepOf, trackingOk: (checks as Row[]).some((c) => c.key === 'closing' && c.state === 'ok'), hasBase: base.booked !== null }),
+          outcomes: outcomes(pf, { articles: done.find((g) => g.key === 'website')?.n ?? 0 }),
+          value: planValue({ booked: Number(totals.booked) || 0, salesCents: totals.salesCents ?? null, tickets: Number(totals.tickets) || 0, baseBooked: base.booked, baseLabel: base.booked !== null ? `Tháng ${Number(baseMonth.slice(5))}/${baseMonth.slice(0, 4)}` : null }),
+          wrap: planDay >= 75 ? wrap(gs) : null, wrapOn: addDaysToKey(planStart, 74), endsOn: addDaysToKey(planStart, 89),
+        };
         return {
-          plan, done, doneTotal: workTotal(done), trend,
+          strategy, plan, done, doneTotal: workTotal(done), trend,
           headline: headline(curT ? { ...curT, calls: maps ? Number(maps.calls) || 0 : null, directions: maps ? Number(maps.directions) || 0 : null } : undefined, cmpT, state === 'live'),
           leaks: lk, situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
           // rt475: what the team ticked done this month — the client's "Lumio đã làm".
@@ -537,6 +565,36 @@ export class GrowthService {
     await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: AD_SPEND_KEY } }, create: { tenantId, key: AD_SPEND_KEY, value }, update: { value } });
     await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.ad_spend', resourceType: 'setting', resourceId: month, metadata: { meta: entry.meta, google: entry.google } }).catch(() => undefined);
     return { ok: true, entry };
+  }
+
+  // ------------------------------------------------------- rt480 the 90-day plan
+
+  private async loadPlan(tenantId: string): Promise<PlanSetting> {
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: PLAN_KEY } } }).catch(() => null);
+    return (row?.value && typeof row.value === 'object' ? row.value : {}) as PlanSetting;
+  }
+
+  /** The specialist sets the start day, the goals and a note. Changing the plan asks the salon to agree again. This salon's own row only. */
+  async savePlan(user: AuthenticatedUser, body: unknown) {
+    const tenantId = this.scope(user);
+    const prev = await this.loadPlan(tenantId);
+    const next = cleanPlan(body, prev);
+    const changed = JSON.stringify([prev.start, prev.goals]) !== JSON.stringify([next.start, next.goals]);
+    if (changed) { delete next.approvedAt; delete next.approvedBy; }
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: PLAN_KEY } }, create: { tenantId, key: PLAN_KEY, value: next as never }, update: { value: next as never } });
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.plan_saved', resourceType: 'setting', resourceId: PLAN_KEY, metadata: { start: next.start ?? null, goals: next.goals ?? null, reapprove: changed } }).catch(() => undefined);
+    return { ok: true, plan: next };
+  }
+
+  /** The owner agrees to the plan, from the client link (the token already resolved to this one salon). */
+  async approvePlan(tenantId: string, name: unknown) {
+    const by = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (by.length < 2) throw new BadRequestException('Anh/chị ghi giúp tên để Lumio biết ai đã đồng ý.');
+    const prev = await this.loadPlan(tenantId);
+    const next: PlanSetting = { ...prev, approvedAt: new Date().toISOString(), approvedBy: by };
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: PLAN_KEY } }, create: { tenantId, key: PLAN_KEY, value: next as never }, update: { value: next as never } });
+    await this.audit?.log({ tenantId, userId: null as never, action: 'growth.plan_approved', resourceType: 'setting', resourceId: PLAN_KEY, metadata: { by, via: 'client_link' } }).catch(() => undefined);
+    return { ok: true, approved: { at: next.approvedAt, by } };
   }
 
   // ------------------------------------------------------------ rt475 tasks

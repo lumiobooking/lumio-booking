@@ -61,6 +61,7 @@ export function PlanLinkPage() {
       report: () => call(`${base}/report/view`),
       growth: (month?: string) => call(`${base}/growth/view${month ? `?month=${month}` : ''}`),
       visibility: () => call(`${base}/growth/visibility`),
+      approvePlan: (name: string) => call(`${base}/growth/plan/approve`, { method: 'POST', body: JSON.stringify({ name }) }),
       adsView: () => call(`${base}/ads/view`),
       adsVoiceUrl: (budget, lang) => `${API_URL}${base}/ads/voice?budget=${encodeURIComponent(String(budget))}&lang=${lang}`,
       adsDecide: (choice, plan, name) => call(`${base}/ads/decide`, { method: 'POST', body: JSON.stringify({ choice, plan, name }) }),

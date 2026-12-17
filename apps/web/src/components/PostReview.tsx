@@ -88,6 +88,8 @@ export interface ReviewApi {
   /** rt430: the growth book through the link's own door. */
   growth?: (month?: string) => Promise<unknown>;
   visibility?: () => Promise<unknown>;
+  /** rt480: the owner agrees to the 90-day plan */
+  approvePlan?: (name: string) => Promise<unknown>;
   adsView?: AdsApi['adsView'];
   adsDecide?: AdsApi['adsDecide'];
   adsVoiceUrl?: AdsApi['adsVoiceUrl'];

@@ -76,6 +76,12 @@ export class ClientEvalLinkController {
   @RateLimit(30, 60_000)
   async growthOf(@Param('token') token: string, @Query('month') month?: string) { return this.growth.forLink(await this.tenantOf(token), month ?? null); }
 
+  /** rt480 — the owner agrees to the 90-day plan. The token is the credential; it resolves to one salon. */
+  @Post(':token/growth/plan/approve')
+  @HttpCode(200)
+  @RateLimit(10, 60 * 60_000)
+  async approvePlan(@Param('token') token: string, @Body() body: Record<string, unknown>) { return this.growth.approvePlan(await this.tenantOf(token), body?.name); }
+
   /** rt447 — Google Maps position and AI mentions, read-only (measuring stays with the salon and Lumio). */
   @Get(':token/growth/visibility')
   @RateLimit(30, 60_000)

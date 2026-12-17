@@ -337,7 +337,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
     </div>
   );
   function tabLabel(k: typeof TABS[number]) {
-    if (k === 'growth') return T(phone ? 'Báo cáo' : 'Báo cáo tăng trưởng', phone ? 'Report' : 'Growth report');
+    if (k === 'growth') return T(phone ? 'Kế hoạch' : 'Đánh giá & kế hoạch', phone ? 'Plan' : 'Assessment & plan');
     return k === 'todo' ? T(phone ? 'Duyệt' : 'Cần duyệt', phone ? 'Review' : 'To approve')
       : k === 'cal' ? T(phone ? 'Lịch' : 'Lịch tháng', phone ? 'Calendar' : 'Calendar')
         : k === 'hot' ? T(phone ? 'Mẫu hot' : 'Mẫu đang hot', 'Trending')
@@ -652,7 +652,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         {note && <div role="status" style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, fontSize: 15, background: '#e8f4ec', border: '1px solid #b9dcc6' }}>{note}</div>}
         {/* rt440: one report — the specialist's assessment, the numbers and the Google work in one place. */}
         {tab === 'growth' && api.growth && (
-          <GrowthBook load={api.growth} bare loadVisibility={api.visibility} loadReport={api.report} loadEval={api.evalView} />
+          <GrowthBook load={api.growth} bare loadVisibility={api.visibility} loadReport={api.report} loadEval={api.evalView} approvePlan={api.approvePlan} />
         )}
         {tab === 'todo' && (phone ? todoPhone : todoLaptop)}
         {tab === 'cal' && (phone ? calPhone : calLaptop)}

@@ -28,6 +28,10 @@ export class GrowthController {
   markStep(@CurrentUser() user: AuthenticatedUser, @Param('key') key: string, @Body() body: { status?: unknown; note?: unknown }) { return this.svc.markStep(user, key, body ?? {}); }
 
   /** rt475 — the team's to-do list for this salon ("Việc tuần này"); done tasks show in the client's report. */
+  /** rt480: the 90-day plan — start day, goals, note. */
+  @Patch('plan')
+  savePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.savePlan(user, body ?? {}); }
+
   @Get('tasks')
   tasks(@CurrentUser() user: AuthenticatedUser) { return this.svc.tasks(user); }
 

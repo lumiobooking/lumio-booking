@@ -267,6 +267,7 @@ model Tenant {
 
   // Relations (all tenant-scoped children)
   users             User[]
+  appointmentDesigns AppointmentDesign[]
   subscriptions     Subscription[]
   apiKeys           ApiKey[]
   wordpressSites    WordpressSite[]
@@ -1396,6 +1397,7 @@ model Appointment {
 
   payments          Payment[]
   bookingRejections BookingRejection[]
+  design            AppointmentDesign?
 
   // NOTE on double-booking: a hard guarantee that one staff member is not
   // double-booked for an overlapping time range cannot be expressed as a plain
@@ -4909,4 +4911,30 @@ model CustomerLoginCode {
 
   @@index([tenantId, customerId, createdAt])
   @@map("customer_login_codes")
+}
+
+/// rt469 — the design photo a client sends for one appointment, and the price
+/// range they saw. One row per appointment; the photos are deleted 90 days
+/// after the visit (designs/designs.service.ts).
+model AppointmentDesign {
+  id            String      @id @default(uuid())
+  tenantId      String
+  tenant        Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  photos        Json        @default("[]")
+  level         String?
+  levelName     String?
+  note          String?
+  priceMinCents Int?
+  priceMaxCents Int?
+  extraMinutes  Int         @default(0)
+  uploads       Int         @default(0)
+  seenAt        DateTime?
+  seenBy        String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([tenantId, createdAt])
+  @@map("appointment_designs")
 }

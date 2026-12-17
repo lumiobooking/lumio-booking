@@ -26,6 +26,8 @@ import { fmtPhone } from '../../../lib/cal-card';
 import { BOTTOM_SAFE, IC, Icon, L, SectionLabel, Sheet, TAB_H, Toast, fmtTurns, minsSince, st, useToast } from '../../../components/staff/kit';
 import { ClockCard } from '../../../components/staff/ClockCard';
 import { NextVisitClient, NextVisitSheet } from '../../../components/staff/NextVisitSheet';
+import { loadDesignMarks } from '../../../lib/design-marks';
+import { DesignPill } from '../../../components/DesignRow';
 import { BookingSheet, StaffBooking, bookingName, bookingServices, bookingMinutes, canStart } from '../../../components/staff/BookingSheet';
 import { ClientFormsPanel } from '../../../components/forms/ClientFormsPanel';
 import { StaffVisit, VisitRow } from '../../../components/staff/VisitRow';
@@ -117,6 +119,7 @@ function Inner() {
         apiFetch<StaffVisit[]>('/my-chair/visits', { token }).catch(() => [] as StaffVisit[]),
       ]);
       setChair(c); setDay(d); setBookings(Array.isArray(b) ? b : []); setVisits(Array.isArray(v) ? v : []); setError(null);
+      void loadDesignMarks(token, since, new Date(Date.now() + 2 * 86400_000).toISOString());
     } catch (e) { setError(e instanceof Error ? e.message : 'Failed to load'); }
     finally { setLoading(false); }
   }, [token]);
@@ -569,7 +572,7 @@ function NextCard({ b, vi, busy, onOpen, onStart }: { b: StaffBooking; vi: boole
           <div style={{ fontSize: 12, fontWeight: 700, color: diff < 0 ? 'var(--ink-warn)' : 'var(--ink-link)', marginTop: 2 }}>{countdown}</div>
         </div>
         <div style={{ minWidth: 0, flex: 1, borderLeft: '1px solid var(--line)', paddingLeft: 14 }}>
-          <div style={{ fontSize: 16, fontWeight: 700 }}>{bookingName(b)}</div>
+          <div style={{ fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{bookingName(b)}</span><DesignPill id={b.id} vi={vi} /></div>
           <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', marginTop: 2 }}>{bookingServices(b)}{mins ? ` · ${mins} ${L(vi, 'phút', 'min')}` : ''}</div>
           <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', marginTop: 2 }}>
             {[b.customer?.phone ? fmtPhone(b.customer.phone) : '', `${fmtInTz(b.startTime, { hour: 'numeric', minute: '2-digit' })}${b.endTime ? ` – ${fmtInTz(b.endTime, { hour: 'numeric', minute: '2-digit' })}` : ''}`].filter(Boolean).join(' · ')}

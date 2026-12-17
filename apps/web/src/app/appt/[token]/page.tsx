@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { DesignPhotoCard } from '@/components/DesignPhotoCard';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 
@@ -102,6 +103,9 @@ export default function ApptPage() {
               <p style={{ color: 'var(--c94a3b8)', fontSize: 13, textAlign: 'center' }}>This appointment can no longer be changed online. Please call the salon.</p>
             )}
             {err && <p style={{ color: '#dc2626', fontSize: 13, textAlign: 'center', marginTop: 10 }}>{err}</p>}
+
+            {/* rt469: forgot to send a design when booking? Same card as the booking page. */}
+            {done !== 'cancelled' && <div style={{ marginTop: 14 }}><DesignPhotoCard token={token} accent="#4338ca" /></div>}
 
             {s.referral && <ReferCard r={s.referral} salon={s.salon} />}
           </>

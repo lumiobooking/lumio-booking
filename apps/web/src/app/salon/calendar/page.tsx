@@ -30,6 +30,8 @@ import { applyFilters, facetCounts, activeFilterCount, NO_FILTERS, stripDays, su
 import { minutesInZone } from '../../../lib/salon-card';
 import { NewBookingModal, type NewBookingPrefill } from '../../../components/NewBookingModal';
 import { BlockTimeSheet } from './BlockTimeSheet';
+import { loadDesignMarks } from '../../../lib/design-marks';
+import { DesignRow } from '../../../components/DesignRow';
 import { blockLabel, onDay, type CalBlock } from '../../../lib/cal-blocks';
 import type { OpenHours } from '../../../lib/cal-range';
 import { ClientFormsPanel } from '../../../components/forms/ClientFormsPanel';
@@ -274,6 +276,7 @@ function Inner() {
     try {
       const params = `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
       setBookings(await apiFetch<Booking[]>(`/bookings${params}`, { token }));
+      void loadDesignMarks(token, from, to);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load calendar');
     }
@@ -1040,6 +1043,8 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload }: {
             <StatusBadge status={b.status} startTime={b.startTime} />
           </div>
         </div>
+
+        <DesignRow appointmentId={b.id} vi={lang === 'vi'} />
 
         <DetailRow label={t('cal.dDate')} value={start.toLocaleDateString(locale, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', ...(tz ? { timeZone: tz } : {}) })} />
         <DetailRow label={t('cal.dTime')} value={`${fmtTime(start, tz)} – ${fmtTime(end, tz)}`} />

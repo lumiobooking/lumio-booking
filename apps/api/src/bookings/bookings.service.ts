@@ -3722,6 +3722,16 @@ export class BookingsService {
     return `${payload}.${sig}`;
   }
 
+  /** rt469: the appointment a self-service link (long or short) points at, or null. */
+  appointmentIdFromToken(token: string): string | null {
+    return this.verifyApptToken(String(token ?? ''));
+  }
+
+  /** rt469: the self-service token, for the booking page that just booked. */
+  apptTokenFor(appointmentId: string): string {
+    return this.apptToken(appointmentId);
+  }
+
   /** Public signed self-service URL for an appointment (view / confirm / cancel,
    *  no login). Used by confirmations and the Messenger bot. */
   buildApptManageUrl(appointmentId: string): string {

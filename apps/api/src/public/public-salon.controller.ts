@@ -618,7 +618,9 @@ export class PublicSalonController {
     // The page needs the booking, not the customer record it matched by phone
     // (that could be someone else's name and email).
     const { customer: _c, ...publicBooking } = booking as typeof booking & { customer?: unknown };
-    return { booking: publicBooking, payment, depositCents, payNowCents, fullCents, onlineProvider, ...(guests.length ? { guests: guestResults } : {}) };
+    // rt469: the page's key to this appointment's self-service actions (send a design photo).
+    const manageToken = this.bookings.apptTokenFor?.(booking.id);
+    return { booking: publicBooking, manageToken, payment, depositCents, payNowCents, fullCents, onlineProvider, ...(guests.length ? { guests: guestResults } : {}) };
   }
 
   /**

@@ -1,0 +1,158 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { AppointmentStatus, UserRole } from '@prisma/client';
+import { DesignsService } from './designs.service';
+import { cleanDesignInput, cleanDesignSettings, defaultDesignSettings, designRange, storagePath, UNSURE } from './design-photos';
+
+describe('rt469 — design photo menu (pure)', () => {
+  it('nail, lash and hair start on with three levels; others off', () => {
+    expect(defaultDesignSettings('NAIL').enabled).toBe(true);
+    expect(defaultDesignSettings('NAIL').levels.map((l) => l.key)).toEqual(['simple', 'medium', 'full']);
+    expect(defaultDesignSettings('LASH').levels).toHaveLength(3);
+    expect(defaultDesignSettings('RESTAURANT').enabled).toBe(false);
+    expect(defaultDesignSettings('MASSAGE').levels).toEqual([]);
+  });
+
+  it('cleans what an owner saves', () => {
+    const s = cleanDesignSettings({ enabled: true, showPrices: true, levels: [
+      { name: '  Đơn giản ', minCents: 1000, maxCents: 500, minutes: 999 },
+      { name: '' },
+      { key: 'unsure', name: 'Hmm', minCents: -5, maxCents: 300 },
+      { name: 'Đơn giản', minCents: 0, maxCents: 0 },
+    ] }, 'NAIL');
+    expect(s.levels).toHaveLength(3);
+    expect(s.levels[0]).toMatchObject({ key: 'don-gian', name: 'Đơn giản', minCents: 500, maxCents: 1000, minutes: 240 });
+    expect(s.levels[1].key).not.toBe(UNSURE);
+    expect(s.levels[1].minCents).toBe(0);
+    expect(new Set(s.levels.map((l) => l.key)).size).toBe(3);
+  });
+
+  it('a missing setting is the trade default', () => {
+    expect(cleanDesignSettings(null, 'NAIL')).toEqual(defaultDesignSettings('NAIL'));
+  });
+
+  it('the range: a level, or the whole span for "not sure"', () => {
+    const s = defaultDesignSettings('NAIL');
+    expect(designRange(s, 'medium')).toEqual({ minCents: 1500, maxCents: 2500, minutes: 20, name: 'Medium' });
+    expect(designRange(s, UNSURE)).toMatchObject({ minCents: 500, maxCents: 5000, minutes: 0 });
+    expect(designRange(s, 'nope')).toBeNull();
+    expect(designRange({ ...s, showPrices: false }, 'medium')).toBeNull();
+  });
+
+  it('only this salon\'s own uploads are kept; at most three', () => {
+    const p = 'https://cdn.x.com/t1/';
+    const s = defaultDesignSettings('NAIL');
+    const r = cleanDesignInput({
+      photos: [`${p}a.jpg`, 'https://evil.com/t1/b.jpg', `https://cdn.x.com/t2/c.jpg`, `${p}../t2/x.jpg`, `${p}a.jpg`, `${p}d.png`, `${p}e.webp`, `${p}f.jpg`],
+      level: 'medium', note: '  nude   base ',
+    }, s, p);
+    expect(r.photos).toEqual([`${p}a.jpg`, `${p}d.png`, `${p}e.webp`]);
+    expect(r.level).toBe('medium');
+    expect(r.note).toBe('nude base');
+    expect(cleanDesignInput({ photos: [`${p}a.jpg`], level: 'x' }, s, p).level).toBeNull();
+    expect(cleanDesignInput({ photos: [`${p}a.jpg`] }, s, '').photos).toEqual([]);
+  });
+
+  it('storage paths are only ever our own', () => {
+    expect(storagePath('https://cdn.x.com/t1/a.jpg', 'https://cdn.x.com')).toBe('t1/a.jpg');
+    expect(storagePath('https://other.com/t1/a.jpg', 'https://cdn.x.com')).toBeNull();
+    expect(storagePath('https://cdn.x.com/t1/../a.jpg', 'https://cdn.x.com')).toBeNull();
+  });
+});
+
+// ----------------------------------------------------------------- service
+
+type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+function make(opts: { apptTenant?: string; assigned?: string | null; myStaffId?: string } = {}) {
+  const appts: Row[] = [
+    { id: 'a1', tenantId: opts.apptTenant ?? 'tA', status: AppointmentStatus.CONFIRMED, startTime: new Date(Date.now() + 86400_000), priceCents: 6200, currency: 'USD', assignedStaffId: opts.assigned ?? 's1', assignedStaff: { firstName: 'Lisa' }, tenant: { name: 'A' } },
+  ];
+  const designs: Row[] = [];
+  const db: Row = {
+    tenant: { findUnique: jest.fn(async () => ({ businessType: 'SALON', currency: 'USD' })) },
+    setting: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
+    staffMember: { findFirst: jest.fn(async ({ where }: Row) => (where.userId === 'u-tech' ? { id: opts.myStaffId ?? 's2' } : null)) },
+    appointment: {
+      findUnique: jest.fn(async ({ where }: Row) => appts.find((a) => a.id === where.id) ?? null),
+      findFirst: jest.fn(async ({ where }: Row) => appts.find((a) => a.id === where.id && a.tenantId === where.tenantId) ?? null),
+    },
+    appointmentDesign: {
+      findFirst: jest.fn(async ({ where }: Row) => designs.find((d) => d.appointmentId === where.appointmentId && d.tenantId === where.tenantId) ?? null),
+      upsert: jest.fn(async ({ where, create, update }: Row) => {
+        let d = designs.find((x) => x.appointmentId === where.appointmentId);
+        if (!d) { d = { ...create }; designs.push(d); } else Object.assign(d, Object.fromEntries(Object.entries(update).filter(([, v]) => !(v && typeof v === 'object' && 'increment' in (v as object)))));
+        return d;
+      }),
+      updateMany: jest.fn(async ({ where, data }: Row) => {
+        const hit = designs.filter((d) => d.appointmentId === where.appointmentId && d.tenantId === where.tenantId);
+        hit.forEach((d) => Object.assign(d, data));
+        return { count: hit.length };
+      }),
+      findMany: jest.fn(async () => []),
+    },
+  };
+  const uploads: Row = { publicBase: jest.fn(async () => 'https://cdn.x.com'), uploadDataUrl: jest.fn(async (t: string) => `https://cdn.x.com/${t}/new.jpg`), deletePaths: jest.fn(async () => ({ deleted: 0, failed: 0 })) };
+  const bookings: Row = { appointmentIdFromToken: (t: string) => (t === 'good' ? 'a1' : null) };
+  const audit: Row = { log: jest.fn(async () => undefined) };
+  const svc = new DesignsService({ ...db } as never, audit, uploads, bookings);
+  return { svc, db, designs, uploads, audit };
+}
+
+const owner = (tenantId: string) => ({ userId: 'u-own', role: UserRole.SALON_ADMIN, tenantId } as never);
+const tech = { userId: 'u-tech', role: UserRole.STAFF, tenantId: 'tA', staffRole: 'TECHNICIAN' } as never;
+
+describe('rt469 — design photos, scoped to one salon and one appointment', () => {
+  it('a bad link reads nothing', async () => {
+    const { svc } = make();
+    await expect(svc.publicGet('bad')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('the client sends; the price range is the salon\'s menu', async () => {
+    const { svc, designs, audit } = make();
+    const r = await svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg', 'https://cdn.x.com/tB/p2.jpg'], level: 'medium', note: 'nude' });
+    expect(r.design?.photos).toEqual(['https://cdn.x.com/tA/p1.jpg']);
+    expect(designs[0]).toMatchObject({ tenantId: 'tA', appointmentId: 'a1', priceMinCents: 1500, priceMaxCents: 2500, extraMinutes: 20, seenAt: null });
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tA', action: 'design.sent' }));
+  });
+
+  it('a photo is stored in the appointment\'s own salon folder', async () => {
+    const { svc, uploads } = make();
+    await svc.publicPhoto('good', 'data:image/png;base64,AAAA');
+    expect(uploads.uploadDataUrl).toHaveBeenCalledWith('tA', expect.any(String));
+  });
+
+  it('another salon cannot read or mark it', async () => {
+    const { svc } = make();
+    await svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg'] });
+    await expect(svc.get(owner('tB'), 'a1')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(svc.markSeen(owner('tB'), 'a1')).rejects.toBeInstanceOf(NotFoundException);
+    expect(await svc.get(owner('tA'), 'a1')).toMatchObject({ photos: ['https://cdn.x.com/tA/p1.jpg'] });
+  });
+
+  it('a technician sees only her own appointment', async () => {
+    const other = make({ assigned: 's1', myStaffId: 's2' });
+    await other.svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg'] });
+    await expect(other.svc.get(tech, 'a1')).rejects.toBeInstanceOf(ForbiddenException);
+    const mine = make({ assigned: 's2', myStaffId: 's2' });
+    await mine.svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg'] });
+    await mine.svc.markSeen(tech, 'a1');
+    expect(mine.designs[0].seenBy).toBe('u-tech');
+  });
+
+  it('sending again asks the tech to look again', async () => {
+    const { svc, designs } = make();
+    await svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg'] });
+    await svc.markSeen(owner('tA'), 'a1');
+    expect(designs[0].seenAt).toBeTruthy();
+    await svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p2.jpg'] });
+    expect(designs[0].seenAt).toBeNull();
+  });
+
+  it('the calendar list is filtered by tenant (and by tech)', async () => {
+    const { svc, db } = make({ assigned: 's2', myStaffId: 's2' });
+    await svc.list(tech);
+    const where = db.appointmentDesign.findMany.mock.calls[0][0].where;
+    expect(where.tenantId).toBe('tA');
+    expect(where.appointment).toMatchObject({ tenantId: 'tA', assignedStaffId: 's2' });
+  });
+});

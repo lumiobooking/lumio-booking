@@ -11,6 +11,7 @@
  * most common reason to open a booking at all.
  */
 
+import { DesignRow } from '../DesignRow';
 import { useEffect, useState } from 'react';
 import { fmtInTz } from '../../lib/datetime';
 import { formatPrice } from '../../lib/ui';
@@ -127,6 +128,8 @@ export function BookingSheet({ booking, vi, currency, onClose, onAccept, onRejec
           <div style={{ fontSize: 15, color: 'var(--ce2e8f0)', marginTop: 4, fontWeight: 600 }}>
             {bookingServices(b)}{b.priceCents ? <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}> · {formatPrice(b.priceCents, currency)}</span> : null}
           </div>
+          {/* rt469: the client's design photo — one line, tap for the photos and "Đã xem". */}
+          <DesignRow appointmentId={b.id} vi={vi} at="top" />
           {b.notes && (
             <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', marginTop: 12, padding: '10px 12px', borderRadius: 12, background: 'var(--c0f172a)', lineHeight: 1.5 }}>
               {b.notes}

@@ -1,5 +1,6 @@
 'use client';
 
+import { DesignPriceCard } from '../DesignPriceCard';
 import { expandRange, groupRanges, rangeLabel, MAX_RANGE_DAYS } from '../../lib/days-off';
 import { buttonLook } from '../../lib/booking-buttons';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -222,7 +223,7 @@ export function SettingsScreen({ only, exclude, bare }: { only?: string[]; exclu
           {tab === 'company' && <><IndustryPicker /><CompanySection data={data} onSave={save} /></>}
           {tab === 'hours' && <HoursSection data={data} onSave={save} />}
           {tab === 'daysoff' && <DaysOffSection data={data} onSave={save} />}
-          {tab === 'rules' && <><RulesSection data={data} onSave={save} /><StaffPrivacyCard data={data} onSave={save} /></>}
+          {tab === 'rules' && <><RulesSection data={data} onSave={save} /><DesignPriceCard /><StaffPrivacyCard data={data} onSave={save} /></>}
           {tab === 'payments' && <PaymentsSection data={data} onSave={save} />}
           {tab === 'receipt' && <PrintersPanel />}
           {tab === 'receipt' && (

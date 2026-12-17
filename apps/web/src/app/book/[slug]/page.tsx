@@ -14,6 +14,7 @@
 // do it, and only the times when they are actually free.
 // ===========================================================================
 
+import { DesignPhotoCard } from '@/components/DesignPhotoCard';
 import { staffPickView, type StaffPickView } from '../../../lib/booking-party';
 import { buttonVars, type SocialLink } from '../../../lib/booking-buttons';
 import { salePrice, shownPercent } from '../../../lib/discount';
@@ -437,7 +438,7 @@ export default function PublicBookingPage() {
   const [error, setError] = useState<string | null>(null);
   /** rt278: the server refused the TIME (taken meanwhile, tech off, outside hours) — offer to pick again. */
   const [timeError, setTimeError] = useState(false);
-  const [result, setResult] = useState<{ paymentStatus: string | null; tech?: { name: string; view: StaffPickView } | null } | null>(null);
+  const [result, setResult] = useState<{ paymentStatus: string | null; tech?: { name: string; view: StaffPickView } | null; manageToken?: string } | null>(null);
   // Money due online right after booking (deposit or "pay now"). Until the
   // provider confirms it, the result screen says so — with the reason when it
   // failed and a button to try again — never "Pay at the salon".
@@ -774,7 +775,7 @@ export default function PublicBookingPage() {
       try {
         const c = await fetch(`${base}/bookings/${bookingId}/online-confirm`, { method: 'POST' });
         const cj = await c.json().catch(() => null);
-        if (cj?.ok) { setResult({ paymentStatus: 'PAID' }); patchDue({ phase: 'paid', error: undefined }); return; }
+        if (cj?.ok) { setResult((r) => ({ ...(r ?? {}), paymentStatus: 'PAID' })); patchDue({ phase: 'paid', error: undefined }); return; }
       } catch { /* transient network error — keep polling */ }
     }
     patchDue({ phase: 'failed', error: bt('We have not received the payment yet.') });
@@ -831,7 +832,7 @@ export default function PublicBookingPage() {
       for (let i = 0; i < tries; i++) {
         const c = await fetch(`${base}/bookings/${bookingId}/online-confirm`, { method: 'POST' });
         const cj = await c.json().catch(() => null);
-        if (cj?.ok) { setResult({ paymentStatus: 'PAID' }); patchDue({ phase: 'paid', error: undefined }); return; }
+        if (cj?.ok) { setResult((r) => ({ ...(r ?? {}), paymentStatus: 'PAID' })); patchDue({ phase: 'paid', error: undefined }); return; }
         if (i < tries - 1) await new Promise((s2) => setTimeout(s2, 2000));
       }
       fail(declined || (outcome === 'closed' ? bt('The payment window was closed before paying.') : bt('The payment was not completed.')));
@@ -962,7 +963,7 @@ export default function PublicBookingPage() {
         return { name: x.assignedStaff?.firstName ?? '', view };
       };
       const myTech = techOf(body?.booking);
-      setResult({ paymentStatus: body?.payment?.status ?? null, tech: myTech });
+      setResult({ paymentStatus: body?.payment?.status ?? null, tech: myTech, manageToken: typeof body?.manageToken === 'string' ? body.manageToken : undefined });
       const when = `${slot.start.toLocaleDateString(bookLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} · ${fmtTime(slot.start)}`;
       const booked = [...done, `${when} · ${allLines.map((l) => l.name).join(', ')}${isGroup ? ` — ${form.firstName || 'You'}` : ''}${isGroup && myTech ? ` · ${techPhrase(myTech)}` : ''}`];
 
@@ -1449,13 +1450,14 @@ export default function PublicBookingPage() {
             firstName={form.firstName} serviceName={service?.name ?? ''}
             when={slot ? `${slot.start.toLocaleDateString(bookLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} · ${fmtTime(slot.start)}` : ''}
             bookedVisits={bookedVisits} paidOnline={result?.paymentStatus === 'PAID' || onlineDue?.phase === 'paid'} tech={result?.tech ?? null}
+            designToken={result?.manageToken}
             due={onlineDue} pending={duePending} now={nowTs} refundHours={salon?.deposit?.refundHours ?? 24} holdMinutes={salon?.deposit?.holdMinutes ?? 30}
             onPay={() => { if (onlineDue) void payDepositOnline(onlineDue.bookingId); }}
             venmoSlot={onlineDue && onlineDue.provider === 'paypal' && venmo && onlineDue.phase !== 'checking' && onlineDue.phase !== 'paid' ? (
               <VenmoButton
                 cfg={venmo} base={base} bookingId={onlineDue.bookingId}
                 onStart={() => patchDue({ phase: 'checking', error: undefined })}
-                onPaid={() => { setResult({ paymentStatus: 'PAID' }); patchDue({ phase: 'paid', error: undefined }); }}
+                onPaid={() => { setResult((r) => ({ ...(r ?? {}), paymentStatus: 'PAID' })); patchDue({ phase: 'paid', error: undefined }); }}
                 onFail={(msg) => patchDue({ phase: 'failed', error: msg })}
                 failText={{ notCompleted: bt('The payment was not completed.'), network: bt('Venmo could not be opened. Try again, or pay with PayPal or a card.') }}
               />
@@ -3267,7 +3269,7 @@ const svgCheck = (size = 18) => (
  * to try again. Only a payment our server has verified turns it into
  * "You're booked". Nothing owed → the plain confirmation.
  */
-function AfterBooking({ embedded, accent, fmt, salonName, salonAddress, firstName, serviceName, when, bookedVisits, paidOnline, due, pending, now, refundHours, holdMinutes, onPay, onPickTime, onReset, venmoSlot, tech }: {
+function AfterBooking({ embedded, accent, fmt, salonName, salonAddress, firstName, serviceName, when, bookedVisits, paidOnline, due, pending, now, refundHours, holdMinutes, onPay, onPickTime, onReset, venmoSlot, tech, designToken }: {
   embedded: boolean; accent: string; fmt: (c: number) => string; salonName: string; salonAddress: string;
   firstName: string; serviceName: string; when: string; bookedVisits: string[]; paidOnline: boolean;
   due: OnlineDue | null; pending: boolean; now: number; refundHours: number; holdMinutes: number;
@@ -3276,6 +3278,8 @@ function AfterBooking({ embedded, accent, fmt, salonName, salonAddress, firstNam
   venmoSlot?: React.ReactNode;
   /** rt355: the technician and who picked them ("Lan · Bạn đã chọn" / "Mai · Tiệm xếp cho bạn"). */
   tech?: { name: string; view: StaffPickView } | null;
+  /** rt469: the appointment's self-service token — "Have a design in mind?" under the summary. */
+  designToken?: string;
 }) {
   const shell: React.CSSProperties = { background: '#fff', borderRadius: embedded ? 12 : '0 0 14px 14px', padding: 'clamp(18px, 4vw, 32px) clamp(14px, 4vw, 32px)' };
   const col: React.CSSProperties = { maxWidth: 460, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 };
@@ -3425,6 +3429,8 @@ function AfterBooking({ embedded, accent, fmt, salonName, salonAddress, firstNam
         ) : (
           <p style={{ margin: 0, textAlign: 'center', color: '#475569', fontSize: 14 }}>{bt('Payment: ')}<strong>{paidOnline ? bt('Paid online ✓') : bt('Pay at the salon')}</strong></p>
         )}
+
+        {!many && designToken && <DesignPhotoCard token={designToken} accent={accent} />}
 
         {many && (
           <p style={{ margin: 0, color: '#64748b', fontSize: 13, lineHeight: 1.6, textAlign: 'center' }}>

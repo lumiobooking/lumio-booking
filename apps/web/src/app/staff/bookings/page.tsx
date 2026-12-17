@@ -24,6 +24,8 @@ import { useLiveTopics } from '../../../lib/useLiveEvents';
 import { uiLocale, dayKeyInTz, fmtInTz } from '../../../lib/datetime';
 import { fmtPhone } from '../../../lib/cal-card';
 import { IC, Icon, L, Pill, Toast, st, useToast } from '../../../components/staff/kit';
+import { loadDesignMarks } from '../../../lib/design-marks';
+import { DesignPill } from '../../../components/DesignRow';
 import { BookingSheet, StaffBooking, bookingName, bookingServices, bookingMinutes, bookingStatus } from '../../../components/staff/BookingSheet';
 import { StaffVisit, VisitRow } from '../../../components/staff/VisitRow';
 
@@ -69,7 +71,10 @@ function Inner() {
 
   const load = useCallback(async () => {
     if (!token) return;
-    try { setBookings(await apiFetch<StaffBooking[]>('/bookings/my', { token })); setError(null); }
+    try {
+      setBookings(await apiFetch<StaffBooking[]>('/bookings/my', { token })); setError(null);
+      void loadDesignMarks(token, new Date(Date.now() - 7 * 86400_000).toISOString(), new Date(Date.now() + 90 * 86400_000).toISOString());
+    }
     catch (err) { setError(err instanceof Error ? err.message : 'Failed to load bookings'); }
     finally { setLoading(false); }
   }, [token]);
@@ -266,6 +271,7 @@ function AgendaRow({ b, vi, busy, onOpen, onAccept, onReject }: {
           style={{ display: 'block', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', padding: '12px 14px', cursor: 'pointer', color: 'var(--ce2e8f0)', minHeight: 48 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 16, fontWeight: 700, flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: b.status === 'CANCELLED' ? 'line-through' : 'none' }}>{bookingName(b)}</span>
+            <DesignPill id={b.id} vi={vi} />
             <Pill text={s.text} tone={s.tone} />
           </div>
           <div style={{ fontSize: 14, color: 'var(--ccbd5e1)', marginTop: 3 }}>{bookingServices(b)}</div>

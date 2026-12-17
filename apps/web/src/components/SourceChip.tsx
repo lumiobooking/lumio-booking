@@ -1,5 +1,6 @@
 'use client';
 
+import { useDesignMark } from '../lib/design-marks';
 import { srcMetaOf, SourceMeta } from '../lib/booking-sources';
 
 /**
@@ -37,12 +38,31 @@ function Glyph({ k, size }: { k: string; size: number }) {
 
 /** Icon-only, for the month grid where a card is one line tall. The colour
  *  still names the channel; the tooltip spells it out. */
-export function SourceDot({ b, vi }: { b: { source?: string | null; utmSource?: string | null }; vi: boolean }) {
+export function SourceDot({ b, vi }: { b: { id?: string; source?: string | null; utmSource?: string | null }; vi: boolean }) {
   const m = srcMetaOf(b);
   return (
-    <span title={vi ? m.labelVi : m.labelEn}
-      style={{ display: 'inline-grid', placeItems: 'center', width: 15, height: 15, borderRadius: 5, flexShrink: 0, background: `${m.color}22`, color: m.color }}>
-      <Glyph k={m.key} size={11} />
+    <>
+      <span title={vi ? m.labelVi : m.labelEn}
+        style={{ display: 'inline-grid', placeItems: 'center', width: 15, height: 15, borderRadius: 5, flexShrink: 0, background: `${m.color}22`, color: m.color }}>
+        <Glyph k={m.key} size={11} />
+      </span>
+      {b.id ? <DesignDot id={b.id} vi={vi} /> : null}
+    </>
+  );
+}
+
+/** rt469: a small camera when the client sent a design photo; a dot until someone has looked. */
+function DesignDot({ id, vi }: { id: string; vi: boolean }) {
+  const d = useDesignMark(id);
+  if (!d) return null;
+  const title = vi
+    ? `Khách gửi mẫu${d.photos ? ` · ${d.photos} ảnh` : ''}${d.level ? ` · ${d.level}` : ''}${d.seen ? ' · đã xem' : ''}`
+    : `Design photo${d.photos ? ` · ${d.photos}` : ''}${d.level ? ` · ${d.level}` : ''}${d.seen ? ' · seen' : ''}`;
+  return (
+    <span title={title} aria-label={title}
+      style={{ position: 'relative', display: 'inline-grid', placeItems: 'center', width: 15, height: 15, borderRadius: 5, flexShrink: 0, background: 'rgba(236,72,153,.16)', fontSize: 10, lineHeight: 1 }}>
+      📷
+      {!d.seen && <span style={{ position: 'absolute', top: -2, right: -2, width: 6, height: 6, borderRadius: 9, background: '#ec4899' }} />}
     </span>
   );
 }

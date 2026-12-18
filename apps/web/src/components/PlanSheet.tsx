@@ -8,6 +8,7 @@ import {
   type PlanEntry, type PlanPatch, type Air, type SheetDay, type PlanTag, type PlanTags, type TagView,
 } from './plan-sheet';
 import { ind } from '../lib/ui-industry';
+import { PlanDayWork, type DayWorkApi } from './PlanDayWork';
 
 /**
  * THE PLAN SHEET — a month of posts, one card per day, one editor at a time.
@@ -60,7 +61,7 @@ const FORMAT_ICON: Record<string, string> = { poster: '🖼', album: '🎞', vid
 const iconOf = (id: string) => FORMAT_ICON[id] ?? '◆';
 
 export function PlanSheet({
-  month, months, onMonth, today, tz, entries, posts, vi, canEdit, isMobile, onSave, onClear, onSchedule, onOpenPost, connected, postsKnown, focusDay, tags, onSaveTags, onMoveDay, onIdeas,
+  month, months, onMonth, today, tz, entries, posts, vi, canEdit, isMobile, onSave, onClear, onSchedule, onOpenPost, connected, postsKnown, focusDay, tags, onSaveTags, onMoveDay, onIdeas, work,
 }: {
   /** The calendar month the sheet shows, "YYYY-MM" — the shop's month, next to the month brief. */
   month: string;
@@ -99,6 +100,8 @@ export function PlanSheet({
    * what they were based on, so the panel can say "chưa khai báo khu vực".
    */
   onIdeas?: (day: string, again: boolean) => Promise<DayIdeas>;
+  /** rt504: with canEdit, the day panel's "Làm bài" block — draft, caption, pictures, send. */
+  work?: DayWorkApi & { onChanged: () => void };
 }) {
   const T = (a: string, b: string) => ind(vi ? a : b);
   const tagSet = useMemo(() => tagsOr(tags), [tags]);
@@ -372,6 +375,7 @@ export function PlanSheet({
           filledDays={entries}
           onMoveTo={(to) => moveDay(open, to)}
           onIdeas={canEdit ? onIdeas : undefined}
+          work={canEdit ? work : undefined}
           onSave={onSave}
           onClear={async (d) => { await onClear(d); setOpen(null); }}
           onSchedule={onSchedule}
@@ -406,7 +410,7 @@ const labelStyle: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing
 const editLink: CSSProperties = { marginLeft: 'auto', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, fontWeight: 600, textTransform: 'none', letterSpacing: 0, color: 'var(--ink-link)' };
 
 function DayPanel({
-  day, entry, post, tz, vi, canEdit, isMobile, connected, pillars, formats, onEditTags, moveTargets, filledDays, onMoveTo, onIdeas, onSave, onClear, onSchedule, onOpenPost, onClose, onMove,
+  day, entry, post, tz, vi, canEdit, isMobile, connected, pillars, formats, onEditTags, moveTargets, filledDays, onMoveTo, onIdeas, work, onSave, onClear, onSchedule, onOpenPost, onClose, onMove,
 }: {
   day: SheetDay; entry: PlanEntry; post: SheetPost | null; tz: string; vi: boolean; canEdit: boolean; isMobile: boolean;
   connected: Record<Air, boolean>;
@@ -419,6 +423,7 @@ function DayPanel({
   filledDays: Record<string, PlanEntry>;
   onMoveTo: (to: string) => Promise<void>;
   onIdeas?: (day: string, again: boolean) => Promise<DayIdeas>;
+  work?: DayWorkApi & { onChanged: () => void };
   onSave: (day: string, patch: PlanPatch) => Promise<void>;
   onClear: (day: string) => Promise<void>;
   onSchedule: (entry: PlanEntry) => void;
@@ -545,6 +550,10 @@ function DayPanel({
               </span>
             </button>
           ) : null}
+
+          {work && entryHasContent(entry) && (entry.topic.trim() || entry.detail.trim()) && (
+            <PlanDayWork day={day.key} tz={tz} api={work} onChanged={work.onChanged} />
+          )}
 
           {onIdeas && (
             <div style={{ borderRadius: 10, border: '1px dashed var(--c334155)', padding: '10px 12px' }}>

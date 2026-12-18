@@ -50,6 +50,7 @@ import { MonthCalendar, IgGrid, PostPreview, MediaList, ChannelChips, CHANNEL_NA
 import type { OfferForm } from '../../../components/WeekPlanBoard';
 import { addDays, type AheadBlock } from '../../../components/plan-grid';
 import type { DayIdeas } from '../../../components/PlanSheet';
+import type { DayWorkView } from '../../../components/PlanDayWork';
 import { entryToDraft, entryFromIdea, mergeIdeaInto, entryHasContent, nextMonth, monthTitle, shiftMonth, monthInRange, type PlanEntry, type PlanPatch, type PlanTags } from '../../../components/plan-sheet';
 import { MonthBriefEditor, type MonthBriefData } from '../../../components/MonthBrief';
 import type { TeamSuggestion } from '../../../components/SuggestionInbox';
@@ -736,6 +737,9 @@ function Inner() {
     const want = q.get('tab');
     const known: TabId[] = ['today', 'week', 'trends', 'calendar', 'audience', 'ads', 'start', 'map', 'queue'];
     if (want && (known as string[]).includes(want)) setTab(want as TabId);
+    // rt504: a link to one plan day (from Việc của team or the work board) opens its panel.
+    const fd = q.get('day');
+    if (want === 'week' && fd && /^\d{4}-\d{2}-\d{2}$/.test(fd)) setPlanFocusDay(fd);
     // Back from TikTok's consent screen: say how it went, once.
     const tt = q.get('tiktok');
     if (tt === 'connected') notify('success', 'Đã kết nối TikTok. Chọn "TikTok" khi tạo bài để đăng.');
@@ -1142,7 +1146,7 @@ function Inner() {
   useEffect(() => {
     // Refetched on every visit: a post scheduled from the grid is saved on
     // the queue tab and must show on the grid the moment the person is back.
-    if (tab === 'week') { loadQueue(); loadBrief(); loadSheet(); }
+    if (tab === 'week') { loadQueue(); loadBrief(); loadSheet(planFocusDay ? planFocusDay.slice(0, 7) : undefined); }
     if (tab === 'trends') loadAhead();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
@@ -2183,7 +2187,13 @@ function Inner() {
             salonTz={aheadTz || salonTz()}
             busy={queueBusy}
             onClose={() => setDetailId(null)}
-            onEdit={() => { setDetailId(null); editPost(p.id); }}
+            onEdit={() => {
+              setDetailId(null);
+              // rt504: a post that belongs to a plan day is worked on in that day's panel.
+              const planDay = sheet ? Object.values(sheet.entries).find((e) => e.postId === p.id)?.day : undefined;
+              if (planDay && (Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN')) { setPlanFocusDay(planDay); setTab('week'); return; }
+              editPost(p.id);
+            }}
             onPublish={() => { setDetailId(null); void postAction(p.id, 'publish'); }}
             onPublishWithout={(ch) => { setDetailId(null); void postAction(p.id, 'publish', [ch]); }}
             onCancel={() => { setDetailId(null); void postAction(p.id, 'cancel'); }}
@@ -3105,6 +3115,12 @@ function Inner() {
                     onClear={clearPlanEntry}
                     onMoveDay={movePlanEntry}
                     onIdeas={(day, again) => apiFetch<DayIdeas>('/content/ideas/for-day', { method: 'POST', token, body: { day, again } })}
+                    work={{
+                      load: (day) => apiFetch<DayWorkView>(`/content/plan-sheet/draft/${day}`, { token }),
+                      draft: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}`, { method: 'POST', token }),
+                      finish: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/finish`, { method: 'POST', token, body }),
+                      onChanged: () => { void loadQueue(); void loadSheet(sheet.month); },
+                    }}
                     tags={sheet.tags}
                     onSaveTags={async (tags) => {
                       const r = await apiFetch<{ ok: boolean; tags: PlanTags }>('/content/plan-tags', { method: 'POST', token, body: tags });

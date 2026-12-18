@@ -1,0 +1,33 @@
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Caps } from '../auth/decorators/caps.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../common/tenant/tenant-context';
+import { PlanDraftService } from './plan-draft.service';
+
+/**
+ * rt504 — "Làm bài" inside the plan's day panel. Team only (checked in the
+ * service: Super Admin or a Lumio support session), tenant from the token.
+ */
+@Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
+@Caps('marketing')
+@Controller('content/plan-sheet/draft')
+export class PlanDraftController {
+  constructor(private readonly drafts: PlanDraftService) {}
+
+  @Get(':day')
+  view(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {
+    return this.drafts.view(user, day);
+  }
+
+  @Post(':day')
+  draft(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {
+    return this.drafts.draft(user, day);
+  }
+
+  @Post(':day/finish')
+  finish(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: { message?: string; media?: unknown[]; action?: string; time?: string }) {
+    return this.drafts.finish(user, day, body ?? {});
+  }
+}

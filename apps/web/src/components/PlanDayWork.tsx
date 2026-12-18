@@ -1,0 +1,181 @@
+'use client';
+
+/**
+ * rt504 — "Làm bài" inside the plan's day panel: the one place a post is made.
+ *
+ * The plan writes the subject (rt501/rt503), the server drafts the post a
+ * week ahead (caption from the day's brief, a picture from the salon's bin),
+ * and here a person finishes it: the words, the pictures, the hand-off to
+ * the designer, the salon's approval and the slot. The work board and the
+ * team page only read what is done here.
+ */
+import { useEffect, useState, type CSSProperties } from 'react';
+import { instantToWall } from '../lib/datetime';
+
+export interface DayWorkMedia { url: string; kind: 'image' | 'video'; poster?: string }
+export interface DayWorkView {
+  day: string;
+  step: 'none' | 'writing' | 'design' | 'review' | 'scheduled' | 'posted' | 'failed';
+  label: string;
+  post: null | {
+    id: string; message: string; media: DayWorkMedia[]; channels: string[]; stage: string | null; status: string;
+    scheduledAt: string; writerName: string | null; designerName: string | null; teamNote: string | null; lastError: string | null;
+  };
+  bin: { id: string; url: string; poster: string | null; kind: 'image' | 'video'; category: string; subject: string; quality: number | null }[];
+}
+export interface DayWorkApi {
+  load: (day: string) => Promise<DayWorkView>;
+  draft: (day: string) => Promise<{ view: DayWorkView }>;
+  finish: (day: string, body: { message: string; media: DayWorkMedia[]; action: 'save' | 'design' | 'send'; time: string }) => Promise<{ view: DayWorkView }>;
+}
+
+const STEPS: { key: string; vi: string }[] = [
+  { key: 'writing', vi: 'Nội dung' }, { key: 'design', vi: 'Ảnh / video' }, { key: 'review', vi: 'Khách duyệt' }, { key: 'scheduled', vi: 'Lên lịch' },
+];
+const ORDER: Record<DayWorkView['step'], number> = { none: -1, writing: 0, design: 1, review: 2, scheduled: 3, posted: 4, failed: 3 };
+
+const btn = (primary: boolean, disabled = false): CSSProperties => ({
+  minHeight: 36, padding: '0 13px', borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: disabled ? 'default' : 'pointer',
+  border: `1px solid ${primary ? '#6366f1' : 'var(--c334155)'}`, background: primary ? '#6366f1' : 'transparent', color: primary ? '#fff' : 'var(--cf1f5f9)', opacity: disabled ? 0.5 : 1,
+});
+
+export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: string; api: DayWorkApi; onChanged: () => void }) {
+  const [view, setView] = useState<DayWorkView | null>(null);
+  const [busy, setBusy] = useState<string>('');
+  const [err, setErr] = useState('');
+  const [message, setMessage] = useState('');
+  const [media, setMedia] = useState<DayWorkMedia[]>([]);
+  const [time, setTime] = useState('10:00');
+  const [picking, setPicking] = useState(false);
+
+  const take = (v: DayWorkView) => {
+    setView(v);
+    if (v.post) {
+      setMessage(v.post.message);
+      setMedia(v.post.media);
+      setTime(instantToWall(v.post.scheduledAt, tz).slice(11, 16) || '10:00');
+    }
+  };
+  useEffect(() => {
+    let live = true;
+    api.load(day).then((v) => { if (live) take(v); }).catch((e) => { if (live) setErr(e instanceof Error ? e.message : 'Chưa tải được bài của ngày này'); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day]);
+
+  const run = async (what: string, fn: () => Promise<{ view: DayWorkView }>) => {
+    setBusy(what); setErr('');
+    try { take((await fn()).view); onChanged(); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Chưa làm được'); }
+    finally { setBusy(''); }
+  };
+  const finish = (action: 'save' | 'design' | 'send') => run(action, () => api.finish(day, { message, media, action, time }));
+
+  if (!view) return err ? <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{err}</div> : <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>Đang tải bài của ngày này…</div>;
+
+  const p = view.post;
+  const at = ORDER[view.step];
+  const done = view.step === 'posted';
+  const toggle = (b: DayWorkView['bin'][number]) => {
+    const has = media.some((m) => m.url === b.url);
+    if (has) setMedia(media.filter((m) => m.url !== b.url));
+    else if (media.length < 10) setMedia([...media, { url: b.url, kind: b.kind, ...(b.kind === 'video' && b.poster ? { poster: b.poster } : {}) }]);
+  };
+
+  return (
+    <div style={{ borderRadius: 12, border: '1px solid #6366f1', background: 'rgba(99,102,241,.07)', padding: 12, display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>Làm bài của ngày này</b>
+        <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: view.step === 'failed' ? 'var(--ink-bad)' : 'var(--ink-link)' }}>{view.label}</span>
+      </div>
+
+      {/* the four steps, so a person sees what comes next */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 4 }}>
+        {STEPS.map((s, i) => (
+          <div key={s.key} style={{ fontSize: 11, textAlign: 'center', padding: '5px 2px', borderRadius: 7, fontWeight: 600,
+            background: i < at || done ? 'rgba(34,197,94,.15)' : i === at ? '#6366f1' : 'transparent',
+            color: i < at || done ? 'var(--ink-good)' : i === at ? '#fff' : 'var(--c64748b)', border: '1px solid var(--c334155)' }}>
+            {i < at || done ? '✓ ' : `${i + 1}. `}{s.vi}
+          </div>
+        ))}
+      </div>
+
+      {!p ? (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+            Chưa có bài. Mỗi sáng hệ thống tự tạo bài nháp cho các ngày trong 7 ngày tới: AI viết caption theo phần “Cần thể hiện”, chọn ảnh/clip hợp nhất trong kho. Muốn làm ngay thì bấm:
+          </div>
+          <button type="button" disabled={Boolean(busy)} onClick={() => void run('draft', () => api.draft(day))} style={btn(true, Boolean(busy))}>
+            {busy === 'draft' ? 'Đang viết bài nháp… (10–20 giây)' : '✨ Tạo bài nháp ngay'}
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 10 }}>
+          {p.teamNote && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{p.teamNote}</div>}
+          {p.lastError && <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>Lỗi lần đăng trước: {p.lastError}</div>}
+
+          <label style={{ display: 'grid', gap: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)', textTransform: 'uppercase', letterSpacing: '.04em' }}>1 · Caption đăng</span>
+            <textarea value={message} disabled={done} rows={8} onChange={(e) => setMessage(e.target.value)}
+              style={{ width: '100%', boxSizing: 'border-box', borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', padding: 10, fontSize: 14, lineHeight: 1.55, fontFamily: 'inherit', resize: 'vertical' }} />
+          </label>
+
+          <div style={{ display: 'grid', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)', textTransform: 'uppercase', letterSpacing: '.04em' }}>2 · Ảnh / video ({media.length})</span>
+              {!done && <button type="button" onClick={() => setPicking(!picking)} style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: 'var(--ink-link)', background: 'none', border: 0, cursor: 'pointer', fontFamily: 'inherit' }}>{picking ? 'Xong' : 'Chọn từ kho'}</button>}
+            </div>
+            {media.length > 0 ? (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {media.map((m) => (
+                  <div key={m.url} style={{ position: 'relative', width: 72, height: 72, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--c334155)', background: 'var(--c0f172a)' }}>
+                    {m.kind === 'video' && !m.poster ? <div style={{ display: 'grid', placeItems: 'center', height: '100%', fontSize: 20 }}>▶</div> : <img src={m.poster || m.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                    {m.kind === 'video' && <span style={{ position: 'absolute', left: 4, bottom: 3, fontSize: 10, color: '#fff', background: 'rgba(0,0,0,.55)', padding: '0 4px', borderRadius: 4 }}>▶ clip</span>}
+                    {!done && <button type="button" aria-label="Bỏ" onClick={() => setMedia(media.filter((x) => x.url !== m.url))} style={{ position: 'absolute', top: 2, right: 2, width: 20, height: 20, borderRadius: 999, border: 0, background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 11, cursor: 'pointer' }}>✕</button>}
+                  </div>
+                ))}
+              </div>
+            ) : <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>Chưa có ảnh/clip — chọn từ kho, hoặc bấm “Chuyển thiết kế”.</div>}
+            {picking && (
+              view.bin.length ? (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6, maxHeight: 220, overflowY: 'auto', padding: 2 }}>
+                  {view.bin.map((b) => {
+                    const on = media.some((m) => m.url === b.url);
+                    return (
+                      <button key={b.id} type="button" title={b.subject || b.category} onClick={() => toggle(b)}
+                        style={{ position: 'relative', aspectRatio: '1', borderRadius: 8, overflow: 'hidden', padding: 0, cursor: 'pointer', border: `2px solid ${on ? '#6366f1' : 'transparent'}`, background: 'var(--c0f172a)' }}>
+                        {b.kind === 'video' && !b.poster ? <span style={{ fontSize: 18 }}>▶</span> : <img src={b.poster || b.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                        {on && <span style={{ position: 'absolute', top: 3, right: 3, fontSize: 11, background: '#6366f1', color: '#fff', borderRadius: 999, padding: '0 5px' }}>✓</span>}
+                        {b.kind === 'video' && <span style={{ position: 'absolute', left: 4, bottom: 3, fontSize: 10, color: '#fff', background: 'rgba(0,0,0,.55)', padding: '0 4px', borderRadius: 4 }}>▶</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>Kho chưa có ảnh/clip sẵn sàng. Thêm ở Marketing → Kho ảnh, video.</div>
+            )}
+          </div>
+
+          {!done && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--c94a3b8)' }}>
+              Giờ đăng
+              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} style={{ minHeight: 32, borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', padding: '0 8px', fontFamily: 'inherit' }} />
+            </label>
+          )}
+
+          {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', lineHeight: 1.5 }}>{err}</div>}
+          {!done && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button type="button" disabled={Boolean(busy)} onClick={() => void finish('save')} style={btn(false, Boolean(busy))}>{busy === 'save' ? 'Đang lưu…' : 'Lưu'}</button>
+              <button type="button" disabled={Boolean(busy)} onClick={() => void finish('design')} title="Bài chuyển sang bước Ảnh / video cho bạn thiết kế" style={btn(false, Boolean(busy))}>{busy === 'design' ? 'Đang chuyển…' : 'Chuyển thiết kế'}</button>
+              <button type="button" disabled={Boolean(busy) || !media.length || !message.trim()} onClick={() => void finish('send')} title={!media.length ? 'Cần ít nhất một ảnh hoặc clip' : 'Lên lịch và gửi tiệm duyệt'} style={{ ...btn(true, Boolean(busy) || !media.length || !message.trim()), marginLeft: 'auto' }}>
+                {busy === 'send' ? 'Đang gửi…' : view.step === 'review' || view.step === 'scheduled' ? 'Lưu & gửi khách xem lại' : 'Gửi khách duyệt & lên lịch'}
+              </button>
+            </div>
+          )}
+          {view.step === 'review' && <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>Bài đã lên lịch và đã báo tiệm xem, duyệt trên link khách.</div>}
+          {done && <div style={{ fontSize: 12, color: 'var(--ink-good)' }}>Bài đã đăng.</div>}
+        </div>
+      )}
+    </div>
+  );
+}

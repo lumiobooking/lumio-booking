@@ -43,14 +43,20 @@ import { AutopilotQaController } from './autopilot-qa.controller';
 import { PushModule } from '../push/push.module';
 import { MessengerModule } from '../messenger/messenger.module';
 
+import { PlanDraftController } from './plan-draft.controller';
+import { PlanDraftService } from './plan-draft.service';
+import { PlanDraftScheduler } from './plan-draft.scheduler';
+
 @Module({
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
   imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
-  controllers: [PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
+  controllers: [PlanDraftController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, PinterestConnectService, PostReviewService,
     SuggestionsService,
+    // rt504: the plan's day panel makes the post.
+    PlanDraftService, PlanDraftScheduler,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).
     AutopilotService, PhotoDropService, AutopilotScheduler, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, GoogleSetupService, ClientEvalService, ApiKeyGuard,

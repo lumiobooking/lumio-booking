@@ -1,0 +1,124 @@
+/**
+ * rt504 — PLAN THÁNG LÀ NƠI LÀM BÀI.
+ *
+ * "phần nhân viên làm việc rồi phần plan rồi phần đăng bài hiện tại nhân viên
+ * phải làm trên 3 nơi" (CEO, 18/12). The month plan already writes its own
+ * subjects (rt501/rt503); this turns each subject into a draft post the day it
+ * comes within a week: a caption written from the day's brief and a picture
+ * or clip suggested from the salon's own bin. The team then finishes the post
+ * in the plan's day panel — caption, picture, send to the salon, schedule —
+ * and the work board and the team page only read it.
+ *
+ * Pure: what to draft, which bin items fit, what the AI is asked, the plain
+ * caption when there is no AI. The service does the reading and writing.
+ */
+import type { PlanEntry } from './plan-sheet';
+
+/** Days ahead the drafts are written for — not the whole month (AI cost). */
+export const DRAFT_AHEAD_DAYS = 7;
+/** At most this many drafts per salon per sweep run. */
+export const DRAFT_PER_RUN = 4;
+/** The hour (salon-local) a drafted post is pencilled in for. */
+export const DRAFT_HOUR = '10:00';
+
+/** A bin item as the picker needs it. */
+export interface BinItem {
+  id: string; url: string; posterUrl: string | null; mediaType: string; category: string; subject: string;
+  quality: number | null; flags: string[]; faceOk: boolean; createdAt: Date;
+}
+
+/** Plan days due a draft: with a subject, no post yet, from today to `ahead` days on. */
+export function draftDays(sheet: Record<string, PlanEntry>, today: string, ahead = DRAFT_AHEAD_DAYS): string[] {
+  const last = addDays(today, ahead - 1);
+  return Object.values(sheet)
+    .filter((e) => e.day >= today && e.day <= last && !e.postId && Boolean(e.topic.trim() || e.detail.trim()))
+    .map((e) => e.day)
+    .sort();
+}
+
+/** What the day's subject wants to show, as bin categories (most wanted first). */
+export function wantedCategories(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail'>): string[] {
+  const t = `${e.topic} ${e.detail}`.toLowerCase();
+  if (/không gian|space|interior|tiệm sạch|phòng|khu vực/.test(t)) return ['interior', 'process', 'result'];
+  if (/thợ|đội ngũ|team|chủ tiệm|giới thiệu|kỹ năng|bác sĩ|đầu bếp/.test(t)) return ['team', 'process', 'interior'];
+  if (/quy trình|vệ sinh|process|các bước|làm thế nào/.test(t)) return ['process', 'result', 'interior'];
+  if (/món|food|menu|dish/.test(t)) return ['food', 'product', 'result'];
+  if (e.pillar === 'behind') return ['process', 'team', 'interior'];
+  if (e.pillar === 'education') return ['process', 'result', 'product'];
+  if (e.pillar === 'promotion') return ['promo', 'result', 'product', 'food'];
+  return ['result', 'food', 'product', 'process'];
+}
+
+/**
+ * Pick the bin items for one draft: a clip for a video day, up to three
+ * photos for an album, one photo otherwise. Never an item already in another
+ * upcoming post, never a face the salon has not cleared, the subject's
+ * categories first, then the best-rated, then the newest.
+ */
+export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'>, taken: Set<string>): BinItem[] {
+  const video = /video|reel|clip/i.test(e.format);
+  const many = /album|carousel/i.test(e.format) ? 3 : 1;
+  const want = wantedCategories(e);
+  const rank = (c: string) => { const i = want.indexOf(c); return i < 0 ? want.length : i; };
+  const ok = items.filter((a) => !taken.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry'));
+  const pool = (wantVideo: boolean) => ok.filter((a) => (a.mediaType === 'video') === wantVideo)
+    .sort((a, b) => rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+  if (video) {
+    const clip = pool(true)[0];
+    if (clip) return [clip];
+    return pool(false).slice(0, 3); // no clip: photos the designer can turn into a reel
+  }
+  return pool(false).slice(0, many);
+}
+
+/** The ask for the caption, from the day's brief. */
+export function draftAsk(o: { shop: string; city: string; trade: string; lang: 'vi' | 'en'; topic: string; brief: string; month: string; hasMedia: string }): string {
+  return [
+    `Business: ${o.shop}${o.city ? ` in ${o.city}` : ''} — ${o.trade}.`,
+    "Use this trade's own vocabulary; never words that belong to another trade.",
+    `This post's subject: ${o.topic}.`,
+    o.brief ? `The agency's brief for it (what the post must show and why):\n${o.brief.slice(0, 1200)}` : '',
+    `Posting month: ${o.month}. ${o.hasMedia}`,
+    `Write the caption in ${o.lang === 'vi' ? 'Vietnamese' : 'English'}: a hook line, then 2–4 short sentences that give the reader the value the brief asks for, then one line inviting them to book online.`,
+    'One or two emoji at most. NO hashtags, NO phone numbers, NO links, NO prices, NO discount figures, NO opening hours — the post footer adds contact details. Never invent facts, awards or numbers.',
+    'Reply with the caption only.',
+  ].filter(Boolean).join('\n');
+}
+
+/** The caption when no AI is reachable: true, plain, finished by a person. */
+export function fallbackDraft(topic: string, lang: 'vi' | 'en'): string {
+  const t = topic.trim();
+  return lang === 'vi'
+    ? `${t}\n\n(Bản nháp — viết tiếp theo phần "Cần thể hiện" của ngày này.)\n\nĐặt lịch online ngay hôm nay nhé!`
+    : `${t}\n\n(Draft — finish it from this day's brief.)\n\nBook online today!`;
+}
+
+/** The brief block the plan stores in `detail`, without the measurement lines a caption has no use for. */
+export function briefOf(detail: string): string {
+  return detail.split('\n').filter((l) => !/^Đo bằng:/i.test(l.trim())).join('\n').trim();
+}
+
+/** Plan networks → publish channels. Plan 'google' is the Business Profile. */
+export function channelsOf(air: string[], fallback: string[] = ['facebook', 'instagram']): ('facebook' | 'instagram' | 'google' | 'tiktok')[] {
+  const ok = air.filter((a): a is 'facebook' | 'instagram' | 'google' | 'tiktok' => ['facebook', 'instagram', 'google', 'tiktok'].includes(a));
+  return ok.length ? ok : fallback as ('facebook' | 'instagram')[];
+}
+
+/** Where a drafted day stands, in the words the plan cell and the panel use. */
+export type DraftStep = 'none' | 'writing' | 'design' | 'review' | 'scheduled' | 'posted' | 'failed';
+export function stepOf(p: { status: string; stage?: string | null; approvedAt?: Date | string | null; reviewRequestedAt?: Date | string | null } | null): DraftStep {
+  if (!p || p.status === 'cancelled') return 'none';
+  if (p.status === 'posted') return 'posted';
+  if (p.status === 'failed') return 'failed';
+  if (p.status === 'scheduled') return p.reviewRequestedAt && !p.approvedAt ? 'review' : 'scheduled';
+  return p.stage === 'design' ? 'design' : 'writing';
+}
+export const STEP_LABEL: Record<DraftStep, string> = {
+  none: 'Chưa có bài', writing: 'Đang viết', design: 'Đang làm ảnh', review: 'Chờ khách duyệt', scheduled: 'Đã lên lịch', posted: 'Đã đăng', failed: 'Đăng lỗi',
+};
+
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}

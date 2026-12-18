@@ -54,7 +54,7 @@ export function ContentWork({ days, today, phone, onSaved, focus = null, fromPla
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ ...docBox, padding: '12px 14px', display: 'grid', gap: 6, fontSize: 13, color: C.mute, lineHeight: 1.6 }}>
-        <div><b style={{ color: C.ink }}>Làm ở đâu:</b> lên ý tưởng từng ngày ở <b style={{ color: C.ink }}>Plan tháng</b> → làm bài, giao người viết và thiết kế, gửi khách duyệt ở <b style={{ color: C.ink }}>Bảng việc</b>. Bảng dưới chỉ để xem, tự cập nhật từ hai chỗ đó; tài liệu khách cũng đọc từ đây.</div>
+        <div><b style={{ color: C.ink }}>Làm ở đâu:</b> chỉ một chỗ là <b style={{ color: C.ink }}>Plan tháng</b>. Hệ thống tự điền chủ đề và mỗi sáng tự tạo bài nháp cho 7 ngày tới (caption + ảnh gợi ý từ kho). Bấm vào ngày → <b style={{ color: C.ink }}>Làm bài</b>: sửa caption, chọn ảnh, chuyển thiết kế, gửi khách duyệt và lên lịch. Bảng dưới và Bảng việc chỉ để xem; bấm “Làm bài” ở từng dòng để mở đúng ngày.</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <a href="/salon/content?tab=week" style={btn(true)}>Mở Plan tháng</a>
           <a href="/salon/content?tab=queue" style={btn(false)}>Mở Bảng việc</a>
@@ -98,6 +98,7 @@ export function ContentWork({ days, today, phone, onSaved, focus = null, fromPla
                       {answers(d.key).length > 0 && <span style={{ display: 'block', fontSize: 12, color: C.bad, marginTop: 2 }}>Trả lời vấn đề: {answers(d.key).join(' · ')}</span>}
                       <span style={{ display: 'block', fontSize: 12, color: C.blue, marginTop: 2 }}>{open === d.date ? 'Ẩn bản tóm tắt' : 'Xem cần làm gì'}</span>
                     </button>
+                    {fromPlan && w?.work !== 'done' && <a href={`/salon/content?tab=week&day=${d.date}`} style={{ display: 'inline-block', marginTop: 4, fontSize: 12, fontWeight: 700, color: C.ink }}>Làm bài →</a>}
                   </td>
                   <td style={{ ...td, color: w?.owner ? C.ink : C.faint }}>{w?.owner ?? 'Chưa giao'}</td>
                   <td style={{ ...td, whiteSpace: 'nowrap', color: w?.late ? C.bad : C.ink, fontWeight: w?.late ? 700 : 400 }}>{dm(w?.due)}{w?.late ? ' · trễ' : ''}</td>
@@ -114,7 +115,7 @@ export function ContentWork({ days, today, phone, onSaved, focus = null, fromPla
           </tbody>
         </table>
       </div>
-      <div style={{ fontSize: 12, color: C.faint }}>Hạn xong = 2 ngày trước ngày đăng, để kịp gửi khách duyệt. Người làm lấy từ người viết / thiết kế của bài trong Bảng việc.</div>
+      <div style={{ fontSize: 12, color: C.faint }}>Hạn xong = 2 ngày trước ngày đăng, để kịp gửi khách duyệt. Người làm lấy từ người viết / thiết kế của bài.</div>
     </div>
   );
 }

@@ -5,22 +5,24 @@ const base: CalendarInput = { trade: 'NAIL', services: ['Gel-X Full Set', 'Spa P
 
 describe('rt478 content calendar', () => {
   it('rt501: the month plan — fifteen subjects, every other day (1, 3 … 29), each with its goal', () => {
-    const c = contentCalendar(base);
+    const c = contentCalendar({ ...base, monthStart: '2027-03-01', today: '2027-02-20' }); // March (US): no big holiday, nothing moves
     expect(c.days.map((d) => Number(d.date.slice(8)))).toEqual([1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29]);
     expect(c.days.map((d) => d.topic)).toEqual(['Giới thiệu thương hiệu', 'Dịch vụ nổi bật', 'Kiến thức hữu ích', 'Hình ảnh kết quả thực tế', 'Vấn đề và giải pháp', 'Giới thiệu đội ngũ', 'Review khách hàng', 'Sản phẩm hoặc dịch vụ mới', 'Quy trình thực hiện dịch vụ', 'Mẹo chăm sóc tại nhà', 'Câu hỏi thường gặp', 'Không gian và trải nghiệm', 'Chủ đề tương tác', 'Ưu đãi hoặc dịch vụ nổi bật', 'Mời đặt lịch hoặc quay lại']);
     expect(c.days.map((d) => d.goal)).toEqual(['Nhận diện', 'Tạo nhu cầu', 'Chuyên môn', 'Niềm tin', 'Thuyết phục', 'Uy tín', 'Niềm tin', 'Tạo nhu cầu', 'Chuyên nghiệp', 'Giá trị hữu ích', 'Giải đáp thắc mắc', 'Thương hiệu', 'Tương tác', 'Chuyển đổi', 'Doanh thu']);
     expect(c.week).toHaveLength(15);
     expect(c.perMonth).toBe(15);
-    expect(contentCalendar({ ...base, monthStart: '2027-02-01', daysInMonth: 28 }).days).toHaveLength(14);
+    const feb = contentCalendar({ ...base, monthStart: '2027-02-01', daysInMonth: 28 }).days;
+    expect(feb).toHaveLength(15);
+    expect(feb[feb.length - 1].date).toBe('2027-02-28'); // the last subject keeps February's last day
   });
   it('rt501: written in the trade’s own words', () => {
     const nail = contentCalendar(base).days;
     const food = contentCalendar({ ...base, trade: 'RESTAURANT' }).days;
     const dental = contentCalendar({ ...base, trade: 'DENTAL' }).days;
-    expect(nail.find((d) => d.slot === 'process')!.title).toContain('dũa form');
-    expect(food.find((d) => d.slot === 'team')!.title).toContain('bếp');
-    expect(food.find((d) => d.slot === 'book')!.title).toContain('bàn');
-    expect(dental.find((d) => d.slot === 'faq')!.title).toContain('bảo hiểm');
+    expect(nail.find((d) => d.slot === 'process')!.show.join(' ')).toContain('dũa form');
+    expect(JSON.stringify(food)).toMatch(/bếp/);
+    expect(food.find((d) => d.slot === 'book')!.title).toMatch(/Mời/);
+    expect(dental.find((d) => d.slot === 'faq')!.show.join(' ') + dental.find((d) => d.slot === 'faq')!.title).toMatch(/[Bb]ảo hiểm|khám/);
     expect(dental.find((d) => d.slot === 'result')!.topic).toContain('không trước–sau');
   });
   it('every day says what to make, what to show, why it matters and how it is measured', () => {

@@ -10,7 +10,8 @@ import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTa
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
-import { contentCalendar, ROTATION, slotOfDay, type CalDay, type TopicKey } from './content-calendar';
+import { contentCalendar, ROTATION, type CalDay, type TopicKey } from './content-calendar';
+import { regionOf } from './month-themes';
 import { CONTENT_FOCUS_KEY, cleanFocusMarks, contentFocus, FOCUS_RULES, type FocusKey } from './content-focus';
 import { FORMAT_KIND, KIND_FORMAT, PILLAR_TOPIC, TOPIC_PILLAR, dayWork, type DayWork, type PostRow } from './content-work';
 import { PLAN_SHEET_KEY, cleanSheet, entryHasContent, mergeEntry, type PlanSheet } from '../content/plan-sheet';
@@ -472,7 +473,7 @@ export class GrowthService {
     const since = new Date(Date.now() - 90 * 86400_000);
     const [top, tn] = await Promise.all([
       this.db.appointment.groupBy({ by: ['serviceId'], where: { tenantId, createdAt: { gte: since } }, _count: { _all: true }, orderBy: { _count: { serviceId: 'desc' } }, take: 6 }).catch(() => [] as Row[]),
-      this.db.tenant.findUnique({ where: { id: tenantId }, select: { city: true } }).catch(() => null as Row | null),
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { city: true, market: true } }).catch(() => null as Row | null),
     ]);
     const ids = (top as Row[]).map((r) => r.serviceId).filter(Boolean);
     let names: string[] = [];
@@ -513,7 +514,7 @@ export class GrowthService {
       (posted[d] ??= []).push({ platform: String(r.platform), href: r.permalink ?? null, img: r.thumbnailUrl ?? null, text: String(r.caption ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) });
     }
     const calIn = {
-      trade, services: names.slice(0, 3), monthStart: `${month}-01`, daysInMonth, today: dayKeyTz(new Date(), tz),
+      trade, services: names.slice(0, 6), monthStart: `${month}-01`, daysInMonth, today: dayKeyTz(new Date(), tz), region: regionOf(tn?.market, tz),
       postDays: DAYS_BY_COUNT[auto.perWeek] ?? DAYS_BY_COUNT[3], perWeek: auto.perWeek,
       has: {
         facebook: live('facebook') || live('meta_social') || auto.channels.includes('facebook'),
@@ -551,13 +552,13 @@ export class GrowthService {
       const own = dayOf.get(date);
       const key: TopicKey = (e?.pillar && PILLAR_TOPIC[e.pillar]) || own?.key || 'service';
       const brief = own && own.key === key ? own : briefOf.get(key) ?? own ?? calendar.days[0];
-      const sl = own && own.key === key ? slotOfDay(date) : null;
+      const sl = own && own.key === key ? own : null;
       const rot = Object.values(ROTATION).find((r) => r[0] === key);
       const msg = String((byDay.get(date) ?? [])[0]?.message ?? '').replace(/\s+/g, ' ').trim();
       const posts = posted[date] ?? [];
       return {
         ...brief, date, wd: new Date(`${date}T12:00:00Z`).getUTCDay(), weekNo: weekNo(Number(date.slice(8, 10))), key,
-        slot: sl?.slot, topic: sl ? brief.topic : rot?.[1] ?? brief.topic, goal: sl?.goal ?? rot?.[2] ?? brief.goal,
+        slot: sl?.slot, topic: sl ? sl.topic : rot?.[1] ?? brief.topic, goal: sl ? sl.goal : rot?.[2] ?? brief.goal,
         title: e?.topic || (msg ? msg.slice(0, 90) : brief.title),
         kind: (e?.format && FORMAT_KIND[e.format]) || brief.kind,
         status: (posts.length ? 'done' : date < today ? 'missed' : date === today ? 'today' : 'planned') as CalDay['status'], posts,
@@ -844,15 +845,15 @@ export class GrowthService {
     const today = dayKeyTz(new Date(), t.tz);
     // The salon's own trade and services — no paid calls, so the daily sweep costs nothing.
     const [tr, ind, svcs, assets] = await Promise.all([
-      this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true } }).catch(() => null as Row | null),
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true, market: true } }).catch(() => null as Row | null),
       this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null as Row | null),
-      this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true }, orderBy: { createdAt: 'asc' }, take: 3 }).catch(() => [] as Row[]),
+      this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true }, orderBy: { createdAt: 'asc' }, take: 6 }).catch(() => [] as Row[]),
       this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0),
     ]);
     const trade = refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '');
     const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
     const plan = contentCalendar({
-      trade: String(trade), services: (svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean), monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3,
+      trade: String(trade), services: (svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean), monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region: regionOf(tr?.market, t.tz),
       has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0,
     });
     const brief = new Map<string, CalDay>(plan.days.map((d) => [d.date, d]));

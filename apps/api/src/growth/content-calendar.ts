@@ -16,9 +16,10 @@
  * Pure. No price is invented: a price is always "giá từ menu của tiệm".
  */
 import { famOf, KIT, type Fam } from './content-plan';
+import { monthTheme, type Holiday, type Region } from './month-themes';
 
 export type TopicKey = 'service' | 'knowledge' | 'result' | 'review' | 'offer' | 'space' | 'retain';
-export interface WeekdayTopic { wd: number; day: string; key: TopicKey; topic: string; goal: string; on: boolean }
+export interface WeekdayTopic { wd: number; day: string; key: TopicKey; topic: string; goal: string; on: boolean; /** rt503: this month's angle */ angle?: string | null }
 export interface MatrixRow { topic: string; ours: string }
 export interface ChannelDuty { key: string; name: string; duty: string; state: 'on' | 'missing' | 'optional' }
 export interface CalDay {
@@ -31,7 +32,7 @@ export interface CalDay {
   status: 'done' | 'missed' | 'today' | 'planned';
   posts: { platform: string; href: string | null; img: string | null; text: string }[];
 }
-export interface Calendar { perWeek: number; perMonth?: number; channels: ChannelDuty[]; matrix: MatrixRow[]; matrixTrade: string; week: WeekdayTopic[]; days: CalDay[] }
+export interface Calendar { perWeek: number; perMonth?: number; /** rt503 */ theme?: { season: string; design: string; offer: string; holidays: Holiday[] }; channels: ChannelDuty[]; matrix: MatrixRow[]; matrixTrade: string; week: WeekdayTopic[]; days: CalDay[] }
 
 const WD = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 /** The agency's fixed weekly rotation (0 = Sunday). */
@@ -114,9 +115,12 @@ export interface CalendarInput {
   posted: Record<string, { platform: string; href: string | null; img: string | null; text: string }[]>;
   /** photos of the salon ready to use (its bin). Few → the plan leans on designed posts. */
   assets?: number;
+  /** rt503: the salon's market for holidays and seasons (Australia has summer at Christmas). */
+  region?: Region;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const weekNoOf = (d: number) => (d <= 7 ? 1 : d <= 14 ? 2 : d <= 21 ? 3 : 4);
 const weekday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
@@ -146,14 +150,37 @@ export function contentCalendar(x: CalendarInput): Calendar {
   const have = 'Ảnh có sẵn trong kho và trên trang của tiệm';
   const days: CalDay[] = [];
   // rt501: the fifteen subjects of the month, every other day, written for this trade.
-  MONTH_SLOTS.forEach((sl, n) => {
-    if (sl.day > x.daysInMonth) return;
+  // rt503: each subject gets this month's angle; the month's big holiday pulls the offer post just before it.
+  const month = x.monthStart.slice(0, 7);
+  const theme = monthTheme(fam, month, x.region ?? 'US', MATRIX[fam][6]);
+  // A 28-day February keeps the last subject ("Mời đặt lịch") on its last day.
+  const slots = MONTH_SLOTS.map((sl) => ({ ...sl, day: sl.slot === 'book' ? Math.min(sl.day, x.daysInMonth) : sl.day })).filter((sl) => sl.day <= x.daysInMonth);
+  if (theme.anchor) {
+    const hd = Number(theme.anchor.date.slice(8, 10));
+    const target = [...slots].reverse().find((sl) => sl.day < hd && sl.day >= hd - 6);
+    const offer = slots.find((sl) => sl.slot === 'offer');
+    if (target && offer && target !== offer) {
+      const keep = { slot: target.slot, key: target.key, topic: target.topic, goal: target.goal };
+      Object.assign(target, { slot: offer.slot, key: offer.key, topic: offer.topic, goal: offer.goal });
+      Object.assign(offer, keep);
+    }
+  }
+  const svcList = svc.slice(0, 6);
+  slots.forEach((sl, n) => {
     const date = `${x.monthStart.slice(0, 8)}${pad(sl.day)}`;
-    const s0 = svc[n % svc.length];
+    const angle = theme.angle(sl.slot, svcList, n);
+    const s0 = sl.slot === 'hero' && angle ? angle : svc[n % svc.length];
     const it = slotItem(sl.slot, sl.key, s0);
+    const near = theme.holidays.find((h) => h.date >= date && Number(h.date.slice(8, 10)) - sl.day <= 6);
+    const title = angle ? cap1(angle) : it.title;
+    const show = [
+      ...(angle && angle !== it.title ? [`Góc của tháng: ${angle}`] : []),
+      ...(near ? [`Gắn với ${near.name} (${Number(near.date.slice(8, 10))}/${Number(near.date.slice(5, 7))})`] : []),
+      ...it.show,
+    ];
     const posts = x.posted[date] ?? [];
     const status: CalDay['status'] = posts.length ? 'done' : date < x.today ? 'missed' : date === x.today ? 'today' : 'planned';
-    days.push({ date, wd: weekday(date), weekNo: weekNoOf(sl.day), key: sl.key, slot: sl.slot, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, ...it, status, posts });
+    days.push({ date, wd: weekday(date), weekNo: weekNoOf(sl.day), key: sl.key, slot: sl.slot, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, ...it, title, show, status, posts });
   });
 
   /** The eight subjects the weekly rotation did not have, per trade (KIT + MATRIX). */
@@ -164,7 +191,7 @@ export function contentCalendar(x: CalendarInput): Calendar {
       case 'brand': return { kind: rich ? 'video' : 'carousel', channel: rich ? reels : feed, title: food ? `Chào bạn, đây là ${k.name} của chúng tôi` : `Chào bạn, đây là ${k.name} của chúng tôi: chúng tôi làm gì, khác ở đâu`, show: [rich ? `Video dựng từ ${have.toLowerCase()}: mặt tiền, không gian, ${k.seat}` : made, `Một câu nói điều tiệm làm tốt nhất (lấy từ ${food ? 'món bán chạy' : 'dịch vụ được đặt nhiều nhất'})`, 'Địa chỉ, giờ mở cửa', `Cuối: nút ${cta}`], value: 'Người mới biết tiệm là ai, ở đâu, khác gì.', measure: 'Lượt theo dõi mới, lượt xem trang', source: rich ? 'existing' : 'lumio', fallback: null };
       case 'problem': return { kind: 'carousel', channel: feed, title: food ? `Đói mà không biết ăn gì? ${s} cho bữa nhanh và ngon` : `Vấn đề hay gặp và cách ${k.name} giải quyết: ${k.ask.split(',')[0]}`, show: [made, 'Ảnh 1: vấn đề khách hay gặp, nói bằng lời của khách', `Ảnh 2–3: tiệm giải quyết thế nào bằng ${s}`, `Ảnh cuối: ${cta}`], value: 'Khách thấy chính mình trong vấn đề và thấy lối ra.', measure: 'Lượt lưu, tin nhắn hỏi', source: 'lumio', fallback: null };
       case 'new': return { kind: rich ? 'video' : 'photo', channel: rich ? reels : feed, title: `Mới ở tiệm: ${k.trend}`, show: ['Món / dịch vụ / mẫu mới tiệm đang có — hỏi tiệm hoặc xem menu mới nhất; chưa có gì mới thì làm mẫu theo mùa', rich ? `Dựng từ ${have.toLowerCase()}` : made, 'Giá từ menu của tiệm', `Cuối: nút ${cta}`], value: 'Khách cũ có lý do quay lại, khách mới thấy tiệm bắt kịp xu hướng.', measure: 'Lượt xem, tin nhắn hỏi', source: rich ? 'existing' : 'lumio', fallback: null };
-      case 'process': return { kind: rich ? 'video' : 'carousel', channel: rich ? reels : feed, title: `Quy trình ${s}: ${k.steps}`, show: [rich ? `Video dựng từ ${have.toLowerCase()}, theo thứ tự các bước` : `${made}; mỗi ảnh một bước`, `Một cảnh sạch sẽ: ${k.clean}`, `Cuối: nút ${cta}`], value: 'Khách thấy làm cẩn thận, sạch sẽ, đáng tiền.', measure: 'Thời gian xem, lượt chia sẻ', source: rich ? 'existing' : 'lumio', fallback: null };
+      case 'process': return { kind: rich ? 'video' : 'carousel', channel: rich ? reels : feed, title: `Quy trình ${s}: ${k.steps}`, show: [rich ? `Video dựng từ ${have.toLowerCase()}, theo thứ tự các bước` : `${made}; mỗi ảnh một bước`, `Trình tự: ${k.steps}`, `Một cảnh sạch sẽ: ${k.clean}`, `Cuối: nút ${cta}`], value: 'Khách thấy làm cẩn thận, sạch sẽ, đáng tiền.', measure: 'Thời gian xem, lượt chia sẻ', source: rich ? 'existing' : 'lumio', fallback: null };
       case 'home': return { kind: 'carousel', channel: feed, title: food ? `Mẹo: ${k.again}` : `${care}: ${k.again}`, show: [made, '3–5 mẹo ngắn, làm được ở nhà', 'Ảnh cuối: khi nào nên quay lại tiệm'], value: 'Giá trị thật cho người xem, giữ tiệm trong đầu khách.', measure: 'Lượt lưu, lượt chia sẻ', source: 'lumio', fallback: null };
       case 'faq': return { kind: 'carousel', channel: feed, title: `Câu hỏi thường gặp: ${k.ask}`, show: [made, 'Mỗi ảnh một câu hỏi thật khách hay hỏi qua tin nhắn, trả lời ngắn', 'Giá ghi "từ … theo menu", không hứa kết quả', `Ảnh cuối: ${cta}`], value: 'Khách bớt lo trước khi đặt, tiệm bớt trả lời lặp lại.', measure: 'Lượt lưu, tin nhắn giảm câu hỏi lặp', source: 'lumio', fallback: null };
       case 'space': return { kind: rich ? 'video' : 'photo', channel: rich ? reels : feed, title: food ? 'Một buổi ở quán: chỗ ngồi, không khí, món ra bàn' : `Một buổi ở ${k.name}: từ lúc bước vào tới ${k.seat}`, show: [rich ? `Video dựng từ ảnh không gian trong kho` : 'Một ảnh không gian thợ gửi qua mã QR ở quầy', `Chi tiết dễ chịu: ${k.clean}`, `Cuối: nút ${cta}`], value: 'Khách hình dung trải nghiệm trước khi tới.', measure: 'Lượt xem, lượt bấm chỉ đường', source: rich ? 'existing' : 'optional', fallback: rich ? null : `Không có ảnh: ${made.toLowerCase()}` };
@@ -195,10 +222,11 @@ export function contentCalendar(x: CalendarInput): Calendar {
   }
 
   // rt501: the table the client reads is the month's fifteen subjects (it was the weekly rotation).
-  const week: WeekdayTopic[] = MONTH_SLOTS.filter((sl) => sl.day <= x.daysInMonth).map((sl) => ({ wd: sl.day, day: `Ngày ${sl.day}`, key: sl.key, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, on: true }));
+  const week: WeekdayTopic[] = days.map((d) => ({ wd: Number(d.date.slice(8, 10)), day: `Ngày ${Number(d.date.slice(8, 10))}`, key: d.key, topic: d.topic, goal: d.goal, on: true, angle: d.title }));
   void WD;
   return {
     perWeek: x.perWeek, perMonth: days.length, channels,
+    theme: { season: theme.season.vi, design: theme.design, offer: theme.offer, holidays: theme.holidays },
     matrix: MATRIX_ROWS.map((topic, i) => ({ topic, ours: MATRIX[fam][i] })), matrixTrade: k.name,
     week, days,
   };

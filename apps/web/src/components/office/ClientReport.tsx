@@ -240,7 +240,9 @@ export type CalendarView = {
   perMonth?: number;
   channels: { key: string; name: string; duty: string; state: 'on' | 'missing' | 'optional' }[];
   matrix: { topic: string; ours: string }[]; matrixTrade: string;
-  week: { wd: number; day: string; key: string; topic: string; goal: string; on: boolean }[];
+  week: { wd: number; day: string; key: string; topic: string; goal: string; on: boolean; angle?: string | null }[];
+  /** rt503: the month's season, design line, offer and holidays */
+  theme?: { season: string; design: string; offer: string; holidays: { date: string; name: string; short: string; big: boolean }[] };
   days: CalDay[];
   /** rt499: true when the days come from the team's plan; false = the agency's suggested rotation */
   fromPlan?: boolean;
@@ -429,20 +431,29 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
 
       {cal && tab === 'tuan' && (
         <div style={{ display: 'grid', gap: 8 }}>
+          {cal.theme && (
+            <div style={{ ...box, display: 'grid', gap: 4, fontSize: 14 }}>
+              <div><b>Tháng này:</b> {cal.theme.season} · mẫu chính “{cal.theme.design}” · ưu đãi “{cal.theme.offer}”</div>
+              {cal.theme.holidays.length > 0 && (
+                <div style={{ color: C.faint }}>Ngày lễ: {cal.theme.holidays.map((h) => `${h.name} (${Number(h.date.slice(8))}/${Number(h.date.slice(5, 7))})`).join(' · ')}. Bài ưu đãi được dời lên ngay trước ngày lễ lớn.</div>
+              )}
+            </div>
+          )}
           <div style={{ ...box, overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: phone ? 0 : 560 }}>
-              <thead><tr><th style={th}>Ngày</th><th style={th}>Chủ đề</th><th style={th}>Mục tiêu marketing</th><th style={{ ...th, textAlign: 'right' }}>Đăng</th></tr></thead>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: phone ? 0 : 640 }}>
+              <thead><tr><th style={th}>Ngày</th><th style={th}>Chủ đề</th><th style={th}>Tháng này</th><th style={th}>Mục tiêu marketing</th><th style={{ ...th, textAlign: 'right' }}>Đăng</th></tr></thead>
               <tbody>{cal.week.map((w) => (
                 <tr key={w.wd} style={{ opacity: w.on ? 1 : 0.55 }}>
                   <td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap' }}>{w.day}</td>
                   <td style={td}>{w.topic}</td>
+                  <td style={{ ...td, fontWeight: 600 }}>{w.angle || '—'}</td>
                   <td style={td}>{w.goal}</td>
                   <td style={{ ...td, textAlign: 'right' }}>{w.on ? <b style={{ color: C.go }}>✓</b> : <span style={{ color: C.faint }}>—</span>}</td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
-          <div style={{ fontSize: 13, color: C.faint }}>Lộ trình chủ đề lặp lại mỗi tháng, hai ngày một bài. Đội Lumio điền sẵn vào Plan tháng của tiệm; bài nào tiệm có ý riêng thì đội Lumio đổi theo.</div>
+          <div style={{ fontSize: 13, color: C.faint }}>15 chủ đề giữ nguyên mỗi tháng, nhưng góc viết đổi theo tháng, theo mùa và ngày lễ của khu vực tiệm. Hệ thống tự điền vào Plan tháng mỗi ngày (chỉ điền ngày còn trống); bài nào tiệm có ý riêng thì đội Lumio đổi theo.</div>
         </div>
       )}
 

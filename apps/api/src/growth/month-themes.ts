@@ -1,0 +1,202 @@
+/**
+ * rt503 — EVERY MONTH ITS OWN ANGLES, AND THE HOLIDAYS PLACED BY THEMSELVES.
+ *
+ * The 15 subjects (content-calendar MONTH_SLOTS) stay fixed; what each one is
+ * ABOUT changes month to month, the way the CEO's example reads:
+ *   Tháng 1: Câu chuyện tiệm · Gel X · Phân biệt Gel và Acrylic · Mẫu mùa đông …
+ *   Tháng 2: Điểm khác biệt · Pedicure · Lợi ích Pedicure · Mẫu Valentine …
+ *   Tháng 3: Cam kết chất lượng · Dip Powder · Cách chọn dáng móng · Mẫu mùa xuân …
+ * Angles rotate per trade; the season follows the salon's hemisphere
+ * (Australia has summer at Christmas); the month's holidays for the salon's
+ * market name the seasonal design, the offer ("Valentine Special") and move
+ * the offer post to the slot just before the holiday.
+ *
+ * Pure. Dates of moving holidays are computed (nth weekday) or listed (lunar).
+ */
+import type { Fam } from './content-plan';
+import type { SlotKey } from './content-calendar';
+
+export type Region = 'US' | 'CA' | 'AU' | 'VN';
+export function regionOf(market: string | null | undefined, tz: string | null | undefined): Region {
+  if (String(market).toUpperCase() === 'VN') return 'VN';
+  if (String(tz ?? '').startsWith('Australia/') || String(market).toUpperCase() === 'AU') return 'AU';
+  if (String(market).toUpperCase() === 'CA') return 'CA';
+  return 'US';
+}
+
+export interface Holiday { date: string; name: string; short: string; big: boolean; /** names the month's design ("Mẫu Valentine"); New Year and Black Friday only name the offer */ design?: boolean }
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** The nth weekday (0 = Sunday) of a month; n = -1 for the last one. */
+function nthWeekday(y: number, m: number, wd: number, n: number): number {
+  if (n > 0) { const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); return 1 + ((wd - first + 7) % 7) + (n - 1) * 7; }
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate(); const lastWd = new Date(Date.UTC(y, m - 1, lastDay)).getUTCDay();
+  return lastDay - ((lastWd - wd + 7) % 7);
+}
+/** Lunar New Year (Tết) and Mid-Autumn, by year. */
+const TET: Record<number, string> = { 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03', 2031: '01-23' };
+const MID_AUTUMN: Record<number, string> = { 2026: '09-25', 2027: '09-15', 2028: '10-03', 2029: '09-22', 2030: '09-12', 2031: '10-01' };
+const EASTER: Record<number, string> = { 2026: '04-05', 2027: '03-28', 2028: '04-16', 2029: '04-01', 2030: '04-21', 2031: '04-13' };
+
+/** The holidays of one month that sell for a salon in this market. */
+export function holidaysOf(month: string, region: Region): Holiday[] {
+  const y = Number(month.slice(0, 4)); const m = Number(month.slice(5, 7));
+  const out: Holiday[] = [];
+  const add = (mm: number, d: number, name: string, short: string, big = true, design = big) => { if (mm === m) out.push({ date: `${y}-${pad(mm)}-${pad(d)}`, name, short, big, design }); };
+  const fixed = (md: string | undefined, name: string, short: string, big = true) => { if (md) add(Number(md.slice(0, 2)), Number(md.slice(3, 5)), name, short, big); };
+  add(1, 1, 'Năm mới', 'New Year', true, false);
+  // Tết leads in Vietnam; elsewhere Valentine leads February and Lunar New Year is mentioned.
+  fixed(TET[y], 'Tết Nguyên Đán', region === 'VN' ? 'Tết' : 'Lunar New Year', region === 'VN');
+  add(2, 14, 'Valentine', 'Valentine');
+  add(3, 8, 'Quốc tế Phụ nữ 8/3', region === 'VN' ? '8/3' : "Women's Day", region === 'VN');
+  if (region !== 'VN') fixed(EASTER[y], 'Lễ Phục Sinh', 'Easter', false);
+  if (region === 'US' || region === 'CA' || region === 'AU') add(5, nthWeekday(y, 5, 0, 2), 'Ngày của Mẹ', "Mother's Day");
+  if (region === 'US' || region === 'CA') add(6, nthWeekday(y, 6, 0, 3), 'Ngày của Cha', "Father's Day", false);
+  if (region === 'AU') add(9, nthWeekday(y, 9, 0, 1), 'Ngày của Cha', "Father's Day", false);
+  if (region === 'US') add(7, 4, 'Quốc khánh Mỹ', '4th of July', false);
+  if (region === 'CA') add(7, 1, 'Canada Day', 'Canada Day', false);
+  if (region === 'VN') { fixed(MID_AUTUMN[y], 'Trung Thu', 'Trung Thu', false); add(10, 20, 'Phụ nữ Việt Nam 20/10', '20/10'); add(11, 20, 'Nhà giáo 20/11', '20/11', false); }
+  if (region === 'CA') add(10, nthWeekday(y, 10, 1, 2), 'Lễ Tạ Ơn (Canada)', 'Thanksgiving', false);
+  if (region !== 'VN') add(10, 31, 'Halloween', 'Halloween');
+  if (region === 'US') { const tg = nthWeekday(y, 11, 4, 4); add(11, tg, 'Lễ Tạ Ơn', 'Thanksgiving', true, true); add(11, tg + 1, 'Black Friday', 'Black Friday', true, false); }
+  if (region === 'AU' || region === 'CA') add(11, nthWeekday(y, 11, 5, -1), 'Black Friday', 'Black Friday', true, false);
+  add(12, 25, 'Giáng sinh', region === 'VN' ? 'Noel' : 'Christmas');
+  if (region === 'AU' || region === 'CA') add(12, 26, 'Boxing Day', 'Boxing Day', false);
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Season by hemisphere. */
+export function seasonOf(month: string, region: Region): { vi: string; en: string } {
+  const m = Number(month.slice(5, 7));
+  const north = ['đông', 'đông', 'xuân', 'xuân', 'xuân', 'hè', 'hè', 'hè', 'thu', 'thu', 'thu', 'đông'][m - 1];
+  const flip: Record<string, string> = { 'đông': 'hè', 'hè': 'đông', 'xuân': 'thu', 'thu': 'xuân' };
+  const vi = region === 'AU' ? flip[north] : north;
+  const en: Record<string, string> = { 'đông': 'Winter', 'xuân': 'Spring', 'hè': 'Summer', 'thu': 'Fall' };
+  return { vi: `mùa ${vi}`, en: en[vi] };
+}
+
+/** Each slot's angle, three (or more) per trade, rotating by month. {svc} = one of the salon's services. */
+type Angles = Partial<Record<SlotKey, string[]>>;
+const COMMON: Angles = {
+  brand: ['Câu chuyện tiệm', 'Điểm khác biệt của tiệm', 'Cam kết chất lượng'],
+  team: ['Giới thiệu chủ tiệm', 'Giới thiệu đội ngũ', 'Kỹ năng và kinh nghiệm của đội ngũ'],
+  review: ['Trải nghiệm dịch vụ', 'Chất lượng phục vụ', 'Khách hàng thân thiết'],
+  new: ['Bộ sưu tập mới', 'Mẫu thiết kế mới', 'Combo dịch vụ'],
+  space: ['Không gian tiệm', 'Khu vực {svc}', 'Trải nghiệm thư giãn'],
+  book: ['Mời đặt lịch', 'Mời đi cùng bạn bè', 'Mời khách cũ quay lại'],
+};
+const BY_FAM: Record<Fam, Angles> = {
+  nail: {
+    tips: ['Phân biệt Gel và Acrylic', 'Lợi ích của Pedicure', 'Cách chọn dáng móng'],
+    problem: ['Móng dễ gãy', 'Da chân khô, nứt gót', 'Móng yếu, mỏng'],
+    process: ['Vệ sinh dụng cụ', 'Quy trình Pedicure', 'Quy trình {svc}'],
+    home: ['Dưỡng móng tại nhà', 'Dưỡng da tay', 'Giữ màu móng lâu'],
+    faq: ['Gel giữ được bao lâu?', 'Có cần đặt lịch trước không?', 'Nên làm móng bao lâu một lần?'],
+    engage: ['Bình chọn màu móng', 'Chọn mẫu yêu thích', 'Chọn dáng móng'],
+    new: ['Bộ màu mới', 'Mẫu thiết kế mới', 'Combo dịch vụ'],
+  },
+  lash: {
+    tips: ['Classic, Hybrid hay Volume?', 'Chọn độ dài mi hợp mắt', 'Nối mi có hại mi thật không?'],
+    problem: ['Mi thưa, ngắn', 'Mi rụng sau khi nối', 'Mắt nhạy cảm khi nối mi'],
+    process: ['Vệ sinh và an toàn khi nối mi', 'Quy trình nối mi Volume', 'Quy trình dặm mi'],
+    home: ['Rửa mặt khi đang nối mi', 'Ngủ sao cho mi bền', 'Chải mi mỗi sáng'],
+    faq: ['Nối mi giữ được bao lâu?', 'Bao lâu nên dặm mi?', 'Có cộm mắt không?'],
+    engage: ['Bình chọn kiểu mi', 'Mi tự nhiên hay mi đậm?', 'Chọn độ cong mi'],
+  },
+  hair: {
+    tips: ['Balayage khác nhuộm thường thế nào', 'Chọn kiểu tóc hợp khuôn mặt', 'Phục hồi tóc hư tổn'],
+    problem: ['Tóc khô xơ, chẻ ngọn', 'Màu nhuộm nhanh phai', 'Tóc mỏng, xẹp'],
+    process: ['Quy trình tư vấn trước khi cắt', 'Quy trình nhuộm balayage', 'Quy trình {svc}'],
+    home: ['Gội đúng cách để giữ màu', 'Sấy tóc không hư', 'Dưỡng tóc qua đêm'],
+    faq: ['Tẩy có hư tóc không?', 'Màu giữ được bao lâu?', 'Bao lâu nên cắt tỉa một lần?'],
+    engage: ['Bình chọn màu tóc', 'Tóc ngắn hay tóc dài?', 'Chọn kiểu cho mùa tới'],
+  },
+  spa: {
+    tips: ['Da khô, da dầu chăm khác nhau thế nào', 'Lợi ích của tẩy tế bào chết', 'Chọn liệu trình hợp loại da'],
+    problem: ['Da khô mùa lạnh', 'Da xỉn màu, mệt mỏi', 'Căng thẳng, mất ngủ'],
+    process: ['Vệ sinh phòng và dụng cụ', 'Quy trình chăm sóc da mặt', 'Quy trình {svc}'],
+    home: ['Chăm da buổi tối', 'Uống nước và giấc ngủ cho da', 'Dưỡng ẩm đúng cách'],
+    faq: ['Liệu trình mất bao lâu?', 'Da nhạy cảm có làm được không?', 'Bao lâu nên làm một lần?'],
+    engage: ['Bình chọn liệu trình yêu thích', 'Bạn thư giãn bằng cách nào?', 'Chọn hương tinh dầu'],
+  },
+  massage: {
+    tips: ['Massage Thái, Thụy Điển hay đá nóng?', 'Chọn 60 hay 90 phút', 'Lực tay mạnh hay nhẹ?'],
+    problem: ['Đau mỏi vai gáy do ngồi nhiều', 'Căng cơ sau tập luyện', 'Chân mỏi sau ngày dài đứng'],
+    process: ['Vệ sinh phòng, khăn và ga mới', 'Một buổi massage diễn ra thế nào', 'Quy trình {svc}'],
+    home: ['Giãn cơ vai gáy 5 phút', 'Ngâm chân thư giãn', 'Tư thế ngồi làm việc đúng'],
+    faq: ['Có massage cặp đôi không?', 'Nên đặt trước bao lâu?', 'Bao lâu nên massage một lần?'],
+    engage: ['Bình chọn liệu trình', 'Bạn mỏi chỗ nào nhất?', 'Đá nóng hay tinh dầu?'],
+  },
+  beauty: {
+    tips: ['Chọn dịch vụ hợp với bạn', 'Lợi ích của {svc}', 'Chăm sóc đúng cách'],
+    problem: ['Vấn đề khách hay gặp nhất', 'Kết quả không giữ được lâu', 'Không biết bắt đầu từ đâu'],
+    process: ['Vệ sinh dụng cụ', 'Quy trình {svc}', 'Một buổi tại tiệm'],
+    home: ['Chăm sóc tại nhà', 'Giữ kết quả lâu hơn', 'Mẹo nhỏ mỗi ngày'],
+    faq: ['Mất bao lâu?', 'Có cần đặt lịch trước không?', 'Bao lâu nên quay lại?'],
+    engage: ['Bình chọn mẫu yêu thích', 'Bạn thích kiểu nào?', 'Chọn cho mùa tới'],
+  },
+  food: {
+    brand: ['Câu chuyện của quán', 'Điều làm quán khác biệt', 'Cam kết nguyên liệu tươi'],
+    team: ['Người đứng bếp', 'Đội phục vụ', 'Một ngày trong bếp'],
+    review: ['Khách nói gì về món ăn', 'Chất lượng phục vụ', 'Khách quen của quán'],
+    new: ['Món mới trong thực đơn', 'Món theo mùa', 'Combo gia đình'],
+    space: ['Không gian quán', 'Góc ngồi đẹp nhất quán', 'Bữa tối ấm cúng'],
+    book: ['Mời đặt bàn', 'Mời đi cùng bạn bè, gia đình', 'Mời khách cũ quay lại'],
+    tips: ['Ăn {svc} đúng điệu', 'Món nào hợp với ai', 'Bí quyết nước dùng'],
+    problem: ['Đói mà không biết ăn gì', 'Cần bữa nhanh giờ trưa', 'Tiệc đông người chọn món gì'],
+    process: ['Bếp sạch, nguyên liệu tươi', 'Nấu {svc} thế nào', 'Từ bếp ra bàn'],
+    home: ['Hâm nóng món mang về đúng cách', 'Bảo quản đồ ăn còn thừa', 'Mẹo ăn ngon hơn'],
+    faq: ['Có món chay không?', 'Có nhận đặt tiệc không?', 'Có giao hàng không?'],
+    engage: ['Bình chọn món yêu thích', 'Cay hay không cay?', 'Chọn món cho cuối tuần'],
+  },
+  dental: {
+    brand: ['Câu chuyện phòng khám', 'Điều làm phòng khám khác biệt', 'Cam kết an toàn, nhẹ nhàng'],
+    team: ['Gặp bác sĩ', 'Đội ngũ trợ thủ và lễ tân', 'Kinh nghiệm của bác sĩ'],
+    review: ['Bệnh nhân nói gì', 'Trải nghiệm không đau', 'Bệnh nhân lâu năm'],
+    new: ['Thiết bị mới', 'Dịch vụ mới', 'Gói khám gia đình'],
+    space: ['Phòng khám sạch sẽ', 'Khu chờ thoải mái', 'Trải nghiệm một lần khám'],
+    book: ['Đặt lịch khám', 'Khám cho cả gia đình', 'Nhắc khám định kỳ 6 tháng'],
+    tips: ['Đánh răng và dùng chỉ đúng cách', 'Tẩy trắng an toàn', 'Niềng răng: những điều cần biết'],
+    problem: ['Ê buốt răng', 'Chảy máu chân răng', 'Răng ố vàng'],
+    process: ['Dụng cụ tiệt trùng', 'Một lần lấy cao răng', 'Quy trình {svc}'],
+    home: ['Chăm răng cho trẻ', 'Thực phẩm tốt cho răng', 'Chọn bàn chải và kem đánh răng'],
+    faq: ['Bao lâu nên khám một lần?', 'Có đau không?', 'Bảo hiểm có trả không?'],
+    engage: ['Bạn đánh răng mấy lần một ngày?', 'Bình chọn câu hỏi tuần sau', 'Đố vui về răng'],
+  },
+};
+
+/** Months since 2000 — the rotation index. */
+const idx = (month: string) => (Number(month.slice(0, 4)) - 2000) * 12 + Number(month.slice(5, 7)) - 1;
+
+export interface MonthTheme {
+  season: { vi: string; en: string };
+  holidays: Holiday[];
+  /** the month's design line: "Mẫu Valentine", "Mẫu mùa đông" */
+  design: string;
+  /** the month's offer: "Valentine Special", "Weekday Special" */
+  offer: string;
+  /** slot → its angle this month */
+  angle: (slot: SlotKey, services: string[], n: number) => string | null;
+  /** the holiday the offer post should land just before, if any */
+  anchor: Holiday | null;
+}
+
+export function monthTheme(fam: Fam, month: string, region: Region, defaultOffer: string): MonthTheme {
+  const season = seasonOf(month, region);
+  const holidays = holidaysOf(month, region);
+  const big = holidays.find((h) => h.big) ?? null;
+  const designBy = holidays.find((h) => h.big && h.design) ?? null;
+  const design = designBy ? `Mẫu ${designBy.name}` : `Mẫu ${season.vi}`;
+  const offer = big ? `${big.short} Special` : (Number(month.slice(5, 7)) % 3 === 0 ? `${season.en} Special` : defaultOffer);
+  const i = idx(month);
+  const angle = (slot: SlotKey, services: string[], n: number): string | null => {
+    if (slot === 'hero') return services.length ? services[i % services.length] : null;
+    if (slot === 'result') return fam === 'dental' ? `Phòng khám ${season.vi}` : fam === 'food' ? `Món ${designBy ? designBy.name : season.vi}` : design;
+    if (slot === 'offer') return offer;
+    const list = BY_FAM[fam][slot] ?? COMMON[slot];
+    if (!list?.length) return null;
+    const svc = services.length ? services[(i + n) % services.length] : '';
+    return list[i % list.length].replace('{svc}', svc || 'dịch vụ chính');
+  };
+  return { season, holidays, design, offer, angle, anchor: big };
+}

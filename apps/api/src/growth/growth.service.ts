@@ -11,6 +11,8 @@ import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
 import { contentCalendar } from './content-calendar';
+import { CONTENT_FOCUS_KEY, cleanFocusMarks, contentFocus, FOCUS_RULES, type FocusKey } from './content-focus';
+import { CONTENT_WORK_KEY, cleanWorkMark, cleanWorkMarks, dayWork, postStateOf, type DayWork, type WorkMarks } from './content-work';
 import { assess, cleanPlan, dayOfPlan, scorecard, goals as planGoals, outcomes, priorities, sources, stages, value as planValue, wrap, type PlanSetting, type TaskState } from './strategy';
 import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings } from '../content/autopilot';
 import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
@@ -250,6 +252,8 @@ export class GrowthService {
         };
         const group = tradeGroup(String(trade));
         const lk = leaks(pf);
+        // rt498: which of the eight problems this salon has — the content staff pick topics from it.
+        const focus = await this.focusFor(tenantId, t.tz, keys, pf, lk.leaks).catch((e) => { this.logger.warn(`focus ${tenantId}: ${(e as Error).message}`); return null; });
         // rt476: every piece of work the system did this month, and six months of the numbers an owner watches.
         const teamDone = doneInMonth(await this.loadTasks(tenantId), month);
         const done = await this.monthWork(tenantId, t.tz, keys, {
@@ -299,7 +303,7 @@ export class GrowthService {
         const ret = await this.retentionFor(tenantId, t.tz, month, String(trade), ps, now).catch((e) => { this.logger.warn(`retention ${tenantId}: ${(e as Error).message}`); return null; });
         if (ret) strategy.scorecard = strategy.scorecard.map((x) => (x.key === 'retain' ? retainScore(ret) : x));
         return {
-          strategy, plan, done, doneTotal: workTotal(done), trend, retention: ret,
+          strategy, plan, done, doneTotal: workTotal(done), trend, retention: ret, focus,
           headline: headline(curT ? { ...curT, calls: maps ? Number(maps.calls) || 0 : null, directions: maps ? Number(maps.directions) || 0 : null } : undefined, cmpT, state === 'live') + (ret ? retentionLine(ret) : ''),
           leaks: lk, situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
           // rt475: what the team ticked done this month — the client's "Lumio đã làm".
@@ -521,7 +525,23 @@ export class GrowthService {
       posted,
       assets: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0)) || 0,
     });
-    return { ...plan, weeks, calendar };
+    // rt497: who makes each day's post, by when, and where it stands — this salon's rows only.
+    const today = dayKeyTz(new Date(), tz);
+    const [marks, sched] = await Promise.all([
+      this.loadWork(tenantId),
+      this.db.scheduledPost.findMany({
+        where: { tenantId, scheduledAt: { gte: startOfDayTz(`${month}-01`, tz), lt: startOfDayTz(addDaysToKey(`${month}-${String(daysInMonth).padStart(2, '0')}`, 1), tz) } },
+        select: { scheduledAt: true, status: true, approvedAt: true, reviewRequestedAt: true, postedAt: true, writerName: true }, take: 300,
+      }).catch(() => [] as Row[]),
+    ]);
+    const byDay = new Map<string, Row[]>();
+    for (const r of sched as Row[]) { const d = dayKeyTz(new Date(r.scheduledAt), tz); (byDay.get(d) ?? byDay.set(d, []).get(d)!).push(r); }
+    const days = calendar.days.map((d) => {
+      const rows = byDay.get(d.date) ?? [];
+      const writer = (rows.find((r) => r.writerName)?.writerName as string | undefined) ?? null;
+      return { ...d, work: dayWork({ date: d.date, today, posted: d.posts.length > 0, post: postStateOf(rows as never), mark: marks[d.date], writer }) };
+    });
+    return { ...plan, weeks, calendar: { ...calendar, days } };
   }
 
   /** rt476 — up to six months, ending with the month shown: the numbers an owner watches, as bars. */
@@ -738,6 +758,59 @@ export class GrowthService {
     await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: TASKS_KEY } }, create: { tenantId, key: TASKS_KEY, value }, update: { value } });
   }
 
+  // ------------------------------------------------------- rt498 the salon's problems → the content
+
+  private async focusFor(tenantId: string, tz: string, keys: string[], pf: PlaybookFacts, lks: { key: string; state: string; sign: string; symptom: string; check: string; lumio: string }[]) {
+    const byWeekday = [0, 0, 0, 0, 0, 0, 0];
+    if (keys.length) {
+      const appts = await this.db.appointment.findMany({
+        where: { tenantId, startTime: { gte: startOfDayTz(keys[0], tz), lt: startOfDayTz(addDaysToKey(keys[keys.length - 1], 1), tz) }, status: { notIn: ['CANCELLED'] } },
+        select: { startTime: true }, take: 5000,
+      }).catch(() => [] as Row[]);
+      for (const a of appts as Row[]) byWeekday[new Date(`${dayKeyTz(new Date(a.startTime), tz)}T12:00:00Z`).getUTCDay()]++;
+    }
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CONTENT_FOCUS_KEY } } }).catch(() => null);
+    return contentFocus({ f: pf, leaks: lks as never, byWeekday, marked: cleanFocusMarks(row?.value ?? null) });
+  }
+
+  /** The team marks (or unmarks) a problem the owner told them about, which the numbers cannot show. */
+  async markFocus(user: AuthenticatedUser, body: unknown) {
+    const tenantId = this.scope(user);
+    const b = (body && typeof body === 'object' ? body : {}) as { key?: unknown; on?: unknown };
+    const key = String(b.key ?? '') as FocusKey;
+    if (!FOCUS_RULES.some((r) => r.key === key)) throw new BadRequestException('Vấn đề không hợp lệ.');
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CONTENT_FOCUS_KEY } } }).catch(() => null);
+    const marked = new Set(cleanFocusMarks(row?.value ?? null));
+    if (b.on) marked.add(key); else marked.delete(key);
+    const value = { marked: [...marked] };
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: CONTENT_FOCUS_KEY } }, create: { tenantId, key: CONTENT_FOCUS_KEY, value: value as never }, update: { value: value as never } });
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.content_focus_marked', resourceType: 'setting', resourceId: CONTENT_FOCUS_KEY, metadata: { key, on: !!b.on } });
+    return { ok: true, marked: value.marked };
+  }
+
+  // ------------------------------------------------------- rt497 the content work
+
+  private async loadWork(tenantId: string): Promise<WorkMarks> {
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CONTENT_WORK_KEY } } }).catch(() => null);
+    return cleanWorkMarks(row?.value ?? null);
+  }
+
+  /** The content staff mark one posting day: who makes it, where it stands, a note, or the day it moved to. */
+  async markContent(user: AuthenticatedUser, date: string, body: unknown) {
+    const tenantId = this.scope(user);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new BadRequestException('Ngày không hợp lệ.');
+    const all = await this.loadWork(tenantId);
+    const me = await this.nameOf(user);
+    const next = { ...cleanWorkMark(body, all[date]), at: new Date().toISOString(), by: me };
+    all[date] = next;
+    // keep about four months of marks
+    const keys = Object.keys(all).sort();
+    for (const k of keys.slice(0, Math.max(0, keys.length - 130))) delete all[k];
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: CONTENT_WORK_KEY } }, create: { tenantId, key: CONTENT_WORK_KEY, value: all as never }, update: { value: all as never } });
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.content_marked', resourceType: 'setting', resourceId: CONTENT_WORK_KEY, metadata: { date, status: next.status ?? null, owner: next.owner ?? null, movedTo: next.movedTo ?? null } });
+    return { ok: true, date, mark: next };
+  }
+
   private async nameOf(user: AuthenticatedUser): Promise<string> {
     const u: Row = await this.db.user.findUnique({ where: { id: user.userId }, select: { firstName: true, lastName: true, email: true } }).catch(() => null);
     return String(u?.firstName || (u?.email ?? user.email ?? 'Lumio').split('@')[0]).slice(0, 60);
@@ -810,7 +883,7 @@ export class GrowthService {
     await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.rollout_step', resourceType: 'setting', resourceId: key, metadata: { status: mark.status } }).catch(() => undefined);
     return { ok: true, mark };
   }
-  forLink(tenantId: string, month?: string | null) { return this.build(tenantId, month); }
+  forLink(tenantId: string, month?: string | null) { return this.build(tenantId, month).then(forClient); }
 
   /** Hourly: keep every active salon's recent days counted, so the book is there when it is opened. */
   async sweep(limit = 400) {
@@ -828,4 +901,24 @@ export class GrowthService {
     }
     return n;
   }
+}
+
+/** rt497: the client's link sees each day's status, never the team's names, notes or deadlines. */
+export function forClient<T>(v: T): T {
+  const walk = (o: unknown, depth = 0): void => {
+    if (!o || typeof o !== 'object' || depth > 6) return;
+    const r = o as Record<string, unknown>;
+    if (r.calendar && typeof r.calendar === 'object' && Array.isArray((r.calendar as { days?: unknown }).days)) {
+      (r.calendar as { days: { work?: DayWork }[] }).days = (r.calendar as { days: { work?: DayWork }[] }).days.map((d) => {
+        if (!d.work) return d;
+        const { client, clientTone, movedTo, work } = d.work;
+        return { ...d, work: { client, clientTone, movedTo, work } as unknown as DayWork };
+      });
+    }
+    // rt498: the salon's problems are the team's working notes, not the client's page.
+    if (depth === 0 && 'focus' in r) delete r.focus;
+    for (const k of Object.keys(r)) walk(r[k], depth + 1);
+  };
+  walk(v);
+  return v;
 }

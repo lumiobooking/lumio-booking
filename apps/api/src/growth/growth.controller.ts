@@ -35,6 +35,14 @@ export class GrowthController {
   @Patch('plan')
   savePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.savePlan(user, body ?? {}); }
 
+  /** rt498 — mark a problem the owner told the team about (the numbers cannot always show it). */
+  @Patch('content-focus')
+  markFocus(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.markFocus(user, body); }
+
+  /** rt497 — one posting day of the content calendar: owner, status, note, moved to. */
+  @Patch('content/:date')
+  markContent(@CurrentUser() user: AuthenticatedUser, @Param('date') date: string, @Body() body: unknown) { return this.svc.markContent(user, date, body); }
+
   @Get('tasks')
   tasks(@CurrentUser() user: AuthenticatedUser) { return this.svc.tasks(user); }
 

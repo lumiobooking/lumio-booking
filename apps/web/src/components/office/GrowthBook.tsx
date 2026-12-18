@@ -14,6 +14,8 @@
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
 import { TeamTasks } from './TeamTasks';
+import { ContentWork } from './ContentWork';
+import { ContentFocus, type FocusView } from './ContentFocus';
 import { PhotoDropCard } from './PhotoDropCard';
 import { Assessment, LeadCard, NeedData, Outcomes, PlanEditor, Scorecard, Stages, Strategy, Summary, ValueCard, Wrap, type StrategyView } from './StrategyParts';
 import { BigBars, ContentPlan, Fold, Overview, WorkDone, type ContentPlanView, type TrendMonth, type WorkGroup } from './ClientReport';
@@ -69,6 +71,8 @@ export type GrowthView = {
   strategy?: StrategyView;
   /** rt489: the programs that bring clients back and raise the ticket */
   retention?: RetentionView;
+  /** rt498: team only */
+  focus?: FocusView | null;
 };
 
 const C = D;
@@ -425,6 +429,16 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
           <>
             <div style={{ ...box, padding: '12px 16px', background: C.blueBg, color: C.blue, fontSize: 14 }}>Trang này chỉ team Lumio thấy. Link gửi khách chỉ có “Bản gửi khách”.</div>
             <TeamTasks today={v.today} phone={phone} onDone={() => void fetchIt(month)} />
+            {v.focus && (
+              <Section id="van-de-team" title="Vấn đề của tiệm → content cần tập trung" lead="Content không chỉ là đăng bài. Đọc phần này trước khi làm bài: tiệm đang gặp vấn đề gì, bài phải tập trung vào đâu.">
+                <ContentFocus focus={v.focus} phone={phone} onSaved={() => void fetchIt(month)} />
+              </Section>
+            )}
+            {(v.plan?.calendar?.days ?? []).length > 0 && (
+              <Section id="content-team" title="Lịch content tháng này" lead="Lộ trình nội dung khách đang theo dõi ở phần B. Mỗi bài: ai làm, hạn xong để kịp gửi khách duyệt, và đang ở bước nào.">
+                <ContentWork days={v.plan!.calendar!.days} today={v.today} phone={phone} focus={v.focus ?? null} onSaved={() => void fetchIt(month)} />
+              </Section>
+            )}
             {v.strategy && (
               <Section id="ke-hoach-team" title="Kế hoạch 90 ngày của tiệm" lead="Ngày bắt đầu, mục tiêu và ghi chú chiến lược. Chủ tiệm bấm “Đồng ý kế hoạch” trên link gửi khách.">
                 <PlanEditor s={v.strategy} onSaved={() => void fetchIt(month)} />

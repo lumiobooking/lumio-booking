@@ -230,6 +230,9 @@ export type CalDay = {
   kind: 'video' | 'photo' | 'carousel'; channel: string; title: string; show: string[]; value: string; measure: string;
   source?: 'lumio' | 'existing' | 'optional'; fallback?: string | null;
   status: 'done' | 'missed' | 'today' | 'planned'; posts: { platform: string; href: string | null; img: string | null; text: string }[];
+  /** rt497: who makes it and where it stands. The client's link carries only work, client, clientTone, movedTo. */
+  work?: { work: 'todo' | 'doing' | 'review' | 'scheduled' | 'done'; client: string; clientTone: 'go' | 'blue' | 'warn' | 'bad' | 'faint'; movedTo: string | null;
+    owner?: string | null; due?: string; late?: boolean; note?: string | null; workLabel?: string };
 };
 export type CalendarView = {
   perWeek: number;
@@ -261,12 +264,16 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, padding: '9px 12px', borderBottom: `1px solid ${C.ink}`, textAlign: 'left' };
 const td: CSSProperties = { padding: '10px 12px', borderBottom: `1px solid ${C.line}`, fontSize: 14, verticalAlign: 'top' };
 
+const TONE: Record<NonNullable<CalDay['work']>['clientTone'], string> = { go: C.go, blue: C.blue, warn: C.warn, bad: C.bad, faint: C.faint };
+/** rt497: the day's status as the client reads it — from the work when the server sent it. */
+export function dayPill(d: CalDay): [string, string, string] { return d.work ? [d.work.client, TONE[d.work.clientTone], ''] : STATUS[d.status]; }
+
 function Pill({ t }: { t: [string, string, string] }) {
   return <span style={{ fontSize: 12, fontWeight: 600, color: t[1], border: `1px solid ${C.line}`, borderRadius: 2, padding: '1px 7px', whiteSpace: 'nowrap' }}>{t[0]}</span>;
 }
 
 /** What to show, why it matters, how it is measured — the body of one post. */
-function Brief({ show, value, measure, source, fallback }: { show: string[]; value: string; measure: string; source?: string; fallback?: string | null }) {
+export function Brief({ show, value, measure, source, fallback }: { show: string[]; value: string; measure: string; source?: string; fallback?: string | null }) {
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       {source && SOURCE[source] && <div style={{ fontSize: 13 }}><b style={{ color: C.ink }}>Tư liệu:</b> <span style={{ color: SOURCE[source][1], fontWeight: 600 }}>{SOURCE[source][0]}</span></div>}
@@ -307,7 +314,7 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
       {plan.weeks.map((w) => {
         const days = cal.days.filter((d) => d.weekNo === w.no);
         const extra = w.items.filter((i) => i.kind === 'google' || i.kind === 'web' || i.kind === 'sms');
-        const done = days.filter((d) => d.status === 'done').length;
+        const done = days.filter((d) => d.status === 'done' || d.work?.work === 'done').length;
         const isOpen = weeksOpen.has(w.no);
         return (
           <div key={w.no} style={{ ...box, overflow: 'hidden' }}>
@@ -331,11 +338,11 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
                         <span style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}><b>{WD_SHORT[d.wd]}</b><span style={{ display: 'block', color: C.faint }}>{dm(d.date)}</span></span>
                         {!phone && <span style={{ fontSize: 13, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{d.topic}</span><span style={{ color: C.faint }}>Mục tiêu: {d.goal}</span></span>}
                         <span style={{ minWidth: 0, display: 'grid', gap: 4 }}>
-                          <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><Pill t={KIND[d.kind]} /><span style={{ fontSize: 12, color: C.faint }}>{d.channel}</span>{phone && <Pill t={STATUS[d.status]} />}</span>
+                          <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><Pill t={KIND[d.kind]} /><span style={{ fontSize: 12, color: C.faint }}>{d.channel}</span>{phone && <Pill t={dayPill(d)} />}</span>
                           <span style={{ fontSize: 14, fontWeight: 600 }}>{d.title}</span>
                           {phone && <span style={{ fontSize: 12, color: C.faint }}>{d.topic} · {d.goal}</span>}
                         </span>
-                        {!phone && <Pill t={STATUS[d.status]} />}
+                        {!phone && <Pill t={dayPill(d)} />}
                       </span>
                     }>
                     <div style={{ display: 'grid', gap: 10, gridTemplateColumns: phone || !d.posts.length ? '1fr' : 'minmax(0,3fr) minmax(0,2fr)' }}>

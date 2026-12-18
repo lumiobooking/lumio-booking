@@ -37,7 +37,7 @@ export function routeNote(plan: Calendar, region: Region, lang: PostLang): Route
   const lead = [
     `Tiệm ở ${REGION_VI[region]}: bài đăng viết bằng ${LANG_VI[lang]} cho khách của tiệm; ghi chú trong Plan bằng tiếng Việt để tiệm và đội Lumio kiểm tra.`,
     th.season ? `Tháng này là ${th.season}, mẫu chính “${th.design}”, ưu đãi “${th.offer}”.` : '',
-    th.holidays.length ? `Ngày lễ hệ thống nhận ra: ${th.holidays.map((h) => `${h.name} (${dm(h.date)})`).join(', ')}.` : 'Tháng này không có ngày lễ lớn ở khu vực của tiệm.',
+    th.holidays.length ? `Ngày lễ hệ thống nhận ra: ${th.holidays.map((h) => (h.name.includes(dm(h.date)) ? h.name : `${h.name} (${dm(h.date)})`)).join(', ')}.` : 'Tháng này không có ngày lễ lớn ở khu vực của tiệm.',
     offer ? (offerFor ? `Bài ưu đãi dời lên ${dm(offer.date)} để kịp trước ${offerFor}.` : `Bài ưu đãi đăng ngày ${dm(offer.date)}.`) : '',
   ].filter(Boolean).join(' ');
   return {
@@ -47,5 +47,32 @@ export function routeNote(plan: Calendar, region: Region, lang: PostLang): Route
     offerDay: offer?.date ?? null, offerFor,
     rows: plan.days.map((d) => ({ day: d.date, subject: d.topic, angle: d.title, goal: d.goal, kind: KIND_VI[d.kind] ?? d.kind })),
     lead,
+  };
+}
+
+/**
+ * rt506 — the agency's own route sheet: the fifteen fixed subjects down the
+ * side, three months across, this month's angle in each cell. "15 nhóm chủ đề
+ * không thay đổi nhưng nội dung của 45 bài viết đều khác nhau."
+ */
+export interface ThreeMonths {
+  months: { month: string; label: string; holidays: string[]; season: string }[];
+  rows: { slot: string; day: number; subject: string; goal: string; cells: { title: string; moved: string | null }[] }[];
+}
+export function threeMonths(plans: { month: string; plan: Calendar }[], order: { slot: string; day: number; topic: string; goal: string }[]): ThreeMonths {
+  return {
+    months: plans.map(({ month, plan }) => ({
+      month, label: `Tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}`,
+      holidays: (plan.theme?.holidays ?? []).map((h) => (h.name.includes(dm(h.date)) ? h.name : `${h.name} ${dm(h.date)}`)), season: plan.theme?.season ?? '',
+    })),
+    rows: order.map((o) => ({
+      slot: o.slot, day: o.day, subject: o.topic, goal: o.goal,
+      cells: plans.map(({ plan }) => {
+        const d = plan.days.find((x) => x.slot === o.slot);
+        if (!d) return { title: '—', moved: null };
+        const day = Number(d.date.slice(8, 10));
+        return { title: d.title, moved: day !== o.day ? dm(d.date) : null };
+      }),
+    })),
   };
 }

@@ -15,6 +15,7 @@
  * Everything else is detail, folded away until asked for.
  */
 import { type CSSProperties, type ReactNode, useState } from 'react';
+import { ThreeMonths, type ThreeMonthsView } from '../ThreeMonths';
 import { D, docBox, docLabel, serif } from './doc-style';
 
 const C = D;
@@ -248,6 +249,8 @@ export type CalendarView = {
   fromPlan?: boolean;
   /** rt505: one Vietnamese paragraph — market, post language, season, holidays, where the offer went. */
   note?: string;
+  /** rt506: this month and the next two, side by side */
+  three?: ThreeMonthsView | null;
 };
 export type ContentPlanView = { trade: string; phase: string; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[]; calendar?: CalendarView };
 
@@ -400,7 +403,7 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
   );
 }
 
-const TABS = [['thang', 'Lịch cả tháng'], ['tuan', 'Chủ đề 15 bài mỗi tháng'], ['nganh', 'Chủ đề theo ngành'], ['kenh', 'Nhiệm vụ từng kênh']] as const;
+const TABS = [['thang', 'Lịch cả tháng'], ['tuan', 'Lộ trình 15 chủ đề · 3 tháng'], ['nganh', 'Chủ đề theo ngành'], ['kenh', 'Nhiệm vụ từng kênh']] as const;
 
 export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; today: string; phone: boolean }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('thang');
@@ -444,6 +447,9 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
               )}
             </div>
           )}
+          {cal.three ? (
+            <div style={{ ...box, padding: '6px 4px' }}><ThreeMonths view={cal.three} tone="doc" phone={phone} current={cal.days[0]?.date.slice(0, 7)} /></div>
+          ) : (
           <div style={{ ...box, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: phone ? 0 : 640 }}>
               <thead><tr><th style={th}>Ngày</th><th style={th}>Chủ đề</th><th style={th}>Tháng này</th><th style={th}>Mục tiêu marketing</th><th style={{ ...th, textAlign: 'right' }}>Đăng</th></tr></thead>
@@ -458,7 +464,8 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
               ))}</tbody>
             </table>
           </div>
-          <div style={{ fontSize: 13, color: C.faint }}>15 chủ đề giữ nguyên mỗi tháng, nhưng góc viết đổi theo tháng, theo mùa và ngày lễ của khu vực tiệm. Hệ thống tự điền vào Plan tháng mỗi ngày (chỉ điền ngày còn trống); bài nào tiệm có ý riêng thì đội Lumio đổi theo.</div>
+          )}
+          {!cal.three && <div style={{ fontSize: 13, color: C.faint }}>15 chủ đề giữ nguyên mỗi tháng, nhưng góc viết đổi theo tháng, theo mùa và ngày lễ của khu vực tiệm. Hệ thống tự điền vào Plan tháng mỗi ngày (chỉ điền ngày còn trống); bài nào tiệm có ý riêng thì đội Lumio đổi theo.</div>}
         </div>
       )}
 

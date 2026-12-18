@@ -10,9 +10,9 @@ import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTa
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
-import { contentCalendar, ROTATION, type CalDay, type TopicKey } from './content-calendar';
+import { contentCalendar, MONTH_SLOTS, ROTATION, type CalDay, type TopicKey } from './content-calendar';
 import { regionOf, type Region } from './month-themes';
-import { routeNote, LANG_VI, REGION_VI, type PostLang } from './route-note';
+import { routeNote, threeMonths, LANG_VI, REGION_VI, type PostLang } from './route-note';
 import { CONTENT_FOCUS_KEY, cleanFocusMarks, contentFocus, FOCUS_RULES, type FocusKey } from './content-focus';
 import { FORMAT_KIND, KIND_FORMAT, PILLAR_TOPIC, TOPIC_PILLAR, dayWork, type DayWork, type PostRow } from './content-work';
 import { PLAN_SHEET_KEY, cleanSheet, entryHasContent, mergeEntry, type PlanSheet } from '../content/plan-sheet';
@@ -568,7 +568,8 @@ export class GrowthService {
       };
     });
     const days = shaped.map((d) => ({ ...d, work: dayWork({ date: d.date, today, posted: (posted[d.date] ?? []).length > 0, rows: (byDay.get(d.date) ?? []) as unknown as PostRow[] }) }));
-    return { ...plan, weeks, calendar: { ...calendar, days, fromPlan, note: routeLead } };
+    const three = await this.threeFor(tenantId, month).catch(() => null);
+    return { ...plan, weeks, calendar: { ...calendar, days, fromPlan, note: routeLead, three } };
   }
 
   /** rt476 — up to six months, ending with the month shown: the numbers an owner watches, as bars. */
@@ -872,10 +873,20 @@ export class GrowthService {
   /** rt505 — the Vietnamese note under the plan: what the system decided this month, so the team and the owner can check it. */
   async routeNoteFor(tenantId: string, month: string) {
     const { plan, region, lang } = await this.routePlan(tenantId, month);
-    return routeNote(plan, region, lang);
+    return { ...routeNote(plan, region, lang), three: await this.threeFor(tenantId, month, plan) };
   }
 
-  async fillPlanFor(tenantId: string, month: string, who: string): Promise<{ added: number; linked: number }> {
+  /** rt506 — this month and the two after it, side by side, the way the agency's route sheet reads. */
+  async threeFor(tenantId: string, month: string, first?: Awaited<ReturnType<GrowthService['routePlan']>>['plan']) {
+    const plans = [] as { month: string; plan: Awaited<ReturnType<GrowthService['routePlan']>>['plan'] }[];
+    for (let i = 0; i < 3; i++) {
+      const m = shiftMonth(month, i);
+      plans.push({ month: m, plan: i === 0 && first ? first : (await this.routePlan(tenantId, m)).plan });
+    }
+    return threeMonths(plans, MONTH_SLOTS);
+  }
+
+  async fillPlanFor(tenantId: string, month: string, who: string): Promise<{ added: number; linked: number; refreshed?: number }> {
     const { t, today, plan, region, lang } = await this.routePlan(tenantId, month);
     const brief = new Map<string, CalDay>(plan.days.map((d) => [d.date, d]));
     const sheet = await this.readSheet(tenantId, month);
@@ -884,7 +895,15 @@ export class GrowthService {
       select: { id: true, scheduledAt: true, message: true }, orderBy: { scheduledAt: 'asc' }, take: 300,
     }).catch(() => [] as Row[]);
     const now = new Date();
-    let added = 0; let linked = 0;
+    let added = 0; let linked = 0; let refreshed = 0;
+    // rt506: a day the system wrote and nobody has touched since (no post, no
+    // client answer, still signed "(lộ trình tháng)") follows the route when
+    // the route changes — new angles, holidays, a subject moved. A day a
+    // person edited is theirs and is never rewritten.
+    const untouched = (e: PlanSheet[string] | undefined) => Boolean(e && !e.postId && !e.client && /\(lộ trình tháng\)$/.test(e.updatedBy ?? ''));
+    for (const [day, e] of Object.entries(sheet)) {
+      if (day >= today && untouched(e) && !brief.has(day)) { delete sheet[day]; refreshed++; }
+    }
     for (const r of sched as Row[]) {
       const day = dayKeyTz(new Date(r.scheduledAt), t.tz);
       const cur = sheet[day] ?? null;
@@ -895,18 +914,22 @@ export class GrowthService {
     }
     for (const d of brief.values()) {
       if (d.date < today) continue;
-      if (sheet[d.date] && entryHasContent(sheet[d.date])) continue;
+      const auto = untouched(sheet[d.date]);
+      if (sheet[d.date] && entryHasContent(sheet[d.date]) && !auto) continue;
       const detail = [`Chủ đề: ${d.topic} · Mục tiêu: ${d.goal}`, 'Cần thể hiện:', ...d.show.map((x) => `- ${x}`), `Giá trị cho người xem: ${d.value}`, `Đo bằng: ${d.measure}`, `Đăng bằng: ${LANG_VI[lang]} (khách của tiệm ở ${REGION_VI[region]})`, ...(d.fallback ? [`Nếu thiếu tư liệu: ${d.fallback}`] : [])].join('\n');
+      if (auto && sheet[d.date].topic === d.title && sheet[d.date].detail === detail) continue;
+      const wasAuto = auto;
       sheet[d.date] = mergeEntry(null, { pillar: TOPIC_PILLAR[d.key], topic: d.title, detail, format: KIND_FORMAT[d.kind], air: d.kind === 'video' ? ['facebook', 'instagram', 'tiktok'] : ['facebook', 'instagram'] }, d.date, `${who} (lộ trình tháng)`, now);
+      if (wasAuto) { refreshed++; continue; }
       added++;
     }
-    if (added || linked) {
+    if (added || linked || refreshed) {
       const key = `${PLAN_SHEET_KEY}:${month}`;
       const row: Row = await this.db.setting.findFirst({ where: { tenantId, key }, select: { id: true } }).catch(() => null);
       if (row?.id) await this.db.setting.update({ where: { id: row.id }, data: { value: sheet as never } });
       else await this.db.setting.create({ data: { tenantId, key, value: sheet as never } });
     }
-    return { added, linked };
+    return { added, linked, refreshed };
   }
 
   /**
@@ -923,12 +946,14 @@ export class GrowthService {
           this.db.scheduledPost.findFirst({ where: { tenantId: t.id, createdAt: { gte: new Date(Date.now() - 60 * 86_400_000) } }, select: { id: true } }).catch(() => null),
           this.db.setting.findUnique({ where: { tenantId_key: { tenantId: t.id, key: AUTOPILOT_KEY } } }).catch(() => null),
         ]);
-        if (!post && cleanSettings((ap as Row | null)?.value ?? null).mode === 'off') continue;
+        const hasPlan = post || ap ? null : await this.db.setting.findFirst({ where: { tenantId: t.id, key: { startsWith: `${PLAN_SHEET_KEY}:` } }, select: { id: true } }).catch(() => null);
+        if (!post && !hasPlan && cleanSettings((ap as Row | null)?.value ?? null).mode === 'off') continue;
         const today = dayKeyTz(new Date(), t.timezone || 'UTC');
-        const months = [today.slice(0, 7), ...(Number(today.slice(8, 10)) >= 20 ? [shiftMonth(today.slice(0, 7), 1)] : [])];
+        // rt506: three months ahead, like the agency's own route sheet (Tháng 1 · 2 · 3).
+        const months = [today.slice(0, 7), shiftMonth(today.slice(0, 7), 1), shiftMonth(today.slice(0, 7), 2)];
         for (const m of months) {
           const r = await this.fillPlanFor(t.id, m, 'Lumio');
-          if (r.added || r.linked) { n++; await this.audit?.log({ tenantId: t.id, userId: null as never, action: 'growth.plan_auto_filled', resourceType: 'setting', resourceId: `${PLAN_SHEET_KEY}:${m}`, metadata: r }); }
+          if (r.added || r.linked || r.refreshed) { n++; await this.audit?.log({ tenantId: t.id, userId: null as never, action: 'growth.plan_auto_filled', resourceType: 'setting', resourceId: `${PLAN_SHEET_KEY}:${m}`, metadata: r }); }
         }
       } catch (e) { this.logger.warn(`auto plan ${t.id}: ${(e as Error).message}`); }
     }

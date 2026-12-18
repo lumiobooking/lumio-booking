@@ -23,3 +23,18 @@ describe('rt505 — the Vietnamese route note under the plan', () => {
     expect(mar.lead).toContain('Bài ưu đãi đăng ngày 27/3');
   });
 });
+
+describe('rt506 — three months side by side', () => {
+  it('fifteen fixed subjects, a different post in every cell, moved days marked', () => {
+    const { MONTH_SLOTS } = jest.requireActual('./content-calendar');
+    const { threeMonths } = jest.requireActual('./route-note');
+    const t = threeMonths(['2027-01', '2027-02', '2027-03'].map((m) => ({ month: m, plan: cal(m, 'US') })), MONTH_SLOTS);
+    expect(t.months.map((m: { label: string }) => m.label)).toEqual(['Tháng 1/2027', 'Tháng 2/2027', 'Tháng 3/2027']);
+    expect(t.rows).toHaveLength(15);
+    const offer = t.rows.find((r: { slot: string }) => r.slot === 'offer')!;
+    expect(offer.cells.map((c: { title: string }) => c.title)).toEqual(['New Year Special', 'Valentine Special', 'Spring Special']);
+    expect(offer.cells[1].moved).toBe('13/2');
+    const all = t.rows.flatMap((r: { cells: { title: string }[] }) => r.cells.map((c) => c.title));
+    expect(new Set(all).size).toBeGreaterThanOrEqual(40);
+  });
+});

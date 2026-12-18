@@ -19,6 +19,10 @@ export class GrowthScheduler implements OnModuleInit, OnModuleDestroy {
     const on = process.env.GROWTH_BOOK_SWEEP ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false');
     if (on !== 'true') return;
     setTimeout(() => void this.tick(), 6 * 60 * 1000).unref?.();
+    // rt506: the plan follows a new route right after a deploy, not the next morning.
+    if (process.env.AUTO_PLAN_SWEEP !== 'false') {
+      setTimeout(() => void this.growth.autoPlanSweep().then((n) => { if (n) this.logger.log(`Auto plan (start): ${n} salon-months updated.`); }).catch((e) => this.logger.warn(`Auto plan (start): ${(e as Error).message}`)), 9 * 60 * 1000).unref?.();
+    }
     this.timer = setInterval(() => void this.tick(), 60 * 60 * 1000);
     this.timer.unref?.();
   }

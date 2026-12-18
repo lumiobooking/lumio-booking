@@ -360,7 +360,7 @@ export function PlanSheet({
         </div>
       )}
 
-      {route && <RouteNote route={route} isMobile={isMobile} />}
+      {route && <RouteNote route={route} isMobile={isMobile} month={month} />}
 
       {open && dayOf(open) && (
         <DayPanel

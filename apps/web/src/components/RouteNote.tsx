@@ -8,6 +8,7 @@
  * The posts themselves are written in the market's language.
  */
 import { useState } from 'react';
+import { ThreeMonths, type ThreeMonthsView } from './ThreeMonths';
 
 export interface RouteNoteView {
   regionVi: string; langVi: string; season: string; design: string; offer: string;
@@ -15,14 +16,17 @@ export interface RouteNoteView {
   offerDay: string | null; offerFor: string | null;
   rows: { day: string; subject: string; angle: string; goal: string; kind: string }[];
   lead: string;
+  /** rt506: this month and the next two, side by side */
+  three?: ThreeMonthsView | null;
 }
 
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const th = { fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)', textAlign: 'left' as const, padding: '6px 8px', borderBottom: '1px solid var(--c334155)', whiteSpace: 'nowrap' as const };
 const td = { fontSize: 13, color: 'var(--ccbd5e1)', padding: '6px 8px', borderBottom: '1px solid var(--line)', verticalAlign: 'top' as const };
 
-export function RouteNote({ route, isMobile, startOpen = false }: { route: RouteNoteView; isMobile: boolean; startOpen?: boolean }) {
+export function RouteNote({ route, isMobile, startOpen = false, month }: { route: RouteNoteView; isMobile: boolean; startOpen?: boolean; month?: string }) {
   const [open, setOpen] = useState(startOpen);
+  const [view, setView] = useState<'three' | 'month'>(route.three ? 'three' : 'month');
   return (
     <div style={{ marginTop: 12, borderRadius: 12, border: '1px solid var(--c334155)', padding: '12px 14px', display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -30,7 +34,16 @@ export function RouteNote({ route, isMobile, startOpen = false }: { route: Route
         <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>Khách ở {route.regionVi} · bài đăng bằng {route.langVi}</span>
       </div>
       <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{route.lead}</div>
-      {route.rows.length > 0 && (
+      {route.three && (
+        <div role="tablist" style={{ display: 'flex', gap: 16, borderBottom: '1px solid var(--c334155)' }}>
+          {([['three', 'Lộ trình 3 tháng'], ['month', 'Tháng này theo ngày']] as const).map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => { setView(k); setOpen(true); }}
+              style={{ border: 0, background: 'none', padding: '6px 0', marginBottom: -1, borderBottom: `2px solid ${view === k ? 'var(--ink-link)' : 'transparent'}`, color: view === k ? 'var(--cf1f5f9)' : 'var(--c94a3b8)', fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+          ))}
+        </div>
+      )}
+      {route.three && view === 'three' && <ThreeMonths view={route.three} phone={isMobile} current={month} />}
+      {view === 'month' && route.rows.length > 0 && (
         <>
           <button type="button" onClick={() => setOpen(!open)} style={{ justifySelf: 'start', fontSize: 12, fontWeight: 700, color: 'var(--ink-link)', background: 'none', border: 0, padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
             {open ? 'Ẩn danh sách' : `Xem ${route.rows.length} bài hệ thống lên cho tháng này`}

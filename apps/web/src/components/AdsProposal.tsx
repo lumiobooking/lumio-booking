@@ -20,6 +20,7 @@
  * says so. The long-term month tables stay in lib/ads-estimate for the team.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { D, serif } from './office/doc-style';
 import { estimateFor, type AdsEconomics, type AdsRates } from '../lib/ads-estimate';
 import { loadVoices, pickVoice } from '../lib/speak';
 
@@ -47,8 +48,9 @@ export interface AdsApi {
   adsVoiceUrl?(budget: number, lang: 'vi' | 'en'): string;
 }
 
-const INK = '#1c1f24'; const SOFT = '#5d626b'; const LINE = '#e6e6e3'; const PAPER = '#ffffff';
-const GOOD = '#1f7a4d'; const WARN = '#c2410c';
+// rt492: the document's colours.
+const INK = D.ink; const SOFT = D.mute; const LINE = D.line; const PAPER = '#ffffff';
+const GOOD = D.go; const WARN = D.warn;
 
 export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = false }: {
   api: AdsApi; vi: boolean; withName: (run: (name: string) => void) => void;
@@ -173,16 +175,16 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
 
   const where = (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 20, fontWeight: 600 }}>{T(`${greet} ơi,`, `${greet},`)}</div>
+      <div style={{ fontSize: 22, fontWeight: 600, fontFamily: serif }}>{T(`${greet} ơi,`, `${greet},`)}</div>
       {ready ? (
         <>
           <p style={{ fontSize: 18, lineHeight: 1.5, margin: '6px 0 0' }}>{T('Em đã ', 'We have ')}<b>{T('tối ưu và chuẩn bị xong', 'set everything up')}</b>{T('. Tiệm mình sẵn sàng chạy quảng cáo ra khách.', '. The salon is ready for ads that bring customers in.')}</p>
-          <div style={{ fontSize: 20, fontWeight: 700, marginTop: 22 }}>{T(`Đã sẵn sàng · ${done} việc đã xong`, `Ready · ${done} things done`)}</div>
+          <div style={{ fontSize: 20, fontWeight: 600, fontFamily: serif, marginTop: 22 }}>{T(`Đã sẵn sàng · ${done} việc đã xong`, `Ready · ${done} things done`)}</div>
         </>
       ) : (
         <>
           <p style={{ fontSize: 18, lineHeight: 1.5, margin: '6px 0 0' }}>{T('Trước khi bỏ tiền quảng cáo, em xem tiệm mình ', 'Before spending on ads, we check whether your salon is ')}<b>{T('đã sẵn sàng đón khách mới chưa', 'ready for new customers')}</b>.</p>
-          <div style={{ fontSize: 20, fontWeight: 700, marginTop: 22 }}>{T('Tiệm mình đang ở đâu', 'Where the salon stands')}</div>
+          <div style={{ fontSize: 20, fontWeight: 600, fontFamily: serif, marginTop: 22 }}>{T('Tiệm mình đang ở đâu', 'Where the salon stands')}</div>
         </>
       )}
       <div style={{ marginTop: 8, borderTop: `2px solid ${INK}` }}>
@@ -191,7 +193,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
         {prep.length > 0 && group(T('QUẢNG CÁO · EM ĐÃ CÀI ĐẶT', 'THE ADS · SET UP BY US'))}
         {prep.map((i) => line(i.key, 'ok', vi ? i.vi : i.en, vi ? i.noteVi : i.noteEn))}
       </div>
-      <div style={{ marginTop: 14, padding: '12px 14px', fontSize: 18, fontWeight: 700, background: ready ? '#e3f1e6' : '#fdeee6' }}>
+      <div style={{ marginTop: 14, padding: '12px 14px', fontSize: 18, fontWeight: 600, fontFamily: serif, background: ready ? D.goBg : D.warnBg }}>
         {ready ? (toFix > 0 ? T(`✓ Sẵn sàng chạy quảng cáo · em làm song song ${toFix} việc ở trên`, `✓ Ready for ads · ${toFix} thing(s) above done alongside`) : T('✓ Sẵn sàng chạy quảng cáo ra khách', '✓ Ready to bring customers in')) : T(`Cần làm ${toFix || 'vài'} việc trước khi chạy quảng cáo`, `${toFix || 'A few'} thing(s) to fix before ads`)}
       </div>
       {p.readiness?.from === 'team' && <div style={{ fontSize: 13, color: SOFT, marginTop: 6 }}>{T('Đội Lumio đã xem và đánh giá.', 'Reviewed by the Lumio team.')}</div>}
@@ -203,11 +205,11 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
       <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: '.05em', color: SOFT }}>{T('ĐỀ NGHỊ CỦA EM', 'OUR SUGGESTION')}</div>
       {ready ? (
         <>
-          <div style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.2, marginTop: 6 }}>{T('Chạy đều mỗi ngày', 'Run every day')}</div>
-          <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{money(trial.daily)} {T('mỗi ngày', 'a day')} · <span style={{ background: '#fff1b8', padding: '0 6px', whiteSpace: 'nowrap' }}>{T('khoảng', 'about')} {money(perMonth)}{T('/tháng', '/month')}</span></div>
+          <div style={{ fontSize: 32, fontWeight: 600, fontFamily: serif, lineHeight: 1.2, marginTop: 6 }}>{T('Chạy đều mỗi ngày', 'Run every day')}</div>
+          <div style={{ fontSize: 22, fontWeight: 600, fontFamily: serif, marginTop: 4 }}>{money(trial.daily)} {T('mỗi ngày', 'a day')} · <span style={{ background: D.warnBg, padding: '0 6px', whiteSpace: 'nowrap' }}>{T('khoảng', 'about')} {money(perMonth)}{T('/tháng', '/month')}</span></div>
           <div style={{ fontSize: 15, color: SOFT, marginTop: 4 }}>{T('Chia đều Google và Facebook/Instagram.', 'Split evenly between Google and Facebook/Instagram.')}</div>
 
-          <div style={{ fontSize: 18, fontWeight: 700, marginTop: 20 }}>{T('Vì sao phải chạy đều', 'Why steady wins')}</div>
+          <div style={{ fontSize: 18, fontWeight: 600, fontFamily: serif, marginTop: 20 }}>{T('Vì sao phải chạy đều', 'Why steady wins')}</div>
           <div style={{ marginTop: 8, borderTop: `2px solid ${INK}` }}>
             {[
               [T('Tuần 1–2', 'Weeks 1–2'), T('Google và Facebook học xem ai hay đặt hẹn. Khách mới còn ít là bình thường.', 'Google and Facebook learn who books. Few new customers is normal.')],
@@ -219,9 +221,9 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
               </div>
             ))}
           </div>
-          <div style={{ fontSize: 16, lineHeight: 1.5, marginTop: 12, padding: '10px 12px', background: '#f7f7f5' }}>{T('Chạy rồi tắt thì quảng cáo ', 'Stop and start, and the ads ')}<b>{T('phải học lại từ đầu', 'learn again from zero')}</b>{T(', tốn lại tiền của 2 tuần đầu.', ', paying for the first two weeks again.')}</div>
+          <div style={{ fontSize: 16, lineHeight: 1.5, marginTop: 12, padding: '10px 12px', background: D.soft }}>{T('Chạy rồi tắt thì quảng cáo ', 'Stop and start, and the ads ')}<b>{T('phải học lại từ đầu', 'learn again from zero')}</b>{T(', tốn lại tiền của 2 tuần đầu.', ', paying for the first two weeks again.')}</div>
 
-          <div style={{ fontSize: 18, fontWeight: 700, marginTop: 20 }}>{T('Em làm mỗi tuần', 'What we do every week')}</div>
+          <div style={{ fontSize: 18, fontWeight: 600, fontFamily: serif, marginTop: 20 }}>{T('Em làm mỗi tuần', 'What we do every week')}</div>
           <div style={{ marginTop: 8, borderTop: `2px solid ${INK}` }}>
             {rule(1, <>{T('Thứ Hai gửi ', 'Monday: ')}<b>{T('số thật từ sổ hẹn', 'the real numbers from your bookings')}</b>{T(': bao nhiêu khách mới, tốn bao nhiêu mỗi khách.', ': new customers and what each cost.')}</>)}
             {rule(2, <>{T('Tắt mẫu kém, ', 'Switch off weak ads, ')}<b>{T('đổi hình mới', 'add fresh ones')}</b>{T(`. Khi một khách mới tốn quá ${money(trial.stop)}, em chỉnh lại cho rẻ.`, `. When a new customer costs over ${money(trial.stop)}, we fix it.`)}</>)}
@@ -230,7 +232,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
         </>
       ) : (
         <>
-          <div style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.2, marginTop: 6 }}>{T('Chưa nên tốn tiền quảng cáo', 'Not the time for ads yet')}</div>
+          <div style={{ fontSize: 32, fontWeight: 600, fontFamily: serif, lineHeight: 1.2, marginTop: 6 }}>{T('Chưa nên tốn tiền quảng cáo', 'Not the time for ads yet')}</div>
           <div style={{ fontSize: 18, lineHeight: 1.5, marginTop: 6 }}>{T('Chạy bây giờ thì mỗi khách mới có thể tốn gần gấp đôi. 2–4 tuần đầu em làm phần nền:', 'Running now, each new customer could cost nearly twice as much. 2–4 weeks of groundwork first:')}</div>
           <div style={{ marginTop: 12, borderTop: `2px solid ${INK}` }}>
             {rule(1, <><b>{T('Thêm review:', 'More reviews:')}</b> {T('nhắn khách xin review sau mỗi lần làm.', 'ask each customer for a review after the visit.')}</>)}
@@ -238,18 +240,18 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
             {rule(3, <><b>{T('Nút đặt hẹn online', 'Online booking')}</b> {T('trên Google, Facebook, website.', 'on Google, Facebook and the website.')}</>)}
             {rule(4, <><b>{T('Giữ khách:', 'Bring them back:')}</b> {T('nhắc lịch, ưu đãi lần 2.', 'reminders and a 2nd-visit offer.')}</>)}
           </div>
-          <div style={{ fontSize: 16, lineHeight: 1.5, marginTop: 12, padding: '10px 12px', background: '#f7f7f5' }}>{T('Khi đạt khoảng 4.5 sao và có nút đặt online, em đề nghị ', 'Once around 4.5 stars with online booking, we suggest ')}<b>{T('chạy quảng cáo đều mỗi ngày', 'running ads every day')}</b>.</div>
+          <div style={{ fontSize: 16, lineHeight: 1.5, marginTop: 12, padding: '10px 12px', background: D.soft }}>{T('Khi đạt khoảng 4.5 sao và có nút đặt online, em đề nghị ', 'Once around 4.5 stars with online booking, we suggest ')}<b>{T('chạy quảng cáo đều mỗi ngày', 'running ads every day')}</b>.</div>
         </>
       )}
 
-      {msg && <div role="status" style={{ marginTop: 16, padding: '12px 14px', fontSize: 16, background: msg.ok ? '#e3f1e6' : '#fde2e1' }}>{msg.text}</div>}
+      {msg && <div role="status" style={{ marginTop: 16, padding: '12px 14px', fontSize: 16, background: msg.ok ? D.goBg : D.badBg }}>{msg.text}</div>}
       <div style={{ display: 'grid', gap: 10, marginTop: 18 }}>
-        <button type="button" disabled={busy} onClick={() => decide('approve')} style={{ minHeight: 58, border: 0, background: INK, color: PAPER, font: 'inherit', fontSize: 18, fontWeight: 700, cursor: 'pointer' }}>
+        <button type="button" disabled={busy} onClick={() => decide('approve')} style={{ minHeight: 58, border: 0, background: INK, color: PAPER, font: 'inherit', fontSize: 18, fontWeight: 600, fontFamily: serif, cursor: 'pointer' }}>
           {d?.choice === 'approve' ? T('✓ Đã đồng ý', '✓ Agreed') : ready ? T(`Đồng ý chạy đều ${money(trial.daily)}/ngày`, `Agree · ${money(trial.daily)} a day`) : T('Đồng ý làm phần nền trước', 'Agree to the groundwork first')}
         </button>
         <button type="button" disabled={busy} onClick={() => decide('callback')} style={{ minHeight: 46, border: 0, background: 'transparent', color: INK, font: 'inherit', fontSize: 18, fontWeight: 600, textDecoration: 'underline', cursor: 'pointer' }}>{T('Gọi lại cho tôi', 'Call me back')}</button>
       </div>
-      <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 14, color: '#30343a' }}><b>{T('Muốn đổi mức tiền hay tạm ngưng:', 'To change the amount or pause:')}</b> {T('nhắn em, em chỉnh trong ngày.', 'message us and we adjust the same day.')}</div>
+      <div style={{ fontSize: 16, lineHeight: 1.55, marginTop: 14, color: INK }}><b>{T('Muốn đổi mức tiền hay tạm ngưng:', 'To change the amount or pause:')}</b> {T('nhắn em, em chỉnh trong ngày.', 'message us and we adjust the same day.')}</div>
       {(p.staffName || p.staffPhone) && (
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
           <div><div style={{ fontSize: 20, fontStyle: 'italic', fontWeight: 600 }}>{p.staffName}</div><div style={{ fontSize: 13, color: SOFT, marginTop: 2 }}>Lumio Agency</div></div>
@@ -260,14 +262,14 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   );
 
   return (
-    <section aria-labelledby="ads-proposal" style={{ maxWidth: wide ? 1200 : 640, margin: '0 auto 18px', background: PAPER, color: INK, border: `1px solid ${LINE}`, borderRadius: wide ? 14 : 4, textWrap: 'pretty' } as React.CSSProperties}>
+    <section aria-labelledby="ads-proposal" style={{ maxWidth: wide ? 1200 : 640, margin: '0 auto 18px', background: PAPER, color: INK, border: `1px solid ${LINE}`, borderRadius: 3, textWrap: 'pretty' } as React.CSSProperties}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 0, borderBottom: open ? `1px solid ${INK}` : 0, background: 'transparent', color: INK, font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 56 }}>
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, marginRight: 'auto' }}>
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', color: SOFT }}>LUMIO AGENCY · {T('QUẢNG CÁO', 'ADS')}</span>
-          <span id="ads-proposal" style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{p.title}</span>
+          <span id="ads-proposal" style={{ fontSize: 22, fontWeight: 600, fontFamily: serif, marginTop: 2 }}>{p.title}</span>
         </span>
-        <span style={{ fontSize: 13, fontWeight: 700, padding: '5px 10px', borderRadius: 999, background: d?.choice === 'approve' ? '#e3f1e6' : '#fff1b8', color: INK, whiteSpace: 'nowrap' }}>{status}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, padding: '5px 10px', borderRadius: 2, background: d?.choice === 'approve' ? D.goBg : D.warnBg, color: INK, whiteSpace: 'nowrap' }}>{status}</span>
         <span aria-hidden="true" style={{ fontSize: 20 }}>{open ? '−' : '+'}</span>
       </button>
       {open && (
@@ -278,7 +280,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
               {voiceLoading ? T('Đang tải…', 'Loading…') : talking ? T('Dừng', 'Stop') : T('Nghe đọc', 'Listen')}
             </button>
           </div>
-          {voiceMsg && <div role="status" style={{ marginTop: 8, marginLeft: 'auto', maxWidth: 420, padding: '8px 12px', fontSize: 14, background: '#f7f7f5', color: SOFT, textAlign: 'right' }}>{voiceMsg}</div>}
+          {voiceMsg && <div role="status" style={{ marginTop: 8, marginLeft: 'auto', maxWidth: 420, padding: '8px 12px', fontSize: 14, background: D.soft, color: SOFT, textAlign: 'right' }}>{voiceMsg}</div>}
           <div style={{ display: 'grid', gridTemplateColumns: wide ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: wide ? 44 : 26, marginTop: 6 }}>
             {where}
             {offer}

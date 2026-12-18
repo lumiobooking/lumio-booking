@@ -76,7 +76,7 @@ export function PlanLinkPage() {
       type="button"
       aria-label={vi ? 'Switch to English' : 'Chuyển sang tiếng Việt'}
       onClick={() => { setVi((v) => { try { window.localStorage.setItem('lumio_lang', v ? 'en' : 'vi'); } catch { /* fine */ } return !v; }); }}
-      style={{ font: 'inherit', fontSize: 13, fontWeight: 700, color: '#1c1f24', background: '#ffffff', border: '1px solid #cfccc5', borderRadius: 8, padding: '0 12px', cursor: 'pointer', minHeight: 36, flex: 'none' }}
+      style={{ font: 'inherit', fontSize: 13, fontWeight: 700, color: '#1c1b19', background: '#ffffff', border: 0, borderRadius: 3, padding: '0 12px', cursor: 'pointer', minHeight: 34, flex: 'none' }}
     >
       {vi ? 'EN' : 'VI'}
     </button>

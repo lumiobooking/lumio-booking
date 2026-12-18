@@ -23,7 +23,7 @@ export interface SampleApi {
 
 const SOURCE: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
 const STATE: Record<SamplePickStatus, { vi: string; en: string; ink: string }> = {
-  picked: { vi: 'Đã chọn — chờ đội Lumio', en: 'Picked — waiting for the team', ink: '#8b5cf6' },
+  picked: { vi: 'Đã chọn — chờ đội Lumio', en: 'Picked — waiting for the team', ink: '#1f2d5e' },
   doing: { vi: 'Đội Lumio đang làm', en: 'The team is making it', ink: 'var(--ink-warn)' },
   done: { vi: 'Đã làm xong', en: 'Done', ink: 'var(--ink-good)' },
   dismissed: { vi: 'Đội Lumio bỏ qua', en: 'Skipped by the team', ink: '#94a3b8' },
@@ -66,23 +66,23 @@ export function TrendSamples({ api, vi, withName, canPick = true, onLoaded }: { 
     <section aria-labelledby="trend-samples" style={{ marginTop: 22 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', margin: '0 2px 4px' }}>
         <h2 id="trend-samples" style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>🔥 {T('Mẫu đang hot', 'Trending now')}</h2>
-        {picked > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: '#8b5cf6' }}>{T(`Đã chọn ${picked}`, `${picked} picked`)}</span>}
+        {picked > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: '#1f2d5e' }}>{T(`Đã chọn ${picked}`, `${picked} picked`)}</span>}
       </div>
       <p style={{ margin: '0 2px 10px', fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
         {T('Video đang được xem nhiều về dịch vụ của tiệm. Anh/chị chọn mẫu ưng ý, đội Lumio sẽ làm theo phong cách đó và đăng lên trang của tiệm (bài làm xong vẫn gửi anh/chị duyệt trước khi đăng).',
           'Videos getting lots of views for what your salon offers. Pick the ones you like — the Lumio team makes one in that style for your pages, and you still approve it before it goes out.')}
       </p>
-      {msg && <div role="status" style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 10, fontSize: 14, background: 'var(--c151f38)', border: '1px solid var(--c334155)' }}>{msg}</div>}
+      {msg && <div role="status" style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 3, fontSize: 14, background: 'var(--c151f38)', border: '1px solid var(--c334155)' }}>{msg}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
         {shown.map((s) => {
           const st = s.pick && STATE[s.pick.status];
           const isOpen = open === s.id;
           return (
-            <article key={s.id} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', background: 'var(--c151f38)', border: `1px solid ${s.pick && s.pick.status !== 'dismissed' ? '#7c3aed' : 'var(--c334155)'}`, borderRadius: 12, overflow: 'hidden' }}>
+            <article key={s.id} style={{ minWidth: 0, display: 'flex', flexDirection: 'column', background: 'var(--c151f38)', border: `1px solid ${s.pick && s.pick.status !== 'dismissed' ? '#1c1b19' : 'var(--c334155)'}`, borderRadius: 3, overflow: 'hidden' }}>
               <a href={s.url} target="_blank" rel="noopener noreferrer" style={{ position: 'relative', display: 'block', aspectRatio: '4 / 5', background: 'var(--c0f172a)' }} aria-label={T('Xem video gốc', 'Watch the original')}>
                 {s.thumbUrl && <img src={s.thumbUrl} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
                 <span style={{ position: 'absolute', left: 8, top: 8, fontSize: 11, fontWeight: 700, color: '#fff', background: 'rgba(2,6,23,.7)', borderRadius: 999, padding: '2px 8px' }}>{SOURCE[s.source] ?? s.source}</span>
-                {s.countLabel && <span style={{ position: 'absolute', right: 8, bottom: 8, fontSize: 12, fontWeight: 800, color: '#fff', background: 'rgba(2,6,23,.7)', borderRadius: 8, padding: '2px 7px' }}>▶ {s.countLabel}</span>}
+                {s.countLabel && <span style={{ position: 'absolute', right: 8, bottom: 8, fontSize: 12, fontWeight: 800, color: '#fff', background: 'rgba(2,6,23,.7)', borderRadius: 3, padding: '2px 7px' }}>▶ {s.countLabel}</span>}
               </a>
               <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6, flexGrow: 1 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.4, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{s.title}</div>
@@ -99,16 +99,16 @@ export function TrendSamples({ api, vi, withName, canPick = true, onLoaded }: { 
                     <label htmlFor={`note-${s.id}`} style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.5, color: 'var(--c94a3b8)' }}>{T('DẶN THÊM (KHÔNG BẮT BUỘC)', 'NOTE (OPTIONAL)')}</label>
                     <textarea id={`note-${s.id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3}
                       placeholder={T('VD: làm màu đỏ nhung, quay ở tiệm mình', 'e.g. in red velvet, filmed at our salon')}
-                      style={{ font: 'inherit', fontSize: 16, borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', padding: 8, resize: 'vertical' }} />
+                      style={{ font: 'inherit', fontSize: 16, borderRadius: 3, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ce2e8f0)', padding: 8, resize: 'vertical' }} />
                     <div style={{ display: 'flex', gap: 6 }}>
                       <button type="button" onClick={() => setOpen(null)} style={{ ...BTN, flex: 1, background: 'transparent', color: 'var(--c94a3b8)', border: '1px solid var(--c334155)' }}>{T('Thôi', 'Back')}</button>
-                      <button type="button" disabled={busy !== null} onClick={() => pick(s.id)} style={{ ...BTN, flex: 2, background: '#7c3aed', color: '#fff', border: 'none', opacity: busy ? 0.6 : 1 }}>
+                      <button type="button" disabled={busy !== null} onClick={() => pick(s.id)} style={{ ...BTN, flex: 2, background: '#1c1b19', color: '#fff', border: 'none', opacity: busy ? 0.6 : 1 }}>
                         {busy === s.id ? T('Đang gửi…', 'Sending…') : T('Gửi cho đội Lumio', 'Send to the team')}
                       </button>
                     </div>
                   </>
                 ) : !s.pick || s.pick.status === 'dismissed' || s.pick.status === 'done' ? (
-                  <button type="button" onClick={() => { setOpen(s.id); setNote(''); }} style={{ ...BTN, background: '#7c3aed', color: '#fff', border: 'none' }}>
+                  <button type="button" onClick={() => { setOpen(s.id); setNote(''); }} style={{ ...BTN, background: '#1c1b19', color: '#fff', border: 'none' }}>
                     ✓ {s.pick?.status === 'done' ? T('Làm thêm mẫu này', 'Make another like this') : T('Làm mẫu này cho tiệm', 'Make this for my salon')}
                   </button>
                 ) : s.pick.status === 'picked' ? (
@@ -130,4 +130,4 @@ export function TrendSamples({ api, vi, withName, canPick = true, onLoaded }: { 
   );
 }
 
-const BTN: React.CSSProperties = { fontFamily: 'inherit', cursor: 'pointer', borderRadius: 10, fontSize: 14, fontWeight: 800, minHeight: 44, padding: '0 12px', boxSizing: 'border-box' };
+const BTN: React.CSSProperties = { fontFamily: 'inherit', cursor: 'pointer', borderRadius: 3, fontSize: 14, fontWeight: 800, minHeight: 44, padding: '0 12px', boxSizing: 'border-box' };

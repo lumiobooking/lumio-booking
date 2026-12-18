@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Post, Query, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Post, Query, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { PlanPinGuard, SkipPlanPin } from './plan-pin.guard';
 import type { Response } from 'express';
 import { Public } from '../auth/decorators/public.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
@@ -19,6 +20,7 @@ import { AdsProposalService } from './ads-proposal.service';
  * long before it hits the odds.
  */
 @Public()
+@UseGuards(PlanPinGuard)
 @Controller('public/review')
 export class PublicReviewController {
   constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService, @Optional() private readonly ads?: AdsProposalService) {}
@@ -29,6 +31,16 @@ export class PublicReviewController {
     // A distinguishable "expired" tells a guesser they found a real tenant.
     if (!tenantId) throw new NotFoundException('Link không còn hiệu lực. Nhắn đội Lumio để nhận link mới nhé.');
     return tenantId;
+  }
+
+  /** rt494 — the PIN screen. Three segments: two-segment paths belong to the staff review page. */
+  @Post(':token/pin/unlock')
+  @SkipPlanPin()
+  @RateLimit(10, 10 * 60_000)
+  async unlock(@Param('token') token: string, @Body() body: { pin?: unknown }) {
+    const r = await this.review.unlock(String(token ?? ''), body?.pin);
+    if (!r) throw new UnauthorizedException('Mật khẩu chưa đúng. Hỏi lại đội Lumio giúp em nhé.');
+    return r;
   }
 
   @Get(':token')

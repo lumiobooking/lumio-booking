@@ -8,6 +8,7 @@ import { ContentAdminService } from './content-admin.service';
 import { ContentChatService } from './content-chat.service';
 import { PostReviewService } from './post-review.service';
 import { PublicReviewController } from './public-review.controller';
+import { PlanPinGuard } from './plan-pin.guard';
 import { SocialPublishService } from './social-publish.service';
 import { MEDIA_STORE } from './media-store';
 import { UploadsService } from '../uploads/uploads.service';
@@ -46,7 +47,7 @@ import { MessengerModule } from '../messenger/messenger.module';
   // the same grant the reviews screen holds.
   imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, PushModule, MessengerModule, GrowthModule],
   controllers: [PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
-  providers: [
+  providers: [PlanPinGuard, 
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     PlacesService,

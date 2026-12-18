@@ -8,6 +8,7 @@ import { FeaturePolicyGuard } from '../feature-policy/feature-policy.guard';
 import { RequiresFeature } from '../feature-policy/requires-feature.decorator';
 import { RateLimit } from '../common/security/rate-limit.guard';
 import { PostReviewService } from './post-review.service';
+import { PlanPinGuard } from './plan-pin.guard';
 import { ClientEvalService } from './client-eval.service';
 import { SeoReportService } from './seo-report.service';
 import { GrowthService } from '../growth/growth.service';
@@ -52,6 +53,7 @@ export class ClientEvalController {
  * every call to the one salon it belongs to.
  */
 @Public()
+@UseGuards(PlanPinGuard)
 @Controller('public/review')
 export class ClientEvalLinkController {
   constructor(private readonly review: PostReviewService, private readonly evals: ClientEvalService, private readonly report: SeoReportService, private readonly growth: GrowthService, private readonly vis: VisibilityService) {}

@@ -15,16 +15,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { PlanLinkView } from './PlanLinkView';
+import { PlanPinGate } from './PlanPinGate';
 import type { ReviewApi, ReviewFeed, ReviewMsg } from './PostReview';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 
+// rt494: the PIN screen's access key rides on every call. A 401 with this code
+// means the key is missing or stale (PIN changed, link renewed) → ask again.
+const PIN_REQUIRED = 'PLAN_PIN_REQUIRED';
+const keyStore = (token: string) => `lumio_plan_key:${token}`;
+const readKey = (token: string) => { try { return window.localStorage.getItem(keyStore(token)) ?? ''; } catch { return ''; } };
+const writeKey = (token: string, key: string) => { try { if (key) window.localStorage.setItem(keyStore(token), key); else window.localStorage.removeItem(keyStore(token)); } catch { /* private mode: key lives in memory */ } };
+
+let onLocked: (() => void) | null = null;
+let planKey = '';
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
+    headers: { 'content-type': 'application/json', ...(planKey ? { 'x-plan-key': planKey } : {}), ...(init?.headers ?? {}) },
   });
   const body = await res.json().catch(() => null);
+  if (res.status === 401 && (body as { code?: string })?.code === PIN_REQUIRED) {
+    onLocked?.();
+    throw new Error('Nhập mật khẩu để xem.');
+  }
   if (!res.ok) throw new Error((body as { message?: string })?.message || 'Không tải được, thử lại giúp em.');
   return body as T;
 }
@@ -46,6 +61,19 @@ export function PlanLinkPage() {
     return () => { delete document.documentElement.dataset.theme; };
   }, []);
 
+  // rt494: no key yet → the PIN screen first; nothing else is fetched until it opens.
+  const [key, setKey] = useState<string>('');
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const k = readKey(token); planKey = k; setKey(k); setReady(true); }, [token]);
+  useEffect(() => {
+    onLocked = () => { planKey = ''; writeKey(token, ''); setKey(''); };
+    return () => { onLocked = null; };
+  }, [token]);
+  async function unlock(pin: string) {
+    const r = await call<{ key: string }>(`/public/review/${encodeURIComponent(token)}/pin/unlock`, { method: 'POST', body: JSON.stringify({ pin }) });
+    planKey = r.key; writeKey(token, r.key); setKey(r.key);
+  }
+
   const api = useMemo<ReviewApi>(() => {
     const base = `/public/review/${encodeURIComponent(token)}`;
     return {
@@ -63,12 +91,12 @@ export function PlanLinkPage() {
       visibility: () => call(`${base}/growth/visibility`),
       approvePlan: (name: string) => call(`${base}/growth/plan/approve`, { method: 'POST', body: JSON.stringify({ name }) }),
       adsView: () => call(`${base}/ads/view`),
-      adsVoiceUrl: (budget, lang) => `${API_URL}${base}/ads/voice?budget=${encodeURIComponent(String(budget))}&lang=${lang}`,
+      adsVoiceUrl: (budget, lang) => `${API_URL}${base}/ads/voice?budget=${encodeURIComponent(String(budget))}&lang=${lang}&k=${encodeURIComponent(planKey)}`,
       adsDecide: (choice, plan, name) => call(`${base}/ads/decide`, { method: 'POST', body: JSON.stringify({ choice, plan, name }) }),
       pickSample: (id, name, note) => call(`${base}/samples/${encodeURIComponent(id)}/pick`, { method: 'POST', body: JSON.stringify({ name, note }) }),
       unpickSample: (id) => call(`${base}/samples/${encodeURIComponent(id)}/unpick`, { method: 'POST' }),
     };
-  }, [token]);
+  }, [token, key]);
 
   // rt378: the salon's own header (in PlanLinkView) carries the language switch.
   const langToggle = (
@@ -81,5 +109,7 @@ export function PlanLinkPage() {
       {vi ? 'EN' : 'VI'}
     </button>
   );
-  return <PlanLinkView api={api} vi={vi} langToggle={langToggle} />;
+  if (!ready) return null;
+  if (!key) return <PlanPinGate vi={vi} langToggle={langToggle} onUnlock={unlock} />;
+  return <PlanLinkView key={key} api={api} vi={vi} langToggle={langToggle} />;
 }

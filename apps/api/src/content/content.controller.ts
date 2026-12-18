@@ -349,6 +349,19 @@ export class ContentController {
     return this.review.revokeLink(user);
   }
 
+  /** rt494 — the PIN on the client's link: 0000 until the team sets one. Team only (service). */
+  @Caps('marketing')
+  @Get('review-link/pin')
+  reviewLinkPin(@CurrentUser() user: AuthenticatedUser) {
+    return this.review.pinFor(user);
+  }
+
+  @Caps('marketing')
+  @Post('review-link/pin')
+  setReviewLinkPin(@CurrentUser() user: AuthenticatedUser, @Body() body: { pin?: unknown }) {
+    return this.review.setPin(user, body?.pin);
+  }
+
   // ---- scheduled posting to the salon's OWN Page and Instagram -------------
   // Every route is scoped to the caller's tenant inside the service, and the
   // page published to is looked up FROM that tenant: publishing to another

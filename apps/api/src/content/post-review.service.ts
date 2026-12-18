@@ -7,6 +7,7 @@ import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-c
 import { PLAN_SHEET_KEY, cleanSheet, entryForShop, ideaReady, ideaStatusOf, isDayKey, setClientDecision, shiftMonthKey } from './plan-sheet';
 import { dayKeyTz } from '../common/salon-time';
 import { PLAN_TAGS_KEY, readTags } from './plan-tags';
+import { PIN_KEY, accessKey, cleanPin, newPinRow, pinMatches, pinState, sameText, type PinRow } from './plan-pin';
 import { REVIEW_LINK_TTL_DAYS, SHORT_CODE_LEN, clientStatusOf, isShortCode, makeShortCode, parseReviewToken, statsByPost, tokenFresh, type PostStats } from './post-review';
 
 const LINK_KEY = 'post_review_link';
@@ -288,7 +289,59 @@ export class PostReviewService {
     const base = process.env.PUBLIC_WEB_URL || 'https://lumiobooking.com';
     // /plan/{token}: the month plan the client reads and approves. The older
     // /review-posts/{token} address still opens the same page.
-    return { url: `${base}/plan/${token}`, expiresAt: new Date(Date.parse(row.createdAt!) + REVIEW_LINK_TTL_DAYS * 86_400_000) };
+    return { url: `${base}/plan/${token}`, expiresAt: new Date(Date.parse(row.createdAt!) + REVIEW_LINK_TTL_DAYS * 86_400_000), pin: pinState(await this.pinRow(tenantId)) };
+  }
+
+  // ---- rt494: the PIN on the link -------------------------------------------
+
+  private async pinRow(tenantId: string): Promise<PinRow | null> {
+    const row = await this.prisma.setting.findFirst({ where: { tenantId, key: PIN_KEY }, select: { value: true } }).catch(() => null);
+    return (row?.value as PinRow | null) ?? null;
+  }
+
+  /** The secret the access key is signed with: the live link row's. */
+  private async linkSecretFor(tenantId: string, token: string): Promise<string | null> {
+    const row = await this.linkRow(tenantId);
+    return row?.secret ? `${row.secret}|${token}` : null;
+  }
+
+  /** The PIN screen: a right PIN for a live link → the browser's access key. */
+  async unlock(token: string, pin: unknown): Promise<{ key: string } | null> {
+    const tenantId = await this.resolveToken(token);
+    if (!tenantId) return null;
+    const row = await this.pinRow(tenantId);
+    if (!pinMatches(row, pin)) return null;
+    const secret = await this.linkSecretFor(tenantId, token);
+    if (!secret) return null;
+    await this.audit({ tenantId, userId: null, action: 'content.plan_link_unlocked', resourceType: 'setting', resourceId: PIN_KEY });
+    return { key: accessKey(secret, row) };
+  }
+
+  /** Does this browser's key still open this salon's link? (Renewed link or new PIN → no.) */
+  async keyOk(tenantId: string, token: string, key: string): Promise<boolean> {
+    const secret = await this.linkSecretFor(tenantId, token);
+    if (!secret || !key) return false;
+    return sameText(accessKey(secret, await this.pinRow(tenantId)), key);
+  }
+
+  async pinFor(user: AuthenticatedUser) {
+    if (user.role !== UserRole.SUPER_ADMIN && !user.supportSession) throw new ForbiddenException('Chỉ đội Lumio xem mật khẩu link.');
+    return pinState(await this.pinRow(this.tenantOf(user)));
+  }
+
+  /** Team only: set the client's PIN (4–8 digits), or empty to go back to 0000. */
+  async setPin(user: AuthenticatedUser, pin: unknown) {
+    if (user.role !== UserRole.SUPER_ADMIN && !user.supportSession) throw new ForbiddenException('Chỉ đội Lumio đặt mật khẩu link.');
+    const tenantId = this.tenantOf(user);
+    const reset = pin === null || pin === undefined || String(pin).trim() === '';
+    const clean = reset ? null : cleanPin(pin);
+    if (!reset && !clean) throw new BadRequestException('Mật khẩu gồm 4 đến 8 chữ số.');
+    const value = (clean ? newPinRow(clean) : {}) as never;
+    const existing = await this.prisma.setting.findFirst({ where: { tenantId, key: PIN_KEY }, select: { id: true } }).catch(() => null);
+    if (existing) await this.prisma.setting.update({ where: { id: existing.id }, data: { value } });
+    else await this.prisma.setting.create({ data: { tenantId, key: PIN_KEY, value } });
+    await this.audit({ tenantId, userId: user.userId ?? null, action: clean ? 'content.plan_link_pin_set' : 'content.plan_link_pin_reset', resourceType: 'setting', resourceId: PIN_KEY });
+    return pinState(clean ? (value as unknown as PinRow) : null);
   }
 
   async revokeLink(user: AuthenticatedUser) {

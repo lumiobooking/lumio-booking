@@ -12,7 +12,8 @@ import { useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { AdsProposalSettings } from './AdsProposalSettings';
 
-interface PlanLink { url: string; expiresAt: string }
+interface PinState { custom: boolean; updatedAt: string | null }
+interface PlanLink { url: string; expiresAt: string; pin?: PinState }
 
 export function PlanLinkButton({ token, vi, salonName, label }: { token: string | null; vi: boolean; salonName?: string; label?: string }) {
   const T = (v: string, e: string) => (vi ? v : e);
@@ -21,11 +22,15 @@ export function PlanLinkButton({ token, vi, salonName, label }: { token: string 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
+  // rt494: the PIN the client types to open the link (0000 until set here).
+  const [pinState, setPinState] = useState<PinState | null>(null);
+  const [pinDraft, setPinDraft] = useState('');
+  const [pinMsg, setPinMsg] = useState<string | null>(null);
 
   async function make() {
     if (!token) return;
     setBusy(true); setMsg(null); setArmed(false);
-    try { setLink(await apiFetch<PlanLink>('/content/review-link', { method: 'POST', token })); }
+    try { const l = await apiFetch<PlanLink>('/content/review-link', { method: 'POST', token }); setLink(l); if (l.pin) setPinState(l.pin); }
     catch (e) { setLink(null); setMsg(e instanceof Error ? e.message : T('Không tạo được link', 'Could not make the link')); }
     finally { setBusy(false); }
   }
@@ -33,6 +38,20 @@ export function PlanLinkButton({ token, vi, salonName, label }: { token: string 
     if (!link) return;
     try { await navigator.clipboard.writeText(link.url); setMsg(T('Đã sao chép. Dán vào Zalo / Messenger / SMS của khách.', 'Copied. Paste it into the client chat.')); }
     catch { setMsg(T('Không sao chép được — bôi đen link rồi copy tay.', 'Could not copy — select the link and copy it by hand.')); }
+  }
+  async function savePin(reset = false) {
+    if (!token) return;
+    if (!reset && !/^\d{4,8}$/.test(pinDraft)) { setPinMsg(T('Mật khẩu gồm 4 đến 8 chữ số.', 'Use 4 to 8 digits.')); return; }
+    setBusy(true); setPinMsg(null);
+    try {
+      const st = await apiFetch<PinState>('/content/review-link/pin', { method: 'POST', token, body: { pin: reset ? '' : pinDraft } });
+      setPinState(st);
+      setPinMsg(reset
+        ? T('Đã đưa về mật khẩu mặc định 0000.', 'Back to the default 0000.')
+        : T(`Đã đặt mật khẩu ${pinDraft}. Gửi mật khẩu này cho khách cùng đường link.`, `Password set to ${pinDraft}. Send it to the client with the link.`));
+      setPinDraft('');
+    } catch (e) { setPinMsg(e instanceof Error ? e.message : 'error'); }
+    finally { setBusy(false); }
   }
   async function revoke() {
     if (!token) return;
@@ -79,12 +98,30 @@ export function PlanLinkButton({ token, vi, salonName, label }: { token: string 
             )}
             {msg && <div role="status" style={{ fontSize: 12, color: 'var(--ink-good)' }}>{msg}</div>}
             <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
-              {T('Khách mở là thấy lịch tháng của riêng tiệm này, không cần tài khoản.', "The client opens it and sees this salon's month only — no account needed.")}
+              {T('Khách mở link, nhập mật khẩu là thấy tài liệu của riêng tiệm này, không cần tài khoản.', "The client opens it, types the password and sees this salon only — no account needed.")}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--ccbd5e1)' }}>
               <span>✓ {T('Xem: một lịch tháng gồm ý tưởng trong Plan và các bài đã lên lịch / đã đăng.', 'Sees: one month — the ideas in the Plan and the scheduled / posted posts.')}</span>
               <span>✓ {T('Làm được: duyệt ý tưởng, duyệt bài, hoặc bấm Cần sửa và ghi góp ý.', 'Can: approve an idea, approve a post, or ask for a change with a note.')}</span>
               <span>✕ {T('Không sửa, không xoá, không dời bài, không thấy tiệm khác.', 'Cannot edit, delete or move a post, or see another salon.')}</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--c1f2937)', paddingTop: 10 }}>
+              <b style={{ fontSize: 13, color: 'var(--ce2e8f0)' }}>{T('Mật khẩu mở link', 'Link password')}</b>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.6 }}>
+                {pinState?.custom
+                  ? T(`Đang dùng mật khẩu riêng (đặt ngày ${pinState.updatedAt ? new Date(pinState.updatedAt).toLocaleDateString('vi-VN') : '—'}). Khách nhập mật khẩu này để xem.`, 'A custom password is set. The client types it to open the link.')
+                  : T('Đang dùng mật khẩu mặc định 0000. Khách nhập 0000 để xem.', 'Using the default 0000. The client types 0000 to open the link.')}
+              </span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input value={pinDraft} onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" placeholder={T('Mật khẩu mới (4–8 số)', 'New password (4–8 digits)')} aria-label={T('Mật khẩu mới', 'New password')}
+                  style={{ flex: 1, minWidth: 0, font: 'inherit', fontSize: 13, minHeight: 38, borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--ccbd5e1)', padding: '0 10px' }} />
+                <button type="button" disabled={busy || pinDraft.length < 4} onClick={() => void savePin()} style={{ fontFamily: 'inherit', minHeight: 38, padding: '0 14px', borderRadius: 10, border: 'none', background: '#4f46e5', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', opacity: pinDraft.length < 4 ? 0.5 : 1 }}>{T('Đặt', 'Set')}</button>
+              </div>
+              {pinState?.custom && (
+                <button type="button" disabled={busy} onClick={() => void savePin(true)} style={{ alignSelf: 'flex-start', fontFamily: 'inherit', background: 'none', border: 'none', padding: '4px 0', color: 'var(--c94a3b8)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{T('Đưa về mặc định 0000', 'Reset to 0000')}</button>
+              )}
+              {pinMsg && <div role="status" style={{ fontSize: 12, color: 'var(--ink-good)' }}>{pinMsg}</div>}
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Đổi mật khẩu thì máy nào đã mở link phải nhập lại.', 'Changing it makes every device type it again.')}</span>
             </div>
             <AdsProposalSettings token={token} vi={vi} />
             {link && (

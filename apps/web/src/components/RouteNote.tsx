@@ -24,7 +24,14 @@ const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const th = { fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)', textAlign: 'left' as const, padding: '6px 8px', borderBottom: '1px solid var(--c334155)', whiteSpace: 'nowrap' as const };
 const td = { fontSize: 13, color: 'var(--ccbd5e1)', padding: '6px 8px', borderBottom: '1px solid var(--line)', verticalAlign: 'top' as const };
 
-export function RouteNote({ route, isMobile, startOpen = false, month }: { route: RouteNoteView; isMobile: boolean; startOpen?: boolean; month?: string }) {
+/** rt508: what the plan holds on a route day, so anybody can see whether the system did its part. */
+export function dayCheck(r: RouteNoteView['rows'][number], e: { topic: string } | undefined): { label: string; tone: 'ok' | 'team' | 'none' } {
+  if (!e || !e.topic.trim()) return r.day < new Date().toISOString().slice(0, 10) ? { label: 'Ngày đã qua, không có bài', tone: 'none' } : { label: 'Chưa điền', tone: 'none' };
+  const same = e.topic.trim().toLowerCase() === r.angle.trim().toLowerCase();
+  return same ? { label: 'Đúng lộ trình', tone: 'ok' } : { label: `Team đổi: ${e.topic.trim().slice(0, 60)}`, tone: 'team' };
+}
+
+export function RouteNote({ route, isMobile, startOpen = false, month, entries }: { route: RouteNoteView; isMobile: boolean; startOpen?: boolean; month?: string; entries?: Record<string, { topic: string }> }) {
   const [open, setOpen] = useState(startOpen);
   const [view, setView] = useState<'three' | 'month'>(route.three ? 'three' : 'month');
   return (
@@ -51,7 +58,7 @@ export function RouteNote({ route, isMobile, startOpen = false, month }: { route
           {open && (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: isMobile ? 520 : 0 }}>
-                <thead><tr><th style={th}>Ngày</th><th style={th}>Chủ đề</th><th style={th}>Tháng này viết về</th><th style={th}>Mục tiêu</th><th style={th}>Loại</th></tr></thead>
+                <thead><tr><th style={th}>Ngày</th><th style={th}>Chủ đề</th><th style={th}>Tháng này viết về</th><th style={th}>Mục tiêu</th><th style={th}>Loại</th>{entries && <th style={th}>Trên Plan</th>}</tr></thead>
                 <tbody>
                   {route.rows.map((r) => (
                     <tr key={r.day}>
@@ -60,6 +67,7 @@ export function RouteNote({ route, isMobile, startOpen = false, month }: { route
                       <td style={{ ...td, fontWeight: 600, color: 'var(--cf1f5f9)' }}>{r.angle}</td>
                       <td style={td}>{r.goal}</td>
                       <td style={{ ...td, whiteSpace: 'nowrap' }}>{r.kind}</td>
+                      {entries && (() => { const c = dayCheck(r, entries[r.day]); return <td style={{ ...td, fontWeight: 600, color: c.tone === 'ok' ? 'var(--ink-good)' : c.tone === 'team' ? 'var(--ink-link)' : 'var(--ink-warn)' }}>{c.label}</td>; })()}
                     </tr>
                   ))}
                 </tbody>

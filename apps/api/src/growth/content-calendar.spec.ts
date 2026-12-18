@@ -4,14 +4,24 @@ const has = { facebook: true, instagram: true, tiktok: false, youtube: false, gb
 const base: CalendarInput = { trade: 'NAIL', services: ['Gel-X Full Set', 'Spa Pedicure'], monthStart: '2026-12-01', daysInMonth: 31, today: '2026-12-17', postDays: [2, 4, 6], perWeek: 3, has, posted: {} };
 
 describe('rt478 content calendar', () => {
-  it('posts only on the salon’s own days, with the agency’s weekday subject and goal', () => {
+  it('rt501: the month plan — fifteen subjects, every other day (1, 3 … 29), each with its goal', () => {
     const c = contentCalendar(base);
-    expect(c.days.every((d) => [2, 4, 6].includes(d.wd))).toBe(true);
-    expect(c.days.length).toBe(14); // Tue/Thu/Sat in Dec 2026: 5 + 5 + 4
-    const tue = c.days.find((d) => d.wd === 2)!;
-    expect([tue.topic, tue.goal]).toEqual(['Kiến thức, mẹo hữu ích', 'Xây dựng chuyên môn']);
-    expect(c.week.find((w) => w.wd === 1)!.on).toBe(false);
-    expect(c.week.map((w) => w.day)).toEqual(['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật']);
+    expect(c.days.map((d) => Number(d.date.slice(8)))).toEqual([1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29]);
+    expect(c.days.map((d) => d.topic)).toEqual(['Giới thiệu thương hiệu', 'Dịch vụ nổi bật', 'Kiến thức hữu ích', 'Hình ảnh kết quả thực tế', 'Vấn đề và giải pháp', 'Giới thiệu đội ngũ', 'Review khách hàng', 'Sản phẩm hoặc dịch vụ mới', 'Quy trình thực hiện dịch vụ', 'Mẹo chăm sóc tại nhà', 'Câu hỏi thường gặp', 'Không gian và trải nghiệm', 'Chủ đề tương tác', 'Ưu đãi hoặc dịch vụ nổi bật', 'Mời đặt lịch hoặc quay lại']);
+    expect(c.days.map((d) => d.goal)).toEqual(['Nhận diện', 'Tạo nhu cầu', 'Chuyên môn', 'Niềm tin', 'Thuyết phục', 'Uy tín', 'Niềm tin', 'Tạo nhu cầu', 'Chuyên nghiệp', 'Giá trị hữu ích', 'Giải đáp thắc mắc', 'Thương hiệu', 'Tương tác', 'Chuyển đổi', 'Doanh thu']);
+    expect(c.week).toHaveLength(15);
+    expect(c.perMonth).toBe(15);
+    expect(contentCalendar({ ...base, monthStart: '2027-02-01', daysInMonth: 28 }).days).toHaveLength(14);
+  });
+  it('rt501: written in the trade’s own words', () => {
+    const nail = contentCalendar(base).days;
+    const food = contentCalendar({ ...base, trade: 'RESTAURANT' }).days;
+    const dental = contentCalendar({ ...base, trade: 'DENTAL' }).days;
+    expect(nail.find((d) => d.slot === 'process')!.title).toContain('dũa form');
+    expect(food.find((d) => d.slot === 'team')!.title).toContain('bếp');
+    expect(food.find((d) => d.slot === 'book')!.title).toContain('bàn');
+    expect(dental.find((d) => d.slot === 'faq')!.title).toContain('bảo hiểm');
+    expect(dental.find((d) => d.slot === 'result')!.topic).toContain('không trước–sau');
   });
   it('every day says what to make, what to show, why it matters and how it is measured', () => {
     for (const d of contentCalendar({ ...base, postDays: [0, 1, 2, 3, 4, 5, 6], perWeek: 7 }).days) {
@@ -24,13 +34,13 @@ describe('rt478 content calendar', () => {
     expect(c.days.find((d) => d.date === '2026-12-01')!.status).toBe('done');
     expect(c.days.find((d) => d.date === '2026-12-03')!.status).toBe('missed');
     expect(c.days.find((d) => d.date === '2026-12-17')!.status).toBe('today');
-    expect(c.days.find((d) => d.date === '2026-12-31')!.status).toBe('planned');
+    expect(c.days.find((d) => d.date === '2026-12-29')!.status).toBe('planned');
   });
   it('writes the subjects in the trade’s words, and never a before/after for massage', () => {
     expect(contentCalendar(base).matrix.find((m) => m.topic === 'Ưu đãi')!.ours).toBe('Weekday Special');
     expect(contentCalendar({ ...base, trade: 'RESTAURANT' }).matrix.find((m) => m.topic === 'Chuyển đổi')!.ours).toBe('Order Now');
-    const m = contentCalendar({ ...base, trade: 'MASSAGE', postDays: [3], perWeek: 3 });
-    expect(m.days[0].topic).toBe('Hình ảnh thực tế');
+    const m = contentCalendar({ ...base, trade: 'MASSAGE' });
+    expect(m.days.find((d) => d.slot === 'result')!.topic).toBe('Hình ảnh thực tế (không trước–sau)');
     expect(JSON.stringify(m.days)).not.toMatch(/Trước – sau cùng góc/);
   });
   it('says which needed channels the salon is missing', () => {

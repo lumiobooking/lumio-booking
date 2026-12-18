@@ -58,9 +58,9 @@ export function ContentWork({ days, today, phone, onSaved, focus = null, fromPla
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <a href="/salon/content?tab=week" style={btn(true)}>Mở Plan tháng</a>
           <a href="/salon/content?tab=queue" style={btn(false)}>Mở Bảng việc</a>
-          <button type="button" disabled={busy} onClick={() => void fill()} style={btn(false)}>{busy ? 'Đang điền…' : fromPlan ? 'Điền gợi ý vào ngày trống' : 'Điền gợi ý vào Plan tháng'}</button>
+          <button type="button" disabled={busy} onClick={() => void fill()} style={btn(false)}>{busy ? 'Đang điền…' : 'Điền lộ trình tháng ngay'}</button>
         </div>
-        {!fromPlan && <div style={{ color: C.warn }}>Plan tháng của tiệm còn trống, nên khách đang thấy lịch <b>gợi ý</b>. Bấm “Điền gợi ý vào Plan tháng” rồi sửa lại cho đúng tiệm.</div>}
+        {!fromPlan && <div style={{ color: C.warn }}>Plan tháng chưa được điền (hệ thống tự điền mỗi ngày lúc 8 giờ sáng giờ VN). Bấm “Điền lộ trình tháng ngay” nếu cần ngay.</div>}
         {msg && <div role="status" style={{ color: C.go }}>{msg}</div>}
       </div>
 

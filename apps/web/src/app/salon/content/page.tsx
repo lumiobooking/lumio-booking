@@ -7252,9 +7252,9 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10, fontSize: 12, color: 'var(--c94a3b8)' }}>
       <button type="button" disabled={busy} onClick={() => void go()}
         style={{ fontFamily: 'inherit', minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-        {busy ? T('Đang điền…', 'Filling…') : T('Điền gợi ý theo lộ trình', 'Fill suggestions')}
+        {busy ? T('Đang điền…', 'Filling…') : T('Điền lộ trình tháng ngay', 'Fill the month now')}
       </button>
-      <span>{T('Chỉ điền ngày trống, theo lịch chủ đề và vấn đề của tiệm (Kế hoạch & báo cáo). Không đè ngày team đã viết.', 'Empty days only; never overwrites what the team wrote.')}</span>
+      <span>{T('Plan tự điền mỗi ngày theo lộ trình 15 bài/tháng của ngành (ngày 1, 3 … 29). Bấm để điền ngay. Chỉ điền ngày trống, không đè ngày team đã sửa.', 'The plan fills itself daily with the 15-post monthly route for the trade. Empty days only.')}</span>
       {msg && <span style={{ color: 'var(--ink-good)' }}>{msg}</span>}
     </div>
   );

@@ -236,6 +236,8 @@ export type CalDay = {
 };
 export type CalendarView = {
   perWeek: number;
+  /** rt501: the month plan's posts (15 when the month has 29+ days) */
+  perMonth?: number;
   channels: { key: string; name: string; duty: string; state: 'on' | 'missing' | 'optional' }[];
   matrix: { topic: string; ours: string }[]; matrixTrade: string;
   week: { wd: number; day: string; key: string; topic: string; goal: string; on: boolean }[];
@@ -315,7 +317,7 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
       {cal.fromPlan === false && (
         <div style={{ fontSize: 14, color: C.warn, borderLeft: `2px solid ${C.warn}`, paddingLeft: 12 }}>Lịch dưới đây là <b>gợi ý theo lộ trình</b>. Đội Lumio đang chốt plan tháng; ngày nào chốt xong sẽ hiện đúng bài và trạng thái thật.</div>
       )}
-      <div style={{ fontSize: 14, color: C.mute }}>Tiệm đăng <b style={{ color: C.ink }}>{cal.perWeek} bài mỗi tuần</b> trên mạng xã hội. Mỗi ngày đăng có một chủ đề và một mục tiêu theo lịch trong tuần. Bấm vào từng ngày để xem bài đó làm gì. Lumio tự làm từ tư liệu có sẵn; tiệm không phải quay chụp gì.</div>
+      <div style={{ fontSize: 14, color: C.mute }}>Lộ trình nội dung lặp lại mỗi tháng: <b style={{ color: C.ink }}>{cal.perMonth ?? 15} bài, hai ngày một bài</b> (ngày 1, 3, 5 … 29). Mỗi bài có một chủ đề và một mục tiêu marketing riêng, viết theo đúng ngành của tiệm. Bấm vào từng bài để xem cần thể hiện gì.</div>
       {plan.weeks.map((w) => {
         const days = cal.days.filter((d) => d.weekNo === w.no);
         const extra = w.items.filter((i) => i.kind === 'google' || i.kind === 'web' || i.kind === 'sms');
@@ -394,7 +396,7 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
   );
 }
 
-const TABS = [['thang', 'Lịch cả tháng'], ['tuan', 'Lịch chủ đề trong tuần'], ['nganh', 'Chủ đề theo ngành'], ['kenh', 'Nhiệm vụ từng kênh']] as const;
+const TABS = [['thang', 'Lịch cả tháng'], ['tuan', 'Chủ đề 15 bài mỗi tháng'], ['nganh', 'Chủ đề theo ngành'], ['kenh', 'Nhiệm vụ từng kênh']] as const;
 
 export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; today: string; phone: boolean }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('thang');
@@ -429,7 +431,7 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ ...box, overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: phone ? 0 : 560 }}>
-              <thead><tr><th style={th}>Ngày</th><th style={th}>Chủ đề</th><th style={th}>Mục tiêu</th><th style={{ ...th, textAlign: 'right' }}>Tiệm đăng</th></tr></thead>
+              <thead><tr><th style={th}>Ngày</th><th style={th}>Chủ đề</th><th style={th}>Mục tiêu marketing</th><th style={{ ...th, textAlign: 'right' }}>Đăng</th></tr></thead>
               <tbody>{cal.week.map((w) => (
                 <tr key={w.wd} style={{ opacity: w.on ? 1 : 0.55 }}>
                   <td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap' }}>{w.day}</td>
@@ -440,7 +442,7 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
               ))}</tbody>
             </table>
           </div>
-          <div style={{ fontSize: 13, color: C.faint }}>Lịch chủ đề luân phiên. Tiệm đăng {cal.perWeek} bài mỗi tuần nên chỉ đăng vào ngày có dấu ✓; gói đăng nhiều hơn sẽ dùng thêm các ngày còn lại.</div>
+          <div style={{ fontSize: 13, color: C.faint }}>Lộ trình chủ đề lặp lại mỗi tháng, hai ngày một bài. Đội Lumio điền sẵn vào Plan tháng của tiệm; bài nào tiệm có ý riêng thì đội Lumio đổi theo.</div>
         </div>
       )}
 

@@ -30,6 +30,11 @@ export class GrowthScheduler implements OnModuleInit, OnModuleDestroy {
     try {
     try { const n = await this.growth.sweep(); this.logger.log(`Growth book: ${n} salons counted.`); }
     catch (e) { this.logger.warn(`Growth book sweep: ${(e as Error).message}`); }
+    // rt501: the month plan writes itself into every active marketing salon's empty days — once a day.
+    if (process.env.AUTO_PLAN_SWEEP !== 'false' && new Date().getUTCHours() === 1) {
+      try { const n = await this.growth.autoPlanSweep(); if (n) this.logger.log(`Auto plan: ${n} salon-months filled.`); }
+      catch (e) { this.logger.warn(`Auto plan sweep: ${(e as Error).message}`); }
+    }
     // rt447: once a month per salon, a few salons an hour (each is ~32 paid calls).
     if (process.env.VISIBILITY_SWEEP !== 'false') {
       try { const n = await this.vis.sweep(4); if (n) this.logger.log(`Visibility: ${n} salons measured.`); }

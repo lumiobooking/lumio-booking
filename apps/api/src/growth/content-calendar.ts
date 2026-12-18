@@ -23,7 +23,7 @@ export interface MatrixRow { topic: string; ours: string }
 export interface ChannelDuty { key: string; name: string; duty: string; state: 'on' | 'missing' | 'optional' }
 export interface CalDay {
   date: string; wd: number; weekNo: number;
-  key: TopicKey; topic: string; goal: string;
+  key: TopicKey; slot?: SlotKey; topic: string; goal: string;
   kind: 'video' | 'photo' | 'carousel'; channel: string;
   title: string; show: string[]; value: string; measure: string;
   /** rt482: where the material comes from — the team works online and cannot shoot */
@@ -31,7 +31,7 @@ export interface CalDay {
   status: 'done' | 'missed' | 'today' | 'planned';
   posts: { platform: string; href: string | null; img: string | null; text: string }[];
 }
-export interface Calendar { perWeek: number; channels: ChannelDuty[]; matrix: MatrixRow[]; matrixTrade: string; week: WeekdayTopic[]; days: CalDay[] }
+export interface Calendar { perWeek: number; perMonth?: number; channels: ChannelDuty[]; matrix: MatrixRow[]; matrixTrade: string; week: WeekdayTopic[]; days: CalDay[] }
 
 const WD = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 /** The agency's fixed weekly rotation (0 = Sunday). */
@@ -44,6 +44,32 @@ export const ROTATION: Record<number, [TopicKey, string, string]> = {
   6: ['space', 'Không gian, đội ngũ, trải nghiệm', 'Xây dựng thương hiệu'],
   0: ['retain', 'Tương tác, nhắc lịch tuần mới', 'Giữ chân khách hàng'],
 };
+/**
+ * rt501 — THE MONTH PLAN THE AGENCY REPEATS EVERY MONTH: one post every other
+ * day, fifteen subjects, each with its marketing goal (the CEO's table,
+ * 18/12). Day 1, 3, 5 … 29. Written per trade below; the team no longer plans
+ * a month by hand — the plan fills itself (growth.service fillPlanFor).
+ */
+export type SlotKey = 'brand' | 'hero' | 'tips' | 'result' | 'problem' | 'team' | 'review' | 'new' | 'process' | 'home' | 'faq' | 'space' | 'engage' | 'offer' | 'book';
+export const MONTH_SLOTS: { slot: SlotKey; day: number; key: TopicKey; topic: string; goal: string }[] = [
+  { slot: 'brand', day: 1, key: 'space', topic: 'Giới thiệu thương hiệu', goal: 'Nhận diện' },
+  { slot: 'hero', day: 3, key: 'service', topic: 'Dịch vụ nổi bật', goal: 'Tạo nhu cầu' },
+  { slot: 'tips', day: 5, key: 'knowledge', topic: 'Kiến thức hữu ích', goal: 'Chuyên môn' },
+  { slot: 'result', day: 7, key: 'result', topic: 'Hình ảnh kết quả thực tế', goal: 'Niềm tin' },
+  { slot: 'problem', day: 9, key: 'knowledge', topic: 'Vấn đề và giải pháp', goal: 'Thuyết phục' },
+  { slot: 'team', day: 11, key: 'space', topic: 'Giới thiệu đội ngũ', goal: 'Uy tín' },
+  { slot: 'review', day: 13, key: 'review', topic: 'Review khách hàng', goal: 'Niềm tin' },
+  { slot: 'new', day: 15, key: 'service', topic: 'Sản phẩm hoặc dịch vụ mới', goal: 'Tạo nhu cầu' },
+  { slot: 'process', day: 17, key: 'knowledge', topic: 'Quy trình thực hiện dịch vụ', goal: 'Chuyên nghiệp' },
+  { slot: 'home', day: 19, key: 'knowledge', topic: 'Mẹo chăm sóc tại nhà', goal: 'Giá trị hữu ích' },
+  { slot: 'faq', day: 21, key: 'knowledge', topic: 'Câu hỏi thường gặp', goal: 'Giải đáp thắc mắc' },
+  { slot: 'space', day: 23, key: 'space', topic: 'Không gian và trải nghiệm', goal: 'Thương hiệu' },
+  { slot: 'engage', day: 25, key: 'retain', topic: 'Chủ đề tương tác', goal: 'Tương tác' },
+  { slot: 'offer', day: 27, key: 'offer', topic: 'Ưu đãi hoặc dịch vụ nổi bật', goal: 'Chuyển đổi' },
+  { slot: 'book', day: 29, key: 'retain', topic: 'Mời đặt lịch hoặc quay lại', goal: 'Doanh thu' },
+];
+export const slotOfDay = (date: string) => MONTH_SLOTS.find((x) => x.day === Number(date.slice(8, 10))) ?? null;
+
 /** Trades where a before/after would read as a medical or body claim. */
 const NO_BEFORE_AFTER: Fam[] = ['spa', 'massage', 'dental'];
 
@@ -119,18 +145,34 @@ export function contentCalendar(x: CalendarInput): Calendar {
   const made = 'Lumio thiết kế theo màu và logo của tiệm, không cần ảnh mới';
   const have = 'Ảnh có sẵn trong kho và trên trang của tiệm';
   const days: CalDay[] = [];
-  let n = 0;
-  for (let d = 1; d <= x.daysInMonth; d++) {
-    const date = `${x.monthStart.slice(0, 8)}${pad(d)}`;
-    const wd = weekday(date);
-    if (!x.postDays.includes(wd)) continue;
-    const [key, topic, goal] = ROTATION[wd];
+  // rt501: the fifteen subjects of the month, every other day, written for this trade.
+  MONTH_SLOTS.forEach((sl, n) => {
+    if (sl.day > x.daysInMonth) return;
+    const date = `${x.monthStart.slice(0, 8)}${pad(sl.day)}`;
     const s0 = svc[n % svc.length];
-    n++;
-    const it = item(key, s0);
+    const it = slotItem(sl.slot, sl.key, s0);
     const posts = x.posted[date] ?? [];
     const status: CalDay['status'] = posts.length ? 'done' : date < x.today ? 'missed' : date === x.today ? 'today' : 'planned';
-    days.push({ date, wd, weekNo: weekNoOf(d), key, topic: key === 'result' && !ba ? 'Hình ảnh thực tế' : topic, goal, ...it, status, posts });
+    days.push({ date, wd: weekday(date), weekNo: weekNoOf(sl.day), key: sl.key, slot: sl.slot, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, ...it, status, posts });
+  });
+
+  /** The eight subjects the weekly rotation did not have, per trade (KIT + MATRIX). */
+  function slotItem(slot: SlotKey, key: TopicKey, s: string): It {
+    const staff = MATRIX[fam][5];
+    const care = MATRIX[fam][1];
+    switch (slot) {
+      case 'brand': return { kind: rich ? 'video' : 'carousel', channel: rich ? reels : feed, title: food ? `Chào bạn, đây là ${k.name} của chúng tôi` : `Chào bạn, đây là ${k.name} của chúng tôi: chúng tôi làm gì, khác ở đâu`, show: [rich ? `Video dựng từ ${have.toLowerCase()}: mặt tiền, không gian, ${k.seat}` : made, `Một câu nói điều tiệm làm tốt nhất (lấy từ ${food ? 'món bán chạy' : 'dịch vụ được đặt nhiều nhất'})`, 'Địa chỉ, giờ mở cửa', `Cuối: nút ${cta}`], value: 'Người mới biết tiệm là ai, ở đâu, khác gì.', measure: 'Lượt theo dõi mới, lượt xem trang', source: rich ? 'existing' : 'lumio', fallback: null };
+      case 'problem': return { kind: 'carousel', channel: feed, title: food ? `Đói mà không biết ăn gì? ${s} cho bữa nhanh và ngon` : `Vấn đề hay gặp và cách ${k.name} giải quyết: ${k.ask.split(',')[0]}`, show: [made, 'Ảnh 1: vấn đề khách hay gặp, nói bằng lời của khách', `Ảnh 2–3: tiệm giải quyết thế nào bằng ${s}`, `Ảnh cuối: ${cta}`], value: 'Khách thấy chính mình trong vấn đề và thấy lối ra.', measure: 'Lượt lưu, tin nhắn hỏi', source: 'lumio', fallback: null };
+      case 'new': return { kind: rich ? 'video' : 'photo', channel: rich ? reels : feed, title: `Mới ở tiệm: ${k.trend}`, show: ['Món / dịch vụ / mẫu mới tiệm đang có — hỏi tiệm hoặc xem menu mới nhất; chưa có gì mới thì làm mẫu theo mùa', rich ? `Dựng từ ${have.toLowerCase()}` : made, 'Giá từ menu của tiệm', `Cuối: nút ${cta}`], value: 'Khách cũ có lý do quay lại, khách mới thấy tiệm bắt kịp xu hướng.', measure: 'Lượt xem, tin nhắn hỏi', source: rich ? 'existing' : 'lumio', fallback: null };
+      case 'process': return { kind: rich ? 'video' : 'carousel', channel: rich ? reels : feed, title: `Quy trình ${s}: ${k.steps}`, show: [rich ? `Video dựng từ ${have.toLowerCase()}, theo thứ tự các bước` : `${made}; mỗi ảnh một bước`, `Một cảnh sạch sẽ: ${k.clean}`, `Cuối: nút ${cta}`], value: 'Khách thấy làm cẩn thận, sạch sẽ, đáng tiền.', measure: 'Thời gian xem, lượt chia sẻ', source: rich ? 'existing' : 'lumio', fallback: null };
+      case 'home': return { kind: 'carousel', channel: feed, title: food ? `Mẹo: ${k.again}` : `${care}: ${k.again}`, show: [made, '3–5 mẹo ngắn, làm được ở nhà', 'Ảnh cuối: khi nào nên quay lại tiệm'], value: 'Giá trị thật cho người xem, giữ tiệm trong đầu khách.', measure: 'Lượt lưu, lượt chia sẻ', source: 'lumio', fallback: null };
+      case 'faq': return { kind: 'carousel', channel: feed, title: `Câu hỏi thường gặp: ${k.ask}`, show: [made, 'Mỗi ảnh một câu hỏi thật khách hay hỏi qua tin nhắn, trả lời ngắn', 'Giá ghi "từ … theo menu", không hứa kết quả', `Ảnh cuối: ${cta}`], value: 'Khách bớt lo trước khi đặt, tiệm bớt trả lời lặp lại.', measure: 'Lượt lưu, tin nhắn giảm câu hỏi lặp', source: 'lumio', fallback: null };
+      case 'space': return { kind: rich ? 'video' : 'photo', channel: rich ? reels : feed, title: food ? 'Một buổi ở quán: chỗ ngồi, không khí, món ra bàn' : `Một buổi ở ${k.name}: từ lúc bước vào tới ${k.seat}`, show: [rich ? `Video dựng từ ảnh không gian trong kho` : 'Một ảnh không gian thợ gửi qua mã QR ở quầy', `Chi tiết dễ chịu: ${k.clean}`, `Cuối: nút ${cta}`], value: 'Khách hình dung trải nghiệm trước khi tới.', measure: 'Lượt xem, lượt bấm chỉ đường', source: rich ? 'existing' : 'optional', fallback: rich ? null : `Không có ảnh: ${made.toLowerCase()}` };
+      case 'engage': return { kind: 'photo', channel: `${feed} · Story`, title: food ? 'Bạn chọn món nào? Bình chọn cho bữa cuối tuần' : `Bạn chọn mẫu nào? Bình chọn ${s} cho tuần này`, show: [rich ? '2–4 lựa chọn bằng ảnh có sẵn trong kho' : `2–4 lựa chọn, ${made.toLowerCase()}`, 'Câu hỏi ngắn để khách trả lời bằng bình luận hoặc bình chọn Story'], value: 'Tăng tương tác để Facebook/Instagram đưa bài tới nhiều người hơn.', measure: 'Bình luận, lượt bình chọn', source: rich ? 'existing' : 'lumio', fallback: null };
+      case 'book': return { kind: 'photo', channel: `${feed} · Story`, title: `${MATRIX[fam][8]}: đặt ${food ? 'bàn' : 'lịch'} cho tháng tới`, show: ['Chỗ trống tuần tới, lấy từ lịch của tiệm', `Nhắc: ${k.again}`, `Nút ${cta} rõ ràng`, made], value: 'Khách cũ quay lại, khách mới đặt ngay.', measure: 'Lịch đặt qua link, khách cũ đặt lại', source: 'lumio', fallback: null };
+      case 'team': return { kind: rich ? 'video' : 'photo', channel: rich ? reels : feed, title: food ? 'Người đứng bếp và đội phục vụ' : `Gặp ${staff.toLowerCase()} của tiệm`, show: [rich ? 'Dựng từ ảnh đội ngũ trong kho' : 'Ảnh cả đội, thợ gửi qua mã QR ở quầy', `Tên ${food ? 'người đứng bếp, món sở trường' : 'thợ và dịch vụ sở trường'}, lấy từ trang đặt lịch`, 'Số năm kinh nghiệm nếu tiệm cho biết'], value: 'Khách biết ai làm cho mình và tin tay nghề.', measure: 'Lượt xem, khách đặt đích danh thợ', source: rich ? 'existing' : 'optional', fallback: rich ? null : `Chưa có ảnh đội: ${made.toLowerCase()}, chỉ ghi tên và sở trường` };
+      default: return item(key, s);
+    }
   }
 
   type It = Pick<CalDay, 'kind' | 'channel' | 'title' | 'show' | 'value' | 'measure' | 'source' | 'fallback'>;
@@ -152,12 +194,11 @@ export function contentCalendar(x: CalendarInput): Calendar {
     }
   }
 
-  const week: WeekdayTopic[] = [1, 2, 3, 4, 5, 6, 0].map((wd) => {
-    const [key, topic, goal] = ROTATION[wd];
-    return { wd, day: WD[wd], key, topic: key === 'result' && !ba ? 'Hình ảnh thực tế' : topic, goal, on: x.postDays.includes(wd) };
-  });
+  // rt501: the table the client reads is the month's fifteen subjects (it was the weekly rotation).
+  const week: WeekdayTopic[] = MONTH_SLOTS.filter((sl) => sl.day <= x.daysInMonth).map((sl) => ({ wd: sl.day, day: `Ngày ${sl.day}`, key: sl.key, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, on: true }));
+  void WD;
   return {
-    perWeek: x.perWeek, channels,
+    perWeek: x.perWeek, perMonth: days.length, channels,
     matrix: MATRIX_ROWS.map((topic, i) => ({ topic, ours: MATRIX[fam][i] })), matrixTrade: k.name,
     week, days,
   };

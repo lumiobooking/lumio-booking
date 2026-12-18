@@ -10,7 +10,7 @@ import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTa
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
-import { contentCalendar, ROTATION, type CalDay, type TopicKey } from './content-calendar';
+import { contentCalendar, ROTATION, slotOfDay, type CalDay, type TopicKey } from './content-calendar';
 import { CONTENT_FOCUS_KEY, cleanFocusMarks, contentFocus, FOCUS_RULES, type FocusKey } from './content-focus';
 import { FORMAT_KIND, KIND_FORMAT, PILLAR_TOPIC, TOPIC_PILLAR, dayWork, type DayWork, type PostRow } from './content-work';
 import { PLAN_SHEET_KEY, cleanSheet, entryHasContent, mergeEntry, type PlanSheet } from '../content/plan-sheet';
@@ -539,24 +539,28 @@ export class GrowthService {
     const byDay = new Map<string, Row[]>();
     for (const r of sched as Row[]) { const d = dayKeyTz(new Date(r.scheduledAt), tz); (byDay.get(d) ?? byDay.set(d, []).get(d)!).push(r); }
     // A brief for every topic: what to show, why, how it is measured — borrowed by any day of that topic.
-    const every = contentCalendar({ ...calIn, postDays: [0, 1, 2, 3, 4, 5, 6] });
-    const briefOf = new Map<TopicKey, CalDay>(); for (const d of every.days) if (!briefOf.has(d.key)) briefOf.set(d.key, d);
-    const dayOf = new Map(every.days.map((d) => [d.date, d]));
+    // rt501: the month's fifteen subjects are the brief for their own days; any other day borrows the brief of its topic.
+    const dayOf = new Map(calendar.days.map((d) => [d.date, d]));
+    const briefOf = new Map<TopicKey, CalDay>(); for (const d of calendar.days) if (!briefOf.has(d.key)) briefOf.set(d.key, d);
     const planned = Object.values(sheet).filter(entryHasContent);
     const dates = [...new Set([...planned.map((e) => e.day), ...Object.keys(posted), ...byDay.keys()])].filter((d) => d.startsWith(month)).sort();
     const fromPlan = planned.length > 0 || byDay.size > 0;
+    const weekNo = (d: number) => (d <= 7 ? 1 : d <= 14 ? 2 : d <= 21 ? 3 : 4);
     const shaped: CalDay[] = !fromPlan ? calendar.days : dates.map((date) => {
-      const base = dayOf.get(date)!;
       const e = sheet[date];
-      const key: TopicKey = (e?.pillar && PILLAR_TOPIC[e.pillar]) || base.key;
-      const brief = briefOf.get(key) ?? base;
+      const own = dayOf.get(date);
+      const key: TopicKey = (e?.pillar && PILLAR_TOPIC[e.pillar]) || own?.key || 'service';
+      const brief = own && own.key === key ? own : briefOf.get(key) ?? own ?? calendar.days[0];
+      const sl = own && own.key === key ? slotOfDay(date) : null;
       const rot = Object.values(ROTATION).find((r) => r[0] === key);
       const msg = String((byDay.get(date) ?? [])[0]?.message ?? '').replace(/\s+/g, ' ').trim();
+      const posts = posted[date] ?? [];
       return {
-        ...brief, date, wd: base.wd, weekNo: base.weekNo, key, topic: rot?.[1] ?? brief.topic, goal: rot?.[2] ?? brief.goal,
+        ...brief, date, wd: new Date(`${date}T12:00:00Z`).getUTCDay(), weekNo: weekNo(Number(date.slice(8, 10))), key,
+        slot: sl?.slot, topic: sl ? brief.topic : rot?.[1] ?? brief.topic, goal: sl?.goal ?? rot?.[2] ?? brief.goal,
         title: e?.topic || (msg ? msg.slice(0, 90) : brief.title),
         kind: (e?.format && FORMAT_KIND[e.format]) || brief.kind,
-        status: base.status, posts: posted[date] ?? [],
+        status: (posts.length ? 'done' : date < today ? 'missed' : date === today ? 'today' : 'planned') as CalDay['status'], posts,
       };
     });
     const days = shaped.map((d) => ({ ...d, work: dayWork({ date: d.date, today, posted: (posted[d.date] ?? []).length > 0, rows: (byDay.get(d.date) ?? []) as unknown as PostRow[] }) }));
@@ -824,15 +828,39 @@ export class GrowthService {
     const t = await this.tenant(tenantId);
     const current = dayKeyTz(new Date(), t.tz).slice(0, 7);
     const month = typeof monthQ === 'string' && /^\d{4}-\d{2}$/.test(monthQ) ? monthQ : current;
-    const v: Row = await this.build(tenantId, month).catch(() => null);
-    const days = ((v?.plan?.calendar?.days ?? []) as (CalDay & { work?: DayWork })[]);
-    const suggested = v?.plan?.calendar?.fromPlan ? [] : days;
+    const r = await this.fillPlanFor(tenantId, month, await this.nameOf(user));
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.plan_filled', resourceType: 'setting', resourceId: `${PLAN_SHEET_KEY}:${month}`, metadata: { added: r.added, linked: r.linked } });
+    return { ok: true, month, ...r };
+  }
+
+  /**
+   * rt501 — the month plan writes itself. Every EMPTY subject day of the month
+   * (day 1, 3 … 29) from today on gets the trade's subject, goal and brief;
+   * every day that already has a post is linked to it. Nothing the team typed
+   * is ever touched, and a day the team cleared stays cleared once marked.
+   */
+  async fillPlanFor(tenantId: string, month: string, who: string): Promise<{ added: number; linked: number }> {
+    const t = await this.tenant(tenantId);
+    const today = dayKeyTz(new Date(), t.tz);
+    // The salon's own trade and services — no paid calls, so the daily sweep costs nothing.
+    const [tr, ind, svcs, assets] = await Promise.all([
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true } }).catch(() => null as Row | null),
+      this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null as Row | null),
+      this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true }, orderBy: { createdAt: 'asc' }, take: 3 }).catch(() => [] as Row[]),
+      this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0),
+    ]);
+    const trade = refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '');
+    const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+    const plan = contentCalendar({
+      trade: String(trade), services: (svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean), monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3,
+      has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0,
+    });
+    const brief = new Map<string, CalDay>(plan.days.map((d) => [d.date, d]));
     const sheet = await this.readSheet(tenantId, month);
     const sched = await this.db.scheduledPost.findMany({
       where: { tenantId, scheduledAt: { gte: startOfDayTz(`${month}-01`, t.tz), lt: startOfDayTz(addDaysToKey(`${month}-28`, 4), t.tz) }, status: { notIn: ['cancelled'] } },
       select: { id: true, scheduledAt: true, message: true }, orderBy: { scheduledAt: 'asc' }, take: 300,
     }).catch(() => [] as Row[]);
-    const me = await this.nameOf(user);
     const now = new Date();
     let added = 0; let linked = 0;
     for (const r of sched as Row[]) {
@@ -841,20 +869,48 @@ export class GrowthService {
       if (!day.startsWith(month) || cur?.postId) continue;
       const patch: Record<string, unknown> = { postId: String(r.id) };
       if (!cur?.topic) patch.topic = String(r.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-      sheet[day] = mergeEntry(cur, patch, day, me, now); linked++;
+      sheet[day] = mergeEntry(cur, patch, day, who, now); linked++;
     }
-    for (const d of suggested) {
+    for (const d of brief.values()) {
+      if (d.date < today) continue;
       if (sheet[d.date] && entryHasContent(sheet[d.date])) continue;
-      const detail = [`Mục tiêu: ${d.goal}`, 'Cần thể hiện:', ...d.show.map((x) => `- ${x}`), `Giá trị cho người xem: ${d.value}`, `Đo bằng: ${d.measure}`].join('\n');
-      sheet[d.date] = mergeEntry(null, { pillar: TOPIC_PILLAR[d.key], topic: d.title, detail, format: KIND_FORMAT[d.kind], air: d.kind === 'video' ? ['facebook', 'instagram', 'tiktok'] : ['facebook', 'instagram'] }, d.date, `${me} (gợi ý)`, now);
+      const detail = [`Chủ đề: ${d.topic} · Mục tiêu: ${d.goal}`, 'Cần thể hiện:', ...d.show.map((x) => `- ${x}`), `Giá trị cho người xem: ${d.value}`, `Đo bằng: ${d.measure}`, ...(d.fallback ? [`Nếu thiếu tư liệu: ${d.fallback}`] : [])].join('\n');
+      sheet[d.date] = mergeEntry(null, { pillar: TOPIC_PILLAR[d.key], topic: d.title, detail, format: KIND_FORMAT[d.kind], air: d.kind === 'video' ? ['facebook', 'instagram', 'tiktok'] : ['facebook', 'instagram'] }, d.date, `${who} (lộ trình tháng)`, now);
       added++;
     }
-    const key = `${PLAN_SHEET_KEY}:${month}`;
-    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key }, select: { id: true } }).catch(() => null);
-    if (row?.id) await this.db.setting.update({ where: { id: row.id }, data: { value: sheet as never } });
-    else await this.db.setting.create({ data: { tenantId, key, value: sheet as never } });
-    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.plan_filled', resourceType: 'setting', resourceId: key, metadata: { added, linked } });
-    return { ok: true, month, added, linked };
+    if (added || linked) {
+      const key = `${PLAN_SHEET_KEY}:${month}`;
+      const row: Row = await this.db.setting.findFirst({ where: { tenantId, key }, select: { id: true } }).catch(() => null);
+      if (row?.id) await this.db.setting.update({ where: { id: row.id }, data: { value: sheet as never } });
+      else await this.db.setting.create({ data: { tenantId, key, value: sheet as never } });
+    }
+    return { added, linked };
+  }
+
+  /**
+   * rt501 — once a day: every active salon Lumio does marketing for gets this
+   * month's (and, from the 20th, next month's) plan written in its empty days.
+   */
+  async autoPlanSweep(limit = 400): Promise<number> {
+    const tenants: Row[] = await this.db.tenant.findMany({ where: { status: 'ACTIVE' }, select: { id: true, timezone: true }, take: limit });
+    let n = 0;
+    for (const t of tenants) {
+      try {
+        // Only salons Lumio actually runs content for: a post scheduled in the last 60 days, or auto posting switched on.
+        const [post, ap] = await Promise.all([
+          this.db.scheduledPost.findFirst({ where: { tenantId: t.id, createdAt: { gte: new Date(Date.now() - 60 * 86_400_000) } }, select: { id: true } }).catch(() => null),
+          this.db.setting.findUnique({ where: { tenantId_key: { tenantId: t.id, key: AUTOPILOT_KEY } } }).catch(() => null),
+        ]);
+        if (!post && cleanSettings((ap as Row | null)?.value ?? null).mode === 'off') continue;
+        const today = dayKeyTz(new Date(), t.timezone || 'UTC');
+        const months = [today.slice(0, 7), ...(Number(today.slice(8, 10)) >= 20 ? [shiftMonth(today.slice(0, 7), 1)] : [])];
+        for (const m of months) {
+          const r = await this.fillPlanFor(t.id, m, 'Lumio');
+          if (r.added || r.linked) { n++; await this.audit?.log({ tenantId: t.id, userId: null as never, action: 'growth.plan_auto_filled', resourceType: 'setting', resourceId: `${PLAN_SHEET_KEY}:${m}`, metadata: r }); }
+        }
+      } catch (e) { this.logger.warn(`auto plan ${t.id}: ${(e as Error).message}`); }
+    }
+    return n;
   }
 
   private async nameOf(user: AuthenticatedUser): Promise<string> {

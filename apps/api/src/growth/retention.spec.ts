@@ -53,6 +53,21 @@ describe('rt489 — giữ khách và tăng hoá đơn', () => {
     expect(r.programs.find((p) => p.key === 'birthday')).toMatchObject({ state: 'on', result: 'Chưa có khách đặt lại qua tin', cents: null });
   });
 
+  it('rt491: design photos only for nail, lash and hair, with the expected surcharge', () => {
+    const m = { ...M, design: { bookings: [{ name: 'Linda', at: '2026-12-05T10:00:00Z', minCents: 1500, maxCents: 2500 }], photos: 2 } };
+    const s = { ...S, design: { on: true, showPrices: true } };
+    const nail = retention({ trade: 'NAIL', currency: 'USD', s, m })!;
+    expect(nail.programs.find((p) => p.key === 'design')).toMatchObject({ state: 'on', did: 'Nhận 2 ảnh mẫu', result: '1 lịch có ảnh mẫu · phụ thu dự kiến $15–$25', cents: null });
+    expect(retention({ trade: 'MASSAGE', currency: 'USD', s, m })!.programs.map((p) => p.key)).not.toContain('design');
+    expect(retention({ trade: 'SPA', currency: 'USD', s, m })!.programs.map((p) => p.key)).not.toContain('design');
+  });
+
+  it('the app and gift cards are always available: never "chưa bật", a note when unused', () => {
+    const r = retention({ trade: 'NAIL', currency: 'USD', s: { ...S, app: { on: true, any: false }, gift: { on: true, any: false } }, m: { ...M, app: { total: 0, month: [] }, gift: { sold: [], given: 0 } } })!;
+    expect(r.programs.find((p) => p.key === 'app')).toMatchObject({ state: 'on', did: null, note: 'Chưa khách nào lưu icon: in mã QR đặt ở quầy' });
+    expect(r.programs.find((p) => p.key === 'gift')).toMatchObject({ state: 'on', did: null, note: 'Tiệm chưa bán thẻ nào' });
+  });
+
   it('the scorecard and the summary line read from the programs', () => {
     const r = retention({ trade: 'NAIL', currency: 'USD', s: S, m: M })!;
     expect(retainScore(r)).toMatchObject({ name: 'Giữ khách', level: 'good' });
@@ -68,7 +83,7 @@ describe('rt489 — giữ khách và tăng hoá đơn', () => {
       findUnique: async (a: { where: { tenantId_key: { tenantId: string } } }) => { wheres.push({ tenantId: a.where.tenantId_key.tenantId }); return null; },
       count: async (a: { where: Record<string, unknown> }) => { wheres.push(a.where); return 0; },
     });
-    const prisma = { setting: t(), notification: t([{ relatedType: 'campaign:winBack', relatedId: 'c1', createdAt: new Date('2026-12-02') }]), appointment: t(), giftCard: t(), loyaltyTransaction: t(), customer: t(), payment: t() };
+    const prisma = { setting: t(), notification: t([{ relatedType: 'campaign:winBack', relatedId: 'c1', createdAt: new Date('2026-12-02') }]), appointment: t(), giftCard: t(), loyaltyTransaction: t(), customer: t(), payment: t(), appointmentDesign: t() };
     const svc = new GrowthService(prisma as never);
     const r = await svc.retentionFor('t1', 'UTC', '2026-12', 'NAIL', {}, new Date('2026-12-17T12:00:00Z'));
     expect(r?.programs.find((p) => p.key === 'winBack')?.did).toBe('Gửi 1 tin');

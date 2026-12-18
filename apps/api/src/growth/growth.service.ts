@@ -20,6 +20,7 @@ import { CAMPAIGN_SETTINGS_KEY, DEFAULT_CAMPAIGN_SETTINGS, campaignRelatedType }
 import { DEFAULT_LOYALTY_SETTINGS, DEFAULT_REBOOKING_SETTINGS, LOYALTY_SETTINGS_KEY, REBOOKING_SETTINGS_KEY, BOOKING_RULES_KEY } from '../settings/settings.constants';
 import { DEFAULT_REFERRAL_SETTINGS, REFERRAL_SETTINGS_KEY } from '../referral/referral.constants';
 import { CLIENT_APP_KEY, UPSELL_KEY } from '../customer-account/customer-account';
+import { DESIGN_KEY, cleanDesignSettings } from '../designs/design-photos';
 import { refineTrade } from './visibility';
 import { INDUSTRY_KEY, seoTrade } from '../public/seo-trade';
 import { GoogleReviewsService } from '../google-reviews/google-reviews.service';
@@ -625,6 +626,8 @@ export class GrowthService {
       read<Row>(CLIENT_APP_KEY, {}),
       read<Row>(BOOKING_RULES_KEY, {}),
     ]);
+    const designRow: Row | null = await db.setting.findUnique({ where: { tenantId_key: { tenantId, key: DESIGN_KEY } } }).catch(() => null);
+    const design = cleanDesignSettings(designRow?.value ?? null, trade);
     const cp = (k: string) => ({ ...((DEFAULT_CAMPAIGN_SETTINGS as unknown as Row)[k] ?? {}), ...((camp as Row)[k] ?? {}) }) as Row;
     const giftCount: number = await db.giftCard.count({ where: { tenantId } }).catch(() => 0);
     const installs = ((app as Row).installs ?? {}) as Record<string, string>;
@@ -635,9 +638,10 @@ export class GrowthService {
       birthday: { on: !!cp('birthday').enabled, offer: cp('birthday').offer },
       askedNotBooked: { on: !!cp('askedNotBooked').enabled, days: Number(cp('askedNotBooked').daysSince) || 2, offer: cp('askedNotBooked').offer },
       upsell: { on: up.enabled !== false },
-      gift: { on: giftCount > 0 },
+      design: { on: !!design.enabled, showPrices: !!design.showPrices },
+      gift: { on: true, any: giftCount > 0 },
       points: { on: !!loy.enabled, perDollar: Number(loy.earnPointsPerDollar) || 1, minRedeem: Number(loy.minRedeemPoints) || 100, centsPerPoint: Number(loy.redeemCentsPerPoint) || 5 },
-      app: { on: Object.keys(installs).length > 0 },
+      app: { on: true, any: Object.keys(installs).length > 0 },
       referral: { on: !!refCfg.enabled, youGet: Number(refCfg.referrerPoints) || 0, friendGets: Number(refCfg.refereePoints) || 0 },
     };
 
@@ -675,12 +679,13 @@ export class GrowthService {
       return { sent: mm.size, back };
     };
 
-    const [upRows, cards, ltx, refRows, rewarded] = await Promise.all([
+    const [upRows, cards, ltx, refRows, rewarded, designs] = await Promise.all([
       db.appointment.findMany({ where: { tenantId, createdAt: inMonth, status: { not: 'CANCELLED' }, NOT: { source: 'admin' } }, select: { createdAt: true, addons: true, customer: { select: { firstName: true } } }, take: 5000 }).catch(() => []),
       db.giftCard.findMany({ where: { tenantId, createdAt: inMonth, status: { not: 'VOID' } }, select: { id: true, initialCents: true, createdAt: true, recipientName: true, purchaserName: true }, take: 2000 }).catch(() => []),
       db.loyaltyTransaction.findMany({ where: { tenantId, createdAt: inMonth }, select: { customerId: true, points: true, createdAt: true, customer: { select: { firstName: true } } }, take: 10000 }).catch(() => []),
       db.customer.findMany({ where: { tenantId, referredById: { not: null }, createdAt: inMonth }, select: { firstName: true, createdAt: true }, take: 500 }).catch(() => []),
       db.customer.count({ where: { tenantId, referredById: { not: null }, referralRewardedAt: inMonth } }).catch(() => 0),
+      Promise.resolve().then(() => db.appointmentDesign.findMany({ where: { tenantId, createdAt: inMonth, appointment: { status: { not: 'CANCELLED' } } }, select: { createdAt: true, uploads: true, photos: true, priceMinCents: true, priceMaxCents: true, appointment: { select: { customer: { select: { firstName: true } } } } }, take: 2000 })).catch(() => []),
     ]);
     const soldRefs = (cards as Row[]).length ? new Set((await db.payment.findMany({ where: { tenantId, providerReference: { in: (cards as Row[]).map((c) => `giftcard:${c.id}`) } }, select: { providerReference: true } }).catch(() => [])).map((p: Row) => String(p.providerReference))) : new Set<string>();
     const first = (v: unknown) => String(v ?? '').trim();
@@ -694,6 +699,10 @@ export class GrowthService {
     const m: MonthCounts = {
       rebook: count('rebook'), winBack: count('winBack'), reactivation: count('reactivation'), birthday: count('birthday'), askedNotBooked: count('askedNotBooked'),
       upsell: { bookings: upsell },
+      design: {
+        bookings: (designs as Row[]).map((d) => ({ name: first(d.appointment?.customer?.firstName) || 'Khách', at: new Date(d.createdAt).toISOString(), minCents: Number(d.priceMinCents) || 0, maxCents: Number(d.priceMaxCents) || 0 })),
+        photos: (designs as Row[]).reduce((a, d) => a + (Array.isArray(d.photos) ? d.photos.length : 0), 0),
+      },
       gift: { sold, given: (cards as Row[]).length - sold.length },
       points: {
         earnedClients: new Set((ltx as Row[]).filter((x) => Number(x.points) > 0).map((x) => String(x.customerId))).size,

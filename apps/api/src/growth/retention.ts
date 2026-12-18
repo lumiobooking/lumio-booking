@@ -17,7 +17,7 @@
  */
 import type { PlanSetting } from './strategy';
 
-export type ProgramKey = 'rebook' | 'winBack' | 'reactivation' | 'birthday' | 'askedNotBooked' | 'upsell' | 'gift' | 'points' | 'app' | 'referral';
+export type ProgramKey = 'rebook' | 'winBack' | 'reactivation' | 'birthday' | 'askedNotBooked' | 'upsell' | 'design' | 'gift' | 'points' | 'app' | 'referral';
 export type ProgramState = 'on' | 'scheduled' | 'waiting' | 'off';
 export const ATTRIBUTION_DAYS = 14;
 
@@ -51,7 +51,7 @@ const LABEL: Record<string, string> = {
 export const tradeLabel = (trade: string) => LABEL[String(trade || '').toUpperCase()] ?? 'Cửa hàng';
 
 const USES: Record<Group, ProgramKey[]> = {
-  beauty: ['rebook', 'winBack', 'reactivation', 'birthday', 'askedNotBooked', 'upsell', 'gift', 'points', 'app', 'referral'],
+  beauty: ['rebook', 'winBack', 'reactivation', 'birthday', 'askedNotBooked', 'upsell', 'design', 'gift', 'points', 'app', 'referral'],
   dental: ['rebook', 'reactivation', 'askedNotBooked', 'app', 'referral'],
   food: ['winBack', 'reactivation', 'birthday', 'gift', 'points', 'app', 'referral'],
   service: ['rebook', 'winBack', 'reactivation', 'birthday', 'askedNotBooked', 'upsell', 'gift', 'points', 'app', 'referral'],
@@ -84,9 +84,13 @@ export interface ProgramSettings {
   birthday: { on: boolean; offer?: Offer };
   askedNotBooked: { on: boolean; days: number; offer?: Offer };
   upsell: { on: boolean };
-  gift: { on: boolean };
+  /** rt491: clients send a design photo when booking (nail, lash, hair only) */
+  design?: { on: boolean; showPrices: boolean };
+  /** always available; `any` = the salon has ever issued a card */
+  gift: { on: boolean; any?: boolean };
   points: { on: boolean; perDollar: number; minRedeem: number; centsPerPoint: number };
-  app: { on: boolean };
+  /** always available; `any` = at least one client keeps the icon */
+  app: { on: boolean; any?: boolean };
   referral: { on: boolean; youGet: number; friendGets: number };
 }
 
@@ -95,6 +99,7 @@ export interface MessageCount { sent: number; back: { name: string; at: string; 
 export interface MonthCounts {
   rebook: MessageCount; winBack: MessageCount; reactivation: MessageCount; birthday: MessageCount; askedNotBooked: MessageCount;
   upsell: { bookings: { name: string; at: string; cents: number }[] };
+  design?: { bookings: { name: string; at: string; minCents: number; maxCents: number }[]; photos: number };
   gift: { sold: { name: string; at: string; cents: number }[]; given: number };
   points: { earnedClients: number; redeemed: { name: string; at: string; points: number }[] };
   app: { total: number; month: { name: string; at: string }[] };
@@ -150,12 +155,26 @@ export function retention(input: { trade: string; currency: string; s: ProgramSe
         cents: b.length && priced(b) ? sumCents(b) : null, sign: '+', proof: b.map(({ name, at }) => ({ name, at })),
       };
     },
+    design: () => {
+      const d = m.design ?? { bookings: [], photos: 0 };
+      const lo = d.bookings.reduce((a, x) => a + Math.max(0, x.minCents || 0), 0);
+      const hi = d.bookings.reduce((a, x) => a + Math.max(0, x.maxCents || 0), 0);
+      const word = String(input.trade).toUpperCase() === 'NAIL' ? 'làm móng theo mẫu' : 'làm theo mẫu';
+      return {
+        key: 'design', name: 'Khách gửi ảnh mẫu',
+        gets: s.design?.showPrices ? `Gửi ảnh mẫu khi đặt lịch, thấy trước giá ${word}` : 'Gửi ảnh mẫu khi đặt lịch, thợ chuẩn bị trước',
+        when: 'Lúc chọn dịch vụ', state: s.design?.on ? 'on' : 'off',
+        did: d.bookings.length ? `Nhận ${d.photos || d.bookings.length} ảnh mẫu` : null,
+        result: d.bookings.length ? `${d.bookings.length} lịch có ảnh mẫu${hi > 0 ? ` · phụ thu dự kiến ${money(lo)}–${money(hi)}` : ''}` : null,
+        cents: null, sign: null, proof: d.bookings.map(({ name, at }) => ({ name, at })),
+      };
+    },
     gift: () => {
       const g = m.gift;
       const did = [g.sold.length ? `Bán ${g.sold.length} thẻ` : '', g.given ? `tặng ${g.given} thẻ` : ''].filter(Boolean).join(', ');
       return {
         key: 'gift', name: 'Thẻ quà', gets: 'Thẻ quà bán tại quầy, khách xem số dư trên điện thoại', when: food ? 'Mùa lễ, dịp tặng quà' : 'Mùa lễ, sinh nhật',
-        state: s.gift.on ? 'on' : 'off',
+        state: s.gift.on ? 'on' : 'off', note: s.gift.any === false ? 'Tiệm chưa bán thẻ nào' : null,
         did: did ? did.charAt(0).toUpperCase() + did.slice(1) : null,
         result: g.sold.length ? 'Tiền thu trước' : g.given ? 'Thẻ tặng khách' : null,
         cents: g.sold.length ? sumCents(g.sold) : null, sign: '+', proof: g.sold.map(({ name, at }) => ({ name, at })),
@@ -175,7 +194,7 @@ export function retention(input: { trade: string; currency: string; s: ProgramSe
     },
     app: () => ({
       key: 'app', name: 'App của tiệm trên điện thoại', gets: food ? 'Icon quán: đặt bàn, xem điểm, thẻ quà' : 'Icon tiệm: đặt lại, xem điểm, thẻ quà', when: 'Mời quét mã ở quầy',
-      state: s.app.on ? 'on' : 'off',
+      state: s.app.on ? 'on' : 'off', note: s.app.any === false ? 'Chưa khách nào lưu icon: in mã QR đặt ở quầy' : null,
       did: m.app.total ? `${m.app.total} khách đã lưu icon` : null,
       result: m.app.total ? (m.app.month.length ? `${m.app.month.length} khách mới lưu tháng này` : 'Tháng này chưa có khách mới lưu') : null,
       cents: null, sign: null, proof: m.app.month,
@@ -189,7 +208,8 @@ export function retention(input: { trade: string; currency: string; s: ProgramSe
     }),
   };
 
-  const programs = USES[group].map((k) => all[k]()).map((p) => {
+  const designOk = ['NAIL', 'LASH', 'HAIR'].includes(String(input.trade).toUpperCase());
+  const programs = USES[group].filter((k) => k !== 'design' || designOk).map((k) => all[k]()).map((p) => {
     if (p.state === 'on') return p;
     const mk = input.marks?.[p.key];
     if (mk && (mk.state === 'scheduled' || mk.state === 'waiting')) return { ...p, state: mk.state, note: mk.note || null };
@@ -235,7 +255,7 @@ export function retentionLine(r: RetentionView): string {
 export function cleanMarks(raw: unknown): ProgramMarks {
   const out: ProgramMarks = {};
   if (!raw || typeof raw !== 'object') return out;
-  const keys: ProgramKey[] = ['rebook', 'winBack', 'reactivation', 'birthday', 'askedNotBooked', 'upsell', 'gift', 'points', 'app', 'referral'];
+  const keys: ProgramKey[] = ['rebook', 'winBack', 'reactivation', 'birthday', 'askedNotBooked', 'upsell', 'design', 'gift', 'points', 'app', 'referral'];
   for (const k of keys) {
     const v = (raw as Record<string, unknown>)[k] as { state?: unknown; note?: unknown } | undefined;
     if (!v || (v.state !== 'scheduled' && v.state !== 'waiting')) continue;

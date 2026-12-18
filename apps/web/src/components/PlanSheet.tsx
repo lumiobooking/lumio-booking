@@ -61,6 +61,19 @@ const FORMAT_ICON: Record<string, string> = { poster: '🖼', album: '🎞', vid
 /** A salon's own format has no icon of its own; a dot keeps the chip's rhythm. */
 const iconOf = (id: string) => FORMAT_ICON[id] ?? '◆';
 
+/**
+ * rt510: a cell's title reads like a title, not a shout. Leading emoji and
+ * symbols go (the cell already has its colour); a title typed in capitals is
+ * shown in sentence case. The words saved on the plan are not changed.
+ */
+export function cellTitle(t: string): string {
+  let s = t.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  const letters = s.replace(/[^\p{L}]/gu, '');
+  const upper = letters.replace(/[^\p{Lu}]/gu, '').length;
+  if (letters.length >= 6 && upper / letters.length > 0.8) s = s.charAt(0) + s.slice(1).toLowerCase();
+  return s || t;
+}
+
 export function PlanSheet({
   month, months, onMonth, today, tz, entries, posts, vi, canEdit, isMobile, onSave, onClear, onSchedule, onOpenPost, connected, postsKnown, focusDay, tags, onSaveTags, onMoveDay, onIdeas, work, route,
 }: {
@@ -223,24 +236,17 @@ export function PlanSheet({
             ...(d.today ? { background: '#6366f1', borderRadius: 999, minWidth: compact ? 24 : 26, height: compact ? 24 : 26, display: 'inline-grid', placeItems: 'center', padding: '0 5px', marginLeft: -3 } : {}),
           }} title={d.today ? T('Hôm nay', 'Today') : undefined}>{L.d}</span>
           {d.today && !compact && <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-link)', textTransform: 'uppercase', letterSpacing: .4, flexShrink: 0 }}>{T('hôm nay', 'today')}</span>}
-          {p && !compact && <span style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 700, letterSpacing: .4, textTransform: 'uppercase', padding: '2px 6px', borderRadius: 4, background: p.bg, color: p.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{vi ? p.vi : p.en}</span>}
-          {p && compact && <span title={vi ? p.vi : p.en} style={{ marginLeft: 'auto', width: 10, height: 10, borderRadius: 3, background: p.bg, flexShrink: 0 }} />}
+          {/* rt510: the pillar is the coloured edge and a dot — the words live in the legend and the panel */}
+          {p && <span title={vi ? p.vi : p.en} style={{ marginLeft: 'auto', width: 8, height: 8, borderRadius: 4, background: p.bg, flexShrink: 0 }} />}
         </div>
 
         {has ? (
           <>
-            <div style={{ fontSize: compact ? 12 : 13, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: compact ? 3 : 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>
-              {e.topic || <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{T('(chưa có chủ đề)', '(no topic yet)')}</span>}
+            <div style={{ fontSize: compact ? 12 : 14, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: compact ? 3 : 3, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>
+              {e.topic ? cellTitle(e.topic) : <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{T('(chưa có chủ đề)', '(no topic yet)')}</span>}
             </div>
-            {e.detail && !isMobile && !compact && (
-              <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>{e.detail}</div>
-            )}
             <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: compact ? 4 : 5, flexWrap: 'wrap', minWidth: 0 }}>
               {e.format && <span title={formatOf(e.format, formats)?.[vi ? 'vi' : 'en']} style={{ fontSize: 11, color: 'var(--c94a3b8)', fontWeight: 600, whiteSpace: 'nowrap' }}>{iconOf(e.format)}{compact ? '' : ` ${formatOf(e.format, formats)?.[vi ? 'vi' : 'en'] ?? ''}`}</span>}
-              <span style={{ display: 'inline-flex', gap: 3 }}>
-                {AIR.filter((a) => e.air.includes(a.id)).map((a) => <span key={a.id} title={a.id} style={{ width: 9, height: 9, borderRadius: 5, background: a.bg, display: 'inline-block', border: '1px solid rgba(255,255,255,.25)' }} />)}
-              </span>
-              {e.mediaUrl && <span title={T('Có link ảnh', 'Has a media link')} style={{ fontSize: 11 }}>🔗</span>}
               {st ? (
                 <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: st.bg, color: st.ink, whiteSpace: 'nowrap' }}>{st.icon} {post!.status === 'scheduled' || post!.status === 'posted' ? hm : (vi ? st.vi : st.en)}</span>
               ) : e.postId && postsKnown === false ? (

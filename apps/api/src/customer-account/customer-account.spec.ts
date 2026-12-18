@@ -439,3 +439,37 @@ describe('rt468 — an upsell is about the service picked, never another one', (
     expect(serviceFamily('Nối mi volume')).toBe('lash-set');
   });
 });
+
+describe('rt486 — the contacts a merge kept still open the same client', () => {
+  const rows = [
+    { id: 'c1', tenantId: 'A', firstName: 'Mai', phone: '+10865542803', email: 'mai@x.com', otherContacts: ['p:232456789'] },
+    { id: 'c9', tenantId: 'B', firstName: 'X', phone: '+11232456789', email: null, otherContacts: ['p:232456789'] },
+  ];
+  type W = { tenantId: string; otherContacts?: { has?: string; hasSome?: string[] }; email?: { equals: string }; phone?: { endsWith: string }; id?: { in: string[] } };
+  const pick = (where: W) => rows.filter((r) => r.tenantId === where.tenantId
+    && (!where.otherContacts || (where.otherContacts.has ? r.otherContacts.includes(where.otherContacts.has) : (where.otherContacts.hasSome ?? []).some((k) => r.otherContacts.includes(k))))
+    && (!where.email || (r.email ?? '').toLowerCase() === where.email.equals.toLowerCase())
+    && (!where.phone || (r.phone ?? '').endsWith(where.phone.endsWith))
+    && (!where.id || where.id.in.includes(r.id)));
+  const prisma = {
+    customer: {
+      findFirst: jest.fn(async ({ where }: { where: W }) => pick(where)[0] ?? null),
+      findMany: jest.fn(async ({ where }: { where: W }) => pick(where)),
+    },
+    notification: { findMany: jest.fn(async () => []) },
+  };
+  const svc = new CustomerAccountService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+  const find = (svc as unknown as { findCustomer: (t: string, tz: string, c: unknown) => Promise<{ id: string } | null> }).findCustomer.bind(svc);
+  const same = (svc as unknown as { samePerson: (t: string, c: unknown) => Promise<{ ids: string[] }> }).samePerson.bind(svc);
+
+  it('signs in with the old number the merged profile carries, at this salon only', async () => {
+    await expect(find('A', 'UTC', { kind: 'phone', value: '(123) 245-6789' })).resolves.toMatchObject({ id: 'c1' });
+    await expect(find('C', 'UTC', { kind: 'phone', value: '(123) 245-6789' })).resolves.toBeNull();
+  });
+
+  it("joins profiles through a carried contact without reaching another salon's", async () => {
+    const p = await same('A', rows[0]);
+    expect(p.ids).toContain('c1');
+    expect(p.ids).not.toContain('c9');
+  });
+});

@@ -1139,6 +1139,8 @@ model Customer {
   lastName  String?
   email     String?
   phone     String?
+  // rt486: phones and emails a merged-away profile brought ('p:<last 9 digits>', 'e:<email>').
+  otherContacts String[] @default([])
   notes     String?
   // The salon's line-of-business record for this person (common/industry-fields):
   // a clinic's allergies and history, a real-estate lead's stage and budget, a

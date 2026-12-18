@@ -53,6 +53,14 @@ describe('merging two profiles of one client', () => {
     expect(kept.lastVisitAt).toEqual(new Date('2026-10-15'));
     expect(audits[0]).toMatchObject({ action: 'customer.merged', tenantId: 't1', resourceId: 'keep' });
   });
+  it('rt486: the removed profile\'s other phone stays with the client', async () => {
+    const { svc, customers } = make();
+    customers[1].phone = '+11232456789';
+    const kept = await svc.merge(admin, 'keep', 'dup') as Row;
+    expect(kept.phone).toBe('4705550183');
+    expect(kept.email).toBe('linda@x.com');
+    expect(kept.otherContacts).toEqual(['p:232456789']);
+  });
   it("refuses another salon's profile and a merge into itself", async () => {
     const { svc, customers, wheres } = make();
     await expect(svc.merge(admin, 'keep', 'other')).rejects.toThrow(/not found/i);
@@ -64,5 +72,34 @@ describe('merging two profiles of one client', () => {
     const { svc, wheres } = make();
     await svc.merge(admin, 'keep', 'dup');
     for (const w of wheres) expect(w.tenantId).toBe('t1');
+  });
+});
+
+describe('rt486 — "có thể là cùng một khách"', () => {
+  const all = [
+    { id: 'a', tenantId: 't1', firstName: 'Lê Thị Mai', lastName: 'Quỳnh', phone: '+10865542803', email: null, loyaltyPoints: 0, createdAt: new Date(), lastVisitAt: null },
+    { id: 'b', tenantId: 't1', firstName: 'Le Thi Mai', lastName: 'Quynh', phone: '+11232456789', email: 'mq@x.com', loyaltyPoints: 13, createdAt: new Date(), lastVisitAt: null },
+    { id: 'c', tenantId: 't2', firstName: 'Lê Thị Mai', lastName: 'Quỳnh', phone: '+1555', email: null, loyaltyPoints: 0, createdAt: new Date(), lastVisitAt: null },
+    { id: 'd', tenantId: 't1', firstName: 'Linda', lastName: null, phone: null, email: null, loyaltyPoints: 0, createdAt: new Date(), lastVisitAt: null },
+    { id: 'e', tenantId: 't1', firstName: 'Linda', lastName: null, phone: null, email: null, loyaltyPoints: 0, createdAt: new Date(), lastVisitAt: null },
+  ];
+  type W = { id?: string | { not: string }; tenantId: string };
+  const prisma = {
+    customer: {
+      findFirst: async ({ where }: { where: W }) => all.find((c) => c.id === where.id && c.tenantId === where.tenantId) ?? null,
+      findMany: async ({ where }: { where: W }) => all.filter((c) => c.tenantId === where.tenantId && c.id !== (where.id as { not: string }).not),
+    },
+    appointment: { groupBy: async () => [{ customerId: 'b', _count: { _all: 3 } }] },
+  };
+  const svc = new CustomersService(prisma as never, {} as never, {} as never);
+
+  it('finds the same full name at this salon, never another salon\'s', async () => {
+    const r = await svc.maybeSame(admin, 'a');
+    expect(r.items.map((x) => x.id)).toEqual(['b']);
+    expect(r.items[0]).toMatchObject({ email: 'mq@x.com', points: 13, bookings: 3 });
+  });
+
+  it('a one-word name is too common to suggest', async () => {
+    await expect(svc.maybeSame(admin, 'd')).resolves.toEqual({ items: [] });
   });
 });

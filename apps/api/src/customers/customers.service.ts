@@ -1,3 +1,4 @@
+import { mergedContacts, nameKey } from './contact-keys';
 import { profileFrom } from '../common/customer-profile';
 import { cleanIndustryFields, fieldsFor } from '../common/industry-fields';
 import { dueFollowUps, todayIn, type LeadRow } from './follow-ups';
@@ -741,8 +742,8 @@ export class CustomersService {
   async merge(user: AuthenticatedUser, intoId: string, fromId: string) {
     const tenantId = this.tenantId(user);
     if (!fromId || fromId === intoId) throw new BadRequestException('Chọn hai hồ sơ khác nhau.');
-    type C = { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null; notes: string | null; birthDate: Date | null; loyaltyPoints: number; importedSpentCents: number; importedVisits: number; lastVisitAt: Date | null; referredById: string | null; smsConsent: boolean; smsConsentAt: Date | null };
-    const sel = { id: true, firstName: true, lastName: true, email: true, phone: true, notes: true, birthDate: true, loyaltyPoints: true, importedSpentCents: true, importedVisits: true, lastVisitAt: true, referredById: true, smsConsent: true, smsConsentAt: true } as never;
+    type C = { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null; otherContacts?: string[] | null; notes: string | null; birthDate: Date | null; loyaltyPoints: number; importedSpentCents: number; importedVisits: number; lastVisitAt: Date | null; referredById: string | null; smsConsent: boolean; smsConsentAt: Date | null };
+    const sel = { id: true, firstName: true, lastName: true, email: true, phone: true, otherContacts: true, notes: true, birthDate: true, loyaltyPoints: true, importedSpentCents: true, importedVisits: true, lastVisitAt: true, referredById: true, smsConsent: true, smsConsentAt: true } as never;
     const [into, from] = await Promise.all([
       this.prisma.customer.findFirst({ where: { id: intoId, tenantId }, select: sel }) as unknown as Promise<C | null>,
       this.prisma.customer.findFirst({ where: { id: fromId, tenantId }, select: sel }) as unknown as Promise<C | null>,
@@ -784,6 +785,8 @@ export class CustomersService {
           referredById: into.referredById ?? (from.referredById !== intoId ? from.referredById : null),
           smsConsent: into.smsConsent || from.smsConsent,
           smsConsentAt: into.smsConsentAt ?? from.smsConsentAt,
+          // rt486: the removed profile's phone and email stay with the person.
+          otherContacts: mergedContacts(into, from),
         } as never,
       });
     });
@@ -792,6 +795,42 @@ export class CustomersService {
       metadata: { from: { id: from.id, name: `${from.firstName} ${from.lastName ?? ''}`.trim(), phone: from.phone, email: from.email }, moved },
     });
     return this.getById(user, intoId);
+  }
+
+  /**
+   * rt486 — "Có thể là cùng một khách". A client booked at the desk with one
+   * number and signs in online with an email that sits on an older profile:
+   * two profiles, nothing in common but the name, so neither the account page
+   * nor the wallet can join them on their own (joining strangers by name alone
+   * would show one client another's bookings). The desk sees the candidates
+   * here and merges with one tap. Full names of two words or more only; at
+   * this salon only.
+   */
+  async maybeSame(user: AuthenticatedUser, id: string) {
+    const tenantId = this.tenantId(user);
+    const db = this.prisma as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const c = await this.prisma.customer.findFirst({ where: { id, tenantId }, select: { id: true, firstName: true, lastName: true } });
+    if (!c) throw new NotFoundException('Customer not found');
+    const key = nameKey(c.firstName, c.lastName);
+    const words = key.split(' ').filter(Boolean);
+    if (words.length < 2 || key.length < 6 || /walk.?in|khach le|guest/.test(key)) return { items: [] };
+    const tail = `${c.firstName ?? ''} ${c.lastName ?? ''}`.trim().split(/\s+/).pop() ?? '';
+    const rows: Array<Record<string, any>> = await db.customer.findMany({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      where: { tenantId, id: { not: id }, OR: [{ firstName: { contains: tail, mode: 'insensitive' } }, { lastName: { contains: tail, mode: 'insensitive' } }] },
+      select: { id: true, firstName: true, lastName: true, phone: true, email: true, loyaltyPoints: true, createdAt: true, lastVisitAt: true },
+      orderBy: { createdAt: 'asc' }, take: 300,
+    });
+    const hits = rows.filter((r) => nameKey(r.firstName, r.lastName) === key).slice(0, 5);
+    const counts: Array<{ customerId: string; _count: { _all: number } }> = hits.length
+      ? await db.appointment.groupBy({ by: ['customerId'], where: { tenantId, customerId: { in: hits.map((h) => h.id) } }, _count: { _all: true } }).catch(() => [])
+      : [];
+    const n = new Map(counts.map((x) => [x.customerId, x._count._all]));
+    return {
+      items: hits.map((h) => ({
+        id: h.id, name: `${h.firstName} ${h.lastName ?? ''}`.trim(), phone: h.phone, email: h.email,
+        points: h.loyaltyPoints ?? 0, bookings: n.get(h.id) ?? 0, since: h.createdAt, lastVisitAt: h.lastVisitAt,
+      })),
+    };
   }
 
   /** Delete a customer (and, by cascade, their appointments). Admin only. */

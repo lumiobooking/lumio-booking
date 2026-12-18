@@ -19,6 +19,8 @@ export type Wallet = {
   linkedProfiles: number;
   app: { has: boolean; since: string | null };
   contact: string | null;
+  /** rt486: phones and emails a merged profile brought. */
+  otherContacts?: string[];
   accountUrl: string;
 };
 type Mode = null | 'give' | 'sell' | 'points';

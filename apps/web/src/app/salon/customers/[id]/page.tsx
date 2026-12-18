@@ -26,6 +26,7 @@ import { uiLocale } from '../../../../lib/datetime';
 import { CustomerWalletCard, type Wallet } from '../../../../components/CustomerWalletCard';
 import { clientVisits, type Visit, type VisitAppt, type VisitOrder } from '../../../../lib/client-visits';
 import { RebookSheet, type RebookService, type RebookStaff } from '../../../../components/RebookSheet';
+import { MaybeSameClient } from '../../../../components/MaybeSameClient';
 
 interface Pay { id: string; amountCents: number; currency: string; status: string; type: string; createdAt: string }
 type Appt = Omit<VisitAppt, 'payments'> & { payments: Pay[] };
@@ -204,6 +205,7 @@ function Inner() {
           <div style={{ ...muted, fontSize: 14, display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 2 }}>
             {c.phone ? <a href={`tel:${c.phone}`} style={{ color: 'inherit' }}>📞 {c.phone}</a> : <span>{t('cu.noPhone')}</span>}
             {c.email && <span style={{ overflowWrap: 'anywhere' }}>✉️ {c.email}</span>}
+            {wallet?.otherContacts?.length ? <span style={{ overflowWrap: 'anywhere' }} title={L('Số và email của hồ sơ đã gộp. Khách đăng nhập bằng chúng vẫn vào hồ sơ này.', 'From a merged profile. Signing in with them opens this profile.')}>{L('Liên hệ khác', 'Other contacts')}: {wallet.otherContacts.join(' · ')}</span> : null}
             <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: regular ? 'rgba(34,197,94,.14)' : 'var(--c1e293b)', color: regular ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>
               {regular ? L('Khách quen', 'Regular') : L('Khách mới', 'New client')} · {L('từ', 'since')} {fmtD(c.createdAt)}
             </span>
@@ -218,6 +220,7 @@ function Inner() {
 
       {booked && <div role="status" style={{ padding: 12, borderRadius: 12, background: 'rgba(34,197,94,.12)', color: 'var(--ink-good)', fontWeight: 600, fontSize: 14, marginBottom: 12 }}>✓ {booked}</div>}
       {error && <div style={{ ...ui.banner, marginBottom: 12 }}>{error}</div>}
+      <MaybeSameClient token={token} id={id} vi={vi} onMerged={() => { void load(); setWalletKey((k) => k + 1); }} />
 
       {/* Four numbers. Points and gift cards are the client's whole wallet. */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12, marginBottom: 16 }}>

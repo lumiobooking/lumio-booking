@@ -1,3 +1,4 @@
+import { contactKey } from '../customers/contact-keys';
 import { staffPickAtCreate, staffPickView, staffPickWords } from './staff-pick';
 import { keptOnLate } from './pay-in-full';
 import { salePrice, type Discountable } from '../common/discount';
@@ -499,13 +500,15 @@ export class BookingsService {
       // is only ever added) — otherwise typing someone's email re-pointed their
       // reminders to a stranger's phone. The salon's own staff still update.
       if (!trusted) {
-        const known = await tx.customer.findUnique({ where: { tenantId_email: { tenantId, email } }, select: { id: true, firstName: true, lastName: true, phone: true } });
+        const known: { id: string; firstName: string; lastName: string | null; phone: string | null; otherContacts?: string[] | null } | null = await (tx as unknown as Record<string, any>).customer.findUnique({ where: { tenantId_email: { tenantId, email } }, select: { id: true, firstName: true, lastName: true, phone: true, otherContacts: true } }); // eslint-disable-line @typescript-eslint/no-explicit-any
         // The email is on file with ANOTHER phone. Booking onto that record
         // sent the confirmation, the reminders and the visit to the old number
         // and the old name — "I typed my new details and it booked the old
         // ones". The phone typed now is this booking's contact, so the booking
         // follows the phone (below); the other record is left untouched.
-        if (known && known.phone && phone && digits(known.phone) !== digits(phone)) {
+        // rt486: a number the profile carries from a merge is still hers.
+        const carries = !!(known && phone && (known.otherContacts ?? []).includes(contactKey(phone) ?? '-'));
+        if (known && known.phone && phone && digits(known.phone) !== digits(phone) && !carries) {
           emailTaken = true;
         } else if (known) {
           const typedFirst = String(dto.customerFirstName ?? '').trim();
@@ -583,11 +586,15 @@ export class BookingsService {
     // normalisation existed, so returning customers are recognised either way.
     if (phone) {
       const raw = String(dto.customerPhone ?? '').trim();
-      const existing = await tx.customer.findFirst({
+      const existing = (await tx.customer.findFirst({
         where: { tenantId, OR: raw && raw !== phone ? [{ phone }, { phone: raw }] : [{ phone }] },
         select: { id: true },
         orderBy: { createdAt: 'asc' },
-      });
+      }))
+        // rt486: or the profile that kept this number when two were merged.
+        ?? (await Promise.resolve((tx as unknown as Record<string, any>).customer.findFirst({ // eslint-disable-line @typescript-eslint/no-explicit-any
+          where: { tenantId, otherContacts: { has: contactKey(phone) ?? '-' } }, select: { id: true }, orderBy: { createdAt: 'asc' },
+        })).catch(() => null));
       if (existing) {
         // A returning customer keeps the name already on file unless this
         // booking carries a fuller one. The hotline hears one spoken word and

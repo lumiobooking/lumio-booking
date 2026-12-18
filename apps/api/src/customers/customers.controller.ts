@@ -125,6 +125,12 @@ export class CustomersController {
     return this.customers.visits(user, id);
   }
 
+  /** rt486: other profiles that look like the same person (same full name), for the desk to merge. */
+  @Get(':id/maybe-same')
+  maybeSame(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.customers.maybeSame(user, id);
+  }
+
   @Get(':id')
   getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.customers.getById(user, id);

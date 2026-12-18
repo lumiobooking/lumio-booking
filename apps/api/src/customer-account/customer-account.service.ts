@@ -12,6 +12,7 @@ import { signingSecret } from '../common/secret.util';
 import { randomBytes } from 'crypto';
 import { publicWebBase } from '../common/public-url.util';
 import { samePhone } from '../customers/record-alerts';
+import { contactKey, keysOf, showKey } from '../customers/contact-keys';
 import { CAMPAIGN_KEYS, campaignRelatedType, offerLabel, type CampaignOffer } from '../campaigns/campaigns.constants';
 import {
   CODE_MAX_TRIES, CODE_TTL_MS, giftCardMessage, type Contact, cardIsTheirs, codeMessage, hashCode, heldOffers,
@@ -68,10 +69,21 @@ export class CustomerAccountService {
     const select = { id: true, firstName: true, phone: true, email: true } as const;
     if (c.kind === 'email') {
       const hit = await this.prisma.customer.findFirst({ where: { tenantId, email: { equals: c.value, mode: 'insensitive' } }, select, orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'asc' }] });
-      return hit ?? this.byConfirmation(tenantId, c);
+      return hit ?? (await this.byOtherContact(tenantId, c.value)) ?? this.byConfirmation(tenantId, c);
     }
     const rows = await this.phoneMatches(tenantId, c.value);
-    return rows[0] ?? this.byConfirmation(tenantId, c);
+    return rows[0] ?? (await this.byOtherContact(tenantId, c.value)) ?? this.byConfirmation(tenantId, c);
+  }
+
+  /** rt486: the contact a merged profile brought with it (an old number, another email). */
+  private async byOtherContact(tenantId: string, value: string) {
+    const key = contactKey(value);
+    if (!key) return null;
+    const hit: Row | null = await Promise.resolve(this.db.customer.findFirst({
+      where: { tenantId, otherContacts: { has: key } },
+      select: { id: true, firstName: true, phone: true, email: true }, orderBy: { createdAt: 'asc' },
+    })).catch(() => null);
+    return hit ?? null;
   }
 
   /**
@@ -120,18 +132,27 @@ export class CustomerAccountService {
    * profiles that share the signed-in profile's email or phone, and every
    * booking whose confirmation went to that email or phone.
    */
-  private async samePerson(tenantId: string, c: { id: string; email: string | null; phone: string | null }) {
+  private async samePerson(tenantId: string, c: { id: string; email: string | null; phone: string | null; otherContacts?: string[] | null }) {
     const ids = new Set<string>([c.id]);
-    if (c.email) {
-      const byEmail = await this.prisma.customer.findMany({ where: { tenantId, email: { equals: c.email, mode: 'insensitive' } }, select: { id: true } });
+    // rt486: the person's contacts are the profile's phone and email plus the
+    // ones a merge kept ("other contacts"). Each one finds profiles the same way.
+    const keys = keysOf(c);
+    const emails = keys.filter((k) => k.startsWith('e:')).map((k) => k.slice(2));
+    const phones = [c.phone, ...keys.filter((k) => k.startsWith('p:') && k !== contactKey(c.phone)).map((k) => k.slice(2))].filter((x): x is string => !!x);
+    for (const e of emails) {
+      const byEmail = await this.prisma.customer.findMany({ where: { tenantId, email: { equals: e, mode: 'insensitive' } }, select: { id: true } });
       byEmail.forEach((x) => ids.add(x.id));
     }
-    if (c.phone) (await this.phoneMatches(tenantId, c.phone)).forEach((x) => ids.add(x.id));
+    for (const p of phones) (await this.phoneMatches(tenantId, p)).forEach((x) => ids.add(x.id));
+    if (keys.length) {
+      const carried: Row[] = await Promise.resolve(this.db.customer.findMany({ where: { tenantId, otherContacts: { hasSome: keys } }, select: { id: true }, take: 50 })).catch(() => []);
+      (carried ?? []).forEach((x) => ids.add(String(x.id)));
+    }
     const apptIds = new Set<string>();
     const or: Row[] = [];
-    if (c.email) or.push({ recipient: { equals: c.email, mode: 'insensitive' } });
-    const tail = (c.phone ?? '').replace(/\D/g, '').slice(-7);
-    if (tail.length === 7) or.push({ recipient: { endsWith: tail } });
+    for (const e of emails) or.push({ recipient: { equals: e, mode: 'insensitive' } });
+    const tails = [...new Set(phones.map((p) => p.replace(/\D/g, '').slice(-7)).filter((t) => t.length === 7))];
+    for (const tail of tails) or.push({ recipient: { endsWith: tail } });
     if (or.length) {
       const rows: Row[] = await this.db.notification.findMany({
         where: { tenantId, relatedType: 'appointment', relatedId: { not: null }, OR: or, createdAt: { gte: new Date(Date.now() - 400 * 86400_000) } },
@@ -139,7 +160,7 @@ export class CustomerAccountService {
       }).catch(() => []);
       for (const r of rows) {
         const rc = String(r.recipient ?? '');
-        if (rc.includes('@') ? rc.toLowerCase() === (c.email ?? '').toLowerCase() : samePhone(rc, c.phone)) apptIds.add(String(r.relatedId));
+        if (rc.includes('@') ? emails.includes(rc.toLowerCase()) : phones.some((p) => samePhone(rc, p))) apptIds.add(String(r.relatedId));
       }
     }
     return { ids: [...ids], apptIds: [...apptIds] };
@@ -226,9 +247,9 @@ export class CustomerAccountService {
     if (!s) throw new UnauthorizedException('Phiên đăng nhập đã hết. Đăng nhập lại.');
     const t = await this.openTenant(slug);
     if (t.id !== s.tenantId) throw new UnauthorizedException('Phiên đăng nhập đã hết. Đăng nhập lại.');
-    const c = await this.prisma.customer.findFirst({
+    const c: { id: string; firstName: string; lastName: string | null; phone: string | null; email: string | null; otherContacts?: string[] | null; loyaltyPoints: number; referralCode: string | null } | null = await this.db.customer.findFirst({
       where: { id: s.customerId, tenantId: t.id },
-      select: { id: true, firstName: true, lastName: true, phone: true, email: true, loyaltyPoints: true, referralCode: true },
+      select: { id: true, firstName: true, lastName: true, phone: true, email: true, otherContacts: true, loyaltyPoints: true, referralCode: true },
     });
     if (!c) throw new UnauthorizedException('Phiên đăng nhập đã hết. Đăng nhập lại.');
     return { t, c, s };
@@ -288,7 +309,7 @@ export class CustomerAccountService {
    * cards made out to that phone or email, held offers and invites add up on
    * their own from every booking.
    */
-  private async walletOf(t: { id: string; slug: string }, c: { id: string; email: string | null; phone: string | null }, now = new Date()) {
+  private async walletOf(t: { id: string; slug: string }, c: { id: string; email: string | null; phone: string | null; otherContacts?: string[] | null }, now = new Date()) {
     const person = await this.samePerson(t.id, c);
     const [loyalty, txs, cards, sentRows, campaignCfg, refCfg, referred, rewarded, profiles] = await Promise.all([
       this.settings.getLoyaltySettings(t.id),
@@ -299,13 +320,14 @@ export class CustomerAccountService {
       this.referral.getForTenant(t.id),
       this.prisma.customer.count({ where: { tenantId: t.id, referredById: { in: person.ids } } }),
       this.prisma.customer.count({ where: { tenantId: t.id, referredById: { in: person.ids }, referralRewardedAt: { not: null } } }),
-      this.prisma.customer.findMany({ where: { tenantId: t.id, id: { in: person.ids } }, select: { email: true, phone: true, loyaltyPoints: true } }),
+      this.db.customer.findMany({ where: { tenantId: t.id, id: { in: person.ids } }, select: { email: true, phone: true, otherContacts: true, loyaltyPoints: true } }),
     ]);
     const offers = Object.fromEntries(CAMPAIGN_KEYS.map((k) => [campaignRelatedType(k), (campaignCfg as Row)[k]?.offer as CampaignOffer | undefined]));
     const held = heldOffers((sentRows as Row[]).map((r) => ({ key: r.relatedType, at: new Date(r.createdAt) })), offers, (o) => offerLabel(o as CampaignOffer), now)
       .map((o) => ({ ...o, bookUrl: `${publicWebBase()}/book/${t.slug}?offer=${encodeURIComponent(o.code)}` }));
     const link = refCfg.enabled ? await this.referral.ensureLinkForCustomer(t.id, c.id).catch(() => null) : null;
-    const mineCards = (cards as Row[]).filter((g) => (profiles as Row[]).some((x) => cardIsTheirs(g.recipientContact, x.phone, x.email)))
+    const mineCards = (cards as Row[]).filter((g) => (profiles as Row[]).some((x) => cardIsTheirs(g.recipientContact, x.phone, x.email)
+      || (Array.isArray(x.otherContacts) && x.otherContacts.includes(contactKey(g.recipientContact) ?? '-'))))
       .filter((g) => !g.expiresAt || new Date(g.expiresAt) > now);
     return {
       person,
@@ -326,7 +348,7 @@ export class CustomerAccountService {
   async adminWallet(user: AuthenticatedUser, customerId: string) {
     const tenantId = this.scope(user);
     const t = await this.prisma.tenant.findFirst({ where: { id: tenantId }, select: { id: true, slug: true } });
-    const c = t ? await this.prisma.customer.findFirst({ where: { id: customerId, tenantId }, select: { id: true, email: true, phone: true } }) : null;
+    const c: { id: string; email: string | null; phone: string | null; otherContacts?: string[] | null } | null = t ? await this.db.customer.findFirst({ where: { id: customerId, tenantId }, select: { id: true, email: true, phone: true, otherContacts: true } }) : null;
     if (!t || !c) throw new NotFoundException('Customer not found');
     const w = await this.walletOf(t, c);
     const app: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_APP_KEY } } }).catch(() => null);
@@ -340,6 +362,7 @@ export class CustomerAccountService {
       linkedProfiles: w.person.ids.length,
       app: { has: !!appSince, since: appSince },
       contact: c.phone || c.email || null,
+      otherContacts: (c.otherContacts ?? []).map(showKey),
       accountUrl: `${publicWebBase()}/c/${t.slug}`,
     };
   }

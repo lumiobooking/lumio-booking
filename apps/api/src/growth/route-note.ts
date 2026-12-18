@@ -36,7 +36,7 @@ export function routeNote(plan: Calendar, region: Region, lang: PostLang): Route
   const offerFor = offer ? th.holidays.find((h) => h.big && gap(offer.date, h.date) >= 1 && gap(offer.date, h.date) <= 6)?.name ?? null : null;
   const lead = [
     `Tiệm ở ${REGION_VI[region]}: bài đăng viết bằng ${LANG_VI[lang]} cho khách của tiệm; ghi chú trong Plan bằng tiếng Việt để tiệm và đội Lumio kiểm tra.`,
-    th.season ? `Tháng này là ${th.season}, mẫu chính “${th.design}”, ưu đãi “${th.offer}”.` : '',
+    th.season ? `Tháng này là ${th.season}, chủ đề chính “${th.design}”, ưu đãi “${th.offer}”.` : '',
     th.holidays.length ? `Ngày lễ hệ thống nhận ra: ${th.holidays.map((h) => (h.name.includes(dm(h.date)) ? h.name : `${h.name} (${dm(h.date)})`)).join(', ')}.` : 'Tháng này không có ngày lễ lớn ở khu vực của tiệm.',
     offer ? (offerFor ? `Bài ưu đãi dời lên ${dm(offer.date)} để kịp trước ${offerFor}.` : `Bài ưu đãi đăng ngày ${dm(offer.date)}.`) : '',
   ].filter(Boolean).join(' ');

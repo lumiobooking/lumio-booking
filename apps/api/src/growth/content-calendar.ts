@@ -16,6 +16,7 @@
  * Pure. No price is invented: a price is always "giá từ menu của tiệm".
  */
 import { famOf, KIT, type Fam } from './content-plan';
+import { VOICE, placeWords } from './trade-voice';
 import { monthTheme, type Holiday, type Region } from './month-themes';
 
 export type TopicKey = 'service' | 'knowledge' | 'result' | 'review' | 'offer' | 'space' | 'retain';
@@ -54,15 +55,6 @@ export const ROTATION: Record<number, [TopicKey, string, string]> = {
 export type SlotKey = 'brand' | 'hero' | 'tips' | 'result' | 'problem' | 'team' | 'review' | 'new' | 'process' | 'home' | 'faq' | 'space' | 'engage' | 'offer' | 'book';
 /** rt507: the subjects that go out as Reels, and what of the salon's footage each one uses. */
 export const REEL_SLOTS: SlotKey[] = ['brand', 'hero', 'result', 'team', 'new', 'process', 'space'];
-const REEL_CLIP: Record<string, string> = {
-  brand: 'mặt tiền, lúc mở cửa, không gian, vài cảnh đang làm',
-  hero: 'cận cảnh đang làm dịch vụ và kết quả',
-  result: 'cảnh lúc xong, khách xoay tay / nhìn gương / món ra bàn',
-  team: 'thợ hoặc bếp đang làm việc, lúc chào khách',
-  new: 'mẫu / món / dịch vụ mới lúc hoàn thành',
-  process: 'các bước đang làm, cảnh vệ sinh dụng cụ',
-  space: 'đi một vòng tiệm từ cửa vào ghế',
-};
 export const MONTH_SLOTS: { slot: SlotKey; day: number; key: TopicKey; topic: string; goal: string }[] = [
   { slot: 'brand', day: 1, key: 'space', topic: 'Giới thiệu thương hiệu', goal: 'Nhận diện' },
   { slot: 'hero', day: 3, key: 'service', topic: 'Dịch vụ nổi bật', goal: 'Tạo nhu cầu' },
@@ -193,7 +185,9 @@ export function contentCalendar(x: CalendarInput): Calendar {
     ];
     const posts = x.posted[date] ?? [];
     const status: CalDay['status'] = posts.length ? 'done' : date < x.today ? 'missed' : date === x.today ? 'today' : 'planned';
-    days.push({ date, wd: weekday(date), weekNo: weekNoOf(sl.day), key: sl.key, slot: sl.slot, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, ...it, title, show, status, posts });
+    // rt511: shared sentences said the trade's way ("quán", "phòng khám" — never "tiệm" for a restaurant or a clinic).
+    const W = (t: string) => placeWords(fam, t);
+    days.push({ date, wd: weekday(date), weekNo: weekNoOf(sl.day), key: sl.key, slot: sl.slot, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, ...it, title: W(title), show: show.map(W), value: W(it.value), measure: W(it.measure), fallback: it.fallback ? W(it.fallback) : null, status, posts });
   });
 
   /**
@@ -211,15 +205,18 @@ export function contentCalendar(x: CalendarInput): Calendar {
     const clips = (x.clips ?? 0) > 0;
     const drop = /^(Video dựng từ|Dựng từ|Một ảnh|Ảnh cả đội|Lumio thiết kế|Ảnh có sẵn|Một ảnh thợ)/;
     const keep = it.show.filter((l) => !drop.test(l));
+    const v = VOICE[fam];
+    const scene = v.clips[slot as keyof typeof v.clips];
     const lead = clips
-      ? `Reel 15–30 giây dựng từ clip điện thoại tiệm gửi (${REEL_CLIP[slot]})`
-      : `Reel 15–30 giây dựng từ ảnh có sẵn trong kho (${REEL_CLIP[slot]}): chuyển cảnh, chữ, nhạc`;
+      ? `Reel 15–30 giây dựng từ clip điện thoại ${v.place} gửi (${scene})`
+      : `Reel 15–30 giây dựng từ ảnh có sẵn trong kho (${scene}): chuyển cảnh, chữ, nhạc`;
     return {
       ...it,
       kind: 'video', channel: reels,
       show: [
         lead,
-        'Tiệm chỉ quay bình thường bằng điện thoại khi làm cho khách, không cần kỹ thuật. Đội Lumio tự chọn đoạn, cắt, chỉnh màu, thêm chữ, phụ đề và nhạc',
+        `${v.place.charAt(0).toUpperCase()}${v.place.slice(1)} chỉ quay bình thường bằng điện thoại ${v.working}, không cần kỹ thuật. Đội Lumio tự chọn đoạn, cắt, chỉnh màu, thêm chữ, phụ đề và nhạc`,
+        ...(v.privacy ? [`Lưu ý: ${v.privacy}`] : []),
         '3 giây đầu: cảnh đẹp nhất hoặc một câu hỏi để người xem dừng lại',
         ...keep,
       ],

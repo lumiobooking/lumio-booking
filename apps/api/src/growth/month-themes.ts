@@ -14,6 +14,7 @@
  * Pure. Dates of moving holidays are computed (nth weekday) or listed (lunar).
  */
 import type { Fam } from './content-plan';
+import { VOICE } from './trade-voice';
 import type { SlotKey } from './content-calendar';
 
 export type Region = 'US' | 'CA' | 'AU' | 'VN';
@@ -102,6 +103,7 @@ const BY_FAM: Record<Fam, Angles> = {
     home: ['Rửa mặt khi đang nối mi', 'Ngủ sao cho mi bền', 'Chải mi mỗi sáng'],
     faq: ['Nối mi giữ được bao lâu?', 'Bao lâu nên dặm mi?', 'Có cộm mắt không?'],
     engage: ['Bình chọn kiểu mi', 'Mi tự nhiên hay mi đậm?', 'Chọn độ cong mi'],
+    new: ['Kiểu mi mới', 'Mi màu theo mùa', 'Combo nối mi và uốn mi'],
   },
   hair: {
     tips: ['Balayage khác nhuộm thường thế nào', 'Chọn kiểu tóc hợp khuôn mặt', 'Phục hồi tóc hư tổn'],
@@ -110,6 +112,7 @@ const BY_FAM: Record<Fam, Angles> = {
     home: ['Gội đúng cách để giữ màu', 'Sấy tóc không hư', 'Dưỡng tóc qua đêm'],
     faq: ['Tẩy có hư tóc không?', 'Màu giữ được bao lâu?', 'Bao lâu nên cắt tỉa một lần?'],
     engage: ['Bình chọn màu tóc', 'Tóc ngắn hay tóc dài?', 'Chọn kiểu cho mùa tới'],
+    new: ['Màu tóc của mùa', 'Kiểu cắt mới', 'Combo cắt và phục hồi'],
   },
   spa: {
     tips: ['Da khô, da dầu chăm khác nhau thế nào', 'Lợi ích của tẩy tế bào chết', 'Chọn liệu trình hợp loại da'],
@@ -118,6 +121,8 @@ const BY_FAM: Record<Fam, Angles> = {
     home: ['Chăm da buổi tối', 'Uống nước và giấc ngủ cho da', 'Dưỡng ẩm đúng cách'],
     faq: ['Liệu trình mất bao lâu?', 'Da nhạy cảm có làm được không?', 'Bao lâu nên làm một lần?'],
     engage: ['Bình chọn liệu trình yêu thích', 'Bạn thư giãn bằng cách nào?', 'Chọn hương tinh dầu'],
+    new: ['Liệu trình mới', 'Sản phẩm mới tiệm dùng', 'Gói chăm sóc theo mùa'],
+    space: ['Không gian tiệm', 'Phòng trị liệu', 'Trải nghiệm thư giãn'],
   },
   massage: {
     tips: ['Massage Thái, Thụy Điển hay đá nóng?', 'Chọn 60 hay 90 phút', 'Lực tay mạnh hay nhẹ?'],
@@ -126,6 +131,8 @@ const BY_FAM: Record<Fam, Angles> = {
     home: ['Giãn cơ vai gáy 5 phút', 'Ngâm chân thư giãn', 'Tư thế ngồi làm việc đúng'],
     faq: ['Có massage cặp đôi không?', 'Nên đặt trước bao lâu?', 'Bao lâu nên massage một lần?'],
     engage: ['Bình chọn liệu trình', 'Bạn mỏi chỗ nào nhất?', 'Đá nóng hay tinh dầu?'],
+    new: ['Liệu trình mới', 'Gói massage theo mùa', 'Combo massage và ngâm chân'],
+    space: ['Không gian tiệm', 'Phòng massage', 'Trải nghiệm thư giãn'],
   },
   beauty: {
     tips: ['Chọn dịch vụ hợp với bạn', 'Lợi ích của {svc}', 'Chăm sóc đúng cách'],
@@ -134,6 +141,7 @@ const BY_FAM: Record<Fam, Angles> = {
     home: ['Chăm sóc tại nhà', 'Giữ kết quả lâu hơn', 'Mẹo nhỏ mỗi ngày'],
     faq: ['Mất bao lâu?', 'Có cần đặt lịch trước không?', 'Bao lâu nên quay lại?'],
     engage: ['Bình chọn mẫu yêu thích', 'Bạn thích kiểu nào?', 'Chọn cho mùa tới'],
+    new: ['Dịch vụ mới', 'Mẫu mới của mùa', 'Combo dịch vụ'],
   },
   food: {
     brand: ['Câu chuyện của quán', 'Điều làm quán khác biệt', 'Cam kết nguyên liệu tươi'],
@@ -186,12 +194,13 @@ export function monthTheme(fam: Fam, month: string, region: Region, defaultOffer
   const holidays = holidaysOf(month, region);
   const big = holidays.find((h) => h.big) ?? null;
   const designBy = holidays.find((h) => h.big && h.design) ?? null;
-  const design = designBy ? `Mẫu ${designBy.name}` : `Mẫu ${season.vi}`;
+  // rt511: the month's look in the trade's own word — Mẫu, Kiểu mi, Kiểu tóc, Liệu trình, Gói thư giãn, Món, Phòng khám.
+  const design = `${VOICE[fam].look} ${designBy ? designBy.name : season.vi}`;
   const offer = big ? `${big.short} Special` : (Number(month.slice(5, 7)) % 3 === 0 ? `${season.en} Special` : defaultOffer);
   const i = idx(month);
   const angle = (slot: SlotKey, services: string[], n: number): string | null => {
     if (slot === 'hero') return services.length ? services[i % services.length] : null;
-    if (slot === 'result') return fam === 'dental' ? `Phòng khám ${season.vi}` : fam === 'food' ? `Món ${designBy ? designBy.name : season.vi}` : design;
+    if (slot === 'result') return fam === 'dental' ? `Phòng khám ${season.vi}` : design;
     if (slot === 'offer') return offer;
     const list = BY_FAM[fam][slot] ?? COMMON[slot];
     if (!list?.length) return null;

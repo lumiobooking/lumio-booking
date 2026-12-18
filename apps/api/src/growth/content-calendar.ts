@@ -35,7 +35,7 @@ export interface Calendar { perWeek: number; channels: ChannelDuty[]; matrix: Ma
 
 const WD = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 /** The agency's fixed weekly rotation (0 = Sunday). */
-const ROTATION: Record<number, [TopicKey, string, string]> = {
+export const ROTATION: Record<number, [TopicKey, string, string]> = {
   1: ['service', 'Giới thiệu dịch vụ, sản phẩm', 'Tạo nhu cầu'],
   2: ['knowledge', 'Kiến thức, mẹo hữu ích', 'Xây dựng chuyên môn'],
   3: ['result', 'Hình ảnh thực tế, Before & After', 'Tạo niềm tin'],

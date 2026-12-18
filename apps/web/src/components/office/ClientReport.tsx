@@ -232,7 +232,7 @@ export type CalDay = {
   status: 'done' | 'missed' | 'today' | 'planned'; posts: { platform: string; href: string | null; img: string | null; text: string }[];
   /** rt497: who makes it and where it stands. The client's link carries only work, client, clientTone, movedTo. */
   work?: { work: 'todo' | 'doing' | 'review' | 'scheduled' | 'done'; client: string; clientTone: 'go' | 'blue' | 'warn' | 'bad' | 'faint'; movedTo: string | null;
-    owner?: string | null; due?: string; late?: boolean; note?: string | null; workLabel?: string };
+    owner?: string | null; due?: string; late?: boolean; workLabel?: string };
 };
 export type CalendarView = {
   perWeek: number;
@@ -240,6 +240,8 @@ export type CalendarView = {
   matrix: { topic: string; ours: string }[]; matrixTrade: string;
   week: { wd: number; day: string; key: string; topic: string; goal: string; on: boolean }[];
   days: CalDay[];
+  /** rt499: true when the days come from the team's plan; false = the agency's suggested rotation */
+  fromPlan?: boolean;
 };
 export type ContentPlanView = { trade: string; phase: string; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[]; calendar?: CalendarView };
 
@@ -310,6 +312,9 @@ function MonthCalendar({ plan, cal, today, phone }: { plan: ContentPlanView; cal
   const toggleWeek = (n: number) => setWeeksOpen((c) => { const x = new Set(c); if (x.has(n)) x.delete(n); else x.add(n); return x; });
   return (
     <div style={{ display: 'grid', gap: 10 }}>
+      {cal.fromPlan === false && (
+        <div style={{ fontSize: 14, color: C.warn, borderLeft: `2px solid ${C.warn}`, paddingLeft: 12 }}>Lịch dưới đây là <b>gợi ý theo lộ trình</b>. Đội Lumio đang chốt plan tháng; ngày nào chốt xong sẽ hiện đúng bài và trạng thái thật.</div>
+      )}
       <div style={{ fontSize: 14, color: C.mute }}>Tiệm đăng <b style={{ color: C.ink }}>{cal.perWeek} bài mỗi tuần</b> trên mạng xã hội. Mỗi ngày đăng có một chủ đề và một mục tiêu theo lịch trong tuần. Bấm vào từng ngày để xem bài đó làm gì. Lumio tự làm từ tư liệu có sẵn; tiệm không phải quay chụp gì.</div>
       {plan.weeks.map((w) => {
         const days = cal.days.filter((d) => d.weekNo === w.no);

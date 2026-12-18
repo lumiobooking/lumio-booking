@@ -39,9 +39,10 @@ export class GrowthController {
   @Patch('content-focus')
   markFocus(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.markFocus(user, body); }
 
-  /** rt497 — one posting day of the content calendar: owner, status, note, moved to. */
-  @Patch('content/:date')
-  markContent(@CurrentUser() user: AuthenticatedUser, @Param('date') date: string, @Body() body: unknown) { return this.svc.markContent(user, date, body); }
+  /** rt499 — "Điền gợi ý": the month's suggestions into the team's plan (empty days only), and the posts already scheduled. */
+  @Post('plan-fill')
+  @HttpCode(200)
+  fillPlan(@CurrentUser() user: AuthenticatedUser, @Body() body: { month?: unknown }) { return this.svc.fillPlan(user, body?.month); }
 
   @Get('tasks')
   tasks(@CurrentUser() user: AuthenticatedUser) { return this.svc.tasks(user); }

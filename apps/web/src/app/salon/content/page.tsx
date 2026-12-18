@@ -3080,6 +3080,12 @@ function Inner() {
                 {!sheet ? (
                   <div style={{ color: 'var(--c94a3b8)', fontSize: 13, padding: 8 }}>{T('Đang tải plan…', 'Loading the plan…')}</div>
                 ) : (
+                  <>
+                  {/* rt499: the plan is the one place a day is planned. Empty days can take the agency's
+                      suggestion (rotation + the salon's problems); the client's document reads this plan. */}
+                  {(Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN') && (
+                    <PlanFillBar month={sheet.month} token={token} vi={vi} onDone={() => void loadSheet(sheet.month)} />
+                  )}
                   <PlanSheet
                     month={sheet.month}
                     today={sheet.today}
@@ -3108,6 +3114,7 @@ function Inner() {
                     onSchedule={scheduleFromEntry}
                     onOpenPost={(id) => { setDetailId(id); }}
                   />
+                  </>
                 )}
               </div>
             </>
@@ -7224,3 +7231,31 @@ const cancelUploadBtn: React.CSSProperties = {
   minHeight: 42, padding: '0 14px', borderRadius: 9, fontSize: 14, fontWeight: 600, cursor: 'pointer',
   border: '1px solid var(--ink-bad)', background: 'transparent', color: 'var(--ink-bad)', fontFamily: 'inherit',
 };
+
+
+/** rt499 — "Điền gợi ý": fill the EMPTY days of the month from the agency's rotation and the salon's problems; link the posts already scheduled. */
+function PlanFillBar({ month, token, vi, onDone }: { month: string; token: string | null; vi: boolean; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const T = (v: string, e: string) => (vi ? v : e);
+  async function go() {
+    if (!token) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await apiFetch<{ added: number; linked: number }>('/growth/plan-fill', { method: 'POST', token, body: { month } });
+      setMsg(T(`Đã điền ${r.added} ngày gợi ý, nối ${r.linked} bài đã lên lịch. Sửa lại từng ngày cho đúng tiệm.`, `Filled ${r.added} suggested days, linked ${r.linked} scheduled posts.`));
+      onDone();
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'error'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10, fontSize: 12, color: 'var(--c94a3b8)' }}>
+      <button type="button" disabled={busy} onClick={() => void go()}
+        style={{ fontFamily: 'inherit', minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+        {busy ? T('Đang điền…', 'Filling…') : T('Điền gợi ý theo lộ trình', 'Fill suggestions')}
+      </button>
+      <span>{T('Chỉ điền ngày trống, theo lịch chủ đề và vấn đề của tiệm (Kế hoạch & báo cáo). Không đè ngày team đã viết.', 'Empty days only; never overwrites what the team wrote.')}</span>
+      {msg && <span style={{ color: 'var(--ink-good)' }}>{msg}</span>}
+    </div>
+  );
+}

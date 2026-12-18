@@ -435,8 +435,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
               </Section>
             )}
             {(v.plan?.calendar?.days ?? []).length > 0 && (
-              <Section id="content-team" title="Lịch content tháng này" lead="Lộ trình nội dung khách đang theo dõi ở phần B. Mỗi bài: ai làm, hạn xong để kịp gửi khách duyệt, và đang ở bước nào.">
-                <ContentWork days={v.plan!.calendar!.days} today={v.today} phone={phone} focus={v.focus ?? null} onSaved={() => void fetchIt(month)} />
+              <Section id="content-team" title="Lịch content tháng này" lead="Đọc từ Plan tháng và Bảng việc: mỗi bài ai làm, hạn xong để kịp gửi khách duyệt, đang ở bước nào. Khách đọc đúng lịch này ở phần B.">
+                <ContentWork days={v.plan!.calendar!.days} today={v.today} phone={phone} focus={v.focus ?? null} fromPlan={v.plan!.calendar!.fromPlan !== false} month={v.month} onSaved={() => void fetchIt(month)} />
               </Section>
             )}
             {v.strategy && (

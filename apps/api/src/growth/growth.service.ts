@@ -10,9 +10,10 @@ import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTa
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
-import { contentCalendar } from './content-calendar';
+import { contentCalendar, ROTATION, type CalDay, type TopicKey } from './content-calendar';
 import { CONTENT_FOCUS_KEY, cleanFocusMarks, contentFocus, FOCUS_RULES, type FocusKey } from './content-focus';
-import { CONTENT_WORK_KEY, cleanWorkMark, cleanWorkMarks, dayWork, postStateOf, type DayWork, type WorkMarks } from './content-work';
+import { FORMAT_KIND, KIND_FORMAT, PILLAR_TOPIC, TOPIC_PILLAR, dayWork, type DayWork, type PostRow } from './content-work';
+import { PLAN_SHEET_KEY, cleanSheet, entryHasContent, mergeEntry, type PlanSheet } from '../content/plan-sheet';
 import { assess, cleanPlan, dayOfPlan, scorecard, goals as planGoals, outcomes, priorities, sources, stages, value as planValue, wrap, type PlanSetting, type TaskState } from './strategy';
 import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings } from '../content/autopilot';
 import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
@@ -511,7 +512,7 @@ export class GrowthService {
       if (!d) continue;
       (posted[d] ??= []).push({ platform: String(r.platform), href: r.permalink ?? null, img: r.thumbnailUrl ?? null, text: String(r.caption ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) });
     }
-    const calendar = contentCalendar({
+    const calIn = {
       trade, services: names.slice(0, 3), monthStart: `${month}-01`, daysInMonth, today: dayKeyTz(new Date(), tz),
       postDays: DAYS_BY_COUNT[auto.perWeek] ?? DAYS_BY_COUNT[3], perWeek: auto.perWeek,
       has: {
@@ -524,24 +525,42 @@ export class GrowthService {
       },
       posted,
       assets: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0)) || 0,
-    });
-    // rt497: who makes each day's post, by when, and where it stands — this salon's rows only.
+    };
+    const calendar = contentCalendar(calIn);
+    // rt499: the days come from the team's PLAN (Bài đăng › Plan tháng), their state from the POSTS (Bảng việc).
     const today = dayKeyTz(new Date(), tz);
-    const [marks, sched] = await Promise.all([
-      this.loadWork(tenantId),
+    const [sheet, sched] = await Promise.all([
+      this.readSheet(tenantId, month),
       this.db.scheduledPost.findMany({
         where: { tenantId, scheduledAt: { gte: startOfDayTz(`${month}-01`, tz), lt: startOfDayTz(addDaysToKey(`${month}-${String(daysInMonth).padStart(2, '0')}`, 1), tz) } },
-        select: { scheduledAt: true, status: true, approvedAt: true, reviewRequestedAt: true, postedAt: true, writerName: true }, take: 300,
+        select: { id: true, scheduledAt: true, status: true, stage: true, approvedAt: true, reviewRequestedAt: true, postedAt: true, writerName: true, designerName: true, message: true }, take: 300,
       }).catch(() => [] as Row[]),
     ]);
     const byDay = new Map<string, Row[]>();
     for (const r of sched as Row[]) { const d = dayKeyTz(new Date(r.scheduledAt), tz); (byDay.get(d) ?? byDay.set(d, []).get(d)!).push(r); }
-    const days = calendar.days.map((d) => {
-      const rows = byDay.get(d.date) ?? [];
-      const writer = (rows.find((r) => r.writerName)?.writerName as string | undefined) ?? null;
-      return { ...d, work: dayWork({ date: d.date, today, posted: d.posts.length > 0, post: postStateOf(rows as never), mark: marks[d.date], writer }) };
+    // A brief for every topic: what to show, why, how it is measured — borrowed by any day of that topic.
+    const every = contentCalendar({ ...calIn, postDays: [0, 1, 2, 3, 4, 5, 6] });
+    const briefOf = new Map<TopicKey, CalDay>(); for (const d of every.days) if (!briefOf.has(d.key)) briefOf.set(d.key, d);
+    const dayOf = new Map(every.days.map((d) => [d.date, d]));
+    const planned = Object.values(sheet).filter(entryHasContent);
+    const dates = [...new Set([...planned.map((e) => e.day), ...Object.keys(posted), ...byDay.keys()])].filter((d) => d.startsWith(month)).sort();
+    const fromPlan = planned.length > 0 || byDay.size > 0;
+    const shaped: CalDay[] = !fromPlan ? calendar.days : dates.map((date) => {
+      const base = dayOf.get(date)!;
+      const e = sheet[date];
+      const key: TopicKey = (e?.pillar && PILLAR_TOPIC[e.pillar]) || base.key;
+      const brief = briefOf.get(key) ?? base;
+      const rot = Object.values(ROTATION).find((r) => r[0] === key);
+      const msg = String((byDay.get(date) ?? [])[0]?.message ?? '').replace(/\s+/g, ' ').trim();
+      return {
+        ...brief, date, wd: base.wd, weekNo: base.weekNo, key, topic: rot?.[1] ?? brief.topic, goal: rot?.[2] ?? brief.goal,
+        title: e?.topic || (msg ? msg.slice(0, 90) : brief.title),
+        kind: (e?.format && FORMAT_KIND[e.format]) || brief.kind,
+        status: base.status, posts: posted[date] ?? [],
+      };
     });
-    return { ...plan, weeks, calendar: { ...calendar, days } };
+    const days = shaped.map((d) => ({ ...d, work: dayWork({ date: d.date, today, posted: (posted[d.date] ?? []).length > 0, rows: (byDay.get(d.date) ?? []) as unknown as PostRow[] }) }));
+    return { ...plan, weeks, calendar: { ...calendar, days, fromPlan } };
   }
 
   /** rt476 — up to six months, ending with the month shown: the numbers an owner watches, as bars. */
@@ -788,27 +807,54 @@ export class GrowthService {
     return { ok: true, marked: value.marked };
   }
 
-  // ------------------------------------------------------- rt497 the content work
+  // ------------------------------------------------------- rt499 the plan sheet, read and filled from here
 
-  private async loadWork(tenantId: string): Promise<WorkMarks> {
-    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CONTENT_WORK_KEY } } }).catch(() => null);
-    return cleanWorkMarks(row?.value ?? null);
+  private async readSheet(tenantId: string, month: string): Promise<PlanSheet> {
+    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: `${PLAN_SHEET_KEY}:${month}` }, select: { value: true } }).catch(() => null);
+    return cleanSheet(row?.value ?? null, month);
   }
 
-  /** The content staff mark one posting day: who makes it, where it stands, a note, or the day it moved to. */
-  async markContent(user: AuthenticatedUser, date: string, body: unknown) {
+  /**
+   * "Điền gợi ý": pour the month's suggestions into the team's plan — only the
+   * EMPTY posting days, and every day that already has a post (so the plan
+   * shows what the autopilot scheduled). Nothing the team typed is touched.
+   */
+  async fillPlan(user: AuthenticatedUser, monthQ?: unknown) {
     const tenantId = this.scope(user);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new BadRequestException('Ngày không hợp lệ.');
-    const all = await this.loadWork(tenantId);
+    const t = await this.tenant(tenantId);
+    const current = dayKeyTz(new Date(), t.tz).slice(0, 7);
+    const month = typeof monthQ === 'string' && /^\d{4}-\d{2}$/.test(monthQ) ? monthQ : current;
+    const v: Row = await this.build(tenantId, month).catch(() => null);
+    const days = ((v?.plan?.calendar?.days ?? []) as (CalDay & { work?: DayWork })[]);
+    const suggested = v?.plan?.calendar?.fromPlan ? [] : days;
+    const sheet = await this.readSheet(tenantId, month);
+    const sched = await this.db.scheduledPost.findMany({
+      where: { tenantId, scheduledAt: { gte: startOfDayTz(`${month}-01`, t.tz), lt: startOfDayTz(addDaysToKey(`${month}-28`, 4), t.tz) }, status: { notIn: ['cancelled'] } },
+      select: { id: true, scheduledAt: true, message: true }, orderBy: { scheduledAt: 'asc' }, take: 300,
+    }).catch(() => [] as Row[]);
     const me = await this.nameOf(user);
-    const next = { ...cleanWorkMark(body, all[date]), at: new Date().toISOString(), by: me };
-    all[date] = next;
-    // keep about four months of marks
-    const keys = Object.keys(all).sort();
-    for (const k of keys.slice(0, Math.max(0, keys.length - 130))) delete all[k];
-    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: CONTENT_WORK_KEY } }, create: { tenantId, key: CONTENT_WORK_KEY, value: all as never }, update: { value: all as never } });
-    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.content_marked', resourceType: 'setting', resourceId: CONTENT_WORK_KEY, metadata: { date, status: next.status ?? null, owner: next.owner ?? null, movedTo: next.movedTo ?? null } });
-    return { ok: true, date, mark: next };
+    const now = new Date();
+    let added = 0; let linked = 0;
+    for (const r of sched as Row[]) {
+      const day = dayKeyTz(new Date(r.scheduledAt), t.tz);
+      const cur = sheet[day] ?? null;
+      if (!day.startsWith(month) || cur?.postId) continue;
+      const patch: Record<string, unknown> = { postId: String(r.id) };
+      if (!cur?.topic) patch.topic = String(r.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      sheet[day] = mergeEntry(cur, patch, day, me, now); linked++;
+    }
+    for (const d of suggested) {
+      if (sheet[d.date] && entryHasContent(sheet[d.date])) continue;
+      const detail = [`Mục tiêu: ${d.goal}`, 'Cần thể hiện:', ...d.show.map((x) => `- ${x}`), `Giá trị cho người xem: ${d.value}`, `Đo bằng: ${d.measure}`].join('\n');
+      sheet[d.date] = mergeEntry(null, { pillar: TOPIC_PILLAR[d.key], topic: d.title, detail, format: KIND_FORMAT[d.kind], air: d.kind === 'video' ? ['facebook', 'instagram', 'tiktok'] : ['facebook', 'instagram'] }, d.date, `${me} (gợi ý)`, now);
+      added++;
+    }
+    const key = `${PLAN_SHEET_KEY}:${month}`;
+    const row: Row = await this.db.setting.findFirst({ where: { tenantId, key }, select: { id: true } }).catch(() => null);
+    if (row?.id) await this.db.setting.update({ where: { id: row.id }, data: { value: sheet as never } });
+    else await this.db.setting.create({ data: { tenantId, key, value: sheet as never } });
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.plan_filled', resourceType: 'setting', resourceId: key, metadata: { added, linked } });
+    return { ok: true, month, added, linked };
   }
 
   private async nameOf(user: AuthenticatedUser): Promise<string> {

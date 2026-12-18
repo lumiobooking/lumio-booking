@@ -316,15 +316,14 @@ type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{
  * rt487: the steps are always written out. Before, Android showed one button
  * and nothing else (the browser's own box either opened or did not), other
  * Android browsers and computers showed no card at all. Now every device gets
- * its own numbered steps; a computer gets a QR to open the account on the
- * phone, already signed in.
+ * its own numbered steps; a computer gets the two short lines for iPhone and
+ * Android.
  */
 type Device = 'android' | 'ios' | 'ios-other' | 'android-other' | 'desktop';
 function InstallCard({ slug, token, accent, L }: { slug: string; token: string; accent: string; L: (v: string, e: string) => string }) {
   const [kind, setKind] = useState<Device | null>(null);
   const [evt, setEvt] = useState<InstallEvent | null>(null);
   const [done, setDone] = useState(false);
-  const [phoneLink, setPhoneLink] = useState('');
   useEffect(() => {
     if (standalone()) return;
     const ua = navigator.userAgent;
@@ -344,7 +343,6 @@ function InstallCard({ slug, token, accent, L }: { slug: string; token: string; 
         try { window.history.replaceState(null, '', `/c/${slug}?h=${encodeURIComponent(h)}`); } catch { /* ignore */ }
         const link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
         if (link) link.href = `/c/${slug}/manifest.webmanifest?h=${encodeURIComponent(h)}`;
-        setPhoneLink(`${window.location.origin}/c/${slug}?h=${encodeURIComponent(h)}`);
       }).catch(() => undefined);
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, [slug, token]);
@@ -392,19 +390,10 @@ function InstallCard({ slug, token, accent, L }: { slug: string; token: string; 
     </div>
   );
   if (kind === 'desktop') return (
-    <div style={box}>{title}{why}
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-        {phoneLink && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=1&data=${encodeURIComponent(phoneLink)}`} width={150} height={150} alt="QR" style={{ borderRadius: 8, border: `1px solid ${LINE}` }} />
-        )}
-        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <Steps items={[
-            <>{L('Mở camera điện thoại, quét mã này.', 'Open your phone camera and scan this code.')}</>,
-            <>{L('Trang tài khoản mở ra trên điện thoại, đã đăng nhập sẵn.', 'Your account opens on the phone, already signed in.')}</>,
-            <>{L('Làm theo các bước lưu tiệm hiện ra trên điện thoại.', 'Follow the steps shown on the phone to add the salon.')}</>,
-          ]} />
-        </div>
+    <div style={{ ...box, gap: 8 }}>{title}
+      <div style={{ fontSize: 14, color: INK, lineHeight: 1.6 }}>
+        <b>iPhone:</b> {L('mở trang này trong Safari, bấm Chia sẻ', 'open this page in Safari, tap Share')} <ShareGlyph /> → <b>{L('“Thêm vào MH chính”', '“Add to Home Screen”')}</b>.<br />
+        <b>Android:</b> {L('bấm', 'tap')} <b>⋮</b> → <b>{L('“Thêm vào màn hình chính”', '“Add to Home screen”')}</b>.
       </div>
     </div>
   );

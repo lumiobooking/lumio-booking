@@ -310,21 +310,32 @@ function standalone(): boolean {
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
 /**
- * rt462 — "Lưu tiệm vào điện thoại". Android: one button. iPhone: two taps in
- * Safari (Share, then Add to Home Screen). The icon opens signed in: the link
- * it starts from carries a one-time sign-in.
+ * rt462 — "Lưu tiệm vào điện thoại". The icon opens signed in: the link it
+ * starts from carries a one-time sign-in.
+ *
+ * rt487: the steps are always written out. Before, Android showed one button
+ * and nothing else (the browser's own box either opened or did not), other
+ * Android browsers and computers showed no card at all. Now every device gets
+ * its own numbered steps; a computer gets a QR to open the account on the
+ * phone, already signed in.
  */
+type Device = 'android' | 'ios' | 'ios-other' | 'android-other' | 'desktop';
 function InstallCard({ slug, token, accent, L }: { slug: string; token: string; accent: string; L: (v: string, e: string) => string }) {
-  const [kind, setKind] = useState<'android' | 'ios' | 'ios-other' | null>(null);
+  const [kind, setKind] = useState<Device | null>(null);
   const [evt, setEvt] = useState<InstallEvent | null>(null);
   const [done, setDone] = useState(false);
+  const [phoneLink, setPhoneLink] = useState('');
   useEffect(() => {
     if (standalone()) return;
     const ua = navigator.userAgent;
     const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    const onPrompt = (e: Event) => { e.preventDefault(); setEvt(e as InstallEvent); setKind('android'); };
+    const inApp = /FBAN|FBAV|Instagram|Line\/|Zalo|Messenger|TikTok/.test(ua);
+    const android = /Android/i.test(ua);
+    const onPrompt = (e: Event) => { e.preventDefault(); setEvt(e as InstallEvent); if (android) setKind('android'); };
     window.addEventListener('beforeinstallprompt', onPrompt);
-    if (ios) setKind(/FBAN|FBAV|Instagram|Line\/|Zalo|Messenger/.test(ua) ? 'ios-other' : 'ios');
+    if (ios) setKind(inApp ? 'ios-other' : 'ios');
+    else if (android) setKind(inApp ? 'android-other' : 'android');
+    else setKind('desktop');
     // The address the icon will open: this page with a one-time sign-in.
     fetch(`${API_URL}/public/account/${encodeURIComponent(slug)}/app-link`, { headers: { 'x-lumio-customer': token } })
       .then(async (r) => {
@@ -333,29 +344,87 @@ function InstallCard({ slug, token, accent, L }: { slug: string; token: string; 
         try { window.history.replaceState(null, '', `/c/${slug}?h=${encodeURIComponent(h)}`); } catch { /* ignore */ }
         const link = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
         if (link) link.href = `/c/${slug}/manifest.webmanifest?h=${encodeURIComponent(h)}`;
+        setPhoneLink(`${window.location.origin}/c/${slug}?h=${encodeURIComponent(h)}`);
       }).catch(() => undefined);
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, [slug, token]);
-  if (!kind || done) return null;
-  const box: CSSProperties = { ...card, padding: '16px 18px', display: 'grid', gap: 10 };
-  const title = <div style={{ fontSize: 16, fontWeight: 700, color: INK }}>📲 {L('Lưu tiệm vào điện thoại', 'Add the salon to your phone')}</div>;
-  const why = <div style={{ fontSize: 14, color: MUTE }}>{L('Lần sau bấm icon của tiệm là đặt lịch, xem điểm và quà. Không cần tìm trên Google.', 'Next time, tap the salon icon to book and see your points. No searching needed.')}</div>;
-  if (kind === 'android') return (
-    <div style={box}>{title}{why}
-      <button type="button" style={primary(accent, false)} onClick={async () => { if (!evt) return; await evt.prompt(); const c = await evt.userChoice.catch(() => ({ outcome: '' })); if (c.outcome === 'accepted') setDone(true); }}>{L('Lưu vào điện thoại', 'Add to phone')}</button>
+  if (!kind) return null;
+
+  const box: CSSProperties = { ...card, padding: '16px 18px', display: 'grid', gap: 12 };
+  const title = <div style={{ fontSize: 16, fontWeight: 700, color: INK }}>📲 {L('Lưu tiệm vào màn hình điện thoại', 'Add the salon to your home screen')}</div>;
+  const why = <div style={{ fontSize: 14, color: MUTE }}>{L('Lần sau bấm icon của tiệm là đặt lịch, xem điểm và thẻ quà. Không cần tìm trên Google, không phải đăng nhập lại.', 'Next time, tap the salon icon to book and see your points and gift cards. No searching, no signing in again.')}</div>;
+  const Steps = ({ items }: { items: ReactNode[] }) => (
+    <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 10 }}>
+      {items.map((x, i) => (
+        <li key={i} style={{ display: 'grid', gridTemplateColumns: '28px minmax(0,1fr)', gap: 10, alignItems: 'start', fontSize: 15, color: INK, lineHeight: 1.45 }}>
+          <span style={{ width: 26, height: 26, borderRadius: 13, background: tint(accent, 0.12), color: accent, fontWeight: 700, fontSize: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+          <span style={{ minWidth: 0 }}>{x}</span>
+        </li>
+      ))}
+    </ol>
+  );
+  const finish = <>{L('Mở icon vừa thêm', 'Open the new icon')} <b>{L('một lần', 'once')}</b> {L('để hoàn tất. Từ đó bạn không phải đăng nhập lại.', 'to finish. You stay signed in from then on.')}</>;
+  const iosSteps = [
+    <>{L('Bấm nút Chia sẻ', 'Tap Share')} <ShareGlyph /> {L('ở thanh dưới (hoặc trên) của Safari.', 'at the bottom (or top) of Safari.')}</>,
+    <>{L('Kéo xuống, chọn', 'Scroll down and choose')} <b>{L('“Thêm vào MH chính”', '“Add to Home Screen”')}</b> <AddGlyph />.</>,
+    <>{L('Bấm', 'Tap')} <b>{L('Thêm', 'Add')}</b> {L('ở góc trên bên phải.', 'at the top right.')}</>,
+    finish,
+  ];
+  const androidSteps = [
+    <>{L('Bấm nút menu', 'Tap the menu')} <b>⋮</b> {L('ở góc trên bên phải trình duyệt (Samsung Internet: nút', 'at the top right of the browser (Samsung Internet: the')} <b>≡</b> {L('ở dưới).', 'button at the bottom).')}</>,
+    <>{L('Chọn', 'Choose')} <b>{L('“Thêm vào màn hình chính”', '“Add to Home screen”')}</b> {L('hoặc', 'or')} <b>{L('“Cài đặt ứng dụng”', '“Install app”')}</b>.</>,
+    <>{L('Bấm', 'Tap')} <b>{L('Thêm', 'Add')}</b> {L('hoặc', 'or')} <b>{L('Cài đặt', 'Install')}</b>.</>,
+    finish,
+  ];
+
+  if (done) return (
+    <div style={box}>{title}
+      <div style={{ fontSize: 15, color: INK }}>✓ {L('Đã thêm vào điện thoại.', 'Added to your phone.')} {finish}</div>
     </div>
   );
-  if (kind === 'ios-other') return (
-    <div style={box}>{title}<div style={{ fontSize: 14, color: MUTE }}>{L('Mở trang này bằng Safari (bấm ••• rồi "Mở trong trình duyệt") để lưu tiệm vào màn hình điện thoại.', 'Open this page in Safari (tap ••• then "Open in browser") to add the salon to your home screen.')}</div></div>
+  if (kind === 'ios-other' || kind === 'android-other') return (
+    <div style={box}>{title}{why}
+      <Steps items={[
+        <>{L('Bấm', 'Tap')} <b>•••</b> {L('ở góc trên bên phải.', 'at the top right.')}</>,
+        <>{L('Chọn', 'Choose')} <b>{kind === 'ios-other' ? L('“Mở trong Safari”', '“Open in Safari”') : L('“Mở trong trình duyệt”', '“Open in browser”')}</b>.</>,
+        <>{L('Trên trang vừa mở, làm theo các bước lưu tiệm hiện ra ở đây.', 'On the page that opens, follow the steps shown there.')}</>,
+      ]} />
+    </div>
+  );
+  if (kind === 'desktop') return (
+    <div style={box}>{title}{why}
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+        {phoneLink && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=1&data=${encodeURIComponent(phoneLink)}`} width={150} height={150} alt="QR" style={{ borderRadius: 8, border: `1px solid ${LINE}` }} />
+        )}
+        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+          <Steps items={[
+            <>{L('Mở camera điện thoại, quét mã này.', 'Open your phone camera and scan this code.')}</>,
+            <>{L('Trang tài khoản mở ra trên điện thoại, đã đăng nhập sẵn.', 'Your account opens on the phone, already signed in.')}</>,
+            <>{L('Làm theo các bước lưu tiệm hiện ra trên điện thoại.', 'Follow the steps shown on the phone to add the salon.')}</>,
+          ]} />
+        </div>
+      </div>
+    </div>
+  );
+  if (kind === 'android') return (
+    <div style={box}>{title}{why}
+      {evt && (
+        <button type="button" style={primary(accent, false)} onClick={async () => { await evt.prompt(); const c = await evt.userChoice.catch(() => ({ outcome: '' })); if (c.outcome === 'accepted') setDone(true); }}>{L('Lưu vào điện thoại', 'Add to phone')}</button>
+      )}
+      {evt && <div style={{ fontSize: 13, color: MUTE }}>{L('Bấm nút trên là xong. Nếu không thấy hộp hỏi, làm theo các bước dưới:', 'Tap the button above. If no box appears, follow these steps:')}</div>}
+      <Steps items={androidSteps} />
+    </div>
   );
   return (
     <div style={box}>{title}{why}
-      <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6, fontSize: 15, color: INK }}>
-        <li>{L('Bấm nút Chia sẻ', 'Tap Share')} <ShareGlyph /> {L('ở thanh dưới trình duyệt', 'at the bottom of the browser')}</li>
-        <li>{L('Chọn', 'Choose')} <b>{L('“Thêm vào MH chính”', '“Add to Home Screen”')}</b>, {L('rồi bấm', 'then')} <b>{L('Thêm', 'Add')}</b></li>
-      </ol>
+      <Steps items={iosSteps} />
     </div>
   );
+}
+function AddGlyph() {
+  return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden style={{ verticalAlign: '-3px' }}><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="none" stroke="#0f2a52" strokeWidth="1.5" /><path d="M8 4.5v7M4.5 8h7" stroke="#0f2a52" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 }
 function ShareGlyph() {
   return <svg width="16" height="18" viewBox="0 0 16 20" aria-hidden style={{ verticalAlign: '-3px' }}><path d="M8 1v11M4.5 4.5 8 1l3.5 3.5M3 8H1.5v10.5h13V8H13" fill="none" stroke="#0a84ff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;

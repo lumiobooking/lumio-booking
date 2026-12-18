@@ -21,6 +21,7 @@ import { clientWork } from '../../lib/client-work';
 import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { D, docBox, Mark, serif } from './doc-style';
+import { RetentionMarks, RetentionPlan, RetentionReport, type RetentionView } from './RetentionParts';
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
@@ -66,6 +67,8 @@ export type GrowthView = {
   plan?: ContentPlanView;
   /** rt480: the assessment and the 90-day plan */
   strategy?: StrategyView;
+  /** rt489: the programs that bring clients back and raise the ticket */
+  retention?: RetentionView;
 };
 
 const C = D;
@@ -113,7 +116,7 @@ const PARTS: { key: PartKey; tag: string; t: string; d: string }[] = [
   { key: 'x', tag: '', t: 'Phụ lục', d: 'Số liệu chi tiết' },
 ];
 /** Which tab a section lives in. */
-const PART_OF: Record<string, PartKey> = { 'cau-hoi-phu-luc': 'x', 'hien-trang': 'a', 'chien-luoc': 'b', 'lo-trinh-90': 'b', 'ke-hoach': 'b', 'tien-do': 'c', 'tong-ket': 'c', 'chi-tiet': 'x', 'cam-ket': 'x' };
+const PART_OF: Record<string, PartKey> = { 'cau-hoi-phu-luc': 'x', 'hien-trang': 'a', 'chien-luoc': 'b', 'giu-khach': 'b', 'lo-trinh-90': 'b', 'giu-khach-kq': 'c', 'ke-hoach': 'b', 'tien-do': 'c', 'tong-ket': 'c', 'chi-tiet': 'x', 'cam-ket': 'x' };
 const SECTIONS = [
   { id: 'hien-trang', no: '1', t: 'Đánh giá hiện trạng', s: 'Đánh giá' },
   { id: 'chien-luoc', no: '2', t: 'Chiến lược 90 ngày', s: 'Chiến lược' },
@@ -427,6 +430,11 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 <PlanEditor s={v.strategy} onSaved={() => void fetchIt(month)} />
               </Section>
             )}
+            {v.retention && (
+              <Section id="giu-khach-team" title="Chương trình giữ khách chưa chạy" lead="Khách thấy các chương trình này ở phần B. Ghi ngày Lumio bật hoặc việc tiệm cần duyệt.">
+                <RetentionMarks r={v.retention} onSaved={() => void fetchIt(month)} />
+              </Section>
+            )}
             <Section id="anh-team" title="Tư liệu của tiệm" lead="Team làm online nên không quay chụp được. Mã này để thợ gửi ảnh vừa làm xong, không cần nhờ chủ tiệm.">
               <PhotoDropCard phone={phone} />
             </Section>
@@ -486,6 +494,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 {printing && <div style={printHead}>B · Chiến lược và kế hoạch</div>}
                 <Section id="chien-luoc" title="Chiến lược 90 ngày" lead="Mục tiêu, ba ưu tiên, và khách mới sẽ đến từ đâu. Đây là kế hoạch hai bên cùng đồng ý trước khi làm.">
                   <Strategy s={v.strategy} phone={phone} onApprove={isLink ? approvePlan : undefined} />
+                  {v.retention && <div id="giu-khach" style={{ marginTop: 14, scrollMarginTop: 72 }}><RetentionPlan r={v.retention} phone={phone} /></div>}
                 </Section>
                 <Section id="lo-trinh-90" title="Lộ trình triển khai" lead="90 ngày chia 4 chặng. Lumio làm từ xa gần như toàn bộ; mỗi chặng tiệm chỉ cần một hai lần bấm.">
                   <Stages s={v.strategy} phone={phone} />
@@ -509,6 +518,11 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                   <Section id="viec-ket-qua" title="Việc đã làm và kết quả" lead="Mỗi việc đặt cạnh thứ nó mang lại. Việc nào chưa ra kết quả, ghi rõ là chưa.">
                     <Outcomes rows={v.strategy.outcomes} phone={phone} />
                     <ValueCard v={v.strategy.value} phone={phone} />
+                  </Section>
+                )}
+                {v.retention && v.retention.programs.some((p) => p.state === 'on') && (
+                  <Section id="giu-khach-kq" title="Giữ khách và tăng hoá đơn" lead="Từng chương trình: Lumio đã làm gì, bao nhiêu khách quay lại, mang về bao nhiêu tiền. Bấm “Xem khách” để thấy tên và ngày.">
+                    <RetentionReport r={v.retention} phone={phone} />
                   </Section>
                 )}
                 <Section id="da-lam-chi-tiet" title="Chi tiết việc Lumio đã làm" lead="Bấm vào từng mục để xem bài thật.">

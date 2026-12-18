@@ -15,6 +15,11 @@ import { assess, cleanPlan, dayOfPlan, scorecard, goals as planGoals, outcomes, 
 import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings } from '../content/autopilot';
 import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
 import { contentMix } from './content-mix';
+import { ATTRIBUTION_DAYS, retainScore, retention, retentionGroup, retentionLine, type MessageCount, type MonthCounts, type ProgramSettings, type RetentionView } from './retention';
+import { CAMPAIGN_SETTINGS_KEY, DEFAULT_CAMPAIGN_SETTINGS, campaignRelatedType } from '../campaigns/campaigns.constants';
+import { DEFAULT_LOYALTY_SETTINGS, DEFAULT_REBOOKING_SETTINGS, LOYALTY_SETTINGS_KEY, REBOOKING_SETTINGS_KEY, BOOKING_RULES_KEY } from '../settings/settings.constants';
+import { DEFAULT_REFERRAL_SETTINGS, REFERRAL_SETTINGS_KEY } from '../referral/referral.constants';
+import { CLIENT_APP_KEY, UPSELL_KEY } from '../customer-account/customer-account';
 import { refineTrade } from './visibility';
 import { INDUSTRY_KEY, seoTrade } from '../public/seo-trade';
 import { GoogleReviewsService } from '../google-reviews/google-reviews.service';
@@ -289,9 +294,12 @@ export class GrowthService {
           value: planValue({ booked: Number(totals.booked) || 0, salesCents: totals.salesCents ?? null, tickets: Number(totals.tickets) || 0, baseBooked: base.booked, baseLabel: base.booked !== null ? `Tháng ${Number(baseMonth.slice(5))}/${baseMonth.slice(0, 4)}` : null }),
           wrap: planDay >= 75 ? wrap(gs) : null, wrapOn: addDaysToKey(planStart, 74), endsOn: addDaysToKey(planStart, 89),
         };
+        // rt489: the programs that bring clients back and raise the ticket.
+        const ret = await this.retentionFor(tenantId, t.tz, month, String(trade), ps, now).catch((e) => { this.logger.warn(`retention ${tenantId}: ${(e as Error).message}`); return null; });
+        if (ret) strategy.scorecard = strategy.scorecard.map((x) => (x.key === 'retain' ? retainScore(ret) : x));
         return {
-          strategy, plan, done, doneTotal: workTotal(done), trend,
-          headline: headline(curT ? { ...curT, calls: maps ? Number(maps.calls) || 0 : null, directions: maps ? Number(maps.directions) || 0 : null } : undefined, cmpT, state === 'live'),
+          strategy, plan, done, doneTotal: workTotal(done), trend, retention: ret,
+          headline: headline(curT ? { ...curT, calls: maps ? Number(maps.calls) || 0 : null, directions: maps ? Number(maps.directions) || 0 : null } : undefined, cmpT, state === 'live') + (ret ? retentionLine(ret) : ''),
           leaks: lk, situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
           // rt475: what the team ticked done this month — the client's "Lumio đã làm".
           teamDone,
@@ -587,6 +595,114 @@ export class GrowthService {
     await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: PLAN_KEY } }, create: { tenantId, key: PLAN_KEY, value: next as never }, update: { value: next as never } });
     await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.plan_saved', resourceType: 'setting', resourceId: PLAN_KEY, metadata: { start: next.start ?? null, goals: next.goals ?? null, reapprove: changed } }).catch(() => undefined);
     return { ok: true, plan: next };
+  }
+
+  /**
+   * rt489 — what each retention program did this month at this salon. Every
+   * query is scoped to the one tenant. A client brought back is a client who
+   * booked within ATTRIBUTION_DAYS after the message (any booking channel).
+   */
+  async retentionFor(tenantId: string, tz: string, month: string, trade: string, plan: PlanSetting, now = new Date()): Promise<RetentionView | null> {
+    if (!retentionGroup(trade)) return null;
+    const db = this.db;
+    const read = async <T>(key: string, def: T): Promise<T> => {
+      const r: Row | null = await db.setting.findUnique({ where: { tenantId_key: { tenantId, key } } }).catch(() => null);
+      const v = r?.value;
+      return v && typeof v === 'object' ? ({ ...(def as object), ...(v as object) } as T) : def;
+    };
+    const from = startOfDayTz(`${month}-01`, tz);
+    const nextM = shiftMonth(month, 1);
+    const end = startOfDayTz(`${nextM}-01`, tz);
+    const to = end.getTime() < now.getTime() ? end : now;
+    const inMonth = { gte: from, lt: to };
+
+    const [camp, rb, loy, refCfg, up, app, rules] = await Promise.all([
+      read<Row>(CAMPAIGN_SETTINGS_KEY, DEFAULT_CAMPAIGN_SETTINGS as unknown as Row),
+      read<Row>(REBOOKING_SETTINGS_KEY, DEFAULT_REBOOKING_SETTINGS as unknown as Row),
+      read<Row>(LOYALTY_SETTINGS_KEY, DEFAULT_LOYALTY_SETTINGS as unknown as Row),
+      read<Row>(REFERRAL_SETTINGS_KEY, DEFAULT_REFERRAL_SETTINGS as unknown as Row),
+      read<Row>(UPSELL_KEY, { enabled: true }),
+      read<Row>(CLIENT_APP_KEY, {}),
+      read<Row>(BOOKING_RULES_KEY, {}),
+    ]);
+    const cp = (k: string) => ({ ...((DEFAULT_CAMPAIGN_SETTINGS as unknown as Row)[k] ?? {}), ...((camp as Row)[k] ?? {}) }) as Row;
+    const giftCount: number = await db.giftCard.count({ where: { tenantId } }).catch(() => 0);
+    const installs = ((app as Row).installs ?? {}) as Record<string, string>;
+    const s: ProgramSettings = {
+      rebook: { on: !!rb.enabled, days: Number(rb.daysAfter) || 21 },
+      winBack: { on: !!cp('winBack').enabled, days: Number(cp('winBack').daysSince) || 45, offer: cp('winBack').offer },
+      reactivation: { on: !!cp('reactivation').enabled, days: Number(cp('reactivation').daysSince) || 120, offer: cp('reactivation').offer },
+      birthday: { on: !!cp('birthday').enabled, offer: cp('birthday').offer },
+      askedNotBooked: { on: !!cp('askedNotBooked').enabled, days: Number(cp('askedNotBooked').daysSince) || 2, offer: cp('askedNotBooked').offer },
+      upsell: { on: up.enabled !== false },
+      gift: { on: giftCount > 0 },
+      points: { on: !!loy.enabled, perDollar: Number(loy.earnPointsPerDollar) || 1, minRedeem: Number(loy.minRedeemPoints) || 100, centsPerPoint: Number(loy.redeemCentsPerPoint) || 5 },
+      app: { on: Object.keys(installs).length > 0 },
+      referral: { on: !!refCfg.enabled, youGet: Number(refCfg.referrerPoints) || 0, friendGets: Number(refCfg.refereePoints) || 0 },
+    };
+
+    // Messages sent this month, one per client per program (SMS and email of one send count once).
+    const types = ['rebooking', ...(['winBack', 'reactivation', 'birthday', 'askedNotBooked'] as const).map((k) => campaignRelatedType(k))];
+    const sent: Row[] = await db.notification.findMany({
+      where: { tenantId, relatedType: { in: types }, relatedId: { not: null }, status: { not: 'FAILED' }, createdAt: inMonth },
+      select: { relatedType: true, relatedId: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 5000,
+    }).catch(() => []);
+    const apptIds = [...new Set(sent.filter((r) => r.relatedType === 'rebooking').map((r) => String(r.relatedId)))];
+    const apptCust = new Map<string, string>(apptIds.length
+      ? (await db.appointment.findMany({ where: { tenantId, id: { in: apptIds } }, select: { id: true, customerId: true } }).catch(() => [])).map((a: Row) => [String(a.id), String(a.customerId)])
+      : []);
+    const firstSend = new Map<string, Map<string, Date>>();
+    for (const r of sent) {
+      const prog = r.relatedType === 'rebooking' ? 'rebook' : String(r.relatedType).replace(/^campaign:/, '');
+      const cust = r.relatedType === 'rebooking' ? apptCust.get(String(r.relatedId)) : String(r.relatedId);
+      if (!cust) continue;
+      const mm = firstSend.get(prog) ?? new Map<string, Date>();
+      if (!mm.has(cust)) mm.set(cust, new Date(r.createdAt));
+      firstSend.set(prog, mm);
+    }
+    const custIds = [...new Set([...firstSend.values()].flatMap((mm) => [...mm.keys()]))];
+    const later: Row[] = custIds.length ? await db.appointment.findMany({
+      where: { tenantId, customerId: { in: custIds }, status: { not: 'CANCELLED' }, createdAt: { gte: from, lte: new Date(to.getTime() + ATTRIBUTION_DAYS * 86400_000) } },
+      select: { customerId: true, createdAt: true, priceCents: true, customer: { select: { firstName: true } } }, orderBy: { createdAt: 'asc' }, take: 5000,
+    }).catch(() => []) : [];
+    const count = (prog: string): MessageCount => {
+      const mm = firstSend.get(prog) ?? new Map<string, Date>();
+      const back: MessageCount['back'] = [];
+      for (const [cust, at] of mm) {
+        const a = later.find((x) => String(x.customerId) === cust && new Date(x.createdAt) > at && new Date(x.createdAt).getTime() <= at.getTime() + ATTRIBUTION_DAYS * 86400_000 && new Date(x.createdAt) <= now);
+        if (a) back.push({ name: String(a.customer?.firstName ?? 'Khách').trim() || 'Khách', at: new Date(a.createdAt).toISOString(), cents: Number(a.priceCents) || 0 });
+      }
+      return { sent: mm.size, back };
+    };
+
+    const [upRows, cards, ltx, refRows, rewarded] = await Promise.all([
+      db.appointment.findMany({ where: { tenantId, createdAt: inMonth, status: { not: 'CANCELLED' }, NOT: { source: 'admin' } }, select: { createdAt: true, addons: true, customer: { select: { firstName: true } } }, take: 5000 }).catch(() => []),
+      db.giftCard.findMany({ where: { tenantId, createdAt: inMonth, status: { not: 'VOID' } }, select: { id: true, initialCents: true, createdAt: true, recipientName: true, purchaserName: true }, take: 2000 }).catch(() => []),
+      db.loyaltyTransaction.findMany({ where: { tenantId, createdAt: inMonth }, select: { customerId: true, points: true, createdAt: true, customer: { select: { firstName: true } } }, take: 10000 }).catch(() => []),
+      db.customer.findMany({ where: { tenantId, referredById: { not: null }, createdAt: inMonth }, select: { firstName: true, createdAt: true }, take: 500 }).catch(() => []),
+      db.customer.count({ where: { tenantId, referredById: { not: null }, referralRewardedAt: inMonth } }).catch(() => 0),
+    ]);
+    const soldRefs = (cards as Row[]).length ? new Set((await db.payment.findMany({ where: { tenantId, providerReference: { in: (cards as Row[]).map((c) => `giftcard:${c.id}`) } }, select: { providerReference: true } }).catch(() => [])).map((p: Row) => String(p.providerReference))) : new Set<string>();
+    const first = (v: unknown) => String(v ?? '').trim();
+    const upsell = (upRows as Row[]).map((a) => {
+      const extras = (Array.isArray(a.addons) ? a.addons : []) as Row[];
+      return { name: first(a.customer?.firstName) || 'Khách', at: new Date(a.createdAt).toISOString(), cents: extras.reduce((x, e) => x + Math.max(0, Number(e?.priceCents) || 0), 0), n: extras.length };
+    }).filter((x) => x.n > 0).map(({ name, at, cents }) => ({ name, at, cents }));
+    const sold = (cards as Row[]).filter((c) => soldRefs.has(`giftcard:${c.id}`)).map((c) => ({ name: first(c.purchaserName || c.recipientName).split(' ')[0] || 'Khách', at: new Date(c.createdAt).toISOString(), cents: Number(c.initialCents) || 0 }));
+    const monthInstalls = Object.entries(installs).filter(([, at]) => { const d = Date.parse(at); return d >= from.getTime() && d < to.getTime(); });
+    const instNames = monthInstalls.length ? new Map<string, string>((await db.customer.findMany({ where: { tenantId, id: { in: monthInstalls.map(([id]) => id) } }, select: { id: true, firstName: true } }).catch(() => [])).map((c: Row) => [String(c.id), first(c.firstName)])) : new Map<string, string>();
+    const m: MonthCounts = {
+      rebook: count('rebook'), winBack: count('winBack'), reactivation: count('reactivation'), birthday: count('birthday'), askedNotBooked: count('askedNotBooked'),
+      upsell: { bookings: upsell },
+      gift: { sold, given: (cards as Row[]).length - sold.length },
+      points: {
+        earnedClients: new Set((ltx as Row[]).filter((x) => Number(x.points) > 0).map((x) => String(x.customerId))).size,
+        redeemed: (ltx as Row[]).filter((x) => Number(x.points) < 0).map((x) => ({ name: first(x.customer?.firstName) || 'Khách', at: new Date(x.createdAt).toISOString(), points: Number(x.points) })),
+      },
+      app: { total: Object.keys(installs).length, month: monthInstalls.map(([id, at]) => ({ name: instNames.get(id) || 'Khách', at })) },
+      referral: { joined: (refRows as Row[]).map((c) => ({ name: first(c.firstName) || 'Khách', at: new Date(c.createdAt).toISOString() })), rewarded: Number(rewarded) || 0 },
+    };
+    return retention({ trade, currency: String((rules as Row).currency || 'USD'), s, m, marks: plan.programs as never });
   }
 
   /** The owner agrees to the plan, from the client link (the token already resolved to this one salon). */

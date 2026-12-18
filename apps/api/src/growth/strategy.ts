@@ -16,6 +16,7 @@
  * Pure. Nothing here invents a result: where a number cannot be counted the
  * text says so and says what would make it countable.
  */
+import { cleanMarks } from './retention';
 import type { PlaybookFacts } from './playbook';
 
 export interface Point { title: string; detail: string }
@@ -34,6 +35,8 @@ export interface PlanSetting {
   /** rt483: who answers for this salon — a document from an agency has a name on it */
   lead?: string; contact?: string;
   approvedAt?: string; approvedBy?: string;
+  /** rt489: a retention program not running yet — when Lumio turns it on, or what the salon must approve */
+  programs?: Partial<Record<string, { state: 'scheduled' | 'waiting'; note: string }>>;
 }
 
 const n = (x: unknown) => (Number.isFinite(Number(x)) ? Number(x) : 0);
@@ -54,6 +57,7 @@ export function cleanPlan(raw: unknown, prev: PlanSetting = {}): PlanSetting {
   if (typeof r.note === 'string') out.note = r.note.replace(/\s+/g, ' ').trim().slice(0, 600);
   if (typeof r.lead === 'string') out.lead = r.lead.replace(/\s+/g, ' ').trim().slice(0, 60);
   if (typeof r.contact === 'string') out.contact = r.contact.replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (r.programs && typeof r.programs === 'object') out.programs = cleanMarks(r.programs);
   return out;
 }
 

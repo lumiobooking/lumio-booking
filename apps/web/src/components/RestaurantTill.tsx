@@ -1715,9 +1715,13 @@ function SettingsModal({ vi, token, settings, categories, onClose, onSaved }: { 
           <select value={s.byCategory[catKey(c0)] ?? ''} onChange={(e) => { const next = { ...s.byCategory }; if (e.target.value) next[catKey(c0)] = e.target.value; else delete next[catKey(c0)]; setS({ ...s, byCategory: next }); }} style={sel}>
             <option value="">{L('Tự động', 'Automatic')}</option>
             {s.stations.map((st) => <option key={st.key} value={st.key}>{st.name}</option>)}
+            <option value="NONE">{L('Không in (lấy tại quầy)', 'No ticket (from the counter)')}</option>
           </select>
         </label>
       ))}
+      <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
+        {L('Nhóm "Không in": vẫn tính tiền trên bill, nhưng không in phiếu và không hiện trên màn hình bếp. Dùng cho khăn lạnh, nước, bia lấy từ tủ, thuốc lá… Khăn lạnh, khăn giấy, thuốc lá tự nhận ra theo tên dù chưa chọn.', '"No ticket" groups stay on the bill but never print or show on the kitchen screen — towels, canned drinks, beer from the fridge, cigarettes. Towels and cigarettes are recognised by name even when not set.')}
+      </div>
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <span>{L('Món chưa có nhóm in ở', 'Dishes with no group go to')}</span>
         <select value={s.defaultStation} onChange={(e) => setS({ ...s, defaultStation: e.target.value })} style={sel}>

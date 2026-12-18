@@ -116,7 +116,7 @@ export function cleanSettings(raw: unknown): RestaurantSettings {
     for (const [cat, key] of Object.entries(r.byCategory as Record<string, unknown>).slice(0, 200)) {
       const c = catKey(cat);
       const k = String(key ?? '').trim().toUpperCase();
-      if (c && keys.has(k)) byCategory[c] = k;
+      if (c && (keys.has(k) || k === NO_PRINT)) byCategory[c] = k;
     }
   }
   const def = String(r.defaultStation ?? '').trim().toUpperCase();
@@ -176,6 +176,17 @@ export function catKey(cat: unknown): string {
   return String(cat ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60);
 }
 
+/**
+ * rt512 — "khăn, nước, bia, thuốc lá… không cần in báo bếp". A group (or an
+ * item that is plainly not food: wet towels, cigarettes) can be set to
+ * NO_PRINT: it is still on the bill and still locked once sent, but no ticket
+ * prints, the kitchen screen never shows it, and a cancel prints nothing.
+ * Staff hand it over from the counter or the fridge.
+ */
+export const NO_PRINT = 'NONE';
+/** Things that are never cooked, recognised by name when the owner has not set the group. */
+const NO_PRINT_RE = /(khăn lạnh|khăn ướt|khăn giấy|khan lanh|khan uot|thuốc lá|thuoc la|cigarette|tobacco|wet towel|napkin|giấy ăn|tăm\b)/i;
+
 const DRINK_RE = /(uống|uong|drink|beverage|bia|beer|bar\b|cà phê|ca phe|cafe|coffee|trà|tea|nước|juice|sinh tố|smoothie|cocktail|wine|rượu|soda|sữa|milk)/i;
 
 /**
@@ -183,14 +194,16 @@ const DRINK_RE = /(uống|uong|drink|beverage|bia|beer|bar\b|cà phê|ca phe|caf
  * category goes to the bar when the restaurant has one, everything else to the
  * default station.
  */
-export function stationFor(category: string | null | undefined, s: RestaurantSettings): string {
+export function stationFor(category: string | null | undefined, s: RestaurantSettings, name?: string | null): string {
   const c = catKey(category);
   if (c && s.byCategory[c]) return s.byCategory[c];
+  if (NO_PRINT_RE.test(c) || NO_PRINT_RE.test(String(name ?? ''))) return NO_PRINT;
   if (c && DRINK_RE.test(c) && s.stations.some((x) => x.key === 'BAR')) return 'BAR';
   return s.defaultStation;
 }
 
 export function stationName(key: string | null | undefined, s: RestaurantSettings): string {
+  if (key === NO_PRINT) return 'Không in (lấy tại quầy)';
   return s.stations.find((x) => x.key === key)?.name ?? String(key ?? '');
 }
 
@@ -227,7 +240,7 @@ export function checkTotals(lines: LineLike[]) {
  * A normal send leaves held dishes behind; "fire" sends exactly those.
  */
 export function groupForSend(lines: LineLike[], s: RestaurantSettings, fireHeld = false): { station: string; lines: LineLike[] }[] {
-  const todo = lines.filter((l) => l.state === 'UNSENT' && l.quantity > 0 && !!l.held === fireHeld);
+  const todo = lines.filter((l) => l.state === 'UNSENT' && l.quantity > 0 && !!l.held === fireHeld && l.station !== NO_PRINT);
   const order = s.stations.map((x) => x.key);
   const keys = [...new Set(todo.map((l) => l.station))].sort((a, b) => {
     const ia = order.indexOf(a); const ib = order.indexOf(b);
@@ -236,9 +249,14 @@ export function groupForSend(lines: LineLike[], s: RestaurantSettings, fireHeld 
   return keys.map((station) => ({ station, lines: todo.filter((l) => l.station === station) }));
 }
 
-/** Stations still cooking something for this bill (for a MOVED ticket). */
+/** Stations still cooking something for this bill (for a MOVED ticket). A no-print item cooks nowhere. */
 export function stationsCooking(lines: LineLike[]): string[] {
-  return [...new Set(lines.filter((l) => l.state === 'SENT').map((l) => l.station))];
+  return [...new Set(lines.filter((l) => l.state === 'SENT' && l.station !== NO_PRINT).map((l) => l.station))];
+}
+
+/** rt512: the new lines of a send that print nowhere — marked sent with the rest, no ticket. */
+export function silentForSend(lines: LineLike[], fireHeld = false): LineLike[] {
+  return lines.filter((l) => l.state === 'UNSENT' && l.quantity > 0 && !!l.held === fireHeld && l.station === NO_PRINT);
 }
 
 /** A clean quantity: whole, 1–999 (a case of beer is easily 100+ cans). */

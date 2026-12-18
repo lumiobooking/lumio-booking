@@ -21,7 +21,7 @@ import { SlipFacts, slipControl, slipUserIds } from './slip-facts';
 import {
   CALL_REASONS, CallReason, DEFAULT_SETTINGS, Lang, LineLike, RestaurantSettings, SETTINGS_KEY, bankCredits, checkLabel, checkTotals, chosenOf,
   cleanGuestOrder, cleanNote, cleanOptionGroups, cleanSettings, clockText, groupForSend, langFor, moneyText, optionsKey, payCodeIn, payCodeOf,
-  pickOptions, prebillText, qty, areaOf, hmText, dmyText, serviceChargeOf, billOf, ymdIn, soldOutNow, stationFor, stationName, stationsCooking, ticketText, vatInside, vietQrUrl,
+  pickOptions, prebillText, qty, areaOf, hmText, dmyText, serviceChargeOf, billOf, ymdIn, soldOutNow, stationFor, stationName, stationsCooking, silentForSend, NO_PRINT, ticketText, vatInside, vietQrUrl,
 } from './check-logic';
 
 const LIVE = ['OPEN', 'PAYING'];
@@ -285,7 +285,7 @@ export class RestaurantService {
     return items.map((m) => ({
       // The price the till charges is the sale price; the old one rides along for the strike-through.
       id: m.id, name: m.name, category: m.category, priceCents: salePrice(m), ...(onSale(m) ? { origPriceCents: m.priceCents } : {}), imageUrl: m.imageUrl,
-      station: stationFor(m.category, settings), options: cleanOptionGroups(m.options),
+      station: stationFor(m.category, settings, m.name), options: cleanOptionGroups(m.options),
       soldOut: soldOutNow(m.soldOutAt, settings.soldOutReset, ctx.tz, now),
     }));
   }
@@ -414,7 +414,7 @@ export class RestaurantService {
       await this.prisma.tableCheckLine.create({
         data: {
           tenantId, checkId: check.id, menuItemId: item.id, name: item.name, unitPriceCents: unit, quantity: n, note,
-          options: picked.chosen as never, station: stationFor(item.category, settings), createdByUserId: user.userId,
+          options: picked.chosen as never, station: stationFor(item.category, settings, item.name), createdByUserId: user.userId,
         },
       });
     }
@@ -476,11 +476,12 @@ export class RestaurantService {
     const settings = await this.getSettings(tenantId);
     const fire = opts.held === true;
     const groups = groupForSend(check.lines as LineLike[], settings, fire);
-    if (!groups.length) return { sent: 0, batch: null, stations: [], check: await this.getCheck(user, id) };
+    const silent = silentForSend(check.lines as LineLike[], fire);
+    if (!groups.length && !silent.length) return { sent: 0, batch: null, stations: [], check: await this.getCheck(user, id) };
     const [ctx, names, by] = await Promise.all([this.context(tenantId), this.tableNames(tenantId), this.nameOf(user)]);
     const batch = check.sendCount + 1;
     const now = new Date();
-    const ids = groups.flatMap((g) => g.lines.map((l) => l.id));
+    const ids = [...groups.flatMap((g) => g.lines.map((l) => l.id)), ...silent.map((l) => l.id)];
     const label = checkLabel(check.tableIds, names, check.number, ctx.lang);
     const optionsOf = new Map(check.lines.map((l) => [l.id, chosenOf(l.options).map((o) => o.name)]));
     const sent = await this.prisma.$transaction(async (tx) => {
@@ -614,7 +615,7 @@ export class RestaurantService {
           },
         });
       }
-      if (settings.printVoid) {
+      if (settings.printVoid && line.station !== NO_PRINT) {
         // rt354: what the table owes now, printed on the cancel slip — the old slip
         // only listed the dish, and at a shop with one printer it read like a bill
         // that still charged for it.
@@ -1118,7 +1119,7 @@ export class RestaurantService {
     const [checks, names, ctx, settings] = await Promise.all([
       this.prisma.tableCheck.findMany({
         where: { tenantId, status: { in: [...LIVE, 'PAID'] }, openedAt: { gte: new Date(Date.now() - 18 * 3600_000) } },
-        include: { lines: { where: { tenantId, state: { in: ['SENT', 'VOID'] }, ...(st ? { station: st } : {}) }, orderBy: { createdAt: 'asc' } } },
+        include: { lines: { where: { tenantId, state: { in: ['SENT', 'VOID'] }, ...(st ? { station: st } : { station: { not: NO_PRINT } }) }, orderBy: { createdAt: 'asc' } } },
         orderBy: { openedAt: 'asc' },
       }),
       this.tableNames(tenantId),
@@ -1291,7 +1292,7 @@ export class RestaurantService {
       await this.prisma.tableCheckLine.create({
         data: {
           tenantId, checkId: open!.id, menuItemId: item.id, name: item.name, unitPriceCents: salePrice(item) + picked.extraCents, quantity: w.quantity,
-          note: w.note, options: picked.chosen as never, station: stationFor(item.category, settings), state, source: 'QR',
+          note: w.note, options: picked.chosen as never, station: stationFor(item.category, settings, item.name), state, source: 'QR',
         },
       });
       added += w.quantity;

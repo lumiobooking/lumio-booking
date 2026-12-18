@@ -303,3 +303,27 @@ describe('the guest check prints the day’s surcharge and discount', () => {
     expect(p).toContain('[[ROW!:Tổng cộng:\t220.000]]');
   });
 });
+
+describe('rt512 — things that are never cooked print nowhere', () => {
+  const { cleanSettings: cs, stationFor: sf, groupForSend: gfs, silentForSend: sfs, stationsCooking: sc, NO_PRINT: NP, stationName: sn } = jest.requireActual('./check-logic');
+  const s = cs({ stations: [{ key: 'KITCHEN', name: 'Bếp' }, { key: 'BAR', name: 'Bar' }], byCategory: { 'Bia': 'NONE', 'Món chính': 'KITCHEN' } });
+  const L = (id: string, station: string, state = 'UNSENT') => ({ id, name: id, unitPriceCents: 1000, quantity: 1, station, state, held: false });
+
+  it('the owner can set a group to "no ticket"; towels and cigarettes are known by name', () => {
+    expect(s.byCategory['bia']).toBe(NP);
+    expect(sf('Bia', s, 'Tiger lon')).toBe(NP);
+    expect(sf('Khác', s, 'Khăn lạnh')).toBe(NP);
+    expect(sf('Khác', s, 'Thuốc lá 555')).toBe(NP);
+    expect(sf('Món chính', s, 'Phở bò')).toBe('KITCHEN');
+    expect(sf('Đồ uống', s, 'Trà đá')).toBe('BAR');
+    expect(sn(NP, s)).toMatch(/Không in/);
+    expect(cs({ byCategory: { x: 'NOPE' } }).byCategory).toEqual({});
+  });
+
+  it('a send marks them sent but prints only the cooked dishes; nothing cooks at "no ticket"', () => {
+    const lines = [L('pho', 'KITCHEN'), L('bia', NP), L('khan', NP), L('tra', 'BAR')];
+    expect(gfs(lines, s).map((g: { station: string }) => g.station)).toEqual(['KITCHEN', 'BAR']);
+    expect(sfs(lines).map((l: { id: string }) => l.id)).toEqual(['bia', 'khan']);
+    expect(sc([L('bia', NP, 'SENT'), L('pho', 'KITCHEN', 'SENT')])).toEqual(['KITCHEN']);
+  });
+});

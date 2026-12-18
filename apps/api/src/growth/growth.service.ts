@@ -11,12 +11,13 @@ import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
 import { contentCalendar, ROTATION, type CalDay, type TopicKey } from './content-calendar';
-import { regionOf } from './month-themes';
+import { regionOf, type Region } from './month-themes';
+import { routeNote, LANG_VI, REGION_VI, type PostLang } from './route-note';
 import { CONTENT_FOCUS_KEY, cleanFocusMarks, contentFocus, FOCUS_RULES, type FocusKey } from './content-focus';
 import { FORMAT_KIND, KIND_FORMAT, PILLAR_TOPIC, TOPIC_PILLAR, dayWork, type DayWork, type PostRow } from './content-work';
 import { PLAN_SHEET_KEY, cleanSheet, entryHasContent, mergeEntry, type PlanSheet } from '../content/plan-sheet';
 import { assess, cleanPlan, dayOfPlan, scorecard, goals as planGoals, outcomes, priorities, sources, stages, value as planValue, wrap, type PlanSetting, type TaskState } from './strategy';
-import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings } from '../content/autopilot';
+import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings, captionLanguage } from '../content/autopilot';
 import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
 import { contentMix } from './content-mix';
 import { ATTRIBUTION_DAYS, retainScore, retention, retentionGroup, retentionLine, type MessageCount, type MonthCounts, type ProgramSettings, type RetentionView } from './retention';
@@ -473,7 +474,7 @@ export class GrowthService {
     const since = new Date(Date.now() - 90 * 86400_000);
     const [top, tn] = await Promise.all([
       this.db.appointment.groupBy({ by: ['serviceId'], where: { tenantId, createdAt: { gte: since } }, _count: { _all: true }, orderBy: { _count: { serviceId: 'desc' } }, take: 6 }).catch(() => [] as Row[]),
-      this.db.tenant.findUnique({ where: { id: tenantId }, select: { city: true, market: true } }).catch(() => null as Row | null),
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { city: true, market: true, region: true, name: true } }).catch(() => null as Row | null),
     ]);
     const ids = (top as Row[]).map((r) => r.serviceId).filter(Boolean);
     let names: string[] = [];
@@ -528,6 +529,8 @@ export class GrowthService {
       assets: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0)) || 0,
     };
     const calendar = contentCalendar(calIn);
+    // rt505: the plain-Vietnamese line under the month — market, post language, season, holidays.
+    const routeLead = routeNote(calendar, calIn.region, captionLanguage(auto.language, { market: tn?.market, region: tn?.region, name: tn?.name })).lead;
     // rt499: the days come from the team's PLAN (Bài đăng › Plan tháng), their state from the POSTS (Bảng việc).
     const today = dayKeyTz(new Date(), tz);
     const [sheet, sched] = await Promise.all([
@@ -565,7 +568,7 @@ export class GrowthService {
       };
     });
     const days = shaped.map((d) => ({ ...d, work: dayWork({ date: d.date, today, posted: (posted[d.date] ?? []).length > 0, rows: (byDay.get(d.date) ?? []) as unknown as PostRow[] }) }));
-    return { ...plan, weeks, calendar: { ...calendar, days, fromPlan } };
+    return { ...plan, weeks, calendar: { ...calendar, days, fromPlan, note: routeLead } };
   }
 
   /** rt476 — up to six months, ending with the month shown: the numbers an owner watches, as bars. */
@@ -840,22 +843,40 @@ export class GrowthService {
    * every day that already has a post is linked to it. Nothing the team typed
    * is ever touched, and a day the team cleared stays cleared once marked.
    */
-  async fillPlanFor(tenantId: string, month: string, who: string): Promise<{ added: number; linked: number }> {
+  /**
+   * rt505 — the month's route for one salon: the plan the system writes,
+   * the market it writes for and the language its posts go out in.
+   */
+  private async routePlan(tenantId: string, month: string) {
     const t = await this.tenant(tenantId);
     const today = dayKeyTz(new Date(), t.tz);
     // The salon's own trade and services — no paid calls, so the daily sweep costs nothing.
-    const [tr, ind, svcs, assets] = await Promise.all([
-      this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true, market: true } }).catch(() => null as Row | null),
+    const [tr, ind, svcs, assets, ap] = await Promise.all([
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true, market: true, region: true } }).catch(() => null as Row | null),
       this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null as Row | null),
       this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true }, orderBy: { createdAt: 'asc' }, take: 6 }).catch(() => [] as Row[]),
       this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0),
+      this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null as Row | null),
     ]);
+    const region: Region = regionOf(tr?.market, t.tz);
+    const lang: PostLang = captionLanguage(cleanSettings(ap?.value ?? {}).language, { market: tr?.market, region: tr?.region, name: tr?.name });
     const trade = refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '');
     const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
     const plan = contentCalendar({
-      trade: String(trade), services: (svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean), monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region: regionOf(tr?.market, t.tz),
+      trade: String(trade), services: (svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean), monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
       has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0,
     });
+    return { t, today, plan, region, lang };
+  }
+
+  /** rt505 — the Vietnamese note under the plan: what the system decided this month, so the team and the owner can check it. */
+  async routeNoteFor(tenantId: string, month: string) {
+    const { plan, region, lang } = await this.routePlan(tenantId, month);
+    return routeNote(plan, region, lang);
+  }
+
+  async fillPlanFor(tenantId: string, month: string, who: string): Promise<{ added: number; linked: number }> {
+    const { t, today, plan, region, lang } = await this.routePlan(tenantId, month);
     const brief = new Map<string, CalDay>(plan.days.map((d) => [d.date, d]));
     const sheet = await this.readSheet(tenantId, month);
     const sched = await this.db.scheduledPost.findMany({
@@ -875,7 +896,7 @@ export class GrowthService {
     for (const d of brief.values()) {
       if (d.date < today) continue;
       if (sheet[d.date] && entryHasContent(sheet[d.date])) continue;
-      const detail = [`Chủ đề: ${d.topic} · Mục tiêu: ${d.goal}`, 'Cần thể hiện:', ...d.show.map((x) => `- ${x}`), `Giá trị cho người xem: ${d.value}`, `Đo bằng: ${d.measure}`, ...(d.fallback ? [`Nếu thiếu tư liệu: ${d.fallback}`] : [])].join('\n');
+      const detail = [`Chủ đề: ${d.topic} · Mục tiêu: ${d.goal}`, 'Cần thể hiện:', ...d.show.map((x) => `- ${x}`), `Giá trị cho người xem: ${d.value}`, `Đo bằng: ${d.measure}`, `Đăng bằng: ${LANG_VI[lang]} (khách của tiệm ở ${REGION_VI[region]})`, ...(d.fallback ? [`Nếu thiếu tư liệu: ${d.fallback}`] : [])].join('\n');
       sheet[d.date] = mergeEntry(null, { pillar: TOPIC_PILLAR[d.key], topic: d.title, detail, format: KIND_FORMAT[d.kind], air: d.kind === 'video' ? ['facebook', 'instagram', 'tiktok'] : ['facebook', 'instagram'] }, d.date, `${who} (lộ trình tháng)`, now);
       added++;
     }

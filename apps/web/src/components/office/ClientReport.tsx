@@ -246,6 +246,8 @@ export type CalendarView = {
   days: CalDay[];
   /** rt499: true when the days come from the team's plan; false = the agency's suggested rotation */
   fromPlan?: boolean;
+  /** rt505: one Vietnamese paragraph — market, post language, season, holidays, where the offer went. */
+  note?: string;
 };
 export type ContentPlanView = { trade: string; phase: string; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[]; calendar?: CalendarView };
 
@@ -428,6 +430,9 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
       )}
 
       {cal && tab === 'thang' && <MonthCalendar plan={plan} cal={cal} today={today} phone={phone} />}
+      {cal && cal.note && (tab === 'thang' || tab === 'tuan') && (
+        <div style={{ ...box, fontSize: 14, lineHeight: 1.65, color: C.mute }}><b style={{ color: C.ink }}>Ghi chú lộ trình:</b> {cal.note}</div>
+      )}
 
       {cal && tab === 'tuan' && (
         <div style={{ display: 'grid', gap: 8 }}>

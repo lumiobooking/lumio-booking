@@ -9,6 +9,7 @@ import {
 } from './plan-sheet';
 import { ind } from '../lib/ui-industry';
 import { PlanDayWork, type DayWorkApi } from './PlanDayWork';
+import { RouteNote, type RouteNoteView } from './RouteNote';
 
 /**
  * THE PLAN SHEET — a month of posts, one card per day, one editor at a time.
@@ -61,7 +62,7 @@ const FORMAT_ICON: Record<string, string> = { poster: '🖼', album: '🎞', vid
 const iconOf = (id: string) => FORMAT_ICON[id] ?? '◆';
 
 export function PlanSheet({
-  month, months, onMonth, today, tz, entries, posts, vi, canEdit, isMobile, onSave, onClear, onSchedule, onOpenPost, connected, postsKnown, focusDay, tags, onSaveTags, onMoveDay, onIdeas, work,
+  month, months, onMonth, today, tz, entries, posts, vi, canEdit, isMobile, onSave, onClear, onSchedule, onOpenPost, connected, postsKnown, focusDay, tags, onSaveTags, onMoveDay, onIdeas, work, route,
 }: {
   /** The calendar month the sheet shows, "YYYY-MM" — the shop's month, next to the month brief. */
   month: string;
@@ -102,6 +103,8 @@ export function PlanSheet({
   onIdeas?: (day: string, again: boolean) => Promise<DayIdeas>;
   /** rt504: with canEdit, the day panel's "Làm bài" block — draft, caption, pictures, send. */
   work?: DayWorkApi & { onChanged: () => void };
+  /** rt505: the month's route in Vietnamese — market, post language, season, holidays, the fifteen subjects. */
+  route?: RouteNoteView | null;
 }) {
   const T = (a: string, b: string) => ind(vi ? a : b);
   const tagSet = useMemo(() => tagsOr(tags), [tags]);
@@ -357,6 +360,8 @@ export function PlanSheet({
         </div>
       )}
 
+      {route && <RouteNote route={route} isMobile={isMobile} />}
+
       {open && dayOf(open) && (
         <DayPanel
           key={open}
@@ -376,6 +381,7 @@ export function PlanSheet({
           onMoveTo={(to) => moveDay(open, to)}
           onIdeas={canEdit ? onIdeas : undefined}
           work={canEdit ? work : undefined}
+          note={route ? (() => { const r = route.rows.find((x) => x.day === open); return r ? `${r.subject} · ${r.goal} · bài đăng bằng ${route.langVi}` : `Bài đăng bằng ${route.langVi} cho khách ở ${route.regionVi}`; })() : null}
           onSave={onSave}
           onClear={async (d) => { await onClear(d); setOpen(null); }}
           onSchedule={onSchedule}
@@ -410,7 +416,7 @@ const labelStyle: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing
 const editLink: CSSProperties = { marginLeft: 'auto', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, fontWeight: 600, textTransform: 'none', letterSpacing: 0, color: 'var(--ink-link)' };
 
 function DayPanel({
-  day, entry, post, tz, vi, canEdit, isMobile, connected, pillars, formats, onEditTags, moveTargets, filledDays, onMoveTo, onIdeas, work, onSave, onClear, onSchedule, onOpenPost, onClose, onMove,
+  day, entry, post, tz, vi, canEdit, isMobile, connected, pillars, formats, onEditTags, moveTargets, filledDays, onMoveTo, onIdeas, work, note, onSave, onClear, onSchedule, onOpenPost, onClose, onMove,
 }: {
   day: SheetDay; entry: PlanEntry; post: SheetPost | null; tz: string; vi: boolean; canEdit: boolean; isMobile: boolean;
   connected: Record<Air, boolean>;
@@ -424,6 +430,8 @@ function DayPanel({
   onMoveTo: (to: string) => Promise<void>;
   onIdeas?: (day: string, again: boolean) => Promise<DayIdeas>;
   work?: DayWorkApi & { onChanged: () => void };
+  /** rt505: one Vietnamese line — the day's subject, its goal, the post language. */
+  note?: string | null;
   onSave: (day: string, patch: PlanPatch) => Promise<void>;
   onClear: (day: string) => Promise<void>;
   onSchedule: (entry: PlanEntry) => void;
@@ -540,6 +548,11 @@ function DayPanel({
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'grid', gap: 14, alignContent: 'start' }}>
+          {note && (
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, padding: '8px 10px', borderRadius: 9, background: 'var(--c0f172a)' }}>
+              <b style={{ color: 'var(--cf1f5f9)' }}>Ghi chú:</b> {note}
+            </div>
+          )}
           {/* status first: the one thing a reader wants to know */}
           {st && post ? (
             <button type="button" onClick={() => onOpenPost(post.id)} style={{ textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${st.ink}`, background: st.bg, color: st.ink, cursor: 'pointer', fontFamily: 'inherit' }}>

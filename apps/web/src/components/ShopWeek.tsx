@@ -8,11 +8,14 @@ import { useIsMobile } from '../lib/responsive';
 import type { PlanEntry, PlanTags } from './plan-sheet';
 
 /** The 30-day plan as my-week sends it to the shop: slots rebuilt without the agency's working fields. */
+import type { RouteNoteView } from './RouteNote';
 export interface ShopPlanSheet {
   tz: string; today: string; from: string; days: number; month: string;
   /** Last month, this month and next — the three the shop may turn between. */
   months?: string[];
   entries: Record<string, Omit<PlanEntry, 'mediaUrl' | 'updatedBy'>>;
+  /** rt505: the month's route, in Vietnamese. */
+  route?: RouteNoteView | null;
   /** The salon's own pillar and format chips. */
   tags?: PlanTags;
 }
@@ -255,6 +258,7 @@ export function ShopWeek({ token, vi, week, weekKey, unread, lastWeek, ads, adsP
             posts={[]}
             postsKnown={false}
             tags={planSheet.tags}
+            route={planSheet.route ?? null}
             vi={vi}
             canEdit={false}
             isMobile={mobile}

@@ -131,6 +131,8 @@ import { agentModel, forModel } from '../common/ai-model';
  * That is a product decision, not a technical one — the agency sells judgement,
  * and an unreviewed AI plan quietly turns the agency into a pipe.
  */
+import { GrowthService } from '../growth/growth.service';
+
 @Injectable()
 export class ContentService {
   private readonly logger = new Logger('Content');
@@ -142,6 +144,8 @@ export class ContentService {
     // Optional so a spec can build the service bare — and so a missing
     // meter can never be the reason a salon's work stops.
     @Optional() private readonly usage?: AiUsageService,
+    // rt505: the Vietnamese note under the plan (what the system decided for the month).
+    @Optional() private readonly growth?: GrowthService,
   ) {}
 
   /**
@@ -1215,7 +1219,8 @@ export class ContentService {
     const soon = shiftMonthKey(monthKeyIn(new Date(), tz), 1);
     const ahead = { month: soon, filled: Object.keys(await this.readSheetMonth(tenantId, soon)).length };
     const tags = await this.readPlanTags(tenantId);
-    return { tz, today, from, days, month, ahead, entries, tags };
+    const route = month && this.growth ? await this.growth.routeNoteFor(tenantId, month).catch(() => null) : null;
+    return { tz, today, from, days, month, ahead, entries, tags, route };
   }
 
   /** This salon's pillar and format chips — the built-in set until the team edits them. */
@@ -1257,10 +1262,10 @@ export class ContentService {
   async planSheetForShop(user: AuthenticatedUser, monthQ?: string) {
     const months = await this.shopMonths(this.tenantId(user));
     const pick = this.shopMonthPick(months, monthQ);
-    const { tz, today, from, days, month, entries, tags } = await this.planSheet(user, undefined, undefined, pick);
+    const { tz, today, from, days, month, entries, tags, route } = await this.planSheet(user, undefined, undefined, pick);
     const out: Record<string, ReturnType<typeof entryForShop>> = {};
     for (const [day, e] of Object.entries(entries)) out[day] = entryForShop(e);
-    return { tz, today, from, days, month, months: [months.prev, months.current, months.next], entries: out, tags };
+    return { tz, today, from, days, month, months: [months.prev, months.current, months.next], entries: out, tags, route };
   }
 
   /**

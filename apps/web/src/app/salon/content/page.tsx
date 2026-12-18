@@ -51,6 +51,7 @@ import type { OfferForm } from '../../../components/WeekPlanBoard';
 import { addDays, type AheadBlock } from '../../../components/plan-grid';
 import type { DayIdeas } from '../../../components/PlanSheet';
 import type { DayWorkView } from '../../../components/PlanDayWork';
+import type { RouteNoteView } from '../../../components/RouteNote';
 import { entryToDraft, entryFromIdea, mergeIdeaInto, entryHasContent, nextMonth, monthTitle, shiftMonth, monthInRange, type PlanEntry, type PlanPatch, type PlanTags } from '../../../components/plan-sheet';
 import { MonthBriefEditor, type MonthBriefData } from '../../../components/MonthBrief';
 import type { TeamSuggestion } from '../../../components/SuggestionInbox';
@@ -777,7 +778,7 @@ function Inner() {
   const [briefBusy, setBriefBusy] = useState(false);
   const [ahead, setAhead] = useState<AheadBlock[] | null>(null);
   /** The plan sheet: one slot per day, the team's working document. */
-  const [sheet, setSheet] = useState<{ tz: string; today: string; from: string; days: number; month: string; ahead?: { month: string; filled: number }; entries: Record<string, PlanEntry>; tags?: PlanTags } | null>(null);
+  const [sheet, setSheet] = useState<{ tz: string; today: string; from: string; days: number; month: string; ahead?: { month: string; filled: number }; entries: Record<string, PlanEntry>; tags?: PlanTags; route?: RouteNoteView | null } | null>(null);
   /** The month the plan shows; empty = the salon's current month. */
   const [planMonth, setPlanMonth] = useState<string>('');
   /** The day the plan should open on next — set when an idea is sent there. */
@@ -3122,6 +3123,7 @@ function Inner() {
                       onChanged: () => { void loadQueue(); void loadSheet(sheet.month); },
                     }}
                     tags={sheet.tags}
+                    route={sheet.route ?? null}
                     onSaveTags={async (tags) => {
                       const r = await apiFetch<{ ok: boolean; tags: PlanTags }>('/content/plan-tags', { method: 'POST', token, body: tags });
                       setSheet((cur) => (cur ? { ...cur, tags: r.tags } : cur));

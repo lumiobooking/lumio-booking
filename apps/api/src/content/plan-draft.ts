@@ -72,24 +72,25 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
 }
 
 /** The ask for the caption, from the day's brief. */
-export function draftAsk(o: { shop: string; city: string; trade: string; lang: 'vi' | 'en'; topic: string; brief: string; month: string; hasMedia: string }): string {
+export function draftAsk(o: { shop: string; city: string; trade: string; lang: 'vi' | 'en' | 'fr'; topic: string; brief: string; month: string; hasMedia: string }): string {
   return [
     `Business: ${o.shop}${o.city ? ` in ${o.city}` : ''} — ${o.trade}.`,
     "Use this trade's own vocabulary; never words that belong to another trade.",
     `This post's subject: ${o.topic}.`,
     o.brief ? `The agency's brief for it (what the post must show and why):\n${o.brief.slice(0, 1200)}` : '',
     `Posting month: ${o.month}. ${o.hasMedia}`,
-    `Write the caption in ${o.lang === 'vi' ? 'Vietnamese' : 'English'}: a hook line, then 2–4 short sentences that give the reader the value the brief asks for, then one line inviting them to book online.`,
+    `Write the caption in ${o.lang === 'vi' ? 'Vietnamese' : o.lang === 'fr' ? 'Canadian French (Quebec)' : 'English'} — the language of the business's customers, even though the brief above is in Vietnamese. Translate the subject's idea, do not copy Vietnamese words: a hook line, then 2–4 short sentences that give the reader the value the brief asks for, then one line inviting them to book online.`,
     'One or two emoji at most. NO hashtags, NO phone numbers, NO links, NO prices, NO discount figures, NO opening hours — the post footer adds contact details. Never invent facts, awards or numbers.',
     'Reply with the caption only.',
   ].filter(Boolean).join('\n');
 }
 
 /** The caption when no AI is reachable: true, plain, finished by a person. */
-export function fallbackDraft(topic: string, lang: 'vi' | 'en'): string {
+export function fallbackDraft(topic: string, lang: 'vi' | 'en' | 'fr'): string {
   const t = topic.trim();
   return lang === 'vi'
     ? `${t}\n\n(Bản nháp — viết tiếp theo phần "Cần thể hiện" của ngày này.)\n\nĐặt lịch online ngay hôm nay nhé!`
+    : lang === 'fr' ? `${t}\n\n(Brouillon — à compléter selon le brief du jour.)\n\nRéservez en ligne dès aujourd'hui!`
     : `${t}\n\n(Draft — finish it from this day's brief.)\n\nBook online today!`;
 }
 

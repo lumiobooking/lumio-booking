@@ -9,6 +9,7 @@ import { dayKeyTz } from '../common/salon-time';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
 import { styleFor } from './design-style';
+import { AUTOPILOT_KEY, captionLanguage, cleanSettings } from './autopilot';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import {
   DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem,
@@ -53,12 +54,14 @@ export class PlanDraftService {
   }
 
   private async info(tenantId: string) {
-    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true, market: true, businessType: true, city: true } }).catch(() => null);
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, timezone: true, market: true, businessType: true, city: true, region: true } }).catch(() => null);
+    const ap: Row = await this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null);
     const ind: Row = await this.db.setting.findFirst({ where: { tenantId, key: INDUSTRY_KEY }, select: { value: true } }).catch(() => null);
     const industry = resolveIndustry(ind?.value ?? null, t?.businessType ?? null);
     return {
       name: String(t?.name ?? ''), tz: String(t?.timezone || 'UTC'), city: t?.city ? String(t.city) : '',
-      lang: (String(t?.market || 'US') === 'VN' ? 'vi' : 'en') as 'vi' | 'en',
+      // rt505: the post speaks the market's language (the same rule as auto posting); the plan's notes stay Vietnamese.
+      lang: captionLanguage(cleanSettings(ap?.value ?? {}).language, { market: t?.market, region: t?.region, name: t?.name }),
       trade: styleFor(String(industry ?? '')).brief,
     };
   }

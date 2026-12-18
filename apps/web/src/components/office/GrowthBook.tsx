@@ -425,51 +425,117 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
 
         {v.state === 'future' && <div style={{ ...box, padding: 16, background: C.blueBg, color: C.blue }}>{monthVi(v.month)} chưa bắt đầu. Số thật sẽ hiện từ ngày đầu tháng; việc sẽ làm nằm ở mục Lộ trình 6 tháng.</div>}
 
-        {t && k && view === 'team' && !isLink && (
+        {t && k && view === 'team' && !isLink && (() => {
+          // rt502 — the team's page as a working order: what is urgent today, then the four
+          // steps of a project in the order they are done. Every number on top jumps to its step.
+          const cal = v.plan?.calendar?.days ?? [];
+          const late = cal.filter((d) => d.work?.late).length;
+          const review = cal.filter((d) => d.work?.work === 'review').length;
+          const steps = v.rollout ?? [];
+          const stepNow = steps.find((x) => x.status === 'doing') ?? steps.find((x) => x.status === 'client') ?? steps.find((x) => x.status === 'todo') ?? null;
+          const stepsDone = steps.filter((x) => x.status === 'done').length;
+          const problems = v.focus ? v.focus.rows.filter((r) => v.focus!.active.includes(r.key)) : [];
+          const progOff = (v.retention?.programs ?? []).filter((p) => p.state !== 'on').length;
+          const planOk = !!v.strategy?.approved;
+          const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const today: [string, string, string, string][] = [
+            [late ? `${late} bài trễ hạn` : 'Không có bài trễ', late ? C.bad : C.go, 'content-team', late ? 'Làm hoặc ghi ngày dời trong Bảng việc' : 'Lịch content đúng hạn'],
+            [review ? `${review} bài chờ khách duyệt` : 'Không bài nào chờ duyệt', review ? C.blue : C.go, 'content-team', review ? 'Nhắc khách duyệt qua link' : 'Khách đã duyệt hết'],
+            [stepNow ? `Triển khai ${stepNow.no}/8: ${stepNow.name}` : 'Đã xong 8 bước triển khai', stepNow ? (stepNow.status === 'client' ? C.warn : C.ink) : C.go, 'quy-trinh-team', stepNow ? (stepNow.status === 'client' ? 'Đang chờ tiệm' : `${stepsDone}/${steps.length} bước xong`) : 'Triển khai hoàn tất'],
+            [warn.length ? `${warn.length} việc để số liệu đúng` : 'Số liệu đang đúng', warn.length ? C.warn : C.go, 'du-lieu-team', warn.length ? 'Nhắc quầy làm' : 'Quầy ghi đúng'],
+          ];
+          const Step = ({ no, title, when, children }: { no: number; title: string; when: string; children: ReactNode }) => (
+            <div id={`buoc-${no}`} style={{ display: 'grid', gap: 0, marginTop: 36, scrollMarginTop: 72 }}>
+              <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', background: C.ink, color: '#fff', borderRadius: 3, padding: '14px 18px' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', opacity: 0.7 }}>Bước {no}/4</span>
+                <span style={{ fontFamily: serif, fontSize: 26, fontWeight: 600, lineHeight: 1.2 }}>{title}</span>
+                <span style={{ fontSize: 13, opacity: 0.8, flexBasis: phone ? '100%' : 'auto' }}>{when}</span>
+              </div>
+              {children}
+            </div>
+          );
+          return (
           <>
-            <div style={{ ...box, padding: '12px 16px', background: C.blueBg, color: C.blue, fontSize: 14 }}>Trang này chỉ team Lumio thấy. Link gửi khách chỉ có “Bản gửi khách”.</div>
-            <TeamTasks today={v.today} phone={phone} onDone={() => void fetchIt(month)} />
-            {v.focus && (
-              <Section id="van-de-team" title="Vấn đề của tiệm → content cần tập trung" lead="Content không chỉ là đăng bài. Đọc phần này trước khi làm bài: tiệm đang gặp vấn đề gì, bài phải tập trung vào đâu.">
-                <ContentFocus focus={v.focus} phone={phone} onSaved={() => void fetchIt(month)} />
+            <div style={{ ...box, padding: '12px 16px', background: C.blueBg, color: C.blue, fontSize: 14 }}>Trang này chỉ team Lumio thấy. Link gửi khách chỉ có “Bản gửi khách”. Làm theo thứ tự: xem <b>Hôm nay</b> trước, rồi đi lần lượt Bước 1 → 4.</div>
+
+            <section id="hom-nay-team" style={{ display: 'grid', gap: 10, paddingTop: 18 }}>
+              <span style={{ fontFamily: serif, fontSize: 26, fontWeight: 600 }}>Hôm nay cần làm gì</span>
+              <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(4, minmax(0,1fr))', ...box }}>
+                {today.map(([t1, c, id, sub], i) => (
+                  <button key={i} type="button" onClick={() => jump(id)}
+                    style={{ textAlign: 'left', border: 0, borderLeft: !phone && i ? `1px solid ${C.line}` : 'none', borderTop: phone && i ? `1px solid ${C.line}` : 'none', background: 'none', padding: '12px 14px', cursor: 'pointer', fontFamily: 'inherit', display: 'grid', gap: 3 }}>
+                    <b style={{ fontSize: 15, color: c }}>{t1}</b>
+                    <span style={{ fontSize: 12, color: C.mute }}>{sub} →</span>
+                  </button>
+                ))}
+              </div>
+              <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, color: C.mute, lineHeight: 1.7 }}>
+                <li><button type="button" onClick={() => jump('buoc-1')} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: C.ink, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>Bước 1 · Hiểu tiệm</button> — đầu dự án và đầu mỗi tháng: tiệm đang gặp {problems.length ? <b style={{ color: C.bad }}>{problems.length} vấn đề</b> : 'vấn đề gì'}, mất khách ở đâu, số liệu có đúng không.</li>
+                <li><button type="button" onClick={() => jump('buoc-2')} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: C.ink, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>Bước 2 · Chốt kế hoạch</button> — kế hoạch 90 ngày {planOk ? <span style={{ color: C.go }}>(khách đã đồng ý)</span> : <span style={{ color: C.warn }}>(chưa được khách đồng ý)</span>} và 8 bước triển khai.</li>
+                <li><button type="button" onClick={() => jump('buoc-3')} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: C.ink, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>Bước 3 · Làm hằng tuần</button> — việc tuần này, 15 bài content của tháng, tư liệu, {progOff ? <span style={{ color: C.warn }}>{progOff} chương trình giữ khách chưa chạy</span> : 'chương trình giữ khách'}.</li>
+                <li><button type="button" onClick={() => jump('buoc-4')} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: C.ink, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>Bước 4 · Báo cáo khách</button> — cuối tháng viết nhận xét, xem lại “Bản gửi khách” rồi gửi link.</li>
+              </ol>
+            </section>
+
+            <Step no={1} title="Hiểu tiệm" when="Đầu dự án và đầu mỗi tháng · Account + Ads · đọc trước khi làm bất cứ việc gì">
+              {v.focus && (
+                <Section id="van-de-team" title="Vấn đề của tiệm → content cần tập trung" lead="Tiệm đang gặp vấn đề gì và bài phải tập trung vào đâu. Mọi bài ở Bước 3 phải trả lời được ít nhất một vấn đề ở đây.">
+                  <ContentFocus focus={v.focus} phone={phone} onSaved={() => void fetchIt(month)} />
+                </Section>
+              )}
+              {v.leaks && (
+                <Section id="mat-khach-team" title="Khách đang rơi ở đâu" lead="Kiểm tra trước khi tăng ngân sách quảng cáo. Bản gửi khách chỉ có đường đi của khách và kết luận.">
+                  <Leaks v={v.leaks} phone={phone} />
+                </Section>
+              )}
+              <Section id="du-lieu-team" title="Để số liệu chính xác" lead={warn.length ? `${warn.length} việc quầy cần làm để số trong báo cáo đúng (30 ngày gần nhất). Số sai thì mọi đánh giá ở trên đều sai.` : 'Quầy đang ghi đúng (30 ngày gần nhất).'}>
+                {checksBox}
               </Section>
-            )}
-            {(v.plan?.calendar?.days ?? []).length > 0 && (
-              <Section id="content-team" title="Lịch content tháng này" lead="Đọc từ Plan tháng và Bảng việc: mỗi bài ai làm, hạn xong để kịp gửi khách duyệt, đang ở bước nào. Khách đọc đúng lịch này ở phần B.">
-                <ContentWork days={v.plan!.calendar!.days} today={v.today} phone={phone} focus={v.focus ?? null} fromPlan={v.plan!.calendar!.fromPlan !== false} month={v.month} onSaved={() => void fetchIt(month)} />
+            </Step>
+
+            <Step no={2} title="Chốt kế hoạch" when="Tuần đầu dự án, xem lại mỗi tháng · Account · khách bấm “Đồng ý kế hoạch” trên link">
+              {v.strategy && (
+                <Section id="ke-hoach-team" title="Kế hoạch 90 ngày" lead="Ngày bắt đầu, mục tiêu và ghi chú chiến lược — viết dựa trên vấn đề ở Bước 1. Đổi kế hoạch thì khách phải đồng ý lại.">
+                  <PlanEditor s={v.strategy} onSaved={() => void fetchIt(month)} />
+                </Section>
+              )}
+              {(v.rollout ?? []).length > 0 && (
+                <Section id="quy-trinh-team" title="8 bước triển khai" lead="Làm lần lượt từng bước. Đánh dấu đang làm, đã xong hay đang chờ tiệm; khách thấy ở phần “Tháng tới”.">
+                  <Rollout steps={v.rollout ?? []} phone={phone} canEdit go={go} onSaved={() => void fetchIt(month)} />
+                </Section>
+              )}
+            </Step>
+
+            <Step no={3} title="Làm hằng tuần" when="Mỗi thứ Hai giao việc, làm trong tuần · Content + Thiết kế + Account">
+              <section id="viec-tuan-team" style={{ scrollMarginTop: 72, paddingTop: 18 }}>
+                <TeamTasks today={v.today} phone={phone} onDone={() => void fetchIt(month)} />
+              </section>
+              {cal.length > 0 && (
+                <Section id="content-team" title="15 bài content của tháng" lead="Lộ trình tự điền vào Plan tháng. Content làm bài ở Bảng việc, gửi khách duyệt trước hạn; bảng này tự cập nhật. Khách đọc đúng lịch này ở phần B.">
+                  <ContentWork days={cal} today={v.today} phone={phone} focus={v.focus ?? null} fromPlan={v.plan!.calendar!.fromPlan !== false} month={v.month} onSaved={() => void fetchIt(month)} />
+                </Section>
+              )}
+              <Section id="anh-team" title="Tư liệu của tiệm" lead="Content thiếu ảnh thì xin ở đây: thợ quét mã gửi ảnh vừa làm xong, không cần nhờ chủ tiệm. Ảnh vào Kho ảnh, video.">
+                <PhotoDropCard phone={phone} />
               </Section>
-            )}
-            {v.strategy && (
-              <Section id="ke-hoach-team" title="Kế hoạch 90 ngày của tiệm" lead="Ngày bắt đầu, mục tiêu và ghi chú chiến lược. Chủ tiệm bấm “Đồng ý kế hoạch” trên link gửi khách.">
-                <PlanEditor s={v.strategy} onSaved={() => void fetchIt(month)} />
+              {v.retention && (
+                <Section id="giu-khach-team" title="Chương trình giữ khách chưa chạy" lead="Bật dần theo kế hoạch. Ghi ngày Lumio bật hoặc việc tiệm cần duyệt; khách thấy ở phần B.">
+                  <RetentionMarks r={v.retention} onSaved={() => void fetchIt(month)} />
+                </Section>
+              )}
+            </Step>
+
+            <Step no={4} title="Báo cáo khách" when="Cuối mỗi tháng (ngày 28 → 2) · Account · sau đó mở “Bản gửi khách” xem lại và gửi link">
+              <Section id="danh-gia-team" title="Nhận xét của chuyên viên" lead="Viết nhận xét tháng, đánh giá từng kênh và việc tiệm cần chuẩn bị tháng tới. Phần này hiện trong báo cáo khách.">
+                <ChannelAssessment ev={ev} editor={<ClientEval onChange={() => setEvTick((x) => x + 1)} />} />
               </Section>
-            )}
-            {v.retention && (
-              <Section id="giu-khach-team" title="Chương trình giữ khách chưa chạy" lead="Khách thấy các chương trình này ở phần B. Ghi ngày Lumio bật hoặc việc tiệm cần duyệt.">
-                <RetentionMarks r={v.retention} onSaved={() => void fetchIt(month)} />
-              </Section>
-            )}
-            <Section id="anh-team" title="Tư liệu của tiệm" lead="Team làm online nên không quay chụp được. Mã này để thợ gửi ảnh vừa làm xong, không cần nhờ chủ tiệm.">
-              <PhotoDropCard phone={phone} />
-            </Section>
-            {(v.rollout ?? []).length > 0 && (
-              <Section id="quy-trinh-team" title="Cập nhật 8 bước triển khai" lead="Đánh dấu bước đang làm, đã xong hay đang chờ tiệm. Khách thấy kết quả ở phần “Tháng tới”.">
-                <Rollout steps={v.rollout ?? []} phone={phone} canEdit go={go} onSaved={() => void fetchIt(month)} />
-              </Section>
-            )}
-            {v.leaks && (
-              <Section id="mat-khach-team" title="Bảng kiểm tra chỗ mất khách" lead="Bảng nhân viên Ads và Account kiểm tra trước khi tăng ngân sách. Bản gửi khách chỉ có đường đi của khách và kết luận.">
-                <Leaks v={v.leaks} phone={phone} />
-              </Section>
-            )}
-            <Section id="danh-gia-team" title="Nhận xét của chuyên viên" lead="Viết nhận xét tháng, đánh giá từng kênh và việc tiệm cần chuẩn bị. Phần này hiện trong báo cáo khách.">
-              <ChannelAssessment ev={ev} editor={<ClientEval onChange={() => setEvTick((x) => x + 1)} />} />
-            </Section>
-            <Section id="du-lieu-team" title="Để số liệu chính xác" lead={warn.length ? `${warn.length} việc quầy cần làm để số trong báo cáo đúng (30 ngày gần nhất).` : 'Quầy đang ghi đúng (30 ngày gần nhất).'}>
-              {checksBox}
-            </Section>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 16 }}>
+                <button type="button" onClick={() => setView('report')} style={{ minHeight: 40, padding: '0 16px', border: 0, borderRadius: 3, background: C.ink, color: '#fff', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Xem “Bản gửi khách” →</button>
+              </div>
+            </Step>
           </>
-        )}
+          );
+        })()}
 
         {t && k && (view === 'report' || isLink) && (
           <>

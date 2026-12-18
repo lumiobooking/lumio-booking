@@ -52,6 +52,17 @@ export const ROTATION: Record<number, [TopicKey, string, string]> = {
  * a month by hand — the plan fills itself (growth.service fillPlanFor).
  */
 export type SlotKey = 'brand' | 'hero' | 'tips' | 'result' | 'problem' | 'team' | 'review' | 'new' | 'process' | 'home' | 'faq' | 'space' | 'engage' | 'offer' | 'book';
+/** rt507: the subjects that go out as Reels, and what of the salon's footage each one uses. */
+export const REEL_SLOTS: SlotKey[] = ['brand', 'hero', 'result', 'team', 'new', 'process', 'space'];
+const REEL_CLIP: Record<string, string> = {
+  brand: 'mặt tiền, lúc mở cửa, không gian, vài cảnh đang làm',
+  hero: 'cận cảnh đang làm dịch vụ và kết quả',
+  result: 'cảnh lúc xong, khách xoay tay / nhìn gương / món ra bàn',
+  team: 'thợ hoặc bếp đang làm việc, lúc chào khách',
+  new: 'mẫu / món / dịch vụ mới lúc hoàn thành',
+  process: 'các bước đang làm, cảnh vệ sinh dụng cụ',
+  space: 'đi một vòng tiệm từ cửa vào ghế',
+};
 export const MONTH_SLOTS: { slot: SlotKey; day: number; key: TopicKey; topic: string; goal: string }[] = [
   { slot: 'brand', day: 1, key: 'space', topic: 'Giới thiệu thương hiệu', goal: 'Nhận diện' },
   { slot: 'hero', day: 3, key: 'service', topic: 'Dịch vụ nổi bật', goal: 'Tạo nhu cầu' },
@@ -115,6 +126,8 @@ export interface CalendarInput {
   posted: Record<string, { platform: string; href: string | null; img: string | null; text: string }[]>;
   /** photos of the salon ready to use (its bin). Few → the plan leans on designed posts. */
   assets?: number;
+  /** rt507: ready clips (videos) in the salon's bin */
+  clips?: number;
   /** rt503: the salon's market for holidays and seasons (Australia has summer at Christmas). */
   region?: Region;
 }
@@ -170,7 +183,7 @@ export function contentCalendar(x: CalendarInput): Calendar {
     const date = `${x.monthStart.slice(0, 8)}${pad(sl.day)}`;
     const angle = theme.angle(sl.slot, svcList, n);
     const s0 = sl.slot === 'hero' && angle ? angle : svc[n % svc.length];
-    const it = slotItem(sl.slot, sl.key, s0);
+    const it = reelize(sl.slot, slotItem(sl.slot, sl.key, s0));
     const near = theme.holidays.find((h) => h.date >= date && Number(h.date.slice(8, 10)) - sl.day <= 6);
     const title = angle ? cap1(angle) : it.title;
     const show = [
@@ -182,6 +195,39 @@ export function contentCalendar(x: CalendarInput): Calendar {
     const status: CalDay['status'] = posts.length ? 'done' : date < x.today ? 'missed' : date === x.today ? 'today' : 'planned';
     days.push({ date, wd: weekday(date), weekNo: weekNoOf(sl.day), key: sl.key, slot: sl.slot, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, ...it, title, show, status, posts });
   });
+
+  /**
+   * rt507 — Reels every month. Short vertical video is where a local business
+   * reaches people who do not follow it yet (Buffer: Reels reach 1.36× a
+   * carousel, 2.25× a single photo; carousels are kept for what people SAVE).
+   * Seven of the fifteen subjects are Reels, four carousels, four photos.
+   * The salon only films the way anybody films with a phone — no shot list,
+   * no lighting, no "how to film" for the owner. Lumio picks the moments,
+   * cuts, colours, writes the words on screen and the subtitles, adds the
+   * music. With no clip in the bin yet, the Reel is built from the photos.
+   */
+  function reelize(slot: SlotKey, it: It): It {
+    if (!REEL_SLOTS.includes(slot)) return it;
+    const clips = (x.clips ?? 0) > 0;
+    const drop = /^(Video dựng từ|Dựng từ|Một ảnh|Ảnh cả đội|Lumio thiết kế|Ảnh có sẵn|Một ảnh thợ)/;
+    const keep = it.show.filter((l) => !drop.test(l));
+    const lead = clips
+      ? `Reel 15–30 giây dựng từ clip điện thoại tiệm gửi (${REEL_CLIP[slot]})`
+      : `Reel 15–30 giây dựng từ ảnh có sẵn trong kho (${REEL_CLIP[slot]}): chuyển cảnh, chữ, nhạc`;
+    return {
+      ...it,
+      kind: 'video', channel: reels,
+      show: [
+        lead,
+        'Tiệm chỉ quay bình thường bằng điện thoại khi làm cho khách, không cần kỹ thuật. Đội Lumio tự chọn đoạn, cắt, chỉnh màu, thêm chữ, phụ đề và nhạc',
+        '3 giây đầu: cảnh đẹp nhất hoặc một câu hỏi để người xem dừng lại',
+        ...keep,
+      ],
+      measure: `Lượt xem, thời gian xem, lượt chia sẻ · ${it.measure}`,
+      source: clips ? 'existing' : 'lumio',
+      fallback: clips ? 'Chưa có clip mới cho chủ đề này: dựng Reel từ ảnh có sẵn trong kho' : null,
+    };
+  }
 
   /** The eight subjects the weekly rotation did not have, per trade (KIT + MATRIX). */
   function slotItem(slot: SlotKey, key: TopicKey, s: string): It {

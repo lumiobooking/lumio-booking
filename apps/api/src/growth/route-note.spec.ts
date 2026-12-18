@@ -38,3 +38,24 @@ describe('rt506 — three months side by side', () => {
     expect(new Set(all).size).toBeGreaterThanOrEqual(40);
   });
 });
+
+describe('rt507 — Reels every month, from ordinary phone clips', () => {
+  const { contentCalendar: cc } = jest.requireActual('./content-calendar');
+  const base = { trade: 'NAIL', services: ['Gel X'], monthStart: '2027-03-01', daysInMonth: 31, today: '2026-12-18', postDays: [], perWeek: 3, has, posted: {}, region: 'US' };
+  it('seven Reels, four carousels, four photos — with or without clips in the bin', () => {
+    for (const clips of [0, 5]) {
+      const kinds = cc({ ...base, clips }).days.map((d: { kind: string }) => d.kind);
+      expect(kinds.filter((k: string) => k === 'video')).toHaveLength(7);
+      expect(kinds.filter((k: string) => k === 'carousel')).toHaveLength(4);
+      expect(kinds.filter((k: string) => k === 'photo')).toHaveLength(4);
+    }
+  });
+  it('the salon is never asked to learn filming; Lumio edits', () => {
+    const withClips = cc({ ...base, clips: 3 }).days.find((d: { slot: string }) => d.slot === 'process');
+    expect(withClips.show.join(' ')).toMatch(/Reel 15–30 giây dựng từ clip điện thoại tiệm gửi/);
+    expect(withClips.show.join(' ')).toMatch(/quay bình thường.*Đội Lumio tự chọn đoạn, cắt/);
+    expect(withClips.fallback).toMatch(/dựng Reel từ ảnh/);
+    const noClips = cc({ ...base, clips: 0 }).days.find((d: { slot: string }) => d.slot === 'process');
+    expect(noClips.show.join(' ')).toMatch(/Reel 15–30 giây dựng từ ảnh có sẵn trong kho/);
+  });
+});

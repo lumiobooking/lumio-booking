@@ -26,7 +26,7 @@ export interface RouteNote {
   lead: string;
 }
 
-const KIND_VI: Record<string, string> = { video: 'Video', photo: 'Ảnh', carousel: 'Bộ ảnh' };
+const KIND_VI: Record<string, string> = { video: 'Reel (video)', photo: 'Ảnh', carousel: 'Bộ ảnh' };
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 
 export function routeNote(plan: Calendar, region: Region, lang: PostLang): RouteNote {
@@ -57,7 +57,7 @@ export function routeNote(plan: Calendar, region: Region, lang: PostLang): Route
  */
 export interface ThreeMonths {
   months: { month: string; label: string; holidays: string[]; season: string }[];
-  rows: { slot: string; day: number; subject: string; goal: string; cells: { title: string; moved: string | null }[] }[];
+  rows: { slot: string; day: number; subject: string; goal: string; kind: string; cells: { title: string; moved: string | null }[] }[];
 }
 export function threeMonths(plans: { month: string; plan: Calendar }[], order: { slot: string; day: number; topic: string; goal: string }[]): ThreeMonths {
   return {
@@ -67,6 +67,7 @@ export function threeMonths(plans: { month: string; plan: Calendar }[], order: {
     })),
     rows: order.map((o) => ({
       slot: o.slot, day: o.day, subject: o.topic, goal: o.goal,
+      kind: KIND_VI[plans[0]?.plan.days.find((x) => x.slot === o.slot)?.kind ?? ''] ?? '',
       cells: plans.map(({ plan }) => {
         const d = plan.days.find((x) => x.slot === o.slot);
         if (!d) return { title: '—', moved: null };

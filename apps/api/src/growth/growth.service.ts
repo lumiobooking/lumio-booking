@@ -527,6 +527,7 @@ export class GrowthService {
       },
       posted,
       assets: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0)) || 0,
+      clips: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: { in: ['ready', 'used'] }, mediaType: 'video' } }).catch(() => 0)) || 0,
     };
     const calendar = contentCalendar(calIn);
     // rt505: the plain-Vietnamese line under the month — market, post language, season, holidays.
@@ -852,11 +853,12 @@ export class GrowthService {
     const t = await this.tenant(tenantId);
     const today = dayKeyTz(new Date(), t.tz);
     // The salon's own trade and services — no paid calls, so the daily sweep costs nothing.
-    const [tr, ind, svcs, assets, ap] = await Promise.all([
+    const [tr, ind, svcs, assets, clips, ap] = await Promise.all([
       this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true, market: true, region: true } }).catch(() => null as Row | null),
       this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null as Row | null),
       this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true }, orderBy: { createdAt: 'asc' }, take: 6 }).catch(() => [] as Row[]),
       this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0),
+      this.db.autopilotAsset.count({ where: { tenantId, status: { in: ['ready', 'used'] }, mediaType: 'video' } }).catch(() => 0),
       this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null as Row | null),
     ]);
     const region: Region = regionOf(tr?.market, t.tz);
@@ -865,7 +867,7 @@ export class GrowthService {
     const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
     const plan = contentCalendar({
       trade: String(trade), services: (svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean), monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
-      has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0,
+      has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0, clips: Number(clips) || 0,
     });
     return { t, today, plan, region, lang };
   }

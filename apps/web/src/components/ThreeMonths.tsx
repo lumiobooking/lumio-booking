@@ -8,7 +8,7 @@
  */
 export interface ThreeMonthsView {
   months: { month: string; label: string; holidays: string[]; season: string }[];
-  rows: { slot: string; day: number; subject: string; goal: string; cells: { title: string; moved: string | null }[] }[];
+  rows: { slot: string; day: number; subject: string; goal: string; kind?: string; cells: { title: string; moved: string | null }[] }[];
 }
 
 const TONES = {
@@ -40,7 +40,7 @@ export function ThreeMonths({ view, tone = 'app', phone = false, current }: { vi
             {view.rows.map((r) => (
               <tr key={r.slot}>
                 <td style={{ ...td, fontWeight: 700, color: c.ink }}>{r.day}</td>
-                <td style={td}>{r.subject}<span style={{ display: 'block', fontSize: 12, color: c.mute }}>{r.goal}</span></td>
+                <td style={td}>{r.subject}<span style={{ display: 'block', fontSize: 12, color: c.mute }}>{r.goal}{r.kind ? ` · ${r.kind}` : ''}</span></td>
                 {r.cells.map((x, i) => (
                   <td key={view.months[i].month} style={{ ...td, color: c.ink, fontWeight: 600, background: view.months[i].month === current ? c.hl : 'transparent' }}>
                     {x.title}
@@ -53,7 +53,7 @@ export function ThreeMonths({ view, tone = 'app', phone = false, current }: { vi
         </table>
       </div>
       <div style={{ fontSize: 13, color: c.mute }}>
-        15 nhóm chủ đề không đổi, nhưng mỗi tháng nội dung khác nhau theo mùa, ngày lễ và dịch vụ của tiệm. Hệ thống tự điền 3 tháng này vào Plan mỗi ngày; ngày đội Lumio đã sửa thì giữ nguyên.
+        15 nhóm chủ đề không đổi, nhưng mỗi tháng nội dung khác nhau theo mùa, ngày lễ và dịch vụ của tiệm. Mỗi tháng 7 Reel, 4 bộ ảnh, 4 ảnh: Reel để người chưa biết tiệm thấy tiệm, bộ ảnh để khách lưu lại. Reel dựng từ clip điện thoại tiệm quay bình thường; chưa có clip thì dựng từ ảnh trong kho. Hệ thống tự điền 3 tháng này vào Plan mỗi ngày; ngày đội Lumio đã sửa thì giữ nguyên.
       </div>
     </div>
   );

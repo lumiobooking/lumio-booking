@@ -1,3 +1,5 @@
+import { NOTIFICATION_SETTINGS_KEY } from '../settings/settings.constants';
+import { lumioPays, platformSids } from './lumio-pays';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { heldReasonFor, isOptOut, maySendSms, smsPolicyFor, type MessageKind } from './sms-policy';
@@ -403,6 +405,12 @@ export class NotificationsService {
     // Only when the platform really sends through Twilio: the mock provider
     // used in development and tests keeps accepting everything.
     const platformTwilio = input.channel === NotificationChannel.SMS && !vnKeys && !ownTwilio && this.sms.name === 'twilio';
+    // rt493: the plan's limits follow who PAYS, not which path sends: a copy of
+    // Lumio's own Twilio account in a salon's settings is still Lumio's money.
+    const paidByLumio = lumioPays({
+      sms: input.channel === NotificationChannel.SMS, vn: !!vnKeys, platformTwilio, ownTwilio,
+      sid: input.twilio?.accountSid, platform: ownTwilio ? await this.lumioTwilioSids() : new Set<string>(),
+    });
     const dialCode = input.channel === NotificationChannel.SMS ? await this.dialCodeForTenant(input.tenantId) : '1';
     // Then the person: a +61 customer goes out on the Australian number even
     // when the salon is American (the US toll-free cannot reach Australia).
@@ -432,7 +440,7 @@ export class NotificationsService {
     }
 
     // rt262: a salon on trial stops at its plan's monthly SMS parts (Lumio pays for these texts).
-    if (platformTwilio && sender.kind !== 'refuse') {
+    if (paidByLumio && sender.kind !== 'refuse') {
       const why = await this.trialHoldFor(input.tenantId, input.body);
       if (why) {
         return this.prisma.notification.create({
@@ -446,7 +454,7 @@ export class NotificationsService {
     }
 
     // rt264: past the plan's SMS, a text goes out only on paid usage credit (billing/usage-gate.ts).
-    if (platformTwilio && sender.kind !== 'refuse') {
+    if (paidByLumio && sender.kind !== 'refuse') {
       const gate = await usageAllowed(input.tenantId, 'sms', Math.max(1, smsSegments(input.body).segments));
       if (!gate.allow) {
         return this.prisma.notification.create({
@@ -461,7 +469,7 @@ export class NotificationsService {
 
     // rt239: spam / SMS-pumping guard on the platform account (sms-spend-guard.ts):
     // only countries Lumio serves, and daily / hourly caps. Held texts cost nothing.
-    if (platformTwilio && sender.kind !== 'refuse') {
+    if (paidByLumio && sender.kind !== 'refuse') {
       const why = await this.spendGuardFor(input.tenantId, input.recipient, toNumber);
       if (why) {
         return this.prisma.notification.create({
@@ -771,6 +779,20 @@ export class NotificationsService {
     } catch {
       return null;
     }
+  }
+
+  /** rt493: Lumio's own Twilio accounts (env, listed, or shared by several salons), read hourly. Only SIDs are read. */
+  private sidCache: { at: number; set: Set<string> } | null = null;
+  private async lumioTwilioSids(): Promise<Set<string>> {
+    if (this.sidCache && Date.now() - this.sidCache.at < 3_600_000) return this.sidCache.set;
+    let rows: { tenantId: string; sid: string | null }[] = [];
+    try {
+      const found = await this.prisma.setting.findMany({ where: { key: NOTIFICATION_SETTINGS_KEY }, select: { tenantId: true, value: true }, take: 10000 });
+      rows = found.map((r) => ({ tenantId: r.tenantId, sid: String(((r.value ?? {}) as { twilio?: { accountSid?: string } }).twilio?.accountSid ?? '') }));
+    } catch { /* env SIDs still count */ }
+    const set = platformSids(process.env, rows);
+    this.sidCache = { at: Date.now(), set };
+    return set;
   }
 
   private async spendGuardFor(tenantId: string, recipient: string, toNumber: string | null): Promise<string | null> {

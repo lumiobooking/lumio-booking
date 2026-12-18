@@ -270,6 +270,7 @@ const DICT: Record<string, { en: string; vi: string }> = {
   // Both are the same missing entry.
   'nav.approvePosts': { en: 'Posts', vi: 'Bài đăng' },
   'nav.marketingReport': { en: 'Marketing report', vi: 'Báo cáo marketing' },
+  'nav.planReport': { en: 'Plan & report', vi: 'Kế hoạch & báo cáo' },
   'nav.emailMarketing': { en: 'Email marketing', vi: 'Email marketing' },
   'nav.googleReviews': { en: 'Google reviews', vi: 'Đánh giá Google' },
   'nav.inbox': { en: 'Inbox', vi: 'Hộp thư' },
@@ -2021,6 +2022,7 @@ export const NAV_KEY: Record<string, string> = {
   '/salon/settings': 'nav.settings',
   '/salon/approve-posts': 'nav.approvePosts',
   '/salon/marketing/monthly': 'nav.marketingReport',
+  '/salon/office/growth': 'nav.planReport',
   '/salon/email': 'nav.emailMarketing',
   '/salon/reviews-replies': 'nav.googleReviews',
   '/salon/inbox': 'nav.inbox',

@@ -75,6 +75,8 @@ export const SUPPORT_HREF_CAP: Record<string, string> = {
   '/salon/approve-posts': 'marketing',
   '/salon/marketing': 'marketing',
   '/salon/marketing/monthly': 'marketing',
+  // rt495: the plan & report document — a support account needs the marketing permission.
+  '/salon/office/growth': 'marketing',
   '/salon/email': 'marketing',
   '/salon/inbox': 'marketing',
   '/salon/messenger': 'marketing',

@@ -87,8 +87,9 @@ describe('gathered entries', () => {
   it('the menu is shorter', () => {
     const entries = [DASHBOARD, ...GROUPS.flatMap((g) => g.items)].filter((i) => !i.biz);
     // 26 after the 2026-10-21 review, + Thu & Chi (a new job, not a duplicate),
-    // + the AI office (rt329, its own area; hidden for salons until launch).
-    expect(entries.length).toBeLessThanOrEqual(28);
+    // + the AI office (rt329, its own area; hidden for salons until launch),
+    // + Kế hoạch & báo cáo (rt495, Lumio team only — a salon never sees it).
+    expect(entries.length).toBeLessThanOrEqual(29);
   });
 
   it('a gathering entry opens its first tab, which is the entry itself', () => {
@@ -134,7 +135,8 @@ describe('the AI office (rt329, unannounced)', () => {
     expect(office.hrefs).toEqual(['/salon/office']);
     const tabs = ITEM_BY_HREF['/salon/office'].tabs!.map((t) => t.href);
     expect(tabs.every((h) => h.startsWith('/salon/office'))).toBe(true);
-    for (const s of SECTIONS.filter((x) => x.id !== 'office')) expect(s.hrefs.some((h) => h.startsWith('/salon/office'))).toBe(false);
+    // rt495: the one exception — Kế hoạch & báo cáo moved under Marketing, Lumio team only.
+    for (const s of SECTIONS.filter((x) => x.id !== 'office')) expect(s.hrefs.some((h) => h.startsWith('/salon/office') && h !== '/salon/office/growth')).toBe(false);
   });
   it('lights up its own area on every office page', () => {
     for (const p of ['/salon/office', '/salon/office/approvals', '/salon/office/marketing', '/salon/office/studio', '/salon/office/clients', '/salon/office/story', '/salon/office/brief', '/salon/office/team', '/salon/office/activity']) {
@@ -146,8 +148,18 @@ describe('the AI office (rt329, unannounced)', () => {
 describe('the AI office in the classic sidebar (rt329)', () => {
   it('stands on its own under the dashboard, in no group', () => {
     expect(OFFICE.href).toBe('/salon/office');
-    for (const g of GROUPS) expect(g.items.some((i) => i.href.startsWith('/salon/office'))).toBe(false);
+    for (const g of GROUPS) expect(g.items.some((i) => i.href.startsWith('/salon/office') && i.href !== '/salon/office/growth')).toBe(false);
     expect(ITEM_BY_HREF['/salon/office']).toBe(OFFICE);
   });
 });
 
+
+describe('Kế hoạch & báo cáo (rt495)', () => {
+  it('sits under Marketing & AI, is Lumio team only, and left the AI office tabs', () => {
+    const growth = GROUPS.find((g) => g.id === 'growth')!;
+    const item = growth.items.find((i) => i.href === '/salon/office/growth')!;
+    expect(item.team).toBe(true);
+    expect(ITEM_BY_HREF['/salon/office'].tabs!.some((t) => t.href === '/salon/office/growth')).toBe(false);
+    expect(SECTIONS.find((x) => x.id === 'growth')!.hrefs).toContain('/salon/office/growth');
+  });
+});

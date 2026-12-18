@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { TeamOnlyGuard } from './team-only.guard';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -12,6 +13,8 @@ import { VisibilityService } from './visibility.service';
  * member is supporting). Staff of a salon do not see the money.
  */
 @Roles(UserRole.SALON_ADMIN, UserRole.SUPER_ADMIN)
+// rt495: Lumio team only (Super Admin, or support with the marketing permission). Hidden from the salon's own accounts.
+@UseGuards(TeamOnlyGuard)
 @Controller('growth')
 export class GrowthController {
   constructor(private readonly svc: GrowthService, private readonly vis: VisibilityService) {}

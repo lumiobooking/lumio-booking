@@ -57,7 +57,8 @@ const S = {
   officeSite: { href: '/salon/office/site-articles', label: 'Website articles', icon: 'fileText', tabKey: 'navt.officeSite' },
   officeReport: { href: '/salon/office/report', label: 'Report & roadmap', icon: 'chart', tabKey: 'navt.officeReport' },
   // rt430: the growth book — the salon's numbers counted each day from Lumio's own records.
-  officeGrowth: { href: '/salon/office/growth', label: 'Growth report', icon: 'chart', tabKey: 'navt.officeGrowth' },
+  // rt495: the team's working document for the salon — under Marketing, Lumio team only (support with the marketing permission, or Super Admin).
+  officeGrowth: { href: '/salon/office/growth', label: 'Plan & report', icon: 'clipboard', tabKey: 'navt.officeGrowth', team: true },
   officeAuto: { href: '/salon/office/autopilot', label: 'Auto posting', icon: 'sparkle', tabKey: 'navt.officeAuto' },
   officeStory: { href: '/salon/office/story', label: 'Share a story', icon: 'share', tabKey: 'navt.officeStory' },
   officeBrief: { href: '/salon/office/brief', label: '8 a.m. brief', icon: 'fileText', tabKey: 'navt.officeBrief' },
@@ -146,7 +147,7 @@ export const DASHBOARD: NavItem = hub('nav.dashboard', 'Dashboard', [S.dashboard
 // rt329 (unannounced): the AI office, on its own right under the dashboard in
 // the classic sidebar too — so a Lumio support session sees it at once to check
 // it. A salon whose 'aiOffice' switch is off sees nothing here.
-export const OFFICE: NavItem = hub('navh.office', 'AI office', [S.office, S.officeEasy, S.officeGrowth, S.officeSite, S.officeApprovals, S.officeMarketing, S.officeAuto, S.officeAds, S.officeStudio, S.officeVideo, S.officeClients, S.officeStory, S.officeBrief, S.officeTeam, S.officeActivity]);
+export const OFFICE: NavItem = hub('navh.office', 'AI office', [S.office, S.officeEasy, S.officeSite, S.officeApprovals, S.officeMarketing, S.officeAuto, S.officeAds, S.officeStudio, S.officeVideo, S.officeClients, S.officeStory, S.officeBrief, S.officeTeam, S.officeActivity]);
 
 export const GROUPS: NavGroup[] = [
   { id: 'ops', label: 'Operations', items: [
@@ -177,6 +178,7 @@ export const GROUPS: NavGroup[] = [
     hub('navh.campaigns', 'Campaigns', [S.marketing, S.email]),
     S.upsell,
     S.marketingReport,
+    S.officeGrowth,
     // The brain is what the hotline and the Messenger bot both read.
     hub('navh.ai', 'AI assistant', [S.ai, S.messenger, S.voice]),
   ] },
@@ -231,7 +233,7 @@ export const SECTIONS: Section[] = [
   { id: 'catalog', vi: 'Dịch vụ & Thợ', en: 'Services & team', viDesc: 'Menu, sản phẩm, đội thợ', enDesc: 'Menu, products, team', icon: 'nailPolish',
     hrefs: ['/salon/services', '/salon/products', '/salon/staff'] },
   { id: 'growth', vi: 'Marketing & AI', en: 'Marketing & AI', viDesc: 'Kéo khách mới, giữ khách cũ', enDesc: 'Win and keep clients', icon: 'megaphone',
-    hrefs: ['/salon/content', '/salon/channels', '/salon/marketing', '/salon/marketing/monthly', '/salon/ai', '/salon/upsell'] },
+    hrefs: ['/salon/content', '/salon/channels', '/salon/marketing', '/salon/marketing/monthly', '/salon/office/growth', '/salon/ai', '/salon/upsell'] },
   { id: 'finance', vi: 'Tài chính', en: 'Finance', viDesc: 'Báo cáo, thu chi, lương', enDesc: 'Reports, money in & out, pay', icon: 'wallet',
     hrefs: ['/salon/reports', '/salon/finance', '/salon/payroll'] },
   { id: 'account', vi: 'Cài đặt', en: 'Settings', viDesc: 'Làm một lần, ít khi quay lại', enDesc: 'Set once, rarely revisited', icon: 'cog',

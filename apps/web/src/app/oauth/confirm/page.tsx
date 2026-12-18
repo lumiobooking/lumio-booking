@@ -16,6 +16,7 @@ const ROUTES: Record<string, string> = {
   facebook: '/messenger/oauth/confirm',
   zalo: '/zalo/oauth/confirm',
   tiktok: '/tiktok/oauth/confirm',
+  instagram: '/instagram-direct/oauth/confirm',
   gmail: '/settings/gmail/confirm',
   google: '/google-reviews/oauth/confirm',
 };

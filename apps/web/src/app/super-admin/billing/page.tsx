@@ -401,6 +401,7 @@ export default function GatewaysPage() {
 
       {/* -------- rt449: Google Maps rank, area grid, AI mentions -------- */}
       <VisibilityKeysCard token={token} />
+      <InstagramAppCard token={token} />
 
       <p style={{ color: 'var(--c64748b)', fontSize: 12 }}>Tip: start with Stripe TEST keys + the test card 4242 4242 4242 4242 to verify, then switch to LIVE keys to receive real money. Renewals are automatic.</p>
     </main>
@@ -456,6 +457,45 @@ function VisibilityKeysCard({ token }: { token: string | null }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button type="button" style={primaryBtn} disabled={busy || !(login || pass || maps)} onClick={save}>Lưu</button>
         <button type="button" style={ghost} disabled={busy} onClick={test}>Kiểm tra kết nối DataForSEO</button>
+        {msg && <span style={{ fontSize: 13, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</span>}
+      </div>
+    </section>
+  );
+}
+
+/** rt500 — the Instagram app (Instagram API with Instagram Login): an Instagram with no Facebook Page. */
+function InstagramAppCard({ token }: { token: string | null }) {
+  type S = { appId: string | null; appSecret: string | null; redirectUri: string; encryption: boolean };
+  const [st, setSt] = useState<S | null>(null);
+  const [id, setId] = useState('');
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => { if (token) apiFetch<S>('/admin/instagram-app', { token }).then(setSt).catch(() => undefined); }, [token]);
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    try { setSt(await apiFetch<S>('/admin/instagram-app', { method: 'PATCH', token, body: { appId: id, appSecret: secret } })); setId(''); setSecret(''); setMsg({ ok: true, text: 'Đã lưu.' }); }
+    catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : 'Chưa lưu được.' }); }
+    finally { setBusy(false); }
+  };
+  const tag = (v: string | null | undefined) => (v ? <span style={savedTag}>Đã nhập trong app</span> : null);
+  const ph = (v: string | null | undefined, empty: string) => (v ? `Hiện tại: ${v} — nhập để thay đổi` : empty);
+  return (
+    <section id="instagram-app" style={card}>
+      <h2 style={{ fontSize: 18, margin: '0 0 6px' }}>📸 Instagram không cần Facebook</h2>
+      <p style={{ color: 'var(--c94a3b8)', fontSize: 13, marginTop: 0 }}>
+        Cho tiệm có Instagram KHÔNG liên kết Trang Facebook. Lấy ở Meta for Developers → app Lumio → Instagram → “API setup with Instagram login” → Instagram app ID và Instagram app secret (khác App ID của Facebook).
+      </p>
+      <label style={lbl}>Instagram app ID {tag(st?.appId)}</label>
+      <input style={inp} value={id} onChange={(e) => setId(e.target.value)} placeholder={ph(st?.appId, 'Instagram app ID')} autoComplete="off" />
+      <label style={lbl}>Instagram app secret {tag(st?.appSecret)}</label>
+      <input style={inp} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={ph(st?.appSecret, 'Instagram app secret')} autoComplete="new-password" />
+      <div style={{ fontSize: 12, color: 'var(--c64748b)', marginTop: -6, marginBottom: 12, lineHeight: 1.6 }}>
+        Dán địa chỉ này vào “Valid OAuth Redirect URIs” trong phần Business login settings của Instagram: <code style={code}>{st?.redirectUri ?? '…/api/instagram-direct/callback'}</code>
+        {st && !st.encryption && <div style={{ color: 'var(--ink-bad)' }}>Máy chủ chưa có PAYMENT_ENC_KEY nên chưa cất token an toàn được — kết nối sẽ bị chặn.</div>}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" style={primaryBtn} disabled={busy || !(id || secret)} onClick={save}>Lưu</button>
         {msg && <span style={{ fontSize: 13, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</span>}
       </div>
     </section>

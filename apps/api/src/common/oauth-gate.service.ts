@@ -23,7 +23,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser, resolveTenantScope } from './tenant/tenant-context';
 
-export type GateProvider = 'facebook' | 'zalo' | 'tiktok' | 'gmail' | 'google';
+export type GateProvider = 'facebook' | 'zalo' | 'tiktok' | 'gmail' | 'google' | 'instagram';
 export const OAUTH_GATE_TTL_MS = 10 * 60 * 1000;
 const KEY = (n: string) => `oauth_gate:${n}`;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');

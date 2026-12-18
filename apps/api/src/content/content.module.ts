@@ -9,6 +9,7 @@ import { ContentChatService } from './content-chat.service';
 import { PostReviewService } from './post-review.service';
 import { PublicReviewController } from './public-review.controller';
 import { PlanPinGuard } from './plan-pin.guard';
+import { IgDirectModule } from '../instagram/ig-direct.module';
 import { SocialPublishService } from './social-publish.service';
 import { MEDIA_STORE } from './media-store';
 import { UploadsService } from '../uploads/uploads.service';
@@ -45,7 +46,7 @@ import { MessengerModule } from '../messenger/messenger.module';
 @Module({
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
-  imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, PushModule, MessengerModule, GrowthModule],
+  imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
   controllers: [PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, PinterestConnectService, PostReviewService,

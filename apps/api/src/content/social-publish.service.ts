@@ -43,6 +43,8 @@ import { chat as llmChat, imageUnreadable, type ContentBlock } from '../common/l
 import { AiAutonomyService } from '../ai-office/ai-autonomy.service';
 import { postMayPublish } from '../ai-office/autonomy';
 import { autopilotMayPublish } from './autopilot';
+import { IgDirectService, recentIgMedia } from '../instagram/ig-direct.service';
+import { IG_DIRECT_PREFIX, IG_GRAPH, alreadyLive, duplicateOf, type DupCandidate } from '../instagram/ig-direct';
 
 const GRAPH = 'https://graph.facebook.com/' + (process.env.META_GRAPH_VERSION || 'v21.0');
 
@@ -51,6 +53,7 @@ interface PostRow {
   media: unknown; imageUrl: string | null;
   scheduledAt: Date; status: string; attempts: number; lastError: string | null;
   results: unknown; postedAt: Date | null; createdByName: string | null; ideaId: string | null;
+  createdAt?: Date;
   mediaPurgedAt?: Date | null;
   /** An open client request nobody has closed out. Red on the calendar. */
   heldAt?: Date | null;
@@ -89,6 +92,12 @@ const PAST_GRACE_MS = 2 * 60 * 1000;
 
 export interface PublishResult {
   channel: Channel; id: string | null; url: string | null; error: string | null;
+  /** rt500: sent through Instagram Login (no Page) — Page-only follow-ups (first comments) skip it. */
+  via?: 'ig_direct';
+  /** rt500: the Instagram container an attempt made; a retry publishes it instead of making a second one. */
+  containerId?: string;
+  /** rt500: found already live on the account during a retry — recorded, not posted again. */
+  recovered?: boolean;
   /** The network did not answer; the post may be live. Never auto-retried. */
   unsure?: boolean;
   /**
@@ -164,6 +173,8 @@ export class SocialPublishService {
     // comments. Optional like the rest; without it the promo line is empty
     // and a template that needs it is skipped.
     @Optional() private readonly settings?: SettingsService,
+    // rt500: an Instagram connected without a Facebook Page. Optional like the rest.
+    @Optional() private readonly igDirect?: IgDirectService,
   ) {}
 
   // ---- first comments under a published post ---------------------------------
@@ -242,7 +253,7 @@ export class SocialPublishService {
   private async queueComments(row: PostRow, fresh: PublishResult[], postedAt: Date): Promise<void> {
     try {
       const targets = fresh
-        .filter((r): r is PublishResult & { id: string } => !!r && !r.error && !!r.id && (r.channel === 'facebook' || r.channel === 'instagram'))
+        .filter((r): r is PublishResult & { id: string } => !!r && !r.error && !!r.id && r.via !== 'ig_direct' && (r.channel === 'facebook' || r.channel === 'instagram'))
         .map((r) => ({ channel: r.channel as 'facebook' | 'instagram', id: r.id }));
       if (!targets.length) return;
       const override = cleanPostComments((row as { comments?: unknown }).comments);
@@ -587,6 +598,12 @@ export class SocialPublishService {
   }
 
   /** The TikTok connection this tenant holds — from the tenant, never the row. */
+  /** rt500: the Instagram Login target, only when the salon's Page carries no Instagram. */
+  private async igdFor(tenantId: string) {
+    if (!this.igDirect) return null;
+    return this.igDirect.targetFor(tenantId).catch(() => null);
+  }
+
   private async tiktokFor(tenantId: string): Promise<TikTokTarget | null> {
     if (!this.tiktok) return null;
     return this.tiktok.targetFor(tenantId).catch(() => null);
@@ -685,6 +702,7 @@ export class SocialPublishService {
     const conn = await this.pageFor(tenantId);
     const gbp = await this.googleFor(tenantId);
     const tt = await this.tiktokFor(tenantId);
+    const igd = await this.igdFor(tenantId);
     const gbpLinks = gbp ? await this.gbpLinksFor(tenantId) : { bookingUrl: null, website: null };
 
     // Can this connection publish at all? Asked before anything is attempted,
@@ -742,10 +760,18 @@ export class SocialPublishService {
       ? (await this.messenger.connectedBy(tenantId, true).catch(() => null))?.name ?? null
       : null;
 
+    // rt500: two posts that would put the same thing on the same network (same caption or same first picture, within a week).
+    const cands: DupCandidate[] = (rows ?? []).map((r) => ({ id: r.id, message: r.message, firstMedia: this.mediaOf(r)[0]?.url ?? null, channels: this.channelsOf(r), status: r.status, when: new Date(r.postedAt ?? r.scheduledAt) }));
+    const dupWarn = (r: PostRow): string[] => {
+      const me = cands.find((c) => c.id === r.id)!;
+      const earlier = cands.filter((c) => c.id !== r.id && (c.status === 'posted' || c.status === 'publishing' || (c.status === 'scheduled' && c.when.getTime() < me.when.getTime())));
+      const hit = duplicateOf({ ...me, status: 'scheduled' }, earlier);
+      return hit ? [`Trùng với bài ngày ${hit.when.getUTCDate()}/${hit.when.getUTCMonth() + 1} (cùng caption hoặc cùng ảnh) — bài sau sẽ bị chặn, không đăng 2 lần.`] : [];
+    };
     const posts = (rows ?? []).map((r) => {
       const media = this.mediaOf(r);
       const channels = this.channelsOf(r);
-      const plan = planPublish({ channels, message: r.message, media, tiktok: this.tiktokOf(r) }, conn?.page ?? null, gbp, tt);
+      const plan = planPublish({ channels, message: r.message, media, tiktok: this.tiktokOf(r) }, conn?.page ?? null, gbp, tt, igd);
       return {
         id: r.id,
         ideaId: r.ideaId,
@@ -788,7 +814,7 @@ export class SocialPublishService {
         mediaPurged: Boolean(r.mediaPurgedAt),
         // Only meaningful while it is still waiting; a posted row's page state
         // says nothing about what already went out.
-        blockers: r.status === 'draft' || r.status === 'scheduled' ? plan.problems : [],
+        blockers: r.status === 'draft' || r.status === 'scheduled' ? [...plan.problems, ...dupWarn(r)] : [],
         // The salon's sign-off, so the team calendar can show ✅ — and when
         // the post was last sent back for approval.
         approvedAt: (r as { approvedAt?: Date | null }).approvedAt ?? null,
@@ -923,7 +949,7 @@ export class SocialPublishService {
       // Refuse at write time, while the person who wrote it is still looking at
       // it, rather than failing in a scheduler run nobody is watching.
       const conn = await this.pageFor(tenantId);
-      const plan = planPublish({ channels, message, media, tiktok: tiktokOpts, gbpAck: googleOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId));
+      const plan = planPublish({ channels, message, media, tiktok: tiktokOpts, gbpAck: googleOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       if (!plan.ready) throw new BadRequestException(plan.problems.join(' '));
       if (channels.includes('google')) {
         const g = await this.googleGate(tenantId, message, media, { ack: googleOpts?.ack ?? null, enforceAi: true });
@@ -1058,7 +1084,7 @@ export class SocialPublishService {
     if (stage === 'ready') {
       const conn = await this.pageFor(tenantId);
       const gOpts = cleanGbpOptions((row as { google?: unknown }).google);
-      const plan = planPublish({ channels: this.channelsOf(row), message: row.message, media: this.mediaOf(row), tiktok: this.tiktokOf(row), gbpAck: gOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId));
+      const plan = planPublish({ channels: this.channelsOf(row), message: row.message, media: this.mediaOf(row), tiktok: this.tiktokOf(row), gbpAck: gOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       blockers = plan.ready ? [] : plan.problems;
       if (plan.ready && this.channelsOf(row).includes('google')) {
         const g = await this.googleGate(tenantId, row.message, this.mediaOf(row), { ack: gOpts?.ack ?? null, enforceAi: true });
@@ -1521,10 +1547,11 @@ export class SocialPublishService {
     const tt = await this.tiktokFor(row.tenantId);
     const channels = this.channelsOf(row);
     const media = this.mediaOf(row);
-    const plan: PublishPlan = planPublish({ channels, message: row.message, media, tiktok: this.tiktokOf(row) }, conn?.page ?? null, gbp, tt);
+    const plan: PublishPlan = planPublish({ channels, message: row.message, media, tiktok: this.tiktokOf(row) }, conn?.page ?? null, gbp, tt, await this.igdFor(row.tenantId));
     // A Meta channel that planned OK has a Page behind it (the planner refuses
     // otherwise); the second clause only keeps the compiler honest about `conn`.
-    const needsMeta = plan.plans.some((p) => p.channel !== 'google' && p.channel !== 'tiktok');
+    // rt500: an Instagram on Instagram Login needs no Page.
+    const needsMeta = plan.plans.some((p) => p.channel === 'facebook' || (p.channel === 'instagram' && !String(p.targetId ?? '').startsWith(IG_DIRECT_PREFIX)));
     if (!plan.ready || (needsMeta && !conn)) {
       const error = plan.problems.join(' ') || 'Chưa kết nối Trang.';
       await this.fail(row, error);
@@ -1539,6 +1566,12 @@ export class SocialPublishService {
       const g = await this.googleGate(row.tenantId, row.message, media, { ack: this.gbpOf(row)?.ack ?? null, enforceAi: false });
       if (g) { await this.fail(row, g); return { ok: false, error: g, results: [] }; }
     }
+
+    // rt500: the same post twice on the same network — the same caption or the
+    // same first picture already went out this week — is refused here, before
+    // anything is claimed, with the day of the one already live.
+    const dup = await this.duplicateLive(row, channels, media);
+    if (dup) { await this.fail(row, dup, Array.isArray(row.results) ? row.results as PublishResult[] : [], true); return { ok: false, error: dup, results: [] }; }
 
     // Claim it first. Two scheduler instances running the same minute must not
     // both publish: a duplicate post is visible to every follower the salon has.
@@ -1567,7 +1600,7 @@ export class SocialPublishService {
           ? await this.toTikTok(row.tenantId, row.message, media, this.tiktokOf(row))
           : p.channel === 'facebook'
             ? await this.toFacebook(p.targetId!, conn!.token, row.message, media)
-            : await this.toInstagram(p.targetId!, conn!.token, instagramMedia(media), row.message);
+            : await this.toInstagramGuarded(row, p.targetId!, conn?.token ?? null, instagramMedia(media));
       fresh.push(r);
     }
     const results = [...prior, ...fresh];
@@ -2001,13 +2034,13 @@ export class SocialPublishService {
    * exactly like a flaky API — which is how this gets misdiagnosed. Polling
    * status_code is the documented way, and the only reliable one.
    */
-  private async awaitContainer(id: string, token: string, tries = 20, gapMs = 3000): Promise<string | null> {
+  private async awaitContainer(id: string, token: string, tries = 20, gapMs = 3000, host = GRAPH): Promise<string | null> {
     for (let i = 0; i < tries; i += 1) {
       // A photo is normally FINISHED on the first poll, so the first check must
       // happen BEFORE any sleep — otherwise every photo post pays three seconds
       // it does not need.
       const res = await fetch(
-        `${GRAPH}/${id}?fields=status_code,status&access_token=${encodeURIComponent(token)}`,
+        `${host}/${id}?fields=status_code,status&access_token=${encodeURIComponent(token)}`,
         { signal: AbortSignal.timeout(15_000) },
       ).catch(() => null);
       const j = await res?.json().catch(() => null) as { status_code?: string; status?: string } | null;
@@ -2025,7 +2058,7 @@ export class SocialPublishService {
   }
 
   /** One container. `child` marks it as part of a carousel rather than a post. */
-  private async igContainer(igId: string, token: string, m: MediaItem, caption: string | null, child: boolean) {
+  private async igContainer(igId: string, token: string, m: MediaItem, caption: string | null, child: boolean, host = GRAPH) {
     const body = new URLSearchParams({ access_token: token });
     if (m.kind === 'video') {
       body.set('video_url', m.url);
@@ -2037,16 +2070,63 @@ export class SocialPublishService {
     }
     if (child) body.set('is_carousel_item', 'true');
     if (caption !== null) body.set('caption', caption);
-    return this.post(`${GRAPH}/${igId}/media`, body, 60_000);
+    return this.post(`${host}/${igId}/media`, body, 60_000);
   }
 
-  private async toInstagram(igId: string, token: string, media: MediaItem[], caption: string): Promise<PublishResult> {
-    const fail = (e: string, unsure = false): PublishResult => ({ channel: 'instagram', id: null, url: null, error: e, ...(unsure ? { unsure: true } : {}) });
-    try {
-      let creationId: string;
+  /**
+   * rt500 — Instagram, either through the Page or through Instagram Login, and
+   * never twice. On a retry (the post was tried before), the account's latest
+   * media is read first: a post that went live while its answer was lost is
+   * recorded as posted, and a container the last try finished is published
+   * instead of making a new one.
+   */
+  private async toInstagramGuarded(row: PostRow, target: string, pageToken: string | null, media: MediaItem[]): Promise<PublishResult> {
+    const direct = target.startsWith(IG_DIRECT_PREFIX);
+    const igId = direct ? target.slice(IG_DIRECT_PREFIX.length) : target;
+    const host = direct ? IG_GRAPH : GRAPH;
+    const token = direct ? await this.igDirect?.tokenFor(row.tenantId).catch(() => null) ?? null : pageToken;
+    const tag = direct ? { via: 'ig_direct' as const } : {};
+    if (!token) return { channel: 'instagram', id: null, url: null, error: 'Kết nối Instagram đã hết hạn hoặc bị gỡ. Vào Kết nối kênh để kết nối lại.', ...tag };
+    if ((row.attempts ?? 0) > 0) {
+      const since = new Date(Math.max(new Date(row.createdAt ?? row.scheduledAt).getTime() - 3_600_000, Date.now() - 3 * 86_400_000));
+      const hit = alreadyLive(await recentIgMedia(host, igId, token), row.message, since);
+      if (hit) {
+        this.log.log(`Post ${row.id}: already live on Instagram (${hit.id}) — recorded, not posted again`);
+        return { channel: 'instagram', id: hit.id, url: hit.permalink ?? null, error: null, recovered: true, ...tag };
+      }
+    }
+    const lastTry = (Array.isArray(row.results) ? row.results as PublishResult[] : []).filter((r) => r?.channel === 'instagram' && r.error && r.containerId).pop();
+    const r = await this.toInstagram(igId, token, media, row.message, host, lastTry?.containerId ?? null);
+    return { ...r, ...tag };
+  }
 
-      if (media.length === 1) {
-        const c = await this.igContainer(igId, token, media[0], caption, false);
+  /** rt500: the same caption or first picture already went out on one of these networks this week → the sentence that says so. */
+  private async duplicateLive(row: PostRow, channels: string[], media: MediaItem[]): Promise<string | null> {
+    const others = await this.posts?.findMany({
+      where: { tenantId: row.tenantId, id: { not: row.id }, status: { in: ['posted', 'publishing'] }, scheduledAt: { gte: new Date(Date.now() - 8 * 86_400_000) } },
+      select: { id: true, message: true, media: true, channels: true, status: true, scheduledAt: true, postedAt: true }, take: 100,
+    }).catch(() => []) as PostRow[];
+    const cand = (r: PostRow): DupCandidate => ({ id: r.id, message: r.message, firstMedia: this.mediaOf(r)[0]?.url ?? null, channels: this.channelsOf(r), status: r.status, when: new Date(r.postedAt ?? r.scheduledAt) });
+    const me: DupCandidate = { id: row.id, message: row.message, firstMedia: media[0]?.url ?? null, channels, status: row.status, when: new Date() };
+    const hit = duplicateOf(me, (others ?? []).map(cand));
+    if (!hit) return null;
+    const d = new Date(hit.when);
+    return `Bài này trùng với bài đã đăng ngày ${d.getUTCDate()}/${d.getUTCMonth() + 1} (cùng caption hoặc cùng ảnh/video) — không đăng lần 2. Đổi caption hoặc ảnh nếu muốn đăng lại.`;
+  }
+
+  private async toInstagram(igId: string, token: string, media: MediaItem[], caption: string, host = GRAPH, reuse: string | null = null): Promise<PublishResult> {
+    let made: string | null = null;
+    const fail = (e: string, unsure = false): PublishResult => ({ channel: 'instagram', id: null, url: null, error: e, ...(unsure ? { unsure: true } : {}), ...(made ? { containerId: made } : {}) });
+    try {
+      let creationId = '';
+
+      // rt500: a container an earlier attempt finished is published as it is — never a second one.
+      if (reuse) {
+        const st = await fetch(`${host}/${reuse}?fields=status_code&access_token=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(15_000) }).then((r) => r.json()).catch(() => null) as { status_code?: string } | null;
+        if (st?.status_code === 'FINISHED') creationId = reuse;
+      }
+      if (creationId) { /* reused */ } else if (media.length === 1) {
+        const c = await this.igContainer(igId, token, media[0], caption, false, host);
         if (!c.ok || !c.json?.id) return fail(metaErrorText(c.json?.error, `Instagram ${c.status}`));
         creationId = c.json.id;
       } else {
@@ -2054,15 +2134,15 @@ export class SocialPublishService {
         // transcoding fails the parent, and the salon sees "unknown error".
         const children: string[] = [];
         for (const m of media) {
-          const c = await this.igContainer(igId, token, m, null, true);
+          const c = await this.igContainer(igId, token, m, null, true, host);
           if (!c.ok || !c.json?.id) return fail(metaErrorText(c.json?.error, `Instagram ${c.status}`));
           if (m.kind === 'video') {
-            const err = await this.awaitContainer(c.json.id, token);
+            const err = await this.awaitContainer(c.json.id, token, 20, 3000, host);
             if (err) return fail(err);
           }
           children.push(c.json.id);
         }
-        const parent = await this.post(`${GRAPH}/${igId}/media`, new URLSearchParams({
+        const parent = await this.post(`${host}/${igId}/media`, new URLSearchParams({
           media_type: 'CAROUSEL', children: children.join(','), caption, access_token: token,
         }), 60_000);
         if (!parent.ok || !parent.json?.id) return fail(metaErrorText(parent.json?.error, `Instagram ${parent.status}`));
@@ -2080,10 +2160,11 @@ export class SocialPublishService {
       // The saving was one status call of a few hundred milliseconds, on a job
       // that runs in the background. The cost was an intermittent failure that
       // looks like a different bug every time it appears.
-      const err = await this.awaitContainer(creationId, token);
+      made = creationId;
+      const err = await this.awaitContainer(creationId, token, 20, 3000, host);
       if (err) return fail(err);
 
-      const p = await this.post(`${GRAPH}/${igId}/media_publish`, new URLSearchParams({
+      const p = await this.post(`${host}/${igId}/media_publish`, new URLSearchParams({
         creation_id: creationId, access_token: token,
       }), 60_000);
       // The one call that makes the post live: no answer here is "unsure".
@@ -2097,7 +2178,7 @@ export class SocialPublishService {
       let permalink: string | null = null;
       try {
         const pl = await fetch(
-          `${GRAPH}/${p.json.id}?fields=permalink&access_token=${encodeURIComponent(token)}`,
+          `${host}/${p.json.id}?fields=permalink&access_token=${encodeURIComponent(token)}`,
           { signal: AbortSignal.timeout(15_000) },
         );
         const j = await pl.json().catch(() => null) as { permalink?: string } | null;

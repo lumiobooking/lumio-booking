@@ -56,6 +56,9 @@ export class PlatformConfigService {
     dataforseo_login: 'DATAFORSEO_LOGIN',
     dataforseo_password: 'DATAFORSEO_PASSWORD',
     google_maps_browser_key: 'GOOGLE_MAPS_BROWSER_KEY',
+    // rt500 — Instagram API with Instagram Login (an Instagram without a Facebook Page).
+    instagram_app_id: 'INSTAGRAM_APP_ID',
+    instagram_app_secret: 'INSTAGRAM_APP_SECRET',
   };
 
   constructor(private readonly prisma: PrismaService, private readonly config: ConfigService) {}

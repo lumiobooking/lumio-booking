@@ -211,7 +211,11 @@ export function shapeOf(media: MediaItem[]): PostShape {
   return m[0].kind === 'video' ? 'video' : 'image';
 }
 
-export function planPublish(draft: PostDraft, page: ConnectedPage | null, google: GoogleLocation | null = null, tiktok: TikTokTarget | null = null): PublishPlan {
+/** rt500: an Instagram connected with Instagram Login (no Page). Used only when the Page carries none. */
+export interface IgDirectTarget { igId: string; username: string }
+const IGD = 'igd:';
+
+export function planPublish(draft: PostDraft, page: ConnectedPage | null, google: GoogleLocation | null = null, tiktok: TikTokTarget | null = null, igDirect: IgDirectTarget | null = null): PublishPlan {
   const wanted = Array.from(new Set(draft.channels ?? []));
   const text = (draft.message ?? '').trim();
   const media = (draft.media ?? []).filter((m) => m && typeof m.url === 'string');
@@ -230,11 +234,17 @@ export function planPublish(draft: PostDraft, page: ConnectedPage | null, google
       plans.push({ channel, ok: refusal === null, targetId: refusal === null ? google!.parent : null, refusal });
       continue;
     }
-    const refusal = refuse(channel, { text, media, shape }, page);
+    // rt500: Instagram rides the Page when the Page carries one; otherwise the direct login, if any.
+    const igPage: ConnectedPage | null = channel === 'instagram' && !page?.igId && igDirect
+      ? { pageId: '', igId: `${IGD}${igDirect.igId}`, igUsername: igDirect.username, pageName: null, enabled: true }
+      : page;
+    const refusal = channel === 'instagram' && !igPage
+      ? 'Tiệm chưa kết nối Instagram. Kết nối qua Trang Facebook, hoặc bấm “Kết nối Instagram (không cần Facebook)” ở Kết nối kênh.'
+      : refuse(channel, { text, media, shape }, igPage);
     plans.push({
       channel,
       ok: refusal === null,
-      targetId: refusal === null ? (channel === 'facebook' ? page!.pageId : page!.igId) : null,
+      targetId: refusal === null ? (channel === 'facebook' ? page!.pageId : igPage!.igId) : null,
       refusal,
     });
   }
@@ -279,7 +289,7 @@ function refuse(channel: Channel, c: Checked, page: ConnectedPage | null): strin
 
   // ---- Instagram ----
   if (!page.igId) {
-    return 'Trang Facebook này chưa liên kết tài khoản Instagram chuyên nghiệp. Liên kết trong cài đặt Trang trên Facebook rồi kết nối lại.';
+    return 'Trang Facebook này chưa liên kết tài khoản Instagram chuyên nghiệp. Liên kết trong cài đặt Trang, hoặc bấm “Kết nối Instagram (không cần Facebook)” ở Kết nối kênh.';
   }
   // The Content Publishing API has no text-only post. There is no way to make
   // this work by trying harder, so it is refused here instead of failing in a

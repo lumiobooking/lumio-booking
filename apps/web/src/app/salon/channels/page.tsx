@@ -42,6 +42,12 @@ interface TikTokConf {
   creator: { privacyOptions: string[]; maxDurationSec: number } | null; clientConfigured: boolean; lastError: string | null;
 }
 
+/** rt500: Instagram connected with Instagram Login (no Facebook Page). */
+interface IgConf {
+  connected: boolean; username: string | null; accountType: string | null; expiresAt: string | null;
+  viaPage: boolean; pageUsername: string | null; samePage: boolean; configured: boolean;
+}
+
 type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'error'; message: string; forbidden: boolean };
 
 export default function ChannelsPage() {
@@ -58,6 +64,7 @@ function Inner() {
   const [meta, setMeta] = useState<Load<MetaConf>>({ state: 'loading' });
   const [gbp, setGbp] = useState<Load<GbpConf>>({ state: 'loading' });
   const [tt, setTt] = useState<Load<TikTokConf>>({ state: 'loading' });
+  const [ig, setIg] = useState<Load<IgConf>>({ state: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
   // Back from a consent screen: one more look a few seconds later (see below).
   const [refreshSoon, setRefreshSoon] = useState(false);
@@ -72,7 +79,7 @@ function Inner() {
 
   const load = useCallback(async () => {
     if (!token) return;
-    await Promise.all([pull<MetaConf>('/messenger', setMeta), pull<GbpConf>('/google-reviews', setGbp), pull<TikTokConf>('/tiktok', setTt)]);
+    await Promise.all([pull<MetaConf>('/messenger', setMeta), pull<GbpConf>('/google-reviews', setGbp), pull<TikTokConf>('/tiktok', setTt), pull<IgConf>('/instagram-direct', setIg)]);
   }, [token, pull]);
   useEffect(() => { load(); }, [load]);
 
@@ -85,16 +92,22 @@ function Inner() {
   // Back from a consent screen: say how it went.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const g = q.get('gbp'); const t = q.get('tiktok');
-    if (g === 'connected' || t === 'connected') {
+    const g = q.get('gbp'); const t = q.get('tiktok'); const i = q.get('instagram');
+    if (g === 'connected' || t === 'connected' || i === 'connected') {
       notify('success', T('Đã kết nối.', 'Connected.'));
       // The account's name and avatar are fetched just after the redirect
       // (the callback no longer waits for them), so look once more shortly.
       setRefreshSoon(true);
     }
     if (t === 'error' && q.get('msg') === 'account_in_use') notify('error', T('Tài khoản TikTok này đang nối với một tiệm khác trên Lumio, nên không nối vào tiệm này. Trên màn TikTok, bấm đổi tài khoản và chọn đúng TikTok của tiệm (hoặc mở cửa sổ ẩn danh rồi kết nối lại).', 'This TikTok account is already connected to another salon on Lumio, so it was not connected here. On TikTok\'s screen, switch to this salon\'s own account (or use a private window) and connect again.'));
+    else if (i === 'error') {
+      const m = q.get('msg') || 'error';
+      notify('error', m === 'account_in_use' ? T('Instagram này đang nối với một tiệm khác trên Lumio, nên không nối vào tiệm này.', 'This Instagram is connected to another salon on Lumio.')
+        : m === 'not_professional' ? T('Đây là tài khoản Instagram cá nhân. Trong app Instagram: Cài đặt → Loại tài khoản → Chuyển sang tài khoản chuyên nghiệp (miễn phí), rồi kết nối lại.', 'This is a personal Instagram account. Switch it to a professional account in the Instagram app, then connect again.')
+        : `${T('Kết nối Instagram không thành công', 'Instagram connection failed')} (${m}).`);
+    }
     else if (g === 'error' || t === 'error') notify('error', `${T('Kết nối không thành công', 'Connection failed')} (${q.get('msg') || 'error'}).`);
-    if (g || t) window.history.replaceState({}, '', window.location.pathname);
+    if (g || t || i) window.history.replaceState({}, '', window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -170,6 +183,46 @@ function Inner() {
               {meta.state === 'ok' && meta.data.pages.length ? T('Kết nối lại / thêm Trang', 'Reconnect / add a Page') : T('Kết nối Facebook →', 'Connect Facebook →')}
             </button>}
             <Link href="/salon/messenger" style={linkBtn}>{T('Cài đặt bot →', 'Bot settings →')}</Link>
+          </Actions>
+          {ownerOnly}
+        </Card>
+
+        {/* ---- rt500: Instagram without a Facebook Page ---- */}
+        <Card
+          icon="📸" title={T('Instagram (không cần Facebook)', 'Instagram (no Facebook needed)')}
+          uses={[T('Đăng ảnh, Reels, bộ ảnh theo lịch', 'Scheduled photos, Reels, carousels')]}
+          status={ig.state === 'ok' ? (ig.data.connected ? (ig.data.samePage || ig.data.viaPage ? 'warn' : 'ok') : 'off') : ig.state === 'error' ? 'error' : 'loading'}
+          vi={vi}
+        >
+          {ig.state === 'ok' && (
+            ig.data.connected ? (
+              <div style={{ fontSize: 13, color: 'var(--ce2e8f0)' }}>
+                <b>@{ig.data.username}</b>{ig.data.accountType && <span style={{ color: 'var(--c94a3b8)' }}> · {ig.data.accountType === 'BUSINESS' ? T('Doanh nghiệp', 'Business') : T('Người sáng tạo', 'Creator')}</span>}
+                {ig.data.username && /^[A-Za-z0-9._]{1,30}$/.test(ig.data.username) && (
+                  <div style={{ marginTop: 5 }}><OpenOn href={`https://www.instagram.com/${ig.data.username}/`} color="#d62976" label={T('Mở Instagram', 'Open Instagram')} /></div>
+                )}
+                {ig.data.viaPage && (
+                  <div style={{ color: 'var(--cfde68a)', fontSize: 12, marginTop: 4 }}>
+                    {T(`Trang Facebook của tiệm đã có Instagram @${ig.data.pageUsername ?? ''}: bài đăng đi qua Trang. Kết nối này đang tạm nghỉ, không bao giờ đăng 2 lần.`, `The salon's Page already carries Instagram @${ig.data.pageUsername ?? ''}: posts go through the Page; this connection stays idle.`)}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.55 }}>
+                {ig.data.configured
+                  ? T('Dùng khi Instagram của tiệm KHÔNG liên kết Trang Facebook. Tài khoản phải là tài khoản chuyên nghiệp (Doanh nghiệp hoặc Người sáng tạo) — chuyển trong app Instagram, miễn phí. Bấm Kết nối → đăng nhập Instagram của tiệm → Cho phép.', 'For an Instagram NOT linked to a Facebook Page. It must be a professional account (Business or Creator). Connect → sign in to the salon’s Instagram → Allow.')
+                  : T('Nền tảng chưa cấu hình Instagram App — đội Lumio đang đăng ký với Meta.', 'Instagram is not configured on the platform yet — the Lumio team is registering the app with Meta.')}
+                {ig.data.viaPage && <div style={{ marginTop: 4 }}>{T(`Tiệm đã có Instagram @${ig.data.pageUsername ?? ''} qua Trang Facebook — không cần kết nối thêm.`, `Already connected through the Page (@${ig.data.pageUsername ?? ''}).`)}</div>}
+              </div>
+            )
+          )}
+          {ig.state === 'error' && <Err vi={vi} e={ig} />}
+          <Actions>
+            {canConnect && ig.state === 'ok' && (
+              ig.data.connected
+                ? <button style={ghost} disabled={busy === 'ig'} onClick={() => post('ig', '/instagram-direct/disconnect', T('Ngắt kết nối Instagram? Bài đã chốt lịch lên Instagram sẽ không đăng.', 'Disconnect Instagram? Scheduled Instagram posts will not go out.'))}>{T('Ngắt kết nối', 'Disconnect')}</button>
+                : <button style={primary} disabled={busy === 'ig' || !ig.data.configured} onClick={() => go('ig', '/instagram-direct/connect')}>{busy === 'ig' ? T('Đang mở Instagram…', 'Opening Instagram…') : T('Kết nối Instagram →', 'Connect Instagram →')}</button>
+            )}
           </Actions>
           {ownerOnly}
         </Card>

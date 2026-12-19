@@ -102,6 +102,10 @@ export function CreateBookingForm({
   const askLocation = uiIndustry() === 'REAL_ESTATE' || uiIndustry() === 'SERVICE';
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // rt521: a party whose lead is booked but some guests are not yet. The form
+  // stays open on them (it used to close and take the "1/2 booked" note with
+  // it), says why each one was refused, and retries only those guests.
+  const [party, setParty] = useState<{ groupId: string; startTime: string; groupNote: string; outsideOk: boolean; here: boolean; lead: string; failed: number[] } | null>(null);
   // "The customer is here now" — null = follow the time (on for a start near
   // now), true/false = the desk decided. A walk-in booked at the counter must
   // land as "Đã đến" (ARRIVED) and on the floor, not as Pending.
@@ -248,8 +252,60 @@ export function CreateBookingForm({
   const autoPick = form.staffId !== '__none';
   const chosenStaff = form.staffId && form.staffId !== '__none' ? form.staffId : '';
 
+  // One guest of a party: same time and group as the lead, no contact of their own.
+  async function postGuest(i: number, ctx: { groupId: string; startTime: string; groupNote: string; outsideOk: boolean; here: boolean; lead: string }): Promise<string | null> {
+    const g = people[i];
+    try {
+      await apiFetch('/bookings', {
+        method: 'POST',
+        token,
+        body: {
+          serviceId: g.serviceIds[0],
+          serviceIds: g.serviceIds,
+          startTime: ctx.startTime,
+          customerFirstName: g.name.trim() || `${t('bk.guestLabel')} ${i + 1}`,
+          // This guest's own technician; '' = by turn and skill.
+          ...(g.staffId && g.staffId !== '__none' ? { staffId: g.staffId } : { autoAssign: g.staffId !== '__none' }),
+          ...(ctx.outsideOk ? { outsideHours: true } : {}),
+          partySize: partyN,
+          groupId: ctx.groupId,
+          notes: `${ctx.groupNote} — ${ctx.lead}`.trim(),
+          ...(ctx.here ? { arrivedNow: true } : {}),
+        },
+      });
+      return null;
+    } catch (err) {
+      return (err instanceof Error ? err.message : String(err)).replace(/^[A-Z_]{4,}:\s*/, '');
+    }
+  }
+
+  // Guests that were refused: name and the server's reason, one per line.
+  function partialMessage(failed: { i: number; why: string }[]) {
+    const who = (i: number) => people[i]?.name.trim() || `${t('bk.guestLabel')} ${i + 1}`;
+    const head = vi
+      ? `Đã đặt ${partyN - failed.length}/${partyN} người. Chưa đặt được:`
+      : `Booked ${partyN - failed.length} of ${partyN}. Not booked yet:`;
+    const tail = vi ? 'Đổi thợ hoặc dịch vụ cho người này ở trên, rồi bấm “Thêm khách còn thiếu”.' : 'Change their technician or service above, then press “Add the missing guests”.';
+    return `${head} ${failed.map((f) => `${who(f.i)} — ${f.why}`).join(' · ')}. ${tail}`;
+  }
+
+  async function retryGuests() {
+    if (!party) return;
+    setError(null); setSubmitting(true);
+    const failed: { i: number; why: string }[] = [];
+    for (const i of party.failed) {
+      const why = await postGuest(i, party);
+      if (why) failed.push({ i, why });
+    }
+    setSubmitting(false);
+    if (failed.length) { setParty({ ...party, failed: failed.map((f) => f.i) }); setError(partialMessage(failed)); return; }
+    setParty(null);
+    onCreated();
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (party) { void retryGuests(); return; }
     setError(null);
     if (serviceIds.length === 0) { setError(t('bk.pickAtLeastOne')); return; }
     if (!form.customerFirstName.trim() && !customerId) { setError(vi ? 'Chọn khách cũ hoặc nhập tên khách mới.' : 'Pick a customer or type a new name.'); return; }
@@ -263,6 +319,21 @@ export function CreateBookingForm({
     if (empty.length > 0) { setError(t('bk.missingSvc').replace('{who}', empty.join(', '))); return; }
     if (outside) { setError(hoursMessage(form.startLocal, hoursCheck, vi)); return; }
     if (tooOld) { setError(pastText); return; }
+    // rt521: the server refuses one technician on two people at the same hour,
+    // and a technician already booked then — say so BEFORE the lead is booked,
+    // not after, with half the party on the calendar.
+    if (doubleBooked.length) {
+      const d = doubleBooked[0];
+      setError(vi ? `${d.name} không làm cùng lúc cho ${d.who.join(' và ')} được — chọn thợ khác cho một người (hoặc để “Tự chọn thợ”).`
+        : `${d.name} cannot serve ${d.who.join(' and ')} at the same time — pick another technician for one of them (or “Pick automatically”).`);
+      return;
+    }
+    const busyGuest = people.map((p, i) => ({ p, i })).find(({ p, i }) => i > 0 && i < partyN && p.staffId && p.staffId !== '__none' && freeStaff?.busy.has(p.staffId));
+    if (busyGuest) {
+      setError(vi ? `${staffName(busyGuest.p.staffId)} đã có lịch giờ này — chọn thợ khác cho ${nameOf(busyGuest.i)} (hoặc để “Tự chọn thợ”).`
+        : `${staffName(busyGuest.p.staffId)} is booked at that time — pick another technician for ${nameOf(busyGuest.i)} (or “Pick automatically”).`);
+      return;
+    }
     setSubmitting(true);
     // form.startLocal is the SALON's wall clock — the receptionist typed the
     // customer's hour, not their own browser's. The salon's zone is passed in
@@ -312,40 +383,19 @@ export function CreateBookingForm({
       // strangers into one customer record. Staff rename them on arrival.
       // Each guest goes to the technician picked for them; a guest left on
       // "automatic" is placed by turn rotation and skill, like before.
-      const failed: string[] = [];
-      for (let i = 2; i <= partyN; i++) {
-        const g = people[i - 1];
-        try {
-          await apiFetch('/bookings', {
-            method: 'POST',
-            token,
-            body: {
-              serviceId: g.serviceIds[0],
-              serviceIds: g.serviceIds,
-              startTime,
-              customerFirstName: g.name.trim() || `${t('bk.guestLabel')} ${i}`,
-              // This guest's own technician; '' = by turn and skill.
-              ...(g.staffId && g.staffId !== '__none' ? { staffId: g.staffId } : { autoAssign: g.staffId !== '__none' }),
-              ...(outsideOk ? { outsideHours: true } : {}),
-              partySize: partyN,
-              groupId,
-              notes: `${groupNote} — ${form.customerFirstName || ''}`.trim(),
-              ...(hereNow ? { arrivedNow: true } : {}),
-            },
-          });
-        } catch {
-          failed.push(g.name.trim() || `${t('bk.guestLabel')} ${i}`);
+      if (partyN > 1 && groupId) {
+        const ctx = { groupId, startTime, groupNote: groupNote ?? '', outsideOk, here: hereNow, lead: form.customerFirstName || '' };
+        const failed: { i: number; why: string }[] = [];
+        for (let i = 1; i < partyN; i++) {
+          const why = await postGuest(i, ctx);
+          if (why) failed.push({ i, why });
         }
-      }
-      if (failed.length) {
-        // The booker IS booked; say so plainly rather than showing a bare
-        // failure that makes staff redo the whole form.
-        setError(
-          t('bk.groupPartial')
-            .replace('{ok}', String(partyN - failed.length))
-            .replace('{n}', String(partyN))
-            .replace('{who}', failed.join(', ')),
-        );
+        if (failed.length) {
+          // The lead IS booked: keep the form open on the guests still missing.
+          setParty({ ...ctx, failed: failed.map((f) => f.i) });
+          setError(partialMessage(failed));
+          return;
+        }
       }
       onCreated();
     } catch (err) {
@@ -562,8 +612,13 @@ export function CreateBookingForm({
           disabled={submitting || people.some((p) => p.serviceIds.length === 0)}
           style={{ ...ui.primaryBtn, padding: '10px 22px', fontSize: 14, opacity: (submitting || people.some((p) => p.serviceIds.length === 0)) ? 0.5 : 1, cursor: (submitting || people.some((p) => p.serviceIds.length === 0)) ? 'not-allowed' : 'pointer' }}
         >
-          {submitting ? t('bk.creating') : `+ ${hereNow ? (vi ? 'Tạo & check-in' : 'Create & check in') : t('bk.createBooking')}${partyN > 1 ? ` (${partyN})` : ''}`}
+          {submitting ? t('bk.creating') : party ? (vi ? `+ Thêm khách còn thiếu (${party.failed.length})` : `+ Add the missing guests (${party.failed.length})`) : `+ ${hereNow ? (vi ? 'Tạo & check-in' : 'Create & check in') : t('bk.createBooking')}${partyN > 1 ? ` (${partyN})` : ''}`}
         </button>
+        {party && !submitting && (
+          <button type="button" onClick={() => { setParty(null); onCreated(); }} style={{ background: 'transparent', border: '1px solid var(--c334155)', borderRadius: 10, color: 'var(--ce2e8f0)', fontWeight: 600, cursor: 'pointer', padding: '10px 16px', fontSize: 14 }}>
+            {vi ? 'Xong, để sau' : 'Done for now'}
+          </button>
+        )}
       </div>
     </form>
   );

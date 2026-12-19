@@ -83,6 +83,22 @@ export class AiVideoController {
   scenes(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.restructure(user, id, body ?? {}); }
 
   // ---- rt342: AI voice-over, ideas, numbers after posting
+  // rt524: free stock scenes (Pexels) — add to a draft video, and the salon's on/off switch
+  @Post('projects/:id/stock')
+  stock(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.addStock(user, id, body ?? {}); }
+
+  @Get('projects/:id/media')
+  mediaSearch(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Query('q') q: string) { return this.svc.mediaSearch(user, id, q); }
+
+  @Post('projects/:id/media')
+  mediaAction(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) { return this.svc.mediaAction(user, id, body ?? {}); }
+
+  @Get('stock-settings')
+  stockSettings(@CurrentUser() user: AuthenticatedUser) { return this.svc.stockSettings(user); }
+
+  @Patch('stock-settings')
+  setStock(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.setStock(user, body ?? {}); }
+
   @Get('voices')
   voices(@CurrentUser() user: AuthenticatedUser) { return this.svc.voices(user); }
 

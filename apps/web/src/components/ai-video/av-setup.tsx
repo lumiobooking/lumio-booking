@@ -190,6 +190,7 @@ export function AvSetup({ d, busy, onReload, onBuild }: { d: AvDetail; busy: boo
                           <span className="grid h-full place-items-center text-[18px]">🎙</span>
                         )}
                         <span className="absolute bottom-0.5 left-0.5 rounded bg-black/65 px-1 text-[8.5px] font-bold text-white">{f.mime.startsWith("image/") ? "ẢNH" : f.width === 0 ? "GIỌNG" : fmtClock(f.durationMs)}</span>
+                        {f.fileName.startsWith(STOCK_PREFIX) ? <span className="absolute bottom-0.5 right-0.5 rounded bg-[#f59e0b] px-1 text-[8.5px] font-bold text-black" title="Cảnh kho miễn phí (Pexels) — không phải sản phẩm của tiệm">KHO</span> : null}
                         {a ? <span className="absolute inset-x-0 top-0 truncate bg-gradient-to-b from-black/75 to-transparent px-1 pb-2 pt-0.5 text-left text-[8.5px] font-bold text-white">{SHOT_KINDS_VI[a.kind]} · {"⭐".repeat(Math.min(5, best))}</span> : null}
                         {vision.busyId === f.id ? <span className="absolute inset-0 grid place-items-center bg-black/55 text-[9.5px] font-bold text-[#a3e635]">👁 AI đang xem…</span> : null}
                         {f.sttStatus === "done" ? <span className="absolute bottom-1 right-1 h-2 w-2 rounded-full bg-[#2fd07f]" title="AI đã nghe xong" /> : null}
@@ -757,6 +758,31 @@ function MotionFree({ projectId, images, onAdded }: { projectId: string; images:
   );
 }
 
+/** rt524: tên file của cảnh kho miễn phí (giống phía máy chủ, av.stock.ts). */
+const STOCK_PREFIX = "Cảnh kho · Pexels · ";
+
+/** rt524: tự thêm cảnh kho khi footage ngắn hơn độ dài video — tiệm tắt / mở được (chủ tiệm). */
+function StockAuto() {
+  const [s, setS] = useState<{ enabled: boolean; available: boolean; canEdit: boolean } | null>(null);
+  useEffect(() => {
+    let off = false;
+    void avFetch("/api/ai-video/stock-settings").then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j) setS(j); }).catch(() => undefined);
+    return () => { off = true; };
+  }, []);
+  if (!s) return null;
+  if (!s.available) return <span className="text-[10.5px] leading-[14px] text-[#f0b54a]">Máy chủ chưa có khoá Pexels — báo Lumio để bật kho cảnh miễn phí.</span>;
+  const toggle = async () => {
+    const r = await avFetch("/api/ai-video/stock-settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !s.enabled }) });
+    if (r.ok) setS(await r.json());
+  };
+  return (
+    <label className="flex items-start gap-1.5 text-[11px] leading-4 text-[#cfd5e1]">
+      <input type="checkbox" checked={s.enabled} disabled={!s.canEdit} onChange={() => void toggle()} className="mt-0.5" />
+      Tự thêm cảnh kho khi footage ngắn hơn độ dài video (lúc bấm Dựng). Cảnh kho có nhãn KHO, bỏ được.
+    </label>
+  );
+}
+
 function StockBox({ projectId, images, audios = [], freeMotion, paidMedia, onAdded }: { projectId: string; images: StockImage[]; audios?: Array<{ id: string; name: string; durationMs: number }>; freeMotion: boolean; paidMedia: boolean; onAdded: () => void }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"stock" | "motion" | "ai" | "video" | "avatar">("stock");
@@ -920,7 +946,8 @@ function StockBox({ projectId, images, audios = [], freeMotion, paidMedia, onAdd
                   </button>
                 ))}
               </div>
-              <span className="text-[10.5px] leading-[14px] text-[#646d80]">Ảnh / video từ Pexels — miễn phí dùng thương mại. Ghi công tác giả khi có thể.</span>
+              <span className="text-[10.5px] leading-[14px] text-[#646d80]">Ảnh / video từ Pexels — miễn phí dùng thương mại. Chỉ dùng làm cảnh không khí, chuyển đoạn; không dùng làm “kết quả” của tiệm.</span>
+              <StockAuto />
             </>
           ) : mode === "avatar" ? (
             <>

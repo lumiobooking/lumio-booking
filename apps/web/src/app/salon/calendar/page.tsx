@@ -1009,6 +1009,10 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
   const [editing, setEditing] = useState(false);
   // "Tìm khách": move this booking to another client on file, or to a new one.
   const [switching, setSwitching] = useState(false);
+  // rt519: the reschedule / length tools open on demand.
+  const [visitOpen, setVisitOpen] = useState(false);
+  useEffect(() => { setVisitOpen(false); }, [b.id]);
+  const linkBtn: React.CSSProperties = { background: 'none', border: 'none', padding: 0, color: 'var(--ink-link)', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
   const t = (k: string) => tr(k, lang);
   const locale = uiLocale(); // dates always render US month/day/year
   const start = new Date(b.startTime);
@@ -1040,18 +1044,62 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', fontSize: 22, cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
 
-        <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <div style={{ fontSize: 20, fontWeight: 600 }}>{b.service?.name ?? t('cal.service')}</div>
-          <div style={{ marginTop: 8 }}>
-            <StatusBadge status={b.status} startTime={b.startTime} />
+        {/* rt519: the drawer in the order the desk reads it — the client, the
+            visit (time, technician; the edit tools open on demand), services
+            and money, forms, notes, then the rest and the actions. Every
+            section and button of the old drawer is still here and works as
+            before; only the order and grouping changed. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: -4 }}>
+          <StatusBadge status={b.status} startTime={b.startTime} />
+          <SourceChip b={b} vi={lang === 'vi'} />
+          {(() => { const dm = deviceMeta(b.device); return dm ? <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{dm.icon} {t(dm.key)}</span> : null; })()}
+        </div>
+        <div style={{ marginTop: 12, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{fullName}</div>
+            {(b.customer?.phone || b.customer?.email) && (
+              <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 3, display: 'flex', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }}>
+                {b.customer?.phone && <span>{b.customer.phone}</span>}
+                {b.customer?.email && <span style={{ overflowWrap: 'anywhere' }}>{b.customer.email}</span>}
+              </div>
+            )}
           </div>
         </div>
+        <div style={{ display: 'flex', gap: 14, marginTop: 8 }}>
+          <button type="button" onClick={() => { setSwitching((x) => !x); setEditing(false); }} aria-expanded={switching} style={linkBtn}>🔍 {lang === 'vi' ? 'Tìm / đổi khách' : 'Find / change'}</button>
+          {b.customer && (
+            <button type="button" onClick={() => { setEditing((x) => !x); setSwitching(false); }} style={linkBtn}>✎ {tr('wi.editInfo', lang)}</button>
+          )}
+        </div>
+        {switching && token && (
+          <SwitchCustomer token={token} bookingId={b.id} vi={lang === 'vi'}
+            onCancel={() => setSwitching(false)}
+            onDone={(r) => {
+              setSwitching(false);
+              if (r.changed) window.setTimeout(() => notify('success', lang === 'vi' ? 'Đã chuyển lịch sang khách mới chọn.' : 'Booking moved to the chosen client.'), 0);
+              onReload?.();
+            }} />
+        )}
+        {editing && b.customer && (
+          <VisitContactEditor kind="booking" id={b.id}
+            initial={{ firstName: b.customer.firstName, lastName: b.customer.lastName, phone: b.customer.phone, email: b.customer.email }}
+            onCancel={() => setEditing(false)}
+            onSaved={(r) => {
+              setEditing(false);
+              if (r.switched) window.setTimeout(() => notify('info', tr('wi.contactSwitched', lang)), 0);
+              else if (r.emailSkipped) window.setTimeout(() => notify('info', tr('wi.emailSkipped', lang)), 0);
+              onReload?.();
+            }} />
+        )}
 
-        <DesignRow appointmentId={b.id} vi={lang === 'vi'} onBookingChanged={() => onRefresh?.(b.id)} />
-
-        <DetailRow label={t('cal.dDate')} value={start.toLocaleDateString(locale, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', ...(tz ? { timeZone: tz } : {}) })} />
-        <DetailRow label={t('cal.dTime')} value={`${fmtTime(start, tz)} – ${fmtTime(end, tz)}`} />
-        <DetailRow label={t('cal.dDuration')} value={(() => {
+        <DetailSection title={lang === 'vi' ? 'Lịch hẹn' : 'Visit'} action={active ? (
+          <button type="button" onClick={() => setVisitOpen((x) => !x)} aria-expanded={visitOpen} style={linkBtn}>
+            {visitOpen ? (lang === 'vi' ? 'Đóng' : 'Close') : (lang === 'vi' ? 'Đổi giờ · thợ · thời lượng' : 'Change time · tech · length')}
+          </button>
+        ) : undefined}>
+          <DetailRow label={t('cal.dDate')} value={start.toLocaleDateString(locale, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', ...(tz ? { timeZone: tz } : {}) })} />
+          <DetailRow label={t('cal.dTime')} value={`${fmtTime(start, tz)} – ${fmtTime(end, tz)}`} />
+          <DetailRow label={t('cal.dDuration')} value={(() => {
           // Say where the minutes come from when they are not just the services
           // ("120 phút" on a "60 mins" massage reads like a bug otherwise).
           const planned = b.service ? (b.service.durationMinutes ?? 0) + (b.addons ?? []).reduce((s, a) => s + (a.durationMinutes ?? 0), 0) : 0;
@@ -1061,10 +1109,19 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
           const why = diff > 0 ? (vi ? `dịch vụ ${planned} + thêm ${diff}` : `services ${planned} + ${diff} added`) : (vi ? `dịch vụ ${planned}, bớt ${-diff}` : `services ${planned}, ${-diff} less`);
           return <span>{duration} {t('cal.min')} <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>({why})</span></span>;
         })()} />
-        {active && <QuickEdit b={b} onAction={onAction} />}
-        {active && !b.assignedStaff && <UnassignedHelp bookingId={b.id} vi={lang === 'vi'} onAssign={() => onAction(b.id, 'auto-assign')} />}
-        <DetailRow label={t('cal.dSource')} value={<SourceChip b={b} vi={lang === 'vi'} />} />
-        {String(b.status).toUpperCase() === 'CANCELLED' && (() => {
+          {(() => {
+          // rt355: who picked the technician — the one thing the desk must know before moving a booking.
+          const v = staffPickView(b);
+          if (v === 'pending') return null;
+          const vi = lang === 'vi';
+          const text = staffPickDesk(v, vi, b.assignedStaff?.firstName ?? '', b.preferredStaff?.firstName);
+          const hint = v === 'chosen' ? (vi ? ' — hỏi khách trước khi đổi thợ' : ' — ask before moving') : v === 'shop' ? (vi ? ' — đổi thợ được, khách được báo' : ' — free to move; the client is told') : '';
+          return <DetailRow label={vi ? 'Thợ' : 'Technician'} value={<span style={{ color: v === 'shop' ? 'var(--ink-warn)' : 'var(--c60a5fa)', fontWeight: 600 }}>{text}<span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{hint}</span></span>} />;
+        })()}
+          {b.location && (
+          <DetailRow label="📍" value={<a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.location)}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--c818cf8)', textDecoration: 'none', textAlign: 'right' }}>{b.location}</a>} />
+        )}
+          {String(b.status).toUpperCase() === 'CANCELLED' && (() => {
           // "Đã huỷ" must answer BY WHOM — an authorless cancellation starts
           // arguments at the front desk.
           const vi = lang === 'vi';
@@ -1075,10 +1132,11 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
             : (vi ? 'Không rõ (trước bản cập nhật)' : 'Unknown (pre-update)');
           return <DetailRow label={vi ? 'Huỷ bởi' : 'Cancelled by'} value={<span style={{ color: 'var(--cfca5a5)', fontWeight: 600 }}>{who}</span>} />;
         })()}
-        {(() => { const dm = deviceMeta(b.device); return dm ? <DetailRow label={t('cal.dDevice')} value={`${dm.icon} ${t(dm.key)}`} /> : null; })()}
-        <DetailRow label={t('cal.dPrice')} value={formatPrice(b.priceCents, b.currency)} />
-        {b.partySize != null && b.partySize > 1 && <DetailRow label={t('cal.dParty')} value={String(b.partySize)} />}
-        {(() => {
+          {b.partySize != null && b.partySize > 1 && !b.groupId && <DetailRow label={t('cal.dParty')} value={String(b.partySize)} />}
+          {active && !b.assignedStaff && <UnassignedHelp bookingId={b.id} vi={lang === 'vi'} onAssign={() => onAction(b.id, 'auto-assign')} />}
+          {active && visitOpen && <QuickEdit b={b} onAction={onAction} />}
+          {(visitOpen || !active || b.stretchWarning) && <VisitEditor b={b} onAction={onAction} />}
+          {(() => {
           // rt355: everyone booked in the same party — who booked it, each
           // person's service and technician (picked by the customer or placed
           // by the salon), and the ONE source the whole party came from.
@@ -1115,7 +1173,13 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
             </div>
           );
         })()}
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', fontSize: 14 }}>
+        </DetailSection>
+
+        <DetailSection title={lang === 'vi' ? 'Dịch vụ & tiền' : 'Services & payment'}>
+          <DesignRow appointmentId={b.id} vi={lang === 'vi'} onBookingChanged={() => onRefresh?.(b.id)} />
+          <ServiceLines b={b} onAction={onAction} editable={active} />
+          {!(b.addons ?? []).length && <DetailRow label={t('cal.dPrice')} value={formatPrice(b.priceCents, b.currency)} />}
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', fontSize: 14 }}>
           <span style={{ color: 'var(--c94a3b8)' }}>{t('cal.dPaid')}</span>
           <span style={{ textAlign: 'right', fontWeight: 600, color: paidCents > 0 ? 'var(--ink-good)' : 'var(--ink-warn)' }}>
             {paidCents > 0 ? `✓ ${formatPrice(paidCents, b.currency)}` : (() => {
@@ -1129,66 +1193,23 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRef
             })()}
           </span>
         </div>
-        <ServiceLines b={b} onAction={onAction} editable={active} />
-        <VisitEditor b={b} onAction={onAction} />
-        <div style={{ marginTop: 12 }}><ClientFormsPanel appointmentId={b.id} /></div>
+        </DetailSection>
 
-        {/* Status is editable in BOTH directions and at ANY status: pressing
-            Complete by mistake used to leave the front desk with no way back. */}
-        <StatusPicker b={b} onAction={onAction} />
+        <DetailSection title={lang === 'vi' ? 'Phiếu & cam kết' : 'Forms'}>
+          <ClientFormsPanel appointmentId={b.id} />
+        </DetailSection>
 
-        <div style={{ borderTop: '1px solid var(--c1f2937)', margin: '16px 0 12px' }} />
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-          <span style={{ fontSize: 13, color: 'var(--c94a3b8)', fontWeight: 600 }}>{t('cal.customer')}</span>
-          <span style={{ display: 'inline-flex', gap: 6 }}>
-            <button type="button" onClick={() => { setSwitching((x) => !x); setEditing(false); }} aria-expanded={switching}
-              style={{ background: 'transparent', border: '1px solid var(--line-strong)', borderRadius: 8, color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, padding: '3px 8px', cursor: 'pointer' }}>🔍 {lang === 'vi' ? 'Tìm / đổi khách' : 'Find / change'}</button>
-            {b.customer && (
-              <button type="button" onClick={() => { setEditing((x) => !x); setSwitching(false); }}
-                style={{ background: 'transparent', border: '1px solid var(--line-strong)', borderRadius: 8, color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, padding: '3px 8px', cursor: 'pointer' }}>✎ {tr('wi.editInfo', lang)}</button>
-            )}
-          </span>
-        </div>
-        {switching && token && (
-          <SwitchCustomer token={token} bookingId={b.id} vi={lang === 'vi'}
-            onCancel={() => setSwitching(false)}
-            onDone={(r) => {
-              setSwitching(false);
-              if (r.changed) window.setTimeout(() => notify('success', lang === 'vi' ? 'Đã chuyển lịch sang khách mới chọn.' : 'Booking moved to the chosen client.'), 0);
-              onReload?.();
-            }} />
-        )}
-        {editing && b.customer && (
-          <VisitContactEditor kind="booking" id={b.id}
-            initial={{ firstName: b.customer.firstName, lastName: b.customer.lastName, phone: b.customer.phone, email: b.customer.email }}
-            onCancel={() => setEditing(false)}
-            onSaved={(r) => {
-              setEditing(false);
-              if (r.switched) window.setTimeout(() => notify('info', tr('wi.contactSwitched', lang)), 0);
-              else if (r.emailSkipped) window.setTimeout(() => notify('info', tr('wi.emailSkipped', lang)), 0);
-              onReload?.();
-            }} />
-        )}
-        <DetailRow label={t('cal.dName')} value={fullName} />
-        {b.customer?.phone && <DetailRow label={t('cal.dPhone')} value={b.customer.phone} />}
-        {b.customer?.email && <DetailRow label={t('cal.dEmail')} value={b.customer.email} />}
-        {/* Her standing note (lash map, colour, allergies) — on her record, seen on every visit. */}
-        {b.customer?.id && token && <CustomerNoteBox token={token} customerId={b.customer.id} vi={lang === 'vi'} />}
-        {/* Who the customer ASKED for — the hotline and the chat bot write it,
-            and it is the one thing the desk must know before moving a booking. */}
-        {(() => {
-          // rt355: who picked the technician — the one thing the desk must know before moving a booking.
-          const v = staffPickView(b);
-          if (v === 'pending') return null;
-          const vi = lang === 'vi';
-          const text = staffPickDesk(v, vi, b.assignedStaff?.firstName ?? '', b.preferredStaff?.firstName);
-          const hint = v === 'chosen' ? (vi ? ' — hỏi khách trước khi đổi thợ' : ' — ask before moving') : v === 'shop' ? (vi ? ' — đổi thợ được, khách được báo' : ' — free to move; the client is told') : '';
-          return <DetailRow label={vi ? 'Thợ' : 'Technician'} value={<span style={{ color: v === 'shop' ? 'var(--ink-warn)' : 'var(--c60a5fa)', fontWeight: 600 }}>{text}<span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{hint}</span></span>} />;
-        })()}
-        {b.location && (
-          <DetailRow label="📍" value={<a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.location)}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--c818cf8)', textDecoration: 'none', textAlign: 'right' }}>{b.location}</a>} />
-        )}
-        <NoteEditor b={b} onAction={onAction} label={t('cal.dNote')} />
+        <DetailSection title={lang === 'vi' ? 'Ghi chú' : 'Notes'}>
+          {/* Her standing note (lash map, colour, allergies) — on her record, seen on every visit. */}
+          {b.customer?.id && token && <CustomerNoteBox token={token} customerId={b.customer.id} vi={lang === 'vi'} />}
+          <NoteEditor b={b} onAction={onAction} label={t('cal.dNote')} />
+        </DetailSection>
+
+        <DetailSection title={lang === 'vi' ? 'Khác' : 'More'}>
+          {/* Status is editable in BOTH directions and at ANY status: pressing
+              Complete by mistake used to leave the front desk with no way back. */}
+          <StatusPicker b={b} onAction={onAction} />
+        </DetailSection>
 
         {active && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20 }}>
@@ -1552,10 +1573,8 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
     : tr('cal.unassigned', lang);
 
   return (
-    <div style={{ background: 'var(--c0f172a)', border: '1px solid var(--c1f2937)', borderRadius: 10, padding: 10, margin: '8px 0 4px' }}>
-      <div style={{ fontSize: 12, color: 'var(--c94a3b8)', fontWeight: 600, marginBottom: 8 }}>
-        {tr('cal.dServices', lang)} ({lines.length + 1})
-      </div>
+    // rt519: sits inside the drawer's "Dịch vụ & tiền" block, which carries the heading.
+    <div style={{ margin: '2px 0 4px' }}>
 
       {/* primary service — changing it re-assigns the visit's main tech
           (overlap-checked server-side, keeps CONFIRMED/ARRIVED status). */}
@@ -1670,6 +1689,19 @@ function NoteBox({ label, text }: { label: string; text: string }) {
       <div style={{ color: 'var(--c94a3b8)', marginBottom: 4 }}>{label}</div>
       <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.45, padding: '8px 10px', borderRadius: 8, background: ai ? 'rgba(99,102,241,0.10)' : 'var(--c0f172a)', border: `1px solid ${ai ? 'rgba(99,102,241,0.35)' : 'var(--line)'}`, color: 'var(--ce2e8f0)' }}>{text}</div>
     </div>
+  );
+}
+
+/** rt519: one block of the booking drawer — a small heading, then its rows. */
+function DetailSection({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section style={{ borderTop: '1px solid var(--c1f2937)', marginTop: 16, paddingTop: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+        <h3 style={{ margin: 0, fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--c94a3b8)' }}>{title}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 

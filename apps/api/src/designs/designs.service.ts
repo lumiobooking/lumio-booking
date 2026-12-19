@@ -327,16 +327,35 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     if (!row) throw new NotFoundException('No design for this appointment');
     const a: Row = await this.db.appointment.findFirst({
       where: { id: appointmentId, tenantId },
-      select: { id: true, status: true, startTime: true, endTime: true, assignedStaffId: true, currency: true, customer: { select: { firstName: true, phone: true } }, assignedStaff: { select: { firstName: true } }, tenant: { select: { name: true, timezone: true, market: true } } },
+      select: { id: true, status: true, startTime: true, endTime: true, priceCents: true, addons: true, assignedStaffId: true, currency: true, customer: { select: { firstName: true, phone: true } }, assignedStaff: { select: { firstName: true } }, tenant: { select: { name: true, timezone: true, market: true } } },
     });
     if (!a) throw new NotFoundException('Appointment not found');
-    const shift = endShiftMinutes(row.minutesApplied ?? 0, span?.minutes ?? 0);
+    // The level is a LINE on the visit, like any extra: its minutes move the end,
+    // its price joins the visit's price, and checkout picks it up with the rest.
+    // A new level replaces the old line, so it is never counted twice.
+    type Line = { id?: string; name?: string; priceCents?: number; durationMinutes?: number; kind?: string; staffMemberId?: string | null; rangeMinCents?: number; rangeMaxCents?: number };
+    const lines: Line[] = Array.isArray(a.addons) ? [...(a.addons as Line[])] : [];
+    const at = lines.findIndex((l) => l?.kind === 'design');
+    const prevLine = at >= 0 ? lines[at] : null;
+    // A design picked before levels became lines moved the end only (minutesApplied).
+    const prevMinutes = prevLine ? Math.max(0, Number(prevLine.durationMinutes) || 0) : Math.max(0, Number(row.minutesApplied) || 0);
+    const prevPrice = prevLine ? Math.max(0, Number(prevLine.priceCents) || 0) : 0;
+    const line: Line | null = span ? {
+      kind: 'design', name: `Design · ${span.name}`, priceCents: span.minCents, durationMinutes: span.minutes,
+      rangeMinCents: span.minCents, rangeMaxCents: span.maxCents, staffMemberId: a.assignedStaffId ?? null,
+    } : null;
+    if (at >= 0) { if (line) lines[at] = line; else lines.splice(at, 1); } else if (line) lines.push(line);
+    const shift = endShiftMinutes(prevMinutes, span?.minutes ?? 0);
+    const priceShift = (span?.minCents ?? 0) - prevPrice;
     const open = OPEN.includes(a.status);
     let endTime: Date = new Date(a.endTime);
-    if (shift !== 0 && open) {
+    if (open) {
       endTime = new Date(endTime.getTime() + shift * 60_000);
       if (endTime.getTime() <= new Date(a.startTime).getTime()) endTime = new Date(new Date(a.startTime).getTime() + 5 * 60_000);
-      await this.db.appointment.updateMany({ where: { id: appointmentId, tenantId }, data: { endTime } });
+      await this.db.appointment.updateMany({
+        where: { id: appointmentId, tenantId },
+        data: { endTime, priceCents: Math.max(0, (Number(a.priceCents) || 0) + priceShift), addons: lines },
+      });
     }
     await this.db.appointmentDesign.updateMany({
       where: { tenantId, appointmentId },

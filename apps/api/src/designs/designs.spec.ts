@@ -162,7 +162,7 @@ describe('rt517 — the salon picks the level', () => {
   function withEnd() {
     const m = make({ assigned: 's2', myStaffId: 's2' });
     const start = new Date(Date.now() + 86400_000);
-    const appt: Row = { id: 'a1', tenantId: 'tA', status: AppointmentStatus.CONFIRMED, startTime: start, endTime: new Date(start.getTime() + 60 * 60_000), assignedStaffId: 's2', currency: 'USD', customer: { firstName: 'Lisa', phone: '+15125550100' }, assignedStaff: { firstName: 'Kim' }, tenant: { name: 'Amy Nails', timezone: 'America/Chicago', market: 'US' }, priceCents: 6200 };
+    const appt: Row = { id: 'a1', tenantId: 'tA', status: AppointmentStatus.CONFIRMED, startTime: start, endTime: new Date(start.getTime() + 60 * 60_000), assignedStaffId: 's2', currency: 'USD', customer: { firstName: 'Lisa', phone: '+15125550100' }, assignedStaff: { firstName: 'Kim' }, tenant: { name: 'Amy Nails', timezone: 'America/Chicago', market: 'US' }, priceCents: 6200, addons: [{ kind: 'service', name: 'Chrome', priceCents: 1000, durationMinutes: 10 }] };
     m.db.appointment.findFirst = jest.fn(async ({ where }: Row) => (where.id === 'a1' && where.tenantId === 'tA' ? appt : where.id === undefined ? null : null));
     m.db.appointment.updateMany = jest.fn(async ({ data }: Row) => { Object.assign(appt, data); return { count: 1 }; });
     return { ...m, appt };
@@ -176,12 +176,19 @@ describe('rt517 — the salon picks the level', () => {
     expect(designs[0]).toMatchObject({ level: 'full', levelBy: 'salon', priceMinCents: 3000, priceMaxCents: 5000, minutesApplied: 40 });
     expect(new Date(appt.endTime).getTime() - end0).toBe(40 * 60_000);
     expect(r.shiftMinutes).toBe(40);
+    // the level is a line on the visit, priced at the low end, and the visit's price follows
+    expect(appt.addons).toEqual([expect.objectContaining({ name: 'Chrome' }), expect.objectContaining({ kind: 'design', name: 'Design · Full art', priceCents: 3000, durationMinutes: 40, rangeMaxCents: 5000 })]);
+    expect(appt.priceCents).toBe(9200);
     // a smaller level moves the end back by the difference, not again from scratch
     await svc.setLevel(tech, 'a1', { level: 'simple' });
     expect(new Date(appt.endTime).getTime() - end0).toBe(10 * 60_000);
+    expect(appt.addons.filter((l: Row) => l.kind === 'design')).toHaveLength(1);
+    expect(appt.priceCents).toBe(6700);
     // taking the level off puts the time back
     await svc.setLevel(tech, 'a1', { level: null });
     expect(new Date(appt.endTime).getTime()).toBe(end0);
+    expect(appt.priceCents).toBe(6200);
+    expect(appt.addons).toEqual([expect.objectContaining({ name: 'Chrome' })]);
     expect(designs[0]).toMatchObject({ level: null, levelBy: null, minutesApplied: 0 });
   });
 

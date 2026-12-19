@@ -717,25 +717,20 @@ function Register() {
             }
             for (const it of appt.addons ?? []) {
               const isSvc = it.kind === 'service';
+              const uid = `u${uidSeq++}`;
+              // rt517: the design level the tech picked is a line on the visit, at the
+              // low end of its range — the price box opens so the final amount agreed
+              // with the client is typed in.
+              const dz = it as { kind?: string; rangeMinCents?: number; rangeMaxCents?: number };
+              const isDesign = dz.kind === 'design' && (dz.rangeMaxCents ?? 0) > (it.priceCents ?? 0);
+              const span = isDesign ? ` (${posMoney(dz.rangeMinCents ?? 0, currency)}–${posMoney(dz.rangeMaxCents ?? 0, currency)})` : '';
               lines.push({
-                uid: `u${uidSeq++}`, kind: 'SERVICE', refId: it.id ?? '', isAddon: !isSvc,
-                name: it.name ?? '', origUnitPriceCents: it.priceCents ?? 0, unitPriceCents: it.priceCents ?? 0,
+                uid, kind: 'SERVICE', refId: it.id ?? '', isAddon: !isSvc,
+                name: `${it.name ?? ''}${span}`, origUnitPriceCents: it.priceCents ?? 0, unitPriceCents: it.priceCents ?? 0,
                 discountPercent: 0, quantity: 1, tipCents: 0, staffMemberId: it.staffMemberId ?? '',
               });
+              if (isDesign) setEditUid(uid);
             }
-            // rt517: the design level the tech picked rides onto the bill — at the
-            // low end of its range, with the price box open so the tech types the
-            // final amount inside the range the client was told.
-            try {
-              const dz = await apiFetch<{ levelBy?: string | null; levelName?: string | null; priceMinCents?: number | null; priceMaxCents?: number | null; currency?: string } | null>(`/appointment-designs/${encodeURIComponent(appointmentId)}`, { token });
-              if (alive && dz && dz.levelBy === 'salon' && dz.priceMinCents != null && dz.priceMaxCents != null && dz.priceMaxCents > 0) {
-                const uid = `u${uidSeq++}`;
-                const m = (c: number) => posMoney(c, dz.currency || 'USD');
-                const span = dz.priceMinCents === dz.priceMaxCents ? m(dz.priceMinCents) : `${m(dz.priceMinCents)}–${m(dz.priceMaxCents)}`;
-                lines.push({ uid, kind: 'SERVICE', refId: '', isAddon: true, name: `${dz.levelName ?? 'Design'} (${span})`, origUnitPriceCents: dz.priceMinCents, unitPriceCents: dz.priceMinCents, discountPercent: 0, quantity: 1, tipCents: 0, staffMemberId: appt.assignedStaff?.id ?? '' });
-                if (dz.priceMinCents !== dz.priceMaxCents) setEditUid(uid);
-              }
-            } catch { /* no design, or no access: the bill is the booking */ }
             if (lines.length > 0) { setCart((c) => (c.length === 0 ? lines : c)); setPrefilled(true); return; }
           }
         } catch { /* fall through to the single-service param prefill */ }

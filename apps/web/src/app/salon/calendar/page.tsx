@@ -954,7 +954,8 @@ function Inner() {
       })()}
 
       {selected && (
-        <BookingDetail booking={selected} all={bookings} tz={tz} onClose={() => setSelected(null)} onAction={action} onReload={() => { setSelected(null); void load(); }} />
+        <BookingDetail booking={selected} all={bookings} tz={tz} onClose={() => setSelected(null)} onAction={action} onReload={() => { setSelected(null); void load(); }}
+          onRefresh={async (id) => { try { const u = await apiFetch<Booking>(`/bookings/${id}`, { token }); if (u && typeof u === 'object' && 'id' in u) setSelected(u); } catch { /* keep what is shown */ } void load(); }} />
       )}
       {bookModal}
       {blockModal}
@@ -996,10 +997,12 @@ function segBtn(active: boolean): React.CSSProperties {
   return { border: 'none', cursor: 'pointer', padding: '6px 14px', borderRadius: 6, fontSize: 13, fontWeight: 600, background: active ? '#6366f1' : 'transparent', color: active ? '#fff' : 'var(--c94a3b8)' };
 }
 
-function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload }: {
+function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload, onRefresh }: {
   booking: Booking; all: Booking[]; tz?: string; onClose: () => void; onAction: (id: string, path: string, body?: unknown) => void;
   /** After the client's details were corrected: reload the calendar. */
   onReload?: () => void;
+  /** rt517: re-read this booking in place (a design level changed its time, price and lines) */
+  onRefresh?: (id: string) => void;
 }) {
   const { lang } = useLang();
   const { token } = useAuth();
@@ -1044,7 +1047,7 @@ function BookingDetail({ booking: b, all, tz, onClose, onAction, onReload }: {
           </div>
         </div>
 
-        <DesignRow appointmentId={b.id} vi={lang === 'vi'} />
+        <DesignRow appointmentId={b.id} vi={lang === 'vi'} onBookingChanged={() => onRefresh?.(b.id)} />
 
         <DetailRow label={t('cal.dDate')} value={start.toLocaleDateString(locale, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric', ...(tz ? { timeZone: tz } : {}) })} />
         <DetailRow label={t('cal.dTime')} value={`${fmtTime(start, tz)} – ${fmtTime(end, tz)}`} />
@@ -1608,7 +1611,13 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
 
       {extras.length > 0 && (
         <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6 }}>
-          {tr('cal.dAddons', lang)}: {extras.map((a) => a.name).join(', ')}
+          {tr('cal.dAddons', lang)}: {extras.map((a) => {
+            // rt517: a design level shows its fee (the low end) and the range the client was told.
+            const r = a as { priceCents?: number; rangeMinCents?: number; rangeMaxCents?: number };
+            const p = (c: number) => formatPrice(c, b.currency).replace(/[.,]00(?=\D*$)/, '');
+            const fee = r.rangeMaxCents && r.rangeMaxCents > (r.rangeMinCents ?? 0) ? ` ${p(r.rangeMinCents ?? 0)}–${p(r.rangeMaxCents)}` : (r.priceCents ? ` +${p(r.priceCents)}` : '');
+            return `${a.name}${fee}`;
+          }).join(', ')}
         </div>
       )}
     </div>

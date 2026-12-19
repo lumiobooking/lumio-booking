@@ -34,7 +34,7 @@ export function designRangeText(d: Pick<Design, 'priceMinCents' | 'priceMaxCents
   return d.priceMinCents === d.priceMaxCents ? `+${a}` : `+${a} – ${money(d.priceMaxCents, d.currency, vi)}`;
 }
 
-export function DesignRow({ appointmentId, vi, at = 'bottom' }: { appointmentId: string; vi: boolean; /** where its spacing goes: under it (detail drawer) or above it (staff sheet) */ at?: 'top' | 'bottom' }) {
+export function DesignRow({ appointmentId, vi, at = 'bottom', onBookingChanged }: { appointmentId: string; vi: boolean; /** where its spacing goes: under it (detail drawer) or above it (staff sheet) */ at?: 'top' | 'bottom'; /** rt517: the level changed the visit (time, price, lines) — the screen re-reads it */ onBookingChanged?: () => void }) {
   const { token } = useAuth();
   const [d, setD] = useState<Design | null>(null);
   const [open, setOpen] = useState(false);
@@ -87,7 +87,7 @@ export function DesignRow({ appointmentId, vi, at = 'bottom' }: { appointmentId:
         </span>
         <span aria-hidden style={{ color: 'var(--c94a3b8)', fontSize: 18 }}>›</span>
       </button>
-      {open && <DesignViewer d={d} vi={vi} range={range} appointmentId={appointmentId} onSaved={(x) => { setD(x); markDesignSeen(appointmentId); }} onClose={() => setOpen(false)} onSeen={() => { void seen(); setOpen(false); }} />}
+      {open && <DesignViewer d={d} vi={vi} range={range} appointmentId={appointmentId} onSaved={(x) => { setD(x); markDesignSeen(appointmentId); onBookingChanged?.(); }} onClose={() => setOpen(false)} onSeen={() => { void seen(); setOpen(false); }} />}
     </>
   );
 }
@@ -177,9 +177,9 @@ function DesignViewer({ d, vi, range, appointmentId, onSaved, onClose, onSeen }:
               </label>
             )}
             <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>
-              {vi ? 'Lưu xong: lịch hẹn tự cộng thêm thời gian của mức, phụ thu hiện sẵn ở Tính tiền để thợ chốt số.' : 'Saving adds the level’s time to the appointment and puts the fee on the bill for checkout.'}
+              {vi ? 'Lưu xong: mức thành một dòng trong lịch hẹn — cộng thời gian, cộng phụ thu ở giá thấp nhất. Lúc tính tiền thợ gõ số đã chốt với khách.' : 'Saving adds the level as a line on the visit: its time, and its fee at the low end of the range — the final amount is typed at checkout.'}
             </span>
-            {changed && (
+            {(changed || pick) && (
               <button type="button" disabled={busy} onClick={() => void saveLevel()}
                 style={{ minHeight: 46, borderRadius: 12, border: 'none', background: '#4f46e5', color: '#fff', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
                 {busy ? '…' : pick ? (notify ? (vi ? 'Lưu mức và nhắn khách' : 'Save level and text client') : (vi ? 'Lưu mức' : 'Save level')) : (vi ? 'Bỏ mức đã chọn' : 'Remove the level')}

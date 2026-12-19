@@ -7,7 +7,7 @@
  * read-only to the salon).
  */
 
-import { ChangeEvent, useCallback, useEffect, useState } from 'react';
+import { ChangeEvent, DragEvent, useCallback, useEffect, useState } from 'react';
 import { apiFetch, apiUploadForm } from '../../lib/api';
 import type { AvBrain, AvLibItem, AvLibrary } from '../../lib/ai-video/types';
 import { mediaToFrames } from './av-brain';
@@ -177,105 +177,147 @@ export function MemoryPanel({ token, L }: { token: string | null; L: L }) {
     try { take(await apiFetch<{ brain: AvBrain; canEdit: boolean }>('/ai-video/brain', { method: 'PATCH', token, body })); setMsg({ ok: true, text: ok }); } catch (e) { setMsg({ ok: false, text: (e as Error)?.message || 'error' }); } finally { setBusy(null); }
   };
 
-  const learn = async (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f) return;
+  // rt520: one way in for every kind of sample — dropped, picked or pasted.
+  // Files are copied out of the live FileList straight away.
+  const learnVideo = async (f: File) => {
+    const frames = await grabFrames(f, 12).catch(() => { throw new Error(L('Máy này không đọc được video mẫu — thử file MP4.', 'This device cannot read the sample — try an MP4.')); });
+    take(await apiFetch<{ brain: AvBrain; canEdit: boolean }>('/ai-video/brain/learn', { method: 'POST', token, body: { title: sampleTitle || f.name, frames } }));
+  };
+  // rt518: sample pictures (designed posts) and links — learned into this salon's own memory only.
+  const learnPictures = async (fs: File[]) => {
+    const frames: string[] = [];
+    for (const f of fs.slice(0, 6)) frames.push(...(await mediaToFrames(f, 1)));
+    if (!frames.length) throw new Error(L('Không đọc được ảnh mẫu.', 'Could not read the pictures.'));
+    take(await apiFetch<{ brain: AvBrain; canEdit: boolean }>('/ai-video/brain/learn', { method: 'POST', token, body: { kind: 'photo', title: sampleTitle || fs[0].name, frames } }));
+  };
+  const learnFiles = async (files: File[]) => {
+    const videos = files.filter((f) => f.type.startsWith('video/'));
+    const pictures = files.filter((f) => f.type.startsWith('image/'));
+    if (!videos.length && !pictures.length) { setMsg({ ok: false, text: L('Chỉ nhận video hoặc ảnh.', 'Videos or pictures only.') }); return; }
     setBusy('learn'); setMsg(null);
     try {
-      const frames = await grabFrames(f, 12).catch(() => { throw new Error(L('Máy này không đọc được video mẫu — thử file MP4.', 'This device cannot read the sample — try an MP4.')); });
-      take(await apiFetch<{ brain: AvBrain; canEdit: boolean }>('/ai-video/brain/learn', { method: 'POST', token, body: { title: sampleTitle || f.name, frames } }));
+      if (videos.length) await learnVideo(videos[0]);
+      if (pictures.length) await learnPictures(pictures);
       setSampleTitle('');
-      setMsg({ ok: true, text: L('Ngọc đã học phong cách của video mẫu.', 'Ngọc learned the sample’s style.') });
+      setMsg({ ok: true, text: videos.length ? L('Ngọc đã học phong cách của video mẫu.', 'Ngọc learned the sample’s style.') : L('Đã học phong cách của ảnh mẫu.', 'Learned the pictures’ style.') });
     } catch (err) {
       setMsg({ ok: false, text: (err as Error)?.message || 'error' });
     } finally { setBusy(null); }
   };
-
-  // rt518: sample pictures (designed posts) and links — learned into this salon's own memory only.
-  const learnPhotos = async (e: ChangeEvent<HTMLInputElement>) => {
-    const fs = Array.from(e.target.files ?? []).slice(0, 6);
+  const pick = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!fs.length) return;
-    setBusy('learn'); setMsg(null);
-    try {
-      const frames: string[] = [];
-      for (const f of fs) frames.push(...(await mediaToFrames(f, 1)));
-      if (!frames.length) throw new Error(L('Không đọc được ảnh mẫu.', 'Could not read the pictures.'));
-      take(await apiFetch<{ brain: AvBrain; canEdit: boolean }>('/ai-video/brain/learn', { method: 'POST', token, body: { kind: 'photo', title: sampleTitle || fs[0].name, frames } }));
-      setSampleTitle('');
-      setMsg({ ok: true, text: L('Đã học phong cách của ảnh mẫu.', 'Learned the pictures’ style.') });
-    } catch (err) { setMsg({ ok: false, text: (err as Error)?.message || 'error' }); } finally { setBusy(null); }
+    if (files.length) void learnFiles(files);
   };
-  const learnLink = async () => {
-    if (!sampleLink.trim()) return;
+  const learnLink = async (raw?: string) => {
+    const url = (raw ?? sampleLink).trim();
+    if (!url) return;
     setBusy('learn'); setMsg(null);
     try {
-      take(await apiFetch<{ brain: AvBrain; canEdit: boolean }>('/ai-video/brain/learn', { method: 'POST', token, body: { link: sampleLink.trim(), title: sampleTitle } }));
+      take(await apiFetch<{ brain: AvBrain; canEdit: boolean }>('/ai-video/brain/learn', { method: 'POST', token, body: { link: url, title: sampleTitle } }));
       setSampleTitle(''); setSampleLink('');
       setMsg({ ok: true, text: L('Đã học phong cách từ link mẫu.', 'Learned the style from the link.') });
     } catch (err) { setMsg({ ok: false, text: (err as Error)?.message || 'error' }); } finally { setBusy(null); }
   };
+  const [over, setOver] = useState(false);
+  const room = !!b && canEdit && b.samples.length < 8;
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault(); setOver(false);
+    if (!room || busy) return;
+    const files = Array.from(e.dataTransfer.files ?? []);
+    if (files.length) { void learnFiles(files); return; }
+    const text = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '').split('\n').map((x) => x.trim()).find((x) => /^https?:\/\//i.test(x));
+    if (text) { setSampleLink(text); void learnLink(text); }
+  };
 
   if (!b) return <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{msg?.text ?? L('Đang tải…', 'Loading…')}</div>;
+  const kindIcon = (k?: string) => (k === 'photo' ? '🖼' : k === 'link' ? '🔗' : '🎬');
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L('Ngọc đọc những điều này mỗi lần dựng và mỗi lần sửa video của tiệm. Chỉ tiệm mình thấy.', 'Ngọc reads this every time it edits a video for this salon. Only this salon sees it.')}</div>
       {msg && <div role="status" style={{ ...note, color: msg.ok ? 'var(--c86efac)' : 'var(--cfca5a5)' }}>{msg.text}</div>}
+
+      {/* 1 — teach by example: the drop zone first, the learned samples under it. */}
+      <div style={{ ...card, display: 'grid', gap: 12, minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+          <strong style={h}>{L('Dạy Ngọc bằng mẫu', 'Teach Ngọc by example')}</strong>
+          <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(`${b.samples.length}/8 mẫu · chỉ tiệm này dùng`, `${b.samples.length}/8 · this salon only`)}</span>
+        </div>
+        {room && (
+          <div
+            onDragOver={(e) => { e.preventDefault(); if (!over) setOver(true); }}
+            onDragLeave={() => setOver(false)}
+            onDrop={onDrop}
+            style={{ border: `2px dashed ${over ? '#5B3FD9' : 'var(--c334155)'}`, background: over ? 'rgba(91,63,217,.10)' : 'var(--c0f172a)', borderRadius: 14, padding: '22px 16px', display: 'grid', justifyItems: 'center', gap: 10, textAlign: 'center', transition: 'background .15s, border-color .15s' }}
+          >
+            <div style={{ fontSize: 28, lineHeight: 1 }} aria-hidden>{busy === 'learn' ? '⏳' : '⬇'}</div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)' }}>
+              {busy === 'learn' ? L('Ngọc đang xem mẫu…', 'Ngọc is studying the sample…') : L('Kéo thả video, ảnh hoặc link mẫu vào đây', 'Drop a sample video, pictures or a link here')}
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--c94a3b8)', maxWidth: 520 }}>
+              {L('Video: học nhịp dựng, chuyển cảnh, chữ. Ảnh (tối đa 6): học bố cục, màu, kiểu chữ. Link TikTok, Instagram, YouTube, Pinterest…: học từ ảnh bìa. Video không bị tải lên máy chủ.', 'Video: pacing, transitions, text. Pictures (up to 6): layout, colour, type. Links: from the cover. The video itself is not uploaded.')}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <label style={{ ...primary, display: 'inline-flex', alignItems: 'center', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
+                {L('Chọn file trên máy', 'Choose files')}
+                <input type="file" accept="video/*,image/*" multiple disabled={!!busy} onChange={pick} style={{ display: 'none' }} />
+              </label>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', width: '100%', maxWidth: 560 }}>
+              <input value={sampleLink} onChange={(e) => setSampleLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void learnLink(); }} inputMode="url" placeholder={L('Hoặc dán link mẫu rồi bấm Enter', 'Or paste a link and press Enter')} aria-label={L('Link mẫu', 'Sample link')} style={{ ...field, flex: '1 1 240px', width: 'auto' }} />
+              <button type="button" disabled={!!busy || !sampleLink.trim()} onClick={() => void learnLink()} style={{ ...primary, background: 'transparent', border: '1px solid #5B3FD9', color: 'var(--ce2e8f0)', opacity: busy || !sampleLink.trim() ? 0.5 : 1 }}>{L('Học link', 'Learn link')}</button>
+            </div>
+            <input value={sampleTitle} onChange={(e) => setSampleTitle(e.target.value)} maxLength={120} placeholder={L('Đặt tên cho mẫu (không bắt buộc)', 'Name this sample (optional)')} style={{ ...field, maxWidth: 560, fontSize: 14 }} />
+          </div>
+        )}
+        {canEdit && b.samples.length >= 8 && <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Đã đủ 8 mẫu — bỏ bớt một mẫu để thêm mẫu mới.', '8 samples — remove one to add another.')}</div>}
+        {b.samples.length === 0 ? (
+          <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Chưa có mẫu nào. Video và bài đăng tự động đang theo phong cách chung của ngành.', 'No samples yet — videos and auto posts follow the trade’s default style.')}</div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
+            {b.samples.map((s) => (
+              <div key={s.id} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 12, display: 'grid', gap: 6, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span aria-hidden style={{ fontSize: 18 }}>{kindIcon(s.kind)}</span>
+                  <strong style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--ce2e8f0)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.title || L('Mẫu', 'Sample')}</strong>
+                  {canEdit && <button type="button" disabled={!!busy} onClick={() => void save({ removeSampleId: s.id }, L('Đã bỏ mẫu.', 'Removed.'))} aria-label={L('Bỏ mẫu', 'Remove sample')} style={{ ...link, color: 'var(--cfca5a5)', fontSize: 13 }}>{L('Bỏ', 'Remove')}</button>}
+                </div>
+                <details>
+                  <summary style={{ cursor: 'pointer', fontSize: 13, color: 'var(--ca5b4fc)' }}>{L('Ngọc rút ra được gì', 'What Ngọc took from it')}</summary>
+                  <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 4, whiteSpace: 'pre-wrap' }}>{s.recipe}</div>
+                </details>
+                {s.knobs?.voice && <div style={{ fontSize: 13, color: 'var(--c86efac)' }}>{L('Giọng viết: ', 'Caption voice: ')}{s.knobs.voice}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 2 — the salon's own words and rules, and what Ngọc noted by itself. */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 14, alignItems: 'start' }}>
         <div style={{ ...card, display: 'grid', gap: 10, minWidth: 0 }}>
+          <strong style={h}>{L('Tiệm dặn Ngọc', 'The salon’s instructions')}</strong>
+          <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Ngọc đọc những điều này mỗi lần dựng và sửa video của tiệm.', 'Ngọc reads this every time it edits a video for this salon.')}</div>
           <label style={lab}>{L('Phong cách riêng của tiệm', 'House style')}
             <textarea value={signature} readOnly={!canEdit} onChange={(e) => setSignature(e.target.value)} rows={3} maxLength={400} style={{ ...field, resize: 'vertical' }} />
           </label>
           <label style={lab}>{L('Từ điển — tên viết đúng (mỗi dòng một tên)', 'Spelling — one name per line')}
             <textarea value={terms} readOnly={!canEdit} onChange={(e) => setTerms(e.target.value)} rows={4} placeholder={L('Ví dụ:\nLumio Nails\nGel X\nDipping powder', 'e.g.\nLumio Nails\nGel X')} style={{ ...field, resize: 'vertical' }} />
           </label>
-          <label style={lab}>{L('Ghi nhớ — quy định của tiệm (mỗi dòng một điều)', 'Rules — one per line')}
+          <label style={lab}>{L('Quy định của tiệm (mỗi dòng một điều)', 'Rules — one per line')}
             <textarea value={notes} readOnly={!canEdit} onChange={(e) => setNotes(e.target.value)} rows={4} placeholder={L('Ví dụ:\nKhông dùng chữ màu đỏ\nLuôn kết bằng số điện thoại', 'e.g.\nNo red text\nAlways end with the phone number')} style={{ ...field, resize: 'vertical' }} />
           </label>
           {canEdit && <div><button type="button" disabled={!!busy} onClick={() => save({ signature, terms: toLines(terms), notes: toLines(notes) }, L('Đã lưu.', 'Saved.'))} style={primary}>{L('Lưu', 'Save')}</button></div>}
         </div>
-        <div style={{ display: 'grid', gap: 14, minWidth: 0 }}>
-          <div style={{ ...card, display: 'grid', gap: 8, minWidth: 0 }}>
-            <strong style={h}>{L('Ngọc tự ghi nhận', 'What Ngọc learned')}</strong>
-            <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Từ lời dặn “lần sau…”, “luôn…” trong chat và từ các video đã duyệt.', 'From “next time…/always…” in chat and from approved videos.')}</div>
-            {b.learned.length === 0 && <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L('Chưa có.', 'Nothing yet.')}</div>}
-            {b.learned.map((t) => (
-              <div key={t} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, color: 'var(--ce2e8f0)' }}>
-                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>• {t}</span>
-                {canEdit && <button type="button" disabled={!!busy} onClick={() => save({ learned: b.learned.filter((x) => x !== t) }, L('Đã bỏ.', 'Removed.'))} aria-label={L('Bỏ', 'Remove')} style={{ ...link, color: 'var(--cfca5a5)' }}>✕</button>}
-              </div>
-            ))}
-          </div>
-          <div style={{ ...card, display: 'grid', gap: 8, minWidth: 0 }}>
-            <strong style={h}>{L(`Học phong cách từ mẫu (${b.samples.length}/8)`, `Learn the style from samples (${b.samples.length}/8)`)}</strong>
-            <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Mẫu của RIÊNG tiệm này: dùng cho video AI và cho bài đăng tự động (ảnh, reel) của tiệm. Tiệm khác không dùng.', 'This salon’s own samples: used for its AI videos and its automatic posts. No other salon uses them.')}</div>
-            <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Chọn một video có kiểu dựng anh/chị thích (tải về máy trước). Máy chụp 12 khung hình gửi AI rút ra “công thức”; video không được tải lên.', 'Pick a video whose editing style you like (saved on your device). 12 frames go to the AI for a “recipe”; the video itself is not uploaded.')}</div>
-            {b.samples.map((s) => (
-              <details key={s.id} style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>
-                <summary style={{ cursor: 'pointer' }}>{s.kind === 'photo' ? '🖼 ' : s.kind === 'link' ? '🔗 ' : '🎬 '}{s.title || L('Mẫu', 'Sample')}{canEdit && <button type="button" disabled={!!busy} onClick={(e) => { e.preventDefault(); void save({ removeSampleId: s.id }, L('Đã bỏ mẫu.', 'Removed.')); }} style={{ ...link, color: 'var(--cfca5a5)', marginLeft: 8 }}>{L('Bỏ', 'Remove')}</button>}</summary>
-                <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 4, whiteSpace: 'pre-wrap' }}>{s.recipe}</div>
-                {s.knobs?.voice && <div style={{ fontSize: 13, color: 'var(--c86efac)', marginTop: 4 }}>{L('Giọng viết bài tự động: ', 'Caption voice: ')}{s.knobs.voice}</div>}
-              </details>
-            ))}
-            {canEdit && b.samples.length < 8 && (<>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <input value={sampleTitle} onChange={(e) => setSampleTitle(e.target.value)} maxLength={120} placeholder={L('Tên mẫu (không bắt buộc)', 'Name (optional)')} style={{ ...field, flex: '1 1 180px', width: 'auto' }} />
-                <label style={{ ...primary, display: 'inline-flex', alignItems: 'center', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
-                  {busy === 'learn' ? L('Ngọc đang xem…', 'Ngọc is watching…') : L('Chọn video mẫu', 'Pick a video')}
-                  <input type="file" accept="video/*" disabled={!!busy} onChange={learn} style={{ display: 'none' }} />
-                </label>
-                <label style={{ ...primary, background: 'transparent', border: '1px solid #5B3FD9', color: 'var(--ce2e8f0)', display: 'inline-flex', alignItems: 'center', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
-                  {L('Chọn ảnh mẫu', 'Pick pictures')}
-                  <input type="file" accept="image/*" multiple disabled={!!busy} onChange={learnPhotos} style={{ display: 'none' }} />
-                </label>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <input value={sampleLink} onChange={(e) => setSampleLink(e.target.value)} inputMode="url" placeholder={L('Hoặc dán link mẫu (TikTok, YouTube, Instagram, Facebook, Pinterest)', 'Or paste a link (TikTok, YouTube, Instagram, Facebook, Pinterest)')} aria-label={L('Link mẫu', 'Sample link')} style={{ ...field, flex: '1 1 240px', width: 'auto' }} />
-                <button type="button" disabled={!!busy || !sampleLink.trim()} onClick={() => void learnLink()} style={{ ...primary, opacity: busy || !sampleLink.trim() ? 0.6 : 1 }}>{L('Học link này', 'Learn this link')}</button>
-              </div>
-            </>)}
-          </div>
+        <div style={{ ...card, display: 'grid', gap: 8, minWidth: 0 }}>
+          <strong style={h}>{L('Ngọc tự ghi nhận', 'What Ngọc learned')}</strong>
+          <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Từ lời dặn “lần sau…”, “luôn…” trong chat và từ các video đã duyệt.', 'From “next time…/always…” in chat and from approved videos.')}</div>
+          {b.learned.length === 0 && <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L('Chưa có.', 'Nothing yet.')}</div>}
+          {b.learned.map((t) => (
+            <div key={t} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, color: 'var(--ce2e8f0)' }}>
+              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>• {t}</span>
+              {canEdit && <button type="button" disabled={!!busy} onClick={() => save({ learned: b.learned.filter((x) => x !== t) }, L('Đã bỏ.', 'Removed.'))} aria-label={L('Bỏ', 'Remove')} style={{ ...link, color: 'var(--cfca5a5)' }}>✕</button>}
+            </div>
+          ))}
         </div>
       </div>
     </div>

@@ -118,6 +118,16 @@ export function workTotal(groups: WorkGroup[]): number {
 
 export interface TrendMonth { month: string; booked: number; calls: number | null; directions: number | null; reviews: number; posts: number }
 
+/** rt528: the headline for a business that does not book on Lumio — who reached it, never appointments. */
+export function headlineWalkin(x: { calls: number; directions: number; website: number; messages: number; reviews: number; total: number | null; live: boolean; fnb: boolean }): string {
+  const span = x.live ? 'Tháng này đến hôm nay' : 'Cả tháng';
+  if (x.total === null) return `${span}: chưa đọc được số của Google và trang Facebook. Lumio cần quyền hồ sơ Google để đếm khách gọi và chỉ đường đến ${x.fnb ? 'quán' : 'tiệm'}.`;
+  const parts = [`${x.calls} khách bấm gọi`, `${x.directions} khách tìm đường đến ${x.fnb ? 'quán' : 'tiệm'}`];
+  if (x.website) parts.push(`${x.website} lượt vào web`);
+  if (x.messages) parts.push(`${x.messages} khách nhắn tin`);
+  return `${span}: ${parts.join(', ')}${x.reviews ? `, ${x.reviews} đánh giá Google mới` : ''}.`;
+}
+
 /** A short headline for the owner, from this month against the last. Never a promise. */
 export function headline(cur: TrendMonth | undefined, prev: TrendMonth | undefined, live: boolean): string {
   if (!cur) return '';

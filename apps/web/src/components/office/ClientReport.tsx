@@ -57,11 +57,13 @@ function Bars({ vals, months, live }: { vals: number[]; months: string[]; live: 
   );
 }
 
-export function Overview({ trend, headline, live, compareLabel, phone, note }: {
+export function Overview({ trend, headline, live, compareLabel, phone, note, walkin = false }: {
   trend: TrendMonth[]; headline: string; live: boolean; compareLabel: string | null; phone: boolean; note?: ReactNode;
+  /** rt528: not booking on Lumio — no "Lịch hẹn mới" tile */
+  walkin?: boolean;
 }) {
   const cur = trend[trend.length - 1];
-  const tiles = TILES.filter((t) => cur && cur[t.key] !== null).slice(0, 4);
+  const tiles = TILES.filter((t) => cur && cur[t.key] !== null && !(walkin && t.key === 'booked')).slice(0, 4);
   const months = trend.map((x) => x.month);
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -506,15 +508,17 @@ export function ContentPlan({ plan, today, phone }: { plan: ContentPlanView; tod
 
 /* ── rt483: one large chart for the report tab ────────────────── */
 
-export function BigBars({ trend, live, phone }: { trend: TrendMonth[]; live: boolean; phone: boolean }) {
-  if (trend.length < 2) return null;
+export function BigBars({ trend: raw, live, phone, walkin = false }: { trend: TrendMonth[]; live: boolean; phone: boolean; walkin?: boolean }) {
+  // rt528: a business not booking on Lumio is drawn by calls + directions from Google instead.
+  const trend = walkin ? raw.map((t) => ({ ...t, booked: (t.calls ?? 0) + (t.directions ?? 0) })) : raw;
+  if (trend.length < 2 || (walkin && raw.every((t) => t.calls === null && t.directions === null))) return null;
   const max = Math.max(1, ...trend.map((t) => t.booked));
   const H = phone ? 150 : 200;
   return (
     <div style={{ ...box, padding: phone ? '16px 14px' : '20px 22px', display: 'grid', gap: 12 }}>
       <div style={{ display: 'grid', gap: 2 }}>
-        <b style={{ fontFamily: serif, fontSize: 18, fontWeight: 600 }}>Lịch hẹn mới theo tháng</b>
-        <span style={{ fontSize: 13, color: C.mute }}>Đặt online, gọi, nhắn và tại quầy.{live ? ' Cột cuối là tháng này, tính đến hôm nay.' : ''}</span>
+        <b style={{ fontFamily: serif, fontSize: 18, fontWeight: 600 }}>{walkin ? 'Khách gọi và chỉ đường theo tháng' : 'Lịch hẹn mới theo tháng'}</b>
+        <span style={{ fontSize: 13, color: C.mute }}>{walkin ? 'Bấm gọi và chỉ đường trên Google Maps.' : 'Đặt online, gọi, nhắn và tại quầy.'}{live ? ' Cột cuối là tháng này, tính đến hôm nay.' : ''}</span>
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: phone ? 8 : 18, height: H + 26, borderBottom: `1px solid ${C.line}` }}>
         {trend.map((t, i) => {

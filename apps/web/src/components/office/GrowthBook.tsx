@@ -74,6 +74,8 @@ export type GrowthView = {
   focus?: FocusView | null;
   /** rt527: the team's hand edits; headlineAuto = the machine's line when the team rewrote it (client link) */
   overrides?: Overrides; headlineAuto?: string;
+  /** rt528: booking on Lumio, or measured by contacts */
+  mode?: { mode: 'booking' | 'walkin'; choice: 'auto' | 'booking' | 'walkin'; reason: string };
 };
 
 const C = D;
@@ -328,6 +330,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   // rt527: the team's edits, and whether the tools show (the team, on the client's page, in edit mode).
   const ov: Overrides = v.overrides ?? NO_OVERRIDES;
   const editing = edit && !isLink && view === 'report' && !printing;
+  const walkin = v.mode?.mode === 'walkin';
   const owe = [
     ...(v.rollout ?? []).filter((x) => x.status === 'client').map((x) => ({ t: x.name, d: x.note || x.work })),
     ...(report?.log ?? []).filter((x) => x.status === 'client').map((x) => ({ t: x.item, d: x.detail })),
@@ -432,6 +435,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 {edit ? 'Xong, xem như khách' : '✎ Chế độ sửa'}
               </button>
             </span>
+            {edit && v.mode && <ModePicker mode={v.mode} onPick={async (m) => { try { await apiFetch('/growth/mode', { method: 'PATCH', token, body: { mode: m } } as never); await fetchIt(month); } catch (e) { setEditErr(e instanceof Error ? e.message : 'Chưa lưu được.'); } }} />}
             {editErr && <span role="alert" style={{ flexBasis: '100%', color: C.bad, fontWeight: 600 }}>{editErr}</span>}
           </div>
         )}
@@ -498,6 +502,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
           );
           return (
           <>
+            {v.mode && <div style={{ ...box, padding: '10px 16px' }}><ModePicker mode={v.mode} onPick={async (m) => { try { await apiFetch('/growth/mode', { method: 'PATCH', token, body: { mode: m } } as never); await fetchIt(month); } catch (e) { setEditErr(e instanceof Error ? e.message : 'Chưa lưu được.'); } }} /></div>}
             <div style={{ ...box, padding: '12px 16px', background: C.blueBg, color: C.blue, fontSize: 14 }}>Trang này chỉ team Lumio thấy. Link gửi khách chỉ có “Bản gửi khách”. Làm theo thứ tự: xem <b>Hôm nay</b> trước, rồi đi lần lượt Bước 1 → 4.</div>
 
             <section id="hom-nay-team" style={{ display: 'grid', gap: 10, paddingTop: 18 }}>
@@ -659,8 +664,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 {printing && <div style={printHead}>C · Báo cáo</div>}
                 <EditWrap id="tien-do" edit={editing} ov={ov} kind="auto" patch={patch}>
                   <Section id="tien-do" title="Kết quả tháng này" lead={`${period}. Số lấy thẳng từ phần mềm Lumio và Google Business Profile của tiệm.`}>
-                    <Overview trend={v.trend ?? []} headline="" live={v.state === 'live'} compareLabel={v.compare?.label ?? null} phone={phone} />
-                    <BigBars trend={v.trend ?? []} live={v.state === 'live'} phone={phone} />
+                    <Overview trend={v.trend ?? []} headline="" live={v.state === 'live'} compareLabel={v.compare?.label ?? null} phone={phone} walkin={walkin} />
+                    <BigBars trend={v.trend ?? []} live={v.state === 'live'} phone={phone} walkin={walkin} />
                     {(v.questions ?? []).length > 0 && (
                       <Fold id="cau-hoi-phu-luc" title="6 câu anh/chị hay hỏi" sub="Mỗi câu trả lời bằng số thật, so với cùng kỳ tháng trước" open={folds.has('cau-hoi-phu-luc')} onToggle={() => fold('cau-hoi-phu-luc')}>
                         <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
@@ -671,7 +676,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 <EditWrap id="viec-ket-qua" edit={editing} ov={ov} kind="team" editLabel="Thêm / sửa việc" onEdit={() => setDrawer('tasks')} patch={patch}>
                   <Section id="viec-ket-qua" title="Việc đã làm và kết quả" lead="Mỗi việc đặt cạnh thứ nó mang lại. Việc nào chưa ra kết quả, ghi rõ là chưa. Bấm mở để xem bài thật và ngày làm.">
                     {v.strategy && <Outcomes rows={v.strategy.outcomes} phone={phone} />}
-                    {v.strategy && <ValueCard v={v.strategy.value} phone={phone} />}
+                    {v.strategy && <ValueCard v={v.strategy.value} phone={phone} walkin={walkin} />}
                     <Fold id="da-lam-chi-tiet" title="Chi tiết từng việc" sub="Bài đã đăng, hồ sơ Google, việc chuyên viên ghi — theo ngày" open={folds.has('da-lam-chi-tiet')} onToggle={() => fold('da-lam-chi-tiet')}>
                       <WorkDone groups={doneGroups} phone={phone} period={period} />
                     </Fold>
@@ -722,6 +727,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                   {v.tradeChannels && <div><h3 style={subHead}>Kênh ưu tiên cho {v.tradeChannels.group}</h3><TradeChannels v={v.tradeChannels} phone={phone} /></div>}
                 </Fold>
 
+                {!walkin && (
                 <Fold id="f-khach" title="Khách đặt lịch, đến tiệm, quay lại" sub="Lịch hẹn đến từ đâu, lượt khách mỗi ngày, khách mới và khách quay lại, hoá đơn" open={folds.has('f-khach')} onToggle={() => fold('f-khach')}>
 
               <h3 style={subHead}>Đặt lịch</h3>
@@ -816,6 +822,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
               </div>
               )}
                 </Fold>
+                )}
 
                 <Fold id="f-noi-dung" title="Nội dung & quảng cáo" sub={`Tỷ trọng nội dung cho ${v.contentMix?.trade ?? 'ngành của tiệm'}, ngân sách và mẫu quảng cáo nên chạy`} open={folds.has('f-noi-dung')} onToggle={() => fold('f-noi-dung')}>
                   {v.contentMix && <ContentMix mix={v.contentMix} phone={phone} />}
@@ -903,6 +910,24 @@ function Systems({ rows, phone }: { rows: NonNullable<GrowthView['systems']>; ph
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+/** rt528: how the report measures this business — the team picks; "Tự động" follows the trade and the last 60 days. */
+function ModePicker({ mode, onPick }: { mode: NonNullable<GrowthView['mode']>; onPick: (m: 'auto' | 'booking' | 'walkin') => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const opts: ['auto' | 'booking' | 'walkin', string][] = [['auto', 'Tự động'], ['booking', 'Có dùng đặt lịch Lumio'], ['walkin', 'Không dùng đặt lịch Lumio']];
+  return (
+    <div style={{ flexBasis: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', color: C.ink, fontWeight: 400 }}>
+      <b style={{ fontSize: 14 }}>Cách đo:</b>
+      <span role="radiogroup" aria-label="Cách đo" style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+        {opts.map(([k, label]) => (
+          <button key={k} type="button" role="radio" aria-checked={mode.choice === k} disabled={busy} onClick={async () => { setBusy(true); await onPick(k); setBusy(false); }}
+            style={{ border: `1px solid ${mode.choice === k ? EDIT : C.line}`, background: mode.choice === k ? EDIT : C.panel, color: mode.choice === k ? '#fff' : C.ink, borderRadius: 3, padding: '5px 10px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{label}</button>
+        ))}
+      </span>
+      <span style={{ fontSize: 13, color: C.mute }}>{mode.mode === 'walkin' ? 'Đang đo theo khách liên hệ (gọi, chỉ đường, web, tin nhắn).' : 'Đang đo theo lịch hẹn trên Lumio.'} {mode.reason}</span>
     </div>
   );
 }

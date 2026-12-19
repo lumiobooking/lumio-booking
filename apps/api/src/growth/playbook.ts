@@ -14,6 +14,7 @@
  * Pure. The numbers are counted in GrowthService; nothing here is invented: a
  * step that cannot be measured says so and says what would measure it.
  */
+import type { Mode } from './measure-mode';
 import type { SystemFacts } from './systems';
 
 export interface PlaybookFacts extends SystemFacts {
@@ -29,6 +30,10 @@ export interface PlaybookFacts extends SystemFacts {
   selfMoves: number;
   waitNotified: number; waitConverted: number;
   tiktok: boolean;
+  /** rt528: how this business is measured — appointments on Lumio, or contacts and visits */
+  mode?: Mode;
+  /** rt528: restaurants, cafés, bánh mì — their own words ("quán", "thực khách") */
+  fnb?: boolean;
 }
 
 const ch = (f: SystemFacts, ...k: string[]) => k.reduce((n, x) => n + (f.byChannel[x] ?? 0), 0);
@@ -45,6 +50,7 @@ export interface Leak { key: string; symptom: string; sign: string; state: LeakS
 export interface LeakReport { steps: FunnelStep[]; leaks: Leak[]; worst: string | null }
 
 export function leaks(f: PlaybookFacts): LeakReport {
+  if (f.mode === 'walkin') return walkinLeaks(f);
   const g = f.gbp;
   const interested = g ? g.calls + g.directions + g.website : null;
   const blind = f.visits === 0 && f.unknownShow > 0;
@@ -133,6 +139,62 @@ export function leaks(f: PlaybookFacts): LeakReport {
       lumio: 'Giảm ưu đãi giảm giá sâu, dồn ngân sách vào kênh có giá mỗi lịch hẹn thấp',
     });
   }
+  const worst = L.find((x) => x.state === 'warn')?.key ?? null;
+  return { steps, leaks: L, worst };
+}
+
+/**
+ * rt528 — the same reading for a business that does not book on Lumio: no
+ * "đặt lịch", no "đến tiệm" count the counter never makes. What Google and the
+ * channels count, and the leaks that can be seen from those.
+ */
+function walkinLeaks(f: PlaybookFacts): LeakReport {
+  const g = f.gbp;
+  const place = f.fnb ? 'quán' : 'tiệm';
+  const steps: FunnelStep[] = [
+    { key: 'seen', label: `Thấy ${place} trên Google`, value: g ? g.views : null, note: g ? 'Lượt hiện trên Google Maps và tìm kiếm' : 'Cần nối hồ sơ Google' },
+    { key: 'act', label: 'Gọi, chỉ đường, vào web', value: g ? g.calls + g.directions + g.website : null, note: g ? `${n(g.calls)} gọi · ${n(g.directions)} chỉ đường · ${n(g.website)} vào web` : 'Cần nối hồ sơ Google' },
+    { key: 'msg', label: 'Nhắn tin', value: f.messengerThreads || null, note: f.messengerThreads ? `${f.messengerReplies} tin AI đã trả lời` : 'Chưa nối trang Facebook / Instagram' },
+    { key: 'review', label: 'Đánh giá Google mới', value: f.gbpConnected ? f.reviews : null, note: f.gbpConnected ? `${f.reviewReplies} lần trả lời đánh giá` : 'Cần nối hồ sơ Google' },
+  ];
+  const L: Leak[] = [];
+  {
+    const top = f.mapTop3;
+    const weakGrid = top && top.of > 0 && top.top3 / top.of < 0.2;
+    const fell = g && f.gbpPrev && f.gbpPrev.views > 0 && g.views < f.gbpPrev.views * 0.8;
+    L.push({
+      key: 'views', symptom: 'Ít lượt hiển thị',
+      sign: g ? [`${n(g.views)} lượt thấy ${place}`, f.gbpPrev ? `tháng trước ${n(f.gbpPrev.views)}` : '', top ? `top 3 ở ${top.top3}/${top.of} điểm quanh ${place}` : ''].filter(Boolean).join(' · ') : (top ? `Top 3 ở ${top.top3}/${top.of} điểm quanh ${place}` : 'Chưa nối hồ sơ Google'),
+      state: !g && !top ? 'unknown' : fell || weakGrid ? 'warn' : 'ok',
+      check: 'Nhu cầu, khu vực, từ khoá, ảnh và giờ mở cửa trên Google',
+      lumio: `Tối ưu hồ sơ Google, ảnh ${f.fnb ? 'món' : 'dịch vụ'} mới mỗi tuần, từ khoá theo khu vực`,
+    });
+  }
+  {
+    const acts = g ? g.calls + g.directions + g.website : 0;
+    const rate = g && g.views >= 200 ? acts / g.views : null;
+    L.push({
+      key: 'clicks', symptom: 'Có hiển thị nhưng ít người gọi, chỉ đường',
+      sign: g ? `${n(acts)} lượt gọi, chỉ đường, vào web · ${g.views ? ((100 * acts) / g.views).toFixed(1) : '0'}% số người thấy` : 'Chưa đọc được lượt bấm trên Google',
+      state: rate === null ? 'unknown' : rate < 0.03 ? 'warn' : 'ok',
+      check: f.fnb ? 'Ảnh món, menu và giá, giờ mở cửa, đánh giá' : 'Ảnh, bảng giá, giờ mở cửa, đánh giá',
+      lumio: f.fnb ? 'Thay ảnh bìa và ảnh món, đưa menu và giá lên Google, gắn nút gọi và đặt món' : 'Thay ảnh bìa và ảnh dịch vụ, đưa bảng giá lên Google, gắn nút gọi',
+    });
+  }
+  L.push({
+    key: 'chat', symptom: 'Khách nhắn tin nhưng chưa được trả lời kịp',
+    sign: f.messengerThreads ? `${f.messengerThreads} khách nhắn · ${f.messengerReplies} tin AI đã trả lời` : 'Chưa có tin nhắn trong tháng',
+    state: f.messengerThreads < 5 ? (f.messengerThreads ? 'ok' : 'unknown') : f.messengerReplies === 0 ? 'warn' : 'ok',
+    check: 'Ai trả lời tin nhắn, trả lời sau bao lâu',
+    lumio: f.fnb ? 'Bật AI trả lời: gửi menu, giờ mở cửa, địa chỉ và link đặt bàn hoặc đặt món' : 'Bật AI trả lời: gửi bảng giá, giờ mở cửa và cách liên hệ',
+  });
+  L.push({
+    key: 'return', symptom: `Khách ghé một lần rồi không quay lại`,
+    sign: f.loyaltyOn ? `${f.loyaltyClients} khách có điểm tích luỹ trong tháng` : `Chưa đếm được: ${place} chưa bật tích điểm hoặc thẻ quà trên Lumio`,
+    state: 'unknown',
+    check: f.fnb ? 'Chất lượng món, phục vụ, lý do để khách quay lại' : 'Chất lượng dịch vụ, lý do để khách quay lại',
+    lumio: 'Tích điểm hoặc thẻ quà để đếm và giữ khách quen, quà sinh nhật, mời khách lâu không ghé',
+  });
   const worst = L.find((x) => x.state === 'warn')?.key ?? null;
   return { steps, leaks: L, worst };
 }

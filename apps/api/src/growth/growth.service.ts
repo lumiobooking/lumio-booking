@@ -1,4 +1,5 @@
 import { planCoverage, type PlanGate } from './trade-coverage';
+import { cleanModeChoice, contactsOf, MODE_KEY, resolveMode, type ModeChoice, type ModeView } from './measure-mode';
 import { randomBytes } from 'crypto';
 import { applyPatch, cleanOverrides, mergeRollout, OVERRIDES_KEY, OVERRIDES_PREV_KEY, publicOverrides, type ReportOverrides, type RolloutRow } from './report-overrides';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
@@ -21,7 +22,7 @@ import { FORMAT_KIND, KIND_FORMAT, PILLAR_TOPIC, TOPIC_PILLAR, dayWork, type Day
 import { PLAN_SHEET_KEY, cleanSheet, entryHasContent, mergeEntry, type PlanSheet } from '../content/plan-sheet';
 import { assess, cleanPlan, dayOfPlan, scorecard, goals as planGoals, outcomes, priorities, sources, stages, value as planValue, wrap, type PlanSetting, type TaskState } from './strategy';
 import { AUTOPILOT_KEY, DAYS_BY_COUNT, cleanSettings, captionLanguage } from '../content/autopilot';
-import { headline, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
+import { headline, headlineWalkin, workGroups, workTotal, type TrendMonth, type WorkSample } from './month-work';
 import { contentMix } from './content-mix';
 import { ATTRIBUTION_DAYS, retainScore, retention, retentionGroup, retentionLine, type MessageCount, type MonthCounts, type ProgramSettings, type RetentionView } from './retention';
 import { CAMPAIGN_SETTINGS_KEY, DEFAULT_CAMPAIGN_SETTINGS, campaignRelatedType } from '../campaigns/campaigns.constants';
@@ -247,6 +248,10 @@ export class GrowthService {
         const trade = refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '');
         // rt470: the agency playbook read against these numbers.
         const extra = await this.playbookExtras(tenantId, t.tz, keys);
+        // rt528: booking on Lumio, or measured by contacts — decided per business.
+        const group = tradeGroup(String(trade));
+        const modeView = await this.modeOf(tenantId, group === 'fnb', now);
+        const walk = modeView.mode === 'walkin';
         const pf: PlaybookFacts = {
           ...f,
           gbp: maps ? { views: Number(maps.views) || 0, calls: Number(maps.calls) || 0, directions: Number(maps.directions) || 0, website: Number(maps.website) || 0 } : null,
@@ -255,8 +260,9 @@ export class GrowthService {
           unknownShow: unknown, salesPrevCents: c0 ? c0.salesCents ?? null : null,
           spend: spend ? { metaCents: spend.meta ?? 0, googleCents: spend.google ?? 0 } : null,
           ...extra,
+          mode: modeView.mode, fnb: group === 'fnb',
         };
-        const group = tradeGroup(String(trade));
+        const ct = contactsOf(pf);
         const lk = leaks(pf);
         // rt498: which of the eight problems this salon has — the content staff pick topics from it.
         const focus = await this.focusFor(tenantId, t.tz, keys, pf, lk.leaks).catch((e) => { this.logger.warn(`focus ${tenantId}: ${(e as Error).message}`); return null; });
@@ -275,6 +281,7 @@ export class GrowthService {
           competitors: f.competitors ?? 0, gbpConnected: f.gbpConnected, reviews: f.reviews, reviewReplies: f.reviewReplies,
           ownKeywords: f.ownKeywords ?? 0, keywordsMeasured: f.keywordsMeasured ?? 0, bookableServices: f.bookableServices ?? 0, bookingLinkSources: linkSources,
           googleAds: f.googleAds, trackingOk: (checks as Row[]).some((c) => c.key === 'closing' && c.state === 'ok'), calls: f.calls, booked: f.booked,
+          walkin: walk ? { fnb: group === 'fnb', gbpConnected: f.gbpConnected, contacts: ct.total } : undefined,
         }, marks);
         const plan = await this.contentPlanFor(tenantId, t.tz, month, String(trade), rolloutSteps, lk.worst ? { key: lk.worst, label: lk.leaks.find((x) => x.key === lk.worst)?.symptom ?? '' } : null);
         // rt480: the assessment and the 90-day plan the salon agreed to.
@@ -290,7 +297,7 @@ export class GrowthService {
         const blindNow = Number(totals.visits) === 0 && unknown > 0;
         const worstLeak = lk.worst ? lk.leaks.find((x) => x.key === lk.worst) ?? null : null;
         const as = assess(pf, worstLeak ? { symptom: worstLeak.symptom, check: worstLeak.check } : null);
-        const gs = planGoals({ base, now: { booked: Number(totals.booked) || 0, reviews: Number(totals.reviews) || 0, returning: blindNow ? null : Number(totals.returning) || 0 }, set: ps.goals });
+        const gs = planGoals({ base, now: { booked: Number(totals.booked) || 0, reviews: Number(totals.reviews) || 0, returning: blindNow ? null : Number(totals.returning) || 0 }, set: ps.goals, walkin: walk ? { contacts: ct.total, regulars: f.loyaltyOn ? f.loyaltyClients : null } : undefined });
         const stepOf = (no: number): TaskState => (rolloutSteps.find((x) => x.no === no)?.status ?? 'todo') as TaskState;
         const planDay = dayOfPlan(planStart, today);
         const strategy = {
@@ -302,19 +309,21 @@ export class GrowthService {
           goals: gs, sources: sources(pf),
           stages: stages({ start: planStart, today, f: pf, step: stepOf, trackingOk: (checks as Row[]).some((c) => c.key === 'closing' && c.state === 'ok'), hasBase: base.booked !== null }),
           outcomes: outcomes(pf, { articles: done.find((g) => g.key === 'website')?.n ?? 0 }),
-          value: planValue({ booked: Number(totals.booked) || 0, salesCents: totals.salesCents ?? null, tickets: Number(totals.tickets) || 0, baseBooked: base.booked, baseLabel: base.booked !== null ? `Tháng ${Number(baseMonth.slice(5))}/${baseMonth.slice(0, 4)}` : null }),
+          value: planValue({ walkin: walk, booked: walk ? ct.total ?? 0 : Number(totals.booked) || 0, salesCents: totals.salesCents ?? null, tickets: Number(totals.tickets) || 0, baseBooked: base.booked, baseLabel: base.booked !== null ? `Tháng ${Number(baseMonth.slice(5))}/${baseMonth.slice(0, 4)}` : null }),
           wrap: planDay >= 75 ? wrap(gs) : null, wrapOn: addDaysToKey(planStart, 74), endsOn: addDaysToKey(planStart, 89),
         };
         // rt489: the programs that bring clients back and raise the ticket.
-        const ret = await this.retentionFor(tenantId, t.tz, month, String(trade), ps, now).catch((e) => { this.logger.warn(`retention ${tenantId}: ${(e as Error).message}`); return null; });
+        const ret = await this.retentionFor(tenantId, t.tz, month, String(trade), ps, now, walk).catch((e) => { this.logger.warn(`retention ${tenantId}: ${(e as Error).message}`); return null; });
         if (ret) strategy.scorecard = strategy.scorecard.map((x) => (x.key === 'retain' ? retainScore(ret) : x));
         return {
           strategy, plan, done, doneTotal: workTotal(done), trend, retention: ret, focus,
-          headline: headline(curT ? { ...curT, calls: maps ? Number(maps.calls) || 0 : null, directions: maps ? Number(maps.directions) || 0 : null } : undefined, cmpT, state === 'live') + (ret ? retentionLine(ret) : ''),
+          mode: modeView, contacts: walk ? ct : null,
+          headline: walk ? headlineWalkin({ ...ct, reviews: Number(totals.reviews) || 0, live: state === 'live', fnb: group === 'fnb' }) + (ret ? retentionLine(ret) : '') : headline(curT ? { ...curT, calls: maps ? Number(maps.calls) || 0 : null, directions: maps ? Number(maps.directions) || 0 : null } : undefined, cmpT, state === 'live') + (ret ? retentionLine(ret) : ''),
           leaks: lk, situations: situations(pf), tradeChannels: tradeChannels(group, pf), adPlan: adPlan(group, pf),
           // rt475: what the team ticked done this month — the client's "Lumio đã làm".
           teamDone,
-          questions, adSpend: spend ?? null, mapsPerf: maps,
+          // rt528: the booking questions mean nothing to a business that does not book on Lumio.
+          questions: walk ? questions.filter((q) => !['today', 'new', 'busier'].includes(q.key)) : questions, adSpend: spend ?? null, mapsPerf: maps,
           contentMix: contentMix(trade, String(tr?.market ?? '').toUpperCase() === 'VN'),
           systems: buildSystems(f),
           rollout: rolloutSteps,
@@ -623,6 +632,22 @@ export class GrowthService {
     return withOverrides(v, ov, false);
   }
 
+  /** rt528 — how this business is measured: the team's choice, else F&B or 60 days without a Lumio booking → contacts. */
+  async modeOf(tenantId: string, fnb: boolean, now = new Date()): Promise<ModeView> {
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: MODE_KEY } } }).catch(() => null);
+    const choice: ModeChoice = cleanModeChoice(row?.value);
+    const booked60 = choice !== 'auto' || fnb ? 0 : await this.db.appointment.count({ where: { tenantId, createdAt: { gte: new Date(now.getTime() - 60 * 86_400_000) } } }).catch(() => 0);
+    return resolveMode({ choice, fnb, booked60 });
+  }
+
+  async setMode(user: AuthenticatedUser, raw: unknown) {
+    const tenantId = this.scope(user);
+    const choice = cleanModeChoice(raw);
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: MODE_KEY } }, create: { tenantId, key: MODE_KEY, value: { mode: choice } }, update: { value: { mode: choice } } });
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.mode_set', resourceType: 'setting', resourceId: MODE_KEY, metadata: { mode: choice } }).catch(() => undefined);
+    return { choice };
+  }
+
   /** rt527 — the team's hand edits on top of the machine's report (per salon). */
   async overridesOf(tenantId: string): Promise<ReportOverrides> {
     const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: OVERRIDES_KEY } } }).catch(() => null);
@@ -697,7 +722,7 @@ export class GrowthService {
    * query is scoped to the one tenant. A client brought back is a client who
    * booked within ATTRIBUTION_DAYS after the message (any booking channel).
    */
-  async retentionFor(tenantId: string, tz: string, month: string, trade: string, plan: PlanSetting, now = new Date()): Promise<RetentionView | null> {
+  async retentionFor(tenantId: string, tz: string, month: string, trade: string, plan: PlanSetting, now = new Date(), walkin = false): Promise<RetentionView | null> {
     if (!retentionGroup(trade)) return null;
     const db = this.db;
     const read = async <T>(key: string, def: T): Promise<T> => {
@@ -805,7 +830,7 @@ export class GrowthService {
       app: { total: Object.keys(installs).length, month: monthInstalls.map(([id, at]) => ({ name: instNames.get(id) || 'Khách', at })) },
       referral: { joined: (refRows as Row[]).map((c) => ({ name: first(c.firstName) || 'Khách', at: new Date(c.createdAt).toISOString() })), rewarded: Number(rewarded) || 0 },
     };
-    return retention({ trade, currency: String((rules as Row).currency || 'USD'), s, m, marks: plan.programs as never });
+    return retention({ trade, currency: String((rules as Row).currency || 'USD'), s, m, marks: plan.programs as never, walkin });
   }
 
   /** The owner agrees to the plan, from the client link (the token already resolved to this one salon). */

@@ -13,6 +13,8 @@ export interface RolloutFacts {
   competitors: number; gbpConnected: boolean; reviews: number; reviewReplies: number;
   ownKeywords: number; keywordsMeasured: number; bookableServices: number; bookingLinkSources: number;
   googleAds: boolean; trackingOk: boolean; calls: number; booked: number;
+  /** rt528: not booking on Lumio — steps 6 and 8 are about contacts, not appointments */
+  walkin?: { fnb: boolean; gbpConnected: boolean; contacts: number | null };
 }
 export interface RolloutStep {
   key: string; no: number; name: string; work: string; when: string; see: string | null;
@@ -48,8 +50,9 @@ function autoOf(key: string, f: RolloutFacts): { status: StepStatus; evidence: s
 
 /** The 8 steps: the specialist's mark wins over what the system guesses; the system's evidence always shows. */
 export function buildRollout(f: RolloutFacts, marks: Record<string, StepMark | undefined>): RolloutStep[] {
-  return STEPS.map((s, i) => {
-    const a = autoOf(s.key, f);
+  return STEPS.map((s0, i) => {
+    const s = f.walkin ? walkinStep(s0, f.walkin.fnb) : s0;
+    const a = f.walkin && (s.key === 'booking' || s.key === 'track') ? walkinAuto(s.key, f) : autoOf(s.key, f);
     const m = marks[s.key];
     return {
       ...s, no: i + 1,
@@ -57,6 +60,24 @@ export function buildRollout(f: RolloutFacts, marks: Record<string, StepMark | u
       evidence: a?.evidence ?? '', note: m?.note ?? '', markedAt: m?.at ?? null, markedBy: m?.by ?? null,
     };
   });
+}
+
+/** rt528: the same 8 steps in the words of a business that does not book on Lumio. */
+function walkinStep(s: (typeof STEPS)[number], fnb: boolean): (typeof STEPS)[number] {
+  const place = fnb ? 'quán' : 'tiệm';
+  if (s.key === 'booking') return { ...s, name: fnb ? 'Nút gọi, đặt bàn, đặt món' : 'Nút gọi và liên hệ', work: fnb ? 'Gọi, chỉ đường, đặt bàn hoặc đặt món (link của chính quán) trên Google, Facebook, Instagram' : 'Gọi, chỉ đường, nhắn tin trên Google, Facebook, Instagram', see: 'thay-gi' };
+  if (s.key === 'track') return { ...s, work: 'Cuộc gọi, chỉ đường, tin nhắn, khách tích điểm', see: null };
+  if (s.key === 'photos') return { ...s, work: fnb ? 'Ảnh thật của món, không gian quán' : `Ảnh thật của ${place}, dịch vụ` };
+  if (s.key === 'maps') return { ...s, work: fnb ? 'Danh mục, menu và giá, giờ mở cửa, thông tin' : s.work };
+  if (s.key === 'keywords') return { ...s, work: fnb ? 'Món và khu vực khách hay tìm, riêng cho quán' : s.work };
+  return s;
+}
+
+function walkinAuto(key: string, f: RolloutFacts): { status: StepStatus; evidence: string } | null {
+  const w = f.walkin!;
+  if (key === 'booking') return w.gbpConnected ? null : { status: 'client', evidence: 'Chờ cấp quyền hồ sơ Google cho Lumio' };
+  if (key === 'track') return w.contacts === null ? { status: 'todo', evidence: 'Chưa đọc được số của Google và trang Facebook' } : { status: 'doing', evidence: `${w.contacts} lượt gọi, chỉ đường, vào web, nhắn tin trong tháng` };
+  return null;
 }
 
 export function cleanMark(key: string, body: { status?: unknown; note?: unknown }, by: string, now = new Date()): StepMark | null {

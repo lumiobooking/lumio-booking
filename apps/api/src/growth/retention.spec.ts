@@ -91,3 +91,12 @@ describe('rt489 — giữ khách và tăng hoá đơn', () => {
     for (const w of wheres) expect(w.tenantId).toBe('t1');
   });
 });
+
+describe('rt528 a nail salon that does not book on Lumio', () => {
+  it('drops the programs that live on a booking', () => {
+    const keys = retention({ trade: 'NAIL', currency: 'USD', s: S, m: M, walkin: true })!.programs.map((p) => p.key);
+    expect(keys).not.toEqual(expect.arrayContaining(['rebook']));
+    for (const k of ['rebook', 'upsell', 'design', 'askedNotBooked']) expect(keys).not.toContain(k);
+    expect(keys).toEqual(expect.arrayContaining(['gift', 'points', 'birthday']));
+  });
+});

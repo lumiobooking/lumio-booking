@@ -35,6 +35,10 @@ export class GrowthController {
   @Patch('plan')
   savePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.savePlan(user, body ?? {}); }
 
+  /** rt528 — booking on Lumio, or measured by contacts (auto | booking | walkin). */
+  @Patch('mode')
+  setMode(@CurrentUser() user: AuthenticatedUser, @Body() body: { mode?: string }) { return this.svc.setMode(user, body?.mode); }
+
   /** rt527 — the team's hand edits on the client's report (summary, notes, hidden sections, steps). */
   @Patch('overrides')
   patchOverrides(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.patchOverrides(user, body); }

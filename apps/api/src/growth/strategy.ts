@@ -16,6 +16,7 @@
  * Pure. Nothing here invents a result: where a number cannot be counted the
  * text says so and says what would make it countable.
  */
+import { contactsOf } from './measure-mode';
 import { cleanMarks } from './retention';
 import type { PlaybookFacts } from './playbook';
 
@@ -84,6 +85,17 @@ export function scorecard(f: PlaybookFacts): Score[] {
     : f.reviews === 0 ? { key: 'reviews', name: 'Đánh giá Google', level: 'weak', proof: 'Tháng này chưa có đánh giá mới' }
       : f.reviewReplies >= f.reviews ? { key: 'reviews', name: 'Đánh giá Google', level: 'good', proof: `${f.reviews} đánh giá mới, đều đã trả lời` }
         : { key: 'reviews', name: 'Đánh giá Google', level: 'improve', proof: `${f.reviews} đánh giá mới, ${f.reviews - f.reviewReplies} chưa trả lời` };
+  // rt528: a business that does not book on Lumio is read by who reached it, not by appointments.
+  const W = f.mode === 'walkin';
+  const place = f.fnb ? 'quán' : 'tiệm';
+  const ct = contactsOf(f);
+  const contact: Score = ct.total === null
+    ? { key: 'booking', name: 'Khách liên hệ', level: 'unknown', proof: `Chưa nối hồ sơ Google và trang Facebook của ${place}` }
+    : ct.total === 0 ? { key: 'booking', name: 'Khách liên hệ', level: 'weak', proof: 'Tháng này chưa có lượt gọi, chỉ đường hay tin nhắn' }
+      : { key: 'booking', name: 'Khách liên hệ', level: f.gbp && f.gbp.views >= 200 && (f.gbp.calls + f.gbp.directions + f.gbp.website) / f.gbp.views >= 0.05 ? 'good' : 'improve', proof: `${ct.calls} gọi · ${ct.directions} chỉ đường · ${ct.website} vào web · ${ct.messages} tin nhắn` };
+  const regulars: Score = f.loyaltyOn && f.loyaltyClients > 0
+    ? { key: 'retain', name: 'Khách quen', level: 'improve', proof: `${f.loyaltyClients} khách tích điểm trong tháng` }
+    : { key: 'retain', name: 'Khách quen', level: 'unknown', proof: `Chưa đếm được: bật tích điểm hoặc thẻ quà trên Lumio để đếm khách quen` };
   const booking: Score = !n(f.bookableServices) ? { key: 'booking', name: 'Đặt lịch online', level: 'weak', proof: 'Trang đặt lịch chưa có dịch vụ' }
     : f.booked === 0 ? { key: 'booking', name: 'Đặt lịch online', level: 'weak', proof: 'Tháng này chưa có lịch hẹn nào' }
       : { key: 'booking', name: 'Đặt lịch online', level: online / f.booked >= 0.3 ? 'good' : 'improve', proof: `${f.booked} lịch hẹn, ${online} do khách tự đặt` };
@@ -92,7 +104,7 @@ export function scorecard(f: PlaybookFacts): Score[] {
   const retain: Score = blind ? { key: 'retain', name: 'Khách quay lại', level: 'unknown', proof: 'Quầy chưa bấm "Đã đến" nên chưa đếm được' }
     : seen > 0 ? { key: 'retain', name: 'Khách quay lại', level: f.returning / seen >= 0.3 ? 'good' : 'improve', proof: `${f.returning}/${seen} khách đến là khách cũ` }
       : { key: 'retain', name: 'Khách quay lại', level: f.sms > 0 ? 'improve' : 'weak', proof: f.sms > 0 ? `${f.sms} tin nhắc và mời khách cũ đã gửi` : 'Chưa nhắn mời khách cũ' };
-  return [maps, reviews, booking, social, retain];
+  return W ? [maps, reviews, contact, social, regulars] : [maps, reviews, booking, social, retain];
 }
 
 // ------------------------------------------------------------ 1. assessment
@@ -103,7 +115,9 @@ export function assess(f: PlaybookFacts, worst: { symptom: string; check: string
   const blind = f.visits === 0 && f.unknownShow > 0;
   const online = ch(f, 'gmap', 'facebook', 'instagram', 'messenger', 'zalo', 'website', 'lumiolink', 'online');
 
-  if (!n(f.bookableServices)) P.push({ title: 'Trang đặt lịch chưa có dịch vụ', detail: 'Khách bấm vào link đặt lịch nhưng không có gì để đặt.', fix: 'Đưa menu và giá lên trang đặt lịch, gắn link lên mọi kênh' });
+  const W = f.mode === 'walkin';
+  const place = f.fnb ? 'quán' : 'tiệm';
+  if (!W && !n(f.bookableServices)) P.push({ title: 'Trang đặt lịch chưa có dịch vụ', detail: 'Khách bấm vào link đặt lịch nhưng không có gì để đặt.', fix: 'Đưa menu và giá lên trang đặt lịch, gắn link lên mọi kênh' });
   if (worst) P.push({ title: worst.symptom, detail: `Cần kiểm tra: ${worst.check}.`, fix: `Sửa chỗ khách đang rơi: ${worst.symptom.toLowerCase()}` });
   if (!f.gbpConnected) P.push({ title: 'Chưa nối hồ sơ Google của tiệm', detail: 'Lumio chưa sửa được Google Maps và chưa đếm được cuộc gọi, lượt chỉ đường.', fix: 'Nối Google Business Profile, sửa danh mục, giờ mở cửa, dịch vụ, ảnh' });
   else if (f.mapTop3 && f.mapTop3.of > 0) {
@@ -114,14 +128,19 @@ export function assess(f: PlaybookFacts, worst: { symptom: string; check: string
   if (f.reviews > 0 && f.reviewReplies >= f.reviews) S.push({ title: 'Đánh giá Google được chăm đều', detail: `${f.reviews} đánh giá mới trong tháng, đều đã được trả lời.` });
   else if (f.reviews > f.reviewReplies) P.push({ title: `${f.reviews - f.reviewReplies} đánh giá Google chưa được trả lời`, detail: 'Khách đọc đánh giá trước khi chọn tiệm; đánh giá không ai trả lời làm mất lòng tin.', fix: 'Trả lời mọi đánh giá trong ngày, xin đánh giá sau mỗi lượt làm' });
   else if (f.gbpConnected && f.reviews === 0) P.push({ title: 'Tháng này chưa có đánh giá Google mới', detail: 'Google ưu tiên tiệm có đánh giá gần đây.', fix: 'Xin đánh giá sau mỗi lượt làm, bằng tin nhắn có sẵn link' });
-  if (blind) P.push({ title: 'Chưa đếm được khách đến tiệm', detail: `${f.unknownShow} lịch hẹn quầy chưa bấm "Đã đến", nên chưa biết khách mới và khách quay lại.`, fix: 'Thiết lập đo khách đến: hướng dẫn quầy bấm "Đã đến", một chạm mỗi khách' });
+  if (!W && blind) P.push({ title: 'Chưa đếm được khách đến tiệm', detail: `${f.unknownShow} lịch hẹn quầy chưa bấm "Đã đến", nên chưa biết khách mới và khách quay lại.`, fix: 'Thiết lập đo khách đến: hướng dẫn quầy bấm "Đã đến", một chạm mỗi khách' });
   if (n(f.customers) >= 100 && f.sms === 0) P.push({ title: 'Khách cũ chưa được mời quay lại', detail: `Sổ khách có ${f.customers.toLocaleString('en-US')} người nhưng tháng này chưa có tin nhắn nào mời họ quay lại.`, fix: 'Nhắn mời khách cũ quay lại: nguồn khách nhanh và rẻ nhất' });
   else if (f.sms > 0) S.push({ title: 'Khách cũ được nhắc lịch và mời quay lại', detail: `${f.sms} tin nhắn đã gửi trong tháng.` });
-  if (f.messengerThreads > 0 && f.messengerReplies === 0) P.push({ title: 'Khách nhắn tin nhưng chưa ai trả lời tự động', detail: `${f.messengerThreads} khách đã nhắn trong tháng.`, fix: 'Bật AI trả lời tin nhắn, gửi link đặt lịch trong 5 phút' });
+  if (f.messengerThreads > 0 && f.messengerReplies === 0) P.push({ title: 'Khách nhắn tin nhưng chưa ai trả lời tự động', detail: `${f.messengerThreads} khách đã nhắn trong tháng.`, fix: W ? (f.fnb ? 'Bật AI trả lời tin nhắn: gửi menu, giờ mở cửa, link đặt bàn hoặc đặt món' : 'Bật AI trả lời tin nhắn: gửi bảng giá, giờ mở cửa, cách liên hệ') : 'Bật AI trả lời tin nhắn, gửi link đặt lịch trong 5 phút' });
   if (f.posts === 0) P.push({ title: 'Trang mạng xã hội không có bài mới', detail: 'Khách vào xem trang trước khi đặt; trang im lặng làm khách ngại.', fix: 'Đăng bài theo lịch chủ đề của tháng' });
   else if (f.posts >= 8) S.push({ title: 'Trang mạng xã hội có bài đều', detail: `${f.posts} bài trong tháng.` });
   if (!f.websites) P.push({ title: 'Chưa có website nối với Lumio', detail: 'Google và các trợ lý AI thiếu thông tin về dịch vụ và giá của tiệm.', fix: 'Nối website, viết bài theo dịch vụ và khu vực' });
-  if (f.booked > 0 && online > 0) S.push({ title: 'Khách đã tự đặt lịch online', detail: `${online}/${f.booked} lịch hẹn trong tháng do khách tự đặt, không cần gọi điện.` });
+  if (W) {
+    const ct = contactsOf(f);
+    if (ct.total !== null && ct.total > 0) S.push({ title: `Khách đang tìm đến ${place}`, detail: `${ct.calls} cuộc gọi, ${ct.directions} lượt chỉ đường, ${ct.website} lượt vào web, ${ct.messages} tin nhắn trong tháng.` });
+    else if (f.gbpConnected && ct.total === 0) P.push({ title: 'Tháng này chưa có ai gọi hay chỉ đường từ Google', detail: `Khách thấy ${place} nhưng chưa bấm gọi, chỉ đường hay vào web.`, fix: f.fnb ? 'Đưa menu, giá và ảnh món lên Google, gắn nút gọi và đặt món' : 'Đưa bảng giá và ảnh lên Google, gắn nút gọi' });
+  }
+  if (!W && f.booked > 0 && online > 0) S.push({ title: 'Khách đã tự đặt lịch online', detail: `${online}/${f.booked} lịch hẹn trong tháng do khách tự đặt, không cần gọi điện.` });
   if (f.loyaltyOn && f.loyaltyClients > 0) S.push({ title: 'Tích điểm đang chạy', detail: `${f.loyaltyClients} khách có điểm trong tháng.` });
 
   return { strengths: S.slice(0, 3), problems: P.slice(0, 3) };
@@ -142,8 +161,14 @@ export function priorities(problems: (Point & { fix: string })[]): Point[] {
 
 // ------------------------------------------------------------------ 2. goals
 
-export function goals(x: { base: { booked: number | null; reviews: number | null }; now: { booked: number; reviews: number; returning: number | null }; set: PlanSetting['goals'] }): Goal[] {
+export function goals(x: { base: { booked: number | null; reviews: number | null }; now: { booked: number; reviews: number; returning: number | null }; set: PlanSetting['goals']; walkin?: { contacts: number | null; regulars: number | null } }): Goal[] {
   const g = x.set ?? {};
+  // rt528: without Lumio bookings the goals are who reached the business and its regulars — the team sets the targets.
+  if (x.walkin) return [
+    { key: 'booked', label: 'Khách liên hệ mỗi tháng', base: null, target: g.booked ?? null, now: x.walkin.contacts, set: !!g.booked, note: 'gọi, chỉ đường, vào web, nhắn tin' },
+    { key: 'reviews', label: 'Đánh giá Google mới mỗi tháng', base: x.base.reviews, target: g.reviews ?? (x.base.reviews === null ? null : Math.max((x.base.reviews ?? 0) + 3, Math.ceil(x.base.reviews))), now: x.now.reviews, set: !!g.reviews, note: 'giữ chỗ đứng trên Google Maps' },
+    { key: 'returning', label: 'Khách quen tích điểm mỗi tháng', base: null, target: g.returning ?? null, now: x.walkin.regulars, set: !!g.returning, note: x.walkin.regulars === null ? 'đếm được khi bật tích điểm hoặc thẻ quà trên Lumio' : 'khách có điểm tích luỹ trong tháng' },
+  ];
   const suggest = (base: number | null, step: number, min: number) => (base === null ? null : Math.max(min, Math.ceil(base * step)));
   return [
     { key: 'booked', label: 'Lịch hẹn mỗi tháng', base: x.base.booked, target: g.booked ?? suggest(x.base.booked, 1.2, (x.base.booked ?? 0) + 5), now: x.now.booked, set: !!g.booked, note: 'đặt online, gọi, nhắn và tại quầy' },
@@ -155,6 +180,7 @@ export function goals(x: { base: { booked: number | null; reviews: number | null
 // ---------------------------------------------------------------- 3. sources
 
 export function sources(f: PlaybookFacts): Source[] {
+  if (f.mode === 'walkin') return walkinSources(f);
   const blind = f.visits === 0 && f.unknownShow > 0;
   const spend = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
   const adBook = ch(f, 'facebook', 'instagram') * (f.metaAds || (f.spend?.metaCents ?? 0) > 0 ? 1 : 0) + n(f.googleAdBookings);
@@ -182,6 +208,33 @@ export function sources(f: PlaybookFacts): Source[] {
   ];
 }
 
+/** rt528: the three sources, counted the way a walk-in business can count them. */
+function walkinSources(f: PlaybookFacts): Source[] {
+  const place = f.fnb ? 'quán' : 'tiệm';
+  const spend = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
+  const adsOn = f.googleAds || f.metaAds || spend > 0;
+  return [
+    {
+      key: 'old', name: 'Khách quen quay lại', how: f.fnb ? 'Tích điểm, quà sinh nhật, tin mời khách lâu không ghé' : 'Tích điểm, thẻ quà, tin mời khách lâu không ghé',
+      state: f.sms > 0 || (f.loyaltyOn && f.loyaltyClients > 0) ? 'on' : 'off',
+      brought: [f.sms > 0 ? `${f.sms} tin nhắn đã gửi` : '', f.loyaltyOn ? `${f.loyaltyClients} khách tích điểm` : ''].filter(Boolean).join(' · ') || 'Chưa chạy',
+      need: f.loyaltyOn ? null : `Bật tích điểm trên Lumio (chủ ${place} duyệt ưu đãi) để đếm và giữ khách quen`,
+    },
+    {
+      key: 'maps', name: 'Google Maps', how: `Khách quanh ${place} tìm và chọn ngay trên bản đồ`,
+      state: f.gbpConnected ? 'on' : 'blocked',
+      brought: f.gbp ? `${f.gbp.calls} cuộc gọi · ${f.gbp.directions} lượt chỉ đường · ${f.gbp.website} lượt vào web` : 'Chưa đo được',
+      need: f.gbpConnected ? null : `Bấm chấp nhận lời mời quản lý Google (Lumio gửi sẵn, mất 1 phút)`,
+    },
+    {
+      key: 'ads', name: 'Quảng cáo', how: f.fnb ? 'Đưa món bán chạy đến người quanh quán chưa biết quán' : `Đưa một dịch vụ bán chạy đến người quanh ${place}`,
+      state: adsOn ? 'on' : 'off',
+      brought: adsOn ? (spend ? `Đã chi ${money(spend)} · đo bằng lượt gọi, chỉ đường và tin nhắn trong tháng chạy` : 'Đang chạy') : 'Chưa chạy quảng cáo',
+      need: adsOn ? null : `Chốt ngân sách quảng cáo (mức thử từ $150 mỗi tháng). Lumio lo phần còn lại`,
+    },
+  ];
+}
+
 // ----------------------------------------------------------------- 4. stages
 
 const addDays = (d: string, k: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
@@ -194,7 +247,7 @@ export function stages(x: { start: string; today: string; f: PlaybookFacts; step
   const adsOn = f.googleAds || f.metaAds || (f.spend ? f.spend.metaCents + f.spend.googleCents > 0 : false);
   // rt482: the team works online and the owner is not asked for anything that takes skill —
   // each stage asks the salon for a tap or two, and says what Lumio does when even that does not happen.
-  const raw: Omit<Stage, 'no' | 'from' | 'to' | 'state' | 'days'>[] = [
+  const raw: Omit<Stage, 'no' | 'from' | 'to' | 'state' | 'days'>[] = f.mode === 'walkin' ? walkinStages(f, step, gate, day, adsOn, x.hasBase) : [
     {
       name: 'Nền và đo lường', aim: 'Khách muốn đến thì đặt được ngay, và mọi lịch hẹn đều đếm được.',
       tasks: [
@@ -243,9 +296,57 @@ export function stages(x: { start: string; today: string; f: PlaybookFacts; step
   });
 }
 
+/** rt528: the 90 days for a business that does not book on Lumio — menu, buttons, Google, regulars. */
+function walkinStages(f: PlaybookFacts, step: (no: number) => TaskState, gate: (ok: boolean, s: TaskState) => TaskState, day: number, adsOn: boolean, hasBase: boolean): Omit<Stage, 'no' | 'from' | 'to' | 'state' | 'days'>[] {
+  const place = f.fnb ? 'quán' : 'tiệm';
+  const menu = f.fnb ? 'Menu, giá và ảnh món' : 'Bảng giá và ảnh dịch vụ';
+  return [
+    {
+      name: 'Nền và đo lường', aim: `Khách tìm thấy ${place} là gọi, chỉ đường được ngay, và mọi lượt liên hệ đều đếm được.`,
+      tasks: [
+        { t: `${menu} đầy đủ trên Google và website`, state: gate(f.gbpConnected, step(2)) },
+        { t: f.fnb ? 'Nút Gọi, Chỉ đường, Đặt bàn hoặc Đặt món (link của chính quán) trên Google, Facebook, Instagram' : 'Nút Gọi, Chỉ đường, liên hệ trên Google, Facebook, Instagram', state: step(6) },
+        { t: 'Google Maps: danh mục, giờ mở cửa, giờ lễ, thông tin', state: gate(f.gbpConnected, step(2)) },
+        { t: 'Chốt số liệu trước khi bắt đầu để so sánh (lượt thấy, gọi, chỉ đường)', state: hasBase ? 'done' : 'doing' },
+      ],
+      need: ['Bấm chấp nhận lời mời quản lý Google (Lumio gửi sẵn, 1 phút)', 'Bấm "Đồng ý kế hoạch"'], without: 'Lumio vẫn làm nội dung và trang mạng xã hội; riêng phần Google Maps phải chờ.', measure: 'Lượt gọi, chỉ đường, vào web trên Google',
+    },
+    {
+      name: 'Khách nhanh', aim: `Người đang tìm quanh ${place} chọn ${place}, khách quen có lý do quay lại.`,
+      tasks: [
+        { t: 'Xin đánh giá Google: mã QR ở bàn hoặc quầy', state: gate(f.gbpConnected, step(3)) },
+        { t: 'Trả lời mọi đánh giá trong ngày', state: gate(f.gbpConnected, f.reviews > 0 && f.reviewReplies >= f.reviews ? 'done' : f.reviewReplies > 0 ? 'doing' : 'todo') },
+        { t: `Ảnh ${f.fnb ? 'món và không gian quán' : 'của tiệm'} lên Google Maps mỗi tuần`, state: gate(f.gbpConnected, step(4)) },
+        { t: 'Tích điểm hoặc thẻ quà để đếm và giữ khách quen', state: f.loyaltyOn ? 'doing' : 'client' },
+      ],
+      need: ['Dán mã QR đánh giá ở quầy (Lumio gửi file để in)', 'Duyệt ưu đãi tích điểm'], without: `Lumio dùng ảnh có sẵn của ${place}; khách quen chưa đếm được.`, measure: 'Đánh giá Google mới, khách tích điểm',
+    },
+    {
+      name: 'Khách mới', aim: `Đưa ${place} đến người quanh khu vực chưa biết ${place}.`,
+      tasks: [
+        { t: f.fnb ? 'Quảng cáo nhỏ cho món bán chạy' : 'Quảng cáo nhỏ cho 1 dịch vụ bán chạy', state: adsOn ? 'doing' : 'client' },
+        { t: `Từ khoá riêng cho ${place} và khu vực`, state: step(5) },
+        { t: 'Nội dung theo lịch chủ đề của tháng', state: f.posts > 0 ? 'doing' : 'todo' },
+        { t: f.fnb ? 'Bài viết website theo món và dịp' : 'Bài viết website theo dịch vụ', state: f.websites ? 'doing' : 'todo' },
+      ],
+      need: ['Chốt ngân sách quảng cáo'], without: 'Không có ngân sách thì khách mới đến chậm hơn, chủ yếu từ Google Maps.', measure: 'Lượt gọi, chỉ đường, tin nhắn trong tháng chạy quảng cáo',
+    },
+    {
+      name: 'Tối ưu và tổng kết', aim: 'Dồn sức vào kênh mang nhiều lượt liên hệ nhất, bỏ thứ không ra, rồi cùng xem lại.',
+      tasks: [
+        { t: 'Dồn ngân sách và nội dung vào kênh mang nhiều lượt gọi, chỉ đường nhất', state: day > 60 ? 'doing' : 'todo' },
+        { t: 'Dừng việc không mang lại lượt liên hệ', state: day > 60 ? 'doing' : 'todo' },
+        { t: `Tổng kết 90 ngày cùng ${place}, lập kế hoạch 90 ngày tiếp theo`, state: day > 90 ? 'done' : 'todo' },
+      ],
+      need: ['15 phút cùng xem tổng kết'], without: 'Lumio gửi tổng kết qua chính link này để anh/chị xem lúc rảnh.', measure: 'Từng mục tiêu 90 ngày: đạt hay chưa',
+    },
+  ];
+}
+
 // --------------------------------------------------------------- 5. outcomes
 
 export function outcomes(f: PlaybookFacts, extra: { articles: number }): Outcome[] {
+  if (f.mode === 'walkin') return walkinOutcomes(f, extra);
   const out: Outcome[] = [];
   const blind = f.visits === 0 && f.unknownShow > 0;
   const soc = ch(f, ...SOCIAL);
@@ -263,9 +364,26 @@ export function outcomes(f: PlaybookFacts, extra: { articles: number }): Outcome
   return out;
 }
 
+/** rt528: each piece of work next to what it brought, in contacts — never in appointments that were never taken. */
+function walkinOutcomes(f: PlaybookFacts, extra: { articles: number }): Outcome[] {
+  const out: Outcome[] = [];
+  const g = f.gbp;
+  if (f.posts > 0) out.push({ key: 'content', work: `${f.posts} bài đăng trên trang`, result: f.messengerThreads ? `${f.messengerThreads} khách nhắn tin trong tháng` : 'Chưa có tin nhắn nào trong tháng', state: f.messengerThreads ? 'good' : 'none' });
+  if (f.gbpConnected) out.push({ key: 'maps', work: `Chăm Google Maps${f.reviewReplies ? `, trả lời ${f.reviewReplies} đánh giá` : ''}`, result: g ? `${g.calls} cuộc gọi · ${g.directions} lượt chỉ đường · ${g.website} lượt vào web` : 'Chưa đọc được số của Google', state: g ? (g.calls + g.directions + g.website > 0 ? 'good' : 'none') : 'unknown' });
+  if (f.sms > 0) out.push({ key: 'old', work: `${f.sms} tin nhắn mời khách quay lại`, result: f.loyaltyOn ? `${f.loyaltyClients} khách tích điểm trong tháng` : 'Chưa đếm được khách quay lại: chưa bật tích điểm', state: f.loyaltyOn && f.loyaltyClients ? 'good' : 'unknown' });
+  if (f.calls > 0) out.push({ key: 'calls', work: `Tổng đài AI nghe ${f.calls} cuộc gọi`, result: 'Khách được trả lời ngay, kể cả lúc bận', state: 'good' });
+  if (f.messengerReplies > 0) out.push({ key: 'chat', work: `AI trả lời ${f.messengerReplies} tin nhắn của ${f.messengerThreads} khách`, result: 'Khách nhận menu, giờ mở cửa, địa chỉ trong vài giây', state: 'good' });
+  if (extra.articles > 0) out.push({ key: 'web', work: `${extra.articles} bài viết trên website`, result: g ? `${g.website} lượt vào web từ Google` : 'Chưa đọc được lượt vào web', state: g && g.website ? 'good' : 'unknown' });
+  const spend = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
+  if (spend > 0) out.push({ key: 'ads', work: `Quảng cáo, đã chi ${money(spend)}`, result: g ? `Trong tháng chạy: ${g.calls} gọi · ${g.directions} chỉ đường` : 'Chưa đọc được số của Google', state: 'unknown' });
+  return out;
+}
+
 // ------------------------------------------------------------------ 6. value
 
-export function value(x: { booked: number; salesCents: number | null; tickets: number; baseBooked: number | null; baseLabel: string | null }): Value {
+export function value(x: { booked: number; salesCents: number | null; tickets: number; baseBooked: number | null; baseLabel: string | null; walkin?: boolean }): Value {
+  // rt528: no Lumio bookings → no money is worked out from guesses.
+  if (x.walkin) return { bookings: x.booked, avgTicketCents: null, estCents: null, baseBooked: null, baseLabel: null, note: 'Chưa quy ra tiền: Lumio không thấy hoá đơn của quán, tiệm. Anh/chị báo số đơn hoặc doanh thu mỗi tuần thì Lumio so được trước và sau.' };
   const avg = x.salesCents !== null && x.tickets > 0 ? Math.round(x.salesCents / x.tickets) : null;
   return {
     bookings: x.booked, avgTicketCents: avg, estCents: avg !== null ? avg * x.booked : null,

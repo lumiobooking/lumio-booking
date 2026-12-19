@@ -113,7 +113,7 @@ const priced = (xs: { cents: number }[]) => xs.some((x) => x.cents > 0);
 /** A team note for a program that is not running yet: "Lumio bật ngày 22/12", "Chờ tiệm duyệt ưu đãi". */
 export type ProgramMarks = NonNullable<PlanSetting['programs']>;
 
-export function retention(input: { trade: string; currency: string; s: ProgramSettings; m: MonthCounts; marks?: ProgramMarks }): RetentionView | null {
+export function retention(input: { trade: string; currency: string; s: ProgramSettings; m: MonthCounts; marks?: ProgramMarks; walkin?: boolean }): RetentionView | null {
   const group = retentionGroup(input.trade);
   if (!group) return null;
   const { s, m } = input;
@@ -209,7 +209,9 @@ export function retention(input: { trade: string; currency: string; s: ProgramSe
   };
 
   const designOk = ['NAIL', 'LASH', 'HAIR'].includes(String(input.trade).toUpperCase());
-  const programs = USES[group].filter((k) => k !== 'design' || designOk).map((k) => all[k]()).map((p) => {
+  // rt528: without Lumio bookings the programs that live on a booking (re-book, upsell, design photo, asked-not-booked) are left out.
+  const NEEDS_BOOKING = new Set<ProgramKey>(['rebook', 'upsell', 'design', 'askedNotBooked']);
+  const programs = USES[group].filter((k) => (k !== 'design' || designOk) && !(input.walkin && NEEDS_BOOKING.has(k))).map((k) => all[k]()).map((p) => {
     if (p.state === 'on') return p;
     const mk = input.marks?.[p.key];
     if (mk && (mk.state === 'scheduled' || mk.state === 'waiting')) return { ...p, state: mk.state, note: mk.note || null };

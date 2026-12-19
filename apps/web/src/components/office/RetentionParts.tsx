@@ -96,7 +96,7 @@ export function RetentionReport({ r, phone }: { r: RetentionView; phone: boolean
   const idle = r.programs.filter((p) => p.state === 'on' && !p.did && !p.result);
   const big = [
     { n: String(r.totals.returned), label: 'khách quay lại nhờ chương trình' },
-    { n: r.totals.extraCents === null ? '—' : `+${money(r.totals.extraCents, r.currency)}`, label: 'bán thêm khi đặt lịch' },
+    ...(r.programs.some((p) => p.key === 'upsell') ? [{ n: r.totals.extraCents === null ? '—' : `+${money(r.totals.extraCents, r.currency)}`, label: 'bán thêm khi đặt lịch' }] : []),
     { n: r.totals.giftCents === null ? '—' : money(r.totals.giftCents, r.currency), label: 'thẻ quà bán được' },
   ];
   const cols = phone ? 'minmax(0,1fr) auto' : 'minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr) 110px';

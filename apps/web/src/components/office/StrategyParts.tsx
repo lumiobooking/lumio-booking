@@ -133,7 +133,7 @@ export function Strategy({ s, phone, onApprove }: { s: StrategyView; phone: bool
       <div style={{ borderTop: `2px solid ${C.ink}`, paddingTop: 12, display: 'grid', gap: 10, marginTop: 14 }}>
         <div style={{ display: 'grid', gap: 2 }}>
           <h3 style={docH3}>Khách mới đến từ đâu</h3>
-          <span style={{ fontSize: 14, color: C.mute }}>Ba nguồn mang lại lịch hẹn. Nguồn nào chưa chạy thì ghi rõ đang chờ điều gì.</span>
+          <span style={{ fontSize: 14, color: C.mute }}>Ba nguồn mang khách đến. Nguồn nào chưa chạy thì ghi rõ đang chờ điều gì.</span>
         </div>
         <div style={{ borderBottom: `1px solid ${C.line}` }}>
           {s.sources.map((x) => (
@@ -280,8 +280,20 @@ export function Outcomes({ rows, phone }: { rows: Outcome[]; phone: boolean }) {
   );
 }
 
-export function ValueCard({ v, phone }: { v: StrategyView['value']; phone: boolean }) {
+export function ValueCard({ v, phone, walkin = false }: { v: StrategyView['value']; phone: boolean; /** rt528: counted by contacts, not bookings */ walkin?: boolean }) {
   const diff = v.baseBooked !== null ? v.bookings - v.baseBooked : null;
+  if (walkin) return (
+    <div style={{ ...box, display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', overflow: 'hidden' }}>
+      {([['Khách liên hệ tháng này', v.bookings.toLocaleString('en-US'), 'gọi, chỉ đường, vào web, nhắn tin'], ['Giá trị ước tính', 'Chưa tính được', 'Lumio không thấy hoá đơn của quán, tiệm']] as [string, string, string][]).map(([label, big, sub], i) => (
+        <div key={label} style={{ padding: '16px 18px', borderLeft: !phone && i ? `1px solid ${C.line}` : 0, borderTop: phone && i ? `1px solid ${C.line}` : 0, display: 'grid', gap: 2 }}>
+          <span style={{ fontSize: 13, color: C.mute }}>{label}</span>
+          <span style={{ fontSize: 28, fontWeight: 600, fontFamily: serif, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{big}</span>
+          <span style={{ fontSize: 13, color: C.faint }}>{sub}</span>
+        </div>
+      ))}
+      <div style={{ gridColumn: '1 / -1', padding: '10px 18px', borderTop: `1px solid ${C.line}`, fontSize: 13, color: C.faint, background: C.soft }}>{v.note}</div>
+    </div>
+  );
   return (
     <div style={{ ...box, display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr 1fr', overflow: 'hidden' }}>
       {([
@@ -356,7 +368,7 @@ export function PlanEditor({ s, onSaved }: { s: StrategyView; onSaved: () => voi
     <div style={{ ...box, padding: 18, display: 'grid', gap: 12 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
         {F({ label: `Ngày bắt đầu kế hoạch${s.startSet ? '' : ` (đang tạm tính ${dmy(s.start)})`}`, children: <input type="date" value={start} onChange={(e) => setStart(e.target.value)} style={inp} /> })}
-        {F({ label: 'Mục tiêu lịch hẹn mỗi tháng', children: <input inputMode="numeric" value={booked} onChange={(e) => setBooked(e.target.value)} placeholder="để trống = đề xuất" style={inp} /> })}
+        {F({ label: `Mục tiêu ${(s.goals.find((g) => g.key === 'booked')?.label ?? 'Lịch hẹn mỗi tháng').toLowerCase()}`, children: <input inputMode="numeric" value={booked} onChange={(e) => setBooked(e.target.value)} placeholder="để trống = đề xuất" style={inp} /> })}
         {F({ label: 'Mục tiêu đánh giá Google mỗi tháng', children: <input inputMode="numeric" value={reviews} onChange={(e) => setReviews(e.target.value)} placeholder="để trống = đề xuất" style={inp} /> })}
         {F({ label: 'Mục tiêu khách cũ quay lại mỗi tháng', children: <input inputMode="numeric" value={returning} onChange={(e) => setReturning(e.target.value)} placeholder="chốt khi đo được" style={inp} /> })}
       </div>

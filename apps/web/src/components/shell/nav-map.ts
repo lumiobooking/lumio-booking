@@ -52,7 +52,8 @@ const S = {
   officeVideo: { href: '/salon/office/video', label: 'AI video', icon: 'film', tabKey: 'navt.officeVideo' },
   // rt357: the content autopilot — pour photos/clips in, the machine plans two weeks.
   // rt363: Khoa's ad plans through Meta's official API.
-  officeAds: { href: '/salon/office/ads', label: 'Ads', icon: 'megaphone', tabKey: 'navt.officeAds' },
+  // rt530: Quảng cáo moved under Marketing (one of the six daily entries). Same AI office switch.
+  officeAds: { href: '/salon/office/ads', label: 'Ads', icon: 'chart', tabKey: 'navt.officeAds' },
   officeEasy: { href: '/salon/office/auto', label: 'Marketing on autopilot', icon: 'sparkle', tabKey: 'navt.officeEasy' },
   officeSite: { href: '/salon/office/site-articles', label: 'Website articles', icon: 'fileText', tabKey: 'navt.officeSite' },
   officeReport: { href: '/salon/office/report', label: 'Report & roadmap', icon: 'chart', tabKey: 'navt.officeReport' },
@@ -113,7 +114,9 @@ const S = {
   channels: { href: '/salon/channels', label: 'Social channels', icon: 'share' },
   marketing: { href: '/salon/marketing', label: 'Marketing', icon: 'megaphone', tabKey: 'navt.offers' },
   email: { href: '/salon/email', label: 'Email marketing', icon: 'mail', tabKey: 'navt.email' },
-  marketingReport: { href: '/salon/marketing/monthly', label: 'Marketing report', icon: 'chart' },
+  marketingReport: { href: '/salon/marketing/monthly', label: 'Marketing report', icon: 'chart', tabKey: 'navt.marketingReport' },
+  // rt530: "Hôm nay" — every job due today for this salon, each one a link to where it is done. Lumio team only.
+  marketingToday: { href: '/salon/marketing/today', label: 'Today', icon: 'clock', team: true },
   ai: { href: '/salon/ai', label: 'AI brain', icon: 'brain', tabKey: 'navt.brain' },
   messenger: { href: '/salon/messenger', label: 'Messenger bot', icon: 'bot', tabKey: 'navt.messenger' },
   voice: { href: '/salon/voice', label: 'AI Hotline', icon: 'headset', tabKey: 'navt.hotline' },
@@ -149,7 +152,7 @@ export const DASHBOARD: NavItem = hub('nav.dashboard', 'Dashboard', [S.dashboard
 // rt329 (unannounced): the AI office, on its own right under the dashboard in
 // the classic sidebar too — so a Lumio support session sees it at once to check
 // it. A salon whose 'aiOffice' switch is off sees nothing here.
-export const OFFICE: NavItem = hub('navh.office', 'AI office', [S.office, S.officeEasy, S.officeSite, S.officeApprovals, S.officeMarketing, S.officeAuto, S.officeAds, S.officeStudio, S.officeVideo, S.officeClients, S.officeStory, S.officeBrief, S.officeTeam, S.officeActivity]);
+export const OFFICE: NavItem = hub('navh.office', 'AI office', [S.office, S.officeEasy, S.officeSite, S.officeApprovals, S.officeMarketing, S.officeAuto, S.officeStudio, S.officeVideo, S.officeClients, S.officeStory, S.officeBrief, S.officeTeam, S.officeActivity]);
 
 export const GROUPS: NavGroup[] = [
   { id: 'ops', label: 'Operations', items: [
@@ -175,15 +178,16 @@ export const GROUPS: NavGroup[] = [
     hub('navh.staff', 'Staff', [S.staff, S.stations]),
   ] },
   { id: 'growth', label: 'Marketing & AI', items: [
-    hub('navh.posts', 'Posts', [S.content, S.approvePosts]),
+    // rt530: six entries a specialist uses every day, then the set-once setup.
+    // Same screens as before — only gathered (old links still open).
+    S.marketingToday,
+    hub('navh.posts', 'Content calendar', [S.content, S.approvePosts]),
     S.officeLibrary,
-    S.channels,
-    hub('navh.campaigns', 'Campaigns', [S.marketing, S.email]),
-    S.upsell,
-    S.marketingReport,
-    S.officeGrowth,
-    // The brain is what the hotline and the Messenger bot both read.
-    hub('navh.ai', 'AI assistant', [S.ai, S.messenger, S.voice]),
+    hub('navh.campaigns', 'Keep clients', [S.marketing, S.email, S.upsell]),
+    S.officeAds,
+    hub('navh.planReport', 'Plan & report', [S.officeGrowth, S.marketingReport]),
+    // The brain is what the hotline and the Messenger bot both read; channels are where they listen.
+    hub('navh.ai', 'Marketing setup', [S.channels, S.ai, S.messenger, S.voice]),
   ] },
   { id: 'finance', label: 'Finance', items: [
     // One report, one number per question: sales by technician lived on three
@@ -236,7 +240,7 @@ export const SECTIONS: Section[] = [
   { id: 'catalog', vi: 'Dịch vụ & Thợ', en: 'Services & team', viDesc: 'Menu, sản phẩm, đội thợ', enDesc: 'Menu, products, team', icon: 'nailPolish',
     hrefs: ['/salon/services', '/salon/products', '/salon/staff'] },
   { id: 'growth', vi: 'Marketing & AI', en: 'Marketing & AI', viDesc: 'Kéo khách mới, giữ khách cũ', enDesc: 'Win and keep clients', icon: 'megaphone',
-    hrefs: ['/salon/content', '/salon/channels', '/salon/marketing', '/salon/marketing/monthly', '/salon/office/growth', '/salon/office/library', '/salon/ai', '/salon/upsell'] },
+    hrefs: ['/salon/marketing/today', '/salon/content', '/salon/office/library', '/salon/marketing', '/salon/office/ads', '/salon/office/growth', '/salon/channels'] },
   { id: 'finance', vi: 'Tài chính', en: 'Finance', viDesc: 'Báo cáo, thu chi, lương', enDesc: 'Reports, money in & out, pay', icon: 'wallet',
     hrefs: ['/salon/reports', '/salon/finance', '/salon/payroll'] },
   { id: 'account', vi: 'Cài đặt', en: 'Settings', viDesc: 'Làm một lần, ít khi quay lại', enDesc: 'Set once, rarely revisited', icon: 'cog',
@@ -264,7 +268,7 @@ const EXTRA_SECTION: [string, SectionId][] = [
 ];
 /** Deep pages that are reached from a screen whose route is not their prefix. */
 const EXTRA_OWNER: [string, string][] = [
-  ['/salon/marketing/report', '/salon/marketing/monthly'],
+  ['/salon/marketing/report', '/salon/office/growth'],
 ];
 
 /** The menu item a route belongs to: the longest matching prefix among `hrefs`. */

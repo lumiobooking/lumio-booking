@@ -711,6 +711,10 @@ export default function AgencyPage() {
 
         {/* The bench: two people running thirty clients answer "what now" more often than "open which salon". */}
         <div className="ag-scroll" style={{ display: 'flex', gap: 8, marginBottom: 14, overflowX: 'auto' }}>
+          <a href="/agency/my-day" title="Việc gấp và việc hôm nay ở mọi tiệm của nhóm mình: khách yêu cầu sửa bài, bài lỗi, đánh giá thấp, tin nhắn chờ"
+            style={{ ...benchLink, border: '1.5px solid #b91c1c', background: 'rgba(185,28,28,.08)' }}>
+            <span>☀</span>Việc của tôi hôm nay<span style={{ color: C.link }}>→</span>
+          </a>
           <a href="/agency/today" title="Đăng bài, story, ưu đãi, hồ sơ Google… của tất cả khách trong một hàng đợi"
             style={{ ...benchLink, border: '1.5px solid #6366f1', background: 'rgba(99,102,241,.10)' }}>
             <span>🛠</span>Việc hôm nay<span style={{ color: C.link }}>→</span>

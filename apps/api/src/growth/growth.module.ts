@@ -6,12 +6,14 @@ import { VisibilityService } from './visibility.service';
 import { GrowthController } from './growth.controller';
 import { GrowthScheduler } from './growth.scheduler';
 import { GrowthService } from './growth.service';
+import { MyDayController, TodayBoardController } from './today-board.controller';
+import { TodayBoardService } from './today-board.service';
 
 /** rt430 — Sổ tăng trưởng: per-salon daily counts from Lumio's own records. */
 @Module({
   imports: [GoogleReviewsModule, BillingModule],
-  controllers: [GrowthController, VisibilityKeysController],
-  providers: [GrowthService, GrowthScheduler, VisibilityService],
+  controllers: [TodayBoardController, MyDayController, GrowthController, VisibilityKeysController],
+  providers: [GrowthService, GrowthScheduler, VisibilityService, TodayBoardService],
   exports: [GrowthService, VisibilityService],
 })
 export class GrowthModule {}

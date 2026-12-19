@@ -208,6 +208,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   const [showOk, setShowOk] = useState(false);
   // rt476: the team's own tools live on their own page, apart from the report a client reads.
   const [view, setView] = useState<'report' | 'team'>('report');
+  // rt530: "Hôm nay" links here with ?view=team.
+  useEffect(() => { try { if (new URLSearchParams(window.location.search).get('view') === 'team') setView('team'); } catch { /* ignore */ } }, []);
   // rt483: the document is read in tabs — a summary first, then A · B · C, then the appendix.
   const [part, setPart] = useState<PartKey>('s');
   const [printing, setPrinting] = useState(false);

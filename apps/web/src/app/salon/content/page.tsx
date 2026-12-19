@@ -7260,7 +7260,8 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
     if (!token) return;
     setBusy(true); setMsg(null);
     try {
-      const r = await apiFetch<{ added: number; linked: number }>('/growth/plan-fill', { method: 'POST', token, body: { month } });
+      const r = await apiFetch<{ added: number; linked: number; blocked?: string | null }>('/growth/plan-fill', { method: 'POST', token, body: { month } });
+      if (r.blocked) { setMsg(`⚠ ${r.blocked}`); onDone(); return; }
       setMsg(T(`Đã điền ${r.added} ngày gợi ý, nối ${r.linked} bài đã lên lịch. Sửa lại từng ngày cho đúng tiệm.`, `Filled ${r.added} suggested days, linked ${r.linked} scheduled posts.`));
       onDone();
     } catch (e) { setMsg(e instanceof Error ? e.message : 'error'); }
@@ -7273,7 +7274,7 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
         {busy ? T('Đang điền…', 'Filling…') : T('Điền lộ trình tháng ngay', 'Fill the month now')}
       </button>
       <span>{T('Plan tự điền mỗi ngày theo lộ trình 15 bài/tháng của ngành (ngày 1, 3 … 29). Bấm để điền ngay. Chỉ điền ngày trống, không đè ngày team đã sửa.', 'The plan fills itself daily with the 15-post monthly route for the trade. Empty days only.')}</span>
-      {msg && <span style={{ color: 'var(--ink-good)' }}>{msg}</span>}
+      {msg && <span style={{ color: msg.startsWith('⚠') ? 'var(--ink-warn)' : 'var(--ink-good)' }}>{msg}</span>}
     </div>
   );
 }

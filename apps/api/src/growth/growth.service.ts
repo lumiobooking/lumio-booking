@@ -1,3 +1,4 @@
+import { planCoverage, type PlanGate } from './trade-coverage';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -551,7 +552,9 @@ export class GrowthService {
     const dates = [...new Set([...planned.map((e) => e.day), ...Object.keys(posted), ...byDay.keys()])].filter((d) => d.startsWith(month)).sort();
     const fromPlan = planned.length > 0 || byDay.size > 0;
     const weekNo = (d: number) => (d <= 7 ? 1 : d <= 14 ? 2 : d <= 21 ? 3 : 4);
-    const shaped: CalDay[] = !fromPlan ? calendar.days : dates.map((date) => {
+    // rt515: a trade the tables do not cover shows only what the team wrote — never the generic route.
+    const gate = planCoverage(trade);
+    const shaped: CalDay[] = !fromPlan ? (gate.ok ? calendar.days : []) : dates.map((date) => {
       const e = sheet[date];
       const own = dayOf.get(date);
       const key: TopicKey = (e?.pillar && PILLAR_TOPIC[e.pillar]) || own?.key || 'service';
@@ -569,8 +572,8 @@ export class GrowthService {
       };
     });
     const days = shaped.map((d) => ({ ...d, work: dayWork({ date: d.date, today, posted: (posted[d.date] ?? []).length > 0, rows: (byDay.get(d.date) ?? []) as unknown as PostRow[] }) }));
-    const three = await this.threeFor(tenantId, month).catch(() => null);
-    return { ...plan, weeks, calendar: { ...calendar, days, fromPlan, note: routeLead, three } };
+    const three = gate.ok ? await this.threeFor(tenantId, month).catch(() => null) : null;
+    return { ...plan, weeks, gate, calendar: { ...calendar, days, fromPlan, note: gate.ok ? routeLead : gate.vi, three } };
   }
 
   /** rt476 — up to six months, ending with the month shown: the numbers an owner watches, as bars. */
@@ -836,7 +839,7 @@ export class GrowthService {
     const month = typeof monthQ === 'string' && /^\d{4}-\d{2}$/.test(monthQ) ? monthQ : current;
     const r = await this.fillPlanFor(tenantId, month, await this.nameOf(user));
     await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.plan_filled', resourceType: 'setting', resourceId: `${PLAN_SHEET_KEY}:${month}`, metadata: { added: r.added, linked: r.linked } });
-    return { ok: true, month, ...r };
+    return { ok: true, month, ...r, blocked: r.gate && !r.gate.ok ? r.gate.vi : null };
   }
 
   /**
@@ -869,13 +872,16 @@ export class GrowthService {
       trade: String(trade), services: (svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean), monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
       has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0, clips: Number(clips) || 0,
     });
-    return { t, today, plan, region, lang };
+    // rt515: only a trade the tables cover is written; anything else waits for the team.
+    const gate = planCoverage(trade);
+    return { t, today, plan, region, lang, gate };
   }
 
   /** rt505 — the Vietnamese note under the plan: what the system decided this month, so the team and the owner can check it. */
   async routeNoteFor(tenantId: string, month: string) {
-    const { plan, region, lang } = await this.routePlan(tenantId, month);
-    return { ...routeNote(plan, region, lang), three: await this.threeFor(tenantId, month, plan) };
+    const { plan, region, lang, gate } = await this.routePlan(tenantId, month);
+    if (!gate.ok) return { ...routeNote(plan, region, lang), lead: gate.vi, rows: [], three: null, gate };
+    return { ...routeNote(plan, region, lang), three: await this.threeFor(tenantId, month, plan), gate };
   }
 
   /** rt506 — this month and the two after it, side by side, the way the agency's route sheet reads. */
@@ -888,9 +894,10 @@ export class GrowthService {
     return threeMonths(plans, MONTH_SLOTS);
   }
 
-  async fillPlanFor(tenantId: string, month: string, who: string): Promise<{ added: number; linked: number; refreshed?: number }> {
-    const { t, today, plan, region, lang } = await this.routePlan(tenantId, month);
-    const brief = new Map<string, CalDay>(plan.days.map((d) => [d.date, d]));
+  async fillPlanFor(tenantId: string, month: string, who: string): Promise<{ added: number; linked: number; refreshed?: number; gate?: PlanGate }> {
+    const { t, today, plan, region, lang, gate } = await this.routePlan(tenantId, month);
+    // rt515: an uncovered or unclear trade gets no route — and the untouched days the system wrote earlier are taken back below.
+    const brief = new Map<string, CalDay>(gate.ok ? plan.days.map((d) => [d.date, d]) : []);
     const sheet = await this.readSheet(tenantId, month);
     const sched = await this.db.scheduledPost.findMany({
       where: { tenantId, scheduledAt: { gte: startOfDayTz(`${month}-01`, t.tz), lt: startOfDayTz(addDaysToKey(`${month}-28`, 4), t.tz) }, status: { notIn: ['cancelled'] } },
@@ -931,7 +938,7 @@ export class GrowthService {
       if (row?.id) await this.db.setting.update({ where: { id: row.id }, data: { value: sheet as never } });
       else await this.db.setting.create({ data: { tenantId, key, value: sheet as never } });
     }
-    return { added, linked, refreshed };
+    return { added, linked, refreshed, gate };
   }
 
   /**

@@ -18,6 +18,8 @@ export interface RouteNoteView {
   lead: string;
   /** rt506: this month and the next two, side by side */
   three?: ThreeMonthsView | null;
+  /** rt515: the trade has no route of its own (or is unclear) — nothing is written until the team acts. */
+  gate?: { ok: boolean; reason?: 'unclear' | 'uncovered'; vi?: string } | null;
 }
 
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
@@ -40,7 +42,14 @@ export function RouteNote({ route, isMobile, startOpen = false, month, entries }
         <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>Ghi chú lộ trình tháng</b>
         <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>Khách ở {route.regionVi} · bài đăng bằng {route.langVi}</span>
       </div>
-      <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{route.lead}</div>
+      {route.gate && !route.gate.ok ? (
+        <div style={{ fontSize: 13, lineHeight: 1.6, padding: '10px 12px', borderRadius: 9, background: 'var(--wash-amber)', border: '1px solid var(--cf59e0b)', color: 'var(--cfcd34d)' }}>
+          <b>⚠ Cần team bổ sung trước khi gửi khách.</b> {route.gate.vi}
+          {route.gate.reason === 'unclear' && <> <a href="/salon/settings?tab=company" style={{ color: 'inherit', fontWeight: 700 }}>Mở Cài đặt › Doanh nghiệp →</a></>}
+        </div>
+      ) : (
+        <div style={{ fontSize: 13, color: 'var(--ccbd5e1)', lineHeight: 1.6 }}>{route.lead}</div>
+      )}
       {route.three && (
         <div role="tablist" style={{ display: 'flex', gap: 16, borderBottom: '1px solid var(--c334155)' }}>
           {([['three', 'Lộ trình 3 tháng'], ['month', 'Tháng này theo ngày']] as const).map(([k, l]) => (

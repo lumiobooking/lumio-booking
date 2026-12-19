@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { browserHeaders } from '../common/browser-headers';
 
 /**
  * Ngọc's memory of ONE salon (rt340) — ported from the agency tool's "bộ não
@@ -248,7 +249,7 @@ export async function linkPreview(link: URL, fetchFn: FetchFn = fetch): Promise<
     const j = r && r.ok ? (await r.json().catch(() => null)) as { thumbnail_url?: string; title?: string } | null : null;
     if (j?.thumbnail_url) return { image: publicImageUrl(j.thumbnail_url), title: String(j.title ?? '').slice(0, 120) };
   }
-  const r = await fetchFn(link.toString(), { signal: AbortSignal.timeout(12_000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LumioBot/1.0)' }, redirect: 'follow' }).catch(() => null);
+  const r = await fetchFn(link.toString(), { signal: AbortSignal.timeout(12_000), headers: browserHeaders(), redirect: 'follow' }).catch(() => null);
   const html = r && r.ok ? (await r.text().catch(() => '')).slice(0, 400_000) : '';
   const meta = (prop: string) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']+)["']`, 'i'))?.[1]
     ?? html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${prop}["']`, 'i'))?.[1] ?? '';

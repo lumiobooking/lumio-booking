@@ -39,7 +39,10 @@ import { RouteNote, type RouteNoteView } from './RouteNote';
  * Dates are the salon's calendar days; times on status chips are salon time.
  */
 
-export interface SheetPost { id: string; status: string; scheduledAt: string; stage?: string | null }
+export interface SheetPost { id: string; status: string; scheduledAt: string; stage?: string | null; approvedAt?: string | null; held?: unknown }
+
+export { stepOf, type DayStep } from '../lib/plan-step';
+import { stepOf, type DayStep } from '../lib/plan-step';
 
 /** What /content/ideas/for-day answers. */
 export interface DayIdeas {
@@ -75,7 +78,7 @@ export function cellTitle(t: string): string {
 }
 
 export function PlanSheet({
-  month, months, onMonth, today, tz, entries, posts, vi, canEdit, isMobile, onSave, onClear, onSchedule, onOpenPost, connected, postsKnown, focusDay, tags, onSaveTags, onMoveDay, onIdeas, work, route,
+  month, months, onMonth, today, tz, entries, posts, vi, canEdit, isMobile, onSave, onClear, onSchedule, onOpenPost, onStage, connected, postsKnown, focusDay, tags, onSaveTags, onMoveDay, onIdeas, work, route,
 }: {
   /** The calendar month the sheet shows, "YYYY-MM" — the shop's month, next to the month brief. */
   month: string;
@@ -93,6 +96,8 @@ export function PlanSheet({
   onClear: (day: string) => Promise<void>;
   onSchedule: (entry: PlanEntry) => void;
   onOpenPost: (id: string) => void;
+  /** rt529: move a post to the next step ("ready" = Hoàn tất); answers what still blocks it */
+  onStage?: (id: string, stage: 'writing' | 'design' | 'ready') => Promise<{ blockers: string[] }>;
   connected: Record<Air, boolean>;
   /**
    * False on the shop's screen, which gets no post list: a slot with a post
@@ -192,7 +197,7 @@ export function PlanSheet({
     const L = label(d.key);
     const selected = open === d.key;
     const clickable = canEdit ? (d.inWindow || has) : has;
-    const st = post ? STATUS[post.status] ?? STATUS.draft : null;
+    const st = post ? stepOf(post) : null;
     const hm = post ? instantToWall(post.scheduledAt, tz).slice(11, 16) : '';
     const draggable = canMove && !isMobile && has && !pinned(e) && !moving;
     const dropOk = Boolean(dragFrom && dragFrom !== d.key && !pinned(e));
@@ -248,15 +253,15 @@ export function PlanSheet({
             <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: compact ? 4 : 5, flexWrap: 'wrap', minWidth: 0 }}>
               {e.format && <span title={formatOf(e.format, formats)?.[vi ? 'vi' : 'en']} style={{ fontSize: 11, color: 'var(--c94a3b8)', fontWeight: 600, whiteSpace: 'nowrap' }}>{iconOf(e.format)}{compact ? '' : ` ${formatOf(e.format, formats)?.[vi ? 'vi' : 'en'] ?? ''}`}</span>}
               {st ? (
-                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: st.bg, color: st.ink, whiteSpace: 'nowrap' }}>{st.icon} {post!.status === 'scheduled' || post!.status === 'posted' ? hm : (vi ? st.vi : st.en)}</span>
+                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: st.bg, color: st.ink, whiteSpace: 'nowrap' }}>{st.icon} {st.key === 'scheduled' || st.key === 'posted' ? hm : (vi ? st.vi : st.en)}</span>
               ) : e.postId && postsKnown === false ? (
                 <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: STATUS.scheduled.bg, color: STATUS.scheduled.ink, whiteSpace: 'nowrap' }}>🗓️ {compact ? T('lên lịch', 'set') : T('đã lên lịch', 'scheduled')}</span>
               ) : e.postId ? (
                 <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)' }}>{T('bài đã xoá', 'post deleted')}</span>
               ) : entryReady(e) ? (
-                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 600, color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>● {compact ? T('chờ lịch', 'to set') : T('chờ lên lịch', 'to schedule')}</span>
+                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 600, color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>💡 {compact ? T('làm được', 'ready') : T('Ý tưởng · làm được', 'Idea · ready')}</span>
               ) : (
-                <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>○ {T('đang soạn', 'drafting')}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>💡 {T('Ý tưởng', 'Idea')}</span>
               )}
             </div>
             {/* the salon's own answer for this day's idea, from its plan link */}
@@ -392,6 +397,7 @@ export function PlanSheet({
           onClear={async (d) => { await onClear(d); setOpen(null); }}
           onSchedule={onSchedule}
           onOpenPost={onOpenPost}
+          onStage={onStage}
           onClose={() => setOpen(null)}
           onMove={(n) => { const k = addDays(open, n); if (dayOf(k)?.inWindow || entryHasContent(entries[k])) setOpen(k); }}
         />
@@ -422,7 +428,7 @@ const labelStyle: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing
 const editLink: CSSProperties = { marginLeft: 'auto', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, fontWeight: 600, textTransform: 'none', letterSpacing: 0, color: 'var(--ink-link)' };
 
 function DayPanel({
-  day, entry, post, tz, vi, canEdit, isMobile, connected, pillars, formats, onEditTags, moveTargets, filledDays, onMoveTo, onIdeas, work, note, onSave, onClear, onSchedule, onOpenPost, onClose, onMove,
+  day, entry, post, tz, vi, canEdit, isMobile, connected, pillars, formats, onEditTags, moveTargets, filledDays, onMoveTo, onIdeas, work, note, onSave, onClear, onSchedule, onOpenPost, onStage, onClose, onMove,
 }: {
   day: SheetDay; entry: PlanEntry; post: SheetPost | null; tz: string; vi: boolean; canEdit: boolean; isMobile: boolean;
   connected: Record<Air, boolean>;
@@ -442,6 +448,8 @@ function DayPanel({
   onClear: (day: string) => Promise<void>;
   onSchedule: (entry: PlanEntry) => void;
   onOpenPost: (id: string) => void;
+  /** rt529: move a post to the next step ("ready" = Hoàn tất); answers what still blocks it */
+  onStage?: (id: string, stage: 'writing' | 'design' | 'ready') => Promise<{ blockers: string[] }>;
   onClose: () => void;
   onMove: (n: number) => void;
 }) {
@@ -503,7 +511,7 @@ function DayPanel({
   }, [day.key]);
 
   const L = (() => { const [, m, d] = day.key.split('-').map(Number); return { wd: (vi ? WD_VI : WD_EN)[mondayIndex(day.key)], d, m: (vi ? MONTH_VI : MONTH_EN)[m - 1] }; })();
-  const st = post ? STATUS[post.status] ?? STATUS.draft : null;
+  const st = post ? stepOf(post) : null;
   const ready = entryReady(local);
   const missing = [!local.topic && !local.detail ? T('chủ đề hoặc nội dung', 'a topic or detail') : '', !local.air.length ? T('ít nhất một kênh', 'at least one network') : ''].filter(Boolean);
 
@@ -560,15 +568,8 @@ function DayPanel({
             </div>
           )}
           {/* status first: the one thing a reader wants to know */}
-          {st && post ? (
-            <button type="button" onClick={() => onOpenPost(post.id)} style={{ textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${st.ink}`, background: st.bg, color: st.ink, cursor: 'pointer', fontFamily: 'inherit' }}>
-              <span style={{ fontSize: 18 }}>{st.icon}</span>
-              <span style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>{vi ? st.vi : st.en} · {instantToWall(post.scheduledAt, tz).slice(11, 16)}</div>
-                <div style={{ fontSize: 12, opacity: .85 }}>{T('Bấm để xem bài, sửa giờ hoặc đăng ngay', 'Tap to open the post, move it or post now')}</div>
-              </span>
-            </button>
-          ) : null}
+          {/* rt529: where the post is in its one line of steps, and the one thing that moves it on */}
+          {st && post ? <DaySteps post={post} st={st} tz={tz} vi={vi} onOpenPost={onOpenPost} onStage={onStage} /> : null}
 
           {work && entryHasContent(entry) && (entry.topic.trim() || entry.detail.trim()) && (
             <PlanDayWork day={day.key} tz={tz} api={work} onChanged={work.onChanged} />
@@ -713,7 +714,7 @@ function DayPanel({
               >💾 {T('Lưu & đóng', 'Save & close')}</button>
               {post ? (
                 <button type="button" onClick={() => onOpenPost(post.id)} style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  {T('Xem bài đã lên lịch', 'Open the scheduled post')} ›
+                  {T('Mở bài', 'Open the post')} ›
                 </button>
               ) : (
                 <button
@@ -723,7 +724,7 @@ function DayPanel({
                   title={ready ? T('Mở khung soạn với nội dung và ngày này', 'Open the composer with this content and day') : T('Cần chủ đề hoặc nội dung, và một kênh', 'Needs a topic or detail, and a network')}
                   style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: ready ? 'pointer' : 'default', border: `1px solid ${ready ? '#6366f1' : 'var(--c334155)'}`, background: ready ? '#6366f1' : 'transparent', color: ready ? '#fff' : 'var(--c64748b)' }}
                 >
-                  {local.postId ? T('↻ Lên lịch lại', '↻ Schedule again') : T('Lên lịch đăng', 'Schedule')} →
+                  {local.postId ? T('↻ Làm lại bài', '↻ Make the post again') : T('✍ Làm bài này', '✍ Make this post')} →
                 </button>
               )}
             </div>
@@ -822,3 +823,79 @@ function TagEditor({ kind, list, vi, isMobile, onClose, onSave }: {
     </>
   );
 }
+
+/**
+ * rt529 — the post's line of steps in the day panel. Each step says done / now /
+ * next; a time only shows once the post is finished. The single button moves it
+ * on: "Hoàn tất & gửi khách duyệt" checks caption, pictures and channels on the
+ * server and either gives the post its time or says what is still missing.
+ */
+function DaySteps({ post, st, tz, vi, onOpenPost, onStage }: {
+  post: SheetPost; st: DayStep; tz: string; vi: boolean;
+  onOpenPost: (id: string) => void;
+  onStage?: (id: string, stage: 'writing' | 'design' | 'ready') => Promise<{ blockers: string[] }>;
+}) {
+  const T = (a: string, b: string) => (vi ? a : b);
+  const [busy, setBusy] = useState(false);
+  const [blockers, setBlockers] = useState<string[]>([]);
+  const [err, setErr] = useState('');
+  const hm = instantToWall(post.scheduledAt, tz).slice(11, 16);
+  const dm = instantToWall(post.scheduledAt, tz).slice(5, 10).split('-').reverse().join('/');
+  const working = st.key === 'writing' || st.key === 'design' || st.key === 'held' || st.key === 'blocked';
+  const rows: [string, number][] = [[T('Ý tưởng', 'Idea'), 1], [T('Viết và thiết kế', 'Write and design'), 2], [T('Hoàn tất', 'Finished'), 3], [T('Khách duyệt bài', 'Client approves'), 4], [T('Lên lịch', 'Scheduled'), 5], [T('Đã đăng', 'Posted'), 6]];
+  const move = async (stage: 'writing' | 'design' | 'ready') => {
+    if (!onStage) return;
+    setBusy(true); setErr(''); setBlockers([]);
+    try { const r = await onStage(post.id, stage); setBlockers(r.blockers ?? []); }
+    catch (e) { setErr(e instanceof Error ? e.message : T('Chưa lưu được.', 'Could not save.')); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 10, background: st.bg, color: st.ink }}>
+        <span style={{ fontSize: 18 }}>{st.icon}</span>
+        <span style={{ minWidth: 0 }}>
+          <b style={{ fontSize: 14 }}>{vi ? st.vi : st.en}{st.timed ? ` · ${hm}` : ''}</b>
+          <div style={{ fontSize: 12, opacity: .9 }}>{st.timed ? T(`Đăng ${dm} lúc ${hm}`, `Goes out ${dm} at ${hm}`) : T(`Dự kiến ${dm} · chưa có giờ đăng`, `Planned for ${dm} · no time yet`)}</div>
+        </span>
+      </div>
+      <div style={{ border: '1px solid var(--c334155)', borderRadius: 10, overflow: 'hidden' }}>
+        {rows.map(([label, no], i) => {
+          const done = st.key === 'posted' ? true : no < st.no || (no === 1);
+          const now = !done && no === st.no;
+          return (
+            <div key={no} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', borderTop: i ? '1px solid var(--c334155)' : 0, background: now ? 'rgba(99,102,241,.10)' : 'transparent', fontSize: 13 }}>
+              <span style={{ width: 20, height: 20, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 700, background: done ? 'var(--ink-good)' : 'transparent', color: done ? '#fff' : now ? 'var(--ink-link)' : 'var(--c64748b)', border: done ? 0 : `2px solid ${now ? 'var(--ink-link)' : 'var(--c334155)'}` }}>{done ? '✓' : no}</span>
+              <span style={{ color: done || now ? 'var(--cf1f5f9)' : 'var(--c94a3b8)', fontWeight: now ? 700 : 500 }}>{label}</span>
+            </div>
+          );
+        })}
+      </div>
+      {working && (
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-warn)', background: 'rgba(245,158,11,.10)', borderRadius: 9, padding: '8px 10px' }}>
+          🔒 {T('Chưa đặt giờ đăng: bài chưa hoàn tất. Làm xong caption và ảnh hoặc video rồi bấm "Hoàn tất & gửi khách duyệt".', 'No time yet: the post is not finished. Finish the caption and pictures, then press "Finish & send for approval".')}
+        </div>
+      )}
+      {blockers.length > 0 && (
+        <div style={{ fontSize: 13, color: 'var(--ink-bad)' }}>
+          {T('Còn thiếu:', 'Still missing:')} {blockers.join(' · ')}
+        </div>
+      )}
+      {err && <div style={{ fontSize: 13, color: 'var(--ink-bad)' }}>{err}</div>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {working && onStage && (
+          <>
+            {st.key !== 'design' && <button type="button" disabled={busy} onClick={() => void move(st.key === 'writing' ? 'design' : 'writing')} style={stepBtn(false)}>{st.key === 'writing' ? T('Viết xong → thiết kế', 'Writing done → design') : T('Về bước viết', 'Back to writing')}</button>}
+            <button type="button" disabled={busy} onClick={() => void move('ready')} style={stepBtn(true)}>{busy ? T('Đang kiểm tra…', 'Checking…') : T('Hoàn tất & gửi khách duyệt', 'Finish & send for approval')}</button>
+          </>
+        )}
+        <button type="button" onClick={() => onOpenPost(post.id)} style={stepBtn(false)}>{T('Mở bài', 'Open the post')} ›</button>
+      </div>
+    </div>
+  );
+}
+
+const stepBtn = (main: boolean): CSSProperties => ({
+  minHeight: 36, padding: '0 14px', borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
+  border: `1px solid ${main ? '#6366f1' : 'var(--c334155)'}`, background: main ? '#6366f1' : 'transparent', color: main ? '#fff' : 'var(--cf1f5f9)',
+});

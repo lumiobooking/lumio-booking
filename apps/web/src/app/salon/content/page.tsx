@@ -731,6 +731,9 @@ function Inner() {
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>('queue');
+  // rt529: "Lịch content" = the old Plan and Lịch đăng bài on one page — the calendar of days, or the list of posts by step.
+  const [planView, setPlanView] = useState<'cal' | 'list'>('cal');
+  useEffect(() => { if (tab === 'week') { setTab('queue'); setPlanView('cal'); } }, [tab]);
   // A notification that says "your post failed" has to LAND on the queue. Read
   // once on mount, not on every render: after that the tabs are the user's.
   useEffect(() => {
@@ -738,6 +741,7 @@ function Inner() {
     const want = q.get('tab');
     const known: TabId[] = ['today', 'week', 'trends', 'calendar', 'audience', 'ads', 'start', 'map', 'queue'];
     if (want && (known as string[]).includes(want)) setTab(want as TabId);
+    if (want === 'queue' && q.get('view') === 'list') setPlanView('list');
     // rt504: a link to one plan day (from Việc của team or the work board) opens its panel.
     const fd = q.get('day');
     if (want === 'week' && fd && /^\d{4}-\d{2}-\d{2}$/.test(fd)) setPlanFocusDay(fd);
@@ -913,7 +917,7 @@ function Inner() {
    */
   const [postWhen, setPostWhen] = useState<'now' | 'later'>('later');
   // Three views over one queue: a list reads, a calendar plans, a grid judges.
-  const [view, setView] = useState<'board' | 'calendar' | 'grid' | 'list'>('calendar');
+  const [view, setView] = useState<'board' | 'calendar' | 'grid' | 'list'>('board');
   /**
    * One filter over every view — set by the counters at the top of the tab.
    * "Show me what is stuck" is the question a person opens this tab with,
@@ -1147,7 +1151,7 @@ function Inner() {
   useEffect(() => {
     // Refetched on every visit: a post scheduled from the grid is saved on
     // the queue tab and must show on the grid the moment the person is back.
-    if (tab === 'week') { loadQueue(); loadBrief(); loadSheet(planFocusDay ? planFocusDay.slice(0, 7) : undefined); }
+    if (tab === 'queue') { loadBrief(); loadSheet(planFocusDay ? planFocusDay.slice(0, 7) : undefined); }
     if (tab === 'trends') loadAhead();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
@@ -1275,6 +1279,7 @@ function Inner() {
     });
     setTab('queue');
   }
+  useEffect(() => { if (postDraft && composerOpen) setPlanView('list'); }, [postDraft, composerOpen]);
   useEffect(() => { if (!postTz) setPostTz(salonTz() || (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '')); }, [postTz]);
 
   // Counted from the same payload the tab renders, so the badge and the list can
@@ -2122,16 +2127,77 @@ function Inner() {
   const connScopes = queue?.connected?.missingScopes;
   const connHealthy = Boolean(queue?.connected) && (connScopes == null || connScopes.length === 0) && !queue?.tiktok?.needsReconnect;
 
+  // rt529: the work board sits on top of Lịch content, in both views; a tile filters the list.
+  const workStrip = queue && (() => {
+                const all = queue.posts;
+                const open = (p: QueuedPost) => p.status !== 'posted' && p.status !== 'cancelled';
+                const todayKey = instantToWall(new Date().toISOString()).slice(0, 10);
+                const counts = {
+                  held: all.filter((p) => p.held).length,
+                  problem: all.filter((p) => open(p) && !p.held && (p.status === 'failed' || p.status === 'expired' || p.blockers.length > 0)).length,
+                  writing: all.filter((p) => open(p) && p.stage === 'writing').length,
+                  design: all.filter((p) => open(p) && p.stage === 'design').length,
+                  ready: all.filter((p) => p.status === 'scheduled' && !p.held && !p.approvedAt).length,
+                  approved: all.filter((p) => p.status === 'scheduled' && !p.held && Boolean(p.approvedAt)).length,
+                  today: all.filter((p) => instantToWall(p.scheduledAt).slice(0, 10) === todayKey).length,
+                };
+                const chips: { k: typeof workFilter; icon: string; label: string; n: number; color: string }[] = [
+                  { k: 'held', icon: '🔴', label: T('Khách yêu cầu sửa', 'Client changes'), n: counts.held, color: 'var(--ink-bad)' },
+                  { k: 'problem', icon: '⚠', label: T('Lỗi / thiếu điều kiện', 'Failed / blocked'), n: counts.problem, color: 'var(--ink-warn)' },
+                  { k: 'writing', icon: '✍', label: T('Đang viết', 'Writing'), n: counts.writing, color: 'var(--c60a5fa)' },
+                  { k: 'design', icon: '🎨', label: T('Đang thiết kế', 'In design'), n: counts.design, color: '#c084fc' },
+                  { k: 'ready', icon: '⏳', label: T('Chờ khách duyệt', 'Awaiting client'), n: counts.ready, color: 'var(--ink-good)' },
+                  { k: 'approved', icon: '✅', label: T('Khách đã duyệt', 'Client approved'), n: counts.approved, color: '#14b8a6' },
+                  { k: 'today', icon: '⏰', label: T('Đăng hôm nay', 'Going out today'), n: counts.today, color: 'var(--ca5b4fc)' },
+                ];
+                
+                return (
+                  <div style={{ ...ui.card, marginBottom: 14, padding: '12px 14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                      <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>🧭 {T('Việc cần làm', 'Work board')}</b>
+                      <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
+                        {T('Bấm một ô để lọc lịch & bảng. Đỏ và vàng là việc có người đang chờ.', 'Click a tile to filter the calendar and board. Red and amber mean somebody is waiting.')}
+                      </span>
+                      {workFilter !== 'all' && (
+                        <button onClick={() => setWorkFilter('all')} style={{ marginLeft: 'auto', background: 'none', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 7, padding: '3px 9px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          ✕ {T('Bỏ lọc', 'Clear filter')}
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(128px, 100%), 1fr))', gap: 8 }}>
+                      {chips.map((c) => {
+                        const on = workFilter === c.k;
+                        const urgent = (c.k === 'held' || c.k === 'problem') && c.n > 0;
+                        return (
+                          <button
+                            key={c.k}
+                            onClick={() => { setWorkFilter(on ? 'all' : c.k); if (!on && c.k !== 'today') { setView('board'); setPlanView('list'); } }}
+                            style={{
+                              textAlign: 'left', padding: '9px 11px', borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit',
+                              border: `1px solid ${on ? c.color : urgent ? c.color : 'var(--c334155)'}`,
+                              background: on ? 'var(--c1e293b)' : 'transparent',
+                              opacity: c.n === 0 && !on ? 0.55 : 1,
+                            }}
+                          >
+                            <div style={{ fontSize: 20, fontWeight: 700, color: urgent || on ? c.color : 'var(--ce2e8f0)', lineHeight: 1.1 }}>{c.n}</div>
+                            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.icon} {c.label}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })();
+
   const TABS: { id: TabId; label: string; icon: string; group: 'content' | 'growth' }[] = [
     { id: 'today', label: T('Hôm nay', 'Today'), icon: '✍️', group: 'content' },
-    { id: 'week', label: 'Plan', icon: '🗓️', group: 'content' },
     { id: 'trends', label: T('Ý tưởng', 'Ideas'), icon: '💡', group: 'content' },
     // NOT "Calendar". Three things on this one screen were called that: this
     // tab, the Post schedule tab, and the month view inside it — so "go to the
     // calendar" meant nothing. This tab is the list of holidays worth posting
     // about, and that is what it is now called.
     { id: 'calendar', label: T('Dịp lễ', 'Holidays'), icon: '🎉', group: 'content' },
-    { id: 'queue', label: T('Lịch đăng bài', 'Post schedule'), icon: '🚀', group: 'content' },
+    { id: 'queue', label: T('Lịch content', 'Content calendar'), icon: '🗓️', group: 'content' },
     { id: 'audience', label: T('Khách & ưu đãi', 'Customers & offers'), icon: '🎯', group: 'growth' },
     { id: 'ads', label: T('Quảng cáo & SEO', 'Ads & SEO'), icon: '📣', group: 'growth' },
     { id: 'start', label: T('Đánh giá khởi đầu', 'Opening assessment'), icon: '🧭', group: 'growth' },
@@ -2212,7 +2278,7 @@ function Inner() {
               from the menu beside the one button that matters, and the heading
               names whichever one is open. */}
           <h1 style={{ fontSize: isMobile ? 20 : 22, margin: '0 0 3px', color: 'var(--ce2e8f0)' }}>
-            {tab === 'queue' ? T('Lịch đăng bài', 'Post schedule') : (TABS.find((t) => t.id === tab)?.label ?? T('Kế hoạch & bài đăng', 'Marketing plan & posts'))}
+            {tab === 'queue' ? T('Lịch content', 'Content calendar') : (TABS.find((t) => t.id === tab)?.label ?? T('Kế hoạch & bài đăng', 'Marketing plan & posts'))}
           </h1>
           <p style={{ color: 'var(--c94a3b8)', margin: 0, fontSize: 13 }}>
             {tab === 'queue' && queueSummary
@@ -2270,7 +2336,7 @@ function Inner() {
               ...ui.card, padding: 8, position: 'absolute', ...(isMobile ? { left: 0 } : { right: 0 }), top: 'calc(100% + 6px)', zIndex: 41,
               width: 330, maxWidth: 'calc(100vw - 32px)', boxShadow: '0 18px 40px rgba(0,0,0,.4)', maxHeight: '70vh', overflowY: 'auto',
             }}>
-              {[{ id: 'queue' as TabId, label: T('Lịch đăng bài', 'Post schedule'), icon: '🚀' }].map((t) => (
+              {[{ id: 'queue' as TabId, label: T('Lịch content', 'Content calendar'), icon: '🗓️' }].map((t) => (
                 <button
                   key={t.id}
                   onClick={() => { setTab(t.id); setToolsOpen(false); }}
@@ -2327,12 +2393,12 @@ function Inner() {
       {tab !== 'queue' && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
           <button
-            onClick={() => setTab('queue')}
+            onClick={() => { setTab('queue'); setPlanView('cal'); }}
             style={{
               minHeight: 32, padding: '0 11px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
               border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600,
             }}
-          >← {T('Lịch đăng bài', 'Post schedule')}</button>
+          >← {T('Lịch content', 'Content calendar')}</button>
           <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
             {TAB_GROUPS.find((g) => g.id === TABS.find((t) => t.id === tab)?.group)?.label}
           </span>
@@ -2983,7 +3049,20 @@ function Inner() {
               })}
             </>
           )}
-          {tab === 'week' && (
+          {tab === 'queue' && (
+            <div style={{ ...ui.card, marginBottom: 12, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div role="tablist" aria-label={T('Cách xem', 'View')} style={{ display: 'inline-flex', background: 'var(--c0f172a)', borderRadius: 10, padding: 3, gap: 3 }}>
+                {([['cal', '🗓️', T('Lịch', 'Calendar')], ['list', '☰', T('Danh sách việc', 'Work list')]] as const).map(([k, icon, label]) => (
+                  <button key={k} type="button" role="tab" aria-selected={planView === k} onClick={() => setPlanView(k)}
+                    style={{ minHeight: 34, padding: '0 14px', borderRadius: 8, border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, background: planView === k ? '#6366f1' : 'transparent', color: planView === k ? '#fff' : 'var(--c94a3b8)' }}>{icon} {label}</button>
+                ))}
+              </div>
+              <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{planView === 'cal' ? T('Mỗi ngày một thẻ: ý tưởng → đang làm → hoàn tất → khách duyệt → lên lịch → đã đăng.', 'One card a day: idea → in progress → finished → approved → scheduled → posted.') : T('Cùng các bài, xếp theo việc cần làm.', 'The same posts, by what needs doing.')}</span>
+              <button type="button" onClick={() => newPost()} style={{ marginLeft: 'auto', minHeight: 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--cf1f5f9)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>＋ {T('Bài mới', 'New post')}</button>
+            </div>
+          )}
+          {tab === 'queue' && <div style={{ marginBottom: 12 }}>{workStrip}</div>}
+          {tab === 'queue' && planView === 'cal' && (
             <>
               {/* ---- the month, in the owner's words ----
                    Written here by the team; read verbatim on the shop's own
@@ -3131,6 +3210,11 @@ function Inner() {
                     focusDay={planFocusDay}
                     onSchedule={scheduleFromEntry}
                     onOpenPost={(id) => { setDetailId(id); }}
+                    onStage={async (id, stage) => {
+                      const r = await apiFetch<{ ok: boolean; stage: string; status: string; blockers: string[] }>(`/content/posts/${id}/stage`, { method: 'PATCH', token, body: { stage } });
+                      void loadQueue(); void loadSheet(sheet.month);
+                      return { blockers: r.blockers ?? [] };
+                    }}
                   />
                   </>
                 )}
@@ -3631,72 +3715,8 @@ function Inner() {
                Facebook and paste them, which is the step that does not happen.
                This is where a post stops being advice and becomes something
                that goes out on a Tuesday morning while she is doing a fill. */}
-          {tab === 'queue' && (
+          {tab === 'queue' && planView === 'list' && (
             <>
-              {/* ---- the work strip ----
-                   The first thing on the tab answers the first question a
-                   person opens it with: what needs me? Five counters, each a
-                   filter; the month grid and the board below obey it. */}
-              {queue && (() => {
-                const all = queue.posts;
-                const open = (p: QueuedPost) => p.status !== 'posted' && p.status !== 'cancelled';
-                const todayKey = instantToWall(new Date().toISOString()).slice(0, 10);
-                const counts = {
-                  held: all.filter((p) => p.held).length,
-                  problem: all.filter((p) => open(p) && !p.held && (p.status === 'failed' || p.status === 'expired' || p.blockers.length > 0)).length,
-                  writing: all.filter((p) => open(p) && p.stage === 'writing').length,
-                  design: all.filter((p) => open(p) && p.stage === 'design').length,
-                  ready: all.filter((p) => p.status === 'scheduled' && !p.held && !p.approvedAt).length,
-                  approved: all.filter((p) => p.status === 'scheduled' && !p.held && Boolean(p.approvedAt)).length,
-                  today: all.filter((p) => instantToWall(p.scheduledAt).slice(0, 10) === todayKey).length,
-                };
-                const chips: { k: typeof workFilter; icon: string; label: string; n: number; color: string }[] = [
-                  { k: 'held', icon: '🔴', label: T('Khách yêu cầu sửa', 'Client changes'), n: counts.held, color: 'var(--ink-bad)' },
-                  { k: 'problem', icon: '⚠', label: T('Lỗi / thiếu điều kiện', 'Failed / blocked'), n: counts.problem, color: 'var(--ink-warn)' },
-                  { k: 'writing', icon: '✍', label: T('Đang viết', 'Writing'), n: counts.writing, color: 'var(--c60a5fa)' },
-                  { k: 'design', icon: '🎨', label: T('Đang thiết kế', 'In design'), n: counts.design, color: '#c084fc' },
-                  { k: 'ready', icon: '⏳', label: T('Chờ khách duyệt', 'Awaiting client'), n: counts.ready, color: 'var(--ink-good)' },
-                  { k: 'approved', icon: '✅', label: T('Khách đã duyệt', 'Client approved'), n: counts.approved, color: '#14b8a6' },
-                  { k: 'today', icon: '⏰', label: T('Đăng hôm nay', 'Going out today'), n: counts.today, color: 'var(--ca5b4fc)' },
-                ];
-                if (!chips.some((c) => c.n > 0) && workFilter === 'all') return null;
-                return (
-                  <div style={{ ...ui.card, marginBottom: 14, padding: '12px 14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                      <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>🧭 {T('Việc cần làm', 'Work board')}</b>
-                      <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
-                        {T('Bấm một ô để lọc lịch & bảng. Đỏ và vàng là việc có người đang chờ.', 'Click a tile to filter the calendar and board. Red and amber mean somebody is waiting.')}
-                      </span>
-                      {workFilter !== 'all' && (
-                        <button onClick={() => setWorkFilter('all')} style={{ marginLeft: 'auto', background: 'none', border: '1px solid var(--c334155)', color: 'var(--c94a3b8)', borderRadius: 7, padding: '3px 9px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
-                          ✕ {T('Bỏ lọc', 'Clear filter')}
-                        </button>
-                      )}
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(128px, 100%), 1fr))', gap: 8 }}>
-                      {chips.map((c) => {
-                        const on = workFilter === c.k;
-                        const urgent = (c.k === 'held' || c.k === 'problem') && c.n > 0;
-                        return (
-                          <button
-                            key={c.k}
-                            onClick={() => { setWorkFilter(on ? 'all' : c.k); if (!on && c.k !== 'today') setView('board'); }}
-                            style={{
-                              textAlign: 'left', padding: '9px 11px', borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit',
-                              border: `1px solid ${on ? c.color : urgent ? c.color : 'var(--c334155)'}`,
-                              background: on ? 'var(--c1e293b)' : 'transparent',
-                              opacity: c.n === 0 && !on ? 0.55 : 1,
-                            }}
-                          >
-                            <div style={{ fontSize: 20, fontWeight: 700, color: urgent || on ? c.color : 'var(--ce2e8f0)', lineHeight: 1.1 }}>{c.n}</div>
-                            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.icon} {c.label}</div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
 
               {/* What the shop sent back — folded away unless something new
                   arrived, because a staff member opening this tab is here to
@@ -5748,7 +5768,6 @@ function Inner() {
                   <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
                     {([
                       ['board', '🧩', T('Bảng việc', 'Board')],
-                      ['calendar', '🗓️', T('Lịch tháng', 'Calendar')],
                       ['grid', '▦', T('Lưới Instagram', 'IG grid')],
                       ['list', '☰', T('Danh sách', 'List')],
                     ] as const).map(([k, icon, label]) => (

@@ -17,7 +17,7 @@ import { fileHref, signFile } from './av.files';
 import { synthVoice, VOICE_MAX_CHARS, VOICE_NAMES, VOICES, voiceConfigured, voiceProvider } from './av.voice';
 import { buildTimeline } from './core/timeline';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
-import { STOCK_NOTE, STOCK_PREFIX, STOCK_SETTING_KEY, downloadStock, isStockName, resolvePick, searchPicker, searchStock, stockIdOf, stockNeeded, stockQueries } from './av.stock';
+import { STOCK_NOTE, STOCK_PREFIX, STOCK_SETTING_KEY, downloadStock, isStockName, resolvePick, searchPicker, searchStock, stockIdOf, stockLabel, stockSource, stockNeeded, stockQueries } from './av.stock';
 import { BRAIN_KEY, brainKnobs, brainPrompt, imageAsBase64, learnFromFrames, linkPreview, sampleLinkOk, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -735,7 +735,7 @@ export class AiVideoService {
   /** Is stock footage on for this salon? On by default; the server needs a Pexels key either way. */
   async stockSettings(user: AuthenticatedUser) {
     const tenantId = this.scope(user);
-    return { enabled: await this.stockOn(tenantId), available: !!String(process.env.PEXELS_API_KEY ?? '').trim(), canEdit: user.role === UserRole.SALON_ADMIN };
+    return { enabled: await this.stockOn(tenantId), available: !!stockSource(), canEdit: user.role === UserRole.SALON_ADMIN };
   }
 
   async setStock(user: AuthenticatedUser, body: Record<string, unknown>) {
@@ -757,7 +757,7 @@ export class AiVideoService {
     const tenantId = this.scope(user);
     const p = await this.project(tenantId, id);
     if (p.status !== 'draft' && p.status !== 'failed') throw new BadRequestException('Video đã dựng — tạo video mới nếu muốn thêm cảnh kho.');
-    if (!String(process.env.PEXELS_API_KEY ?? '').trim()) throw new BadRequestException('Máy chủ chưa có khoá kho cảnh miễn phí (Pexels) — báo Lumio.');
+    if (!stockSource()) throw new BadRequestException('Máy chủ chưa có khoá kho cảnh miễn phí (Pixabay) — báo Lumio.');
     const count = Math.min(4, Math.max(1, Math.round(Number(body?.count) || 2)));
     const query = String(body?.query ?? '').trim().slice(0, 60);
     const added = await this.fillStock(tenantId, p, count, query || undefined, user.userId);
@@ -769,7 +769,7 @@ export class AiVideoService {
   async mediaSearch(user: AuthenticatedUser, id: string, q: string) {
     const tenantId = this.scope(user);
     const p = await this.project(tenantId, id);
-    if (!String(process.env.PEXELS_API_KEY ?? '').trim()) throw new BadRequestException('Máy chủ chưa có khoá kho cảnh miễn phí (Pexels) — báo Lumio.');
+    if (!stockSource()) throw new BadRequestException('Máy chủ chưa có khoá kho cảnh miễn phí (Pixabay) — báo Lumio.');
     const brand = this.brandFrom(p.brand);
     return { items: await searchPicker(String(q ?? ''), !brand.aspect || brand.aspect === '9:16') };
   }
@@ -792,9 +792,9 @@ export class AiVideoService {
     const ext = type === 'photo' ? 'jpg' : 'mp4';
     const up = await this.uploads.uploadFile(tenantId, { buffer: buf, mimetype: pick.mime, originalname: `stock-${pexId}.${ext}` });
     const f: Row = await this.db.avFootage.create({
-      data: { tenantId, projectId: p.id, idx: existing.length, fileName: `${STOCK_PREFIX}chọn tay · ${pick.author || 'Pexels'} #${pexId}.${ext}`.slice(0, 200), url: up.url, mime: pick.mime, sizeBytes: buf.length, durationMs: type === 'photo' ? 0 : pick.durationMs, width: pick.width, height: pick.height, uploadedBy: user.userId },
+      data: { tenantId, projectId: p.id, idx: existing.length, fileName: `${STOCK_PREFIX}${stockLabel(stockSource() ?? 'pexels')} · chọn tay · ${pick.author || 'free'} #${pexId}.${ext}`.slice(0, 200), url: up.url, mime: pick.mime, sizeBytes: buf.length, durationMs: type === 'photo' ? 0 : pick.durationMs, width: pick.width, height: pick.height, uploadedBy: user.userId },
     });
-    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.stock_added', resourceType: 'av_project', resourceId: p.id, metadata: { clips: 1, source: 'pexels', type, manual: true } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.stock_added', resourceType: 'av_project', resourceId: p.id, metadata: { clips: 1, source: stockSource(), type, manual: true } });
     return { ok: true, footage: this.footageDto(tenantId, f) };
   }
 
@@ -820,7 +820,7 @@ export class AiVideoService {
       skip.add(pick.id);
       const buf = await downloadStock(pick.link);
       if (!buf) continue;
-      const name = `${STOCK_PREFIX}${q} · ${pick.author || 'Pexels'} #${pick.id}.mp4`.slice(0, 200);
+      const name = `${STOCK_PREFIX}${stockLabel(pick.source ?? 'pexels')} · ${q} · ${pick.author || 'free'} #${pick.id}.mp4`.slice(0, 200);
       const up = await this.uploads.uploadFile(tenantId, { buffer: buf, mimetype: 'video/mp4', originalname: `stock-${pick.id}.mp4` }).catch(() => null);
       if (!up?.url) continue;
       const f: Row = await this.db.avFootage.create({
@@ -829,7 +829,7 @@ export class AiVideoService {
       out.push(f);
       if (query && out.length < count) continue;
     }
-    if (out.length) await this.audit.log({ tenantId, userId: userId ?? (null as never), action: 'ai_video.stock_added', resourceType: 'av_project', resourceId: p.id, metadata: { clips: out.length, source: 'pexels', query: query ?? 'auto' } });
+    if (out.length) await this.audit.log({ tenantId, userId: userId ?? (null as never), action: 'ai_video.stock_added', resourceType: 'av_project', resourceId: p.id, metadata: { clips: out.length, source: stockSource(), query: query ?? 'auto' } });
     return out;
   }
 
@@ -885,7 +885,7 @@ export class AiVideoService {
     const totalMs = clips.reduce((n, f) => n + f.durationMs, 0);
     if (totalMs > settings.maxFootageMin * 60_000) throw new BadRequestException(`Tổng footage dài ${Math.round(totalMs / 60_000)} phút — tối đa ${settings.maxFootageMin} phút mỗi video.`);
     // rt524: footage shorter than the video → free stock scenes fill the gap (atmosphere only; the salon can turn it off)
-    if (String(process.env.PEXELS_API_KEY ?? '').trim() && (await this.stockOn(tenantId))) {
+    if (stockSource() && (await this.stockOn(tenantId))) {
       const footMs = clips.filter((f) => !isStockName(f.fileName)).reduce((n, f) => n + f.durationMs, 0) + (footage.length - clips.length) * 4000;
       const need = stockNeeded(footMs, Number(p.targetSec) || 30, footage.filter((f) => isStockName(f.fileName)).length);
       if (need > 0) await this.fillStock(tenantId, p, need, undefined, user.userId).catch(() => []);

@@ -13,7 +13,8 @@
  *  - only with PEXELS_API_KEY on the server; the salon can turn it off.
  */
 
-export const STOCK_PREFIX = 'Cảnh kho · Pexels · ';
+/** Every stock file's name starts with this (older files: "Cảnh kho · Pexels · …"). */
+export const STOCK_PREFIX = 'Cảnh kho · ';
 export const STOCK_SETTING_KEY = 'ai_video_stock';
 export const STOCK_MAX_PER_VIDEO = 4;
 const MAX_BYTES = 30 * 1024 * 1024;
@@ -21,7 +22,7 @@ const MAX_BYTES = 30 * 1024 * 1024;
 export const isStockName = (name: unknown) => String(name ?? '').startsWith(STOCK_PREFIX);
 
 /** What the director is told about a stock clip, ahead of what the vision pass saw. */
-export const STOCK_NOTE = 'CẢNH KHO miễn phí (Pexels) — KHÔNG phải tiệm, thợ hay sản phẩm của tiệm. Chỉ dùng làm cảnh không khí, chuyển đoạn hoặc nền cho chữ; KHÔNG đặt dưới lời khoe kết quả, trước/sau hay lời khách review.';
+export const STOCK_NOTE = 'CẢNH KHO miễn phí (Pixabay / Pexels) — KHÔNG phải tiệm, thợ hay sản phẩm của tiệm. Chỉ dùng làm cảnh không khí, chuyển đoạn hoặc nền cho chữ; KHÔNG đặt dưới lời khoe kết quả, trước/sau hay lời khách review.';
 
 /**
  * Atmosphere searches per trade. Deliberately no close-ups of finished work
@@ -36,7 +37,17 @@ export function stockQueries(trade: string | null | undefined): string[] {
   return ['bright interior', 'city street day', 'soft light window', 'flowers close up'];
 }
 
-export type StockClip = { id: number; link: string; width: number; height: number; durationMs: number; author: string; page: string; query: string };
+export type StockSource = 'pixabay' | 'pexels';
+
+/** Which free library the server can use: Pexels if it has a key, else Pixabay; null = none. */
+export function stockSource(env: Record<string, string | undefined> = process.env): StockSource | null {
+  if (String(env.PEXELS_API_KEY ?? '').trim()) return 'pexels';
+  if (String(env.PIXABAY_API_KEY ?? '').trim()) return 'pixabay';
+  return null;
+}
+export const stockLabel = (s: StockSource) => (s === 'pixabay' ? 'Pixabay' : 'Pexels');
+
+export type StockClip = { source?: StockSource; id: number; link: string; width: number; height: number; durationMs: number; author: string; page: string; query: string };
 
 type PexelsFile = { link?: string; width?: number; height?: number; file_type?: string; quality?: string };
 type PexelsVideo = { id?: number; duration?: number; url?: string; user?: { name?: string }; video_files?: PexelsFile[] };
@@ -53,7 +64,7 @@ export function pickFile(v: PexelsVideo, tall: boolean): PexelsFile | null {
 /** Search Pexels videos; [] when there is no key or the call fails. */
 export async function searchStock(query: string, opts: { tall: boolean; perPage?: number; skip?: Set<number> }, fetchFn: typeof fetch = fetch, env: Record<string, string | undefined> = process.env): Promise<StockClip[]> {
   const key = String(env.PEXELS_API_KEY ?? '').trim();
-  if (!key) return [];
+  if (!key) return String(env.PIXABAY_API_KEY ?? '').trim() ? searchPixabay(query, opts, fetchFn, env) : [];
   const u = new URL('https://api.pexels.com/videos/search');
   u.searchParams.set('query', query);
   u.searchParams.set('orientation', opts.tall ? 'portrait' : 'landscape');
@@ -70,7 +81,7 @@ export async function searchStock(query: string, opts: { tall: boolean; perPage?
       if (dur < 3000 || dur > 60_000) continue;
       const f = pickFile(v, opts.tall);
       if (!f?.link) continue;
-      out.push({ id: v.id, link: f.link, width: f.width ?? 0, height: f.height ?? 0, durationMs: dur, author: String(v.user?.name ?? '').slice(0, 80), page: String(v.url ?? ''), query });
+      out.push({ source: 'pexels', id: v.id, link: f.link, width: f.width ?? 0, height: f.height ?? 0, durationMs: dur, author: String(v.user?.name ?? '').slice(0, 80), page: String(v.url ?? ''), query });
     }
     return out;
   } catch {
@@ -82,7 +93,7 @@ export async function searchStock(query: string, opts: { tall: boolean; perPage?
 export async function downloadStock(link: string, fetchFn: typeof fetch = fetch): Promise<Buffer | null> {
   let host = '';
   try { host = new URL(link).hostname; } catch { return null; }
-  if (!/(^|\.)pexels\.com$/i.test(host)) return null;
+  if (!/(^|\.)(pexels|pixabay)\.com$/i.test(host)) return null;
   try {
     const r = await fetchFn(link, { signal: AbortSignal.timeout(60_000), redirect: 'follow' });
     if (!r.ok) return null;
@@ -115,7 +126,8 @@ export type StockItem = { type: 'photo' | 'video'; id: number; thumb: string; au
 /** Search videos AND photos for the picker; [] without a key. */
 export async function searchPicker(q: string, tall: boolean, fetchFn: typeof fetch = fetch, env: Record<string, string | undefined> = process.env): Promise<StockItem[]> {
   const key = String(env.PEXELS_API_KEY ?? '').trim();
-  if (!key || q.trim().length < 2) return [];
+  if (!key) return searchPickerPixabay(q, tall, fetchFn, env);
+  if (q.trim().length < 2) return [];
   const o = tall ? 'portrait' : 'landscape';
   const get = async (url: string) => {
     try {
@@ -135,7 +147,8 @@ export async function searchPicker(q: string, tall: boolean, fetchFn: typeof fet
 /** One picked item, resolved to a downloadable file. */
 export async function resolvePick(type: 'photo' | 'video', id: number, tall: boolean, fetchFn: typeof fetch = fetch, env: Record<string, string | undefined> = process.env): Promise<{ link: string; width: number; height: number; durationMs: number; author: string; mime: string } | null> {
   const key = String(env.PEXELS_API_KEY ?? '').trim();
-  if (!key || !Number.isInteger(id) || id <= 0) return null;
+  if (!key) return resolvePixabay(type, id, tall, fetchFn, env);
+  if (!Number.isInteger(id) || id <= 0) return null;
   try {
     if (type === 'video') {
       const r = await fetchFn(`https://api.pexels.com/videos/videos/${id}`, { headers: { Authorization: key }, signal: AbortSignal.timeout(15_000) });
@@ -154,4 +167,72 @@ export async function resolvePick(type: 'photo' | 'video', id: number, tall: boo
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------- rt524b: Pixabay (Pexels stopped issuing new keys)
+
+type PixFile = { url?: string; width?: number; height?: number; size?: number; thumbnail?: string };
+type PixVideo = { id?: number; duration?: number; user?: string; pageURL?: string; videos?: Record<string, PixFile | undefined> };
+
+/** The best rendition of a Pixabay video: the right shape, near 720p, not over the size cap. */
+export function pickPixabay(v: PixVideo, tall: boolean): PixFile | null {
+  const files = ['medium', 'small', 'large', 'tiny'].map((k) => v.videos?.[k]).filter((f): f is PixFile => !!f && !!f.url && /^https:\/\//.test(f.url) && (f.width ?? 0) > 0 && (f.height ?? 0) > 0);
+  const ok = files.filter((f) => (tall ? (f.height ?? 0) >= (f.width ?? 0) : (f.width ?? 0) >= (f.height ?? 0)) && Math.max(f.width ?? 0, f.height ?? 0) <= 1920 && (f.size ?? 0) <= MAX_BYTES);
+  ok.sort((a, b) => Math.abs(Math.max(a.width ?? 0, a.height ?? 0) - 1280) - Math.abs(Math.max(b.width ?? 0, b.height ?? 0) - 1280));
+  return ok[0] ?? null;
+}
+
+async function pixGet(url: string, fetchFn: typeof fetch): Promise<Record<string, unknown>> {
+  try {
+    const r = await fetchFn(url, { signal: AbortSignal.timeout(15_000) });
+    return r.ok ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : {};
+  } catch { return {}; }
+}
+
+export async function searchPixabay(query: string, opts: { tall: boolean; perPage?: number; skip?: Set<number> }, fetchFn: typeof fetch = fetch, env: Record<string, string | undefined> = process.env): Promise<StockClip[]> {
+  const key = String(env.PIXABAY_API_KEY ?? '').trim();
+  if (!key) return [];
+  const u = `https://pixabay.com/api/videos/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query.slice(0, 90))}&safesearch=true&per_page=${Math.min(50, Math.max(5, (opts.perPage ?? 8) * 3))}`;
+  const j = await pixGet(u, fetchFn);
+  const out: StockClip[] = [];
+  for (const v of (j.hits as PixVideo[] | undefined) ?? []) {
+    if (!v.id || opts.skip?.has(v.id)) continue;
+    const dur = Math.round((v.duration ?? 0) * 1000);
+    if (dur < 3000 || dur > 60_000) continue;
+    const f = pickPixabay(v, opts.tall);
+    if (!f?.url) continue;
+    out.push({ source: 'pixabay', id: v.id, link: f.url, width: f.width ?? 0, height: f.height ?? 0, durationMs: dur, author: String(v.user ?? '').slice(0, 80), page: String(v.pageURL ?? ''), query });
+  }
+  return out;
+}
+
+/** The setup screen's picker, from Pixabay: videos and photos. */
+export async function searchPickerPixabay(q: string, tall: boolean, fetchFn: typeof fetch = fetch, env: Record<string, string | undefined> = process.env): Promise<StockItem[]> {
+  const key = String(env.PIXABAY_API_KEY ?? '').trim();
+  if (!key || q.trim().length < 2) return [];
+  const qq = encodeURIComponent(q.trim().slice(0, 90));
+  const [v, p] = await Promise.all([
+    pixGet(`https://pixabay.com/api/videos/?key=${encodeURIComponent(key)}&q=${qq}&safesearch=true&per_page=30`, fetchFn),
+    pixGet(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&q=${qq}&image_type=photo&safesearch=true&orientation=${tall ? 'vertical' : 'horizontal'}&per_page=12`, fetchFn),
+  ]);
+  const vids = ((v.hits as PixVideo[] | undefined) ?? []).filter((x) => x.id && (x.duration ?? 0) >= 3 && (x.duration ?? 0) <= 60 && pickPixabay(x, tall))
+    .map((x) => ({ type: 'video' as const, id: x.id as number, thumb: String(x.videos?.medium?.thumbnail ?? x.videos?.small?.thumbnail ?? ''), author: String(x.user ?? ''), durationMs: Math.round((x.duration ?? 0) * 1000) }));
+  const pics = ((p.hits as Array<{ id?: number; user?: string; webformatURL?: string }> | undefined) ?? []).filter((x) => x.id && x.webformatURL)
+    .map((x) => ({ type: 'photo' as const, id: x.id as number, thumb: String(x.webformatURL ?? ''), author: String(x.user ?? ''), durationMs: 0 }));
+  return [...vids.slice(0, 6), ...pics.slice(0, 6)].filter((x) => /^https:\/\//.test(x.thumb));
+}
+
+export async function resolvePixabay(type: 'photo' | 'video', id: number, tall: boolean, fetchFn: typeof fetch = fetch, env: Record<string, string | undefined> = process.env): Promise<{ link: string; width: number; height: number; durationMs: number; author: string; mime: string } | null> {
+  const key = String(env.PIXABAY_API_KEY ?? '').trim();
+  if (!key || !Number.isInteger(id) || id <= 0) return null;
+  if (type === 'video') {
+    const j = await pixGet(`https://pixabay.com/api/videos/?key=${encodeURIComponent(key)}&id=${id}`, fetchFn);
+    const v = ((j.hits as PixVideo[] | undefined) ?? [])[0];
+    if (!v) return null;
+    const f = pickPixabay(v, tall) ?? pickPixabay(v, !tall);
+    return f?.url ? { link: f.url, width: f.width ?? 0, height: f.height ?? 0, durationMs: Math.round((v.duration ?? 0) * 1000), author: String(v.user ?? ''), mime: 'video/mp4' } : null;
+  }
+  const j = await pixGet(`https://pixabay.com/api/?key=${encodeURIComponent(key)}&id=${id}`, fetchFn);
+  const h = ((j.hits as Array<{ largeImageURL?: string; imageWidth?: number; imageHeight?: number; user?: string }> | undefined) ?? [])[0];
+  return h?.largeImageURL ? { link: h.largeImageURL, width: h.imageWidth ?? 0, height: h.imageHeight ?? 0, durationMs: 0, author: String(h.user ?? ''), mime: 'image/jpeg' } : null;
 }

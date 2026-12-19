@@ -76,7 +76,7 @@ function shade(hex: string, amount = 0.28): string {
 interface DayHours { closed: boolean; openMinutes: number; closeMinutes: number; intervals?: { open: number; close: number }[] }
 interface BookingRules {
   slotStepMinutes: number; minLeadHours: number; maxAdvanceDays: number;
-  allowCustomerChooseStaff: boolean; currency: string; currencySymbol: string;
+  allowCustomerChooseStaff: boolean; showPricesOnBooking?: boolean; currency: string; currencySymbol: string;
   symbolPosition: 'before' | 'after'; priceDecimals: number; defaultPaymentMethod: 'online' | 'onsite';
   onlinePaymentEnabled: boolean; payLaterEnabled: boolean;
   /** rt282 booking-page popup; undefined = on. */
@@ -484,6 +484,8 @@ export default function PublicBookingPage() {
   const [bookedVisits, setBookedVisits] = useState<string[]>([]);
 
   const rules = salon?.booking ?? DEFAULT_RULES;
+  HIDE_PRICES = (rules as { showPricesOnBooking?: boolean }).showPricesOnBooking === false;
+  const hidePrices = HIDE_PRICES;
   const baseAccent = salon?.branding?.accentColor || '#6366f1';
   // Effective accent = the salon's colour, unless they turned on a seasonal theme.
   const season = useMemo(() => seasonFor(salon?.branding?.seasonalTheme, new Date(), { country: seasonCountry(salon?.country, salon?.timezone), pickedAt: salon?.branding?.seasonPickedAt }), [salon?.branding?.seasonalTheme, salon?.branding?.seasonPickedAt, salon?.country, salon?.timezone]);
@@ -1217,7 +1219,7 @@ export default function PublicBookingPage() {
                           return (
                             <div key={a.id} style={{ ...rowCard, display: 'block', borderColor: yes || no ? '#e6eaf2' : accent, background: '#fff' }}>
                               <div style={rowTitle}>Would you like {a.name}?</div>
-                              <div style={rowMeta}>{a.durationMinutes > 0 && <>⏳ +{a.durationMinutes} min <span style={{ color: 'var(--ccbd5e1)' }}>|</span> </>}<b style={{ color: accent }}>+{fmt(a.priceCents)}</b>{a.durationMinutes > 0 ? ' · we block the extra time so you are never rushed' : ''}</div>
+                              <div style={rowMeta}>{a.durationMinutes > 0 && <>⏳ +{a.durationMinutes} min <span style={{ color: 'var(--ccbd5e1)' }}>|</span> </>}{!hidePrices && <b style={{ color: accent }}>+{fmt(a.priceCents)}</b>}{a.durationMinutes > 0 ? ' · we block the extra time so you are never rushed' : ''}</div>
                               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                                 <button type="button" onClick={() => pick('yes')} style={{ flex: 1, padding: '10px 12px', borderRadius: 10, border: `2px solid ${yes ? accent : '#e6eaf2'}`, background: yes ? '#fffaf0' : '#fff', color: '#1e293b', fontWeight: 700, cursor: 'pointer' }}>Yes, please</button>
                                 <button type="button" onClick={() => pick('no')} style={{ flex: 1, padding: '10px 12px', borderRadius: 10, border: `2px solid ${no ? accent : '#e6eaf2'}`, background: no ? '#fffaf0' : '#fff', color: '#1e293b', fontWeight: 700, cursor: 'pointer' }}>No, thanks</button>
@@ -1240,7 +1242,7 @@ export default function PublicBookingPage() {
                               style={{ ...rowCard, borderColor: on ? accent : '#e6eaf2', background: on ? '#fffaf0' : '#fff' }}>
                               <span style={{ flex: 1, textAlign: 'left' }}>
                                 <span style={rowTitle}>{a.name}</span>
-                                <span style={rowMeta}>{a.durationMinutes > 0 && <>⏳ {a.durationMinutes} min <span style={{ color: 'var(--ccbd5e1)' }}>|</span> </>}<b style={{ color: accent }}>+{salon?.cardFee?.enabled && salon.cardFee.percent > 0 ? <>💵 </> : null}{fmt(a.priceCents)}</b>{salon?.cardFee?.enabled && salon.cardFee.percent > 0 && <span style={{ color: '#8fa0bb', fontWeight: 600 }}> · 💳 +{fmt(Math.round(a.priceCents * (1 + salon.cardFee.percent / 100)))}</span>}</span>
+                                <span style={rowMeta}>{a.durationMinutes > 0 && <>⏳ {a.durationMinutes} min <span style={{ color: 'var(--ccbd5e1)' }}>|</span> </>}{!hidePrices && <><b style={{ color: accent }}>+{salon?.cardFee?.enabled && salon.cardFee.percent > 0 ? <>💵 </> : null}{fmt(a.priceCents)}</b>{salon?.cardFee?.enabled && salon.cardFee.percent > 0 && <span style={{ color: '#8fa0bb', fontWeight: 600 }}> · 💳 +{fmt(Math.round(a.priceCents * (1 + salon.cardFee.percent / 100)))}</span>}</>}</span>
                               </span>
                               <PlusCheck on={on} accent={accent} />
                             </button>
@@ -1285,7 +1287,7 @@ export default function PublicBookingPage() {
           <div style={{ flex: '1 1 160px', minWidth: 0 }}>
             <div style={{ fontWeight: 700, color: INK, fontSize: 15 }}>{b.name}</div>
             <div style={{ fontSize: 13, color: '#5b6b85' }}>
-              {upsellTarget.kind === 'upgrade'
+              {hidePrices ? null : upsellTarget.kind === 'upgrade'
                 ? (salePrice(b) > salePrice(sv) ? <b style={{ color: accent }}>+{fmt(salePrice(b) - salePrice(sv))}</b> : null)
                 : (b.priceCents > 0 && !b.isFree ? <b style={{ color: accent }}>+{fmt(salePrice(b))}</b> : null)}
               {upsellTarget.kind === 'upgrade'
@@ -1499,7 +1501,7 @@ export default function PublicBookingPage() {
                   {visitCart.map((v, i) => (
                     <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: tint(accent, 0.07), border: `1.4px solid ${tint(accent, 0.5)}`, color: INK, borderRadius: 999, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, maxWidth: '100%' }}>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📅 {v.label}</span>
-                      <span style={{ color: accent, fontWeight: 700, flexShrink: 0 }}>{fmt(v.totalCents)}</span>
+                      {!hidePrices && <span style={{ color: accent, fontWeight: 700, flexShrink: 0 }}>{fmt(v.totalCents)}</span>}
                       <button type="button" onClick={() => removeCartVisit(i)} aria-label={bt("Remove visit")}
                         style={{ background: 'none', border: 'none', color: 'var(--c94a3b8)', cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: 0 }}>✕</button>
                     </span>
@@ -1683,7 +1685,7 @@ export default function PublicBookingPage() {
                 </button>}
                 {visitCart.length > 0 && (
                   <div style={{ marginTop: 8, fontSize: 12.5, color: '#8fa0bb', textAlign: 'center' }}>
-                    {btf('Booking {n} visits · total', { n: visitCart.length + 1 })} <b style={{ color: INK }}>{fmt(cartCents + totalCents)}</b> · {bt('paid at the salon')}
+                    {hidePrices ? btf('Booking {n} visits', { n: visitCart.length + 1 }) : <>{btf('Booking {n} visits · total', { n: visitCart.length + 1 })} <b style={{ color: INK }}>{fmt(cartCents + totalCents)}</b> · {bt('paid at the salon')}</>}
                   </div>
                 )}
                 </>
@@ -1748,12 +1750,21 @@ type Line = { id: string; name: string; durationMinutes: number; priceCents: num
  * free): no price = the tech quotes at the salon; free only when the salon
  * marked the service free (VN Nails, 6 Nov 2026).
  */
+/**
+ * rt516 — "Hiện giá trên trang đặt lịch" OFF: the menu, the cart and the summary say
+ * "Price at salon"; the prices stay in the system for checkout. Money the customer
+ * actually pays online (a deposit) is still shown — that is a charge, not a menu.
+ * Set once per render by the page (one salon per page).
+ */
+let HIDE_PRICES = false;
 function lineMoney(l: { priceCents: number; noPrice?: boolean }, fmt: (c: number) => string): string {
+  if (HIDE_PRICES) return '';
   if (l.priceCents > 0) return fmt(l.priceCents);
   return l.noPrice ? bt('Price at salon') : bt('Free');
 }
 /** A total: the priced part, or "Price at salon" when nothing in it has a price. */
 function totalMoney(cents: number, unpriced: number, fmt: (c: number) => string): string {
+  if (HIDE_PRICES) return bt('Price at salon');
   return cents > 0 || !unpriced ? fmt(cents) : bt('Price at salon');
 }
 /** The line under a total that still has services priced at the salon. */
@@ -1938,17 +1949,17 @@ function CartPanel({ promises = [], unpriced, today, salon, lines, fmt, totalCen
         {!party && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <span style={{ fontWeight: 700, color: INK, fontSize: 15 }}>{grand ? bt(grand.kind === 'visits' ? 'This visit' : 'Your services') : bt("Total")}</span>
           <span>
-            {anyDiscount && <span style={{ textDecoration: 'line-through', color: '#b6bfcd', fontSize: 13, marginRight: 8 }}>{fmt(fullCents)}</span>}
-            {totalCents > 0 || !unpriced
+            {anyDiscount && !HIDE_PRICES && <span style={{ textDecoration: 'line-through', color: '#b6bfcd', fontSize: 13, marginRight: 8 }}>{fmt(fullCents)}</span>}
+            {!HIDE_PRICES && (totalCents > 0 || !unpriced)
               ? <AnimatedMoney cents={totalCents} fmt={fmt} style={{ fontWeight: 700, color: INK, fontSize: 17 }} />
               : <span style={{ fontWeight: 700, color: INK, fontSize: 15 }}>{bt('Price at salon')}</span>}
           </span>
         </div>}
-        {(salon?.tax?.servicePercent ?? 0) > 0 && totalCents > 0 && (
+        {!HIDE_PRICES && (salon?.tax?.servicePercent ?? 0) > 0 && totalCents > 0 && (
           <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{btf('+ {percent}% VAT at checkout', { percent: salon!.tax!.servicePercent })}</div>
         )}
-        {!party && <UnpricedNote cents={totalCents} unpriced={unpriced ?? 0} />}
-        {grand && (
+        {!party && !HIDE_PRICES && <UnpricedNote cents={totalCents} unpriced={unpriced ?? 0} />}
+        {grand && !HIDE_PRICES && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 8, padding: '9px 12px', borderRadius: 10, background: tint(accent, 0.08), border: `1.4px solid ${tint(accent, 0.4)}` }}>
             <span style={{ fontWeight: 700, color: INK, fontSize: 13.5 }}>
               {grand.kind === 'visits' ? `🧾 ${btf('Total · {n} visits', { n: grand.count })}` : `👥 ${btf('Total · group of {n}', { n: grand.count })}`}
@@ -1961,7 +1972,7 @@ function CartPanel({ promises = [], unpriced, today, salon, lines, fmt, totalCen
             <span>🕐 {bt('Duration')}{party ? ` · ${bt('everyone at the same time')}` : ''}</span><span>{fmtDur(party ? partyMinutes : totalDuration)}</span>
           </div>
         )}
-        {anyDiscount && !party && (
+        {anyDiscount && !party && !HIDE_PRICES && (
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, padding: '7px 10px', borderRadius: 10, background: '#ecfdf5', color: '#065f46', fontSize: 12.5, fontWeight: 700 }}>
             <span>🎉 You save</span><span>{fmt(fullCents - totalCents)}</span>
           </div>
@@ -2170,7 +2181,7 @@ function MobileBar({ unpriced, embedded, count, totalCents, fmt, durationMinutes
         <div style={{ fontSize: 12, color: '#8fa0bb', fontWeight: 600 }}>
           {count === 0 ? bt('No service yet') : btf(count === 1 ? '{n} service' : '{n} services', { n: count })}{durationMinutes > 0 && <> · {fmtDur(durationMinutes)}</>}{grandLabel && <> · <b style={{ color: INK }}>{btf('total for {label}', { label: grandLabel })}</b></>}
         </div>
-        <div style={{ fontSize: 18, fontWeight: 700, color: INK, letterSpacing: -0.3 }}>{totalMoney(totalCents, unpriced ?? 0, fmt)}{totalCents > 0 && (unpriced ?? 0) > 0 ? <span style={{ fontSize: 12, fontWeight: 600, color: '#6b7280' }}> + {bt('salon price')}</span> : null}</div>
+        <div style={{ fontSize: 18, fontWeight: 700, color: INK, letterSpacing: -0.3 }}>{totalMoney(totalCents, unpriced ?? 0, fmt)}{!HIDE_PRICES && totalCents > 0 && (unpriced ?? 0) > 0 ? <span style={{ fontSize: 12, fontWeight: 600, color: '#6b7280' }}> + {bt('salon price')}</span> : null}</div>
       </div>
       <button onClick={onContinue} disabled={!canContinue} className="lumio-cta"
         style={{ ...ctaBtn, width: 'auto', padding: '13px 20px', fontSize: 14.5, whiteSpace: 'nowrap',
@@ -2458,7 +2469,7 @@ function ServicePicker({ services, categories, selectedIds, onToggle, fmt, accen
                     <span style={rowTitle}>
                       {s.name}
                       {s.isFeatured && <span style={{ marginLeft: 8, background: '#dcfce7', color: '#166534', borderRadius: 999, padding: '2px 8px', fontSize: 10.5, fontWeight: 700, letterSpacing: 0.3 }}>{bt('POPULAR')}</span>}
-                      {disc > 0 && <span style={{ marginLeft: 8, background: '#fee2e2', color: '#b91c1c', borderRadius: 999, padding: '2px 8px', fontSize: 10.5, fontWeight: 700 }}>{(s.discountCents ?? 0) > 0 ? `-${fmt(s.priceCents - svcNetCents(s))}` : `-${disc}%`}</span>}
+                      {disc > 0 && <span style={{ marginLeft: 8, background: '#fee2e2', color: '#b91c1c', borderRadius: 999, padding: '2px 8px', fontSize: 10.5, fontWeight: 700 }}>{(s.discountCents ?? 0) > 0 && !HIDE_PRICES ? `-${fmt(s.priceCents - svcNetCents(s))}` : (s.discountCents ?? 0) > 0 ? bt('Sale') : `-${disc}%`}</span>}
                       {promo > 0 && <span style={{ marginLeft: 8, background: '#dcfce7', color: '#166534', borderRadius: 999, padding: '2px 8px', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>🎉 −{promo}%{deal?.label ? ` · ${deal.label}` : ''}</span>}
                     </span>
                     {/* The salon's own words about the service. Two clamped
@@ -2467,8 +2478,8 @@ function ServicePicker({ services, categories, selectedIds, onToggle, fmt, accen
                     {/* rt291: price and "Show more" share ONE line — on a phone they
                         were three stacked lines and the card ballooned. */}
                     <ServiceDescription text={s.description?.trim() ?? ''} meta={<span style={rowMetaInline}>
-                      {s.durationMinutes > 0 && <>⏳ {s.durationMinutes} min <span style={{ color: 'var(--ccbd5e1)' }}>|</span>{' '}</>}
-                      {!(s.priceCents > 0) ? (
+                      {s.durationMinutes > 0 && <>⏳ {s.durationMinutes} min {!HIDE_PRICES && <span style={{ color: 'var(--ccbd5e1)' }}>|</span>}{' '}</>}
+                      {HIDE_PRICES ? null : !(s.priceCents > 0) ? (
                         // No price: never "$0.00" — the tech quotes at the salon.
                         <b style={{ color: s.isFree ? '#15803d' : '#6b4a2f', background: s.isFree ? '#dcfce7' : '#f5ebe1', borderRadius: 999, padding: '2px 9px', fontSize: 12 }}>
                           {s.isFree ? bt('Free') : s.priceFrom ? bt('Price varies') : bt('Price at salon')}
@@ -3088,7 +3099,7 @@ function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, to
         <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 12, fontWeight: 700, color: INK, fontSize: 15 }}>
           <span>{party ? `👥 ${btf('Total · group of {n}', { n: party.length })}` : bt("Total")}</span><span>{totalMoney(totalCents, unpriced ?? 0, fmt)}</span>
         </div>
-        {(salon?.tax?.servicePercent ?? 0) > 0 && totalCents > 0 && (() => {
+        {!HIDE_PRICES && (salon?.tax?.servicePercent ?? 0) > 0 && totalCents > 0 && (() => {
           // rt238b: the salon charges VAT on services — said here in numbers, paid at the salon.
           const pct = salon!.tax!.servicePercent;
           const vat = Math.round((totalCents * pct) / 100);

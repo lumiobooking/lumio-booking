@@ -7573,8 +7573,15 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     return this.systemKnowledge(tenantId, tenant?.contactPhone ?? null, tenant?.contactEmail ?? null);
   }
 
+  /** rt516: the salon turned prices off on its booking page — the chat keeps them private too. */
+  private async pricesHidden(tenantId: string): Promise<boolean> {
+    const row = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'booking_rules' } }, select: { value: true } }).catch(() => null);
+    return ((row?.value ?? {}) as { showPricesOnBooking?: unknown }).showPricesOnBooking === false;
+  }
+
   private async systemKnowledge(tenantId: string, phone: string | null, email: string | null): Promise<string> {
     const out: string[] = [];
+    const hidePrices = await this.pricesHidden(tenantId);
     const promptLocale = await this.customerLocale(tenantId);
     // Plain try/catch instead of `.catch(() => [])` inside Promise.all: that
     // pattern makes TypeScript collapse the row type to `never` and the build
@@ -7620,7 +7627,9 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       // hard divide by 100, so a Vietnamese salon's 200,000₫ service reached the
       // bot as "2000" with no symbol at all — and the bot then said it out loud.
       const money = (c: number, cur: string) => formatMoneyShort(c, cur, promptLocale);
-      out.push('SERVICES (live from the salon\'s own menu — these prices are authoritative):');
+      out.push(hidePrices
+        ? 'SERVICES (live from the salon\'s own menu). PRICES ARE NOT PUBLIC AT THIS SALON: never state a price, a total, a discount amount or a range, even if asked directly. Say the technician quotes the price at the salon after seeing what the customer wants, then offer to book.'
+        : 'SERVICES (live from the salon\'s own menu — these prices are authoritative):');
       const walkIn = services.filter((sv) => sv.walkInOnly);
       for (const sv of services) {
         if (sv.walkInOnly) continue;
@@ -7631,18 +7640,18 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           : aiPriceText(sv as never, (c) => money(c, sv.currency));
         const cat = sv.category?.name ? ` [${sv.category.name}]` : '';
         const desc = sv.description ? ` — ${sv.description.slice(0, 90)}` : '';
-        out.push(`- ${sv.name}${cat}: ${price} · ${sv.durationMinutes} min${desc}`);
+        out.push(hidePrices ? `- ${sv.name}${cat}${sv.durationMinutes > 0 ? ` · ${sv.durationMinutes} min` : ''}${desc}` : `- ${sv.name}${cat}: ${price} · ${sv.durationMinutes} min${desc}`);
       }
       if (walkIn.length) {
         const money = (c: number, cur: string) => formatMoneyShort(c, cur, promptLocale);
-        out.push(`WALK-IN ONLY — NEVER BOOK THESE (first come, first served): ${walkIn.map((sv) => `${sv.name} (${aiPriceText(sv as never, (c) => money(c, sv.currency))})`).join(', ')}. If someone asks to book one of these, say in one line that the salon takes it walk-in only — no appointment needed, just come in — and do NOT call create_booking for it.`);
+        out.push(`WALK-IN ONLY — NEVER BOOK THESE (first come, first served): ${walkIn.map((sv) => hidePrices ? sv.name : `${sv.name} (${aiPriceText(sv as never, (c) => money(c, sv.currency))})`).join(', ')}. If someone asks to book one of these, say in one line that the salon takes it walk-in only — no appointment needed, just come in — and do NOT call create_booking for it.`);
       }
       if (asks.length) {
         const money = (c: number, cur: string) => formatMoneyShort(c, cur, promptLocale);
         out.push('ASK BEFORE BOOKING — the salon REQUIRES these questions, because a yes makes the visit longer and the next client late:');
         for (const a of asks) {
           const scope = a.serviceId ? `booking ${a.service?.name ?? 'that service'}` : a.categoryId ? `booking any ${a.category?.name ?? ''} service` : 'every booking';
-          const cost = [a.priceCents > 0 ? `+${money(a.priceCents, a.currency)}` : '', a.durationMinutes > 0 ? `+${a.durationMinutes} min` : ''].filter(Boolean).join(', ');
+          const cost = [a.priceCents > 0 && !hidePrices ? `+${money(a.priceCents, a.currency)}` : '', a.durationMinutes > 0 ? `+${a.durationMinutes} min` : ''].filter(Boolean).join(', ');
           out.push(`- Before ${scope}: ask "Would you like ${a.name}?"${cost ? ` (${cost})` : ''}. If YES, put "${a.name}" in create_booking's extras so the time is blocked; if no, book without it. Ask it once, in the same message as the next step.`);
         }
       }
@@ -7651,7 +7660,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       // this chat is charged — online-only and everywhere ones, never
       // walk-in-only. They outrank any older note that names another percent.
       const promoLines = await this.chatPromoLines(tenantId, services).catch(() => [] as string[]);
-      out.push(...discountRules(promoLines, promos.map((p) => `${p.name} −${(p.discountCents ?? 0) > 0 ? money(p.priceCents - salePrice(p), p.currency) : `${p.discountPercent}%`}`)));
+      if (!hidePrices) out.push(...discountRules(promoLines, promos.map((p) => `${p.name} −${(p.discountCents ?? 0) > 0 ? money(p.priceCents - salePrice(p), p.currency) : `${p.discountPercent}%`}`)));
     }
     if (staff.length) {
       out.push(`TEAM (${staff.length}): ${staff.map((st) => `${st.firstName}${st.lastName ? ' ' + st.lastName : ''}`).join(', ')}.`);
@@ -8028,6 +8037,8 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
         }) as unknown as { id: string; name: string; priceCents: number; durationMinutes: number; discountPercent: number; discountCents?: number; currency: string; priceFrom?: boolean; isFree?: boolean; walkInOnly?: boolean }[];
         if (!services.length) return 'No services are configured.';
         const toolLocale = await this.customerLocale(tenantId);
+        // rt516: prices private on this salon's booking page → not in the chat either.
+        if (await this.pricesHidden(tenantId)) return JSON.stringify(services.map((sv) => ({ id: sv.id, name: sv.name, price: 'quoted at the salon', minutes: sv.durationMinutes, ...(sv.walkInOnly ? { walkInOnly: true, note: 'WALK-IN ONLY — first come, first served; never book this, tell them to just come in.' } : {}) })));
         return JSON.stringify(services.map((sv) => {
           const final = salePrice(sv); // a percent or an amount off (common/discount.ts)
           // The "$" here was hard-coded, so the bot quoted a Vietnamese price

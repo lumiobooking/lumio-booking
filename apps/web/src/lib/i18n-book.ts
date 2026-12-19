@@ -315,6 +315,8 @@ const VI: Record<string, string> = {
   'POPULAR': 'ĐƯỢC CHỌN NHIỀU',
   // A service with no price: the tech quotes at the salon (never "$0.00").
   'Price at salon': 'Giá tại tiệm',
+  'Sale': 'Đang giảm giá',
+  'Booking {n} visits': 'Đặt {n} lần hẹn',
   'Price varies': 'Giá tuỳ mẫu',
   'Free': 'Miễn phí',
   'salon price': 'giá tại tiệm',

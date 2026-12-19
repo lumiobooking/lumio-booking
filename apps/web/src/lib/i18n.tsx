@@ -1748,6 +1748,8 @@ const SETTINGS_DICT: Record<string, { en: string; vi: string }> = {
   'se.ru.bufferNone': { en: 'None (back to back)', vi: 'Không (xếp sát nhau)' },
   'se.ru.bufferHint': { en: 'Each technician keeps this gap free after every appointment (rest, clean-up). Online booking, the AI bots and auto-assign respect it; the front desk can still book by hand.', vi: 'Mỗi thợ được chừa khoảng nghỉ này sau mỗi lịch hẹn (nghỉ tay, dọn bàn). Đặt lịch online, AI và tự xếp thợ đều tuân theo; quầy vẫn đặt tay được khi cần.' },
   'se.ru.chooseStaff': { en: 'Let customers choose their technician', vi: 'Cho khách tự chọn thợ' },
+  'se.ru.showPrices': { en: 'Show prices on the booking page', vi: 'Hiện giá trên trang đặt lịch' },
+  'se.ru.showPricesHint': { en: 'Off: customers see “Price at salon”. Prices stay in the system for checkout, reports and gift cards. A deposit paid online is still shown.', vi: 'Tắt: khách thấy “Giá tại tiệm”. Giá vẫn giữ trong hệ thống để tính tiền, báo cáo và gift card. Tiền cọc trả online vẫn hiện để khách biết mình trả bao nhiêu.' },
   'se.ru.selfTitle': { en: 'What the AI bots may change', vi: 'Bot AI được phép thay đổi gì' },
   'se.ru.selfHint': { en: 'Applies to the Messenger bot and the AI hotline, for a customer asking about their own booking. An appointment that has already been paid always goes to a staff member — the bot never decides a refund.', vi: 'Áp dụng cho bot Messenger và tổng đài AI, khi chính khách hỏi về lịch của họ. Lịch đã thanh toán/đặt cọc luôn chuyển cho nhân viên — bot không bao giờ tự quyết việc hoàn tiền.' },
   'se.ru.selfMove': { en: 'Let customers move their own appointment', vi: 'Cho khách tự đổi giờ hẹn' },

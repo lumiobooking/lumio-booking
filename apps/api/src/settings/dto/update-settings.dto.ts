@@ -34,6 +34,7 @@ export class UpdateBookingRulesDto {
   @IsOptional() @IsInt() @Min(0) @Max(168) minLeadHours?: number;
   @IsOptional() @IsInt() @Min(1) @Max(365) maxAdvanceDays?: number;
   @IsOptional() @IsBoolean() allowCustomerChooseStaff?: boolean;
+  @IsOptional() @IsBoolean() showPricesOnBooking?: boolean;
   @IsOptional() @IsIn(['none', 'auto']) assignmentMode?: 'none' | 'auto';
   @IsOptional() @IsString() @MaxLength(3) currency?: string;
   // These four are part of BookingRules and are sent by the settings screen on

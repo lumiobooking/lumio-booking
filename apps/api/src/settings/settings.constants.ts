@@ -603,6 +603,8 @@ export interface BookingRules {
   minLeadHours: number; // earliest a customer can book from now
   maxAdvanceDays: number; // how far ahead bookings are allowed
   allowCustomerChooseStaff: boolean; // customer may pick a preferred technician
+  /** rt516: false = the public booking page shows no prices ("Price at salon"); checkout still uses them. */
+  showPricesOnBooking?: boolean;
   // What happens when a customer booking has no technician chosen:
   //  'none' = leave unassigned for the salon to handle manually
   //  'auto' = auto-assign via the engine (fair round-robin + history rules)
@@ -741,6 +743,7 @@ export const DEFAULT_BOOKING_RULES: BookingRules = {
   selfCancelNoticeHours: 24,
   bufferMinutes: 0,
   allowCustomerChooseStaff: true,
+  showPricesOnBooking: true,
   assignmentMode: 'auto',
   currency: 'USD',
   currencySymbol: '',

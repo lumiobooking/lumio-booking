@@ -413,7 +413,7 @@ export function LeadCard({ s }: { s: StrategyView }) {
   );
 }
 
-export function Summary({ s, headline, phone, go }: { s: StrategyView; headline: string; phone: boolean; go: (id: string) => void }) {
+export function Summary({ s, headline, phone, go, extra = [] }: { s: StrategyView; headline: string; phone: boolean; go: (id: string) => void; /** rt527b: everything else waiting on the salon, in the same box */ extra?: { t: string; d: string }[] }) {
   const now = s.stages.find((x) => x.state === 'now') ?? null;
   const link: CSSProperties = { border: 0, background: 'none', padding: 0, color: C.blue, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 };
   const head = (t: string, to: string, more: string) => (
@@ -467,12 +467,13 @@ export function Summary({ s, headline, phone, go }: { s: StrategyView; headline:
             <span style={{ fontSize: 13, color: C.faint }}>Mục tiêu phấn đấu, không phải cam kết. Đến {dmy(s.endsOn)}.</span>
           </div>
 
-          <div style={{ ...box, padding: '16px 18px', display: 'grid', gap: 8, background: s.approved ? C.panel : C.warnBg, borderColor: s.approved ? C.line : '#e6d6a8' }}>
-            <h3 style={{ ...docH3, fontSize: 18 }}>Việc của tiệm</h3>
+          <div id="viec-tiem" style={{ ...box, padding: '16px 18px', display: 'grid', gap: 8, scrollMarginTop: 72, background: s.approved && !extra.length ? C.panel : C.warnBg, borderColor: s.approved && !extra.length ? C.line : '#e6d6a8' }}>
+            <h3 style={{ ...docH3, fontSize: 18 }}>Việc anh/chị cần làm</h3>
             {!s.approved && <span style={{ fontSize: 14 }}>□ Bấm “Đồng ý kế hoạch” để Lumio bắt đầu. <button type="button" className="lumio-doc-noprint" style={link} onClick={() => go('chien-luoc')}>Mở kế hoạch</button></span>}
             {now ? now.need.filter((x) => !/Đồng ý kế hoạch/.test(x)).map((x, i) => <span key={i} style={{ fontSize: 14 }}>□ {x}</span>) : null}
+            {extra.filter((x, i, a) => a.findIndex((y) => y.t.toLowerCase() === x.t.toLowerCase()) === i && !(now?.need ?? []).some((n) => n.toLowerCase().includes(x.t.toLowerCase()))).map((x) => <span key={x.t} style={{ fontSize: 14 }}>□ {x.t}{x.d ? <span style={{ color: C.mute }}> — {x.d}</span> : null}</span>)}
             {s.approved && <span style={{ fontSize: 13, color: C.go }}>Kế hoạch đã được {s.approved.by || 'chủ tiệm'} đồng ý ngày {dmy(s.approved.at.slice(0, 10))}.</span>}
-            <span style={{ fontSize: 13, color: C.mute }}>Chỉ cần vài lần bấm. Tiệm không phải quay chụp hay chuẩn bị gì khác.</span>
+            <span style={{ fontSize: 13, color: C.mute }}>{extra.length ? 'Việc nào cần hướng dẫn, anh/chị nhắn người phụ trách, Lumio làm cùng.' : 'Chỉ cần vài lần bấm. Tiệm không phải quay chụp hay chuẩn bị gì khác.'}</span>
           </div>
         </div>
       </div>

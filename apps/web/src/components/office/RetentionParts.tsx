@@ -152,7 +152,7 @@ export function RetentionReport({ r, phone }: { r: RetentionView; phone: boolean
       )}
       {waiting.length > 0 && (
         <div style={{ fontSize: 14, color: C.mute, borderLeft: `2px solid ${C.line}`, paddingLeft: 12 }}>
-          <b style={{ color: C.ink }}>Chưa chạy tháng này:</b> {waiting.map((p) => `${p.name} (${p.note || STATE[p.state][0].toLowerCase()})`).join(' · ')}. Xem phần B.
+          <b style={{ color: C.ink }}>Chưa chạy tháng này:</b> {waiting.map((p) => `${p.name} (${p.note || STATE[p.state][0].toLowerCase()})`).join(' · ')}. Xem bảng tất cả chương trình bên dưới.
         </div>
       )}
       <span style={{ fontSize: 13, color: C.faint, maxWidth: 820 }}>{r.counted}</span>

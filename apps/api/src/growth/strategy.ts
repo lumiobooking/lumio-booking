@@ -129,7 +129,8 @@ export function assess(f: PlaybookFacts, worst: { symptom: string; check: string
 
 /** Three priorities, from the problems; filled with the standing ones when fewer. */
 export function priorities(problems: (Point & { fix: string })[]): Point[] {
-  const out: Point[] = problems.map((p) => ({ title: p.fix, detail: `Vì: ${p.title.charAt(0).toLowerCase()}${p.title.slice(1)}.` }));
+  // rt527b: "Sửa chỗ khách đang rơi: ít lượt hiển thị — Vì: ít lượt hiển thị" said the same thing twice; then the reason is what to check.
+  const out: Point[] = problems.map((p) => ({ title: p.fix, detail: p.fix.toLowerCase().includes(p.title.toLowerCase()) ? p.detail : `Vì: ${p.title.charAt(0).toLowerCase()}${p.title.slice(1)}.` }));
   const standing: Point[] = [
     { title: 'Giữ nhịp nội dung theo lịch chủ đề của tháng', detail: 'Mỗi bài có chủ đề, mục tiêu và lời mời đặt lịch.' },
     { title: 'Xin đánh giá Google sau mỗi lượt làm', detail: 'Đánh giá mới giữ tiệm trên Google Maps.' },

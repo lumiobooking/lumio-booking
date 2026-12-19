@@ -129,6 +129,8 @@ export function positionOf(list: MapPlace[], us: { name: string; placeId: string
   return i < 0 ? null : i + 1;
 }
 
+const ADVICE = /^(check|confirm|look|read|ask|search|verify|consider|visit|use|make sure|compare|call|try|avoid|ensure|see|find|review|browse|google|yelp reviews|go to|contact)\b/i;
+
 /** The names an AI listed, in order (numbered or bulleted lines), at most 10. */
 export function namesFromAnswer(text: string): string[] {
   const out: string[] = [];
@@ -137,6 +139,8 @@ export function namesFromAnswer(text: string): string[] {
     if (!m) continue;
     let n = m[1].replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
     n = n.split(/\s+[–—-]\s+|:\s|\s\(/)[0].trim().replace(/[.,;]+$/, '');
+    // rt527b: an AI that will not name salons gives advice instead ("Confirm the technician is licensed") — not a salon.
+    if (ADVICE.test(n) || n.split(/\s+/).length > 7) continue;
     if (n && n.length <= 80 && !out.includes(n)) out.push(n);
     if (out.length >= 10) break;
   }

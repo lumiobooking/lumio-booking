@@ -17,7 +17,7 @@ import { TeamTasks } from './TeamTasks';
 import { ContentWork } from './ContentWork';
 import { ContentFocus, type FocusView } from './ContentFocus';
 import { PhotoDropCard } from './PhotoDropCard';
-import { Assessment, LeadCard, NeedData, Outcomes, PlanEditor, Scorecard, Stages, Strategy, Summary, ValueCard, Wrap, type StrategyView } from './StrategyParts';
+import { Assessment, NeedData, Outcomes, PlanEditor, Scorecard, Stages, Strategy, Summary, ValueCard, Wrap, type StrategyView } from './StrategyParts';
 import { BigBars, ContentPlan, Fold, Overview, WorkDone, type ContentPlanView, type TrendMonth, type WorkGroup } from './ClientReport';
 import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
@@ -29,7 +29,7 @@ import { useIsMobile } from '../../lib/responsive';
 import { ClientEval } from './ClientEval';
 import { AiMentions, RivalsRating, SeeOnGoogle, useVisibility, VisBar, VisGrid } from './VisibilityPanel';
 import { ChannelAssessment, KeywordsAndPosts, SearchResults, SpecialistNote, useReportSources } from './ReportParts';
-import { Drawer, EDIT, EDIT_BG, EditWrap, HeadlineEditor, NewTag, NO_OVERRIDES, OweBox, recent, WHEN_CHOICES, type Overrides } from './ReportEdit';
+import { Drawer, EDIT, EDIT_BG, EditWrap, HeadlineEditor, NewTag, NO_OVERRIDES, recent, WHEN_CHOICES, type Overrides } from './ReportEdit';
 
 type Delta = { cur: number | null; prev: number | null; pct: number | null };
 type Day = {
@@ -586,8 +586,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 {printing && <div style={{ ...printHead, breakBefore: 'auto' }}>Tóm tắt</div>}
                 {editing && <HeadlineEditor auto={v.headlineAuto ?? v.headline ?? ''} ov={ov} patch={patch} />}
                 {ov.headline && recent(ov.headline.at) && <span style={{ justifySelf: 'start' }}><NewTag /></span>}
-                <Summary s={v.strategy} headline={isLink ? (v.headline ?? '') : (ov.headline?.text ?? v.headline ?? '')} phone={phone} go={go} />
-                <OweBox rows={owe} />
+                <Summary s={v.strategy} headline={isLink ? (v.headline ?? '') : (ov.headline?.text ?? v.headline ?? '')} phone={phone} go={go} extra={owe} />
               </>
             )}
             {!v.strategy && P('s') && <div style={{ ...box, padding: 16, fontSize: 14, color: C.mute }}>Đang chuẩn bị phần tóm tắt. Mở tab Báo cáo để xem số liệu.</div>}
@@ -624,7 +623,6 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                     </Section>
                   </EditWrap>
                 )}
-                <LeadCard s={v.strategy} />
               </>
             )}
 
@@ -639,7 +637,11 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 <EditWrap id="lo-trinh-90" edit={editing} ov={ov} kind="team" editLabel="Sửa lộ trình" onEdit={() => setDrawer('road')} patch={patch}>
                   <Section id="lo-trinh-90" title="Lộ trình triển khai" lead="90 ngày chia 4 chặng, và từng việc theo tháng: việc nào xong, đang làm, đang chờ tiệm.">
                     <Stages s={v.strategy} phone={phone} />
-                    {(v.rollout ?? []).length > 0 && <Rollout steps={v.rollout ?? []} phone={phone} canEdit={false} go={go} onSaved={() => void fetchIt(month)} />}
+                    {(v.rollout ?? []).length > 0 && (
+                      <Fold id="cac-buoc" title="Các bước Lumio đang làm, theo tháng" sub={`${(v.rollout ?? []).filter((x) => x.status === 'done').length}/${(v.rollout ?? []).length} bước xong · ghi chú của chuyên viên từng bước`} open={editing || folds.has('cac-buoc')} onToggle={() => fold('cac-buoc')}>
+                        <Rollout steps={v.rollout ?? []} phone={phone} canEdit={false} go={go} onSaved={() => void fetchIt(month)} />
+                      </Fold>
+                    )}
                   </Section>
                 </EditWrap>
                 {v.plan && v.plan.weeks.length > 0 && (
@@ -679,7 +681,9 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                   <EditWrap id="giu-khach-kq" edit={editing} ov={ov} kind="auto" patch={patch}>
                     <Section id="giu-khach-kq" title="Giữ khách và tăng hoá đơn" lead="Chương trình đang chạy và kết quả; chương trình sắp bật. Bấm “Xem khách” để thấy tên và ngày.">
                       {v.retention.programs.some((p) => p.state === 'on') && <RetentionReport r={v.retention} phone={phone} />}
-                      <div id="giu-khach" style={{ scrollMarginTop: 72 }}><RetentionPlan r={v.retention} phone={phone} /></div>
+                      {v.retention.programs.some((p) => p.state === 'on')
+                        ? <Fold id="giu-khach" title={`Tất cả chương trình giữ khách (${v.retention.programs.length})`} sub="Khách nhận được gì, khi nào, chương trình nào đang chạy" open={folds.has('giu-khach')} onToggle={() => fold('giu-khach')}><RetentionPlan r={v.retention} phone={phone} /></Fold>
+                        : <div id="giu-khach" style={{ scrollMarginTop: 72 }}><RetentionPlan r={v.retention} phone={phone} /></div>}
                     </Section>
                   </EditWrap>
                 )}
@@ -909,7 +913,7 @@ const SEE_NAME: Record<string, string> = { 'khu-vuc': 'Thứ hạng theo khu v�
 /** rt527: steps grouped by the month they belong to ("Tháng 1, rồi hằng tháng" → Tháng 1); weekly/monthly work last. */
 const groupOf = (when: string): { key: number; label: string } => {
   const m = /Tháng\s*(\d+)/i.exec(when);
-  return m ? { key: Number(m[1]), label: `Tháng ${m[1]}` } : { key: 99, label: 'Làm thường xuyên' };
+  return m ? { key: Number(m[1]), label: `Tháng thứ ${m[1]} của kế hoạch` } : { key: 99, label: 'Làm thường xuyên' };
 };
 const inputSt: CSSProperties = { width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 3, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit' };
 

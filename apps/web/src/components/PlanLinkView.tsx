@@ -669,7 +669,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
           </div>
         )}
         <div style={{ marginTop: 40, paddingTop: 16, borderTop: `1px solid ${LINE}`, display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', fontSize: 13, color: D.faint }}>
-          <span>{T(`Link riêng của ${feed.salonName} · không cần đăng nhập`, `${feed.salonName}'s own link · no login needed`)}</span>
+          <span>{T(`Link riêng của ${feed.salonName} · chỉ người có mật khẩu xem được`, `${feed.salonName}'s own link · password protected`)}</span>
           <span>{phone && ads?.staffName ? `${ads.staffName}${ads.staffPhone ? ` · ${ads.staffPhone}` : ''} · ` : ''}Lumio Agency</span>
         </div>
       </div>

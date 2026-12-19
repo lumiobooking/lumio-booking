@@ -44,7 +44,7 @@ export function Leaks({ v, phone, brief }: { v: LeakView; phone: boolean; /** rt
               <span style={{ fontSize: 12, fontWeight: 700, color: C.faint }}>Bước {i + 1}</span>
               <span style={{ fontSize: 13, color: C.mute }}>{s.label}</span>
               <span style={{ fontSize: 26, fontWeight: 600, fontFamily: serif, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums', color: s.value == null ? C.faint : C.ink }}>{s.value == null ? '—' : s.value.toLocaleString('en-US')}</span>
-              {rate !== null && <span style={{ fontSize: 12, fontWeight: 600, color: C.blue }}>{rate}% của bước trước</span>}
+              {rate !== null && <span style={{ fontSize: 12, fontWeight: 600, color: C.blue }}>{rate > 100 ? 'nhiều hơn bước trước (đếm từ nhiều nguồn)' : `${rate}% của bước trước`}</span>}
               <span style={{ fontSize: 12, color: C.faint }}>{s.note}</span>
             </div>
           );

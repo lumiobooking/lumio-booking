@@ -118,3 +118,11 @@ describe('rt453 the shop pin comes from its place id when Google leaves latlng e
     await expect(pinOf('A', { lat: 1, lng: 2, placeId: 'P1', address: null })).resolves.toEqual({ lat: 1, lng: 2 });
   });
 });
+
+describe('rt527b: advice is not a salon name', () => {
+  it('drops "Confirm the technician is licensed" style lines', () => {
+    const text = "I can't browse live listings. Tips:\n1. Confirm the technician is licensed\n2. Check recent Google reviews\n3. Ask to see a portfolio of their lash work before booking";
+    expect(namesFromAnswer(text)).toEqual([]);
+    expect(namesFromAnswer('1. Ai Lashes\n2. Lash & Brow Bar')).toEqual(['Ai Lashes', 'Lash & Brow Bar']);
+  });
+});

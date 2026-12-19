@@ -16,7 +16,7 @@ import { AV_TEMPLATES, templateOf } from './av.templates';
 import { fileHref, signFile } from './av.files';
 import { synthVoice, VOICE_MAX_CHARS, VOICE_NAMES, VOICES, voiceConfigured, voiceProvider } from './av.voice';
 import { buildTimeline } from './core/timeline';
-import { BRAIN_KEY, brainPrompt, imageAsBase64, learnFromFrames, linkPreview, sampleLinkOk, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
+import { BRAIN_KEY, brainKnobs, brainPrompt, imageAsBase64, learnFromFrames, linkPreview, sampleLinkOk, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -454,13 +454,21 @@ export class AiVideoService {
     };
   }
 
+  /** rt522: Vietnam → 'vi'; every other market (US, CA, AU…) → 'en'. */
+  private async marketLanguage(tenantId: string): Promise<'vi' | 'en'> {
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { market: true } }).catch(() => null);
+    return String(t?.market ?? '').toUpperCase() === 'VN' ? 'vi' : 'en';
+  }
+
   async create(user: AuthenticatedUser, body: Record<string, unknown>) {
     const tenantId = this.scope(user);
     const title = String(body?.title ?? '').trim().slice(0, 200) || 'Video mới';
     const brief = String(body?.brief ?? '').trim().slice(0, 2000);
     const template = AV_TEMPLATES.some((t) => t.slug === body?.template) ? String(body.template) : AV_TEMPLATES[0].slug;
     const mode = ['talking_head', 'clean_tight', 'clean_normal'].includes(String(body?.mode)) ? String(body.mode) : 'talking_head';
-    const language = body?.language === 'en' ? 'en' : 'vi';
+    // rt522: the video speaks the salon's market unless the owner picked —
+    // a US / CA / AU salon got Vietnamese subtitles because 'vi' was the default.
+    const language = body?.language === 'en' || body?.language === 'vi' ? String(body.language) : await this.marketLanguage(tenantId);
     const targetSec = Math.min(180, Math.max(10, Math.round(Number(body?.targetSec) || 30)));
     const aspect = (AV_ASPECTS as readonly string[]).includes(String(body?.aspect)) ? (String(body.aspect) as AvAspect) : '9:16';
     const brand = await this.brandOf(tenantId, String(body?.cta ?? ''), aspect);
@@ -817,7 +825,7 @@ export class AiVideoService {
       template: { name: tpl.name, stylePrompt: tpl.stylePrompt, structure: tpl.structure },
       brief: [aspect, String(p.brief ?? '').trim(), memory, profile ? `HỒ SƠ TIỆM (dùng để viết chữ, câu kêu gọi cho đúng; không bịa thêm):\n${profile}` : ''].filter(Boolean).join('\n\n'),
       silenceMs: tpl.pacing.silenceMs,
-      ctx: { sources, language: p.language === 'en' ? 'en' : 'vi', targetSec: Number(p.targetSec) || 30, brand, ...(brand.aspect ? { aspect: brand.aspect } : {}), library: { music: new Set<string>(music.map((a) => a.id)), sfx: new Set<string>(sfx.map((a) => a.id)) } },
+      ctx: { sources, language: p.language === 'en' ? 'en' : 'vi', targetSec: Number(p.targetSec) || 30, brand, ...(brand.aspect ? { aspect: brand.aspect } : {}), ...(brainKnobs(brain).video ? { house: brainKnobs(brain).video } : {}), library: { music: new Set<string>(music.map((a) => a.id)), sfx: new Set<string>(sfx.map((a) => a.id)) } },
       library: { music: music.map((a) => ({ id: a.id, title: a.title, moods: a.moods ?? [], industries: a.industries ?? [], durationMs: a.durationMs })), sfx: sfx.map((a) => ({ id: a.id, title: a.title })) },
     };
   }

@@ -663,10 +663,19 @@ function drawNotice(p: Painter, text: string): void {
 // ---------------------------------------------------------------- PHỤ ĐỀ
 type WordBox = { text: string; size: number; width: number; highlight: boolean; startMs: number; endMs: number };
 
+/** rt522: the caption face the salon's sample used — condensed display, handwritten, or the clean sans. */
+function captionFamily(p: Painter, font: string | undefined): string {
+  const f = String(font ?? "");
+  if (/anton|display|condensed|impact/i.test(f)) return p.fonts.display;
+  if (/patrick|hand|script/i.test(f)) return p.fonts.hand;
+  return p.fonts.sans;
+}
+
 /** Kiểu "Đậm nổi" / "Karaoke" / "Gọn": chữ to canh giữa, bật nhẹ khi đổi dòng. */
 function drawWordCaptions(p: Painter, m: RenderModel, chunk: CaptionChunk, ms: number, frame: number): number {
   const { ctx } = p;
   const st = m.script.captions.style;
+  const fam = captionFamily(p, st.font);
   const clean = st.preset === "clean";
   const weight = clean ? 700 : 800;
   const base = 76 * st.sizeScale;
@@ -675,12 +684,12 @@ function drawWordCaptions(p: Painter, m: RenderModel, chunk: CaptionChunk, ms: n
   const boxes: WordBox[] = chunk.words.map((w) => {
     let size = w.emphasis ? base * st.emphasisScale : base;
     const text = st.uppercase ? w.text.toUpperCase() : w.text;
-    setFont(p, weight, size, p.fonts.sans);
+    setFont(p, weight, size, fam);
     let width = ctx.measureText(text).width;
     // 1 từ dài (chữ nhấn to, in hoa) vượt khung 9:16 -> thu nhỏ riêng từ đó cho vừa, không bị cắt mép
     if (width > maxWidth) {
       size *= maxWidth / width;
-      setFont(p, weight, size, p.fonts.sans);
+      setFont(p, weight, size, fam);
       width = ctx.measureText(text).width;
     }
     const active = ms >= w.startMs && ms < w.endMs + 60;
@@ -764,7 +773,7 @@ function drawWordCaptions(p: Painter, m: RenderModel, chunk: CaptionChunk, ms: n
     } else if ((st.preset === "highlight" || st.preset === "karaoke") && isActive) {
       sc = 1 + 0.07 * Math.sin(Math.PI * clamp01((age + 20) / 160));
     }
-    setFont(p, weight, b.size, p.fonts.sans);
+    setFont(p, weight, b.size, fam);
     ctx.save();
     if (alpha < 1) ctx.globalAlpha = alpha;
     if (sc !== 1) {
@@ -794,15 +803,16 @@ function drawWordCaptions(p: Painter, m: RenderModel, chunk: CaptionChunk, ms: n
 function drawPillCaption(p: Painter, m: RenderModel, chunk: CaptionChunk, ms: number, frame: number): number {
   const { ctx } = p;
   const st = m.script.captions.style;
+  const fam = captionFamily(p, st.font);
   const texts = chunk.words.map((w) => (st.uppercase ? w.text.toUpperCase() : w.text));
   const full = texts.join(" ");
   let size = 46 * st.sizeScale;
-  setFont(p, 700, size, p.fonts.sans);
+  setFont(p, 700, size, fam);
   let fullW = ctx.measureText(full).width;
   const limit = 800;
   if (fullW > limit) {
     size *= limit / fullW;
-    setFont(p, 700, size, p.fonts.sans);
+    setFont(p, 700, size, fam);
     fullW = ctx.measureText(full).width;
   }
   // gõ chữ: từ đã nói xong hiện đủ, từ đang nói hiện dần

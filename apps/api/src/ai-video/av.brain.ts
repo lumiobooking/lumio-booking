@@ -28,6 +28,22 @@ export type StyleKnobs = {
   fx?: Array<'sparkle' | 'grain' | 'scribble'>;
   /** how the captions are written: tone, length, emoji — one short line */
   voice?: string;
+  /** rt522: how a sample VIDEO is cut and captioned — applied by the AI video editor on the first build */
+  video?: HouseVideo;
+};
+export const HOUSE_CAPTIONS = ['bold_pop', 'karaoke', 'clean', 'pill', 'highlight'] as const;
+export const HOUSE_TRANSITIONS = ['none', 'fade', 'flash', 'punch', 'slide', 'zoom', 'whip', 'glitch', 'shake', 'light', 'spin', 'blur', 'burn', 'bounce', 'rgb'] as const;
+export type HouseVideo = {
+  caption?: (typeof HOUSE_CAPTIONS)[number];
+  position?: 'bottom' | 'middle' | 'top';
+  uppercase?: boolean;
+  /** the three faces the renderer draws: clean sans, tall condensed display, handwritten */
+  font?: 'sans' | 'display' | 'hand';
+  color?: string;
+  highlight?: string;
+  transitions?: Array<(typeof HOUSE_TRANSITIONS)[number]>;
+  /** zoom in a little at every cut (jump-cut look) */
+  jumpZoom?: boolean;
 };
 export type AvBrainSample = { id: string; title: string; recipe: string; createdAt: string; kind?: 'video' | 'photo' | 'link'; source?: string; knobs?: StyleKnobs };
 export type AvBrain = { terms: string[]; notes: string[]; samples: AvBrainSample[]; signature: string; learned: string[] };
@@ -95,7 +111,7 @@ export function brainPrompt(b: AvBrain): string {
   if (b.learned.length) parts.push(`ĐIỀU ĐÃ GHI NHẬN TỪ CÁC VIDEO TRƯỚC CỦA TIỆM (ưu tiên làm theo):\n${b.learned.map((t) => `- ${t}`).join('\n')}`);
   if (b.terms.length) parts.push(`TỪ ĐIỂN RIÊNG (cách viết đúng của tên riêng / tên dịch vụ):\n${b.terms.map((t) => `- ${t}`).join('\n')}`);
   if (b.notes.length) parts.push(`GHI NHỚ CỦA TIỆM (bắt buộc tuân theo):\n${b.notes.map((t) => `- ${t}`).join('\n')}`);
-  if (b.samples.length) parts.push(`CÔNG THỨC TỪ VIDEO MẪU (bắt chước phong cách, không chép nội dung):\n${b.samples.map((s) => `• ${s.title || 'Video mẫu'}: ${s.recipe}`).join('\n')}`);
+  if (b.samples.length) parts.push(`CÔNG THỨC TỪ VIDEO MẪU CỦA TIỆM — BẮT BUỘC làm theo, thay cho mặc định của mẫu dựng (kiểu phụ đề, vị trí, chữ hoa, chuyển cảnh, nhịp cắt); chỉ bắt chước phong cách, không chép nội dung:\n${b.samples.map((s) => `• ${s.title || 'Video mẫu'}: ${s.recipe}`).join('\n')}`);
   return parts.join('\n\n');
 }
 
@@ -188,7 +204,29 @@ export function cleanKnobs(raw: unknown): StyleKnobs {
     out.fx = fx;
   }
   if (typeof r.voice === 'string' && r.voice.trim()) out.voice = r.voice.trim().replace(/\s+/g, ' ').slice(0, 200);
+  const video = cleanHouseVideo(r.video);
+  if (video) out.video = video;
   return out;
+}
+
+/** rt522: the video part of a sample's knobs, values the renderer knows only. */
+export function cleanHouseVideo(raw: unknown): HouseVideo | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: HouseVideo = {};
+  const cap = ONE(r.caption, HOUSE_CAPTIONS); if (cap) out.caption = cap;
+  const pos = ONE(r.position, ['bottom', 'middle', 'top'] as const); if (pos) out.position = pos;
+  if (typeof r.uppercase === 'boolean') out.uppercase = r.uppercase;
+  const font = ONE(r.font, ['sans', 'display', 'hand'] as const); if (font) out.font = font;
+  const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toUpperCase() : undefined);
+  const color = hex(r.color); if (color) out.color = color;
+  const hi = hex(r.highlight); if (hi) out.highlight = hi;
+  if (Array.isArray(r.transitions)) {
+    const t = [...new Set(r.transitions.map((x) => ONE(x, HOUSE_TRANSITIONS)).filter((x): x is (typeof HOUSE_TRANSITIONS)[number] => !!x))].slice(0, 6);
+    if (t.length) out.transitions = t;
+  }
+  if (typeof r.jumpZoom === 'boolean') out.jumpZoom = r.jumpZoom;
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** The salon's style in numbers: oldest sample first, so the newest wins key by key. */
@@ -210,7 +248,7 @@ export function splitRecipe(text: string): { recipe: string; knobs: StyleKnobs }
   return { recipe: text.slice(0, m.index).trim(), knobs };
 }
 
-export const KNOBS_ASK = `\nCuối cùng, thêm MỘT dòng riêng bắt đầu bằng "KNOBS:" rồi một JSON (không giải thích) mô tả phong cách cho máy thiết kế ảnh và video tự động: {"layout": "card"|"scrim"|"band"|"editorial", "type": "modern"|"editorial"|"friendly"|"clinical", "transition": "fade"|"slide"|"zoom", "pace": "slow"|"medium"|"fast", "mood": "soft"|"calm"|"warm"|"upbeat"|"elegant", "accent": "#RRGGBB" (màu nhấn chủ đạo thấy được), "fx": mảng gồm "sparkle"/"grain"/"scribble" nếu thấy, "voice": một câu tiếng Việt ngắn tả giọng chữ (trang trọng/thân mật, ngắn/dài, có emoji không)}. Bỏ khoá nào không thấy rõ.`;
+export const KNOBS_ASK = `\nCuối cùng, thêm MỘT dòng riêng bắt đầu bằng "KNOBS:" rồi một JSON (không giải thích) mô tả phong cách cho máy thiết kế ảnh và video tự động: {"layout": "card"|"scrim"|"band"|"editorial", "type": "modern"|"editorial"|"friendly"|"clinical", "transition": "fade"|"slide"|"zoom", "pace": "slow"|"medium"|"fast", "mood": "soft"|"calm"|"warm"|"upbeat"|"elegant", "accent": "#RRGGBB" (màu nhấn chủ đạo thấy được), "fx": mảng gồm "sparkle"/"grain"/"scribble" nếu thấy, "voice": một câu tiếng Việt ngắn tả giọng chữ (trang trọng/thân mật, ngắn/dài, có emoji không)}. Bỏ khoá nào không thấy rõ.\nVới VIDEO mẫu, thêm vào JSON khoá "video": {"caption": "bold_pop"|"karaoke"|"clean"|"pill"|"highlight", "position": "bottom"|"middle"|"top", "uppercase": true|false, "font": "sans"|"display"|"hand", "color": "#RRGGBB" (màu chữ phụ đề), "highlight": "#RRGGBB" (màu từ nhấn), "transitions": [tối đa 4 trong "none","fade","flash","punch","slide","zoom","whip","glitch","shake","light","spin","blur","burn","bounce","rgb" — kiểu chuyển cảnh mẫu dùng; "none" nếu cắt thẳng], "jumpZoom": true|false (phóng nhẹ ở mỗi chỗ cắt)}. pill = hộp bo tròn chữ nhỏ; bold_pop = chữ to viền đen; karaoke = tô từ đang nói; highlight = khung màu trượt theo từ; clean = chữ gọn không viền. display = chữ cao hẹp kiểu Anton; hand = chữ viết tay; sans = chữ hiện đại thường.`;
 
 export const LEARN_PHOTO_SYSTEM = `Bạn là nhà thiết kế bài đăng mạng xã hội. Bạn nhận 1–6 ẢNH MẪU (bài đăng đã thiết kế, ảnh bìa, poster) mà một tiệm muốn bài của mình giống theo. Rút ra "công thức thiết kế" để máy thiết kế bắt chước phong cách, KHÔNG chép nội dung, logo hay chữ của người khác.
 Viết bằng tiếng Việt, tối đa 1000 ký tự, các ý ngắn cách nhau bằng dấu chấm phẩy: bố cục (chữ trên ảnh, khung thẻ, dải màu, kiểu tạp chí); vị trí chữ; kiểu chữ (hiện đại, có chân, tròn thân thiện, gọn gàng y tế); chữ hoa hay thường; lượng chữ (không chữ / 2–5 chữ / câu dài); màu chủ đạo và màu nhấn; độ sáng (sáng, tối, tương phản); chi tiết trang trí (lấp lánh, hạt phim, nét vẽ tay); cảm giác chung. Chỉ mô tả điều THẤY được. Chỉ trả về công thức.`;

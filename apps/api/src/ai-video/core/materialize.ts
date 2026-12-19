@@ -34,7 +34,21 @@ export type MaterializeCtx = {
   clean?: CleanLevel;
   /** khung hình (mặc định giữ của bản trước, không có thì dọc 9:16) */
   aspect?: AvAspect;
+  /** rt522: phong cách học từ video mẫu của tiệm — áp khi dựng lần đầu (sửa sau đó do nhân viên quyết) */
+  house?: {
+    caption?: "bold_pop" | "karaoke" | "clean" | "pill" | "highlight";
+    position?: "bottom" | "middle" | "top";
+    uppercase?: boolean;
+    font?: "sans" | "display" | "hand";
+    color?: string;
+    highlight?: string;
+    transitions?: string[];
+    jumpZoom?: boolean;
+  };
 };
+
+/** rt522: tên font cho từng mặt chữ trình dựng vẽ được. */
+export const HOUSE_FONT: Record<"sans" | "display" | "hand", string> = { sans: "Be Vietnam Pro", display: "Anton", hand: "Patrick Hand" };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo));
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -309,7 +323,13 @@ export function materialize(plan: AiPlan, ctx: MaterializeCtx): MaterializeResul
     // camera tròn chỉ có nghĩa khi đoạn có cảnh minh hoạ VÀ footage người nói có hình (không phải file giọng / ảnh)
     layout: sc.layout === "circle_cam" && sc.clips.some((c) => c.visual !== undefined && c.visual >= 0 && ctx.sources[c.source] && !ctx.sources[c.source].audioOnly && !ctx.sources[c.source].image) ? ("circle_cam" as const) : ("full" as const),
     ...(sc.zoom !== undefined && Number.isFinite(sc.zoom) && sc.zoom > 1.005 ? { zoom: Math.round(clamp(sc.zoom, 1, 1.5) * 100) / 100 } : {}),
-    ...(i > 0 && sc.transition && sc.transition !== "none" ? { transition: sc.transition } : {}),
+    ...(() => {
+      if (i === 0) return {};
+      // rt522: dựng lần đầu theo kiểu chuyển cảnh của video mẫu
+      const house = !base && ctx.house?.transitions?.length ? ctx.house.transitions : null;
+      const t = house ? (house.includes(String(sc.transition)) ? sc.transition : house[(i - 1) % house.length]) : sc.transition;
+      return t && t !== "none" ? { transition: t as NonNullable<typeof sc.transition> } : {};
+    })(),
     clips: sc.clips.flatMap((c, ci) => {
       const src = ctx.sources[c.source];
       // AI chỉ tới footage không có -> bỏ đoạn đó (không hỏng cả video)
@@ -501,7 +521,7 @@ export function materialize(plan: AiPlan, ctx: MaterializeCtx): MaterializeResul
   const style = base?.captions.style ?? { ...DEFAULT_CAPTION_STYLE, font: ctx.brand.font || DEFAULT_CAPTION_STYLE.font };
 
   const candidate = {
-    meta: { schemaVersion: SCRIPT_VERSION, fps: AV_FPS, width: AV_SIZE[ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")].w as 1080 | 1920, height: AV_SIZE[ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")].h as 1080 | 1920, language: ctx.language, targetSec: Math.round(clamp(ctx.clean ? Math.min(900, ctx.targetSec) : ctx.targetSec, 5, 900)), title: plan.title.trim().slice(0, 200), ...(montage ? { montage: true } : {}), ...(ctx.clean || base?.meta.clean ? { clean: ctx.clean ?? base?.meta.clean, jumpZoom: true } : {}) },
+    meta: { schemaVersion: SCRIPT_VERSION, fps: AV_FPS, width: AV_SIZE[ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")].w as 1080 | 1920, height: AV_SIZE[ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")].h as 1080 | 1920, language: ctx.language, targetSec: Math.round(clamp(ctx.clean ? Math.min(900, ctx.targetSec) : ctx.targetSec, 5, 900)), title: plan.title.trim().slice(0, 200), ...(montage ? { montage: true } : {}), ...(ctx.clean || base?.meta.clean ? { clean: ctx.clean ?? base?.meta.clean, jumpZoom: true } : !base && ctx.house?.jumpZoom ? { jumpZoom: true } : base?.meta.jumpZoom ? { jumpZoom: true } : {}) },
     sources: ctx.sources.map((s) => ({ id: s.id, footageId: s.footageId, kind: "footage" as const, durationMs: Math.round(s.durationMs) })),
     scenes,
     removed,
@@ -514,6 +534,15 @@ export function materialize(plan: AiPlan, ctx: MaterializeCtx): MaterializeResul
         sizeScale: clamp(plan.caption.sizeScale, 0.6, 1.8),
         uppercase: plan.caption.uppercase,
         maxWordsPerLine: Math.round(clamp(plan.caption.maxWordsPerLine, 1, 7)),
+        // rt522: dựng lần đầu theo phụ đề của video mẫu (nhân viên vẫn đổi được sau)
+        ...(!base && ctx.house ? {
+          ...(ctx.house.caption ? { preset: ctx.house.caption } : {}),
+          ...(ctx.house.position ? { position: ctx.house.position } : {}),
+          ...(ctx.house.uppercase !== undefined ? { uppercase: ctx.house.uppercase } : {}),
+          ...(ctx.house.font ? { font: HOUSE_FONT[ctx.house.font] } : {}),
+          ...(ctx.house.color && HEX.test(ctx.house.color) ? { color: ctx.house.color } : {}),
+          ...(ctx.house.highlight && HEX.test(ctx.house.highlight) ? { highlightColor: ctx.house.highlight } : {}),
+        } : {}),
       },
       keywords,
       fixes,

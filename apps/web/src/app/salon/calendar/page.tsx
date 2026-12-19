@@ -1528,6 +1528,20 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
 
   const lines = (b.addons ?? []).filter((a) => a.kind === 'service');
   const extras = (b.addons ?? []).filter((a) => a.kind !== 'service');
+  // rt517c: every line shows what it adds — price and minutes — so the desk sees the bill, not just a total.
+  const money = (c: number) => formatPrice(c, b.currency).replace(/[.,]00(?=\D*$)/, '');
+  const allLines = (b.addons ?? []) as Array<{ priceCents?: number; durationMinutes?: number; rangeMinCents?: number; rangeMaxCents?: number; kind?: string; name?: string }>;
+  const mainCents = Math.max(0, (b.priceCents ?? 0) - allLines.reduce((s0, x) => s0 + (x.priceCents ?? 0), 0));
+  const lineMeta = (x: { priceCents?: number; durationMinutes?: number; rangeMinCents?: number; rangeMaxCents?: number }) => {
+    const price = x.rangeMaxCents && x.rangeMaxCents > (x.rangeMinCents ?? 0) ? `${money(x.rangeMinCents ?? 0)}–${money(x.rangeMaxCents)}` : x.priceCents ? `+${money(x.priceCents)}` : '';
+    return [price, x.durationMinutes ? `+${x.durationMinutes}′` : ''].filter(Boolean).join(' · ');
+  };
+  const metaStyle: React.CSSProperties = { fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap', flexShrink: 0 };
+  async function dropDesign() {
+    if (!token) return;
+    try { await apiFetch(`/appointment-designs/${encodeURIComponent(b.id)}/level`, { method: 'POST', token, body: { level: null } }); } catch { /* the line stays; nothing changed */ }
+    onAction(b.id, 'lines', { lang: lang2 });
+  }
 
   const nameOf = (id?: string) => {
     const st = staff.find((x) => x.id === id);
@@ -1552,6 +1566,7 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
             {tr('cal.lineMain', lang)}
           </span>
         </span>
+        {mainCents > 0 && <span style={metaStyle}>{money(mainCents)}</span>}
         {editable ? (
           <select
             value={b.assignedStaff?.id ?? ''}
@@ -1580,6 +1595,7 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
       {lines.map((line) => (
         <div key={line.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 14, borderTop: '1px solid var(--c1f2937)' }}>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line.name}</span>
+          {lineMeta(line as never) && <span style={metaStyle}>{lineMeta(line as never)}</span>}
           {editable ? (
             <>
               <select
@@ -1609,15 +1625,33 @@ function ServiceLines({ b, onAction, editable }: { b: Booking; onAction: (id: st
         </select>
       )}
 
-      {extras.length > 0 && (
-        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 6 }}>
-          {tr('cal.dAddons', lang)}: {extras.map((a) => {
-            // rt517: a design level shows its fee (the low end) and the range the client was told.
-            const r = a as { priceCents?: number; rangeMinCents?: number; rangeMaxCents?: number };
-            const p = (c: number) => formatPrice(c, b.currency).replace(/[.,]00(?=\D*$)/, '');
-            const fee = r.rangeMaxCents && r.rangeMaxCents > (r.rangeMinCents ?? 0) ? ` ${p(r.rangeMinCents ?? 0)}–${p(r.rangeMaxCents)}` : (r.priceCents ? ` +${p(r.priceCents)}` : '');
-            return `${a.name}${fee}`;
-          }).join(', ')}
+      {/* rt517c: extras (design level, extensions, add-ons) as real lines with what each adds */}
+      {extras.map((x, k) => {
+        const isDesign = (x as { kind?: string }).kind === 'design';
+        return (
+          <div key={`x${k}`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 14, borderTop: '1px solid var(--c1f2937)' }}>
+            <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {x.name}
+              {isDesign && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: '#f472b6', border: '1px solid rgba(236,72,153,.4)', borderRadius: 6, padding: '1px 5px', verticalAlign: 'middle' }}>{vi ? 'mẫu' : 'design'}</span>}
+            </span>
+            {lineMeta(x as never) && <span style={metaStyle}>{lineMeta(x as never)}</span>}
+            {editable && (
+              <button type="button" aria-label={vi ? `Bỏ ${x.name}` : `Remove ${x.name}`} title={vi ? 'Bỏ dòng này' : 'Remove this line'}
+                onClick={() => { if (isDesign) { void dropDesign(); return; } const i = (b.addons ?? []).indexOf(x); if (i >= 0) onAction(b.id, 'lines', { removeIndexes: [i], lang: lang2 }); }}
+                style={xBtn}>✕</button>
+            )}
+          </div>
+        );
+      })}
+      {(lines.length > 0 || extras.length > 0) && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '7px 0 0', marginTop: 4, borderTop: '1px solid var(--c1f2937)', fontSize: 13, fontWeight: 600 }}>
+          <span>{vi ? 'Tổng lịch hẹn' : 'Visit total'}</span>
+          <span>{money(b.priceCents ?? 0)}</span>
+        </div>
+      )}
+      {extras.some((x) => (x as { kind?: string }).kind === 'design') && (
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.45 }}>
+          {vi ? 'Phí mẫu đang tính ở giá thấp nhất; lúc tính tiền gõ số đã chốt với khách.' : 'The design fee is at the low end; type the agreed amount at checkout.'}
         </div>
       )}
     </div>

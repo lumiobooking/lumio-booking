@@ -1,3 +1,4 @@
+import { designQuoteText, endShiftMinutes } from './design-photos';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AppointmentStatus, UserRole } from '@prisma/client';
 import { DesignsService } from './designs.service';
@@ -107,11 +108,11 @@ describe('rt469 — design photos, scoped to one salon and one appointment', () 
     await expect(svc.publicGet('bad')).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('the client sends; the price range is the salon\'s menu', async () => {
+  it('rt517: the client sends photos and a note — a level from an old page is ignored', async () => {
     const { svc, designs, audit } = make();
     const r = await svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg', 'https://cdn.x.com/tB/p2.jpg'], level: 'medium', note: 'nude' });
     expect(r.design?.photos).toEqual(['https://cdn.x.com/tA/p1.jpg']);
-    expect(designs[0]).toMatchObject({ tenantId: 'tA', appointmentId: 'a1', priceMinCents: 1500, priceMaxCents: 2500, extraMinutes: 20, seenAt: null });
+    expect(designs[0]).toMatchObject({ tenantId: 'tA', appointmentId: 'a1', level: null, priceMinCents: null, priceMaxCents: null, extraMinutes: 0, seenAt: null });
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tA', action: 'design.sent' }));
   });
 
@@ -154,6 +155,57 @@ describe('rt469 — design photos, scoped to one salon and one appointment', () 
     const where = db.appointmentDesign.findMany.mock.calls[0][0].where;
     expect(where.tenantId).toBe('tA');
     expect(where.appointment).toMatchObject({ tenantId: 'tA', assignedStaffId: 's2' });
+  });
+});
+
+describe('rt517 — the salon picks the level', () => {
+  function withEnd() {
+    const m = make({ assigned: 's2', myStaffId: 's2' });
+    const start = new Date(Date.now() + 86400_000);
+    const appt: Row = { id: 'a1', tenantId: 'tA', status: AppointmentStatus.CONFIRMED, startTime: start, endTime: new Date(start.getTime() + 60 * 60_000), assignedStaffId: 's2', currency: 'USD', customer: { firstName: 'Lisa', phone: '+15125550100' }, assignedStaff: { firstName: 'Kim' }, tenant: { name: 'Amy Nails', timezone: 'America/Chicago', market: 'US' }, priceCents: 6200 };
+    m.db.appointment.findFirst = jest.fn(async ({ where }: Row) => (where.id === 'a1' && where.tenantId === 'tA' ? appt : where.id === undefined ? null : null));
+    m.db.appointment.updateMany = jest.fn(async ({ data }: Row) => { Object.assign(appt, data); return { count: 1 }; });
+    return { ...m, appt };
+  }
+
+  it('picks a level: the time goes on the appointment, the range on the design', async () => {
+    const { svc, designs, appt } = withEnd();
+    await svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg'] });
+    const end0 = new Date(appt.endTime).getTime();
+    const r = await svc.setLevel(tech, 'a1', { level: 'full' });
+    expect(designs[0]).toMatchObject({ level: 'full', levelBy: 'salon', priceMinCents: 3000, priceMaxCents: 5000, minutesApplied: 40 });
+    expect(new Date(appt.endTime).getTime() - end0).toBe(40 * 60_000);
+    expect(r.shiftMinutes).toBe(40);
+    // a smaller level moves the end back by the difference, not again from scratch
+    await svc.setLevel(tech, 'a1', { level: 'simple' });
+    expect(new Date(appt.endTime).getTime() - end0).toBe(10 * 60_000);
+    // taking the level off puts the time back
+    await svc.setLevel(tech, 'a1', { level: null });
+    expect(new Date(appt.endTime).getTime()).toBe(end0);
+    expect(designs[0]).toMatchObject({ level: null, levelBy: null, minutesApplied: 0 });
+  });
+
+  it('the client sees the level only once the salon picked it', async () => {
+    const { svc } = withEnd();
+    await svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg'], level: 'medium' });
+    expect((await svc.publicGet('good')).design).toMatchObject({ level: null, priceMinCents: null });
+    await svc.setLevel(tech, 'a1', { level: 'medium' });
+    expect((await svc.publicGet('good')).design).toMatchObject({ level: 'medium', priceMinCents: 1500, priceMaxCents: 2500 });
+  });
+
+  it('another salon cannot pick a level, and an unknown level is refused', async () => {
+    const { svc } = withEnd();
+    await svc.publicSave('good', { photos: ['https://cdn.x.com/tA/p1.jpg'] });
+    await expect(svc.setLevel(owner('tB'), 'a1', { level: 'full' })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(svc.setLevel(tech, 'a1', { level: 'gold' })).rejects.toThrow('Unknown level');
+  });
+
+  it('the quote text keeps prices private when the salon does', () => {
+    const base = { salon: 'Amy Nails', first: 'Lisa', tech: 'Kim', level: 'Full art', minCents: 3000, maxCents: 5000, minutes: 40, currency: 'USD', when: 'Sat 12/20, 2:00 PM', vi: false };
+    expect(designQuoteText({ ...base, showPrice: true })).toContain('$30–$50');
+    expect(designQuoteText({ ...base, showPrice: false })).not.toContain('$');
+    expect(designQuoteText({ ...base, showPrice: true, vi: true })).toContain('Kim đã xem mẫu');
+    expect(endShiftMinutes(40, 10)).toBe(-30);
   });
 });
 

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { AppointmentStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -10,8 +10,10 @@ import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { BOOKING_RULES_KEY } from '../settings/settings.constants';
 import { currencyCode } from '../common/money';
 import {
-  DESIGN_KEY, KEEP_DAYS, MAX_PHOTOS, DesignSettings, cleanDesignInput, cleanDesignSettings, designAllowed, designRange, storagePath,
+  DESIGN_KEY, KEEP_DAYS, MAX_PHOTOS, DesignSettings, cleanDesignInput, cleanDesignSettings, designAllowed, storagePath,
+  levelSpan, endShiftMinutes, designQuoteText,
 } from './design-photos';
+import { NotificationsService } from '../notifications/notifications.service';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const OPEN: AppointmentStatus[] = [AppointmentStatus.PENDING, AppointmentStatus.ASSIGNED, AppointmentStatus.ACCEPTED, AppointmentStatus.CONFIRMED];
@@ -37,6 +39,7 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     private readonly audit: AuditService,
     private readonly uploads: UploadsService,
     private readonly bookings: BookingsService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
@@ -57,6 +60,13 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
       this.industryOf(tenantId),
     ]);
     return cleanDesignSettings(row?.value ?? null, industry);
+  }
+
+  /** rt517: prices the client may see — the design menu's switch AND the booking page's (rt516). */
+  private async clientSeesPrices(tenantId: string, s: DesignSettings): Promise<boolean> {
+    if (!s.showPrices || !s.levels.length) return false;
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BOOKING_RULES_KEY } } }).catch(() => null);
+    return row?.value?.showPricesOnBooking !== false;
   }
 
   /** The salon's own currency (Settings › booking rules), USD when none is set. */
@@ -118,6 +128,9 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
       priceMinCents: row.priceMinCents ?? null,
       priceMaxCents: row.priceMaxCents ?? null,
       extraMinutes: row.extraMinutes ?? 0,
+      /** rt517: 'salon' = a technician or the desk picked the level; anything else is only the client's old hint. */
+      levelBy: row.levelBy ?? null,
+      levelAt: row.levelAt ?? null,
       seen: Boolean(row.seenAt),
       seenAt: row.seenAt ?? null,
       updatedAt: row.updatedAt ?? null,
@@ -136,7 +149,7 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     if (!t) return { enabled: false };
     const s = await this.settingsFor(t.id);
     if (!s.enabled) return { enabled: false };
-    const prices = s.showPrices && s.levels.length > 0;
+    const prices = await this.clientSeesPrices(t.id, s);
     return {
       enabled: true,
       currency: await this.currencyOf(t.id),
@@ -145,22 +158,39 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  /** The send-a-design page: the salon's menu and what was already sent. */
+  /**
+   * The send-a-design page. rt517: the client sends photos and a note only; the
+   * level is the salon's, so the client sees the menu's whole range as a guide
+   * and, once a technician has looked, the level they picked.
+   */
   async publicGet(token: string) {
     const a = await this.apptByToken(token);
     const s = await this.settingsFor(a.tenantId);
     const row: Row = await this.db.appointmentDesign.findFirst({ where: { tenantId: a.tenantId, appointmentId: a.id } }).catch(() => null);
+    const prices = await this.clientSeesPrices(a.tenantId, s);
+    const v = this.view(row);
+    const bySalon = v?.levelBy === 'salon';
     return {
       enabled: s.enabled,
       open: s.enabled && OPEN.includes(a.status) && new Date(a.startTime).getTime() > Date.now() - 60 * 60_000,
-      showPrices: s.showPrices,
-      levels: s.showPrices ? s.levels : [],
+      showPrices: prices,
+      // Kept empty: the client no longer picks a level (older pages read it).
+      levels: [],
+      minCents: prices ? Math.min(...s.levels.map((l) => l.minCents)) : null,
+      maxCents: prices ? Math.max(...s.levels.map((l) => l.maxCents)) : null,
       currency: a.currency || (await this.currencyOf(a.tenantId)),
-      servicePriceCents: a.priceCents ?? 0,
+      servicePriceCents: prices ? (a.priceCents ?? 0) : 0,
       tech: a.assignedStaff?.firstName ?? null,
       salon: a.tenant?.name ?? '',
       maxPhotos: MAX_PHOTOS,
-      design: this.view(row),
+      design: v ? {
+        ...v,
+        level: bySalon ? v.level : null,
+        levelName: bySalon ? v.levelName : null,
+        priceMinCents: bySalon && prices ? v.priceMinCents : null,
+        priceMaxCents: bySalon && prices ? v.priceMaxCents : null,
+        extraMinutes: bySalon ? v.extraMinutes : 0,
+      } : null,
     };
   }
 
@@ -188,22 +218,22 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     return { url };
   }
 
-  /** The send: photos, level, note. The price range is the menu's at this moment. */
+  /**
+   * The send: photos and a note. rt517: whatever level an old page still sends
+   * is ignored — the salon picks it. A level the salon already picked stays
+   * (its time is on the appointment); the changed photo asks the tech to look again.
+   */
   async publicSave(token: string, raw: unknown) {
     const a = await this.openAppt(token);
     const s = await this.settingsFor(a.tenantId);
     const input = cleanDesignInput(raw, s, await this.ownPrefix(a.tenantId));
     if (!input.photos.length && !input.note) throw new BadRequestException('Add a photo or a note.');
-    const range = designRange(s, input.level);
+    const prev: Row = await this.db.appointmentDesign.findFirst({ where: { tenantId: a.tenantId, appointmentId: a.id }, select: { levelBy: true } }).catch(() => null);
+    const keepSalonLevel = prev?.levelBy === 'salon';
     const data = {
       photos: input.photos,
-      level: input.level,
-      levelName: range?.name ?? null,
       note: input.note || null,
-      priceMinCents: range?.minCents ?? null,
-      priceMaxCents: range?.maxCents ?? null,
-      extraMinutes: range?.minutes ?? 0,
-      // A changed design is a new design: the tech looks again.
+      ...(keepSalonLevel ? {} : { level: null, levelName: null, priceMinCents: null, priceMaxCents: null, extraMinutes: 0 }),
       seenAt: null,
       seenBy: null,
     };
@@ -212,8 +242,8 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
       create: { tenantId: a.tenantId, appointmentId: a.id, ...data },
       update: data,
     });
-    await this.audit.log({ tenantId: a.tenantId, userId: null, action: 'design.sent', resourceType: 'appointment', resourceId: a.id, metadata: { photos: input.photos.length, level: input.level } });
-    return { ok: true, design: this.view(row) };
+    await this.audit.log({ tenantId: a.tenantId, userId: null, action: 'design.sent', resourceType: 'appointment', resourceId: a.id, metadata: { photos: input.photos.length } });
+    return { ok: true, design: (await this.publicGet(token)).design ?? this.view(row) };
   }
 
   // ------------------------------------------------------------------ salon
@@ -245,11 +275,11 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
         tenantId,
         appointment: { tenantId, startTime: { gte: f, lt: t }, ...(staffId ? { assignedStaffId: staffId } : {}) },
       },
-      select: { appointmentId: true, photos: true, levelName: true, seenAt: true, note: true },
+      select: { appointmentId: true, photos: true, levelName: true, levelBy: true, seenAt: true, note: true },
       take: 500,
     });
     return rows
-      .map((r) => ({ appointmentId: r.appointmentId, photos: Array.isArray(r.photos) ? r.photos.length : 0, level: r.levelName ?? null, seen: Boolean(r.seenAt), note: Boolean(r.note) }))
+      .map((r) => ({ appointmentId: r.appointmentId, photos: Array.isArray(r.photos) ? r.photos.length : 0, level: r.levelBy === 'salon' ? (r.levelName ?? null) : null, seen: Boolean(r.seenAt), note: Boolean(r.note) }))
       .filter((r) => r.photos > 0 || r.note);
   }
 
@@ -266,7 +296,9 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     const { tenantId, a } = await this.apptFor(user, appointmentId);
     const row: Row = await this.db.appointmentDesign.findFirst({ where: { tenantId, appointmentId } });
     const v = this.view(row);
-    return v && (v.photos.length || v.note) ? { ...v, currency: a.currency || (await this.currencyOf(tenantId)) } : null;
+    if (!(v && (v.photos.length || v.note))) return null;
+    const s = await this.settingsFor(tenantId);
+    return { ...v, currency: a.currency || (await this.currencyOf(tenantId)), levels: s.levels };
   }
 
   async markSeen(user: AuthenticatedUser, appointmentId: string) {
@@ -275,6 +307,69 @@ export class DesignsService implements OnModuleInit, OnModuleDestroy {
     if (!r.count) throw new NotFoundException('No design for this appointment');
     await this.audit.log({ tenantId, userId: user.userId, action: 'design.seen', resourceType: 'appointment', resourceId: appointmentId });
     return { ok: true };
+  }
+
+  /**
+   * rt517 — the technician (or the desk) picks the design's level after looking
+   * at the photo. Its minutes move the appointment's end by the difference from
+   * what was applied before; its range is written on the design for checkout;
+   * `notify` texts the client the level (and the price, unless the salon keeps
+   * prices private). `level: null` takes the level off again.
+   */
+  async setLevel(user: AuthenticatedUser, appointmentId: string, body: unknown) {
+    const { tenantId } = await this.apptFor(user, appointmentId);
+    const b = (body && typeof body === 'object' ? body : {}) as { level?: unknown; notify?: unknown };
+    const s = await this.settingsFor(tenantId);
+    const key = b.level == null || b.level === '' ? null : String(b.level).slice(0, 40);
+    const span = key ? levelSpan(s, key) : null;
+    if (key && !span) throw new BadRequestException('Mức này không có trong bảng giá mẫu · Unknown level');
+    const row: Row = await this.db.appointmentDesign.findFirst({ where: { tenantId, appointmentId } });
+    if (!row) throw new NotFoundException('No design for this appointment');
+    const a: Row = await this.db.appointment.findFirst({
+      where: { id: appointmentId, tenantId },
+      select: { id: true, status: true, startTime: true, endTime: true, assignedStaffId: true, currency: true, customer: { select: { firstName: true, phone: true } }, assignedStaff: { select: { firstName: true } }, tenant: { select: { name: true, timezone: true, market: true } } },
+    });
+    if (!a) throw new NotFoundException('Appointment not found');
+    const shift = endShiftMinutes(row.minutesApplied ?? 0, span?.minutes ?? 0);
+    const open = OPEN.includes(a.status);
+    let endTime: Date = new Date(a.endTime);
+    if (shift !== 0 && open) {
+      endTime = new Date(endTime.getTime() + shift * 60_000);
+      if (endTime.getTime() <= new Date(a.startTime).getTime()) endTime = new Date(new Date(a.startTime).getTime() + 5 * 60_000);
+      await this.db.appointment.updateMany({ where: { id: appointmentId, tenantId }, data: { endTime } });
+    }
+    await this.db.appointmentDesign.updateMany({
+      where: { tenantId, appointmentId },
+      data: {
+        level: span?.key ?? null, levelName: span?.name ?? null,
+        priceMinCents: span ? span.minCents : null, priceMaxCents: span ? span.maxCents : null,
+        extraMinutes: span?.minutes ?? 0, minutesApplied: open ? (span?.minutes ?? 0) : (row.minutesApplied ?? 0),
+        levelBy: span ? 'salon' : null, levelAt: span ? new Date() : null,
+        seenAt: row.seenAt ?? new Date(), seenBy: row.seenBy ?? user.userId,
+      },
+    });
+    // Another booking of the same technician that now starts before this one ends.
+    const clash: Row = open && shift > 0 && a.assignedStaffId ? await this.db.appointment.findFirst({
+      where: { tenantId, assignedStaffId: a.assignedStaffId, id: { not: appointmentId }, status: { in: OPEN }, startTime: { lt: endTime, gte: new Date(a.startTime) } },
+      select: { startTime: true }, orderBy: { startTime: 'asc' },
+    }).catch(() => null) : null;
+    let notified = false;
+    if (span && b.notify === true && a.customer?.phone && this.notifications) {
+      const vi = String(a.tenant?.market ?? '').toUpperCase() === 'VN' || String(a.tenant?.timezone ?? '').startsWith('Asia/Ho_Chi_Minh');
+      const tz = a.tenant?.timezone || 'America/Chicago';
+      const when = new Intl.DateTimeFormat(vi ? 'vi-VN' : 'en-US', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(a.startTime));
+      const text = designQuoteText({
+        salon: (a.tenant?.name ?? '').trim() || 'Salon', first: a.customer?.firstName ?? null, tech: a.assignedStaff?.firstName ?? null,
+        level: span.name, minCents: span.minCents, maxCents: span.maxCents, minutes: span.minutes,
+        currency: a.currency || (await this.currencyOf(tenantId)), showPrice: await this.clientSeesPrices(tenantId, s), when, vi,
+      });
+      try {
+        const r = await this.notifications.send({ tenantId, channel: 'SMS' as never, recipient: a.customer.phone, body: text, relatedType: 'appointment', relatedId: appointmentId }) as unknown as { status?: string } | null;
+        notified = !r || r.status !== 'FAILED';
+      } catch { notified = false; }
+    }
+    await this.audit.log({ tenantId, userId: user.userId, action: 'design.level_set', resourceType: 'appointment', resourceId: appointmentId, metadata: { level: span?.key ?? null, shift, notified } });
+    return { ok: true, design: await this.get(user, appointmentId), endTime: endTime.toISOString(), shiftMinutes: open ? shift : 0, clashAt: clash?.startTime ?? null, notified };
   }
 
   // -------------------------------------------------------------- retention

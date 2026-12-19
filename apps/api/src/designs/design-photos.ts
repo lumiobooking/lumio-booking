@@ -155,3 +155,57 @@ export function storagePath(url: string, publicBase: string | null): string | nu
   const rel = url.slice(publicBase.length + 1);
   return /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.[A-Za-z0-9]{2,5}$/.test(rel) ? rel : null;
 }
+
+/**
+ * rt517 — THE SALON PICKS THE LEVEL, NOT THE CLIENT.
+ *
+ * "để đánh giá mẫu này phức tạp hay không thì là do chủ tiệm chứ" (CEO, 19/12).
+ * A client choosing "Simple" for a full set meant an argument at the chair. Now
+ * the client only sends photos and a note; the technician or the desk opens
+ * the photo and picks the level. Its time goes onto the appointment and its
+ * range onto the bill, and the client can be told the price before the visit.
+ */
+export function levelSpan(s: DesignSettings, key: string | null | undefined): { key: string; name: string; minCents: number; maxCents: number; minutes: number } | null {
+  if (!key) return null;
+  const l = s.levels.find((x) => x.key === key);
+  return l ? { key: l.key, name: l.name, minCents: l.minCents, maxCents: l.maxCents, minutes: l.minutes } : null;
+}
+
+/** How far the appointment's end moves when a level replaces the one already applied. */
+export function endShiftMinutes(appliedBefore: number, levelMinutes: number): number {
+  const a = Math.max(0, Math.round(Number(appliedBefore) || 0));
+  const b = Math.max(0, Math.round(Number(levelMinutes) || 0));
+  return b - a;
+}
+
+function moneyText(cents: number, currency: string, vi: boolean): string {
+  try {
+    return new Intl.NumberFormat(vi ? 'vi-VN' : 'en-US', { style: 'currency', currency: currency || 'USD', maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+  } catch { return `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`; }
+}
+
+/**
+ * The text to the client once the salon has looked at the design. No price
+ * when the salon keeps prices private (design menu or booking page); no time
+ * line when the level adds none. Short: one SMS segment where it can be.
+ */
+export function designQuoteText(input: {
+  salon: string; first: string | null; tech: string | null; level: string; minCents: number; maxCents: number;
+  minutes: number; currency: string; showPrice: boolean; when: string; vi: boolean;
+}): string {
+  const { vi } = input;
+  const who = input.tech || (vi ? 'Thợ' : 'Your tech');
+  const price = input.showPrice && input.maxCents > 0
+    ? (input.minCents === input.maxCents ? moneyText(input.minCents, input.currency, vi) : `${moneyText(input.minCents, input.currency, vi)}–${moneyText(input.maxCents, input.currency, vi)}`)
+    : null;
+  if (vi) {
+    const parts = [`${input.salon}: Chào ${input.first || 'anh/chị'}, ${who} đã xem mẫu. Mức: ${input.level}`];
+    if (price) parts.push(`phụ thu khoảng ${price}`);
+    if (input.minutes > 0) parts.push(`thêm ${input.minutes} phút`);
+    return `${parts.join(', ')}. Hẹn gặp ${input.when}.`;
+  }
+  const parts = [`${input.salon}: Hi ${input.first || 'there'}, ${who} has looked at your design. Level: ${input.level}`];
+  if (price) parts.push(`about ${price} extra`);
+  if (input.minutes > 0) parts.push(`${input.minutes} more minutes`);
+  return `${parts.join(', ')}. See you ${input.when}.`;
+}

@@ -4,10 +4,10 @@
  * rt469 — "Have a design in mind?" for the client, after booking.
  *
  * One small card under the booking summary. Most clients ignore it; the ones
- * who tap "Send" get a sheet: up to three photos, the salon's design levels
- * with their price range ("Medium +$15 – $25 · +20 min"), a short note and the
- * estimated total. Sent, the card becomes one line with the photos and the
- * range they agreed to. The same card sits on the appointment's self-service
+ * who tap "Send" get a sheet: up to three photos and a note (rt517: the salon,
+ * not the client, picks the design level after looking), and the menu span.
+ * Sent, the card becomes one line with the photos and, once the tech has
+ * looked, the level and range they set. The same card sits on the appointment's self-service
  * page (/appt/<token>), so a client who forgot can send it later.
  *
  * The key is the appointment's signed self-service token; nothing else.
@@ -19,12 +19,13 @@ import { compressImageToFit } from '@/lib/image';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f1f3d';
 const MUTED = '#64748b';
-const UNSURE = 'unsure';
 
 interface Level { key: string; name: string; example: string; minCents: number; maxCents: number; minutes: number }
-interface Design { photos: string[]; level: string | null; levelName: string | null; note: string; priceMinCents: number | null; priceMaxCents: number | null; extraMinutes: number }
+interface Design { photos: string[]; level: string | null; levelName: string | null; note: string; priceMinCents: number | null; priceMaxCents: number | null; extraMinutes: number; levelBy?: string | null }
 interface Info {
   enabled: boolean; open: boolean; showPrices: boolean; levels: Level[]; currency: string;
+  /** rt517: the menu's whole span — the client does not pick a level any more */
+  minCents?: number | null; maxCents?: number | null;
   servicePriceCents: number; tech: string | null; maxPhotos: number; design: Design | null;
 }
 
@@ -53,8 +54,9 @@ export function DesignPhotoCard({ token, accent = '#b3203a' }: { token: string; 
   const sent = info.design && (info.design.photos.length > 0 || info.design.note) ? info.design : null;
   if (!info.open && !sent) return null;
   const cur = info.currency;
-  const lo = info.levels.length ? Math.min(...info.levels.map((l) => l.minCents)) : 0;
-  const hi = info.levels.length ? Math.max(...info.levels.map((l) => l.maxCents)) : 0;
+  const lo = info.minCents ?? (info.levels.length ? Math.min(...info.levels.map((l) => l.minCents)) : 0);
+  const hi = info.maxCents ?? (info.levels.length ? Math.max(...info.levels.map((l) => l.maxCents)) : 0);
+  const span = info.showPrices && hi > 0;
 
   return (
     <>
@@ -67,9 +69,11 @@ export function DesignPhotoCard({ token, accent = '#b3203a' }: { token: string; 
                 {info.tech ? btf('Design sent to {name} ✓', { name: info.tech }) : bt('Design sent ✓')}
               </b>
               <span style={{ fontSize: 13, color: MUTED }}>
-                {sent.levelName ? `${sent.levelName}` : bt('Photo sent')}
-                {sent.priceMinCents != null && sent.priceMaxCents != null ? <> · <b style={{ color: INK }}>+{range(sent.priceMinCents, sent.priceMaxCents, cur)}</b></> : null}
-                {sent.extraMinutes ? ` · +${sent.extraMinutes} min` : ''}
+                {sent.levelName
+                  ? <>{info.tech ? btf('{name} set the level:', { name: info.tech }) : bt('Level set by the salon:')} {sent.levelName}</>
+                  : (info.tech ? btf('{name} will look at it and let you know the price', { name: info.tech }) : bt('Your tech will look at it and let you know the price'))}
+                {sent.levelName && sent.priceMinCents != null && sent.priceMaxCents != null ? <> · <b style={{ color: INK }}>+{range(sent.priceMinCents, sent.priceMaxCents, cur)}</b></> : null}
+                {sent.levelName && sent.extraMinutes ? ` · +${sent.extraMinutes} min` : ''}
               </span>
             </span>
             {info.open && (
@@ -95,9 +99,9 @@ export function DesignPhotoCard({ token, accent = '#b3203a' }: { token: string; 
             </span>
             <button type="button" onClick={() => setOpen(true)} style={{ border: 'none', borderRadius: 999, background: accent, color: '#fff', fontWeight: 700, fontSize: 14, padding: '0 16px', minHeight: 40, cursor: 'pointer', fontFamily: 'inherit' }}>{bt('Send')}</button>
           </div>
-          {info.showPrices && info.levels.length > 0 && (
+          {span && (
             <div style={{ marginTop: 9, paddingTop: 9, borderTop: `1px solid ${accent}22`, fontSize: 13, color: '#475569', lineHeight: 1.5, textAlign: 'left' }}>
-              💅 {bt('Design:')} <b style={{ color: INK }}>+{range(lo, hi, cur)}</b> {bt('by level. Your tech charges within the range you see — no surprises.')}
+              💅 {bt('Design:')} <b style={{ color: INK }}>+{range(lo, hi, cur)}</b> {bt('depending on the design. Your tech looks at your photo and tells you the price before your visit.')}
             </div>
           )}
         </div>
@@ -122,13 +126,14 @@ function Stack({ photos }: { photos: string[] }) {
 function DesignSheet({ token, info, accent, onClose, onSaved }: { token: string; info: Info; accent: string; onClose: () => void; onSaved: (d: Design) => void }) {
   const d0 = info.design;
   const [photos, setPhotos] = useState<string[]>(d0?.photos ?? []);
-  const [level, setLevel] = useState<string | null>(d0?.level ?? null);
   const [note, setNote] = useState(d0?.note ?? '');
   const [busy, setBusy] = useState<'upload' | 'send' | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cur = info.currency;
-  const prices = info.showPrices && info.levels.length > 0;
+  const lo = info.minCents ?? (info.levels.length ? Math.min(...info.levels.map((l) => l.minCents)) : 0);
+  const hi = info.maxCents ?? (info.levels.length ? Math.max(...info.levels.map((l) => l.maxCents)) : 0);
+  const prices = info.showPrices && hi > 0;
   // A sheet from the bottom on a phone, a centred card on a computer.
   const [wide] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 640px)').matches);
 
@@ -158,16 +163,13 @@ function DesignSheet({ token, info, accent, onClose, onSaved }: { token: string;
   async function send() {
     setErr(null); setBusy('send');
     try {
-      const r = await fetch(`${API_URL}/public/design/${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photos, level, note }) });
+      const r = await fetch(`${API_URL}/public/design/${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photos, note }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.message || bt('Could not send. Please try again.'));
       onSaved(j.design);
     } catch (e) { setErr(e instanceof Error ? e.message : bt('Could not send. Please try again.')); setBusy(null); }
   }
 
-  const chosen = level === UNSURE
-    ? { min: Math.min(...info.levels.map((l) => l.minCents)), max: Math.max(...info.levels.map((l) => l.maxCents)) }
-    : (() => { const l = info.levels.find((x) => x.key === level); return l ? { min: l.minCents, max: l.maxCents } : null; })();
   const canSend = (photos.length > 0 || note.trim().length > 0) && busy === null;
 
   return (
@@ -201,42 +203,13 @@ function DesignSheet({ token, info, accent, onClose, onSaved }: { token: string;
         </div>
         <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => void add(Array.from(e.target.files ?? []))} />
 
-        {prices && (
-          <>
-            <div style={{ margin: '14px 0 6px', fontSize: 13, fontWeight: 700, color: '#334155' }}>{bt('How detailed is it?')}</div>
-            <div style={{ display: 'grid', gap: 6 }}>
-              {[...info.levels.map((l) => ({ key: l.key, name: l.name, ex: l.example, price: `+${range(l.minCents, l.maxCents, cur)}`, min: l.minutes ? `+${l.minutes} min` : '' })),
-                { key: UNSURE, name: bt('Not sure'), ex: bt('Your tech picks the level from the photo'), price: range(Math.min(...info.levels.map((l) => l.minCents)), Math.max(...info.levels.map((l) => l.maxCents)), cur), min: '' }]
-                .map((o) => {
-                  const on = level === o.key;
-                  return (
-                    <button key={o.key} type="button" onClick={() => setLevel(o.key)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? `${accent}0f` : '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: INK }}>
-                      <span style={{ width: 18, height: 18, borderRadius: '50%', border: `2px solid ${on ? accent : '#cbd5e1'}`, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                        {on && <span style={{ width: 8, height: 8, borderRadius: '50%', background: accent }} />}
-                      </span>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <b style={{ fontSize: 14 }}>{o.name}</b>
-                        {o.ex && <span style={{ display: 'block', fontSize: 12, color: MUTED }}>{o.ex}</span>}
-                      </span>
-                      <span style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <b style={{ fontSize: 14 }}>{o.price}</b>
-                        {o.min && <span style={{ display: 'block', fontSize: 11, color: '#94a3b8' }}>{o.min}</span>}
-                      </span>
-                    </button>
-                  );
-                })}
-            </div>
-          </>
-        )}
-
         <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} placeholder={bt('Note for your tech (shape, length, colour…)')}
           style={{ width: '100%', boxSizing: 'border-box', marginTop: 12, border: '1.5px solid #e2e8f0', borderRadius: 12, padding: '11px 12px', fontSize: 16, fontFamily: 'inherit', color: INK, background: '#fff', outline: 'none' }} />
 
-        {prices && chosen && info.servicePriceCents > 0 && (
-          <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14 }}>
-            <span style={{ color: MUTED }}>{bt('Estimated total')}</span>
-            <b>{money(info.servicePriceCents, cur)} + {range(chosen.min, chosen.max, cur)}</b>
+        {prices && (
+          <div style={{ marginTop: 12, display: 'flex', gap: 10, alignItems: 'flex-start', padding: '11px 12px', borderRadius: 12, background: '#f8fafc', fontSize: 14, lineHeight: 1.5, color: '#334155' }}>
+            <span aria-hidden style={{ flexShrink: 0 }}>💅</span>
+            <span>{bt('Design fee')} <b style={{ color: INK }}>+{range(lo, hi, cur)}</b> {bt('depending on the design. Your tech looks at your photo and tells you the price before your visit.')}</span>
           </div>
         )}
         {err && <p style={{ margin: '10px 0 0', color: '#b91c1c', fontSize: 13 }}>{err}</p>}
@@ -245,11 +218,6 @@ function DesignSheet({ token, info, accent, onClose, onSaved }: { token: string;
           style={{ width: '100%', marginTop: 12, minHeight: 50, border: 'none', borderRadius: 999, background: accent, color: '#fff', fontWeight: 800, fontSize: 16, cursor: canSend ? 'pointer' : 'default', opacity: canSend ? 1 : 0.55, fontFamily: 'inherit' }}>
           {busy === 'send' ? bt('Sending…') : bt('Send to salon')}
         </button>
-        {prices && (
-          <p style={{ textAlign: 'center', fontSize: 12, color: MUTED, margin: '8px 0 0', lineHeight: 1.45 }}>
-            {bt('Your tech charges within this range. Only above it would they ask you first.')}
-          </p>
-        )}
       </div>
     </div>
   );

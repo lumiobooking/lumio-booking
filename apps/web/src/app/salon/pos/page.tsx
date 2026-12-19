@@ -723,6 +723,19 @@ function Register() {
                 discountPercent: 0, quantity: 1, tipCents: 0, staffMemberId: it.staffMemberId ?? '',
               });
             }
+            // rt517: the design level the tech picked rides onto the bill — at the
+            // low end of its range, with the price box open so the tech types the
+            // final amount inside the range the client was told.
+            try {
+              const dz = await apiFetch<{ levelBy?: string | null; levelName?: string | null; priceMinCents?: number | null; priceMaxCents?: number | null; currency?: string } | null>(`/appointment-designs/${encodeURIComponent(appointmentId)}`, { token });
+              if (alive && dz && dz.levelBy === 'salon' && dz.priceMinCents != null && dz.priceMaxCents != null && dz.priceMaxCents > 0) {
+                const uid = `u${uidSeq++}`;
+                const m = (c: number) => posMoney(c, dz.currency || 'USD');
+                const span = dz.priceMinCents === dz.priceMaxCents ? m(dz.priceMinCents) : `${m(dz.priceMinCents)}–${m(dz.priceMaxCents)}`;
+                lines.push({ uid, kind: 'SERVICE', refId: '', isAddon: true, name: `${dz.levelName ?? 'Design'} (${span})`, origUnitPriceCents: dz.priceMinCents, unitPriceCents: dz.priceMinCents, discountPercent: 0, quantity: 1, tipCents: 0, staffMemberId: appt.assignedStaff?.id ?? '' });
+                if (dz.priceMinCents !== dz.priceMaxCents) setEditUid(uid);
+              }
+            } catch { /* no design, or no access: the bill is the booking */ }
             if (lines.length > 0) { setCart((c) => (c.length === 0 ? lines : c)); setPrefilled(true); return; }
           }
         } catch { /* fall through to the single-service param prefill */ }

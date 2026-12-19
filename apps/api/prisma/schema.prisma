@@ -4932,6 +4932,11 @@ model AppointmentDesign {
   priceMaxCents Int?
   extraMinutes  Int         @default(0)
   uploads       Int         @default(0)
+  /// rt517: 'salon' when a technician or the desk picked the level; null = nobody has (older rows: the client's own pick, never applied)
+  levelBy       String?
+  levelAt       DateTime?
+  /// rt517: minutes this design has added to the appointment's end time, so a new level moves it by the difference
+  minutesApplied Int        @default(0)
   seenAt        DateTime?
   seenBy        String?
   createdAt     DateTime    @default(now())

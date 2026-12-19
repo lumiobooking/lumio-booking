@@ -70,6 +70,14 @@ export class DesignsController {
     return this.designs.get(user, id);
   }
 
+  /** rt517 — the technician or the desk picks the design's level: { level: key | null, notify?: boolean }. */
+  @Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
+  @Post(':appointmentId/level')
+  @HttpCode(200)
+  level(@CurrentUser() user: AuthenticatedUser, @Param('appointmentId') id: string, @Body() body: unknown) {
+    return this.designs.setLevel(user, id, body);
+  }
+
   @Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
   @Post(':appointmentId/seen')
   @HttpCode(200)

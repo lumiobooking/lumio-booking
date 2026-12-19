@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   description: 'How Lumio Booking collects, uses and protects information.',
 };
 
-const UPDATED = 'September 10, 2026';
+const UPDATED = 'December 19, 2026';
 const CONTACT = 'support@lumiobooking.com';
 
 export default function PrivacyPage() {
@@ -83,6 +83,27 @@ export default function PrivacyPage() {
       <ul>
         <li>Basic technical logs needed to operate and secure the service: IP address, browser type, timestamps, error traces.</li>
       </ul>
+
+      <h3>In the Lumio Booking mobile app (iPhone, iPad and Android)</h3>
+      <ul>
+        <li>
+          <strong>Push notification token.</strong> If you allow notifications, your device gives us a token so we can tell you
+          about new bookings, messages and reminders. It is used for nothing else, and is removed when you sign out,
+          turn notifications off, or delete your account.
+        </li>
+        <li>
+          <strong>Camera.</strong> Used only when you choose to scan a barcode at checkout or take a photo for a client
+          or a post.
+        </li>
+        <li>
+          <strong>Photos.</strong> Used only when you choose a picture to attach to a client, a post or a message, or save
+          a receipt or image you exported.
+        </li>
+      </ul>
+      <p>
+        The app shows the same Lumio service as the website, with the same account. It contains no advertising, does not
+        track you across other companies&rsquo; apps or websites, and does not collect your location.
+      </p>
 
       <p>We do not sell personal information, and we do not buy it.</p>
 
@@ -164,6 +185,10 @@ export default function PrivacyPage() {
         <li>
           After an account is closed we delete or anonymise its data within 90 days, except where we must keep records
           longer to comply with the law.
+        </li>
+        <li>
+          You can delete your account yourself in the app or on the website under My account, or by following the steps
+          at <a href="/account-deletion">lumiobooking.com/account-deletion</a>.
         </li>
       </ul>
 

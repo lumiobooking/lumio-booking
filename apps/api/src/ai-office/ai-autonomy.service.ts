@@ -38,6 +38,26 @@ export class AiAutonomyService {
     return clampAutonomy(key, lvl);
   }
 
+  /**
+   * rt514 — the level the owner actually CHOSE for this assistant, or null.
+   *
+   * levelFor() falls back to DEFAULT_AUTONOMY ('ask') for an assistant nobody
+   * has set, which is right for work that is new with the AI office. It was
+   * wrong for Google review replies: a salon that opened the office but never
+   * touched Vy lost its auto-replies, while the reviews screen still said
+   * "posts itself". A module that had its own switch before the office keeps
+   * obeying that switch until the owner picks a level here.
+   */
+  async chosenLevelFor(tenantId: string, key: AgentKey, now = Date.now()): Promise<Autonomy | null> {
+    await this.levelFor(tenantId, key, now);
+    const c = this.cache.get(tenantId);
+    if (!c?.open) return null;
+    const r = c.rows.get(key);
+    if (!r) return null;
+    if (!r.on) return 'ask';
+    return isAutonomy(r.autonomy) ? clampAutonomy(key, r.autonomy as Autonomy) : null;
+  }
+
   /** After the owner changes a level, the next sweep must see it. */
   forget(tenantId: string) { this.cache.delete(tenantId); }
 }

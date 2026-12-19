@@ -351,6 +351,8 @@ export class GoogleReviewsService {
     const emptyDrafts = await this.prisma.googleReview.count({
       where: { tenantId, status: { in: ['DRAFTED', 'NEEDS_ATTENTION'] }, repliedAt: null, OR: [{ draftReply: null }, { draftReply: '' }] },
     }).catch(() => 0);
+    const vyLvl = await this.vyLevel(tenantId);
+    const autoMin = reviewAutoMinStars(vyLvl, s.autoMinStars, !!s.approveFirst);
     return {
       emptyDrafts,
       enabled: s.enabled,
@@ -411,8 +413,13 @@ export class GoogleReviewsService {
         live: true,
         delayMinutes: AUTO_REPLY_DELAY_MIN,
         dailyCap: AUTO_REPLY_DAILY_CAP,
-        /** True for THIS salon right now: 4-5 star, no complaint, posts itself. */
-        onForThisSalon: !s.approveFirst,
+        /** True for THIS salon right now: 4-5 star, no complaint, posts itself. rt514: the same rule autoPostDue uses. */
+        onForThisSalon: autoMin !== null,
+        /** rt514: the lowest star that posts itself (4 or 5), or null when a person approves every reply. */
+        minStars: autoMin,
+        /** rt514: who decided — the AI office's level for Vy, or this screen's own switch. */
+        decidedBy: vyLvl === null ? 'salon' : 'office',
+        officeLevel: vyLvl,
       },
     };
   }
@@ -1379,7 +1386,7 @@ export class GoogleReviewsService {
    */
   private async autoPostDue(tenantId: string, s: GbrSettings, salonName: string): Promise<number> {
     // rt335: with the AI office open, Vy's level decides; closed, the salon's own switch does.
-    const level = this.autonomy ? await this.autonomy.levelFor(tenantId, 'vy').catch(() => null) : null;
+    const level = await this.vyLevel(tenantId);
     const minStars = reviewAutoMinStars(level, s.autoMinStars, !!s.approveFirst);
     if (minStars === null) return 0;
     const cutoff = new Date(Date.now() - AUTO_REPLY_DELAY_MIN * 60_000);
@@ -1446,6 +1453,12 @@ export class GoogleReviewsService {
     }
     if (posted) this.logger.log(`Auto-reply: ${posted} for "${salonName}" (${tenantId}).`);
     return posted;
+  }
+
+  /** rt514: Vy's level only when the owner chose one; otherwise this screen's switch decides. */
+  private async vyLevel(tenantId: string) {
+    if (!this.autonomy) return null;
+    return this.autonomy.chosenLevelFor(tenantId, 'vy').catch(() => null);
   }
 
   /** Star + text → status + optional draft reply. */

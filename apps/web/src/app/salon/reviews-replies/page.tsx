@@ -24,7 +24,7 @@ interface GrSettings {
   alertEmail: string; tone: string; aiInstruction: string; aiEnabled: boolean; lastSyncAt: string | null;
   replyExamples?: { stars: number; review: string; draft: string; final: string; at: string }[];
   /** Absent on any API build from before auto-reply existed. */
-  autoReply?: { live: boolean; delayMinutes: number; dailyCap: number; onForThisSalon: boolean } | null;
+  autoReply?: { live: boolean; delayMinutes: number; dailyCap: number; onForThisSalon: boolean; minStars?: number | null; decidedBy?: 'salon' | 'office'; officeLevel?: string | null } | null;
   clientConfigured: boolean; redirectUri: string;
   counts: Record<string, number>;
   /** rt414: waiting reviews with no suggestion (older than the automatic window). Absent on older API builds. */
@@ -639,7 +639,7 @@ function Inner() {
                     <select value={s.autoMinStars} onChange={(e) => saveSettings({ autoMinStars: Number(e.target.value) })} style={selStyle}>
                       <option value={4}>4</option><option value={5}>5</option>
                     </select>{' '}{t('ruleStarUp')}{' '}
-                    <span style={{ color: 'var(--ink-good)' }}>→ {t(s.approveFirst ? 'fDraft' : 'ruleAutoPost')}</span>
+                    <span style={{ color: 'var(--ink-good)' }}>→ {t(s.autoReply && s.autoReply.live ? (s.autoReply.onForThisSalon ? 'ruleAutoPost' : 'fDraft') : (s.approveFirst ? 'fDraft' : 'ruleAutoPost'))}</span>
                   </div>
                   <div>
                     {t('ruleAlert')}{' '}
@@ -662,6 +662,20 @@ function Inner() {
                 {/* A switch that silently does nothing is worse than a missing switch.
                     The block is absent on older builds, which is exactly what makes it
                     a reliable test of what is answering. */}
+                {/* rt514: the AI office's level for Vy overrides this switch once the owner picked one — say so, with where to change it. */}
+                {s.autoReply?.live && s.autoReply.decidedBy === 'office' && (
+                  <div style={{
+                    fontSize: 12, lineHeight: 1.6, marginTop: -4, marginBottom: 12, padding: '10px 12px', borderRadius: 9,
+                    background: s.autoReply.onForThisSalon ? 'var(--wash-green, transparent)' : 'var(--wash-amber)',
+                    border: `1px solid ${s.autoReply.onForThisSalon ? 'var(--ink-good)' : 'var(--cf59e0b)'}`,
+                    color: s.autoReply.onForThisSalon ? 'var(--ink-good)' : 'var(--cfcd34d)',
+                  }}>
+                    {s.autoReply.onForThisSalon
+                      ? (lang === 'vi' ? `Văn phòng AI đang cho Vy tự đăng trả lời đánh giá từ ${s.autoReply.minStars} sao.` : `The AI office lets Vy post replies by herself from ${s.autoReply.minStars} stars.`)
+                      : (lang === 'vi' ? '⚠ Văn phòng AI đang để Vy "Hỏi trước": trả lời chỉ soạn sẵn, chờ người duyệt. Muốn tự đăng, vào Văn phòng AI › Vy và chọn mức tự làm.' : '⚠ The AI office has Vy on "Ask first": replies are drafted and wait for approval. To post by themselves, open AI office › Vy and raise her level.')}{' '}
+                    <a href="/salon/office" style={{ color: 'inherit', fontWeight: 700 }}>{lang === 'vi' ? 'Mở Văn phòng AI →' : 'Open AI office →'}</a>
+                  </div>
+                )}
                 {!s.autoReply?.live && (
                   <div style={{
                     fontSize: 12, lineHeight: 1.6, marginTop: -4, marginBottom: 12, padding: '10px 12px',

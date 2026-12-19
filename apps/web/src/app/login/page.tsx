@@ -6,6 +6,7 @@ import { homeFor, useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useLang } from '../../lib/i18n';
 import { BRAND_BLUE } from '../../components/LumioLogo';
+import { isNativeApp } from '../../lib/native';
 
 /**
  * SIGN IN — the first screen every salon owner, front desk and technician sees.
@@ -137,7 +138,12 @@ export default function LoginPage() {
   const [fbBusy, setFbBusy] = useState(false);
   // rt203: the Facebook button shows only when the server has a sign-in app for it.
   const [fbOn, setFbOn] = useState(false);
-  useEffect(() => { void apiFetch<{ on: boolean }>('/auth/facebook/available').then((r) => setFbOn(!!r?.on)).catch(() => setFbOn(false)); }, []);
+  // App Store build (iOS/Android shell): no Facebook sign-in (Apple 4.8 would then require Sign in with Apple,
+  // and the OAuth round trip lands in the system browser, not the app) and no self sign-up with a paid plan
+  // (Apple 3.1.1). Salons are created by Lumio; the app is for signing in.
+  const [native, setNative] = useState(false);
+  useEffect(() => { setNative(isNativeApp()); }, []);
+  useEffect(() => { void apiFetch<{ on: boolean }>('/auth/facebook/available').then((r) => setFbOn(!!r?.on && !isNativeApp())).catch(() => setFbOn(false)); }, []);
   useEffect(() => {
     const fb = new URLSearchParams(window.location.search).get('fb');
     if (!fb) return;
@@ -361,10 +367,10 @@ export default function LoginPage() {
                   {fbBusy ? L('Đang mở Facebook…', 'Opening Facebook…') : L('Đăng nhập với Facebook', 'Continue with Facebook')}
                 </button>}
 
-                <div className="lg2-center" style={{ marginTop: 6 }}>
+                {!native && <div className="lg2-center" style={{ marginTop: 6 }}>
                   {L('Chưa có tài khoản?', 'New to Lumio?')}
                   <button type="button" className="lg2-round" onClick={() => setFlipped(true)} aria-label={L('Đăng ký tiệm', 'Sign up a salon')} tabIndex={flipped ? -1 : 0}>+</button>
-                </div>
+                </div>}
                 {/* Shortcut so a customer-facing tablet can reach the display screen
                     without signing in (it pairs with a code from the register). */}
                 <a href="/display" className="lg2-cust" tabIndex={flipped ? -1 : 0}>{L('Mở màn hình cho khách', 'Open customer display')}</a>

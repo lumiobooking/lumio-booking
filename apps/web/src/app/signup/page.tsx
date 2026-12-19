@@ -4,6 +4,7 @@ import { useEffect, useState, FormEvent } from 'react';
 import Link from 'next/link';
 import { useIsMobile } from '../../lib/responsive';
 import { uiLocale } from '../../lib/datetime';
+import { isNativeApp } from '../../lib/native';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f172a';
@@ -35,6 +36,8 @@ export default function SignupPage() {
   const [canceled, setCanceled] = useState(false);
 
   useEffect(() => {
+    // App Store build: salons are not sold inside the app (Apple 3.1.1) — back to sign-in.
+    if (isNativeApp()) { window.location.replace('/login'); return; }
     const p = new URLSearchParams(window.location.search);
     if (p.get('interval') === 'year') setInterval('year');
     if (p.get('canceled')) setCanceled(true);

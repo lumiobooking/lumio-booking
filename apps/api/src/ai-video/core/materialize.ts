@@ -44,7 +44,11 @@ export type MaterializeCtx = {
     highlight?: string;
     transitions?: string[];
     jumpZoom?: boolean;
+    /** rt523: mẫu dùng bố cục bảng trắng (hình trong khung + dải phụ đề đen) */
+    board?: boolean;
   };
+  /** rt523: "Dựng lại theo mẫu" — áp phong cách mẫu cả khi đã có bản trước */
+  applyHouse?: boolean;
 };
 
 /** rt522: tên font cho từng mặt chữ trình dựng vẽ được. */
@@ -274,6 +278,10 @@ export function lookOf(l: AiPlan["look"] | undefined): EditScript["look"] | null
 export function materialize(plan: AiPlan, ctx: MaterializeCtx): MaterializeResult {
   const issues: string[] = [];
   const base = ctx.base ?? null;
+  // rt523: phong cách video mẫu áp khi dựng lần đầu, hoặc khi nhân viên bấm "Dựng lại theo mẫu"
+  const houseOn = !base || ctx.applyHouse === true;
+  // bảng trắng chỉ có ở khung dọc 9:16
+  const tall = (ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")) === "9:16";
   const kept: Kept[] = [];
   // VIDEO GHÉP CẢNH (montage): không có lời nói nào, hoặc AI chọn ghép cảnh theo kịch bản chữ -> không phụ đề theo lời
   const montage = plan.montage || !ctx.sources.some((s) => s.words.length);
@@ -321,12 +329,15 @@ export function materialize(plan: AiPlan, ctx: MaterializeCtx): MaterializeResul
     role: sc.role,
     label: sc.label.trim().slice(0, 240),
     // camera tròn chỉ có nghĩa khi đoạn có cảnh minh hoạ VÀ footage người nói có hình (không phải file giọng / ảnh)
-    layout: sc.layout === "circle_cam" && sc.clips.some((c) => c.visual !== undefined && c.visual >= 0 && ctx.sources[c.source] && !ctx.sources[c.source].audioOnly && !ctx.sources[c.source].image) ? ("circle_cam" as const) : ("full" as const),
+    layout: sc.layout === "circle_cam" && sc.clips.some((c) => c.visual !== undefined && c.visual >= 0 && ctx.sources[c.source] && !ctx.sources[c.source].audioOnly && !ctx.sources[c.source].image)
+      ? ("circle_cam" as const)
+      // rt523: bảng trắng — hình trong khung + dải phụ đề đen; dựng lần đầu theo video mẫu thì xen kẽ với người nói toàn khung
+      : tall && (sc.layout === "board" || (houseOn && ctx.house?.board && i % 2 === 0 && sc.layout !== "circle_cam")) ? ("board" as const) : ("full" as const),
     ...(sc.zoom !== undefined && Number.isFinite(sc.zoom) && sc.zoom > 1.005 ? { zoom: Math.round(clamp(sc.zoom, 1, 1.5) * 100) / 100 } : {}),
     ...(() => {
       if (i === 0) return {};
       // rt522: dựng lần đầu theo kiểu chuyển cảnh của video mẫu
-      const house = !base && ctx.house?.transitions?.length ? ctx.house.transitions : null;
+      const house = houseOn && ctx.house?.transitions?.length ? ctx.house.transitions : null;
       const t = house ? (house.includes(String(sc.transition)) ? sc.transition : house[(i - 1) % house.length]) : sc.transition;
       return t && t !== "none" ? { transition: t as NonNullable<typeof sc.transition> } : {};
     })(),
@@ -521,7 +532,7 @@ export function materialize(plan: AiPlan, ctx: MaterializeCtx): MaterializeResul
   const style = base?.captions.style ?? { ...DEFAULT_CAPTION_STYLE, font: ctx.brand.font || DEFAULT_CAPTION_STYLE.font };
 
   const candidate = {
-    meta: { schemaVersion: SCRIPT_VERSION, fps: AV_FPS, width: AV_SIZE[ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")].w as 1080 | 1920, height: AV_SIZE[ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")].h as 1080 | 1920, language: ctx.language, targetSec: Math.round(clamp(ctx.clean ? Math.min(900, ctx.targetSec) : ctx.targetSec, 5, 900)), title: plan.title.trim().slice(0, 200), ...(montage ? { montage: true } : {}), ...(ctx.clean || base?.meta.clean ? { clean: ctx.clean ?? base?.meta.clean, jumpZoom: true } : !base && ctx.house?.jumpZoom ? { jumpZoom: true } : base?.meta.jumpZoom ? { jumpZoom: true } : {}) },
+    meta: { schemaVersion: SCRIPT_VERSION, fps: AV_FPS, width: AV_SIZE[ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")].w as 1080 | 1920, height: AV_SIZE[ctx.aspect ?? (base ? aspectOf(base.meta) : "9:16")].h as 1080 | 1920, language: ctx.language, targetSec: Math.round(clamp(ctx.clean ? Math.min(900, ctx.targetSec) : ctx.targetSec, 5, 900)), title: plan.title.trim().slice(0, 200), ...(montage ? { montage: true } : {}), ...(ctx.clean || base?.meta.clean ? { clean: ctx.clean ?? base?.meta.clean, jumpZoom: true } : houseOn && ctx.house?.jumpZoom ? { jumpZoom: true } : base?.meta.jumpZoom ? { jumpZoom: true } : {}) },
     sources: ctx.sources.map((s) => ({ id: s.id, footageId: s.footageId, kind: "footage" as const, durationMs: Math.round(s.durationMs) })),
     scenes,
     removed,
@@ -535,7 +546,7 @@ export function materialize(plan: AiPlan, ctx: MaterializeCtx): MaterializeResul
         uppercase: plan.caption.uppercase,
         maxWordsPerLine: Math.round(clamp(plan.caption.maxWordsPerLine, 1, 7)),
         // rt522: dựng lần đầu theo phụ đề của video mẫu (nhân viên vẫn đổi được sau)
-        ...(!base && ctx.house ? {
+        ...(houseOn && ctx.house ? {
           ...(ctx.house.caption ? { preset: ctx.house.caption } : {}),
           ...(ctx.house.position ? { position: ctx.house.position } : {}),
           ...(ctx.house.uppercase !== undefined ? { uppercase: ctx.house.uppercase } : {}),

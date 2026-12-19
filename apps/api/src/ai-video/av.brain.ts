@@ -44,6 +44,8 @@ export type HouseVideo = {
   transitions?: Array<(typeof HOUSE_TRANSITIONS)[number]>;
   /** zoom in a little at every cut (jump-cut look) */
   jumpZoom?: boolean;
+  /** rt523: the sample puts the picture in a framed card on a light board, captions in a black band below */
+  board?: boolean;
 };
 export type AvBrainSample = { id: string; title: string; recipe: string; createdAt: string; kind?: 'video' | 'photo' | 'link'; source?: string; knobs?: StyleKnobs };
 export type AvBrain = { terms: string[]; notes: string[]; samples: AvBrainSample[]; signature: string; learned: string[] };
@@ -122,7 +124,7 @@ export const standingNote = (message: string): string | null => (STANDING.test(m
 type FetchFn = typeof fetch;
 
 export const LEARN_SYSTEM = `Bạn là biên tập viên dựng video ngắn 9:16. Bạn nhận các khung hình chụp cách đều từ MỘT video mẫu (theo thứ tự thời gian) và phải rút ra "công thức dựng" để một AI khác bắt chước phong cách đó.
-AI kia chỉ có các công cụ sau: cắt lời; phụ đề (hộp kem gõ kiểu máy chữ / chữ to viền đen / karaoke / nền mờ; vị trí trên - giữa - dưới); cụm từ khoá 3 tầng (nhãn nhỏ + chữ to + dòng viết tay; kiểu chữ to: viền đen, trắng đậm, vàng nổi, đỏ viền trắng; vị trí ngang ngực / dưới cằm / trên đầu); phóng gần theo cảnh; chuyển cảnh (cắt thẳng, giật phóng, loé sáng, trượt, mờ dần); hiệu ứng âm thanh ngắn; nhạc nền; màn kêu gọi cuối.
+AI kia chỉ có các công cụ sau: cắt lời; bố cục cảnh (người nói toàn khung / cảnh minh hoạ + người nói trong vòng tròn / BẢNG TRẮNG: hình trong khung ảnh viền đen trên nền sáng + phụ đề IN HOA ở dải đen dưới); phụ đề (hộp kem gõ kiểu máy chữ / chữ to viền đen / karaoke / nền mờ; vị trí trên - giữa - dưới); cụm từ khoá 3 tầng (nhãn nhỏ + chữ to + dòng viết tay; kiểu chữ to: viền đen, trắng đậm, vàng nổi, đỏ viền trắng; vị trí ngang ngực / dưới cằm / trên đầu); phóng gần theo cảnh; chuyển cảnh (cắt thẳng, giật phóng, loé sáng, trượt, mờ dần); hiệu ứng âm thanh ngắn; nhạc nền; màn kêu gọi cuối.
 Viết công thức bằng tiếng Việt, tối đa 1200 ký tự, dạng các ý ngắn cách nhau bằng dấu chấm phẩy, gồm: kiểu phụ đề và vị trí; có dùng cụm từ khoá lớn không, mật độ (mấy giây một cụm), kiểu chữ và màu chủ đạo, vị trí hay dùng; chữ hoa hay thường; nhịp đổi khung hình / phóng gần; có màn mở đầu và màn kết thế nào; cảm giác chung (trẻ trung, sang, nghiêm túc…). Chỉ mô tả điều THẤY được trong khung hình; không đoán nội dung lời nói; hiệu ứng nào nằm ngoài bộ công cụ thì ghi "ngoài khả năng: …" ở cuối. Chỉ trả về công thức, không mở đầu, không giải thích.`;
 
 /** The AI looks at frames of a sample video → a style recipe. frames = base64 JPEG without the data: prefix. */
@@ -226,6 +228,7 @@ export function cleanHouseVideo(raw: unknown): HouseVideo | undefined {
     if (t.length) out.transitions = t;
   }
   if (typeof r.jumpZoom === 'boolean') out.jumpZoom = r.jumpZoom;
+  if (typeof r.board === 'boolean') out.board = r.board;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -248,7 +251,7 @@ export function splitRecipe(text: string): { recipe: string; knobs: StyleKnobs }
   return { recipe: text.slice(0, m.index).trim(), knobs };
 }
 
-export const KNOBS_ASK = `\nCuối cùng, thêm MỘT dòng riêng bắt đầu bằng "KNOBS:" rồi một JSON (không giải thích) mô tả phong cách cho máy thiết kế ảnh và video tự động: {"layout": "card"|"scrim"|"band"|"editorial", "type": "modern"|"editorial"|"friendly"|"clinical", "transition": "fade"|"slide"|"zoom", "pace": "slow"|"medium"|"fast", "mood": "soft"|"calm"|"warm"|"upbeat"|"elegant", "accent": "#RRGGBB" (màu nhấn chủ đạo thấy được), "fx": mảng gồm "sparkle"/"grain"/"scribble" nếu thấy, "voice": một câu tiếng Việt ngắn tả giọng chữ (trang trọng/thân mật, ngắn/dài, có emoji không)}. Bỏ khoá nào không thấy rõ.\nVới VIDEO mẫu, thêm vào JSON khoá "video": {"caption": "bold_pop"|"karaoke"|"clean"|"pill"|"highlight", "position": "bottom"|"middle"|"top", "uppercase": true|false, "font": "sans"|"display"|"hand", "color": "#RRGGBB" (màu chữ phụ đề), "highlight": "#RRGGBB" (màu từ nhấn), "transitions": [tối đa 4 trong "none","fade","flash","punch","slide","zoom","whip","glitch","shake","light","spin","blur","burn","bounce","rgb" — kiểu chuyển cảnh mẫu dùng; "none" nếu cắt thẳng], "jumpZoom": true|false (phóng nhẹ ở mỗi chỗ cắt)}. pill = hộp bo tròn chữ nhỏ; bold_pop = chữ to viền đen; karaoke = tô từ đang nói; highlight = khung màu trượt theo từ; clean = chữ gọn không viền. display = chữ cao hẹp kiểu Anton; hand = chữ viết tay; sans = chữ hiện đại thường.`;
+export const KNOBS_ASK = `\nCuối cùng, thêm MỘT dòng riêng bắt đầu bằng "KNOBS:" rồi một JSON (không giải thích) mô tả phong cách cho máy thiết kế ảnh và video tự động: {"layout": "card"|"scrim"|"band"|"editorial", "type": "modern"|"editorial"|"friendly"|"clinical", "transition": "fade"|"slide"|"zoom", "pace": "slow"|"medium"|"fast", "mood": "soft"|"calm"|"warm"|"upbeat"|"elegant", "accent": "#RRGGBB" (màu nhấn chủ đạo thấy được), "fx": mảng gồm "sparkle"/"grain"/"scribble" nếu thấy, "voice": một câu tiếng Việt ngắn tả giọng chữ (trang trọng/thân mật, ngắn/dài, có emoji không)}. Bỏ khoá nào không thấy rõ.\nVới VIDEO mẫu, thêm vào JSON khoá "video": {"caption": "bold_pop"|"karaoke"|"clean"|"pill"|"highlight", "position": "bottom"|"middle"|"top", "uppercase": true|false, "font": "sans"|"display"|"hand", "color": "#RRGGBB" (màu chữ phụ đề), "highlight": "#RRGGBB" (màu từ nhấn), "transitions": [tối đa 4 trong "none","fade","flash","punch","slide","zoom","whip","glitch","shake","light","spin","blur","burn","bounce","rgb" — kiểu chuyển cảnh mẫu dùng; "none" nếu cắt thẳng], "jumpZoom": true|false (phóng nhẹ ở mỗi chỗ cắt), "board": true|false (có cảnh hình nằm trong KHUNG ẢNH trên nền trắng/sáng và phụ đề ở DẢI ĐEN riêng phía dưới, xen với cảnh người nói toàn khung)}. pill = hộp bo tròn chữ nhỏ; bold_pop = chữ to viền đen; karaoke = tô từ đang nói; highlight = khung màu trượt theo từ; clean = chữ gọn không viền. display = chữ cao hẹp kiểu Anton; hand = chữ viết tay; sans = chữ hiện đại thường.`;
 
 export const LEARN_PHOTO_SYSTEM = `Bạn là nhà thiết kế bài đăng mạng xã hội. Bạn nhận 1–6 ẢNH MẪU (bài đăng đã thiết kế, ảnh bìa, poster) mà một tiệm muốn bài của mình giống theo. Rút ra "công thức thiết kế" để máy thiết kế bắt chước phong cách, KHÔNG chép nội dung, logo hay chữ của người khác.
 Viết bằng tiếng Việt, tối đa 1000 ký tự, các ý ngắn cách nhau bằng dấu chấm phẩy: bố cục (chữ trên ảnh, khung thẻ, dải màu, kiểu tạp chí); vị trí chữ; kiểu chữ (hiện đại, có chân, tròn thân thiện, gọn gàng y tế); chữ hoa hay thường; lượng chữ (không chữ / 2–5 chữ / câu dài); màu chủ đạo và màu nhấn; độ sáng (sáng, tối, tương phản); chi tiết trang trí (lấp lánh, hạt phim, nét vẽ tay); cảm giác chung. Chỉ mô tả điều THẤY được. Chỉ trả về công thức.`;

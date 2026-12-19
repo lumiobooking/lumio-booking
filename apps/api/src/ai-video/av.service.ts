@@ -184,7 +184,7 @@ export class AiVideoService {
       source = u.toString();
       if (!title) title = pv.title || u.hostname.replace(/^www\./, '');
     } else {
-      frames = (Array.isArray(body?.frames) ? body.frames : []).map(String).filter((x) => /^[A-Za-z0-9+/=]{100,}$/.test(x) && x.length < 500_000).slice(0, kind === 'photo' ? 6 : 12);
+      frames = (Array.isArray(body?.frames) ? body.frames : []).map(String).filter((x) => /^[A-Za-z0-9+/=]{100,}$/.test(x) && x.length < 500_000).slice(0, kind === 'photo' ? 6 : 24);
       if (kind === 'video' && frames.length < 4) throw new BadRequestException('Không đọc được đủ khung hình từ video mẫu — thử file MP4 khác.');
       if (kind === 'photo' && frames.length < 1) throw new BadRequestException('Chưa có ảnh mẫu nào đọc được.');
     }
@@ -1003,10 +1003,13 @@ export class AiVideoService {
       }
       const footage: Row[] = await this.db.avFootage.findMany({ where: { tenantId, projectId: p.id } });
       const sources = this.sourcesOf(footage, current.sources);
-      const input: DirectorInput = { mode: 'edit', ...(await this.directorBase(tenantId, p, sources)), current, request: message, history, images };
+      const dbase = await this.directorBase(tenantId, p, sources);
+      // rt523: "Dựng lại theo mẫu" — the salon's sample style is applied over the current cut
+      const house = body?.house === true && !!dbase.ctx.house;
+      const input: DirectorInput = { mode: 'edit', ...dbase, ...(house ? { ctx: { ...dbase.ctx, applyHouse: true } } : {}), current, request: message, history, images };
       const small = settings.chatFast && isSmallEdit(message, images.length, review);
       const heavy = Boolean(current.meta.clean) || current.scenes.reduce((n, sc) => n + sc.clips.length, 0) > 60;
-      const rebuild = !heavy && !review && /(dựng lại|làm lại|toàn bộ|viết lại|đổi hết|kịch bản mới|theo xu hướng|redo|rebuild|from scratch)/i.test(message);
+      const rebuild = house || !heavy && !review && /(dựng lại|làm lại|toàn bộ|viết lại|đổi hết|kịch bản mới|theo xu hướng|redo|rebuild|from scratch)/i.test(message);
       const llm = (m: string, t: number): LlmJson => makeClaudeLlm(m, t);
       let res: DirectorResult | null = null;
       const patched = rebuild ? null : await runDirectorPatch(input, small ? llm(settings.fastModel, tmo(90_000)) : llm(settings.model, tmo(110_000))).catch(() => null);

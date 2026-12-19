@@ -105,7 +105,7 @@ export function editScenes(script: EditScript, op: SceneOp): SceneOpResult {
     if (!t) return { ok: false, error: "Không tìm thấy cảnh — tải lại trang." };
     if (op.layout === "circle_cam" && !t.clips.some((c) => c.visual)) return { ok: false, error: "Cảnh này chưa có cảnh minh hoạ — chèn cảnh minh hoạ cho đoạn trước rồi mới bật camera tròn." };
     t.layout = op.layout;
-    return { ok: true, scenes, note: `Bố cục ${t.label || `cảnh ${op.scene + 1}`}: ${op.layout === "circle_cam" ? "cảnh minh hoạ + người nói trong vòng tròn" : "toàn khung"}` };
+    return { ok: true, scenes, note: `Bố cục ${t.label || `cảnh ${op.scene + 1}`}: ${op.layout === "circle_cam" ? "cảnh minh hoạ + người nói trong vòng tròn" : op.layout === "board" ? "bảng trắng, hình trong khung + dải phụ đề" : "toàn khung"}` };
   }
   if (op.kind === "transition") {
     const t = scenes[op.scene];

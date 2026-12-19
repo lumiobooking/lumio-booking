@@ -246,7 +246,7 @@ export function BrainPanel({ projectId, beforeBuild = false }: { projectId: stri
         if (!frames.length) throw new Error("Không đọc được ảnh mẫu.");
         body = { kind: "photo", frames, title: title.trim() || photos[0].name.replace(/\.[a-z0-9]+$/i, ""), note: note.trim() };
       } else {
-        const frames = await grabFrames(file as File, 12);
+        const frames = await grabFrames(file as File, 24);
         if (frames.length < 4) throw new Error("Không chụp được khung hình từ video mẫu.");
         body = { title: title.trim() || (file as File).name.replace(/\.[a-z0-9]+$/i, ""), note: note.trim(), frames };
       }

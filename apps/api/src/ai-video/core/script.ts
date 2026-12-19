@@ -73,8 +73,8 @@ export const builtinSfxName = (assetId: string): (typeof BUILTIN_SFX)[number] | 
 export const POSITIONS = ["tl", "tr", "bl", "br"] as const;
 export const CAPTION_POSITIONS = ["bottom", "middle", "top"] as const;
 export const SCENE_ROLES = ["hook", "body", "outro"] as const;
-export const SCENE_LAYOUTS = ["full", "circle_cam"] as const;
-export const SCENE_LAYOUTS_VI: Record<(typeof SCENE_LAYOUTS)[number], string> = { full: "Toàn khung", circle_cam: "Cảnh minh hoạ + người nói trong vòng tròn" };
+export const SCENE_LAYOUTS = ["full", "circle_cam", "board"] as const;
+export const SCENE_LAYOUTS_VI: Record<(typeof SCENE_LAYOUTS)[number], string> = { full: "Toàn khung", circle_cam: "Cảnh minh hoạ + người nói trong vòng tròn", board: "Bảng trắng: hình trong khung + dải phụ đề đen" };
 export const REMOVE_REASONS = ["silence", "filler", "stutter", "content", "manual"] as const;
 
 /**
@@ -616,7 +616,7 @@ export const AI_PLAN_JSON_SCHEMA = {
         required: ["role", "label", "zoom", "transition", "layout", "clips"],
         properties: {
           role: { type: "string", enum: [...SCENE_ROLES] },
-          layout: { type: "string", enum: [...SCENE_LAYOUTS], description: "full = 1 hình toàn khung. circle_cam = HÌNH cảnh minh hoạ (clips[].visual) toàn khung + NGƯỜI NÓI thu nhỏ trong VÒNG TRÒN (vẫn thấy người nói) — dùng cho cảnh có visual khi người nói đang giải thích chi tiết (cận sản phẩm, móng, món ăn, thao tác). Cảnh không có visual luôn để full." },
+          layout: { type: "string", enum: [...SCENE_LAYOUTS], description: "full = 1 hình toàn khung. circle_cam = HÌNH cảnh minh hoạ (clips[].visual) toàn khung + NGƯỜI NÓI thu nhỏ trong VÒNG TRÒN (vẫn thấy người nói) — dùng cho cảnh có visual khi người nói đang giải thích chi tiết (cận sản phẩm, móng, món ăn, thao tác). Cảnh không có visual thì full hoặc board. board = BẢNG TRẮNG: hình nằm trong khung ảnh viền đen trên nền trắng, phụ đề chữ IN HOA ở dải đen phía dưới (kiểu video review / chia sẻ chuyên nghiệp) — chỉ khung dọc 9:16." },
           label: { type: "string", description: "Tóm tắt nội dung cảnh (1 câu)" },
           zoom: { type: "number", description: "Phóng gần hình của cảnh: 1 = giữ nguyên, 1.08 đến 1.2 = phóng gần. Xen kẽ giữa các cảnh để tạo nhịp." },
           transition: { type: "string", enum: [...TRANSITIONS], description: "Hiệu ứng vào cảnh: none = cắt thẳng, punch = giật phóng, flash = loé trắng, slide = trượt, fade = mờ dần, zoom = lao vào nhoè rồi nét, whip = lia nhanh ngang, glitch = nhiễu điện tử, shake = rung máy, light = vệt sáng ấm quét qua" },

@@ -649,6 +649,62 @@ function drawBackdrop(p: Painter, primary: string, secondary: string, frame: num
   ctx.globalAlpha = 1;
 }
 
+// ---------------------------------------------------------------- rt523: BẢNG TRẮNG
+/** Tâm dải phụ đề đen của cảnh bảng trắng đang vẽ (null = cảnh thường). */
+let bandCenter: number | null = null;
+const BOARD = { x: 0.075, y: 0.125, w: 0.85, h: 0.47, band: 0.68 } as const;
+
+/** Nền bảng sáng + dấu góc, rồi khoá vùng vẽ vào khung ảnh và thu hình toàn khung vào khung. */
+function boardBegin(p: Painter): void {
+  const { ctx } = p;
+  const g = ctx.createLinearGradient(0, 0, 0, H * BOARD.band);
+  g.addColorStop(0, "#f4f4f5");
+  g.addColorStop(1, "#e3e4e7");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // dấu góc như bản in
+  ctx.strokeStyle = "#9aa0a8";
+  ctx.lineWidth = Math.max(2, W * 0.003);
+  const m = W * 0.035, L = W * 0.045, bot = H * BOARD.band - H * 0.03;
+  for (const [x, y, dx, dy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, bot, 1, -1], [W - m, bot, -1, -1]] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + dy * L);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + dx * L, y);
+    ctx.stroke();
+  }
+  const cx = W * BOARD.x, cy = H * BOARD.y, cw = W * BOARD.w, ch = H * BOARD.h;
+  // bóng đổ + viền đen của khung ảnh
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.35)";
+  ctx.shadowBlur = W * 0.03;
+  ctx.shadowOffsetY = W * 0.012;
+  ctx.fillStyle = "#111111";
+  const bw = W * 0.011;
+  ctx.fillRect(cx - bw, cy - bw, cw + bw * 2, ch + bw * 2);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(cx, cy, cw, ch);
+  ctx.clip();
+  const sc = Math.max(cw / W, ch / H);
+  ctx.translate(cx + cw / 2, cy + ch / 2);
+  ctx.scale(sc, sc);
+  ctx.translate(-W / 2, -H * 0.42);
+}
+
+/** Thả vùng khung ảnh, vẽ dải phụ đề đen có thước kẻ. */
+function boardEnd(p: Painter): void {
+  const { ctx } = p;
+  ctx.restore();
+  const top = H * BOARD.band;
+  ctx.fillStyle = "#0b0b0c";
+  ctx.fillRect(0, top, W, H - top);
+  ctx.fillStyle = "rgba(154,160,168,0.55)";
+  const step = W / 54;
+  for (let i = 0, x = step / 2; x < W; i++, x += step) ctx.fillRect(x, top, Math.max(1, W * 0.0015), i % 5 === 0 ? H * 0.012 : H * 0.006);
+}
+
 function drawNotice(p: Painter, text: string): void {
   const { ctx } = p;
   ctx.fillStyle = "#1d2939";
@@ -707,7 +763,7 @@ function drawWordCaptions(p: Painter, m: RenderModel, chunk: CaptionChunk, ms: n
   const rowGap = 6;
   const blockH = rows.reduce((n, r) => n + r.height, 0) + rowGap * (rows.length - 1);
   const blockW = Math.max(...rows.map((r) => r.width));
-  const top = st.position === "top" ? Y(330) : st.position === "middle" ? Y(860) : YB(440) - blockH;
+  const top = bandCenter !== null ? bandCenter - blockH / 2 : st.position === "top" ? Y(330) : st.position === "middle" ? Y(860) : YB(440) - blockH;
   const cx = H > W ? 490 : W / 2;
   const pop = ramp(frame - msToFrames(chunk.startMs, m.tl.fps), 0, 4, 0.86, 1);
   ctx.save();
@@ -836,7 +892,7 @@ function drawPillCaption(p: Painter, m: RenderModel, chunk: CaptionChunk, ms: nu
   const cursorW = size * 0.44;
   const boxW = fullW + cursorW + size * 0.16 + padX * 2;
   const boxH = size * 1.18 + padY * 2;
-  const cy = st.position === "top" ? Y(330) : st.position === "middle" ? Y(1130) : Y(1410);
+  const cy = bandCenter !== null ? bandCenter : st.position === "top" ? Y(330) : st.position === "middle" ? Y(1130) : Y(1410);
   const x0 = SAFE_CX - boxW / 2;
   ctx.save();
   ctx.globalAlpha = ramp(frame - msToFrames(chunk.startMs, m.tl.fps), 0, 3, 0, 1);
@@ -1535,7 +1591,11 @@ export function drawFrame(ctx: Ctx2D, m: RenderModel, frame: number, source: Fra
     const zoom = punch * jump * drift * (seg?.zoom ?? 1) * fx.zoom * (kick.x || kick.y ? 1.04 : 1) * (script.enhance?.stabilize ? (script.enhance.strong ? 1.15 : 1.08) : 1) * (script.audio.beatPulse ? beatZoom(script.audio.beats, ms) : 1);
     const vx = fx.shiftX + kick.x + stab.x;
     const vy = (fx.shiftY ?? 0) + kick.y + stab.y;
+    // rt523: BẢNG TRẮNG — hình nằm trong khung ảnh trên nền sáng, phụ đề ở dải đen dưới (chỉ khung dọc)
+    const board = Boolean(H > W && seg && script.scenes[seg.sceneIndex]?.layout === "board");
+    bandCenter = board ? H * 0.815 : null;
     if (source) {
+      if (board) boardBegin(p);
       // NHOÈ CHUYỂN ĐỘNG khi lia nhanh: vài lớp hình mờ dần phía sau hướng chuyển động
       if (fx.smear && fx.smear > 2) {
         for (let i = 3; i >= 1; i--) {
@@ -1545,6 +1605,7 @@ export function drawFrame(ctx: Ctx2D, m: RenderModel, frame: number, source: Fra
         ctx.globalAlpha = 1;
       }
       drawVideo(p, source, zoom, vx, vy, fx.blur ?? 0, stab.rot + (fx.rot ?? 0));
+      if (board) boardEnd(p);
     }
     else if (missing) drawNotice(p, "Footage gốc đã bị xoá theo hạn lưu trữ");
     else drawBackdrop(p, script.brand.primary, script.brand.secondary, frame);
@@ -1594,7 +1655,7 @@ export function drawFrame(ctx: Ctx2D, m: RenderModel, frame: number, source: Fra
       const placed = placeCallout(m, callout, source ? paintVideo : null, ms);
       drawCallout(p, placed, ms, tl.fps);
       // chữ sau người: vẽ lại phần người (đặc 100%) đè lên chữ — chữ được đặt sao cho đầu chỉ che phần dưới, vẫn đọc được
-      if (placed.behind && source && !fx.glitch) drawPersonOver(ctx, k, paintVideo);
+      if (placed.behind && source && !fx.glitch && !board) drawPersonOver(ctx, k, paintVideo);
     } else {
       const hookFrames = hook ? Math.max(1, Math.min(tl.speechFrames, msToFrames(hook.durationMs, tl.fps))) : 0;
       if (hook) drawHook(p, hook.text, frame, hookFrames);
@@ -1603,7 +1664,7 @@ export function drawFrame(ctx: Ctx2D, m: RenderModel, frame: number, source: Fra
       const chunk = hookOn && script.captions.style.position === "top" ? undefined : m.chunks.find((c) => ms >= c.startMs && ms < c.endMs);
       const line2 = m.second.find((l) => ms >= l.startMs && ms < l.endMs);
       const pos = script.captions.style.position;
-      let bottom = pos === "top" ? Y(400) : pos === "middle" ? Y(1180) : Y(1470);
+      let bottom = bandCenter !== null ? bandCenter + Y(60) : pos === "top" ? Y(400) : pos === "middle" ? Y(1180) : Y(1470);
       if (chunk) bottom = script.captions.style.preset === "pill" ? drawPillCaption(p, m, chunk, ms, frame) : drawWordCaptions(p, m, chunk, ms, frame);
       if (line2) drawSecondLine(p, line2.text, bottom);
     }

@@ -19,6 +19,7 @@ import { editScenes, snapToBeats, type SceneOp } from "@/lib/ai-video/tracks";
 import { detectBeats } from "@/components/ai-video/av-beats";
 import { EffectsPanel } from "@/components/ai-video/av-effects";
 import { GrowPanel } from "@/components/ai-video/av-grow";
+import { SamplePanel } from "@/components/ai-video/av-sample";
 import { ActivityLog, ClipInspector, MixMeter, StudioTimeline, SwarmPanel, type StudioSel } from "@/components/ai-video/av-studio";
 import { AGENTS, buildAgentOps, partialScript, swarmOrder, type AgentOp } from "@/lib/ai-video/agents";
 import { AgentsLiveBar, DragGhosts, ProgramCursors, SwarmDesk } from "@/components/ai-video/av-desk";
@@ -35,9 +36,10 @@ import { friendlyAvError } from "@/lib/ai-video/errors";
 // Khung xem thử vẽ bằng canvas — chỉ chạy trên trình duyệt
 const AvPlayer = dynamic(() => import("@/components/ai-video/av-player").then((m) => m.AvPlayer), { ssr: false, loading: () => <div className="mx-auto aspect-[9/16] w-full max-w-[340px] animate-pulse rounded-[18px] bg-[#1d2939]" /> });
 
-type Tab = "grow" | "swarm" | "clip" | "chat" | "fx" | "words" | "caption" | "audio" | "brand" | "brain" | "versions" | "color" | "mixer" | "texts";
+type Tab = "sample" | "grow" | "swarm" | "clip" | "chat" | "fx" | "words" | "caption" | "audio" | "brand" | "brain" | "versions" | "color" | "mixer" | "texts";
 const TABS: Array<[Tab, string]> = [
   ["chat", "✦ AI Chat"],
+  ["sample", "🎯 Làm giống mẫu"],
   ["grow", "🚀 Đăng & ý tưởng"],
   ["texts", "✏️ Chữ trên video"],
   ["swarm", "Nhật ký AI"],
@@ -53,7 +55,7 @@ const TABS: Array<[Tab, string]> = [
   ["versions", "Phiên bản"],
 ];
 /** CHẾ ĐỘ ĐƠN GIẢN (mặc định): chỉ các tab người làm nội dung cần. Bật "Chuyên sâu" để thấy đủ công cụ dựng. */
-const SIMPLE_TABS = new Set<Tab>(["chat", "grow", "texts", "caption", "audio", "brand", "versions"]);
+const SIMPLE_TABS = new Set<Tab>(["chat", "sample", "grow", "texts", "caption", "audio", "brand", "versions"]);
 const PRO_KEY = "av-pro-mode";
 const proSubscribe = (cb: () => void) => {
   window.addEventListener("storage", cb);
@@ -377,7 +379,7 @@ export function AvEditor({ initial }: { initial: AvDetail }) {
   }
 
   /** true = đã gửi tới máy chủ (khung chat được xoá chữ); false = lỗi mạng / file -> GIỮ chữ để gửi lại */
-  async function send(message: string, files: File[] = []): Promise<boolean> {
+  async function send(message: string, files: File[] = [], opts: { house?: boolean } = {}): Promise<boolean> {
     setChatBusy(true);
     // ảnh gửi nguyên (đã thu nhỏ); video được chụp thành vài khung hình cách đều — tổng tối đa 12 hình cho AI xem
     const images: string[] = [];
@@ -388,7 +390,7 @@ export function AvEditor({ initial }: { initial: AvDetail }) {
       say("err", e instanceof Error ? e.message : "Không đọc được file gửi kèm.");
       return false;
     }
-    const r = await api<{ ok: boolean; error: string; detail: AvDetail | null }>(`/api/ai-video/projects/${id}/chat`, { method: "POST", body: { message, images: images.slice(0, 12) } });
+    const r = await api<{ ok: boolean; error: string; detail: AvDetail | null }>(`/api/ai-video/projects/${id}/chat`, { method: "POST", body: { message, images: images.slice(0, 12), ...(opts.house ? { house: true } : {}) } });
     setChatBusy(false);
     if (!r.ok) {
       say("err", r.error);
@@ -732,6 +734,7 @@ export function AvEditor({ initial }: { initial: AvDetail }) {
                 {tab === "clip" ? <ClipInspector script={script} tl={tl} sel={sel} names={names} frame={frame} editable={editable && !busy && !chatBusy} onScenes={applyScenes} onApply={applyTweak} onWords={() => setTab("words")} onTexts={() => setTab("texts")} /> : null}
                 {tab === "swarm" ? <SwarmDesk script={script} ops={ops} step={rp.step} running={rp.running} meter={<MixMeter script={script} tl={tl} frame={frame} />} /> : null}
                 {tab === "fx" ? <EffectsPanel key={p.currentVersion} script={script} tl={tl} names={names} hasMusic={Boolean(script.audio.music && d.assets.music)} editable={editable && !chatBusy} busy={busy} onApply={applyTweak} onBeats={() => void syncBeats()} onChat={(m) => { setTab("chat"); void send(m); }} /> : null}
+                {tab === "sample" ? <SamplePanel projectId={id} editable={editable && !busy} busy={chatBusy} onRebuild={(m) => { setTab("chat"); void send(m, [], { house: true }); }} /> : null}
                 {tab === "grow" ? <GrowPanel projectId={id} editable={editable && !busy && !chatBusy} onChat={(m) => { setTab("chat"); void send(m); }} /> : null}
                 {tab === "chat" ? <ChatPanel chat={d.chat} busy={chatBusy} editable={editable && !busy} onSend={(m, files) => send(m, files)} /> : null}
                 {tab === "words" ? <SubEditPanel key={p.currentVersion} script={script} busy={busy || chatBusy || !editable} onApply={applyTweak} onSeekMs={(ms) => seek(Math.round((ms * tl.fps) / 1000))} /> : null}

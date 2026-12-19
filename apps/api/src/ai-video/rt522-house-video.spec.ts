@@ -56,4 +56,21 @@ describe('rt522 the sample video steers the AI video editor', () => {
     expect(b.ok && b.script.captions.style.preset).toBe('highlight');
     expect(b.ok && b.script.scenes[1].transition).toBe('flash');
   });
+
+  it('rt523: a board sample alternates framed-card scenes with full ones, only on 9:16', () => {
+    const r = materialize(plan(), ctx({ house: { board: true } }));
+    expect(r.ok && r.script.scenes.map((x) => x.layout)).toEqual(['board', 'full']);
+    const wide = materialize(plan(), ctx({ aspect: '16:9', house: { board: true } }));
+    expect(wide.ok && wide.script.scenes.map((x) => x.layout)).toEqual(['full', 'full']);
+    expect(cleanHouseVideo({ board: true })).toEqual({ board: true });
+  });
+
+  it('rt523: "Dựng lại theo mẫu" applies the sample over an existing cut', () => {
+    const a = materialize(plan(), ctx());
+    if (!a.ok) throw new Error('first build failed');
+    const b = materialize(plan(), ctx({ base: a.script, applyHouse: true, house: { caption: 'pill', board: true, transitions: ['whip'] } }));
+    expect(b.ok && b.script.captions.style.preset).toBe('pill');
+    expect(b.ok && b.script.scenes[0].layout).toBe('board');
+    expect(b.ok && b.script.scenes[1].transition).toBe('whip');
+  });
 });

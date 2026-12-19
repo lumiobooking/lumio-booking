@@ -180,7 +180,7 @@ export function MemoryPanel({ token, L }: { token: string | null; L: L }) {
   // rt520: one way in for every kind of sample — dropped, picked or pasted.
   // Files are copied out of the live FileList straight away.
   const learnVideo = async (f: File) => {
-    const frames = await grabFrames(f, 12).catch(() => { throw new Error(L('Máy này không đọc được video mẫu — thử file MP4.', 'This device cannot read the sample — try an MP4.')); });
+    const frames = await grabFrames(f, 24).catch(() => { throw new Error(L('Máy này không đọc được video mẫu — thử file MP4.', 'This device cannot read the sample — try an MP4.')); });
     take(await apiFetch<{ brain: AvBrain; canEdit: boolean }>('/ai-video/brain/learn', { method: 'POST', token, body: { title: sampleTitle || f.name, frames } }));
   };
   // rt518: sample pictures (designed posts) and links — learned into this salon's own memory only.

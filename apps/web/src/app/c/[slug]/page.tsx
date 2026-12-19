@@ -8,6 +8,7 @@
  * wallet (gift cards and codes held), and the invite-a-friend link. One
  * account per salon: the session is for this salon's address only.
  */
+import { GiftCardFace, asGiftTheme } from '../../../components/GiftCardFace';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import { bookLangForCountry } from '../../../lib/i18n-book';
@@ -22,7 +23,7 @@ type Salon = { name: string; slug: string; timezone: string; country?: string; c
 type Appt = { when: string; status: string; services: string[]; staff: string | null; priceCents: number; currency: string; rebookUrl: string; manageUrl?: string };
 type Me = {
   renew?: string;
-  salon: { name: string; slug: string; bookUrl: string };
+  salon: { name: string; slug: string; bookUrl: string; giftTheme?: string };
   me: { firstName: string; lastName: string | null; phone: string | null; email: string | null };
   upcoming: Appt[]; past: Appt[];
   points: { enabled: boolean; points: number; worthCents: number; minRedeem: number; toNext: number; nextRewardCents: number; earnPerDollar: number; history: { points: number; reason: string; at: string }[] };
@@ -455,19 +456,43 @@ function Wallet({ me, accent, money, L, slug, token, vi }: { me: Me; accent: str
         ))}
       </Section>
       <Section title={L('Thẻ quà tặng', 'Gift cards')}>
-        {me.wallet.giftCards.map((g) => (
-          <div key={g.code} style={{ ...card, padding: '14px 16px', display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', background: `linear-gradient(120deg, ${tint(accent, 0.1)}, #fff)` }}>
-            <div><div style={{ fontWeight: 700, color: INK, letterSpacing: 1 }}>{g.code}</div>{g.expiresAt && <div style={{ fontSize: 13, color: MUTE }}>{L('Hết hạn', 'Expires')} {date(g.expiresAt)}</div>}</div>
-            <div style={{ textAlign: 'right' }}><div style={{ fontSize: 20, fontWeight: 800, color: INK }}>{money(g.balanceCents, g.currency)}</div><div style={{ fontSize: 13, color: MUTE }}>{L('còn lại', 'left')}</div></div>
+        {me.wallet.giftCards.length > 1 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, color: INK, padding: '2px 4px' }}>
+            <span>{L('Tổng còn lại', 'Total balance')}</span><b>{money(me.wallet.giftCards.reduce((a, g) => a + g.balanceCents, 0), me.wallet.giftCards[0].currency)}</b>
           </div>
-        ))}
+        )}
+        {me.wallet.giftCards.map((g) => {
+          const used = Math.max(0, g.initialCents - g.balanceCents);
+          const pct = g.initialCents > 0 ? Math.min(100, Math.round((used / g.initialCents) * 100)) : 0;
+          return (
+            <div key={g.code} style={{ display: 'grid', gap: 10 }}>
+              <GiftCardFace theme={asGiftTheme(me.salon.giftTheme)} shop={me.salon.name} amount={money(g.balanceCents, g.currency)} code={g.code}
+                label={L('Số dư', 'Balance')} sub={g.expiresAt ? `${L('HSD', 'Valid to')} ${date(g.expiresAt)}` : null} vi={vi} />
+              {g.initialCents > g.balanceCents && (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: MUTE }}>
+                    <span>{L('Đã dùng', 'Used')} {money(used, g.currency)}</span><span>{L('Mệnh giá', 'Original')} {money(g.initialCents, g.currency)}</span>
+                  </div>
+                  <div style={{ height: 5, borderRadius: 99, background: LINE, marginTop: 6, overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg,#c9a24a,#e9d39a)' }} /></div>
+                </div>
+              )}
+              <div style={{ ...card, padding: '12px 14px', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 10, alignItems: 'center' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, color: MUTE }}>{L('Đưa mã này cho quầy khi thanh toán', 'Show this code at checkout')}</div>
+                  <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 18, fontWeight: 700, letterSpacing: 2, color: INK, userSelect: 'all', wordBreak: 'break-all' }}>{g.code}</div>
+                </div>
+                <a href={me.salon.bookUrl} style={secondary(accent)}>{L('Đặt lịch', 'Book')}</a>
+              </div>
+            </div>
+          );
+        })}
         <div style={{ ...card, padding: '14px 16px', display: 'grid', gap: 8 }}>
           <div style={{ fontSize: 14, color: MUTE }}>{L('Có thẻ quà tặng của tiệm? Nhập mã để xem số dư.', 'Have a gift card from this salon? Check its balance.')}</div>
           <div style={{ display: 'flex', gap: 8 }}>
             <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={L('Mã thẻ', 'Card code')} style={{ ...input, flex: 1, minWidth: 0 }} />
             <button type="button" disabled={!code.trim()} onClick={() => void check()} style={{ ...primary(accent, !code.trim()), width: 'auto', padding: '0 16px' }}>{L('Xem', 'Check')}</button>
           </div>
-          {found && <div style={{ fontSize: 15, color: INK }}>{L('Số dư', 'Balance')}: <b>{money(found.balanceCents, found.currency)}</b></div>}
+          {found && <div style={{ maxWidth: 360 }}><GiftCardFace theme={asGiftTheme(me.salon.giftTheme)} shop={me.salon.name} amount={money(found.balanceCents, found.currency)} code={found.code} label={L('Số dư', 'Balance')} vi={vi} /></div>}
           {msg && <div style={{ fontSize: 14, color: '#b42318' }}>{msg}</div>}
         </div>
       </Section>

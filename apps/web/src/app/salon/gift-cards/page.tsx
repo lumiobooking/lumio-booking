@@ -8,6 +8,7 @@ import { ui, formatPrice, toMinorUnits, fromMinorUnits } from '../../../lib/ui';
 import { useLang, tr } from '../../../lib/i18n';
 import { SearchBox, matchesQuery, sortNewest, usePaged, Pager } from '../../../components/ListFilter';
 import { BarcodeScanner } from '../../../components/BarcodeScanner';
+import { GiftCardFace, GIFT_THEMES, asGiftTheme, type GiftTheme } from '../../../components/GiftCardFace';
 
 interface GiftCard {
   id: string; code: string; initialCents: number; balanceCents: number; currency: string;
@@ -25,7 +26,7 @@ export default function GiftCardsPage() {
 }
 
 function Inner() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const { lang } = useLang();
   const t = (k: string) => tr(k, lang);
   const [cards, setCards] = useState<GiftCard[]>([]);
@@ -36,6 +37,27 @@ function Inner() {
   const [justIssued, setJustIssued] = useState<GiftCard | null>(null);
   // rt300: the card being edited (details, balance, history).
   const [editing, setEditing] = useState<GiftCard | null>(null);
+  // rt526: the salon's card finish, its name on the card, and list vs table.
+  const vi = lang === 'vi';
+  const L = (v: string, e: string) => (vi ? v : e);
+  const [theme, setTheme] = useState<GiftTheme>('noir');
+  const [shop, setShop] = useState('');
+  const [cardVi, setCardVi] = useState(false);
+  const [view, setView] = useState<'cards' | 'table'>(() => {
+    try { return (typeof window !== 'undefined' && localStorage.getItem('lumio_gc_view') === 'table') ? 'table' : 'cards'; } catch { return 'cards'; }
+  });
+  const pickView = (v: 'cards' | 'table') => { setView(v); try { localStorage.setItem('lumio_gc_view', v); } catch { /* private mode */ } };
+  const canStyle = user?.role !== 'STAFF' || !!(user as { supportSession?: boolean } | null)?.supportSession;
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ theme: string }>('/gift-cards/theme', { token }).then((r) => setTheme(asGiftTheme(r?.theme))).catch(() => {});
+    apiFetch<{ name?: string; market?: string }>('/me/tenant', { token }).then((r) => { setShop(r?.name ?? ''); setCardVi(r?.market === 'VN'); }).catch(() => {});
+  }, [token]);
+  async function chooseTheme(next: GiftTheme) {
+    const prev = theme; setTheme(next);
+    try { await apiFetch('/gift-cards/theme', { method: 'PATCH', token, body: { theme: next } }); }
+    catch (err) { setTheme(prev); setError(err instanceof Error ? err.message : 'Could not save'); }
+  }
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -69,6 +91,23 @@ function Inner() {
   const pg = usePaged(visible, 25);
 
   const statusColor = (s: GiftCard['status']) => (s === 'ACTIVE' ? '#22c55e' : s === 'REDEEMED' ? 'var(--c94a3b8)' : '#ef4444');
+  // rt526: where each card is in its life, for the pill on the card.
+  const phase = (c: GiftCard): { text: string; bg: string; fg: string } => {
+    if (c.status === 'VOID') return { text: L('Đã huỷ', 'Void'), bg: 'rgba(239,68,68,.12)', fg: '#b91c1c' };
+    if (c.status === 'REDEEMED' || c.balanceCents <= 0) return { text: L('Đã dùng hết', 'Fully used'), bg: 'rgba(148,163,184,.18)', fg: 'var(--c94a3b8)' };
+    if (c.balanceCents >= c.initialCents) return { text: L('Chưa dùng', 'Unused'), bg: 'rgba(34,197,94,.12)', fg: '#15803d' };
+    if (c.balanceCents <= c.initialCents * 0.2) return { text: L('Sắp hết', 'Low balance'), bg: 'rgba(245,158,11,.15)', fg: '#b45309' };
+    return { text: L('Đang dùng', 'In use'), bg: 'rgba(59,130,246,.12)', fg: '#1d4ed8' };
+  };
+  const cur = cards[0]?.currency ?? 'USD';
+  const live = cards.filter((c) => c.status !== 'VOID');
+  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const kpis = [
+    { k: L('Thẻ đang lưu hành', 'Active cards'), v: String(cards.filter((c) => c.status === 'ACTIVE' && c.balanceCents > 0).length) },
+    { k: L('Số dư khách đang giữ', 'Outstanding balance'), v: formatPrice(live.reduce((a, c) => a + Math.max(0, c.balanceCents), 0), cur) },
+    { k: L('Bán tháng này', 'Sold this month'), v: formatPrice(live.filter((c) => c.createdAt && new Date(c.createdAt) >= monthStart).reduce((a, c) => a + c.initialCents, 0), cur) },
+    { k: L('Đã dùng (tất cả)', 'Redeemed to date'), v: formatPrice(live.reduce((a, c) => a + Math.max(0, c.initialCents - c.balanceCents), 0), cur) },
+  ];
   const statusLabel = (s: GiftCard['status']) => (s === 'ACTIVE' ? t('gc.stActive') : s === 'REDEEMED' ? t('gc.stRedeemed') : t('gc.stVoid'));
 
   return (
@@ -79,11 +118,36 @@ function Inner() {
       </div>
       <p style={{ color: 'var(--c94a3b8)', fontSize: 13, marginTop: 0 }}>{t('gc.intro')}</p>
 
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10, margin: '12px 0 16px' }}>
+        {kpis.map((x) => (
+          <div key={x.k} style={{ ...ui.card, padding: '12px 14px', margin: 0 }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{x.k}</div>
+            <div style={{ fontSize: 22, fontWeight: 700, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{x.v}</div>
+          </div>
+        ))}
+      </div>
+
+      {canStyle && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{L('Mẫu thẻ của tiệm', 'Card design')}</span>
+          <div role="radiogroup" aria-label={L('Mẫu thẻ của tiệm', 'Card design')} style={{ display: 'flex', gap: 8 }}>
+            {GIFT_THEMES.map((g) => (
+              <button key={g.key} type="button" role="radio" aria-checked={theme === g.key} title={vi ? g.vi : g.en} aria-label={vi ? g.vi : g.en} onClick={() => void chooseTheme(g.key)}
+                style={{ width: 34, height: 24, borderRadius: 6, background: g.swatch, cursor: 'pointer', border: theme === g.key ? '2px solid var(--ink-link)' : '1px solid var(--c334155)', boxShadow: theme === g.key ? '0 0 0 2px var(--c0f172a) inset' : 'none' }} />
+            ))}
+          </div>
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L('Khách thấy đúng mẫu này trong tài khoản của họ.', 'Clients see this design in their account.')}</span>
+        </div>
+      )}
+
       {error && <div style={ui.banner}>{error}</div>}
 
       {justIssued && (
         <div style={{ ...ui.card, border: '1px solid #22c55e', marginBottom: 16 }}>
           <strong style={{ color: 'var(--ink-good)' }}>{t('gc.issued')}</strong>
+          <div style={{ maxWidth: 340, margin: '10px 0 4px' }}>
+            <GiftCardFace theme={theme} shop={shop || 'Gift Card'} amount={formatPrice(justIssued.balanceCents, justIssued.currency)} code={justIssued.code} label={cardVi ? 'Giá trị' : 'Value'} sub={justIssued.recipientName ? `${cardVi ? 'Tặng' : 'For'} ${justIssued.recipientName}` : null} vi={cardVi} />
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
             <code style={{ fontSize: 20, fontWeight: 700, letterSpacing: 1, background: 'var(--c0f172a)', padding: '8px 14px', borderRadius: 8, color: 'var(--ca5f3fc)' }}>{justIssued.code}</code>
             <span style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{formatPrice(justIssued.balanceCents, justIssued.currency)}</span>
@@ -93,14 +157,54 @@ function Inner() {
         </div>
       )}
 
-      {showForm && <IssueForm token={token!} currency={cards[0]?.currency ?? 'USD'} onDone={async (card) => { setShowForm(false); setJustIssued(card); await load(); }} />}
+      {showForm && <IssueForm token={token!} theme={theme} shop={shop} cardVi={cardVi} currency={cards[0]?.currency ?? 'USD'} onDone={async (card) => { setShowForm(false); setJustIssued(card); await load(); }} />}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, margin: '16px 0' }}>
         <SearchBox value={q} onChange={setQ} placeholder={t('gc.searchPh')} />
-        <span style={{ color: 'var(--c94a3b8)', fontSize: 13 }}>{visible.length} {t('gc.cardsWord')}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ color: 'var(--c94a3b8)', fontSize: 13 }}>{visible.length} {t('gc.cardsWord')}</span>
+          <span role="group" aria-label={L('Kiểu xem', 'View')} style={{ display: 'inline-flex', border: '1px solid var(--c334155)', borderRadius: 8, overflow: 'hidden' }}>
+            {(['cards', 'table'] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => pickView(v)}
+                style={{ padding: '6px 12px', fontSize: 13, fontWeight: 600, border: 0, cursor: 'pointer', background: view === v ? 'var(--ink-link)' : 'transparent', color: view === v ? '#fff' : 'inherit' }}>
+                {v === 'cards' ? L('▦ Thẻ', '▦ Cards') : L('☰ Bảng', '☰ Table')}
+              </button>
+            ))}
+          </span>
+        </span>
       </div>
 
-      {loading ? <p style={{ color: 'var(--c94a3b8)' }}>{t('gc.loading')}</p> : (
+      {loading ? <p style={{ color: 'var(--c94a3b8)' }}>{t('gc.loading')}</p> : view === 'cards' ? (
+        <div>
+          {visible.length === 0 && <p style={{ color: 'var(--c94a3b8)' }}>{t('gc.empty')}</p>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, 100%), 1fr))', gap: 18 }}>
+            {pg.paged.map((c) => {
+              const ph = phase(c);
+              return (
+                <div key={c.id} style={{ minWidth: 0 }}>
+                  <button type="button" onClick={() => setEditing(c)} aria-label={`${L('Sửa thẻ', 'Edit card')} ${c.code}`} style={{ all: 'unset', display: 'block', width: '100%', cursor: 'pointer' }}>
+                    <GiftCardFace theme={theme} shop={shop || 'Gift Card'} name={c.recipientName || c.purchaserName || shop || undefined}
+                      amount={formatPrice(Math.max(0, c.balanceCents), c.currency)} code={c.code} masked vi={cardVi} dim={c.status === 'VOID'} />
+                  </button>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
+                    <span style={{ color: 'var(--c94a3b8)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {L('Mệnh giá', 'Original')} <b style={{ color: 'inherit' }}>{formatPrice(c.initialCents, c.currency)}</b> · <span style={{ fontFamily: 'monospace' }}>{c.code}</span>
+                    </span>
+                    <span style={{ padding: '3px 9px', borderRadius: 999, fontWeight: 700, fontSize: 12, background: ph.bg, color: ph.fg, whiteSpace: 'nowrap' }}>{ph.text}</span>
+                  </div>
+                  {c.status !== 'VOID' && (
+                    <div style={{ display: 'flex', gap: 12, marginTop: 4, fontSize: 13 }}>
+                      <button type="button" onClick={() => setEditing(c)} style={{ all: 'unset', cursor: 'pointer', color: 'var(--ink-link)', fontWeight: 600 }}>✎ {L('Sửa · nạp · lịch sử', 'Edit · top up · history')}</button>
+                      <button type="button" onClick={() => voidCard(c.id)} style={{ all: 'unset', cursor: 'pointer', color: 'var(--ink-bad)', fontWeight: 600 }}>{t('gc.void')}</button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ padding: '8px 0 0' }}><Pager paged={pg} /></div>
+        </div>
+      ) : (
         <div style={{ border: '1px solid var(--c334155)', borderRadius: 12, overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead><tr style={{ background: 'var(--c1e293b)' }}>
@@ -140,7 +244,7 @@ function Inner() {
   );
 }
 
-function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone: (card: GiftCard) => void; currency?: string }) {
+function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { token: string; onDone: (card: GiftCard) => void; currency?: string; theme: GiftTheme; shop: string; cardVi: boolean }) {
   const { lang } = useLang();
   const t = (k: string) => tr(k, lang);
   const [form, setForm] = useState({ amount: '', code: '', recipientName: '', recipientContact: '', purchaserName: '', paymentMethod: 'CASH' as 'CASH' | 'CARD' | 'OTHER', note: '', expiresAt: '' });
@@ -177,7 +281,15 @@ function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone:
   }
 
   return (
-    <form onSubmit={submit} style={{ ...ui.card, marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <form onSubmit={submit} style={{ ...ui.card, marginBottom: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 22, alignItems: 'start' }}>
+     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+      <div role="group" aria-label={t('gc.amount')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {[50, 100, 150, 200].map((n) => {
+          const on = Number(form.amount) === n;
+          return <button key={n} type="button" aria-pressed={on} onClick={() => setForm({ ...form, amount: String(n) })}
+            style={{ padding: '7px 14px', borderRadius: 999, fontWeight: 700, fontSize: 13, cursor: 'pointer', border: on ? '2px solid var(--ink-link)' : '1px solid var(--c334155)', background: on ? 'var(--ink-link)' : 'transparent', color: on ? '#fff' : 'inherit' }}>{formatPrice(n * 100, currency)}</button>;
+        })}
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
         <label><span style={ui.label}>{t('gc.amount')} <span style={{ color: 'var(--ink-bad)' }}>*</span></span>
           <input style={ui.input} type="number" min={0} step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required /></label>
@@ -215,6 +327,15 @@ function IssueForm({ token, onDone, currency = 'USD' }: { token: string; onDone:
       )}
       {error && <div style={ui.banner}>{error}</div>}
       <button type="submit" disabled={saving} style={ui.primaryBtn}>{saving ? t('gc.issuing') : t('gc.issueBtn')}</button>
+     </div>
+     <div style={{ minWidth: 0, position: 'sticky', top: 12 }}>
+      <GiftCardFace theme={theme} shop={shop || 'Gift Card'} amount={formatPrice(Math.max(0, toMinorUnits(form.amount || '0', currency)), currency)}
+        code={form.code.trim() || null} label={cardVi ? 'Giá trị' : 'Value'} vi={cardVi}
+        sub={form.recipientName.trim() ? `${cardVi ? 'Tặng' : 'For'} ${form.recipientName.trim()}` : null} />
+      <p style={{ color: 'var(--c94a3b8)', fontSize: 12, textAlign: 'center', margin: '10px 0 0' }}>
+        {lang === 'vi' ? 'Xem trước — người nhận thấy đúng thẻ này trong tài khoản của họ.' : 'Preview: the recipient sees this card in their account.'}
+      </p>
+     </div>
 
       {scan && (
         <BarcodeScanner

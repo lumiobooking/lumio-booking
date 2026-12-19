@@ -39,6 +39,17 @@ export class GiftCardsController {
     return this.giftCards.lookup(user, code);
   }
 
+  /** rt526: the salon's gift card finish. Declared before ':id' routes. */
+  @Get('theme')
+  theme(@CurrentUser() user: AuthenticatedUser) {
+    return this.giftCards.theme(user);
+  }
+
+  @Patch('theme')
+  setTheme(@CurrentUser() user: AuthenticatedUser, @Body() body: { theme?: string }) {
+    return this.giftCards.setTheme(user, body?.theme);
+  }
+
   @Post()
   issue(@CurrentUser() user: AuthenticatedUser, @Body() dto: IssueGiftCardDto) {
     return this.giftCards.issue(user, dto);

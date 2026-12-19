@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { GIFT_THEME_KEY, cleanGiftTheme } from '../gift-cards/gift-card-theme';
 import { AppointmentStatus, NotificationChannel, TenantStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
@@ -409,6 +410,7 @@ export class CustomerAccountService {
       service: { select: { name: true } }, assignedStaff: { select: { id: true, firstName: true, isActive: true } },
     };
     const w = await this.walletOf(t, c, now);
+    const giftThemeRow: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId: t.id, key: GIFT_THEME_KEY } } }).catch(() => null);
     const person = w.person;
     const mine = { tenantId: t.id, OR: [{ customerId: { in: person.ids } }, ...(person.apptIds.length ? [{ id: { in: person.apptIds } }] : [])] };
     const [upcoming, past, tillRows] = await Promise.all([
@@ -452,7 +454,7 @@ export class CustomerAccountService {
 
     return {
       ...(needsRenew(s) ? { renew: signSession(signingSecret(), t.id, c.id, Date.now(), s.app) } : {}),
-      salon: { name: t.name, slug: t.slug, bookUrl: `${publicWebBase()}/book/${t.slug}` },
+      salon: { name: t.name, slug: t.slug, bookUrl: `${publicWebBase()}/book/${t.slug}`, giftTheme: cleanGiftTheme(giftThemeRow?.value) },
       me: { firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email },
       upcoming: (upcoming as Row[]).map((a) => ({ ...line(a), manageUrl: this.bookings.buildApptManageUrl(a.id) })),
       past: [...(past as Row[]).map(line), ...(tillRows as Row[]).map(tillLine)]

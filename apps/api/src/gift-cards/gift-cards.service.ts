@@ -14,6 +14,8 @@ import { AuditService } from '../audit/audit.service';
 import { SettingsService } from '../settings/settings.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { IssueGiftCardDto, AdjustGiftCardDto, UpdateGiftCardDto } from './dto/gift-card.dto';
+import { GIFT_THEME_KEY, cleanGiftTheme } from './gift-card-theme';
+import { ForbiddenException } from '@nestjs/common';
 
 /**
  * Gift cards belong to exactly one tenant; codes are unique within the tenant.
@@ -331,5 +333,26 @@ export class GiftCardsService {
       data: { tenantId, giftCardId: card.id, kind: 'REDEEM', amountCents: -applied, orderId, createdByUserId: userId ?? null },
     });
     return applied;
+  }
+
+  /** rt526 — the salon's gift card finish (noir · champ · rose · emer). */
+  async theme(user: AuthenticatedUser) {
+    const tenantId = resolveTenantScope(user);
+    const row = await (this.prisma as any).setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_THEME_KEY } } }).catch(() => null);
+    return { theme: cleanGiftTheme(row?.value) };
+  }
+
+  /** Only the owner (or support acting as the owner) picks the finish. */
+  async setTheme(user: AuthenticatedUser, raw: unknown) {
+    if (user.role === 'STAFF') throw new ForbiddenException('Only the salon owner can change the gift card design.');
+    const tenantId = resolveTenantScope(user);
+    const theme = cleanGiftTheme(raw);
+    await (this.prisma as any).setting.upsert({
+      where: { tenantId_key: { tenantId, key: GIFT_THEME_KEY } },
+      update: { value: { theme } },
+      create: { tenantId, key: GIFT_THEME_KEY, value: { theme } },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'giftcard.theme_updated', resourceType: 'setting', resourceId: GIFT_THEME_KEY, metadata: { theme } });
+    return { theme };
   }
 }

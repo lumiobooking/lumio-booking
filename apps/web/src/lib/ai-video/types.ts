@@ -74,7 +74,7 @@ export type AvLibItem = { id: string; kind: 'music' | 'sfx'; title: string; mood
 export type AvLibrary = { canEdit: boolean; canShare: boolean; items: AvLibItem[] };
 
 /** What Ngọc remembers about this salon. */
-export type AvBrainSample = { id: string; title: string; recipe: string; createdAt: string };
+export type AvBrainSample = { id: string; title: string; recipe: string; createdAt: string; kind?: 'video' | 'photo' | 'link'; source?: string; knobs?: { layout?: string; type?: string; transition?: string; pace?: string; mood?: string; accent?: string; fx?: string[]; voice?: string } };
 export type AvBrain = { terms: string[]; notes: string[]; samples: AvBrainSample[]; signature: string; learned: string[] };
 
 export type AvStep = { key: string; label: string; state: 'done' | 'run' | 'wait' | 'error'; note: string };

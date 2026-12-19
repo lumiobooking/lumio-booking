@@ -91,7 +91,17 @@ export function SubEditPanel({ script, busy, onApply, onSeekMs }: { script: Edit
 }
 
 // ---------------------------------------------------------------- BỘ NÃO THEO KHÁCH
-type Brain = { terms: string[]; notes: string[]; samples: Array<{ id: string; title: string; recipe: string; createdAt: string }>; signature?: string; learned?: string[] };
+type Knobs = { layout?: string; type?: string; transition?: string; pace?: string; mood?: string; accent?: string; fx?: string[]; voice?: string };
+type Brain = { terms: string[]; notes: string[]; samples: Array<{ id: string; title: string; recipe: string; createdAt: string; kind?: "video" | "photo" | "link"; source?: string; knobs?: Knobs }>; signature?: string; learned?: string[] };
+
+/** rt518: what a sample taught the automatic designs, in words the owner reads. */
+function knobWords(k?: Knobs): string {
+  if (!k) return "";
+  const W: Record<string, string> = { card: "khung thẻ", scrim: "chữ trên ảnh", band: "dải màu", editorial: "kiểu tạp chí", modern: "chữ hiện đại", friendly: "chữ tròn thân thiện", clinical: "chữ gọn gàng", fade: "chuyển mờ", slide: "chuyển trượt", zoom: "chuyển phóng", slow: "nhịp chậm", medium: "nhịp vừa", fast: "nhịp nhanh", soft: "nhẹ nhàng", calm: "thư thái", warm: "ấm áp", upbeat: "sôi động", elegant: "sang trọng", sparkle: "lấp lánh", grain: "hạt phim", scribble: "nét vẽ tay" };
+  const parts = [k.layout, k.type === "editorial" ? "chữ có chân" : k.type, k.pace, k.mood, k.transition, ...(k.fx ?? [])].filter(Boolean).map((x) => W[x as string] ?? x);
+  if (k.accent) parts.push(`màu nhấn ${k.accent}`);
+  return parts.join(" · ");
+}
 type BrainRes = { brain: Brain; shared?: boolean; clientName?: string };
 
 const toLines = (text: string) =>
@@ -185,6 +195,8 @@ export function BrainPanel({ projectId, beforeBuild = false }: { projectId: stri
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [link, setLink] = useState("");
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
 
@@ -219,22 +231,36 @@ export function BrainPanel({ projectId, beforeBuild = false }: { projectId: stri
     setSamples(r.data.brain.samples);
   }
 
+  /** rt518: a sample video, sample pictures, or a link — all learned into THIS salon's own brain. */
   async function learn() {
-    if (!file) return;
+    if (!file && !photos.length && !link.trim()) return;
     setBusy(true);
-    setMsg({ ok: true, text: "Đang chụp khung hình và gửi AI phân tích (khoảng 20–60 giây)…" });
+    setMsg({ ok: true, text: "Đang gửi mẫu cho AI phân tích (khoảng 20–60 giây)…" });
     try {
-      const frames = await grabFrames(file, 12);
-      if (frames.length < 4) throw new Error("Không chụp được khung hình từ video mẫu.");
-      const r = await api<BrainRes>(base, { method: "POST", body: { title: title.trim() || file.name.replace(/\.[a-z0-9]+$/i, ""), note: note.trim(), frames } });
+      let body: Record<string, unknown>;
+      if (link.trim()) {
+        body = { link: link.trim(), title: title.trim(), note: note.trim() };
+      } else if (photos.length) {
+        const frames: string[] = [];
+        for (const f of photos.slice(0, 6)) frames.push(...(await mediaToFrames(f, 1)));
+        if (!frames.length) throw new Error("Không đọc được ảnh mẫu.");
+        body = { kind: "photo", frames, title: title.trim() || photos[0].name.replace(/\.[a-z0-9]+$/i, ""), note: note.trim() };
+      } else {
+        const frames = await grabFrames(file as File, 12);
+        if (frames.length < 4) throw new Error("Không chụp được khung hình từ video mẫu.");
+        body = { title: title.trim() || (file as File).name.replace(/\.[a-z0-9]+$/i, ""), note: note.trim(), frames };
+      }
+      const r = await api<BrainRes>(base, { method: "POST", body });
       if (!r.ok) throw new Error(r.error);
       setSamples(r.data.brain.samples);
       setFile(null);
+      setPhotos([]);
+      setLink("");
       setTitle("");
       setNote("");
-      setMsg({ ok: true, text: beforeBuild ? "Đã học xong video mẫu — AI sẽ dựng theo phong cách này khi bấm “Dựng video”." : "Đã học xong video mẫu. Chat “dựng lại theo video mẫu” để áp dụng cho video này." });
+      setMsg({ ok: true, text: beforeBuild ? "Đã học xong mẫu — AI sẽ dựng theo phong cách này khi bấm “Dựng video”, và bài đăng tự động của tiệm cũng theo phong cách này." : "Đã học xong mẫu. Video AI và bài đăng tự động của tiệm sẽ theo phong cách này từ lần làm tiếp theo." });
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : "Không học được video mẫu." });
+      setMsg({ ok: false, text: e instanceof Error ? e.message : "Không học được mẫu." });
     } finally {
       setBusy(false);
     }
@@ -244,7 +270,7 @@ export function BrainPanel({ projectId, beforeBuild = false }: { projectId: stri
   return (
     <div className="grid content-start gap-3 overflow-y-auto p-3">
       <p className="text-[12.5px] leading-[18px] text-[#667085]">
-        {info ? (info.shared ? `Bộ não của khách ${info.clientName || "này"} — dùng chung cho mọi video của khách.` : "Video này chưa chọn khách nên bộ não chỉ áp dụng cho riêng video này.") : "Đang tải bộ não…"}
+        {info ? "Phong cách của RIÊNG tiệm này — dùng cho mọi video AI và bài đăng tự động (ảnh, reel) của tiệm. Tiệm khác không thấy và không dùng." : "Đang tải bộ não…"}
       </p>
       {msg ? <p className={`rounded-lg px-2.5 py-2 text-[12.5px] leading-[18px] ${msg.ok ? "bg-[#ecfdf3] text-[#067647]" : "bg-[#fef3f2] text-[#b42318]"}`}>{msg.text}</p> : null}
       <label className="block">
@@ -265,27 +291,38 @@ export function BrainPanel({ projectId, beforeBuild = false }: { projectId: stri
       </label>
 
       <div className="grid gap-2 rounded-[10px] border border-[#eaecf0] p-2.5">
-        <b className="text-[13px] font-semibold text-[#101828]">Học từ video mẫu ({samples.length})</b>
-        <p className="text-[12px] leading-[17px] text-[#667085]">Tải file video mẫu về máy rồi chọn ở đây. Hệ thống chỉ gửi 12 khung hình cho AI xem, không lưu video. AI học kiểu chữ, vị trí, nhịp — không chép nội dung.</p>
-        <input type="file" accept="video/*" aria-label="File video mẫu" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-[12.5px] text-[#344054]" />
-        {file ? (
+        <b className="text-[13px] font-semibold text-[#101828]">Học phong cách từ mẫu ({samples.length}/8)</b>
+        <p className="text-[12px] leading-[17px] text-[#667085]">Đưa mẫu tiệm thích: video, ảnh bài đã thiết kế, hoặc dán link (TikTok, YouTube, Instagram, Facebook, Pinterest). AI học kiểu chữ, bố cục, màu, nhịp và giọng viết — không chép nội dung. Không lưu video; ảnh chỉ gửi bản thu nhỏ.</p>
+        <input value={link} onChange={(e) => { setLink(e.target.value); if (e.target.value) { setFile(null); setPhotos([]); } }} className={inputCls} placeholder="Dán link mẫu (https://www.tiktok.com/…)" aria-label="Link mẫu" inputMode="url" />
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#344054]">
+          <label className="inline-flex items-center gap-1.5">Video mẫu:
+            <input type="file" accept="video/*" aria-label="File video mẫu" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPhotos([]); setLink(""); }} className="max-w-[210px] text-[12.5px]" />
+          </label>
+          <label className="inline-flex items-center gap-1.5">Ảnh mẫu (tối đa 6):
+            <input type="file" accept="image/*" multiple aria-label="Ảnh mẫu" onChange={(e) => { setPhotos(Array.from(e.target.files ?? []).slice(0, 6)); setFile(null); setLink(""); }} className="max-w-[210px] text-[12.5px]" />
+          </label>
+        </div>
+        {file || photos.length || link.trim() ? (
           <>
-            <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="Tên mẫu (vd: MC Phùng Ánh — dạy giao tiếp)" aria-label="Tên mẫu" />
-            <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className={inputCls} placeholder="Muốn học điều gì ở video này? (không bắt buộc)" aria-label="Ghi chú" />
+            <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="Tên mẫu (vd: Reel tiệm X — chữ to, nhịp nhanh)" aria-label="Tên mẫu" />
+            <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className={inputCls} placeholder="Muốn học điều gì ở mẫu này? (không bắt buộc)" aria-label="Ghi chú" />
             <button type="button" disabled={busy || !info} onClick={() => void learn()} className={UI.btn}>
-              Cho AI học video này
+              {link.trim() ? "Cho AI học link này" : photos.length ? `Cho AI học ${photos.length} ảnh này` : "Cho AI học video này"}
             </button>
           </>
         ) : null}
         {samples.map((s) => (
           <div key={s.id} className="grid gap-1 rounded-lg bg-[#f9fafb] p-2">
             <div className="flex items-center gap-2">
-              <b className="min-w-0 flex-1 text-[13px] font-semibold text-[#101828] [overflow-wrap:anywhere]">{s.title || "Video mẫu"}</b>
+              <b className="min-w-0 flex-1 text-[13px] font-semibold text-[#101828] [overflow-wrap:anywhere]">{s.kind === "photo" ? "🖼 " : s.kind === "link" ? "🔗 " : "🎬 "}{s.title || "Mẫu"}</b>
               <button type="button" disabled={busy} onClick={() => void removeSample(s.id)} className={btnSm}>
                 Xoá
               </button>
             </div>
             <p className="text-[12.5px] leading-[18px] text-[#475467] [overflow-wrap:anywhere]">{s.recipe}</p>
+            {knobWords(s.knobs) || s.knobs?.voice ? (
+              <p className="text-[12px] leading-[17px] text-[#067647] [overflow-wrap:anywhere]">Bài tự động sẽ theo: {[knobWords(s.knobs), s.knobs?.voice ? `giọng viết: ${s.knobs.voice}` : ""].filter(Boolean).join(" · ")}</p>
+            ) : null}
           </div>
         ))}
       </div>

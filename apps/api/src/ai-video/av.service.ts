@@ -16,7 +16,7 @@ import { AV_TEMPLATES, templateOf } from './av.templates';
 import { fileHref, signFile } from './av.files';
 import { synthVoice, VOICE_MAX_CHARS, VOICE_NAMES, VOICES, voiceConfigured, voiceProvider } from './av.voice';
 import { buildTimeline } from './core/timeline';
-import { BRAIN_KEY, brainPrompt, learnFromFrames, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
+import { BRAIN_KEY, brainPrompt, imageAsBase64, learnFromFrames, linkPreview, sampleLinkOk, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -159,19 +159,42 @@ export class AiVideoService {
     return { brain: b, canEdit: true };
   }
 
-  /** Learn a style from a sample video: the browser sends ~12 frames, Claude writes the recipe. */
+  /**
+   * Learn a style for THIS salon (kept in its own brain row, never shared):
+   * - a sample video: the browser sends ~12 frames;
+   * - rt518 sample pictures (designed posts, covers): 1–6 images, `kind: 'photo'`;
+   * - rt518 a link (TikTok, YouTube, Instagram, Facebook, Pinterest…): the
+   *   server reads its cover picture and title.
+   * The recipe steers the AI video editor; its knobs steer the automatic posts.
+   */
   async learnSample(user: AuthenticatedUser, body: Record<string, unknown>) {
     const tenantId = this.scope(user);
     if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner can teach Ngọc a style');
-    const frames = (Array.isArray(body?.frames) ? body.frames : []).map(String).filter((x) => /^[A-Za-z0-9+/=]{100,}$/.test(x) && x.length < 500_000).slice(0, 12);
-    if (frames.length < 4) throw new BadRequestException('Không đọc được đủ khung hình từ video mẫu — thử file MP4 khác.');
+    const kind: 'video' | 'photo' | 'link' = body?.kind === 'photo' ? 'photo' : typeof body?.link === 'string' && body.link.trim() ? 'link' : 'video';
+    let title = String(body?.title ?? '').slice(0, 120);
+    let frames: Array<string | { data: string; type: string }> = [];
+    let source: string | undefined;
+    if (kind === 'link') {
+      const u = sampleLinkOk(String(body.link));
+      if (!u) throw new BadRequestException('Link chưa hỗ trợ — dán link TikTok, YouTube, Instagram, Facebook hoặc Pinterest (https).');
+      const pv = await linkPreview(u);
+      const img = pv.image ? await imageAsBase64(pv.image) : null;
+      if (!img) throw new BadRequestException('Không đọc được ảnh bìa của link này (trang có thể chặn). Tải video/ảnh về máy rồi gửi file.');
+      frames = [img];
+      source = u.toString();
+      if (!title) title = pv.title || u.hostname.replace(/^www\./, '');
+    } else {
+      frames = (Array.isArray(body?.frames) ? body.frames : []).map(String).filter((x) => /^[A-Za-z0-9+/=]{100,}$/.test(x) && x.length < 500_000).slice(0, kind === 'photo' ? 6 : 12);
+      if (kind === 'video' && frames.length < 4) throw new BadRequestException('Không đọc được đủ khung hình từ video mẫu — thử file MP4 khác.');
+      if (kind === 'photo' && frames.length < 1) throw new BadRequestException('Chưa có ảnh mẫu nào đọc được.');
+    }
     await this.assertBudget(tenantId, user);
     const cur = await this.getBrain(tenantId);
-    if (cur.samples.length >= 8) throw new BadRequestException('Đã đủ 8 video mẫu — xoá bớt một mẫu cũ trước.');
-    const r = await learnFromFrames(avSettings().model, String(body?.title ?? '').slice(0, 120), String(body?.note ?? '').slice(0, 300), frames);
+    if (cur.samples.length >= 8) throw new BadRequestException('Đã đủ 8 mẫu — xoá bớt một mẫu cũ trước.');
+    const r = await learnFromFrames(avSettings().model, title, String(body?.note ?? '').slice(0, 300), frames, fetch, process.env, { kind, source });
     await this.logClaude(tenantId, null, r, user.userId, 'learn-sample');
     const b = await this.saveBrain(tenantId, { addSample: r.sample });
-    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.sample_learned', resourceType: 'setting', resourceId: BRAIN_KEY, metadata: { title: r.sample.title } });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.sample_learned', resourceType: 'setting', resourceId: BRAIN_KEY, metadata: { title: r.sample.title, kind } });
     return { brain: b, canEdit: true };
   }
 

@@ -15,7 +15,8 @@ import { Readable } from 'stream';
 import { checkStt, startStt, sttConfigured } from '../ai-video/av.providers';
 import { captionWords, type CaptionWord } from './autopilot';
 import { SHOP } from './client-view';
-import { cleanFraming, styleFor } from './design-style';
+import { cleanFraming, styleFor, withHouseStyle } from './design-style';
+import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
@@ -483,7 +484,8 @@ export class AutopilotService {
     if (!slots.length) return { planned: 0, short: 0 };
 
     const readyRows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, status: 'ready' }, take: 400 }).catch(() => []);
-    const style = styleFor(info.industry);
+    // rt518: this salon's own style (its samples) on top of its trade's.
+    const style = withHouseStyle(styleFor(info.industry), await this.houseKnobs(tenantId));
     const plan = planSlots(slots, readyRows.map((r) => this.toAsset(r)), null, style);
     if (!plan.posts.length) return { planned: 0, short: plan.short };
 
@@ -506,7 +508,7 @@ export class AutopilotService {
     const link = printedLink(shop.bookingUrl);
     let planned = 0;
     for (const [i, p] of plan.posts.entries()) {
-      const { caption, headline } = await this.writeCaption(tenantId, info, p, shop, recent, lang);
+      const { caption, headline } = await this.writeCaption(tenantId, info, p, shop, recent, lang, (style as { voice?: string }).voice);
       recent.unshift(caption);
       const lead = byId.get(p.assetIds[0]);
       const spec = designSpecFor(p, i, {
@@ -551,10 +553,16 @@ export class AutopilotService {
     return { planned, short: plan.short };
   }
 
+  /** rt518: the knobs this salon's own samples taught (its brain row only). */
+  private async houseKnobs(tenantId: string) {
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BRAIN_KEY } } }).catch(() => null);
+    return brainKnobs(readBrain(row?.value ?? null));
+  }
+
   /** The caption, marked by the machine itself: up to two tries, then a plain true one. */
   private async writeCaption(
     tenantId: string, info: { name: string; market: string; restaurant: boolean; city: string; tz: string; industry?: string },
-    p: PlannedPost, shop: Parameters<typeof checkPost>[1], recent: string[], lang: 'vi' | 'en' | 'fr',
+    p: PlannedPost, shop: Parameters<typeof checkPost>[1], recent: string[], lang: 'vi' | 'en' | 'fr', voice?: string,
   ): Promise<{ caption: string; headline: string | null }> {
     const fallback = { caption: fallbackCaption(info.name, p.category, p.subjects, lang), headline: null };
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fallback;
@@ -562,6 +570,7 @@ export class AutopilotService {
     const ask = [
       `Business: ${info.name}${info.city ? ` in ${info.city}` : ''} — ${styleFor(info.industry ?? '').brief}`,
       "Use this trade's own vocabulary; never words that belong to another trade (no nails for a restaurant, no dishes for a salon).",
+      ...(voice ? [`This business's own writing voice, learned from its samples (follow it): ${voice}`] : []),
       `Post type: ${p.kind === 'video' ? 'a short vertical video (Reel)' : p.kind === 'carousel' ? `a carousel of ${p.assetIds.length} photos` : 'one photo'}.`,
       `What it shows: ${p.subjects.join('; ') || CATEGORY_LABEL[p.category as keyof typeof CATEGORY_LABEL] || 'the business'}.`,
       `Posting month: ${month}.`,

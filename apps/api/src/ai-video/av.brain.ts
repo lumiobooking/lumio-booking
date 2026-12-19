@@ -12,7 +12,23 @@ import { randomUUID } from 'crypto';
  */
 
 export const BRAIN_KEY = 'ai_video_brain';
-export type AvBrainSample = { id: string; title: string; recipe: string; createdAt: string };
+/**
+ * rt518 — the house style in numbers, so the AUTOMATIC posts (photo designs
+ * and reels, ../content/autopilot) follow this salon's samples too, not only
+ * the AI video editor. Each sample carries what it showed; newer samples win.
+ */
+export type StyleKnobs = {
+  layout?: 'card' | 'scrim' | 'band' | 'editorial';
+  type?: 'modern' | 'editorial' | 'friendly' | 'clinical';
+  transition?: 'fade' | 'slide' | 'zoom';
+  pace?: 'slow' | 'medium' | 'fast';
+  mood?: 'soft' | 'calm' | 'warm' | 'upbeat' | 'elegant';
+  accent?: string;
+  fx?: Array<'sparkle' | 'grain' | 'scribble'>;
+  /** how the captions are written: tone, length, emoji — one short line */
+  voice?: string;
+};
+export type AvBrainSample = { id: string; title: string; recipe: string; createdAt: string; kind?: 'video' | 'photo' | 'link'; source?: string; knobs?: StyleKnobs };
 export type AvBrain = { terms: string[]; notes: string[]; samples: AvBrainSample[]; signature: string; learned: string[] };
 export const BRAIN_LIMITS = { terms: 80, termLen: 60, notes: 30, noteLen: 240, samples: 8, recipeLen: 1800, learned: 24, signatureLen: 400 } as const;
 
@@ -39,7 +55,12 @@ export function readBrain(raw: unknown): AvBrain {
     .map((s): AvBrainSample | null => {
       const o = (s ?? {}) as Record<string, unknown>;
       return typeof o.id === 'string' && typeof o.recipe === 'string' && o.recipe.trim()
-        ? { id: o.id, title: String(o.title ?? '').slice(0, 120), recipe: o.recipe.slice(0, BRAIN_LIMITS.recipeLen), createdAt: String(o.createdAt ?? '') }
+        ? {
+          id: o.id, title: String(o.title ?? '').slice(0, 120), recipe: o.recipe.slice(0, BRAIN_LIMITS.recipeLen), createdAt: String(o.createdAt ?? ''),
+          ...(o.kind === 'photo' || o.kind === 'link' || o.kind === 'video' ? { kind: o.kind } : {}),
+          ...(typeof o.source === 'string' && /^https:\/\//.test(o.source) ? { source: o.source.slice(0, 400) } : {}),
+          ...(o.knobs ? { knobs: cleanKnobs(o.knobs) } : {}),
+        }
         : null;
     })
     .filter((s): s is AvBrainSample => s !== null)
@@ -88,24 +109,35 @@ AI kia chỉ có các công cụ sau: cắt lời; phụ đề (hộp kem gõ ki
 Viết công thức bằng tiếng Việt, tối đa 1200 ký tự, dạng các ý ngắn cách nhau bằng dấu chấm phẩy, gồm: kiểu phụ đề và vị trí; có dùng cụm từ khoá lớn không, mật độ (mấy giây một cụm), kiểu chữ và màu chủ đạo, vị trí hay dùng; chữ hoa hay thường; nhịp đổi khung hình / phóng gần; có màn mở đầu và màn kết thế nào; cảm giác chung (trẻ trung, sang, nghiêm túc…). Chỉ mô tả điều THẤY được trong khung hình; không đoán nội dung lời nói; hiệu ứng nào nằm ngoài bộ công cụ thì ghi "ngoài khả năng: …" ở cuối. Chỉ trả về công thức, không mở đầu, không giải thích.`;
 
 /** The AI looks at frames of a sample video → a style recipe. frames = base64 JPEG without the data: prefix. */
-export async function learnFromFrames(model: string, title: string, note: string, frames: string[], fetchFn: FetchFn = fetch, env: Record<string, string | undefined> = process.env): Promise<{ sample: AvBrainSample; tokensIn: number; tokensOut: number; model: string }> {
+export async function learnFromFrames(
+  model: string, title: string, note: string, frames: Array<string | { data: string; type: string }>, fetchFn: FetchFn = fetch, env: Record<string, string | undefined> = process.env,
+  opts: { kind?: 'video' | 'photo' | 'link'; source?: string } = {},
+): Promise<{ sample: AvBrainSample; tokensIn: number; tokensOut: number; model: string }> {
   const apiKey = String(env.ANTHROPIC_API_KEY ?? '').trim();
   if (!apiKey) throw new Error('Máy chủ chưa có khoá AI — báo Lumio.');
-  const content: Array<Record<string, unknown>> = frames.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }));
-  content.push({ type: 'text', text: `Đây là ${frames.length} khung hình của video mẫu "${title || 'không tên'}".${note ? ` Ghi chú: ${note}` : ''}\nHãy viết công thức dựng.` });
+  const kind = opts.kind ?? 'video';
+  const content: Array<Record<string, unknown>> = frames.map((f) => ({ type: 'image', source: { type: 'base64', media_type: typeof f === 'string' ? 'image/jpeg' : f.type, data: typeof f === 'string' ? f : f.data } }));
+  const what = kind === 'photo' ? `${frames.length} ảnh mẫu` : kind === 'link' ? `ảnh bìa của bài mẫu (link)` : `${frames.length} khung hình của video mẫu`;
+  content.push({ type: 'text', text: `Đây là ${what} "${title || 'không tên'}".${note ? ` Ghi chú: ${note}` : ''}\nHãy viết công thức.` });
+  const system = (kind === 'photo' ? LEARN_PHOTO_SYSTEM : LEARN_SYSTEM) + KNOBS_ASK;
   const res = await fetchFn('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     signal: AbortSignal.timeout(110_000),
     headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model, max_tokens: 1500, system: LEARN_SYSTEM, messages: [{ role: 'user', content }] }),
+    body: JSON.stringify({ model, max_tokens: 1800, system, messages: [{ role: 'user', content }] }),
   }).catch((e) => {
-    throw new Error(e instanceof Error && /abort|timeout/i.test(e.name + e.message) ? 'AI phân tích quá lâu — thử lại với video ngắn hơn.' : 'Không gọi được AI — thử lại sau.');
+    throw new Error(e instanceof Error && /abort|timeout/i.test(e.name + e.message) ? 'AI phân tích quá lâu — thử lại với mẫu ngắn hơn.' : 'Không gọi được AI — thử lại sau.');
   });
   const j = (await res.json().catch(() => ({}))) as { content?: Array<{ type?: string; text?: string }>; usage?: { input_tokens?: number; output_tokens?: number }; model?: string; error?: { message?: string } };
-  if (!res.ok) throw new Error(`AI không phân tích được video mẫu: ${j.error?.message || `HTTP ${res.status}`}`);
-  const recipe = (j.content ?? []).filter((c) => c.type === 'text' && typeof c.text === 'string').map((c) => c.text as string).join('').trim().slice(0, BRAIN_LIMITS.recipeLen);
-  if (recipe.length < 40) throw new Error('AI không rút ra được công thức từ video này — thử video khác hoặc ghi chú rõ hơn.');
-  return { sample: { id: randomUUID(), title: title.trim().slice(0, 120), recipe, createdAt: new Date().toISOString() }, tokensIn: j.usage?.input_tokens ?? 0, tokensOut: j.usage?.output_tokens ?? 0, model: j.model || model };
+  if (!res.ok) throw new Error(`AI không phân tích được mẫu: ${j.error?.message || `HTTP ${res.status}`}`);
+  const raw = (j.content ?? []).filter((c) => c.type === 'text' && typeof c.text === 'string').map((c) => c.text as string).join('').trim();
+  const { recipe: text, knobs } = splitRecipe(raw);
+  const recipe = text.slice(0, BRAIN_LIMITS.recipeLen);
+  if (recipe.length < 40) throw new Error('AI không rút ra được công thức từ mẫu này — thử mẫu khác hoặc ghi chú rõ hơn.');
+  return {
+    sample: { id: randomUUID(), title: title.trim().slice(0, 120), recipe, createdAt: new Date().toISOString(), kind, ...(opts.source ? { source: opts.source } : {}), knobs },
+    tokensIn: j.usage?.input_tokens ?? 0, tokensOut: j.usage?.output_tokens ?? 0, model: j.model || model,
+  };
 }
 
 const REFLECT_SYSTEM = `Bạn giúp ghi nhớ sở thích dựng video của MỘT tiệm. Bạn nhận: các yêu cầu sửa chủ tiệm đã gõ cho 1 video vừa được duyệt, tóm tắt bản cuối cùng, và những điều đã ghi nhớ trước đó.
@@ -133,4 +165,105 @@ export async function reflect(model: string, brain: AvBrain, requests: string[],
   } catch {
     return null;
   }
+}
+
+
+// ------------------------------------------------------------------ rt518
+
+const ONE = <T extends string>(v: unknown, list: readonly T[]): T | undefined => (list as readonly string[]).includes(String(v)) ? (v as T) : undefined;
+
+/** Only values the designers know; anything else is dropped. */
+export function cleanKnobs(raw: unknown): StyleKnobs {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: StyleKnobs = {};
+  const layout = ONE(r.layout, ['card', 'scrim', 'band', 'editorial'] as const); if (layout) out.layout = layout;
+  const type = ONE(r.type, ['modern', 'editorial', 'friendly', 'clinical'] as const); if (type) out.type = type;
+  const transition = ONE(r.transition, ['fade', 'slide', 'zoom'] as const); if (transition) out.transition = transition;
+  const pace = ONE(r.pace, ['slow', 'medium', 'fast'] as const); if (pace) out.pace = pace;
+  const mood = ONE(r.mood, ['soft', 'calm', 'warm', 'upbeat', 'elegant'] as const); if (mood) out.mood = mood;
+  if (typeof r.accent === 'string' && /^#[0-9a-f]{6}$/i.test(r.accent.trim())) out.accent = r.accent.trim().toUpperCase();
+  if (Array.isArray(r.fx)) {
+    const fx = [...new Set(r.fx.map((x) => ONE(x, ['sparkle', 'grain', 'scribble'] as const)).filter((x): x is 'sparkle' | 'grain' | 'scribble' => !!x))];
+    out.fx = fx;
+  }
+  if (typeof r.voice === 'string' && r.voice.trim()) out.voice = r.voice.trim().replace(/\s+/g, ' ').slice(0, 200);
+  return out;
+}
+
+/** The salon's style in numbers: oldest sample first, so the newest wins key by key. */
+export function brainKnobs(b: AvBrain): StyleKnobs {
+  const out: StyleKnobs = {};
+  for (const s of [...b.samples].reverse()) Object.assign(out, s.knobs ?? {});
+  return out;
+}
+
+/**
+ * The AI's answer: the recipe text, then one line "KNOBS: {json}". The line is
+ * taken off the recipe the owner reads and kept as numbers for the designers.
+ */
+export function splitRecipe(text: string): { recipe: string; knobs: StyleKnobs } {
+  const m = text.match(/\n?\s*KNOBS\s*:\s*(\{[\s\S]*\})\s*$/);
+  if (!m) return { recipe: text.trim(), knobs: {} };
+  let knobs: StyleKnobs = {};
+  try { knobs = cleanKnobs(JSON.parse(m[1])); } catch { knobs = {}; }
+  return { recipe: text.slice(0, m.index).trim(), knobs };
+}
+
+export const KNOBS_ASK = `\nCuối cùng, thêm MỘT dòng riêng bắt đầu bằng "KNOBS:" rồi một JSON (không giải thích) mô tả phong cách cho máy thiết kế ảnh và video tự động: {"layout": "card"|"scrim"|"band"|"editorial", "type": "modern"|"editorial"|"friendly"|"clinical", "transition": "fade"|"slide"|"zoom", "pace": "slow"|"medium"|"fast", "mood": "soft"|"calm"|"warm"|"upbeat"|"elegant", "accent": "#RRGGBB" (màu nhấn chủ đạo thấy được), "fx": mảng gồm "sparkle"/"grain"/"scribble" nếu thấy, "voice": một câu tiếng Việt ngắn tả giọng chữ (trang trọng/thân mật, ngắn/dài, có emoji không)}. Bỏ khoá nào không thấy rõ.`;
+
+export const LEARN_PHOTO_SYSTEM = `Bạn là nhà thiết kế bài đăng mạng xã hội. Bạn nhận 1–6 ẢNH MẪU (bài đăng đã thiết kế, ảnh bìa, poster) mà một tiệm muốn bài của mình giống theo. Rút ra "công thức thiết kế" để máy thiết kế bắt chước phong cách, KHÔNG chép nội dung, logo hay chữ của người khác.
+Viết bằng tiếng Việt, tối đa 1000 ký tự, các ý ngắn cách nhau bằng dấu chấm phẩy: bố cục (chữ trên ảnh, khung thẻ, dải màu, kiểu tạp chí); vị trí chữ; kiểu chữ (hiện đại, có chân, tròn thân thiện, gọn gàng y tế); chữ hoa hay thường; lượng chữ (không chữ / 2–5 chữ / câu dài); màu chủ đạo và màu nhấn; độ sáng (sáng, tối, tương phản); chi tiết trang trí (lấp lánh, hạt phim, nét vẽ tay); cảm giác chung. Chỉ mô tả điều THẤY được. Chỉ trả về công thức.`;
+
+const LINK_HOSTS = /(^|\.)(tiktok\.com|youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|pinterest\.com|pin\.it|canva\.com|behance\.net|dribbble\.com)$/i;
+
+/** A link a person pasted as a style sample: only well-known social and design sites, https only. */
+export function sampleLinkOk(raw: string): URL | null {
+  try {
+    const u = new URL(String(raw ?? '').trim());
+    if (u.protocol !== 'https:') return null;
+    if (!LINK_HOSTS.test(u.hostname)) return null;
+    return u;
+  } catch { return null; }
+}
+
+/** A picture URL the server may download: https, a public host name (no IP literal, no localhost). */
+export function publicImageUrl(raw: string): string | null {
+  try {
+    const u = new URL(String(raw ?? '').replace(/&amp;/g, '&').trim());
+    if (u.protocol !== 'https:') return null;
+    const h = u.hostname.toLowerCase();
+    if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.')) return null;
+    return u.toString();
+  } catch { return null; }
+}
+
+/** From a pasted link: its cover picture and title (oEmbed where the site has one, else the page's og: tags). */
+export async function linkPreview(link: URL, fetchFn: FetchFn = fetch): Promise<{ image: string | null; title: string }> {
+  const host = link.hostname.toLowerCase();
+  const oembed = /tiktok\.com$/.test(host) ? `https://www.tiktok.com/oembed?url=${encodeURIComponent(link.toString())}`
+    : /(youtube\.com|youtu\.be)$/.test(host) ? `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(link.toString())}`
+    : null;
+  if (oembed) {
+    const r = await fetchFn(oembed, { signal: AbortSignal.timeout(12_000) }).catch(() => null);
+    const j = r && r.ok ? (await r.json().catch(() => null)) as { thumbnail_url?: string; title?: string } | null : null;
+    if (j?.thumbnail_url) return { image: publicImageUrl(j.thumbnail_url), title: String(j.title ?? '').slice(0, 120) };
+  }
+  const r = await fetchFn(link.toString(), { signal: AbortSignal.timeout(12_000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LumioBot/1.0)' }, redirect: 'follow' }).catch(() => null);
+  const html = r && r.ok ? (await r.text().catch(() => '')).slice(0, 400_000) : '';
+  const meta = (prop: string) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]*content=["']([^"']+)["']`, 'i'))?.[1]
+    ?? html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${prop}["']`, 'i'))?.[1] ?? '';
+  return { image: publicImageUrl(meta('og:image')), title: meta('og:title').slice(0, 120) };
+}
+
+/** Downloads one picture (≤ 6 MB, image/*) as base64 for the AI. */
+export async function imageAsBase64(url: string, fetchFn: FetchFn = fetch): Promise<{ data: string; type: string } | null> {
+  const ok = publicImageUrl(url);
+  if (!ok) return null;
+  const r = await fetchFn(ok, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (!r || !r.ok) return null;
+  const type = String(r.headers.get('content-type') ?? '').split(';')[0].trim();
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(type)) return null;
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (!buf.length || buf.length > 6 * 1024 * 1024) return null;
+  return { data: buf.toString('base64'), type };
 }

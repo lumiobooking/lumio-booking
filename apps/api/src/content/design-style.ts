@@ -200,3 +200,36 @@ export function leadRank(style: IndustryStyle, category: string | null | undefin
 export function accentFor(style: IndustryStyle, salonAccent: string | null | undefined): string {
   return /^#[0-9a-f]{6}$/i.test(String(salonAccent ?? '')) ? String(salonAccent) : style.accent;
 }
+
+/**
+ * rt518 — THIS SALON'S OWN STYLE on top of its trade's.
+ *
+ * The salon's samples (videos, designed posts, links — ../ai-video/av.brain,
+ * kept in that salon's own settings row) are read into a few knobs; they win
+ * over the trade's defaults for the automatic posts. Nothing here is shared
+ * between salons: the knobs come from one tenant's row, and the trade table
+ * stays as it is for everyone else.
+ */
+export interface HouseKnobs {
+  layout?: Layout; type?: TypeFace; transition?: Transition; pace?: 'slow' | 'medium' | 'fast';
+  mood?: Mood; accent?: string; fx?: Fx[]; voice?: string;
+}
+const PACE: Record<'slow' | 'medium' | 'fast', { photoHold: number; clipMax: number; motion: number }> = {
+  slow: { photoHold: 3.0, clipMax: 5, motion: 0.03 },
+  medium: { photoHold: 2.3, clipMax: 4, motion: 0.05 },
+  fast: { photoHold: 1.6, clipMax: 2.8, motion: 0.08 },
+};
+export function withHouseStyle(style: IndustryStyle, k: HouseKnobs | null | undefined): IndustryStyle & { voice?: string } {
+  if (!k || !Object.keys(k).length) return style;
+  return {
+    ...style,
+    layouts: k.layout ? [k.layout, ...style.layouts.filter((l) => l !== k.layout)] : style.layouts,
+    type: k.type ?? style.type,
+    transition: k.transition ?? style.transition,
+    mood: k.mood ?? style.mood,
+    accent: k.accent && /^#[0-9a-f]{6}$/i.test(k.accent) ? k.accent : style.accent,
+    fx: k.fx ? [...k.fx] : style.fx,
+    ...(k.pace ? PACE[k.pace] : {}),
+    ...(k.voice ? { voice: k.voice } : {}),
+  };
+}

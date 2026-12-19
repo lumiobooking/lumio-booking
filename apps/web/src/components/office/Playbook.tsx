@@ -176,6 +176,7 @@ export type AdPlanView = {
   spend: { metaCents: number; googleCents: number; totalCents: number } | null;
   bookings: { meta: number; google: number }; perBooking: { meta: number | null; google: number | null };
   formats: { name: string; aim: string }[]; note: string;
+  walkin?: { contacts: number | null; perContact: number | null; note: string };
 };
 
 export function AdPlan({ v, phone }: { v: AdPlanView; phone: boolean }) {
@@ -183,11 +184,15 @@ export function AdPlan({ v, phone }: { v: AdPlanView; phone: boolean }) {
     <div style={{ display: 'grid', gap: 14 }}>
       {/* where the salon is this month */}
       <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'repeat(3, minmax(0,1fr))', gap: 8 }}>
-        {[
+        {(v.walkin ? [
+          { l: 'Đã chi tháng này', v: v.spend ? money(v.spend.totalCents) : 'Chưa nhập', s: v.spend ? `Google ${money(v.spend.googleCents)} · Meta ${money(v.spend.metaCents)}` : 'Chuyên viên nhập ở mục 6 câu hỏi' },
+          { l: 'Gọi và chỉ đường trên Google', v: v.walkin.contacts === null ? '—' : `${v.walkin.contacts} lượt`, s: v.walkin.contacts === null ? 'Chưa nối hồ sơ Google' : 'cả tháng, mọi nguồn' },
+          { l: 'Tiền quảng cáo mỗi lượt', v: v.walkin.perContact != null ? money(v.walkin.perContact) : '—', s: v.walkin.perContact != null ? 'tiền quảng cáo ÷ lượt gọi và chỉ đường' : 'Cần tiền quảng cáo và số của Google' },
+        ] : [
           { l: 'Đã chi tháng này', v: v.spend ? money(v.spend.totalCents) : 'Chưa nhập', s: v.spend ? `Google ${money(v.spend.googleCents)} · Meta ${money(v.spend.metaCents)}` : 'Chuyên viên nhập ở mục 6 câu hỏi' },
           { l: 'Google Ads', v: `${v.bookings.google} lịch hẹn`, s: v.perBooking.google != null ? `${money(v.perBooking.google)} mỗi lịch hẹn` : 'Chưa tính được giá mỗi lịch' },
           { l: 'Facebook & Instagram', v: `${v.bookings.meta} lịch hẹn`, s: v.perBooking.meta != null ? `${money(v.perBooking.meta)} mỗi lịch hẹn` : 'Chưa tính được giá mỗi lịch' },
-        ].map((x) => (
+        ]).map((x) => (
           <div key={x.l} style={{ ...box, padding: '12px 14px', display: 'grid', gap: 2 }}>
             <span style={{ fontSize: 13, color: C.mute }}>{x.l}</span>
             <span style={{ fontSize: 24, fontWeight: 600, fontFamily: serif, fontVariantNumeric: 'tabular-nums' }}>{x.v}</span>
@@ -196,6 +201,7 @@ export function AdPlan({ v, phone }: { v: AdPlanView; phone: boolean }) {
         ))}
       </div>
 
+      {v.walkin && <span style={{ fontSize: 13, color: C.mute }}>{v.walkin.note}</span>}
       <div style={{ display: 'grid', gap: 6 }}>
         <b style={{ fontFamily: serif, fontSize: 18, fontWeight: 600 }}>Phân bổ ngân sách theo mức</b>
         <span style={{ fontSize: 13, color: C.mute }}>Ngân sách thử nghiệm đề xuất, không phải mức đảm bảo có khách.{v.current != null ? ' Dòng tô màu là mức tiệm đang chạy.' : ''}</span>

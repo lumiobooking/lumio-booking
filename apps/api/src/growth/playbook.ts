@@ -205,6 +205,18 @@ export type SitState = 'on' | 'off' | 'partial';
 export interface Situation { key: string; situation: string; solution: string; state: SitState; result: string }
 
 export function situations(f: PlaybookFacts): Situation[] {
+  // rt528: a business not booking on Lumio — the situations it really has, no booking, no no-show.
+  if (f.mode === 'walkin') {
+    const place = f.fnb ? 'quán' : 'tiệm';
+    return [
+      { key: 'busy', situation: `Khách gọi lúc ${place} bận`, solution: f.fnb ? 'Tổng đài AI nghe máy, trả lời menu, giờ mở cửa, đặt bàn' : 'Tổng đài AI nghe máy, trả lời giá và giờ mở cửa', state: f.calls ? 'on' : 'off', result: f.calls ? `${f.calls} cuộc AI nghe` : 'Chưa bật tổng đài AI' },
+      { key: 'price', situation: f.fnb ? 'Khách hỏi menu, giá trên Facebook, Instagram' : 'Khách hỏi giá trên Facebook, Instagram', solution: f.fnb ? 'AI trả lời tin nhắn, gửi menu, địa chỉ, link đặt món' : 'AI trả lời tin nhắn, gửi bảng giá và địa chỉ', state: f.messengerReplies ? 'on' : f.messengerThreads ? 'partial' : 'off', result: f.messengerReplies ? `${f.messengerThreads} khách nhắn · ${f.messengerReplies} tin AI trả lời` : f.messengerThreads ? `${f.messengerThreads} khách nhắn, chưa bật AI trả lời` : 'Chưa nối trang Facebook / Instagram' },
+      { key: 'find', situation: `Khách tìm ${place} trên Google Maps`, solution: 'Hồ sơ Google đủ ảnh, giờ, menu và giá; nút gọi, chỉ đường', state: f.gbpConnected ? 'on' : 'off', result: f.gbp ? `${f.gbp.calls} cuộc gọi · ${f.gbp.directions} lượt chỉ đường` : 'Chưa nối hồ sơ Google' },
+      { key: 'review', situation: 'Khách xem đánh giá trước khi chọn', solution: 'Xin đánh giá bằng mã QR, trả lời mọi đánh giá trong ngày', state: f.reviewReplies ? 'on' : f.gbpConnected ? 'partial' : 'off', result: f.gbpConnected ? `${f.reviews} đánh giá mới · ${f.reviewReplies} lần trả lời` : 'Chưa nối hồ sơ Google' },
+      { key: 'regular', situation: 'Khách ghé một lần rồi quên', solution: 'Tích điểm, quà sinh nhật, tin mời khách lâu không ghé', state: f.loyaltyOn ? 'on' : 'off', result: f.loyaltyOn ? `${f.loyaltyClients} khách tích điểm trong tháng` : 'Chưa bật tích điểm' },
+      { key: 'gift', situation: 'Khách muốn mua quà tặng', solution: `Thẻ quà của ${place}, xem số dư trên điện thoại`, state: f.giftCards ? 'on' : 'off', result: f.giftCards ? `${f.giftCards} thẻ quà bán được` : 'Chưa bán thẻ quà' },
+    ];
+  }
   const online = ch(f, ...ONLINE);
   const chat = ch(f, 'messenger', 'facebook', 'instagram', 'zalo');
   return [
@@ -287,6 +299,8 @@ export interface AdPlan {
   bookings: { meta: number; google: number };
   perBooking: { meta: number | null; google: number | null };
   formats: typeof META_FORMATS; note: string;
+  /** rt528: a business not booking on Lumio — spend against the month's calls and directions, said honestly */
+  walkin?: { contacts: number | null; perContact: number | null; note: string };
 }
 
 export function adPlan(group: TradeGroup, f: PlaybookFacts): AdPlan {
@@ -304,6 +318,13 @@ export function adPlan(group: TradeGroup, f: PlaybookFacts): AdPlan {
       google: f.spend?.googleCents && google ? Math.round(f.spend.googleCents / google) : null,
     },
     formats: META_FORMATS,
+    ...(f.mode === 'walkin' ? (() => {
+      const contacts = f.gbp ? f.gbp.calls + f.gbp.directions : null;
+      return { walkin: {
+        contacts, perContact: total && contacts ? Math.round(total / contacts) : null,
+        note: 'Quán, tiệm không dùng đặt lịch Lumio nên không biết khách nào đến từ quảng cáo. Lumio so tiền quảng cáo với tổng lượt gọi và chỉ đường trên Google cả tháng, và so tháng có chạy với tháng không chạy.',
+      } };
+    })() : {}),
     note: group === 'fnb'
       ? 'Nhà hàng có hình ảnh tốt và chương trình bán hàng hấp dẫn có thể ưu tiên Meta hơn Google.'
       : 'Không bắt buộc mọi tiệm chia như bảng. Ngân sách thấp thì dồn vào một kênh, không chia nhỏ cho nhiều chiến dịch cùng lúc.',

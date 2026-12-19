@@ -2,7 +2,7 @@ import { UserRole } from '@prisma/client';
 import { GrowthService } from './growth.service';
 import { contactsOf, resolveMode, cleanModeChoice } from './measure-mode';
 import { assess, goals, outcomes, scorecard, sources, stages, value } from './strategy';
-import { leaks, type PlaybookFacts } from './playbook';
+import { leaks, situations, type PlaybookFacts } from './playbook';
 import { buildRollout } from './rollout';
 import { headlineWalkin } from './month-work';
 
@@ -39,7 +39,7 @@ describe('rt528 how a business is measured', () => {
     const sc = scorecard(f);
     expect(sc.map((x) => x.name)).toEqual(['Google Maps', 'Đánh giá Google', 'Khách liên hệ', 'Mạng xã hội', 'Khách quen']);
     expect(sc[4].level).toBe('unknown');
-    const text = JSON.stringify([sc, assess(f, null), sources(f), outcomes(f, { articles: 2 }), leaks(f),
+    const text = JSON.stringify([sc, assess(f, null), sources(f), outcomes(f, { articles: 2 }), leaks(f), situations(f),
       stages({ start: '2026-12-01', today: '2026-12-19', f, step: () => 'todo', trackingOk: false, hasBase: false })]);
     expect(text).not.toMatch(BOOKING_WORDS);
     expect(text).toContain('quán');
@@ -94,5 +94,15 @@ describe('rt528 the choice is per business', () => {
     expect((await svc.modeOf('B', false)).mode).toBe('booking');
     await svc.setMode(user('B'), 'auto');
     expect((await svc.modeOf('B', false))).toMatchObject({ mode: 'booking', choice: 'auto' });
+  });
+});
+
+describe('rt528 ads for a business not booking on Lumio', () => {
+  it('spend is set against the month’s calls and directions, never “per appointment”', () => {
+    const { adPlan } = jest.requireActual('./playbook');
+    const a = adPlan('fnb', F({ spend: { metaCents: 30000, googleCents: 0 } }));
+    expect(a.walkin).toMatchObject({ contacts: 550, perContact: Math.round(30000 / 550) });
+    expect(a.walkin.note).not.toMatch(/lịch hẹn/);
+    expect(adPlan('beauty', F({ mode: 'booking' })).walkin).toBeUndefined();
   });
 });

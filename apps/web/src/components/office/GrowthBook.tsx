@@ -19,7 +19,6 @@ import { ContentFocus, type FocusView } from './ContentFocus';
 import { PhotoDropCard } from './PhotoDropCard';
 import { Assessment, LeadCard, NeedData, Outcomes, PlanEditor, Scorecard, Stages, Strategy, Summary, ValueCard, Wrap, type StrategyView } from './StrategyParts';
 import { BigBars, ContentPlan, Fold, Overview, WorkDone, type ContentPlanView, type TrendMonth, type WorkGroup } from './ClientReport';
-import { clientWork } from '../../lib/client-work';
 import { AdPlan, Leaks, Situations, TradeChannels, type AdPlanView, type LeakView, type SituationRow, type TradeView } from './Playbook';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { D, docBox, Mark, serif } from './doc-style';
@@ -27,10 +26,10 @@ import { RetentionMarks, RetentionPlan, RetentionReport, type RetentionView } fr
 import { useAuth } from '../../lib/auth';
 import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
-import { describeAction } from './OfficeKit';
 import { ClientEval } from './ClientEval';
 import { AiMentions, RivalsRating, SeeOnGoogle, useVisibility, VisBar, VisGrid } from './VisibilityPanel';
-import { ChannelAssessment, KeywordsAndPosts, Roadmap, SalonToDo, SearchResults, SpecialistNote, useReportSources, WorkLog } from './ReportParts';
+import { ChannelAssessment, KeywordsAndPosts, SearchResults, SpecialistNote, useReportSources } from './ReportParts';
+import { Drawer, EDIT, EDIT_BG, EditWrap, HeadlineEditor, NewTag, NO_OVERRIDES, OweBox, recent, WHEN_CHOICES, type Overrides } from './ReportEdit';
 
 type Delta = { cur: number | null; prev: number | null; pct: number | null };
 type Day = {
@@ -73,6 +72,8 @@ export type GrowthView = {
   retention?: RetentionView;
   /** rt498: team only */
   focus?: FocusView | null;
+  /** rt527: the team's hand edits; headlineAuto = the machine's line when the team rewrote it (client link) */
+  overrides?: Overrides; headlineAuto?: string;
 };
 
 const C = D;
@@ -120,7 +121,7 @@ const PARTS: { key: PartKey; tag: string; t: string; d: string }[] = [
   { key: 'x', tag: '', t: 'Phụ lục', d: 'Số liệu chi tiết' },
 ];
 /** Which tab a section lives in. */
-const PART_OF: Record<string, PartKey> = { 'cau-hoi-phu-luc': 'x', 'hien-trang': 'a', 'chien-luoc': 'b', 'giu-khach': 'b', 'lo-trinh-90': 'b', 'giu-khach-kq': 'c', 'ke-hoach': 'b', 'tien-do': 'c', 'tong-ket': 'c', 'chi-tiet': 'x', 'cam-ket': 'x' };
+const PART_OF: Record<string, PartKey> = { 'viec-tiem': 's', 'tren-google': 'a', 'roi-o-dau': 'a', kenh: 'a', 'viec-ket-qua': 'c', 'cau-hoi-phu-luc': 'c', 'hien-trang': 'a', 'chien-luoc': 'b', 'giu-khach': 'b', 'lo-trinh-90': 'b', 'giu-khach-kq': 'c', 'ke-hoach': 'b', 'tien-do': 'c', 'tong-ket': 'c', 'chi-tiet': 'x', 'cam-ket': 'x' };
 const SECTIONS = [
   { id: 'hien-trang', no: '1', t: 'Đánh giá hiện trạng', s: 'Đánh giá' },
   { id: 'chien-luoc', no: '2', t: 'Chiến lược 90 ngày', s: 'Chiến lược' },
@@ -132,12 +133,13 @@ const SECTIONS = [
 ];
 /** Old links inside the document (a question's "Xem chi tiết", a rollout step's "Xem") → where that now lives. */
 const MOVED: Record<string, string> = {
-  'cau-hoi': 'cau-hoi-phu-luc', 'ket-qua': 'tien-do', 'da-lam': 'tien-do', 'tong-quan': 'tien-do', 'mat-khach': 'hien-trang', 'tom-tat': 'hien-trang',
-  'tiem-can': 'lo-trinh-90', 'thang-toi': 'lo-trinh-90',
-  'thay-gi': 'f-google', 'khu-vuc': 'f-google', 'danh-gia': 'f-google', ai: 'f-google', kenh: 'f-google',
-  'giu-khach': 'f-he-thong', 'he-thong': 'f-he-thong', 'kenh-nganh': 'f-he-thong',
+  // rt527: one place per subject — the old duplicates point to the one that stays.
+  'cau-hoi': 'cau-hoi-phu-luc', 'ket-qua': 'tien-do', 'da-lam': 'viec-ket-qua', 'da-lam-chi-tiet': 'viec-ket-qua', 'tong-quan': 'tien-do', 'mat-khach': 'hien-trang', 'tom-tat': 'hien-trang',
+  'tiem-can': 'viec-tiem', 'f-tiem-can': 'viec-tiem', 'thang-toi': 'lo-trinh-90',
+  'thay-gi': 'tren-google', 'khu-vuc': 'tren-google', 'danh-gia': 'f-google', ai: 'tren-google',
+  'giu-khach': 'giu-khach-kq', 'he-thong': 'f-he-thong', 'kenh-nganh': 'f-he-thong',
   khach: 'f-khach', 'noi-dung': 'f-noi-dung', 'quang-cao': 'f-noi-dung', search: 'f-web', 'tu-khoa': 'f-web',
-  'lo-trinh': 'f-lo-trinh', 'quy-trinh': 'f-lo-trinh', 'du-lieu': 'f-so-lieu',
+  'lo-trinh': 'lo-trinh-90', 'quy-trinh': 'lo-trinh-90', 'f-lo-trinh': 'lo-trinh-90', 'f-nhat-ky': 'viec-ket-qua', 'du-lieu': 'tien-do', 'f-so-lieu': 'tien-do',
 };
 
 function Section({ id, no, title, lead, status, children }: { id: string; no?: string; title: string; lead?: string; status?: 'full' | 'part' | 'none'; children: ReactNode }) {
@@ -233,9 +235,21 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   }, [load, token]);
 
   useEffect(() => { if (load || token) void fetchIt(month); }, [fetchIt, month, load, token]);
-  // The running month refreshes itself every minute.
+  // rt527: the team's hand edits — saved at once, the client's link follows.
+  const [edit, setEdit] = useState(false);
+  const [drawer, setDrawer] = useState<null | 'plan90' | 'road' | 'month' | 'tasks' | 'eval'>(null);
+  const [editErr, setEditErr] = useState('');
+  const patch = useCallback(async (body: Record<string, unknown>) => {
+    try { await apiFetch('/growth/overrides', { method: 'PATCH', token, body } as never); setEditErr(''); await fetchIt(month); return true; }
+    catch (e) { setEditErr(e instanceof Error ? e.message : 'Chưa lưu được.'); return false; }
+  }, [token, fetchIt, month]);
+  const undo = useCallback(async () => {
+    try { await apiFetch('/growth/overrides/undo', { method: 'POST', token } as never); setEditErr(''); await fetchIt(month); }
+    catch (e) { setEditErr(e instanceof Error ? e.message : 'Chưa hoàn tác được.'); }
+  }, [token, fetchIt, month]);
+  // The running month refreshes itself every minute; the client's link always does, so the team's edits reach it.
   useEffect(() => {
-    if (v?.state !== 'live') return;
+    if (v?.state !== 'live' && !load) return;
     const t = setInterval(() => void fetchIt(month), 60_000);
     return () => clearInterval(t);
   }, [v?.state, fetchIt, month]);
@@ -281,8 +295,6 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   // check clients in on Lumio. "0 khách" would be false; say it is not counted yet.
   const blind = t ? t.visits === 0 && unknownShow > 0 : false;
   const blindNote = `chưa đếm được: ${unknownShow} lịch hẹn quầy chưa bấm "Đã đến"`;
-  // rt474: the machine's work in plain words — never an audit code, no housekeeping.
-  const work = clientWork(v.work ?? [], (a) => describeAction(a, true));
   const checksBox = (
 
               <div style={{ ...box, padding: '0 16px' }}>
@@ -313,6 +325,9 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
     else g.push({ key: 'team', title: 'Chuyên viên Lumio', why: 'Những việc cần người làm: sửa hồ sơ Google, lên kế hoạch, kiểm tra số liệu, làm việc với tiệm.', n: logDone.length, unit: 'việc chuyên viên làm', lines: [], samples: logDone });
     return g;
   })();
+  // rt527: the team's edits, and whether the tools show (the team, on the client's page, in edit mode).
+  const ov: Overrides = v.overrides ?? NO_OVERRIDES;
+  const editing = edit && !isLink && view === 'report' && !printing;
   const owe = [
     ...(v.rollout ?? []).filter((x) => x.status === 'client').map((x) => ({ t: x.name, d: x.note || x.work })),
     ...(report?.log ?? []).filter((x) => x.status === 'client').map((x) => ({ t: x.item, d: x.detail })),
@@ -405,6 +420,33 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
               </button>
             ))}
           </div>
+        )}
+        {!isLink && view === 'report' && !printing && v.state !== 'future' && (
+          <div className="lumio-doc-noprint" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', borderRadius: 3,
+            border: `1px solid ${edit ? EDIT : C.line}`, background: edit ? EDIT_BG : C.soft, color: edit ? EDIT : C.mute, fontSize: 14 }}>
+            <span style={{ fontWeight: 600 }}>{edit ? '✎ Đang ở Chế độ sửa · lưu là khách thấy ngay. Khung tím: bấm để sửa. Khung nét đứt xám: số máy tự tính.' : 'Khách đổi ý? Bật Chế độ sửa để sửa ngay trên bản này.'}</span>
+            <span style={{ display: 'flex', gap: 8 }}>
+              {edit && <button type="button" onClick={() => void undo()} style={{ ...navBtn(false), fontWeight: 600 }}>↺ Hoàn tác</button>}
+              <button type="button" aria-pressed={edit} onClick={() => setEdit((x) => !x)}
+                style={{ minHeight: 34, padding: '0 14px', border: 0, borderRadius: 3, background: edit ? C.ink : EDIT, color: '#fff', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+                {edit ? 'Xong, xem như khách' : '✎ Chế độ sửa'}
+              </button>
+            </span>
+            {editErr && <span role="alert" style={{ flexBasis: '100%', color: C.bad, fontWeight: 600 }}>{editErr}</span>}
+          </div>
+        )}
+        {editing && drawer && (
+          <Drawer onClose={() => setDrawer(null)}
+            title={{ plan90: 'Sửa kế hoạch 90 ngày', road: 'Sửa lộ trình', month: 'Sửa lịch đăng bài tháng này', tasks: 'Việc đã làm của team', eval: 'Nhận xét của chuyên viên' }[drawer]}
+            sub={{ plan90: 'Ngày bắt đầu, mục tiêu, ghi chú. Đổi kế hoạch thì khách phải đồng ý lại.', road: 'Đổi trạng thái, tên việc, tháng; thêm việc riêng cho tiệm.', month: 'Đổi chủ đề, ngày, trạng thái từng bài.', tasks: 'Việc đánh dấu xong sẽ hiện ở “Việc đã làm và kết quả”.', eval: 'AI viết lại văn phong trước khi khách đọc.' }[drawer]}>
+            {drawer === 'plan90' && (v.strategy ? <PlanEditor s={v.strategy} onSaved={() => void fetchIt(month)} /> : <span style={{ color: C.mute }}>Chưa có kế hoạch.</span>)}
+            {drawer === 'road' && <Rollout steps={v.rollout ?? []} phone canEdit go={go} onSaved={() => void fetchIt(month)} patch={patch} />}
+            {drawer === 'month' && ((v.plan?.calendar?.days ?? []).length
+              ? <ContentWork days={v.plan!.calendar!.days} today={v.today} phone focus={v.focus ?? null} fromPlan={v.plan!.calendar!.fromPlan !== false} month={v.month} onSaved={() => void fetchIt(month)} />
+              : <span style={{ color: C.mute }}>Tháng này chưa có lịch đăng bài. Mở Plan trong mục Bài đăng để lên lịch.</span>)}
+            {drawer === 'tasks' && <TeamTasks today={v.today} phone onDone={() => void fetchIt(month)} />}
+            {drawer === 'eval' && <ClientEval onChange={() => setEvTick((x) => x + 1)} />}
+          </Drawer>
         )}
         {(view === 'report' || isLink) && !printing && v.state !== 'future' && (
           <nav aria-label="Các phần" className="lumio-doc-noprint" style={{ position: 'sticky', top: 0, zIndex: 5, background: C.panel, borderTop: `1px solid ${C.line}`, borderBottom: `1px solid ${C.line}` }}>
@@ -501,7 +543,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
               )}
               {(v.rollout ?? []).length > 0 && (
                 <Section id="quy-trinh-team" title="8 bước triển khai" lead="Làm lần lượt từng bước. Đánh dấu đang làm, đã xong hay đang chờ tiệm; khách thấy ở phần “Tháng tới”.">
-                  <Rollout steps={v.rollout ?? []} phone={phone} canEdit go={go} onSaved={() => void fetchIt(month)} />
+                  <Rollout steps={v.rollout ?? []} phone={phone} canEdit go={go} onSaved={() => void fetchIt(month)} patch={patch} />
                 </Section>
               )}
             </Step>
@@ -542,7 +584,10 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
             {v.strategy && P('s') && (
               <>
                 {printing && <div style={{ ...printHead, breakBefore: 'auto' }}>Tóm tắt</div>}
-                <Summary s={v.strategy} headline={v.headline ?? ''} phone={phone} go={go} />
+                {editing && <HeadlineEditor auto={v.headlineAuto ?? v.headline ?? ''} ov={ov} patch={patch} />}
+                {ov.headline && recent(ov.headline.at) && <span style={{ justifySelf: 'start' }}><NewTag /></span>}
+                <Summary s={v.strategy} headline={isLink ? (v.headline ?? '') : (ov.headline?.text ?? v.headline ?? '')} phone={phone} go={go} />
+                <OweBox rows={owe} />
               </>
             )}
             {!v.strategy && P('s') && <div style={{ ...box, padding: 16, fontSize: 14, color: C.mute }}>Đang chuẩn bị phần tóm tắt. Mở tab Báo cáo để xem số liệu.</div>}
@@ -550,20 +595,34 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
             {v.strategy && P('a') && (
               <>
                 {printing && <div style={printHead}>A · Đánh giá</div>}
-                <Section id="hien-trang" title="Tiệm đang ở đâu" lead="Năm mảng quyết định khách có tìm thấy, có đặt và có quay lại hay không. Mỗi mảng một nhận định, kèm con số của tiệm.">
-                  <Scorecard s={v.strategy} phone={phone} />
-                  <Assessment s={v.strategy} phone={phone} />
-                  <SpecialistNote ev={ev} />
-                </Section>
-                <Section id="tren-google" title="Tiệm trên Google so với tiệm xung quanh" lead="Khách tìm trên điện thoại ngay quanh tiệm: tiệm đứng thứ mấy, và các tiệm khách thấy cùng lúc.">
-                  <SeeOnGoogle vis={vis} />
-                  {!hidden.has('khu-vuc') && <VisGrid vis={vis} />}
-                  <RivalsRating vis={vis} ours={report?.profile ? { rating: report.profile.rating, count: report.profile.ratingCount } : null} />
-                </Section>
-                {v.leaks && (
-                  <Section id="roi-o-dau" title="Khách đang rơi ở bước nào" lead="Đường đi của khách từ lúc thấy tiệm đến lúc quay lại. Bước rơi nhiều nhất là chỗ Lumio sửa trước.">
-                    <Leaks v={v.leaks} phone={phone} brief />
+                <EditWrap id="hien-trang" edit={editing} ov={ov} kind="auto" patch={patch}>
+                  <Section id="hien-trang" title="Tiệm đang ở đâu" lead="Năm mảng quyết định khách có tìm thấy, có đặt và có quay lại hay không. Mỗi mảng một nhận định, kèm con số của tiệm.">
+                    <Scorecard s={v.strategy} phone={phone} />
+                    <Assessment s={v.strategy} phone={phone} />
                   </Section>
+                </EditWrap>
+                <EditWrap id="tren-google" edit={editing} ov={ov} kind="auto" patch={patch}>
+                  <Section id="tren-google" title="Tiệm trên Google so với tiệm xung quanh" lead="Khách tìm trên điện thoại ngay quanh tiệm: tiệm đứng thứ mấy, các tiệm khách thấy cùng lúc, và AI có giới thiệu tiệm không.">
+                    <SeeOnGoogle vis={vis} />
+                    {!hidden.has('khu-vuc') && <VisGrid vis={vis} />}
+                    <RivalsRating vis={vis} ours={report?.profile ? { rating: report.profile.rating, count: report.profile.ratingCount } : null} />
+                    {!hidden.has('ai') && <div><h3 style={subHead}>AI có giới thiệu tiệm không</h3><AiMentions vis={vis} /></div>}
+                  </Section>
+                </EditWrap>
+                {v.leaks && (
+                  <EditWrap id="roi-o-dau" edit={editing} ov={ov} kind="auto" patch={patch}>
+                    <Section id="roi-o-dau" title="Khách đang rơi ở bước nào" lead="Đường đi của khách từ lúc thấy tiệm đến lúc quay lại. Bước rơi nhiều nhất là chỗ Lumio sửa trước.">
+                      <Leaks v={v.leaks} phone={phone} brief />
+                    </Section>
+                  </EditWrap>
+                )}
+                {(!hidden.has('kenh') || editing) && (
+                  <EditWrap id="kenh" edit={editing} ov={ov} kind="team" editLabel="Viết nhận xét" onEdit={() => setDrawer('eval')} patch={patch}>
+                    <Section id="kenh" title="Nhận xét của chuyên viên" lead="Nhận định của người phụ trách tiệm: tháng này thế nào và từng kênh đang ra sao.">
+                      <SpecialistNote ev={ev} />
+                      <ChannelAssessment ev={ev} />
+                    </Section>
+                  </EditWrap>
                 )}
                 <LeadCard s={v.strategy} />
               </>
@@ -572,17 +631,23 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
             {v.strategy && P('b') && (
               <>
                 {printing && <div style={printHead}>B · Chiến lược và kế hoạch</div>}
-                <Section id="chien-luoc" title="Chiến lược 90 ngày" lead="Mục tiêu, ba ưu tiên, và khách mới sẽ đến từ đâu. Đây là kế hoạch hai bên cùng đồng ý trước khi làm.">
-                  <Strategy s={v.strategy} phone={phone} onApprove={isLink ? approvePlan : undefined} />
-                  {v.retention && <div id="giu-khach" style={{ marginTop: 14, scrollMarginTop: 72 }}><RetentionPlan r={v.retention} phone={phone} /></div>}
-                </Section>
-                <Section id="lo-trinh-90" title="Lộ trình triển khai" lead="90 ngày chia 4 chặng. Lumio làm từ xa gần như toàn bộ; mỗi chặng tiệm chỉ cần một hai lần bấm.">
-                  <Stages s={v.strategy} phone={phone} />
-                </Section>
-                {v.plan && v.plan.weeks.length > 0 && (
-                  <Section id="ke-hoach" title="Kế hoạch tháng này" lead="Mỗi bài đăng có chủ đề, mục tiêu và lý do. Đây là lịch Lumio làm theo, và anh/chị theo dõi được từng ngày.">
-                    <ContentPlan plan={v.plan} today={v.today} phone={phone} />
+                <EditWrap id="chien-luoc" edit={editing} ov={ov} kind="team" editLabel="Sửa mục tiêu" onEdit={() => setDrawer('plan90')} patch={patch}>
+                  <Section id="chien-luoc" title="Chiến lược 90 ngày" lead="Mục tiêu, ba ưu tiên, và khách mới sẽ đến từ đâu. Đây là kế hoạch hai bên cùng đồng ý trước khi làm.">
+                    <Strategy s={v.strategy} phone={phone} onApprove={isLink ? approvePlan : undefined} />
                   </Section>
+                </EditWrap>
+                <EditWrap id="lo-trinh-90" edit={editing} ov={ov} kind="team" editLabel="Sửa lộ trình" onEdit={() => setDrawer('road')} patch={patch}>
+                  <Section id="lo-trinh-90" title="Lộ trình triển khai" lead="90 ngày chia 4 chặng, và từng việc theo tháng: việc nào xong, đang làm, đang chờ tiệm.">
+                    <Stages s={v.strategy} phone={phone} />
+                    {(v.rollout ?? []).length > 0 && <Rollout steps={v.rollout ?? []} phone={phone} canEdit={false} go={go} onSaved={() => void fetchIt(month)} />}
+                  </Section>
+                </EditWrap>
+                {v.plan && v.plan.weeks.length > 0 && (
+                  <EditWrap id="ke-hoach" edit={editing} ov={ov} kind="team" editLabel="Sửa lịch tháng" onEdit={() => setDrawer('month')} patch={patch}>
+                    <Section id="ke-hoach" title="Kế hoạch tháng này" lead="Mỗi bài đăng có chủ đề, mục tiêu và lý do. Đây là lịch Lumio làm theo, và anh/chị theo dõi được từng ngày.">
+                      <ContentPlan plan={v.plan} today={v.today} phone={phone} />
+                    </Section>
+                  </EditWrap>
                 )}
               </>
             )}
@@ -590,62 +655,61 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
             {P('c') && (
               <>
                 {printing && <div style={printHead}>C · Báo cáo</div>}
-                <Section id="tien-do" title="Kết quả tháng này" lead={`${period}. Số lấy thẳng từ phần mềm Lumio và Google Business Profile của tiệm.`}>
-                  <Overview trend={v.trend ?? []} headline="" live={v.state === 'live'} compareLabel={v.compare?.label ?? null} phone={phone} />
-                  <BigBars trend={v.trend ?? []} live={v.state === 'live'} phone={phone} />
-                </Section>
+                <EditWrap id="tien-do" edit={editing} ov={ov} kind="auto" patch={patch}>
+                  <Section id="tien-do" title="Kết quả tháng này" lead={`${period}. Số lấy thẳng từ phần mềm Lumio và Google Business Profile của tiệm.`}>
+                    <Overview trend={v.trend ?? []} headline="" live={v.state === 'live'} compareLabel={v.compare?.label ?? null} phone={phone} />
+                    <BigBars trend={v.trend ?? []} live={v.state === 'live'} phone={phone} />
+                    {(v.questions ?? []).length > 0 && (
+                      <Fold id="cau-hoi-phu-luc" title="6 câu anh/chị hay hỏi" sub="Mỗi câu trả lời bằng số thật, so với cùng kỳ tháng trước" open={folds.has('cau-hoi-phu-luc')} onToggle={() => fold('cau-hoi-phu-luc')}>
+                        <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
+                      </Fold>
+                    )}
+                  </Section>
+                </EditWrap>
+                <EditWrap id="viec-ket-qua" edit={editing} ov={ov} kind="team" editLabel="Thêm / sửa việc" onEdit={() => setDrawer('tasks')} patch={patch}>
+                  <Section id="viec-ket-qua" title="Việc đã làm và kết quả" lead="Mỗi việc đặt cạnh thứ nó mang lại. Việc nào chưa ra kết quả, ghi rõ là chưa. Bấm mở để xem bài thật và ngày làm.">
+                    {v.strategy && <Outcomes rows={v.strategy.outcomes} phone={phone} />}
+                    {v.strategy && <ValueCard v={v.strategy.value} phone={phone} />}
+                    <Fold id="da-lam-chi-tiet" title="Chi tiết từng việc" sub="Bài đã đăng, hồ sơ Google, việc chuyên viên ghi — theo ngày" open={folds.has('da-lam-chi-tiet')} onToggle={() => fold('da-lam-chi-tiet')}>
+                      <WorkDone groups={doneGroups} phone={phone} period={period} />
+                    </Fold>
+                  </Section>
+                </EditWrap>
+                {v.retention && (
+                  <EditWrap id="giu-khach-kq" edit={editing} ov={ov} kind="auto" patch={patch}>
+                    <Section id="giu-khach-kq" title="Giữ khách và tăng hoá đơn" lead="Chương trình đang chạy và kết quả; chương trình sắp bật. Bấm “Xem khách” để thấy tên và ngày.">
+                      {v.retention.programs.some((p) => p.state === 'on') && <RetentionReport r={v.retention} phone={phone} />}
+                      <div id="giu-khach" style={{ scrollMarginTop: 72 }}><RetentionPlan r={v.retention} phone={phone} /></div>
+                    </Section>
+                  </EditWrap>
+                )}
                 {v.strategy && (
-                  <Section id="viec-ket-qua" title="Việc đã làm và kết quả" lead="Mỗi việc đặt cạnh thứ nó mang lại. Việc nào chưa ra kết quả, ghi rõ là chưa.">
-                    <Outcomes rows={v.strategy.outcomes} phone={phone} />
-                    <ValueCard v={v.strategy.value} phone={phone} />
-                  </Section>
+                  <EditWrap id="tong-ket" edit={editing} ov={ov} kind="auto" patch={patch}>
+                    <Section id="tong-ket" title="Tổng kết 90 ngày" lead="Từng mục tiêu: đạt hay chưa. Đây là lúc hai bên cùng quyết định 90 ngày tiếp theo.">
+                      <Wrap s={v.strategy} phone={phone} />
+                    </Section>
+                  </EditWrap>
                 )}
-                {v.retention && v.retention.programs.some((p) => p.state === 'on') && (
-                  <Section id="giu-khach-kq" title="Giữ khách và tăng hoá đơn" lead="Từng chương trình: Lumio đã làm gì, bao nhiêu khách quay lại, mang về bao nhiêu tiền. Bấm “Xem khách” để thấy tên và ngày.">
-                    <RetentionReport r={v.retention} phone={phone} />
-                  </Section>
-                )}
-                <Section id="da-lam-chi-tiet" title="Chi tiết việc Lumio đã làm" lead="Bấm vào từng mục để xem bài thật.">
-                  <WorkDone groups={doneGroups} phone={phone} period={period} />
-                </Section>
-                {v.strategy && (
-                  <Section id="tong-ket" title="Tổng kết 90 ngày" lead="Từng mục tiêu: đạt hay chưa. Đây là lúc hai bên cùng quyết định 90 ngày tiếp theo.">
-                    <Wrap s={v.strategy} phone={phone} />
-                  </Section>
-                )}
-                <NeedData rows={warn.map((c) => ({ title: c.title, fix: c.fix }))} />
               </>
             )}
 
-            {P('x') && printing && <div style={printHead}>Phụ lục</div>}
-            {P('x') && (
-              <Section id="cau-hoi-phu-luc" title="6 câu anh/chị hay hỏi" lead="Mỗi câu trả lời bằng số thật, so với cùng kỳ tháng trước.">
-                <Questions qs={v.questions ?? []} phone={phone} canEdit={!isLink} month={v.month} spend={v.adSpend ?? null} go={go} onSaved={() => void fetchIt(month)} />
-              </Section>
-            )}
             {P('x') && (
             <Section id="chi-tiet" title="Số liệu chi tiết" lead="Phần dành cho anh/chị muốn xem sâu hơn. Bấm để mở từng mục.">
               <div style={{ display: 'grid', gap: 10 }}>
-                <Fold id="f-google" title="Tiệm trong mắt khách mới" sub="Google Maps, thứ hạng theo khu vực, đánh giá so với tiệm xung quanh, AI có giới thiệu tiệm không" open={folds.has('f-google')} onToggle={() => fold('f-google')}>
+                <Fold id="f-google" title="Đánh giá Google của tiệm" sub="Đánh giá mới trong tháng, điểm trung bình, đánh giá thấp cần gọi lại" open={folds.has('f-google')} onToggle={() => fold('f-google')}>
                   <VisBar vis={vis} />
                   {isLink && unmeasured.length > 0 && (
                     <div style={{ ...box, padding: '10px 14px', fontSize: 14, color: C.mute, marginTop: 12 }}>
                       <b style={{ color: C.ink }}>Chưa đo được:</b> {unmeasured.map((u) => `${u.t} (${u.why})`).join(' · ')}.
                     </div>
                   )}
-                  <div><h3 style={subHead}>Khách mới nhìn thấy gì trên Google</h3><SeeOnGoogle vis={vis} /></div>
-                  {!hidden.has('khu-vuc') && <div><h3 style={subHead}>Thứ hạng theo từng khu vực</h3><VisGrid vis={vis} /></div>}
                   <div style={{ display: 'grid', gap: 10 }}>
-                    <h3 style={subHead}>Đánh giá so với tiệm xung quanh</h3>
-                    <RivalsRating vis={vis} ours={report?.profile ? { rating: report.profile.rating, count: report.profile.ratingCount } : null} />
                     <div style={grid3(phone)}>
                       <Stat label="Đánh giá Google mới trong tháng" value={String(t.reviews)} who="lumio" change={<Change d={k.reviews} />} />
                       <Stat label="Điểm trung bình đánh giá mới" value={avgStars ? `${avgStars}★` : '—'} who={avgStars ? 'lumio' : 'none'} sub={avgStars ? undefined : 'chưa có đánh giá mới'} />
                       <Stat label="Đánh giá 1–3 sao" value={String(n0(t.reviewsLow))} who="lumio" sub={n0(t.reviewsLow) ? 'cần trả lời và gọi lại khách' : 'không có'} />
                     </div>
                   </div>
-                  {!hidden.has('ai') && <div><h3 style={subHead}>AI có giới thiệu tiệm không</h3><AiMentions vis={vis} /></div>}
-                  {!hidden.has('kenh') && <div><h3 style={subHead}>Đánh giá từng kênh</h3><ChannelAssessment ev={ev} /></div>}
                 </Fold>
 
                 <Fold id="f-he-thong" title="Hệ thống Lumio đang chạy cho tiệm" sub="Tình huống khách hay bị mất và hệ thống nào giữ lại, kèm kết quả tháng này; kênh ưu tiên cho ngành của tiệm" open={folds.has('f-he-thong')} onToggle={() => fold('f-he-thong')}>
@@ -759,22 +823,9 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                   <KeywordsAndPosts r={report} />
                 </Fold>
 
-                <Fold id="f-lo-trinh" title="Lộ trình 6 tháng & 8 bước triển khai" sub="Việc theo từng tháng, bước nào đã xong, đang làm, đang chờ tiệm" open={folds.has('f-lo-trinh')} onToggle={() => fold('f-lo-trinh')}>
-                  <Roadmap r={report} ev={ev} month={v.month} />
-                  {(v.rollout ?? []).length > 0 && <Rollout steps={v.rollout ?? []} phone={phone} canEdit={false} go={go} onSaved={() => void fetchIt(month)} />}
-                </Fold>
 
-                <Fold id="f-nhat-ky" title="Nhật ký công việc" sub="Từng việc chuyên viên ghi, theo ngày" open={folds.has('f-nhat-ky')} onToggle={() => fold('f-nhat-ky')}>
-                  <WorkLog r={report} month={v.month} work={work} />
-                </Fold>
 
-                <Fold id="f-tiem-can" title="Tiệm cần chuẩn bị" sub="Những thứ Lumio cần từ tiệm" open={folds.has('f-tiem-can')} onToggle={() => fold('f-tiem-can')}>
-                  <SalonToDo r={report} ev={ev} />
-                </Fold>
 
-                <Fold id="f-so-lieu" title="Để số liệu chính xác" sub={warn.length ? `${warn.length} việc quầy cần làm để số trong báo cáo đúng` : 'Quầy đang ghi đúng'} open={folds.has('f-so-lieu')} onToggle={() => fold('f-so-lieu')}>
-                  {checksBox}
-                </Fold>
               </div>
             </Section>
             )}
@@ -852,72 +903,127 @@ function Systems({ rows, phone }: { rows: NonNullable<GrowthView['systems']>; ph
   );
 }
 
-type RolloutStep = { key: string; no: number; name: string; work: string; when: string; see: string | null; status: 'done' | 'doing' | 'todo' | 'client'; auto: boolean; evidence: string; note: string; markedAt: string | null; markedBy: string | null };
+type RolloutStep = { key: string; no: number; name: string; work: string; when: string; see: string | null; status: 'done' | 'doing' | 'todo' | 'client'; auto: boolean; evidence: string; note: string; markedAt: string | null; markedBy: string | null; custom?: boolean; internal?: string; editedAt?: string | null };
 const STEP_ST: Record<RolloutStep['status'], [string, string, string]> = { done: ['Hoàn thành', C.go, C.goBg], doing: ['Đang làm', C.blue, C.blueBg], todo: ['Chưa làm', C.faint, C.soft], client: ['Chờ tiệm', C.warn, C.warnBg] };
 const SEE_NAME: Record<string, string> = { 'khu-vuc': 'Thứ hạng theo khu vực', 'thay-gi': 'Khách thấy gì trên Google', 'danh-gia': 'Đánh giá', khach: 'Khách đặt lịch, đến tiệm', 'he-thong': 'Hệ thống' };
+/** rt527: steps grouped by the month they belong to ("Tháng 1, rồi hằng tháng" → Tháng 1); weekly/monthly work last. */
+const groupOf = (when: string): { key: number; label: string } => {
+  const m = /Tháng\s*(\d+)/i.exec(when);
+  return m ? { key: Number(m[1]), label: `Tháng ${m[1]}` } : { key: 99, label: 'Làm thường xuyên' };
+};
+const inputSt: CSSProperties = { width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 3, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit' };
 
-/** rt459: the 8 steps — what each means, its month, what the system sees, the specialist's mark. */
-function Rollout({ steps, phone, canEdit, go, onSaved }: { steps: RolloutStep[]; phone: boolean; canEdit: boolean; go: (id: string) => void; onSaved: () => void }) {
+/** rt459 + rt527: the steps — what each means, its month, what the system sees, the specialist's mark; the team edits them here. */
+function Rollout({ steps, phone, canEdit, go, onSaved, patch }: { steps: RolloutStep[]; phone: boolean; canEdit: boolean; go: (id: string) => void; onSaved: () => void; patch?: (body: Record<string, unknown>) => Promise<boolean> }) {
   const { token } = useAuth();
   const [open, setOpen] = useState<string | null>(null);
   const [st, setSt] = useState<RolloutStep['status']>('doing');
   const [note, setNote] = useState('');
+  const [name, setName] = useState('');
+  const [when, setWhen] = useState('');
+  const [internal, setInternal] = useState('');
+  const [work, setWork] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const done = steps.filter((x) => x.status === 'done').length;
-  const edit = (x: RolloutStep) => { setOpen(x.key); setSt(x.status); setNote(x.note); setErr(''); };
-  const save = async (key: string) => {
+  const edit = (x: RolloutStep) => { setOpen(x.key); setSt(x.status); setNote(x.note); setName(x.name); setWhen(x.when); setInternal(x.internal ?? ''); setWork(x.work); setErr(''); };
+  const addNew = () => { setOpen('new'); setSt('todo'); setNote(''); setName(''); setWhen('Tháng 1'); setInternal(''); setWork(''); setErr(''); };
+  const save = async (x: RolloutStep | null) => {
+    if (!name.trim()) { setErr('Nhập tên việc.'); return; }
     setBusy(true); setErr('');
-    try { await apiFetch(`/growth/rollout/${key}`, { method: 'PATCH', token, body: { status: st, note } } as never); setOpen(null); onSaved(); }
-    catch (e) { setErr(e instanceof Error ? e.message : 'Chưa lưu được.'); }
+    try {
+      if (!x || x.custom) {
+        const ok = await patch?.({ kind: 'custom', id: x ? x.key.slice(2) : undefined, name, work, when, status: st, note, internal });
+        if (!ok) throw new Error('Chưa lưu được.');
+      } else {
+        await apiFetch(`/growth/rollout/${x.key}`, { method: 'PATCH', token, body: { status: st, note } } as never);
+        if (patch && (name !== x.name || when !== x.when || internal !== (x.internal ?? ''))) await patch({ kind: 'step', key: x.key, name, when, internal });
+      }
+      setOpen(null); onSaved();
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Chưa lưu được.'); }
     finally { setBusy(false); }
   };
+  const remove = async (x: RolloutStep) => { setBusy(true); await patch?.({ kind: 'removeCustom', id: x.key.slice(2) }); setBusy(false); setOpen(null); };
+  const form = (x: RolloutStep | null) => (
+    <div style={{ display: 'grid', gap: 8, marginTop: 6, padding: 12, borderRadius: 3, background: EDIT_BG }}>
+      {patch && <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>Tên việc<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} style={inputSt} /></label>}
+      {patch && (!x || x.custom) && <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>Làm gì (một dòng)<input value={work} onChange={(e) => setWork(e.target.value)} maxLength={200} style={inputSt} /></label>}
+      {patch && (
+        <div style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>Tháng
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {[...(WHEN_CHOICES.includes(when) ? [] : [when]), ...WHEN_CHOICES].map((w) => (
+              <button key={w} type="button" onClick={() => setWhen(w)} style={{ border: `1px solid ${when === w ? EDIT : C.line}`, background: when === w ? EDIT : C.panel, color: when === w ? '#fff' : C.ink, borderRadius: 2, padding: '5px 10px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{w}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>Trạng thái
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {(Object.keys(STEP_ST) as RolloutStep['status'][]).map((k) => (
+            <button key={k} type="button" onClick={() => setSt(k)} style={{ border: `1px solid ${st === k ? C.ink : C.line}`, background: st === k ? C.ink : C.panel, color: st === k ? '#fff' : C.ink, borderRadius: 2, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{STEP_ST[k][0]}</button>
+          ))}
+        </div>
+      </div>
+      <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>Ghi chú cho khách
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder="Ví dụ: Đã sửa danh mục chính thành Nail salon, thêm 18 dịch vụ và giờ lễ." style={{ ...inputSt, resize: 'vertical' }} />
+      </label>
+      {patch && <label style={{ display: 'grid', gap: 4, fontSize: 13, fontWeight: 600 }}>Ghi chú nội bộ (khách không thấy)<input value={internal} onChange={(e) => setInternal(e.target.value)} maxLength={300} style={inputSt} /></label>}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button type="button" disabled={busy} onClick={() => void save(x)} style={{ border: 0, background: EDIT, color: '#fff', borderRadius: 2, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+        <button type="button" onClick={() => setOpen(null)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Huỷ</button>
+        {x?.custom && <button type="button" disabled={busy} onClick={() => void remove(x)} style={{ ...linkBtn, padding: 0, fontSize: 13, color: C.bad }}>Xoá việc này</button>}
+        {err && <span style={{ fontSize: 13, color: C.bad }}>{err}</span>}
+      </div>
+    </div>
+  );
+  // Grouped by month, in order; inside a month the steps keep their order.
+  const groups = new Map<number, { label: string; rows: RolloutStep[] }>();
+  for (const x of steps) { const g = groupOf(x.when); if (!groups.has(g.key)) groups.set(g.key, { label: g.label, rows: [] }); groups.get(g.key)!.rows.push(x); }
+  const ordered = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, g]) => g);
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <b style={{ fontSize: 20 }}>{done}/{steps.length}</b><span style={{ fontSize: 15 }}>bước đã hoàn thành</span>
+        <b style={{ fontSize: 20 }}>{done}/{steps.length}</b><span style={{ fontSize: 15 }}>việc đã hoàn thành</span>
         <span style={{ flex: '1 1 160px', height: 8, background: C.soft, borderRadius: 4, overflow: 'hidden', maxWidth: 320 }}><i style={{ display: 'block', height: '100%', width: `${(done / Math.max(1, steps.length)) * 100}%`, background: C.go }} /></span>
       </div>
       <div style={{ ...box, padding: '0 16px' }}>
-        {steps.map((x, i) => {
-          const [t, c, bg] = STEP_ST[x.status];
-          return (
-            <div key={x.key} style={{ display: 'grid', gridTemplateColumns: phone ? '30px minmax(0,1fr)' : '30px 190px minmax(0,1fr) 130px', gap: phone ? 10 : 14, padding: '14px 0', borderTop: i ? `1px solid ${C.line}` : 0, alignItems: 'start' }}>
-              <span style={{ width: 28, height: 28, borderRadius: 2, background: x.status === 'done' ? C.go : C.ink, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13 }}>{x.status === 'done' ? '✓' : x.no}</span>
-              <div style={{ display: 'grid', gap: 2 }}>
-                <b style={{ fontSize: 15 }}>{x.name}</b>
-                <span style={{ fontSize: 13, color: C.faint }}>Lộ trình: {x.when}</span>
-                {phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 2, padding: '2px 9px', justifySelf: 'start', marginTop: 4 }}>{t}</span>}
-              </div>
-              <div style={{ display: 'grid', gap: 4, gridColumn: phone ? '2' : undefined }}>
-                <div style={{ fontSize: 15 }}>{x.work}</div>
-                {x.evidence && <div style={{ fontSize: 14, color: C.mute }}><span style={{ color: C.faint }}>Hệ thống thấy:</span> {x.evidence}</div>}
-                {x.note && <div style={{ fontSize: 14 }}><span style={{ color: C.faint }}>Chuyên viên:</span> {x.note}{x.markedBy ? <span style={{ color: C.faint }}> · {x.markedBy}{x.markedAt ? `, ${dShort(x.markedAt.slice(0, 10))}` : ''}</span> : null}</div>}
-                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-                  {x.see && <button type="button" onClick={() => go(x.see!)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Xem: {SEE_NAME[x.see] ?? 'mục liên quan'}</button>}
-                  {canEdit && open !== x.key && <button type="button" onClick={() => edit(x)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Cập nhật bước này</button>}
-                </div>
-                {canEdit && open === x.key && (
-                  <div style={{ display: 'grid', gap: 8, marginTop: 6, padding: 12, borderRadius: 3, background: C.soft }}>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {(Object.keys(STEP_ST) as RolloutStep['status'][]).map((k) => (
-                        <button key={k} type="button" onClick={() => setSt(k)} style={{ border: `1px solid ${st === k ? C.ink : C.line}`, background: st === k ? C.ink : C.panel, color: st === k ? '#fff' : C.ink, borderRadius: 2, padding: '6px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{STEP_ST[k][0]}</button>
-                      ))}
-                    </div>
-                    <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder="Ghi chú cho khách đọc, ví dụ: Đã sửa danh mục chính thành Nail salon, thêm 18 dịch vụ và giờ lễ."
-                      style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 3, padding: '8px 10px', fontSize: 14, fontFamily: 'inherit', resize: 'vertical' }} />
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                      <button type="button" disabled={busy} onClick={() => void save(x.key)} style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 2, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-                      <button type="button" onClick={() => setOpen(null)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Huỷ</button>
-                      {err && <span style={{ fontSize: 13, color: C.bad }}>{err}</span>}
-                    </div>
+        {ordered.map((g, gi) => (
+          <div key={g.label}>
+            <div style={{ margin: '0 -16px', padding: '8px 16px', background: C.soft, borderTop: gi ? `1px solid ${C.line}` : 0, fontSize: 13, fontWeight: 700, color: C.mute, letterSpacing: '.03em' }}>{g.label}</div>
+            {g.rows.map((x, i) => {
+              const [t, c, bg] = STEP_ST[x.status];
+              const fresh = recent(x.editedAt || x.markedAt);
+              return (
+                <div key={x.key} style={{ display: 'grid', gridTemplateColumns: phone ? '30px minmax(0,1fr)' : '30px 190px minmax(0,1fr) 130px', gap: phone ? 10 : 14, padding: '14px 0', borderTop: i ? `1px solid ${C.line}` : 0, alignItems: 'start' }}>
+                  <span style={{ width: 28, height: 28, borderRadius: 2, background: x.status === 'done' ? C.go : x.custom ? C.mute : C.ink, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13 }}>{x.status === 'done' ? '✓' : x.no}</span>
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <b style={{ fontSize: 15 }}>{x.name}</b>
+                    <span style={{ fontSize: 13, color: C.faint }}>Lộ trình: {x.when}</span>
+                    {fresh && <span style={{ marginTop: 2 }}><NewTag /></span>}
+                    {phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 2, padding: '2px 9px', justifySelf: 'start', marginTop: 4 }}>{t}</span>}
                   </div>
-                )}
-              </div>
-              {!phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 2, padding: '4px 10px', justifySelf: 'end', whiteSpace: 'nowrap' }}>{t}{x.auto ? ' · tự động' : ''}</span>}
-            </div>
-          );
-        })}
+                  <div style={{ display: 'grid', gap: 4, gridColumn: phone ? '2' : undefined }}>
+                    {x.work && <div style={{ fontSize: 15 }}>{x.work}</div>}
+                    {x.evidence && <div style={{ fontSize: 14, color: C.mute }}><span style={{ color: C.faint }}>Hệ thống thấy:</span> {x.evidence}</div>}
+                    {x.note && <div style={{ fontSize: 14 }}><span style={{ color: C.faint }}>Chuyên viên:</span> {x.note}{x.markedBy ? <span style={{ color: C.faint }}> · {x.markedBy}{x.markedAt ? `, ${dShort(x.markedAt.slice(0, 10))}` : ''}</span> : null}</div>}
+                    {canEdit && x.internal && <div style={{ fontSize: 13, color: EDIT }}>Nội bộ: {x.internal}</div>}
+                    <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                      {x.see && <button type="button" onClick={() => go(x.see!)} style={{ ...linkBtn, padding: 0, fontSize: 13 }}>Xem: {SEE_NAME[x.see] ?? 'mục liên quan'}</button>}
+                      {canEdit && open !== x.key && <button type="button" onClick={() => edit(x)} style={{ ...linkBtn, padding: 0, fontSize: 13, color: EDIT }}>✎ Sửa</button>}
+                    </div>
+                    {canEdit && open === x.key && form(x)}
+                  </div>
+                  {!phone && <span style={{ fontSize: 12, fontWeight: 700, color: c, background: bg, borderRadius: 2, padding: '4px 10px', justifySelf: 'end', whiteSpace: 'nowrap' }}>{t}{x.auto ? ' · tự động' : ''}</span>}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {canEdit && patch && (
+          <div style={{ padding: '12px 0', borderTop: `1px solid ${C.line}` }}>
+            {open === 'new' ? form(null) : <button type="button" onClick={addNew} style={{ ...linkBtn, padding: 0, fontSize: 14, fontWeight: 600, color: EDIT, textDecoration: 'none' }}>＋ Thêm việc riêng cho tiệm</button>}
+          </div>
+        )}
       </div>
     </div>
   );

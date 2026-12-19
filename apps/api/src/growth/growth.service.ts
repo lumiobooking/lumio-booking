@@ -1,4 +1,6 @@
 import { planCoverage, type PlanGate } from './trade-coverage';
+import { randomBytes } from 'crypto';
+import { applyPatch, cleanOverrides, mergeRollout, OVERRIDES_KEY, OVERRIDES_PREV_KEY, publicOverrides, type ReportOverrides, type RolloutRow } from './report-overrides';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -615,7 +617,47 @@ export class GrowthService {
     });
   }
 
-  view(user: AuthenticatedUser, month?: string | null) { return this.build(this.scope(user), month); }
+  async view(user: AuthenticatedUser, month?: string | null) {
+    const tenantId = this.scope(user);
+    const [v, ov] = await Promise.all([this.build(tenantId, month), this.overridesOf(tenantId)]);
+    return withOverrides(v, ov, false);
+  }
+
+  /** rt527 — the team's hand edits on top of the machine's report (per salon). */
+  async overridesOf(tenantId: string): Promise<ReportOverrides> {
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: OVERRIDES_KEY } } }).catch(() => null);
+    return cleanOverrides(row?.value);
+  }
+
+  async patchOverrides(user: AuthenticatedUser, body: unknown) {
+    const tenantId = this.scope(user);
+    const by = String((user as Row).name ?? user.email ?? 'Lumio');
+    const cur = await this.overridesOf(tenantId);
+    let next: ReportOverrides;
+    try { next = applyPatch(cur, body, by, new Date(), () => randomBytes(5).toString('hex')); }
+    catch (e) { throw new BadRequestException((e as Error).message); }
+    await this.saveOverrides(tenantId, OVERRIDES_PREV_KEY, cur);
+    await this.saveOverrides(tenantId, OVERRIDES_KEY, next);
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.report_edited', resourceType: 'setting', resourceId: OVERRIDES_KEY, metadata: { kind: String((body as Row)?.kind ?? '') } }).catch(() => undefined);
+    return next;
+  }
+
+  /** One step back: the overrides as they were before the last change. */
+  async undoOverrides(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const prevRow: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: OVERRIDES_PREV_KEY } } }).catch(() => null);
+    if (!prevRow) throw new BadRequestException('Không có thay đổi nào để hoàn tác.');
+    const cur = await this.overridesOf(tenantId);
+    const prev = cleanOverrides(prevRow.value);
+    await this.saveOverrides(tenantId, OVERRIDES_KEY, prev);
+    await this.saveOverrides(tenantId, OVERRIDES_PREV_KEY, cur);
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.report_undo', resourceType: 'setting', resourceId: OVERRIDES_KEY }).catch(() => undefined);
+    return prev;
+  }
+
+  private async saveOverrides(tenantId: string, key: string, value: ReportOverrides) {
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key } }, create: { tenantId, key, value: value as never }, update: { value: value as never } });
+  }
 
   /** rt460 — the specialist enters the month's ad spend (cents), per platform. This salon's own row only. */
   async setAdSpend(user: AuthenticatedUser, body: { month?: unknown; meta?: unknown; google?: unknown }) {
@@ -1041,7 +1083,10 @@ export class GrowthService {
     await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.rollout_step', resourceType: 'setting', resourceId: key, metadata: { status: mark.status } }).catch(() => undefined);
     return { ok: true, mark };
   }
-  forLink(tenantId: string, month?: string | null) { return this.build(tenantId, month).then(forClient); }
+  async forLink(tenantId: string, month?: string | null) {
+    const [v, ov] = await Promise.all([this.build(tenantId, month), this.overridesOf(tenantId)]);
+    return withOverrides(forClient(v), publicOverrides(ov), true);
+  }
 
   /** Hourly: keep every active salon's recent days counted, so the book is there when it is opened. */
   async sweep(limit = 400) {
@@ -1062,6 +1107,15 @@ export class GrowthService {
 }
 
 /** rt497: the client's link sees each day's status, never the team's names, notes or deadlines. */
+/** rt527: the team's edits laid over the built report. On the client link the summary line is replaced outright. */
+export function withOverrides<T>(v: T, ov: ReportOverrides, link: boolean): T & { overrides: ReportOverrides } {
+  const r = v as Record<string, unknown>;
+  if (Array.isArray(r.rollout)) r.rollout = mergeRollout(r.rollout as RolloutRow[], ov);
+  if (link && ov.headline?.text) { r.headlineAuto = r.headline; r.headline = ov.headline.text; }
+  r.overrides = ov;
+  return v as T & { overrides: ReportOverrides };
+}
+
 export function forClient<T>(v: T): T {
   const walk = (o: unknown, depth = 0): void => {
     if (!o || typeof o !== 'object' || depth > 6) return;

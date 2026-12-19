@@ -35,6 +35,14 @@ export class GrowthController {
   @Patch('plan')
   savePlan(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.svc.savePlan(user, body ?? {}); }
 
+  /** rt527 — the team's hand edits on the client's report (summary, notes, hidden sections, steps). */
+  @Patch('overrides')
+  patchOverrides(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.patchOverrides(user, body); }
+
+  @Post('overrides/undo')
+  @HttpCode(200)
+  undoOverrides(@CurrentUser() user: AuthenticatedUser) { return this.svc.undoOverrides(user); }
+
   /** rt498 — mark a problem the owner told the team about (the numbers cannot always show it). */
   @Patch('content-focus')
   markFocus(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.markFocus(user, body); }

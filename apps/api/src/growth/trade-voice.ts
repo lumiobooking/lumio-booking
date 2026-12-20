@@ -123,6 +123,19 @@ export const VOICE: Record<Fam, TradeVoice> = {
     },
     privacy: null,
   },
+  garden_pro: {
+    place: 'vườn', client: 'chủ nhà', staff: 'đội nghệ nhân, thi công', working: 'khi chăm cây trong vườn, khảo sát, cẩu lắp hoặc trồng cây cho khách', look: 'Cây',
+    clips: {
+      brand: 'cổng vườn, lối dạo giữa các cây cổ thụ, khu tiếp khách thưởng trà',
+      hero: 'một cây đứng trọn khung, máy quay đi chậm quanh cây, có người đứng cạnh để thấy tỉ lệ',
+      result: 'cây đã trồng xong tại cổng biệt thự, sân vườn hoặc công trình của khách',
+      team: 'nghệ nhân tỉa dáng, đội cẩu lắp, chủ vườn giới thiệu cây',
+      new: 'cây mới về, lúc dỡ hàng hoặc vừa thuần khí hậu xong',
+      process: 'khảo sát, cẩu cây, đưa vào hố, trồng và neo, bàn giao',
+      space: 'đi một vòng trong vườn, từ cổng tới khu cây VIP',
+    },
+    privacy: 'Chỉ quay nhà và công trình của khách khi chủ nhà đồng ý; không quay biển số nhà.',
+  },
   shop: {
     place: 'cửa hàng', client: 'khách', staff: 'nhân viên', working: 'khi bán hàng, tư vấn hoặc làm việc hằng ngày', look: 'Hàng',
     clips: {
@@ -196,12 +209,14 @@ const NO_BOOK_PHRASES: [RegExp, (f: Fam) => string][] = [
  * (headings, tiles) — [pattern, flags, replacement], applied in this order.
  */
 export function tradeWordPairs(fam: Fam): [string, string, string][] {
-  if (fam !== 'garden' && fam !== 'shop') return [];
+  if (fam !== 'garden' && fam !== 'shop' && fam !== 'garden_pro') return [];
   const v = VOICE[fam];
   const staff = v.staff;
   const cap = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
   return [
-    ...NO_BOOK_PHRASES.map(([re, to]) => [re.source, re.flags, to(fam)] as [string, string, string]),
+    ...(fam === 'garden_pro'
+      ? PRO_PHRASES.map(([re, to]) => [re.source, re.flags, to] as [string, string, string])
+      : NO_BOOK_PHRASES.map(([re, to]) => [re.source, re.flags, to(fam)] as [string, string, string])),
     ['(^|[^\\p{L}])thợ(?=[^\\p{L}]|$)', 'gu', `$1${staff}`],
     ['(^|[^\\p{L}])Thợ(?=[^\\p{L}]|$)', 'gu', `$1${cap(staff)}`],
     ['(^|[^\\p{L}])chủ tiệm(?=[^\\p{L}]|$)', 'gu', `$1chủ ${v.place}`],
@@ -211,10 +226,37 @@ export function tradeWordPairs(fam: Fam): [string, string, string][] {
   ];
 }
 
+/** rt536: a premium garden DOES book — a viewing at the garden. Its words. */
+const PRO_PHRASES: [RegExp, string][] = [
+  [/: làm gì, bao lâu, giá từ menu/g, ': dáng thế, số đo, nguồn gốc'],
+  [/Mỗi ảnh một ý: dịch vụ gồm gì, mất bao lâu, giá từ menu của tiệm/g, 'Mỗi ảnh một ý: dáng thế, số đo, nguồn gốc, vị trí hợp; giá liên hệ'],
+  [/Chữ trên màn hình: tên dịch vụ, thời gian, giá từ menu của tiệm/g, 'Chữ trên màn hình: mã cây, chiều cao, vanh gốc, rộng tán; giá liên hệ'],
+  [/Món \/ dịch vụ \/ mẫu mới tiệm đang có — hỏi tiệm hoặc xem menu mới nhất; chưa có gì mới thì làm mẫu theo mùa/g, 'Cây mới về hoặc cây vừa tạo dáng xong — hỏi vườn mã cây và số đo'],
+  [/[Gg]iá từ menu của tiệm/g, 'Mã cây, số đo, giá liên hệ'],
+  [/giá từ menu/g, 'số đo cây, giá liên hệ'],
+  [/Giá ghi "từ … theo menu"/g, 'Giá ghi "liên hệ" hoặc "từ …"'],
+  [/lấy từ dịch vụ được đặt nhiều nhất/g, 'lấy từ hồ sơ doanh nghiệp'],
+  [/Chỗ trống tuần tới, lấy từ lịch của tiệm/g, 'Lịch tiếp khách xem cây tuần tới ở các vườn'],
+  [/Khung giờ còn trống thật trong tuần, lấy từ lịch của tiệm/g, 'Lịch tiếp khách xem cây còn trống trong tuần'],
+  [/(một )?ảnh thợ gửi qua mã QR ở quầy( sau khi làm xong)?/gi, 'ảnh vườn gửi qua Zalo hoặc kho ảnh'],
+  [/thợ gửi qua mã QR ở quầy/g, 'vườn gửi qua Zalo hoặc kho ảnh'],
+  [/lấy từ trang đặt lịch/g, 'lấy từ hồ sơ cây của vườn'],
+  [/màn hình đặt lịch online trên điện thoại/g, 'nút đặt lịch xem cây, Zalo và địa chỉ các vườn'],
+  [/đặt lịch online( 24\/7)?/g, 'đặt lịch xem cây'],
+  [/Khách đặt lịch được ngay/g, 'Khách đặt lịch xem cây hoặc nhắn Zalo được ngay'],
+  [/đặt lịch(?! xem)/g, 'đặt lịch xem cây'],
+  [/Đặt lịch(?! xem)/g, 'Đặt lịch xem cây'],
+  [/lịch hẹn/g, 'lịch xem cây'],
+  [/Lịch hẹn/g, 'Lịch xem cây'],
+  [/tên dịch vụ/g, 'tên cây, mã cây'],
+  [/Book Now|Book Appointment/g, 'Đặt lịch xem cây'],
+];
+
 export function noBookWords(fam: Fam, text: string): string {
-  if (fam !== 'garden' && fam !== 'shop') return text;
+  if (fam !== 'garden' && fam !== 'shop' && fam !== 'garden_pro') return text;
   let t = text;
-  for (const [re, to] of NO_BOOK_PHRASES) t = t.replace(re, to(fam));
+  if (fam === 'garden_pro') for (const [re, to] of PRO_PHRASES) t = t.replace(re, to);
+  else for (const [re, to] of NO_BOOK_PHRASES) t = t.replace(re, to(fam));
   const staff = VOICE[fam].staff;
   return t.replace(/(^|[^\p{L}])thợ(?=[^\p{L}]|$)/gu, `$1${staff}`).replace(/(^|[^\p{L}])Thợ(?=[^\p{L}]|$)/gu, `$1${staff.charAt(0).toUpperCase()}${staff.slice(1)}`);
 }
@@ -225,7 +267,7 @@ export function placeWords(fam: Fam, text: string): string {
   text = noBookWords(fam, text);
   if (v.place === 'tiệm') return text;
   return text
-    .replace(/(^|[^\p{L}])chủ tiệm(?=[^\p{L}]|$)/gu, `$1${fam === 'dental' ? 'bác sĩ chủ phòng khám' : fam === 'garden' ? 'chủ vườn' : fam === 'shop' ? 'chủ cửa hàng' : 'chủ quán'}`)
+    .replace(/(^|[^\p{L}])chủ tiệm(?=[^\p{L}]|$)/gu, `$1${fam === 'dental' ? 'bác sĩ chủ phòng khám' : fam === 'garden' || fam === 'garden_pro' ? 'chủ vườn' : fam === 'shop' ? 'chủ cửa hàng' : 'chủ quán'}`)
     .replace(/(^|[^\p{L}])Tiệm(?=[^\p{L}]|$)/gu, `$1${v.place.charAt(0).toUpperCase()}${v.place.slice(1)}`)
     .replace(/(^|[^\p{L}])tiệm(?=[^\p{L}]|$)/gu, `$1${v.place}`);
 }

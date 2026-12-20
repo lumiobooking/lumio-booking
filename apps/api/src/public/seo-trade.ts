@@ -26,7 +26,9 @@ export type SeoTrade =
   | 'RESTAURANT' | 'CAFE' | 'BAKERY' | 'BUBBLE_TEA' | 'FAST_FOOD'
   | 'REAL_ESTATE' | 'SERVICE'
   /** rt535: a plant nursery, bonsai or flower garden — sells plants, no appointments. */
-  | 'GARDEN';
+  | 'GARDEN'
+  /** rt536: a garden selling premium trees by project — set by the business brief, never guessed */
+  | 'GARDEN_PRO';
 
 const FOOD = new Set(['RESTAURANT', 'CAFE', 'BAKERY', 'BUBBLE_TEA', 'FAST_FOOD']);
 const BEAUTY = new Set(['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE']);

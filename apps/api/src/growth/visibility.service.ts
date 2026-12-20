@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BRIEF_KEY, cleanBrief } from './business-brief';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { AuditService } from '../audit/audit.service';
@@ -72,6 +73,10 @@ export class VisibilityService {
       this.db.service.findMany({ where: { tenantId }, select: { name: true }, take: 60 }).catch(() => []),
     ]);
     const names = (services as Row[]).map((s) => s.name);
+    // rt536: what the business brief says customers type comes first.
+    const br: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BRIEF_KEY } } }).catch(() => null);
+    const fromBrief = cleanBrief(br?.value).keywords;
+    if (fromBrief.length) return fromBrief.slice(0, MAX_KEYWORDS);
     const trade = refineTrade(seoTrade({ businessType: t?.businessType, storedIndustry: ind?.value ?? null, tenantName: t?.name, serviceNames: names }), t?.name ?? '');
     return defaultKeywords(trade, `${t?.name ?? ''} ${names.join(' ')}`).slice(0, MAX_KEYWORDS);
   }

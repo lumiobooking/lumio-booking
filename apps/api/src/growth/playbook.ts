@@ -34,6 +34,9 @@ export interface PlaybookFacts extends SystemFacts {
   mode?: Mode;
   /** rt528: restaurants, cafés, bánh mì — their own words ("quán", "thực khách") */
   fnb?: boolean;
+  /** rt536: premium goods sold by viewing and project (from the business brief); architects among the buyers */
+  pro?: boolean;
+  architects?: boolean;
   /** rt535: where the business trades (VN → budgets in đồng) */
   market?: string | null;
 }
@@ -245,7 +248,7 @@ export function tradeGroup(trade: string): TradeGroup {
   if (['SPA', 'MASSAGE'].includes(t)) return 'spa';
   if (['RESTAURANT', 'FAST_FOOD', 'CAFE', 'BAKERY', 'BUBBLE_TEA'].includes(t)) return 'fnb';
   // rt535: a garden or any business outside beauty and food — sold by call, message, visit.
-  if (['GARDEN', 'SERVICE', 'REAL_ESTATE'].includes(t)) return 'retail';
+  if (['GARDEN', 'GARDEN_PRO', 'SERVICE', 'REAL_ESTATE'].includes(t)) return 'retail';
   return 'beauty';
 }
 
@@ -272,8 +275,18 @@ export function tradeChannels(group: TradeGroup, f: PlaybookFacts): { group: str
     maps: f.gbpConnected, gads: f.googleAds, meta: f.metaAds, ig: f.posts > 0 || f.metaAds || ch(f, 'instagram') > 0,
     tiktok: f.tiktok, booking: true, order: null, zalo: ch(f, 'messenger', 'zalo') > 0 || (f.gbp?.calls ?? 0) > 0 || null, sms: f.sms > 0, loyalty: f.loyaltyOn, review: f.gbpConnected,
   };
-  const rows = CHANNELS
-    .map((c) => ({ key: c.key, name: c.name, priority: c.prio[group], why: c.why, has: has[c.key] ?? null, gap: false }))
+  const base = CHANNELS.map((c) => ({ key: c.key, name: c.name, priority: c.prio[group], why: c.why, has: has[c.key] ?? null, gap: false }));
+  // rt536: a premium garden sold by viewing and project — people search the tree by name, watch it on video, and book a visit.
+  const pro: TradeChannel[] = group === 'retail' && f.pro ? [
+    { key: 'web', name: 'Website, bài SEO theo tên cây', priority: 'Rất cao', why: 'Khách tìm đúng tên cây, dáng, giá trước khi liên hệ', has: f.websites > 0, gap: false },
+    { key: 'youtube', name: 'YouTube, video dài', priority: 'Cao', why: 'Tour vườn, hành trình cây, cẩu lắp: khách mua cây giá trị cao xem kỹ trước khi đến', has: null, gap: false },
+    ...(f.architects ? [{ key: 'architect', name: 'Kiến trúc sư, đơn vị cảnh quan', priority: 'Cao' as Prio, why: 'Gửi hồ sơ cây có mã và số đo để đưa vào bản vẽ', has: null, gap: false }] : []),
+  ] : [];
+  const rows = [...base.map((r) => (group === 'retail' && f.pro
+      ? r.key === 'booking' ? { ...r, name: 'Đặt lịch xem cây', priority: 'Cao' as Prio, why: 'Khách đến vườn xem cây tận nơi trước khi chốt' }
+        : r.key === 'gads' ? { ...r, priority: 'Rất cao' as Prio, why: 'Đón người đang tìm đúng tên cây' }
+          : r.key === 'loyalty' || r.key === 'sms' ? { ...r, priority: 'Không cần' as Prio } : r
+      : r)), ...pro]
     .filter((r) => r.priority !== 'Không cần')
     .map((r) => ({ ...r, gap: r.has === false && RANK[r.priority] <= 1 }))
     .sort((a, b) => RANK[a.priority] - RANK[b.priority]);
@@ -350,6 +363,8 @@ export function adPlan(group: TradeGroup, f: PlaybookFacts): AdPlan {
     })() : {}),
     note: group === 'fnb'
       ? 'Nhà hàng có hình ảnh tốt và chương trình bán hàng hấp dẫn có thể ưu tiên Meta hơn Google.'
+      : group === 'retail' && f.pro
+        ? 'Hàng giá trị cao: tính theo giá mỗi khách tiềm năng (đặt lịch xem, tin Zalo, yêu cầu hồ sơ cây), không theo lượt xem. Một khách tiềm năng đúng có thể đáng vài triệu tiền quảng cáo. Ưu tiên Google tìm kiếm theo tên cây và video dài.'
       : group === 'retail'
         ? 'Khách hỏi giá và chốt qua tin nhắn, cuộc gọi: quảng cáo nên dẫn về Zalo, Messenger hoặc nút gọi, không dẫn về trang đặt lịch. Ngân sách thấp thì dồn vào một kênh.'
       : 'Không bắt buộc mọi tiệm chia như bảng. Ngân sách thấp thì dồn vào một kênh, không chia nhỏ cho nhiều chiến dịch cùng lúc.',

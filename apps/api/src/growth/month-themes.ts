@@ -171,6 +171,20 @@ const BY_FAM: Record<Fam, Angles> = {
     faq: ['Có giao cây tận nơi không?', 'Cây này chăm có khó không?', 'Có nhận chăm, tạo dáng lại cây không?'],
     engage: ['Bình chọn dáng cây đẹp nhất', 'Bạn thích cây to hay cây mini?', 'Đoán tuổi cây này'],
   },
+  garden_pro: {
+    brand: ['Hành trình một cây từ nơi chọn về tới công trình', 'Vì sao mỗi cây có lai lịch và mã riêng', 'Tiêu chuẩn chọn cây: gốc thân, dáng tán, thích nghi khí hậu'],
+    team: ['Gặp chủ vườn', 'Nghệ nhân tỉa dáng', 'Đội khảo sát và cẩu lắp'],
+    review: ['Chủ nhà nói gì sau khi trồng', 'Kiến trúc sư chọn cây cho công trình', 'Cây ở công trình sau một năm'],
+    new: ['Lô cây mới về', 'Cây vừa thuần khí hậu xong', 'Bộ sưu tập cây VIP'],
+    space: ['Một vòng quanh vườn', 'Khu cây VIP của vườn', 'Thưởng trà giữa vườn'],
+    book: ['Mời đặt lịch xem cây tại vườn', 'Mời kiến trúc sư nhận hồ sơ cây', 'Khảo sát vị trí trồng trước Tết'],
+    tips: ['Chọn dáng cây theo vị trí: cổng, sân, sảnh', 'Dáng trực, dáng hoành, đa thân khác nhau thế nào', 'Đọc số đo cây: cao, vanh gốc, rộng tán'],
+    problem: ['Cây lớn trồng xong bị sốc, vàng lá', 'Chọn cây sai tỉ lệ với mặt tiền', 'Sâu bệnh thường gặp trên cây lớn'],
+    process: ['Khảo sát vị trí và lối đưa cây vào', 'Cẩu lắp {svc}', 'Trồng, thoát nước và neo cây'],
+    home: ['Tưới và bón cho cây lớn sau trồng', 'Cắt tỉa giữ dáng theo mùa', 'Theo dõi cây trong 3 tháng đầu'],
+    faq: ['Cây bao nhiêu tuổi, nguồn gốc ở đâu?', 'Thi công, cẩu lắp tính thế nào?', 'Có bảo hành, chăm sóc sau trồng không?'],
+    engage: ['Bạn chọn dáng nào cho cổng nhà?', 'Đoán tuổi cây này', 'Tùng đơn thân hay đa thân?'],
+  },
   shop: {
     brand: ['Câu chuyện cửa hàng', 'Điều làm cửa hàng khác biệt', 'Cam kết chất lượng'],
     team: ['Gặp chủ cửa hàng', 'Đội ngũ tư vấn', 'Kinh nghiệm của cửa hàng'],
@@ -219,16 +233,17 @@ export interface MonthTheme {
 
 export function monthTheme(fam: Fam, month: string, region: Region, defaultOffer: string): MonthTheme {
   const season = seasonOf(month, region);
-  const holidays = holidaysOf(month, region);
+  // rt536: a premium garden sells for homes and buildings — Tết (and its run-up) matters, Noel and Valentine do not.
+  const holidays = holidaysOf(month, region).filter((h) => fam !== 'garden_pro' || /Tết|Lunar/.test(h.name));
   const big = holidays.find((h) => h.big) ?? null;
   const designBy = holidays.find((h) => h.big && h.design) ?? null;
   // rt511: the month's look in the trade's own word — Mẫu, Kiểu mi, Kiểu tóc, Liệu trình, Gói thư giãn, Món, Phòng khám.
   const design = `${VOICE[fam].look} ${designBy ? designBy.name : season.vi}`;
-  const offer = big ? `${big.short} Special` : (Number(month.slice(5, 7)) % 3 === 0 ? `${season.en} Special` : defaultOffer);
+  const offer = fam === 'garden_pro' ? (big ? `Khảo sát trước ${big.short}` : 'Mời xem cây tại vườn') : big ? `${big.short} Special` : (Number(month.slice(5, 7)) % 3 === 0 ? `${season.en} Special` : defaultOffer);
   const i = idx(month);
   const angle = (slot: SlotKey, services: string[], n: number): string | null => {
     if (slot === 'hero') return services.length ? services[i % services.length] : null;
-    if (slot === 'result') return fam === 'dental' ? `Phòng khám ${season.vi}` : design;
+    if (slot === 'result') return fam === 'dental' ? `Phòng khám ${season.vi}` : fam === 'garden_pro' ? ['Công trình đã thi công', 'Cây đã trồng ở cổng biệt thự', 'Sân vườn sau khi trồng cây'][i % 3] : design;
     if (slot === 'offer') return offer;
     const list = BY_FAM[fam][slot] ?? COMMON[slot];
     if (!list?.length) return null;

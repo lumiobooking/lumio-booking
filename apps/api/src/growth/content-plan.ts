@@ -29,10 +29,12 @@ export interface ContentPlan { trade: string; phase: Phase; phaseName: string; p
 export type Fam = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'food' | 'dental'
   /** rt535: plant nursery, bonsai, flower garden — sells plants, nobody books a seat */
   | 'garden'
+  /** rt536: premium trees sold by project — viewing, survey, crane, planting (Vườn Tùng AKITA) */
+  | 'garden_pro'
   /** rt535: any other shop or service outside beauty, food and dental */
   | 'shop';
 /** rt535: the families where customers come by call, message or visit — not by appointment. */
-export const NO_BOOKING_FAMS: Fam[] = ['garden', 'shop'];
+export const NO_BOOKING_FAMS: Fam[] = ['garden', 'garden_pro', 'shop'];
 
 interface Kit {
   name: string;
@@ -147,6 +149,17 @@ export const KIT: Record<Fam, Kit> = {
     trend: 'cây hợp dịp lễ, Tết, tân gia, khai trương và quà tặng theo mùa',
     seat: 'lối đi trong vườn',
   },
+  garden_pro: {
+    name: 'nhà vườn cây cổ thụ', book: 'đặt lịch xem cây tại vườn hoặc nhắn Zalo xin hồ sơ cây', svc: ['Cây cổ thụ dáng thế', 'Cây thế cổng biệt thự', 'Thi công, cẩu lắp, trồng cây'],
+    close: 'cây đứng trọn khung dưới nắng: thân, dáng thế, tầng tán, kèm người đứng cạnh để thấy tỉ lệ; cận vỏ thân và tán lá',
+    steps: 'khảo sát vị trí, chọn cây theo dáng và kích thước, cẩu lắp, trồng và neo, bàn giao và hướng dẫn chăm sóc',
+    clean: 'cây có mã, số đo và lai lịch; bầu rễ chắc; vườn gọn, mỗi cây có biển thông tin',
+    proof: 'cây đã trồng tại cổng biệt thự, sân vườn, sảnh công trình của khách (có sự đồng ý của chủ nhà)',
+    ask: 'cây bao nhiêu tuổi, cao và rộng tán bao nhiêu, nguồn gốc ở đâu, có hợp vị trí cổng hay sân không, thi công và bảo hành thế nào',
+    again: 'chăm sóc định kỳ sau trồng, cắt tỉa giữ dáng theo mùa',
+    trend: 'cây cho công trình hoàn thiện trước Tết, mùa trồng cây và di chuyển cây lớn',
+    seat: 'lối dạo giữa các cây trong vườn',
+  },
   shop: {
     name: 'cửa hàng', book: 'gọi, nhắn tin hoặc ghé cửa hàng', svc: ['Sản phẩm, dịch vụ chính', 'Sản phẩm bán chạy', 'Hàng mới về'],
     close: 'cận cảnh sản phẩm hoặc dịch vụ chính dưới ánh sáng tự nhiên, thấy rõ chất lượng thật',
@@ -181,6 +194,7 @@ export function famOf(trade: SeoTrade | string): Fam {
     case 'RESTAURANT': case 'FAST_FOOD': case 'CAFE': case 'BAKERY': case 'BUBBLE_TEA': return 'food';
     case 'DENTAL': return 'dental';
     case 'GARDEN': return 'garden';
+    case 'GARDEN_PRO': return 'garden_pro';
     case 'SERVICE': case 'REAL_ESTATE': return 'shop';
     default: return 'beauty';
   }

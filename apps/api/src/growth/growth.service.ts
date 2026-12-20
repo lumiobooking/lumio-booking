@@ -1,4 +1,6 @@
 import { planCoverage, type PlanGate } from './trade-coverage';
+import { BRIEF_KEY, BRIEF_MISSING_VI, briefReady, cleanBrief, needsBrief, tradeWithBrief, type BusinessBrief } from './business-brief';
+import type { SeoTrade } from '../public/seo-trade';
 import { shapeForTrade } from './trade-shape';
 import { famOf, type Fam } from './content-plan';
 import { cleanModeChoice, contactsOf, MODE_KEY, resolveMode, type ModeChoice, type ModeView } from './measure-mode';
@@ -249,7 +251,9 @@ export class GrowthService {
         // rt461: the content mix, in the salon's own trade and its customers' language.
         const tr: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true, name: true, market: true } }).catch(() => null);
         const ind: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null);
-        const trade = refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '');
+        // rt536: the business brief refines the trade (a premium, project-sold garden is its own route).
+        const brief = await this.briefOf(tenantId);
+        const trade = tradeWithBrief(String(refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '')), brief) as SeoTrade;
         // rt470: the agency playbook read against these numbers.
         const extra = await this.playbookExtras(tenantId, t.tz, keys);
         // rt528: booking on Lumio, or measured by contacts — decided per business.
@@ -266,6 +270,7 @@ export class GrowthService {
           spend: spend ? { metaCents: spend.meta ?? 0, googleCents: spend.google ?? 0 } : null,
           ...extra,
           mode: modeView.mode, fnb: group === 'fnb', market: tr?.market ?? null,
+          pro: String(trade) === 'GARDEN_PRO' || (brief.price === 'premium' && brief.project), architects: brief.buyers.includes('architect'),
         };
         const ct = contactsOf(pf);
         const lk = leaks(pf);
@@ -332,6 +337,8 @@ export class GrowthService {
           contentMix: contentMix(trade, String(tr?.market ?? '').toUpperCase() === 'VN'),
           systems: buildSystems(f),
           rollout: rolloutSteps,
+          // rt536: the team's brief of the business (stripped from the client's link).
+          brief: { ...brief, ready: briefReady(brief), needed: needsBrief(String(trade)) },
         };
       })()),
       countedAt: now.toISOString(),
@@ -504,6 +511,9 @@ export class GrowthService {
       const more: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true }, orderBy: { priceCents: 'desc' }, take: 6, select: { name: true } }).catch(() => []);
       for (const m of more) { const n = String(m.name ?? '').trim(); if (n && !names.includes(n)) names.push(n); }
     }
+    // rt536: what the brief says is sold comes first.
+    const bf = await this.briefOf(tenantId);
+    names = [...new Set([...bf.products, ...names])];
     const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
     const plan = contentPlan({ trade, services: names.slice(0, 3), city: tn?.city ? String(tn.city) : null, phase: phaseOf(steps), leak, monthStart: `${month}-01`, daysInMonth });
     // What actually went out each week: posts on the salon's pages and articles on its website.
@@ -569,7 +579,8 @@ export class GrowthService {
     const fromPlan = planned.length > 0 || byDay.size > 0;
     const weekNo = (d: number) => (d <= 7 ? 1 : d <= 14 ? 2 : d <= 21 ? 3 : 4);
     // rt515: a trade the tables do not cover shows only what the team wrote — never the generic route.
-    const gate = planCoverage(trade);
+    // rt536: a business outside beauty, food and dental waits for its brief.
+    const gate = gateFor(trade, bf);
     const shaped: CalDay[] = !fromPlan ? (gate.ok ? calendar.days : []) : dates.map((date) => {
       const e = sheet[date];
       const own = dayOf.get(date);
@@ -643,6 +654,26 @@ export class GrowthService {
     const choice: ModeChoice = cleanModeChoice(row?.value);
     const booked60 = choice !== 'auto' || fnb || garden ? 0 : await this.db.appointment.count({ where: { tenantId, createdAt: { gte: new Date(now.getTime() - 60 * 86_400_000) } } }).catch(() => 0);
     return resolveMode({ choice, fnb, booked60, garden });
+  }
+
+  /** rt536 — the business brief of one salon (its own row). */
+  async briefOf(tenantId: string): Promise<BusinessBrief> {
+    const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BRIEF_KEY } } }).catch(() => null);
+    return cleanBrief(row?.value);
+  }
+
+  async getBrief(user: AuthenticatedUser) {
+    const tenantId = this.scope(user);
+    const b = await this.briefOf(tenantId);
+    return { brief: b, ready: briefReady(b) };
+  }
+
+  async setBrief(user: AuthenticatedUser, raw: unknown) {
+    const tenantId = this.scope(user);
+    const b = cleanBrief({ ...(raw && typeof raw === 'object' ? raw : {}), by: user.email ?? user.userId ?? null, at: new Date().toISOString() });
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: BRIEF_KEY } }, create: { tenantId, key: BRIEF_KEY, value: b as never }, update: { value: b as never } });
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.brief_set', resourceType: 'setting', resourceId: BRIEF_KEY, metadata: { price: b.price, action: b.action, products: b.products.length } }).catch(() => undefined);
+    return { brief: b, ready: briefReady(b) };
   }
 
   async setMode(user: AuthenticatedUser, raw: unknown) {
@@ -938,14 +969,15 @@ export class GrowthService {
     ]);
     const region: Region = regionOf(tr?.market, t.tz);
     const lang: PostLang = captionLanguage(cleanSettings(ap?.value ?? {}).language, { market: tr?.market, region: tr?.region, name: tr?.name });
-    const trade = refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '');
+    const bf = await this.briefOf(tenantId);
+    const trade = tradeWithBrief(String(refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '')), bf);
     const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
     const plan = contentCalendar({
-      trade: String(trade), services: (svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean), monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
+      trade: String(trade), services: [...new Set([...bf.products, ...(svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean)])], monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
       has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0, clips: Number(clips) || 0,
     });
     // rt515: only a trade the tables cover is written; anything else waits for the team.
-    const gate = planCoverage(trade);
+    const gate = gateFor(trade, bf);
     return { t, today, plan, region, lang, gate };
   }
 
@@ -1159,8 +1191,17 @@ export function forClient<T>(v: T): T {
     }
     // rt498: the salon's problems are the team's working notes, not the client's page.
     if (depth === 0 && 'focus' in r) delete r.focus;
+    // rt536: the brief is the team's working sheet.
+    if (depth === 0 && 'brief' in r) delete r.brief;
     for (const k of Object.keys(r)) walk(r[k], depth + 1);
   };
   walk(v);
   return v;
+}
+
+/** rt536: the plan's gate — a business outside beauty, food and dental needs its brief first. */
+export function gateFor(trade: string, brief: BusinessBrief | null): PlanGate {
+  if (needsBrief(trade) && !briefReady(brief)) return { ok: false, reason: 'uncovered', vi: BRIEF_MISSING_VI, en: 'Fill in the business brief first: the plan is written from it.' };
+  if (needsBrief(trade)) return { ok: true };
+  return planCoverage(trade);
 }

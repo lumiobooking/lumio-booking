@@ -15,6 +15,7 @@
  */
 import { ClientAsks } from './TodayBoard';
 import { TradeWords } from './TradeWords';
+import { BusinessBriefCard, type Brief } from './BusinessBrief';
 import { PostScorecard } from './PostScorecard';
 import { TeamTasks } from './TeamTasks';
 import { ContentWork } from './ContentWork';
@@ -46,6 +47,8 @@ type KpiKey = 'newClients' | 'returning' | 'visits' | 'booked' | 'noShow' | 'sal
 export type GrowthView = {
   /** rt535: the trade's words for a garden or a shop — [pattern, flags, replacement] */
   tradeWords?: [string, string, string][];
+  /** rt536: the team's business brief (never on the client's link) */
+  brief?: Brief;
   month: string; state: 'live' | 'closed' | 'future'; tz: string; today: string; salon: string;
   nav: { prev: string | null; next: string | null };
   days: Day[]; totals: Day | null;
@@ -512,6 +515,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
           );
           return (
           <>
+            {/* rt536: what the business sells, to whom, how they buy — the plan is written from it. */}
+            <BusinessBriefCard key={`${v.brief?.at ?? 'none'}`} brief={v.brief} onSaved={() => void fetchIt(month)} />
             {v.mode && <div style={{ ...box, padding: '10px 16px' }}><ModePicker mode={v.mode} onPick={async (m) => { try { await apiFetch('/growth/mode', { method: 'PATCH', token, body: { mode: m } } as never); await fetchIt(month); } catch (e) { setEditErr(e instanceof Error ? e.message : 'Chưa lưu được.'); } }} /></div>}
             <div style={{ ...box, padding: '12px 16px', background: C.blueBg, color: C.blue, fontSize: 14 }}>Trang này chỉ team Lumio thấy. Link gửi khách chỉ có “Bản gửi khách”. Làm theo thứ tự: xem <b>Hôm nay</b> trước, rồi đi lần lượt Bước 1 → 4.</div>
 

@@ -14,7 +14,7 @@ export interface ContentMix { trade: string; pillars: MixPillar[]; swaps: MixSwa
 const COLORS = ['#2563eb', '#0891b2', '#16a34a', '#d97706', '#9333ea'];
 const PCT = [35, 25, 20, 15, 5];
 
-type Family = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'restaurant' | 'cafe' | 'bakery' | 'boba' | 'dental' | 'garden' | 'shop';
+type Family = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'restaurant' | 'cafe' | 'bakery' | 'boba' | 'dental' | 'garden' | 'garden_pro' | 'shop';
 
 function familyOf(trade: SeoTrade): Family {
   switch (trade) {
@@ -29,6 +29,7 @@ function familyOf(trade: SeoTrade): Family {
     case 'BUBBLE_TEA': return 'boba';
     case 'DENTAL': return 'dental';
     case 'GARDEN': return 'garden';
+    case 'GARDEN_PRO': return 'garden_pro';
     case 'SERVICE': case 'REAL_ESTATE': return 'shop';
     default: return 'beauty';
   }
@@ -37,7 +38,7 @@ function familyOf(trade: SeoTrade): Family {
 const NAME: Record<Family, string> = {
   nail: 'tiệm nail', lash: 'tiệm nối mi', hair: 'tiệm tóc', spa: 'spa', massage: 'tiệm massage', beauty: 'tiệm làm đẹp',
   restaurant: 'nhà hàng', cafe: 'quán cà phê', bakery: 'tiệm bánh', boba: 'quán trà sữa', dental: 'phòng nha',
-  garden: 'nhà vườn cây cảnh', shop: 'cửa hàng',
+  garden: 'nhà vườn cây cảnh', garden_pro: 'nhà vườn cây cổ thụ, bán theo công trình', shop: 'cửa hàng',
 };
 
 /** [label, detail] for the 5 pillars, in the trade's own words. */
@@ -118,6 +119,13 @@ const PILLARS: Record<Family, [string, string][]> = {
     ['Kiến thức chăm cây và giải đáp', 'Tưới bao nhiêu, đặt chỗ nào đủ nắng, vì sao cây vàng lá, có giao xa không'],
     ['Lý do liên hệ hôm nay', 'Lô cây mới về, cây hợp dịp lễ, Tết, tân gia, khai trương; nhắn Zalo xin ảnh và giá'],
     ['Chủ vườn, câu chuyện vườn, tay nghề tạo dáng', 'Người chăm cây, quy trình tỉa, uốn, thay chậu'],
+  ],
+  garden_pro: [
+    ['Hồ sơ từng cây', 'Mã cây, cao, vanh gốc, rộng tán, dáng thế, nơi chọn ở Nhật; video đi quanh cây có người đứng cạnh'],
+    ['Công trình đã thi công', 'Cổng biệt thự, sân Zen, sảnh toà nhà: trước và sau, chủ nhà hoặc kiến trúc sư nói về cây'],
+    ['Kiến thức cho chủ nhà và kiến trúc sư', 'Chọn dáng theo vị trí, đọc số đo cây, phối với hồ Koi, phòng sâu bệnh, chăm cây lớn sau trồng'],
+    ['Lý do đặt lịch xem cây', 'Lô cây mới về, cây VIP, khảo sát trước Tết; mời thưởng trà tại vườn, nhận hồ sơ cây qua Zalo'],
+    ['Hành trình và tay nghề', 'Chọn cây ở Nhật, thuần khí hậu, vận chuyển, cẩu lắp; nghệ nhân và đội thi công'],
   ],
   shop: [
     ['Sản phẩm, dịch vụ thật đang có', 'Ảnh, video thật, ghi tên và giá'],
@@ -226,7 +234,14 @@ const SWAPS_EN: Partial<Record<Family, [string, string][]>> = {
     ['A discount every week', 'New patients: exam + x-ray special'],
   ],
 };
-const SWAPS_VI: Record<'beauty' | 'food' | 'garden' | 'shop', [string, string][]> = {
+const SWAPS_VI: Record<'beauty' | 'food' | 'garden' | 'garden_pro' | 'shop', [string, string][]> = {
+  garden_pro: [
+    ['Chào buổi sáng', 'Mã cây, cao 9 m, dáng trực, nơi chọn cây – nhắn Zalo nhận hồ sơ cây'],
+    ['Ảnh cây đẹp không có thông tin', 'Cây có mã, số đo, nguồn gốc và người đứng cạnh để thấy tỉ lệ'],
+    ['Chúc cuối tuần', 'Cuối tuần mời anh chị ghé vườn thưởng trà, xem cây tận nơi'],
+    ['Giới thiệu vườn chung chung', 'Một cây từ vườn tới cổng biệt thự của khách: khảo sát, cẩu lắp, trồng trong một ngày'],
+    ['Giảm giá', 'Khảo sát vị trí miễn phí cho công trình hoàn thiện trước Tết'],
+  ],
   garden: [
     ['Chào buổi sáng', 'Sáng nay vườn vừa tỉa xong 3 cây tùng – nhắn Zalo xem ảnh và giá'],
     ['Chúc thứ Hai vui vẻ', 'Cây hợp bàn làm việc: nhỏ, dễ chăm, có giá sẵn'],
@@ -264,14 +279,14 @@ const SWAPS_VI: Record<'beauty' | 'food' | 'garden' | 'shop', [string, string][]
 export function contentMix(trade: SeoTrade, vi: boolean): ContentMix {
   const fam = familyOf(trade);
   const food = ['restaurant', 'cafe', 'bakery', 'boba'].includes(fam);
-  const noBook = fam === 'garden' || fam === 'shop';
+  const noBook = fam === 'garden' || fam === 'garden_pro' || fam === 'shop';
   const swaps = (vi ? SWAPS_VI[noBook ? fam : food ? 'food' : 'beauty'] : SWAPS_EN[fam] ?? SWAPS_EN.beauty!).map(([generic, better]) => ({ generic, better }));
   return {
     trade: NAME[fam],
     pillars: PILLARS[fam].map(([label, detail], i) => ({ label, detail, pct: PCT[i], color: COLORS[i] })),
     swaps,
     note: noBook
-      ? `Tỷ trọng đề xuất để thử cho ${NAME[fam]}, chuyên viên điều chỉnh theo kết quả. Mỗi bài đều có lý do để khách gọi, nhắn tin hoặc ghé ${fam === 'garden' ? 'vườn' : 'cửa hàng'}.`
+      ? `Tỷ trọng đề xuất để thử cho ${NAME[fam]}, chuyên viên điều chỉnh theo kết quả. Mỗi bài đều có lý do để khách ${fam === 'garden_pro' ? 'đặt lịch xem cây hoặc nhắn Zalo xin hồ sơ cây' : `gọi, nhắn tin hoặc ghé ${fam === 'garden' ? 'vườn' : 'cửa hàng'}`}.`
       : `Tỷ trọng đề xuất để thử cho ${NAME[fam]}, chuyên viên điều chỉnh theo kết quả của từng tiệm. Mỗi bài đều có lý do để khách đặt lịch.`,
   };
 }

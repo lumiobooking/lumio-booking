@@ -29,12 +29,18 @@ export interface ContentPlan { trade: string; phase: Phase; phaseName: string; p
 export type Fam = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'food' | 'dental'
   /** rt535: plant nursery, bonsai, flower garden — sells plants, nobody books a seat */
   | 'garden'
+  /** rt537: coffee, tea and boba — a daily drink habit, not a meal */
+  | 'cafe'
+  /** rt537: a bakery — pastries and cakes, morning and gift orders */
+  | 'bakery'
   /** rt536: premium trees sold by project — viewing, survey, crane, planting (Vườn Tùng AKITA) */
   | 'garden_pro'
   /** rt535: any other shop or service outside beauty, food and dental */
   | 'shop';
 /** rt535: the families where customers come by call, message or visit — not by appointment. */
 export const NO_BOOKING_FAMS: Fam[] = ['garden', 'garden_pro', 'shop'];
+/** rt537: the food families — measured by walk-ins and orders, said with a counter's words. */
+export const FOOD_FAMS: Fam[] = ['food', 'cafe', 'bakery'];
 
 interface Kit {
   name: string;
@@ -138,6 +144,28 @@ export const KIT: Record<Fam, Kit> = {
     trend: 'món theo mùa, món mùa lạnh, món cho dịp lễ',
     seat: 'bàn ăn',
   },
+  cafe: {
+    name: 'quán cà phê', book: 'ghé quán hoặc order trước mang đi', svc: ['Đồ uống signature', 'Đồ uống bán chạy', 'Combo bánh và đồ uống'],
+    close: 'ly vừa pha xong: rót sữa, lớp crema, đá va vào ly, giọt cà phê phin, hạt trân châu',
+    steps: 'chọn hạt hoặc trà, pha, rót, trang trí, đưa ly cho khách',
+    clean: 'quầy pha chế gọn sạch, máy pha sạch, ly và dụng cụ ngăn nắp',
+    proof: 'khách nhấp ngụm đầu và cười, khách quen ngồi làm việc buổi sáng (có sự đồng ý của khách)',
+    ask: 'ly nào nên thử lần đầu, ít ngọt được không, có sữa hạt không, có wifi và ổ cắm không',
+    again: 'đồ uống mới theo mùa, thẻ tích điểm, ưu đãi buổi sáng ngày thường',
+    trend: 'đồ uống theo mùa: ly nóng mùa lạnh, ly đá mùa nóng, ly theo dịp lễ',
+    seat: 'góc ngồi cạnh cửa sổ',
+  },
+  bakery: {
+    name: 'tiệm bánh', book: 'ghé tiệm hoặc đặt bánh trước', svc: ['Bánh bán chạy nhất', 'Bánh mới ra lò', 'Bánh đặt cho dịp lễ, sinh nhật'],
+    close: 'mẻ bánh vừa ra lò: lớp vỏ giòn, bẻ đôi thấy ruột, hơi nóng bốc lên',
+    steps: 'nhào bột, ủ, nặn, nướng, trang trí, xếp lên kệ',
+    clean: 'bếp bánh gọn sạch, người làm bánh đội mũ đeo găng, kệ bánh có nhãn giá',
+    proof: 'khách cắn miếng đầu, khách xếp hàng lúc bánh ra lò (có sự đồng ý của khách)',
+    ask: 'bánh nào ra lò giờ nào, có đặt bánh sinh nhật không, có bánh ít ngọt không, giữ bánh được mấy ngày',
+    again: 'giờ bánh ra lò mỗi ngày, bánh theo mùa, đặt trước cho dịp lễ',
+    trend: 'bánh theo mùa và theo dịp lễ: Trung thu, Giáng sinh, Tết, sinh nhật',
+    seat: 'kệ bánh',
+  },
   garden: {
     name: 'nhà vườn', book: 'gọi, nhắn tin hoặc ghé vườn xem cây', svc: ['Cây tùng, bonsai dáng đẹp', 'Cây cảnh trang trí nhà, văn phòng', 'Chăm sóc, tạo dáng, ship cây'],
     close: 'cận cảnh dáng cây, thân, tán và chậu dưới ánh nắng tự nhiên, thấy rõ cây khoẻ, lá xanh',
@@ -191,7 +219,9 @@ export function famOf(trade: SeoTrade | string): Fam {
     case 'HAIR': return 'hair';
     case 'SPA': return 'spa';
     case 'MASSAGE': return 'massage';
-    case 'RESTAURANT': case 'FAST_FOOD': case 'CAFE': case 'BAKERY': case 'BUBBLE_TEA': return 'food';
+    case 'RESTAURANT': case 'FAST_FOOD': return 'food';
+    case 'CAFE': case 'BUBBLE_TEA': return 'cafe';
+    case 'BAKERY': return 'bakery';
     case 'DENTAL': return 'dental';
     case 'GARDEN': return 'garden';
     case 'GARDEN_PRO': return 'garden_pro';
@@ -226,7 +256,7 @@ export function contentPlan(x: PlanInput): ContentPlan {
   const k = KIT[fam];
   const s = [...x.services.filter(Boolean), ...k.svc].slice(0, 3) as [string, string, string];
   const where = x.city ? ` ở ${x.city}` : '';
-  const food = fam === 'food';
+  const food = FOOD_FAMS.includes(fam);
   const bookSay = food ? 'đặt bàn hoặc đặt món online' : 'đặt lịch online';
   const W = (focus: string, why: string, items: PlanItem[]): Omit<PlanWeek, 'no' | 'from' | 'to'> => ({ focus, why, items });
 

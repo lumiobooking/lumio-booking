@@ -15,6 +15,8 @@
  * Keys, links, ids and numbers are never touched — only text a person reads.
  */
 import { NO_BOOKING_FAMS, type Fam } from './content-plan';
+/** rt537: cafés and bakeries get their words too (the food route was written for a restaurant). */
+const WORD_FAMS: Fam[] = [...NO_BOOKING_FAMS, 'cafe', 'bakery'];
 import { placeWords, tradeWordPairs } from './trade-voice';
 
 const BOOKING_ONLY_CHECKS = new Set(['services', 'source']);
@@ -41,7 +43,7 @@ export function shapeForTrade<T extends Record<string, unknown>>(shape: { fam: F
     if (Array.isArray(v.checks)) v.checks = (v.checks as { key?: string }[]).filter((c) => !BOOKING_ONLY_CHECKS.has(String(c?.key)));
     if (Array.isArray(v.systems)) v.systems = (v.systems as { key?: string }[]).filter((c) => !BOOKING_ONLY_SYSTEMS.has(String(c?.key)));
   }
-  if (NO_BOOKING_FAMS.includes(shape.fam)) {
+  if (WORD_FAMS.includes(shape.fam)) {
     v = words(shape.fam, v) as Record<string, unknown>;
     // the web report's own labels get the same words (added after the pass: patterns stay as written)
     v = { ...v, tradeWords: tradeWordPairs(shape.fam) };

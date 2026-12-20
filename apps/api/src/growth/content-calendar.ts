@@ -15,7 +15,7 @@
  *
  * Pure. No price is invented: a price is always "giá từ menu của tiệm".
  */
-import { famOf, KIT, NO_BOOKING_FAMS, type Fam } from './content-plan';
+import { famOf, FOOD_FAMS, KIT, NO_BOOKING_FAMS, type Fam } from './content-plan';
 import { VOICE, placeWords } from './trade-voice';
 import { monthTheme, type Holiday, type Region } from './month-themes';
 
@@ -86,6 +86,8 @@ const MATRIX: Record<Fam, string[]> = {
   massage: ['Massage body, chân, đá nóng', 'Thư giãn, giảm mỏi vai gáy', 'Không gian và cảm giác sau buổi', 'Quy trình một buổi massage', 'Trải nghiệm khách', 'Kỹ thuật viên', 'Gói nhiều buổi, thẻ quà tặng', 'Book Appointment', 'Nhắc lịch thư giãn định kỳ'],
   beauty: ['Dịch vụ chính của tiệm', 'Mẹo chăm sóc tại nhà', 'Kết quả hoàn thiện', 'Quy trình làm dịch vụ', 'Feedback khách', 'Đội ngũ', 'Ưu đãi khung giờ vắng', 'Book Now', 'Nhắc lịch quay lại'],
   food: ['Món ăn đặc trưng', 'Kiến thức ẩm thực', 'Thành phẩm món ăn', 'Quy trình chế biến', 'Đánh giá món ăn', 'Đầu bếp, phục vụ', 'Lunch Special', 'Order Now', 'Loyalty, Gift Card'],
+  cafe: ['Đồ uống signature', 'Kiến thức cà phê, trà', 'Ly đồ uống thật', 'Pha chế', 'Khách nói gì', 'Barista', 'Ưu đãi buổi sáng', 'Order Ahead', 'Thẻ tích điểm'],
+  bakery: ['Bánh đặc trưng', 'Kiến thức về bánh', 'Bánh vừa ra lò', 'Làm bánh', 'Khách nói gì', 'Thợ làm bánh', 'Ưu đãi cuối ngày', 'Đặt bánh trước', 'Thẻ tích điểm'],
   garden: ['Cây tùng, bonsai, cây cảnh của vườn', 'Kiến thức chăm cây, chọn cây', 'Cây đẹp đang có ở vườn', 'Tỉa dáng, thay chậu, đóng gói', 'Khách nói về cây đã mua', 'Chủ vườn, người chăm cây', 'Quà tặng theo dịp', 'Gọi hoặc nhắn tin', 'Nhắc chăm cây theo mùa'],
   garden_pro: ['Cây cổ thụ, cây thế cho công trình', 'Kiến thức chọn dáng, vị trí, chăm cây lớn', 'Công trình đã thi công', 'Hành trình cây từ Nhật về, cẩu lắp, trồng', 'Chủ nhà, kiến trúc sư nói gì', 'Chủ vườn, nghệ nhân, đội thi công', 'Lịch xem cây tại vườn', 'Đặt lịch xem cây', 'Chăm sóc định kỳ sau trồng'],
   shop: ['Sản phẩm, dịch vụ chính', 'Kiến thức, cách chọn', 'Sản phẩm thật đang có', 'Cách làm, cách chuẩn bị', 'Feedback khách', 'Đội ngũ', 'Ưu đãi theo dịp', 'Gọi hoặc nhắn tin', 'Nhắc khách quay lại'],
@@ -135,7 +137,7 @@ const weekday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 export function contentCalendar(x: CalendarInput): Calendar {
   const fam = famOf(x.trade);
   const k = KIT[fam];
-  const food = fam === 'food';
+  const food = FOOD_FAMS.includes(fam);
   // rt535: a garden or a shop is reached by a call, a message, a visit — never "đặt lịch".
   const noBook = NO_BOOKING_FAMS.includes(fam);
   const svc = [...x.services.filter(Boolean), ...k.svc].filter((v, i, a) => a.indexOf(v) === i);

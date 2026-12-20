@@ -88,7 +88,7 @@ describe('rt452 the name decides a generic trade', () => {
   it('a nail spa is a nail salon', () => {
     expect(refineTrade('BEAUTY', 'Fremantle Nail Spa')).toBe('NAIL');
     expect(refineTrade('BEAUTY', 'Kin Lash Studio')).toBe('LASH');
-    expect(refineTrade('RESTAURANT', 'Nail Cafe')).toBe('RESTAURANT');
+    expect(refineTrade('RESTAURANT', 'Nail Cafe')).toBe('CAFE'); // rt537: never a nail salon; the name says café
     expect(refineTrade('BEAUTY', 'Glow Studio')).toBe('BEAUTY');
   });
 });

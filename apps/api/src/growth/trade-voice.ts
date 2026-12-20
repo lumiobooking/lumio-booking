@@ -110,6 +110,32 @@ export const VOICE: Record<Fam, TradeVoice> = {
     },
     privacy: 'Chỉ quay mặt khách khi khách đồng ý.',
   },
+  cafe: {
+    place: 'quán', client: 'khách', staff: 'barista', working: 'khi pha chế và phục vụ', look: 'Đồ uống',
+    clips: {
+      brand: 'mặt tiền, lúc mở cửa buổi sáng, quầy pha chế, khách ngồi',
+      hero: 'cận cảnh pha một ly: rót sữa, latte art, cà phê phin nhỏ giọt, lắc trà',
+      result: 'ly vừa pha xong đặt trên bàn, ánh sáng cửa sổ',
+      team: 'barista đang pha, lúc chào khách quen',
+      new: 'đồ uống mới hoặc đồ uống theo mùa lúc vừa pha',
+      process: 'xay hạt, pha, rót, trang trí ly',
+      space: 'đi từ cửa vào quầy, góc ngồi làm việc, góc cửa sổ',
+    },
+    privacy: 'Chỉ quay mặt khách khi khách đồng ý; không quay màn hình laptop của khách.',
+  },
+  bakery: {
+    place: 'tiệm', client: 'khách', staff: 'thợ làm bánh', working: 'khi làm bánh và bán hàng', look: 'Bánh',
+    clips: {
+      brand: 'mặt tiền, kệ bánh đầy buổi sáng, quầy bán',
+      hero: 'mẻ bánh vừa ra lò, bẻ đôi, cận lớp vỏ và ruột bánh',
+      result: 'kệ bánh đầy, hộp bánh đặt của khách',
+      team: 'thợ làm bánh nhào bột, trang trí bánh',
+      new: 'bánh mới hoặc bánh theo mùa lúc ra lò',
+      process: 'nhào, nặn, nướng, trang trí',
+      space: 'đi từ cửa vào kệ bánh, quầy thanh toán',
+    },
+    privacy: 'Chỉ quay mặt khách khi khách đồng ý.',
+  },
   garden: {
     place: 'vườn', client: 'khách', staff: 'người chăm cây', working: 'khi chăm cây, tỉa dáng hoặc đóng gói cho khách', look: 'Cây',
     clips: {
@@ -209,6 +235,7 @@ const NO_BOOK_PHRASES: [RegExp, (f: Fam) => string][] = [
  * (headings, tiles) — [pattern, flags, replacement], applied in this order.
  */
 export function tradeWordPairs(fam: Fam): [string, string, string][] {
+  if (fam === 'cafe' || fam === 'bakery') return DRINK_PHRASES.map(([re, to]) => [re.source, re.flags, to(fam)] as [string, string, string]);
   if (fam !== 'garden' && fam !== 'shop' && fam !== 'garden_pro') return [];
   const v = VOICE[fam];
   const staff = v.staff;
@@ -252,6 +279,39 @@ const PRO_PHRASES: [RegExp, string][] = [
   [/Book Now|Book Appointment/g, 'Đặt lịch xem cây'],
 ];
 
+/**
+ * rt537 — a coffee shop or a bakery said in its own words. The food route was
+ * written for a restaurant ("nước dùng", "từ bếp ra bàn", "đầu bếp", "đặt bàn");
+ * a café sells a daily drink, a bakery sells what just came out of the oven.
+ */
+const DRINK_PHRASES: [RegExp, (f: Fam) => string][] = [
+  [/Đói mà không biết ăn gì\? (.+?) cho bữa nhanh và ngon/g, (f) => (f === 'cafe' ? 'Cần một ly cho buổi sáng? $1 pha nhanh, mang đi tiện' : 'Cần bữa sáng nhanh? $1 vừa ra lò, mang đi tiện')],
+  [/Một buổi ở quán: chỗ ngồi, không khí, món ra bàn/g, (f) => (f === 'cafe' ? 'Một buổi ở quán: chỗ ngồi, wifi, ly đồ uống ra bàn' : 'Một buổi sáng ở tiệm: kệ bánh, quầy, mẻ bánh ra lò')],
+  [/Bạn chọn món nào\? Bình chọn cho bữa cuối tuần/g, (f) => (f === 'cafe' ? 'Bạn chọn ly nào? Bình chọn đồ uống cuối tuần' : 'Bạn chọn bánh nào? Bình chọn cho cuối tuần')],
+  [/Người đứng bếp và đội phục vụ/g, (f) => (f === 'cafe' ? 'Barista và đội phục vụ' : 'Thợ làm bánh và người bán hàng')],
+  [/Món đặc trưng của quán/g, (f) => (f === 'cafe' ? 'Đồ uống signature của quán' : 'Bánh đặc trưng của tiệm')],
+  [/đặt bàn hoặc đặt món online/g, (f) => (f === 'cafe' ? 'order trước, mang đi' : 'đặt bánh trước online')],
+  [/Order\/Reserve/g, (f) => (f === 'cafe' ? 'Order Ahead' : 'Order')],
+  [/món mang về ngon như tại quán/g, (f) => (f === 'cafe' ? 'đồ uống mang về ngon như tại quán' : 'bánh mang về giòn, mềm như lúc mua')],
+  [/Đầu bếp nấu món mình tâm đắc nhất/g, (f) => (f === 'cafe' ? 'Barista pha ly mình tâm đắc nhất' : 'Thợ làm bánh làm chiếc bánh mình tâm đắc nhất')],
+  [/Đầu bếp và món tâm đắc/g, (f) => (f === 'cafe' ? 'Barista và ly tâm đắc' : 'Thợ làm bánh và chiếc bánh tâm đắc')],
+  [/Bếp sạch, nguyên liệu tươi/g, (f) => (f === 'cafe' ? 'Quầy pha chế sạch, nguyên liệu tươi' : 'Bếp bánh sạch, nguyên liệu tươi')],
+  [/Bàn hai người, món chia sẻ/g, (f) => (f === 'cafe' ? 'Hai ly cho hai bạn' : 'Một hộp bánh cho hai người')],
+  [/[Nn]gười đứng bếp/g, (f) => (f === 'cafe' ? 'barista' : 'thợ làm bánh')],
+  [/đầu bếp/g, (f) => (f === 'cafe' ? 'barista' : 'thợ làm bánh')],
+  [/Đầu bếp/g, (f) => (f === 'cafe' ? 'Barista' : 'Thợ làm bánh')],
+  [/món bán chạy/g, (f) => (f === 'cafe' ? 'đồ uống bán chạy' : 'bánh bán chạy')],
+  [/đặt bàn/g, (f) => (f === 'cafe' ? 'order mang đi' : 'đặt bánh trước')],
+  [/thực khách/g, () => 'khách'],
+];
+
+export function drinkWords(fam: Fam, text: string): string {
+  if (fam !== 'cafe' && fam !== 'bakery') return text;
+  let t = text;
+  for (const [re, to] of DRINK_PHRASES) t = t.replace(re, to(fam));
+  return t;
+}
+
 export function noBookWords(fam: Fam, text: string): string {
   if (fam !== 'garden' && fam !== 'shop' && fam !== 'garden_pro') return text;
   let t = text;
@@ -264,7 +324,7 @@ export function noBookWords(fam: Fam, text: string): string {
 /** "tiệm" in a shared sentence, said the way this trade says it. */
 export function placeWords(fam: Fam, text: string): string {
   const v = VOICE[fam];
-  text = noBookWords(fam, text);
+  text = drinkWords(fam, noBookWords(fam, text));
   if (v.place === 'tiệm') return text;
   return text
     .replace(/(^|[^\p{L}])chủ tiệm(?=[^\p{L}]|$)/gu, `$1${fam === 'dental' ? 'bác sĩ chủ phòng khám' : fam === 'garden' || fam === 'garden_pro' ? 'chủ vườn' : fam === 'shop' ? 'chủ cửa hàng' : 'chủ quán'}`)

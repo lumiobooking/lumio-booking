@@ -190,6 +190,12 @@ export function cleanKeywords(v: unknown): string[] {
  * "Fremantle Nail Spa" is a nail salon, not a "beauty salon".
  */
 export function refineTrade(trade: SeoTrade, name: string): SeoTrade {
+  // rt537: a café filed as a restaurant (or as "other") — the name says coffee, tea, boba or bakery.
+  // A name that also says restaurant / kitchen / phở stays a restaurant ("Saigon Palace Cafe - Vietnamese Restaurant").
+  if (trade === 'RESTAURANT' || trade === 'FAST_FOOD' || trade === 'SERVICE') {
+    const c = drinkTrade(name);
+    if (c) return c;
+  }
   if (trade !== 'BEAUTY' && trade !== 'SERVICE' && trade !== 'SPA') return trade;
   const n = name.toLowerCase();
   if (trade === 'SERVICE' && isGardenName(name)) return 'GARDEN';
@@ -198,4 +204,14 @@ export function refineTrade(trade: SeoTrade, name: string): SeoTrade {
   if (/\bhair\b|barber|salon de coiffure/.test(n)) return 'HAIR';
   if (/massage/.test(n)) return 'MASSAGE';
   return trade;
+}
+
+/** rt537 — coffee, tea, boba or bakery from the name; null when the name says a meal. */
+export function drinkTrade(name: string): SeoTrade | null {
+  const n = ` ${String(name ?? '').toLowerCase().normalize('NFC')} `;
+  if (/restaurant|nhà hàng|kitchen|grill|bistro|phở|\bpho\b|noodle|bún|cơm|\brice\b|food|bbq|hot ?pot|sushi|ramen|\bbánh mì\b|banh mi/.test(n)) return null;
+  if (/boba|bubble tea|trà sữa|milk ?tea|\btea\b|tiệm trà|\btrà\b/.test(n)) return 'BUBBLE_TEA';
+  if (/coffee|caf[eé]|cà phê|ca phe|espresso|roaster/.test(n)) return 'CAFE';
+  if (/bakery|patisserie|pâtisserie|tiệm bánh|bánh ngọt|donut|croissant/.test(n)) return 'BAKERY';
+  return null;
 }

@@ -2811,12 +2811,12 @@ function Register() {
 
   return (
     <section style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column', background: 'var(--c0b1120)', paddingTop: 'env(safe-area-inset-top, 0px)', fontVariantNumeric: 'tabular-nums', color: 'var(--cf1f5f9)' }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .pos-tile { transition: border-color .12s ease, transform .06s ease; }
         .pos-tile:hover { border-color: #6366f1 !important; }
         .pos-tile:active { transform: scale(.97); }
         .pos-noscroll::-webkit-scrollbar { display: none; }
-      `}</style>
+      ` }} />
       {showTop && topBar}
       {body}
 

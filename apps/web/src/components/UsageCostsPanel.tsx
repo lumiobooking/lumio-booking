@@ -264,7 +264,7 @@ export function UsageCostsPanel() {
 
   return (
     <section className="stmt" style={{ maxWidth: 780, color: 'var(--ce2e8f0)' }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media print {
           aside, header { display: none !important; }
           main { padding: 0 !important; }
@@ -274,7 +274,7 @@ export function UsageCostsPanel() {
           .stmt .hero { background: #f1f5ff !important; color: var(--c0f172a) !important; border: 1px solid var(--cc7d2fe) !important; }
           .stmt .heavy { color: #4f46e5 !important; }
         }
-      `}</style>
+      ` }} />
 
       <div className="noprint" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
         <p className="muted" style={{ color: 'var(--c94a3b8)', margin: 0, fontSize: 14, maxWidth: 540 }}>{t('subtitle')}</p>

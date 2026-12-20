@@ -384,7 +384,7 @@ export function ListView(p: ListViewProps) {
 
   const panel = (
     <div style={{ background: C.panel, border: isMobile ? 0 : `1px solid ${C.line}`, borderTop: `1px solid ${C.line}`, borderRadius: isMobile ? 0 : 14, overflow: 'hidden', margin: isMobile ? '0 -16px' : 0 }}>
-      <style>{`.cal-row{transition:background .12s ease}.cal-row:hover{background:var(--c273449) !important}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.cal-row{transition:background .12s ease}.cal-row:hover{background:var(--c273449) !important}` }} />
       {header}
       {empty || list}
     </div>

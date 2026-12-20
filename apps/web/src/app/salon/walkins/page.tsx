@@ -611,7 +611,7 @@ function Inner() {
         )}
       </section>
 
-      <style>{`.wi-serving{transition:border-color .12s ease, transform .06s ease}.wi-serving:hover{border-color: #6366f1}.wi-serving:active{transform:scale(.995)}.wi-strip::-webkit-scrollbar{display:none}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.wi-serving{transition:border-color .12s ease, transform .06s ease}.wi-serving:hover{border-color: #6366f1}.wi-serving:active{transform:scale(.995)}.wi-strip::-webkit-scrollbar{display:none}` }} />
 
       {/* THE BOARD: one ticket = one card in one column — waiting, in a chair,
           waiting to pay. The search box above narrows all three at once. */}
@@ -745,7 +745,7 @@ function ServiceSearchSelect({ services, value, onChange, placeholder }: {
   const filtered = q ? services.filter((s) => s.name.toLowerCase().includes(q)) : services;
   return (
     <div style={{ position: 'relative' }}>
-      <style>{`.svc-opt:hover{background:var(--c1e293b) !important}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.svc-opt:hover{background:var(--c1e293b) !important}` }} />
       <input
         style={ui.input}
         value={open ? query : selected?.name ?? ''}

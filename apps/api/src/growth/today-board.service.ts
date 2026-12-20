@@ -7,6 +7,7 @@ import { cleanTeam } from '../support/support-teams';
 import { INDUSTRY_KEY, industryDef, resolveIndustry } from '../common/industry';
 import { GrowthService } from './growth.service';
 import { TASKS_KEY } from './team-tasks';
+import { PLAN_SHEET_KEY } from '../content/plan-sheet';
 import {
   buildToday, cleanDone, countToday, emptyFacts, sortToday, TODAY_DONE_KEY, type TodayFacts, type TodayItem,
 } from './today-board';
@@ -55,7 +56,29 @@ export class TodayBoardService {
       posts.count({ where: { tenantId, status: open, scheduledAt: { gte: now, lte: new Date(now.getTime() + 14 * DAY) } } }).catch(() => 0),
       this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: TASKS_KEY } } }).catch(() => null),
     ]);
-    f.held = held.map((p: Row) => ({ id: p.id, preview: p.message, heldAt: iso(p.heldAt), scheduledAt: iso(p.scheduledAt) ?? '' }));
+    // What the client actually wrote under each held post: the newest salon-side line.
+    const asks: Row[] = held.length ? await this.db.contentMessage.findMany({
+      where: { tenantId, side: 'salon', subject: { in: held.map((p: Row) => `post:${p.id}`) } },
+      select: { subject: true, body: true, authorName: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 60,
+    }).catch(() => []) : [];
+    const askOf = new Map<string, Row>();
+    for (const a of asks) if (!askOf.has(a.subject)) askOf.set(a.subject, a);
+    f.held = held.map((p: Row) => {
+      const a = askOf.get(`post:${p.id}`);
+      return { id: p.id, preview: p.message, heldAt: iso(p.heldAt), scheduledAt: iso(p.scheduledAt) ?? '', ask: a?.body ?? null, by: a?.authorName ?? null };
+    });
+    // Plan days the client asked to change (this month and next), still as they were when asked.
+    const thisMonth = now.toISOString().slice(0, 7);
+    const nx = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString().slice(0, 7);
+    const sheets: Row[] = await this.db.setting.findMany({ where: { tenantId, key: { in: [`${PLAN_SHEET_KEY}:${thisMonth}`, `${PLAN_SHEET_KEY}:${nx}`] } }, select: { value: true } }).catch(() => []);
+    for (const sh of sheets) {
+      for (const [day, e] of Object.entries((sh?.value ?? {}) as Record<string, Row>)) {
+        const c = e?.client;
+        if (!c || c.state !== 'change' || !c.at) continue;
+        if (e.updatedAt && String(e.updatedAt) > String(c.at)) continue; // the team already changed it
+        f.ideaChanges.push({ day, topic: String(e.topic ?? ''), note: String(c.note ?? ''), by: String(c.by ?? 'Tiệm'), at: String(c.at) });
+      }
+    }
     f.failed = failed.map((p: Row) => ({ id: p.id, preview: p.message, error: p.lastError ?? null, scheduledAt: iso(p.scheduledAt) ?? '' }));
     f.unfinished = unfinished.map((p: Row) => ({ id: p.id, preview: p.message, stage: p.stage, scheduledAt: iso(p.scheduledAt) ?? '' }));
     f.unapproved = unapproved.map((p: Row) => ({ id: p.id, preview: p.message, sentAt: iso(p.reviewRequestedAt ?? p.updatedAt) ?? '', scheduledAt: iso(p.scheduledAt) ?? '' }));

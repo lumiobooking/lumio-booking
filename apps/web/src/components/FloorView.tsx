@@ -125,7 +125,7 @@ export function FloorView({ token, lang }: { token: string | null; lang: string 
 
   return (
     <div>
-      <style>{`.fl-tile{transition:border-color .12s,transform .06s}.fl-tile:hover{border-color: #6366f1}.fl-drop{outline:2px dashed #22c55e;outline-offset:-4px}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.fl-tile{transition:border-color .12s,transform .06s}.fl-tile:hover{border-color: #6366f1}.fl-drop{outline:2px dashed #22c55e;outline-offset:-4px}` }} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

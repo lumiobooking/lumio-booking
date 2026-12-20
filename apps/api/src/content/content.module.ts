@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { UploadsModule } from '../uploads/uploads.module';
 import { GoogleReviewsModule } from '../google-reviews/google-reviews.module';
 import { TikTokModule } from '../tiktok/tiktok.module';
@@ -50,7 +51,7 @@ import { PlanDraftScheduler } from './plan-draft.scheduler';
 @Module({
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
-  imports: [SettingsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
+  imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
   controllers: [PlanDraftController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, PinterestConnectService, PostReviewService,

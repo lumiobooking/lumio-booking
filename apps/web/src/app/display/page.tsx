@@ -243,7 +243,7 @@ function LiveDisplay({ token, onUnlink }: { token: string; onUnlink: () => void 
   const imgWelcome = (s.status === 'idle' || (s.status === 'active' && s.lines.length === 0)) && !!s.salonWelcome;
   return (
     <div style={{ ...page, ...(imgWelcome ? { padding: 0 } : null) }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&display=swap');
         @keyframes lumioFade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
         @keyframes lumioPop{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.08)}100%{transform:scale(1)}}
@@ -251,7 +251,7 @@ function LiveDisplay({ token, onUnlink }: { token: string; onUnlink: () => void 
         @keyframes lumioPulse{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.05);opacity:.12}}
         @keyframes lumioFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
         @keyframes lumioGlow{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:.82;transform:scale(1.06)}}
-      `}</style>
+      ` }} />
       {imgWelcome ? (
         <WelcomeImageScreen image={s.salonWelcome!} logo={s.salonLogo} salonName={s.salonName} reviewUrl={s.reviewUrl} tall={tall} />
       ) : (<>

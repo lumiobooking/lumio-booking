@@ -303,13 +303,13 @@ function Inner() {
            'Revenue leaves out cancelled bookings; deposits kept from no-shows still count. Walk-ins show revenue only when checked out at the POS. Pick a date range above to measure any period.')}
       </p>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         @media (max-width: 720px) { .rp-2col { grid-template-columns: 1fr !important; } }
         @media print {
           .rp-controls, .rp-actions { display: none !important; }
           section { color: #000 !important; }
         }
-      `}</style>
+      ` }} />
     </section>
   );
 }

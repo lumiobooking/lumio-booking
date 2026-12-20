@@ -15,6 +15,8 @@ import { SettingsService } from '../settings/settings.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { IssueGiftCardDto, AdjustGiftCardDto, UpdateGiftCardDto } from './dto/gift-card.dto';
 import { GIFT_THEME_KEY, cleanGiftTheme } from './gift-card-theme';
+import { cleanGiftMessage, giftPage, isShareToken, newShareToken } from './gift-share';
+import { publicWebBase } from '../common/public-url.util';
 import { ForbiddenException } from '@nestjs/common';
 
 /**
@@ -147,7 +149,10 @@ export class GiftCardsService {
           note: dto.note?.trim() || null,
           expiresAt: dto.expiresAt ? await this.expiryOf(tenantId, dto.expiresAt) : null,
           createdByUserId: user.userId,
-        },
+          // rt532: the giver's words and the recipient's page.
+          giftMessage: cleanGiftMessage(dto.giftMessage),
+          shareToken: newShareToken(),
+        } as never,
       });
       await tx.giftCardTransaction.create({
         data: { tenantId, giftCardId: c.id, kind: 'ISSUE', amountCents: amount, createdByUserId: user.userId },
@@ -249,6 +254,7 @@ export class GiftCardsService {
     if (dto.recipientName !== undefined) data.recipientName = text(dto.recipientName, 120);
     if (dto.recipientContact !== undefined) data.recipientContact = text(dto.recipientContact, 160);
     if (dto.note !== undefined) data.note = text(dto.note, 300);
+    if (dto.giftMessage !== undefined) data.giftMessage = cleanGiftMessage(dto.giftMessage);
     if (dto.expiresAt !== undefined) {
       const raw = String(dto.expiresAt ?? '').trim();
       if (!raw) data.expiresAt = null;
@@ -336,6 +342,35 @@ export class GiftCardsService {
   }
 
   /** rt526 — the salon's gift card finish (noir · champ · rose · emer). */
+  /** rt532: the recipient's page address for one card of this salon; mints the token the first time. */
+  async share(user: AuthenticatedUser, id: string) {
+    const tenantId = this.tenantId(user);
+    const card: any = await (this.prisma as any).giftCard.findFirst({ where: { id, tenantId }, select: { id: true, shareToken: true } });
+    if (!card) throw new NotFoundException('Gift card not found');
+    let token = card.shareToken as string | null;
+    if (!token) {
+      token = newShareToken();
+      await (this.prisma as any).giftCard.update({ where: { id: card.id }, data: { shareToken: token } });
+    }
+    return { url: `${publicWebBase()}/g/${token}` };
+  }
+
+  /** rt532: the public gift page. One card, found by its own token; nothing else of the salon. */
+  async publicGift(token: string) {
+    if (!isShareToken(token)) throw new NotFoundException('Gift not found');
+    const c: any = await (this.prisma as any).giftCard.findFirst({
+      where: { shareToken: token, tenant: { deletedAt: null } },
+      select: { tenantId: true, code: true, initialCents: true, balanceCents: true, currency: true, status: true, purchaserName: true, recipientName: true, giftMessage: true, expiresAt: true,
+        tenant: { select: { name: true, slug: true, market: true } } },
+    });
+    if (!c) throw new NotFoundException('Gift not found');
+    const themeRow = await (this.prisma as any).setting.findUnique({ where: { tenantId_key: { tenantId: c.tenantId, key: GIFT_THEME_KEY } } }).catch(() => null);
+    return {
+      salon: c.tenant.name, slug: c.tenant.slug, vi: String(c.tenant.market ?? '').toUpperCase() === 'VN',
+      theme: cleanGiftTheme(themeRow?.value), ...giftPage(c),
+    };
+  }
+
   async theme(user: AuthenticatedUser) {
     const tenantId = resolveTenantScope(user);
     const row = await (this.prisma as any).setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_THEME_KEY } } }).catch(() => null);

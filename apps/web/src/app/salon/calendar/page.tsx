@@ -874,7 +874,7 @@ function Inner() {
         )
       ) : (
       <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', borderRadius: 12 }}>
-      <style>{`.cal-ev{transition:filter .12s ease}.cal-ev:hover{filter:brightness(1.2)}`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.cal-ev{transition:filter .12s ease}.cal-ev:hover{filter:brightness(1.2)}` }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 1, minWidth: 680, background: 'var(--c243044)', border: '1px solid var(--c243044)', borderRadius: 12, overflow: 'hidden' }}>
         {[1, 2, 3, 4, 5, 6, 0].map((dow) => {
           const weekend = dow === 0 || dow === 6;

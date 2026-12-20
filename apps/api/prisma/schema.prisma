@@ -2504,6 +2504,10 @@ model GiftCard {
   recipientContact String?
   note             String?
   expiresAt        DateTime?
+  /// rt532: what the giver wrote to the recipient (shown on the gift page). `note` stays the salon's own.
+  giftMessage      String?
+  /// rt532: the unguessable part of /g/{token}, the recipient's gift page. Null until first shared.
+  shareToken       String?  @unique
 
   createdByUserId String?
   createdAt       DateTime @default(now())

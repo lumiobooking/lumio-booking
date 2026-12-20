@@ -14,7 +14,7 @@ export interface ContentMix { trade: string; pillars: MixPillar[]; swaps: MixSwa
 const COLORS = ['#2563eb', '#0891b2', '#16a34a', '#d97706', '#9333ea'];
 const PCT = [35, 25, 20, 15, 5];
 
-type Family = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'restaurant' | 'cafe' | 'bakery' | 'boba' | 'dental';
+type Family = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'restaurant' | 'cafe' | 'bakery' | 'boba' | 'dental' | 'garden' | 'shop';
 
 function familyOf(trade: SeoTrade): Family {
   switch (trade) {
@@ -28,6 +28,8 @@ function familyOf(trade: SeoTrade): Family {
     case 'BAKERY': return 'bakery';
     case 'BUBBLE_TEA': return 'boba';
     case 'DENTAL': return 'dental';
+    case 'GARDEN': return 'garden';
+    case 'SERVICE': case 'REAL_ESTATE': return 'shop';
     default: return 'beauty';
   }
 }
@@ -35,6 +37,7 @@ function familyOf(trade: SeoTrade): Family {
 const NAME: Record<Family, string> = {
   nail: 'tiệm nail', lash: 'tiệm nối mi', hair: 'tiệm tóc', spa: 'spa', massage: 'tiệm massage', beauty: 'tiệm làm đẹp',
   restaurant: 'nhà hàng', cafe: 'quán cà phê', bakery: 'tiệm bánh', boba: 'quán trà sữa', dental: 'phòng nha',
+  garden: 'nhà vườn cây cảnh', shop: 'cửa hàng',
 };
 
 /** [label, detail] for the 5 pillars, in the trade's own words. */
@@ -108,6 +111,20 @@ const PILLARS: Record<Family, [string, string][]> = {
     ['Thực đơn và giải đáp', 'Độ ngọt, topping, món ít đường, món mới'],
     ['Lý do ghé hôm nay', 'Giờ vàng, mua 2 tặng 1, món theo mùa'],
     ['Quán và dịp lễ', 'Câu chuyện quán, dịp lễ'],
+  ],
+  garden: [
+    ['Cây thật đang có ở vườn', 'Cận dáng cây, thân, tán, chậu dưới nắng; ghi tên cây, tuổi cây, kích thước, giá'],
+    ['Khách thật và cây tại nhà khách', 'Cây đã giao đặt ở nhà, văn phòng, quán của khách; lời khách nói về cây'],
+    ['Kiến thức chăm cây và giải đáp', 'Tưới bao nhiêu, đặt chỗ nào đủ nắng, vì sao cây vàng lá, có giao xa không'],
+    ['Lý do liên hệ hôm nay', 'Lô cây mới về, cây hợp dịp lễ, Tết, tân gia, khai trương; nhắn Zalo xin ảnh và giá'],
+    ['Chủ vườn, câu chuyện vườn, tay nghề tạo dáng', 'Người chăm cây, quy trình tỉa, uốn, thay chậu'],
+  ],
+  shop: [
+    ['Sản phẩm, dịch vụ thật đang có', 'Ảnh, video thật, ghi tên và giá'],
+    ['Khách thật nhận hàng', 'Khách nhận sản phẩm, lời khen, ảnh khách gửi lại'],
+    ['Sản phẩm và giải đáp', 'Chọn loại nào, dùng thế nào, giao hàng, bảo hành'],
+    ['Lý do liên hệ hôm nay', 'Hàng mới về, quà theo dịp, ưu đãi đang có'],
+    ['Đội ngũ, câu chuyện cửa hàng', 'Người tư vấn, cách làm việc'],
   ],
   dental: [
     ['Kết quả điều trị thật (có đồng ý của khách)', 'Trước–sau tẩy trắng, niềng, trám'],
@@ -209,7 +226,23 @@ const SWAPS_EN: Partial<Record<Family, [string, string][]>> = {
     ['A discount every week', 'New patients: exam + x-ray special'],
   ],
 };
-const SWAPS_VI: Record<'beauty' | 'food', [string, string][]> = {
+const SWAPS_VI: Record<'beauty' | 'food' | 'garden' | 'shop', [string, string][]> = {
+  garden: [
+    ['Chào buổi sáng', 'Sáng nay vườn vừa tỉa xong 3 cây tùng – nhắn Zalo xem ảnh và giá'],
+    ['Chúc thứ Hai vui vẻ', 'Cây hợp bàn làm việc: nhỏ, dễ chăm, có giá sẵn'],
+    ['Chúc cuối tuần', 'Cuối tuần ghé vườn xem cây tận nơi – chỉ đường trên Google Maps'],
+    ['Ảnh cây lấy trên mạng', 'Cây thật đang có ở vườn, chụp hôm nay, ghi kích thước'],
+    ['Giới thiệu vườn chung chung', 'Vì sao cây của vườn sống khoẻ sau khi về nhà khách'],
+    ['Giảm giá liên tục', 'Tặng chậu hoặc giao miễn phí cho cây mua làm quà dịp lễ'],
+  ],
+  shop: [
+    ['Chào buổi sáng', 'Hàng mới về sáng nay – nhắn tin để giữ hàng'],
+    ['Chúc thứ Hai vui vẻ', 'Đầu tuần: mẹo chọn đúng sản phẩm cho nhu cầu của bạn'],
+    ['Chúc cuối tuần', 'Cuối tuần ghé cửa hàng – chỉ đường trên Google Maps'],
+    ['Ảnh mẫu chung chung', 'Sản phẩm thật đang có, chụp hôm nay, có giá'],
+    ['Giới thiệu cửa hàng chung chung', 'Vì sao khách quay lại mua lần hai'],
+    ['Giảm giá liên tục', 'Quà nhỏ theo dịp, chỉ trong tuần này'],
+  ],
   beauty: [
     ['Chào buổi sáng', 'Chiều nay còn 3 chỗ – đặt lịch trong 1 chạm'],
     ['Chúc thứ Hai vui vẻ', 'Đầu tuần thư giãn – đặt lịch chăm sóc'],
@@ -231,11 +264,14 @@ const SWAPS_VI: Record<'beauty' | 'food', [string, string][]> = {
 export function contentMix(trade: SeoTrade, vi: boolean): ContentMix {
   const fam = familyOf(trade);
   const food = ['restaurant', 'cafe', 'bakery', 'boba'].includes(fam);
-  const swaps = (vi ? SWAPS_VI[food ? 'food' : 'beauty'] : SWAPS_EN[fam] ?? SWAPS_EN.beauty!).map(([generic, better]) => ({ generic, better }));
+  const noBook = fam === 'garden' || fam === 'shop';
+  const swaps = (vi ? SWAPS_VI[noBook ? fam : food ? 'food' : 'beauty'] : SWAPS_EN[fam] ?? SWAPS_EN.beauty!).map(([generic, better]) => ({ generic, better }));
   return {
     trade: NAME[fam],
     pillars: PILLARS[fam].map(([label, detail], i) => ({ label, detail, pct: PCT[i], color: COLORS[i] })),
     swaps,
-    note: `Tỷ trọng đề xuất để thử cho ${NAME[fam]}, chuyên viên điều chỉnh theo kết quả của từng tiệm. Mỗi bài đều có lý do để khách đặt lịch.`,
+    note: noBook
+      ? `Tỷ trọng đề xuất để thử cho ${NAME[fam]}, chuyên viên điều chỉnh theo kết quả. Mỗi bài đều có lý do để khách gọi, nhắn tin hoặc ghé ${fam === 'garden' ? 'vườn' : 'cửa hàng'}.`
+      : `Tỷ trọng đề xuất để thử cho ${NAME[fam]}, chuyên viên điều chỉnh theo kết quả của từng tiệm. Mỗi bài đều có lý do để khách đặt lịch.`,
   };
 }

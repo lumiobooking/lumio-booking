@@ -432,7 +432,7 @@ export function FeedbackFlow({ token, ctx, variant, onDone, header, footer }: {
     return (
       <Shell ipad={ipad}>
         <div className="fbf-scroll" style={{ flex: 1, minHeight: 0, padding: ipad ? 'clamp(14px, 3.6vh, 36px) clamp(20px, 5vw, 60px) 0' : '46px 22px 16px', display: 'flex', flexDirection: 'column', overflowY: 'auto', maxWidth: ipad ? 1100 : undefined, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
-          <style>{FORM_CSS}</style>
+          <style dangerouslySetInnerHTML={{ __html: FORM_CSS }} />
           {!ipad && <button type="button" onClick={() => setStep('ask')} style={{ background: 'none', border: 'none', padding: 0, color: C.muted, font: '600 14px system-ui', cursor: 'pointer', alignSelf: 'flex-start' }}>‹ {t.back}</button>}
           <div style={{ ...eyebrow, color: C.faint, marginTop: ipad ? 0 : 16 }}>{t.sorry(first)}</div>
           <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: ipad ? 'clamp(26px, 5vh, 44px)' : 27, marginTop: 6, lineHeight: 1.14 }}>{t.better}</div>

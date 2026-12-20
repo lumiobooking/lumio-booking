@@ -15,6 +15,8 @@ interface GiftCard {
   status: 'ACTIVE' | 'REDEEMED' | 'VOID';
   purchaserName?: string | null; recipientName?: string | null; recipientContact?: string | null;
   note?: string | null; expiresAt?: string | null; createdAt?: string;
+  /** rt532: what the giver wrote; shown on the recipient's gift page. */
+  giftMessage?: string | null;
 }
 
 export default function GiftCardsPage() {
@@ -247,7 +249,7 @@ function Inner() {
 function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { token: string; onDone: (card: GiftCard) => void; currency?: string; theme: GiftTheme; shop: string; cardVi: boolean }) {
   const { lang } = useLang();
   const t = (k: string) => tr(k, lang);
-  const [form, setForm] = useState({ amount: '', code: '', recipientName: '', recipientContact: '', purchaserName: '', paymentMethod: 'CASH' as 'CASH' | 'CARD' | 'OTHER', note: '', expiresAt: '' });
+  const [form, setForm] = useState({ amount: '', code: '', recipientName: '', recipientContact: '', purchaserName: '', paymentMethod: 'CASH' as 'CASH' | 'CARD' | 'OTHER', note: '', expiresAt: '', giftMessage: '' });
   const [notify, setNotify] = useState(true);
   const [scan, setScan] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -269,6 +271,7 @@ function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { t
           recipientContact: form.recipientContact || undefined,
           purchaserName: form.purchaserName || undefined,
           note: form.note || undefined,
+          giftMessage: form.giftMessage.trim() || undefined,
           expiresAt: form.expiresAt || undefined,
         },
       });
@@ -319,6 +322,16 @@ function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { t
           <input lang="en-US" style={ui.input} type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} /></label>
       </div>
 
+      {/* rt532: a card bought for someone else carries who it is from and a few words. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
+        <label><span style={ui.label}>{lang === 'vi' ? 'Người tặng' : 'From'}</span>
+          <input style={ui.input} value={form.purchaserName} maxLength={120} onChange={(e) => setForm({ ...form, purchaserName: e.target.value })} /></label>
+      </div>
+      <label><span style={ui.label}>{lang === 'vi' ? 'Lời nhắn của người tặng (hiện trên trang quà người nhận mở)' : 'Message from the giver (shown on the gift page)'}</span>
+        <textarea style={{ ...ui.input, minHeight: 72, resize: 'vertical', fontFamily: 'inherit' }} maxLength={300} value={form.giftMessage}
+          placeholder={lang === 'vi' ? 'Happy birthday! Enjoy a day just for you.' : 'Happy birthday! Enjoy a day just for you.'}
+          onChange={(e) => setForm({ ...form, giftMessage: e.target.value })} /></label>
+
       {form.recipientContact.trim() && (
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
           <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
@@ -332,6 +345,11 @@ function IssueForm({ token, onDone, currency = 'USD', theme, shop, cardVi }: { t
       <GiftCardFace theme={theme} shop={shop || 'Gift Card'} amount={formatPrice(Math.max(0, toMinorUnits(form.amount || '0', currency)), currency)}
         code={form.code.trim() || null} label={cardVi ? 'Giá trị' : 'Value'} vi={cardVi}
         sub={form.recipientName.trim() ? `${cardVi ? 'Tặng' : 'For'} ${form.recipientName.trim()}` : null} />
+      {form.giftMessage.trim() && (
+        <p style={{ margin: '12px 4px 0', fontStyle: 'italic', fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-line', textAlign: 'center' }}>
+          “{form.giftMessage.trim()}”{form.purchaserName.trim() ? <><br /><span style={{ fontStyle: 'normal', fontSize: 13, color: 'var(--c94a3b8)' }}>— {form.purchaserName.trim().split(/\s+/)[0]}</span></> : null}
+        </p>
+      )}
       <p style={{ color: 'var(--c94a3b8)', fontSize: 12, textAlign: 'center', margin: '10px 0 0' }}>
         {lang === 'vi' ? 'Xem trước — người nhận thấy đúng thẻ này trong tài khoản của họ.' : 'Preview: the recipient sees this card in their account.'}
       </p>
@@ -369,7 +387,7 @@ function GiftCardEditor({ token, card, vi, onClose, onSaved }: { token: string; 
   const L = (v: string, e: string) => (vi ? v : e);
   const [f, setF] = useState({
     code: card.code, purchaserName: card.purchaserName ?? '', recipientName: card.recipientName ?? '',
-    recipientContact: card.recipientContact ?? '', note: card.note ?? '', expiresAt: dayOf(card.expiresAt),
+    recipientContact: card.recipientContact ?? '', note: card.note ?? '', expiresAt: dayOf(card.expiresAt), giftMessage: card.giftMessage ?? '',
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -385,7 +403,8 @@ function GiftCardEditor({ token, card, vi, onClose, onSaved }: { token: string; 
   useEffect(() => { void loadHistory(); }, [loadHistory]);
 
   const dirty = f.code.trim().toUpperCase() !== card.code || f.purchaserName !== (card.purchaserName ?? '') || f.recipientName !== (card.recipientName ?? '')
-    || f.recipientContact !== (card.recipientContact ?? '') || f.note !== (card.note ?? '') || f.expiresAt !== dayOf(card.expiresAt);
+    || f.recipientContact !== (card.recipientContact ?? '') || f.note !== (card.note ?? '') || f.expiresAt !== dayOf(card.expiresAt)
+    || f.giftMessage !== (card.giftMessage ?? '');
 
   async function save(e?: FormEvent) {
     e?.preventDefault();
@@ -437,7 +456,9 @@ function GiftCardEditor({ token, card, vi, onClose, onSaved }: { token: string; 
             {field(L('Người nhận', 'For'), 'recipientName', { maxLength: 120 })}
           </div>
           {field(L('SĐT hoặc email người nhận', 'Recipient phone or email'), 'recipientContact', { maxLength: 160 })}
-          {field(L('Ghi chú', 'Note'), 'note', { maxLength: 300 })}
+          {field(L('Ghi chú (chỉ tiệm thấy)', 'Note (salon only)'), 'note', { maxLength: 300 })}
+          {field(L('Lời nhắn của người tặng', 'Message from the giver'), 'giftMessage', { maxLength: 300 })}
+          {card.status !== 'VOID' && <ShareGift token={token} id={card.id} vi={vi} />}
           <button type="submit" disabled={busy || !dirty} style={{ ...ui.primaryBtn, minHeight: 44, opacity: dirty ? 1 : 0.5 }}>{L('Lưu thông tin', 'Save details')}</button>
 
           {card.status !== 'VOID' && (
@@ -481,6 +502,37 @@ function GiftCardEditor({ token, card, vi, onClose, onSaved }: { token: string; 
           </div>
         </div>
       </form>
+    </div>
+  );
+}
+
+/**
+ * rt532 — the recipient's gift page: copy the link to send it yourself (Zalo,
+ * iMessage…), or open it to see what they will see.
+ */
+function ShareGift({ token, id, vi }: { token: string; id: string; vi: boolean }) {
+  const L = (v: string, e: string) => (vi ? v : e);
+  const [url, setUrl] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  async function get(): Promise<string | null> {
+    if (url) return url;
+    try { const r = await apiFetch<{ url: string }>(`/gift-cards/${id}/share`, { method: 'POST', token }); setUrl(r.url); return r.url; }
+    catch (e) { setMsg(e instanceof Error ? e.message : String(e)); return null; }
+  }
+  async function copy() {
+    const u = await get(); if (!u) return;
+    try { await navigator.clipboard.writeText(u); setMsg(L('Đã chép link trang quà.', 'Gift page link copied.')); }
+    catch { setMsg(u); }
+  }
+  return (
+    <div style={{ border: '1px solid var(--c334155)', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <b style={{ fontSize: 15 }}>🎁 {L('Trang quà cho người nhận', 'Gift page for the recipient')}</b>
+      <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Thẻ, lời nhắn, số dư và nút đặt lịch. Gửi link qua tin nhắn, hoặc bấm “Gửi tin báo” khi phát hành thẻ.', 'The card, the message, the balance and a Book button. Send the link yourself, or tick “Tell the recipient” when issuing.')}</span>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" onClick={() => void copy()} style={{ ...ui.input, width: 'auto', cursor: 'pointer', fontWeight: 600 }}>🔗 {L('Chép link', 'Copy link')}</button>
+        <button type="button" onClick={async () => { const u = await get(); if (u) window.open(u, '_blank', 'noopener'); }} style={{ ...ui.input, width: 'auto', cursor: 'pointer', fontWeight: 600 }}>{L('Xem trang quà', 'Preview')}</button>
+      </div>
+      {msg && <span style={{ fontSize: 13, wordBreak: 'break-all' }}>{msg}</span>}
     </div>
   );
 }

@@ -125,7 +125,7 @@ function Inner() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '22px clamp(14px, 2.5vw, 30px) 30px', maxWidth: 1400, boxSizing: 'border-box', width: '100%', color: C.ink }}>
-      <style>{FB_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: FB_CSS }} />
       {!scorecard && (
         <>
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>

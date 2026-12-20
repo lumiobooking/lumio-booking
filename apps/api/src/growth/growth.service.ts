@@ -1,4 +1,6 @@
 import { planCoverage, type PlanGate } from './trade-coverage';
+import { shapeForTrade } from './trade-shape';
+import { famOf, type Fam } from './content-plan';
 import { cleanModeChoice, contactsOf, MODE_KEY, resolveMode, type ModeChoice, type ModeView } from './measure-mode';
 import { randomBytes } from 'crypto';
 import { applyPatch, cleanOverrides, mergeRollout, OVERRIDES_KEY, OVERRIDES_PREV_KEY, publicOverrides, type ReportOverrides, type RolloutRow } from './report-overrides';
@@ -203,7 +205,9 @@ export class GrowthService {
       reviews: delta(totals.reviews, c ? c.reviews : null),
     };
     const channels = Object.entries(totals.byChannel).map(([k, n]) => ({ key: k, label: CHANNEL_VI[k as keyof typeof CHANNEL_VI] ?? k, n: Number(n) })).sort((a, b) => b.n - a.n);
-    return {
+    // rt535: filled inside the report — the trade's family and how it is measured, for the last pass.
+    const shape: { fam: Fam; walk: boolean } = { fam: 'beauty', walk: false };
+    return shapeForTrade(shape, {
       ...base,
       days: keys.map((k) => ({ day: k, ...days.get(k)! })),
       totals, compare, kpis, channels,
@@ -250,8 +254,9 @@ export class GrowthService {
         const extra = await this.playbookExtras(tenantId, t.tz, keys);
         // rt528: booking on Lumio, or measured by contacts — decided per business.
         const group = tradeGroup(String(trade));
-        const modeView = await this.modeOf(tenantId, group === 'fnb', now);
+        const modeView = await this.modeOf(tenantId, group === 'fnb', now, String(trade) === 'GARDEN');
         const walk = modeView.mode === 'walkin';
+        shape.fam = famOf(String(trade)); shape.walk = walk;
         const pf: PlaybookFacts = {
           ...f,
           gbp: maps ? { views: Number(maps.views) || 0, calls: Number(maps.calls) || 0, directions: Number(maps.directions) || 0, website: Number(maps.website) || 0 } : null,
@@ -260,7 +265,7 @@ export class GrowthService {
           unknownShow: unknown, salesPrevCents: c0 ? c0.salesCents ?? null : null,
           spend: spend ? { metaCents: spend.meta ?? 0, googleCents: spend.google ?? 0 } : null,
           ...extra,
-          mode: modeView.mode, fnb: group === 'fnb',
+          mode: modeView.mode, fnb: group === 'fnb', market: tr?.market ?? null,
         };
         const ct = contactsOf(pf);
         const lk = leaks(pf);
@@ -330,7 +335,7 @@ export class GrowthService {
         };
       })()),
       countedAt: now.toISOString(),
-    };
+    });
   }
 
   /**
@@ -633,11 +638,11 @@ export class GrowthService {
   }
 
   /** rt528 — how this business is measured: the team's choice, else F&B or 60 days without a Lumio booking → contacts. */
-  async modeOf(tenantId: string, fnb: boolean, now = new Date()): Promise<ModeView> {
+  async modeOf(tenantId: string, fnb: boolean, now = new Date(), garden = false): Promise<ModeView> {
     const row: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: MODE_KEY } } }).catch(() => null);
     const choice: ModeChoice = cleanModeChoice(row?.value);
-    const booked60 = choice !== 'auto' || fnb ? 0 : await this.db.appointment.count({ where: { tenantId, createdAt: { gte: new Date(now.getTime() - 60 * 86_400_000) } } }).catch(() => 0);
-    return resolveMode({ choice, fnb, booked60 });
+    const booked60 = choice !== 'auto' || fnb || garden ? 0 : await this.db.appointment.count({ where: { tenantId, createdAt: { gte: new Date(now.getTime() - 60 * 86_400_000) } } }).catch(() => 0);
+    return resolveMode({ choice, fnb, booked60, garden });
   }
 
   async setMode(user: AuthenticatedUser, raw: unknown) {

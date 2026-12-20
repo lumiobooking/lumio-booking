@@ -276,7 +276,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
   return (
     <div role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(2,6,23,.5)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-      <style>{'@keyframes lumioSheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}.qbs input:focus,.qbs select:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.18)}'}</style>
+      <style dangerouslySetInnerHTML={{ __html: '@keyframes lumioSheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}.qbs input:focus,.qbs select:focus{outline:none;border-color:#6366f1;box-shadow:0 0 0 3px rgba(99,102,241,.18)}' }} />
       <section role="dialog" aria-modal="true" aria-label={L('Đặt lịch mới', 'New booking')} className="qbs"
         style={{ maxHeight: 'calc(100dvh - 48px - env(safe-area-inset-top, 0px))', height: 'calc(100dvh - 48px - env(safe-area-inset-top, 0px))', background: 'var(--c111827)', borderRadius: '22px 22px 0 0', display: 'flex', flexDirection: 'column', boxShadow: '0 -12px 32px -12px rgba(2,6,23,.35)', animation: 'lumioSheetUp .2s ease-out' }}>
         <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}><span style={{ width: 40, height: 5, borderRadius: 999, background: 'var(--c334155)' }} /></div>

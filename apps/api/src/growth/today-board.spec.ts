@@ -21,6 +21,16 @@ describe('rt530 — Hôm nay (pure)', () => {
     expect(countToday(items)).toEqual({ now: 2, today: 2, week: 1 });
   });
 
+  it('a plan idea the client asked to change is a request, with their words', () => {
+    const f = emptyFacts();
+    f.ideaChanges = [{ day: '2026-12-24', topic: 'Quà Giáng sinh', note: 'Đổi sang combo đôi', by: 'Chị Vy', at: '2026-12-19T12:00:00Z' }];
+    f.held = [{ id: 'p9', preview: 'Bài A', heldAt: '2026-12-19T11:00:00Z', scheduledAt: '2026-12-22T15:00:00Z', ask: 'Đổi giá $89', by: 'Chị Vy' }];
+    const items = buildToday(f, NOW, TZ);
+    expect(items.map((i) => i.kind)).toEqual(['request', 'request']);
+    expect(items.find((i) => i.key.startsWith('idea:'))!.title).toContain('24/12');
+    expect(items.find((i) => i.key.startsWith('held:'))!.detail).toContain('Chị Vy: “Đổi giá $89”');
+  });
+
   it('wording is the same for every trade (no nail words)', () => {
     const f = emptyFacts();
     f.unfinished = [{ id: 'p', preview: 'Phở đặc biệt', stage: 'design', scheduledAt: '2026-12-20T15:00:00Z' }];
@@ -65,7 +75,7 @@ describe('rt530 — every read is one salon’s own', () => {
       },
       upsert: async (a: { where: { tenantId_key: { tenantId: string } } }) => { seen.push(a.where.tenantId_key.tenantId); return {}; },
     });
-    return { seen, prisma: { scheduledPost: model(), googleReview: model(), messengerThread: model(), autopilotAsset: model(), setting: model(), tenant: model() } };
+    return { seen, prisma: { contentMessage: model(), scheduledPost: model(), googleReview: model(), messengerThread: model(), autopilotAsset: model(), setting: model(), tenant: model() } };
   }
 
   it('reads and writes only the salon in scope', async () => {

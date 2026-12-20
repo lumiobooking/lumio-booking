@@ -15,7 +15,7 @@
  *
  * Pure. No price is invented: a price is always "giá từ menu của tiệm".
  */
-import { famOf, KIT, type Fam } from './content-plan';
+import { famOf, KIT, NO_BOOKING_FAMS, type Fam } from './content-plan';
 import { VOICE, placeWords } from './trade-voice';
 import { monthTheme, type Holiday, type Region } from './month-themes';
 
@@ -86,6 +86,8 @@ const MATRIX: Record<Fam, string[]> = {
   massage: ['Massage body, chân, đá nóng', 'Thư giãn, giảm mỏi vai gáy', 'Không gian và cảm giác sau buổi', 'Quy trình một buổi massage', 'Trải nghiệm khách', 'Kỹ thuật viên', 'Gói nhiều buổi, thẻ quà tặng', 'Book Appointment', 'Nhắc lịch thư giãn định kỳ'],
   beauty: ['Dịch vụ chính của tiệm', 'Mẹo chăm sóc tại nhà', 'Kết quả hoàn thiện', 'Quy trình làm dịch vụ', 'Feedback khách', 'Đội ngũ', 'Ưu đãi khung giờ vắng', 'Book Now', 'Nhắc lịch quay lại'],
   food: ['Món ăn đặc trưng', 'Kiến thức ẩm thực', 'Thành phẩm món ăn', 'Quy trình chế biến', 'Đánh giá món ăn', 'Đầu bếp, phục vụ', 'Lunch Special', 'Order Now', 'Loyalty, Gift Card'],
+  garden: ['Cây tùng, bonsai, cây cảnh của vườn', 'Kiến thức chăm cây, chọn cây', 'Cây đẹp đang có ở vườn', 'Tỉa dáng, thay chậu, đóng gói', 'Khách nói về cây đã mua', 'Chủ vườn, người chăm cây', 'Quà tặng theo dịp', 'Gọi hoặc nhắn tin', 'Nhắc chăm cây theo mùa'],
+  shop: ['Sản phẩm, dịch vụ chính', 'Kiến thức, cách chọn', 'Sản phẩm thật đang có', 'Cách làm, cách chuẩn bị', 'Feedback khách', 'Đội ngũ', 'Ưu đãi theo dịp', 'Gọi hoặc nhắn tin', 'Nhắc khách quay lại'],
   dental: ['Khám, lấy cao răng, tẩy trắng, niềng', 'Chăm sóc răng tại nhà', 'Phòng khám, trải nghiệm (không ảnh trong miệng)', 'Quy trình khám', 'Trải nghiệm bệnh nhân', 'Bác sĩ, trợ thủ', 'Gói khám định kỳ', 'Book Appointment', 'Nhắc khám 6 tháng'],
 };
 const MATRIX_ROWS = ['Dịch vụ', 'Kiến thức', 'Kết quả thực tế', 'Quy trình', 'Review', 'Đội ngũ', 'Ưu đãi', 'Chuyển đổi', 'Giữ chân'];
@@ -133,6 +135,8 @@ export function contentCalendar(x: CalendarInput): Calendar {
   const fam = famOf(x.trade);
   const k = KIT[fam];
   const food = fam === 'food';
+  // rt535: a garden or a shop is reached by a call, a message, a visit — never "đặt lịch".
+  const noBook = NO_BOOKING_FAMS.includes(fam);
   const svc = [...x.services.filter(Boolean), ...k.svc].filter((v, i, a) => a.indexOf(v) === i);
   const ba = !NO_BEFORE_AFTER.includes(fam);
   const offerName = MATRIX[fam][6];
@@ -239,7 +243,7 @@ export function contentCalendar(x: CalendarInput): Calendar {
       case 'faq': return { kind: 'carousel', channel: feed, title: `Câu hỏi thường gặp: ${k.ask}`, show: [made, 'Mỗi ảnh một câu hỏi thật khách hay hỏi qua tin nhắn, trả lời ngắn', 'Giá ghi "từ … theo menu", không hứa kết quả', `Ảnh cuối: ${cta}`], value: 'Khách bớt lo trước khi đặt, tiệm bớt trả lời lặp lại.', measure: 'Lượt lưu, tin nhắn giảm câu hỏi lặp', source: 'lumio', fallback: null };
       case 'space': return { kind: rich ? 'video' : 'photo', channel: rich ? reels : feed, title: food ? 'Một buổi ở quán: chỗ ngồi, không khí, món ra bàn' : `Một buổi ở ${k.name}: từ lúc bước vào tới ${k.seat}`, show: [rich ? `Video dựng từ ảnh không gian trong kho` : 'Một ảnh không gian thợ gửi qua mã QR ở quầy', `Chi tiết dễ chịu: ${k.clean}`, `Cuối: nút ${cta}`], value: 'Khách hình dung trải nghiệm trước khi tới.', measure: 'Lượt xem, lượt bấm chỉ đường', source: rich ? 'existing' : 'optional', fallback: rich ? null : `Không có ảnh: ${made.toLowerCase()}` };
       case 'engage': return { kind: 'photo', channel: `${feed} · Story`, title: food ? 'Bạn chọn món nào? Bình chọn cho bữa cuối tuần' : `Bạn chọn mẫu nào? Bình chọn ${s} cho tuần này`, show: [rich ? '2–4 lựa chọn bằng ảnh có sẵn trong kho' : `2–4 lựa chọn, ${made.toLowerCase()}`, 'Câu hỏi ngắn để khách trả lời bằng bình luận hoặc bình chọn Story'], value: 'Tăng tương tác để Facebook/Instagram đưa bài tới nhiều người hơn.', measure: 'Bình luận, lượt bình chọn', source: rich ? 'existing' : 'lumio', fallback: null };
-      case 'book': return { kind: 'photo', channel: `${feed} · Story`, title: `${MATRIX[fam][8]}: đặt ${food ? 'bàn' : 'lịch'} cho tháng tới`, show: ['Chỗ trống tuần tới, lấy từ lịch của tiệm', `Nhắc: ${k.again}`, `Nút ${cta} rõ ràng`, made], value: 'Khách cũ quay lại, khách mới đặt ngay.', measure: 'Lịch đặt qua link, khách cũ đặt lại', source: 'lumio', fallback: null };
+      case 'book': return { kind: 'photo', channel: `${feed} · Story`, title: noBook ? `${MATRIX[fam][8]}: ${fam === 'garden' ? 'ghé vườn xem cây hoặc gọi đặt cây' : 'gọi, nhắn tin hoặc ghé cửa hàng'}` : `${MATRIX[fam][8]}: đặt ${food ? 'bàn' : 'lịch'} cho tháng tới`, show: ['Chỗ trống tuần tới, lấy từ lịch của tiệm', `Nhắc: ${k.again}`, `Nút ${cta} rõ ràng`, made], value: 'Khách cũ quay lại, khách mới đặt ngay.', measure: 'Lịch đặt qua link, khách cũ đặt lại', source: 'lumio', fallback: null };
       case 'team': return { kind: rich ? 'video' : 'photo', channel: rich ? reels : feed, title: food ? 'Người đứng bếp và đội phục vụ' : `Gặp ${staff.toLowerCase()} của tiệm`, show: [rich ? 'Dựng từ ảnh đội ngũ trong kho' : 'Ảnh cả đội, thợ gửi qua mã QR ở quầy', `Tên ${food ? 'người đứng bếp, món sở trường' : 'thợ và dịch vụ sở trường'}, lấy từ trang đặt lịch`, 'Số năm kinh nghiệm nếu tiệm cho biết'], value: 'Khách biết ai làm cho mình và tin tay nghề.', measure: 'Lượt xem, khách đặt đích danh thợ', source: rich ? 'existing' : 'optional', fallback: rich ? null : `Chưa có ảnh đội: ${made.toLowerCase()}, chỉ ghi tên và sở trường` };
       default: return item(key, s);
     }

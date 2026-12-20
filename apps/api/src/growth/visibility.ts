@@ -9,6 +9,7 @@
  * places in town. Numbers come from DataForSEO (Google Maps live results and
  * the AI engines' own answers), measured once a month or on the owner's button.
  */
+import { isGardenName } from '../public/seo-trade';
 import type { SeoTrade } from '../public/seo-trade';
 
 export const VIS_KEY = 'visibility_scans';
@@ -51,6 +52,10 @@ export function defaultKeywords(trade: SeoTrade, words: string): string[] {
       return viet
         ? ['vietnamese restaurant near me', 'pho near me', ...(/banh mi|bánh mì/.test(w) ? ['banh mi near me'] : ['vietnamese food near me'])]
         : ['restaurant near me', 'food near me'];
+    // rt535: a garden is searched by what it sells, in the language of where it trades.
+    case 'GARDEN': return /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/.test(w)
+      ? ['vườn cây cảnh gần đây', 'cây tùng nhật', 'bonsai đẹp', 'cây cảnh văn phòng']
+      : ['plant nursery near me', 'bonsai near me', 'garden center near me'];
     default: return ['beauty salon near me', 'nail salon near me'];
   }
 }
@@ -61,11 +66,11 @@ export function aiCategory(trade: SeoTrade, words: string, vi: boolean): string 
   const en: Record<string, string> = {
     NAIL: 'nail salon', LASH: 'eyelash extension studio', HAIR: 'hair salon', SPA: 'spa', MASSAGE: 'massage spa',
     CAFE: 'cafe', BAKERY: 'bakery', BUBBLE_TEA: 'bubble tea shop', RESTAURANT: viet ? 'Vietnamese restaurant' : 'restaurant',
-    FAST_FOOD: viet ? 'Vietnamese restaurant' : 'restaurant', DENTAL: 'dental clinic',
+    FAST_FOOD: viet ? 'Vietnamese restaurant' : 'restaurant', DENTAL: 'dental clinic', GARDEN: 'plant nursery', SERVICE: 'local business',
   };
   const vn: Record<string, string> = {
     NAIL: 'tiệm nail', LASH: 'tiệm nối mi', HAIR: 'tiệm tóc', SPA: 'spa', MASSAGE: 'tiệm massage',
-    CAFE: 'quán cà phê', BAKERY: 'tiệm bánh', BUBBLE_TEA: 'quán trà sữa', RESTAURANT: 'nhà hàng', FAST_FOOD: 'quán ăn', DENTAL: 'nha khoa',
+    CAFE: 'quán cà phê', BAKERY: 'tiệm bánh', BUBBLE_TEA: 'quán trà sữa', RESTAURANT: 'nhà hàng', FAST_FOOD: 'quán ăn', DENTAL: 'nha khoa', GARDEN: 'vườn cây cảnh', SERVICE: 'cửa hàng',
   };
   return (vi ? vn[trade] : en[trade]) ?? (vi ? 'tiệm làm đẹp' : 'beauty salon');
 }
@@ -187,6 +192,7 @@ export function cleanKeywords(v: unknown): string[] {
 export function refineTrade(trade: SeoTrade, name: string): SeoTrade {
   if (trade !== 'BEAUTY' && trade !== 'SERVICE' && trade !== 'SPA') return trade;
   const n = name.toLowerCase();
+  if (trade === 'SERVICE' && isGardenName(name)) return 'GARDEN';
   if (/\bnails?\b|manicure|pedicure/.test(n)) return 'NAIL';
   if (/\blash(es)?\b|brow/.test(n)) return 'LASH';
   if (/\bhair\b|barber|salon de coiffure/.test(n)) return 'HAIR';

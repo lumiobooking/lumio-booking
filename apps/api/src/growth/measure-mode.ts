@@ -26,9 +26,10 @@ export function cleanModeChoice(raw: unknown): ModeChoice {
   return v === 'booking' || v === 'walkin' ? v : 'auto';
 }
 
-export function resolveMode(x: { choice: ModeChoice; fnb: boolean; booked60: number }): ModeView {
+export function resolveMode(x: { choice: ModeChoice; fnb: boolean; booked60: number; garden?: boolean }): ModeView {
   if (x.choice === 'booking') return { mode: 'booking', choice: 'booking', reason: 'Team chọn: tiệm dùng đặt lịch Lumio' };
   if (x.choice === 'walkin') return { mode: 'walkin', choice: 'walkin', reason: 'Team chọn: tiệm không dùng đặt lịch Lumio' };
+  if (x.garden) return { mode: 'walkin', choice: 'auto', reason: 'Tự động: nhà vườn bán cây, đo theo khách gọi, nhắn tin, chỉ đường tới vườn' };
   if (x.fnb) return { mode: 'walkin', choice: 'auto', reason: 'Tự động: nhà hàng, quán ăn, cafe đo theo khách liên hệ và ghé quán' };
   if (x.booked60 === 0) return { mode: 'walkin', choice: 'auto', reason: 'Tự động: 60 ngày qua chưa có lịch hẹn nào trên Lumio' };
   return { mode: 'booking', choice: 'auto', reason: `Tự động: ${x.booked60} lịch hẹn trên Lumio trong 60 ngày qua` };

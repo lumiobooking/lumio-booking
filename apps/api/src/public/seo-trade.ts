@@ -24,7 +24,9 @@ export { INDUSTRY_KEY };
 export type SeoTrade =
   | 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'MASSAGE' | 'DENTAL' | 'BEAUTY'
   | 'RESTAURANT' | 'CAFE' | 'BAKERY' | 'BUBBLE_TEA' | 'FAST_FOOD'
-  | 'REAL_ESTATE' | 'SERVICE';
+  | 'REAL_ESTATE' | 'SERVICE'
+  /** rt535: a plant nursery, bonsai or flower garden — sells plants, no appointments. */
+  | 'GARDEN';
 
 const FOOD = new Set(['RESTAURANT', 'CAFE', 'BAKERY', 'BUBBLE_TEA', 'FAST_FOOD']);
 const BEAUTY = new Set(['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE']);
@@ -59,6 +61,18 @@ export function seoTrade(input: {
     if (clear && d.detected === 'RESTAURANT' && t && FOOD.has(t)) return t as SeoTrade;
     return 'RESTAURANT';
   }
-  // SERVICE: whatever it is, it books appointments — never a table, never nails.
+  // rt535: a garden (bonsai, cây cảnh, hoa) sells plants — it is not a salon and books nothing.
+  if (isGardenName(`${input.tenantName ?? ''} ${(input.serviceNames ?? []).join(' ')}`)) return 'GARDEN';
+  // SERVICE: anything else outside beauty and food — never a table, never nails.
   return 'SERVICE';
+}
+
+/**
+ * rt535 — "Vườn Tùng Nhật Bản AKITA" is a bonsai garden. Its name says so; the
+ * reports must not read it as a beauty salon. Vietnamese and English words a
+ * plant business uses in its own name or its product list.
+ */
+export function isGardenName(text: string): boolean {
+  const t = ` ${String(text ?? '').toLowerCase().normalize('NFC')} `;
+  return /[^\p{L}](vườn|cây cảnh|cây kiểng|kiểng|bonsai|tùng|mai vàng|mai chiếu thủy|hoa tươi|shop hoa|nhà vườn|nursery|garden|gardens|plants?|florist|flowers?)(?=[^\p{L}])/u.test(t);
 }

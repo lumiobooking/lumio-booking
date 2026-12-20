@@ -108,7 +108,7 @@ export function ServicePicker({ services, selected, onToggle, onSet, history, cu
       {!term && (cats.length > 0 || fav.length > 0) && (
         <div role="tablist" aria-label={L('Nhóm dịch vụ', 'Service groups')} className="svc-tabs"
           style={{ display: 'flex', gap: 2, overflowX: 'auto', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch', borderBottom: '1px solid var(--c334155)', margin: '0 -2px' }}>
-          <style>{'.svc-tabs::-webkit-scrollbar{display:none}'}</style>
+          <style dangerouslySetInnerHTML={{ __html: '.svc-tabs::-webkit-scrollbar{display:none}' }} />
           <TabBtn on={active === '__all'} onClick={() => setTab('__all')}>{L('Tất cả', 'All')} <span style={{ opacity: 0.7, fontWeight: 600 }}>{usable.length}</span></TabBtn>
           {fav.length > 0 && <TabBtn on={active === '__fav'} onClick={() => setTab('__fav')}>★ {L('Hay làm', 'Her usual')}</TabBtn>}
           {cats.map((c) => <TabBtn key={c} on={active === c} onClick={() => setTab(c)}>{c}</TabBtn>)}

@@ -347,7 +347,7 @@ function AssignBox({ agents, onDone }: { agents: Agent[]; onDone: () => void }) 
       {listening && <div role="status" style={{ fontSize: 13, color: 'var(--c94a3b8)', padding: '0 6px 2px' }}>{L('Nói xong bấm ■ — ví dụ: “Mây ơi, đăng bài khuyến mãi cuối tuần”.', 'Tap ■ when done — e.g. “Mây, post this weekend’s offer”.')}</div>}
       {voice.error && <div role="alert" style={{ fontSize: 13, color: 'var(--ink-warn)', padding: '0 6px 4px' }}>{voice.error}</div>}
       {text && !sent && !busy && voice.state === 'idle' && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', padding: '0 6px 2px' }}>{L('Xem lại rồi bấm gửi — sửa chữ nếu nghe sai.', 'Check the words, then send — fix anything misheard.')}</div>}
-      <style>{'@keyframes lumio-mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}'}</style>
+      <style dangerouslySetInnerHTML={{ __html: '@keyframes lumio-mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55)}50%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}' }} />
     </form>
   );
 }

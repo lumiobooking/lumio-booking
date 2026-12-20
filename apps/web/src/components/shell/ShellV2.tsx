@@ -292,7 +292,7 @@ export function ShellV2({ children, banner, visible, screenVisible, go, menuLabe
             <div onClick={() => setSheet(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 70 }} />
             <aside className="lumio-sheet" style={{ position: 'fixed', top: 0, left: 0, bottom: 0, width: 'min(88vw, 340px)', boxSizing: 'border-box', background: 'var(--c111827)', zIndex: 71, display: 'flex', flexDirection: 'column', overflowY: 'auto',
               paddingTop: 'calc(14px + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(14px + env(safe-area-inset-bottom, 0px))', boxShadow: '4px 0 24px rgba(0,0,0,0.35)' }}>
-              <style>{'.lumio-sheet > *{flex-shrink:0}'}</style>
+              <style dangerouslySetInnerHTML={{ __html: '.lumio-sheet > *{flex-shrink:0}' }} />
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 14px 10px' }}>
                 <LumioLogo size={28} />
                 <button type="button" onClick={() => setSheet(false)} aria-label={L('Đóng', 'Close')} style={iconBtn}>✕</button>

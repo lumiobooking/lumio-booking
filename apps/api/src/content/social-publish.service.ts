@@ -44,6 +44,9 @@ import { AiAutonomyService } from '../ai-office/ai-autonomy.service';
 import { postMayPublish } from '../ai-office/autonomy';
 import { autopilotMayPublish } from './autopilot';
 import { IgDirectService, recentIgMedia } from '../instagram/ig-direct.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { REVIEW_NOTIFY_KEY, mayNotify, ownerEmails, reviewEmail } from './review-notify';
+import { tokenFresh } from './post-review';
 import { IG_DIRECT_PREFIX, IG_GRAPH, alreadyLive, duplicateOf, type DupCandidate } from '../instagram/ig-direct';
 
 const GRAPH = 'https://graph.facebook.com/' + (process.env.META_GRAPH_VERSION || 'v21.0');
@@ -175,7 +178,47 @@ export class SocialPublishService {
     @Optional() private readonly settings?: SettingsService,
     // rt500: an Instagram connected without a Facebook Page. Optional like the rest.
     @Optional() private readonly igDirect?: IgDirectService,
+    // rt531: the owner who follows the plan through the link, by email. Optional like the rest.
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
+
+  /**
+   * rt531 — the same "fixed, please look again" as the phone gets, by email,
+   * with the plan link the owner already uses. At most one per half hour per
+   * salon. Never throws: a failed email must not undo the re-send.
+   */
+  private async emailOwnerReview(tenantId: string, postId: string, message: string, note: string): Promise<boolean> {
+    if (!this.notifications) return false;
+    const loose = this.prisma as unknown as Record<string, { findFirst?: (a: unknown) => Promise<unknown>; findMany?: (a: unknown) => Promise<unknown>; upsert?: (a: unknown) => Promise<unknown> }>;
+    const now = new Date();
+    const last = await loose.setting?.findFirst?.({ where: { tenantId, key: REVIEW_NOTIFY_KEY }, select: { value: true } }).catch(() => null) as { value?: { at?: string } } | null;
+    if (!mayNotify(last?.value?.at ?? null, now)) return false;
+    const [tenant, users, link] = await Promise.all([
+      this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }).catch(() => null),
+      loose.user?.findMany?.({ where: { tenantId, role: 'SALON_ADMIN', isActive: true }, select: { email: true, role: true, isActive: true }, take: 10 }).catch(() => []) as Promise<{ email: string; role: string; isActive: boolean }[]>,
+      loose.setting?.findFirst?.({ where: { tenantId, key: 'post_review_link' }, select: { value: true } }).catch(() => null) as Promise<{ value?: { code?: string; createdAt?: string } } | null>,
+    ]);
+    const to = ownerEmails(users ?? []);
+    if (!tenant || !to.length) return false;
+    const base = (process.env.PUBLIC_WEB_URL || 'https://lumiobooking.com').replace(/\/$/, '');
+    const url = link?.value?.code && tokenFresh(link.value.createdAt)
+      ? `${base}/plan/${link.value.code}`
+      : `${base}/salon/approve-posts?post=${encodeURIComponent(postId)}`;
+    // The owners Lumio serves read Vietnamese, wherever the salon trades.
+    const vi = true;
+    const m = reviewEmail({ salon: (tenant as { name: string }).name, post: message, note, link: url, vi });
+    let sent = false;
+    for (const recipient of to) {
+      const r = await this.notifications.send({ tenantId, channel: 'EMAIL' as never, recipient, subject: m.subject, body: m.body, html: m.html, relatedType: 'scheduled_post', relatedId: postId, senderName: 'Lumio' } as never).catch(() => null) as { success?: boolean; status?: string } | null;
+      if (r && (r.success || r.status === 'SENT')) sent = true;
+    }
+    await loose.setting?.upsert?.({
+      where: { tenantId_key: { tenantId, key: REVIEW_NOTIFY_KEY } },
+      create: { tenantId, key: REVIEW_NOTIFY_KEY, value: { at: now.toISOString(), postId } },
+      update: { value: { at: now.toISOString(), postId } },
+    }).catch(() => undefined);
+    return sent;
+  }
 
   // ---- first comments under a published post ---------------------------------
 
@@ -1060,6 +1103,8 @@ export class SocialPublishService {
       data: { tenantId, userId: user.userId ?? null, action: 'content.review_requested', resourceType: 'scheduled_post', resourceId: id } as never,
     }).catch(() => undefined);
     let notified = false;
+    // rt531: the owner who never installed the app reads email.
+    void this.emailOwnerReview(tenantId, id, message, String(note ?? '').trim()).catch(() => false);
     if (this.push) {
       const title = message.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Bài đăng';
       await this.push.sendToTenant(tenantId, {

@@ -747,7 +747,7 @@ function Shell({ children, accent }: { children: React.ReactNode; accent: string
   }, []);
   return (
     <>
-      <style>{BOOK_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: BOOK_CSS }} />
       <div ref={rootRef} className="lumio-shell" style={{
         minHeight: embedded ? 0 : '100vh',
         background: `radial-gradient(1200px 560px at 8% -10%, ${tint(accent, 0.20)}, transparent 58%),

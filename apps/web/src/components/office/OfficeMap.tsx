@@ -60,7 +60,7 @@ export function OfficeMap({ agents, industry, vi, selected, onSelect, busy }: {
 
   return (
     <svg viewBox="-480 -70 1120 720" role="img" aria-label={vi ? 'Sơ đồ văn phòng AI' : 'AI office floor plan'} style={{ width: '100%', height: 'auto', display: 'block' }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .of-pulse{transform-box:fill-box;transform-origin:center;animation:ofPulse 2.6s ease-out infinite}
         .of-glow{animation:ofGlow 2.4s ease-in-out infinite}
         @keyframes ofPulse{0%{opacity:.55;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
@@ -69,7 +69,7 @@ export function OfficeMap({ agents, industry, vi, selected, onSelect, busy }: {
         .of-person{cursor:pointer}
         .of-person:focus{outline:none}
         .of-person:focus-visible .of-ring{stroke-width:3}
-      `}</style>
+      ` }} />
 
       {/* the slab */}
       <polygon points={pts(slabR)} style={{ fill: 'var(--c1e293b)' }} />

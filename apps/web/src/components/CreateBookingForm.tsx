@@ -410,11 +410,11 @@ export function CreateBookingForm({
 
   return (
     <form onSubmit={submit} className="bkf" style={bare ? { ...ui.card, margin: 0, padding: 0, border: 0, borderRadius: 0, boxShadow: 'none', minHeight: '100%', display: 'flex', flexDirection: 'column' } : { ...ui.card, marginBottom: 16, padding: 0, overflow: 'hidden' }}>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .bkf input, .bkf select { transition: border-color .12s ease, box-shadow .12s ease; }
         .bkf input:focus, .bkf select:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.18); }
         .bkf input::placeholder { color: var(--c475569); }
-      `}</style>
+      ` }} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '14px 20px', borderBottom: '1px solid var(--c334155)', ...(bare ? { position: 'sticky', top: 0, zIndex: 2, background: ui.card.background } : {}) }}>
         <span style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--c1e3a8a)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, flexShrink: 0 }}>📅</span>

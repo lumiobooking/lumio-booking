@@ -600,7 +600,7 @@ export default function CheckInKiosk() {
   if (!token) {
     return (
       <main style={{ ...screen, ...accentVar(accent) }}>
-        <style>{baseCss}</style>
+        <style dangerouslySetInnerHTML={{ __html: baseCss }} />
         <div style={{ ...panel, maxWidth: 520, textAlign: 'center', padding: 'clamp(28px, 6vw, 44px)' }}>
           <Monogram accent={accent} size={72} />
           <h1 style={{ ...titleStyle, fontSize: 32, margin: '18px 0 8px' }}>Connect this tablet</h1>
@@ -653,7 +653,7 @@ export default function CheckInKiosk() {
   if (step === 'welcome') {
     return (
       <main className="ck-page" style={{ ...screen, ...accentVar(accent), padding: 0, display: 'block' }}>
-        <style>{baseCss + layoutCss}</style>
+        <style dangerouslySetInnerHTML={{ __html: baseCss + layoutCss }} />
         <div className="ck-welcome">
           <button type="button" className="ck-wel-go" style={menu.welcomeImageUrl
             ? { backgroundColor: accent, backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.30), rgba(0,0,0,0.62)), url("${menu.welcomeImageUrl.replace(/"/g, '%22')}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
@@ -700,7 +700,7 @@ export default function CheckInKiosk() {
     const saved = outcome === 'saved';
     return (
       <main className="ck-page" style={{ ...screen, ...accentVar(accent), alignItems: 'stretch', padding: 0 }}>
-        <style>{baseCss + layoutCss}</style>
+        <style dangerouslySetInnerHTML={{ __html: baseCss + layoutCss }} />
         <div className="ck-done">
           <span style={{ width: 'clamp(76px, 11vh, 96px)', height: 'clamp(76px, 11vh, 96px)', borderRadius: '50%', background: accent, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <svg width="54%" height="54%" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
@@ -808,7 +808,7 @@ export default function CheckInKiosk() {
   if (step === 'phone') {
     return (
       <main className={`ck-page${kbOpen ? ' ck-kb' : ''}`} style={{ ...screen, ...accentVar(accent), padding: 0, display: 'block' }}>
-        <style>{baseCss + layoutCss}</style>
+        <style dangerouslySetInnerHTML={{ __html: baseCss + layoutCss }} />
         <div className="ck-app ck-row">
           <aside className="ck-rail" style={{ background: accent }}>
             <span aria-hidden className="ck-deco1" />
@@ -918,7 +918,7 @@ export default function CheckInKiosk() {
     };
     return (
       <main className={`ck-page${kbOpen ? ' ck-kb' : ''}`} style={{ ...screen, ...accentVar(accent), padding: 0, display: 'block' }}>
-        <style>{baseCss + layoutCss}</style>
+        <style dangerouslySetInnerHTML={{ __html: baseCss + layoutCss }} />
         <div className="ck-app">
           {topBar}
           {salonKeys ? (
@@ -999,7 +999,7 @@ export default function CheckInKiosk() {
     const bad = email.trim().length > 0 && email.includes('@') && email.trim().split('@')[1]?.includes('.') && !ok;
     return (
       <main className={`ck-page${kbOpen ? ' ck-kb' : ''}`} style={{ ...screen, ...accentVar(accent), padding: 0, display: 'block' }}>
-        <style>{baseCss + layoutCss}</style>
+        <style dangerouslySetInnerHTML={{ __html: baseCss + layoutCss }} />
         <div className="ck-app">
           {topBar}
           <div className="ck-scroll">
@@ -1055,7 +1055,7 @@ export default function CheckInKiosk() {
 
   return (
     <main className={`ck-page${kbOpen ? ' ck-kb' : ''}`} style={{ ...screen, ...accentVar(accent), padding: 0, display: 'block' }}>
-      <style>{baseCss + layoutCss}</style>
+      <style dangerouslySetInnerHTML={{ __html: baseCss + layoutCss }} />
       <div className="ck-app">
         {topBar}
 

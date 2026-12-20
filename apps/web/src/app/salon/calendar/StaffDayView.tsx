@@ -698,7 +698,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
             );
             return (
               <div style={{ position: 'relative' }}>
-                <style>{'.lumio-cols::-webkit-scrollbar{display:none}'}</style>
+                <style dangerouslySetInnerHTML={{ __html: '.lumio-cols::-webkit-scrollbar{display:none}' }} />
                 <div ref={gridRef} className="lumio-cols" onScroll={gridEdges}
                   style={{ overflowX: 'auto', scrollSnapType: 'x proximity', scrollPaddingLeft: 44, WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', borderRadius: 14, border: '1px solid var(--c1f2937)', background: 'var(--c111827)' }}>
                   <div style={{ display: 'flex', width: 'max-content', minWidth: '100%' }}>
@@ -862,7 +862,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <style>{'@keyframes lumioInR{from{opacity:.35;transform:translateX(28px)}to{opacity:1;transform:none}}@keyframes lumioInL{from{opacity:.35;transform:translateX(-28px)}to{opacity:1;transform:none}}.lumio-chips::-webkit-scrollbar{display:none}'}</style>
+        <style dangerouslySetInnerHTML={{ __html: '@keyframes lumioInR{from{opacity:.35;transform:translateX(28px)}to{opacity:1;transform:none}}@keyframes lumioInL{from{opacity:.35;transform:translateX(-28px)}to{opacity:1;transform:none}}.lumio-chips::-webkit-scrollbar{display:none}' }} />
         {note && <div style={{ fontSize: 13, color: 'var(--ca7f3d0)', background: 'var(--c064e3b)', padding: '6px 10px', borderRadius: 8 }}>{note}</div>}
         {/* Technician chips: swipe sideways; an arrow shows at an edge while more are hidden there. */}
         <div style={{ position: 'relative' }}>

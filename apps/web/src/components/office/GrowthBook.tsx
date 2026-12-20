@@ -13,6 +13,9 @@
  * from real no-shows: they mean "nobody knows", not "the client stayed away".
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
+import { ClientAsks } from './TodayBoard';
+import { TradeWords } from './TradeWords';
+import { PostScorecard } from './PostScorecard';
 import { TeamTasks } from './TeamTasks';
 import { ContentWork } from './ContentWork';
 import { ContentFocus, type FocusView } from './ContentFocus';
@@ -41,6 +44,8 @@ type Day = {
 type Check = { key: string; state: 'ok' | 'warn' | 'off'; title: string; detail: string; fix: string; affects: string };
 type KpiKey = 'newClients' | 'returning' | 'visits' | 'booked' | 'noShow' | 'sales' | 'calls' | 'reviews';
 export type GrowthView = {
+  /** rt535: the trade's words for a garden or a shop — [pattern, flags, replacement] */
+  tradeWords?: [string, string, string][];
   month: string; state: 'live' | 'closed' | 'future'; tz: string; today: string; salon: string;
   nav: { prev: string | null; next: string | null };
   days: Day[]; totals: Day | null;
@@ -378,9 +383,10 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   );
 
   return (
+    <TradeWords pairs={v.tradeWords}>
     <div id="lumio-doc" style={{ color: C.ink, fontSize: 15, lineHeight: 1.6, maxWidth: 1080, margin: '0 auto', background: C.panel, border: `1px solid ${C.line}`, borderRadius: 3, padding: phone ? '20px 16px 28px' : '44px 56px 56px', boxSizing: 'border-box' }}>
       {/* rt483: "Tải PDF" prints this document alone, every part in order. */}
-      <style>{`@media print { body * { visibility: hidden !important; } #lumio-doc, #lumio-doc * { visibility: visible !important; } #lumio-doc { position: absolute; left: 0; top: 0; width: 100%; max-width: none !important; border: 0 !important; padding: 0 !important; } .lumio-doc-noprint { display: none !important; } @page { margin: 14mm; } }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `@media print { body * { visibility: hidden !important; } #lumio-doc, #lumio-doc * { visibility: visible !important; } #lumio-doc { position: absolute; left: 0; top: 0; width: 100%; max-width: none !important; border: 0 !important; padding: 0 !important; } .lumio-doc-noprint { display: none !important; } @page { margin: 14mm; } }` }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 24, minWidth: 0 }}>
         {/* rt479: the cover — what this is, for whom, by whom, how fresh. */}
         <header style={{ display: 'grid', gap: phone ? 16 : 22 }}>
@@ -426,6 +432,8 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
             ))}
           </div>
         )}
+        {/* rt531: what the client asked for and is still waiting on — above everything else. */}
+        {!isLink && !printing && <ClientAsks />}
         {!isLink && view === 'report' && !printing && v.state !== 'future' && (
           <div className="lumio-doc-noprint" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 14px', borderRadius: 3,
             border: `1px solid ${edit ? EDIT : C.line}`, background: edit ? EDIT_BG : C.soft, color: edit ? EDIT : C.mute, fontSize: 14 }}>
@@ -561,6 +569,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
               </section>
               {cal.length > 0 && (
                 <Section id="content-team" title="15 bài content của tháng" lead="Lộ trình tự điền vào Plan tháng. Content làm bài ở Bảng việc, gửi khách duyệt trước hạn; bảng này tự cập nhật. Khách đọc đúng lịch này ở phần B.">
+                  <PostScorecard days={cal} today={v.today} phone={phone} />
                   <ContentWork days={cal} today={v.today} phone={phone} focus={v.focus ?? null} fromPlan={v.plan!.calendar!.fromPlan !== false} month={v.month} onSaved={() => void fetchIt(month)} />
                 </Section>
               )}
@@ -654,6 +663,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 {v.plan && v.plan.weeks.length > 0 && (
                   <EditWrap id="ke-hoach" edit={editing} ov={ov} kind="team" editLabel="Sửa lịch tháng" onEdit={() => setDrawer('month')} patch={patch}>
                     <Section id="ke-hoach" title="Kế hoạch tháng này" lead="Mỗi bài đăng có chủ đề, mục tiêu và lý do. Đây là lịch Lumio làm theo, và anh/chị theo dõi được từng ngày.">
+                      <PostScorecard days={v.plan?.calendar?.days ?? []} today={v.today} phone={phone} />
                       <ContentPlan plan={v.plan} today={v.today} phone={phone} />
                     </Section>
                   </EditWrap>
@@ -862,6 +872,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
         <p style={{ fontSize: 13, color: C.faint, margin: 0, paddingTop: 16, borderTop: `1px solid ${C.line}` }}>Số không ghi nhãn là Lumio tự đếm. Đếm theo giờ của tiệm ({v.tz}); 7 ngày gần nhất còn được đếm lại mỗi giờ.</p>
       </div>
     </div>
+    </TradeWords>
   );
 }
 

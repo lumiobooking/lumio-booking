@@ -53,7 +53,7 @@ function Inner() {
 
   const frame = (w: number) => (
     <div style={{ width: w, height: Math.round(w * 16 / 9), position: 'relative', overflow: 'hidden', borderRadius: full ? 0 : 28, background: 'linear-gradient(180deg, #EEF0F4, #E3E7EE)', boxShadow: full ? 'none' : '0 12px 40px rgba(16,24,40,.25)' }}>
-      <style>{'@keyframes storyPan{0%,100%{transform:translateX(0)}50%{transform:translateX(-38%)}}@media (prefers-reduced-motion:reduce){.story-pan{animation:none!important}}'}</style>
+      <style dangerouslySetInnerHTML={{ __html: '@keyframes storyPan{0%,100%{transform:translateX(0)}50%{transform:translateX(-38%)}}@media (prefers-reduced-motion:reduce){.story-pan{animation:none!important}}' }} />
       <div className="story-pan" style={{ position: 'absolute', left: -w * 0.35, top: w * 0.2, width: w * 2.5, animation: 'storyPan 15s ease-in-out infinite' }}>
         <OfficeScene industry={team.industry} live={live} steps={false} vi={vi} hideNumbers />
       </div>

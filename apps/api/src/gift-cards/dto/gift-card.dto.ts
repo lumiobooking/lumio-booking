@@ -30,6 +30,8 @@ export class IssueGiftCardDto {
   @IsOptional() @IsString() @MaxLength(120) recipientName?: string;
   @IsOptional() @IsString() @MaxLength(160) recipientContact?: string;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
+  /** rt532: what the giver writes to the recipient. */
+  @IsOptional() @IsString() @MaxLength(300) giftMessage?: string;
   @IsOptional() @IsDateString() expiresAt?: string;
 }
 
@@ -46,6 +48,7 @@ export class UpdateGiftCardDto {
   @IsOptional() @IsString() @MaxLength(120) recipientName?: string | null;
   @IsOptional() @IsString() @MaxLength(160) recipientContact?: string | null;
   @IsOptional() @IsString() @MaxLength(300) note?: string | null;
+  @IsOptional() @IsString() @MaxLength(300) giftMessage?: string | null;
   /** YYYY-MM-DD, or '' for "never expires". */
   @IsOptional() @IsString() @MaxLength(30) expiresAt?: string | null;
 }

@@ -34,6 +34,8 @@ export interface PlaybookFacts extends SystemFacts {
   mode?: Mode;
   /** rt528: restaurants, cafés, bánh mì — their own words ("quán", "thực khách") */
   fnb?: boolean;
+  /** rt535: where the business trades (VN → budgets in đồng) */
+  market?: string | null;
 }
 
 const ch = (f: SystemFacts, ...k: string[]) => k.reduce((n, x) => n + (f.byChannel[x] ?? 0), 0);
@@ -234,29 +236,32 @@ export function situations(f: PlaybookFacts): Situation[] {
 
 // ---------------------------------------------------------- 3. trade channels
 
-export type TradeGroup = 'beauty' | 'spa' | 'fnb';
-export const GROUP_NAME: Record<TradeGroup, string> = { beauty: 'Nail & Beauty', spa: 'Spa & Massage', fnb: 'Nhà hàng & F&B' };
+export type TradeGroup = 'beauty' | 'spa' | 'fnb' | 'retail';
+export const GROUP_NAME: Record<TradeGroup, string> = { beauty: 'Nail & Beauty', spa: 'Spa & Massage', fnb: 'Nhà hàng & F&B', retail: 'Nhà vườn, cửa hàng' };
 
 /** The trade's column in the agency's channel table. */
 export function tradeGroup(trade: string): TradeGroup {
   const t = String(trade ?? '').toUpperCase();
   if (['SPA', 'MASSAGE'].includes(t)) return 'spa';
   if (['RESTAURANT', 'FAST_FOOD', 'CAFE', 'BAKERY', 'BUBBLE_TEA'].includes(t)) return 'fnb';
+  // rt535: a garden or any business outside beauty and food — sold by call, message, visit.
+  if (['GARDEN', 'SERVICE', 'REAL_ESTATE'].includes(t)) return 'retail';
   return 'beauty';
 }
 
 type Prio = 'Rất cao' | 'Cao' | 'Khá cao' | 'Hỗ trợ' | 'Tuỳ mô hình' | 'Không cần' | 'Cao nếu có dữ liệu phù hợp';
 const CHANNELS: { key: string; name: string; prio: Record<TradeGroup, Prio>; why: string }[] = [
-  { key: 'maps', name: 'Google Maps', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Rất cao' }, why: 'Khách quanh tiệm tìm và chọn ngay trên bản đồ' },
-  { key: 'gads', name: 'Google Search Ads', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Tuỳ mô hình' }, why: 'Đón người đang tìm đúng dịch vụ' },
-  { key: 'meta', name: 'Facebook Ads', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Cao' }, why: 'Tạo nhu cầu bằng hình ảnh và ưu đãi' },
-  { key: 'ig', name: 'Instagram', prio: { beauty: 'Cao', spa: 'Khá cao', fnb: 'Cao' }, why: 'Khách xem mẫu và không khí tiệm' },
-  { key: 'tiktok', name: 'TikTok', prio: { beauty: 'Hỗ trợ', spa: 'Hỗ trợ', fnb: 'Cao' }, why: 'Video ngắn kéo khách trẻ' },
-  { key: 'booking', name: 'Booking', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Tuỳ mô hình' }, why: 'Biến người quan tâm thành lịch hẹn' },
-  { key: 'order', name: 'Online Ordering', prio: { beauty: 'Không cần', spa: 'Không cần', fnb: 'Rất cao' }, why: 'Khách đặt món mang về, giao tận nơi' },
-  { key: 'sms', name: 'SMS mời khách quay lại', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Cao nếu có dữ liệu phù hợp' }, why: 'Gọi lại khách cũ, chi phí thấp nhất' },
-  { key: 'loyalty', name: 'Tích điểm (Loyalty)', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Rất cao' }, why: 'Cho khách lý do quay lại' },
-  { key: 'review', name: 'Đánh giá Google', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Rất cao' }, why: 'Khách so sao trước khi chọn tiệm' },
+  { key: 'maps', name: 'Google Maps', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Rất cao', retail: 'Rất cao' }, why: 'Khách quanh tiệm tìm và chọn ngay trên bản đồ' },
+  { key: 'gads', name: 'Google Search Ads', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Tuỳ mô hình', retail: 'Cao' }, why: 'Đón người đang tìm đúng dịch vụ' },
+  { key: 'meta', name: 'Facebook Ads', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Cao', retail: 'Cao' }, why: 'Tạo nhu cầu bằng hình ảnh và ưu đãi' },
+  { key: 'ig', name: 'Instagram', prio: { beauty: 'Cao', spa: 'Khá cao', fnb: 'Cao', retail: 'Khá cao' }, why: 'Khách xem mẫu và không khí tiệm' },
+  { key: 'tiktok', name: 'TikTok', prio: { beauty: 'Hỗ trợ', spa: 'Hỗ trợ', fnb: 'Cao', retail: 'Cao' }, why: 'Video ngắn kéo khách trẻ' },
+  { key: 'booking', name: 'Booking', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Tuỳ mô hình', retail: 'Không cần' }, why: 'Biến người quan tâm thành lịch hẹn' },
+  { key: 'zalo', name: 'Zalo, Messenger, gọi điện', prio: { beauty: 'Không cần', spa: 'Không cần', fnb: 'Không cần', retail: 'Rất cao' }, why: 'Khách hỏi giá, xin ảnh cây, chốt đơn qua tin nhắn và cuộc gọi' },
+  { key: 'order', name: 'Online Ordering', prio: { beauty: 'Không cần', spa: 'Không cần', fnb: 'Rất cao', retail: 'Không cần' }, why: 'Khách đặt món mang về, giao tận nơi' },
+  { key: 'sms', name: 'SMS mời khách quay lại', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Cao nếu có dữ liệu phù hợp', retail: 'Cao nếu có dữ liệu phù hợp' }, why: 'Gọi lại khách cũ, chi phí thấp nhất' },
+  { key: 'loyalty', name: 'Tích điểm (Loyalty)', prio: { beauty: 'Cao', spa: 'Cao', fnb: 'Rất cao', retail: 'Hỗ trợ' }, why: 'Cho khách lý do quay lại' },
+  { key: 'review', name: 'Đánh giá Google', prio: { beauty: 'Rất cao', spa: 'Rất cao', fnb: 'Rất cao', retail: 'Rất cao' }, why: 'Khách so sao trước khi chọn tiệm' },
 ];
 const RANK: Record<Prio, number> = { 'Rất cao': 0, 'Cao': 1, 'Cao nếu có dữ liệu phù hợp': 1, 'Khá cao': 2, 'Tuỳ mô hình': 3, 'Hỗ trợ': 4, 'Không cần': 9 };
 
@@ -265,7 +270,7 @@ export interface TradeChannel { key: string; name: string; priority: Prio; why: 
 export function tradeChannels(group: TradeGroup, f: PlaybookFacts): { group: string; rows: TradeChannel[] } {
   const has: Record<string, boolean | null> = {
     maps: f.gbpConnected, gads: f.googleAds, meta: f.metaAds, ig: f.posts > 0 || f.metaAds || ch(f, 'instagram') > 0,
-    tiktok: f.tiktok, booking: true, order: null, sms: f.sms > 0, loyalty: f.loyaltyOn, review: f.gbpConnected,
+    tiktok: f.tiktok, booking: true, order: null, zalo: ch(f, 'messenger', 'zalo') > 0 || (f.gbp?.calls ?? 0) > 0 || null, sms: f.sms > 0, loyalty: f.loyaltyOn, review: f.gbpConnected,
   };
   const rows = CHANNELS
     .map((c) => ({ key: c.key, name: c.name, priority: c.prio[group], why: c.why, has: has[c.key] ?? null, gap: false }))
@@ -293,12 +298,29 @@ export const META_FORMATS = [
   { name: 'Ưu đãi hoặc giờ trống', aim: 'Thúc đẩy hành động' },
 ];
 
+/** rt535: what a garden or a shop shows in its ads — never "giờ trống". */
+export const META_FORMATS_RETAIL = [
+  { name: 'Video một vòng quanh vườn, cửa hàng', aim: 'Tạo nhu cầu' },
+  { name: 'Ảnh sản phẩm thật, có giá', aim: 'Thu hút sự quan tâm' },
+  { name: 'Khách nhận hàng, cây đặt tại nhà khách', aim: 'Tăng niềm tin' },
+  { name: 'Quà theo dịp lễ, hàng mới về', aim: 'Thúc đẩy hành động' },
+];
+/** rt535: the same steps in Vietnamese đồng for a business that trades in Vietnam (amounts × 100, like cents). */
+export const AD_TIERS_VN: AdTier[] = [
+  { budget: '3 triệu', minCents: 1, google: 'Chọn một kênh', meta: 'hoặc chọn Meta', aim: 'Kiểm tra nhu cầu' },
+  { budget: '6 triệu', minCents: 450_000_000, google: '6 triệu', meta: '0', aim: 'Ưu tiên tìm kiếm cho ngành có nhu cầu tìm kiếm' },
+  { budget: '10 triệu', minCents: 800_000_000, google: '7 triệu', meta: '3 triệu', aim: 'Tìm khách và tạo nhu cầu' },
+  { budget: '15 triệu', minCents: 1_250_000_000, google: '9 triệu', meta: '6 triệu', aim: 'Kết hợp hai kênh' },
+  { budget: '20 triệu', minCents: 1_750_000_000, google: '12 triệu', meta: '8 triệu', aim: 'Mở rộng chiến dịch hiệu quả' },
+  { budget: '30 triệu+', minCents: 2_500_000_000, google: 'Theo dữ liệu', meta: 'Theo dữ liệu', aim: 'Tăng trưởng có kiểm soát' },
+];
+
 export interface AdPlan {
   tiers: AdTier[]; current: number | null;
   spend: { metaCents: number; googleCents: number; totalCents: number } | null;
   bookings: { meta: number; google: number };
   perBooking: { meta: number | null; google: number | null };
-  formats: typeof META_FORMATS; note: string;
+  formats: { name: string; aim: string }[]; note: string;
   /** rt528: a business not booking on Lumio — spend against the month's calls and directions, said honestly */
   walkin?: { contacts: number | null; perContact: number | null; note: string };
 }
@@ -306,18 +328,19 @@ export interface AdPlan {
 export function adPlan(group: TradeGroup, f: PlaybookFacts): AdPlan {
   const total = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
   let current: number | null = null;
-  if (total > 0) AD_TIERS.forEach((t, i) => { if (total >= t.minCents) current = i; });
+  const tiers = String(f.market ?? '').toUpperCase() === 'VN' ? AD_TIERS_VN : AD_TIERS;
+  if (total > 0) tiers.forEach((t, i) => { if (total >= t.minCents) current = i; });
   const meta = ch(f, 'facebook', 'instagram');
   const google = f.googleAdBookings ?? 0;
   return {
-    tiers: AD_TIERS, current,
+    tiers, current,
     spend: f.spend && total ? { metaCents: f.spend.metaCents, googleCents: f.spend.googleCents, totalCents: total } : null,
     bookings: { meta, google },
     perBooking: {
       meta: f.spend?.metaCents && meta ? Math.round(f.spend.metaCents / meta) : null,
       google: f.spend?.googleCents && google ? Math.round(f.spend.googleCents / google) : null,
     },
-    formats: META_FORMATS,
+    formats: group === 'retail' ? META_FORMATS_RETAIL : META_FORMATS,
     ...(f.mode === 'walkin' ? (() => {
       const contacts = f.gbp ? f.gbp.calls + f.gbp.directions : null;
       return { walkin: {
@@ -327,6 +350,8 @@ export function adPlan(group: TradeGroup, f: PlaybookFacts): AdPlan {
     })() : {}),
     note: group === 'fnb'
       ? 'Nhà hàng có hình ảnh tốt và chương trình bán hàng hấp dẫn có thể ưu tiên Meta hơn Google.'
+      : group === 'retail'
+        ? 'Khách hỏi giá và chốt qua tin nhắn, cuộc gọi: quảng cáo nên dẫn về Zalo, Messenger hoặc nút gọi, không dẫn về trang đặt lịch. Ngân sách thấp thì dồn vào một kênh.'
       : 'Không bắt buộc mọi tiệm chia như bảng. Ngân sách thấp thì dồn vào một kênh, không chia nhỏ cho nhiều chiến dịch cùng lúc.',
   };
 }

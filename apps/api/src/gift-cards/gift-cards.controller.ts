@@ -15,6 +15,8 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Caps } from '../auth/decorators/caps.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
+import { Public } from '../auth/decorators/public.decorator';
+import { RateLimit } from '../common/security/rate-limit.guard';
 
 // Cashiers (receptionists) sell + redeem gift cards, so this rides the 'pos' cap.
 @Roles(UserRole.SALON_ADMIN, UserRole.STAFF)
@@ -43,6 +45,13 @@ export class GiftCardsController {
   @Get('theme')
   theme(@CurrentUser() user: AuthenticatedUser) {
     return this.giftCards.theme(user);
+  }
+
+  /** rt532: the recipient's gift page address (mints it the first time). */
+  @Post(':id/share')
+  @HttpCode(200)
+  share(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.giftCards.share(user, id);
   }
 
   @Patch('theme')
@@ -77,5 +86,18 @@ export class GiftCardsController {
   @HttpCode(200)
   adjust(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: AdjustGiftCardDto) {
     return this.giftCards.adjust(user, id, dto);
+  }
+}
+
+/** rt532 — the recipient's gift page, opened by its own token. Public, rate-limited. */
+@Public()
+@Controller('public/gift')
+export class PublicGiftController {
+  constructor(private readonly giftCards: GiftCardsService) {}
+
+  @Get(':token')
+  @RateLimit(60, 15 * 60_000)
+  view(@Param('token') token: string) {
+    return this.giftCards.publicGift(token);
   }
 }

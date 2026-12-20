@@ -221,3 +221,30 @@ export function MyDayBoard({ enter }: { enter: (tenantId: string, href: string) 
     </div>
   );
 }
+
+/**
+ * rt531 — "Yêu cầu của khách" at the top of Kế hoạch & báo cáo: the posts the
+ * client stopped with a note and the plan days they asked to change, with
+ * their own words. Empty = nothing drawn. Reads the same list as Hôm nay.
+ */
+export function ClientAsks() {
+  const { token } = useAuth();
+  const [asks, setAsks] = useState<TodayItem[] | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    const load = () => apiFetch<{ items: TodayItem[] }>('/growth/today', { token })
+      .then((d) => { if (live) setAsks(d.items.filter((i) => i.kind === 'request')); }).catch(() => undefined);
+    void load();
+    const t = setInterval(load, 120_000);
+    return () => { live = false; clearInterval(t); };
+  }, [token]);
+  if (!asks || asks.length === 0) return null;
+  return (
+    <section className="lumio-doc-noprint" style={{ border: '1.5px solid #b91c1c', borderRadius: 10, padding: '12px 14px', display: 'grid', gap: 6, background: 'rgba(185,28,28,.05)' }}>
+      <div style={{ fontWeight: 700, fontSize: 15, color: '#b91c1c' }}>Yêu cầu của khách · {asks.length} việc chưa xử lý</div>
+      <div style={{ fontSize: 12, ...muted }}>Sửa xong bài thì bấm “Gửi tiệm duyệt lại”: khách nhận email và thông báo kèm link kế hoạch.</div>
+      {asks.map((it) => <Row key={it.key} it={it} />)}
+    </section>
+  );
+}

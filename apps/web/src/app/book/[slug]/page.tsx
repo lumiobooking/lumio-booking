@@ -4171,7 +4171,7 @@ function Shell({ children, accent, fullscreen, vars, snow }: { children: React.R
 
   return (
     <>
-      <style>{BOOK_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: BOOK_CSS }} />
       <div ref={rootRef} className="lumio-shell" style={{
         minHeight: embedded && !fullscreen ? 0 : '100dvh',
         // The same stage in both places: a page that glows a little around the edges,

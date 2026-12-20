@@ -110,6 +110,32 @@ export const VOICE: Record<Fam, TradeVoice> = {
     },
     privacy: 'Chỉ quay mặt khách khi khách đồng ý.',
   },
+  garden: {
+    place: 'vườn', client: 'khách', staff: 'người chăm cây', working: 'khi chăm cây, tỉa dáng hoặc đóng gói cho khách', look: 'Cây',
+    clips: {
+      brand: 'cổng vườn, lối đi giữa các chậu cây, cây đẹp nhất vườn',
+      hero: 'cận cảnh một cây đẹp: thân, dáng, tán, chậu, xoay một vòng quanh cây',
+      result: 'cây vừa tỉa xong hoặc cây đã đặt ở nhà khách',
+      team: 'chủ vườn hoặc người chăm cây đang tỉa, tưới, giới thiệu cây',
+      new: 'lô cây mới về hoặc cây vừa tạo dáng xong',
+      process: 'các bước tỉa, uốn dáng, thay chậu, đóng gói giao cây',
+      space: 'đi một vòng trong vườn, từ cổng tới khu cây đẹp nhất',
+    },
+    privacy: null,
+  },
+  shop: {
+    place: 'cửa hàng', client: 'khách', staff: 'nhân viên', working: 'khi bán hàng, tư vấn hoặc làm việc hằng ngày', look: 'Hàng',
+    clips: {
+      brand: 'mặt tiền, bên trong cửa hàng, quầy tư vấn',
+      hero: 'cận cảnh sản phẩm hoặc dịch vụ chính',
+      result: 'sản phẩm hoàn chỉnh hoặc lúc giao cho khách',
+      team: 'nhân viên đang tư vấn, lúc chào khách',
+      new: 'hàng mới về, sản phẩm theo mùa',
+      process: 'các bước làm hoặc chuẩn bị, đóng gói giao hàng',
+      space: 'đi một vòng từ cửa vào quầy',
+    },
+    privacy: 'Chỉ quay mặt khách khi khách đồng ý.',
+  },
   food: {
     place: 'quán', client: 'thực khách', staff: 'bếp và phục vụ', working: 'khi nấu và phục vụ', look: 'Món',
     clips: {
@@ -138,12 +164,68 @@ export const VOICE: Record<Fam, TradeVoice> = {
   },
 };
 
+/**
+ * rt535 — the booking words, said for a business nobody books. A garden or a
+ * shop is reached by a call, a message, a visit: "đặt lịch" becomes "liên hệ",
+ * "lịch hẹn" becomes "lượt liên hệ", the salon's empty slots become what is in
+ * stock, and the worker who sends photos is the owner, by Zalo or the bin.
+ * Whole phrases first, single words last; word edges are Unicode-aware.
+ */
+const NO_BOOK_PHRASES: [RegExp, (f: Fam) => string][] = [
+  [/Chỗ trống tuần tới, lấy từ lịch của tiệm/g, (f) => (f === 'garden' ? 'Cây đang có sẵn ở vườn tuần này' : 'Hàng đang có sẵn tuần này')],
+  [/Khung giờ còn trống thật trong tuần, lấy từ lịch của tiệm/g, (f) => (f === 'garden' ? 'Cây đang có sẵn thật ở vườn, giá thật' : 'Hàng đang có sẵn thật, giá thật')],
+  [/(một )?ảnh thợ gửi qua mã QR ở quầy( sau khi làm xong)?/gi, () => 'ảnh chủ vườn gửi qua Zalo hoặc kho ảnh'],
+  [/thợ gửi qua mã QR ở quầy/g, () => 'chủ vườn gửi qua Zalo hoặc kho ảnh'],
+  [/lấy từ trang đặt lịch/g, () => 'lấy từ thông tin của tiệm'],
+  [/màn hình đặt lịch online trên điện thoại/g, () => 'số điện thoại, Zalo và chỉ đường tới tiệm'],
+  [/đặt lịch online( 24\/7)?/g, () => 'gọi, nhắn tin hoặc chỉ đường'],
+  [/nút đặt lịch/gi, () => 'nút gọi và nhắn tin'],
+  [/link đặt lịch/gi, () => 'link gọi, nhắn tin'],
+  [/trang đặt lịch/g, () => 'trang của tiệm'],
+  [/Khách đặt lịch được ngay/g, () => 'Khách gọi, nhắn tin được ngay'],
+  [/đặt lịch/g, () => 'liên hệ'],
+  [/Đặt lịch/g, () => 'Liên hệ'],
+  [/lịch hẹn/g, () => 'lượt liên hệ'],
+  [/Lịch hẹn/g, () => 'Lượt liên hệ'],
+  [/tên dịch vụ/g, (f) => (f === 'garden' ? 'tên cây' : 'tên sản phẩm')],
+  [/Book Now|Book Appointment/g, () => 'Gọi ngay'],
+];
+
+/**
+ * rt535: the same rewrite, as data for the web report's own fixed labels
+ * (headings, tiles) — [pattern, flags, replacement], applied in this order.
+ */
+export function tradeWordPairs(fam: Fam): [string, string, string][] {
+  if (fam !== 'garden' && fam !== 'shop') return [];
+  const v = VOICE[fam];
+  const staff = v.staff;
+  const cap = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+  return [
+    ...NO_BOOK_PHRASES.map(([re, to]) => [re.source, re.flags, to(fam)] as [string, string, string]),
+    ['(^|[^\\p{L}])thợ(?=[^\\p{L}]|$)', 'gu', `$1${staff}`],
+    ['(^|[^\\p{L}])Thợ(?=[^\\p{L}]|$)', 'gu', `$1${cap(staff)}`],
+    ['(^|[^\\p{L}])chủ tiệm(?=[^\\p{L}]|$)', 'gu', `$1chủ ${v.place}`],
+    ['(^|[^\\p{L}])Chủ tiệm(?=[^\\p{L}]|$)', 'gu', `$1Chủ ${v.place}`],
+    ['(^|[^\\p{L}])Tiệm(?=[^\\p{L}]|$)', 'gu', `$1${cap(v.place)}`],
+    ['(^|[^\\p{L}])tiệm(?=[^\\p{L}]|$)', 'gu', `$1${v.place}`],
+  ];
+}
+
+export function noBookWords(fam: Fam, text: string): string {
+  if (fam !== 'garden' && fam !== 'shop') return text;
+  let t = text;
+  for (const [re, to] of NO_BOOK_PHRASES) t = t.replace(re, to(fam));
+  const staff = VOICE[fam].staff;
+  return t.replace(/(^|[^\p{L}])thợ(?=[^\p{L}]|$)/gu, `$1${staff}`).replace(/(^|[^\p{L}])Thợ(?=[^\p{L}]|$)/gu, `$1${staff.charAt(0).toUpperCase()}${staff.slice(1)}`);
+}
+
 /** "tiệm" in a shared sentence, said the way this trade says it. */
 export function placeWords(fam: Fam, text: string): string {
   const v = VOICE[fam];
+  text = noBookWords(fam, text);
   if (v.place === 'tiệm') return text;
   return text
-    .replace(/(^|[^\p{L}])chủ tiệm(?=[^\p{L}]|$)/gu, `$1${fam === 'dental' ? 'bác sĩ chủ phòng khám' : 'chủ quán'}`)
+    .replace(/(^|[^\p{L}])chủ tiệm(?=[^\p{L}]|$)/gu, `$1${fam === 'dental' ? 'bác sĩ chủ phòng khám' : fam === 'garden' ? 'chủ vườn' : fam === 'shop' ? 'chủ cửa hàng' : 'chủ quán'}`)
     .replace(/(^|[^\p{L}])Tiệm(?=[^\p{L}]|$)/gu, `$1${v.place.charAt(0).toUpperCase()}${v.place.slice(1)}`)
     .replace(/(^|[^\p{L}])tiệm(?=[^\p{L}]|$)/gu, `$1${v.place}`);
 }

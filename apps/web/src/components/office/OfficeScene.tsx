@@ -275,7 +275,7 @@ export function OfficeScene({ industry, live, selected, onSelect, steps = true, 
     // never changes layout — a height set from the measured width would let a
     // scrollbar appearing and disappearing feed back into the measurement.
     <div ref={box} style={{ width: '100%', aspectRatio: `${STAGE_W} / ${STAGE_H}`, maxWidth: STAGE_W * 1.25, position: 'relative', overflow: 'hidden' }}>
-      <style>{KEYFRAMES + errands.css + slots.css + handoffs.css}</style>
+      <style dangerouslySetInnerHTML={{ __html: KEYFRAMES + errands.css + slots.css + handoffs.css }} />
       {ready && <div className="ofs" style={{
         width: STAGE_W, height: STAGE_H, position: 'absolute', left: 0, top: 0, transform: `scale(${scale})`, transformOrigin: '0 0',
         overflow: 'hidden', borderRadius: 18, background: 'radial-gradient(ellipse at 50% 50%, #F8F9FB 0%, #ECEFF3 70%, #E1E5EB 100%)',

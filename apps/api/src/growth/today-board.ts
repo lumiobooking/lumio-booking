@@ -38,7 +38,9 @@ export interface TodayItem {
 }
 
 export interface TodayFacts {
-  held: { id: string; preview: string; heldAt: string | null; scheduledAt: string }[];
+  held: { id: string; preview: string; heldAt: string | null; scheduledAt: string; ask?: string | null; by?: string | null }[];
+  /** Plan days the client asked to change, not touched by the team since. */
+  ideaChanges: { day: string; topic: string; note: string; by: string; at: string }[];
   failed: { id: string; preview: string; error: string | null; scheduledAt: string }[];
   /** Scheduled within the next 3 days but not finished (writing / design). */
   unfinished: { id: string; preview: string; stage: string; scheduledAt: string }[];
@@ -55,7 +57,7 @@ export interface TodayFacts {
 }
 
 export const emptyFacts = (): TodayFacts => ({
-  held: [], failed: [], unfinished: [], unapproved: [], lowReviews: [], threads: [], stock: null, planned14: 0, tasks: [], steps: [],
+  held: [], ideaChanges: [], failed: [], unfinished: [], unapproved: [], lowReviews: [], threads: [], stock: null, planned14: 0, tasks: [], steps: [],
 });
 
 const short = (s: string | null | undefined, n = 60) => {
@@ -98,9 +100,16 @@ export function buildToday(f: TodayFacts, now: Date, tz: string, done: Record<st
   for (const p of f.held) push({
     key: `held:${p.id}:${p.heldAt ?? ''}`, level: 'now', kind: 'request',
     title: `Khách yêu cầu sửa bài ${quote(p.preview, 50)}`,
-    detail: `Bài đang dừng, không tự đăng cho tới khi sửa xong và gửi khách duyệt lại. Dự kiến đăng ${dayLabel(p.scheduledAt, tz)}.`,
+    detail: `${p.ask ? `${p.by ? `${short(p.by, 30)}: ` : ''}${quote(p.ask, 160)} · ` : ''}Bài dừng lại, không tự đăng cho tới khi sửa xong và bấm “Gửi tiệm duyệt lại”. Dự kiến đăng ${dayLabel(p.scheduledAt, tz)}.`,
     source: `Lịch content${p.heldAt ? ` · ${ago(p.heldAt, now)}` : ''}`,
     href: `/salon/content?tab=queue&view=list&post=${p.id}`, at: p.heldAt, canDone: false,
+  });
+  for (const c of f.ideaChanges) push({
+    key: `idea:${c.day}:${c.at}`, level: 'now', kind: 'request',
+    title: `Khách muốn đổi ý tưởng ngày ${c.day.slice(8, 10)}/${c.day.slice(5, 7)}${c.topic ? `: ${quote(c.topic, 50)}` : ''}`,
+    detail: `${short(c.by, 30)}: ${quote(c.note, 160)} · Sửa ý tưởng trong Lịch content, khách thấy ngay trên link.`,
+    source: `Link kế hoạch · ${ago(c.at, now)}`,
+    href: `/salon/content?tab=queue&day=${c.day}`, at: c.at, canDone: false,
   });
   for (const p of f.failed) push({
     key: `failed:${p.id}`, level: 'now', kind: 'failed',

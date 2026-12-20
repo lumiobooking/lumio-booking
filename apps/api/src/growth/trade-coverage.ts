@@ -13,7 +13,7 @@
  */
 import type { SeoTrade } from '../public/seo-trade';
 
-const COVERED = new Set<string>(['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'DENTAL', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'BAKERY', 'BUBBLE_TEA']);
+const COVERED = new Set<string>(['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'DENTAL', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'BAKERY', 'BUBBLE_TEA', 'GARDEN']);
 
 export type PlanGate =
   | { ok: true }

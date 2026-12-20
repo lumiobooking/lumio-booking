@@ -67,7 +67,7 @@ function Inner() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <style>{`@media print { body * { visibility: hidden !important; } #year-statement, #year-statement * { visibility: visible !important; } #year-statement { position: absolute; left: 0; top: 0; width: 100%; margin: 0; border: none; border-radius: 0; } }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `@media print { body * { visibility: hidden !important; } #year-statement, #year-statement * { visibility: visible !important; } #year-statement { position: absolute; left: 0; top: 0; width: 100%; margin: 0; border: none; border-radius: 0; } }` }} />
 
       <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         {(data.years.length ? data.years : [data.year!]).map((y) => (

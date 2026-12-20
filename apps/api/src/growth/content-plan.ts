@@ -26,7 +26,13 @@ export interface PlanWeek { no: number; from: string; to: string; focus: string;
 export type Phase = 'nen-tang' | 'tim-thay' | 'giu-khach';
 export interface ContentPlan { trade: string; phase: Phase; phaseName: string; phaseWhy: string; lean: string | null; weeks: PlanWeek[] }
 
-export type Fam = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'food' | 'dental';
+export type Fam = 'nail' | 'lash' | 'hair' | 'spa' | 'massage' | 'beauty' | 'food' | 'dental'
+  /** rt535: plant nursery, bonsai, flower garden — sells plants, nobody books a seat */
+  | 'garden'
+  /** rt535: any other shop or service outside beauty, food and dental */
+  | 'shop';
+/** rt535: the families where customers come by call, message or visit — not by appointment. */
+export const NO_BOOKING_FAMS: Fam[] = ['garden', 'shop'];
 
 interface Kit {
   name: string;
@@ -130,6 +136,28 @@ export const KIT: Record<Fam, Kit> = {
     trend: 'món theo mùa, món mùa lạnh, món cho dịp lễ',
     seat: 'bàn ăn',
   },
+  garden: {
+    name: 'nhà vườn', book: 'gọi, nhắn tin hoặc ghé vườn xem cây', svc: ['Cây tùng, bonsai dáng đẹp', 'Cây cảnh trang trí nhà, văn phòng', 'Chăm sóc, tạo dáng, ship cây'],
+    close: 'cận cảnh dáng cây, thân, tán và chậu dưới ánh nắng tự nhiên, thấy rõ cây khoẻ, lá xanh',
+    steps: 'chọn cây, tỉa và tạo dáng, thay chậu, bón và tưới, đóng gói giao cho khách',
+    clean: 'cây được chăm đều, chậu sạch, lối đi trong vườn gọn gàng, cây có bảng tên và giá',
+    proof: 'cây đã đặt tại nhà hoặc văn phòng của khách, kèm một câu khách nói thật (có sự đồng ý của khách)',
+    ask: 'cây này hợp đặt trong nhà hay ngoài trời, chăm có khó không, giá bao nhiêu, có giao tận nơi không',
+    again: 'lịch tưới, bón phân, tỉa dáng theo mùa và khi nào nên mang cây đi chăm lại',
+    trend: 'cây hợp dịp lễ, Tết, tân gia, khai trương và quà tặng theo mùa',
+    seat: 'lối đi trong vườn',
+  },
+  shop: {
+    name: 'cửa hàng', book: 'gọi, nhắn tin hoặc ghé cửa hàng', svc: ['Sản phẩm, dịch vụ chính', 'Sản phẩm bán chạy', 'Hàng mới về'],
+    close: 'cận cảnh sản phẩm hoặc dịch vụ chính dưới ánh sáng tự nhiên, thấy rõ chất lượng thật',
+    steps: 'khách hỏi nhu cầu, tư vấn, chọn sản phẩm hoặc làm dịch vụ, giao cho khách',
+    clean: 'cửa hàng gọn gàng, sản phẩm sắp xếp rõ ràng, có giá',
+    proof: 'khách nhận sản phẩm hoặc dịch vụ và nói một câu thật (có sự đồng ý của khách)',
+    ask: 'giá bao nhiêu, có sẵn hàng không, có giao tận nơi không, bảo hành thế nào',
+    again: 'khi nào nên mua thêm, bảo dưỡng hoặc quay lại',
+    trend: 'sản phẩm theo mùa và theo dịp lễ đang được hỏi nhiều',
+    seat: 'quầy tư vấn',
+  },
   dental: {
     name: 'phòng nha', book: 'đặt lịch hẹn', svc: ['Khám và lấy cao răng', 'Tẩy trắng', 'Niềng răng'],
     close: 'phòng khám sáng sủa, máy móc sạch, bác sĩ giải thích cho khách — không hình ảnh trước–sau trong miệng',
@@ -152,6 +180,8 @@ export function famOf(trade: SeoTrade | string): Fam {
     case 'MASSAGE': return 'massage';
     case 'RESTAURANT': case 'FAST_FOOD': case 'CAFE': case 'BAKERY': case 'BUBBLE_TEA': return 'food';
     case 'DENTAL': return 'dental';
+    case 'GARDEN': return 'garden';
+    case 'SERVICE': case 'REAL_ESTATE': return 'shop';
     default: return 'beauty';
   }
 }

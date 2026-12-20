@@ -141,7 +141,7 @@ export function OrderScreen({ lines, rows, due, accent, money, reviewUrl, tall, 
   if (tall) {
     return (
       <div style={{ ...shell, ...column }}>
-        <style>{CSS}</style>
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
         {items}
         {totals(false)}
         {reviewUrl && <ReviewStrip url={reviewUrl} accent={accent} vi={vi} />}
@@ -151,7 +151,7 @@ export function OrderScreen({ lines, rows, due, accent, money, reviewUrl, tall, 
   if (reviewUrl) {
     return (
       <div style={{ ...shell, flexDirection: 'row', alignItems: 'center', gap: 'clamp(18px, 2.6vw, 36px)' }}>
-        <style>{CSS}</style>
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
         <div style={{ flex: '1 1 0%', minWidth: 0, maxHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <ReviewColumn url={reviewUrl} accent={accent} vi={vi} />
         </div>
@@ -164,7 +164,7 @@ export function OrderScreen({ lines, rows, due, accent, money, reviewUrl, tall, 
   }
   return (
     <div style={{ ...shell, flexDirection: 'row', alignItems: 'center', gap: 'clamp(16px, 2.4vw, 32px)' }}>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div style={{ ...column, flex: '2 1 440px', height: '100%' }}>{items}</div>
       {totals(true)}
     </div>

@@ -57,7 +57,7 @@ const XMAS_CSS = `
 function Christmas() {
   return (
     <>
-      <style>{XMAS_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: XMAS_CSS }} />
       <span className="lb-lights" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 18, backgroundImage: lightsTile(true), backgroundRepeat: 'repeat-x', ['--lb-lights-still' as string]: lightsTile(false) } as Record<string, string | number>} />
       {FLAKES.map(([x, dur, size, delay], i) => (
         <span key={i} className="lb-flake" style={{ left: `${x}%`, fontSize: size, animationDuration: `${dur}s`, animationDelay: `-${delay}s`, }}>❄</span>

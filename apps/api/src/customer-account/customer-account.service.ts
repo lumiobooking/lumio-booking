@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { newShareToken } from '../gift-cards/gift-share';
 import { GIFT_THEME_KEY, cleanGiftTheme } from '../gift-cards/gift-card-theme';
 import { AppointmentStatus, NotificationChannel, TenantStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -381,7 +382,11 @@ export class CustomerAccountService {
     const contact = parseContact(card.recipientContact);
     if (!contact) throw new BadRequestException('Thẻ chưa có số điện thoại hoặc email người nhận.');
     const vi = (await this.country(t.id)).toUpperCase() === 'VN';
-    const msg = giftCardMessage(vi ? 'vi' : 'en', t.name, card.balanceCents, card.currency, card.code, card.recipientName, `${publicWebBase()}/c/${t.slug}`);
+    // rt532: the recipient's own gift page (the giver's message, the card, a button to book), not the bare wallet.
+    const share: Row = await this.db.giftCard.findFirst({ where: { id: card.id, tenantId }, select: { shareToken: true } }).catch(() => null);
+    let token: string | null = share?.shareToken ?? null;
+    if (!token) { token = newShareToken(); await this.db.giftCard.update({ where: { id: card.id }, data: { shareToken: token } }).catch(() => { token = null; }); }
+    const msg = giftCardMessage(vi ? 'vi' : 'en', t.name, card.balanceCents, card.currency, card.code, card.recipientName, token ? `${publicWebBase()}/g/${token}` : `${publicWebBase()}/c/${t.slug}`);
     const n = await this.settings.getNotificationSettings(t.id);
     const related = { relatedType: 'gift_card', relatedId: card.id };
     let status = 'SENT';

@@ -354,14 +354,23 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
       let e = minInTz(b.endTime); if (e <= s) e = s + (b.service?.durationMinutes || 30);
       return { b, s, e };
     }).sort((a, z) => a.s - z.s || a.e - z.e);
-    type P = { b: Booking; s: number; e: number; col: number; cols: number };
+    type P = { b: Booking; s: number; e: number; col: number; cols: number; span: number };
     const out: P[] = [];
     let cluster: { b: Booking; s: number; e: number; col: number }[] = [];
     let clusterEnd = -1;
     const laneEnds: number[] = [];
     const flush = () => {
       const cols = Math.max(1, ...cluster.map((c) => c.col + 1));
-      for (const c of cluster) out.push({ ...c, cols });
+      // rt538: a card spreads over the lanes to its right that are free for its whole time,
+      // so one late booking in a busy hour does not shrink every card of the afternoon.
+      for (const c of cluster) {
+        let span = 1;
+        for (let k = c.col + 1; k < cols; k++) {
+          if (cluster.some((o) => o.col === k && o.s < c.e && o.e > c.s)) break;
+          span++;
+        }
+        out.push({ ...c, cols, span });
+      }
       cluster = []; laneEnds.length = 0;
     };
     for (const x of ev) {
@@ -373,6 +382,18 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
     }
     if (cluster.length) flush();
     return out;
+  };
+
+  /**
+   * rt538 — a column is never narrower than its busiest moment needs: each
+   * side-by-side card keeps at least CARD_MIN px, so five clients at 3 pm
+   * read as five cards (the grid scrolls sideways) instead of five slivers.
+   */
+  const CARD_MIN = 118;
+  const colWidthOf = (list: Booking[]) => {
+    const live = place(list.filter((b) => !isGone(b.status)));
+    const lanes = Math.max(1, ...live.map((p) => p.cols));
+    return Math.max(colW, lanes * CARD_MIN);
   };
 
   // ── desktop: click an empty slot to book, drag a card to a new time / tech ──
@@ -765,7 +786,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                                 </>
                               );
                             })()}
-                            {lanes.map(({ b, s, e, col, cols }) => {
+                            {lanes.map(({ b, s, e, col, cols, span }) => {
                               const w = 100 / cols;
                               const h = Math.max(20, gy(e) - gy(s) - 4);
                               const tier = cardTier(h, 'sm');
@@ -774,7 +795,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                               const look = cardLook(face, colorMode, barColor(b.status));
                               return (
                                 <button key={b.id} type="button" onClick={() => onOpen(b)} onContextMenu={onCtx ? (ev) => { ev.preventDefault(); onCtx(b, ev.clientX, ev.clientY); } : undefined} aria-label={[face.name, face.service, face.phone, face.range].filter(Boolean).join(', ')}
-                                  style={{ position: 'absolute', top: gy(s) + 2, height: h, left: `calc(${col * w}% + 3px)`, width: `calc(${w}% - 6px)`, boxSizing: 'border-box', padding: cardPad(tier, 'sm'), borderRadius: 10,
+                                  style={{ position: 'absolute', top: gy(s) + 2, height: h, left: `calc(${col * w}% + 3px)`, width: `calc(${w * span}% - 6px)`, boxSizing: 'border-box', padding: cardPad(tier, 'sm'), borderRadius: 10,
                                     background: look.background, border: isFresh ? '2px solid #4f46e5' : look.border, boxShadow: isFresh ? '0 0 0 4px rgba(79,70,229,0.18)' : undefined, display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', alignItems: 'stretch', gap: 2, overflow: 'hidden', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
                                   <CardBody f={face} tier={tier} size="sm" look={look} />
                                   {isFresh && <NewTag vi={vi} />}
@@ -952,7 +973,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                   + {vi ? 'Trống' : 'Free'} {hm(g.s)} – {hm(g.e)} · {vi ? 'chạm để đặt' : 'tap to book'}
                 </a>
               ))}
-              {lanes.map(({ b, s, e, col, cols }) => {
+              {lanes.map(({ b, s, e, col, cols, span }) => {
                 const w = 100 / cols;
                 // Height decides how many lines fit — never more lines than room (no text on text).
                 const h = Math.max(30, y(e) - y(s) - 4);
@@ -962,7 +983,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                 const look = cardLook(face, colorMode, barColor(b.status));
                 return (
                   <button key={b.id} type="button" onClick={() => onOpen(b)} onContextMenu={onCtx ? (ev) => { ev.preventDefault(); onCtx(b, ev.clientX, ev.clientY); } : undefined} aria-label={[face.name, face.service, face.phone, face.range, face.price, face.tag].filter(Boolean).join(', ')}
-                    style={{ position: 'absolute', top: y(s) + 2, height: h, left: `calc(${col * w}% + 8px)`, width: `calc(${w}% - 16px)`, boxSizing: 'border-box', padding: cardPad(tier, 'lg'), borderRadius: 10,
+                    style={{ position: 'absolute', top: y(s) + 2, height: h, left: `calc(${col * w}% + 8px)`, width: `calc(${w * span}% - 16px)`, boxSizing: 'border-box', padding: cardPad(tier, 'lg'), borderRadius: 10,
                       background: look.background, border: isFresh ? '2px solid #4f46e5' : look.border, boxShadow: isFresh ? '0 0 0 4px rgba(79,70,229,0.18)' : undefined, display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', alignItems: 'stretch', gap: 2, overflow: 'hidden', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
                     <CardBody f={face} tier={tier} size="lg" look={look} />
                     {isFresh && <NewTag vi={vi} />}
@@ -1070,7 +1091,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
       ) : (
         <div ref={deskRef} style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', border: '1px solid var(--c1f2937)', borderRadius: 12, background: 'var(--c0f172a)', opacity: busy ? 0.6 : 1, transition: 'opacity .15s' }}>
           <div ref={innerRef} onDragOver={overGrid} onDrop={(e) => { if (colDrag) { e.preventDefault(); dropCol(); } }}
-            style={{ position: 'relative', display: 'flex', minWidth: railW + columns.length * colW }}>
+            style={{ position: 'relative', display: 'flex', minWidth: railW + columns.reduce((n, c) => n + colWidthOf(c.items), 0) }}>
             <div style={{ position: 'sticky', left: 0, zIndex: 4, width: railW, flexShrink: 0, background: 'var(--c0f172a)', borderRight: '1px solid var(--c1f2937)' }}>
               <div style={{ height: headH }} />
               <div style={{ position: 'relative', height: total }}>
@@ -1083,7 +1104,12 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
             </div>
 
             {columns.map((c, ci) => {
-              const pos = place(c.items);
+              // rt538: cancelled cards never take a lane from a live one; they sit behind, faded.
+              const pos = [
+                ...place(c.items.filter((b) => isGone(b.status))).map((p) => ({ ...p, gone: true })),
+                ...place(c.items.filter((b) => !isGone(b.status))).map((p) => ({ ...p, gone: false })),
+              ];
+              const cw = colWidthOf(c.items);
               const load = c.items.filter((b) => b.status !== 'CANCELLED' && b.status !== 'NO_SHOW').length;
               const un = c.id === '__un';
               const dragged = dragId ? items.find((x) => x.id === dragId) : undefined;
@@ -1127,7 +1153,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                     if (!b || !canDrop) return;
                     moveTo(b, dropMin(e.currentTarget, e.clientY, durOf(b)), c);
                   }}
-                  style={{ flex: `1 0 ${colW}px`, minWidth: colW, borderRight: '1px solid var(--c1f2937)', background: isTarget ? 'rgba(99,102,241,0.12)' : un ? 'rgba(99,102,241,0.05)' : 'transparent', outline: isTarget ? '2px dashed #6366f1' : 'none', outlineOffset: -2,
+                  style={{ flex: `1 0 ${cw}px`, minWidth: cw, borderRight: '1px solid var(--c1f2937)', background: isTarget ? 'rgba(99,102,241,0.12)' : un ? 'rgba(99,102,241,0.05)' : 'transparent', outline: isTarget ? '2px dashed #6366f1' : 'none', outlineOffset: -2,
                     position: 'relative', transform: colDrag ? `translateX(${shiftOf(c.id)}px)` : undefined, transition: colDrag ? 'transform .15s ease-out' : undefined, zIndex: colDrag === c.id ? 3 : undefined }}>
                   {colDrag === c.id && (
                     // Where the carried column will land (board 3A): striped, a purple line at its left edge.
@@ -1216,22 +1242,23 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                         </div>
                       );
                     })()}
-                    {pos.map(({ b, s, e, col, cols }) => {
+                    {pos.map(({ b, s, e, col, cols, span, gone }) => {
                       const cc = sc(b.status);
                       const topPx = (s - gStart) / 60 * HP;
                       const h = Math.max(20, (e - s) / 60 * HP - 3);
                       const dim = b.status === 'CANCELLED' || b.status === 'NO_SHOW';
                       const w = 100 / cols;
+                      const ww = w * span;
                       const tier = cardTier(h, 'sm');
                       // One technician (or one in focus): the column is the screen — the card reads across (board 1B).
-                      const wide = tier >= 3 && deskW > 0 && (Math.max(colW, (deskW - railW) / Math.max(1, columns.length)) * w) / 100 - 6 >= WIDE_CARD_PX;
+                      const wide = tier >= 3 && deskW > 0 && (Math.max(cw, (deskW - railW) / Math.max(1, columns.length)) * ww) / 100 - 6 >= WIDE_CARD_PX;
                       const face: CardFace = { ...faceOf(b, s, e, vi, t, parties), source: wide ? <SourceChip b={b} vi={vi} /> : <MiniSrc b={b} vi={vi} /> };
                       const look = cardLook(face, colorMode, cc);
                       return (
                         <div key={b.id} data-card="1" draggable={!dim} onDragStart={(ev) => { setDragId(b.id); setGhost(null); grab.current = ((ev.clientY - ev.currentTarget.getBoundingClientRect().top) / HP) * 60; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', b.id); }} onDragEnd={() => { setDragId(null); setOverCol(null); setGhost(null); }}
                           onClick={() => onOpen(b)} onContextMenu={onCtx ? (ev) => { ev.preventDefault(); onCtx(b, ev.clientX, ev.clientY); } : undefined}
                           title={[face.name, face.service, face.phone, face.range].filter(Boolean).join(' · ')}
-                          style={{ position: 'absolute', top: topPx, height: h, left: `calc(${col * w}% + 3px)`, width: `calc(${w}% - 6px)`, boxSizing: 'border-box', background: look.background, border: look.border, ...(wide ? { borderLeft: `4px solid ${look.solid ? 'rgba(255,255,255,0.65)' : cc}` } : {}), borderRadius: 8, padding: wide ? '10px 14px' : cardPad(tier, 'sm'), display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', gap: 2, overflow: 'hidden', cursor: dim ? 'pointer' : 'grab', opacity: dragId === b.id ? 0.4 : 1 }}>
+                          style={{ position: 'absolute', top: topPx, height: h, left: `calc(${col * w}% + 3px)`, width: `calc(${ww}% - 6px)`, zIndex: gone ? 0 : 1, boxSizing: 'border-box', background: look.background, border: look.border, ...(wide ? { borderLeft: `4px solid ${look.solid ? 'rgba(255,255,255,0.65)' : cc}` } : {}), borderRadius: 8, padding: wide ? '10px 14px' : cardPad(tier, 'sm'), display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', gap: 2, overflow: 'hidden', cursor: dim ? 'pointer' : 'grab', opacity: dragId === b.id ? 0.4 : gone ? 0.55 : 1 }}>
                           <CardBody f={face} tier={tier} size="sm" look={look} wide={wide} vi={vi} />
                         </div>
                       );

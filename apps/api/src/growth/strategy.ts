@@ -43,7 +43,9 @@ export interface PlanSetting {
 const n = (x: unknown) => (Number.isFinite(Number(x)) ? Number(x) : 0);
 const ch = (f: PlaybookFacts, ...keys: string[]) => keys.reduce((a, k) => a + n(f.byChannel?.[k]), 0);
 const SOCIAL = ['facebook', 'instagram', 'messenger', 'zalo'];
-const money = (c: number) => '$' + Math.round(c / 100).toLocaleString('en-US');
+import { growthMoney } from './money';
+/** rt548: ad spend, in the shop's own currency */
+const money = (c: number, market?: string | null) => growthMoney(c, market, 'ads');
 
 /** Clean what a specialist typed. Unknown keys are dropped; numbers are bounded. */
 export function cleanPlan(raw: unknown, prev: PlanSetting = {}): PlanSetting {
@@ -202,7 +204,7 @@ export function sources(f: PlaybookFacts): Source[] {
     {
       key: 'ads', name: 'Quảng cáo', how: 'Đưa một dịch vụ bán chạy đến người quanh tiệm chưa biết tiệm',
       state: adsOn ? 'on' : 'off',
-      brought: adsOn ? `${adBook} lịch hẹn${spend ? ` · đã chi ${money(spend)}${adBook ? ` · ${money(spend / adBook)} mỗi lịch hẹn` : ''}` : ''}` : 'Chưa chạy quảng cáo',
+      brought: adsOn ? `${adBook} lịch hẹn${spend ? ` · đã chi ${money(spend, f.market)}${adBook ? ` · ${money(spend / adBook, f.market)} mỗi lịch hẹn` : ''}` : ''}` : 'Chưa chạy quảng cáo',
       need: adsOn ? null : 'Tiệm chốt ngân sách quảng cáo (mức thử từ $150 mỗi tháng cho 1 dịch vụ). Lumio lo phần còn lại',
     },
   ];
@@ -229,7 +231,7 @@ function walkinSources(f: PlaybookFacts): Source[] {
     {
       key: 'ads', name: 'Quảng cáo', how: f.fnb ? 'Đưa món bán chạy đến người quanh quán chưa biết quán' : `Đưa một dịch vụ bán chạy đến người quanh ${place}`,
       state: adsOn ? 'on' : 'off',
-      brought: adsOn ? (spend ? `Đã chi ${money(spend)} · đo bằng lượt gọi, chỉ đường và tin nhắn trong tháng chạy` : 'Đang chạy') : 'Chưa chạy quảng cáo',
+      brought: adsOn ? (spend ? `Đã chi ${money(spend, f.market)} · đo bằng lượt gọi, chỉ đường và tin nhắn trong tháng chạy` : 'Đang chạy') : 'Chưa chạy quảng cáo',
       need: adsOn ? null : `Chốt ngân sách quảng cáo (mức thử từ $150 mỗi tháng). Lumio lo phần còn lại`,
     },
   ];
@@ -359,7 +361,7 @@ export function outcomes(f: PlaybookFacts, extra: { articles: number }): Outcome
   const spend = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
   if (spend > 0) {
     const b = ch(f, 'facebook', 'instagram') + n(f.googleAdBookings);
-    out.push({ key: 'ads', work: `Quảng cáo, đã chi ${money(spend)}`, result: b ? `${b} lịch hẹn · ${money(spend / b)} mỗi lịch hẹn` : 'Chưa có lịch hẹn nào từ quảng cáo', state: b ? 'good' : 'none' });
+    out.push({ key: 'ads', work: `Quảng cáo, đã chi ${money(spend, f.market)}`, result: b ? `${b} lịch hẹn · ${money(spend / b, f.market)} mỗi lịch hẹn` : 'Chưa có lịch hẹn nào từ quảng cáo', state: b ? 'good' : 'none' });
   }
   return out;
 }
@@ -375,7 +377,7 @@ function walkinOutcomes(f: PlaybookFacts, extra: { articles: number }): Outcome[
   if (f.messengerReplies > 0) out.push({ key: 'chat', work: `AI trả lời ${f.messengerReplies} tin nhắn của ${f.messengerThreads} khách`, result: 'Khách nhận menu, giờ mở cửa, địa chỉ trong vài giây', state: 'good' });
   if (extra.articles > 0) out.push({ key: 'web', work: `${extra.articles} bài viết trên website`, result: g ? `${g.website} lượt vào web từ Google` : 'Chưa đọc được lượt vào web', state: g && g.website ? 'good' : 'unknown' });
   const spend = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
-  if (spend > 0) out.push({ key: 'ads', work: `Quảng cáo, đã chi ${money(spend)}`, result: g ? `Trong tháng chạy: ${g.calls} gọi · ${g.directions} chỉ đường` : 'Chưa đọc được số của Google', state: 'unknown' });
+  if (spend > 0) out.push({ key: 'ads', work: `Quảng cáo, đã chi ${money(spend, f.market)}`, result: g ? `Trong tháng chạy: ${g.calls} gọi · ${g.directions} chỉ đường` : 'Chưa đọc được số của Google', state: 'unknown' });
   return out;
 }
 

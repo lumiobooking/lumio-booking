@@ -233,7 +233,9 @@ export class GrowthService {
         const tl = state === 'live' ? days.get(today) : undefined;
         const unknown = (Number(totals.autoNoShow) || 0) + (Number(totals.unclosed) || 0);
         const c0 = compare?.totals ?? null;
+        const mk: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { market: true } }).catch(() => null);
         const questions = ownerQuestions({
+          market: mk?.market ?? null,
           state: state === 'live' ? 'live' : 'closed', dayCount: keys.length,
           today: tl ? { booked: tl.booked, visits: tl.visits, newClients: tl.newClients } : null,
           blind: totals.visits === 0 && unknown > 0, unknownShow: unknown,
@@ -335,7 +337,9 @@ export class GrowthService {
           // rt528: the booking questions mean nothing to a business that does not book on Lumio.
           questions: walk ? questions.filter((q) => !['today', 'new', 'busier'].includes(q.key)) : questions, adSpend: spend ?? null, mapsPerf: maps,
           contentMix: contentMix(trade, String(tr?.market ?? '').toUpperCase() === 'VN'),
-          systems: buildSystems(f),
+          // rt548: the page writes money in this market's currency
+          market: tr?.market ?? null,
+          systems: buildSystems({ ...f, market: tr?.market ?? null }),
           rollout: rolloutSteps,
           // rt536: the team's brief of the business (stripped from the client's link).
           brief: { ...brief, ready: briefReady(brief), needed: needsBrief(String(trade)) },
@@ -473,7 +477,9 @@ export class GrowthService {
     for (const r of byPlat as Row[]) byPlatform[String(r.platform)] = Number(r._count?._all) || 0;
     const total = Object.values(byPlatform).reduce((a, b) => a + b, 0);
     const PV: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok' };
+    const mkt: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { market: true } }).catch(() => null);
     return workGroups({
+      market: mkt?.market ?? null,
       posts: {
         total, byLumio: byLumio as number, views: (views as Row | null)?._sum?.views ?? null, byPlatform,
         samples: (postRows as Row[]).map((p) => ({ text: cut(p.caption, 90) || 'Bài đăng', sub: `${PV[p.platform] ?? p.platform}${p.views ? ` · ${Number(p.views).toLocaleString('en-US')} lượt xem` : ''}`, href: p.permalink ?? null, img: p.thumbnailUrl ?? null, at: iso(p.publishedAt) })),

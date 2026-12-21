@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { ContentChatService } from './content-chat.service';
 import { synthVoice } from '../ai-video/av.voice';
-import { prepItems, ADS_PROPOSAL_KEY, DEFAULT_RATES, readinessOf, returnRateOf, trialSpeech, averageTicket, cleanDecision, cleanEconomics, cleanProposal, DEFAULT_PROPOSAL, ECONOMICS, marketWord, type AdsProposalConfig } from './ads-proposal';
+import { prepItems, ADS_PROPOSAL_KEY, currencyOf, proposalFor, ratesFor, ECONOMICS_VN, moneyText, type AdsCurrency, readinessOf, returnRateOf, trialSpeech, averageTicket, cleanDecision, cleanEconomics, cleanProposal, DEFAULT_PROPOSAL, ECONOMICS, marketWord, type AdsProposalConfig } from './ads-proposal';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -28,9 +28,19 @@ export class AdsProposalService {
     try { await this.db.auditLog?.create({ data }); } catch { /* best effort */ }
   }
 
-  async configOf(tenantId: string): Promise<AdsProposalConfig> {
+  /** rt548: the tenant's money and trade — a Vietnamese café reads đồng and café words, never dollars. */
+  private async shopOf(tenantId: string): Promise<{ cur: AdsCurrency; market: string; restaurant: boolean; cafe: boolean; name: string; businessType: string }> {
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, market: true, businessType: true } }).catch(() => null);
+    const ind: Row = await this.db.setting.findFirst({ where: { tenantId, key: 'industry' }, select: { value: true } }).catch(() => null);
+    const key = String((ind?.value as { key?: string } | null)?.key ?? ind?.value ?? '').toUpperCase();
+    const market = String(t?.market ?? '').toUpperCase();
+    const restaurant = String(t?.businessType ?? '') === 'RESTAURANT';
+    return { cur: currencyOf(market), market, restaurant, cafe: restaurant && key === 'CAFE', name: String(t?.name ?? ''), businessType: String(t?.businessType ?? '') };
+  }
+
+  async configOf(tenantId: string, cur?: AdsCurrency): Promise<AdsProposalConfig> {
     const row: Row = await this.db.setting.findFirst({ where: { tenantId, key: ADS_PROPOSAL_KEY }, select: { value: true } }).catch(() => null);
-    return cleanProposal(row?.value ?? {}, DEFAULT_PROPOSAL);
+    return proposalFor(row?.value ?? {}, cur ?? (await this.shopOf(tenantId)).cur);
   }
 
   private async save(tenantId: string, cfg: AdsProposalConfig) {
@@ -42,12 +52,12 @@ export class AdsProposalService {
   }
 
   /** The salon's own average ticket over the last 120 days of finished bookings. */
-  private async ticketOf(tenantId: string): Promise<number | null> {
+  private async ticketOf(tenantId: string, cur: AdsCurrency = 'USD'): Promise<number | null> {
     const rows: Row[] = await this.db.appointment.findMany({
       where: { tenantId, status: 'COMPLETED', priceCents: { gt: 0 }, startTime: { gte: new Date(Date.now() - 120 * 24 * 3600 * 1000) } },
       select: { priceCents: true }, take: 2000,
     }).catch(() => []);
-    return averageTicket(rows.map((r) => Number(r.priceCents)));
+    return averageTicket(rows.map((r) => Number(r.priceCents)), cur);
   }
 
   /** rt388: is this salon ready for ads — from its own Google rating, booking page and returning customers. All reads scoped to the one salon. */
@@ -78,10 +88,11 @@ export class AdsProposalService {
 
   /** What the link shows — or nothing, while the team has not switched it on for this salon. */
   async viewForLink(tenantId: string) {
-    const cfg = await this.configOf(tenantId);
+    const shop = await this.shopOf(tenantId);
+    const cfg = await this.configOf(tenantId, shop.cur);
     if (!cfg.enabled) return { proposal: null };
-    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, market: true, businessType: true } }).catch(() => null);
-    const own = cfg.ticket === null ? await this.ticketOf(tenantId) : null;
+    const t: Row = { name: shop.name, market: shop.market, businessType: shop.businessType };
+    const own = cfg.ticket === null ? await this.ticketOf(tenantId, shop.cur) : null;
     return {
       proposal: {
         title: cfg.title, greetName: cfg.greetName, salonName: String(t?.name ?? ''), staffName: cfg.staffName, staffPhone: cfg.staffPhone,
@@ -89,15 +100,17 @@ export class AdsProposalService {
         ticket: cfg.ticket ?? own ?? 55, ticketFrom: cfg.ticket !== null ? 'team' : own !== null ? 'bookings' : 'default',
         keepPct: cfg.keepPct, payer: cfg.payer,
         // rt382: always today's market rates — a config saved earlier kept older, pricier ones ($4.60 a click) and made every salon look worse
-        rates: DEFAULT_RATES, market: marketWord(t?.market),
+        rates: ratesFor(shop.cur), market: marketWord(t?.market),
+        // rt548: every money field above is in this unit ('VND' = 1.000đ)
+        currency: shop.cur, cafe: shop.cafe,
         // rt379: what a visit really leaves the salon, by line of business unless the team set the salon's own
         kind: t?.businessType === 'RESTAURANT' ? 'restaurant' : 'salon',
-        economics: cleanEconomics(cfg.economics ?? {}, ECONOMICS[t?.businessType === 'RESTAURANT' ? 'RESTAURANT' : 'SALON']),
+        economics: cleanEconomics(cfg.economics ?? {}, (shop.cur === 'VND' ? ECONOMICS_VN : ECONOMICS)[t?.businessType === 'RESTAURANT' ? 'RESTAURANT' : 'SALON']),
         // rt388: the salon's own readiness and the trial the team offers
         readiness: await this.readinessFor(tenantId, cfg, t?.businessType === 'RESTAURANT'),
         trial: { days: cfg.trialDays, daily: cfg.trialDaily, stop: cfg.stopCost },
         // rt389: only what the team ticked as done
-        prep: prepItems(cfg, { restaurant: t?.businessType === 'RESTAURANT', metric: String(t?.market ?? '').toUpperCase() === 'CA' || String(t?.market ?? '').toUpperCase() === 'AU' }),
+        prep: prepItems(cfg, { restaurant: t?.businessType === 'RESTAURANT', metric: shop.market === 'CA' || shop.market === 'AU', vn: shop.cur === 'VND', cafe: shop.cafe }),
         decision: cfg.decision,
       },
     };
@@ -106,13 +119,14 @@ export class AdsProposalService {
   /** rt381: the letter read aloud by the AI voice, for one budget — cached, built from the salon's own plan only. */
   private voiceCache = new Map<string, Buffer>();
   async voiceFor(tenantId: string, budgetRaw: unknown, langRaw: unknown): Promise<Buffer> {
-    const cfg = await this.configOf(tenantId);
+    const shop = await this.shopOf(tenantId);
+    const cfg = await this.configOf(tenantId, shop.cur);
     if (!cfg.enabled) throw new NotFoundException('Kế hoạch này không còn.');
     void budgetRaw; // rt388: the letter reads the team's trial terms, not a budget from the visitor
     const lang = langRaw === 'en' ? 'en' : 'vi';
     const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { businessType: true } }).catch(() => null);
     const ready = (await this.readinessFor(tenantId, cfg, t?.businessType === 'RESTAURANT')).ready;
-    const text = trialSpeech(cfg.greetName, cfg.staffName, ready, { days: cfg.trialDays, daily: cfg.trialDaily, stop: cfg.stopCost }, lang);
+    const text = trialSpeech(cfg.greetName, cfg.staffName, ready, { days: cfg.trialDays, daily: cfg.trialDaily, stop: cfg.stopCost }, lang, { cur: shop.cur, food: shop.restaurant });
     const key = `${tenantId}|${lang}|${text}`;
     const hit = this.voiceCache.get(key);
     if (hit) return hit;
@@ -138,7 +152,7 @@ export class AdsProposalService {
     // rt393e: the team reads what was agreed — the groundwork carries no daily amount
     const msg = decision.choice !== 'approve' ? 'Nhờ gọi lại về kế hoạch quảng cáo'
       : decision.plan === 'foundation' ? 'Đồng ý làm phần nền trước (review, Google Maps, đặt hẹn online, nhắc lịch) — chưa chạy quảng cáo'
-        : `Đồng ý chạy quảng cáo đều mỗi ngày: $${decision.budget}/ngày (khoảng $${decision.budget * 30}/tháng)`;
+        : `Đồng ý chạy quảng cáo đều mỗi ngày: ${moneyText(decision.budget, cfg.currency ?? 'USD')}/ngày (khoảng ${moneyText(decision.budget * 30, cfg.currency ?? 'USD')}/tháng)`;
     void this.chat?.alertTeam(tenantId, 'general', msg, decision.by).catch(() => undefined);
     return { ok: true, decision };
   }
@@ -158,7 +172,8 @@ export class AdsProposalService {
   async getForUser(user: AuthenticatedUser) {
     const tenantId = this.tenantOf(user);
     const cfg = await this.configOf(tenantId);
-    return { config: cfg, ownTicket: await this.ticketOf(tenantId), canEdit: this.isTeam(user) };
+    const shop = await this.shopOf(tenantId);
+    return { config: cfg, ownTicket: await this.ticketOf(tenantId, shop.cur), canEdit: this.isTeam(user), currency: shop.cur };
   }
 
   async saveForUser(user: AuthenticatedUser, body: unknown) {
@@ -167,7 +182,7 @@ export class AdsProposalService {
     const before = await this.configOf(tenantId);
     const o = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
     // The owner's answer is the owner's: the team cannot write one, only clear it to ask again.
-    const next = cleanProposal({ ...o, decision: o.clearDecision === true ? null : undefined }, before);
+    const next = cleanProposal({ ...o, currency: before.currency, decision: o.clearDecision === true ? null : undefined }, before); // rt548: the unit follows the tenant's market, never the form
     await this.save(tenantId, next);
     await this.audit({ tenantId, userId: user.userId, action: 'ads.proposal_saved', resourceType: 'ads_proposal', metadata: { enabled: next.enabled, budget: next.budget } });
     return { config: next };

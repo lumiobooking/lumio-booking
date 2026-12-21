@@ -122,3 +122,18 @@ describe('rt385 the whole salon, not just the owner', () => {
     expect(own.net - hired.net).toBe(hired.laborPaid);
   });
 });
+
+import { adsMoney, adsMoneySpoken, estimateAds as est548 } from './ads-estimate';
+describe('rt548 — đồng for a Vietnamese shop', () => {
+  it('writes and speaks đồng, dollars unchanged', () => {
+    expect(adsMoney(150, 'VND')).toBe('150.000đ');
+    expect(adsMoney(20, 'USD')).toBe('$20');
+    expect(adsMoney(20, undefined)).toBe('$20');
+    expect(adsMoneySpoken(4500, 'VND')).toBe('4,5 triệu đồng');
+  });
+  it('150.000đ a day sits in the sweet spot, like $20 in the US', () => {
+    const vn = est548(150, 0, 0, { cpcGoogle: 2.5, cpcMeta: 0.8, bookGoogle: 0.12, bookMeta: 0.04, show: 0.85, budgetScale: 7.5 });
+    expect(vn.level).toBe('suggested');
+    expect(vn.efficiency).toBe(1);
+  });
+});

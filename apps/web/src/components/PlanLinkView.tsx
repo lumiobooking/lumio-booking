@@ -32,6 +32,7 @@ import { byDayOf, countsOf, dayKeyAsDate, dayKeyIn, monthCells, openingMonthWith
 import { NAME_KEY, PostReviewDetail, PostThumb, type PlanIdea, type ReviewApi, type ReviewFeed, type ReviewPost } from './PostReview';
 import { TrendSamples } from './TrendSamples';
 import { AdsProposal, type AdsProposalView } from './AdsProposal';
+import { adsMoney } from '../lib/ads-estimate';
 
 const TONE: Record<PlanStatus, { bar: string; ink: string; wash: string; vi: string; en: string }> = {
   wait: { bar: '#e6d6a8', ink: D.warn, wash: D.warnBg, vi: 'Chờ duyệt', en: 'Waiting for you' },
@@ -483,10 +484,10 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
             <div style={{ fontSize: 18, fontWeight: 600, fontFamily: serif, marginTop: 6, lineHeight: 1.35 }}>{ads.title}</div>
             <div style={{ fontSize: 14, opacity: 0.8, marginTop: 6, lineHeight: 1.5 }}>
               {ads.decision?.choice === 'approve'
-                ? (ads.decision.plan === 'foundation' ? T('Đã đồng ý làm phần nền trước.', 'Groundwork agreed.') : T(`Đã đồng ý chạy $${ads.decision.budget}/ngày.`, `Agreed at $${ads.decision.budget}/day.`))
+                ? (ads.decision.plan === 'foundation' ? T('Đã đồng ý làm phần nền trước.', 'Groundwork agreed.') : T(`Đã đồng ý chạy ${adsMoney(ads.decision.budget, ads.currency)}/ngày.`, `Agreed at ${adsMoney(ads.decision.budget, ads.currency)}/day.`))
                 : ads.readiness && !ads.readiness.ready
                   ? T('Tiệm mình đang ở đâu, và việc cần làm trước khi chạy quảng cáo.', 'Where the salon stands, and what to fix before ads.')
-                  : T(`Đã tối ưu xong · chạy đều $${ads.trial?.daily ?? 20} mỗi ngày.`, `All set up · $${ads.trial?.daily ?? 20} a day, every day.`)}
+                  : T(`Đã tối ưu xong · chạy đều ${adsMoney(ads.trial?.daily ?? 20, ads.currency)} mỗi ngày.`, `All set up · ${adsMoney(ads.trial?.daily ?? 20, ads.currency)} a day, every day.`)}
             </div>
             <button type="button" onClick={() => setTab('ads')} style={{ ...BTN, ...NAVY_BTN, marginTop: 12, minHeight: 40 }}>{T('Xem kế hoạch →', 'See the plan →')}</button>
           </div>

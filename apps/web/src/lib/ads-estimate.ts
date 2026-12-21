@@ -28,7 +28,20 @@
  *  Not counted (upside, not promised): friends they bring, new reviews, people
  *  who saw the ad and walked in without saying so.
  */
-export interface AdsRates { cpcGoogle: number; cpcMeta: number; bookGoogle: number; bookMeta: number; show: number }
+export interface AdsRates { cpcGoogle: number; cpcMeta: number; bookGoogle: number; bookMeta: number; show: number;
+  /** rt548: money units per US dollar of budget, for the sweet spot only (VN: 1.000đ units, 7.5 ≈ 150.000đ ↔ $20) */
+  budgetScale?: number }
+export type AdsCurrency = 'USD' | 'VND';
+/** rt548: one amount as the owner reads it — "$20" or "150.000đ" (VN money fields are in 1.000đ). */
+export function adsMoney(n: number, cur: AdsCurrency | undefined): string {
+  return cur === 'VND' ? `${Math.round(n * 1000).toLocaleString('vi-VN')}đ` : `$${Math.round(n).toLocaleString('en-US')}`;
+}
+/** rt548: said aloud — "150 nghìn đồng", "4,5 triệu đồng", "20 đô". */
+export function adsMoneySpoken(n: number, cur: AdsCurrency | undefined): string {
+  if (cur !== 'VND') return `${Math.round(n)} đô`;
+  const k = Math.round(n);
+  return k >= 1000 ? `${(Math.round(k / 100) / 10).toLocaleString('vi-VN')} triệu đồng` : `${k} nghìn đồng`;
+}
 export const MARKET_RATES: AdsRates = { cpcGoogle: 3.0, cpcMeta: 1.2, bookGoogle: 0.12, bookMeta: 0.03, show: 0.8 };
 
 export interface AdsEstimate {
@@ -54,7 +67,8 @@ export function estimateAds(budget: number, _ticket: number, _keepPct: number, r
   const half = b / 2;
   const g = (half / r.cpcGoogle) * 30;
   const f = (half / r.cpcMeta) * 30;
-  const efficiency = budgetEfficiency(b);
+  const scaled = b / (r.budgetScale ?? 1);
+  const efficiency = budgetEfficiency(scaled);
   // Google: show rate for calls / directions is lower than for bookings — use 75 % there, the rate's own for Meta
   const settled = g * r.bookGoogle * Math.min(r.show, 0.75) + f * r.bookMeta * Math.max(r.show, 0.85);
   const customers = Math.max(0, Math.round(settled * efficiency * LEARNING));
@@ -64,7 +78,7 @@ export function estimateAds(budget: number, _ticket: number, _keepPct: number, r
     perCustomer: customers > 0 ? Math.round(clicks / customers) : 0,
     customers, low: Math.max(1, Math.round(customers * 0.7)), high: Math.max(1, Math.round(customers * 1.3)),
     efficiency,
-    level: b < 15 ? 'thin' : b < 20 ? 'floor' : b <= 40 ? 'suggested' : 'big',
+    level: scaled < 15 ? 'thin' : scaled < 20 ? 'floor' : scaled <= 40 ? 'suggested' : 'big',
   };
 }
 

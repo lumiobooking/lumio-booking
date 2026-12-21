@@ -1,3 +1,4 @@
+import { growthMoney } from './money';
 /**
  * rt476 — "LUMIO ĐÃ LÀM GÌ THÁNG NÀY", COUNTED FROM WHAT THE SYSTEM DID.
  *
@@ -23,6 +24,8 @@ export interface MonthWorkInput {
   aiMessages: { replies: number; threads: number };
   reminders: { sms: number; emails: number };
   ads: { spendCents: number; bookings: number } | null;
+  /** rt548: 'VN' → đồng */
+  market?: string | null;
   team: { total: number; samples: WorkSample[] };
 }
 
@@ -92,7 +95,7 @@ export function workGroups(x: MonthWorkInput): WorkGroup[] {
       key: 'ads', title: 'Quảng cáo', unit: 'lịch hẹn từ quảng cáo',
       why: 'Đưa tiệm đến khách chưa biết tiệm. Báo cáo đo bằng lịch hẹn, không đo bằng lượt thích.',
       n: x.ads.bookings,
-      lines: [{ label: 'Tiền quảng cáo', n: '$' + Math.round(x.ads.spendCents / 100).toLocaleString('en-US') }],
+      lines: [{ label: 'Tiền quảng cáo', n: growthMoney(x.ads.spendCents, x.market, 'ads') }],
       samples: [],
     });
   }

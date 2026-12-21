@@ -1,3 +1,4 @@
+import { growthMoney, isVnd } from './money';
 /**
  * rt460 — "6 CÂU ANH/CHỊ HỎI": the report opens with the six things an owner
  * actually asks, each answered Có / Không / Chưa đo được with one number
@@ -20,18 +21,22 @@ export interface QuestionFacts {
   mapsPrev: { calls: number; directions: number } | null;
   ads: { spendCents: number; metaCents: number; googleCents: number; metaBookings: number; googleBookings: number } | null;
   adsRunning: boolean;
+  /** rt548: 'VN' → đồng */
+  market?: string | null;
 }
 
 const money = (c: number) => '$' + (c / 100).toLocaleString('en-US', { maximumFractionDigits: c % 100 ? 2 : 0 });
 const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null);
 const trend = (a: number, b: number | null | undefined): Answer => (b === null || b === undefined ? (a > 0 ? 'yes' : 'no') : a > b ? 'yes' : a < b ? 'no' : 'same');
-const vs = (a: number, b: number | null | undefined, label: string | null, isMoney = false) => {
+const vs = (a: number, b: number | null | undefined, label: string | null, isMoney: false | ((c: number) => string) = false) => {
   if (b === null || b === undefined || !label) return '';
   const p = pct(a, b);
-  return `so với ${label}: ${isMoney ? money(b) : b}${p === null ? '' : ` (${p >= 0 ? '+' : ''}${p}%)`}`;
+  return `so với ${label}: ${isMoney ? isMoney(b) : b}${p === null ? '' : ` (${p >= 0 ? '+' : ''}${p}%)`}`;
 };
 
 export function ownerQuestions(f: QuestionFacts): OwnerQuestion[] {
+  // rt548: a Vietnamese shop reads đồng (ad spend arrives × 100, sales in whole đồng)
+  const M = (c: number, from: 'pos' | 'ads' = 'pos') => (isVnd(f.market) ? growthMoney(c, 'VN', from) : money(c));
   const out: OwnerQuestion[] = [];
   const p = f.prev;
 
@@ -69,8 +74,8 @@ export function ownerQuestions(f: QuestionFacts): OwnerQuestion[] {
     const got = a.metaBookings + a.googleBookings;
     out.push({
       key: 'ads', q: 'Tiền quảng cáo có hiệu quả không?', answer: got ? 'yes' : 'no',
-      big: got ? `${money(Math.round(a.spendCents / got))} mỗi lịch hẹn` : `Chi ${money(a.spendCents)}, chưa ra lịch hẹn`,
-      sub: [`Đã chi ${money(a.spendCents)}`, a.metaCents ? `Facebook/Instagram ${money(a.metaCents)} → ${a.metaBookings} lịch hẹn` : '', a.googleCents ? `Google Ads ${money(a.googleCents)} → ${a.googleBookings} lịch hẹn` : ''].filter(Boolean).join(' · '),
+      big: got ? `${M(Math.round(a.spendCents / got), 'ads')} mỗi lịch hẹn` : `Chi ${M(a.spendCents, 'ads')}, chưa ra lịch hẹn`,
+      sub: [`Đã chi ${M(a.spendCents, 'ads')}`, a.metaCents ? `Facebook/Instagram ${M(a.metaCents, 'ads')} → ${a.metaBookings} lịch hẹn` : '', a.googleCents ? `Google Ads ${M(a.googleCents, 'ads')} → ${a.googleBookings} lịch hẹn` : ''].filter(Boolean).join(' · '),
       source: 'Tiền chi: chuyên viên nhập · lịch hẹn: Lumio đếm theo nguồn', see: 'he-thong',
     });
   } else if (f.adsRunning) {
@@ -97,7 +102,7 @@ export function ownerQuestions(f: QuestionFacts): OwnerQuestion[] {
   if (f.now.salesCents === null) {
     out.push({ key: 'revenue', q: 'Doanh thu có tăng không?', answer: 'unknown', big: 'Chưa đo được', sub: 'Tiệm chưa tính tiền trên Lumio', source: 'Hoá đơn', fix: 'Tính tiền trên Lumio, nối Square, hoặc chủ tiệm báo tổng doanh thu mỗi thứ Hai.', see: 'du-lieu' });
   } else {
-    out.push({ key: 'revenue', q: 'Doanh thu có tăng không?', answer: trend(f.now.salesCents, p?.salesCents ?? null), big: money(f.now.salesCents), sub: vs(f.now.salesCents, p?.salesCents ?? null, f.compareLabel, true), source: 'Hoá đơn đã thanh toán trên Lumio', see: 'khach' });
+    out.push({ key: 'revenue', q: 'Doanh thu có tăng không?', answer: trend(f.now.salesCents, p?.salesCents ?? null), big: M(f.now.salesCents), sub: vs(f.now.salesCents, p?.salesCents ?? null, f.compareLabel, (c) => M(c)), source: 'Hoá đơn đã thanh toán trên Lumio', see: 'khach' });
   }
   return out;
 }

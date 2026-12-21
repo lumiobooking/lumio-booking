@@ -44,7 +44,7 @@ export interface PlaybookFacts extends SystemFacts {
 const ch = (f: SystemFacts, ...k: string[]) => k.reduce((n, x) => n + (f.byChannel[x] ?? 0), 0);
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 const n = (x: number) => x.toLocaleString('en-US');
-const money = (c: number) => '$' + Math.round(c / 100).toLocaleString('en-US');
+import { growthMoney, isVnd } from './money';
 const ONLINE = ['gmap', 'facebook', 'instagram', 'messenger', 'zalo', 'website', 'lumiolink', 'online'];
 
 // ------------------------------------------------------------------ 1. leaks
@@ -134,11 +134,12 @@ export function leaks(f: PlaybookFacts): LeakReport {
   // 7. Doanh thu tăng nhưng lợi nhuận giảm
   {
     const spend = f.spend ? f.spend.metaCents + f.spend.googleCents : 0;
-    const share = spend && f.salesCents ? spend / f.salesCents : null;
+    // rt548: ad spend is × 100 even in đồng; a VN shop's sales are whole đồng
+    const share = spend && f.salesCents ? (isVnd(f.market) ? spend / 100 : spend) / f.salesCents : null;
     const up = f.salesCents !== null && f.salesPrevCents !== null && f.salesCents > f.salesPrevCents;
     L.push({
       key: 'profit', symptom: 'Doanh thu tăng nhưng lợi nhuận giảm',
-      sign: share !== null ? `Quảng cáo ${money(spend)} = ${Math.round(share * 100)}% doanh thu ${money(f.salesCents ?? 0)}` : f.salesCents === null ? 'Tiệm chưa tính tiền trên Lumio' : 'Chưa nhập tiền quảng cáo tháng này',
+      sign: share !== null ? `Quảng cáo ${growthMoney(spend, f.market, 'ads')} = ${Math.round(share * 100)}% doanh thu ${growthMoney(f.salesCents ?? 0, f.market)}` : f.salesCents === null ? 'Tiệm chưa tính tiền trên Lumio' : 'Chưa nhập tiền quảng cáo tháng này',
       state: share === null ? 'unknown' : up && share > 0.3 ? 'warn' : 'ok',
       check: 'Giá dịch vụ, giảm giá, chi phí thu hút một khách',
       lumio: 'Giảm ưu đãi giảm giá sâu, dồn ngân sách vào kênh có giá mỗi lịch hẹn thấp',

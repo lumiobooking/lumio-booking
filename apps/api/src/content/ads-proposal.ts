@@ -17,10 +17,41 @@ export interface AdsRates {
   bookGoogle: number; bookMeta: number;
   /** share of bookings that come */
   show: number;
+  /** rt548: how many money units make one US dollar's worth of ad budget (VND: units of 1.000đ, 150k ≈ $20) — for the sweet spot only */
+  budgetScale?: number;
+}
+
+/**
+ * rt548 — VIETNAM IS NOT THE US. A café in Vietnam pays in đồng, clicks cost a
+ * fraction of a US click and a 150.000đ day is a normal budget. For a VN tenant
+ * every money number in the proposal is in units of 1.000đ ("150" = 150.000đ),
+ * so all the arithmetic and the bounds stay the same shape.
+ */
+export type AdsCurrency = 'USD' | 'VND';
+export function currencyOf(market: string | null | undefined): AdsCurrency {
+  return String(market ?? '').toUpperCase() === 'VN' ? 'VND' : 'USD';
+}
+/** One amount as the owner reads it: "$20" or "150.000đ". */
+export function moneyText(n: number, cur: AdsCurrency): string {
+  return cur === 'VND' ? `${Math.round(n * 1000).toLocaleString('vi-VN')}đ` : `$${Math.round(n).toLocaleString('en-US')}`;
+}
+/** Said aloud in Vietnamese: "150 nghìn đồng", "4,5 triệu đồng", "20 đô". */
+export function moneySpoken(n: number, cur: AdsCurrency): string {
+  if (cur !== 'VND') return `${Math.round(n)} đô`;
+  const k = Math.round(n);
+  return k >= 1000 ? `${(Math.round(k / 100) / 10).toLocaleString('vi-VN')} triệu đồng` : `${k} nghìn đồng`;
 }
 
 /** rt380 — a local nail salon, US, end of 2026: nail keywords $2–5 a click (→ $3), 12 % call / book / ask directions; Meta ≈ $1.20 a click, 3 % book. See web lib/ads-estimate. */
 export const DEFAULT_RATES: AdsRates = { cpcGoogle: 3.0, cpcMeta: 1.2, bookGoogle: 0.12, bookMeta: 0.03, show: 0.8 };
+/**
+ * rt548 — Vietnam, end of 2026, in units of 1.000đ: a local café / food keyword on
+ * Google ≈ 2.000–3.500đ a click (→ 2.500đ), ~12 % call, ask directions or message;
+ * Facebook/Instagram ≈ 600–1.200đ a click (→ 800đ), ~4 % come by. Most customers
+ * walk in, so "show" is high.
+ */
+export const DEFAULT_RATES_VN: AdsRates = { cpcGoogle: 2.5, cpcMeta: 0.8, bookGoogle: 0.12, bookMeta: 0.04, show: 0.85, budgetScale: 7.5 };
+export function ratesFor(cur: AdsCurrency): AdsRates { return cur === 'VND' ? DEFAULT_RATES_VN : DEFAULT_RATES; }
 
 /**
  * rt379 — WHAT A VISIT REALLY LEAVES THE SALON. "Ad spend minus the bill" is
@@ -50,6 +81,11 @@ export interface AdsEconomics {
 export const ECONOMICS: Record<'SALON' | 'RESTAURANT', AdsEconomics> = {
   SALON: { laborPct: 50, suppliesPct: 8, cardPct: 3, offer: 5, returnPct: 45, returnVisits: 5, everyWeeks: 4, feeMonthly: 0 },
   RESTAURANT: { laborPct: 30, suppliesPct: 32, cardPct: 3, offer: 5, returnPct: 35, returnVisits: 4, everyWeeks: 5, feeMonthly: 0 },
+};
+/** rt548: a café / quán in Vietnam, in 1.000đ: staff ≈ 20 % of the bill, ingredients ≈ 30 %, cash or bank QR (no card fee), 10.000đ off the first visit, regulars about every 2 weeks. */
+export const ECONOMICS_VN: Record<'SALON' | 'RESTAURANT', AdsEconomics> = {
+  SALON: { laborPct: 45, suppliesPct: 10, cardPct: 0, offer: 20, returnPct: 45, returnVisits: 5, everyWeeks: 4, feeMonthly: 0 },
+  RESTAURANT: { laborPct: 20, suppliesPct: 30, cardPct: 0, offer: 10, returnPct: 40, returnVisits: 6, everyWeeks: 2, feeMonthly: 0 },
 };
 /** A salon's own numbers over the defaults; a missing or bad field keeps the default. */
 export function cleanEconomics(v: unknown, base: AdsEconomics): AdsEconomics {
@@ -110,12 +146,31 @@ export interface AdsProposalConfig {
   /** rt389: the first-visit offer the ads carry, in the team's words */
   offerText: string;
   decision: AdsDecision | null;
+  /** rt548: the unit every money field is in — 'VND' = units of 1.000đ. A config saved before rt548 has none (dollars). */
+  currency?: AdsCurrency;
 }
 
 export const DEFAULT_PROPOSAL: AdsProposalConfig = {
   enabled: false, title: 'Kế hoạch quảng cáo', greetName: '', staffName: '', staffPhone: '',
   budget: 30, min: 10, max: 60, ticket: null, keepPct: 40, payer: 'lumio', rates: DEFAULT_RATES, economics: null, trialDays: 14, trialDaily: 20, stopCost: 40, readiness: 'auto', prep: {}, radius: null, offerText: '', decision: null,
 };
+
+/** rt548: a Vietnamese salon's starting plan, in 1.000đ — 150.000đ a day, 50.000–500.000đ on the slider, stop at 30.000đ a new customer. */
+export const DEFAULT_PROPOSAL_VN: AdsProposalConfig = {
+  ...DEFAULT_PROPOSAL, budget: 150, min: 50, max: 500, trialDaily: 150, stopCost: 30, currency: 'VND',
+};
+const MONEY_FIELDS = ['budget', 'min', 'max', 'ticket', 'trialDaily', 'stopCost', 'economics'] as const;
+/**
+ * rt548: the stored config for this tenant's market. A Vietnamese salon's plan
+ * saved before rt548 held dollars ("20"); read as 1.000đ that is a 20.000đ
+ * day — so those money fields fall back to the VN starting plan instead.
+ */
+export function proposalFor(stored: unknown, cur: AdsCurrency): AdsProposalConfig {
+  const o = { ...((stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>) };
+  if (cur !== 'VND') return cleanProposal(o, DEFAULT_PROPOSAL);
+  if (o.currency !== 'VND') for (const k of MONEY_FIELDS) delete o[k];
+  return cleanProposal({ ...o, currency: 'VND' }, DEFAULT_PROPOSAL_VN);
+}
 
 const num = (v: unknown, lo: number, hi: number, d: number) => {
   const x = Number(v);
@@ -128,9 +183,12 @@ const text = (v: unknown, max: number, d = '') => String(v ?? d).replace(/\s+/g,
 export function cleanProposal(v: unknown, base: AdsProposalConfig = DEFAULT_PROPOSAL): AdsProposalConfig {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const r = (o.rates && typeof o.rates === 'object' ? o.rates : {}) as Record<string, unknown>;
-  const min = step5(num(o.min, 5, 200, base.min));
-  const max = Math.max(min + 5, step5(num(o.max, 10, 500, base.max)));
-  const budget = Math.min(max, Math.max(min, step5(num(o.budget, 5, 500, base.budget))));
+  const currency: AdsCurrency = o.currency === 'VND' ? 'VND' : o.currency === 'USD' ? 'USD' : (base.currency ?? 'USD');
+  // rt548: đồng budgets go higher (2.000 = 2 triệu đồng a day)
+  const top = currency === 'VND' ? 2000 : 500;
+  const min = step5(num(o.min, 5, currency === 'VND' ? 1000 : 200, base.min));
+  const max = Math.max(min + 5, step5(num(o.max, 10, top, base.max)));
+  const budget = Math.min(max, Math.max(min, step5(num(o.budget, 5, top, base.budget))));
   const d = o.decision as Record<string, unknown> | null | undefined;
   return {
     enabled: o.enabled === undefined ? base.enabled : o.enabled === true,
@@ -139,7 +197,7 @@ export function cleanProposal(v: unknown, base: AdsProposalConfig = DEFAULT_PROP
     staffName: text(o.staffName, 40, base.staffName),
     staffPhone: text(o.staffPhone, 24, base.staffPhone).replace(/[^\d+()\-.\s]/g, ''),
     budget, min, max,
-    ticket: o.ticket === null || o.ticket === '' ? null : o.ticket === undefined ? base.ticket : num(o.ticket, 10, 1000, 55),
+    ticket: o.ticket === null || o.ticket === '' ? null : o.ticket === undefined ? base.ticket : num(o.ticket, 10, currency === 'VND' ? 5000 : 1000, 55),
     keepPct: Math.round(num(o.keepPct, 10, 100, base.keepPct)),
     payer: o.payer === 'salon' ? 'salon' : o.payer === 'lumio' ? 'lumio' : base.payer,
     rates: {
@@ -152,24 +210,27 @@ export function cleanProposal(v: unknown, base: AdsProposalConfig = DEFAULT_PROP
     economics: o.economics === undefined ? base.economics
       : o.economics && typeof o.economics === 'object' ? ownEconomics(o.economics as Record<string, unknown>) : null,
     trialDays: Math.round(num(o.trialDays, 7, 60, base.trialDays ?? 14)),
-    trialDaily: Math.min(max, Math.max(min, step5(num(o.trialDaily, 5, 500, base.trialDaily ?? 20)))),
-    stopCost: Math.round(num(o.stopCost, 10, 500, base.stopCost ?? 40)),
+    trialDaily: Math.min(max, Math.max(min, step5(num(o.trialDaily, 5, top, base.trialDaily ?? 20)))),
+    stopCost: Math.round(num(o.stopCost, 5, top, base.stopCost ?? 40)),
     readiness: o.readiness === 'ready' || o.readiness === 'not_ready' || o.readiness === 'auto' ? o.readiness : (base.readiness ?? 'auto'),
     prep: o.prep === undefined ? (base.prep ?? {}) : cleanPrep(o.prep),
     radius: o.radius === null || o.radius === '' ? null : o.radius === undefined ? (base.radius ?? null) : Math.round(num(o.radius, 1, 50, 5)),
     offerText: o.offerText === undefined ? (base.offerText ?? '') : text(o.offerText, 60),
     decision: d === undefined ? base.decision
       : d && (d.choice === 'approve' || d.choice === 'callback')
-        ? { choice: d.choice, budget: step5(num(d.budget, 5, 500, budget)), by: text(d.by, 60), at: text(d.at, 40), ...(d.plan === 'ongoing' || d.plan === 'trial' || d.plan === 'foundation' ? { plan: d.plan } : {}) }
+        ? { choice: d.choice, budget: step5(num(d.budget, 0, top, budget)), by: text(d.by, 60), at: text(d.at, 40), ...(d.plan === 'ongoing' || d.plan === 'trial' || d.plan === 'foundation' ? { plan: d.plan } : {}) }
         : null,
+    currency,
   };
 }
 
 /** The salon's own average ticket, from its completed bookings (dollars, to the nearest $5), or null. */
-export function averageTicket(priceCents: number[]): number | null {
-  const xs = priceCents.filter((c) => Number.isFinite(c) && c >= 500 && c <= 100_000);
+export function averageTicket(priceCents: number[], cur: AdsCurrency = 'USD'): number | null {
+  // rt548: đồng have no cents — 55.000đ is stored as 55000; the answer is in 1.000đ
+  const [lo, hi, per] = cur === 'VND' ? [5_000, 10_000_000, 1000] : [500, 100_000, 100];
+  const xs = priceCents.filter((c) => Number.isFinite(c) && c >= lo && c <= hi);
   if (xs.length < 10) return null;
-  const avg = xs.reduce((a, b) => a + b, 0) / xs.length / 100;
+  const avg = xs.reduce((a, b) => a + b, 0) / xs.length / per;
   return Math.max(10, step5(avg));
 }
 
@@ -185,7 +246,7 @@ export function cleanDecision(cfg: AdsProposalConfig, body: unknown, now: Date):
   const plan = o.plan === 'foundation' ? 'foundation' : o.plan === 'ongoing' ? 'ongoing' : o.plan === 'trial' ? 'trial' : null;
   if (plan) return { choice, budget: plan === 'foundation' ? 0 : cfg.trialDaily, by, at: now.toISOString(), plan };
   const b = Number(o.budget);
-  if (choice === 'approve' && (!Number.isFinite(b) || b < cfg.min || b > cfg.max || b % 5 !== 0)) throw new Error(`Số tiền mỗi ngày phải từ $${cfg.min} đến $${cfg.max}.`);
+  if (choice === 'approve' && (!Number.isFinite(b) || b < cfg.min || b > cfg.max || b % 5 !== 0)) throw new Error(`Số tiền mỗi ngày phải từ ${moneyText(cfg.min, cfg.currency ?? 'USD')} đến ${moneyText(cfg.max, cfg.currency ?? 'USD')}.`);
   return { choice, budget: choice === 'approve' ? b : cfg.budget, by, at: now.toISOString() };
 }
 
@@ -194,6 +255,7 @@ export function marketWord(market: string | null | undefined): { vi: string; en:
   switch (String(market ?? '').toUpperCase()) {
     case 'CA': return { vi: 'Canada', en: 'Canada' };
     case 'AU': return { vi: 'Úc', en: 'Australia' };
+    case 'VN': return { vi: 'Việt Nam', en: 'Vietnam' };
     default: return { vi: 'Mỹ', en: 'the US' };
   }
 }
@@ -210,7 +272,8 @@ export function firstMonthCustomers(budget: number, r: AdsRates): number {
   const half = budget / 2;
   const g = (half / r.cpcGoogle) * 30;
   const f = (half / r.cpcMeta) * 30;
-  const eff = budget < 15 ? 0.8 : budget < 20 ? 0.92 : budget <= 40 ? 1 : Math.pow(40 / budget, 0.35);
+  const b = budget / (r.budgetScale ?? 1);
+  const eff = b < 15 ? 0.8 : b < 20 ? 0.92 : b <= 40 ? 1 : Math.pow(40 / b, 0.35);
   return Math.max(0, Math.round((g * r.bookGoogle * Math.min(r.show, 0.75) + f * r.bookMeta * Math.max(r.show, 0.85)) * eff * 0.8));
 }
 export function speechText(cfg: Pick<AdsProposalConfig, 'greetName' | 'rates' | 'staffName'>, budget: number, lang: 'vi' | 'en'): string {
@@ -329,19 +392,24 @@ export function returnRateOf(visits: { customerId: string; at: Date }[], now: Da
 }
 
 /** rt389: the letter read aloud — run every day for the long term, or the groundwork first. */
-export function trialSpeech(greetName: string, staffName: string, ready: boolean, t: { days: number; daily: number; stop: number }, lang: 'vi' | 'en'): string {
+export function trialSpeech(greetName: string, staffName: string, ready: boolean, t: { days: number; daily: number; stop: number }, lang: 'vi' | 'en', opts: { cur?: AdsCurrency; food?: boolean } = {}): string {
+  const cur = opts.cur ?? 'USD';
+  const food = opts.food === true;
   const month = t.daily * 30;
   if (lang === 'en') {
+    const amt = cur === 'VND' ? `${moneyText(t.daily, cur)} a day, about ${moneyText(month, cur)} a month` : `${t.daily} dollars a day, about ${month} dollars a month`;
+    const place = food ? 'your place' : 'your salon';
     return ready
-      ? `Hi ${greetName || 'there'}. Everything is set up and your salon is ready for ads. We suggest running every day, ${t.daily} dollars a day, about ${month} dollars a month. The first two weeks, Google and Facebook learn who books. From week three the ads find the right people and each new customer costs less. From month two or three, new customers become regulars. Stopping and starting makes the ads learn again from zero, so steady wins. Every Monday we send the real numbers from your booking book, and we adjust every week. To change the amount or pause, just message us.`
-      : `Hi ${greetName || 'there'}. It is not the time to spend on ads yet. For two to four weeks we build the groundwork: more reviews, a better Google Maps listing, online booking and reminders. Then we run the ads every day.`;
+      ? `Hi ${greetName || 'there'}. Everything is set up and ${place} is ready for ads. We suggest running every day, ${amt}. The first two weeks, Google and Facebook learn who ${food ? 'comes by' : 'books'}. From week three the ads find the right people and each new customer costs less. From month two or three, new customers become regulars. Stopping and starting makes the ads learn again from zero, so steady wins. Every Monday we send the real numbers${food ? ': calls, directions and messages from the ads' : ' from your booking book'}, and we adjust every week. To change the amount or pause, just message us.`
+      : `Hi ${greetName || 'there'}. It is not the time to spend on ads yet. For two to four weeks we build the groundwork: more reviews, a better Google Maps listing, ${food ? 'menu photos and quick replies to messages' : 'online booking and reminders'}. Then we run the ads every day.`;
   }
   const greet = (greetName || 'anh chị').trim();
   const g = `${greet.charAt(0).toUpperCase()}${greet.slice(1)} ơi. `;
   const sign = staffName ? ` Em là ${staffName}, Lumio Agency.` : '';
+  const shop = food ? 'quán' : 'tiệm';
   return ready
-    ? `${g}Em đã tối ưu và chuẩn bị xong, tiệm mình sẵn sàng chạy quảng cáo. Em đề nghị chạy đều mỗi ngày ${t.daily} đô, khoảng ${month} đô một tháng. Hai tuần đầu, Google và Facebook học xem ai hay đặt hẹn. Từ tuần thứ ba, quảng cáo nhắm trúng hơn, mỗi khách mới rẻ hơn. Từ tháng thứ hai, thứ ba, khách mới thành khách quen, tiệm có khách đều mỗi tuần. Chạy rồi tắt thì quảng cáo phải học lại từ đầu, nên chạy đều mới hiệu quả. Thứ Hai nào em cũng gửi số thật từ sổ hẹn, và mỗi tuần em chỉnh lại cho rẻ hơn. Muốn đổi mức tiền hay tạm ngưng, nhắn em là em chỉnh trong ngày.${sign}`
-    : `${g}Em xem số của tiệm thì chưa nên tốn tiền quảng cáo, vì chạy bây giờ mỗi khách mới sẽ rất đắt. Hai đến bốn tuần đầu em làm phần nền: thêm review, sửa Google Maps, nút đặt hẹn online, và nhắc lịch để khách quay lại. Xong phần nền, em chạy quảng cáo đều mỗi ngày.${sign}`;
+    ? `${g}Em đã tối ưu và chuẩn bị xong, ${shop} mình sẵn sàng chạy quảng cáo. Em đề nghị chạy đều mỗi ngày ${moneySpoken(t.daily, cur)}, khoảng ${moneySpoken(month, cur)} một tháng. Hai tuần đầu, Google và Facebook học xem ai hay ${food ? 'ghé quán' : 'đặt hẹn'}. Từ tuần thứ ba, quảng cáo nhắm trúng hơn, mỗi khách mới rẻ hơn. Từ tháng thứ hai, thứ ba, khách mới thành khách quen, ${shop} có khách đều mỗi tuần. Chạy rồi tắt thì quảng cáo phải học lại từ đầu, nên chạy đều mới hiệu quả. Thứ Hai nào em cũng gửi số thật${food ? ': bao nhiêu người gọi, hỏi đường, nhắn tin từ quảng cáo' : ' từ sổ hẹn'}, và mỗi tuần em chỉnh lại cho rẻ hơn. Muốn đổi mức tiền hay tạm ngưng, nhắn em là em chỉnh trong ngày.${sign}`
+    : `${g}Em xem số của ${shop} thì chưa nên tốn tiền quảng cáo, vì chạy bây giờ mỗi khách mới sẽ rất đắt. Hai đến bốn tuần đầu em làm phần nền: thêm review, sửa Google Maps, ${food ? 'hình món và menu rõ giá, trả lời tin nhắn nhanh' : 'nút đặt hẹn online, và nhắc lịch để khách quay lại'}. Xong phần nền, em chạy quảng cáo đều mỗi ngày.${sign}`;
 }
 
 /**
@@ -361,8 +429,8 @@ export function cleanPrep(v: unknown): Partial<Record<PrepKey, boolean>> {
   return out;
 }
 
-export function prepItems(cfg: Pick<AdsProposalConfig, 'prep' | 'radius' | 'offerText' | 'payer'>, opts: { restaurant: boolean; metric: boolean }): PrepItem[] {
-  const unitVi = opts.metric ? 'km' : 'dặm'; const unitEn = opts.metric ? 'km' : 'miles';
+export function prepItems(cfg: Pick<AdsProposalConfig, 'prep' | 'radius' | 'offerText' | 'payer'>, opts: { restaurant: boolean; metric: boolean; vn?: boolean; cafe?: boolean }): PrepItem[] {
+  const unitVi = opts.metric || opts.vn ? 'km' : 'dặm'; const unitEn = opts.metric || opts.vn ? 'km' : 'miles';
   const all: Record<PrepKey, PrepItem> = {
     tracking: { key: 'tracking', vi: 'Đo lường: đếm được cuộc gọi, lượt đặt hẹn, lượt chỉ đường từ quảng cáo', noteVi: 'Biết chính xác mỗi khách mới tốn bao nhiêu.', en: 'Tracking: calls, bookings and directions from the ads are counted', noteEn: 'We know exactly what each new customer costs.' },
     search: opts.restaurant
@@ -377,5 +445,22 @@ export function prepItems(cfg: Pick<AdsProposalConfig, 'prep' | 'radius' | 'offe
     account: { key: 'account', vi: 'Tài khoản quảng cáo Google và Facebook đã sẵn sàng', noteVi: cfg.payer === 'salon' ? 'Tài khoản đứng tên tiệm.' : 'Chạy trên tài khoản của Lumio, tiệm không phải cài gì.', en: 'Google and Facebook ad accounts are ready', noteEn: cfg.payer === 'salon' ? 'In the salon\'s own name.' : 'Run on Lumio\'s account — nothing to set up.' },
     answer: { key: 'answer', vi: 'Có người nghe máy, trả lời tin nhắn trong giờ mở cửa', noteVi: 'Khách gọi tới là có người nhận lịch.', en: 'Someone answers calls and messages during opening hours', noteEn: 'Every call reaches someone who can book.' },
   };
+  // rt548: a Vietnamese shop — Vietnamese searches, motorbike distances, walk-in / message instead of a booking page
+  if (opts.vn) {
+    const shop = opts.restaurant ? 'quán' : 'tiệm';
+    all.tracking = { ...all.tracking, vi: 'Đo lường: đếm được cuộc gọi, lượt chỉ đường, tin nhắn từ quảng cáo', en: 'Tracking: calls, directions and messages from the ads are counted' };
+    all.search = opts.cafe
+      ? { key: 'search', vi: 'Từ khoá Google: khách tìm "quán cà phê gần đây", "quán trà chiều", "cafe yên tĩnh làm việc"…', noteVi: 'Quảng cáo hiện đúng lúc khách đang tìm chỗ ngồi.', en: 'Google keywords: "café near me", "afternoon tea", "quiet café to work"…', noteEn: 'The ad shows when people look for a place to sit.' }
+      : opts.restaurant
+        ? { key: 'search', vi: 'Từ khoá Google: khách tìm "quán ăn gần đây", "quán ngon quận …"…', noteVi: 'Quảng cáo hiện đúng lúc khách đang đói, đang tìm quán.', en: 'Google keywords: "restaurant near me", "good food in district …"…', noteEn: 'The ad shows when people look for a place to eat.' }
+        : all.search;
+    if (!cfg.radius) all.targeting = { key: 'targeting', vi: `Khu vực: khách ở gần, đi xe máy tới ${shop} dưới 10 phút`, noteVi: `Không tốn tiền cho người ở xa, khó tới ${shop}.`, en: 'Area: people within a 10-minute ride', noteEn: 'No money spent on people too far away.' };
+    else all.targeting = { ...all.targeting, vi: `Khu vực: bán kính ${cfg.radius} km quanh ${shop}`, noteVi: `Không tốn tiền cho người ở xa, khó tới ${shop}.` };
+    all.offer = { ...all.offer, noteVi: `Lý do để khách thử ${shop} lần đầu.` };
+    all.creatives = { ...all.creatives, vi: `Hình và video quảng cáo làm từ hình thật của ${shop}` };
+    if (opts.restaurant) all.bookingLink = { key: 'bookingLink', vi: 'Bấm quảng cáo là chỉ đường tới quán, gọi hoặc nhắn tin cho quán', noteVi: 'Khách không phải đi tìm địa chỉ, số điện thoại.', en: 'The ad opens directions, a call or a message to the place', noteEn: 'No hunting for the address or the number.' };
+    all.account = { ...all.account, noteVi: cfg.payer === 'salon' ? `Tài khoản đứng tên ${shop}.` : `Chạy trên tài khoản của Lumio, ${shop} không phải cài gì.` };
+    all.answer = { ...all.answer, noteVi: opts.restaurant ? 'Khách nhắn hỏi menu, giá, chỗ ngồi là có người trả lời ngay.' : all.answer.noteVi };
+  }
   return PREP_KEYS.filter((k) => cfg.prep?.[k] === true).map((k) => all[k]);
 }

@@ -29,13 +29,16 @@ export interface SystemFacts {
   competitors?: number; ownKeywords?: number; keywordsMeasured?: number; bookableServices?: number;
   /** rt460: bookings whose landing link carried a Google Ads click id */
   googleAdBookings?: number;
+  /** rt548: 'VN' → đồng */
+  market?: string | null;
 }
 
 export type SysState = 'on' | 'off' | 'partial';
 export interface SystemRow { key: string; name: string; value: string; state: SysState; result: string; who: 'lumio' | 'none' }
 
 const ch = (f: SystemFacts, ...k: string[]) => k.reduce((n, x) => n + (f.byChannel[x] ?? 0), 0);
-const money = (c: number) => '$' + Math.round(c / 100).toLocaleString('en-US');
+import { growthMoney } from './money';
+const money = (c: number, market?: string | null) => growthMoney(c, market);
 
 export function buildSystems(f: SystemFacts): SystemRow[] {
   const social = ch(f, 'facebook', 'instagram');
@@ -58,10 +61,10 @@ export function buildSystems(f: SystemFacts): SystemRow[] {
     { key: 'crm', name: 'Sổ khách hàng', value: 'Quản lý thông tin và lịch sử khách hàng', state: f.customers ? 'on' : 'off', result: `${f.customers.toLocaleString('en-US')} khách trong sổ · ${f.newProfiles} khách mới thêm trong tháng`, who: 'lumio' },
     { key: 'sms', name: 'Tin nhắn SMS & email', value: 'Nhắc lịch, chăm sóc và mời khách quay lại', state: f.sms + f.emails ? 'on' : 'off', result: f.sms + f.emails ? `${f.sms} tin SMS · ${f.emails} email đã gửi` : 'Chưa gửi tin nào trong tháng', who: 'lumio' },
     { key: 'deposit', name: 'Đặt cọc', value: 'Hạn chế khách đặt lịch nhưng không đến', state: f.depositOn ? 'on' : 'off', result: f.depositOn ? `Đang bật · ${f.noShow} khách bỏ hẹn quầy xác nhận` : `Chưa bật${f.noShow ? ` · ${f.noShow} khách bỏ hẹn trong tháng` : ''}`, who: 'lumio' },
-    { key: 'pos', name: 'Máy tính tiền', value: 'Ghi nhận doanh thu và giao dịch thực tế', state: f.salesCents !== null ? 'on' : 'off', result: f.salesCents !== null ? `${f.tickets} hoá đơn · ${money(f.salesCents)}` : 'Tiệm chưa tính tiền trên Lumio', who: f.salesCents !== null ? 'lumio' : 'none' },
+    { key: 'pos', name: 'Máy tính tiền', value: 'Ghi nhận doanh thu và giao dịch thực tế', state: f.salesCents !== null ? 'on' : 'off', result: f.salesCents !== null ? `${f.tickets} hoá đơn · ${money(f.salesCents, f.market)}` : 'Tiệm chưa tính tiền trên Lumio', who: f.salesCents !== null ? 'lumio' : 'none' },
     { key: 'loyalty', name: 'Tích điểm', value: 'Tăng tỷ lệ khách hàng quay lại', state: f.loyaltyOn ? 'on' : 'off', result: f.loyaltyOn ? `${f.loyaltyClients} khách được cộng hoặc đổi điểm` : 'Chưa bật tích điểm', who: f.loyaltyOn ? 'lumio' : 'none' },
     { key: 'referral', name: 'Giới thiệu bạn bè', value: 'Khuyến khích khách giới thiệu bạn bè', state: f.referralOn ? 'on' : 'off', result: f.referralOn ? `${f.referred} khách mới đến qua giới thiệu` : 'Chưa bật giới thiệu bạn', who: f.referralOn ? 'lumio' : 'none' },
-    { key: 'gift', name: 'Thẻ quà tặng', value: 'Tạo thêm cơ hội bán hàng', state: f.giftCards ? 'on' : 'partial', result: f.giftCards ? `${f.giftCards} thẻ bán · ${money(f.giftCardCents)}` : 'Chưa bán thẻ trong tháng', who: 'lumio' },
+    { key: 'gift', name: 'Thẻ quà tặng', value: 'Tạo thêm cơ hội bán hàng', state: f.giftCards ? 'on' : 'partial', result: f.giftCards ? `${f.giftCards} thẻ bán · ${money(f.giftCardCents, f.market)}` : 'Chưa bán thẻ trong tháng', who: 'lumio' },
     { key: 'reviews', name: 'Đánh giá Google', value: 'Xây dựng uy tín của cửa tiệm', state: f.gbpConnected ? 'on' : 'off', result: f.gbpConnected ? `${f.reviews} đánh giá mới · ${f.reviewReplies} lần trả lời đánh giá` : 'Chưa nối hồ sơ Google', who: f.gbpConnected ? 'lumio' : 'none' },
     { key: 'staff', name: 'Quản lý nhân viên, ca làm', value: 'Quản lý năng lực phục vụ và lịch trống', state: f.staff ? 'on' : 'off', result: f.staff ? `${f.staff} thợ đang nhận khách trên Lumio` : 'Chưa thêm thợ', who: 'lumio' },
   ];

@@ -69,10 +69,10 @@ function rebookName(trade: string): string {
 }
 
 export interface Offer { enabled?: boolean; kind?: string; value?: number; gift?: string }
-export function offerVi(o: Offer | null | undefined, fallback: string): string {
+export function offerVi(o: Offer | null | undefined, fallback: string, currency?: string | null): string {
   if (!o?.enabled) return fallback;
   if (o.kind === 'gift') return o.gift?.trim() ? `Quà: ${o.gift.trim()}` : fallback;
-  if (o.kind === 'amount') return `Giảm $${Math.round(Math.max(0, Number(o.value) || 0) / 100)} lần tới`;
+  if (o.kind === 'amount') return `Giảm ${money(Math.max(0, Number(o.value) || 0), currency)} lần tới`;
   return `Giảm ${Math.max(0, Math.min(90, Number(o.value) || 0))}% lần tới`;
 }
 
@@ -106,7 +106,8 @@ export interface MonthCounts {
   referral: { joined: { name: string; at: string }[]; rewarded: number };
 }
 
-const money = (c: number) => '$' + Math.round(c / 100).toLocaleString('en-US');
+import { growthMoney, isVnd } from './money';
+const money = (c: number, cur?: string | null) => growthMoney(c, cur);
 const sumCents = (xs: { cents: number }[]) => xs.reduce((a, x) => a + Math.max(0, x.cents || 0), 0);
 const priced = (xs: { cents: number }[]) => xs.some((x) => x.cents > 0);
 
@@ -141,10 +142,10 @@ export function retention(input: { trade: string; currency: string; s: ProgramSe
     rebook: () => msg('rebook', rebookName(input.trade),
       dental ? 'Tin nhắc đến hạn kiểm tra, kèm nút đặt lịch' : 'Tin nhắn kèm nút đặt lại 1 chạm (cùng dịch vụ, cùng thợ)',
       dental ? 'Theo số tháng ghi trong hồ sơ' : `${s.rebook.days} ngày sau ${visitWord}`, 'khách đặt lại'),
-    winBack: () => msg('winBack', 'Mời khách vắng lâu', offerVi(s.winBack.offer, 'Lời mời quay lại, kèm nút đặt lịch'), `Vắng ${s.winBack.days} ngày`, 'khách quay lại'),
-    reactivation: () => msg('reactivation', 'Mời lại khách lâu không đến', offerVi(s.reactivation.offer, 'Lời mời quay lại, kèm nút đặt lịch'), `Vắng ${s.reactivation.days} ngày`, 'khách quay lại'),
-    birthday: () => msg('birthday', 'Quà sinh nhật', offerVi(s.birthday.offer, 'Lời chúc kèm nút đặt lịch'), 'Đầu tháng sinh nhật', 'khách đến'),
-    askedNotBooked: () => msg('askedNotBooked', 'Hỏi mà chưa đặt', offerVi(s.askedNotBooked.offer, 'Tin nhắn mời chọn giờ'), `${s.askedNotBooked.days} ngày sau khi hỏi`, 'khách đặt lịch'),
+    winBack: () => msg('winBack', 'Mời khách vắng lâu', offerVi(s.winBack.offer, 'Lời mời quay lại, kèm nút đặt lịch', input.currency), `Vắng ${s.winBack.days} ngày`, 'khách quay lại'),
+    reactivation: () => msg('reactivation', 'Mời lại khách lâu không đến', offerVi(s.reactivation.offer, 'Lời mời quay lại, kèm nút đặt lịch', input.currency), `Vắng ${s.reactivation.days} ngày`, 'khách quay lại'),
+    birthday: () => msg('birthday', 'Quà sinh nhật', offerVi(s.birthday.offer, 'Lời chúc kèm nút đặt lịch', input.currency), 'Đầu tháng sinh nhật', 'khách đến'),
+    askedNotBooked: () => msg('askedNotBooked', 'Hỏi mà chưa đặt', offerVi(s.askedNotBooked.offer, 'Tin nhắn mời chọn giờ', input.currency), `${s.askedNotBooked.days} ngày sau khi hỏi`, 'khách đặt lịch'),
     upsell: () => {
       const b = m.upsell.bookings;
       return {
@@ -165,7 +166,7 @@ export function retention(input: { trade: string; currency: string; s: ProgramSe
         gets: s.design?.showPrices ? `Gửi ảnh mẫu khi đặt lịch, thấy trước giá ${word}` : 'Gửi ảnh mẫu khi đặt lịch, thợ chuẩn bị trước',
         when: 'Lúc chọn dịch vụ', state: s.design?.on ? 'on' : 'off',
         did: d.bookings.length ? `Nhận ${d.photos || d.bookings.length} ảnh mẫu` : null,
-        result: d.bookings.length ? `${d.bookings.length} lịch có ảnh mẫu${hi > 0 ? ` · phụ thu dự kiến ${money(lo)}–${money(hi)}` : ''}` : null,
+        result: d.bookings.length ? `${d.bookings.length} lịch có ảnh mẫu${hi > 0 ? ` · phụ thu dự kiến ${money(lo, input.currency)}–${money(hi, input.currency)}` : ''}` : null,
         cents: null, sign: null, proof: d.bookings.map(({ name, at }) => ({ name, at })),
       };
     },
@@ -185,7 +186,7 @@ export function retention(input: { trade: string; currency: string; s: ProgramSe
       const redeemedPts = p.redeemed.reduce((a, x) => a + Math.abs(x.points), 0);
       return {
         key: 'points', name: 'Tích điểm',
-        gets: `$1 = ${s.points.perDollar} điểm, đủ ${s.points.minRedeem} điểm giảm ${money(s.points.minRedeem * s.points.centsPerPoint)}`,
+        gets: `${isVnd(input.currency) ? '1.000đ' : '$1'} = ${s.points.perDollar} điểm, đủ ${s.points.minRedeem} điểm giảm ${money(s.points.minRedeem * s.points.centsPerPoint, input.currency)}`,
         when: 'Sau mỗi lần trả tiền', state: s.points.on ? 'on' : 'off',
         did: p.earnedClients ? `Cộng điểm cho ${p.earnedClients} khách` : null,
         result: p.earnedClients || p.redeemed.length ? (p.redeemed.length ? `${p.redeemed.length} lần đổi điểm` : 'Chưa có lần đổi điểm') : null,
@@ -246,8 +247,8 @@ export function retainScore(r: RetentionView): { key: 'retain'; name: string; le
 export function retentionLine(r: RetentionView): string {
   const bits: string[] = [];
   if (r.totals.returned) bits.push(`${r.totals.returned} khách cũ quay lại nhờ chương trình chăm sóc`);
-  if (r.totals.extraCents) bits.push(`bán thêm được ${money(r.totals.extraCents)}`);
-  if (r.totals.giftCents) bits.push(`thẻ quà bán được ${money(r.totals.giftCents)}`);
+  if (r.totals.extraCents) bits.push(`bán thêm được ${money(r.totals.extraCents, r.currency)}`);
+  if (r.totals.giftCents) bits.push(`thẻ quà bán được ${money(r.totals.giftCents, r.currency)}`);
   if (!bits.length) return '';
   const s = bits.join(', ');
   return ` ${s.charAt(0).toUpperCase()}${s.slice(1)}.`;

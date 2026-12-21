@@ -21,7 +21,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { D, serif } from './office/doc-style';
-import { estimateFor, type AdsEconomics, type AdsRates } from '../lib/ads-estimate';
+import { adsMoney, adsMoneySpoken, estimateFor, type AdsCurrency, type AdsEconomics, type AdsRates } from '../lib/ads-estimate';
 import { loadVoices, pickVoice } from '../lib/speak';
 
 export interface AdsDecision { choice: 'approve' | 'callback'; budget: number; by: string; at: string; plan?: 'ongoing' | 'trial' | 'foundation' }
@@ -33,6 +33,8 @@ export interface AdsProposalView {
   keepPct: number; payer: 'lumio' | 'salon'; rates: AdsRates;
   market: { vi: string; en: string };
   kind?: 'salon' | 'restaurant';
+  /** rt548: the unit of every money field ('VND' = 1.000đ); older servers send none (dollars) */
+  currency?: AdsCurrency; cafe?: boolean;
   economics?: AdsEconomics;
   /** rt388: the salon's own readiness and the team's trial terms (older servers send none) */
   readiness?: { ready: boolean; items: ReadinessItem[]; from: 'auto' | 'team' };
@@ -95,7 +97,11 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   const first = (p.greetName || '').trim().split(/\s+/)[0]?.toLowerCase() ?? '';
   const you = ['anh', 'chị', 'cô', 'chú', 'bác', 'em'].includes(first) ? first : 'anh/chị';
   const greet = p.greetName ? `${p.greetName.charAt(0).toUpperCase()}${p.greetName.slice(1)}` : T('Anh/chị', 'Hi');
-  const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+  const cur = p.currency;
+  const money = (n: number) => adsMoney(n, cur);
+  // rt548: a quán (café, restaurant) has walk-ins and messages, not a booking book
+  const food = p.kind === 'restaurant';
+  const shop = food ? T('quán', 'place') : T('tiệm', 'salon');
   const perMonth = trial.daily * 30;
   const d = p.decision;
 
@@ -137,7 +143,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
       const voice = s ? pickVoice(await loadVoices(), vi ? 'vi-VN' : 'en-US') : null;
       if (!s || !voice) { setVoiceMsg(T('Chưa đọc được lúc này, thử lại sau ít phút giúp em.', 'Could not read it right now — please try again in a few minutes.')); return; }
       const t = ready
-        ? T(`${greet} ơi. Em đã chuẩn bị xong. Em đề nghị chạy đều mỗi ngày ${trial.daily} đô, khoảng ${perMonth} đô một tháng. Chạy đều thì quảng cáo càng lúc càng nhắm trúng, khách mới càng rẻ.`, `Everything is ready. We suggest ${trial.daily} dollars a day, every day — about ${perMonth} a month.`)
+        ? T(`${greet} ơi. Em đã chuẩn bị xong. Em đề nghị chạy đều mỗi ngày ${adsMoneySpoken(trial.daily, cur)}, khoảng ${adsMoneySpoken(perMonth, cur)} một tháng. Chạy đều thì quảng cáo càng lúc càng nhắm trúng, khách mới càng rẻ.`, `Everything is ready. We suggest ${money(trial.daily)} a day, every day — about ${money(perMonth)} a month.`)
         : T(`${greet} ơi. Chưa nên tốn tiền quảng cáo. Hai đến bốn tuần đầu em làm phần nền, rồi chạy đều mỗi ngày.`, 'Not yet the time for ads. Two to four weeks of groundwork first, then every day.');
       const u = new SpeechSynthesisUtterance(t);
       u.voice = voice; u.lang = voice.lang; u.rate = 0.9;
@@ -147,7 +153,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
   };
 
   const status = d?.choice === 'approve'
-    ? (d.plan === 'foundation' ? T(`Đã đồng ý làm nền · ${d.by}`, `Groundwork agreed · ${d.by}`) : T(`Đã đồng ý $${d.budget}/ngày · ${d.by}`, `Agreed $${d.budget}/day · ${d.by}`))
+    ? (d.plan === 'foundation' ? T(`Đã đồng ý làm nền · ${d.by}`, `Groundwork agreed · ${d.by}`) : T(`Đã đồng ý ${money(d.budget)}/ngày · ${d.by}`, `Agreed ${money(d.budget)}/day · ${d.by}`))
     : d?.choice === 'callback' ? T(`Chờ Lumio gọi lại · ${d.by}`, `Waiting for a call back · ${d.by}`)
       : T(`Chờ ${you} xem`, 'Waiting for you');
 
@@ -178,13 +184,13 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
       <div style={{ fontSize: 22, fontWeight: 600, fontFamily: serif }}>{T(`${greet} ơi,`, `${greet},`)}</div>
       {ready ? (
         <>
-          <p style={{ fontSize: 18, lineHeight: 1.5, margin: '6px 0 0' }}>{T('Em đã ', 'We have ')}<b>{T('tối ưu và chuẩn bị xong', 'set everything up')}</b>{T('. Tiệm mình sẵn sàng chạy quảng cáo ra khách.', '. The salon is ready for ads that bring customers in.')}</p>
+          <p style={{ fontSize: 18, lineHeight: 1.5, margin: '6px 0 0' }}>{T('Em đã ', 'We have ')}<b>{T('tối ưu và chuẩn bị xong', 'set everything up')}</b>{T(`. ${shop.charAt(0).toUpperCase()}${shop.slice(1)} mình sẵn sàng chạy quảng cáo ra khách.`, '. Ready for ads that bring customers in.')}</p>
           <div style={{ fontSize: 20, fontWeight: 600, fontFamily: serif, marginTop: 22 }}>{T(`Đã sẵn sàng · ${done} việc đã xong`, `Ready · ${done} things done`)}</div>
         </>
       ) : (
         <>
-          <p style={{ fontSize: 18, lineHeight: 1.5, margin: '6px 0 0' }}>{T('Trước khi bỏ tiền quảng cáo, em xem tiệm mình ', 'Before spending on ads, we check whether your salon is ')}<b>{T('đã sẵn sàng đón khách mới chưa', 'ready for new customers')}</b>.</p>
-          <div style={{ fontSize: 20, fontWeight: 600, fontFamily: serif, marginTop: 22 }}>{T('Tiệm mình đang ở đâu', 'Where the salon stands')}</div>
+          <p style={{ fontSize: 18, lineHeight: 1.5, margin: '6px 0 0' }}>{T(`Trước khi bỏ tiền quảng cáo, em xem ${shop} mình `, 'Before spending on ads, we check whether you are ')}<b>{T('đã sẵn sàng đón khách mới chưa', 'ready for new customers')}</b>.</p>
+          <div style={{ fontSize: 20, fontWeight: 600, fontFamily: serif, marginTop: 22 }}>{T(`${shop.charAt(0).toUpperCase()}${shop.slice(1)} mình đang ở đâu`, 'Where things stand')}</div>
         </>
       )}
       <div style={{ marginTop: 8, borderTop: `2px solid ${INK}` }}>
@@ -212,9 +218,9 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
           <div style={{ fontSize: 18, fontWeight: 600, fontFamily: serif, marginTop: 20 }}>{T('Vì sao phải chạy đều', 'Why steady wins')}</div>
           <div style={{ marginTop: 8, borderTop: `2px solid ${INK}` }}>
             {[
-              [T('Tuần 1–2', 'Weeks 1–2'), T('Google và Facebook học xem ai hay đặt hẹn. Khách mới còn ít là bình thường.', 'Google and Facebook learn who books. Few new customers is normal.')],
+              [T('Tuần 1–2', 'Weeks 1–2'), food ? T('Google và Facebook học xem ai hay ghé quán. Khách mới còn ít là bình thường.', 'Google and Facebook learn who comes by. Few new customers is normal.') : T('Google và Facebook học xem ai hay đặt hẹn. Khách mới còn ít là bình thường.', 'Google and Facebook learn who books. Few new customers is normal.')],
               [T('Từ tuần 3', 'From week 3'), T('Quảng cáo nhắm trúng hơn, mỗi khách mới rẻ hơn.', 'The ads find the right people; each new customer costs less.')],
-              [T('Tháng 2–3', 'Months 2–3'), T('Khách mới thành khách quen. Tiệm có khách đều mỗi tuần.', 'New customers become regulars. Steady customers every week.')],
+              [T('Tháng 2–3', 'Months 2–3'), T(`Khách mới thành khách quen. ${shop.charAt(0).toUpperCase()}${shop.slice(1)} có khách đều mỗi tuần.`, 'New customers become regulars. Steady customers every week.')],
             ].map(([when, what]) => (
               <div key={when} style={{ display: 'grid', gridTemplateColumns: '96px minmax(0, 1fr)', gap: 10, padding: '11px 0', borderBottom: `1px solid ${LINE}`, fontSize: 16, lineHeight: 1.5 }}>
                 <b style={{ fontSize: 16 }}>{when}</b><span>{what}</span>
@@ -225,7 +231,7 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
 
           <div style={{ fontSize: 18, fontWeight: 600, fontFamily: serif, marginTop: 20 }}>{T('Em làm mỗi tuần', 'What we do every week')}</div>
           <div style={{ marginTop: 8, borderTop: `2px solid ${INK}` }}>
-            {rule(1, <>{T('Thứ Hai gửi ', 'Monday: ')}<b>{T('số thật từ sổ hẹn', 'the real numbers from your bookings')}</b>{T(': bao nhiêu khách mới, tốn bao nhiêu mỗi khách.', ': new customers and what each cost.')}</>)}
+            {rule(1, <>{T('Thứ Hai gửi ', 'Monday: ')}<b>{food ? T('số thật từ quảng cáo', 'the real numbers from the ads') : T('số thật từ sổ hẹn', 'the real numbers from your bookings')}</b>{food ? T(': bao nhiêu người gọi, hỏi đường, nhắn tin — tốn bao nhiêu mỗi khách.', ': calls, directions, messages — and what each cost.') : T(': bao nhiêu khách mới, tốn bao nhiêu mỗi khách.', ': new customers and what each cost.')}</>)}
             {rule(2, <>{T('Tắt mẫu kém, ', 'Switch off weak ads, ')}<b>{T('đổi hình mới', 'add fresh ones')}</b>{T(`. Khi một khách mới tốn quá ${money(trial.stop)}, em chỉnh lại cho rẻ.`, `. When a new customer costs over ${money(trial.stop)}, we fix it.`)}</>)}
             {rule(3, <>{T('Tháng đầu dự tính ', 'First month: about ')}<b>{T(`${est.low}–${est.high} khách mới`, `${est.low}–${est.high} new customers`)}</b>{T(', các tháng sau tăng dần. Số dự tính, không phải lời hứa.', ', rising after. An estimate, not a promise.')}</>)}
           </div>
@@ -235,12 +241,14 @@ export function AdsProposal({ api, vi, withName, onLoaded, startOpen, wide = fal
           <div style={{ fontSize: 32, fontWeight: 600, fontFamily: serif, lineHeight: 1.2, marginTop: 6 }}>{T('Chưa nên tốn tiền quảng cáo', 'Not the time for ads yet')}</div>
           <div style={{ fontSize: 18, lineHeight: 1.5, marginTop: 6 }}>{T('Chạy bây giờ thì mỗi khách mới có thể tốn gần gấp đôi. 2–4 tuần đầu em làm phần nền:', 'Running now, each new customer could cost nearly twice as much. 2–4 weeks of groundwork first:')}</div>
           <div style={{ marginTop: 12, borderTop: `2px solid ${INK}` }}>
-            {rule(1, <><b>{T('Thêm review:', 'More reviews:')}</b> {T('nhắn khách xin review sau mỗi lần làm.', 'ask each customer for a review after the visit.')}</>)}
-            {rule(2, <><b>Google Maps:</b> {T('hình mới, giá, giờ mở cửa.', 'new photos, prices, opening hours.')}</>)}
-            {rule(3, <><b>{T('Nút đặt hẹn online', 'Online booking')}</b> {T('trên Google, Facebook, website.', 'on Google, Facebook and the website.')}</>)}
-            {rule(4, <><b>{T('Giữ khách:', 'Bring them back:')}</b> {T('nhắc lịch, ưu đãi lần 2.', 'reminders and a 2nd-visit offer.')}</>)}
+            {rule(1, <><b>{T('Thêm review:', 'More reviews:')}</b> {food ? T('mời khách review khi tính tiền (mã QR trên bàn).', 'ask for a review at the counter (a QR on the table).') : T('nhắn khách xin review sau mỗi lần làm.', 'ask each customer for a review after the visit.')}</>)}
+            {rule(2, <><b>Google Maps:</b> {food ? T('hình món, menu rõ giá, giờ mở cửa.', 'dish photos, a priced menu, opening hours.') : T('hình mới, giá, giờ mở cửa.', 'new photos, prices, opening hours.')}</>)}
+            {food
+              ? rule(3, <><b>{T('Trả lời tin nhắn nhanh', 'Quick replies')}</b> {T('trên Facebook, Zalo: hỏi menu, giá, chỗ ngồi.', 'on Facebook and messages: menu, prices, seats.')}</>)
+              : rule(3, <><b>{T('Nút đặt hẹn online', 'Online booking')}</b> {T('trên Google, Facebook, website.', 'on Google, Facebook and the website.')}</>)}
+            {rule(4, <><b>{T('Giữ khách:', 'Bring them back:')}</b> {food ? T('thẻ tích điểm, ưu đãi lần 2.', 'a loyalty card and a 2nd-visit offer.') : T('nhắc lịch, ưu đãi lần 2.', 'reminders and a 2nd-visit offer.')}</>)}
           </div>
-          <div style={{ fontSize: 16, lineHeight: 1.5, marginTop: 12, padding: '10px 12px', background: D.soft }}>{T('Khi đạt khoảng 4.5 sao và có nút đặt online, em đề nghị ', 'Once around 4.5 stars with online booking, we suggest ')}<b>{T('chạy quảng cáo đều mỗi ngày', 'running ads every day')}</b>.</div>
+          <div style={{ fontSize: 16, lineHeight: 1.5, marginTop: 12, padding: '10px 12px', background: D.soft }}>{food ? T('Khi đạt khoảng 4.5 sao và Google Maps đầy đủ, em đề nghị ', 'Once around 4.5 stars with a complete Maps listing, we suggest ') : T('Khi đạt khoảng 4.5 sao và có nút đặt online, em đề nghị ', 'Once around 4.5 stars with online booking, we suggest ')}<b>{T('chạy quảng cáo đều mỗi ngày', 'running ads every day')}</b>.</div>
         </>
       )}
 

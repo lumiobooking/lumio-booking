@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { adsMoney, type AdsCurrency } from '../lib/ads-estimate';
 
 interface Cfg {
   enabled: boolean; title: string; greetName: string; staffName: string; staffPhone: string;
@@ -54,8 +55,14 @@ export function AdsProposalSettings({ token, vi }: { token: string | null; vi: b
     finally { setBusy(false); }
   }
 
+  // rt548: a Vietnamese shop's money is in 1.000đ — written "150.000đ", typed "150"
+  const cur = (cfg as Cfg & { currency?: AdsCurrency }).currency;
+  const vnd = cur === 'VND';
+  const m = (n: number) => adsMoney(n, cur);
+  const unit = vnd ? T('nghìn đồng', '×1,000₫') : '$';
   const steps: number[] = [];
-  for (let b = cfg.min; b <= cfg.max; b += 5) steps.push(b);
+  for (let b = cfg.min; b <= cfg.max; b += vnd ? 50 : 5) steps.push(b);
+  if (!steps.includes(cfg.trialDaily)) steps.push(cfg.trialDaily), steps.sort((a, b) => a - b);
   const d = cfg.decision;
 
   return (
@@ -66,7 +73,7 @@ export function AdsProposalSettings({ token, vi }: { token: string | null; vi: b
       </label>
       {d && (
         <div style={{ fontSize: 12, color: 'var(--ink-good)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span>{d.choice === 'approve' ? (d.plan === 'foundation' ? T('Khách đồng ý làm phần nền trước', 'Agreed to groundwork first') : T(`Khách đồng ý chạy đều $${d.budget}/ngày`, `Agreed at $${d.budget}/day`)) : T('Khách nhờ gọi lại', 'Asked for a call back')} · {d.by} · {new Date(d.at).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}</span>
+          <span>{d.choice === 'approve' ? (d.plan === 'foundation' ? T('Khách đồng ý làm phần nền trước', 'Agreed to groundwork first') : T(`Khách đồng ý chạy đều ${m(d.budget)}/ngày`, `Agreed at ${m(d.budget)}/day`)) : T('Khách nhờ gọi lại', 'Asked for a call back')} · {d.by} · {new Date(d.at).toLocaleDateString(vi ? 'vi-VN' : 'en-US')}</span>
           <button type="button" disabled={busy} onClick={() => void save({ clearDecision: true })} style={{ fontFamily: 'inherit', background: 'none', border: 'none', padding: 0, minHeight: 28, color: 'var(--ink-link)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{T('Hỏi lại khách', 'Ask again')}</button>
         </div>
       )}
@@ -79,11 +86,11 @@ export function AdsProposalSettings({ token, vi }: { token: string | null; vi: b
             <label style={lab}>{T('Số điện thoại', 'Phone')}<input style={field} value={cfg.staffPhone} maxLength={30} onChange={(e) => set({ staffPhone: e.target.value })} /></label>
             <label style={lab}>{T('Đề nghị chạy mỗi ngày', 'Suggested per day')}
               <select style={field} value={cfg.trialDaily} onChange={(e) => set({ trialDaily: Number(e.target.value) })}>
-                {steps.map((b) => <option key={b} value={b}>${b}/{T('ngày', 'day')} · ~${b * 30}/{T('tháng', 'mo')}</option>)}
+                {steps.map((b) => <option key={b} value={b}>{m(b)}/{T('ngày', 'day')} · ~{m(b * 30)}/{T('tháng', 'mo')}</option>)}
               </select>
             </label>
-            <label style={lab}>{T('Chỉnh lại khi 1 khách mới quá ($)', 'Adjust when a new customer costs over ($)')}
-              <input style={field} type="number" min={10} max={500} step={5} value={cfg.stopCost} onChange={(e) => set({ stopCost: Number(e.target.value) || 40 })} />
+            <label style={lab}>{T(`Chỉnh lại khi 1 khách mới quá (${unit})`, `Adjust when a new customer costs over (${unit})`)}
+              <input style={field} type="number" min={5} max={vnd ? 2000 : 500} step={5} value={cfg.stopCost} onChange={(e) => set({ stopCost: Number(e.target.value) || 40 })} />
             </label>
             <label style={lab}>{T('Tiệm sẵn sàng chạy?', 'Ready for ads?')}
               <select style={field} value={cfg.readiness} onChange={(e) => set({ readiness: e.target.value === 'ready' || e.target.value === 'not_ready' ? e.target.value : 'auto' })}>
@@ -98,8 +105,8 @@ export function AdsProposalSettings({ token, vi }: { token: string | null; vi: b
                 <option value="salon">{T('Tài khoản đứng tên tiệm', "Salon's own account")}</option>
               </select>
             </label>
-            <label style={{ ...lab, gridColumn: '1 / -1' }}>{T('Tiền một khách trả trung bình ($)', 'Average ticket ($)')}
-              <input style={field} type="number" min={5} max={1000} step={5} value={cfg.ticket ?? ''} placeholder={own ? T(`Để trống = $${own} theo sổ hẹn`, `Blank = $${own} from bookings`) : T('Để trống = $55', 'Blank = $55')}
+            <label style={{ ...lab, gridColumn: '1 / -1' }}>{T(`Tiền một khách trả trung bình (${unit})`, `Average ticket (${unit})`)}
+              <input style={field} type="number" min={5} max={vnd ? 5000 : 1000} step={5} value={cfg.ticket ?? ''} placeholder={own ? T(`Để trống = ${m(own)} theo sổ hẹn`, `Blank = ${m(own)} from bookings`) : T(`Để trống = ${m(55)}`, `Blank = ${m(55)}`)}
                 onChange={(e) => set({ ticket: e.target.value === '' ? null : Number(e.target.value) })} />
             </label>
           </div>
@@ -126,19 +133,19 @@ export function AdsProposalSettings({ token, vi }: { token: string | null; vi: b
               <input style={field} type="number" min={1} max={50} value={cfg.radius ?? ''} placeholder={T('Trống = lái xe dưới 15 phút', 'Blank = 15-min drive')} onChange={(e) => set({ radius: e.target.value === '' ? null : Number(e.target.value) })} />
             </label>
             <label style={lab}>{T('Ưu đãi khách mới', 'New-customer offer')}
-              <input style={field} value={cfg.offerText ?? ''} maxLength={60} placeholder={T('Giảm $5 lần đầu', '$5 off the first visit')} onChange={(e) => set({ offerText: e.target.value })} />
+              <input style={field} value={cfg.offerText ?? ''} maxLength={60} placeholder={vnd ? T('Tặng 1 bánh lần đầu ghé quán', 'A free cake on the first visit') : T('Giảm $5 lần đầu', '$5 off the first visit')} onChange={(e) => set({ offerText: e.target.value })} />
             </label>
           </div>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ccbd5e1)', marginTop: 4 }}>{T('Chi phí thật của tiệm (để trống = mức thường gặp)', "The business's real costs (blank = typical)")}</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
             {([
-              ['laborPct', T('Trả thợ / NV %', 'Staff %'), '50'],
-              ['suppliesPct', T('Đồ dùng / NL %', 'Supplies %'), '8'],
-              ['cardPct', T('Phí thẻ %', 'Card %'), '3'],
-              ['offer', T('Ưu đãi lần đầu $', 'First-visit offer $'), '5'],
+              ['laborPct', T('Trả thợ / NV %', 'Staff %'), vnd ? '20' : '50'],
+              ['suppliesPct', T('Đồ dùng / NL %', 'Supplies %'), vnd ? '30' : '8'],
+              ['cardPct', T('Phí thẻ %', 'Card %'), vnd ? '0' : '3'],
+              ['offer', T(`Ưu đãi lần đầu (${unit})`, `First-visit offer (${unit})`), vnd ? '10' : '5'],
               ['returnPct', T('Quay lại lần 2 %', '2nd visit %'), '45'],
-              ['everyWeeks', T('Mấy tuần ghé 1 lần', 'Every N weeks'), '4'],
-              ['feeMonthly', T('Phí quản lý $/tháng', 'Mgmt fee $/mo'), '0'],
+              ['everyWeeks', T('Mấy tuần ghé 1 lần', 'Every N weeks'), vnd ? '2' : '4'],
+              ['feeMonthly', T(`Phí quản lý/tháng (${unit})`, `Mgmt fee/mo (${unit})`), '0'],
             ] as [EconKey, string, string][]).map(([k, label, ph]) => (
               <label key={k} style={lab}>{label}
                 <input style={field} type="number" min={0} step={k === 'cardPct' ? 0.5 : 1} placeholder={ph} value={cfg.economics?.[k] ?? ''}

@@ -43,7 +43,8 @@ export interface FocusFacts {
 }
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
-const money = (c: number) => '$' + Math.round(c / 100).toLocaleString('en-US');
+import { growthMoney } from './money';
+const money = (c: number, market?: string | null) => growthMoney(c, market);
 
 export function cleanFocusMarks(raw: unknown): FocusKey[] {
   const keys = FOCUS_RULES.map((r) => r.key) as string[];
@@ -88,8 +89,8 @@ export function contentFocus(x: FocusFacts): FocusView {
       return l?.state === 'warn' ? ['yes', l.sign] : ['no', l?.sign || `${f.messengerThreads} khách nhắn`];
     },
     low_revenue: () => f.salesCents === null || f.salesPrevCents === null || f.salesPrevCents <= 0 ? ['unknown', 'Tiệm chưa tính tiền trên Lumio nên chưa có doanh thu để so']
-      : f.salesCents < f.salesPrevCents * 0.9 ? ['yes', `Doanh thu ${money(f.salesCents)}, tháng trước ${money(f.salesPrevCents)}`]
-      : ['no', `Doanh thu ${money(f.salesCents)}, tháng trước ${money(f.salesPrevCents)}`],
+      : f.salesCents < f.salesPrevCents * 0.9 ? ['yes', `Doanh thu ${money(f.salesCents, f.market)}, tháng trước ${money(f.salesPrevCents, f.market)}`]
+      : ['no', `Doanh thu ${money(f.salesCents, f.market)}, tháng trước ${money(f.salesPrevCents, f.market)}`],
     views_no_booking: () => {
       const web = leak('web');
       if (web?.state === 'warn') return ['yes', web.sign];

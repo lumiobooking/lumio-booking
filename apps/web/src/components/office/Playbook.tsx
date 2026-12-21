@@ -8,6 +8,7 @@
  *  · AdPlan: how a budget is split, where the salon is, the Meta formats.
  * Same look as the rest of the report: white cards, the report's palette.
  */
+import { gMoney } from '../../lib/growth-money';
 import type { CSSProperties } from 'react';
 import { D, docBox, serif } from './doc-style';
 
@@ -15,7 +16,8 @@ const C = D;
 const box: CSSProperties = docBox;
 const th: CSSProperties = { fontSize: 13, fontWeight: 600, color: C.mute, padding: '8px 12px', borderBottom: `1px solid ${C.ink}`, textAlign: 'left', whiteSpace: 'nowrap' };
 const td: CSSProperties = { padding: '9px 12px', borderBottom: `1px solid ${C.line}`, verticalAlign: 'top' };
-const money = (c: number | null | undefined) => (c == null ? '—' : '$' + Math.round(c / 100).toLocaleString('en-US'));
+// rt548: everything this file prices is ad spend (× 100 even in đồng)
+const money = (c: number | null | undefined) => gMoney(c, 'ads');
 const pill = (t: string, c: string, bg: string) => <span style={{ fontSize: 12, fontWeight: 600, color: c, background: bg, borderRadius: 2, padding: '2px 8px', whiteSpace: 'nowrap' }}>{t}</span>;
 
 // ------------------------------------------------------------------ leaks

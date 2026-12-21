@@ -13,6 +13,7 @@
  * from real no-shows: they mean "nobody knows", not "the client stayed away".
  * Used inside the salon (/salon/office/growth) and in the client's plan link.
  */
+import { gMoney, setGrowthMarket } from '../../lib/growth-money';
 import { ClientAsks } from './TodayBoard';
 import { TradeWords } from './TradeWords';
 import { BusinessBriefCard, type Brief } from './BusinessBrief';
@@ -88,7 +89,7 @@ export type GrowthView = {
 
 const C = D;
 const box: CSSProperties = docBox;
-const money = (c: number | null | undefined) => (c === null || c === undefined ? '—' : '$' + Math.round(c / 100).toLocaleString('en-US'));
+const money = (c: number | null | undefined) => gMoney(c);
 const monthVi = (m: string) => `Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`;
 const dShort = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const n0 = (x: number | undefined) => x ?? 0;
@@ -241,7 +242,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
     setBusy(true);
     try {
       const x = load ? await load(m) : await apiFetch<GrowthView>(`/growth${m ? `?month=${m}` : ''}`, { token, quiet: true } as never);
-      setV(x as GrowthView); setErr('');
+      setGrowthMarket((x as { market?: string | null }).market); setV(x as GrowthView); setErr('');
     } catch (e) { setErr(e instanceof Error ? e.message : 'Chưa tải được báo cáo tăng trưởng.'); }
     finally { setBusy(false); }
   }, [load, token]);

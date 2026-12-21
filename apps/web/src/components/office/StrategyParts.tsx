@@ -6,6 +6,7 @@
  * the salon owes; each piece of work beside what it brought; the bookings in
  * money; and at the end, each goal reached or not.
  */
+import { gMoney } from '../../lib/growth-money';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { D, docBox, docH3, docLabel, docNum, Mark, serif } from './doc-style';
 import { apiFetch } from '../../lib/api';
@@ -16,7 +17,7 @@ const box: CSSProperties = docBox;
 const eyebrow: CSSProperties = { fontSize: 12, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: C.faint };
 const dmy = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}/${d.slice(0, 4)}`;
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
-const money = (c: number) => '$' + Math.round(c / 100).toLocaleString('en-US');
+const money = (c: number) => gMoney(c);
 
 export type Point = { title: string; detail: string };
 export type Goal = { key: string; label: string; base: number | null; target: number | null; now: number | null; set: boolean; note: string };

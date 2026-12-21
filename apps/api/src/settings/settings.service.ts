@@ -1442,7 +1442,7 @@ export class SettingsService implements OnApplicationBootstrap {
 
   async updateFirstVisitDiscount(
     user: AuthenticatedUser,
-    dto: { enabled?: boolean; percent?: number; message?: string; rules?: Array<{ visit?: number; percent?: number }>; startDate?: string | null; endDate?: string | null; appliesTo?: string },
+    dto: { enabled?: boolean; percent?: number; message?: string; rules?: Array<{ visit?: number; percent?: number }>; startDate?: string | null; endDate?: string | null; appliesTo?: string; gift?: string },
   ) {
     const tenantId = this.tenantId(user);
     const cur = await this.getFirstVisitDiscount(tenantId);
@@ -1467,6 +1467,7 @@ export class SettingsService implements OnApplicationBootstrap {
       rules,
       ...cleanPromoWindow(dto, cur),
       appliesTo: cleanChannel(dto.appliesTo, channelOf(cur)),
+      gift: typeof dto.gift === 'string' ? dto.gift.replace(/\s+/g, ' ').trim().slice(0, 120) : (cur.gift ?? ''),
     };
     await this.writeKey(tenantId, FIRST_VISIT_DISCOUNT_KEY, next);
     await this.audit.log({ tenantId, userId: user.userId, action: 'settings.first_visit_discount_updated', resourceType: 'tenant', resourceId: tenantId });

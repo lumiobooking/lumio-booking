@@ -21,17 +21,23 @@ function loadHelcimPay(): Promise<void> {
   });
 }
 
-async function confirmed(base: string, bookingId: string): Promise<boolean> {
+async function confirmedAt(url: string): Promise<boolean> {
   try {
-    const c = await fetch(`${base}/bookings/${bookingId}/online-confirm`, { method: 'POST' });
+    const c = await fetch(url, { method: 'POST' });
     const cj = await c.json().catch(() => null);
     return !!cj?.ok;
   } catch { return false; }
 }
 
 export async function payDepositOnline(base: string, bookingId: string): Promise<boolean> {
+  return payOnline(`${base}/bookings/${bookingId}/online-checkout`, `${base}/bookings/${bookingId}/online-confirm`);
+}
+
+/** rt546: the same flow for any server-priced order (a gift card): start → pay in the provider → server confirms. */
+export async function payOnline(startUrl: string, confirmUrl: string): Promise<boolean> {
+  const confirmed = () => confirmedAt(confirmUrl);
   try {
-    const r = await fetch(`${base}/bookings/${bookingId}/online-checkout`, { method: 'POST' });
+    const r = await fetch(startUrl, { method: 'POST' });
     const j = await r.json().catch(() => null);
     if (!r.ok) return false;
     if (j?.url && !j?.checkoutToken) {
@@ -39,7 +45,7 @@ export async function payDepositOnline(base: string, bookingId: string): Promise
       // Public confirm is rate-limited (12/min): poll every 6s, for up to 10 minutes.
       for (let i = 0; i < 100; i++) {
         await new Promise((s) => setTimeout(s, 6000));
-        if (await confirmed(base, bookingId)) return true;
+        if (await confirmed()) return true;
       }
       return false;
     }
@@ -59,7 +65,7 @@ export async function payDepositOnline(base: string, bookingId: string): Promise
       setTimeout(finish, 5 * 60_000);
     });
     for (let i = 0; i < 5; i++) {
-      if (await confirmed(base, bookingId)) return true;
+      if (await confirmed()) return true;
       await new Promise((s) => setTimeout(s, 2000));
     }
     return false;

@@ -79,6 +79,8 @@ export interface FirstVisitDiscount {
   endDate?: string | null;
   /** Where it applies; missing = the whole salon. */
   appliesTo?: PromoAudience;
+  /** rt546: a free extra for a brand-new customer instead of (or with) a % — e.g. "2 nail-art accents". Written on the booking for the desk. */
+  gift?: string;
 }
 
 export const DEFAULT_FIRST_VISIT_DISCOUNT: FirstVisitDiscount = {

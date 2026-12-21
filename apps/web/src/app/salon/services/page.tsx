@@ -613,7 +613,7 @@ function promoOn(p: PromoSummary, k: PromoKey): boolean {
   const w = windowOf(p, k);
   if (w?.endDate && w.endDate < todayYmd()) return false; // over
   if (k === 'weekday') return !!(p.weekday?.enabled && p.weekday.rules?.length);
-  if (k === 'firstVisit') return !!(p.firstVisit?.enabled && ((p.firstVisit.rules?.length ?? 0) > 0 || (p.firstVisit.percent ?? 0) > 0));
+  if (k === 'firstVisit') return !!(p.firstVisit?.enabled && ((p.firstVisit.rules?.length ?? 0) > 0 || (p.firstVisit.percent ?? 0) > 0 || !!(p.firstVisit as { gift?: string }).gift));
   if (k === 'group') return !!(p.group?.enabled && p.group.tiers?.length);
   return !!(p.date?.enabled && liveDateRules(p).length);
 }
@@ -1612,18 +1612,20 @@ function FirstVisitDiscountCard({ token, defaultOpen, onSaved }: { token: string
   const [message, setMessage] = useState('');
   const [run, setRun] = useState<RunWindow>({ startDate: '', endDate: '' });
   const [rules, setRules] = useState<VisitTier[]>([{ visit: 1, percent: 10 }]);
+  const [gift, setGift] = useState('');
   const [aud, setAud] = useState<Audience>('all');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || loaded) return;
-    apiFetch<{ firstVisitDiscount?: { enabled: boolean; percent: number; message: string; rules?: VisitTier[]; startDate?: string | null; endDate?: string | null } }>('/settings', { token })
+    apiFetch<{ firstVisitDiscount?: { enabled: boolean; percent: number; message: string; rules?: VisitTier[]; startDate?: string | null; endDate?: string | null; gift?: string } }>('/settings', { token })
       .then((s) => {
         const f = s.firstVisitDiscount;
         if (f) {
           setEnabled(!!f.enabled); setMessage(f.message || ''); setRun(runOf(f)); setAud(audienceOf(f));
-          setRules(Array.isArray(f.rules) && f.rules.length ? f.rules : [{ visit: 1, percent: f.percent || 10 }]);
+          setRules(Array.isArray(f.rules) && f.rules.length ? f.rules : (f.gift ? [] : [{ visit: 1, percent: f.percent || 10 }]));
+          setGift(f.gift || '');
         }
         setLoaded(true);
       })
@@ -1633,7 +1635,7 @@ function FirstVisitDiscountCard({ token, defaultOpen, onSaved }: { token: string
   function upd(i: number, patch: Partial<VisitTier>) { setRules(rules.map((r, idx) => (idx === i ? { ...r, ...patch } : r))); }
   async function save() {
     setBusy(true); setMsg(null);
-    try { await apiFetch('/settings/first-visit-discount', { method: 'PATCH', token, body: { enabled, message, rules, appliesTo: aud, ...runBody(run) } }); setMsg(t('sv.saved')); onSaved?.(); }
+    try { await apiFetch('/settings/first-visit-discount', { method: 'PATCH', token, body: { enabled, message, rules, gift, appliesTo: aud, ...runBody(run) } }); setMsg(t('sv.saved')); onSaved?.(); }
     catch (e) { setMsg(e instanceof Error ? e.message : 'Save failed'); }
     finally { setBusy(false); }
   }
@@ -1655,6 +1657,14 @@ function FirstVisitDiscountCard({ token, defaultOpen, onSaved }: { token: string
           <label style={{ display: 'block', marginBottom: 12 }}>
             <span style={ui.label}>{t('sv.fvHeadline')}</span>
             <input style={ui.input} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="10% off your first visit!" />
+          </label>
+          {/* rt546: a free extra for a brand-new customer, instead of (or with) a % off. */}
+          <label style={{ display: 'block', marginBottom: 12 }}>
+            <span style={ui.label}>{lang === 'vi' ? 'Quà tặng khách lần đầu (không giảm giá)' : 'Free gift on the first visit (no discount)'}</span>
+            <input style={ui.input} value={gift} maxLength={120} onChange={(e) => setGift(e.target.value)} placeholder={lang === 'vi' ? 'Ví dụ: 2 nail art accents' : 'e.g. 2 nail-art accents'} />
+            <span style={{ display: 'block', fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4 }}>
+              {lang === 'vi' ? 'Khách mới (chưa từng đến tiệm) thấy quà trên trang đặt lịch; lịch hẹn của họ ghi "🎁 Quà khách mới" để thợ biết. Muốn chỉ tặng quà, không giảm %, thì xoá hết các dòng % bên dưới.' : 'New customers see it on the booking page; their booking is marked "🎁 new-customer gift" for the desk. To give only the gift, remove the % rows below.'}
+            </span>
           </label>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {rules.map((r, i) => (

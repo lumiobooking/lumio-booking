@@ -1,3 +1,4 @@
+import { GiftShopService } from './gift-shop.service';
 import { socialLinks } from '../common/social-links';
 import { venmoOption } from './venmo-option';
 import { OnlineDepositService } from './online-deposit.service';
@@ -48,6 +49,7 @@ export class PublicSalonController {
     private readonly hub: PaymentOrchestrator,
     private readonly online: OnlineDepositService,
     @Optional() private readonly answers?: AiAnswersService,
+    @Optional() private readonly giftShop?: GiftShopService,
   ) {}
 
   /** A salon is reachable only if ACTIVE and not past its access expiry. */
@@ -342,7 +344,9 @@ export class PublicSalonController {
       ...(partyDep.enabled && (await this.hub.onlineProviderFor(tenant.id).catch(() => null)) ? { partyDeposit: partyDep } : {}),
       // Program promos (public-safe): shown as banners; the % is applied
       // server-side at booking time so it can never be spoofed client-side.
-      firstVisit: firstVisit.enabled && (firstVisit.rules?.length ?? 0) > 0 && appliesOn(firstVisit, 'online') ? firstVisit : { enabled: false, percent: 0, message: '', rules: [] },
+      firstVisit: firstVisit.enabled && ((firstVisit.rules?.length ?? 0) > 0 || !!firstVisit.gift) && appliesOn(firstVisit, 'online') ? firstVisit : { enabled: false, percent: 0, message: '', rules: [] },
+      // rt546: the salon sells gift cards online (its shop link shows on the page).
+      giftShop: this.giftShop ? Boolean((await this.giftShop.view(tenant.id).catch(() => null))?.open) : false,
       groupDiscount: groupDiscount.enabled && groupDiscount.tiers.length > 0 && appliesOn(groupDiscount, 'online') ? groupDiscount : { enabled: false, message: '', tiers: [] },
       // Card surcharge (dual pricing) — only the two public-safe fields, no secrets.
       cardFee: { enabled: !!pos?.cardSurchargeEnabled && (pos?.cardSurchargePercent ?? 0) > 0, percent: pos?.cardSurchargePercent ?? 0 },
@@ -657,6 +661,39 @@ export class PublicSalonController {
       // PayPal's own button on the page (Venmo): an order id, not a page link.
       ...(sdk === '1' ? { sdk: true } : {}),
     });
+  }
+
+  // ---- rt546: the salon's gift card shop (pay online, card turned on only after the provider confirms) ----
+  @RateLimit(30, 60_000)
+  @Get(':slug/gift-shop')
+  async giftShopView(@Param('slug') slug: string) {
+    const tenantId = await this.resolveTenantId(slug);
+    if (!this.giftShop) return { open: false };
+    return this.giftShop.view(tenantId);
+  }
+
+  @RateLimit(6, 60_000)
+  @Post(':slug/gift-shop/orders')
+  async giftShopOrder(@Param('slug') slug: string, @Body() body: unknown) {
+    const tenantId = await this.resolveTenantId(slug);
+    if (!this.giftShop) throw new NotFoundException();
+    return this.giftShop.order(tenantId, body);
+  }
+
+  @RateLimit(12, 60_000)
+  @Post(':slug/gift-shop/orders/:id/online-checkout')
+  async giftShopCheckout(@Param('slug') slug: string, @Param('id') id: string) {
+    const tenantId = await this.resolveTenantId(slug);
+    if (!this.giftShop) throw new NotFoundException();
+    return this.giftShop.checkout(tenantId, slug, id);
+  }
+
+  @RateLimit(12, 60_000)
+  @Post(':slug/gift-shop/orders/:id/online-confirm')
+  async giftShopConfirm(@Param('slug') slug: string, @Param('id') id: string) {
+    const tenantId = await this.resolveTenantId(slug);
+    if (!this.giftShop) throw new NotFoundException();
+    return this.giftShop.confirm(tenantId, id);
   }
 
   /**

@@ -17,6 +17,7 @@ import { IssueGiftCardDto, AdjustGiftCardDto, UpdateGiftCardDto } from './dto/gi
 import { GIFT_THEME_KEY, cleanGiftTheme } from './gift-card-theme';
 import { cleanGiftMessage, giftPage, isShareToken, newShareToken } from './gift-share';
 import { publicWebBase } from '../common/public-url.util';
+import { DEFAULT_GIFT_SALE, GIFT_SALE_KEY, PENDING, cleanSale } from './gift-shop';
 import { ForbiddenException } from '@nestjs/common';
 
 /**
@@ -80,7 +81,8 @@ export class GiftCardsService {
 
   list(user: AuthenticatedUser, status?: string) {
     const tenantId = this.tenantId(user);
-    const where: Prisma.GiftCardWhereInput = { tenantId };
+    // rt546: an online order not paid yet is not a card — keep it off the salon's list.
+    const where: Prisma.GiftCardWhereInput = { tenantId, NOT: { note: { startsWith: PENDING } } };
     if (status === 'ACTIVE' || status === 'REDEEMED' || status === 'VOID') where.status = status;
     return this.prisma.giftCard.findMany({ where, orderBy: { createdAt: 'desc' } });
   }
@@ -375,6 +377,31 @@ export class GiftCardsService {
     const tenantId = resolveTenantScope(user);
     const row = await (this.prisma as any).setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_THEME_KEY } } }).catch(() => null);
     return { theme: cleanGiftTheme(row?.value) };
+  }
+
+  /** rt546: the online gift card shop's settings (amounts, bonus %). */
+  async getSale(user: AuthenticatedUser) {
+    const tenantId = this.tenantId(user);
+    const row = await (this.prisma as any).setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } } }).catch(() => null);
+    return { ...cleanSale(row?.value ?? {}, DEFAULT_GIFT_SALE), shopUrl: await this.shopUrl(tenantId) };
+  }
+
+  async setSale(user: AuthenticatedUser, raw: unknown) {
+    if (user.role === 'STAFF') throw new ForbiddenException('Only the salon owner can change online gift card sales.');
+    const tenantId = this.tenantId(user);
+    const cur = await this.getSale(user);
+    const value = cleanSale(raw, cur);
+    await (this.prisma as any).setting.upsert({
+      where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } },
+      update: { value }, create: { tenantId, key: GIFT_SALE_KEY, value },
+    });
+    await this.audit.log({ tenantId, userId: user.userId, action: 'giftcard.sale_updated', resourceType: 'setting', resourceId: GIFT_SALE_KEY, metadata: value as never });
+    return { ...value, shopUrl: await this.shopUrl(tenantId) };
+  }
+
+  private async shopUrl(tenantId: string): Promise<string | null> {
+    const t = await (this.prisma as any).tenant.findUnique({ where: { id: tenantId }, select: { slug: true } }).catch(() => null);
+    return t?.slug ? `${publicWebBase()}/gift-shop/${t.slug}` : null;
   }
 
   /** Only the owner (or support acting as the owner) picks the finish. */

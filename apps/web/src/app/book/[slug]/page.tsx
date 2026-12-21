@@ -126,8 +126,10 @@ interface Salon {
   social?: SocialLink[];
   weekdayDiscounts?: WeekdayDiscounts; dateDiscounts?: DateDiscounts; deposit?: DepositPolicy; cardFee?: { enabled: boolean; percent: number }; tax?: { servicePercent: number };
   partyDeposit?: { enabled: boolean; fromParty: number; perPersonCents: number };
-  firstVisit?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[] } & PromoWindow;
+  firstVisit?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string } & PromoWindow;
   groupDiscount?: { enabled: boolean; message: string; tiers: { minSize: number; percent: number }[] } & PromoWindow;
+  /** rt546: the salon sells gift cards online. */
+  giftShop?: boolean;
   rating?: { value: number; count: number } | null;
   /** ISO country of the salon; decides the language this page speaks. */
   country?: string;
@@ -1548,6 +1550,11 @@ export default function PublicBookingPage() {
                     </div>
                   )}
                   <ProgramBanner fv={salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
+                  {salon?.giftShop && (
+                    <a href={`/gift-shop/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--c7c5c22)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                      🎁 {bt('Buy a gift card')}
+                    </a>
+                  )}
                   {/* A day picker used to sit here. It was removed on purpose: date and time
                       belong together (nobody thinks "the 15th" — they think "tomorrow at 2"),
                       and step 3 already asks for both. Two pickers for one answer made people
@@ -3112,9 +3119,11 @@ function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, to
           );
         })()}
         <UnpricedNote cents={totalCents} unpriced={unpriced ?? 0} />
-        {salon?.firstVisit?.enabled && (salon.firstVisit.rules?.length ?? 0) > 0 && (
+        {salon?.firstVisit?.enabled && ((salon.firstVisit.rules?.length ?? 0) > 0 || !!salon.firstVisit.gift) && (
           <div style={{ fontSize: 12, color: '#7c5c22', background: '#fdf7ee', border: '1px solid #f0e2cc', borderRadius: 8, padding: '7px 11px', marginTop: 8, lineHeight: 1.5 }}>
-            🎁 Visit reward: we check your visit count automatically (by phone/email) and the matching discount is applied to your booking price.
+            {(salon.firstVisit.rules?.length ?? 0) > 0
+              ? '🎁 Visit reward: we check your visit count automatically (by phone/email) and the matching discount is applied to your booking price.'
+              : `🎁 First visit? ${salon.firstVisit.gift} is on us — we check by phone/email, nothing to enter.`}
           </div>
         )}
       </Card>
@@ -3824,7 +3833,7 @@ function windowSpan(w: PromoWindow | undefined, today: string): string {
 }
 
 function ProgramBanner({ fv, gr, today }: {
-  fv?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[] } & PromoWindow;
+  fv?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string } & PromoWindow;
   gr?: { enabled: boolean; message: string; tiers: { minSize: number; percent: number }[] } & PromoWindow;
   /** Salon-local YYYY-MM-DD: a program past its last day is not advertised. */
   today: string;
@@ -3836,6 +3845,10 @@ function ProgramBanner({ fv, gr, today }: {
   if (fvRules.length) {
     const tiers = fvRules.map((r) => btf('{n} visit: {percent}% off', { n: ord(r.visit), percent: r.percent })).join(' · ');
     lines.push(`🎁 ${fv!.message || bt('Visit rewards')} — ${tiers} ${bt('(applied automatically)')}${span(fv)}`);
+  }
+  // rt546: a free extra for a brand-new customer.
+  if (fv?.enabled && fv.gift && !windowEnded(fv, today)) {
+    lines.push(`🎁 ${btf('New here? Your first visit comes with: {gift}', { gift: fv.gift })}${fvRules.length ? '' : span(fv)}`);
   }
   if (gr?.enabled && gr.tiers.length > 0 && !windowEnded(gr, today)) {
     const tiers = gr.tiers.map((t) => btf('{size}+ people: {percent}% off', { size: t.minSize, percent: t.percent })).join(' · ');

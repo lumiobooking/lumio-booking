@@ -36,6 +36,17 @@ export class GiftCardsController {
     return this.giftCards.forCustomer(user, customerId);
   }
 
+  /** rt546: selling gift cards online — amounts and holiday bonus. */
+  @Get('sale')
+  sale(@CurrentUser() user: AuthenticatedUser) {
+    return this.giftCards.getSale(user);
+  }
+
+  @Patch('sale')
+  setSale(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
+    return this.giftCards.setSale(user, body);
+  }
+
   @Get('lookup/:code')
   lookup(@CurrentUser() user: AuthenticatedUser, @Param('code') code: string) {
     return this.giftCards.lookup(user, code);

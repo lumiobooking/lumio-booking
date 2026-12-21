@@ -211,7 +211,7 @@ export class SettingsController {
   @Patch('first-visit-discount')
   updateFirstVisitDiscount(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: { enabled?: boolean; percent?: number; message?: string; rules?: Array<{ visit?: number; percent?: number }>; startDate?: string | null; endDate?: string | null; appliesTo?: string },
+    @Body() dto: { enabled?: boolean; percent?: number; message?: string; rules?: Array<{ visit?: number; percent?: number }>; startDate?: string | null; endDate?: string | null; appliesTo?: string; gift?: string },
   ) {
     return this.settings.updateFirstVisitDiscount(user, dto);
   }

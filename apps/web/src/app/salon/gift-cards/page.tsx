@@ -119,6 +119,7 @@ function Inner() {
         <button onClick={() => { setShowForm((s) => !s); setJustIssued(null); }} style={ui.primaryBtn}>{showForm ? t('gc.close') : t('gc.sell')}</button>
       </div>
       <p style={{ color: 'var(--c94a3b8)', fontSize: 13, marginTop: 0 }}>{t('gc.intro')}</p>
+      {user?.role !== 'STAFF' && <OnlineSale token={token!} vi={lang === 'vi'} />}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 10, margin: '12px 0 16px' }}>
         {kpis.map((x) => (
@@ -533,6 +534,76 @@ function ShareGift({ token, id, vi }: { token: string; id: string; vi: boolean }
         <button type="button" onClick={async () => { const u = await get(); if (u) window.open(u, '_blank', 'noopener'); }} style={{ ...ui.input, width: 'auto', cursor: 'pointer', fontWeight: 600 }}>{L('Xem trang quà', 'Preview')}</button>
       </div>
       {msg && <span style={{ fontSize: 13, wordBreak: 'break-all' }}>{msg}</span>}
+    </div>
+  );
+}
+
+/**
+ * rt546 — selling gift cards online: the salon picks the amounts and a bonus
+ * ("pay $100, get $115") and shares its shop link. Payment goes through the
+ * salon's own online provider; a card exists only once that payment is checked.
+ */
+function OnlineSale({ token, vi }: { token: string; vi: boolean }) {
+  const L = (v: string, e: string) => (vi ? v : e);
+  const [open, setOpen] = useState(false);
+  const [s, setS] = useState<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null } | null>(null);
+  const [amounts, setAmounts] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!open || s) return;
+    apiFetch<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null }>('/gift-cards/sale', { token })
+      .then((r) => { setS(r); setAmounts(r.amounts.map((a) => String(a / 100)).join(', ')); }).catch(() => setMsg(L('Không tải được cài đặt.', 'Could not load the settings.')));
+  }, [open, s, token]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function save() {
+    if (!s) return;
+    setBusy(true); setMsg('');
+    try {
+      const list = amounts.split(/[,\s]+/).map((x) => Math.round(parseFloat(x) * 100)).filter((x) => x > 0);
+      const r = await apiFetch<typeof s>('/gift-cards/sale', { method: 'PATCH', token, body: { enabled: s.enabled, amounts: list, bonusPercent: s.bonusPercent, message: s.message } });
+      setS(r); setAmounts(r!.amounts.map((a) => String(a / 100)).join(', ')); setMsg(L('✓ Đã lưu', '✓ Saved'));
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'Save failed'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div style={{ ...ui.card, margin: '0 0 14px' }}>
+      <button type="button" onClick={() => setOpen((o) => !o)} style={{ background: 'none', border: 'none', color: 'var(--ce2e8f0)', fontSize: 15, fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
+        {open ? '▾' : '▸'} {L('Bán thẻ quà online', 'Sell gift cards online')}
+      </button>
+      {open && s && (
+        <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+            {L('Khách tự mua thẻ trên trang của tiệm và trả bằng tài khoản thanh toán online của tiệm (Helcim…). Thẻ chỉ có hiệu lực khi tiền đã vào. Cần đã nối cổng thanh toán online ở mục Máy quẹt thẻ.',
+              'Customers buy a card on the salon\'s page and pay through the salon\'s online provider (Helcim…). A card exists only once the payment is confirmed. Needs an online provider connected under Card terminals.')}
+          </p>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
+            <input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} /> {L('Bật bán online', 'Sell online')}
+          </label>
+          <label style={{ display: 'block' }}>
+            <span style={ui.label}>{L('Các mệnh giá khách được chọn ($, cách nhau bằng dấu phẩy)', 'Amounts customers can buy ($, comma-separated)')}</span>
+            <input style={ui.input} value={amounts} onChange={(e) => setAmounts(e.target.value)} placeholder="50, 100, 150" />
+          </label>
+          <label style={{ display: 'block' }}>
+            <span style={ui.label}>{L('Tặng thêm (%) — ví dụ 15: trả $100 được dùng $115', 'Bonus (%) — e.g. 15: pay $100, get $115')}</span>
+            <input style={{ ...ui.input, maxWidth: 140 }} type="number" min={0} max={50} value={s.bonusPercent} onChange={(e) => setS({ ...s, bonusPercent: parseInt(e.target.value, 10) || 0 })} />
+          </label>
+          <label style={{ display: 'block' }}>
+            <span style={ui.label}>{L('Dòng giới thiệu trên trang mua', 'One line on the shop page')}</span>
+            <input style={ui.input} value={s.message} maxLength={160} onChange={(e) => setS({ ...s, message: e.target.value })} placeholder="The perfect holiday gift" />
+          </label>
+          {s.shopUrl && (
+            <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>
+              {L('Link trang mua thẻ để đăng lên Facebook, Instagram, website:', 'Shop link for Facebook, Instagram, the website:')}{' '}
+              <span style={{ color: 'var(--ce2e8f0)', wordBreak: 'break-all', userSelect: 'all' }}>{s.shopUrl}</span>
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <button type="button" onClick={() => void save()} disabled={busy} style={ui.primaryBtn}>{busy ? '…' : L('Lưu', 'Save')}</button>
+            {msg && <span style={{ fontSize: 13, color: msg.startsWith('✓') ? 'var(--ink-good)' : 'var(--cf87171)' }}>{msg}</span>}
+          </div>
+        </div>
+      )}
+      {open && !s && msg && <p style={{ fontSize: 13, color: 'var(--cf87171)' }}>{msg}</p>}
     </div>
   );
 }

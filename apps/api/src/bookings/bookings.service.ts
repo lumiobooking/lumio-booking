@@ -373,6 +373,38 @@ export class BookingsService {
     }
   }
 
+  /**
+   * rt546 — the first-visit GIFT (a free extra instead of a %): returned only for a
+   * verifiable brand-new customer (phone or email given, no arrived/completed visit
+   * in THIS salon), on a channel and day the program runs. Best-effort: '' on any doubt.
+   */
+  private async firstVisitGift(tenantId: string, dto: CreateBookingDto, visitAt: Date, where: SaleChannel): Promise<string> {
+    try {
+      const row = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'first_visit_discount' } } });
+      const fv = row?.value as ({ enabled?: boolean; gift?: string } & PromoWindow) | undefined;
+      const gift = String(fv?.gift ?? '').trim();
+      if (!fv?.enabled || !gift || !appliesOn(fv, where)) return '';
+      if (hasPromoWindow(fv)) {
+        const tz = (await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }))?.timezone ?? null;
+        if (!inPromoWindow(fv, salonYmd(visitAt, tz))) return '';
+      }
+      const rawPhone = (dto.customerPhone || '').trim();
+      const phone = (await this.normalizedPhone(tenantId, rawPhone)) ?? '';
+      const email = (dto.customerEmail || '').trim().toLowerCase();
+      if (!phone && !email) return '';
+      const or: Prisma.CustomerWhereInput[] = [];
+      if (phone) or.push({ phone });
+      if (rawPhone && rawPhone !== phone) or.push({ phone: rawPhone });
+      if (email) or.push({ email });
+      const existing = await this.prisma.customer.findFirst({ where: { tenantId, OR: or }, select: { id: true } });
+      if (!existing) return gift;
+      const visits = await this.prisma.appointment.count({ where: { tenantId, customerId: existing.id, status: { in: [AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED] } } });
+      return visits === 0 ? gift : '';
+    } catch {
+      return '';
+    }
+  }
+
   /** Category-independent program promos: first-visit (verified new customer)
    *  and group size (party of 2+). Returns the single BEST % — program promos
    *  never stack with each other or with weekday/date rules (max wins), and a
@@ -855,6 +887,8 @@ export class BookingsService {
     // caller gets only the promotions the salon runs everywhere.
     const saleWhere: SaleChannel = isPublicBooking ? 'online' : 'desk';
     const programPct = await this.programDiscountPercent(tenantId, dto, start, saleWhere);
+    // rt546: a brand-new customer's free extra (first-visit "gift"), written on the booking for the desk.
+    const newClientGift = await this.firstVisitGift(tenantId, dto, start, saleWhere);
 
     // Primary service: its own discount, then the best promo for its category.
     // Its own sale — a percent or an amount off (common/discount.ts).
@@ -1031,7 +1065,7 @@ export class BookingsService {
           currency: salonMoneyCurrency(service.currency, await this.salonCurrencyOf(tenantId)),
           addons: lineItems as unknown as Prisma.InputJsonValue,
           // Dishes ordered ahead and the address are also written into the notes, which every screen already shows.
-          notes: ([dto.notes, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
+          notes: ([dto.notes, newClientGift ? `🎁 Quà khách mới: ${newClientGift}` : null, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
           source: srcOf,
           staffPick: pick,
           device: device ?? null,

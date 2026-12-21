@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { AdsProposalSettings } from './AdsProposalSettings';
+import { ClientProgramsSettings } from './ClientProgramsSettings';
 
 interface PinState { custom: boolean; updatedAt: string | null }
 interface PlanLink { url: string; expiresAt: string; pin?: PinState }
@@ -124,6 +125,7 @@ export function PlanLinkButton({ token, vi, salonName, label }: { token: string 
               <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Đổi mật khẩu thì máy nào đã mở link phải nhập lại.', 'Changing it makes every device type it again.')}</span>
             </div>
             <AdsProposalSettings token={token} vi={vi} />
+            <ClientProgramsSettings token={token} vi={vi} />
             {link && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: '1px solid var(--c1f2937)', paddingTop: 10 }}>
                 <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T(`Hiệu lực 30 ngày · hết hạn ${until}`, `Valid 30 days · expires ${until}`)}</span>

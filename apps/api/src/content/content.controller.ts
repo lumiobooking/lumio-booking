@@ -8,6 +8,7 @@ import { TrendFeedService } from './trends/trend-feed.service';
 import { PostReviewService } from './post-review.service';
 import { TrendPicksService } from './trends/trend-picks.service';
 import { AdsProposalService } from './ads-proposal.service';
+import { ClientProgramsService } from './client-programs.service';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Caps } from '../auth/decorators/caps.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -39,6 +40,7 @@ export class ContentController {
     private readonly suggestions: SuggestionsService,
     @Optional() private readonly picks?: TrendPicksService,
     @Optional() private readonly ads?: AdsProposalService,
+    @Optional() private readonly programs?: ClientProgramsService,
   ) {}
 
   // ---- the salon's approval screen (the logged-in door) --------------------
@@ -555,6 +557,19 @@ export class ContentController {
   saveAdsProposal(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) {
     if (!this.ads) throw new BadRequestException('Not available');
     return this.ads.saveForUser(user, body);
+  }
+
+  /** rt562: the client-programs table on the plan link — the team writes it, off until switched on. */
+  @Get('client-programs')
+  clientPrograms(@CurrentUser() user: AuthenticatedUser) {
+    if (!this.programs) throw new BadRequestException('Not available');
+    return this.programs.getForUser(user);
+  }
+
+  @Patch('client-programs')
+  saveClientPrograms(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) {
+    if (!this.programs) throw new BadRequestException('Not available');
+    return this.programs.saveForUser(user, body);
   }
 
   @Get('trend-picks')

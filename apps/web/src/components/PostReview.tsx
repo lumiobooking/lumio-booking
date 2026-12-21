@@ -91,6 +91,8 @@ export interface ReviewApi {
   /** rt480: the owner agrees to the 90-day plan */
   approvePlan?: (name: string) => Promise<unknown>;
   adsView?: AdsApi['adsView'];
+  /** rt562: the team's client-programs table, only when switched on */
+  programsView?: () => Promise<{ programs: { title: string; intro: string; rows: { name: string; offer: string; why: string }[] } | null }>;
   adsDecide?: AdsApi['adsDecide'];
   adsVoiceUrl?: AdsApi['adsVoiceUrl'];
   pickSample?: SampleApi['pickSample'];

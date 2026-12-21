@@ -92,6 +92,7 @@ export function PlanLinkPage() {
       visibility: () => call(`${base}/growth/visibility`),
       approvePlan: (name: string) => call(`${base}/growth/plan/approve`, { method: 'POST', body: JSON.stringify({ name }) }),
       adsView: () => call(`${base}/ads/view`),
+      programsView: () => call(`${base}/programs/view`),
       adsVoiceUrl: (budget, lang) => `${API_URL}${base}/ads/voice?budget=${encodeURIComponent(String(budget))}&lang=${lang}&k=${encodeURIComponent(planKey)}`,
       adsDecide: (choice, plan, name) => call(`${base}/ads/decide`, { method: 'POST', body: JSON.stringify({ choice, plan, name }) }),
       pickSample: (id, name, note) => call(`${base}/samples/${encodeURIComponent(id)}/pick`, { method: 'POST', body: JSON.stringify({ name, note }) }),

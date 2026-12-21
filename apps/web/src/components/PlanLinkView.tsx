@@ -97,6 +97,15 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
     setHotThumbs((was) => { const next = thumbs ?? []; return JSON.stringify(was) === JSON.stringify(next) ? was : next; });
   }, []);
   const onAds = useCallback((p: AdsProposalView | null) => setAds(p), []);
+  // rt562: the client-programs table — shown only when the team switched it on.
+  type Programs = { title: string; intro: string; rows: { name: string; offer: string; why: string }[] };
+  const [programs, setPrograms] = useState<Programs | null>(null);
+  useEffect(() => {
+    if (!api.programsView) return;
+    let live = true;
+    api.programsView().then((r) => { if (live) setPrograms(r?.programs ?? null); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [api]);
   /** Asking who is approving: once per device, then remembered. */
   const [ask, setAsk] = useState<null | { run: (name: string) => void }>(null);
   const [nameDraft, setNameDraft] = useState('');
@@ -269,7 +278,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   };
 
   // ---------------------------------------------------------------- header
-  const shownTabs = TABS.filter((k) => (k === 'ads' ? !!ads : k === 'growth' ? !!api.growth : true));
+  const shownTabs = TABS.filter((k) => (k === 'ads' ? !!ads : k === 'growth' ? !!api.growth : k === 'programs' ? !!programs : true));
   const header = (
     <div style={{ background: PAPER, borderBottom: `1px solid ${LINE}` }}>
       {/* rt492: a letterhead, like the document — who made it, for which salon. */}
@@ -343,7 +352,8 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
     return k === 'todo' ? T(phone ? 'Duyệt' : 'Cần duyệt', phone ? 'Review' : 'To approve')
       : k === 'cal' ? T(phone ? 'Lịch' : 'Lịch tháng', phone ? 'Calendar' : 'Calendar')
         : k === 'hot' ? T(phone ? 'Mẫu hot' : 'Mẫu đang hot', 'Trending')
-          : T('Quảng cáo', 'Ads');
+          : k === 'programs' ? T(phone ? 'Ưu đãi' : 'Chương trình kéo khách', phone ? 'Offers' : 'Client programs')
+            : T('Quảng cáo', 'Ads');
   }
 
   // ---------------------------------------------------------------- the to-approve tab, laptop
@@ -656,6 +666,39 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
         {tab === 'growth' && api.growth && (
           <GrowthBook load={api.growth} bare loadVisibility={api.visibility} loadReport={api.report} loadEval={api.evalView} approvePlan={api.approvePlan} />
         )}
+        {tab === 'programs' && programs && (
+          <div style={{ background: PAPER, border: `1px solid ${LINE}`, borderRadius: 3, padding: phone ? '18px 16px' : '28px 32px' }}>
+            <h2 style={{ margin: 0, fontFamily: serif, fontSize: phone ? 22 : 26, fontWeight: 600 }}>{programs.title}</h2>
+            {programs.intro && <p style={{ margin: '8px 0 18px', color: SOFT, fontSize: 15, lineHeight: 1.6, maxWidth: 720 }}>{programs.intro}</p>}
+            {phone ? (
+              <div style={{ display: 'grid', gap: 10 }}>
+                {programs.rows.map((r, i) => (
+                  <div key={i} style={{ border: `1px solid ${LINE}`, borderRadius: 3, padding: '14px 14px 12px' }}>
+                    <div style={{ fontSize: 16, fontWeight: 700 }}>{r.name}</div>
+                    <div style={{ fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: D.faint, marginTop: 8 }}>{T('Ví dụ ưu đãi', 'Example offer')}</div>
+                    <div style={{ fontSize: 15, color: INK, lineHeight: 1.5 }}>{r.offer}</div>
+                    {r.why && <><div style={{ fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: D.faint, marginTop: 8 }}>{T('Vì sao có ích', 'Why it helps')}</div>
+                    <div style={{ fontSize: 15, color: D.go, lineHeight: 1.5 }}>{r.why}</div></>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ border: `1px solid ${LINE}`, borderRadius: 3, overflow: 'hidden' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr 1.5fr', gap: 20, padding: '12px 18px', background: BG, fontSize: 12, letterSpacing: '.08em', textTransform: 'uppercase', color: D.faint, fontWeight: 600 }}>
+                  <span>{T('Chương trình', 'Program')}</span><span>{T('Ví dụ ưu đãi', 'Example offer')}</span><span>{T('Vì sao có ích', 'Why it helps')}</span>
+                </div>
+                {programs.rows.map((r, i) => (
+                  <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr 1.5fr', gap: 20, padding: '14px 18px', borderTop: `1px solid ${LINE}`, fontSize: 15, lineHeight: 1.55 }}>
+                    <span style={{ fontWeight: 700 }}>{r.name}</span>
+                    <span style={{ color: SOFT }}>{r.offer}</span>
+                    <span style={{ color: D.go, fontWeight: 500 }}>{r.why}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p style={{ margin: '14px 0 0', fontSize: 13, color: D.faint }}>{T('Các mức ưu đãi là ví dụ; anh/chị quyết định mức cuối cùng. Kết quả khác nhau theo từng tiệm, Lumio báo số đo thật mỗi tháng.', 'Offer amounts are examples; you choose the final ones. Results differ by business — Lumio reports the real numbers every month.')}</p>
+          </div>
+        )}
         {tab === 'todo' && (phone ? todoPhone : todoLaptop)}
         {tab === 'cal' && (phone ? calPhone : calLaptop)}
         {/* Mounted always (hidden off its tab), so the counts for the tabs and the teaser are known. */}
@@ -684,7 +727,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
               <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { pick(k); window.scrollTo({ top: 0 }); }}
                 style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, font: 'inherit', fontSize: 12, fontWeight: 600, color: on ? ACCENT : SOFT, cursor: 'pointer' }}>
                 <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 2, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, background: on ? ACCENT : D.soft, color: on ? '#fff' : INK }}>
-                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : k === 'growth' ? '↗' : ads?.currency === 'VND' ? '₫' : '$'}
+                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : k === 'growth' ? '↗' : k === 'programs' ? '%' : ads?.currency === 'VND' ? '₫' : '$'}
                 </span>
                 {tabLabel(k)}
               </button>
@@ -810,7 +853,7 @@ function Dot({ c }: { c: string }) {
   return <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: c, marginRight: 2 }} />;
 }
 
-const TABS = ['growth', 'todo', 'cal', 'hot', 'ads'] as const;
+const TABS = ['growth', 'programs', 'todo', 'cal', 'hot', 'ads'] as const;
 type TabKey = (typeof TABS)[number];
 /**
  * rt395: a livelier page. Deep navy ink, a coral for the one action that

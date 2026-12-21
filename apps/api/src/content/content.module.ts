@@ -19,6 +19,7 @@ import { ContentScheduler } from './content.scheduler';
 import { TrendFeedService } from './trends/trend-feed.service';
 import { TrendPicksService } from './trends/trend-picks.service';
 import { AdsProposalService } from './ads-proposal.service';
+import { ClientProgramsService } from './client-programs.service';
 import { PinterestConnectService } from './trends/pinterest-connect.service';
 import { PinterestController } from './trends/pinterest.controller';
 import { SuggestionsService } from './suggestions.service';
@@ -54,7 +55,7 @@ import { PlanDraftScheduler } from './plan-draft.scheduler';
   imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
   controllers: [PlanDraftController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
-    ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, PinterestConnectService, PostReviewService,
+    ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ClientProgramsService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     // rt504: the plan's day panel makes the post.
     PlanDraftService, PlanDraftScheduler,

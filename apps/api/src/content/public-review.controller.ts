@@ -6,6 +6,7 @@ import { RateLimit } from '../common/security/rate-limit.guard';
 import { PostReviewService } from './post-review.service';
 import { TrendPicksService } from './trends/trend-picks.service';
 import { AdsProposalService } from './ads-proposal.service';
+import { ClientProgramsService } from './client-programs.service';
 import { cleanStrings, translateStrings } from '../common/ui-translate';
 import { AiUsageService } from '../common/ai-usage.service';
 
@@ -25,7 +26,7 @@ import { AiUsageService } from '../common/ai-usage.service';
 @UseGuards(PlanPinGuard)
 @Controller('public/review')
 export class PublicReviewController {
-  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService, @Optional() private readonly ads?: AdsProposalService, @Optional() private readonly usage?: AiUsageService) {}
+  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService, @Optional() private readonly ads?: AdsProposalService, @Optional() private readonly usage?: AiUsageService, @Optional() private readonly programs?: ClientProgramsService) {}
 
   private async tenantOf(token: string): Promise<string> {
     const tenantId = await this.review.resolveToken(String(token ?? ''));
@@ -149,6 +150,14 @@ export class PublicReviewController {
   async adsView(@Param('token') token: string) {
     const tenantId = await this.tenantOf(token);
     return this.ads ? this.ads.viewForLink(tenantId) : { proposal: null };
+  }
+
+  /** rt562: the client-programs table — only when the team switched it on. */
+  @Get(':token/programs/view')
+  @RateLimit(30, 60_000)
+  async programsView(@Param('token') token: string) {
+    const tenantId = await this.tenantOf(token);
+    return this.programs ? this.programs.viewForLink(tenantId) : { programs: null };
   }
 
   /** rt381: the proposal read aloud (Vietnamese AI voice) — no voice needed on the owner's device. */

@@ -19,7 +19,7 @@ import { SantaHat, SeasonDecor, SeasonMark } from '../../../components/SeasonDec
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
 const INK = '#0f2a52'; const MUTE = '#5b6b85'; const LINE = '#e6eaf2'; const BG = '#f4f6fa';
 
-type Salon = { name: string; slug: string; timezone: string; country?: string; contactPhone?: string | null; branding?: { accentColor?: string; logoUrl?: string; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string }; booking?: { currency?: string } };
+type Salon = { giftShop?: boolean; name: string; slug: string; timezone: string; country?: string; contactPhone?: string | null; branding?: { accentColor?: string; logoUrl?: string; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string }; booking?: { currency?: string } };
 type Appt = { when: string; status: string; services: string[]; staff: string | null; priceCents: number; currency: string; rebookUrl: string; manageUrl?: string };
 type Me = {
   renew?: string;
@@ -280,7 +280,7 @@ export default function CustomerAccountPage() {
         </Section>
       )}
 
-      {tab === 'wallet' && <Wallet me={me} accent={accent} money={money} L={L} slug={slug} token={token} vi={vi} />}
+      {tab === 'wallet' && <Wallet me={me} accent={accent} money={money} L={L} slug={slug} token={token} vi={vi} giftShop={!!salon?.giftShop} />}
 
       {tab === 'invite' && (
         <Section title={L('Rủ bạn', 'Invite a friend')}>
@@ -430,7 +430,7 @@ function reasonVi(r: string, vi: boolean): string {
   return r;
 }
 
-function Wallet({ me, accent, money, L, slug, token, vi }: { me: Me; accent: string; money: (c: number, cur?: string) => string; L: (v: string, e: string) => string; slug: string; token: string; vi: boolean }) {
+function Wallet({ me, accent, money, L, slug, token, vi, giftShop }: { me: Me; accent: string; money: (c: number, cur?: string) => string; L: (v: string, e: string) => string; slug: string; token: string; vi: boolean; giftShop?: boolean }) {
   const [code, setCode] = useState('');
   const [found, setFound] = useState<{ code: string; balanceCents: number; currency: string } | null>(null);
   const [msg, setMsg] = useState('');
@@ -495,6 +495,12 @@ function Wallet({ me, accent, money, L, slug, token, vi }: { me: Me; accent: str
           {found && <div style={{ maxWidth: 360 }}><GiftCardFace theme={asGiftTheme(me.salon.giftTheme)} shop={me.salon.name} amount={money(found.balanceCents, found.currency)} code={found.code} label={L('Số dư', 'Balance')} vi={vi} /></div>}
           {msg && <div style={{ fontSize: 14, color: '#b42318' }}>{msg}</div>}
         </div>
+        {/* rt546: the salon sells gift cards online — buy one for someone from here. */}
+        {giftShop && (
+          <a href={`/gift-shop/${encodeURIComponent(slug)}`} style={{ ...primary(accent, false), display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
+            🎁 {L('Mua thẻ quà tặng người thân', 'Buy a gift card for someone')}
+          </a>
+        )}
       </Section>
     </>
   );

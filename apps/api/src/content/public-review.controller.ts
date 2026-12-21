@@ -6,6 +6,8 @@ import { RateLimit } from '../common/security/rate-limit.guard';
 import { PostReviewService } from './post-review.service';
 import { TrendPicksService } from './trends/trend-picks.service';
 import { AdsProposalService } from './ads-proposal.service';
+import { cleanStrings, translateStrings } from '../common/ui-translate';
+import { AiUsageService } from '../common/ai-usage.service';
 
 /**
  * The group-chat door: everything the salon's review LINK can reach.
@@ -23,7 +25,7 @@ import { AdsProposalService } from './ads-proposal.service';
 @UseGuards(PlanPinGuard)
 @Controller('public/review')
 export class PublicReviewController {
-  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService, @Optional() private readonly ads?: AdsProposalService) {}
+  constructor(private readonly review: PostReviewService, private readonly picks: TrendPicksService, @Optional() private readonly ads?: AdsProposalService, @Optional() private readonly usage?: AiUsageService) {}
 
   private async tenantOf(token: string): Promise<string> {
     const tenantId = await this.review.resolveToken(String(token ?? ''));
@@ -41,6 +43,18 @@ export class PublicReviewController {
     const r = await this.review.unlock(String(token ?? ''), body?.pin);
     if (!r) throw new UnauthorizedException('Mật khẩu chưa đúng. Hỏi lại đội Lumio giúp em nhé.');
     return r;
+  }
+
+  /** rt545 — the link in English: the page sends the Vietnamese lines it shows, gets them back in English. */
+  @Post(':token/translate')
+  @RateLimit(30, 60_000)
+  async translate(@Param('token') token: string, @Body() body: { texts?: unknown; lang?: unknown }) {
+    const tenantId = await this.tenantOf(token);
+    if (body?.lang !== 'en') throw new BadRequestException('lang must be en');
+    const texts = cleanStrings(body?.texts);
+    if (!texts.length) return { map: {} };
+    const map = await translateStrings(texts, undefined, (u) => this.usage?.record({ feature: 'plan-link-translate', tenantId, model: u.model ?? 'unknown', input: u.input ?? 0, output: u.output ?? 0, failed: false } as never));
+    return { map };
   }
 
   @Get(':token')

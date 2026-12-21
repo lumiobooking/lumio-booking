@@ -12,10 +12,11 @@
  * this link is sent to read Vietnamese.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { PlanLinkView } from './PlanLinkView';
 import { PlanPinGate } from './PlanPinGate';
+import { AutoTranslate } from './AutoTranslate';
 import type { ReviewApi, ReviewFeed, ReviewMsg } from './PostReview';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8005/api';
@@ -109,7 +110,12 @@ export function PlanLinkPage() {
       {vi ? 'EN' : 'VI'}
     </button>
   );
+  // rt545: EN translates the page's Vietnamese lines too, not only the menu.
+  const translate = useCallback(
+    (texts: string[]) => call<{ map: Record<string, string> }>(`/public/review/${encodeURIComponent(token)}/translate`, { method: 'POST', body: JSON.stringify({ texts, lang: 'en' }) }),
+    [token],
+  );
   if (!ready) return null;
   if (!key) return <PlanPinGate vi={vi} langToggle={langToggle} onUnlock={unlock} />;
-  return <PlanLinkView key={key} api={api} vi={vi} langToggle={langToggle} />;
+  return <AutoTranslate on={!vi} translate={translate}><PlanLinkView key={key} api={api} vi={vi} langToggle={langToggle} /></AutoTranslate>;
 }

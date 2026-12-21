@@ -732,7 +732,7 @@ function Inner() {
   const [copied, setCopied] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>('queue');
   // rt529: "Lịch content" = the old Plan and Lịch đăng bài on one page — the calendar of days, or the list of posts by step.
-  const [planView, setPlanView] = useState<'cal' | 'list'>('cal');
+  const [planView, setPlanView] = useState<'cal' | 'list'>('list'); // rt541: the post schedule opens first again (team asked)
   useEffect(() => { if (tab === 'week') { setTab('queue'); setPlanView('cal'); } }, [tab]);
   // A notification that says "your post failed" has to LAND on the queue. Read
   // once on mount, not on every render: after that the tabs are the user's.
@@ -917,7 +917,7 @@ function Inner() {
    */
   const [postWhen, setPostWhen] = useState<'now' | 'later'>('later');
   // Three views over one queue: a list reads, a calendar plans, a grid judges.
-  const [view, setView] = useState<'board' | 'calendar' | 'grid' | 'list'>('board');
+  const [view, setView] = useState<'board' | 'calendar' | 'grid' | 'list'>('calendar');
   /**
    * One filter over every view — set by the counters at the top of the tab.
    * "Show me what is stuck" is the question a person opens this tab with,
@@ -2197,7 +2197,7 @@ function Inner() {
     // calendar" meant nothing. This tab is the list of holidays worth posting
     // about, and that is what it is now called.
     { id: 'calendar', label: T('Dịp lễ', 'Holidays'), icon: '🎉', group: 'content' },
-    { id: 'queue', label: T('Lịch content', 'Content calendar'), icon: '🗓️', group: 'content' },
+    { id: 'queue', label: T('Lịch đăng bài', 'Post schedule'), icon: '🚀', group: 'content' },
     { id: 'audience', label: T('Khách & ưu đãi', 'Customers & offers'), icon: '🎯', group: 'growth' },
     { id: 'ads', label: T('Quảng cáo & SEO', 'Ads & SEO'), icon: '📣', group: 'growth' },
     { id: 'start', label: T('Đánh giá khởi đầu', 'Opening assessment'), icon: '🧭', group: 'growth' },
@@ -2278,7 +2278,7 @@ function Inner() {
               from the menu beside the one button that matters, and the heading
               names whichever one is open. */}
           <h1 style={{ fontSize: isMobile ? 20 : 22, margin: '0 0 3px', color: 'var(--ce2e8f0)' }}>
-            {tab === 'queue' ? T('Lịch content', 'Content calendar') : (TABS.find((t) => t.id === tab)?.label ?? T('Kế hoạch & bài đăng', 'Marketing plan & posts'))}
+            {tab === 'queue' ? T('Lịch đăng bài', 'Post schedule') : (TABS.find((t) => t.id === tab)?.label ?? T('Kế hoạch & bài đăng', 'Marketing plan & posts'))}
           </h1>
           <p style={{ color: 'var(--c94a3b8)', margin: 0, fontSize: 13 }}>
             {tab === 'queue' && queueSummary
@@ -2336,7 +2336,7 @@ function Inner() {
               ...ui.card, padding: 8, position: 'absolute', ...(isMobile ? { left: 0 } : { right: 0 }), top: 'calc(100% + 6px)', zIndex: 41,
               width: 330, maxWidth: 'calc(100vw - 32px)', boxShadow: '0 18px 40px rgba(0,0,0,.4)', maxHeight: '70vh', overflowY: 'auto',
             }}>
-              {[{ id: 'queue' as TabId, label: T('Lịch content', 'Content calendar'), icon: '🗓️' }].map((t) => (
+              {[{ id: 'queue' as TabId, label: T('Lịch đăng bài', 'Post schedule'), icon: '🚀' }].map((t) => (
                 <button
                   key={t.id}
                   onClick={() => { setTab(t.id); setToolsOpen(false); }}
@@ -2393,12 +2393,12 @@ function Inner() {
       {tab !== 'queue' && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
           <button
-            onClick={() => { setTab('queue'); setPlanView('cal'); }}
+            onClick={() => { setTab('queue'); setPlanView('list'); }}
             style={{
               minHeight: 32, padding: '0 11px', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
               border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ca5b4fc)', fontSize: 12, fontWeight: 600,
             }}
-          >← {T('Lịch content', 'Content calendar')}</button>
+          >← {T('Lịch đăng bài', 'Post schedule')}</button>
           <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>
             {TAB_GROUPS.find((g) => g.id === TABS.find((t) => t.id === tab)?.group)?.label}
           </span>
@@ -3052,7 +3052,7 @@ function Inner() {
           {tab === 'queue' && (
             <div style={{ ...ui.card, marginBottom: 12, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div role="tablist" aria-label={T('Cách xem', 'View')} style={{ display: 'inline-flex', background: 'var(--c0f172a)', borderRadius: 10, padding: 3, gap: 3 }}>
-                {([['cal', '🗓️', T('Lịch', 'Calendar')], ['list', '☰', T('Danh sách việc', 'Work list')]] as const).map(([k, icon, label]) => (
+                {([['list', '🚀', T('Đăng bài', 'Posts')], ['cal', '🗓️', T('Plan tháng', 'Month plan')]] as const).map(([k, icon, label]) => (
                   <button key={k} type="button" role="tab" aria-selected={planView === k} onClick={() => setPlanView(k)}
                     style={{ minHeight: 34, padding: '0 14px', borderRadius: 8, border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, background: planView === k ? '#6366f1' : 'transparent', color: planView === k ? '#fff' : 'var(--c94a3b8)' }}>{icon} {label}</button>
                 ))}
@@ -5767,6 +5767,7 @@ function Inner() {
                 <div style={{ ...ui.card, marginBottom: 14, padding: 14 }}>
                   <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
                     {([
+                      ['calendar', '🗓️', T('Lịch tháng', 'Calendar')],
                       ['board', '🧩', T('Bảng việc', 'Board')],
                       ['grid', '▦', T('Lưới Instagram', 'IG grid')],
                       ['list', '☰', T('Danh sách', 'List')],

@@ -31,6 +31,13 @@ const moneyFor = (vnd: boolean): Money => (usd, k) => (vnd ? `${(k * 1000).toLoc
 
 type Tpl = [name: string, offer: string, why: string];
 
+/** rt564: gift cards sold online all year — every trade (the seasonal bonus is its own row). */
+const GIFT_SHOP = (m: Money): Tpl => [
+  'Bán thẻ quà online',
+  `Khách mua thẻ ${m(25, 200)}–${m(200, 2000)} ngay trên trang đặt lịch, app khách, Facebook; trả tiền online, thẻ gửi tới người nhận bằng tin nhắn hoặc email`,
+  'Bán được cả khi tiệm đóng cửa; người được tặng thường là khách mới',
+];
+
 function beautyCore(m: Money, trade: 'NAIL' | 'LASH' | 'HAIR'): Tpl[] {
   const first = trade === 'NAIL' ? 'nâng lên gel miễn phí' : trade === 'LASH' ? 'tặng dưỡng mi hoặc tẩy trang mi' : 'tặng gội dưỡng hoặc hấp dầu';
   const cycle = trade === 'NAIL' ? ['Nhắc làm lại móng', 'Ngày 18–21'] : trade === 'LASH' ? ['Nhắc dặm mi', 'Ngày 14–21'] : ['Nhắc cắt / nhuộm lại', 'Tuần 5–6'];
@@ -51,6 +58,7 @@ function beautyCore(m: Money, trade: 'NAIL' | 'LASH' | 'HAIR'): Tpl[] {
     ['Gói trả trước', pack, 'Thu tiền trước, khách gắn với tiệm lâu hơn'],
     ['Thẻ thành viên tháng', member, 'Tiệm có tiền đều mỗi tháng; khách đã trả nên quay lại đều'],
     ['Thẻ đóng dấu', 'Mỗi lần làm được 1 dấu; đủ 10 dấu tặng 1 lần làm', 'Khách thấy "còn 2 lần nữa là free", dễ hiểu hơn điểm'],
+    GIFT_SHOP(m),
     ['Thẻ quà mùa lễ', `${m(50, 500)} dùng ${m(55, 550)}; ${m(100, 1000)} dùng ${m(115, 1150)}; phần tặng thêm dùng từ tháng 1`, 'Thu tiền trước và kéo khách về đúng tháng 1–2 vắng'],
     ['Mời lại khách lâu chưa ghé', 'Khách 60 ngày chưa ghé: tặng một dịch vụ nâng cấp, dùng trong 14 ngày', 'Mời lại khách quen, nhẹ chi phí hơn tìm khách mới'],
     ['Sinh nhật', `Tặng ${m(10, 50)} hoặc một dịch vụ nhỏ trong tháng sinh nhật`, 'Khách thấy được nhớ đến, tự động mỗi năm'],
@@ -67,6 +75,7 @@ function spaRows(m: Money): Tpl[] {
     ['Bạn rủ bạn', `Bạn mới được ${m(10, 50)} lần đầu; người giới thiệu được ${m(10, 50)} khi bạn đến`, 'Tiệm chỉ tốn khi có khách thật đến'],
     ['Gói trả trước', 'Mua 5 buổi 60 phút, tặng buổi thứ 6', 'Thu tiền trước, khách gắn với tiệm lâu hơn'],
     ['Thẻ thành viên tháng', `${m(65, 650)}/tháng: 1 buổi 60 phút, giảm 10% buổi thêm`, 'Tiệm có tiền đều mỗi tháng; khách quay lại đều'],
+    GIFT_SHOP(m),
     ['Thẻ quà mùa lễ', `${m(100, 1000)} dùng ${m(115, 1150)}; phần tặng thêm dùng từ tháng 1`, 'Quà tặng phổ biến nhất của ngành, kéo người mới đến'],
     ['Mời lại khách lâu chưa ghé', 'Khách 60 ngày chưa ghé: tặng thêm 15 phút, dùng trong 14 ngày', 'Mời lại khách quen, nhẹ chi phí hơn tìm khách mới'],
     ['Sinh nhật', `Tặng ${m(10, 50)} hoặc thêm 15 phút trong tháng sinh nhật`, 'Khách thấy được nhớ đến, tự động mỗi năm'],
@@ -80,6 +89,7 @@ function dentalRows(m: Money): Tpl[] {
     ['Nhắc tái khám', 'Tháng thứ 5–6 nhắn nhắc kèm link đặt lịch', 'Khách không quên lịch, phòng khám có lịch đều'],
     ['Gia đình', 'Đặt cho 2 người trở lên cùng ngày: xếp giờ liền nhau', 'Một lần đến thành nhiều khách'],
     ['Bạn rủ bạn', `Bạn mới được ${m(25, 200)} cho lần đầu; người giới thiệu được ${m(25, 200)} khi bạn đến khám`, 'Chỉ tốn khi có khách thật đến'],
+    GIFT_SHOP(m),
     ['Gói chăm sóc năm', `${m(29, 250)}/tháng: 2 lần cạo vôi, 1 lần chụp phim, giảm 10% điều trị`, 'Khách không có bảo hiểm có lý do gắn bó'],
   ];
 }
@@ -93,6 +103,7 @@ function foodRows(m: Money, cafe: boolean): Tpl[] {
     ['Giờ vàng', cafe ? 'Thứ Hai đến thứ Năm 14–17h: mua 2 ly tặng 1 bánh nhỏ' : 'Thứ Hai đến thứ Năm 14–17h: combo món + nước giá cố định', 'Giờ vắng có khách mà không phải giảm giá cả ngày'],
     ['Đi nhóm', cafe ? 'Nhóm 4 người: tặng 1 phần bánh' : 'Nhóm 6 người trở lên đặt trước: tặng món tráng miệng', 'Một bàn thành nhiều khách, tăng hoá đơn'],
     ['Bạn rủ bạn', `Bạn mới được ${m(5, 20)}; người giới thiệu được ${m(5, 20)} khi bạn ghé`, 'Chỉ tốn khi có khách thật đến'],
+    GIFT_SHOP(m),
     ['Thẻ quà mùa lễ', `${m(50, 200)} dùng ${m(55, 230)}; phần tặng thêm dùng từ tháng sau`, 'Thu tiền trước, người được tặng có thể thành khách mới'],
     ['Mời lại khách lâu chưa ghé', `Khách 45 ngày chưa ghé: tặng 1 ${cafe ? 'topping' : 'món phụ'}, dùng trong 14 ngày`, 'Mời lại khách quen, nhẹ chi phí hơn tìm khách mới'],
     ['Sinh nhật', cafe ? 'Tặng 1 ly bất kỳ trong tuần sinh nhật' : 'Tặng món tráng miệng trong tuần sinh nhật', 'Khách thấy được nhớ đến, thường đi kèm bạn bè'],
@@ -106,6 +117,7 @@ function otherRows(m: Money): Tpl[] {
     ['Bạn rủ bạn', `Người giới thiệu được ${m(20, 200)} khi khách mới mua hoặc dùng dịch vụ`, 'Chỉ tốn khi có khách thật'],
     ['Chăm sóc sau bán', 'Nhắn hỏi thăm sau 7 ngày và sau 30 ngày', 'Khách cũ mua lại và giới thiệu thêm'],
     ['Ưu đãi theo mùa', 'Mỗi dịp lễ một ưu đãi có hạn dùng rõ', 'Cho khách lý do quyết định ngay'],
+    GIFT_SHOP(m),
   ];
 }
 

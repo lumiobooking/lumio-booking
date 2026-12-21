@@ -74,6 +74,38 @@ export const MONTH_SLOTS: { slot: SlotKey; day: number; key: TopicKey; topic: st
 ];
 export const slotOfDay = (date: string) => MONTH_SLOTS.find((x) => x.day === Number(date.slice(8, 10))) ?? null;
 
+/**
+ * rt547 — POSTS PER MONTH FOLLOW THE SALON'S PACKAGE. The route is fifteen
+ * subjects every other day; a smaller package (4, 8, 10 a month) keeps the
+ * subjects that bring customers first, a bigger one (20, 30) repeats the most
+ * useful ones. The days are spread evenly over the month (15 → 1, 3 … 29).
+ */
+export const POSTS_PER_MONTH_KEY = 'content_posts_per_month';
+export const POSTS_PER_MONTH_CHOICES = [4, 6, 8, 10, 12, 15, 20, 30] as const;
+const SLOT_PRIORITY: SlotKey[] = ['result', 'hero', 'review', 'offer', 'book', 'brand', 'problem', 'team', 'tips', 'new', 'process', 'faq', 'home', 'space', 'engage'];
+export function cleanPerMonth(v: unknown): number {
+  const n = Math.round(Number(v) || 0);
+  return n >= 1 && n <= 31 ? n : 15;
+}
+export function pickSlots(perMonth: number, daysInMonth: number): { slot: SlotKey; day: number; key: TopicKey; topic: string; goal: string }[] {
+  const n = Math.max(1, Math.min(daysInMonth, cleanPerMonth(perMonth)));
+  const bySlot = new Map(MONTH_SLOTS.map((s) => [s.slot, s] as const));
+  const order = MONTH_SLOTS.map((s) => s.slot);
+  let chosen: SlotKey[];
+  if (n <= MONTH_SLOTS.length) {
+    const keep = new Set(SLOT_PRIORITY.slice(0, n));
+    chosen = order.filter((s) => keep.has(s));
+  } else {
+    // more than fifteen: the route once, then the most useful subjects again, interleaved
+    const extra = SLOT_PRIORITY.slice(0, n - MONTH_SLOTS.length);
+    chosen = [];
+    for (const s of order) { chosen.push(s); if (extra.includes(s)) chosen.push(s); }
+  }
+  // 15 in a 31-day month → 1, 3, 5 … 29; the last subject ("Mời đặt lịch") never passes the month's end.
+  const span = n === MONTH_SLOTS.length ? 30 : daysInMonth - 1;
+  return chosen.map((slot, i) => ({ ...bySlot.get(slot)!, day: Math.min(daysInMonth, 1 + Math.floor((i * span) / n)) }));
+}
+
 /** Trades where a before/after would read as a medical or body claim. */
 const NO_BEFORE_AFTER: Fam[] = ['spa', 'massage', 'dental'];
 
@@ -115,6 +147,8 @@ export interface CalendarInput {
   trade: string;
   services: string[];
   monthStart: string; daysInMonth: number; today: string;
+  /** rt547: posts this month by the salon's package (default 15). */
+  perMonth?: number;
   /** weekdays the salon posts on (0 = Sunday), from its own settings */
   postDays: number[]; perWeek: number;
   /** channels the salon has connected */
@@ -166,7 +200,11 @@ export function contentCalendar(x: CalendarInput): Calendar {
   const month = x.monthStart.slice(0, 7);
   const theme = monthTheme(fam, month, x.region ?? 'US', MATRIX[fam][6]);
   // A 28-day February keeps the last subject ("Mời đặt lịch") on its last day.
-  const slots = MONTH_SLOTS.map((sl) => ({ ...sl, day: sl.slot === 'book' ? Math.min(sl.day, x.daysInMonth) : sl.day })).filter((sl) => sl.day <= x.daysInMonth);
+  // rt547: how many posts follow the salon's package (default fifteen — the route as it was).
+  const per = cleanPerMonth(x.perMonth ?? 15);
+  const slots = per === 15
+    ? MONTH_SLOTS.map((sl) => ({ ...sl, day: sl.slot === 'book' ? Math.min(sl.day, x.daysInMonth) : sl.day })).filter((sl) => sl.day <= x.daysInMonth)
+    : pickSlots(per, x.daysInMonth);
   if (theme.anchor) {
     const hd = Number(theme.anchor.date.slice(8, 10));
     const target = [...slots].reverse().find((sl) => sl.day < hd && sl.day >= hd - 6);

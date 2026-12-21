@@ -704,8 +704,9 @@ function DayPanel({
                   })}
                 </select>
               )}
-              {entryHasContent(entry) && !post && (
-                <button type="button" onClick={() => { if (window.confirm(T('Xoá nội dung ngày này?', 'Clear this day?'))) void onClear(day.key); }} style={{ fontSize: 12, color: 'var(--ink-bad)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>{T('Xoá ngày', 'Clear')}</button>
+              {/* rt547: an AI-written day can be deleted even with its unsent draft (the draft is cancelled, the route leaves the day empty). */}
+              {entryHasContent(entry) && (!post || ['draft', 'failed', 'expired'].includes(post.status)) && (
+                <button type="button" onClick={() => { if (window.confirm(post ? T('Xoá ngày này và huỷ bài nháp của nó? Lộ trình sẽ không tự điền lại ngày này.', 'Delete this day and cancel its draft? The route will not fill it again.') : T('Xoá nội dung ngày này? Lộ trình sẽ không tự điền lại ngày này.', 'Clear this day? The route will not fill it again.'))) void onClear(day.key); }} style={{ fontSize: 12, color: 'var(--ink-bad)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>{T('Xoá ngày', 'Clear')}</button>
               )}
               <button
                 type="button"

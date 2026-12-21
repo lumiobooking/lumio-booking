@@ -7287,6 +7287,23 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const T = (v: string, e: string) => (vi ? v : e);
+  // rt547: posts a month follow the salon's package.
+  const [per, setPer] = useState<number | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ perMonth: number }>('/growth/posts-per-month', { token }).then((r) => setPer(r.perMonth)).catch(() => setPer(15));
+  }, [token]);
+  async function changePer(n: number) {
+    if (!token || n === per) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await apiFetch<{ perMonth: number; fill?: { added: number; refreshed?: number } }>('/growth/posts-per-month', { method: 'PATCH', token, body: { perMonth: n, month } });
+      setPer(r.perMonth);
+      setMsg(T(`Đã đổi sang ${r.perMonth} bài/tháng. Ngày do máy điền mà chưa ai sửa đã được sắp lại; ngày team đã sửa giữ nguyên.`, `Now ${r.perMonth} posts a month. Untouched auto days were rearranged; days the team edited are kept.`));
+      onDone();
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'error'); }
+    finally { setBusy(false); }
+  }
   async function go() {
     if (!token) return;
     setBusy(true); setMsg(null);
@@ -7304,7 +7321,14 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
         style={{ fontFamily: 'inherit', minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
         {busy ? T('Đang điền…', 'Filling…') : T('Điền lộ trình tháng ngay', 'Fill the month now')}
       </button>
-      <span>{T('Plan tự điền mỗi ngày theo lộ trình 15 bài/tháng của ngành (ngày 1, 3 … 29). Bấm để điền ngay. Chỉ điền ngày trống, không đè ngày team đã sửa.', 'The plan fills itself daily with the 15-post monthly route for the trade. Empty days only.')}</span>
+      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+        {T('Số bài theo gói', 'Posts by package')}
+        <select value={per ?? 15} disabled={busy || per === null} onChange={(e) => void changePer(Number(e.target.value))}
+          style={{ minHeight: 36, padding: '0 8px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 13, fontFamily: 'inherit' }}>
+          {[4, 6, 8, 10, 12, 15, 20, 30].map((n) => <option key={n} value={n}>{n} {T('bài/tháng', 'a month')}</option>)}
+        </select>
+      </label>
+      <span>{T(`Plan tự điền mỗi ngày theo lộ trình ${per ?? 15} bài/tháng của ngành, rải đều trong tháng. Bấm để điền ngay. Chỉ điền ngày trống, không đè ngày team đã sửa. Ngày team xoá sẽ không bị điền lại.`, `The plan fills itself daily with the trade's ${per ?? 15}-posts-a-month route, spread over the month. Only empty days; never over the team's edits. A day the team deletes stays empty.`)}</span>
       {msg && <span style={{ color: msg.startsWith('⚠') ? 'var(--ink-warn)' : 'var(--ink-good)' }}>{msg}</span>}
     </div>
   );

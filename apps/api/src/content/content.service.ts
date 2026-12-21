@@ -1174,6 +1174,18 @@ export class ContentService {
   // ---- the plan sheet ---------------------------------------------------------
   // One slot per day, six columns, filled before anything is posted. See plan-sheet.ts.
 
+  /** rt547: days the team deleted — the monthly route leaves them empty. */
+  private async markPlanSkip(tenantId: string, month: string, day: string): Promise<void> {
+    const key = `plan_skip:${month}`;
+    const db = this.prisma as unknown as { setting: { findFirst: (a: unknown) => Promise<{ id: string; value: unknown } | null>; update: (a: unknown) => Promise<unknown>; create: (a: unknown) => Promise<unknown> } };
+    const row = await db.setting.findFirst({ where: { tenantId, key }, select: { id: true, value: true } }).catch(() => null);
+    const days = new Set<string>(Array.isArray((row?.value as { days?: unknown } | null)?.days) ? ((row!.value as { days: string[] }).days) : []);
+    days.add(day);
+    const value = { days: [...days].sort().slice(-40) };
+    if (row?.id) await db.setting.update({ where: { id: row.id }, data: { value } }).catch(() => undefined);
+    else await db.setting.create({ data: { tenantId, key, value } }).catch(() => undefined);
+  }
+
   private async readSheetMonth(tenantId: string, month: string): Promise<PlanSheet> {
     const row = await this.prisma.setting
       .findFirst({ where: { tenantId, key: `${PLAN_SHEET_KEY}:${month}` }, select: { value: true } })
@@ -1283,8 +1295,23 @@ export class ContentService {
     const month = monthOfDay(day);
     const sheet = await this.readSheetMonth(tenantId, month);
     if (dto.clear === true) {
+      // rt547: an AI-written day the team deletes is deleted for good — its unsent draft goes too,
+      // and the nightly route does not write the day again. A post already approved or queued
+      // must be cancelled first, so nothing that is about to go out disappears silently.
+      const postId = sheet[day]?.postId;
+      if (postId) {
+        const db = this.prisma as unknown as { scheduledPost: { findFirst: (a: unknown) => Promise<{ status: string } | null>; updateMany: (a: unknown) => Promise<unknown> } };
+        const p = await db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { status: true } }).catch(() => null);
+        if (p && ['scheduled', 'posting', 'posted', 'published'].includes(p.status)) {
+          throw new BadRequestException('Bài của ngày này đã lên lịch hoặc đã đăng. Huỷ bài trước (Lịch đăng bài › Cancel post) rồi mới xoá ngày.');
+        }
+        if (p && ['draft', 'failed', 'expired'].includes(p.status)) {
+          await db.scheduledPost.updateMany({ where: { id: postId, tenantId, status: { in: ['draft', 'failed', 'expired'] } }, data: { status: 'cancelled' } });
+        }
+      }
       delete sheet[day];
       await this.writeSheetMonth(tenantId, month, sheet);
+      await this.markPlanSkip(tenantId, month, day);
       return { ok: true, day, entry: null };
     }
     const entry = mergeEntry(sheet[day] ?? null, dto.patch, day, user.email ?? 'Lumio', new Date());

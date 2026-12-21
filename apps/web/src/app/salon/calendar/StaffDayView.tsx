@@ -12,7 +12,7 @@ import { uiLocale, wallToInstantISO } from '../../../lib/datetime';
 import { ind } from '../../../lib/ui-industry';
 import { statusTag } from '../../../lib/cal-day';
 import { HOUR_PX, cardTier, fmtPhone, timeRange, useCardColor } from '../../../lib/cal-card';
-import { CardBody, CardColorSwitch, cardLook, cardPad, WIDE_CARD_PX, type CardFace } from './CalCard';
+import { CardBody, CardColorSwitch, cardLook, cardPad, WIDE_CARD_PX, CLASH_BORDER, CLASH_SHADOW, type CardFace } from './CalCard';
 import { partyIndex, partyRole, partyTag, staffPickDesk, staffPickView, type PartyInfo } from '../../../lib/booking-party';
 import { arrange, moveTo as moveId, type StaffLayout } from '../../../lib/staff-order';
 import { StaffOrderSheet } from './StaffOrderSheet';
@@ -354,7 +354,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
       let e = minInTz(b.endTime); if (e <= s) e = s + (b.service?.durationMinutes || 30);
       return { b, s, e };
     }).sort((a, z) => a.s - z.s || a.e - z.e);
-    type P = { b: Booking; s: number; e: number; col: number; cols: number; span: number };
+    type P = { b: Booking; s: number; e: number; col: number; cols: number; span: number; clash: boolean };
     const out: P[] = [];
     let cluster: { b: Booking; s: number; e: number; col: number }[] = [];
     let clusterEnd = -1;
@@ -369,7 +369,9 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
           if (cluster.some((o) => o.col === k && o.s < c.e && o.e > c.s)) break;
           span++;
         }
-        out.push({ ...c, cols, span });
+        // rt561: another visit in this column at the same time.
+        const clash = cluster.some((o) => o !== c && o.s < c.e && o.e > c.s);
+        out.push({ ...c, cols, span, clash });
       }
       cluster = []; laneEnds.length = 0;
     };
@@ -389,7 +391,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
    * side-by-side card keeps at least CARD_MIN px, so five clients at 3 pm
    * read as five cards (the grid scrolls sideways) instead of five slivers.
    */
-  const CARD_MIN = 118;
+  const CARD_MIN = 150;
   const colWidthOf = (list: Booking[]) => {
     const live = place(list.filter((b) => !isGone(b.status)));
     const lanes = Math.max(1, ...live.map((p) => p.cols));
@@ -731,14 +733,19 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                     </div>
                     {rows.map((r) => {
                       const lanes = place(r.live);
+                      const clashes = r.id === '__un' ? 0 : lanes.filter((p) => p.clash).length;
+                      // rt561: two visits side by side each keep a readable width (the grid scrolls).
+                      const colPx = Math.max(COLW, Math.max(1, ...lanes.map((p) => p.cols)) * 140);
                       return (
-                        <div key={r.id} style={{ width: COLW, flexShrink: 0, flexGrow: 1, borderRight: '1px solid var(--c1f2937)', scrollSnapAlign: 'start' }}>
+                        <div key={r.id} style={{ width: colPx, flexShrink: 0, flexGrow: 1, borderRight: '1px solid var(--c1f2937)', scrollSnapAlign: 'start' }}>
                           <button type="button" onClick={() => setFocus(r.id)} aria-label={vi ? `Chỉ xem lịch của ${r.name}` : `Show ${r.name} only`}
                             style={{ height: 52, width: '100%', boxSizing: 'border-box', border: 0, borderBottom: '1px solid var(--c1f2937)', background: 'transparent', display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
                             {avatar(r, 28, 12)}
                             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
                               <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
-                              <span style={{ fontSize: 12, color: toneColor(statusLine(r).tone), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{statusLine(r).text}</span>
+                              {clashes > 0
+                                ? <span style={{ fontSize: 12, fontWeight: 700, color: '#ef4444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? `⚠ ${clashes} lịch trùng giờ` : `⚠ ${clashes} overlapping`}</span>
+                                : <span style={{ fontSize: 12, color: toneColor(statusLine(r).tone), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{statusLine(r).text}</span>}
                             </span>
                           </button>
                           <div style={{ position: 'relative', height: gH, cursor: isPastDay ? 'default' : 'pointer', ...noSelect }}
@@ -786,8 +793,10 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                                 </>
                               );
                             })()}
-                            {lanes.map(({ b, s, e, col, cols, span }) => {
+                            {lanes.map(({ b, s, e, col, cols, span, clash: cl }) => {
                               const w = 100 / cols;
+                              const clash = cl && r.id !== '__un';
+                              const narrow = cols > 1 && span < cols;
                               const h = Math.max(20, gy(e) - gy(s) - 4);
                               const tier = cardTier(h, 'sm');
                               const isFresh = !!freshId && b.id === freshId;
@@ -796,8 +805,8 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                               return (
                                 <button key={b.id} type="button" onClick={() => onOpen(b)} onContextMenu={onCtx ? (ev) => { ev.preventDefault(); onCtx(b, ev.clientX, ev.clientY); } : undefined} aria-label={[face.name, face.service, face.phone, face.range].filter(Boolean).join(', ')}
                                   style={{ position: 'absolute', top: gy(s) + 2, height: h, left: `calc(${col * w}% + 3px)`, width: `calc(${w * span}% - 6px)`, boxSizing: 'border-box', padding: cardPad(tier, 'sm'), borderRadius: 10,
-                                    background: look.background, border: isFresh ? '2px solid #4f46e5' : look.border, boxShadow: isFresh ? '0 0 0 4px rgba(79,70,229,0.18)' : undefined, display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', alignItems: 'stretch', gap: 2, overflow: 'hidden', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-                                  <CardBody f={face} tier={tier} size="sm" look={look} />
+                                    background: look.background, border: isFresh ? '2px solid #4f46e5' : clash ? CLASH_BORDER : look.border, boxShadow: isFresh ? '0 0 0 4px rgba(79,70,229,0.18)' : clash ? CLASH_SHADOW : undefined, display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', alignItems: 'stretch', gap: 2, overflow: 'hidden', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                                  <CardBody f={face} tier={tier} size="sm" look={look} vi={vi} narrow={narrow} clash={clash} />
                                   {isFresh && <NewTag vi={vi} />}
                                 </button>
                               );
@@ -973,8 +982,10 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                   + {vi ? 'Trống' : 'Free'} {hm(g.s)} – {hm(g.e)} · {vi ? 'chạm để đặt' : 'tap to book'}
                 </a>
               ))}
-              {lanes.map(({ b, s, e, col, cols, span }) => {
+              {lanes.map(({ b, s, e, col, cols, span, clash: cl }) => {
                 const w = 100 / cols;
+                const clash = cl && r.id !== '__un';
+                const narrow = cols > 1 && span < cols;
                 // Height decides how many lines fit — never more lines than room (no text on text).
                 const h = Math.max(30, y(e) - y(s) - 4);
                 const tier = cardTier(h, 'lg');
@@ -984,8 +995,8 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                 return (
                   <button key={b.id} type="button" onClick={() => onOpen(b)} onContextMenu={onCtx ? (ev) => { ev.preventDefault(); onCtx(b, ev.clientX, ev.clientY); } : undefined} aria-label={[face.name, face.service, face.phone, face.range, face.price, face.tag].filter(Boolean).join(', ')}
                     style={{ position: 'absolute', top: y(s) + 2, height: h, left: `calc(${col * w}% + 8px)`, width: `calc(${w * span}% - 16px)`, boxSizing: 'border-box', padding: cardPad(tier, 'lg'), borderRadius: 10,
-                      background: look.background, border: isFresh ? '2px solid #4f46e5' : look.border, boxShadow: isFresh ? '0 0 0 4px rgba(79,70,229,0.18)' : undefined, display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', alignItems: 'stretch', gap: 2, overflow: 'hidden', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-                    <CardBody f={face} tier={tier} size="lg" look={look} />
+                      background: look.background, border: isFresh ? '2px solid #4f46e5' : clash ? CLASH_BORDER : look.border, boxShadow: isFresh ? '0 0 0 4px rgba(79,70,229,0.18)' : clash ? CLASH_SHADOW : undefined, display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', alignItems: 'stretch', gap: 2, overflow: 'hidden', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
+                    <CardBody f={face} tier={tier} size="lg" look={look} vi={vi} narrow={narrow} clash={clash} />
                     {isFresh && <NewTag vi={vi} />}
                   </button>
                 );
@@ -1187,7 +1198,9 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                     )}
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                      <div style={{ fontSize: 11, color: offToday ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{load} {t('cal.apptWord')}{offToday ? (vi ? ' · nghỉ hôm nay' : ' · off today') : ''}</div>
+                      {!un && pos.some((p) => p.clash && !p.gone)
+                        ? <div style={{ fontSize: 11, fontWeight: 700, color: '#ef4444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? `⚠ ${pos.filter((p) => p.clash && !p.gone).length} lịch trùng giờ` : `⚠ ${pos.filter((p) => p.clash && !p.gone).length} overlapping`}</div>
+                        : <div style={{ fontSize: 11, color: offToday ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{load} {t('cal.apptWord')}{offToday ? (vi ? ' · nghỉ hôm nay' : ' · off today') : ''}</div>}
                     </div>
                     {onBlock && !un && !isPastDay && (
                       <button type="button" draggable={false} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onBlock(c.id); }}
@@ -1242,7 +1255,9 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                         </div>
                       );
                     })()}
-                    {pos.map(({ b, s, e, col, cols, span, gone }) => {
+                    {pos.map(({ b, s, e, col, cols, span, gone, clash: cl }) => {
+                      const clash = cl && !gone && !un;
+                      const narrow = cols > 1 && span < cols;
                       const cc = sc(b.status);
                       const topPx = (s - gStart) / 60 * HP;
                       const h = Math.max(20, (e - s) / 60 * HP - 3);
@@ -1258,8 +1273,8 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                         <div key={b.id} data-card="1" draggable={!dim} onDragStart={(ev) => { setDragId(b.id); setGhost(null); grab.current = ((ev.clientY - ev.currentTarget.getBoundingClientRect().top) / HP) * 60; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', b.id); }} onDragEnd={() => { setDragId(null); setOverCol(null); setGhost(null); }}
                           onClick={() => onOpen(b)} onContextMenu={onCtx ? (ev) => { ev.preventDefault(); onCtx(b, ev.clientX, ev.clientY); } : undefined}
                           title={[face.name, face.service, face.phone, face.range].filter(Boolean).join(' · ')}
-                          style={{ position: 'absolute', top: topPx, height: h, left: `calc(${col * w}% + 3px)`, width: `calc(${ww}% - 6px)`, zIndex: gone ? 0 : 1, boxSizing: 'border-box', background: look.background, border: look.border, ...(wide ? { borderLeft: `4px solid ${look.solid ? 'rgba(255,255,255,0.65)' : cc}` } : {}), borderRadius: 8, padding: wide ? '10px 14px' : cardPad(tier, 'sm'), display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', gap: 2, overflow: 'hidden', cursor: dim ? 'pointer' : 'grab', opacity: dragId === b.id ? 0.4 : gone ? 0.55 : 1 }}>
-                          <CardBody f={face} tier={tier} size="sm" look={look} wide={wide} vi={vi} />
+                          style={{ position: 'absolute', top: topPx, height: h, left: `calc(${col * w}% + 3px)`, width: `calc(${ww}% - 6px)`, zIndex: gone ? 0 : 1, boxSizing: 'border-box', background: look.background, border: clash ? CLASH_BORDER : look.border, ...(clash ? { boxShadow: CLASH_SHADOW } : {}), ...(wide && !clash ? { borderLeft: `4px solid ${look.solid ? 'rgba(255,255,255,0.65)' : cc}` } : {}), borderRadius: 8, padding: wide ? '10px 14px' : cardPad(tier, 'sm'), display: 'flex', flexDirection: 'column', justifyContent: tier === 1 ? 'center' : 'flex-start', gap: 2, overflow: 'hidden', cursor: dim ? 'pointer' : 'grab', opacity: dragId === b.id ? 0.4 : gone ? 0.55 : 1 }}>
+                          <CardBody f={face} tier={tier} size="sm" look={look} wide={wide} vi={vi} narrow={narrow && !wide} clash={clash} />
                         </div>
                       );
                     })}

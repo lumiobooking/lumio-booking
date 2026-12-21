@@ -100,7 +100,25 @@ const one: CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverf
 /** A card at least this wide reads across, in three columns (canvas board 1B). */
 export const WIDE_CARD_PX = 520;
 
-export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier: 1 | 2 | 3 | 4; size: CardSize; look: CardLook; wide?: boolean; vi?: boolean }) {
+/**
+ * rt561 — a card squeezed beside another (two visits at once in one column)
+ * keeps the client's NAME whole on its own line; the price moves down next to
+ * the time and the phone number goes first. `clash` marks two visits on one
+ * technician at the same time.
+ */
+export function ClashTag({ vi }: { vi?: boolean }) {
+  return (
+    <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 3, height: 16, padding: '0 6px', borderRadius: 5, fontSize: 10.5, fontWeight: 700, lineHeight: '16px', whiteSpace: 'nowrap', background: '#fee2e2', color: '#b91c1c', flexShrink: 0 }}>
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+      {vi ? 'Trùng giờ' : 'Overlap'}
+    </span>
+  );
+}
+
+export const CLASH_BORDER = '1.5px solid #dc2626';
+export const CLASH_SHADOW = 'inset 3px 0 0 #dc2626';
+
+export function CardBody({ f, tier, size, look, wide, vi, narrow, clash }: { f: CardFace; tier: 1 | 2 | 3 | 4; size: CardSize; look: CardLook; wide?: boolean; vi?: boolean; narrow?: boolean; clash?: boolean }) {
   const lg = size === 'lg';
   const nameFs = lg ? 15 : 13.5;
   const subFs = lg ? 13.5 : 12;
@@ -153,6 +171,25 @@ export function CardBody({ f, tier, size, look, wide, vi }: { f: CardFace; tier:
           </span>
         </span>
       </span>
+    );
+  }
+
+  // rt561: squeezed beside another card — name alone on top, price beside the time.
+  if (narrow && tier >= 2) {
+    return (
+      <>
+        {clash && tier >= 3 ? <ClashTag vi={vi} /> : null}
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5, width: '100%', minWidth: 0, lineHeight: nameLh }}>
+          <span style={{ ...one, flex: 1, fontSize: nameFs, fontWeight: 700, color: look.main, textDecoration: strike }}>{who}</span>
+          <Marks f={f} look={look} />
+        </span>
+        {tier >= 3 ? subLine(serviceLine) : null}
+        {tier >= 4 && f.phone && !clash ? subLine(f.phone) : null}
+        <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, width: '100%', minWidth: 0, lineHeight: subLh }}>
+          <span style={{ ...one, flex: 1, fontSize: timeFs, fontWeight: 700, color: look.ink }}>{f.range}</span>
+          {f.price ? <span style={{ flexShrink: 0, fontSize: subFs, fontWeight: 700, color: look.main }}>{f.price}</span> : null}
+        </span>
+      </>
     );
   }
 

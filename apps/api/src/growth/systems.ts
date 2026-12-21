@@ -13,7 +13,7 @@ export interface SystemFacts {
   noShow: number;
   salesCents: number | null; tickets: number;
   reviews: number; reviewReplies: number;
-  gbpConnected: boolean; mapTop3: { top3: number; of: number; keyword: string; /** rt556: the best rival's count on the same grid */ best?: number } | null;
+  gbpConnected: boolean; mapTop3: { top3: number; of: number; keyword: string; /** rt556: the best rival's count on the same grid */ best?: number; /** rt558: the shop's place when searched at its door */ atShop?: number | null } | null;
   googleAds: boolean; metaAds: boolean;
   websites: number;
   posts: number; postViews: number | null;

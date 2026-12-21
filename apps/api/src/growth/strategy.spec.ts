@@ -116,8 +116,11 @@ describe('rt480 — one salon’s plan never touches another’s', () => {
 
 describe('rt556 — Google Maps verdict is read against the rivals on the same grid', () => {
   it('#1 at the door and as good as the best rival is "cần cải thiện", not "yếu"', () => {
-    const m = scorecard(F({ mapTop3: { top3: 1, of: 25, keyword: 'quán cà phê gần đây', best: 2 } as never })).find((x) => x.key === 'maps')!;
-    expect(m.level).toBe('weak');
+    const m = scorecard(F({ mapTop3: { top3: 1, of: 25, keyword: 'quán cà phê gần đây', best: 2, atShop: 1 } as never })).find((x) => x.key === 'maps')!;
+    expect(m.level).toBe('improve'); // rt558: 1/25 next to 2/25 is no real gap
+    expect(m.proof).toContain('Ngay tại tiệm: #1');
+    const w = scorecard(F({ mapTop3: { top3: 1, of: 25, keyword: 'x', best: 9 } as never })).find((x) => x.key === 'maps')!;
+    expect(w.level).toBe('weak');
     const n = scorecard(F({ mapTop3: { top3: 2, of: 25, keyword: 'quán cà phê gần đây', best: 2 } as never })).find((x) => x.key === 'maps')!;
     expect(n.level).toBe('improve');
     expect(n.proof).toContain('tiệm mạnh nhất khu vực: 2/25');

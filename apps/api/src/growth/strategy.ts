@@ -79,8 +79,9 @@ export interface Score { key: 'maps' | 'reviews' | 'booking' | 'social' | 'retai
  * city (a café in Quận 10) nobody is top 3 a kilometre away; #1 at the door and
  * as good as the best rival is "cần cải thiện", not "yếu" next to a #1.
  */
-type MapTop = { top3: number; of: number; best?: number };
-export function rivalsAsWeak(m: MapTop): boolean { return typeof m.best === 'number' && m.top3 >= m.best; }
+type MapTop = { top3: number; of: number; best?: number; atShop?: number | null };
+/** rt558: within a couple of points of the best rival (2 of 25) is "as good as the area" — 1/25 next to 2/25 is no gap worth "yếu". */
+export function rivalsAsWeak(m: MapTop): boolean { return typeof m.best === 'number' && m.top3 >= m.best - Math.max(2, Math.round(m.of * 0.08)); }
 function mapLevel(m: MapTop): Level {
   const r = m.top3 / m.of;
   if (r >= 0.6) return 'good';
@@ -90,6 +91,10 @@ function mapLevel(m: MapTop): Level {
 function mapRival(m: MapTop): string {
   return typeof m.best === 'number' && m.top3 / m.of < 0.6 ? `; tiệm mạnh nhất khu vực: ${m.best}/${m.of}` : '';
 }
+/** rt558: the same number the page shows above ("#1 ngay tại quán") is said here too, so the two never read as a contradiction. */
+function mapAtShop(m: MapTop): string {
+  return typeof m.atShop === 'number' ? `Ngay tại tiệm: #${m.atShop} · ` : m.atShop === null ? 'Ngay tại tiệm: ngoài top 20 · ' : '';
+}
 
 export function scorecard(f: PlaybookFacts): Score[] {
   const blind = f.visits === 0 && f.unknownShow > 0;
@@ -97,7 +102,7 @@ export function scorecard(f: PlaybookFacts): Score[] {
   const maps: Score = !f.gbpConnected
     ? { key: 'maps', name: 'Google Maps', level: 'unknown', proof: 'Chưa nối hồ sơ Google của tiệm' }
     : f.mapTop3 && f.mapTop3.of > 0
-      ? { key: 'maps', name: 'Google Maps', level: mapLevel(f.mapTop3), proof: `Top 3 ở ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm${mapRival(f.mapTop3)}` }
+      ? { key: 'maps', name: 'Google Maps', level: mapLevel(f.mapTop3), proof: `${mapAtShop(f.mapTop3) ? `${mapAtShop(f.mapTop3)}top 3` : 'Top 3'} ở ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm${mapRival(f.mapTop3)}` }
       : { key: 'maps', name: 'Google Maps', level: f.gbp && f.gbp.calls + f.gbp.directions > 0 ? 'improve' : 'unknown', proof: f.gbp ? `${f.gbp.calls} cuộc gọi · ${f.gbp.directions} lượt chỉ đường; chưa đo thứ hạng` : 'Chưa đo thứ hạng quanh tiệm' };
   const reviews: Score = !f.gbpConnected
     ? { key: 'reviews', name: 'Đánh giá Google', level: 'unknown', proof: 'Chưa nối hồ sơ Google của tiệm' }

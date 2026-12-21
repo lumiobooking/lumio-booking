@@ -410,7 +410,7 @@ export class GrowthService {
       salesCents: totals.salesCents ?? null, tickets: Number(totals.tickets) || 0,
       reviews: Number(totals.reviews) || 0, reviewReplies: replied as number,
       gbpConnected: !!set.get('googleReviews')?.connected,
-      mapTop3: scan?.grid ? { top3: Number(scan.grid.top3) || 0, of: (scan.grid.points ?? []).length, keyword: String(scan.grid.keyword ?? ''), best: Math.max(0, ...((scan.grid.competitors ?? []) as Row[]).map((c) => Number(c.top3) || 0)) } : null,
+      mapTop3: scan?.grid ? { top3: Number(scan.grid.top3) || 0, of: (scan.grid.points ?? []).length, keyword: String(scan.grid.keyword ?? ''), best: Math.max(0, ...((scan.grid.competitors ?? []) as Row[]).map((c) => Number(c.top3) || 0)), atShop: (() => { const k = ((scan.keywords ?? []) as Row[]).find((x) => x.keyword === scan.grid.keyword); return k ? (typeof k.position === 'number' ? k.position : null) : undefined; })() } : null,
       googleAds: live('google_ads'), metaAds: live('meta'),
       websites: websites as number,
       posts: posts as number, postViews: (views as Row | null)?._sum?.views ?? null,

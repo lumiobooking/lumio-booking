@@ -21,7 +21,7 @@ interface Pt { lat: number; lng: number; position: number | null; leader: string
 interface Ai { engine: string; model: string | null; names: string[]; mentioned: boolean; error?: string }
 interface Scan {
   at: string; name: string; city: string | null; center: { lat: number; lng: number }; keywords: Kw[];
-  grid: { keyword: string; size: number; stepMi: number; points: Pt[]; top3: number; competitors: { name: string; top3: number; lat?: number | null; lng?: number | null }[] } | null;
+  grid: { keyword: string; size: number; stepMi: number; unit?: 'km' | 'mi'; points: Pt[]; top3: number; competitors: { name: string; top3: number; lat?: number | null; lng?: number | null }[] } | null;
   ai: { prompt: string; answers: Ai[] } | null;
   grids?: NonNullable<Scan['grid']>[];
 }
@@ -127,6 +127,8 @@ function KeywordEditor({ vis }: { vis: VisState }) {
   );
 }
 
+/** rt556: a scan in Vietnam is read in km (older scans and the US: miles) */
+const dist = (mi: number, unit?: 'km' | 'mi') => (unit === 'km' ? `${(Math.round(mi * 1.609344 * 10) / 10).toLocaleString('vi-VN')} km` : `${Math.round(mi * 100) / 100} mi`);
 const notYet = (t: string) => <div style={{ ...box, padding: 16, fontSize: 14, color: C.faint }}>{t}</div>;
 
 /** "Khách mới nhìn thấy gì trên Google": top 3 at the door, the salon's place, every keyword. */
@@ -158,7 +160,7 @@ export function SeeOnGoogle({ vis }: { vis: VisState }) {
           <div style={{ fontSize: 40, fontWeight: 600, fontFamily: serif, lineHeight: 1.1, color: main.position !== null && main.position <= 3 ? C.go : C.ink }}>{posText(main.position)}</div>
           <div style={{ fontSize: 15, color: C.mute, lineHeight: 1.6 }}>
             {main.position !== null && main.position <= 3
-              ? 'Tiệm nằm trong 3 kết quả đầu: khách thấy tiệm ngay, không phải bấm xem thêm.'
+              ? 'Tiệm nằm trong 3 kết quả đầu khi khách đứng ngay tại tiệm. Khách ở xa hơn thấy tiệm thế nào: xem bản đồ bên dưới.'
               : main.position !== null
                 ? `Khách phải kéo xuống mới thấy tiệm. Đứng đầu là ${main.leader ?? '—'}.`
                 : `Tiệm chưa có trong 20 kết quả đầu. Đứng đầu là ${main.leader ?? '—'}.`}
@@ -394,7 +396,7 @@ function AreaGrid({ s, g, phone, mapsKey, canEdit }: { s: Scan; g: NonNullable<S
             })}
           </div>
           )}
-          <div style={{ fontSize: 13, color: C.faint }}>Lưới {g.size}×{g.size}, mỗi điểm cách nhau {g.stepMi} mi, phủ khoảng {(g.stepMi * (g.size - 1)) / 2} mi mỗi hướng.{mapsKey && !keyFailed ? ' Phóng to / thu nhỏ để xem từng khu.' : ''}</div>
+          <div style={{ fontSize: 13, color: C.faint }}>Lưới {g.size}×{g.size}, mỗi điểm cách nhau {dist(g.stepMi, g.unit)}, phủ khoảng {dist((g.stepMi * (g.size - 1)) / 2, g.unit)} mỗi hướng.{mapsKey && !keyFailed ? ' Phóng to / thu nhỏ để xem từng khu.' : ''}</div>
           {keyFailed && canEdit && <div style={{ fontSize: 13, color: C.bad }}>Google chưa cho khoá bản đồ chạy trên lumiobooking.com nên bản đồ chưa phóng to được. Thêm https://lumiobooking.com/* vào “Website restrictions” của khoá Maps trong Google Cloud.</div>}
         </div>
         <div style={{ ...box, background: C.soft, padding: 16, display: 'grid', gap: 12 }}>

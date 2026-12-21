@@ -16,6 +16,8 @@ export const VIS_KEY = 'visibility_scans';
 export const VIS_KW_KEY = 'visibility_keywords';
 export const GRID = 5;
 export const STEP_MI = 0.7;
+/** rt556: ~500 m between points in a dense Vietnamese city */
+export const STEP_MI_VN = 0.31;
 export const MAX_KEYWORDS = 4;
 export const KEEP_SCANS = 12;
 
@@ -29,7 +31,7 @@ export interface VisibilityScan {
   city: string | null;
   center: { lat: number; lng: number };
   keywords: KeywordRank[];
-  grid: { keyword: string; size: number; stepMi: number; points: GridPoint[]; top3: number; competitors: { name: string; top3: number; lat?: number | null; lng?: number | null }[] } | null;
+  grid: { keyword: string; size: number; stepMi: number; unit?: 'km' | 'mi'; points: GridPoint[]; top3: number; competitors: { name: string; top3: number; lat?: number | null; lng?: number | null }[] } | null;
   ai: { prompt: string; answers: AiAnswer[] } | null;
   /** rt454: one area grid per keyword (older scans have only `grid`). */
   grids?: NonNullable<VisibilityScan['grid']>[];

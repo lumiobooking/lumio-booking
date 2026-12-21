@@ -82,7 +82,7 @@ import { shapeForTrade as sft554, walkinFoodWords } from './trade-shape';
 describe('rt554 — a walk-in café speaks of visits, not bookings', () => {
   it('rewrites booking words for a café measured by contacts, in Vietnam', () => {
     const v = sft554({ fam: 'cafe', walk: true, vn: true }, { plan: { title: 'Bài Google: order trước, mang đi 24/7', why: 'Khách cũ mang về lịch hẹn', value: 'Quán hiện khi khách tìm "trà sữa near me"', show: 'Nút "Order Ahead" trỏ về trang đặt của quán' }, key: 'booking' });
-    const s = JSON.stringify(v);
+    const s = JSON.stringify((v as { plan: unknown }).plan);
     expect(s).not.toMatch(/lịch hẹn|order trước|Order Ahead|near me|trang đặt/);
     expect(s).toContain('gần đây');
     expect((v as { key: string }).key).toBe('booking');

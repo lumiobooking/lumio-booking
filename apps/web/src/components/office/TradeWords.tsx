@@ -10,9 +10,9 @@
  */
 import { useEffect, useRef, type ReactNode } from 'react';
 
-const TRIGGER = /tiệm|Tiệm|lịch|Lịch|thợ|Thợ|Book/;
+const TRIGGER = /tiệm|Tiệm|lịch|Lịch|thợ|Thợ|Book|đặt|Đặt|dịch vụ|Dịch vụ|near me|Order/;
 
-export function TradeWords({ pairs, children }: { pairs?: [string, string, string][] | null; children: ReactNode }) {
+export function TradeWords({ pairs, keep, children }: { pairs?: [string, string, string][] | null; /** rt556: names never re-worded (the business's own name) */ keep?: string[] | null; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = ref.current;
@@ -25,7 +25,10 @@ export function TradeWords({ pairs, children }: { pairs?: [string, string, strin
       const el = n.parentElement;
       if (!el || el.closest('textarea, input, [data-raw], [contenteditable="true"], script, style')) return;
       let out = t;
+      const names = (keep ?? []).filter((k) => k && k.length > 2).sort((a, b) => b.length - a.length);
+      names.forEach((k, i) => { out = out.split(k).join(`\u0000${i}\u0000`); });
       for (const [re, r] of res) out = out.replace(re, r);
+      names.forEach((k, i) => { out = out.split(`\u0000${i}\u0000`).join(k); });
       if (out !== t) n.nodeValue = out;
     };
     const sweep = (start: Node) => {
@@ -42,6 +45,6 @@ export function TradeWords({ pairs, children }: { pairs?: [string, string, strin
     });
     mo.observe(root, { subtree: true, childList: true, characterData: true });
     return () => mo.disconnect();
-  }, [pairs]);
+  }, [pairs, keep]);
   return <div ref={ref}>{children}</div>;
 }

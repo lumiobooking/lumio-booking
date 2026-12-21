@@ -235,7 +235,19 @@ const NO_BOOK_PHRASES: [RegExp, (f: Fam) => string][] = [
  * (headings, tiles) — [pattern, flags, replacement], applied in this order.
  */
 export function tradeWordPairs(fam: Fam): [string, string, string][] {
-  if (fam === 'cafe' || fam === 'bakery') return DRINK_PHRASES.map(([re, to]) => [re.source, re.flags, to(fam)] as [string, string, string]);
+  if (fam === 'cafe' || fam === 'bakery') {
+    // rt556: the report's own labels say "quán" for a café too ("Tiệm đang ở đâu" → "Quán đang ở đâu")
+    const place = VOICE[fam].place; const capP = `${place.charAt(0).toUpperCase()}${place.slice(1)}`;
+    return [
+      ...DRINK_PHRASES.map(([re, to]) => [re.source, re.flags, to(fam)] as [string, string, string]),
+      ...(place === 'tiệm' ? [] : [
+        ['(^|[^\\p{L}])chủ tiệm(?=[^\\p{L}]|$)', 'gu', `$1chủ ${place}`],
+        ['(^|[^\\p{L}])Chủ tiệm(?=[^\\p{L}]|$)', 'gu', `$1Chủ ${place}`],
+        ['(^|[^\\p{L}])Tiệm(?=[^\\p{L}]|$)', 'gu', `$1${capP}`],
+        ['(^|[^\\p{L}])tiệm(?=[^\\p{L}]|$)', 'gu', `$1${place}`],
+      ] as [string, string, string][]),
+    ];
+  }
   if (fam !== 'garden' && fam !== 'shop' && fam !== 'garden_pro') return [];
   const v = VOICE[fam];
   const staff = v.staff;

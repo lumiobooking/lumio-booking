@@ -47,7 +47,7 @@ type Check = { key: string; state: 'ok' | 'warn' | 'off'; title: string; detail:
 type KpiKey = 'newClients' | 'returning' | 'visits' | 'booked' | 'noShow' | 'sales' | 'calls' | 'reviews';
 export type GrowthView = {
   /** rt535: the trade's words for a garden or a shop — [pattern, flags, replacement] */
-  tradeWords?: [string, string, string][];
+  tradeWords?: [string, string, string][]; tradeKeep?: string[];
   /** rt536: the team's business brief (never on the client's link) */
   brief?: Brief;
   month: string; state: 'live' | 'closed' | 'future'; tz: string; today: string; salon: string;
@@ -387,7 +387,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   );
 
   return (
-    <TradeWords pairs={v.tradeWords}>
+    <TradeWords pairs={v.tradeWords} keep={v.tradeKeep}>
     <div id="lumio-doc" style={{ color: C.ink, fontSize: 15, lineHeight: 1.6, maxWidth: 1080, margin: '0 auto', background: C.panel, border: `1px solid ${C.line}`, borderRadius: 3, padding: phone ? '20px 16px 28px' : '44px 56px 56px', boxSizing: 'border-box' }}>
       {/* rt483: "Tải PDF" prints this document alone, every part in order. */}
       <style dangerouslySetInnerHTML={{ __html: `@media print { body * { visibility: hidden !important; } #lumio-doc, #lumio-doc * { visibility: visible !important; } #lumio-doc { position: absolute; left: 0; top: 0; width: 100%; max-width: none !important; border: 0 !important; padding: 0 !important; } .lumio-doc-noprint { display: none !important; } @page { margin: 14mm; } }` }} />

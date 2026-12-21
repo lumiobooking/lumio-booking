@@ -71,7 +71,7 @@ export function leaks(f: PlaybookFacts): LeakReport {
   // 1. Ít lượt hiển thị
   {
     const top = f.mapTop3;
-    const weakGrid = top && top.of > 0 && top.top3 / top.of < 0.2;
+    const weakGrid = top && top.of > 0 && top.top3 / top.of < 0.2 && !(typeof top.best === 'number' && top.top3 >= top.best);
     const fell = g && f.gbpPrev && f.gbpPrev.views > 0 && g.views < f.gbpPrev.views * 0.8;
     L.push({
       key: 'views', symptom: 'Ít lượt hiển thị',
@@ -166,7 +166,7 @@ function walkinLeaks(f: PlaybookFacts): LeakReport {
   const L: Leak[] = [];
   {
     const top = f.mapTop3;
-    const weakGrid = top && top.of > 0 && top.top3 / top.of < 0.2;
+    const weakGrid = top && top.of > 0 && top.top3 / top.of < 0.2 && !(typeof top.best === 'number' && top.top3 >= top.best);
     const fell = g && f.gbpPrev && f.gbpPrev.views > 0 && g.views < f.gbpPrev.views * 0.8;
     L.push({
       key: 'views', symptom: 'Ít lượt hiển thị',

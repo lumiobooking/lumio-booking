@@ -74,13 +74,30 @@ export interface Score { key: 'maps' | 'reviews' | 'booking' | 'social' | 'retai
  * the one number behind it. A verdict nobody can back with a number is
  * "unknown", with what would make it known — never a guess.
  */
+/**
+ * rt556 — "Yếu" only when the rivals on the same grid do better. In a dense
+ * city (a café in Quận 10) nobody is top 3 a kilometre away; #1 at the door and
+ * as good as the best rival is "cần cải thiện", not "yếu" next to a #1.
+ */
+type MapTop = { top3: number; of: number; best?: number };
+export function rivalsAsWeak(m: MapTop): boolean { return typeof m.best === 'number' && m.top3 >= m.best; }
+function mapLevel(m: MapTop): Level {
+  const r = m.top3 / m.of;
+  if (r >= 0.6) return 'good';
+  if (r >= 0.2 || rivalsAsWeak(m)) return 'improve';
+  return 'weak';
+}
+function mapRival(m: MapTop): string {
+  return typeof m.best === 'number' && m.top3 / m.of < 0.6 ? `; tiệm mạnh nhất khu vực: ${m.best}/${m.of}` : '';
+}
+
 export function scorecard(f: PlaybookFacts): Score[] {
   const blind = f.visits === 0 && f.unknownShow > 0;
   const online = ch(f, 'gmap', 'facebook', 'instagram', 'messenger', 'zalo', 'website', 'lumiolink', 'online');
   const maps: Score = !f.gbpConnected
     ? { key: 'maps', name: 'Google Maps', level: 'unknown', proof: 'Chưa nối hồ sơ Google của tiệm' }
     : f.mapTop3 && f.mapTop3.of > 0
-      ? { key: 'maps', name: 'Google Maps', level: f.mapTop3.top3 / f.mapTop3.of >= 0.6 ? 'good' : f.mapTop3.top3 / f.mapTop3.of >= 0.2 ? 'improve' : 'weak', proof: `Top 3 ở ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm` }
+      ? { key: 'maps', name: 'Google Maps', level: mapLevel(f.mapTop3), proof: `Top 3 ở ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm${mapRival(f.mapTop3)}` }
       : { key: 'maps', name: 'Google Maps', level: f.gbp && f.gbp.calls + f.gbp.directions > 0 ? 'improve' : 'unknown', proof: f.gbp ? `${f.gbp.calls} cuộc gọi · ${f.gbp.directions} lượt chỉ đường; chưa đo thứ hạng` : 'Chưa đo thứ hạng quanh tiệm' };
   const reviews: Score = !f.gbpConnected
     ? { key: 'reviews', name: 'Đánh giá Google', level: 'unknown', proof: 'Chưa nối hồ sơ Google của tiệm' }
@@ -125,7 +142,7 @@ export function assess(f: PlaybookFacts, worst: { symptom: string; check: string
   else if (f.mapTop3 && f.mapTop3.of > 0) {
     const r = f.mapTop3.top3 / f.mapTop3.of;
     if (r >= 0.6) S.push({ title: 'Google Maps đang mạnh', detail: `Tiệm nằm trong 3 kết quả đầu ở ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm khi khách tìm "${f.mapTop3.keyword}".` });
-    else if (r < 0.2) P.push({ title: 'Khách quanh tiệm ít thấy tiệm trên Google Maps', detail: `Chỉ ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm thấy tiệm trong 3 kết quả đầu.`, fix: 'Đẩy Google Maps: ảnh thật mỗi tuần, đánh giá mới, bài Google theo dịch vụ' });
+    else if (r < 0.2 && !rivalsAsWeak(f.mapTop3)) P.push({ title: 'Khách quanh tiệm ít thấy tiệm trên Google Maps', detail: `Chỉ ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm thấy tiệm trong 3 kết quả đầu.`, fix: 'Đẩy Google Maps: ảnh thật mỗi tuần, đánh giá mới, bài Google theo dịch vụ' });
   }
   if (f.reviews > 0 && f.reviewReplies >= f.reviews) S.push({ title: 'Đánh giá Google được chăm đều', detail: `${f.reviews} đánh giá mới trong tháng, đều đã được trả lời.` });
   else if (f.reviews > f.reviewReplies) P.push({ title: `${f.reviews - f.reviewReplies} đánh giá Google chưa được trả lời`, detail: 'Khách đọc đánh giá trước khi chọn tiệm; đánh giá không ai trả lời làm mất lòng tin.', fix: 'Trả lời mọi đánh giá trong ngày, xin đánh giá sau mỗi lượt làm' });

@@ -8,7 +8,7 @@ import { PlatformConfigService } from '../billing/platform-config.service';
 import { INDUSTRY_KEY, seoTrade } from '../public/seo-trade';
 import {
   aiCategory, aiPrompt, refineTrade, answerNames, cleanKeywords, defaultKeywords, gridPoints, gridSummary, GRID, KEEP_SCANS,
-  MAX_KEYWORDS, namesFromAnswer, positionOf, readMapItems, STEP_MI, VIS_KEY, VIS_KW_KEY,
+  MAX_KEYWORDS, namesFromAnswer, positionOf, readMapItems, STEP_MI, STEP_MI_VN, VIS_KEY, VIS_KW_KEY,
   type AiAnswer, type GridPoint, type KeywordRank, type VisibilityScan,
 } from './visibility';
 
@@ -177,7 +177,9 @@ export class VisibilityService {
     }));
 
     // 2. rt454: every keyword at 25 points around the shop (the report lets the owner switch keyword).
-    const pts = gridPoints(p.lat, p.lng);
+    // rt556: a city in Vietnam is dense — a café's customers come from ~1 km, so the points are 500 m apart, shown in km
+    const step = vi ? STEP_MI_VN : STEP_MI;
+    const pts = gridPoints(p.lat, p.lng, GRID, step);
     const grids: NonNullable<VisibilityScan['grid']>[] = [];
     for (const kw of kws) {
       const res: (GridPoint & { top3: string[] })[] = [];
@@ -191,7 +193,7 @@ export class VisibilityService {
         res.push(...part);
       }
       const sum = gridSummary(res, us.name);
-      grids.push({ keyword: kw, size: GRID, stepMi: STEP_MI, points: res.map(({ top3: _t, ...x }) => x), top3: sum.top3, competitors: sum.competitors.map((c) => ({ ...c, ...(where.get(c.name) ?? {}) })) });
+      grids.push({ keyword: kw, size: GRID, stepMi: step, ...(vi ? { unit: 'km' as const } : {}), points: res.map(({ top3: _t, ...x }) => x), top3: sum.top3, competitors: sum.competitors.map((c) => ({ ...c, ...(where.get(c.name) ?? {}) })) });
     }
     const grid = grids[0] ?? null;
 

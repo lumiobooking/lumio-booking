@@ -113,3 +113,16 @@ describe('rt480 — one salon’s plan never touches another’s', () => {
     await expect(svc.approvePlan('tA', ' ')).rejects.toThrow('ghi giúp tên');
   });
 });
+
+describe('rt556 — Google Maps verdict is read against the rivals on the same grid', () => {
+  it('#1 at the door and as good as the best rival is "cần cải thiện", not "yếu"', () => {
+    const m = scorecard(F({ mapTop3: { top3: 1, of: 25, keyword: 'quán cà phê gần đây', best: 2 } as never })).find((x) => x.key === 'maps')!;
+    expect(m.level).toBe('weak');
+    const n = scorecard(F({ mapTop3: { top3: 2, of: 25, keyword: 'quán cà phê gần đây', best: 2 } as never })).find((x) => x.key === 'maps')!;
+    expect(n.level).toBe('improve');
+    expect(n.proof).toContain('tiệm mạnh nhất khu vực: 2/25');
+  });
+  it('without rival data the old rule stands', () => {
+    expect(scorecard(F({ mapTop3: { top3: 1, of: 25, keyword: 'x' } })).find((x) => x.key === 'maps')!.level).toBe('weak');
+  });
+});

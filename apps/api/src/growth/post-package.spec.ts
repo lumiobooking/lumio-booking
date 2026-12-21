@@ -33,3 +33,17 @@ describe('rt550 — a package sold by the week (3 posts + 2 videos)', () => {
     expect(cal(15, null).length).toBe(15);
   });
 });
+
+import { holidaysOf, monthTheme } from './month-themes';
+describe('rt555 — a shop in Vietnam reads Vietnamese offers', () => {
+  it('Noel / New Year / Tết offers are said in Vietnamese', () => {
+    expect(monthTheme('cafe', '2026-12', 'VN', 'x').offer).toBe('Ưu đãi Noel');
+    expect(monthTheme('cafe', '2027-01', 'VN', 'x').offer).toBe('Ưu đãi Năm mới');
+    expect(holidaysOf('2027-01', 'US')[0].short).toBe('New Year');
+    expect(monthTheme('nail', '2026-12', 'US', 'x').offer).toBe('Christmas Special');
+  });
+  it('the calendar of a Vietnamese café has no English call to action', () => {
+    const days = contentCalendar({ trade: 'CAFE', services: [], monthStart: '2027-03-01', daysInMonth: 31, today: '2026-12-21', postDays: [], perWeek: 3, has, posted: {}, region: 'VN', clips: 2, perMonth: 15 }).days;
+    expect(JSON.stringify(days)).not.toMatch(/Order Ahead|Book Now|Special/);
+  });
+});

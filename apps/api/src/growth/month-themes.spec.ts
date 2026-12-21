@@ -8,7 +8,7 @@ const titles = (m: string, o?: Partial<CalendarInput>) => Object.fromEntries(cal
 describe('rt503 — every month its own angles, holidays placed by themselves', () => {
   it('the same subject changes its angle month to month (the CEO’s Tháng 1 · 2 · 3)', () => {
     const [jan, feb, mar] = ['2027-01', '2027-02', '2027-03'].map((m) => titles(m));
-    expect([jan.brand, feb.brand, mar.brand]).toEqual(['Câu chuyện tiệm', 'Điểm khác biệt của tiệm', 'Cam kết chất lượng']);
+    expect([jan.brand, feb.brand, mar.brand]).toEqual(['Câu chuyện tiệm', 'Điểm khác biệt của tiệm', 'Cách tiệm giữ chất lượng mỗi ngày']);
     expect([jan.tips, feb.tips, mar.tips]).toEqual(['Phân biệt Gel và Acrylic', 'Lợi ích của Pedicure', 'Cách chọn dáng móng']);
     expect([jan.faq, feb.faq, mar.faq]).toEqual(['Gel giữ được bao lâu?', 'Có cần đặt lịch trước không?', 'Nên làm móng bao lâu một lần?']);
     expect([jan.book, feb.book, mar.book]).toEqual(['Mời đặt lịch', 'Mời đi cùng bạn bè', 'Mời khách cũ quay lại']);
@@ -44,7 +44,7 @@ describe('rt503 — every month its own angles, holidays placed by themselves', 
   });
 
   it('Vietnam’s February is Tết, not Valentine', () => {
-    expect(titles('2027-02', { region: 'VN' })).toMatchObject({ result: 'Mẫu Tết Nguyên Đán', offer: 'Tết Special' });
+    expect(titles('2027-02', { region: 'VN' })).toMatchObject({ result: 'Mẫu Tết Nguyên Đán', offer: 'Ưu đãi Tết' });
   });
 
   it('every trade gets its own angles', () => {

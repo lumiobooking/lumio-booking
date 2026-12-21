@@ -684,7 +684,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
               <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { pick(k); window.scrollTo({ top: 0 }); }}
                 style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, font: 'inherit', fontSize: 12, fontWeight: 600, color: on ? ACCENT : SOFT, cursor: 'pointer' }}>
                 <span style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 2, display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700, background: on ? ACCENT : D.soft, color: on ? '#fff' : INK }}>
-                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : k === 'growth' ? '↗' : '$'}
+                  {k === 'todo' ? need : k === 'hot' ? (hot || '★') : k === 'cal' ? '▦' : k === 'growth' ? '↗' : ads?.currency === 'VND' ? '₫' : '$'}
                 </span>
                 {tabLabel(k)}
               </button>

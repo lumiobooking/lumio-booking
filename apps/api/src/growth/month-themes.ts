@@ -45,7 +45,7 @@ export function holidaysOf(month: string, region: Region): Holiday[] {
   const out: Holiday[] = [];
   const add = (mm: number, d: number, name: string, short: string, big = true, design = big) => { if (mm === m) out.push({ date: `${y}-${pad(mm)}-${pad(d)}`, name, short, big, design }); };
   const fixed = (md: string | undefined, name: string, short: string, big = true) => { if (md) add(Number(md.slice(0, 2)), Number(md.slice(3, 5)), name, short, big); };
-  add(1, 1, 'Năm mới', 'New Year', true, false);
+  add(1, 1, 'Năm mới', region === 'VN' ? 'Năm mới' : 'New Year', true, false);
   // Tết leads in Vietnam; elsewhere Valentine leads February and Lunar New Year is mentioned.
   fixed(TET[y], 'Tết Nguyên Đán', region === 'VN' ? 'Tết' : 'Lunar New Year', region === 'VN');
   add(2, 14, 'Valentine', 'Valentine');
@@ -79,7 +79,7 @@ export function seasonOf(month: string, region: Region): { vi: string; en: strin
 /** Each slot's angle, three (or more) per trade, rotating by month. {svc} = one of the salon's services. */
 type Angles = Partial<Record<SlotKey, string[]>>;
 const COMMON: Angles = {
-  brand: ['Câu chuyện tiệm', 'Điểm khác biệt của tiệm', 'Cam kết chất lượng'],
+  brand: ['Câu chuyện tiệm', 'Điểm khác biệt của tiệm', 'Cách tiệm giữ chất lượng mỗi ngày'],
   team: ['Giới thiệu chủ tiệm', 'Giới thiệu đội ngũ', 'Kỹ năng và kinh nghiệm của đội ngũ'],
   review: ['Trải nghiệm dịch vụ', 'Chất lượng phục vụ', 'Khách hàng thân thiết'],
   new: ['Bộ sưu tập mới', 'Mẫu thiết kế mới', 'Combo dịch vụ'],
@@ -267,7 +267,11 @@ export function monthTheme(fam: Fam, month: string, region: Region, defaultOffer
   const designBy = holidays.find((h) => h.big && h.design) ?? null;
   // rt511: the month's look in the trade's own word — Mẫu, Kiểu mi, Kiểu tóc, Liệu trình, Gói thư giãn, Món, Phòng khám.
   const design = `${VOICE[fam].look} ${designBy ? designBy.name : season.vi}`;
-  const offer = fam === 'garden_pro' ? (big ? `Khảo sát trước ${big.short}` : 'Mời xem cây tại vườn') : big ? `${big.short} Special` : (Number(month.slice(5, 7)) % 3 === 0 ? `${season.en} Special` : defaultOffer);
+  // rt555: a shop in Vietnam reads "Ưu đãi Noel", never "Noel Special"
+  const vn = region === 'VN';
+  const offer = fam === 'garden_pro' ? (big ? `Khảo sát trước ${big.short}` : 'Mời xem cây tại vườn')
+    : big ? (vn ? `Ưu đãi ${big.short}` : `${big.short} Special`)
+      : (Number(month.slice(5, 7)) % 3 === 0 ? (vn ? `Ưu đãi ${season.vi}` : `${season.en} Special`) : defaultOffer);
   const i = idx(month);
   const angle = (slot: SlotKey, services: string[], n: number): string | null => {
     if (slot === 'hero') return services.length ? services[i % services.length] : null;

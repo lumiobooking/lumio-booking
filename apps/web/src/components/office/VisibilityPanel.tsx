@@ -121,7 +121,7 @@ function KeywordEditor({ vis }: { vis: VisState }) {
             style={{ border: 0, background: C.ink, color: '#fff', borderRadius: 2, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Lưu từ khoá</button>
         )}
         {saved && !changed && <span style={{ fontSize: 13, color: C.go }}>Đã lưu. Bấm “Đo lại” để đo các từ khoá mới.</span>}
-        {!changed && !saved && <span style={{ fontSize: 13, color: C.faint }}>Khách thường gõ “... near me” hoặc kèm tên khu (ví dụ “nails fremantle”). Để trống thì Lumio tự chọn theo ngành.</span>}
+        {!changed && !saved && <span style={{ fontSize: 13, color: C.faint }}>Khách thường gõ “... near me” (Mỹ, Canada, Úc) hoặc “... gần đây” (Việt Nam), hoặc kèm tên khu (ví dụ “cafe quận 10”). Để trống thì Lumio tự chọn theo ngành.</span>}
       </div>
     </div>
   );

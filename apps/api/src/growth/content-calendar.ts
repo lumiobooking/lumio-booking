@@ -146,6 +146,13 @@ const MATRIX: Record<Fam, string[]> = {
   shop: ['Sản phẩm, dịch vụ chính', 'Kiến thức, cách chọn', 'Sản phẩm thật đang có', 'Cách làm, cách chuẩn bị', 'Feedback khách', 'Đội ngũ', 'Ưu đãi theo dịp', 'Gọi hoặc nhắn tin', 'Nhắc khách quay lại'],
   dental: ['Khám, lấy cao răng, tẩy trắng, niềng', 'Chăm sóc răng tại nhà', 'Phòng khám, trải nghiệm (không ảnh trong miệng)', 'Quy trình khám', 'Trải nghiệm bệnh nhân', 'Bác sĩ, trợ thủ', 'Gói khám định kỳ', 'Book Appointment', 'Nhắc khám 6 tháng'],
 };
+/** rt555: the English offer / call-to-action words, said the Vietnamese way for a shop in Vietnam. */
+export const VN_WORDS: Record<string, string> = {
+  'Weekday Special': 'Ưu đãi ngày thường', 'Lunch Special': 'Ưu đãi buổi trưa', 'Treatment Package': 'Gói liệu trình',
+  'Book Now': 'Đặt lịch', 'Book Appointment': 'Đặt lịch hẹn', 'Order Now': 'Đặt món', 'Order Ahead': 'Chỉ đường tới quán',
+  'Loyalty, Gift Card': 'Tích điểm, thẻ quà', 'Nail technician': 'Thợ nail', 'Lash artist': 'Thợ nối mi', 'Stylist': 'Thợ tóc',
+};
+export const vnWord = (w: string, vn: boolean) => (vn ? VN_WORDS[w] ?? w : w);
 const MATRIX_ROWS = ['Dịch vụ', 'Kiến thức', 'Kết quả thực tế', 'Quy trình', 'Review', 'Đội ngũ', 'Ưu đãi', 'Chuyển đổi', 'Giữ chân'];
 
 /** What each channel is for (the playbook's table 6). */
@@ -199,8 +206,9 @@ export function contentCalendar(x: CalendarInput): Calendar {
   const noBook = NO_BOOKING_FAMS.includes(fam);
   const svc = [...x.services.filter(Boolean), ...k.svc].filter((v, i, a) => a.indexOf(v) === i);
   const ba = !NO_BEFORE_AFTER.includes(fam);
-  const offerName = MATRIX[fam][6];
-  const cta = MATRIX[fam][7];
+  const vnShop = x.region === 'VN';
+  const offerName = vnWord(MATRIX[fam][6], vnShop);
+  const cta = vnWord(MATRIX[fam][7], vnShop);
   const social = [x.has.facebook && 'Facebook', x.has.instagram && 'Instagram'].filter(Boolean) as string[];
   const feed = social.length ? social.join(' · ') : 'Facebook · Instagram';
   const reels = [x.has.instagram || !x.has.facebook ? 'Reels' : 'Facebook Reels', x.has.tiktok && 'TikTok', x.has.youtube && 'YouTube Shorts'].filter(Boolean).join(' · ');
@@ -221,7 +229,7 @@ export function contentCalendar(x: CalendarInput): Calendar {
   // rt501: the fifteen subjects of the month, every other day, written for this trade.
   // rt503: each subject gets this month's angle; the month's big holiday pulls the offer post just before it.
   const month = x.monthStart.slice(0, 7);
-  const theme = monthTheme(fam, month, x.region ?? 'US', MATRIX[fam][6]);
+  const theme = monthTheme(fam, month, x.region ?? 'US', offerName);
   // A 28-day February keeps the last subject ("Mời đặt lịch") on its last day.
   // rt547: how many posts follow the salon's package (default fifteen — the route as it was).
   const per = cleanPerMonth(x.perMonth ?? 15);
@@ -311,7 +319,7 @@ export function contentCalendar(x: CalendarInput): Calendar {
 
   /** The eight subjects the weekly rotation did not have, per trade (KIT + MATRIX). */
   function slotItem(slot: SlotKey, key: TopicKey, s: string): It {
-    const staff = MATRIX[fam][5];
+    const staff = vnWord(MATRIX[fam][5], vnShop);
     const care = MATRIX[fam][1];
     switch (slot) {
       case 'brand': return { kind: rich ? 'video' : 'carousel', channel: rich ? reels : feed, title: food ? `Chào bạn, đây là ${k.name} của chúng tôi` : `Chào bạn, đây là ${k.name} của chúng tôi: chúng tôi làm gì, khác ở đâu`, show: [rich ? `Video dựng từ ${have.toLowerCase()}: mặt tiền, không gian, ${k.seat}` : made, `Một câu nói điều tiệm làm tốt nhất (lấy từ ${food ? 'món bán chạy' : 'dịch vụ được đặt nhiều nhất'})`, 'Địa chỉ, giờ mở cửa', `Cuối: nút ${cta}`], value: 'Người mới biết tiệm là ai, ở đâu, khác gì.', measure: 'Lượt theo dõi mới, lượt xem trang', source: rich ? 'existing' : 'lumio', fallback: null };
@@ -341,8 +349,8 @@ export function contentCalendar(x: CalendarInput): Calendar {
       case 'review': return { kind: 'photo', channel: feed, title: `Khách nói gì về ${s}`, show: ['Trích nguyên văn một đánh giá Google 5 sao, tên viết tắt', made, 'Số sao và tổng số đánh giá của tiệm trên Google'], value: 'Uy tín từ người thật, giống người đang xem.', measure: 'Lượt đọc, đánh giá Google mới', source: 'lumio', fallback: null };
       case 'offer': return { kind: rich ? 'video' : 'photo', channel: rich ? reels : feed, title: `${s} · ${offerName} · ${cta}`, show: ['Khung giờ còn trống thật trong tuần, lấy từ lịch của tiệm', 'Ưu đãi chỉ ghi khi tiệm đang có (Lumio không tự đặt ưu đãi)', rich ? `Nền: ${have.toLowerCase()}` : made, `Nút ${cta}`], value: 'Khách có lý do đặt ngay hôm nay.', measure: 'Lịch hẹn trong 48 giờ sau khi đăng', source: rich ? 'existing' : 'lumio', fallback: null };
       case 'space': return rich
-        ? { kind: 'video', channel: reels, title: food ? 'Một vòng quanh quán' : `${MATRIX[fam][5]} và không gian tiệm`, show: [`Video dựng từ ảnh không gian và ảnh ${food ? 'món' : 'thợ'} có trong kho`, `Tên ${food ? 'món đặc trưng' : 'thợ và dịch vụ sở trường'}, lấy từ trang đặt lịch của tiệm`, `Cuối: nút ${cta}`], value: 'Khách biết ai làm cho mình và cảm thấy quen trước khi đến.', measure: 'Lượt xem hết, lượt theo dõi mới', source: 'existing', fallback: null }
-        : { kind: 'photo', channel: feed, title: food ? 'Món đặc trưng của quán' : `Đội ngũ của tiệm: ${MATRIX[fam][5].toLowerCase()}`, show: ['Một ảnh không gian hoặc ảnh cả đội, thợ gửi qua mã QR ở quầy', `Tên ${food ? 'món' : 'thợ và dịch vụ sở trường'}, lấy từ trang đặt lịch của tiệm`], value: 'Khách biết ai làm cho mình và cảm thấy quen trước khi đến.', measure: 'Lượt xem, lượt theo dõi mới', source: 'optional', fallback: `Chưa có ảnh: Lumio thiết kế bài giới thiệu ${food ? 'món' : 'từng thợ'} bằng tên và ${food ? 'giá từ menu' : 'dịch vụ sở trường'}.` };
+        ? { kind: 'video', channel: reels, title: food ? 'Một vòng quanh quán' : `${vnWord(MATRIX[fam][5], vnShop)} và không gian tiệm`, show: [`Video dựng từ ảnh không gian và ảnh ${food ? 'món' : 'thợ'} có trong kho`, `Tên ${food ? 'món đặc trưng' : 'thợ và dịch vụ sở trường'}, lấy từ trang đặt lịch của tiệm`, `Cuối: nút ${cta}`], value: 'Khách biết ai làm cho mình và cảm thấy quen trước khi đến.', measure: 'Lượt xem hết, lượt theo dõi mới', source: 'existing', fallback: null }
+        : { kind: 'photo', channel: feed, title: food ? 'Món đặc trưng của quán' : `Đội ngũ của tiệm: ${vnWord(MATRIX[fam][5], vnShop).toLowerCase()}`, show: ['Một ảnh không gian hoặc ảnh cả đội, thợ gửi qua mã QR ở quầy', `Tên ${food ? 'món' : 'thợ và dịch vụ sở trường'}, lấy từ trang đặt lịch của tiệm`], value: 'Khách biết ai làm cho mình và cảm thấy quen trước khi đến.', measure: 'Lượt xem, lượt theo dõi mới', source: 'optional', fallback: `Chưa có ảnh: Lumio thiết kế bài giới thiệu ${food ? 'món' : 'từng thợ'} bằng tên và ${food ? 'giá từ menu' : 'dịch vụ sở trường'}.` };
       case 'retain': return { kind: 'photo', channel: `${feed} · Story`, title: `Tuần mới: ${MATRIX[fam][8].toLowerCase()}`, show: ['Chỗ trống tuần tới, lấy từ lịch của tiệm', `Nhắc: ${k.again}`, made], value: 'Khách cũ nhớ quay lại, khách mới tương tác với tiệm.', measure: 'Bình luận, khách cũ đặt lại', source: 'lumio', fallback: null };
     }
   }

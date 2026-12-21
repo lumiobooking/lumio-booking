@@ -39,3 +39,16 @@ describe('rt537 — a café is not a restaurant', () => {
     });
   }
 });
+
+import { drinkWords as dw549 } from './trade-voice';
+describe('rt549 — a café is walked into, not booked', () => {
+  it('rewrites the booking sentences of the shared plan for a café', () => {
+    const t = dw549('cafe', 'Quảng cáo nhỏ cho 1 dịch vụ · đo xem tiền bỏ ra mang về bao nhiêu lịch hẹn · Còn chỗ tuần này · Khách muốn đến phải đặt được ngay');
+    expect(t).toContain('1 món signature');
+    expect(t).toContain('khách ghé quán');
+    expect(t).not.toMatch(/dịch vụ|lịch hẹn|đặt được ngay/);
+  });
+  it('leaves a salon untouched', () => {
+    expect(dw549('nail' as never, 'Quảng cáo nhỏ cho 1 dịch vụ')).toBe('Quảng cáo nhỏ cho 1 dịch vụ');
+  });
+});

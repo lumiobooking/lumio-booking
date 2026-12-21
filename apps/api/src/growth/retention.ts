@@ -186,7 +186,7 @@ export function retention(input: { trade: string; currency: string; s: ProgramSe
       const redeemedPts = p.redeemed.reduce((a, x) => a + Math.abs(x.points), 0);
       return {
         key: 'points', name: 'Tích điểm',
-        gets: `${isVnd(input.currency) ? '1.000đ' : '$1'} = ${s.points.perDollar} điểm, đủ ${s.points.minRedeem} điểm giảm ${money(s.points.minRedeem * s.points.centsPerPoint, input.currency)}`,
+        gets: `${isVnd(input.currency) ? `10.000đ = ${Math.round(s.points.perDollar * 100 * 100) / 100}` : `$1 = ${s.points.perDollar}`} điểm, đủ ${s.points.minRedeem} điểm giảm ${money(s.points.minRedeem * s.points.centsPerPoint, input.currency)}`,
         when: 'Sau mỗi lần trả tiền', state: s.points.on ? 'on' : 'off',
         did: p.earnedClients ? `Cộng điểm cho ${p.earnedClients} khách` : null,
         result: p.earnedClients || p.redeemed.length ? (p.redeemed.length ? `${p.redeemed.length} lần đổi điểm` : 'Chưa có lần đổi điểm') : null,

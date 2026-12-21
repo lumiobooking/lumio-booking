@@ -303,6 +303,16 @@ const DRINK_PHRASES: [RegExp, (f: Fam) => string][] = [
   [/món bán chạy/g, (f) => (f === 'cafe' ? 'đồ uống bán chạy' : 'bánh bán chạy')],
   [/đặt bàn/g, (f) => (f === 'cafe' ? 'order mang đi' : 'đặt bánh trước')],
   [/thực khách/g, () => 'khách'],
+  // rt549: a café is walked into, not booked — the plan and the report say so (Tiệm Trà Vườn Nắng)
+  [/Quảng cáo nhỏ cho 1 dịch vụ bán chạy/g, (f) => (f === 'cafe' ? 'Quảng cáo nhỏ cho đồ uống bán chạy' : 'Quảng cáo nhỏ cho bánh bán chạy')],
+  [/Quảng cáo nhỏ cho 1 dịch vụ/g, (f) => (f === 'cafe' ? 'Quảng cáo nhỏ cho 1 món signature' : 'Quảng cáo nhỏ cho 1 loại bánh')],
+  [/mang về bao nhiêu lịch hẹn/g, () => 'mang về bao nhiêu khách ghé quán'],
+  [/Lý do đặt tuần này: khung giờ còn trống/g, () => 'Lý do ghé tuần này: ưu đãi giờ vắng'],
+  [/Các khung giờ còn trống thật \(lấy từ lịch của tiệm\)/g, () => 'Khung giờ quán còn vắng, còn chỗ ngồi đẹp'],
+  [/Còn chỗ tuần này/g, () => 'Chiều nay còn chỗ đẹp'],
+  [/Khách muốn đến phải đặt được ngay/g, () => 'Khách muốn đến phải thấy ngay giá và đường tới quán'],
+  [/Mỗi ảnh một dịch vụ/g, () => 'Mỗi ảnh một món'],
+  [/tên dịch vụ, thời gian làm, giá từ menu/g, () => 'tên món, giá từ menu'],
 ];
 
 export function drinkWords(fam: Fam, text: string): string {

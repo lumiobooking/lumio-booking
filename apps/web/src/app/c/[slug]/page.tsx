@@ -263,7 +263,10 @@ export default function CustomerAccountPage() {
                       <div style={{ height: 10, background: BG, borderRadius: 6, overflow: 'hidden' }}><div style={{ width: `${Math.min(100, (me.points.points / me.points.minRedeem) * 100)}%`, height: '100%', background: accent }} /></div>
                       <div style={{ fontSize: 15, color: INK }}>{L(`Còn ${me.points.toNext} điểm nữa để được giảm ${money(me.points.nextRewardCents)}.`, `${me.points.toNext} more points to get ${money(me.points.nextRewardCents)} off.`)}</div>
                     </>}
-                <div style={{ fontSize: 13, color: MUTE }}>{L(`Mỗi $1 chi tiêu được ${me.points.earnPerDollar} điểm.`, `You earn ${me.points.earnPerDollar} point per $1 spent.`)}</div>
+                <div style={{ fontSize: 13, color: MUTE }}>{currency === 'VND'
+                  // rt549: đồng have no cents — points are counted per 100đ, so say it per 10.000đ
+                  ? L(`Mỗi 10.000đ chi tiêu được ${Math.round(me.points.earnPerDollar * 100 * 100) / 100} điểm.`, `You earn ${Math.round(me.points.earnPerDollar * 100 * 100) / 100} points per 10,000₫ spent.`)
+                  : L(`Mỗi $1 chi tiêu được ${me.points.earnPerDollar} điểm.`, `You earn ${me.points.earnPerDollar} point per $1 spent.`)}</div>
               </div>
               {me.points.history.length > 0 && (
                 <div style={{ ...card, padding: '2px 16px' }}>

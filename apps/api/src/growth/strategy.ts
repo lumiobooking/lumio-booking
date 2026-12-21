@@ -385,7 +385,7 @@ function walkinOutcomes(f: PlaybookFacts, extra: { articles: number }): Outcome[
 
 export function value(x: { booked: number; salesCents: number | null; tickets: number; baseBooked: number | null; baseLabel: string | null; walkin?: boolean }): Value {
   // rt528: no Lumio bookings → no money is worked out from guesses.
-  if (x.walkin) return { bookings: x.booked, avgTicketCents: null, estCents: null, baseBooked: null, baseLabel: null, note: 'Chưa quy ra tiền: Lumio không thấy hoá đơn của quán, tiệm. Anh/chị báo số đơn hoặc doanh thu mỗi tuần thì Lumio so được trước và sau.' };
+  if (x.walkin) return { bookings: x.booked, avgTicketCents: null, estCents: null, baseBooked: null, baseLabel: null, note: 'Chưa quy ra tiền: Lumio không thấy hoá đơn của tiệm (chưa tính tiền trên Lumio). Anh/chị báo số đơn hoặc doanh thu mỗi tuần thì Lumio so được trước và sau.' };
   const avg = x.salesCents !== null && x.tickets > 0 ? Math.round(x.salesCents / x.tickets) : null;
   return {
     bookings: x.booked, avgTicketCents: avg, estCents: avg !== null ? avg * x.booked : null,

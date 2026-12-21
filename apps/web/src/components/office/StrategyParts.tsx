@@ -285,7 +285,7 @@ export function ValueCard({ v, phone, walkin = false }: { v: StrategyView['value
   const diff = v.baseBooked !== null ? v.bookings - v.baseBooked : null;
   if (walkin) return (
     <div style={{ ...box, display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', overflow: 'hidden' }}>
-      {([['Khách liên hệ tháng này', v.bookings.toLocaleString('en-US'), 'gọi, chỉ đường, vào web, nhắn tin'], ['Giá trị ước tính', 'Chưa tính được', 'Lumio không thấy hoá đơn của quán, tiệm']] as [string, string, string][]).map(([label, big, sub], i) => (
+      {([['Khách liên hệ tháng này', v.bookings.toLocaleString('en-US'), 'gọi, chỉ đường, vào web, nhắn tin'], ['Giá trị ước tính', 'Chưa tính được', 'Lumio chưa thấy hoá đơn của tiệm']] as [string, string, string][]).map(([label, big, sub], i) => (
         <div key={label} style={{ padding: '16px 18px', borderLeft: !phone && i ? `1px solid ${C.line}` : 0, borderTop: phone && i ? `1px solid ${C.line}` : 0, display: 'grid', gap: 2 }}>
           <span style={{ fontSize: 13, color: C.mute }}>{label}</span>
           <span style={{ fontSize: 28, fontWeight: 600, fontFamily: serif, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{big}</span>

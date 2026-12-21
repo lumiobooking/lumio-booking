@@ -389,7 +389,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
   return (
     <TradeWords pairs={v.tradeWords} keep={v.tradeKeep}>
     <div id="lumio-doc" style={{ color: C.ink, fontSize: 15, lineHeight: 1.6, maxWidth: 1080, margin: '0 auto', background: C.panel, border: `1px solid ${C.line}`, borderRadius: 3, padding: phone ? '20px 16px 28px' : '44px 56px 56px', boxSizing: 'border-box' }}>
-      {/* rt483: "Tải PDF" prints this document alone, every part in order. */}
+      {/* rt559: no "Tải PDF" button (CEO). */}
       <style dangerouslySetInnerHTML={{ __html: `@media print { body * { visibility: hidden !important; } #lumio-doc, #lumio-doc * { visibility: visible !important; } #lumio-doc { position: absolute; left: 0; top: 0; width: 100%; max-width: none !important; border: 0 !important; padding: 0 !important; } .lumio-doc-noprint { display: none !important; } @page { margin: 14mm; } }` }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 24, minWidth: 0 }}>
         {/* rt479: the cover — what this is, for whom, by whom, how fresh. */}
@@ -405,7 +405,6 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
               <button type="button" className="lumio-doc-noprint" aria-label="Tháng trước" disabled={!v.nav.prev || busy} onClick={() => v.nav.prev && setMonth(v.nav.prev)} style={navBtn(!v.nav.prev)}>‹</button>
               <span style={{ fontSize: 14, fontWeight: 600, padding: '0 6px', fontVariantNumeric: 'tabular-nums' }}>{monthVi(v.month)}</span>
               <button type="button" className="lumio-doc-noprint" aria-label="Tháng sau" disabled={!v.nav.next || busy} onClick={() => v.nav.next && setMonth(v.nav.next)} style={navBtn(!v.nav.next)}>›</button>
-              {v.state !== 'future' && <button type="button" className="lumio-doc-noprint" onClick={() => { setView('report'); setPrinting(true); }} style={{ ...navBtn(false), fontWeight: 600, marginLeft: 8, padding: '0 14px' }}>Tải PDF</button>}
             </div>
           </div>
           <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>

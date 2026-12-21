@@ -126,3 +126,20 @@ describe('rt527b: advice is not a salon name', () => {
     expect(namesFromAnswer('1. Ai Lashes\n2. Lash & Brow Bar')).toEqual(['Ai Lashes', 'Lash & Brow Bar']);
   });
 });
+
+import { defaultKeywords as dk553 } from './visibility';
+describe('rt553 — a shop in Vietnam is measured with Vietnamese searches', () => {
+  it('a Vietnamese café gets Vietnamese keywords, never "near me"', () => {
+    const k = dk553('CAFE', 'Tiệm Trà Vườn Nắng', true);
+    expect(k[0]).toBe('quán cà phê gần đây');
+    expect(k.join(' ')).not.toMatch(/near me|coffee shop/);
+  });
+  it('every trade has Vietnamese keywords', () => {
+    for (const t of ['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'CAFE', 'BAKERY', 'BUBBLE_TEA', 'RESTAURANT', 'FAST_FOOD', 'DENTAL', 'GARDEN'] as const) {
+      expect(dk553(t as never, '', true).join(' ')).not.toMatch(/near me/);
+    }
+  });
+  it('a US café keeps English', () => {
+    expect(dk553('CAFE', 'Happy Cafe', false)[0]).toBe('coffee shop near me');
+  });
+});

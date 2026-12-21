@@ -67,7 +67,7 @@ export class VisibilityService {
     const row: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: VIS_KW_KEY } } }).catch(() => null);
     const own = cleanKeywords(row?.value);
     if (own.length) return own;
-    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, businessType: true } });
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, businessType: true, market: true } });
     const [ind, services] = await Promise.all([
       this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null),
       this.db.service.findMany({ where: { tenantId }, select: { name: true }, take: 60 }).catch(() => []),
@@ -78,7 +78,7 @@ export class VisibilityService {
     const fromBrief = cleanBrief(br?.value).keywords;
     if (fromBrief.length) return fromBrief.slice(0, MAX_KEYWORDS);
     const trade = refineTrade(seoTrade({ businessType: t?.businessType, storedIndustry: ind?.value ?? null, tenantName: t?.name, serviceNames: names }), t?.name ?? '');
-    return defaultKeywords(trade, `${t?.name ?? ''} ${names.join(' ')}`).slice(0, MAX_KEYWORDS);
+    return defaultKeywords(trade, `${t?.name ?? ''} ${names.join(' ')}`, String(t?.market ?? '').toUpperCase() === 'VN').slice(0, MAX_KEYWORDS);
   }
 
   /** What the report shows: the latest scan and the one before it, plus the keywords in use. */

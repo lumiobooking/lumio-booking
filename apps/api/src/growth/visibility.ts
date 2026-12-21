@@ -36,7 +36,29 @@ export interface VisibilityScan {
 }
 
 /** What a customer types, by trade — short "near me" searches, the way people search Maps. */
-export function defaultKeywords(trade: SeoTrade, words: string): string[] {
+/**
+ * rt553 — A SHOP IN VIETNAM IS SEARCHED IN VIETNAMESE. Nobody in Sài Gòn types
+ * "coffee shop near me"; they type "quán cà phê gần đây". Measured with the
+ * words its own customers use, by trade.
+ */
+export const VN_KEYWORDS: Record<string, string[]> = {
+  NAIL: ['tiệm nail gần đây', 'làm nail đẹp', 'sơn gel gần đây', 'nối móng tay'],
+  LASH: ['nối mi gần đây', 'tiệm nối mi', 'uốn mi', 'nối mi đẹp'],
+  HAIR: ['tiệm tóc gần đây', 'salon tóc', 'cắt tóc nữ đẹp', 'nhuộm tóc'],
+  SPA: ['spa gần đây', 'chăm sóc da mặt', 'gội đầu dưỡng sinh', 'spa uy tín'],
+  MASSAGE: ['massage gần đây', 'massage body', 'massage chân', 'massage thư giãn'],
+  CAFE: ['quán cà phê gần đây', 'quán cafe đẹp', 'cafe sân vườn', 'cafe yên tĩnh làm việc'],
+  BAKERY: ['tiệm bánh gần đây', 'bánh kem sinh nhật', 'bánh ngọt ngon', 'tiệm bánh mì'],
+  BUBBLE_TEA: ['quán trà sữa gần đây', 'trà sữa ngon', 'trà trái cây', 'quán trà sữa đẹp'],
+  RESTAURANT: ['quán ăn gần đây', 'nhà hàng gần đây', 'quán ăn ngon', 'nhà hàng gia đình'],
+  FAST_FOOD: ['quán ăn gần đây', 'quán ăn ngon', 'cơm trưa văn phòng', 'đồ ăn mang đi'],
+  DENTAL: ['nha khoa gần đây', 'nha khoa uy tín', 'niềng răng', 'trồng răng implant'],
+  GARDEN: ['vườn cây cảnh gần đây', 'cây tùng nhật', 'bonsai đẹp', 'cây cảnh văn phòng'],
+  SERVICE: ['cửa hàng gần đây'],
+};
+
+export function defaultKeywords(trade: SeoTrade, words: string, vn = false): string[] {
+  if (vn) return VN_KEYWORDS[trade] ?? ['cửa hàng gần đây'];
   const w = words.toLowerCase();
   const viet = /\b(pho|phở|banh mi|bánh mì|bun|bún|viet|vietnamese|saigon|hanoi|com tam|cơm tấm)\b/.test(w);
   switch (trade) {

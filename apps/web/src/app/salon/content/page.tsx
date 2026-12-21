@@ -7288,18 +7288,27 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
   const [msg, setMsg] = useState<string | null>(null);
   const T = (v: string, e: string) => (vi ? v : e);
   // rt547: posts a month follow the salon's package.
-  const [per, setPer] = useState<number | null>(null);
+  // rt550: a package is sold by the month ("m:15") or by the week ("w:3:2" = 3 photo posts + 2 videos a week)
+  const [per, setPer] = useState<string | null>(null);
+  const keyOf = (r: { perMonth: number; week?: { photos: number; videos: number } | null }) => (r.week ? `w:${r.week.photos}:${r.week.videos}` : `m:${r.perMonth}`);
   useEffect(() => {
     if (!token) return;
-    apiFetch<{ perMonth: number }>('/growth/posts-per-month', { token }).then((r) => setPer(r.perMonth)).catch(() => setPer(15));
+    apiFetch<{ perMonth: number; week?: { photos: number; videos: number } | null }>('/growth/posts-per-month', { token }).then((r) => setPer(keyOf(r))).catch(() => setPer('m:15'));
   }, [token]);
-  async function changePer(n: number) {
-    if (!token || n === per) return;
+  const PKG: [string, string][] = [
+    ...[4, 6, 8, 10, 12, 15, 20, 30].map((n) => [`m:${n}`, T(`${n} bài/tháng`, `${n} a month`)] as [string, string]),
+    ...([[2, 1], [3, 1], [3, 2], [4, 2], [4, 3], [5, 2]] as const).map(([p, v]) => [`w:${p}:${v}`, T(`${p} bài + ${v} video/tuần`, `${p} posts + ${v} videos a week`)] as [string, string]),
+  ];
+  async function changePer(key: string) {
+    if (!token || key === per) return;
     setBusy(true); setMsg(null);
+    const [kind, a, b] = key.split(':');
+    const body = kind === 'w' ? { perMonth: 15, week: { photos: Number(a), videos: Number(b) }, month } : { perMonth: Number(a), week: null, month };
     try {
-      const r = await apiFetch<{ perMonth: number; fill?: { added: number; refreshed?: number } }>('/growth/posts-per-month', { method: 'PATCH', token, body: { perMonth: n, month } });
-      setPer(r.perMonth);
-      setMsg(T(`Đã đổi sang ${r.perMonth} bài/tháng. Ngày do máy điền mà chưa ai sửa đã được sắp lại; ngày team đã sửa giữ nguyên.`, `Now ${r.perMonth} posts a month. Untouched auto days were rearranged; days the team edited are kept.`));
+      const r = await apiFetch<{ perMonth: number; week?: { photos: number; videos: number } | null; fill?: { added: number; refreshed?: number } }>('/growth/posts-per-month', { method: 'PATCH', token, body });
+      setPer(keyOf(r));
+      const label = r.week ? T(`${r.week.photos} bài + ${r.week.videos} video mỗi tuần`, `${r.week.photos} posts + ${r.week.videos} videos a week`) : T(`${r.perMonth} bài/tháng`, `${r.perMonth} posts a month`);
+      setMsg(T(`Đã đổi sang ${label}. Ngày do máy điền mà chưa ai sửa đã được sắp lại; ngày team đã sửa giữ nguyên.`, `Now ${label}. Untouched auto days were rearranged; days the team edited are kept.`));
       onDone();
     } catch (e) { setMsg(e instanceof Error ? e.message : 'error'); }
     finally { setBusy(false); }
@@ -7323,9 +7332,10 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
       </button>
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
         {T('Số bài theo gói', 'Posts by package')}
-        <select value={per ?? 15} disabled={busy || per === null} onChange={(e) => void changePer(Number(e.target.value))}
+        <select value={per ?? 'm:15'} disabled={busy || per === null} onChange={(e) => void changePer(e.target.value)}
           style={{ minHeight: 36, padding: '0 8px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 13, fontFamily: 'inherit' }}>
-          {[4, 6, 8, 10, 12, 15, 20, 30].map((n) => <option key={n} value={n}>{n} {T('bài/tháng', 'a month')}</option>)}
+          {PKG.some(([k]) => k === per) || !per ? null : <option value={per}>{per}</option>}
+          {PKG.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
       </label>
       <span>{T(`Plan tự điền mỗi ngày theo lộ trình ${per ?? 15} bài/tháng của ngành, rải đều trong tháng. Bấm để điền ngay. Chỉ điền ngày trống, không đè ngày team đã sửa. Ngày team xoá sẽ không bị điền lại.`, `The plan fills itself daily with the trade's ${per ?? 15}-posts-a-month route, spread over the month. Only empty days; never over the team's edits. A day the team deletes stays empty.`)}</span>

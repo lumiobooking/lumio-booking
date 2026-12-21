@@ -18,7 +18,7 @@ import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTa
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
-import { contentCalendar, cleanPerMonth, MONTH_SLOTS, POSTS_PER_MONTH_KEY, ROTATION, type CalDay, type TopicKey } from './content-calendar';
+import { contentCalendar, cleanPackage, packageFor, type PostPackage, MONTH_SLOTS, POSTS_PER_MONTH_KEY, ROTATION, type CalDay, type TopicKey } from './content-calendar';
 import { regionOf, type Region } from './month-themes';
 import { routeNote, threeMonths, LANG_VI, REGION_VI, type PostLang } from './route-note';
 import { CONTENT_FOCUS_KEY, cleanFocusMarks, contentFocus, FOCUS_RULES, type FocusKey } from './content-focus';
@@ -562,7 +562,8 @@ export class GrowthService {
       assets: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0)) || 0,
       clips: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: { in: ['ready', 'used'] }, mediaType: 'video' } }).catch(() => 0)) || 0,
     };
-    const calendar = contentCalendar({ ...calIn, perMonth: await this.postsPerMonth(tenantId) });
+    const mp = await this.monthPackage(tenantId, calIn.daysInMonth);
+    const calendar = contentCalendar({ ...calIn, perMonth: mp.perMonth, videosPerMonth: mp.videos });
     // rt505: the plain-Vietnamese line under the month — market, post language, season, holidays.
     const routeLead = routeNote(calendar, calIn.region, captionLanguage(auto.language, { market: tn?.market, region: tn?.region, name: tn?.name })).lead;
     // rt499: the days come from the team's PLAN (Bài đăng › Plan tháng), their state from the POSTS (Bảng việc).
@@ -981,9 +982,9 @@ export class GrowthService {
     const bf = await this.briefOf(tenantId);
     const trade = tradeWithBrief(String(refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '')), bf);
     const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-    const perMonth = await this.postsPerMonth(tenantId);
+    const mp = await this.monthPackage(tenantId, daysIn);
     const plan = contentCalendar({
-      perMonth,
+      perMonth: mp.perMonth, videosPerMonth: mp.videos,
       trade: String(trade), services: [...new Set([...bf.products, ...(svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean)])], monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
       has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0, clips: Number(clips) || 0,
     });
@@ -993,19 +994,29 @@ export class GrowthService {
   }
 
   /** rt547 — how many posts a month this salon's package gets (default 15). */
-  async postsPerMonth(tenantId: string): Promise<number> {
+  async postPackage(tenantId: string): Promise<PostPackage> {
     const row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: POSTS_PER_MONTH_KEY } } }).catch(() => null as Row | null);
-    return cleanPerMonth((row?.value as Row | undefined)?.perMonth ?? 15);
+    return cleanPackage(row?.value ?? {});
   }
 
-  async setPostsPerMonth(tenantId: string, userId: string | null, raw: unknown): Promise<{ perMonth: number }> {
-    const perMonth = cleanPerMonth(raw);
+  /** rt550: a weekly package gives a 31-day month more posts than a 28-day one. */
+  async postsPerMonth(tenantId: string, daysInMonth = 30): Promise<number> {
+    return packageFor(await this.postPackage(tenantId), daysInMonth).perMonth;
+  }
+
+  async monthPackage(tenantId: string, daysInMonth: number): Promise<{ perMonth: number; videos: number | null }> {
+    return packageFor(await this.postPackage(tenantId), daysInMonth);
+  }
+
+  async setPostsPerMonth(tenantId: string, userId: string | null, raw: unknown, weekRaw?: unknown): Promise<PostPackage> {
+    const pkg = cleanPackage({ perMonth: raw, week: weekRaw ?? null });
+    const value = pkg.week ? { perMonth: pkg.perMonth, week: pkg.week } : { perMonth: pkg.perMonth };
     await this.db.setting.upsert({
       where: { tenantId_key: { tenantId, key: POSTS_PER_MONTH_KEY } },
-      update: { value: { perMonth } }, create: { tenantId, key: POSTS_PER_MONTH_KEY, value: { perMonth } },
+      update: { value }, create: { tenantId, key: POSTS_PER_MONTH_KEY, value },
     });
-    await this.audit?.log({ tenantId, userId, action: 'growth.posts_per_month', resourceType: 'setting', resourceId: POSTS_PER_MONTH_KEY, metadata: { perMonth } });
-    return { perMonth };
+    await this.audit?.log({ tenantId, userId, action: 'growth.posts_per_month', resourceType: 'setting', resourceId: POSTS_PER_MONTH_KEY, metadata: value });
+    return pkg;
   }
 
   /** rt505 — the Vietnamese note under the plan: what the system decided this month, so the team and the owner can check it. */

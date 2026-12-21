@@ -83,6 +83,27 @@ export const slotOfDay = (date: string) => MONTH_SLOTS.find((x) => x.day === Num
 export const POSTS_PER_MONTH_KEY = 'content_posts_per_month';
 export const POSTS_PER_MONTH_CHOICES = [4, 6, 8, 10, 12, 15, 20, 30] as const;
 const SLOT_PRIORITY: SlotKey[] = ['result', 'hero', 'review', 'offer', 'book', 'brand', 'problem', 'team', 'tips', 'new', 'process', 'faq', 'home', 'space', 'engage'];
+/**
+ * rt550 — A PACKAGE SOLD BY THE WEEK. "3 bài ảnh + 2 video mỗi tuần" is how a
+ * salon buys it; the month follows the weeks it has (31 days → 22 posts, 9 of
+ * them videos). A package by the month keeps the route's own mix of Reels.
+ */
+export interface PostPackage { perMonth: number; week: { photos: number; videos: number } | null }
+export function cleanPackage(raw: unknown): PostPackage {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const w = (o.week && typeof o.week === 'object' ? o.week : null) as Record<string, unknown> | null;
+  const n = (v: unknown, hi: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) && x >= 0 && x <= hi ? x : null; };
+  const photos = w ? n(w.photos, 7) : null; const videos = w ? n(w.videos, 7) : null;
+  const week = photos !== null && videos !== null && photos + videos >= 1 && photos + videos <= 7 ? { photos, videos } : null;
+  return { perMonth: cleanPerMonth(o.perMonth ?? 15), week };
+}
+/** The month a package gives: posts in all, and how many of them are videos (null = the route's own mix). */
+export function packageFor(pkg: PostPackage, daysInMonth: number): { perMonth: number; videos: number | null } {
+  if (!pkg.week) return { perMonth: pkg.perMonth, videos: null };
+  const per = Math.max(1, Math.min(daysInMonth, Math.round(((pkg.week.photos + pkg.week.videos) * daysInMonth) / 7)));
+  return { perMonth: per, videos: Math.min(per, Math.round((pkg.week.videos * daysInMonth) / 7)) };
+}
+
 export function cleanPerMonth(v: unknown): number {
   const n = Math.round(Number(v) || 0);
   return n >= 1 && n <= 31 ? n : 15;
@@ -159,6 +180,8 @@ export interface CalendarInput {
   assets?: number;
   /** rt507: ready clips (videos) in the salon's bin */
   clips?: number;
+  /** rt550: how many of the month's posts are videos (a weekly package); absent = the route's own mix */
+  videosPerMonth?: number | null;
   /** rt503: the salon's market for holidays and seasons (Australia has summer at Christmas). */
   region?: Region;
 }
@@ -216,11 +239,24 @@ export function contentCalendar(x: CalendarInput): Calendar {
     }
   }
   const svcList = svc.slice(0, 6);
+  // rt550: a weekly package says how many are videos — spread evenly, on a video subject when one is next to it
+  let reelSet: Set<number> | null = null;
+  if (x.videosPerMonth !== undefined && x.videosPerMonth !== null) {
+    const vids = Math.max(0, Math.min(slots.length, Math.round(x.videosPerMonth)));
+    const set = new Set<number>();
+    for (let k = 0; k < vids; k++) {
+      const i = Math.min(slots.length - 1, Math.floor(((k + 0.5) * slots.length) / vids));
+      const near = [i, i + 1, i - 1].filter((j) => j >= 0 && j < slots.length && !set.has(j));
+      const pick = near.find((j) => REEL_SLOTS.includes(slots[j].slot)) ?? near[0] ?? slots.findIndex((_, j) => !set.has(j));
+      set.add(pick);
+    }
+    reelSet = set;
+  }
   slots.forEach((sl, n) => {
     const date = `${x.monthStart.slice(0, 8)}${pad(sl.day)}`;
     const angle = theme.angle(sl.slot, svcList, n);
     const s0 = sl.slot === 'hero' && angle ? angle : svc[n % svc.length];
-    const it = reelize(sl.slot, slotItem(sl.slot, sl.key, s0));
+    const it = reelize(sl.slot, slotItem(sl.slot, sl.key, s0), reelSet ? reelSet.has(n) : undefined);
     const near = theme.holidays.find((h) => h.date >= date && Number(h.date.slice(8, 10)) - sl.day <= 6);
     const title = angle ? cap1(angle) : it.title;
     const show = [
@@ -245,13 +281,15 @@ export function contentCalendar(x: CalendarInput): Calendar {
    * cuts, colours, writes the words on screen and the subtitles, adds the
    * music. With no clip in the bin yet, the Reel is built from the photos.
    */
-  function reelize(slot: SlotKey, it: It): It {
-    if (!REEL_SLOTS.includes(slot)) return it;
+  function reelize(slot: SlotKey, it: It, force?: boolean): It {
+    // rt550: a package says this day is a photo post — a video idea becomes an album of the same photos
+    if (force === false) return it.kind === 'video' ? { ...it, kind: 'carousel', channel: feed, show: it.show.map((l) => l.replace(/^Video dựng từ/, 'Album ảnh từ')) } : it;
+    if (force === undefined && !REEL_SLOTS.includes(slot)) return it;
     const clips = (x.clips ?? 0) > 0;
     const drop = /^(Video dựng từ|Dựng từ|Một ảnh|Ảnh cả đội|Lumio thiết kế|Ảnh có sẵn|Một ảnh thợ)/;
     const keep = it.show.filter((l) => !drop.test(l));
     const v = VOICE[fam];
-    const scene = v.clips[slot as keyof typeof v.clips];
+    const scene = v.clips[slot as keyof typeof v.clips] ?? Object.values(v.clips)[0];
     const lead = clips
       ? `Reel 15–30 giây dựng từ clip điện thoại ${v.place} gửi (${scene})`
       : `Reel 15–30 giây dựng từ ảnh có sẵn trong kho (${scene}): chuyển cảnh, chữ, nhạc`;

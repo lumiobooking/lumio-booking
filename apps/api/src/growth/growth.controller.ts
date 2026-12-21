@@ -65,11 +65,15 @@ export class GrowthController {
 
   /** rt547 — posts a month by the salon's package; the route follows it (old untouched days are taken back). */
   @Get('posts-per-month')
-  async perMonth(@CurrentUser() user: AuthenticatedUser) { return { perMonth: await this.svc.postsPerMonth(this.svc.scopeOf(user)) }; }
+  async perMonth(@CurrentUser() user: AuthenticatedUser) {
+    const pkg = await this.svc.postPackage(this.svc.scopeOf(user));
+    const now = new Date(); const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+    return { perMonth: (await this.svc.monthPackage(this.svc.scopeOf(user), days)).perMonth, week: pkg.week };
+  }
 
   @Patch('posts-per-month')
-  async setPerMonth(@CurrentUser() user: AuthenticatedUser, @Body() body: { perMonth?: unknown; month?: unknown }) {
-    const r = await this.svc.setPostsPerMonth(this.svc.scopeOf(user), user.userId, body?.perMonth);
+  async setPerMonth(@CurrentUser() user: AuthenticatedUser, @Body() body: { perMonth?: unknown; week?: unknown; month?: unknown }) {
+    const r = await this.svc.setPostsPerMonth(this.svc.scopeOf(user), user.userId, body?.perMonth, body?.week);
     const fill = await this.svc.fillPlan(user, body?.month);
     return { ...r, fill };
   }

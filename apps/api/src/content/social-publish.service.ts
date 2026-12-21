@@ -539,6 +539,12 @@ export class SocialPublishService {
     return { ok: true, custom: Boolean(kit.custom), postKit: kit };
   }
 
+  /** rt544: the shop's footer kit and facts, as the composer gets them — for posts made outside the composer (the plan). */
+  async kitForTenant(tenantId: string) {
+    const conn = await this.pageFor(tenantId).catch(() => null);
+    return this.postKitFor(tenantId, conn?.page.igUsername ?? null);
+  }
+
   private async pageFor(tenantId: string): Promise<{ page: ConnectedPage; token: string } | null> {
     // Named `pg`, not `row`, deliberately: everywhere else in this file `row`
     // means a queued POST, and the one thing that must never happen is a page

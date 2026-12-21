@@ -8,6 +8,7 @@ import { chat as llmChat } from '../common/llm';
 import { dayKeyTz } from '../common/salon-time';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
+import { checkPost } from './post-kit';
 import { styleFor } from './design-style';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings } from './autopilot';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
@@ -35,6 +36,11 @@ export class PlanDraftService {
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
+
+  /** The shop's footer + facts; null when they cannot be read (never blocks a draft). */
+  private async kitOf(tenantId: string) {
+    try { return await this.publisher.kitForTenant(tenantId); } catch { return null; }
+  }
 
   private team(user: AuthenticatedUser): string {
     if (user.role !== UserRole.SUPER_ADMIN && !user.supportSession) throw new ForbiddenException('Chỉ team Lumio làm bài trong Plan.');
@@ -116,7 +122,11 @@ export class PlanDraftService {
     }
     const info = await this.info(tenantId);
     const picked = pickBin(await this.bin(tenantId), e, await this.taken(tenantId));
-    const message = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked);
+    let message = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked);
+    // rt544: a plan draft carries the shop's footer (address, phone, booking link, hashtags) like a post
+    // started in the composer — it used to go out without one.
+    const kit = (await this.kitOf(tenantId))?.kit ?? null;
+    if (kit?.starter && !message.includes(kit.starter.trim())) message = `${message.trimEnd()}${kit.starter}`;
     const media = picked.map((a) => ({ url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image', ...(a.mediaType === 'video' && a.posterUrl ? { poster: a.posterUrl } : {}) }));
     const note = picked.length
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Ảnh/clip gợi ý từ kho, đổi nếu chưa hợp.`
@@ -193,6 +203,15 @@ export class PlanDraftService {
       : (Array.isArray(p.media) ? p.media : []);
     const time = typeof body?.time === 'string' && /^\d{2}:\d{2}$/.test(body.time) ? body.time : DRAFT_HOUR;
     const channels = Array.isArray(p.channels) && p.channels.length ? p.channels : channelsOf(e.air);
+    // rt544: the composer's rule, here too — a caption naming another business's phone, address,
+    // site or handle is not sent to the client.
+    if (action === 'send') {
+      const facts = (await this.kitOf(tenantId))?.shop ?? null;
+      const bad = facts ? checkPost(message, facts).findings : [];
+      if (bad.length) {
+        throw new BadRequestException(`Bài có ${bad.length} thông tin không thuộc về tiệm này: ${bad.map((f) => f.expected ? `"${f.found}" → nên là "${f.expected}"` : `"${f.found}"`).join('; ')}. Sửa rồi gửi lại.`);
+      }
+    }
     await this.publisher.save(user, {
       id: p.id, channels, message, media, scheduledAt: `${day}T${time}`,
       status: action === 'send' ? 'scheduled' : 'draft', stage: action === 'send' ? 'ready' : action === 'design' ? 'design' : 'writing',

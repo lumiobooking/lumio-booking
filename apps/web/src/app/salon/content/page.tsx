@@ -2256,9 +2256,8 @@ function Inner() {
             onClose={() => setDetailId(null)}
             onEdit={() => {
               setDetailId(null);
-              // rt504: a post that belongs to a plan day is worked on in that day's panel.
-              const planDay = sheet ? Object.values(sheet.entries).find((e) => e.postId === p.id)?.day : undefined;
-              if (planDay && (Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN')) { setPlanFocusDay(planDay); setTab('week'); return; }
+              // rt544: Edit always opens the full composer — its footer and its "not this salon's details" check
+              // are the rules a post must pass. The plan's day panel is reached from the plan, not from here.
               editPost(p.id);
             }}
             onPublish={() => { setDetailId(null); void postAction(p.id, 'publish'); }}

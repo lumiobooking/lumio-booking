@@ -72,6 +72,22 @@ describe('rt504 — PlanDraftService fences', () => {
     await expect(svc.finish(support, '2026-12-19', { action: 'send' })).rejects.toThrow(/chưa có bài nháp/);
   });
 
+  it('rt544: a plan post is not sent to the client with another business\'s phone in it', async () => {
+    const { svc, publisher } = make();
+    const x = svc as unknown as Record<string, unknown>;
+    x.sheetOf = async () => ({ '2026-12-21': { day: '2026-12-21', topic: 'How often', detail: '', postId: 'p1', air: 'feed' } });
+    x.viewOf = async () => ({});
+    publisher.requestReview.mockResolvedValue(null);
+    (publisher as Record<string, unknown>).kitForTenant = async () => ({ kit: { starter: '' }, shop: { name: 'Vy Vy Nails', phone: '(512) 886-8189' } });
+    const prisma = (svc as unknown as { prisma: { scheduledPost: { findFirst: jest.Mock } } }).prisma;
+    prisma.scheduledPost.findFirst.mockImplementation(async () => ({ id: 'p1', status: 'draft', channels: ['facebook'], media: [], message: '' }));
+    await expect(svc.finish(support, '2026-12-21', { action: 'send', message: 'Call us at (702) 555-0199 to book!', media: [{ url: 'https://x.test/a.jpg', kind: 'image' }] }))
+      .rejects.toThrow(/không thuộc về tiệm này/);
+    expect(publisher.save).not.toHaveBeenCalled();
+    await svc.finish(support, '2026-12-21', { action: 'send', message: 'Call us at (512) 886-8189 to book!', media: [{ url: 'https://x.test/a.jpg', kind: 'image' }] });
+    expect(publisher.save).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a day that is not a date', async () => {
     const { svc } = make();
     await expect(svc.draft(support, '../x')).rejects.toThrow(/YYYY-MM-DD/);

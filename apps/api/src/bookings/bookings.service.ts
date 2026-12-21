@@ -68,7 +68,7 @@ import { TrashService } from '../maintenance/trash.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { ListBookingsDto } from './dto/list-bookings.dto';
-import { addMinutes, parseStartTime, BLOCKING_STATUSES, wallTimeToUtc, planLineTechnician, lineStaffIds } from './booking.util';
+import { addMinutes, parseStartTime, BLOCKING_STATUSES, HOLDING_STATUSES, HOLD_SELECT, holdsTime, firstHolding, wallTimeToUtc, planLineTechnician, lineStaffIds } from './booking.util';
 import { clashMessage, stretchMayOverlap, type Lang as StretchLang } from './stretch-policy';
 import { matchMissedToVisits, pairTicketWithBooking } from '../walkins/booking-link';
 import { WalkinsService } from '../walkins/walkins.service';
@@ -249,11 +249,10 @@ export class BookingsService {
     bufferMin = 0,
   ): Promise<void> {
     const pad = Math.max(0, bufferMin) * 60_000;
-    const conflict = await tx.appointment.findFirst({
+    const conflict = await firstHolding<{ startTime: Date; endTime: Date; assignedStaff: { firstName: string } | null }>(tx.appointment, {
       where: {
         tenantId,
         assignedStaffId: staffId,
-        status: { in: BLOCKING_STATUSES },
         startTime: { lt: new Date(end.getTime() + pad) },
         endTime: { gt: new Date(start.getTime() - pad) },
         ...(ignoreAppointmentId ? { id: { not: ignoreAppointmentId } } : {}),
@@ -2905,10 +2904,10 @@ export class BookingsService {
       const dayStart = wallTimeToUtc(q.date, '00:00', tz);
       const dayEnd = new Date(dayStart.getTime() + 24 * 3_600_000);
       const appts = await this.prisma.appointment.findMany({
-        where: { tenantId, assignedStaffId: st.id, status: { in: [...BLOCKING_STATUSES, AppointmentStatus.ARRIVED] }, startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
-        select: { startTime: true, endTime: true },
+        where: { tenantId, assignedStaffId: st.id, status: { in: HOLDING_STATUSES }, startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
+        select: { ...HOLD_SELECT, endTime: true },
       });
-      for (const a of appts) busy.push({ start: a.startTime, end: a.endTime });
+      for (const a of appts.filter(holdsTime)) busy.push({ start: a.startTime, end: a.endTime });
       // Approved time off blocks the day the same way it does on the online page.
       for (const b of busySpansFor(await loadApprovedTimeOff(this.prisma, tenantId, q.date, q.date, [st.id]), st.id, q.date, tz)) busy.push(b);
       // Off-shift hours block the day the same way they do on the online page
@@ -2998,12 +2997,12 @@ export class BookingsService {
       where: {
         tenantId,
         assignedStaffId: { in: ids },
-        status: { in: BLOCKING_STATUSES },
+        status: { in: HOLDING_STATUSES },
         startTime: { lt: to },
         endTime: { gt: from },
       },
-      select: { assignedStaffId: true, startTime: true, endTime: true },
-    });
+      select: { assignedStaffId: true, ...HOLD_SELECT, endTime: true },
+    }).then((rows) => rows.filter(holdsTime));
 
     const staffBusy: Record<string, { start: string; end: string }[]> = {};
     for (const id of ids) staffBusy[id] = [];
@@ -3023,9 +3022,9 @@ export class BookingsService {
     }
     // A technician on another visit's extra service line (a group) is busy then too.
     const withLines = await this.prisma.appointment.findMany({
-      where: { tenantId, status: { in: BLOCKING_STATUSES }, startTime: { lt: to }, endTime: { gt: from } },
-      select: { assignedStaffId: true, startTime: true, endTime: true, addons: true },
-    }).catch(() => [] as { assignedStaffId: string | null; startTime: Date; endTime: Date; addons: unknown }[]);
+      where: { tenantId, status: { in: HOLDING_STATUSES }, startTime: { lt: to }, endTime: { gt: from } },
+      select: { assignedStaffId: true, ...HOLD_SELECT, endTime: true, addons: true },
+    }).then((rows) => rows.filter(holdsTime)).catch(() => [] as { assignedStaffId: string | null; startTime: Date; endTime: Date; addons: unknown }[]);
     for (const a of withLines) {
       for (const sid of lineStaffIds(a.addons, a.assignedStaffId)) {
         if (staffBusy[sid]) { staffBusy[sid].push(busyOf(a.startTime, a.endTime)); staffBooked[sid]?.push(busyOf(a.startTime, a.endTime)); }
@@ -4156,9 +4155,9 @@ export class BookingsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       if (b.assignedStaffId && newEnd.getTime() > b.endTime.getTime()) {
         await this.lockStaffSlot(tx, tenantId, b.assignedStaffId);
-        const clash = await tx.appointment.findFirst({
+        const clash = await firstHolding<{ startTime: Date; endTime: Date; customer: { firstName: string | null; lastName: string | null } | null; assignedStaff: { firstName: string } | null }>(tx.appointment, {
           where: {
-            tenantId, assignedStaffId: b.assignedStaffId, status: { in: BLOCKING_STATUSES },
+            tenantId, assignedStaffId: b.assignedStaffId,
             startTime: { lt: newEnd }, endTime: { gt: b.startTime }, id: { not: id },
           },
           orderBy: { startTime: 'asc' },

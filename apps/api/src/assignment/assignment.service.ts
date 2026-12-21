@@ -3,7 +3,7 @@ import { bufferOf } from '../bookings/buffer';
 import { BOOKING_RULES_KEY } from '../settings/settings.constants';
 import { AppointmentStatus, RejectionType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { BLOCKING_STATUSES, lineStaffIds } from '../bookings/booking.util';
+import { HOLDING_STATUSES, HOLD_SELECT, holdsTime, firstHolding, lineStaffIds } from '../bookings/booking.util';
 import { dayKeyTz } from '../common/salon-time';
 import { appliesTo, blocksSlot, loadApprovedTimeOff } from '../staff/time-off';
 import { loadExtraHours, withExtraHours } from '../staff/extra-hours';
@@ -121,10 +121,10 @@ export class AssignmentService {
     const lineBusy = new Set<string>();
     try {
       const around = await this.prisma.appointment.findMany({
-        where: { tenantId, status: { in: BLOCKING_STATUSES }, startTime: { lt: appt.endTime }, endTime: { gt: appt.startTime }, id: { not: appt.id } },
-        select: { assignedStaffId: true, addons: true },
+        where: { tenantId, status: { in: HOLDING_STATUSES }, startTime: { lt: appt.endTime }, endTime: { gt: appt.startTime }, id: { not: appt.id } },
+        select: { assignedStaffId: true, addons: true, ...HOLD_SELECT },
       });
-      for (const a of around) for (const sid of lineStaffIds(a.addons, a.assignedStaffId)) lineBusy.add(sid);
+      for (const a of around.filter(holdsTime)) for (const sid of lineStaffIds(a.addons, a.assignedStaffId)) lineBusy.add(sid);
     } catch { /* the main conflict check below still runs */ }
 
     for (const s of staff) {
@@ -135,11 +135,10 @@ export class AssignmentService {
 
       // Hard filter 2: must not already have a blocking overlapping booking —
       // nor one inside the salon's rest gap (bookings/buffer.ts).
-      const conflict = await this.prisma.appointment.findFirst({
+      const conflict = await firstHolding(this.prisma.appointment, {
         where: {
           tenantId,
           assignedStaffId: s.id,
-          status: { in: BLOCKING_STATUSES },
           startTime: { lt: new Date(appt.endTime.getTime() + gapMs) },
           endTime: { gt: new Date(appt.startTime.getTime() - gapMs) },
           id: { not: appt.id },
@@ -214,8 +213,8 @@ export class AssignmentService {
     const onShift = scheduled.filter((s) => !leave.some((o) => appliesTo(o, s.id) && blocksSlot(o, dayKey, slot.startMinutes, slot.endMinutes)));
     const free: string[] = [];
     for (const s of onShift) {
-      const clash = await this.prisma.appointment.findFirst({
-        where: { tenantId, assignedStaffId: s.id, status: { in: BLOCKING_STATUSES }, startTime: { lt: appt.endTime }, endTime: { gt: appt.startTime }, id: { not: appt.id } },
+      const clash = await firstHolding(this.prisma.appointment, {
+        where: { tenantId, assignedStaffId: s.id, startTime: { lt: appt.endTime }, endTime: { gt: appt.startTime }, id: { not: appt.id } },
         select: { id: true },
       });
       if (!clash) free.push(`${s.firstName}${s.lastName ? ' ' + s.lastName : ''}`);

@@ -14,6 +14,47 @@ export const BLOCKING_STATUSES: AppointmentStatus[] = [
 ];
 
 /**
+ * rt560 — PAID AHEAD STILL HOLDS THE CHAIR.
+ *
+ * Some desks check a visit out at the till before it happens (the client
+ * prepays). That booking is COMPLETED, yet the client still comes at that time,
+ * so the slot must stay taken: Nancy's Nails got an online booking on top of a
+ * prepaid one. Query with HOLDING_STATUSES and keep the rows holdsTime() keeps:
+ * COMPLETED holds its time only when it was completed before it started (a
+ * visit that finished early frees the rest of its time, as before).
+ */
+export const HOLDING_STATUSES: AppointmentStatus[] = [...BLOCKING_STATUSES, AppointmentStatus.COMPLETED];
+
+export function holdsTime(a: { status: AppointmentStatus | string; startTime: Date; completedAt?: Date | null }): boolean {
+  if (a.status !== AppointmentStatus.COMPLETED) return true;
+  return !!a.completedAt && a.completedAt.getTime() < a.startTime.getTime();
+}
+
+/** Select fields holdsTime() needs; spread into a Prisma select. */
+export const HOLD_SELECT = { status: true, startTime: true, completedAt: true } as const;
+
+type FindModel = {
+  findFirst: (args: any) => Promise<any>;
+  findMany?: (args: any) => Promise<any[]>;
+};
+
+/**
+ * The first booking that holds a technician's time in a window: a live one
+ * (BLOCKING_STATUSES), else a prepaid COMPLETED one. `where` must not set status.
+ */
+export async function firstHolding<T = any>(model: FindModel, args: { where: Record<string, unknown>; select?: Record<string, unknown>; orderBy?: unknown }): Promise<T | null> {
+  const live = await model.findFirst({ ...args, where: { ...args.where, status: { in: BLOCKING_STATUSES } } });
+  if (live) return live as T;
+  if (typeof model.findMany !== 'function') return null;
+  const done = await model.findMany({
+    ...args,
+    where: { ...args.where, status: AppointmentStatus.COMPLETED },
+    ...(args.select ? { select: { ...args.select, ...HOLD_SELECT } } : {}),
+  }).catch(() => [] as any[]);
+  return ((Array.isArray(done) ? done : []).find((r) => r?.status === AppointmentStatus.COMPLETED && holdsTime(r)) as T) ?? null;
+}
+
+/**
  * Technicians named on a booking's extra service lines (stored in the addons
  * JSON). In a group they work at the same time as the booking's own
  * technician, so they are busy for that window too.

@@ -4,7 +4,7 @@ import { matchTech } from './tech-match';
 import { AppointmentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
-import { wallTimeToUtc } from './booking.util';
+import { wallTimeToUtc, HOLD_SELECT, holdsTime } from './booking.util';
 import { busySpansFor, loadApprovedTimeOff } from '../staff/time-off';
 import { loadExtraHours, withExtraHours } from '../staff/extra-hours';
 import { MenuItem, PartyMember, Tech, nearestTimes, partyOpenTimes, resolveService } from './group-booking';
@@ -47,7 +47,8 @@ export class PartyAvailabilityService {
     const dayStart = wallTimeToUtc(dateStr, '00:00', tz);
     const dayEnd = new Date(dayStart.getTime() + 24 * 3_600_000);
     const dow = new Date(`${dateStr}T12:00:00Z`).getUTCDay();
-    const holding = [AppointmentStatus.PENDING, AppointmentStatus.ASSIGNED, AppointmentStatus.ACCEPTED, AppointmentStatus.CONFIRMED, AppointmentStatus.ARRIVED];
+    // rt560: a COMPLETED visit paid before it started still holds its time (booking.util holdsTime).
+    const holding = [AppointmentStatus.PENDING, AppointmentStatus.ASSIGNED, AppointmentStatus.ACCEPTED, AppointmentStatus.CONFIRMED, AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED];
     const [staff, appts] = await Promise.all([
       this.prisma.staffMember.findMany({
         where: { tenantId, isActive: true, takesAppointments: true },
@@ -59,8 +60,8 @@ export class PartyAvailabilityService {
       }),
       this.prisma.appointment.findMany({
         where: { tenantId, status: { in: holding }, startTime: { lt: dayEnd }, endTime: { gt: dayStart } },
-        select: { assignedStaffId: true, startTime: true, endTime: true },
-      }),
+        select: { assignedStaffId: true, ...HOLD_SELECT, endTime: true },
+      }).then((rows) => rows.filter(holdsTime)),
     ]);
     const leave = await loadApprovedTimeOff(this.prisma, tenantId, dateStr, dateStr, staff.map((s) => s.id));
     // Extra hours opened on the Calendar (staff/extra-hours.ts) count as on shift.

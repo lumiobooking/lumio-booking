@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { randomInt } from 'crypto';
 import { PaymentStatus, PaymentType, Prisma } from '@prisma/client';
@@ -12,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { addDaysToKey, startOfDayTz } from '../common/salon-time';
 import { AuditService } from '../audit/audit.service';
 import { SettingsService } from '../settings/settings.service';
+import { PaymentOrchestrator } from '../payments-hub/payment-orchestrator.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { IssueGiftCardDto, AdjustGiftCardDto, UpdateGiftCardDto } from './dto/gift-card.dto';
 import { GIFT_THEME_KEY, cleanGiftTheme } from './gift-card-theme';
@@ -38,7 +40,14 @@ export class GiftCardsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
+    @Optional() private readonly hub?: PaymentOrchestrator,
   ) {}
+
+  /** rt563: can the salon take an online payment (Helcim…)? Without one the shop page stays closed. */
+  private async paymentReady(tenantId: string): Promise<boolean> {
+    if (!this.hub) return false;
+    return !!(await this.hub.onlineProviderFor(tenantId).catch(() => null));
+  }
 
   /**
    * "Expires 2026-12-31" means THROUGH that day at the salon. Parsing the bare
@@ -383,20 +392,21 @@ export class GiftCardsService {
   async getSale(user: AuthenticatedUser) {
     const tenantId = this.tenantId(user);
     const row = await (this.prisma as any).setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } } }).catch(() => null);
-    return { ...cleanSale(row?.value ?? {}, DEFAULT_GIFT_SALE), shopUrl: await this.shopUrl(tenantId) };
+    return { ...cleanSale(row?.value ?? {}, DEFAULT_GIFT_SALE), shopUrl: await this.shopUrl(tenantId), paymentReady: await this.paymentReady(tenantId) };
   }
 
   async setSale(user: AuthenticatedUser, raw: unknown) {
     if (user.role === 'STAFF') throw new ForbiddenException('Only the salon owner can change online gift card sales.');
     const tenantId = this.tenantId(user);
     const cur = await this.getSale(user);
-    const value = cleanSale(raw, cur);
+    const { shopUrl: _u, paymentReady: _p, ...was } = cur; void _u; void _p;
+    const value = cleanSale(raw, was);
     await (this.prisma as any).setting.upsert({
       where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } },
       update: { value }, create: { tenantId, key: GIFT_SALE_KEY, value },
     });
     await this.audit.log({ tenantId, userId: user.userId, action: 'giftcard.sale_updated', resourceType: 'setting', resourceId: GIFT_SALE_KEY, metadata: value as never });
-    return { ...value, shopUrl: await this.shopUrl(tenantId) };
+    return { ...value, shopUrl: await this.shopUrl(tenantId), paymentReady: await this.paymentReady(tenantId) };
   }
 
   private async shopUrl(tenantId: string): Promise<string | null> {

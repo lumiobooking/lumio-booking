@@ -546,15 +546,21 @@ function ShareGift({ token, id, vi }: { token: string; id: string; vi: boolean }
 function OnlineSale({ token, vi }: { token: string; vi: boolean }) {
   const L = (v: string, e: string) => (vi ? v : e);
   const [open, setOpen] = useState(false);
-  const [s, setS] = useState<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null } | null>(null);
+  const [s, setS] = useState<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null; paymentReady?: boolean } | null>(null);
   const [amounts, setAmounts] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  // rt563: loaded up front so the header says whether the shop is really selling.
   useEffect(() => {
-    if (!open || s) return;
-    apiFetch<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null }>('/gift-cards/sale', { token })
+    if (s) return;
+    apiFetch<{ enabled: boolean; amounts: number[]; bonusPercent: number; message: string; shopUrl: string | null; paymentReady?: boolean }>('/gift-cards/sale', { token })
       .then((r) => { setS(r); setAmounts(r.amounts.map((a) => String(a / 100)).join(', ')); }).catch(() => setMsg(L('Không tải được cài đặt.', 'Could not load the settings.')));
-  }, [open, s, token]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s, token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = !!s && s.enabled && !!s.paymentReady;
+  const status = !s ? null
+    : live ? { c: 'var(--ink-good)', t: L('Đang bán online', 'Selling online') }
+      : s.enabled ? { c: 'var(--ink-warn)', t: L('Đã bật nhưng chưa bán được: tiệm chưa nối cổng thanh toán online', 'On, but not selling yet: no online payment connected') }
+        : { c: 'var(--c94a3b8)', t: L('Đang tắt', 'Off') };
   async function save() {
     if (!s) return;
     setBusy(true); setMsg('');
@@ -570,6 +576,16 @@ function OnlineSale({ token, vi }: { token: string; vi: boolean }) {
       <button type="button" onClick={() => setOpen((o) => !o)} style={{ background: 'none', border: 'none', color: 'var(--ce2e8f0)', fontSize: 15, fontWeight: 600, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
         {open ? '▾' : '▸'} {L('Bán thẻ quà online', 'Sell gift cards online')}
       </button>
+      {status && <span style={{ marginLeft: 10, fontSize: 13, fontWeight: 600, color: status.c }}>● {status.t}</span>}
+      {s && s.enabled && !s.paymentReady && (
+        <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--ink-warn)', lineHeight: 1.5 }}>
+          {L('Khách chưa mua được vì tiệm chưa có cổng thanh toán online. Vào mục Máy quẹt thẻ để nối Helcim (hoặc cổng khác có thanh toán online), trang mua thẻ sẽ tự mở.',
+            'Customers cannot buy yet: no online payment is connected. Connect Helcim (or another provider with online checkout) under Card terminals and the shop opens by itself.')}
+        </p>
+      )}
+      {live && s?.shopUrl && !open && (
+        <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Link trang mua thẻ:', 'Shop link:')} <span style={{ color: 'var(--ce2e8f0)', wordBreak: 'break-all', userSelect: 'all' }}>{s.shopUrl}</span></p>
+      )}
       {open && s && (
         <div style={{ marginTop: 10, display: 'grid', gap: 10 }}>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>

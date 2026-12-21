@@ -108,7 +108,7 @@ export const WIDE_CARD_PX = 520;
  */
 export function ClashTag({ vi }: { vi?: boolean }) {
   return (
-    <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 3, height: 16, padding: '0 6px', borderRadius: 5, fontSize: 10.5, fontWeight: 700, lineHeight: '16px', whiteSpace: 'nowrap', background: '#fee2e2', color: '#b91c1c', flexShrink: 0 }}>
+    <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 3, height: 16, padding: '0 6px', borderRadius: 5, fontSize: 11, fontWeight: 700, lineHeight: '16px', whiteSpace: 'nowrap', background: '#fee2e2', color: '#b91c1c', flexShrink: 0 }}>
       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
       {vi ? 'Trùng giờ' : 'Overlap'}
     </span>

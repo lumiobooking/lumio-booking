@@ -744,7 +744,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
                               <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--cf1f5f9)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
                               {clashes > 0
-                                ? <span style={{ fontSize: 12, fontWeight: 700, color: '#ef4444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? `⚠ ${clashes} lịch trùng giờ` : `⚠ ${clashes} overlapping`}</span>
+                                ? <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-bad)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? `⚠ ${clashes} lịch trùng giờ` : `⚠ ${clashes} overlapping`}</span>
                                 : <span style={{ fontSize: 12, color: toneColor(statusLine(r).tone), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{statusLine(r).text}</span>}
                             </span>
                           </button>
@@ -1199,7 +1199,7 @@ export function StaffDayView({ date, items: allItems, tz, isMobile, onOpen, toda
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
                       {!un && pos.some((p) => p.clash && !p.gone)
-                        ? <div style={{ fontSize: 11, fontWeight: 700, color: '#ef4444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? `⚠ ${pos.filter((p) => p.clash && !p.gone).length} lịch trùng giờ` : `⚠ ${pos.filter((p) => p.clash && !p.gone).length} overlapping`}</div>
+                        ? <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-bad)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vi ? `⚠ ${pos.filter((p) => p.clash && !p.gone).length} lịch trùng giờ` : `⚠ ${pos.filter((p) => p.clash && !p.gone).length} overlapping`}</div>
                         : <div style={{ fontSize: 11, color: offToday ? 'var(--ink-warn)' : 'var(--c64748b)' }}>{load} {t('cal.apptWord')}{offToday ? (vi ? ' · nghỉ hôm nay' : ' · off today') : ''}</div>}
                     </div>
                     {onBlock && !un && !isPastDay && (

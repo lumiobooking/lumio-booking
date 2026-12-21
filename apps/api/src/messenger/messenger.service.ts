@@ -443,7 +443,7 @@ export class MessengerService implements OnModuleInit {
    * are a small share of the spend but leaving them uncounted would make the
    * report a guess, and a report that is nearly right is the worst kind.
    */
-  private meter(feature: 'chat-summary' | 'bot-facts' | 'greeting', tenantId: string | null, body: unknown, ok: boolean) {
+  private meter(feature: 'chat-summary' | 'bot-facts' | 'greeting' | 'messenger', tenantId: string | null, body: unknown, ok: boolean) {
     const d = (body ?? {}) as { model?: string; usage?: Record<string, number> };
     this.usage?.record({
       feature,
@@ -6700,6 +6700,16 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           continue;
         }
       }
+      // rt539: the rewrite came back in the wrong language too (Vy Vy Nails,
+      // 21/11: an English customer got "Dạ, em chưa có thông tin…"). Never
+      // send it: translate it into the customer's language as a last step.
+      {
+        const want = brainOut?.lang ? (brainOut.lang === 'vi' || brainOut.lang === 'en' ? brainOut.lang : null) : customerLang;
+        if (langRetried && want && replyLanguageOff(text, want)) {
+          ctx.traceGuards?.push('language-translate');
+          text = (await this.translateReply(text, want).catch(() => null)) ?? text;
+        }
+      }
       // An English (or other) reply does not open with "Dạ," (./reply-style dropStrayParticle).
       text = dropStrayParticle(text, customerLang);
       // Price cards went out in this run: the text under them does not type the same packages out again (./reply-style afterCardsText).
@@ -7204,6 +7214,30 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     }
     if (raw.length < 40) throw new BadRequestException('Nothing readable was found at that source.');
     return { facts: await this.distillFacts(raw) };
+  }
+
+  /** rt539 — last resort: put a finished reply into the customer's language, same meaning, nothing added. */
+  private async translateReply(text: string, want: 'vi' | 'en'): Promise<string | null> {
+    const key = process.env.ANTHROPIC_API_KEY || '';
+    if (!key || !text.trim()) return null;
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(forModel({
+        model: agentModel(),
+        max_tokens: 800,
+        system: want === 'en'
+          ? 'Translate this chat reply from a nail salon to a customer into natural American English. Same meaning, same length, no additions, keep names, prices, times and links exactly. Reply with the translation only.'
+          : 'Dịch tin nhắn này của tiệm gửi khách sang tiếng Việt tự nhiên, xưng "em", gọi khách "anh/chị". Giữ nguyên ý, tên, giá, giờ và link. Chỉ trả về bản dịch.',
+        messages: [{ role: 'user', content: text }],
+      })),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+    this.meter('messenger', null, data, true);
+    const out = (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('').trim();
+    return out && !replyLanguageOff(out, want) ? out : null;
   }
 
   /**

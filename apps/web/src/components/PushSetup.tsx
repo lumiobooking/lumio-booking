@@ -106,7 +106,7 @@ export function PushSetup({ compact = false, hideWhenReady = false }: { compact?
         ? [vi ? 'Android: mở Lumio bằng Chrome. iPhone: thêm vào màn hình chính rồi mở từ đó.' : 'Android: open Lumio in Chrome. iPhone: add to the Home Screen and open it from there.']
         : [];
 
-  const card: React.CSSProperties = { boxSizing: 'border-box', padding: compact ? '10px 12px' : '10px 12px', borderRadius: 12, background: 'var(--c0f172a)', border: `1px solid ${ok ? 'var(--line)' : '#d97706'}`, display: 'flex', flexDirection: 'column', gap: 8 };
+  const card: React.CSSProperties = { boxSizing: 'border-box', padding: compact && !open ? '6px 10px' : '10px 12px', borderRadius: 12, background: 'var(--c0f172a)', border: `1px solid ${ok ? 'var(--line)' : '#d97706'}`, display: 'flex', flexDirection: 'column', gap: 8 };
   const btn: React.CSSProperties = { height: 34, padding: '0 12px', borderRadius: 9, border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', background: '#4f46e5', color: '#fff' };
   const ghost: React.CSSProperties = { height: 34, padding: '0 12px', borderRadius: 9, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ccbd5e1)', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
 
@@ -116,10 +116,11 @@ export function PushSetup({ compact = false, hideWhenReady = false }: { compact?
         <span style={{ width: 9, height: 9, borderRadius: '50%', background: ok ? '#16a34a' : '#d97706', flexShrink: 0 }} />
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
           <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', whiteSpace: compact ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis' }}>{headline}</span>
-          <span style={{ fontSize: 11, color: 'var(--c64748b)' }}>
+          {/* rt540: folded on a phone it is one thin line — the detail shows when opened. */}
+          {!(compact && !open) && <span style={{ fontSize: 11, color: 'var(--c64748b)' }}>
             {total > 0 ? (vi ? `${total} thiết bị của bạn đang nhận` : `${total} of your devices registered`) : (vi ? 'Chưa có thiết bị nào của bạn nhận' : 'None of your devices registered')}
             {' · '}{vi ? 'báo cả khi không mở app' : 'rings with the app closed'}
-          </span>
+          </span>}
         </span>
         <span style={{ fontSize: 12, color: 'var(--c64748b)' }}>{open ? '▴' : '▾'}</span>
       </button>

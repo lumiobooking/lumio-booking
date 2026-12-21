@@ -570,9 +570,11 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
   const seasonStrip = seasonCss ? <style dangerouslySetInnerHTML={{ __html: seasonCss }} /> : null;
   const seasonChip = seasonTheme ? <SeasonChip theme={seasonTheme} vi={lang === 'vi'} canChange={isSupport || user?.role === 'SALON_ADMIN'} country={seasonCtx.country} pickedAt={seasonCtx.pickedAt} /> : null;
   const supportBanner = user?.supportSession ? (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c312e81)', border: '1px solid #6366f1', color: 'var(--ce0e7ff)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 14 }}>
-      <span style={{ fontWeight: 600 }}>🛠 Lumio Support</span>
-      <span style={{ opacity: 0.9 }}>— {tr('shell.supportIn', lang)} <b>{user.tenantName || '…'}</b></span>
+    <div className="sup-bn" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--c312e81)', border: '1px solid #6366f1', color: 'var(--ce0e7ff)', borderRadius: 10, padding: '8px 12px', marginBottom: 14, fontSize: 14 }}>
+      {/* rt540: on a phone the banner is one thin line — it was 120px over every screen. */}
+      <style dangerouslySetInnerHTML={{ __html: '@media (max-width: 760px){.sup-bn{flex-wrap:nowrap!important;padding:5px 10px!important;margin-bottom:8px!important;font-size:12.5px!important;gap:8px!important}.sup-bn .sup-lbl,.sup-bn .sup-lvl{display:none!important}.sup-bn .sup-who{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sup-bn .sup-out{background:transparent!important;padding:2px 0!important;text-decoration:underline;color:inherit!important}}' }} />
+      <span className="sup-lbl" style={{ fontWeight: 600 }}>🛠 Lumio Support</span>
+      <span className="sup-who" style={{ opacity: 0.9 }}>— {tr('shell.supportIn', lang)} <b>{user.tenantName || '…'}</b></span>
       {/* The level, on the banner rather than buried in a profile page: an
           employee who cannot find the reports should know in one glance
           whether the screen is broken or their account simply does not open
@@ -583,6 +585,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
           would describe an account that does not exist. */}
       {(user.supportCustom || (user.supportLevel && user.supportLevel !== 'full')) && (
         <span
+          className="sup-lvl"
           title={user.supportCustom
             ? `${caps.length} mục được mở riêng cho tài khoản của bạn`
             : undefined}
@@ -597,6 +600,7 @@ function SalonShellChrome({ children }: { children: ReactNode }) {
         </span>
       )}
       <button
+        className="sup-out"
         onClick={() => { leaveSupportSession(); window.location.assign('/agency'); }}
         style={{ marginLeft: 'auto', background: '#6366f1', border: 'none', color: 'white', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
       >{tr('shell.supportLeave', lang)}</button>

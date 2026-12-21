@@ -50,10 +50,12 @@ export function OfficeStrip({ page }: { page: StripPage }) {
   if (off || !items) return null;
   const hide = () => { try { window.localStorage.setItem(KEY, '1'); } catch { /* ignore */ } setOff(true); };
   return (
-    <div role="note" aria-label={vi ? 'Đội AI' : 'AI team'} style={{
+    <div className="ofc-strip" role="note" aria-label={vi ? 'Đội AI' : 'AI team'} style={{
       display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '6px 10px', marginBottom: 10,
       borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c111827)', fontSize: 13, color: 'var(--ccbd5e1)',
     }}>
+      {/* rt540: hidden on a phone — it took a fifth of the screen above the inbox. */}
+      <style dangerouslySetInnerHTML={{ __html: '@media (max-width: 760px){.ofc-strip{display:none!important}}' }} />
       {items.map((i) => (
         <span key={i.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <span aria-hidden="true" style={{ ...DOT, background: COLORS[i.agent] ?? '#64748b' }}>{(NAMES[i.agent] ?? '?').slice(0, 1)}</span>

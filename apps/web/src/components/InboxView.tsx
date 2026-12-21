@@ -533,6 +533,8 @@ export function InboxView() {
   const [composerMode, setComposerMode] = useState<'reply' | 'note'>('reply');
   const [allCanned, setAllCanned] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // rt540: on a phone, who-answers + done live in one pill that opens this sheet.
+  const [modeSheet, setModeSheet] = useState(false);
   /** The card's own width — the shell's sidebar takes 230px of the window,
    *  so the window's width says nothing about the room the four columns
    *  actually have. Three tiers: the mockup's widths, a tighter four-column
@@ -2066,24 +2068,69 @@ export function InboxView() {
             </span>
           </div>
         );
+        // rt540 — phone: ONE pill says who answers; tapping it opens a sheet
+        // with the same three choices the two-row header had (AI / me / done).
+        const modeLabel = state === 'done' ? (vi ? 'Đã xong' : 'Done')
+          : detail.botOff && !held ? (vi ? 'AI đang tắt' : 'AI off')
+          : held ? (state === 'unclaimed' ? (vi ? 'Chờ người nhận' : 'Unclaimed') : (assigned && !mineTurn ? assigned : (vi ? 'Tôi nhận' : 'Mine')))
+          : (vi ? 'AI trả lời' : 'AI replies');
+        const modeTone = state === 'done' ? { bg: 'var(--c1e293b)', fg: 'var(--ccbd5e1)', dot: 'var(--c64748b)' }
+          : state === 'unclaimed' || (detail.botOff && !held) ? { bg: 'var(--wash-amber-3)', fg: 'var(--ink-warn)', dot: '#d97706' }
+          : held ? { bg: 'var(--c064e3b)', fg: 'var(--c6ee7b7)', dot: '#16a34a' }
+          : { bg: 'var(--c1e1b4b)', fg: 'var(--ca5b4fc)', dot: '#6366f1' };
+        const modePill = !isSpamRow(detail) && (
+          <button type="button" disabled={busy} onClick={() => { setMoreOpen(false); setModeSheet(true); }} aria-haspopup="dialog" aria-expanded={modeSheet}
+            style={{ height: 34, padding: '0 10px', borderRadius: 999, border: 'none', background: modeTone.bg, color: modeTone.fg, fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', maxWidth: 132 }}>
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: modeTone.dot, flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{modeLabel}</span>
+            <span aria-hidden="true" style={{ fontSize: 10, opacity: 0.8 }}>▾</span>
+          </button>
+        );
+        const pickMode = (k: 'ai' | 'me' | 'done' | 'open') => {
+          setModeSheet(false);
+          if (k === 'ai' && held) void act('handoff', { handoff: false });
+          else if (k === 'me' && state !== 'human') void act('handoff', { handoff: true });
+          else if (k === 'done' && state !== 'done') void act('status', { status: 'done' });
+          else if (k === 'open' && state === 'done') void act('status', { status: 'open' });
+        };
+        const modeOpts: { k: 'ai' | 'me' | 'done' | 'open'; t: string; d: string; on: boolean; off?: boolean }[] = state === 'done'
+          ? [{ k: 'open', t: vi ? 'Mở lại' : 'Reopen', d: vi ? 'Đưa hội thoại về hộp thư' : 'Back into the inbox', on: false }]
+          : [
+              { k: 'ai', t: vi ? 'AI trả lời' : 'AI replies', d: detail.botOff ? (vi ? 'Tự động trả lời đang tắt cho kênh này' : 'Auto-reply is off for this channel') : (vi ? 'AI tự trả lời, tự đặt lịch' : 'The AI answers and books'), on: !held && !detail.botOff, off: !!detail.botOff },
+              { k: 'me', t: holderText === (vi ? 'Tôi nhận' : 'Take over') ? (vi ? 'Tôi nhận' : 'Take over') : holderText, d: vi ? 'AI im lặng, tiệm tự nhắn' : 'The AI stays quiet, you reply', on: held },
+              { k: 'done', t: vi ? 'Xong' : 'Done', d: vi ? 'Đóng hội thoại, rời khỏi "Cần trả lời"' : 'Close it, off the "needs a reply" list', on: false },
+            ];
+        const modeSheetEl = (
+          <div role="dialog" aria-label={vi ? 'Ai trả lời khách này' : 'Who answers this customer'} onClick={() => setModeSheet(false)}
+            style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(10,12,20,.45)', display: 'flex', alignItems: 'flex-end' }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', boxSizing: 'border-box', background: 'var(--c0f172a)', borderRadius: '18px 18px 0 0', padding: '10px 16px calc(16px + env(safe-area-inset-bottom, 0px))', boxShadow: '0 -10px 30px rgba(0,0,0,.25)' }}>
+              <div style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--c334155)', margin: '0 auto 10px' }} />
+              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)', marginBottom: 4 }}>{vi ? 'Ai trả lời khách này?' : 'Who answers this customer?'}</div>
+              {modeOpts.map((o, i) => (
+                <button key={o.k} type="button" disabled={busy || o.off} onClick={() => pickMode(o.k)}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 4px', border: 'none', borderTop: i ? '1px solid var(--line)' : 'none', background: 'transparent', textAlign: 'left', cursor: o.off ? 'default' : 'pointer', fontFamily: 'inherit', opacity: o.off ? 0.55 : 1 }}>
+                  <span style={{ width: 18, height: 18, borderRadius: '50%', boxSizing: 'border-box', border: o.on ? '5px solid #6366f1' : '2px solid var(--c334155)', flexShrink: 0 }} />
+                  <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{o.t}</span>
+                    <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{o.d}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
         const headerV2 = narrow ? (<>
           <div style={{ flexShrink: 0, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px 8px 6px', background: 'var(--c0f172a)' }}>
-            <button type="button" onClick={() => { setOpenId(null); setDetail(null); setShowInfo(false); }} aria-label={vi ? 'Quay lại danh sách' : 'Back to list'}
+            <button type="button" onClick={() => { setOpenId(null); setDetail(null); setShowInfo(false); setModeSheet(false); }} aria-label={vi ? 'Quay lại danh sách' : 'Back to list'}
               style={{ width: 44, height: 44, borderRadius: 12, border: 'none', background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
             </button>
             <Avatar row={detail} size={40} token={token} vi={vi} />
             {nameBlock}
-            <button type="button" onClick={() => setShowInfo(true)} aria-label={ind(vi ? 'Thông tin khách' : 'Customer info')} style={iconBtn}>
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 0 1 12 0v1" /></svg>
-            </button>
+            {modePill}
             {moreBtn}
           </div>
-          {(seg || doneBtn) && (
-            <div style={{ flexShrink: 0, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px 10px', background: 'var(--c0f172a)', borderBottom: '1px solid var(--line)' }}>
-              {seg}{!seg && <span style={{ flex: 1 }} />}{doneBtn}
-            </div>
-          )}
+          {modeSheet && modeSheetEl}
         </>) : (
           <div style={{ flexShrink: 0, boxSizing: 'border-box', padding: '10px 18px', minHeight: 64, display: 'flex', alignItems: 'center', gap: 12, rowGap: 8, flexWrap: 'wrap', background: 'var(--c0f172a)', borderBottom: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 230px', minWidth: 0 }}>
@@ -2229,7 +2276,7 @@ export function InboxView() {
           {v2 ? headerV2 : (
           <div style={{ flexShrink: 0, boxSizing: 'border-box', padding: narrow ? '10px 12px 10px 6px' : '0 18px', minHeight: narrow ? 60 : 64, display: 'flex', alignItems: 'center', gap: narrow ? 8 : 12, background: 'var(--c0f172a)', borderBottom: '1px solid var(--line)' }}>
             {narrow && (
-              <button onClick={() => { setOpenId(null); setDetail(null); setShowInfo(false); }} aria-label={vi ? 'Quay lại danh sách' : 'Back to list'}
+              <button onClick={() => { setOpenId(null); setDetail(null); setShowInfo(false); setModeSheet(false); }} aria-label={vi ? 'Quay lại danh sách' : 'Back to list'}
                 style={{ width: 40, height: 40, borderRadius: 10, border: 'none', background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
               </button>
@@ -2317,7 +2364,7 @@ export function InboxView() {
             </div>
           )}
 
-          {notice.blocked && detail && nativeInboxUrl(detail) && (
+          {!narrow && notice.blocked && detail && nativeInboxUrl(detail) && (
             <div style={{ flexShrink: 0, margin: narrow ? '8px 12px 0' : '8px 18px 0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
               <a href={nativeInboxUrl(detail)!} target="_blank" rel="noopener noreferrer"
                 style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, fontWeight: 700, textDecoration: 'none', background: '#1877f2', color: '#fff' }}>
@@ -2504,7 +2551,17 @@ export function InboxView() {
           </div>
 
           {/* COMPOSER — reply and internal note are two tabs of one box. */}
-          {v2 ? composerV2 : (
+          {narrow && notice.blocked && nativeInboxUrl(detail) ? (
+            <div style={{ flexShrink: 0, boxSizing: 'border-box', padding: '10px 12px calc(12px + env(safe-area-inset-bottom, 0px))', background: 'var(--wash-amber-3)', borderTop: '1px solid var(--line)' }}>
+              <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.45, color: 'var(--ink-warn)' }}>
+                {notice.text || (vi ? 'Đã quá 7 ngày nên Lumio không gửi được.' : 'Past 7 days, Lumio cannot send.')} {vi ? 'Trả lời tay trên Facebook, không giới hạn ngày.' : 'Reply by hand on Facebook, no day limit.'}
+              </p>
+              <a href={nativeInboxUrl(detail)!} target="_blank" rel="noopener noreferrer"
+                style={{ height: 44, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700, textDecoration: 'none', background: '#1877f2', color: '#fff' }}>
+                {vi ? 'Trả lời trong Business Suite ↗' : 'Reply in Business Suite ↗'}
+              </a>
+            </div>
+          ) : v2 ? composerV2 : (
           <div style={{ flexShrink: 0, boxSizing: 'border-box', margin: narrow ? 0 : '0 18px 14px', borderRadius: narrow ? 0 : 14, background: composerMode === 'note' ? 'var(--wash-amber)' : 'var(--c0f172a)', border: narrow ? 'none' : `1px solid ${composerMode === 'note' ? 'var(--c7c5c22)' : 'var(--c334155)'}`, borderTop: `1px solid ${composerMode === 'note' ? 'var(--c7c5c22)' : 'var(--c334155)'}`, boxShadow: narrow ? 'none' : '0 6px 18px -12px rgba(15,42,82,.35)', display: 'flex', flexDirection: 'column', overflow: 'hidden',
             paddingBottom: narrow ? 'calc(8px + env(safe-area-inset-bottom))' : 0 }}>
             {narrow ? (

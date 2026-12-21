@@ -468,16 +468,33 @@ export function Summary({ s, headline, phone, go, extra = [] }: { s: StrategyVie
 
         <div style={{ display: 'grid', gap: 28 }}>
           <div style={{ display: 'grid', gap: 10 }}>
-            <h3 style={docH3}>Mục tiêu 90 ngày</h3>
-            <div style={{ borderTop: `2px solid ${C.ink}`, borderBottom: `1px solid ${C.line}` }}>
-              {s.goals.filter((g) => g.target !== null).map((g, i) => (
-                <div key={g.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline', borderTop: i ? `1px solid ${C.line}` : 0, padding: '10px 0' }}>
-                  <span style={{ fontSize: 14, minWidth: 0 }}>{g.label}{g.base !== null && <span style={{ display: 'block', fontSize: 13, color: C.faint }}>trước khi bắt đầu: {g.base}</span>}</span>
-                  <span style={{ ...docNum, fontSize: 28, flex: 'none' }}>{g.target}</span>
-                </div>
-              ))}
+            {/* rt552: the KPIs where the owner looks first — this month's number against the target, not only the target */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+              <h3 style={docH3}>KPI tháng này</h3>
+              <button type="button" className="lumio-doc-noprint" style={link} onClick={() => go('chien-luoc')}>Xem chi tiết</button>
             </div>
-            <span style={{ fontSize: 13, color: C.faint }}>Mục tiêu phấn đấu, không phải cam kết. Đến {dmy(s.endsOn)}.</span>
+            <div style={{ borderTop: `2px solid ${C.ink}`, borderBottom: `1px solid ${C.line}` }}>
+              {s.goals.filter((g) => g.target !== null).map((g, i) => {
+                const pct = g.now !== null && g.target ? Math.min(100, Math.round((g.now / g.target) * 100)) : null;
+                return (
+                  <div key={g.key} style={{ display: 'grid', gap: 6, borderTop: i ? `1px solid ${C.line}` : 0, padding: '10px 0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' }}>
+                      <span style={{ fontSize: 14, minWidth: 0 }}>{g.label}{g.note && <span style={{ display: 'block', fontSize: 13, color: C.faint }}>{g.note}</span>}</span>
+                      <span style={{ flex: 'none', textAlign: 'right' }}>
+                        <span style={{ ...docNum, fontSize: 26 }}>{g.now !== null ? g.now.toLocaleString('vi-VN') : '—'}</span>
+                        <span style={{ fontSize: 14, color: C.mute }}> / {(g.target ?? 0).toLocaleString('vi-VN')}</span>
+                      </span>
+                    </div>
+                    {pct !== null && (
+                      <div aria-hidden style={{ height: 6, background: C.soft, borderRadius: 3, overflow: 'hidden' }}>
+                        <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? C.go : C.ink }} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <span style={{ fontSize: 13, color: C.faint }}>Số thật tháng này / mục tiêu. Mục tiêu để hai bên cùng theo dõi, không phải cam kết về số khách hay doanh thu. Đến {dmy(s.endsOn)}.</span>
           </div>
 
           <div id="viec-tiem" style={{ ...box, padding: '16px 18px', display: 'grid', gap: 8, scrollMarginTop: 72, background: s.approved && !extra.length ? C.panel : C.warnBg, borderColor: s.approved && !extra.length ? C.line : '#e6d6a8' }}>

@@ -27,6 +27,8 @@ export interface DayWorkApi {
   load: (day: string) => Promise<DayWorkView>;
   draft: (day: string) => Promise<{ view: DayWorkView }>;
   finish: (day: string, body: { message: string; media: DayWorkMedia[]; action: 'save' | 'design' | 'send'; time: string }) => Promise<{ view: DayWorkView }>;
+  /** rt542: put a photo or clip from this device straight onto the post — no trip to the library page. */
+  upload?: (file: File) => Promise<DayWorkMedia>;
 }
 
 const STEPS: { key: string; vi: string }[] = [
@@ -47,6 +49,21 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
   const [media, setMedia] = useState<DayWorkMedia[]>([]);
   const [time, setTime] = useState('10:00');
   const [picking, setPicking] = useState(false);
+  const [upMsg, setUpMsg] = useState('');
+  const uploadFiles = async (files: File[]) => {
+    if (!api.upload || !files.length) return;
+    const room = Math.max(0, 10 - media.length);
+    const list = files.slice(0, room);
+    let added: DayWorkMedia[] = [];
+    const failed: string[] = [];
+    for (let i = 0; i < list.length; i += 1) {
+      setUpMsg(`Đang tải ${i + 1}/${list.length}…`);
+      try { added = [...added, await api.upload(list[i])]; }
+      catch (e) { failed.push(`${list[i].name}${e instanceof Error && e.message ? ` (${e.message})` : ''}`); }
+    }
+    if (added.length) setMedia((m) => [...m, ...added]);
+    setUpMsg(failed.length ? `Không tải được: ${failed.join(', ')}` : '');
+  };
 
   const take = (v: DayWorkView) => {
     setView(v);
@@ -135,7 +152,18 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
                   </div>
                 ))}
               </div>
-            ) : <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>Chưa có ảnh/clip — chọn từ kho, hoặc bấm “Chuyển thiết kế”.</div>}
+            ) : <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>Chưa có ảnh/clip — tải lên, chọn từ kho, hoặc bấm “Chuyển thiết kế”.</div>}
+            {!done && api.upload && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <label style={{ ...btn(false, Boolean(upMsg && upMsg.startsWith('Đang'))), display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  ＋ Tải ảnh/clip từ máy
+                  <input type="file" accept="image/*,video/*" multiple hidden disabled={Boolean(upMsg && upMsg.startsWith('Đang'))}
+                    onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void uploadFiles(fs); }} />
+                </label>
+                {!picking && view.bin.length > 0 && <button type="button" onClick={() => setPicking(true)} style={btn(false)}>Chọn từ kho ({view.bin.length})</button>}
+                {upMsg && <span style={{ fontSize: 12, color: upMsg.startsWith('Đang') ? 'var(--c94a3b8)' : 'var(--ink-bad)' }}>{upMsg}</span>}
+              </div>
+            )}
             {picking && (
               view.bin.length ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 6, maxHeight: 220, overflowY: 'auto', padding: 2 }}>
@@ -151,7 +179,7 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
                     );
                   })}
                 </div>
-              ) : <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>Kho chưa có ảnh/clip sẵn sàng. Thêm ở Marketing → Kho ảnh, video.</div>
+              ) : <div style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>Kho chưa có ảnh/clip sẵn sàng. Bấm “＋ Tải ảnh/clip từ máy” ở trên để đưa thẳng vào bài.</div>
             )}
           </div>
 

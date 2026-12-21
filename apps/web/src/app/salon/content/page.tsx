@@ -3199,6 +3199,18 @@ function Inner() {
                       load: (day) => apiFetch<DayWorkView>(`/content/plan-sheet/draft/${day}`, { token }),
                       draft: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}`, { method: 'POST', token }),
                       finish: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/finish`, { method: 'POST', token, body }),
+                      // rt542: the same uploads the post composer uses — the photo fitted for Instagram, the clip streamed.
+                      upload: async (file) => {
+                        if (file.type.startsWith('video/')) {
+                          const { url } = await apiUpload('/uploads/post-video', file, token);
+                          return { url, kind: 'video' as const };
+                        }
+                        if (!file.type.startsWith('image/')) throw new Error(T('không phải ảnh hay clip', 'not a photo or clip'));
+                        const { dataUrl } = await fitForSocial(file, { maxChars: 1_600_000 });
+                        const phash = await phashOfUrl(dataUrl);
+                        const { url } = await apiFetch<{ url: string }>('/uploads/service-photo', { method: 'POST', token, body: { dataUrl, check: true, ...(phash ? { phash } : {}) } });
+                        return { url, kind: 'image' as const };
+                      },
                       onChanged: () => { void loadQueue(); void loadSheet(sheet.month); },
                     }}
                     tags={sheet.tags}

@@ -132,6 +132,27 @@ describe('the Google feed, salon by salon', () => {
     expect(calls).toEqual([false]);
   });
 
+  it('rt543: a person can take Lumio\'s link off a switched-off salon even if it was never recorded as linked', async () => {
+    const { svc } = build();
+    const calls: boolean[] = [];
+    let steps: string[] = ['delete'];
+    const g = (svc as unknown as { google: Row }).google;
+    g.syncBookingActionLink = async (_t: string, _u: string, _h: string[], want: boolean) => { calls.push(want); return { others: 1, steps }; };
+    const s = svc as unknown as Row;
+    s.inspect = async () => ({ tenant: { slug: 'pedi' }, lint: { status: 'off', issues: [{ code: 'disabled' }] } });
+    s.bookingLinkState = async () => ({ state: 'skipped', uri: null, at: '2026-12-20T03:00:00Z' });
+    const night = await svc.syncBookingLink('t-pedi');
+    expect(calls).toEqual([]); // the nightly run still never removes
+    expect(night.state).toBe('skipped');
+    const byHand = await svc.syncBookingLink('t-pedi', 'u-agency');
+    expect(calls).toEqual([false]);
+    expect(byHand.state).toBe('removed');
+    steps = [];
+    const nothing = await svc.syncBookingLink('t-pedi', 'u-agency');
+    expect(nothing.state).toBe('skipped');
+    expect(nothing.reason).toMatch(/chỉ tắt được/);
+  });
+
   it('fixing a shouted name is audited and touches only that salon', async () => {
     const { svc, audits } = build();
     // The mock has no tenant.update: give it one that records the id.

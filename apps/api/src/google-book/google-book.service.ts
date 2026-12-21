@@ -150,7 +150,9 @@ export class GoogleBookService {
       const uri = this.bookingUri(tenant.slug);
       const block = bookingLinkBlock(lint);
       const prev = await this.bookingLinkState(tenantId);
-      if (block && lint.issues.some((i) => i.code === 'disabled') && prev?.state === 'linked') {
+      // rt543: a PERSON pressing the button for a switched-off salon removes Lumio's link even when
+      // this record never saw it linked (a link added by hand, or before records were kept).
+      if (block && lint.issues.some((i) => i.code === 'disabled') && (prev?.state === 'linked' || userId)) {
         // Taking a salon's Book link off its Google profile is done ONLY by a
         // person, for that salon (the agency's per-salon button). The nightly
         // run never removes one: on 7/11/2026 all salons were switched off to
@@ -158,9 +160,11 @@ export class GoogleBookService {
         // Book links — switching off the feed must not also take the links
         // down. The state is left as it was, so a later explicit run still
         // knows the link is Lumio's to remove.
-        if (!userId) return prev;
-        await this.google.syncBookingActionLink(tenantId, uri, this.ownHosts(), false);
-        out = { state: 'removed', uri: null, at, reason: block };
+        if (!userId) return prev as BookingLinkState;
+        const r = await this.google.syncBookingActionLink(tenantId, uri, this.ownHosts(), false);
+        out = !(Array.isArray(r.steps) && r.steps.length === 0)
+          ? { state: 'removed', uri: null, at, reason: block }
+          : { state: 'skipped', uri: null, at, reason: 'Không có link Lumio nào Google cho sửa trên hồ sơ này. Link Google tự nhận diện chỉ tắt được trong Business Profile → Đặt chỗ.' };
       } else if (block) {
         out = { state: 'skipped', uri: null, at, reason: block };
       } else {

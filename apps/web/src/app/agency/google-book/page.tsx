@@ -289,8 +289,9 @@ export default function AgencyGoogleBookPage() {
                     {errors.length > 1 ? ` · +${errors.length - 1} lỗi` : ''}
                   </div>
                   <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                    <button type="button" onClick={(e) => { e.stopPropagation(); void act(`bl-${r.id}`, `/support/google-book/tenants/${r.id}/booking-link`); }} style={ghost} title="Gắn / làm mới link Đặt lịch trên hồ sơ Google của tiệm">
-                      {busy === `bl-${r.id}` ? '…' : '🔗 Gắn link'}
+                    <button type="button" onClick={(e) => { e.stopPropagation(); void act(`bl-${r.id}`, `/support/google-book/tenants/${r.id}/booking-link`); }} style={ghost}
+                      title={r.status === 'off' ? 'Gỡ link Đặt lịch của Lumio khỏi hồ sơ Google của tiệm' : 'Gắn / làm mới link Đặt lịch trên hồ sơ Google của tiệm'}>
+                      {busy === `bl-${r.id}` ? '…' : r.status === 'off' ? '🗑 Gỡ link Lumio' : '🔗 Gắn link'}
                     </button>
                     <button type="button" onClick={(e) => { e.stopPropagation(); void act(`en-${r.id}`, `/support/google-book/tenants/${r.id}/enabled`, { enabled: r.status === 'off' }); }} style={ghost}>
                       {busy === `en-${r.id}` ? '…' : r.status === 'off' ? 'Bật' : 'Tắt'}

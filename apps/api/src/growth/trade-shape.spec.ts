@@ -77,3 +77,28 @@ describe('rt535 — the web gets the same words', () => {
     expect(t).toBe('Chủ vườn: khách liên hệ, người chăm cây gửi ảnh, vườn có 3 lượt liên hệ');
   });
 });
+
+import { shapeForTrade as sft554, walkinFoodWords } from './trade-shape';
+describe('rt554 — a walk-in café speaks of visits, not bookings', () => {
+  it('rewrites booking words for a café measured by contacts, in Vietnam', () => {
+    const v = sft554({ fam: 'cafe', walk: true, vn: true }, { plan: { title: 'Bài Google: order trước, mang đi 24/7', why: 'Khách cũ mang về lịch hẹn', value: 'Quán hiện khi khách tìm "trà sữa near me"', show: 'Nút "Order Ahead" trỏ về trang đặt của quán' }, key: 'booking' });
+    const s = JSON.stringify(v);
+    expect(s).not.toMatch(/lịch hẹn|order trước|Order Ahead|near me|trang đặt/);
+    expect(s).toContain('gần đây');
+    expect((v as { key: string }).key).toBe('booking');
+  });
+  it('a salon with bookings is untouched', () => {
+    const v = sft554({ fam: 'beauty' as never, walk: false, vn: false }, { a: 'Mời đặt lịch, xem lịch hẹn' });
+    expect((v as { a: string }).a).toBe('Mời đặt lịch, xem lịch hẹn');
+  });
+  it('a US café keeps "near me"', () => {
+    expect(walkinFoodWords('coffee near me', false)).toBe('coffee near me');
+  });
+});
+
+describe('rt554 — the business name is never re-worded', () => {
+  it('keeps "Tiệm Trà Vườn Nắng" while other "tiệm" become "quán"', () => {
+    const v = sft554({ fam: 'cafe', walk: true, vn: true, keep: ['Tiệm Trà Vườn Nắng'] }, { title: 'Tiệm Trà Vườn Nắng: tiệm mình sẵn sàng' });
+    expect((v as { title: string }).title).toBe('Tiệm Trà Vườn Nắng: quán mình sẵn sàng');
+  });
+});

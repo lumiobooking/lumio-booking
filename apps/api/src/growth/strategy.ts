@@ -43,7 +43,7 @@ export interface PlanSetting {
 const n = (x: unknown) => (Number.isFinite(Number(x)) ? Number(x) : 0);
 const ch = (f: PlaybookFacts, ...keys: string[]) => keys.reduce((a, k) => a + n(f.byChannel?.[k]), 0);
 const SOCIAL = ['facebook', 'instagram', 'messenger', 'zalo'];
-import { growthMoney } from './money';
+import { growthMoney, isVnd } from './money';
 /** rt548: ad spend, in the shop's own currency */
 const money = (c: number, market?: string | null) => growthMoney(c, market, 'ads');
 
@@ -205,7 +205,7 @@ export function sources(f: PlaybookFacts): Source[] {
       key: 'ads', name: 'Quảng cáo', how: 'Đưa một dịch vụ bán chạy đến người quanh tiệm chưa biết tiệm',
       state: adsOn ? 'on' : 'off',
       brought: adsOn ? `${adBook} lịch hẹn${spend ? ` · đã chi ${money(spend, f.market)}${adBook ? ` · ${money(spend / adBook, f.market)} mỗi lịch hẹn` : ''}` : ''}` : 'Chưa chạy quảng cáo',
-      need: adsOn ? null : 'Tiệm chốt ngân sách quảng cáo (mức thử từ $150 mỗi tháng cho 1 dịch vụ). Lumio lo phần còn lại',
+      need: adsOn ? null : `Tiệm chốt ngân sách quảng cáo (mức thử từ ${isVnd(f.market) ? '3 triệu đồng' : '$150'} mỗi tháng cho 1 dịch vụ). Lumio lo phần còn lại`,
     },
   ];
 }
@@ -232,7 +232,7 @@ function walkinSources(f: PlaybookFacts): Source[] {
       key: 'ads', name: 'Quảng cáo', how: f.fnb ? 'Đưa món bán chạy đến người quanh quán chưa biết quán' : `Đưa một dịch vụ bán chạy đến người quanh ${place}`,
       state: adsOn ? 'on' : 'off',
       brought: adsOn ? (spend ? `Đã chi ${money(spend, f.market)} · đo bằng lượt gọi, chỉ đường và tin nhắn trong tháng chạy` : 'Đang chạy') : 'Chưa chạy quảng cáo',
-      need: adsOn ? null : `Chốt ngân sách quảng cáo (mức thử từ $150 mỗi tháng). Lumio lo phần còn lại`,
+      need: adsOn ? null : `Chốt ngân sách quảng cáo (mức thử từ ${isVnd(f.market) ? '3 triệu đồng' : '$150'} mỗi tháng). Lumio lo phần còn lại`,
     },
   ];
 }

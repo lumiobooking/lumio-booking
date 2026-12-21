@@ -208,7 +208,7 @@ export class GrowthService {
     };
     const channels = Object.entries(totals.byChannel).map(([k, n]) => ({ key: k, label: CHANNEL_VI[k as keyof typeof CHANNEL_VI] ?? k, n: Number(n) })).sort((a, b) => b.n - a.n);
     // rt535: filled inside the report — the trade's family and how it is measured, for the last pass.
-    const shape: { fam: Fam; walk: boolean } = { fam: 'beauty', walk: false };
+    const shape: { fam: Fam; walk: boolean; vn?: boolean; keep?: string[] } = { fam: 'beauty', walk: false };
     return shapeForTrade(shape, {
       ...base,
       days: keys.map((k) => ({ day: k, ...days.get(k)! })),
@@ -262,7 +262,7 @@ export class GrowthService {
         const group = tradeGroup(String(trade));
         const modeView = await this.modeOf(tenantId, group === 'fnb', now, String(trade) === 'GARDEN');
         const walk = modeView.mode === 'walkin';
-        shape.fam = famOf(String(trade)); shape.walk = walk;
+        shape.fam = famOf(String(trade)); shape.walk = walk; shape.vn = String(tr?.market ?? '').toUpperCase() === 'VN'; shape.keep = [String(tr?.name ?? '')];
         const pf: PlaybookFacts = {
           ...f,
           gbp: maps ? { views: Number(maps.views) || 0, calls: Number(maps.calls) || 0, directions: Number(maps.directions) || 0, website: Number(maps.website) || 0 } : null,

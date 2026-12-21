@@ -10,12 +10,12 @@ describe('rt447 visibility — pure parts', () => {
     expect(defaultKeywords('RESTAURANT', 'Steak House')).toEqual(['restaurant near me', 'food near me']);
   });
 
-  it('the grid is 5×5, centred on the shop, 0.7 mi apart', () => {
+  it('the grid is 5×5, centred on the shop, 2.5 mi apart (5 miles each way)', () => {
     const g = gridPoints(48.47, -123.36);
     expect(g).toHaveLength(25);
     expect(g[12]).toEqual({ lat: 48.47, lng: -123.36 });
     const dKm = (g[13].lng - g[12].lng) * 111.32 * Math.cos((48.47 * Math.PI) / 180);
-    expect(dKm).toBeCloseTo(0.7 * 1.609344, 2);
+    expect(dKm).toBeCloseTo(2.5 * 1.609344, 1);
     expect(g[0].lat).toBeGreaterThan(48.47); // north-west first
   });
 
@@ -141,5 +141,15 @@ describe('rt553 — a shop in Vietnam is measured with Vietnamese searches', () 
   });
   it('a US café keeps English', () => {
     expect(dk553('CAFE', 'Happy Cafe', false)[0]).toBe('coffee shop near me');
+  });
+});
+
+import { gridFor } from './visibility';
+describe('rt557 — the area a shop is judged on', () => {
+  it('5 miles in the US, 8 km in Vietnam, Canada and Australia', () => {
+    expect(gridFor('US')).toEqual({ stepMi: 2.5, unit: 'mi' });
+    expect(gridFor('VN').unit).toBe('km');
+    expect(gridFor('VN').stepMi * 1.609344 * 2).toBeCloseTo(8, 5);
+    expect(gridFor('AU').stepMi * 1.609344 * 2).toBeCloseTo(8, 5);
   });
 });

@@ -15,9 +15,20 @@ import type { SeoTrade } from '../public/seo-trade';
 export const VIS_KEY = 'visibility_scans';
 export const VIS_KW_KEY = 'visibility_keywords';
 export const GRID = 5;
-export const STEP_MI = 0.7;
-/** rt556: ~500 m between points in a dense Vietnamese city */
-export const STEP_MI_VN = 0.31;
+/**
+ * rt557 — the area a local business is judged on (CEO): 5 miles around the
+ * shop in the US, Canada and Australia; 8 km in Vietnam. A 5×5 grid reaches
+ * two steps each way, so a step is half the radius: 2.5 mi, or 4 km.
+ */
+export const STEP_MI = 2.5;
+export const STEP_MI_VN = 4 / 1.609344;
+/** Which unit the market reads distances in: km in Vietnam, Canada, Australia; miles in the US. */
+export function gridFor(market: string | null | undefined): { stepMi: number; unit: 'km' | 'mi' } {
+  const m = String(market ?? '').toUpperCase();
+  if (m === 'VN') return { stepMi: STEP_MI_VN, unit: 'km' };
+  if (m === 'CA' || m === 'AU') return { stepMi: 8 / 1.609344 / 2, unit: 'km' };
+  return { stepMi: STEP_MI, unit: 'mi' };
+}
 export const MAX_KEYWORDS = 4;
 export const KEEP_SCANS = 12;
 

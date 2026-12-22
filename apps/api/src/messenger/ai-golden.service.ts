@@ -29,6 +29,9 @@ const MAX_ACCOUNTS = 3;
  * Only ever on the test accounts (common/ai-release) — never a paying
  * salon's data, and never a real customer's conversation.
  */
+/** rt581: the automatic golden run, at most this often. */
+export const GOLDEN_AUTO_EVERY_MS = 24 * 3600_000;
+
 @Injectable()
 export class AiGoldenService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('AiGolden');
@@ -83,6 +86,10 @@ export class AiGoldenService implements OnModuleInit, OnModuleDestroy {
     // The last finished run: what "not worse than before" is measured against.
     const before = await this.last();
     if (o.auto && (commit === 'dev' || (before && before.commit === commit && before.state === 'done'))) return null;
+    // rt581: the automatic run after a deploy happens at most once a day. It was once per BUILD, and on a day of
+    // ten deploys it ran the whole scripted suite ten times on the test accounts (~4,500 calls of the stronger
+    // model in 30 days, most of the AI bill). A person pressing "run" still runs it any time.
+    if (o.auto && before && Date.now() - Date.parse(before.at) < GOLDEN_AUTO_EVERY_MS) return null;
     this.running = true;
     // Which behaviours the test accounts have switched on right now: what this run is evidence for.
     const view = await this.release.view().catch(() => null);

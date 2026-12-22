@@ -180,8 +180,11 @@ describe('the golden run itself', () => {
     // A "running" left behind by a server that restarted mid-run does not block for ever.
     const stale = build({ stored: { ...done, state: 'running', at: new Date(Date.now() - 20 * 60_000).toISOString() } });
     expect(await stale.svc.busy()).toBe(false);
-    // Another build's result does not count for this one.
-    const other = build({ stored: { ...done, commit: 'old9999' } });
+    // rt581: another build the same day does not start the suite again (at most one automatic run a day) …
+    const sameDay = build({ stored: { ...done, commit: 'old9999' } });
+    expect(await sameDay.svc.run({ auto: true })).toBeNull();
+    // … a day later it does.
+    const other = build({ stored: { ...done, commit: 'old9999', at: new Date(Date.now() - 25 * 3600_000).toISOString() } });
     expect((await other.svc.run({ auto: true }))?.commit).toBe('abc1234');
   });
 

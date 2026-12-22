@@ -6575,7 +6575,9 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     // Two-tier brain (common/hard-turn): a complaint, a group, a comparison or a
     // long message runs on the stronger model — only when the platform named
     // one, and within this salon's daily allowance. Otherwise undefined = the everyday model.
-    let turnModel = modelForTurn({ tenantId, reason: hardTurnReason(userText), budget: hardBudget });
+    // rt581: a TEST run (golden suite, "Thử AI", simulations) answers on the everyday model — the stronger model is
+    // for real customers only. Test runs were ~90% of the stronger model's calls and most of the monthly AI bill.
+    let turnModel = ctx.dryRun ? undefined : modelForTurn({ tenantId, reason: hardTurnReason(userText), budget: hardBudget });
     if (turnModel) { this.logger.log(`hard turn (${hardTurnReason(userText)}) → ${turnModel}`); if (!ctx.dryRun) this.usage?.recordOutcome(`hard:${hardTurnReason(userText)}`); }
     let hardFellBack = false; let hardOff = false;
     for (let loop = 0; loop < MAX_TOOL_LOOPS; loop++) {
@@ -6792,7 +6794,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           groundRetried = true;
           ctx.traceGuards?.push('price');
           // A draft a guard sent back is rewritten by the stronger model, when there is one.
-          if (!hardOff && !turnModel) { turnModel = modelForTurn({ tenantId, reason: 'corrected', budget: hardBudget }); if (turnModel && !ctx.dryRun) this.usage?.recordOutcome('hard:corrected'); }
+          if (!hardOff && !turnModel && !ctx.dryRun) { turnModel = modelForTurn({ tenantId, reason: 'corrected', budget: hardBudget }); if (turnModel && !ctx.dryRun) this.usage?.recordOutcome('hard:corrected'); }
           this.logger.warn(`Reply blocked (price not in the sources: ${bad.join(', ')}): ${text.slice(0, 140)}`);
           messages.push({ role: 'assistant', content: blocks });
           messages.push({ role: 'user', content: priceCorrection(bad) });
@@ -7007,7 +7009,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           if (!ownerRetried) {
             ownerRetried = true;
             ctx.traceGuards?.push('instruction');
-            if (!hardOff && !turnModel) { turnModel = modelForTurn({ tenantId, reason: 'corrected', budget: hardBudget }); if (turnModel && !ctx.dryRun) this.usage?.recordOutcome('hard:corrected'); }
+            if (!hardOff && !turnModel && !ctx.dryRun) { turnModel = modelForTurn({ tenantId, reason: 'corrected', budget: hardBudget }); if (turnModel && !ctx.dryRun) this.usage?.recordOutcome('hard:corrected'); }
             this.logger.warn(`Reply blocked (owner instruction): ${text.slice(0, 140)}`);
             messages.push({ role: 'assistant', content: blocks });
             messages.push({ role: 'user', content: correctionFor(owner.all, chk.broken) });

@@ -116,6 +116,15 @@ describe('a dry run of the live assistant', () => {
     expect(toolResult).toContain('SUCCESS. Appointment created');
   });
 
+  it('rt581: a test run never uses the stronger (paid) model, even for a complaint', async () => {
+    process.env.ANTHROPIC_HARD_MODEL = 'claude-sonnet-5-5';
+    mocked.mockResolvedValue(text('So sorry to hear that — we will make it right.'));
+    const { s } = build();
+    await s.dryRun('demo-salon', [{ role: 'user', content: 'I am very disappointed, my nails are ruined, I want a refund' }]);
+    for (const call of mocked.mock.calls) expect((call[0] as Row).model).not.toBe('claude-sonnet-5-5');
+    delete process.env.ANTHROPIC_HARD_MODEL;
+  });
+
   it('a sales page sending a package card: the card is checked, and never sent', async () => {
     mocked.mockResolvedValueOnce(tool('send_package_card', { packages: [{ name: 'Gói Marketing', price: '4.500.000đ/tháng', points: ['Quản lý fanpage'] }] })).mockResolvedValue(text('Dạ em gửi anh/chị gói phù hợp ạ. Tiệm anh/chị ở khu nào ạ?'));
     const { s } = build({ botMode: 'sales' });

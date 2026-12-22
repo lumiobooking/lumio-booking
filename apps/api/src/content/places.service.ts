@@ -78,6 +78,9 @@ export class PlacesService {
       && Date.now() - Date.parse(cached.fetchedAt || '') < MAX_AGE_MS
       && Array.isArray(cached.places);
     if (fresh) return this.picture(cached!.places, opts.salonName);
+    // rt579: a call that failed is not tried again on every page view — once a day at most (it is paid).
+    const failedAt = Date.parse(String((cached as (Cached & { failedAt?: string }) | null)?.failedAt ?? ''));
+    if (Number.isFinite(failedAt) && Date.now() - failedAt < 24 * 3600_000) return cached?.places?.length ? this.picture(cached.places, opts.salonName) : null;
 
     const places = await this.fetch(query).catch((e) => {
       this.log.warn(`places scan ${tenantId}: ${e instanceof Error ? e.message : e}`);
@@ -86,7 +89,12 @@ export class PlacesService {
     // A failed call must not throw away last month's answer: a stale picture of
     // the town is worth far more than a blank card, and it is labelled with the
     // date it was taken.
-    if (!places) return cached ? this.picture(cached.places, opts.salonName) : null;
+    if (!places) {
+      const mark = { ...(cached ?? { query, places: [], fetchedAt: '' }), failedAt: new Date().toISOString() };
+      if (row) await this.prisma.setting.update({ where: { id: row.id }, data: { value: mark as never } }).catch(() => undefined);
+      else await this.prisma.setting.create({ data: { tenantId, key: SETTING_KEY, value: mark as never } }).catch(() => undefined);
+      return cached?.places?.length ? this.picture(cached.places, opts.salonName) : null;
+    }
 
     const next: Cached = { fetchedAt: new Date().toISOString(), query, places };
     if (row) await this.prisma.setting.update({ where: { id: row.id }, data: { value: next as never } }).catch(() => undefined);

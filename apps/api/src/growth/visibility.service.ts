@@ -154,10 +154,31 @@ export class VisibilityService {
     return this.view(tenantId);
   }
 
+  /**
+   * rt579 — the budget for paid measurements (DataForSEO grid + AI answers, ~100 paid calls a scan).
+   * Every ATTEMPT is counted before any call goes out, success or not, so nothing can run on a loop:
+   * at most SCAN_PER_DAY a day and SCAN_PER_MONTH a month per salon, and the monthly sweep tries a salon
+   * once a month — a scan that failed is not retried every hour.
+   */
+  private async spend(tenantId: string, by: 'owner' | 'sweep'): Promise<void> {
+    const key = 'visibility_budget';
+    const row: Row | null = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key } } }).catch(() => null);
+    const now = new Date(); const month = now.toISOString().slice(0, 7); const day = now.toISOString().slice(0, 10);
+    const v = (row?.value ?? {}) as Row;
+    const m = v.month === month ? Number(v.monthCount) || 0 : 0;
+    const d = v.day === day ? Number(v.dayCount) || 0 : 0;
+    if (by === 'sweep' && m > 0) throw new BadRequestException('Tháng này đã đo cho tiệm này.');
+    if (m >= SCAN_PER_MONTH) throw new BadRequestException(`Tháng này đã đo ${m} lần — đủ hạn mức (${SCAN_PER_MONTH} lần/tháng) để giữ chi phí. Tháng sau đo tiếp.`);
+    if (d >= SCAN_PER_DAY) throw new BadRequestException(`Hôm nay đã đo ${d} lần — tối đa ${SCAN_PER_DAY} lần/ngày để giữ chi phí. Đo lại vào ngày mai.`);
+    const value = { month, monthCount: m + 1, day, dayCount: d + 1, lastAt: now.toISOString(), lastBy: by };
+    await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key } }, create: { tenantId, key, value }, update: { value } });
+  }
+
   /** One full measurement for one salon, saved. */
-  async scan(tenantId: string): Promise<VisibilityScan> {
+  async scan(tenantId: string, by: 'owner' | 'sweep' = 'owner'): Promise<VisibilityScan> {
     this.auth = await this.authOf();
     if (!this.auth) throw new BadRequestException('Máy chủ chưa có khoá DataForSEO.');
+    await this.spend(tenantId, by);
     const p = await this.google.fetchProfile(tenantId);
     if (!p) throw new BadRequestException('Chưa đọc được hồ sơ Google Business Profile của tiệm. Kiểm tra lại kết nối Google trong Tích hợp.');
     this.auth = await this.authOf();
@@ -315,11 +336,15 @@ export class VisibilityService {
       if (!t || t.status !== 'ACTIVE') continue;
       const last = (await this.scans(r.tenantId))[0];
       if (last && last.at.slice(0, 7) === month) continue;
-      try { await this.scan(r.tenantId); n++; } catch (e) { this.logger.warn(`Visibility ${r.tenantId}: ${(e as Error).message}`); }
+      try { await this.scan(r.tenantId, 'sweep'); n++; } catch (e) { this.logger.warn(`Visibility ${r.tenantId}: ${(e as Error).message}`); }
     }
     return n;
   }
 }
+
+/** rt579: paid measurements per salon — owner button, keyword changes and the monthly sweep together. */
+export const SCAN_PER_DAY = 2;
+export const SCAN_PER_MONTH = 6;
 
 /** "Alza••••FjOY": enough to recognise a key, never enough to use it. */
 export function maskKey(v: string, secret = true): string {

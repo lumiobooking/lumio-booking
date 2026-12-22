@@ -303,6 +303,16 @@ export default function PublicBookingPage() {
   const base = `${API_URL}/public/salons/${encodeURIComponent(slug)}`;
   const isMobile = useIsMobile();
   const embedded = useEmbedded();
+  // rt565: the salon bar's real height (a seasonal bar, a long name or a wrapped
+  // line makes it taller than 64px) — the service tabs pin right under it, never beneath it.
+  const [topBarH, setTopBarH] = useState(0);
+  const topBarRo = useRef<ResizeObserver | null>(null);
+  const topBarRef = useCallback((el: HTMLDivElement | null) => {
+    topBarRo.current?.disconnect(); topBarRo.current = null;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setTopBarH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el); topBarRo.current = ro;
+  }, []);
 
   const [salon, setSalon] = useState<Salon | null>(null);
   // The page speaks the salon's language, not the visitor's. A Vietnamese shop
@@ -1415,7 +1425,7 @@ export default function PublicBookingPage() {
       <div className="lumio-book" style={{ width: '100%', maxWidth: 1120, margin: '0 auto', ['--accent' as string]: accent } as React.CSSProperties}>
         {/* Top bar — salon name (step 1) or the step name with a back arrow.
             Sticky only where a real viewport exists (hosted page / full-screen). */}
-        <div style={{ position: asPage ? 'sticky' : 'relative', isolation: 'isolate', top: 0, zIndex: 30, flexShrink: 0,
+        <div ref={topBarRef} style={{ position: asPage ? 'sticky' : 'relative', isolation: 'isolate', top: 0, zIndex: 30, flexShrink: 0,
           background: `linear-gradient(120deg, ${accent} 0%, ${shade(accent, 0.18)} 55%, ${shade(accent, 0.42)} 100%)`,
           color: '#fff',
           borderRadius: fullscreen ? 0 : '18px 18px 0 0', padding: isMobile ? '12px 14px' : '16px 20px',
@@ -1436,9 +1446,10 @@ export default function PublicBookingPage() {
               {step === 1 ? (salon?.name ?? barTitle) : barTitle}
             </div>
             {step === 1 && (
-              <div style={{ fontSize: 11.5, opacity: 0.85, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c4ade80)', boxShadow: '0 0 0 3px rgba(74,222,128,.25)' }} className="lumio-dot" />
-                {bt('Book online · confirmed in seconds')}
+              <div style={{ fontSize: 11.5, opacity: 0.85, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c4ade80)', boxShadow: '0 0 0 3px rgba(74,222,128,.25)', flexShrink: 0 }} className="lumio-dot" />
+                {/* rt565: one line — wrapped, it made the bar taller than the tab strip pinned under it */}
+                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{bt('Book online · confirmed in seconds')}</span>
               </div>
             )}
           </div>
@@ -1614,7 +1625,7 @@ export default function PublicBookingPage() {
                       setSlot(null);
                     }}
                     fmt={fmt} accent={accent} cardFee={salon?.cardFee} vatPct={salon?.tax?.servicePercent ?? 0} dealFor={menuDeal}
-                    subscribe={subscribe} pinning={pinning} stickyTop={fullscreen ? 58 : 64}
+                    subscribe={subscribe} pinning={pinning} stickyTop={topBarH > 0 ? topBarH : (fullscreen ? 58 : 64)}
                     renderAfter={(sv) => <>{addonBlockFor(sv)}{designOn && isDesignService(sv.name) && (
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '6px 0 10px', padding: '9px 12px', borderRadius: 12, background: tint(accent, 0.05), border: `1px dashed ${tint(accent, 0.3)}`, fontSize: 13, color: '#475569' }}>
                         <span aria-hidden>📷</span>
@@ -2060,7 +2071,7 @@ function Launcher({ salon, accent, onOpen, rules, services }: {
             ))}
           </div>
           <button onClick={onOpen} className="lumio-cta" style={{ ...ctaBtn, fontSize: 16, padding: '16px 18px' }}>
-            Book now{from > 0 ? '' : ''} →
+            {bt('Book now')} →
           </button>
           {salon?.contactPhone && (
             <a href={`tel:${salon.contactPhone.replace(/[^0-9+]/g, '')}`}

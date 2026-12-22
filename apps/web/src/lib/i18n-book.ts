@@ -176,6 +176,8 @@ const VI: Record<string, string> = {
 
   // ---- the opening line at the top of the page ---------------------------
   'Next opening {when} at {time}': 'Còn chỗ {when} lúc {time}',
+  '{when} at {time}': '{when} lúc {time}',
+  'Book now': 'Đặt lịch ngay',
   'Next opening {when}': 'Còn chỗ {when}',
   'Open until {time}': 'Mở cửa đến {time}',
   // ---- the salon card (option B) ----------------------------------------

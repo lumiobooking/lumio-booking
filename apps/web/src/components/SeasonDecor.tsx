@@ -50,7 +50,7 @@ export const SNOW_PATTERN = uri(`<svg xmlns="http://www.w3.org/2000/svg" width="
 
 const FLAKES = [[4, 9, 10, 0], [12, 12, 8, 4], [21, 11, 12, 2], [30, 14, 9, 7], [39, 10, 10, 1], [47, 13, 8, 5], [55, 12, 11, 3], [63, 9, 9, 8], [71, 15, 10, 6], [79, 11, 8, 2], [87, 13, 12, 9], [95, 10, 9, 4]];
 const XMAS_CSS = `
-.lb-flake{position:absolute;top:-14px;color:#fff;opacity:.75;line-height:1;animation:lb-fall linear infinite}
+.lb-flake{position:absolute;top:-14px;color:#fff;opacity:.35;line-height:1;animation:lb-fall linear infinite}
 @keyframes lb-fall{to{transform:translateY(150px) translateX(14px) rotate(160deg)}}
 @media (prefers-reduced-motion:reduce){.lb-flake{animation:none;top:auto}.lb-lights{background-image:var(--lb-lights-still)!important}}`;
 

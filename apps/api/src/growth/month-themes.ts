@@ -269,11 +269,12 @@ const NOODLE_RESULT = ['Tô {dish} vừa ra bàn, còn bốc khói', 'Cận cả
 /** "phở", "bún bò", "hủ tiếu" — what the shop's bowl is called, from its name and its menu. */
 export function noodleDish(texts: string[]): string | null {
   const t = texts.join(' ').toLowerCase();
-  if (/ph[ởơo]\b|\bpho\b/.test(t)) return 'phở';
+  const w = (re: string) => new RegExp(`(^|[^\\p{L}])(${re})(?=[^\\p{L}]|$)`, 'u').test(t);
+  if (w('phở|phơ|pho')) return 'phở';
   if (/bún bò|bun bo/.test(t)) return 'bún bò';
   if (/hủ tiếu|hu tieu|hủ tíu/.test(t)) return 'hủ tiếu';
   if (/mì quảng|mi quang/.test(t)) return 'mì Quảng';
-  if (/\bbún\b|\bbun\b/.test(t)) return 'bún';
+  if (w('bún|bun')) return 'bún';
   return null;
 }
 
@@ -287,7 +288,8 @@ export interface MonthTheme {
   /** the month's offer: "Valentine Special", "Weekday Special" */
   offer: string;
   /** slot → its angle this month */
-  angle: (slot: SlotKey, services: string[], n: number) => string | null;
+  /** k: which time this subject comes up this month (0 first, 1 second …) — a repeat gets another angle (rt574) */
+  angle: (slot: SlotKey, services: string[], n: number, k?: number) => string | null;
   /** the holiday the offer post should land just before, if any */
   anchor: Holiday | null;
 }
@@ -306,19 +308,21 @@ export function monthTheme(fam: Fam, month: string, region: Region, defaultOffer
     : big ? (vn ? `Ưu đãi ${big.short}` : `${big.short} Special`)
       : (Number(month.slice(5, 7)) % 3 === 0 ? (vn ? `Ưu đãi ${season.vi}` : `${season.en} Special`) : defaultOffer);
   const i = idx(month);
-  const angle = (slot: SlotKey, services: string[], n: number): string | null => {
+  const angle = (slot: SlotKey, services: string[], n: number, k = 0): string | null => {
     if (slot === 'hero') return services.length ? services[i % services.length] : null;
+    // rt574: the second time a subject comes up in the month it gets another angle (only hero and offer pair a photo with a video)
+    if (k > 0 && slot === 'result' && fam !== 'dental' && fam !== 'garden_pro' && !(fam === 'food' && dish)) return `${VOICE[fam].look} khách chọn nhiều nhất tuần này`;
     const noodle = fam === 'food' && !!dish;
-    if (noodle && slot === 'result') return NOODLE_RESULT[i % 3].replace('{dish}', dish!);
+    if (noodle && slot === 'result') return NOODLE_RESULT[(i + k) % 3].replace('{dish}', dish!);
     // rt571: a noodle shop's January says its Tết menu is coming (Tết falls in late January or February)
     if (noodle && slot === 'new' && TET[Number(month.slice(0, 4))] && Number(TET[Number(month.slice(0, 4))].slice(0, 2)) - Number(month.slice(5, 7)) === 1) return region === 'VN' ? 'Món đón Tết của quán sắp có' : 'Món đón Tết (Lunar New Year) sắp có';
-    if (noodle && NOODLE[slot]?.length) return NOODLE[slot]![i % NOODLE[slot]!.length].replace(/\{dish\}/g, dish!);
+    if (noodle && NOODLE[slot]?.length) return NOODLE[slot]![(i + k) % NOODLE[slot]!.length].replace(/\{dish\}/g, dish!);
     if (slot === 'result') return fam === 'dental' ? `Phòng khám ${season.vi}` : fam === 'garden_pro' ? ['Công trình đã thi công', 'Cây đã trồng ở cổng biệt thự', 'Sân vườn sau khi trồng cây'][i % 3] : design;
     if (slot === 'offer') return offer;
     const list = BY_FAM[fam][slot] ?? COMMON[slot];
     if (!list?.length) return null;
     const svc = services.length ? services[(i + n) % services.length] : '';
-    return list[i % list.length].replace('{svc}', svc || 'dịch vụ chính');
+    return list[(i + k) % list.length].replace('{svc}', svc || 'dịch vụ chính');
   };
   return { season, holidays, design, offer, angle, anchor: big };
 }

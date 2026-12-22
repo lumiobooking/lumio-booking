@@ -17,7 +17,7 @@
  */
 import { famOf, FOOD_FAMS, KIT, NO_BOOKING_FAMS, type Fam } from './content-plan';
 import { VOICE, placeWords } from './trade-voice';
-import { monthTheme, noodleDish, type Holiday, type Region } from './month-themes';
+import { holidaysOf, monthTheme, noodleDish, type Holiday, type Region } from './month-themes';
 
 export type TopicKey = 'service' | 'knowledge' | 'result' | 'review' | 'offer' | 'space' | 'retain';
 export interface WeekdayTopic { wd: number; day: string; key: TopicKey; topic: string; goal: string; on: boolean; /** rt503: this month's angle */ angle?: string | null }
@@ -282,6 +282,26 @@ export function contentCalendar(x: CalendarInput): Calendar {
       Object.assign(offer, keep);
     }
   }
+  // rt574: January in the US and Canada is the quiet month after the holidays — the offer goes out in week 2, not at the end.
+  const region = x.region ?? 'US';
+  if (month.endsWith('-01') && (region === 'US' || region === 'CA') && !noBook) {
+    // every offer day of the month (a package can have two: a photo and a video) moves to week 2, side by side
+    const offers = slots.filter((sl) => sl.slot === 'offer' && sl.day > 14);
+    const targets = slots.filter((sl) => sl.day >= 7 && sl.day <= 14 && sl.slot !== 'hero' && sl.slot !== 'offer').slice(0, offers.length);
+    offers.slice(0, targets.length).forEach((offer, j) => {
+      const target = targets[j];
+      const keep = { slot: target.slot, key: target.key, topic: target.topic, goal: target.goal };
+      Object.assign(target, { slot: offer.slot, key: offer.key, topic: offer.topic, goal: offer.goal });
+      Object.assign(offer, keep);
+    });
+  }
+  // rt574: next month's big day for the trade (Valentine for nails, Mother's Day for a spa, Tết in Vietnam) opens its bookings at this month's end.
+  const nextMonth = (() => { const [y, m] = month.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`; })();
+  const nextBig = noBook || fam === 'dental' ? null : holidaysOf(nextMonth, region).find((h) => h.big && h.design !== false && Number(h.date.slice(8, 10)) <= 20) ?? null;
+  const lastBook = [...slots].reverse().find((sl) => sl.slot === 'book') ?? null;
+  // rt574: the day of a big holiday itself greets the shop's followers.
+  const onDay = (day: number) => theme.holidays.find((h) => h.big && Number(h.date.slice(8, 10)) === day) ?? null;
+  const seen = new Map<string, number>();
   // rt571: the month's angles name the shop's real dishes; the trade's stand-ins ("Món đặc trưng") only when there are none
   const real = x.services.filter(Boolean);
   const svcList = (real.length ? real : svc).slice(0, 6);
@@ -302,7 +322,18 @@ export function contentCalendar(x: CalendarInput): Calendar {
     const date = `${x.monthStart.slice(0, 8)}${pad(sl.day)}`;
     // rt571: a holiday already past ("New Year Special" on the 27th) never names the month's offer
     const stale = sl.slot === 'offer' && theme.anchor && Number(theme.anchor.date.slice(8, 10)) < sl.day;
-    const angle = stale ? (dish && !vnShop ? 'Lunch Special' : offerName) : theme.angle(sl.slot, svcList, n);
+    const k = seen.get(sl.slot) ?? 0; seen.set(sl.slot, k + 1);
+    const hol = onDay(sl.day);
+    const place = VOICE[fam].place;
+    const angle = hol && sl.slot !== 'offer' && sl.slot !== 'hero'
+      ? (vnShop ? `Chúc mừng ${hol.name} từ ${place} ${x.name ?? ''}`.trim() : `Happy ${hol.short}: lời chúc từ ${place}`)
+      : nextBig && lastBook && sl.slot === 'book' && (sl === lastBook || sl.day >= lastBook.day - 3)
+        ? (sl === lastBook && slots.filter((x2) => x2.slot === 'book').length > 1
+          ? (food ? `${nextBig.short} sắp tới: bàn đẹp còn ít, đặt sớm` : `${nextBig.short} sắp tới: giờ đẹp còn ít, đặt sớm`)
+          : food ? `Đặt bàn ${nextBig.name} ngay từ bây giờ` : `Mở đặt lịch ${nextBig.name}: ${VOICE[fam].look.toLowerCase()} ${nextBig.short}`)
+        : month.endsWith('-01') && region !== 'VN' && sl.slot === 'faq' && k === 0 && !noBook && fam !== 'dental'
+          ? (food ? 'Có gift card mùa lễ? Ghé quán dùng ngay' : 'Có gift card mùa lễ? Đặt lịch dùng ngay')
+          : stale ? (dish && !vnShop ? 'Lunch Special' : offerName) : theme.angle(sl.slot, svcList, n, sl.slot === 'offer' ? 0 : k);
     const s0 = sl.slot === 'hero' && angle ? angle : svcList[n % svcList.length];
     const it = reelize(sl.slot, slotItem(sl.slot, sl.key, s0), reelSet ? reelSet.has(n) : undefined);
     const near = theme.holidays.find((h) => h.date >= date && Number(h.date.slice(8, 10)) - sl.day <= 6);

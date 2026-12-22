@@ -8,10 +8,10 @@ const titles = (m: string, o?: Partial<CalendarInput>) => Object.fromEntries(cal
 describe('rt503 — every month its own angles, holidays placed by themselves', () => {
   it('the same subject changes its angle month to month (the CEO’s Tháng 1 · 2 · 3)', () => {
     const [jan, feb, mar] = ['2027-01', '2027-02', '2027-03'].map((m) => titles(m));
-    expect([jan.brand, feb.brand, mar.brand]).toEqual(['Câu chuyện tiệm', 'Điểm khác biệt của tiệm', 'Cách tiệm giữ chất lượng mỗi ngày']);
+    expect([jan.brand, feb.brand, mar.brand]).toEqual(['Happy New Year: lời chúc từ tiệm', 'Điểm khác biệt của tiệm', 'Cách tiệm giữ chất lượng mỗi ngày']);
     expect([jan.tips, feb.tips, mar.tips]).toEqual(['Phân biệt Gel và Acrylic', 'Lợi ích của Pedicure', 'Cách chọn dáng móng']);
-    expect([jan.faq, feb.faq, mar.faq]).toEqual(['Gel giữ được bao lâu?', 'Có cần đặt lịch trước không?', 'Nên làm móng bao lâu một lần?']);
-    expect([jan.book, feb.book, mar.book]).toEqual(['Mời đặt lịch', 'Mời đi cùng bạn bè', 'Mời khách cũ quay lại']);
+    expect([jan.faq, feb.faq, mar.faq]).toEqual(['Có gift card mùa lễ? Đặt lịch dùng ngay', 'Có cần đặt lịch trước không?', 'Nên làm móng bao lâu một lần?']);
+    expect([jan.book, feb.book, mar.book]).toEqual(['Mở đặt lịch Valentine: mẫu Valentine', 'Mời đi cùng bạn bè', 'Mời khách cũ quay lại']);
     expect(new Set([jan.hero, feb.hero, mar.hero]).size).toBe(3); // the salon's services take turns
   });
 
@@ -49,9 +49,33 @@ describe('rt503 — every month its own angles, holidays placed by themselves', 
 
   it('every trade gets its own angles', () => {
     const lash = titles('2027-01', { trade: 'LASH' });
-    const food = titles('2027-01', { trade: 'RESTAURANT', services: ['Phở bò'] });
+    const food = titles('2027-01', { trade: 'RESTAURANT', services: ['Cơm tấm'] });
     expect(lash.tips).toContain('Classic');
-    expect(food.book).toContain('đặt bàn');
+    expect(food.book).toMatch(/[Đđ]ặt bàn/);
     expect(food.result).toBe('Món mùa đông');
+  });
+});
+
+describe('rt574 a month a client reads as planned by a person', () => {
+  it('a repeated subject gets another angle; only the featured service and the offer pair a photo with a video', () => {
+    const days = cal('2027-01', { week: { photos: 3, videos: 2 } }).days;
+    const twice = days.map((d) => d.title).filter((t, i, a) => a.indexOf(t) !== i);
+    expect(twice.length).toBeLessThanOrEqual(2);
+  });
+  it('New Year’s Day greets; January’s offer comes in week 2; the month ends opening Valentine', () => {
+    const days = cal('2027-01', { week: { photos: 3, videos: 2 } }).days;
+    expect(days[0].title).toMatch(/Happy New Year/);
+    const offers = days.filter((d) => d.slot === 'offer').map((d) => Number(d.date.slice(8)));
+    expect(offers.every((d) => d >= 7 && d <= 14)).toBe(true);
+    expect(days[days.length - 1].title).toMatch(/Valentine/);
+    expect(JSON.stringify(days)).toMatch(/gift card mùa lễ/);
+  });
+  it('a phở shop is told by its menu in Vietnamese ("Phở bò"), not only by "pho"', () => {
+    const food = titles('2027-01', { trade: 'RESTAURANT', services: ['Phở bò tái'] });
+    expect(JSON.stringify(food)).toMatch(/nước dùng/);
+  });
+  it('Vietnam opens Tết bookings, and a spa opens Mother’s Day in April', () => {
+    expect(JSON.stringify(cal('2027-01', { region: 'VN' }).days)).toMatch(/Tết/);
+    expect(JSON.stringify(cal('2027-04', { trade: 'SPA', services: ['Facial'] }).days)).toMatch(/Ngày của Mẹ/);
   });
 });

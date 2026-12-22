@@ -563,7 +563,7 @@ export class GrowthService {
       clips: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: { in: ['ready', 'used'] }, mediaType: 'video' } }).catch(() => 0)) || 0,
     };
     const mp = await this.monthPackage(tenantId, calIn.daysInMonth);
-    const calendar = contentCalendar({ ...calIn, perMonth: mp.perMonth, videosPerMonth: mp.videos });
+    const calendar = contentCalendar({ ...calIn, perMonth: mp.perMonth, videosPerMonth: mp.videos, week: (await this.postPackage(tenantId)).week });
     // rt505: the plain-Vietnamese line under the month — market, post language, season, holidays.
     const routeLead = routeNote(calendar, calIn.region, captionLanguage(auto.language, { market: tn?.market, region: tn?.region, name: tn?.name })).lead;
     // rt499: the days come from the team's PLAN (Bài đăng › Plan tháng), their state from the POSTS (Bảng việc).
@@ -984,7 +984,7 @@ export class GrowthService {
     const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
     const mp = await this.monthPackage(tenantId, daysIn);
     const plan = contentCalendar({
-      perMonth: mp.perMonth, videosPerMonth: mp.videos,
+      perMonth: mp.perMonth, videosPerMonth: mp.videos, week: (await this.postPackage(tenantId)).week,
       trade: String(trade), services: [...new Set([...bf.products, ...(svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean)])], monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
       has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0, clips: Number(clips) || 0,
     });

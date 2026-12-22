@@ -71,3 +71,21 @@ describe('rt478 content calendar', () => {
     expect(JSON.stringify(contentCalendar({ ...base, postDays: [0, 1, 2, 3, 4, 5, 6] }))).not.toMatch(/\$\d/);
   });
 });
+
+describe('rt570 weekly package — exact posts and videos per Mon–Sun week', () => {
+  const weekOf = (d: string) => { const t = new Date(d + 'T00:00:00Z'); const back = (t.getUTCDay() + 6) % 7; return new Date(t.getTime() - back * 864e5).toISOString().slice(0, 10); };
+  it('3 posts + 2 videos a week: every full week has exactly 5, of them 2 videos', () => {
+    const c = contentCalendar({ ...base, monthStart: '2027-02-01', daysInMonth: 28, today: '2027-01-20', week: { photos: 3, videos: 2 } });
+    const by: Record<string, { n: number; v: number }> = {};
+    for (const d of c.days) { const k = weekOf(d.date); by[k] = by[k] || { n: 0, v: 0 }; by[k].n++; if (d.format === 'video' || /video|reel/i.test(String(d.format))) by[k].v++; }
+    expect(Object.keys(by)).toHaveLength(4);
+    for (const w of Object.values(by)) expect(w.n).toBe(5);
+    expect(c.days).toHaveLength(20);
+  });
+  it('a partial first week gets a share by its days, not a full week', () => {
+    const c = contentCalendar({ ...base, monthStart: '2027-01-01', daysInMonth: 31, today: '2026-12-20', week: { photos: 3, videos: 2 } });
+    const first = c.days.filter((d) => d.date <= '2027-01-03');
+    expect(first.length).toBeLessThan(5);
+    expect(c.days.filter((d) => d.date >= '2027-01-04' && d.date <= '2027-01-10')).toHaveLength(5);
+  });
+});

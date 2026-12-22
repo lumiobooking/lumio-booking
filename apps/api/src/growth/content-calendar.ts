@@ -104,6 +104,32 @@ export function packageFor(pkg: PostPackage, daysInMonth: number): { perMonth: n
   return { perMonth: per, videos: Math.min(per, Math.round((pkg.week.videos * daysInMonth) / 7)) };
 }
 
+/**
+ * rt570 — a weekly package placed week by week (Mon–Sun): every full week of
+ * the month gets exactly `photos` posts and `videos` videos, spread over the
+ * week; a week cut by the month's start or end gets its share of the days.
+ */
+export function weeklyDays(monthStart: string, daysInMonth: number, week: { photos: number; videos: number }): { day: number; video: boolean }[] {
+  const per = week.photos + week.videos;
+  if (per < 1) return [];
+  const out: { day: number; video: boolean }[] = [];
+  const dow = (d: number) => (new Date(`${monthStart.slice(0, 8)}${String(d).padStart(2, '0')}T12:00:00Z`).getUTCDay() + 6) % 7; // Mon = 0
+  let d = 1;
+  while (d <= daysInMonth) {
+    const days: number[] = [];
+    do { days.push(d); d++; } while (d <= daysInMonth && dow(d) !== 0);
+    const share = days.length / 7;
+    const n = days.length === 7 ? per : Math.min(days.length, Math.round(per * share));
+    const v = days.length === 7 ? week.videos : Math.min(n, Math.round(week.videos * share));
+    if (n < 1) continue;
+    const picked = Array.from({ length: n }, (_, i) => days[Math.min(days.length - 1, Math.floor(((i + 0.5) * days.length) / n))]);
+    // the week's videos sit apart: 2 of 5 → the 2nd and the 4th post
+    const vid = new Set(Array.from({ length: v }, (_, k) => Math.min(n - 1, Math.floor(((k + 0.5) * n) / v))));
+    picked.forEach((day, i) => out.push({ day, video: vid.has(i) }));
+  }
+  return out;
+}
+
 export function cleanPerMonth(v: unknown): number {
   const n = Math.round(Number(v) || 0);
   return n >= 1 && n <= 31 ? n : 15;
@@ -189,6 +215,8 @@ export interface CalendarInput {
   clips?: number;
   /** rt550: how many of the month's posts are videos (a weekly package); absent = the route's own mix */
   videosPerMonth?: number | null;
+  /** rt570: a weekly package — exactly this many photo posts and videos in every full week (Mon–Sun) */
+  week?: { photos: number; videos: number } | null;
   /** rt503: the salon's market for holidays and seasons (Australia has summer at Christmas). */
   region?: Region;
 }
@@ -233,9 +261,13 @@ export function contentCalendar(x: CalendarInput): Calendar {
   // A 28-day February keeps the last subject ("Mời đặt lịch") on its last day.
   // rt547: how many posts follow the salon's package (default fifteen — the route as it was).
   const per = cleanPerMonth(x.perMonth ?? 15);
-  const slots = per === 15
-    ? MONTH_SLOTS.map((sl) => ({ ...sl, day: sl.slot === 'book' ? Math.min(sl.day, x.daysInMonth) : sl.day })).filter((sl) => sl.day <= x.daysInMonth)
-    : pickSlots(per, x.daysInMonth);
+  // rt570: a weekly package decides the exact days (and which are videos) week by week.
+  const weekly = x.week && x.week.photos + x.week.videos >= 1 ? weeklyDays(x.monthStart, x.daysInMonth, x.week) : null;
+  const slots = weekly
+    ? pickSlots(weekly.length, x.daysInMonth).map((sl, i) => ({ ...sl, day: weekly[i].day }))
+    : per === 15
+      ? MONTH_SLOTS.map((sl) => ({ ...sl, day: sl.slot === 'book' ? Math.min(sl.day, x.daysInMonth) : sl.day })).filter((sl) => sl.day <= x.daysInMonth)
+      : pickSlots(per, x.daysInMonth);
   if (theme.anchor) {
     const hd = Number(theme.anchor.date.slice(8, 10));
     const target = [...slots].reverse().find((sl) => sl.day < hd && sl.day >= hd - 6);
@@ -248,8 +280,8 @@ export function contentCalendar(x: CalendarInput): Calendar {
   }
   const svcList = svc.slice(0, 6);
   // rt550: a weekly package says how many are videos — spread evenly, on a video subject when one is next to it
-  let reelSet: Set<number> | null = null;
-  if (x.videosPerMonth !== undefined && x.videosPerMonth !== null) {
+  let reelSet: Set<number> | null = weekly ? new Set(weekly.flatMap((w, i) => (w.video ? [i] : []))) : null;
+  if (!weekly && x.videosPerMonth !== undefined && x.videosPerMonth !== null) {
     const vids = Math.max(0, Math.min(slots.length, Math.round(x.videosPerMonth)));
     const set = new Set<number>();
     for (let k = 0; k < vids; k++) {

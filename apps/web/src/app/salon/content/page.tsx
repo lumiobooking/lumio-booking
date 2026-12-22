@@ -7295,12 +7295,10 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
     if (!token) return;
     apiFetch<{ perMonth: number; week?: { photos: number; videos: number } | null }>('/growth/posts-per-month', { token }).then((r) => setPer(keyOf(r))).catch(() => setPer('m:15'));
   }, [token]);
-  const PKG: [string, string][] = [
-    ...[4, 6, 8, 10, 12, 15, 20, 30].map((n) => [`m:${n}`, T(`${n} bài/tháng`, `${n} a month`)] as [string, string]),
-    ...([[2, 1], [3, 1], [3, 2], [4, 2], [4, 3], [5, 2]] as const).map(([p, v]) => [`w:${p}:${v}`, T(`${p} bài + ${v} video/tuần`, `${p} posts + ${v} videos a week`)] as [string, string]),
-  ];
   async function changePer(key: string) {
     if (!token || key === per) return;
+    if (key === 'w:0:0') { setMsg(T('⚠ Cần ít nhất 1 bài hoặc 1 video mỗi tuần.', '⚠ At least 1 post or video a week.')); return; }
+    { const [k0, p0, v0] = key.split(':'); if (k0 === 'w' && Number(p0) + Number(v0) > 7) { setMsg(T('⚠ Tối đa 7 bài mỗi tuần (bài post + video).', '⚠ At most 7 a week (posts + videos).')); return; } }
     setBusy(true); setMsg(null);
     const [kind, a, b] = key.split(':');
     const body = kind === 'w' ? { perMonth: 15, week: { photos: Number(a), videos: Number(b) }, month } : { perMonth: Number(a), week: null, month };
@@ -7330,15 +7328,33 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
         style={{ fontFamily: 'inherit', minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
         {busy ? T('Đang điền…', 'Filling…') : T('Điền lộ trình tháng ngay', 'Fill the month now')}
       </button>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-        {T('Số bài theo gói', 'Posts by package')}
-        <select value={per ?? 'm:15'} disabled={busy || per === null} onChange={(e) => void changePer(e.target.value)}
-          style={{ minHeight: 36, padding: '0 8px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 13, fontFamily: 'inherit' }}>
-          {PKG.some(([k]) => k === per) || !per ? null : <option value={per}>{per}</option>}
-          {PKG.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </label>
-      <span>{T(`Plan tự điền mỗi ngày theo lộ trình ${per ?? 15} bài/tháng của ngành, rải đều trong tháng. Bấm để điền ngay. Chỉ điền ngày trống, không đè ngày team đã sửa. Ngày team xoá sẽ không bị điền lại.`, `The plan fills itself daily with the trade's ${per ?? 15}-posts-a-month route, spread over the month. Only empty days; never over the team's edits. A day the team deletes stays empty.`)}</span>
+      {(() => {
+        // rt570: the package is set as posts a week + videos a week; the plan is spread over each Mon–Sun week from these two numbers.
+        const [kind, a1, b1] = (per ?? 'm:15').split(':');
+        const photos = kind === 'w' ? Number(a1) : Math.max(0, Math.round(Number(a1) / 4.3) - 1);
+        const videos = kind === 'w' ? Number(b1) : 1;
+        const sel = { minHeight: 36, padding: '0 8px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 13, fontFamily: 'inherit' } as const;
+        const opts = [0, 1, 2, 3, 4, 5, 6, 7];
+        return (
+          <>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              {T('Bài post/tuần', 'Posts a week')}
+              <select value={photos} disabled={busy || per === null} onChange={(e) => void changePer(`w:${e.target.value}:${videos}`)} style={sel}>
+                {opts.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              {T('Video/tuần', 'Videos a week')}
+              <select value={videos} disabled={busy || per === null} onChange={(e) => void changePer(`w:${photos}:${e.target.value}`)} style={sel}>
+                {opts.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <span>{kind === 'w'
+              ? T(`Mỗi tuần (thứ 2–CN) đúng ${photos} bài post + ${videos} video, rải đều theo ngành. Tuần lẻ đầu/cuối tháng chia theo số ngày. Chỉ điền ngày trống, không đè ngày team đã sửa; ngày team xoá không bị điền lại.`, `Each Mon–Sun week gets exactly ${photos} posts + ${videos} videos, spread by trade. Partial weeks get a share by days. Only empty days; never over the team's edits.`)
+              : T(`Gói đang tính theo tháng (${a1} bài/tháng). Chọn số bài và video mỗi tuần để máy chia đúng gói.`, `The package is monthly (${a1} a month). Pick posts and videos a week so the plan follows it exactly.`)}</span>
+          </>
+        );
+      })()}
       {msg && <span style={{ color: msg.startsWith('⚠') ? 'var(--ink-warn)' : 'var(--ink-good)' }}>{msg}</span>}
     </div>
   );

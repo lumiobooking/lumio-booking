@@ -23,8 +23,14 @@ export const GRID = 5;
 export const STEP_MI = 2.5;
 export const STEP_MI_VN = 4 / 1.609344;
 /** Which unit the market reads distances in: km in Vietnam, Canada, Australia; miles in the US. */
-export function gridFor(market: string | null | undefined): { stepMi: number; unit: 'km' | 'mi' } {
+/** rt567: inner Ho Chi Minh City (dense) — the grid covers ~5 km each way, points 2.5 km apart (CEO). */
+export const STEP_MI_HCMC = 2.5 / 1.609344;
+export function inHcmc(lat?: number | null, lng?: number | null): boolean {
+  return typeof lat === 'number' && typeof lng === 'number' && lat > 10.68 && lat < 10.9 && lng > 106.58 && lng < 106.82;
+}
+export function gridFor(market: string | null | undefined, at?: { lat?: number | null; lng?: number | null }): { stepMi: number; unit: 'km' | 'mi' } {
   const m = String(market ?? '').toUpperCase();
+  if (m === 'VN' && inHcmc(at?.lat, at?.lng)) return { stepMi: STEP_MI_HCMC, unit: 'km' };
   if (m === 'VN') return { stepMi: STEP_MI_VN, unit: 'km' };
   if (m === 'CA' || m === 'AU') return { stepMi: 8 / 1.609344 / 2, unit: 'km' };
   return { stepMi: STEP_MI, unit: 'mi' };

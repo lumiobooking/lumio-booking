@@ -179,7 +179,8 @@ export class VisibilityService {
     // 2. rt454: every keyword at 25 points around the shop (the report lets the owner switch keyword).
     // rt556: a city in Vietnam is dense — a café's customers come from ~1 km, so the points are 500 m apart, shown in km
     // rt557: judged on 5 miles (US/CA/AU) or 8 km (VN) around the shop
-    const area = gridFor(vi ? 'VN' : (t?.market ?? 'US'));
+    // rt567: inner Ho Chi Minh City covers ~5 km each way instead of 8 km.
+    const area = gridFor(vi ? 'VN' : (t?.market ?? 'US'), { lat: p.lat, lng: p.lng });
     const step = area.stepMi;
     const pts = gridPoints(p.lat, p.lng, GRID, step);
     const grids: NonNullable<VisibilityScan['grid']>[] = [];

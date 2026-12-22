@@ -85,7 +85,8 @@ export function rivalsAsWeak(m: MapTop): boolean { return typeof m.best === 'num
 function mapLevel(m: MapTop): Level {
   const r = m.top3 / m.of;
   if (r >= 0.6) return 'good';
-  if (r >= 0.2 || rivalsAsWeak(m)) return 'improve';
+  // rt567: top 3 at the shop's own door is never "yếu", whatever the far points say.
+  if (r >= 0.2 || rivalsAsWeak(m) || (typeof m.atShop === 'number' && m.atShop <= 3)) return 'improve';
   return 'weak';
 }
 function mapRival(m: MapTop): string {

@@ -153,3 +153,14 @@ describe('rt557 — the area a shop is judged on', () => {
     expect(gridFor('AU').stepMi * 1.609344 * 2).toBeCloseTo(8, 5);
   });
 });
+
+describe('rt567 — inner Ho Chi Minh City covers 5 km', () => {
+  it('a shop in District 10 gets points 2.5 km apart (5 km each way)', () => {
+    const g = gridFor('VN', { lat: 10.7695, lng: 106.6614 });
+    expect(g.unit).toBe('km');
+    expect(g.stepMi * 1.609344 * 2).toBeCloseTo(5, 5);
+  });
+  it('outside the city (Đà Lạt) keeps 8 km', () => {
+    expect(gridFor('VN', { lat: 11.94, lng: 108.44 }).stepMi * 1.609344 * 2).toBeCloseTo(8, 5);
+  });
+});

@@ -110,3 +110,19 @@ describe('rt571 a phở shop gets a phở plan, in a kitchen’s words', () => {
     expect(t).not.toMatch(/thợ|mã QR|trang đặt lịch/);
   });
 });
+
+describe('rt575 a week that crosses two months keeps the package', () => {
+  it('28/12–3/1 on 3 posts + 1 video: 4 posts in all, December and January together', async () => {
+    const { weeklyDays } = await import('./content-calendar');
+    const dec = weeklyDays('2026-12-01', 31, { photos: 3, videos: 1 }).filter((d) => d.day >= 28);
+    const jan = weeklyDays('2027-01-01', 31, { photos: 3, videos: 1 }).filter((d) => d.day <= 3);
+    expect(dec.length + jan.length).toBe(4);
+    expect([...dec, ...jan].filter((d) => d.video)).toHaveLength(1);
+  });
+  it('every full week has exactly the package, on the same weekdays', async () => {
+    const { weeklyDays } = await import('./content-calendar');
+    const feb = weeklyDays('2027-02-01', 28, { photos: 3, videos: 2 });
+    expect(feb).toHaveLength(20);
+    expect(feb.filter((d) => d.video)).toHaveLength(8);
+  });
+});

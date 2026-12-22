@@ -110,22 +110,18 @@ export function packageFor(pkg: PostPackage, daysInMonth: number): { perMonth: n
  * week; a week cut by the month's start or end gets its share of the days.
  */
 export function weeklyDays(monthStart: string, daysInMonth: number, week: { photos: number; videos: number }): { day: number; video: boolean }[] {
-  const per = week.photos + week.videos;
+  const per = Math.min(7, week.photos + week.videos);
   if (per < 1) return [];
+  // rt575: the days are picked over the WHOLE Mon–Sun week, then kept if they fall in this month. A week that
+  // crosses two months (28/12–3/1) was counted twice, each month rounding up its share — 5 posts on a 3 + 1 package.
+  const pos = Array.from({ length: per }, (_, i) => Math.floor(((i + 0.5) * 7) / per)); // weekday 0 = Mon
+  const vids = Math.min(per, Math.max(0, week.videos));
+  const vid = new Set(Array.from({ length: vids }, (_, k) => Math.min(per - 1, Math.floor(((k + 0.5) * per) / vids))));
+  const first = new Date(`${monthStart.slice(0, 8)}01T12:00:00Z`);
+  const back = (first.getUTCDay() + 6) % 7;
   const out: { day: number; video: boolean }[] = [];
-  const dow = (d: number) => (new Date(`${monthStart.slice(0, 8)}${String(d).padStart(2, '0')}T12:00:00Z`).getUTCDay() + 6) % 7; // Mon = 0
-  let d = 1;
-  while (d <= daysInMonth) {
-    const days: number[] = [];
-    do { days.push(d); d++; } while (d <= daysInMonth && dow(d) !== 0);
-    const share = days.length / 7;
-    const n = days.length === 7 ? per : Math.min(days.length, Math.round(per * share));
-    const v = days.length === 7 ? week.videos : Math.min(n, Math.round(week.videos * share));
-    if (n < 1) continue;
-    const picked = Array.from({ length: n }, (_, i) => days[Math.min(days.length - 1, Math.floor(((i + 0.5) * days.length) / n))]);
-    // the week's videos sit apart: 2 of 5 → the 2nd and the 4th post
-    const vid = new Set(Array.from({ length: v }, (_, k) => Math.min(n - 1, Math.floor(((k + 0.5) * n) / v))));
-    picked.forEach((day, i) => out.push({ day, video: vid.has(i) }));
+  for (let start = 1 - back; start <= daysInMonth; start += 7) {
+    pos.forEach((p, i) => { const day = start + p; if (day >= 1 && day <= daysInMonth) out.push({ day, video: vid.has(i) }); });
   }
   return out;
 }

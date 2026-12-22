@@ -121,6 +121,43 @@ function otherRows(m: Money): Tpl[] {
   ];
 }
 
+/**
+ * rt566 — US / Canada / Australia owners speak Vietnamese with the trade's
+ * English words: "book", "checkout", "gift card", "membership", "punch card",
+ * "add-on", "10am–2pm". Vietnam keeps plain Vietnamese.
+ */
+const US_NAMES: Record<string, string> = {
+  'Khách mới đến thử': 'New client', 'Mẫu móng theo tháng': 'Nail design of the month', 'Kiểu mi theo tháng': 'Lash style of the month',
+  'Kiểu tóc theo mùa': 'Hair style of the season', 'Đặt lịch lần sau ở quầy': 'Rebook tại quầy', 'Nhắc làm lại móng': 'Nhắc fill-in',
+  'Nhắc dặm mi': 'Nhắc lash fill', 'Giờ vàng ngày vắng': 'Happy hour ngày vắng', 'Bạn rủ bạn': 'Referral (bạn rủ bạn)',
+  'Gói trả trước': 'Package trả trước', 'Thẻ thành viên tháng': 'Membership', 'Thẻ đóng dấu': 'Punch card',
+  'Bán thẻ quà online': 'Gift card online', 'Thẻ quà mùa lễ': 'Holiday gift card', 'Mời lại khách lâu chưa ghé': 'Win-back khách lâu chưa ghé',
+  'Sinh nhật': 'Birthday', 'Nhắc buổi tiếp theo': 'Nhắc rebook', 'Đi cặp đôi, đi cùng bạn': 'Couple / đi cùng bạn',
+  'Khám lần đầu': 'New patient', 'Hẹn lịch tái khám ngay': 'Rebook tái khám', 'Nhắc tái khám': 'Recall reminder', 'Gia đình': 'Family booking',
+  'Gói chăm sóc năm': 'Membership plan', 'Khách mới ghé thử': 'New customer', 'Món mới mỗi tháng': 'Drink of the month',
+  'Món theo mùa': 'Seasonal special', 'Giờ vàng': 'Happy hour', 'Đi nhóm': 'Group deal', 'Khách mới': 'New customer',
+  'Trả lời nhanh': 'Fast reply', 'Chăm sóc sau bán': 'Follow-up sau bán', 'Ưu đãi theo mùa': 'Seasonal promotion',
+};
+const US_WORDS: [RegExp, string][] = [
+  [/Đặt online lần đầu/g, 'Book online lần đầu'], [/nâng lên gel miễn phí/g, 'free upgrade lên gel'], [/kèm phiếu/g, 'kèm coupon'],
+  [/nút đặt lịch/g, 'nút Book Now'], [/link đặt lịch/g, 'link book'], [/trang đặt lịch/g, 'trang booking'],
+  [/Khi tính tiền hỏi đặt luôn lịch lần sau/g, 'Lúc checkout hỏi book luôn appointment lần sau'],
+  [/Khi thanh toán hỏi đặt luôn buổi sau/g, 'Lúc checkout hỏi book luôn buổi sau'], [/Khi về hỏi đặt luôn lịch/g, 'Lúc checkout hỏi book luôn lịch'],
+  [/nhắn nhắc/g, 'text nhắc'], [/Nhắn hỏi thăm/g, 'Text hỏi thăm'], [/tiền ưu đãi/g, 'tiền promotion'],
+  [/mẫu theo mùa/g, 'design theo mùa'], [/theo mẫu/g, 'theo design'], [/mẫu kéo khách mới/g, 'design kéo khách mới'],
+  [/tặng paraffin hoặc vẽ 2 móng/g, 'free paraffin hoặc 2 nail art'], [/1 lần gel tay/g, '1 lần gel mani'],
+  [/giảm 10% dịch vụ thêm/g, 'giảm 10% add-on'], [/một dịch vụ nâng cấp/g, 'một upgrade'], [/một dịch vụ nhỏ/g, 'một add-on nhỏ'],
+  [/phần tặng thêm/g, 'phần bonus'], [/Khách mua thẻ/g, 'Khách mua gift card'], [/thẻ gửi tới người nhận bằng tin nhắn/g, 'gift card gửi tới người nhận bằng text'],
+  [/trả tiền online/g, 'trả online'], [/dễ hiểu hơn điểm/g, 'dễ hiểu hơn points'], [/khách quen/g, 'khách regular'],
+  [/đá nóng/g, 'hot stone'], [/tinh dầu/g, 'aromatherapy'], [/cạo vôi/g, 'cleaning'], [/chụp phim/g, 'X-ray'],
+  [/tặng 1 lần làm/g, 'tặng 1 lần free'], [/Check-in lần đầu: tặng size lớn/g, 'Lần đầu ghé: free size up'],
+  [/10–14h/g, '10am–2pm'], [/11–15h/g, '11am–3pm'], [/14–17h/g, '2–5pm'],
+];
+function usWording(t: Tpl[]): Tpl[] {
+  const w = (x: string) => US_WORDS.reduce((a, [re, to]) => a.replace(re, to), x);
+  return t.map(([n, o, y]) => [US_NAMES[n] ?? n, w(o), w(y)]);
+}
+
 /** The default rows for one tenant's trade and market. */
 export function defaultsFor(industry: string, vnd: boolean): ProgramRow[] {
   const m = moneyFor(vnd);
@@ -131,7 +168,7 @@ export function defaultsFor(industry: string, vnd: boolean): ProgramRow[] {
     : k === 'CAFE' || k === 'BUBBLE_TEA' || k === 'BAKERY' ? foodRows(m, true)
     : k === 'RESTAURANT' || k === 'FAST_FOOD' ? foodRows(m, false)
     : otherRows(m);
-  return t.map(([name, offer, why], i) => ({ id: `p${i + 1}`, name, offer, why, on: true }));
+  return (vnd ? t : usWording(t)).map(([name, offer, why], i) => ({ id: `p${i + 1}`, name, offer, why, on: true }));
 }
 
 export function tradeOf(storedIndustry: unknown, businessType: string | null | undefined): string {
@@ -152,8 +189,10 @@ export function programsFor(stored: unknown, trade: string, vnd: boolean): Clien
     : defaultsFor(trade, vnd);
   return {
     enabled: o.enabled === true,
-    title: str(o.title, 80) || 'Chương trình kéo khách',
-    intro: str(o.intro, 400) || 'Lumio cài đặt và theo dõi từng chương trình; anh/chị chỉ cần đồng ý mức ưu đãi. Các mức dưới đây là ví dụ, đổi theo giá của tiệm.',
+    title: str(o.title, 80) || (vnd ? 'Chương trình kéo khách' : 'Promotion kéo khách'),
+    intro: str(o.intro, 400) || (vnd
+      ? 'Lumio cài đặt và theo dõi từng chương trình; anh/chị chỉ cần đồng ý mức ưu đãi. Các mức dưới đây là ví dụ, đổi theo giá của tiệm.'
+      : 'Lumio setup và theo dõi từng chương trình; anh/chị chỉ cần đồng ý mức promotion. Các mức dưới đây là ví dụ, đổi theo giá của tiệm.'),
     rows,
     trade: str(o.trade, 30) || trade,
     updatedAt: typeof o.updatedAt === 'string' ? o.updatedAt : null,

@@ -14,7 +14,8 @@ describe('client programs (rt562)', () => {
 
   it('writes each trade in its own words', () => {
     const txt = (k: string, vnd = false) => JSON.stringify(defaultsFor(k, vnd));
-    expect(txt('NAIL')).toMatch(/móng/);
+    expect(txt('NAIL')).toMatch(/nail/i);
+    expect(txt('NAIL', true)).toMatch(/móng/);
     for (const k of ['MASSAGE', 'SPA', 'CAFE', 'RESTAURANT', 'DENTAL', 'SERVICE']) expect(txt(k)).not.toMatch(/móng|gel|pedicure/i);
     expect(txt('LASH')).toMatch(/mi/);
     expect(txt('CAFE')).toMatch(/ly/);
@@ -68,5 +69,22 @@ describe('client programs (rt562)', () => {
       expect(r.trade).toBe('CAFE');
       expect(JSON.stringify(r.config.rows)).not.toMatch(/\$/);
     });
+  });
+});
+
+describe('client programs wording by market (rt566)', () => {
+  it('US/CA/AU owners read the trade words in English', () => {
+    const us = defaultsFor('NAIL', false);
+    const names = us.map((r) => r.name);
+    expect(names).toEqual(expect.arrayContaining(['New client', 'Membership', 'Punch card', 'Gift card online', 'Holiday gift card', 'Birthday']));
+    const all = JSON.stringify(us);
+    expect(all).toMatch(/checkout/);
+    expect(all).toMatch(/10am–2pm/);
+    expect(all).not.toMatch(/Zalo/);
+  });
+  it('Vietnam keeps plain Vietnamese', () => {
+    const vn = defaultsFor('NAIL', true).map((r) => r.name);
+    expect(vn).toContain('Khách mới đến thử');
+    expect(vn).not.toContain('New client');
   });
 });

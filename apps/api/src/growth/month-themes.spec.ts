@@ -16,7 +16,7 @@ describe('rt503 — every month its own angles, holidays placed by themselves', 
   });
 
   it('names the season’s design and the holiday’s offer', () => {
-    expect(titles('2027-01')).toMatchObject({ result: 'Mẫu mùa đông', offer: 'New Year Special' });
+    expect(titles('2027-01')).toMatchObject({ result: 'Mẫu mùa đông', offer: 'Weekday Special' }); // rt571: New Year (1/1) is past by the offer post
     expect(titles('2027-02')).toMatchObject({ result: 'Mẫu Valentine', offer: 'Valentine Special' });
     expect(titles('2027-03')).toMatchObject({ result: 'Mẫu mùa xuân', offer: 'Spring Special' });
     expect(titles('2027-10')).toMatchObject({ result: 'Mẫu Halloween', offer: 'Halloween Special' });

@@ -548,7 +548,7 @@ export class GrowthService {
       (posted[d] ??= []).push({ platform: String(r.platform), href: r.permalink ?? null, img: r.thumbnailUrl ?? null, text: String(r.caption ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) });
     }
     const calIn = {
-      trade, services: names.slice(0, 6), monthStart: `${month}-01`, daysInMonth, today: dayKeyTz(new Date(), tz), region: regionOf(tn?.market, tz),
+      trade, name: tn?.name ? String(tn.name) : null, services: names.slice(0, 6), monthStart: `${month}-01`, daysInMonth, today: dayKeyTz(new Date(), tz), region: regionOf(tn?.market, tz),
       postDays: DAYS_BY_COUNT[auto.perWeek] ?? DAYS_BY_COUNT[3], perWeek: auto.perWeek,
       has: {
         facebook: live('facebook') || live('meta_social') || auto.channels.includes('facebook'),
@@ -985,7 +985,7 @@ export class GrowthService {
     const mp = await this.monthPackage(tenantId, daysIn);
     const plan = contentCalendar({
       perMonth: mp.perMonth, videosPerMonth: mp.videos, week: (await this.postPackage(tenantId)).week,
-      trade: String(trade), services: [...new Set([...bf.products, ...(svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean)])], monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
+      trade: String(trade), name: tr?.name ? String(tr.name) : null, services: [...new Set([...bf.products, ...(svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean)])], monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
       has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0, clips: Number(clips) || 0,
     });
     // rt515: only a trade the tables cover is written; anything else waits for the team.

@@ -17,7 +17,7 @@
  */
 import { famOf, FOOD_FAMS, KIT, NO_BOOKING_FAMS, type Fam } from './content-plan';
 import { VOICE, placeWords } from './trade-voice';
-import { monthTheme, type Holiday, type Region } from './month-themes';
+import { monthTheme, noodleDish, type Holiday, type Region } from './month-themes';
 
 export type TopicKey = 'service' | 'knowledge' | 'result' | 'review' | 'offer' | 'space' | 'retain';
 export interface WeekdayTopic { wd: number; day: string; key: TopicKey; topic: string; goal: string; on: boolean; /** rt503: this month's angle */ angle?: string | null }
@@ -217,6 +217,8 @@ export interface CalendarInput {
   videosPerMonth?: number | null;
   /** rt570: a weekly package — exactly this many photo posts and videos in every full week (Mon–Sun) */
   week?: { photos: number; videos: number } | null;
+  /** rt571: the shop's own name — a phở or bún shop gets its own subjects */
+  name?: string | null;
   /** rt503: the salon's market for holidays and seasons (Australia has summer at Christmas). */
   region?: Region;
 }
@@ -257,7 +259,9 @@ export function contentCalendar(x: CalendarInput): Calendar {
   // rt501: the fifteen subjects of the month, every other day, written for this trade.
   // rt503: each subject gets this month's angle; the month's big holiday pulls the offer post just before it.
   const month = x.monthStart.slice(0, 7);
-  const theme = monthTheme(fam, month, x.region ?? 'US', offerName);
+  // rt571: a phở / bún shop is told by its name or its menu
+  const dish = fam === 'food' ? noodleDish([x.name ?? '', ...x.services]) : null;
+  const theme = monthTheme(fam, month, x.region ?? 'US', dish && !vnShop ? 'Lunch Special' : offerName, dish);
   // A 28-day February keeps the last subject ("Mời đặt lịch") on its last day.
   // rt547: how many posts follow the salon's package (default fifteen — the route as it was).
   const per = cleanPerMonth(x.perMonth ?? 15);
@@ -278,7 +282,9 @@ export function contentCalendar(x: CalendarInput): Calendar {
       Object.assign(offer, keep);
     }
   }
-  const svcList = svc.slice(0, 6);
+  // rt571: the month's angles name the shop's real dishes; the trade's stand-ins ("Món đặc trưng") only when there are none
+  const real = x.services.filter(Boolean);
+  const svcList = (real.length ? real : svc).slice(0, 6);
   // rt550: a weekly package says how many are videos — spread evenly, on a video subject when one is next to it
   let reelSet: Set<number> | null = weekly ? new Set(weekly.flatMap((w, i) => (w.video ? [i] : []))) : null;
   if (!weekly && x.videosPerMonth !== undefined && x.videosPerMonth !== null) {
@@ -294,8 +300,10 @@ export function contentCalendar(x: CalendarInput): Calendar {
   }
   slots.forEach((sl, n) => {
     const date = `${x.monthStart.slice(0, 8)}${pad(sl.day)}`;
-    const angle = theme.angle(sl.slot, svcList, n);
-    const s0 = sl.slot === 'hero' && angle ? angle : svc[n % svc.length];
+    // rt571: a holiday already past ("New Year Special" on the 27th) never names the month's offer
+    const stale = sl.slot === 'offer' && theme.anchor && Number(theme.anchor.date.slice(8, 10)) < sl.day;
+    const angle = stale ? (dish && !vnShop ? 'Lunch Special' : offerName) : theme.angle(sl.slot, svcList, n);
+    const s0 = sl.slot === 'hero' && angle ? angle : svcList[n % svcList.length];
     const it = reelize(sl.slot, slotItem(sl.slot, sl.key, s0), reelSet ? reelSet.has(n) : undefined);
     const near = theme.holidays.find((h) => h.date >= date && Number(h.date.slice(8, 10)) - sl.day <= 6);
     const title = angle ? cap1(angle) : it.title;
@@ -308,7 +316,7 @@ export function contentCalendar(x: CalendarInput): Calendar {
     const status: CalDay['status'] = posts.length ? 'done' : date < x.today ? 'missed' : date === x.today ? 'today' : 'planned';
     // rt511: shared sentences said the trade's way ("quán", "phòng khám" — never "tiệm" for a restaurant or a clinic).
     const W = (t: string) => placeWords(fam, t);
-    days.push({ date, wd: weekday(date), weekNo: weekNoOf(sl.day), key: sl.key, slot: sl.slot, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : sl.topic, goal: sl.goal, ...it, title: W(title), show: show.map(W), value: W(it.value), measure: W(it.measure), fallback: it.fallback ? W(it.fallback) : null, status, posts });
+    days.push({ date, wd: weekday(date), weekNo: weekNoOf(sl.day), key: sl.key, slot: sl.slot, topic: sl.slot === 'result' && !ba ? 'Hình ảnh thực tế (không trước–sau)' : W(sl.topic), goal: sl.goal, ...it, title: W(title), show: show.map(W), value: W(it.value), measure: W(it.measure), fallback: it.fallback ? W(it.fallback) : null, status, posts });
   });
 
   /**

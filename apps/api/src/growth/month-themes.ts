@@ -244,6 +244,39 @@ const BY_FAM: Record<Fam, Angles> = {
 };
 
 /** Months since 2000 — the rotation index. */
+/**
+ * rt571 — A PHỞ / BÚN / HỦ TIẾU SHOP (Pho Anh Vu East Vancouver). The restaurant
+ * angles were for any restaurant ("Đói mà không biết ăn gì", "Mời đặt bàn"); a
+ * noodle shop sells a broth simmered for hours, is walked into, ordered to go and
+ * delivered by app. Its own subjects, month by month.
+ */
+export type FoodSub = 'noodle';
+const NOODLE: Angles = {
+  brand: ['Nồi nước dùng ninh nhiều giờ của quán', 'Câu chuyện tô {dish} của quán', 'Điều làm tô {dish} của quán khác biệt'],
+  team: ['Người nấu nước dùng của quán', 'Bếp và đội phục vụ giờ trưa', 'Một ngày trong bếp từ sáng sớm'],
+  review: ['Khách nói gì về nước dùng', 'Khách quen hay gọi món gì', 'Khách lần đầu ăn {dish} nói gì'],
+  new: ['Món ăn kèm: gỏi cuốn, chả giò, cà phê sữa đá', 'Combo cho gia đình', 'Món theo mùa của quán'],
+  space: ['Không gian quán giờ trưa', 'Góc ngồi ấm áp ngày mưa lạnh', 'Bàn gia đình cuối tuần'],
+  book: ['Mời ghé ăn hoặc order mang về', 'Mời đi cùng gia đình, bạn bè', 'Mời khách cũ quay lại'],
+  tips: ['Gọi {dish} như người Việt: tái, nạm, gầu, gân, sách', 'Ăn {dish} đúng điệu: nếm nước dùng trước, rồi mới thêm rau, chanh, tương', 'Rau thơm, giá, chanh, ớt: thêm gì, thêm lúc nào'],
+  problem: ['Trời mưa lạnh, cần một tô nóng', 'Giờ trưa ngắn, cần bữa nhanh và no', 'Cả nhà đi ăn, gọi món gì cho đủ'],
+  process: ['Một đêm ninh xương: từ nồi nước dùng tới tô {dish}', 'Nước dùng: xương, quế, hồi, gừng và hành nướng', 'Từ bếp ra bàn trong vài phút'],
+  home: ['Mang {dish} về: nước dùng để riêng, ăn vẫn ngon', 'Hâm nước dùng mang về đúng cách', 'Order mang về cho cả nhà'],
+  faq: ['Có món chay, món gà không?', 'Order mang về, giao qua app được không?', 'Phần nhỏ, phần lớn, thêm topping thế nào?'],
+  engage: ['Bạn ăn {dish} với gì: tương đen, tương ớt hay chanh?', 'Tái hay chín, bạn chọn gì?', 'Bình chọn món ăn kèm yêu thích'],
+};
+const NOODLE_RESULT = ['Tô {dish} vừa ra bàn, còn bốc khói', 'Cận cảnh lúc chan nước dùng', 'Bàn đầy món cho cả nhà'];
+/** "phở", "bún bò", "hủ tiếu" — what the shop's bowl is called, from its name and its menu. */
+export function noodleDish(texts: string[]): string | null {
+  const t = texts.join(' ').toLowerCase();
+  if (/ph[ởơo]\b|\bpho\b/.test(t)) return 'phở';
+  if (/bún bò|bun bo/.test(t)) return 'bún bò';
+  if (/hủ tiếu|hu tieu|hủ tíu/.test(t)) return 'hủ tiếu';
+  if (/mì quảng|mi quang/.test(t)) return 'mì Quảng';
+  if (/\bbún\b|\bbun\b/.test(t)) return 'bún';
+  return null;
+}
+
 const idx = (month: string) => (Number(month.slice(0, 4)) - 2000) * 12 + Number(month.slice(5, 7)) - 1;
 
 export interface MonthTheme {
@@ -259,7 +292,7 @@ export interface MonthTheme {
   anchor: Holiday | null;
 }
 
-export function monthTheme(fam: Fam, month: string, region: Region, defaultOffer: string): MonthTheme {
+export function monthTheme(fam: Fam, month: string, region: Region, defaultOffer: string, dish?: string | null): MonthTheme {
   const season = seasonOf(month, region);
   // rt536: a premium garden sells for homes and buildings — Tết (and its run-up) matters, Noel and Valentine do not.
   const holidays = holidaysOf(month, region).filter((h) => fam !== 'garden_pro' || /Tết|Lunar/.test(h.name));
@@ -275,6 +308,11 @@ export function monthTheme(fam: Fam, month: string, region: Region, defaultOffer
   const i = idx(month);
   const angle = (slot: SlotKey, services: string[], n: number): string | null => {
     if (slot === 'hero') return services.length ? services[i % services.length] : null;
+    const noodle = fam === 'food' && !!dish;
+    if (noodle && slot === 'result') return NOODLE_RESULT[i % 3].replace('{dish}', dish!);
+    // rt571: a noodle shop's January says its Tết menu is coming (Tết falls in late January or February)
+    if (noodle && slot === 'new' && TET[Number(month.slice(0, 4))] && Number(TET[Number(month.slice(0, 4))].slice(0, 2)) - Number(month.slice(5, 7)) === 1) return region === 'VN' ? 'Món đón Tết của quán sắp có' : 'Món đón Tết (Lunar New Year) sắp có';
+    if (noodle && NOODLE[slot]?.length) return NOODLE[slot]![i % NOODLE[slot]!.length].replace(/\{dish\}/g, dish!);
     if (slot === 'result') return fam === 'dental' ? `Phòng khám ${season.vi}` : fam === 'garden_pro' ? ['Công trình đã thi công', 'Cây đã trồng ở cổng biệt thự', 'Sân vườn sau khi trồng cây'][i % 3] : design;
     if (slot === 'offer') return offer;
     const list = BY_FAM[fam][slot] ?? COMMON[slot];

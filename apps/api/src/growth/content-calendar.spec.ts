@@ -89,3 +89,24 @@ describe('rt570 weekly package — exact posts and videos per Mon–Sun week', (
     expect(c.days.filter((d) => d.date >= '2027-01-04' && d.date <= '2027-01-10')).toHaveLength(5);
   });
 });
+
+describe('rt571 a phở shop gets a phở plan, in a kitchen’s words', () => {
+  const pho = () => contentCalendar({ ...base, trade: 'RESTAURANT', name: 'Pho Anh Vu East Vancouver', region: 'CA', services: ['Phở bò tái', 'Bún bò Huế'], monthStart: '2027-01-01', daysInMonth: 31, today: '2026-12-22', week: { photos: 3, videos: 2 } });
+  it('its own subjects: broth, how to order, takeout, Tết coming', () => {
+    const t = JSON.stringify(pho().days);
+    expect(t).toMatch(/nước dùng/);
+    expect(t).toMatch(/tái, nạm, gầu/);
+    expect(t).toMatch(/Lunar New Year/);
+    expect(t).toMatch(/order mang về/);
+  });
+  it('no salon words, no stand-in dish name, no past holiday on the offer', () => {
+    const t = JSON.stringify(pho().days);
+    expect(t).not.toMatch(/thợ|mã QR|trang đặt lịch|lịch của (tiệm|quán)|mất bao lâu|Món đặc trưng|Mời đặt bàn|New Year Special/);
+    expect(pho().days.map((d) => d.topic)).toContain('Món nổi bật');
+  });
+  it('another restaurant keeps the restaurant subjects, without salon words', () => {
+    const t = JSON.stringify(contentCalendar({ ...base, trade: 'RESTAURANT', name: 'Golden Steak House', services: ['Ribeye'] }).days);
+    expect(t).not.toMatch(/nước dùng ninh|tái, nạm/);
+    expect(t).not.toMatch(/thợ|mã QR|trang đặt lịch/);
+  });
+});

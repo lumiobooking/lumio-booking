@@ -32,7 +32,7 @@ describe('rt506 — three months side by side', () => {
     expect(t.months.map((m: { label: string }) => m.label)).toEqual(['Tháng 1/2027', 'Tháng 2/2027', 'Tháng 3/2027']);
     expect(t.rows).toHaveLength(15);
     const offer = t.rows.find((r: { slot: string }) => r.slot === 'offer')!;
-    expect(offer.cells.map((c: { title: string }) => c.title)).toEqual(['New Year Special', 'Valentine Special', 'Spring Special']);
+    expect(offer.cells.map((c: { title: string }) => c.title)).toEqual(['Weekday Special', 'Valentine Special', 'Spring Special']);
     expect(offer.cells[1].moved).toBe('13/2');
     const all = t.rows.flatMap((r: { cells: { title: string }[] }) => r.cells.map((c) => c.title));
     expect(new Set(all).size).toBeGreaterThanOrEqual(40);

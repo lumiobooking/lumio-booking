@@ -327,6 +327,54 @@ const DRINK_PHRASES: [RegExp, (f: Fam) => string][] = [
   [/tên dịch vụ, thời gian làm, giá từ menu/g, () => 'tên món, giá từ menu'],
 ];
 
+/**
+ * rt571 — a restaurant's plan said "thợ gửi qua mã QR", "dịch vụ gồm gì, mất bao
+ * lâu", "lấy từ trang đặt lịch", "khung giờ còn trống trong lịch của tiệm": words
+ * of a salon with a booking page (Pho Anh Vu East Vancouver). Said a kitchen's way,
+ * for every food business; a café and a bakery get theirs first (DRINK_PHRASES).
+ */
+const FOOD_PHRASES: [RegExp, string][] = [
+  // the month's subject names
+  [/^Dịch vụ nổi bật$/g, 'Món nổi bật'],
+  [/^Hình ảnh kết quả thực tế$/g, 'Hình ảnh món thực tế'],
+  [/^Quy trình thực hiện dịch vụ$/g, 'Quy trình nấu'],
+  [/^Mẹo chăm sóc tại nhà$/g, 'Mẹo ăn ngon tại nhà'],
+  [/^Sản phẩm hoặc dịch vụ mới$/g, 'Món mới'],
+  [/^Ưu đãi hoặc dịch vụ nổi bật$/g, 'Ưu đãi hoặc món nổi bật'],
+  [/^Mời đặt lịch hoặc quay lại$/g, 'Mời ghé quán hoặc quay lại'],
+  [/Ảnh cả đội, thợ gửi qua mã QR ở quầy/g, 'Ảnh cả đội, quán gửi vào kho ảnh'],
+  [/Một ảnh không gian hoặc ảnh cả đội, thợ gửi qua mã QR ở quầy/g, 'Một ảnh không gian hoặc ảnh cả đội, quán gửi vào kho ảnh'],
+  [/Một ảnh không gian thợ gửi qua mã QR ở quầy/g, 'Một ảnh không gian quán chụp bằng điện thoại'],
+  [/(một )?ảnh thợ gửi qua mã QR ở quầy( sau khi làm xong)?/gi, 'Một ảnh quán chụp bằng điện thoại lúc món vừa ra'],
+  [/thợ gửi qua mã QR ở quầy/g, 'quán gửi vào kho ảnh'],
+  [/Mỗi ảnh một ý: dịch vụ gồm gì, mất bao lâu, giá từ menu của (tiệm|quán)/g, 'Mỗi ảnh một ý: món gồm gì, phần ăn, giá từ menu của quán'],
+  [/: làm gì, bao lâu, giá từ menu/g, ': có gì trong tô, ăn thế nào, giá từ menu'],
+  [/Chữ trên màn hình: tên dịch vụ, thời gian, giá từ menu/g, 'Chữ trên màn hình: tên món, giá từ menu'],
+  [/Ghi tên dịch vụ/g, 'Ghi tên món'],
+  [/rõ nhất của dịch vụ/g, 'rõ nhất của món'],
+  [/Có ảnh trước và sau thì ghép cùng khung/g, 'Cận cảnh món, thấy rõ nước dùng và topping'],
+  [/Chụp gần, đủ sáng là đủ/g, 'Chụp gần lúc món còn nóng, đủ sáng là đủ'],
+  [/lấy từ trang đặt lịch( của (tiệm|quán))?/g, 'lấy từ menu và thông tin của quán'],
+  [/Khung giờ còn trống thật trong tuần, lấy từ lịch của (tiệm|quán)/g, 'Món hoặc combo quán đang bán, giờ quán còn vắng trong tuần'],
+  [/Chỗ trống tuần tới, lấy từ lịch của (tiệm|quán)/g, 'Món đặc biệt tuần tới, giờ mở cửa, order mang về'],
+  [/khách đặt đích danh thợ/g, 'khách hỏi đúng món'],
+  [/Lịch hẹn trong 48 giờ sau khi đăng/g, 'Lượt gọi, chỉ đường, order online trong 48 giờ sau khi đăng'],
+  [/Lịch đặt qua link, khách cũ đặt lại/g, 'Lượt order online, chỉ đường; khách cũ quay lại'],
+  [/khách cũ đặt lại/g, 'khách cũ quay lại'],
+  [/bớt lo trước khi đặt/g, 'bớt lo trước khi ghé'],
+  [/Khách cũ quay lại, khách mới đặt ngay/g, 'Khách cũ quay lại, khách mới ghé hoặc order ngay'],
+  [/chuyên viên kiểm tra nội dung/g, 'quán kiểm tra nội dung'],
+  [/Bình luận hỏi giá, lượt bấm đặt/g, 'Bình luận hỏi món, lượt bấm chỉ đường, order'],
+  [/(^|[^\p{L}])thợ(?=[^\p{L}]|$)/gu, '$1nhân viên'],
+  [/(^|[^\p{L}])Thợ(?=[^\p{L}]|$)/gu, '$1Nhân viên'],
+];
+export function foodWords(fam: Fam, text: string): string {
+  if (fam !== 'food') return text;
+  let t = text;
+  for (const [re, to] of FOOD_PHRASES) t = t.replace(re, to);
+  return t;
+}
+
 export function drinkWords(fam: Fam, text: string): string {
   if (fam !== 'cafe' && fam !== 'bakery') return text;
   let t = text;
@@ -346,7 +394,7 @@ export function noBookWords(fam: Fam, text: string): string {
 /** "tiệm" in a shared sentence, said the way this trade says it. */
 export function placeWords(fam: Fam, text: string): string {
   const v = VOICE[fam];
-  text = drinkWords(fam, noBookWords(fam, text));
+  text = foodWords(fam, drinkWords(fam, noBookWords(fam, text)));
   if (v.place === 'tiệm') return text;
   return text
     .replace(/(^|[^\p{L}])chủ tiệm(?=[^\p{L}]|$)/gu, `$1${fam === 'dental' ? 'bác sĩ chủ phòng khám' : fam === 'garden' || fam === 'garden_pro' ? 'chủ vườn' : fam === 'shop' ? 'chủ cửa hàng' : 'chủ quán'}`)

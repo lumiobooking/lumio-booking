@@ -54,6 +54,18 @@ export type LeakState = 'warn' | 'ok' | 'unknown';
 export interface Leak { key: string; symptom: string; sign: string; state: LeakState; check: string; lumio: string }
 export interface LeakReport { steps: FunnelStep[]; leaks: Leak[]; worst: string | null }
 
+/**
+ * rt569: "Ít lượt hiển thị" from the area grid only when the shop is clearly
+ * behind its rivals — within a couple of points of the best rival, or top 3 at
+ * its own door, is not a weak grid (a dense city spreads every shop thin).
+ */
+function gridWeak(top: { top3: number; of: number; best?: number; atShop?: number | null } | null | undefined): boolean {
+  if (!top || !(top.of > 0) || top.top3 / top.of >= 0.2) return false;
+  if (typeof top.best === 'number' && top.top3 >= top.best - Math.max(2, Math.round(top.of * 0.08))) return false;
+  if (typeof top.atShop === 'number' && top.atShop <= 3) return false;
+  return true;
+}
+
 export function leaks(f: PlaybookFacts): LeakReport {
   if (f.mode === 'walkin') return walkinLeaks(f);
   const g = f.gbp;
@@ -71,7 +83,7 @@ export function leaks(f: PlaybookFacts): LeakReport {
   // 1. Ít lượt hiển thị
   {
     const top = f.mapTop3;
-    const weakGrid = top && top.of > 0 && top.top3 / top.of < 0.2 && !(typeof top.best === 'number' && top.top3 >= top.best);
+    const weakGrid = gridWeak(top);
     const fell = g && f.gbpPrev && f.gbpPrev.views > 0 && g.views < f.gbpPrev.views * 0.8;
     L.push({
       key: 'views', symptom: 'Ít lượt hiển thị',
@@ -166,7 +178,7 @@ function walkinLeaks(f: PlaybookFacts): LeakReport {
   const L: Leak[] = [];
   {
     const top = f.mapTop3;
-    const weakGrid = top && top.of > 0 && top.top3 / top.of < 0.2 && !(typeof top.best === 'number' && top.top3 >= top.best);
+    const weakGrid = gridWeak(top);
     const fell = g && f.gbpPrev && f.gbpPrev.views > 0 && g.views < f.gbpPrev.views * 0.8;
     L.push({
       key: 'views', symptom: 'Ít lượt hiển thị',

@@ -10,11 +10,12 @@ describe('rt573 the plan follows the package week by week', () => {
   const has = { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: true, website: false };
   const plan = contentCalendar({ trade: 'RESTAURANT', name: 'X Kitchen', region: 'US', services: ['Pho'], monthStart: '2027-01-01', daysInMonth: 31, today: '2026-12-22', postDays: [], perWeek: 3, has, posted: {}, week: { photos: 3, videos: 1 } });
   const brief = (day: string) => `Chủ đề: Món nổi bật · Mục tiêu: Tạo nhu cầu\nCần thể hiện:\n- ${day}`;
-  function make(sheet: Record<string, any>, tenantId = 'A') {
+  function make(sheet: Record<string, any>, tenantId = 'A', skip: string[] = []) {
     let saved: Record<string, any> | null = null;
     const db = {
       setting: {
-        findFirst: jest.fn(async ({ where }: any) => (where.tenantId !== tenantId ? null : where.key?.startsWith?.('plan_skip') ? null : { id: 'row' })),
+        findFirst: jest.fn(async ({ where }: any) => (where.tenantId !== tenantId ? null : where.key?.startsWith?.('plan_skip') ? (skip.length ? { value: { days: skip } } : null) : { id: 'row' })),
+        updateMany: jest.fn(async () => ({ count: 1 })),
         update: jest.fn(async ({ data }: any) => { saved = data.value; return {}; }),
         create: jest.fn(async ({ data }: any) => { saved = data.value; return {}; }),
       },
@@ -57,6 +58,16 @@ describe('rt573 the plan follows the package week by week', () => {
     const { svc, get } = make(sheet);
     await svc.fillPlanFor('A', '2027-01', 'Lumio');
     expect(get()['2027-01-06'].topic).toBe('Của Thảo');
+  });
+
+  it('rt576: days deleted under the old layout do not leave holes when the package changes', async () => {
+    const skip = ['2027-01-25', '2027-01-27', '2027-01-29', '2027-01-31'];
+    const { svc, get } = make({}, 'A', skip);
+    await svc.fillPlanFor('A', '2027-01', 'Phong', true);
+    expect(perWeek(get())['2027-01-25']).toBe(4);
+    const night = make({}, 'A', skip);
+    await night.svc.fillPlanFor('A', '2027-01', 'Lumio');
+    expect(perWeek(night.get())['2027-01-25'] ?? 0).toBeLessThan(4); // the nightly fill still respects the team's deletions
   });
 
   it('another salon’s sheet is never read or written', async () => {

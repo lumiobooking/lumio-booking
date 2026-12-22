@@ -1045,7 +1045,10 @@ export class GrowthService {
     const brief = new Map<string, CalDay>(gate.ok ? plan.days.map((d) => [d.date, d]) : []);
     // rt547: a day the team deleted stays empty — the route does not write it again.
     const skipRow: Row = await this.db.setting.findFirst({ where: { tenantId, key: `plan_skip:${month}` }, select: { value: true } }).catch(() => null);
-    for (const d of Array.isArray((skipRow?.value as Row | undefined)?.days) ? ((skipRow!.value as Row).days as string[]) : []) brief.delete(d);
+    // rt576: when the team lays the month out again to the package, the days deleted under the old layout no longer
+    // block the new one (Pho Anh Vu: 27, 29, 31/1 stayed empty after the package changed) — the skip list starts over.
+    if (relayout && skipRow) await this.db.setting.updateMany({ where: { tenantId, key: `plan_skip:${month}` }, data: { value: { days: [] } as never } }).catch(() => null);
+    else for (const d of Array.isArray((skipRow?.value as Row | undefined)?.days) ? ((skipRow!.value as Row).days as string[]) : []) brief.delete(d);
     const sheet = await this.readSheet(tenantId, month);
     const sched = await this.db.scheduledPost.findMany({
       where: { tenantId, scheduledAt: { gte: startOfDayTz(`${month}-01`, t.tz), lt: startOfDayTz(addDaysToKey(`${month}-28`, 4), t.tz) }, status: { notIn: ['cancelled'] } },

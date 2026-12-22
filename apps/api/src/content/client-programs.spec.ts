@@ -88,3 +88,15 @@ describe('client programs wording by market (rt566)', () => {
     expect(vn).not.toContain('New client');
   });
 });
+
+describe('Vietnam spa / gội đầu (rt568)', () => {
+  it('a spa in Vietnam reads Sài Gòn offers in đồng, with Zalo and no nail words', () => {
+    const s = JSON.stringify(defaultsFor('SPA', true));
+    expect(s).toMatch(/gội/);
+    expect(s).toMatch(/Zalo/);
+    expect(s).not.toMatch(/\$|móng|nail|gel|pedicure/i);
+  });
+  it('a spa in the US keeps the US set', () => {
+    expect(JSON.stringify(defaultsFor('SPA', false))).not.toMatch(/Zalo/);
+  });
+});

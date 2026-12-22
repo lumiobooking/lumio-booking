@@ -82,6 +82,31 @@ function spaRows(m: Money): Tpl[] {
   ];
 }
 
+/**
+ * rt568 — a spa / massage / gội đầu dưỡng sinh in Vietnam (Sài Gòn style): a
+ * visit every 7–10 days, combo gội + massage, thẻ liệu trình, office workers'
+ * lunch slot, Zalo reminders, check-in on TikTok / Facebook (never a gift for
+ * a Google review), vouchers for Tết, 8/3, 20/10.
+ */
+function spaRowsVn(): Tpl[] {
+  return [
+    ['Khách mới lần đầu', 'Lần đầu đến: tặng thêm 15 phút massage cổ vai gáy hoặc ủ tóc thảo dược; giảm 50.000đ cho lần 2 trong 14 ngày', 'Khách thử không ngại giá, và có lý do quay lại lần 2'],
+    ['Combo gội + massage', 'Gội đầu dưỡng sinh + massage body 90 phút, giá combo rẻ hơn mua lẻ khoảng 50.000đ', 'Mỗi lượt khách chi nhiều hơn, khách thấy đáng tiền'],
+    ['Thẻ liệu trình', 'Mua thẻ 10 lần gội tặng 2 lần; dùng chung được cho người nhà', 'Thu tiền trước, khách quen gội đều mỗi tuần'],
+    ['Hẹn luôn lần sau', 'Lúc thanh toán hỏi khách hẹn luôn lần sau (thường 7–10 ngày), giữ đúng kỹ thuật viên quen', 'Cách giữ khách mạnh nhất, không tốn tiền ưu đãi'],
+    ['Nhắc gội lại', 'Ngày thứ 7–10 nhắn Zalo hoặc SMS nhắc kèm link đặt lịch; không giảm giá', 'Khách quay lại đều thay vì thử tiệm khác'],
+    ['Khung giờ vàng', 'Thứ Hai đến thứ Năm, 10h–15h: tặng ủ tóc hoặc thêm 10 phút, tối đa 10 suất/tuần', 'Lấp giờ vắng ban ngày mà không phải giảm giá'],
+    ['Gội trưa dân văn phòng', 'Gói gội nhanh 45 phút khung 11h30–13h30, đặt trước qua link', 'Dân văn phòng quanh tiệm chỉ rảnh giờ nghỉ trưa'],
+    ['Đi 2 người', 'Đặt 2 người cùng giờ (bạn bè, mẹ con, cặp đôi): mỗi người tặng ủ tóc', 'Một lịch hẹn thành hai khách'],
+    ['Bạn rủ bạn', 'Bạn mới giảm 50.000đ lần đầu; người giới thiệu được tặng 1 lần ủ tóc khi bạn đến', 'Tiệm chỉ tốn khi có khách thật đến'],
+    ['Check-in mạng xã hội', 'Đăng story hoặc TikTok check-in tại tiệm: tặng trà gừng hoặc thêm 10 phút', 'Bạn bè của khách thấy tiệm, không tốn tiền quảng cáo'],
+    ['Voucher quà tặng online', 'Khách mua voucher 300.000đ–1.000.000đ trên trang đặt lịch, gửi qua Zalo hoặc tin nhắn cho người nhận', 'Bán được cả khi tiệm đóng cửa; người được tặng thường là khách mới'],
+    ['Voucher dịp lễ', 'Tết, 8/3, 20/10: voucher 500.000đ dùng được 550.000đ', 'Đúng mùa khách tìm quà tặng cho mẹ, vợ, người yêu'],
+    ['Mời lại khách lâu chưa ghé', 'Khách 45 ngày chưa quay lại: tặng thêm 15 phút massage, dùng trong 14 ngày', 'Mời lại khách quen, nhẹ chi phí hơn tìm khách mới'],
+    ['Sinh nhật', 'Tặng 1 lần ủ tóc hoặc giảm 50.000đ trong tháng sinh nhật', 'Khách thấy được nhớ đến, tự động mỗi năm'],
+  ];
+}
+
 function dentalRows(m: Money): Tpl[] {
   return [
     ['Khám lần đầu', 'Khách mới: khám và tư vấn miễn phí, báo giá rõ trước khi làm', 'Bớt ngại lần đầu, khách biết trước chi phí'],
@@ -163,7 +188,7 @@ export function defaultsFor(industry: string, vnd: boolean): ProgramRow[] {
   const m = moneyFor(vnd);
   const k = String(industry || '').toUpperCase();
   const t: Tpl[] = k === 'NAIL' || k === 'LASH' || k === 'HAIR' ? beautyCore(m, k)
-    : k === 'SPA' || k === 'MASSAGE' ? spaRows(m)
+    : k === 'SPA' || k === 'MASSAGE' ? (vnd ? spaRowsVn() : spaRows(m))
     : k === 'DENTAL' ? dentalRows(m)
     : k === 'CAFE' || k === 'BUBBLE_TEA' || k === 'BAKERY' ? foodRows(m, true)
     : k === 'RESTAURANT' || k === 'FAST_FOOD' ? foodRows(m, false)

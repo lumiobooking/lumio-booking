@@ -97,6 +97,11 @@ function mapAtShop(m: MapTop): string {
   return typeof m.atShop === 'number' ? `Ngay tại tiệm: #${m.atShop} · ` : m.atShop === null ? 'Ngay tại tiệm: ngoài top 20 · ' : '';
 }
 
+/** rt578: fewer new reviews than this in a month is a problem, answered or not. */
+export const FEW_REVIEWS = 4;
+/** rt578: fewer views than this per post means the posts are not reaching people. */
+export const LOW_VIEWS_PER_POST = 50;
+
 export function scorecard(f: PlaybookFacts): Score[] {
   const blind = f.visits === 0 && f.unknownShow > 0;
   const online = ch(f, 'gmap', 'facebook', 'instagram', 'messenger', 'zalo', 'website', 'lumiolink', 'online');
@@ -108,6 +113,8 @@ export function scorecard(f: PlaybookFacts): Score[] {
   const reviews: Score = !f.gbpConnected
     ? { key: 'reviews', name: 'Đánh giá Google', level: 'unknown', proof: 'Chưa nối hồ sơ Google của tiệm' }
     : f.reviews === 0 ? { key: 'reviews', name: 'Đánh giá Google', level: 'weak', proof: 'Tháng này chưa có đánh giá mới' }
+      // rt578: one new review a month is not "Tốt" even when it is answered (Lux Nail Spa: 1/tháng, from 8–31 earlier in the year)
+      : f.reviews < FEW_REVIEWS ? { key: 'reviews', name: 'Đánh giá Google', level: 'improve', proof: `Chỉ ${f.reviews} đánh giá mới trong tháng${f.reviewReplies >= f.reviews ? ', đã trả lời' : ''}` }
       : f.reviewReplies >= f.reviews ? { key: 'reviews', name: 'Đánh giá Google', level: 'good', proof: `${f.reviews} đánh giá mới, đều đã trả lời` }
         : { key: 'reviews', name: 'Đánh giá Google', level: 'improve', proof: `${f.reviews} đánh giá mới, ${f.reviews - f.reviewReplies} chưa trả lời` };
   // rt528: a business that does not book on Lumio is read by who reached it, not by appointments.
@@ -124,7 +131,9 @@ export function scorecard(f: PlaybookFacts): Score[] {
   const booking: Score = !n(f.bookableServices) ? { key: 'booking', name: 'Đặt lịch online', level: 'weak', proof: 'Trang đặt lịch chưa có dịch vụ' }
     : f.booked === 0 ? { key: 'booking', name: 'Đặt lịch online', level: 'weak', proof: 'Tháng này chưa có lịch hẹn nào' }
       : { key: 'booking', name: 'Đặt lịch online', level: online / f.booked >= 0.3 ? 'good' : 'improve', proof: `${f.booked} lịch hẹn, ${online} do khách tự đặt` };
-  const social: Score = { key: 'social', name: 'Mạng xã hội', level: f.posts >= 8 ? 'good' : f.posts > 0 ? 'improve' : 'weak', proof: f.posts ? `${f.posts} bài trong tháng${n(f.postViews) ? ` · ${n(f.postViews).toLocaleString('en-US')} lượt xem` : ''}` : 'Tháng này chưa có bài mới' };
+  // rt578: many posts that few people see is not "Tốt" — Lumio is judged by reach, not by the count of posts
+  const lowReach = n(f.postViews) > 0 && f.posts > 0 && n(f.postViews) / f.posts < LOW_VIEWS_PER_POST;
+  const social: Score = { key: 'social', name: 'Mạng xã hội', level: f.posts >= 8 && !lowReach ? 'good' : f.posts > 0 ? 'improve' : 'weak', proof: f.posts ? `${f.posts} bài trong tháng${n(f.postViews) ? ` · ${n(f.postViews).toLocaleString('en-US')} lượt xem` : ''}` : 'Tháng này chưa có bài mới' };
   const seen = f.returning + f.newClients;
   const retain: Score = blind ? { key: 'retain', name: 'Khách quay lại', level: 'unknown', proof: 'Quầy chưa bấm "Đã đến" nên chưa đếm được' }
     : seen > 0 ? { key: 'retain', name: 'Khách quay lại', level: f.returning / seen >= 0.3 ? 'good' : 'improve', proof: `${f.returning}/${seen} khách đến là khách cũ` }
@@ -150,14 +159,17 @@ export function assess(f: PlaybookFacts, worst: { symptom: string; check: string
     if (r >= 0.6) S.push({ title: 'Google Maps đang mạnh', detail: `Tiệm nằm trong 3 kết quả đầu ở ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm khi khách tìm "${f.mapTop3.keyword}".` });
     else if (r < 0.2 && !rivalsAsWeak(f.mapTop3)) P.push({ title: 'Khách quanh tiệm ít thấy tiệm trên Google Maps', detail: `Chỉ ${f.mapTop3.top3}/${f.mapTop3.of} điểm quanh tiệm thấy tiệm trong 3 kết quả đầu.`, fix: 'Đẩy Google Maps: ảnh thật mỗi tuần, đánh giá mới, bài Google theo dịch vụ' });
   }
-  if (f.reviews > 0 && f.reviewReplies >= f.reviews) S.push({ title: 'Đánh giá Google được chăm đều', detail: `${f.reviews} đánh giá mới trong tháng, đều đã được trả lời.` });
+  if (f.gbpConnected && f.reviews > 0 && f.reviews < FEW_REVIEWS) P.push({ title: `Tháng này chỉ có ${f.reviews} đánh giá Google mới`, detail: 'Google ưu tiên tiệm có đánh giá đều mỗi tuần; đối thủ có đánh giá mới sẽ vượt lên.', fix: 'Xin đánh giá sau mỗi lượt làm, bằng tin nhắn có sẵn link' });
+  if (f.reviews >= FEW_REVIEWS && f.reviewReplies >= f.reviews) S.push({ title: 'Đánh giá Google được chăm đều', detail: `${f.reviews} đánh giá mới trong tháng, đều đã được trả lời.` });
   else if (f.reviews > f.reviewReplies) P.push({ title: `${f.reviews - f.reviewReplies} đánh giá Google chưa được trả lời`, detail: 'Khách đọc đánh giá trước khi chọn tiệm; đánh giá không ai trả lời làm mất lòng tin.', fix: 'Trả lời mọi đánh giá trong ngày, xin đánh giá sau mỗi lượt làm' });
   else if (f.gbpConnected && f.reviews === 0) P.push({ title: 'Tháng này chưa có đánh giá Google mới', detail: 'Google ưu tiên tiệm có đánh giá gần đây.', fix: 'Xin đánh giá sau mỗi lượt làm, bằng tin nhắn có sẵn link' });
   if (!W && blind) P.push({ title: 'Chưa đếm được khách đến tiệm', detail: `${f.unknownShow} lịch hẹn quầy chưa bấm "Đã đến", nên chưa biết khách mới và khách quay lại.`, fix: 'Thiết lập đo khách đến: hướng dẫn quầy bấm "Đã đến", một chạm mỗi khách' });
   if (n(f.customers) >= 100 && f.sms === 0) P.push({ title: 'Khách cũ chưa được mời quay lại', detail: `Sổ khách có ${f.customers.toLocaleString('en-US')} người nhưng tháng này chưa có tin nhắn nào mời họ quay lại.`, fix: 'Nhắn mời khách cũ quay lại: nguồn khách nhanh và rẻ nhất' });
-  else if (f.sms > 0) S.push({ title: 'Khách cũ được nhắc lịch và mời quay lại', detail: `${f.sms} tin nhắn đã gửi trong tháng.` });
-  if (f.messengerThreads > 0 && f.messengerReplies === 0) P.push({ title: 'Khách nhắn tin nhưng chưa ai trả lời tự động', detail: `${f.messengerThreads} khách đã nhắn trong tháng.`, fix: W ? (f.fnb ? 'Bật AI trả lời tin nhắn: gửi menu, giờ mở cửa, link đặt bàn hoặc đặt món' : 'Bật AI trả lời tin nhắn: gửi bảng giá, giờ mở cửa, cách liên hệ') : 'Bật AI trả lời tin nhắn, gửi link đặt lịch trong 5 phút' });
+  // rt578: the count is every text sent (confirmations, reminders) — it says the clients were reminded, not that old clients were invited back
+  else if (f.sms > 0) S.push({ title: 'Khách được nhắn xác nhận và nhắc lịch hẹn', detail: `${f.sms} tin nhắn đã gửi trong tháng.` });
+  if (f.messengerThreads >= 3 && f.messengerReplies === 0) P.push({ title: 'Khách nhắn tin nhưng chưa ai trả lời tự động', detail: `${f.messengerThreads} khách đã nhắn trong tháng.`, fix: W ? (f.fnb ? 'Bật AI trả lời tin nhắn: gửi menu, giờ mở cửa, link đặt bàn hoặc đặt món' : 'Bật AI trả lời tin nhắn: gửi bảng giá, giờ mở cửa, cách liên hệ') : 'Bật AI trả lời tin nhắn, gửi link đặt lịch trong 5 phút' });
   if (f.posts === 0) P.push({ title: 'Trang mạng xã hội không có bài mới', detail: 'Khách vào xem trang trước khi đặt; trang im lặng làm khách ngại.', fix: 'Đăng bài theo lịch chủ đề của tháng' });
+  else if (f.posts >= 8 && n(f.postViews) > 0 && n(f.postViews) / f.posts < LOW_VIEWS_PER_POST) P.push({ title: 'Bài đăng nhiều nhưng ít người xem', detail: `${f.posts} bài, ${n(f.postViews).toLocaleString('en-US')} lượt xem — khoảng ${Math.round(n(f.postViews) / f.posts)} lượt mỗi bài.`, fix: 'Ít bài hơn nhưng đúng thứ khách tìm: video ngắn, mẫu thật, giá rõ; đẩy nhẹ bài tốt nhất' });
   else if (f.posts >= 8) S.push({ title: 'Trang mạng xã hội có bài đều', detail: `${f.posts} bài trong tháng.` });
   if (!f.websites) P.push({ title: 'Chưa có website nối với Lumio', detail: 'Google và các trợ lý AI thiếu thông tin về dịch vụ và giá của tiệm.', fix: 'Nối website, viết bài theo dịch vụ và khu vực' });
   if (W) {

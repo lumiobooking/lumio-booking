@@ -124,7 +124,7 @@ export function scorecard(f: PlaybookFacts): Score[] {
   const booking: Score = !n(f.bookableServices) ? { key: 'booking', name: 'Đặt lịch online', level: 'weak', proof: 'Trang đặt lịch chưa có dịch vụ' }
     : f.booked === 0 ? { key: 'booking', name: 'Đặt lịch online', level: 'weak', proof: 'Tháng này chưa có lịch hẹn nào' }
       : { key: 'booking', name: 'Đặt lịch online', level: online / f.booked >= 0.3 ? 'good' : 'improve', proof: `${f.booked} lịch hẹn, ${online} do khách tự đặt` };
-  const social: Score = { key: 'social', name: 'Mạng xã hội', level: f.posts >= 8 ? 'good' : f.posts > 0 ? 'improve' : 'weak', proof: f.posts ? `${f.posts} bài trong tháng` : 'Tháng này chưa có bài mới' };
+  const social: Score = { key: 'social', name: 'Mạng xã hội', level: f.posts >= 8 ? 'good' : f.posts > 0 ? 'improve' : 'weak', proof: f.posts ? `${f.posts} bài trong tháng${n(f.postViews) ? ` · ${n(f.postViews).toLocaleString('en-US')} lượt xem` : ''}` : 'Tháng này chưa có bài mới' };
   const seen = f.returning + f.newClients;
   const retain: Score = blind ? { key: 'retain', name: 'Khách quay lại', level: 'unknown', proof: 'Quầy chưa bấm "Đã đến" nên chưa đếm được' }
     : seen > 0 ? { key: 'retain', name: 'Khách quay lại', level: f.returning / seen >= 0.3 ? 'good' : 'improve', proof: `${f.returning}/${seen} khách đến là khách cũ` }

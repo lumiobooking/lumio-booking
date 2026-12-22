@@ -395,7 +395,10 @@ export class GrowthService {
       z(() => this.db.loyaltyTransaction.findMany({ where: { tenantId, createdAt: win }, select: { customerId: true }, distinct: ['customerId'], take: 5000 }), [] as Row[]),
       z(() => this.db.customer.count({ where: { tenantId, referredById: { not: null }, createdAt: win } }), 0),
       z(() => this.db.giftCard.aggregate({ where: { tenantId, createdAt: win }, _count: { _all: true }, _sum: { initialCents: true } }), null as Row | null),
-      z(() => this.db.auditLog.count({ where: { tenantId, action: { startsWith: 'google_review' }, createdAt: win } }), 0),
+      // rt572: the month's reviews that HAVE a reply on Google — counted from the reviews themselves. It was the
+      // count of Lumio's own reply actions, so replies made by the owner or before Lumio read as "chưa trả lời"
+      // (Resort Nail: 105 reviews, all answered, reported "54 chưa trả lời").
+      z(() => this.db.googleReview.count({ where: { tenantId, AND: [{ OR: [{ reviewCreatedAt: win }, { reviewCreatedAt: null, createdAt: win }] }, { OR: [{ replyText: { not: null } }, { repliedAt: { not: null } }] }] } }), 0),
       z(() => this.db.staffMember.count({ where: { tenantId, isActive: true } }), 0),
       z(() => this.db.service.count({ where: { tenantId, isActive: true } }), 0),
       z(() => this.db.appointment.count({ where: { tenantId, createdAt: win, attrLandingUrl: { contains: 'gclid=' } } }), 0),

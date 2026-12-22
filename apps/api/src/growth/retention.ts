@@ -247,8 +247,11 @@ export function retainScore(r: RetentionView): { key: 'retain'; name: string; le
 export function retentionLine(r: RetentionView): string {
   const bits: string[] = [];
   if (r.totals.returned) bits.push(`${r.totals.returned} khách cũ quay lại nhờ chương trình chăm sóc`);
-  if (r.totals.extraCents) bits.push(`bán thêm được ${money(r.totals.extraCents, r.currency)}`);
-  if (r.totals.giftCents) bits.push(`thẻ quà bán được ${money(r.totals.giftCents, r.currency)}`);
+  // rt572: the summary's first lines carry only sums that matter; "Bán thêm được $30" read as nothing happening (Resort Nail).
+  // A small sum stays in the programs section, where it is counted with its detail.
+  const big = (c: number | null) => !!c && c >= (r.currency === 'VND' ? 20_000_000 : 10_000);
+  if (big(r.totals.extraCents)) bits.push(`bán thêm được ${money(r.totals.extraCents!, r.currency)}`);
+  if (big(r.totals.giftCents)) bits.push(`thẻ quà bán được ${money(r.totals.giftCents!, r.currency)}`);
   if (!bits.length) return '';
   const s = bits.join(', ');
   return ` ${s.charAt(0).toUpperCase()}${s.slice(1)}.`;

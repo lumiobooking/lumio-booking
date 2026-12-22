@@ -71,7 +71,7 @@ describe('rt489 — giữ khách và tăng hoá đơn', () => {
   it('the scorecard and the summary line read from the programs', () => {
     const r = retention({ trade: 'NAIL', currency: 'USD', s: S, m: M })!;
     expect(retainScore(r)).toMatchObject({ name: 'Giữ khách', level: 'good' });
-    expect(retentionLine(r)).toBe(' 3 khách cũ quay lại nhờ chương trình chăm sóc, bán thêm được $15, thẻ quà bán được $100.');
+    expect(retentionLine(r)).toBe(' 3 khách cũ quay lại nhờ chương trình chăm sóc, thẻ quà bán được $100.');
     const off = retention({ trade: 'NAIL', currency: 'USD', s: { ...S, rebook: { on: false, days: 18 }, winBack: { on: false, days: 45 }, birthday: { on: false } }, m: M })!;
     expect(retainScore(off).level).toBe('weak');
   });

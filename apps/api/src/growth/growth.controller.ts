@@ -61,7 +61,8 @@ export class GrowthController {
   /** rt499 — "Điền gợi ý": the month's suggestions into the team's plan (empty days only), and the posts already scheduled. */
   @Post('plan-fill')
   @HttpCode(200)
-  fillPlan(@CurrentUser() user: AuthenticatedUser, @Body() body: { month?: unknown }) { return this.svc.fillPlan(user, body?.month); }
+  // rt573: the team pressed "Điền lộ trình" — route days still carrying the route's brief are laid out again to the package
+  fillPlan(@CurrentUser() user: AuthenticatedUser, @Body() body: { month?: unknown }) { return this.svc.fillPlan(user, body?.month, true); }
 
   /** rt547 — posts a month by the salon's package; the route follows it (old untouched days are taken back). */
   @Get('posts-per-month')
@@ -74,7 +75,7 @@ export class GrowthController {
   @Patch('posts-per-month')
   async setPerMonth(@CurrentUser() user: AuthenticatedUser, @Body() body: { perMonth?: unknown; week?: unknown; month?: unknown }) {
     const r = await this.svc.setPostsPerMonth(this.svc.scopeOf(user), user.userId, body?.perMonth, body?.week);
-    const fill = await this.svc.fillPlan(user, body?.month);
+    const fill = await this.svc.fillPlan(user, body?.month, true);
     return { ...r, fill };
   }
 

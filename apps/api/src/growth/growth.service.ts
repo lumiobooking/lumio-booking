@@ -948,13 +948,13 @@ export class GrowthService {
   /** rt547: the salon this user acts for (the same check every team route uses). */
   scopeOf(user: AuthenticatedUser): string { return this.scope(user); }
 
-  async fillPlan(user: AuthenticatedUser, monthQ?: unknown) {
+  async fillPlan(user: AuthenticatedUser, monthQ?: unknown, relayout = false) {
     const tenantId = this.scope(user);
     const t = await this.tenant(tenantId);
     const current = dayKeyTz(new Date(), t.tz).slice(0, 7);
     const month = typeof monthQ === 'string' && /^\d{4}-\d{2}$/.test(monthQ) ? monthQ : current;
-    const r = await this.fillPlanFor(tenantId, month, await this.nameOf(user));
-    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.plan_filled', resourceType: 'setting', resourceId: `${PLAN_SHEET_KEY}:${month}`, metadata: { added: r.added, linked: r.linked } });
+    const r = await this.fillPlanFor(tenantId, month, await this.nameOf(user), relayout);
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'growth.plan_filled', resourceType: 'setting', resourceId: `${PLAN_SHEET_KEY}:${month}`, metadata: { added: r.added, linked: r.linked, refreshed: r.refreshed ?? 0, relayout } });
     return { ok: true, month, ...r, blocked: r.gate && !r.gate.ok ? r.gate.vi : null };
   }
 
@@ -1039,7 +1039,7 @@ export class GrowthService {
     return threeMonths(plans, MONTH_SLOTS);
   }
 
-  async fillPlanFor(tenantId: string, month: string, who: string): Promise<{ added: number; linked: number; refreshed?: number; gate?: PlanGate }> {
+  async fillPlanFor(tenantId: string, month: string, who: string, relayout = false): Promise<{ added: number; linked: number; refreshed?: number; gate?: PlanGate }> {
     const { t, today, plan, region, lang, gate } = await this.routePlan(tenantId, month);
     // rt515: an uncovered or unclear trade gets no route — and the untouched days the system wrote earlier are taken back below.
     const brief = new Map<string, CalDay>(gate.ok ? plan.days.map((d) => [d.date, d]) : []);
@@ -1057,7 +1057,12 @@ export class GrowthService {
     // client answer, still signed "(lộ trình tháng)") follows the route when
     // the route changes — new angles, holidays, a subject moved. A day a
     // person edited is theirs and is never rewritten.
-    const untouched = (e: PlanSheet[string] | undefined) => Boolean(e && !e.postId && !e.client && /\(lộ trình tháng\)$/.test(e.updatedBy ?? ''));
+    // rt573: opening a day auto-saves it under the person's name, so a route day looked "the team's" and was never
+    // re-laid when the package changed (a restaurant set to 3 + 1 kept 7 days in one week). When the package is
+    // changed (relayout), a day still carrying the route's own brief and no post or client answer follows the route
+    // again, whoever's name is on it. A day the team wrote itself (its own brief) is always kept.
+    const routeBrief = (e: PlanSheet[string]) => /^Chủ đề: .+ · Mục tiêu: /.test(String(e.detail ?? ''));
+    const untouched = (e: PlanSheet[string] | undefined) => Boolean(e && !e.postId && !e.client && (/\(lộ trình tháng\)$/.test(e.updatedBy ?? '') || (relayout && routeBrief(e))));
     for (const [day, e] of Object.entries(sheet)) {
       if (day >= today && untouched(e) && !brief.has(day)) { delete sheet[day]; refreshed++; }
     }
@@ -1068,6 +1073,22 @@ export class GrowthService {
       const patch: Record<string, unknown> = { postId: String(r.id) };
       if (!cur?.topic) patch.topic = String(r.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
       sheet[day] = mergeEntry(cur, patch, day, who, now); linked++;
+    }
+    // rt573: the package is a count per week (Mon–Sun). Days that stay (a post, a client answer, the team's own idea)
+    // use up that week's count first; the route only fills what is left, so a week never goes over the package.
+    const monOf = (day: string) => { const dt = new Date(`${day}T12:00:00Z`); return addDaysToKey(day, -((dt.getUTCDay() + 6) % 7)); };
+    const quota = new Map<string, number>(); for (const d of brief.values()) quota.set(monOf(d.date), (quota.get(monOf(d.date)) ?? 0) + 1);
+    const kept = new Map<string, number>();
+    for (const [day, e] of Object.entries(sheet)) if (day.startsWith(month) && entryHasContent(e) && !(day >= today && untouched(e))) kept.set(monOf(day), (kept.get(monOf(day)) ?? 0) + 1);
+    const room = new Map<string, number>(); for (const [w, q] of quota) room.set(w, Math.max(0, q - (kept.get(w) ?? 0)));
+    for (const d of [...brief.values()]) {
+      const w = monOf(d.date);
+      const taken = sheet[d.date] && entryHasContent(sheet[d.date]) && !untouched(sheet[d.date]);
+      if (taken || d.date < today) continue;
+      if ((room.get(w) ?? 0) > 0) room.set(w, room.get(w)! - 1); else brief.delete(d.date);
+    }
+    for (const [day, e] of Object.entries(sheet)) {
+      if (day >= today && untouched(e) && !brief.has(day)) { delete sheet[day]; refreshed++; }
     }
     for (const d of brief.values()) {
       if (d.date < today) continue;

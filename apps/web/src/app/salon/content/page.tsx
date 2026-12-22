@@ -7306,7 +7306,7 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
       const r = await apiFetch<{ perMonth: number; week?: { photos: number; videos: number } | null; fill?: { added: number; refreshed?: number } }>('/growth/posts-per-month', { method: 'PATCH', token, body });
       setPer(keyOf(r));
       const label = r.week ? T(`${r.week.photos} bài + ${r.week.videos} video mỗi tuần`, `${r.week.photos} posts + ${r.week.videos} videos a week`) : T(`${r.perMonth} bài/tháng`, `${r.perMonth} posts a month`);
-      setMsg(T(`Đã đổi sang ${label}. Ngày do máy điền mà chưa ai sửa đã được sắp lại; ngày team đã sửa giữ nguyên.`, `Now ${label}. Untouched auto days were rearranged; days the team edited are kept.`));
+      setMsg(T(`Đã đổi sang ${label}. Plan đã sắp lại đúng số bài mỗi tuần; ngày đã có bài, khách đã duyệt hoặc team tự viết ý riêng được giữ.`, `Now ${label}. Untouched auto days were rearranged; days the team edited are kept.`));
       onDone();
     } catch (e) { setMsg(e instanceof Error ? e.message : 'error'); }
     finally { setBusy(false); }
@@ -7315,9 +7315,9 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
     if (!token) return;
     setBusy(true); setMsg(null);
     try {
-      const r = await apiFetch<{ added: number; linked: number; blocked?: string | null }>('/growth/plan-fill', { method: 'POST', token, body: { month } });
+      const r = await apiFetch<{ added: number; linked: number; refreshed?: number; blocked?: string | null }>('/growth/plan-fill', { method: 'POST', token, body: { month } });
       if (r.blocked) { setMsg(`⚠ ${r.blocked}`); onDone(); return; }
-      setMsg(T(`Đã điền ${r.added} ngày gợi ý, nối ${r.linked} bài đã lên lịch. Sửa lại từng ngày cho đúng tiệm.`, `Filled ${r.added} suggested days, linked ${r.linked} scheduled posts.`));
+      setMsg(T(`Đã sắp lại theo gói: ${r.added} ngày mới, ${r.refreshed ?? 0} ngày viết lại hoặc bỏ cho đúng số bài, nối ${r.linked} bài đã lên lịch. Ngày đã có bài, khách đã duyệt hoặc team tự viết ý riêng được giữ.`, `Laid out to the package: ${r.added} new, ${r.refreshed ?? 0} rewritten or removed, ${r.linked} linked. Days with a post, a client answer or the team's own idea are kept.`));
       onDone();
     } catch (e) { setMsg(e instanceof Error ? e.message : 'error'); }
     finally { setBusy(false); }
@@ -7326,12 +7326,12 @@ function PlanFillBar({ month, token, vi, onDone }: { month: string; token: strin
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10, fontSize: 12, color: 'var(--c94a3b8)' }}>
       <button type="button" disabled={busy} onClick={() => void go()}
         style={{ fontFamily: 'inherit', minHeight: 32, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-        {busy ? T('Đang điền…', 'Filling…') : T('Điền lộ trình tháng ngay', 'Fill the month now')}
+        {busy ? T('Đang sắp…', 'Laying out…') : T('Sắp lại theo gói', 'Lay out to the package')}
       </button>
       {(() => {
         // rt570: the package is set as posts a week + videos a week; the plan is spread over each Mon–Sun week from these two numbers.
         const [kind, a1, b1] = (per ?? 'm:15').split(':');
-        const photos = kind === 'w' ? Number(a1) : Math.max(0, Math.round(Number(a1) / 4.3) - 1);
+        const photos = kind === 'w' ? Number(a1) : Math.max(1, Math.round(Number(a1) / 4.3) - 1);
         const videos = kind === 'w' ? Number(b1) : 1;
         const sel = { minHeight: 36, padding: '0 8px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 13, fontFamily: 'inherit' } as const;
         const opts = [0, 1, 2, 3, 4, 5, 6, 7];

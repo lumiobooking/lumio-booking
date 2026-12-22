@@ -197,12 +197,20 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
   const hereAuto = hereAllowed && pastMin >= -10 && pastMin <= 120;
   const hereNow = hereAllowed && (hereChoice ?? hereAuto);
 
-  const hasWho = mode === 'picked' ? !!cust.id : mode === 'new' ? !!cust.firstName.trim() : false;
+  // rt580: the salon may require a phone for a new client booked at the desk (Settings → Booking rules)
+  const [phoneRequired, setPhoneRequired] = useState(false);
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ booking?: { requirePhoneDesk?: boolean } }>('/settings', { token }).then((r) => setPhoneRequired(r?.booking?.requirePhoneDesk === true)).catch(() => undefined);
+  }, [token]);
+  const phoneMissing = mode === 'new' && phoneRequired && cust.phone.replace(/\D/g, '').length < 8;
+  const hasWho = mode === 'picked' ? !!cust.id : mode === 'new' ? !!cust.firstName.trim() && !phoneMissing : false;
   const ready = hasWho && serviceIds.length > 0 && !!startLocal;
   const whoName = cust.firstName.trim() || L('Khách', 'Customer');
 
   async function submit() {
     setError(null);
+    if (phoneMissing) { setError(L('Tiệm đã đặt: khách mới cần số điện thoại.', 'This salon requires a phone number for a new client.')); return; }
     if (!hasWho) { setError(L('Chọn khách cũ hoặc nhập tên khách mới.', 'Pick a customer or type a new name.')); return; }
     if (!serviceIds.length) { setError(L('Chọn ít nhất một dịch vụ.', 'Pick at least one service.')); return; }
     if (!startLocal) { setError(L('Chọn giờ hẹn.', 'Pick a time.')); return; }
@@ -335,7 +343,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={fieldLabel}>{L('Họ', 'Last name')}</span>
                     <input style={field} value={cust.lastName} onChange={(e) => setField('lastName', e.target.value)} placeholder={L('Không bắt buộc', 'Optional')} autoComplete="off" /></label>
                 </div>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={fieldLabel}>{L('SĐT (nhận tin xác nhận)', 'Phone (gets the confirmation text)')}</span>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={fieldLabel}>{L('SĐT (nhận tin xác nhận)', 'Phone (gets the confirmation text)')}{phoneRequired ? ' *' : ''}</span>
                   <input style={field} type="tel" inputMode="tel" value={cust.phone} onChange={(e) => setField('phone', e.target.value)} /></label>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span style={fieldLabel}>Email</span>
                   <input style={field} type="email" value={cust.email} onChange={(e) => setField('email', e.target.value)} placeholder={L('Không bắt buộc', 'Optional')} /></label>
@@ -504,6 +512,7 @@ export function QuickBookSheet({ token, vi, services, staff, bookings, initial, 
             style={{ width: '100%', height: 52, borderRadius: 14, border: 0, fontFamily: 'inherit', fontSize: 16, fontWeight: 700, cursor: !ready || submitting ? 'not-allowed' : 'pointer',
               ...(ready ? { background: '#4f46e5', color: '#fff', boxShadow: '0 10px 20px -10px rgba(79,70,229,.7)', opacity: submitting ? 0.7 : 1 } : { background: 'var(--c1f2937)', color: 'var(--c94a3b8)' }) }}>
             {submitting ? L('Đang đặt…', 'Booking…')
+              : phoneMissing ? L('Nhập số điện thoại của khách', 'Enter the client’s phone')
               : !ready ? L('Chọn khách và dịch vụ', 'Pick a customer and a service')
               : `${hereNow ? L('Đặt & check-in', 'Book & check in') : L('Đặt lịch', 'Book')}${hasPrices && totalCents > 0 ? ` · ${money(totalCents)}` : ''}`}
           </button>

@@ -228,6 +228,7 @@ const VI: Record<string, string> = {
   // ---- waitlist ----------------------------------------------------------
   'Your name': 'Họ tên của bạn',
   'Email (optional)': 'Email (không bắt buộc)',
+  'Phone (or email)': 'Số điện thoại (hoặc email)',
   'Joining…': 'Đang gửi…',
   'Join waitlist': 'Vào danh sách chờ',
 

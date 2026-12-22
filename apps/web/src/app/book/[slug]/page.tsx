@@ -497,6 +497,8 @@ export default function PublicBookingPage() {
 
   const rules = salon?.booking ?? DEFAULT_RULES;
   HIDE_PRICES = (rules as { showPricesOnBooking?: boolean }).showPricesOnBooking === false;
+  // rt580: the salon may let a customer book with a phone OR an email
+  PHONE_OPTIONAL = (rules as { requirePhoneOnline?: boolean }).requirePhoneOnline === false;
   const hidePrices = HIDE_PRICES;
   const baseAccent = salon?.branding?.accentColor || '#6366f1';
   // Effective accent = the salon's colour, unless they turned on a seasonal theme.
@@ -1149,8 +1151,8 @@ export default function PublicBookingPage() {
   const cartPin = usePin(subscribe, pinning, 'top', 14);
 
     // ---- validation -----------------------------------------------------------
-  const phoneOk = isValidPhone(form.phone);
   const emailOk = !form.email.trim() || isValidEmail(form.email);
+  const phoneOk = isValidPhone(form.phone) || (PHONE_OPTIONAL && !form.phone.trim() && !!form.email.trim() && isValidEmail(form.email));
   const infoOk = form.firstName.trim().length > 0 && phoneOk && emailOk;
 
   if (loading) return <Shell accent="#6366f1" fullscreen={false}><BookingSkeleton /></Shell>;
@@ -1775,6 +1777,7 @@ type Line = { id: string; name: string; durationMinutes: number; priceCents: num
  * Set once per render by the page (one salon per page).
  */
 let HIDE_PRICES = false;
+let PHONE_OPTIONAL = false;
 function lineMoney(l: { priceCents: number; noPrice?: boolean }, fmt: (c: number) => string): string {
   if (HIDE_PRICES) return '';
   if (l.priceCents > 0) return fmt(l.priceCents);
@@ -3170,7 +3173,7 @@ function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, to
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 12 }}>
           <Field label={bt("First name")} required><input style={inputStyle} name={nm('given-name', 'lb-first')} autoComplete={ac('given-name')} data-own-autofill={shared ? undefined : '1'} value={form.firstName} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, firstName: v })); }} /></Field>
           <Field label={bt("Last name")}><input style={inputStyle} name={nm('family-name', 'lb-last')} autoComplete={ac('family-name')} data-own-autofill={shared ? undefined : '1'} value={form.lastName} onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, lastName: v })); }} /></Field>
-          <Field label={bt("Phone")} required>
+          <Field label={PHONE_OPTIONAL ? bt("Phone (or email)") : bt("Phone")} required={!PHONE_OPTIONAL}>
             <input style={{ ...inputStyle, borderColor: showPhoneError ? '#ef4444' : '#dbe2ee' }} value={form.phone} inputMode="tel" type="tel" name={nm('tel', 'lb-phone')} autoComplete={ac('tel')} data-own-autofill={shared ? undefined : '1'} placeholder={bt("e.g. (201) 555-0123")}
               onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, phone: v })); }} />
             {showPhoneError && <div style={{ color: '#ef4444', fontSize: 12, marginTop: 4 }}>{bt("Enter a valid phone number (8\u201315 digits).")}</div>}

@@ -34,7 +34,7 @@ interface Booking {
   selfCancelEnabled?: boolean; selfCancelNoticeHours?: number;
   /** Rest / clean-up minutes kept free between a technician's appointments. */
   bufferMinutes?: number;
-  allowCustomerChooseStaff: boolean; showPricesOnBooking?: boolean; assignmentMode: 'none' | 'auto'; groupPolicy?: 'strict' | 'flexible'; staffMustAccept?: boolean; autoConfirm?: boolean; currency: string;
+  allowCustomerChooseStaff: boolean; showPricesOnBooking?: boolean; requirePhoneOnline?: boolean; requirePhoneDesk?: boolean; assignmentMode: 'none' | 'auto'; groupPolicy?: 'strict' | 'flexible'; staffMustAccept?: boolean; autoConfirm?: boolean; currency: string;
   currencySymbol: string; symbolPosition: 'before' | 'after'; priceDecimals: number; defaultPaymentMethod: 'online' | 'onsite';
   onlinePaymentEnabled: boolean; payLaterEnabled: boolean;
   businessHours: DayHours[]; daysOff: string[];
@@ -521,6 +521,15 @@ function RulesSection({ data, onSave }: { data: SettingsData; onSave: SaveFn }) 
       <div style={{ marginTop: 10 }}>
         <Toggle on={f.showPricesOnBooking !== false} onChange={(v) => setF({ ...f, showPricesOnBooking: v })} label={t('se.ru.showPrices')} />
         <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.5, paddingLeft: 2 }}>{t('se.ru.showPricesHint')}</div>
+      </div>
+      {/* rt580: each salon chooses whether a phone number is required — online and at the desk. */}
+      <div style={{ marginTop: 10 }}>
+        <Toggle on={f.requirePhoneOnline !== false} onChange={(v) => setF({ ...f, requirePhoneOnline: v })} label={t('se.ru.phoneOnline')} />
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.5, paddingLeft: 2 }}>{t('se.ru.phoneOnlineHint')}</div>
+      </div>
+      <div style={{ marginTop: 10 }}>
+        <Toggle on={f.requirePhoneDesk === true} onChange={(v) => setF({ ...f, requirePhoneDesk: v })} label={t('se.ru.phoneDesk')} />
+        <div style={{ fontSize: 12, color: 'var(--c94a3b8)', marginTop: 4, lineHeight: 1.5, paddingLeft: 2 }}>{t('se.ru.phoneDeskHint')}</div>
       </div>
 
       {/* WHAT THE BOTS MAY DO TO A BOOKING THAT ALREADY EXISTS.

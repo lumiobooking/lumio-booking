@@ -607,6 +607,10 @@ export interface BookingRules {
   allowCustomerChooseStaff: boolean; // customer may pick a preferred technician
   /** rt516: false = the public booking page shows no prices ("Price at salon"); checkout still uses them. */
   showPricesOnBooking?: boolean;
+  /** rt580: the online booking page asks for a phone. false = phone OR email is enough. Default true. */
+  requirePhoneOnline?: boolean;
+  /** rt580: the desk's "New booking" needs a phone for a new client. Default false (walk-ins, phone calls). */
+  requirePhoneDesk?: boolean;
   // What happens when a customer booking has no technician chosen:
   //  'none' = leave unassigned for the salon to handle manually
   //  'auto' = auto-assign via the engine (fair round-robin + history rules)
@@ -746,6 +750,8 @@ export const DEFAULT_BOOKING_RULES: BookingRules = {
   bufferMinutes: 0,
   allowCustomerChooseStaff: true,
   showPricesOnBooking: true,
+  requirePhoneOnline: true,
+  requirePhoneDesk: false,
   assignmentMode: 'auto',
   currency: 'USD',
   currencySymbol: '',

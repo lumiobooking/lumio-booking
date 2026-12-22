@@ -784,8 +784,16 @@ export class BookingsService {
     const contactEmail = dto.customerEmail?.trim();
     const contactPhone = dto.customerPhone?.trim();
     const isPublicBooking = actorUserId === null;
+    // rt580: each salon chooses — online: phone required (default) or phone OR email; desk: phone required or not (default not).
+    const contactRules = await Promise.resolve(this.settings?.getBookingRules?.(tenantId)).catch(() => null);
+    const phoneOnline = contactRules?.requirePhoneOnline !== false;
+    const phoneDesk = contactRules?.requirePhoneDesk === true;
     if (isPublicBooking && !contactPhone && !opts?.groupGuest) {
-      throw new BadRequestException('A phone number is required to book.');
+      if (phoneOnline) throw new BadRequestException('A phone number is required to book.');
+      if (!contactEmail) throw new BadRequestException('Please enter a phone number or an email so the salon can reach you.');
+    }
+    if (!isPublicBooking && phoneDesk && !contactPhone && !dto.customerId && !opts?.groupGuest) {
+      throw new BadRequestException('Tiệm đã đặt: lịch mới cần số điện thoại của khách. / This salon requires a phone number for new bookings.');
     }
     if (contactPhone && !isValidPhoneNumber(contactPhone)) {
       throw new BadRequestException('Please enter a valid phone number (8–15 digits).');

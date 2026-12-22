@@ -32,10 +32,17 @@ export function canarySlug(env: Record<string, string | undefined> = process.env
 }
 
 /** Run for this commit? A real commit, not yet run (or claimed) for it. */
-export function canaryDue(commit: string, last: CanaryRecord | null): boolean {
+/** rt582: the canary runs at most this often (it ran after EVERY deploy on Lumio Salon — most of that salon's AI bill). */
+export const CANARY_EVERY_MS = 24 * 3600_000;
+
+export function canaryDue(commit: string, last: CanaryRecord | null, now = Date.now()): boolean {
   const c = String(commit ?? '').trim();
   if (!c || c === 'dev') return false;
-  return !last || last.commit !== c;
+  if (!last) return true;
+  if (last.commit === c) return false;
+  const at = Date.parse(String(last.at ?? ''));
+  // a "running" left by a restart does not hold the next day's run back; a finished run holds it for a day
+  return !Number.isFinite(at) || now - at >= CANARY_EVERY_MS;
 }
 
 /**

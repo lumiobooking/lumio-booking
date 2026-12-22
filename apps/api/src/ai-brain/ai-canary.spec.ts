@@ -11,10 +11,14 @@ describe('the AI canary — once per deployed commit, on the platform’s own de
 
   it('is due once per commit — a restart of the same build does not run it again', () => {
     expect(canaryDue('abc1234', null)).toBe(true);
-    expect(canaryDue('abc1234', done('zzz0000', 19))).toBe(true);
+    expect(canaryDue('abc1234', done('zzz0000', 19), Date.parse('2026-11-18T00:00:00Z'))).toBe(true);
     expect(canaryDue('abc1234', done('abc1234', 19))).toBe(false);
     expect(canaryDue('abc1234', { commit: 'abc1234', at: 'x', state: 'running' })).toBe(false);
     expect(canaryDue('dev', null)).toBe(false);
+    // rt582: at most once a day — a new build a few hours after the last run waits
+    const now = Date.parse('2026-11-16T15:00:00Z');
+    expect(canaryDue('new0001', done('zzz0000', 19), now)).toBe(false);
+    expect(canaryDue('new0001', done('zzz0000', 19), Date.parse('2026-11-17T12:30:00Z'))).toBe(true);
     expect(canaryDue('', null)).toBe(false);
   });
 

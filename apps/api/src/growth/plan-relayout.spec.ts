@@ -77,3 +77,20 @@ describe('rt573 the plan follows the package week by week', () => {
     expect(svc.readSheet).not.toHaveBeenCalledWith('B', expect.anything());
   });
 });
+
+describe('rt577 the 3-month table shows the plan the team keeps, not a different route', () => {
+  it('a planned day shows its topic, a day taken out shows "—"', async () => {
+    const has = { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: true, website: false };
+    const cal = (m: string) => contentCalendar({ trade: 'NAIL', services: ['Gel-X'], monthStart: `${m}-01`, daysInMonth: 31, today: '2026-12-22', postDays: [], perWeek: 3, has, posted: {}, region: 'US' });
+    const svc = new GrowthService({} as never) as any;
+    jest.spyOn(svc, 'routePlan').mockImplementation(async (_t: string, m: string) => ({ plan: cal(m) }));
+    const jan = cal('2027-01');
+    const brand = jan.days.find((d) => d.slot === 'brand')!;
+    jest.spyOn(svc, 'readSheet').mockImplementation(async (_t: string, m: string) => (m === '2027-01' ? { [brand.date]: { day: brand.date, topic: 'Ý của team', format: 'poster' } } : {}));
+    const t = await svc.threeFor('A', '2027-01');
+    const row = t.rows.find((r: any) => r.slot === 'brand');
+    expect(row.cells[0].title).toBe('Ý của team');
+    expect(t.rows.find((r: any) => r.slot === 'hero').cells[0].title).toBe('—');
+    expect(row.cells[1].title).not.toBe('—'); // February has no plan yet: the route shows
+  });
+});

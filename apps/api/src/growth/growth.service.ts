@@ -18,7 +18,7 @@ import { MAX_TASKS, TASKS_KEY, cleanTask, doneInMonth, suggestTasks, type TeamTa
 import { buildRollout, cleanMark, ROLLOUT_KEY, type StepMark } from './rollout';
 import { ownerQuestions } from './questions';
 import { contentPlan, phaseOf } from './content-plan';
-import { contentCalendar, cleanPackage, packageFor, type PostPackage, MONTH_SLOTS, POSTS_PER_MONTH_KEY, ROTATION, type CalDay, type TopicKey } from './content-calendar';
+import { contentCalendar, cleanPackage, packageFor, type CalendarInput, type PostPackage, MONTH_SLOTS, POSTS_PER_MONTH_KEY, ROTATION, type CalDay, type TopicKey } from './content-calendar';
 import { regionOf, type Region } from './month-themes';
 import { routeNote, threeMonths, LANG_VI, REGION_VI, type PostLang } from './route-note';
 import { CONTENT_FOCUS_KEY, cleanFocusMarks, contentFocus, FOCUS_RULES, type FocusKey } from './content-focus';
@@ -565,8 +565,10 @@ export class GrowthService {
       assets: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: 'ready', mediaType: 'photo' } }).catch(() => 0)) || 0,
       clips: Number(await this.db.autopilotAsset.count({ where: { tenantId, status: { in: ['ready', 'used'] }, mediaType: 'video' } }).catch(() => 0)) || 0,
     };
-    const mp = await this.monthPackage(tenantId, calIn.daysInMonth);
-    const calendar = contentCalendar({ ...calIn, perMonth: mp.perMonth, videosPerMonth: mp.videos, week: (await this.postPackage(tenantId)).week });
+    // rt577: the report's month is the SAME route the plan sheet was filled from (trade, services, package) — only
+    // this salon's real channels, posting days and posts are added on top.
+    const rp = await this.routePlan(tenantId, month);
+    const calendar = contentCalendar({ ...rp.input, has: calIn.has, posted: calIn.posted, postDays: calIn.postDays, perWeek: calIn.perWeek, assets: calIn.assets, clips: calIn.clips, today: calIn.today });
     // rt505: the plain-Vietnamese line under the month — market, post language, season, holidays.
     const routeLead = routeNote(calendar, calIn.region, captionLanguage(auto.language, { market: tn?.market, region: tn?.region, name: tn?.name })).lead;
     // rt499: the days come from the team's PLAN (Bài đăng › Plan tháng), their state from the POSTS (Bảng việc).
@@ -986,14 +988,17 @@ export class GrowthService {
     const trade = tradeWithBrief(String(refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '')), bf);
     const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
     const mp = await this.monthPackage(tenantId, daysIn);
-    const plan = contentCalendar({
+    // rt577: ONE route input — the plan sheet, the report's month, the 3-month table and the note under the plan all
+    // read it, so a change in one place (package, brief, services, trade) shows the same everywhere.
+    const input: CalendarInput = {
       perMonth: mp.perMonth, videosPerMonth: mp.videos, week: (await this.postPackage(tenantId)).week,
       trade: String(trade), name: tr?.name ? String(tr.name) : null, services: [...new Set([...bf.products, ...(svcs as Row[]).map((x) => String(x.name ?? '')).filter(Boolean)])], monthStart: `${month}-01`, daysInMonth: daysIn, today, postDays: [], perWeek: 3, region,
       has: { facebook: true, instagram: true, tiktok: false, youtube: false, gbp: false, website: false }, posted: {}, assets: Number(assets) || 0, clips: Number(clips) || 0,
-    });
+    };
+    const plan = contentCalendar(input);
     // rt515: only a trade the tables cover is written; anything else waits for the team.
     const gate = gateFor(trade, bf);
-    return { t, today, plan, region, lang, gate };
+    return { t, today, plan, region, lang, gate, input, trade };
   }
 
   /** rt547 — how many posts a month this salon's package gets (default 15). */
@@ -1034,7 +1039,13 @@ export class GrowthService {
     const plans = [] as { month: string; plan: Awaited<ReturnType<GrowthService['routePlan']>>['plan'] }[];
     for (let i = 0; i < 3; i++) {
       const m = shiftMonth(month, i);
-      plans.push({ month: m, plan: i === 0 && first ? first : (await this.routePlan(tenantId, m)).plan });
+      const plan = i === 0 && first ? first : (await this.routePlan(tenantId, m)).plan;
+      // rt577: a month the team has planned shows ITS plan in the 3-month table: the day's topic as the team left it,
+      // "—" where the day was taken out — never the route's title next to a different plan.
+      const sheet = await this.readSheet(tenantId, m).catch(() => ({} as PlanSheet));
+      const own = Object.values(sheet).filter(entryHasContent);
+      const days = own.length ? plan.days.map((d) => ({ ...d, title: sheet[d.date] && entryHasContent(sheet[d.date]) ? String(sheet[d.date].topic || d.title) : '—' })) : plan.days;
+      plans.push({ month: m, plan: { ...plan, days } });
     }
     return threeMonths(plans, MONTH_SLOTS);
   }

@@ -56,6 +56,8 @@ export class SettingsController {
     if (this.policy && (await this.policy.lockedFor(user, 'messagingGateway'))) {
       delete (dto as { twilio?: unknown }).twilio;
       delete (dto as { esms?: unknown }).esms;
+      // rt584: the mail account too — service, sender and keys are Lumio's; templates and who is told stay the salon's.
+      for (const k of ['mailService', 'senderName', 'senderEmail', 'replyTo', 'smtp', 'brevo', 'gmail']) delete (dto as Record<string, unknown>)[k];
     }
     return this.settings.updateNotifications(user, dto);
   }

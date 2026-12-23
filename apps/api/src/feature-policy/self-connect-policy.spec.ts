@@ -125,15 +125,17 @@ describe('saving notifications with the gateway switched off', () => {
     return settings.updateNotifications.mock.calls[0][1] as Record<string, unknown>;
   };
 
-  it('keeps the salon’s email edits and drops the gateway keys', async () => {
+  it('drops the sending accounts (mail and SMS) but keeps the rest of the salon’s edits', async () => {
     const dto = await run(owner('a'), { a: {} });
-    expect(dto.senderName).toBe('Q Nails');
+    // rt584: sender, mail service and keys are Lumio's while the switch is off
+    expect(dto.senderName).toBeUndefined();
     expect(dto.twilio).toBeUndefined();
     expect(dto.esms).toBeUndefined();
   });
 
   it('saves the keys for the support session, or a salon handed the gateway', async () => {
     expect((await run(support('a'), { a: {} })).twilio).toEqual({ accountSid: 'AC1' });
+    expect((await run(support('a'), { a: {} })).senderName).toBe('Q Nails');
     expect((await run(owner('b'), { b: { messagingGateway: 'salon' } })).esms).toEqual({ apiKey: 'k' });
   });
 });

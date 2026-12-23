@@ -272,6 +272,7 @@ export class GrowthService {
           spend: spend ? { metaCents: spend.meta ?? 0, googleCents: spend.google ?? 0 } : null,
           ...extra,
           mode: modeView.mode, fnb: group === 'fnb', market: tr?.market ?? null,
+          lumioMonths: (() => { const [y1, m1] = started.split('-').map(Number); const [y2, m2] = month.split('-').map(Number); return (y2 - y1) * 12 + (m2 - m1); })(),
           pro: String(trade) === 'GARDEN_PRO' || (brief.price === 'premium' && brief.project), architects: brief.buyers.includes('architect'),
         };
         const ct = contactsOf(pf);

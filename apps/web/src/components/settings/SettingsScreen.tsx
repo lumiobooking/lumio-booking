@@ -1640,6 +1640,8 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
         </div>
       )}
 
+      {/* rt584: the mail account (service, sender, keys) is Lumio's to set, like the SMS gateway — hidden from the salon unless Super Admin hands it over. */}
+      {!gatewayLocked && (<>
       {/* Email sending — Amelia-style: pick a Mail service, then shared sender fields,
           then only the chosen provider's fields show below. */}
       <div style={{ marginTop: 18, fontWeight: 600, fontSize: 14, color: 'var(--ccbd5e1)' }}>{t('se.no.emailSending')}</div>
@@ -1764,6 +1766,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
       </div>
       {test.kind === 'ok' && <div style={{ marginTop: 8, color: 'var(--ink-good)', fontSize: 13 }}>✓ {test.msg}</div>}
       {test.kind === 'err' && <div style={{ marginTop: 8, color: 'var(--ink-bad)', fontSize: 13, wordBreak: 'break-word' }}>✕ {test.msg}</div>}
+      </>)}
 
       {/* Twilio, for everyone except Vietnam.
           It used to render here unconditionally, ABOVE the Vietnamese
@@ -1774,8 +1777,8 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
       {gatewayLocked && (
         <p style={{ marginTop: 16, padding: '10px 12px', borderRadius: 10, background: 'var(--wash-blue)', border: '1px solid var(--line)', color: 'var(--ccbd5e1)', fontSize: 13, lineHeight: 1.5 }}>
           {lang === 'vi'
-            ? 'Kênh gửi SMS / Zalo của tiệm do Lumio cài đặt và quản lý. Cần thay đổi, nhắn Lumio là xong.'
-            : 'Your SMS / Zalo sending channel is set up and managed by Lumio. Message Lumio for any change.'}
+            ? 'Kênh gửi email và SMS / Zalo của tiệm do Lumio cài đặt và quản lý. Cần thay đổi, nhắn Lumio là xong.'
+            : 'Your email and SMS / Zalo sending is set up and managed by Lumio. Message Lumio for any change.'}
         </p>
       )}
       {!isVN && !gatewayLocked && (<>
@@ -1864,7 +1867,7 @@ function NotificationsSection({ data, onSave }: { data: SettingsData; onSave: Sa
       {smsTest.kind === 'ok' && <p style={{ color: 'var(--ink-good)', fontSize: 13, margin: '4px 0 0' }}>{smsTest.msg}</p>}
       {smsTest.kind === 'err' && <p style={{ color: 'var(--ink-bad)', fontSize: 13, margin: '4px 0 0' }}>{smsTest.msg}</p>}
 
-      <button style={{ ...ui.primaryBtn, marginTop: 16 }} onClick={() => onSave('notifications', { ...f, smtp, brevo, gmail, ...(gatewayLocked ? {} : { twilio: tw, esms: es }) }, 'Notifications')}>{t('se.no.save')}</button>
+      <button style={{ ...ui.primaryBtn, marginTop: 16 }} onClick={() => onSave('notifications', gatewayLocked ? (({ mailService: _m, senderName: _n, senderEmail: _e, replyTo: _r, ...rest }) => rest)(f) : { ...f, smtp, brevo, gmail, twilio: tw, esms: es }, 'Notifications')}>{t('se.no.save')}</button>
     </Card>
   );
 }

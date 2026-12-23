@@ -87,7 +87,7 @@ export const FEATURE_DEFS: FeatureDef[] = [
   // The salon entering its own SMS / Zalo ZNS gateway keys (Twilio, eSMS) in
   // Settings › Notifications. Not a menu route — the keys block inside that
   // section is what hides, and the API ignores those keys from a salon account.
-  { key: 'messagingGateway', label: 'SMS / Zalo gateway keys (Twilio, eSMS)', hrefs: [], default: 'platform' },
+  { key: 'messagingGateway', label: 'Email & SMS / Zalo sending accounts (Brevo, SMTP, Gmail, Twilio, eSMS)', hrefs: [], default: 'platform' },
 
   // ---- everything else -----------------------------------------------------
   // Nav-hide only (no API block): the basic Connections page shares this API

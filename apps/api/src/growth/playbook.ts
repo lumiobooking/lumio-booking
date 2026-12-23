@@ -39,6 +39,8 @@ export interface PlaybookFacts extends SystemFacts {
   architects?: boolean;
   /** rt535: where the business trades (VN → budgets in đồng) */
   market?: string | null;
+  /** rt583: whole months the business has been on Lumio — before ~3, most visitors are first visits by nature */
+  lumioMonths?: number;
 }
 
 const ch = (f: SystemFacts, ...k: string[]) => k.reduce((n, x) => n + (f.byChannel[x] ?? 0), 0);
@@ -139,7 +141,9 @@ export function leaks(f: PlaybookFacts): LeakReport {
   L.push({
     key: 'return', symptom: 'Có khách mới nhưng không quay lại',
     sign: blind ? 'Chưa đếm được lượt khách đến' : `${f.returning} khách cũ quay lại / ${f.visits} lượt khách (${pct(f.returning, f.visits)}%)`,
-    state: blind || f.visits < 10 ? 'unknown' : f.returning / f.visits < 0.3 ? 'warn' : 'ok',
+    // rt583: a business new to Lumio has almost only first visits on record — that is not a leak yet.
+    state: blind || f.visits < 10 || (f.lumioMonths ?? 99) < 3 ? 'unknown' : f.returning / f.visits < 0.3 ? 'warn' : 'ok',
+    ...(!blind && (f.lumioMonths ?? 99) < 3 ? { sign: `Mới dùng Lumio chưa tới 3 tháng: ${f.newClients} khách mới đang tới lúc quay lại lần 2` } : {}),
     check: 'Chất lượng dịch vụ, chăm sóc sau khi làm',
     lumio: 'Tin cảm ơn và mời quay lại đúng nhịp, tích điểm, nhắc khách lâu chưa quay lại',
   });

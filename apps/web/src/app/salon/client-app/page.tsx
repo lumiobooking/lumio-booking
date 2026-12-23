@@ -30,12 +30,12 @@ function ClientApp() {
     apiFetch<View>('/client-app', { token }).then(setV).catch((e: Error) => setErr(e.message));
   }, [token]);
 
-  const card: CSSProperties = { background: 'var(--panel, #fff)', border: '1px solid var(--line, #e1e5eb)', borderRadius: 14, padding: 18, display: 'grid', gap: 12 };
+  const card: CSSProperties = { background: 'var(--c111827)', border: '1px solid var(--line)', borderRadius: 14, padding: 18, display: 'grid', gap: 12, color: 'var(--ce2e8f0)' };
   return (
     <div style={{ display: 'grid', gap: 16, maxWidth: 860 }}>
       <div>
         <h1 style={{ margin: 0, fontSize: 24 }}>{L('App đặt lịch cho khách', 'Client booking app')}</h1>
-        <p style={{ margin: '6px 0 0', color: 'var(--mute, #566075)', fontSize: 15, lineHeight: 1.5 }}>
+        <p style={{ margin: '6px 0 0', color: 'var(--c94a3b8)', fontSize: 15, lineHeight: 1.5 }}>
           {L('Khách quét mã, đăng nhập một lần, rồi lưu icon của tiệm vào màn hình điện thoại. Lần sau khách bấm icon là đặt lịch (dịch vụ và thợ lần trước đã chọn sẵn), xem điểm, thẻ quà và mã giảm giá. Không cần tải app từ App Store.',
             'Clients scan the code, sign in once and keep the salon icon on their phone. Next time they tap it to book (last service and tech already picked), see points, gift cards and codes. Nothing to download from an app store.')}
         </p>
@@ -48,18 +48,18 @@ function ClientApp() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qrImg(v.url, 440)} width={220} height={220} alt="QR" style={{ background: '#fff', padding: 8, borderRadius: 12 }} />
             <div style={{ fontSize: 16, fontWeight: 600 }}>{L('Quét để lưu tiệm vào điện thoại', 'Scan to keep us on your phone')}</div>
-            <div style={{ fontSize: 14, color: 'var(--mute, #566075)' }}>{L('Đặt lịch nhanh · Xem điểm · Thẻ quà tặng', 'Book in seconds · Points · Gift cards')}</div>
+            <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L('Đặt lịch nhanh · Xem điểm · Thẻ quà tặng', 'Book in seconds · Points · Gift cards')}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
               <a href={qrImg(v.url, 1000)} target="_blank" rel="noreferrer" style={btn}>{L('Mở ảnh QR để in', 'Open QR to print')}</a>
               <button type="button" style={btn} onClick={async () => { try { await navigator.clipboard.writeText(v.url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* selectable below */ } }}>{copied ? L('Đã chép', 'Copied') : L('Chép link', 'Copy link')}</button>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--faint, #848c9d)', wordBreak: 'break-all', userSelect: 'all' }}>{v.url}</div>
+            <div style={{ fontSize: 12, color: 'var(--c64748b)', wordBreak: 'break-all', userSelect: 'all' }}>{v.url}</div>
           </div>
           <div style={card}>
             <div style={{ fontSize: 16, fontWeight: 700 }}>{L('Khách đã lưu tiệm vào điện thoại', 'Clients with the salon on their phone')}</div>
             <div style={{ display: 'flex', gap: 24 }}>
-              <div><div style={{ fontSize: 32, fontWeight: 800 }}>{v.installs}</div><div style={{ fontSize: 13, color: 'var(--mute, #566075)' }}>{L('tổng cộng', 'in total')}</div></div>
-              <div><div style={{ fontSize: 32, fontWeight: 800 }}>{v.last30}</div><div style={{ fontSize: 13, color: 'var(--mute, #566075)' }}>{L('30 ngày qua', 'last 30 days')}</div></div>
+              <div><div style={{ fontSize: 32, fontWeight: 800 }}>{v.installs}</div><div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('tổng cộng', 'in total')}</div></div>
+              <div><div style={{ fontSize: 32, fontWeight: 800 }}>{v.last30}</div><div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('30 ngày qua', 'last 30 days')}</div></div>
             </div>
             <div style={{ fontSize: 15, fontWeight: 600, marginTop: 4 }}>{L('Cách làm tại tiệm (khoảng 20 giây)', 'At the salon (about 20 seconds)')}</div>
             <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6, fontSize: 14, lineHeight: 1.5 }}>
@@ -75,4 +75,4 @@ function ClientApp() {
   );
 }
 
-const btn: CSSProperties = { padding: '9px 14px', borderRadius: 10, border: '1px solid var(--line, #e1e5eb)', background: 'var(--panel, #fff)', color: 'inherit', fontSize: 14, fontWeight: 600, textDecoration: 'none', cursor: 'pointer' };
+const btn: CSSProperties = { padding: '9px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--c111827)', color: 'inherit', fontSize: 14, fontWeight: 600, textDecoration: 'none', cursor: 'pointer' };

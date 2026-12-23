@@ -41,7 +41,7 @@ describe('rt527 report overrides (pure)', () => {
 
   it('cleans junk from storage', () => {
     const ov = cleanOverrides({ headline: { text: 5 }, notes: { evil: { text: 'x' } }, hidden: ['chien-luoc', 'tien-do'], custom: [{ id: '../x', name: 'a' }] });
-    expect(ov).toEqual({ headline: null, notes: {}, hidden: ['tien-do'], steps: {}, custom: [] });
+    expect(ov).toEqual({ headline: null, notes: {}, hidden: ['tien-do', 'hien-trang'], shown: [], steps: {}, custom: [] });
   });
 
   it('on the client link the summary is replaced; inside it stays the machine line', () => {
@@ -78,5 +78,23 @@ describe('rt527 overrides are per salon', () => {
   it('a bad change is refused with a plain message', async () => {
     const svc = new GrowthService(fake() as never);
     await expect(svc.patchOverrides(user('A'), { kind: 'hide', id: 'chien-luoc', hidden: true })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('rt588: the graded "Tiệm đang ở đâu" is hidden until the team turns it on', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const m = require('./report-overrides') as typeof import('./report-overrides');
+  it('is hidden on a report nobody has touched', () => {
+    expect(m.cleanOverrides(undefined).hidden).toContain('hien-trang');
+    expect(m.publicOverrides(m.cleanOverrides({})).hidden).toContain('hien-trang');
+  });
+  it('shows once the team ticks it on, and hides again when they untick it', () => {
+    const on = m.cleanOverrides(m.applyPatch(m.cleanOverrides(undefined), { kind: 'hide', id: 'hien-trang', hidden: false }, 'Thanh', new Date(), () => 'x'));
+    expect(on.hidden).not.toContain('hien-trang');
+    const off = m.cleanOverrides(m.applyPatch(on, { kind: 'hide', id: 'hien-trang', hidden: true }, 'Thanh', new Date(), () => 'x'));
+    expect(off.hidden).toContain('hien-trang');
+  });
+  it('leaves the other sections shown by default', () => {
+    expect(m.cleanOverrides(undefined).hidden).toEqual(['hien-trang']);
   });
 });

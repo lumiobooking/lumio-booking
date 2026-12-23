@@ -16,6 +16,8 @@ export const SECTION_IDS = [
 ] as const;
 /** Sections that hold the machine's own numbers: these can be hidden; the rest are the team's words. */
 export const HIDEABLE = new Set<string>(['tren-google', 'roi-o-dau', 'kenh', 'tien-do', 'viec-ket-qua', 'giu-khach-kq', 'tong-ket', 'hien-trang']);
+/** rt588: sections the client does NOT see until the team ticks them on — the graded "Tiệm đang ở đâu" is for a new client; an old one may read a grade as "what did you do this month". */
+export const DEFAULT_HIDDEN = new Set<string>(['hien-trang']);
 export const WHEN_CHOICES = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Hằng tuần', 'Hằng tháng'] as const;
 export type StepStatus = 'done' | 'doing' | 'todo' | 'client';
 const STATUSES = new Set<StepStatus>(['done', 'doing', 'todo', 'client']);
@@ -28,6 +30,8 @@ export interface ReportOverrides {
   headline: TextMark | null;
   notes: Record<string, TextMark>;
   hidden: string[];
+  /** rt588: default-hidden sections the team has turned on for the client */
+  shown?: string[];
   steps: Record<string, StepEdit>;
   custom: CustomStep[];
 }
@@ -54,6 +58,11 @@ export function cleanOverrides(raw: unknown): ReportOverrides {
     if (isSection(id) && n && str(n.text, 600)) out.notes[id] = { text: str(n.text, 600), ...stampOf(n) };
   }
   out.hidden = [...new Set((Array.isArray(o.hidden) ? o.hidden : []).filter((x) => typeof x === 'string' && HIDEABLE.has(x)))] as string[];
+  out.shown = [...new Set((Array.isArray(o.shown) ? o.shown : []).filter((x) => typeof x === 'string' && DEFAULT_HIDDEN.has(x)))] as string[];
+  for (const id of DEFAULT_HIDDEN) {
+    if (out.shown.includes(id)) out.hidden = out.hidden.filter((x) => x !== id);
+    else if (!out.hidden.includes(id)) out.hidden.push(id);
+  }
   for (const [key, s] of Object.entries((o.steps ?? {}) as Record<string, StepEdit>)) {
     if (!/^[a-z]{2,20}$/.test(key) || !s) continue;
     const e: StepEdit = { ...stampOf(s) };
@@ -83,7 +92,7 @@ export type OverridePatch =
 export function applyPatch(cur: ReportOverrides, raw: unknown, by: string, now: Date, newId: () => string): ReportOverrides {
   const p = (raw ?? {}) as Record<string, unknown>;
   const st: Stamp = { at: now.toISOString(), by: by.slice(0, 80) };
-  const next: ReportOverrides = { ...cur, notes: { ...cur.notes }, steps: { ...cur.steps }, hidden: [...cur.hidden], custom: [...cur.custom] };
+  const next: ReportOverrides = { ...cur, notes: { ...cur.notes }, steps: { ...cur.steps }, hidden: [...cur.hidden], shown: [...(cur.shown ?? [])], custom: [...cur.custom] };
   switch (p.kind) {
     case 'headline': {
       const text = str(p.text, 400);
@@ -99,6 +108,10 @@ export function applyPatch(cur: ReportOverrides, raw: unknown, by: string, now: 
     case 'hide': {
       if (typeof p.id !== 'string' || !HIDEABLE.has(p.id)) throw new Error('Mục này không ẩn được.');
       next.hidden = p.hidden ? [...new Set([...next.hidden, p.id])] : next.hidden.filter((x) => x !== p.id);
+      if (DEFAULT_HIDDEN.has(p.id)) {
+        const sh = (next.shown ?? []).filter((x) => x !== p.id);
+        next.shown = p.hidden ? sh : [...sh, p.id];
+      }
       return next;
     }
     case 'step': {

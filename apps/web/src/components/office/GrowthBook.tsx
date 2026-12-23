@@ -607,7 +607,7 @@ export function GrowthBook({ load, bare, loadVisibility, loadReport, loadEval, a
                 {printing && <div style={{ ...printHead, breakBefore: 'auto' }}>Tóm tắt</div>}
                 {editing && <HeadlineEditor auto={v.headlineAuto ?? v.headline ?? ''} ov={ov} patch={patch} />}
                 {ov.headline && recent(ov.headline.at) && <span style={{ justifySelf: 'start' }}><NewTag /></span>}
-                <Summary s={v.strategy} headline={isLink ? (v.headline ?? '') : (ov.headline?.text ?? v.headline ?? '')} phone={phone} go={go} extra={owe} />
+                <Summary s={v.strategy} headline={isLink ? (v.headline ?? '') : (ov.headline?.text ?? v.headline ?? '')} phone={phone} go={go} extra={owe} hideScore={ov.hidden.includes('hien-trang') && !editing} />
               </>
             )}
             {!v.strategy && P('s') && <div style={{ ...box, padding: 16, fontSize: 14, color: C.mute }}>Đang chuẩn bị phần tóm tắt. Mở tab Báo cáo để xem số liệu.</div>}

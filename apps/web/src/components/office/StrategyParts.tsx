@@ -426,7 +426,7 @@ export function LeadCard({ s }: { s: StrategyView }) {
   );
 }
 
-export function Summary({ s, headline, phone, go, extra = [] }: { s: StrategyView; headline: string; phone: boolean; go: (id: string) => void; /** rt527b: everything else waiting on the salon, in the same box */ extra?: { t: string; d: string }[] }) {
+export function Summary({ s, headline, phone, go, extra = [], hideScore = false }: { s: StrategyView; headline: string; phone: boolean; go: (id: string) => void; /** rt588: the graded table stays off the client's page until the team turns it on */ hideScore?: boolean; /** rt527b: everything else waiting on the salon, in the same box */ extra?: { t: string; d: string }[] }) {
   const now = s.stages.find((x) => x.state === 'now') ?? null;
   const link: CSSProperties = { border: 0, background: 'none', padding: 0, color: C.blue, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', textDecoration: 'underline', textUnderlineOffset: 3 };
   const head = (t: string, to: string, more: string) => (
@@ -445,10 +445,12 @@ export function Summary({ s, headline, phone, go, extra = [] }: { s: StrategyVie
         </div>
       )}
 
-      <div style={{ display: 'grid', gap: 10 }}>
-        {head('Tiệm đang ở đâu', 'hien-trang', 'Xem đánh giá đầy đủ')}
-        <Scorecard s={s} phone={phone} />
-      </div>
+      {!hideScore && (
+        <div style={{ display: 'grid', gap: 10 }}>
+          {head('Tiệm đang ở đâu', 'hien-trang', 'Xem đánh giá đầy đủ')}
+          <Scorecard s={s} phone={phone} />
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : 'minmax(0,3fr) minmax(0,2fr)', gap: phone ? 28 : 48, alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 10 }}>

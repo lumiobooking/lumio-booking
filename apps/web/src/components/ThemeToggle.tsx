@@ -17,8 +17,8 @@ import { apiFetch } from '../lib/api';
  * device and on the account (below), so nobody switches twice.
  */
 /** Every switch on the page shows the same state (the phone header and the menu sheet both carry one). */
-const EVT = 'lumio-theme';
-const KEY = 'lumio.theme';
+const EVT = 'lumio.theme.v2';
+const KEY = 'lumio.theme.v2';
 
 /** Paint the page in one theme and remember it on this device. Light = the attribute; dark = none (the :root palette). rt249: light is the default. */
 export function applyTheme(light: boolean) {

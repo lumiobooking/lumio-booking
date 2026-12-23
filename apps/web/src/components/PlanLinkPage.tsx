@@ -56,7 +56,7 @@ export function PlanLinkPage() {
   // (as approved in the mockup). Someone who picked dark on this device keeps it.
   useEffect(() => {
     let chosen: string | null = null;
-    try { chosen = window.localStorage.getItem('lumio.theme'); } catch { /* private mode */ }
+    try { chosen = window.localStorage.getItem('lumio.theme.v2'); } catch { /* private mode */ }
     if (chosen === 'dark' || document.documentElement.dataset.theme === 'light') return;
     document.documentElement.dataset.theme = 'light';
     return () => { delete document.documentElement.dataset.theme; };

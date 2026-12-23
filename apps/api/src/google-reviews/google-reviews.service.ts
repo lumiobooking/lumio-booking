@@ -905,8 +905,21 @@ export class GoogleReviewsService {
       if (st.op === 'create') { await call('POST', base, { uri: st.uri, placeActionType: 'APPOINTMENT', isPreferred: true }); continue; }
       // Never a link of another location, whatever came back.
       if (!st.name.startsWith(`${location}/`)) continue;
-      if (st.op === 'delete') await call('DELETE', `${root}/${st.name}`);
-      else await call('PATCH', `${root}/${st.name}?updateMask=isPreferred`, { isPreferred: true });
+      if (st.op === 'delete') {
+        // rt587: Google answers 400 "invalid argument" when asked to delete the link that is
+        // still the preferred one. Un-prefer it first, then delete; if Google still refuses,
+        // say so in words the agency can act on.
+        try { await call('DELETE', `${root}/${st.name}`); } catch (e) {
+          if (!/Google 400/.test(String((e as Error).message))) throw e;
+          try {
+            await call('PATCH', `${root}/${st.name}?updateMask=isPreferred`, { isPreferred: false });
+            await call('DELETE', `${root}/${st.name}`);
+          } catch (e2) {
+            if (!/Google 400/.test(String((e2 as Error).message))) throw e2;
+            throw new BadRequestException('Google không cho gỡ link Lumio bằng API (400). Vào Google Business Profile của tiệm → Đặt lịch (Bookings) → xoá link lumiobooking.com bằng tay.');
+          }
+        }
+      } else await call('PATCH', `${root}/${st.name}?updateMask=isPreferred`, { isPreferred: true });
     }
     return { steps: steps.map((x) => x.op), others: otherBookingLinks(existing, ownHosts) };
   }

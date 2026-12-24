@@ -231,7 +231,7 @@ async function startRecorder(W: number, H: number, wantSound: boolean): Promise<
     try { if (hidden && rec.state === 'recording') rec.pause(); else if (!hidden && rec.state === 'paused') rec.resume(); } catch { /* the recorder may be stopping */ }
     if (audio) void (hidden ? audio.ctx.suspend() : audio.ctx.resume()).catch(() => undefined);
   };
-  holdListeners.add(onHold); if (typeof document !== 'undefined' && document.visibilityState === 'hidden') onHold(true);
+  holdListeners.add(onHold); if (typeof document !== 'undefined' && document.visibilityState === 'hidden') setHold('hidden', true); if (holds.size) onHold(true);
   const snapshot = document.createElement('canvas'); snapshot.width = W; snapshot.height = H;
   return {
     ctx, W, H, snapshot, audio,
@@ -250,16 +250,22 @@ async function startRecorder(W: number, H: number, wantSound: boolean): Promise<
  * clock stands still; when it is back, everything goes on from the same frame.
  */
 let hiddenAt: number | null = null; let hiddenMs = 0;
-const holdListeners = new Set<(hidden: boolean) => void>();
+const holdListeners = new Set<(held: boolean) => void>();
 function editNow(): number { return (hiddenAt ?? performance.now()) - hiddenMs; }
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    const hidden = document.visibilityState === 'hidden';
-    if (hidden && hiddenAt === null) hiddenAt = performance.now();
-    else if (!hidden && hiddenAt !== null) { hiddenMs += performance.now() - hiddenAt; hiddenAt = null; }
-    for (const f of [...holdListeners]) { try { f(hidden); } catch { /* one listener must not stop the others */ } }
-  });
+/**
+ * rt623: the edit is HELD for a reason — the page is hidden, or a clip is not
+ * ready to show at a cut — and goes on when no reason is left. While held, the
+ * recorder is paused and the clock stands still, so waiting never ends up in
+ * the file as a frozen picture.
+ */
+const holds = new Set<string>();
+function setHold(reason: string, on: boolean) {
+  const was = holds.size > 0; if (on) holds.add(reason); else holds.delete(reason); const is = holds.size > 0;
+  if (was === is) return;
+  if (is) hiddenAt = performance.now(); else if (hiddenAt !== null) { hiddenMs += performance.now() - hiddenAt; hiddenAt = null; }
+  for (const f of [...holdListeners]) { try { f(is); } catch { /* one listener must not stop the others */ } }
 }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => setHold('hidden', document.visibilityState === 'hidden'));
 
 /** Run `draw(t)` for `seconds` of the edit's clock (real time the page could draw in), one frame per animation frame. */
 function playFor(seconds: number, draw: (t: number) => void, onT?: (t: number) => void): Promise<void> {
@@ -444,8 +450,13 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
     const plan = reelPlan(format, n);
     // rt622: every take of a clip is ANOTHER MOMENT of it (one clip cut four ways used to be the same seconds
-    // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it. A clip
-    // gets a second player so the next take is found and waiting before the cut — a seek on screen would stutter.
+    // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it.
+    //
+    // rt623 — NOTHING IS PAUSED AND NOTHING IS WAITED FOR ON THE RECORDING. Two real posts (24/12/2026) froze at a
+    // cut for 14 and 21 seconds: the cut paused the clips it did not show and, on coming back to one, waited for it
+    // to play again — and a browser can take that long to wake a paused player. Now every player runs from start to
+    // finish; a player that is off screen is sent to where it is needed next while it runs; and if one is still not
+    // ready at a cut, the recording is HELD (paused, not frozen) for at most four seconds.
     const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
     const takesOf = (src: number) => uses.flat().filter((u) => u.src === src);
     const starts: number[][] = []; const twin: (HTMLVideoElement | null)[] = [];
@@ -455,9 +466,9 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       const D = v.duration || 0; const hero = Math.max(0, mine.findIndex((u) => u.shot.hero && u.shot.src === i));
       const { scores, step } = await scoreClip(v).catch(() => ({ scores: [] as number[], step: 0.5 }));
       starts.push(takeStarts(D, lens, hero, bestStart(scores, step, Math.min(lens[hero] ?? 2, Math.max(0.5, D - 0.1)), D)));
-      // a second player only where it earns its keep: several takes, and a clip long enough for them to differ
+      // a second player only for a reel cut from ONE clip long enough for its takes to differ (with several clips, each simply plays on)
       let other: HTMLVideoElement | null = null;
-      if (mine.length > 1 && D > 4) { try { const x = await videoOf(clips[i]); vids2.push(x); other = x.v; other.loop = true; } catch { other = null; } }
+      if (vids.length === 1 && mine.length > 1 && D > 4) { try { const x = await videoOf(clips[i]); vids2.push(x); other = x.v; other.loop = true; } catch { other = null; } }
       twin.push(other);
       v.loop = true; // a clip shorter than its share goes round rather than freezing on its last frame
       await seek(v, starts[i][0] ?? 0);
@@ -469,6 +480,13 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     const all = [...vids, ...vids2];
     const now: (HTMLVideoElement | null)[] = vids.map(({ v }) => v);
     const pics = (): (Pic | undefined)[] => (vids.length ? now.map((v) => (v ? { el: v, w: v.videoWidth, h: v.videoHeight } : undefined)) : imgs.map((im) => ({ el: im, w: im.naturalWidth, h: im.naturalHeight })));
+    // a player is ready to show when it is running with a frame in hand
+    const ready = (v: HTMLVideoElement) => !v.seeking && !v.paused && v.readyState >= 2;
+    const untilReady = async (els: HTMLVideoElement[], ms: number) => { const t0 = performance.now(); while (!els.every(ready) && performance.now() - t0 < ms) { for (const v of els) if (v.paused) void v.play().catch(() => undefined); await new Promise((res) => setTimeout(res, 40)); } };
+    // every player starts now, before anything is recorded, and is never stopped until the reel is done
+    for (const x of all) void x.v.play().catch(() => undefined);
+    await untilReady(all.map((x) => x.v), 6000);
+    for (const [i, x] of vids.entries()) await seek(x.v, starts[i][0] ?? 0); // back to where each begins (they ran while the others woke)
     const r = await startRecorder(1080, 1920, spec.music !== false);
     const { ctx, W, H, snapshot } = r; const snap = snapshot.getContext('2d')!;
     const hold = document.createElement('canvas'); hold.width = W; hold.height = H; const holdCtx = hold.getContext('2d')!;
@@ -479,14 +497,16 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     // the clips on screen stop with the edit's clock while the page is hidden, and go on with it
     let playing: HTMLVideoElement[] = [];
-    holdClips = (hidden: boolean) => { for (const v of playing) { if (hidden) v.pause(); else void v.play().catch(() => undefined); } };
+    // (only for a hidden page: when the edit is held for a clip that is not ready, the clips must keep running)
+    holdClips = () => { const hidden = document.visibilityState === 'hidden'; for (const x of all) { if (hidden) x.v.pause(); else if (x.v.paused) void x.v.play().catch(() => undefined); } };
     holdListeners.add(holdClips);
     for (const [i, s] of plan.shots.entries()) {
       const on = cast[i]; playing = on.map((u) => u.el).filter((v): v is HTMLVideoElement => !!v);
       for (const u of on) if (u.el) { now[u.src] = u.el; u.el.playbackRate = rateAt(s, 0); }
-      for (const x of all) { if (on.some((u) => u.el === x.v)) await x.v.play().catch(() => undefined); else x.v.pause(); }
-      // send the idle players ahead to the next shot's takes while this one plays
-      for (const u of cast[i + 1] ?? []) if (u.el && twin[u.src] && !on.some((o) => o.el === u.el)) void seek(u.el, starts[u.src][u.k] ?? 0);
+      // a clip that is not ready at the cut holds the recording (it is paused, so the wait is not in the file) — four seconds at most
+      if (playing.length && !playing.every(ready)) { setHold('clip', true); try { await untilReady(playing, 4000); } finally { setHold('clip', false); } }
+      // a player that is off screen is sent, while it runs, to where the NEXT shot needs it: it gets there as the cut comes
+      for (const u of cast[i + 1] ?? []) if (u.el && !on.some((o) => o.el === u.el)) void seek(u.el, Math.max(0, (starts[u.src][u.k] ?? 0) - s.len));
       // sound marks what the edit does, sparingly: the hook landing, the screen becoming something else, the reveal
       if (i === 0) cue('pop', 'pop'); else if (s.flash) cue('reveal', 'sparkle'); else if (s.mode !== plan.shots[i - 1].mode) cue(`cut${i}`, 'whoosh');
       await playFor(s.len, (t) => {
@@ -501,11 +521,12 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       }, (t) => onProgress?.(Math.min(1, (s.at + t) / plan.total)));
       snap.drawImage(hold, 0, 0);
     }
-    playing = []; for (const x of all) x.v.pause();
+    playing = [];
     await playFor(plan.end, (t) => { paintEnd(ctx, W, H, plan, t, hold, words, pal); loopBack(ctx, first, t); }, (t) => onProgress?.(Math.min(1, (plan.body + t) / plan.total)));
     return await r.stop();
   } finally {
-    music?.stop(); if (holdClips) holdListeners.delete(holdClips);
+    music?.stop(); if (holdClips) holdListeners.delete(holdClips); setHold('clip', false);
+    for (const x of [...vids, ...vids2]) x.v.pause();
     for (const x of [...vids, ...vids2]) URL.revokeObjectURL(x.url);
     for (const u of urls) URL.revokeObjectURL(u);
   }

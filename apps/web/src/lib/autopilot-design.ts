@@ -571,7 +571,12 @@ async function soundTrack(plan: ReelPlan, spec: DesignSpec): Promise<{ track: Au
     const kind = i === 0 ? 'pop' : sh.flash ? 'sparkle' : sh.mode !== plan.shots[i - 1].mode ? 'whoosh' : null;
     if (kind) { try { sfx(ctx, off.destination, kind, sh.at + 0.01); } catch { /* sound is a bonus */ } }
   });
-  const buf = await off.startRendering();
+  return encodeAac(await off.startRendering(), cfg);
+}
+
+/** A rendered sound buffer → AAC samples for the MP4 (null when this browser's encoder gives up). */
+async function encodeAac(buf: AudioBuffer, cfg: AudioEncoderConfig): Promise<{ track: AudioTrack; samples: Sample[] } | null> {
+  const rate = cfg.sampleRate;
   const samples: Sample[] = []; const got: { asc: Uint8Array | null; failed: boolean } = { asc: null, failed: false };
   const enc = new AudioEncoder({
     output: (chunk, meta) => {
@@ -687,6 +692,121 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
   }
 }
 
+/** A clip's frame at an exact moment: asked for, and waited for. */
+function seekTo(v: HTMLVideoElement, at: number): Promise<void> {
+  return new Promise<void>((res) => {
+    const D = v.duration || 0; const t = D > 0.1 ? Math.max(0, Math.min(at, D - 0.04)) : 0;
+    if (Math.abs(v.currentTime - t) < 0.004 && !v.seeking && v.readyState >= 2) { res(); return; }
+    let done = false; const end = () => { if (done) return; done = true; v.removeEventListener('seeked', end); res(); };
+    v.addEventListener('seeked', end); setTimeout(end, 4000); v.currentTime = t;
+  });
+}
+
+/**
+ * rt635: the sound of a reel where someone SPEAKS, mixed off the clock — each clip's own sound laid where its stretch
+ * plays, the music dipped under the voice and lifted again for the end card. null when this browser cannot encode it
+ * (the caller then records the reel as before, so a spoken reel is never written silent).
+ */
+async function spokenTrack(clips: Blob[], starts: number[], segs: number[], speaks: boolean[], total: number, spec: DesignSpec): Promise<{ track: AudioTrack; samples: Sample[] } | null> {
+  if (typeof OfflineAudioContext === 'undefined' || typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') return null;
+  const rate = 48000; const cfg: AudioEncoderConfig = { codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: 2, bitrate: 160_000 };
+  try { if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
+  const off = new OfflineAudioContext(2, Math.ceil(rate * total), rate); const ctx = off as unknown as AudioContext;
+  const music = spec.music !== false ? startMusic(ctx, off.destination, total, spec.look, spec.mood) : null;
+  let at = 0;
+  for (let i = 0; i < clips.length; i += 1) {
+    if (speaks[i]) {
+      // a clip whose sound cannot be read makes the whole track fail: a speaker with no voice is worse than the old cut
+      const data = await off.decodeAudioData(await clips[i].arrayBuffer());
+      const src = off.createBufferSource(); src.buffer = data;
+      const g = off.createGain(); g.gain.setValueAtTime(0, Math.max(0, at - 0.01)); g.gain.linearRampToValueAtTime(1, at + 0.04);
+      g.gain.setValueAtTime(1, Math.max(at + 0.05, at + segs[i] - 0.06)); g.gain.linearRampToValueAtTime(0, at + segs[i]);
+      src.connect(g); g.connect(off.destination); src.start(at, starts[i], segs[i]);
+      music?.gain.gain.setTargetAtTime(0.035, at, 0.15);
+    } else music?.gain.gain.setTargetAtTime(0.22, at, 0.3);
+    at += segs[i];
+  }
+  music?.gain.gain.setTargetAtTime(0.22, at, 0.3);
+  return encodeAac(await off.startRendering(), cfg);
+}
+
+/**
+ * rt635: the reel where someone speaks, RENDERED instead of recorded (rt625 did this for the edited formats; a spoken
+ * clip still ran against the clock and could freeze the same way). Each clip plays the stretch around what is said,
+ * whole, with its subtitles on the clip's own time; frames are drawn one by one and written at exactly their time.
+ * Throws when this browser cannot encode the picture OR the voice; the caller then records as before.
+ */
+export async function renderSpokenReel(clips: Blob[], spec: DesignSpec, words: CaptionWord[][] = [], onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' }> {
+  const W = 1080; const H = 1920;
+  const cfg = await h264Config(W, H);
+  if (!cfg) throw new Error('no H.264 encoder');
+  const vids: { v: HTMLVideoElement; url: string }[] = [];
+  let encoder: VideoEncoder | null = null;
+  try {
+    await fontsReady();
+    for (const b of clips) vids.push(await videoOf(b));
+    const segs = segmentPlan(vids.map((x) => x.v.duration), spec.clipMax);
+    const starts: number[] = []; const speaks: boolean[] = [];
+    for (let i = 0; i < vids.length; i += 1) {
+      vids[i].v.pause();
+      const sw = speechWindow(words[i] ?? [], vids[i].v.duration || 0, vids.length === 1 ? 15 : 8);
+      if (sw) { starts.push(sw.start); segs[i] = sw.len; speaks.push(true); continue; }
+      const { scores, step } = await scoreClip(vids[i].v).catch(() => ({ scores: [] as number[], step: 0.5 }));
+      starts.push(bestStart(scores, step, segs[i], vids[i].v.duration || 0)); speaks.push(false);
+    }
+    // whole frames only, so picture and sound end together
+    for (let i = 0; i < segs.length; i += 1) segs[i] = Math.max(1, Math.round(segs[i] * FPS)) / FPS;
+    const body = segs.reduce((a, b) => a + b, 0); const total = body + END;
+    const sound = await spokenTrack(clips, starts, segs, speaks, total, spec);
+    if (!sound) throw new Error('no sound encoder for a spoken reel');
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const ctx = canvas.getContext('2d')!;
+    const snapshot = document.createElement('canvas'); snapshot.width = W; snapshot.height = H; const snap = snapshot.getContext('2d')!;
+    const frames: Sample[] = []; const got: { avcC: Uint8Array | null; broke: Error | null } = { avcC: null, broke: null };
+    encoder = new VideoEncoder({
+      output: (chunk, meta) => {
+        const d = meta?.decoderConfig?.description; if (d && !got.avcC) got.avcC = bytesOf(d);
+        const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data); frames.push({ data, key: chunk.type === 'key' });
+      },
+      error: (e) => { got.broke = e instanceof Error ? e : new Error(String(e)); },
+    });
+    encoder.configure(cfg);
+    const count = Math.round(total * FPS); const push = spec.motion ?? 0.05;
+    const lines = words.map((w) => captionLines(w ?? []));
+    let f = 0; let elapsed = 0;
+    const put = async () => {
+      const vf = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+      encoder!.encode(vf, { keyFrame: f % FPS === 0 }); vf.close(); f += 1;
+      while (encoder!.encodeQueueSize > 6 && !got.broke) await breath();
+      if (f % 6 === 0) { onProgress?.(Math.min(1, f / count)); await breath(); }
+      if (got.broke) throw got.broke;
+    };
+    for (let i = 0; i < vids.length; i += 1) {
+      const { v } = vids[i]; const n = Math.round(segs[i] * FPS);
+      for (let k = 0; k < n; k += 1) {
+        const t = k / FPS; await seekTo(v, starts[i] + t);
+        const shot = () => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); frameFit(ctx, v, v.videoWidth, v.videoHeight, W, H, 1 + push * (t / segs[i]), i === 0 ? spec.focus : undefined); };
+        if (i > 0 && t < FADE) cut(ctx, W, H, spec.transition, t, snapshot, shot); else shot();
+        touches(ctx, W, H, spec, elapsed + t, f + 1);
+        if (i === 0 && !lines[0]?.length) openingWords(ctx, W, H, spec, t);
+        const ms = (starts[i] + t) * 1000; const line = lines[i]?.length ? lineAt(lines[i], ms) : null;
+        if (line) drawSubtitle(ctx, W, H, line, (words[i] ?? []).find((w) => w.s <= ms && ms <= w.e)?.t, spec.accent);
+        await put();
+      }
+      snap.drawImage(canvas, 0, 0); elapsed += segs[i];
+    }
+    while (f < count) { ctx.drawImage(snapshot, 0, 0); drawEndCard(ctx, W, H, spec, f / FPS - body); await put(); }
+    await encoder.flush();
+    if (got.broke) throw got.broke;
+    if (!got.avcC || frames.length !== count) throw new Error('encoder gave an incomplete reel');
+    const file = writeMp4({ width: W, height: H, avcC: got.avcC, fps: FPS }, frames, sound.track, sound.samples);
+    onProgress?.(1);
+    return { blob: new Blob([file as BlobPart], { type: 'video/mp4' }), ext: 'mp4' };
+  } finally {
+    try { if (encoder && encoder.state !== 'closed') encoder.close(); } catch { /* already closed */ }
+    for (const x of vids) URL.revokeObjectURL(x.url);
+  }
+}
+
 /** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
 export async function designAny(
   spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[] }[],
@@ -710,8 +830,10 @@ export async function designAny(
       return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video', cut: spec.reel };
     } catch { /* the plain cut below still makes the reel */ }
   }
-  const out = clips.length
-    ? await designReel(clips.map((a) => a.blob), spec, undefined, clips.map((a) => a.words ?? []))
+  // rt635: a spoken reel is rendered too where the browser can encode picture and voice; recorded as before where it cannot
+  const out: { blob: Blob; ext: 'mp4' | 'webm' } = clips.length
+    ? await (spoken ? renderSpokenReel(clips.map((a) => a.blob), spec, clips.map((a) => a.words ?? [])).catch(() => null) : Promise.resolve(null))
+      ?? await designReel(clips.map((a) => a.blob), spec, undefined, clips.map((a) => a.words ?? []))
     : await designSlideshow(assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
   return { blob: out.blob, name: `reel.${out.ext}`, kind: 'video', cut: spoken ? 'spoken' : 'plain' };
 }

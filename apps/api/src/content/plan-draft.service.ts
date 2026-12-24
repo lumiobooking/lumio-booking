@@ -341,7 +341,7 @@ export class PlanDraftService {
       style, framing: framing ? cleanFraming(framing) : null,
     });
     // rt632: the invitation drawn on the post follows the day's goal in the route (save, ask, visit…), not one line for every post
-    spec.sub = ctaFor(e.detail, info.lang, spec.sub);
+    spec.sub = ctaFor(e.detail, info.lang, spec.sub, e.topic);
     // rt590: a photo post is drawn into up to three of the salon's chosen templates (a real designer's
     // layout, its boxes filled); the team picks one. No template chosen → the house style, as before.
     const tpls = spec.kind === 'photo' && this.templates ? await this.templates.optionsFor(tenantId, useOf(e)).catch(() => []) : [];

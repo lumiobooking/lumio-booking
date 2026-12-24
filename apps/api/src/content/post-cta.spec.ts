@@ -26,3 +26,28 @@ describe('rt632 the invitation on a post follows the post’s goal', () => {
     }
   });
 });
+
+describe('rt635 the booking line names the service', () => {
+  const { serviceLine } = require('./post-cta');
+  const b = (goal: string) => `Chủ đề: X · Mục tiêu: ${goal}`;
+  it('a pedicure post invites to a pedicure, in the post language', () => {
+    expect(ctaFor(b('Chuyển đổi'), 'en', 'Book your nails', 'Quy trình pedicure tại tiệm')).toBe('Book your pedicure');
+    expect(ctaFor(b('Chuyển đổi'), 'vi', 'Đặt lịch làm móng', 'Chăm sóc móng chân mùa đông')).toBe('Đặt lịch pedicure');
+    expect(ctaFor(b('Tạo nhu cầu'), 'fr', 'Réservez vos ongles', 'Lash lift before and after')).toBe('Réservez vos cils');
+  });
+  it('a post that teaches or asks keeps its own invitation', () => {
+    expect(ctaFor(b('Chuyên môn'), 'en', 'Book your nails', 'Pedicure aftercare')).toBe('Save this for later');
+  });
+  it('a title naming no service keeps the trade line', () => {
+    expect(ctaFor(b('Chuyển đổi'), 'en', 'Book your nails', 'Bộ sưu tập mùa lễ')).toBe('Book your nails');
+    expect(ctaFor(b('Chuyển đổi'), 'en', 'Reserve a table', undefined)).toBe('Reserve a table');
+  });
+  it('does not take a word inside another word for a service', () => {
+    expect(serviceLine('Minh hoạ không gian', 'vi')).toBeNull(); expect(serviceLine('Chân mày phong thuỷ', 'vi')).toBe('Đặt lịch làm mày');
+  });
+  it('every line is in its own language and promises nothing', () => {
+    for (const t of ['pedicure', 'manicure', 'nail art', 'lashes', 'brows', 'facial', 'massage', 'waxing', 'head spa']) {
+      expect(serviceLine(t, 'en')).toMatch(/^Book your /); expect(serviceLine(t, 'vi')).toMatch(/^Đặt lịch /); expect(serviceLine(t, 'fr')).toMatch(/^Réservez /);
+    }
+  });
+});

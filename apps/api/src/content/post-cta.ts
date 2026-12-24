@@ -38,9 +38,34 @@ export function ctaKind(goal: string): keyof typeof LINES | null {
   return null; // trust, persuasion, conversion, revenue: the booking line
 }
 
-/** The invitation for this day's post, in the post's language; `booking` is the trade's own booking line. */
-export function ctaFor(detail: string | null | undefined, lang: Lang, booking: string): string {
+/**
+ * rt635 — THE BOOKING LINE NAMES THE SERVICE THE POST IS ABOUT. A pedicure video that ends on "Book your nails" reads as
+ * a template pasted on; the day's own title says what the service is. Only services a shop is certain to mean by the
+ * word are listed — anything else keeps the trade's line. First match wins, so the narrower names come first. Pure.
+ */
+const SERVICES: [RegExp, Record<Lang, string>][] = [
+  [/\b(chan may|long may|brows?|eyebrows?|sourcils?)\b/, { vi: 'Đặt lịch làm mày', en: 'Book your brows', fr: 'Réservez vos sourcils' }],
+  [/\b(noi mi|uon mi|lash(es)?|lash lift|cils)\b/, { vi: 'Đặt lịch làm mi', en: 'Book your lashes', fr: 'Réservez vos cils' }],
+  [/\b(pedicures?|mong chan|cham soc chan|pedicure)\b/, { vi: 'Đặt lịch pedicure', en: 'Book your pedicure', fr: 'Réservez votre pédicure' }],
+  [/\b(manicures?|manucure)\b/, { vi: 'Đặt lịch manicure', en: 'Book your manicure', fr: 'Réservez votre manucure' }],
+  [/\b(nail art|ve mong)\b/, { vi: 'Đặt lịch vẽ móng', en: 'Book your nail art', fr: 'Réservez votre nail art' }],
+  [/\b(goi dau|head spa)\b/, { vi: 'Đặt lịch gội đầu', en: 'Book your head spa', fr: 'Réservez votre head spa' }],
+  [/\b(facials?|cham soc da|soin visage)\b/, { vi: 'Đặt lịch chăm sóc da', en: 'Book your facial', fr: 'Réservez votre soin visage' }],
+  [/\b(massages?)\b/, { vi: 'Đặt lịch massage', en: 'Book your massage', fr: 'Réservez votre massage' }],
+  [/\b(wax(ing)?|epilation)\b/, { vi: 'Đặt lịch wax', en: 'Book your wax', fr: 'Réservez votre épilation' }],
+];
+export function serviceLine(text: string | null | undefined, lang: Lang): string | null {
+  const t = plain(String(text ?? ''));
+  return t ? SERVICES.find(([re]) => re.test(t))?.[1][lang] ?? null : null;
+}
+
+/**
+ * The invitation for this day's post, in the post's language; `booking` is the trade's own booking line, `title` the
+ * day's own title. A post whose goal is not a booking keeps its own invitation (save, ask, talk…).
+ */
+export function ctaFor(detail: string | null | undefined, lang: Lang, booking: string, title?: string | null): string {
   const kind = ctaKind(goalOf(detail));
-  return kind ? LINES[kind][lang] : booking;
+  if (kind && kind !== 'try') return LINES[kind][lang];
+  return serviceLine(title, lang) ?? (kind ? LINES[kind][lang] : booking);
 }
 export const CTA_LINES = LINES;

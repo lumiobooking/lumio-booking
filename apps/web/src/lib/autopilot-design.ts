@@ -4,6 +4,7 @@
  * from up to three clips. Uses the same drawing as the studio (rt337). Files
  * come from our own API as blobs, so the canvas can always be exported.
  */
+import { writeMp4, type AudioTrack, type Sample } from './mp4-write';
 import { type Look } from '../components/office/studio-render';
 import { laplacianVariance } from './autopilot-media';
 import { drawDesignWords, drawEndCard, drawSubtitle, fontsReady } from './design-draw';
@@ -11,7 +12,7 @@ import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Tra
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
-import { isReelFormat, paintEnd, paintShot, paintWords, reelPalette, reelPlan, rateAt, sourcesOf, takeStarts, type ReelFormat } from './reel-format';
+import { isReelFormat, paintEnd, paintShot, paintWords, reelPalette, reelPlan, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -532,6 +533,147 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
   }
 }
 
+/** rt625: can this browser render a reel frame by frame (encode H.264 itself)? */
+const FPS = 30;
+const H264 = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'];
+async function h264Config(W: number, H: number): Promise<VideoEncoderConfig | null> {
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
+  for (const codec of H264) {
+    const cfg: VideoEncoderConfig = { codec, width: W, height: H, bitrate: 8_000_000, framerate: FPS, avc: { format: 'avc' } };
+    try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch { /* try the next profile */ }
+  }
+  return null;
+}
+const bytesOf = (d: AllowSharedBufferSource): Uint8Array => (d instanceof ArrayBuffer || (typeof SharedArrayBuffer !== 'undefined' && d instanceof SharedArrayBuffer)
+  ? new Uint8Array(d as ArrayBuffer).slice()
+  : new Uint8Array((d as ArrayBufferView).buffer as ArrayBuffer, (d as ArrayBufferView).byteOffset, (d as ArrayBufferView).byteLength).slice());
+
+/** The reel's sound, made ahead of time (music and the cut marks at their exact times) and encoded to AAC; null when this browser cannot. */
+async function soundTrack(plan: ReelPlan, spec: DesignSpec): Promise<{ track: AudioTrack; samples: Sample[] } | null> {
+  if (spec.music === false || typeof OfflineAudioContext === 'undefined' || typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') return null;
+  const rate = 48000; const cfg: AudioEncoderConfig = { codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: 2, bitrate: 160_000 };
+  try { if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
+  const off = new OfflineAudioContext(2, Math.ceil(rate * plan.total), rate); const ctx = off as unknown as AudioContext;
+  startMusic(ctx, off.destination, plan.total, spec.look, spec.mood);
+  plan.shots.forEach((sh, i) => {
+    const kind = i === 0 ? 'pop' : sh.flash ? 'sparkle' : sh.mode !== plan.shots[i - 1].mode ? 'whoosh' : null;
+    if (kind) { try { sfx(ctx, off.destination, kind, sh.at + 0.01); } catch { /* sound is a bonus */ } }
+  });
+  const buf = await off.startRendering();
+  const samples: Sample[] = []; const got: { asc: Uint8Array | null; failed: boolean } = { asc: null, failed: false };
+  const enc = new AudioEncoder({
+    output: (chunk, meta) => {
+      const d = meta?.decoderConfig?.description; if (d && !got.asc) got.asc = bytesOf(d);
+      const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data); samples.push({ data });
+    },
+    error: () => { got.failed = true; },
+  });
+  enc.configure(cfg);
+  const L = buf.getChannelData(0); const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L; const STEP = 1024 * 16;
+  for (let at = 0; at < buf.length && !got.failed; at += STEP) {
+    const n = Math.min(STEP, buf.length - at); const data = new Float32Array(n * 2); data.set(L.subarray(at, at + n), 0); data.set(R.subarray(at, at + n), n);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((at / rate) * 1e6), data });
+    enc.encode(ad); ad.close();
+  }
+  await enc.flush(); enc.close();
+  // the encoder's AudioSpecificConfig, or the standard one for AAC-LC 48 kHz stereo when it gives none
+  return got.failed || !samples.length ? null : { track: { sampleRate: rate, channels: 2, asc: got.asc ?? new Uint8Array([0x11, 0x90]) }, samples };
+}
+
+/**
+ * rt625: the same edit as `designFormatReel`, RENDERED instead of recorded —
+ * each of the reel's frames is drawn with its clips at exactly the right
+ * moment, encoded, and written to an MP4 at exactly its time. Nothing here
+ * runs against a clock, so a slow clip, a slow machine or a hidden page makes
+ * the work take longer and changes nothing in the file. Throws when this
+ * browser cannot encode H.264 itself; the caller then records as before.
+ */
+export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos: Blob[], spec: DesignSpec, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' }> {
+  const W = 1080; const H = 1920;
+  const cfg = await h264Config(W, H);
+  if (!cfg) throw new Error('no H.264 encoder');
+  const vids: { v: HTMLVideoElement; url: string }[] = []; const urls: string[] = [];
+  let encoder: VideoEncoder | null = null;
+  try {
+    await fontsReady();
+    const imgs: HTMLImageElement[] = [];
+    if (clips.length) for (const b of clips.slice(0, 4)) vids.push(await videoOf(b));
+    else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
+    const n = vids.length || imgs.length;
+    if (!n) throw new Error('Không có clip hay ảnh để dựng.');
+    const plan = reelPlan(format, n);
+    // where each take of each clip starts (the hero take on the clip's best stretch, the others spread along it)
+    const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
+    const starts: number[][] = [];
+    for (let i = 0; i < vids.length; i += 1) {
+      const v = vids[i].v; v.pause(); const mine = uses.flat().filter((u) => u.src === i); const lens = mine.map((u) => u.shot.len);
+      const D = v.duration || 0; const hero = Math.max(0, mine.findIndex((u) => u.shot.hero && u.shot.src === i));
+      const { scores, step } = await scoreClip(v).catch(() => ({ scores: [] as number[], step: 0.5 }));
+      starts.push(takeStarts(D, lens, hero, bestStart(scores, step, Math.min(lens[hero] ?? 2, Math.max(0.5, D - 0.1)), D)));
+    }
+    const count = new Array(n).fill(0) as number[];
+    const cast = uses.map((list) => list.map((u) => { const k = count[u.src]; count[u.src] += 1; return { src: u.src, at: starts[u.src]?.[k] ?? 0 }; }));
+    // a clip's frame at an exact moment: asked for, and waited for, however long it takes
+    const frameOf = (v: HTMLVideoElement, at: number) => new Promise<void>((res) => {
+      const D = v.duration || 0; const t = D > 0.1 ? Math.max(0, Math.min(at % D, D - 0.04)) : 0;
+      if (Math.abs(v.currentTime - t) < 0.004 && !v.seeking && v.readyState >= 2) { res(); return; }
+      let done = false; const end = () => { if (done) return; done = true; v.removeEventListener('seeked', end); res(); };
+      v.addEventListener('seeked', end); setTimeout(end, 4000); v.currentTime = t;
+    });
+    const pics = (): (Pic | undefined)[] => (vids.length ? vids.map(({ v }) => ({ el: v, w: v.videoWidth, h: v.videoHeight })) : imgs.map((im) => ({ el: im, w: im.naturalWidth, h: im.naturalHeight })));
+
+    const sound = await soundTrack(plan, spec).catch(() => null);
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const ctx = canvas.getContext('2d')!;
+    const snapshot = document.createElement('canvas'); snapshot.width = W; snapshot.height = H; const snap = snapshot.getContext('2d')!;
+    const hold = document.createElement('canvas'); hold.width = W; hold.height = H; const holdCtx = hold.getContext('2d')!;
+    const frames: Sample[] = []; const got: { avcC: Uint8Array | null; broke: Error | null } = { avcC: null, broke: null };
+    encoder = new VideoEncoder({
+      output: (chunk, meta) => {
+        const d = meta?.decoderConfig?.description; if (d && !got.avcC) got.avcC = bytesOf(d);
+        const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data); frames.push({ data, key: chunk.type === 'key' });
+      },
+      error: (e) => { got.broke = e instanceof Error ? e : new Error(String(e)); },
+    });
+    encoder.configure(cfg);
+    const total = Math.round(plan.total * FPS); const bodyFrames = Math.round(plan.body * FPS);
+    let pal: ReturnType<typeof reelPalette> | null = null; let first: HTMLCanvasElement | null = null; let lastShot = -1;
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice };
+    for (let f = 0; f < total; f += 1) {
+      if (got.broke) throw got.broke;
+      const T = f / FPS;
+      if (f < bodyFrames) {
+        const { i } = shotAt(plan, T); const s = plan.shots[i]; const t = T - s.at;
+        if (i !== lastShot) { if (lastShot >= 0) snap.drawImage(hold, 0, 0); lastShot = i; }
+        if (vids.length) for (const u of cast[i]) await frameOf(vids[u.src].v, u.at + t);
+        if (!pal) { const lead = pics()[0]; pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null, spec.sig?.paper); }
+        paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
+        holdCtx.drawImage(canvas, 0, 0);
+        if (spec.fx?.includes('grain')) grain(ctx, W, H, f);
+        paintWords(ctx, W, H, plan, T, words, pal);
+        if (!first && f === 2) first = copyOf(hold);
+      } else {
+        if (!pal) pal = reelPalette(spec.accent, null, spec.sig?.paper);
+        const t = T - plan.body; paintEnd(ctx, W, H, plan, t, hold, words, pal); loopBack(ctx, first, t);
+      }
+      const vf = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+      encoder.encode(vf, { keyFrame: f % FPS === 0 }); vf.close();
+      // the encoder must not fall far behind the drawing (its queue holds whole frames in memory)
+      while (encoder.encodeQueueSize > 6 && !got.broke) await new Promise((res) => setTimeout(res, 8));
+      if (f % 6 === 0) { onProgress?.(Math.min(1, f / total)); await new Promise((res) => setTimeout(res, 0)); }
+    }
+    await encoder.flush();
+    if (got.broke) throw got.broke;
+    if (!got.avcC || frames.length !== total) throw new Error('encoder gave an incomplete reel');
+    const file = writeMp4({ width: W, height: H, avcC: got.avcC, fps: FPS }, frames, sound?.track ?? null, sound?.samples ?? []);
+    onProgress?.(1);
+    return { blob: new Blob([file as BlobPart], { type: 'video/mp4' }), ext: 'mp4' };
+  } finally {
+    try { if (encoder && encoder.state !== 'closed') encoder.close(); } catch { /* already closed */ }
+    for (const x of vids) URL.revokeObjectURL(x.url);
+    for (const u of urls) URL.revokeObjectURL(u);
+  }
+}
+
 /** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
 export async function designAny(
   spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[] }[],
@@ -549,7 +691,9 @@ export async function designAny(
   const spoken = clips.some((a) => (a.words ?? []).length > 3);
   if (isReelFormat(spec.reel) && !spoken) {
     try {
-      const cut = await designFormatReel(spec.reel, clips.map((a) => a.blob), assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
+      // rt625: rendered frame by frame where the browser can encode it (no stall can freeze the file); recorded as before where it cannot
+      const fmt = spec.reel; const cl = clips.map((a) => a.blob); const ph = assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob);
+      const cut = await renderFormatReel(fmt, cl, ph, spec).catch(() => designFormatReel(fmt, cl, ph, spec));
       return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video', cut: spec.reel };
     } catch { /* the plain cut below still makes the reel */ }
   }

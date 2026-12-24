@@ -110,3 +110,34 @@ describe('rt607 the API and the browser agree on the library', () => {
     expect(recipeOf('nope')).toBeNull(); expect(recipeOf(undefined)).toBeNull();
   });
 });
+
+import { WIDE_SHEET } from './design-recipe';
+import { widePlan } from './design-parts';
+
+describe('rt608 every look has a wide form for Google and a place for the occasion seal', () => {
+  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s wide: photo, headline, shop and invitation once each', (_k, r) => {
+    const texts = r.wide.filter((l) => l.k === 'text') as Extract<(typeof r.wide)[number], { k: 'text' }>[];
+    expect(r.wide.some((l) => l.k === 'photo')).toBe(true);
+    for (const role of ['headline', 'salon', 'cta'] as const) expect(texts.filter((t) => t.role === role)).toHaveLength(1);
+    const most = Math.max(...r.wide.map((l) => (l.k === 'photo' ? (l.i ?? 0) + 1 : 0)));
+    expect(most).toBeLessThanOrEqual(r.photos[1]);
+  });
+  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s wide: type stays inside the band a phone keeps (16:9)', (_k, r) => {
+    const top = (WIDE_SHEET.h - (WIDE_SHEET.w * 9) / 16) / 2; const bottom = WIDE_SHEET.h - top;
+    for (const l of r.wide) {
+      if (l.k !== 'text' || (l.rot && Math.abs(l.rot) > 45)) continue;
+      expect(l.y).toBeGreaterThanOrEqual(top); expect(l.y + l.h).toBeLessThanOrEqual(bottom);
+      expect(l.x).toBeGreaterThanOrEqual(40); expect(l.x + l.w).toBeLessThanOrEqual(WIDE_SHEET.w - 40);
+      expect(l.max).toBeGreaterThanOrEqual(18);
+    }
+  });
+  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s keeps its seal on the sheet, and on the wide one inside the kept band', (_k, r) => {
+    for (const v of [...r.seal, ...r.sealWide]) { expect(v).toBeGreaterThan(0.08); expect(v).toBeLessThan(0.93); }
+    expect(r.sealWide[1] * WIDE_SHEET.h - 84).toBeGreaterThanOrEqual(112);
+    expect(r.sealWide[1] * WIDE_SHEET.h + 84).toBeLessThanOrEqual(788);
+  });
+  it('the wide cover of an option keeps that option\u2019s recipe', () => {
+    const plan = widePlan({ kind: 'photo', compose: 'swatch', options: [{ compose: 'swatch', recipe: 'mag-cover' }, { compose: 'swatch', recipe: 'ticket' }, { compose: 'grid' }] });
+    expect(plan).toEqual([{ key: 'swatch', opt: 0, recipe: 'mag-cover' }, { key: 'swatch', opt: 1, recipe: 'ticket' }, { key: 'grid', opt: 2 }]);
+  });
+});

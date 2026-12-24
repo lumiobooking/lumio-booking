@@ -172,11 +172,11 @@ function flowers(ctx: Ctx, cx: number, cy: number, r: number, color: string) {
 }
 
 /** Dress a finished design for its occasion: the edge ornament, then the seal. Nothing is drawn for an unknown key. */
-export function drawOccasion(ctx: Ctx, W: number, H: number, occasion: unknown, o: { compose: string; shape: 'feed' | 'wide'; place?: 'top' | 'bottom'; headline: string; focus?: [number, number]; lang?: string }) {
+export function drawOccasion(ctx: Ctx, W: number, H: number, occasion: unknown, o: { compose: string; shape: 'feed' | 'wide'; place?: 'top' | 'bottom'; headline: string; focus?: [number, number]; lang?: string; /** rt608: a recipe says where its own seal goes */ spot?: [number, number] }) {
   if (!isOccasion(occasion)) return;
   const look = OCCASION_LOOK[occasion]; const s = W / (o.shape === 'wide' ? 1200 : 1080);
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  const [fx, fy] = sealSpot(o.compose, o.shape, o.place, o.focus);
+  const [fx, fy] = o.spot ?? sealSpot(o.compose, o.shape, o.place, o.focus);
   const cx = W * fx; const cy = H * fy; const r = (o.shape === 'wide' ? 84 : 96) * s;
   if (occasion === 'christmas') garland(ctx, W, s);
   else if (occasion === 'newyear') confetti(ctx, W, H, s);

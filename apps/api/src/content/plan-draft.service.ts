@@ -320,8 +320,8 @@ export class PlanDraftService {
     const dressed = occasion ? { ...spec, occasion } : spec;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
-    // drawn in, and what an older open page draws. A post dressed for an occasion keeps its compositions for now.
-    const recs = spec.kind === 'photo' && !tpls.length && !occasion ? recipesFor(style.key, photoCount, dayIndex(day)) : [];
+    // drawn in when a recipe cannot be, and what an older open page draws. rt608: an occasion post wears them too.
+    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, dayIndex(day)) : [];
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
       return { ...dressed, compose: fall, options: recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), rendered: [] };

@@ -11,6 +11,8 @@
 import { designAny, type DesignSpec } from './autopilot-design';
 import { designAllOptions, type DrawTemplate } from './design-template';
 import { isCompose, type Compose } from './design-compose';
+import { designRecipe, recipeFits } from './design-recipe';
+import { recipeOf } from './design-recipes';
 import { designSlide, designWide } from './design-wide';
 import { fixPhoto } from './photo-fix';
 import type { CaptionWord } from './reel-audio';
@@ -25,11 +27,12 @@ type Spec = DesignSpec & { options?: { template?: DrawTemplate; compose?: string
  * single design — in its own composition, else the poster. `opt` is the
  * option's number as the cover uploads use it. Pure.
  */
-export function widePlan(spec: { kind: string; compose?: string; options?: { template?: { image?: string }; compose?: string }[] }): { key: Compose; opt?: number }[] {
+export function widePlan(spec: { kind: string; compose?: string; options?: { template?: { image?: string }; compose?: string; recipe?: string }[] }): { key: Compose; opt?: number; recipe?: string }[] {
   if (spec.kind !== 'photo') return [];
   const opts = (spec.options ?? []).filter((o) => (!!o?.template && !!o.template.image) || isCompose(o?.compose));
   if (!opts.length) return [{ key: isCompose(spec.compose) ? spec.compose : 'poster' }];
-  return opts.flatMap((o, i) => (isCompose(o.compose) ? [{ key: o.compose, ...(opts.length > 1 ? { opt: i } : {}) }] : []));
+  // rt608: an option drawn from a recipe keeps its recipe for the wide cover too, so Google shows the same look
+  return opts.flatMap((o, i) => (isCompose(o.compose) ? [{ key: o.compose, ...(opts.length > 1 ? { opt: i } : {}), ...(o.recipe ? { recipe: String(o.recipe) } : {}) }] : []));
 }
 
 export async function designParts(
@@ -53,7 +56,10 @@ export async function designParts(
       const photos = fixed.filter((a) => a.mediaType !== 'video').map((a) => a.blob);
       const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent || '#5B3FD9', place: spec.place, focus: spec.focus, occasion: spec.occasion, lang: spec.lang };
       for (const w of photos.length ? widePlan(spec) : []) {
-        try { out.push({ blob: await designWide(photos, words, w.key), name: `wide${w.opt !== undefined ? `-${w.opt + 1}` : ''}.jpg`, kind: 'image', size: 'wide', ...(w.opt !== undefined ? { opt: w.opt } : {}) }); } catch { /* Google gets the cover as it is */ }
+        try {
+          const rec = recipeOf(w.recipe);
+          out.push({ blob: rec && recipeFits(rec, photos.length) ? await designRecipe(photos, words, rec, 'wide') : await designWide(photos, words, w.key), name: `wide${w.opt !== undefined ? `-${w.opt + 1}` : ''}.jpg`, kind: 'image', size: 'wide', ...(w.opt !== undefined ? { opt: w.opt } : {}) });
+        } catch { /* Google gets the cover as it is */ }
       }
     }
   }

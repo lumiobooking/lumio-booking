@@ -20,6 +20,13 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'hand', c: 'ink', x: 170, y: 975, w: 740, h: 150, rot: -2.5, max: 76, lines: 2, align: 'center', valign: 'middle', lh: 1.02 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'toneDeep', x: M, y: 1222, w: 500, h: 50, max: 34, lines: 1, arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'toneDeep', x: 540, y: 1232, w: 476, h: 36, max: 22, lines: 1, align: 'right' },
+  ], seal: [0.76, 0.2], sealWide: [0.46, 0.26], wide: [
+    { k: 'fill', c: 'tone' }, { k: 'grain', a: 0.05 },
+    { k: 'photo', x: 70, y: 90, w: 600, h: 720, rot: -3, polaroid: true }, { k: 'tape', x: 370, y: 90, w: 200, rot: 3 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'toneDeep', x: 720, y: 140, w: 420, h: 36, max: 22, lines: 1, cas: 'upper', track: 0.16 },
+    { k: 'text', role: 'headline', face: 'hand', c: 'ink', x: 720, y: 220, w: 420, h: 380, max: 78, lines: 4, valign: 'middle', lh: 1.04 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'toneDeep', x: 720, y: 640, w: 420, h: 46, max: 30, lines: 1, arrow: true },
+    { k: 'text', role: 'link', face: 'mono', c: 'toneDeep', x: 720, y: 712, w: 420, h: 32, max: 20, lines: 1 },
   ] },
   { key: 'mag-cover', name: { vi: 'Bìa tạp chí', en: 'Magazine cover' }, photos: [1, 1], layers: [
     { k: 'photo', x: 0, y: 0, w: W, h: 1350 },
@@ -29,6 +36,12 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'rect', c: 'cream', x: M, y: 1194, w: 120, h: 5 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'cream', x: M, y: 1226, w: 520, h: 50, max: 34, lines: 1, arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'cream', x: 540, y: 1236, w: 476, h: 36, max: 22, lines: 1, align: 'right' },
+  ], seal: [0.82, 0.5], sealWide: [0.88, 0.32], wide: [
+    { k: 'photo', x: 0, y: 0, w: 1200, h: 900 }, { k: 'scrim', side: 'left', size: 860, a: 0.8 },
+    { k: 'text', role: 'salon', face: 'display', c: 'cream', x: 70, y: 130, w: 700, h: 150, max: 130, min: 48, lines: 1, cas: 'upper' },
+    { k: 'text', role: 'headline', face: 'softItalic', c: 'cream', x: 70, y: 320, w: 600, h: 310, max: 82, lines: 3, valign: 'bottom', shadow: true },
+    { k: 'rect', c: 'cream', x: 70, y: 656, w: 100, h: 5 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'cream', x: 70, y: 690, w: 600, h: 46, max: 30, lines: 1, arrow: true },
   ] },
   { key: 'arch-deep', name: { vi: 'Vòm trên nền đậm', en: 'Arch on deep tone' }, photos: [1, 1], layers: [
     { k: 'fill', c: 'toneDeep' }, { k: 'grain', a: 0.06 },
@@ -37,6 +50,13 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'fineItalic', c: 'cream', x: M, y: 952, w: IN, h: 236, max: 116, lines: 2, align: 'center', valign: 'middle', lh: 0.98 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentSoft', x: M, y: 1214, w: IN, h: 48, max: 32, lines: 1, align: 'center', arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'tone', x: M, y: 1276, w: IN, h: 34, max: 22, lines: 1, align: 'center' },
+  ], seal: [0.76, 0.24], sealWide: [0.4, 0.27], wide: [
+    { k: 'fill', c: 'toneDeep' }, { k: 'grain', a: 0.06 },
+    { k: 'photo', shape: 'arch', x: 90, y: 110, w: 460, h: 680, border: 8, borderC: 'tone' },
+    { k: 'text', role: 'salon', face: 'mono', c: 'tone', x: 620, y: 140, w: 510, h: 36, max: 22, lines: 1, cas: 'upper', track: 0.2 },
+    { k: 'text', role: 'headline', face: 'fineItalic', c: 'cream', x: 620, y: 220, w: 510, h: 380, max: 98, lines: 3, valign: 'middle', lh: 1 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentSoft', x: 620, y: 640, w: 510, h: 46, max: 30, lines: 1, arrow: true },
+    { k: 'text', role: 'link', face: 'mono', c: 'tone', x: 620, y: 712, w: 510, h: 32, max: 20, lines: 1 },
   ] },
   { key: 'zigzag-band', name: { vi: 'Dải màu răng cưa', en: 'Zigzag band' }, photos: [1, 1], layers: [
     { k: 'photo', x: 0, y: 0, w: W, h: 870 },
@@ -45,6 +65,12 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'display', c: 'onAccent', x: M, y: 884, w: IN, h: 300, max: 150, lines: 2, cas: 'upper', valign: 'middle', lh: 1.02 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'onAccent', x: M, y: 1226, w: 500, h: 50, max: 34, lines: 1, arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'onAccent', x: 540, y: 1236, w: 476, h: 36, max: 22, lines: 1, align: 'right' },
+  ], seal: [0.84, 0.16], sealWide: [0.48, 0.25], wide: [
+    { k: 'photo', x: 0, y: 0, w: 700, h: 900 }, { k: 'rect', c: 'accent', x: 680, y: 0, w: 520, h: 900 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'onAccent', x: 730, y: 140, w: 420, h: 36, max: 22, lines: 1, cas: 'upper', track: 0.12 },
+    { k: 'text', role: 'headline', face: 'display', c: 'onAccent', x: 730, y: 210, w: 420, h: 400, max: 118, min: 50, lines: 4, cas: 'upper', valign: 'middle', lh: 1.03 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'onAccent', x: 730, y: 646, w: 420, h: 46, max: 30, lines: 1, arrow: true },
+    { k: 'text', role: 'link', face: 'mono', c: 'onAccent', x: 730, y: 716, w: 420, h: 32, max: 20, lines: 1 },
   ] },
   { key: 'film-strip', name: { vi: 'Cuộn phim', en: 'Film strip' }, photos: [2, 3], layers: [
     { k: 'fill', c: 'black' },
@@ -56,6 +82,12 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'salon', face: 'hand', c: 'accentSoft', x: 584, y: 876, w: 340, h: 130, max: 58, lines: 2, rot: -4, lh: 1 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'cream', x: 584, y: 1150, w: 440, h: 50, max: 32, lines: 1, arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'cream', x: 584, y: 1224, w: 440, h: 70, max: 20, lines: 2 },
+  ], seal: [0.43, 0.33], sealWide: [0.5, 0.36], wide: [
+    { k: 'fill', c: 'black' }, { k: 'rect', c: '#1C1917', x: 0, y: 118, w: 1200, h: 404 },
+    { k: 'photo', i: 0, x: 40, y: 150, w: 360, h: 340 }, { k: 'photo', i: 1, x: 420, y: 150, w: 360, h: 340 }, { k: 'photo', i: 2, x: 800, y: 150, w: 360, h: 340 },
+    { k: 'text', role: 'headline', face: 'display', c: 'cream', x: 40, y: 548, w: 780, h: 170, max: 104, min: 44, lines: 2, cas: 'upper', valign: 'middle', lh: 1.03 },
+    { k: 'text', role: 'salon', face: 'hand', c: 'accentSoft', x: 860, y: 560, w: 300, h: 110, max: 50, lines: 2, align: 'right', lh: 1 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'cream', x: 40, y: 730, w: 600, h: 44, max: 28, lines: 1, arrow: true },
   ] },
   { key: 'checker-frame', name: { vi: 'Khung ca-rô', en: 'Checker frame' }, photos: [1, 1], layers: [
     { k: 'checker', x: 0, y: 0, w: W, h: 1350, n: 15, c1: 'accent', c2: 'cream' },
@@ -65,6 +97,13 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'wave', x: 106, y: 1170, w: 200, c: 'accent' },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'ink', x: 104, y: 1196, w: 480, h: 46, max: 30, lines: 1, arrow: true },
     { k: 'text', role: 'salon', face: 'mono', c: 'ink', x: 560, y: 1202, w: 416, h: 36, max: 22, lines: 1, align: 'right', cas: 'upper', track: 0.1 },
+  ], seal: [0.8, 0.16], sealWide: [0.46, 0.26], wide: [
+    { k: 'checker', x: 0, y: 0, w: 1200, h: 900, n: 16, c1: 'accent', c2: 'cream' }, { k: 'rect', c: 'cream', x: 60, y: 100, w: 1080, h: 700 },
+    { k: 'photo', x: 84, y: 124, w: 560, h: 652 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'ink', x: 690, y: 150, w: 410, h: 34, max: 20, lines: 1, cas: 'upper', track: 0.1 },
+    { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: 690, y: 220, w: 410, h: 360, max: 70, lines: 4, valign: 'middle' },
+    { k: 'wave', x: 692, y: 604, w: 180, c: 'accent' },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'ink', x: 690, y: 640, w: 410, h: 44, max: 28, lines: 1, arrow: true },
   ] },
   { key: 'plaid-label', name: { vi: 'Nền kẻ sọc, nhãn giấy', en: 'Plaid with paper label' }, photos: [1, 1], layers: [
     { k: 'plaid', x: 0, y: 0, w: W, h: 1350, c: 'accentSoft', c2: 'accent' },
@@ -74,6 +113,13 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: 130, y: 972, w: 680, h: 180, rot: -3, max: 80, lines: 2, valign: 'middle' },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'cream', chip: 'ink', x: M + 12, y: 1250, w: 480, h: 44, max: 28, lines: 1, arrow: true },
     { k: 'text', role: 'salon', face: 'mono', c: 'ink', chip: 'cream', x: 560, y: 1254, w: 444, h: 38, max: 22, lines: 1, align: 'right', cas: 'upper', track: 0.1 },
+  ], seal: [0.8, 0.14], sealWide: [0.14, 0.26], wide: [
+    { k: 'plaid', x: 0, y: 0, w: 1200, h: 900, c: 'accentSoft', c2: 'accent' },
+    { k: 'photo', shape: 'round', r: 26, x: 80, y: 100, w: 600, h: 700, rot: -2, shadow: true, border: 12, borderC: 'white' },
+    { k: 'text', role: 'salon', face: 'mono', c: 'ink', chip: 'cream', x: 700, y: 150, w: 430, h: 34, max: 20, lines: 1, cas: 'upper', track: 0.1 },
+    { k: 'rect', c: 'cream', x: 640, y: 250, w: 500, h: 340, rot: 2, r: 6 }, { k: 'tape', x: 890, y: 252, w: 190, rot: -5 },
+    { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: 676, y: 290, w: 430, h: 260, rot: 2, max: 64, lines: 4, valign: 'middle' },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'cream', chip: 'ink', x: 700, y: 660, w: 430, h: 42, max: 26, lines: 1, arrow: true },
   ] },
   { key: 'duo-overlap', name: { vi: 'Hai ảnh chồng nhau', en: 'Two photos, overlapped' }, photos: [2, 2], layers: [
     { k: 'fill', c: 'tone' }, { k: 'grain', a: 0.05 },
@@ -83,6 +129,12 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'salon', face: 'hand', c: 'accent', x: M, y: 884, w: 330, h: 120, max: 58, lines: 2, rot: -4, lh: 1 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'toneDeep', x: M, y: 1020, w: 330, h: 110, max: 34, lines: 2, arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'toneDeep', x: M, y: 1252, w: IN, h: 36, max: 22, lines: 1 },
+  ], seal: [0.2, 0.12], sealWide: [0.1, 0.25], wide: [
+    { k: 'fill', c: 'tone' }, { k: 'grain', a: 0.05 },
+    { k: 'photo', i: 0, x: 60, y: 120, w: 520, h: 560 }, { k: 'photo', i: 1, x: 390, y: 330, w: 420, h: 450, border: 10, borderC: 'tone', shadow: true },
+    { k: 'text', role: 'headline', face: 'display', c: 'toneDeep', x: 860, y: 130, w: 290, h: 420, max: 92, min: 40, lines: 5, cas: 'upper', lh: 1.03 },
+    { k: 'text', role: 'salon', face: 'hand', c: 'accent', x: 860, y: 566, w: 290, h: 100, max: 46, lines: 2, rot: -3, lh: 1 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'toneDeep', x: 860, y: 696, w: 290, h: 80, max: 26, lines: 2, arrow: true },
   ] },
   { key: 'big-type', name: { vi: 'Chữ lớn, ảnh viên thuốc', en: 'Big type, pill photo' }, photos: [1, 1], layers: [
     { k: 'fill', c: 'accent' }, { k: 'grain', a: 0.05 },
@@ -90,6 +142,12 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'photo', shape: 'pill', x: 90, y: 574, w: 900, h: 600, shadow: true },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'onAccent', x: M, y: 1218, w: 500, h: 50, max: 34, lines: 1, arrow: true },
     { k: 'text', role: 'salon', face: 'mono', c: 'onAccent', x: 540, y: 1228, w: 476, h: 36, max: 22, lines: 1, align: 'right', cas: 'upper', track: 0.12 },
+  ], seal: [0.82, 0.8], sealWide: [0.9, 0.3], wide: [
+    { k: 'fill', c: 'accent' }, { k: 'grain', a: 0.05 },
+    { k: 'text', role: 'headline', face: 'display', c: 'onAccent', x: 60, y: 126, w: 560, h: 510, max: 168, min: 60, lines: 4, cas: 'upper', valign: 'middle', lh: 1 },
+    { k: 'photo', shape: 'pill', x: 650, y: 140, w: 490, h: 620, shadow: true },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'onAccent', x: 60, y: 664, w: 560, h: 46, max: 30, lines: 1, arrow: true },
+    { k: 'text', role: 'salon', face: 'mono', c: 'onAccent', x: 60, y: 734, w: 560, h: 34, max: 20, lines: 1, cas: 'upper', track: 0.12 },
   ] },
   { key: 'circle-stamp', name: { vi: 'Ảnh tròn, ngôi sao', en: 'Circle and stars' }, photos: [1, 1], layers: [
     { k: 'fill', c: 'cream' }, { k: 'grain', a: 0.04 },
@@ -100,6 +158,13 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'fine', c: 'ink', x: M, y: 960, w: IN, h: 220, max: 112, lines: 2, align: 'center', valign: 'middle', lh: 1 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentDeep', x: M, y: 1204, w: IN, h: 46, max: 30, lines: 1, align: 'center', arrow: true },
     { k: 'text', role: 'salon', face: 'mono', c: 'ink', x: M, y: 1268, w: IN, h: 36, max: 22, lines: 1, align: 'center', cas: 'upper', track: 0.2 },
+  ], seal: [0.2, 0.14], sealWide: [0.1, 0.25], wide: [
+    { k: 'fill', c: 'cream' }, { k: 'grain', a: 0.04 },
+    { k: 'dot', x: 420, y: 470, r: 340, c: 'accentSoft' }, { k: 'photo', shape: 'circle', x: 60, y: 120, w: 660, h: 660 }, { k: 'ring', x: 390, y: 450, r: 342, c: 'accent', w: 3 },
+    { k: 'star', x: 1100, y: 170, r: 50, c: 'accent' },
+    { k: 'text', role: 'salon', face: 'mono', c: 'ink', x: 780, y: 150, w: 280, h: 34, max: 20, lines: 1, cas: 'upper', track: 0.16 },
+    { k: 'text', role: 'headline', face: 'fine', c: 'ink', x: 780, y: 220, w: 370, h: 380, max: 86, lines: 4, valign: 'middle', lh: 1 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentDeep', x: 780, y: 646, w: 370, h: 44, max: 28, lines: 1, arrow: true },
   ] },
   { key: 'side-rail', name: { vi: 'Cột tên dọc', en: 'Side rail' }, photos: [1, 1], layers: [
     { k: 'photo', x: 190, y: 0, w: 890, h: 1350 },
@@ -108,6 +173,11 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'salon', face: 'display', c: 'tone', x: -505, y: 620, w: 1200, h: 110, rot: -90, max: 104, lines: 1, align: 'center', valign: 'middle', cas: 'upper' },
     { k: 'text', role: 'headline', face: 'softItalic', c: 'ink', chip: 'cream', x: 262, y: 900, w: 740, h: 290, max: 70, lines: 3, valign: 'bottom', lh: 1.3 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'onAccent', chip: 'accent', x: 262, y: 1240, w: 600, h: 46, max: 28, lines: 1, arrow: true },
+  ], seal: [0.84, 0.14], sealWide: [0.9, 0.25], wide: [
+    { k: 'photo', x: 150, y: 0, w: 1050, h: 900 }, { k: 'scrim', side: 'bottom', size: 520, a: 0.5 }, { k: 'rect', c: 'toneDeep', x: 0, y: 0, w: 150, h: 900 },
+    { k: 'text', role: 'salon', face: 'display', c: 'tone', x: -245, y: 405, w: 640, h: 90, rot: -90, max: 84, lines: 1, align: 'center', valign: 'middle', cas: 'upper' },
+    { k: 'text', role: 'headline', face: 'softItalic', c: 'ink', chip: 'cream', x: 216, y: 400, w: 800, h: 280, max: 60, lines: 3, valign: 'bottom', lh: 1.3 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'onAccent', chip: 'accent', x: 216, y: 722, w: 600, h: 40, max: 26, lines: 1, arrow: true },
   ] },
   { key: 'note-card', name: { vi: 'Thẻ ảnh, ghi chú tay', en: 'Photo card with a note' }, photos: [1, 1], layers: [
     { k: 'photo', x: 0, y: 0, w: W, h: 1350, blur: 28, dim: 0.38, zoom: 1.35 },
@@ -117,6 +187,14 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'hand', c: 'ink', x: 226, y: 922, w: 628, h: 160, rot: 2, max: 74, lines: 2, align: 'center', valign: 'middle', lh: 1.02 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'cream', x: M, y: 1166, w: IN, h: 50, max: 34, lines: 1, align: 'center', arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'cream', x: M, y: 1244, w: IN, h: 36, max: 22, lines: 1, align: 'center' },
+  ], seal: [0.78, 0.18], sealWide: [0.12, 0.26], wide: [
+    { k: 'photo', x: 0, y: 0, w: 1200, h: 900, blur: 28, dim: 0.38, zoom: 1.35 },
+    { k: 'photo', x: 90, y: 100, w: 560, h: 700, rot: -2, border: 14, borderC: 'white', shadow: true },
+    { k: 'text', role: 'salon', face: 'mono', c: 'cream', x: 690, y: 150, w: 440, h: 34, max: 20, lines: 1, align: 'center', cas: 'upper', track: 0.2 },
+    { k: 'rect', c: '#F6ECCB', x: 680, y: 250, w: 460, h: 330, rot: 2 },
+    { k: 'text', role: 'headline', face: 'hand', c: 'ink', x: 704, y: 270, w: 412, h: 290, rot: 2, max: 68, lines: 4, align: 'center', valign: 'middle', lh: 1.04 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'cream', x: 690, y: 644, w: 440, h: 46, max: 30, lines: 1, align: 'center', arrow: true },
+    { k: 'text', role: 'link', face: 'mono', c: 'cream', x: 690, y: 714, w: 440, h: 32, max: 18, lines: 1, align: 'center' },
   ] },
   { key: 'triptych', name: { vi: 'Ba ảnh dọc', en: 'Three tall photos' }, photos: [2, 3], layers: [
     { k: 'fill', c: 'paper' }, { k: 'grain', a: 0.05 },
@@ -125,6 +203,13 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: M, y: 972, w: IN, h: 200, max: 90, lines: 2, align: 'center', valign: 'middle' },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentDeep', x: M, y: 1200, w: IN, h: 46, max: 30, lines: 1, align: 'center', arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'ink', x: M, y: 1266, w: IN, h: 34, max: 22, lines: 1, align: 'center' },
+  ], seal: [0.5, 0.22], sealWide: [0.33, 0.26], wide: [
+    { k: 'fill', c: 'paper' }, { k: 'grain', a: 0.05 },
+    { k: 'photo', i: 1, shape: 'pill', x: 60, y: 170, w: 210, h: 580 }, { k: 'photo', i: 0, shape: 'pill', x: 290, y: 120, w: 210, h: 580 }, { k: 'photo', i: 2, shape: 'pill', x: 520, y: 170, w: 210, h: 580 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'ink', x: 790, y: 150, w: 360, h: 34, max: 20, lines: 1, cas: 'upper', track: 0.16 },
+    { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: 790, y: 220, w: 360, h: 380, max: 68, lines: 5, valign: 'middle' },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentDeep', x: 790, y: 644, w: 360, h: 44, max: 28, lines: 1, arrow: true },
+    { k: 'text', role: 'link', face: 'mono', c: 'ink', x: 790, y: 714, w: 360, h: 30, max: 18, lines: 1 },
   ] },
   { key: 'corner-block', name: { vi: 'Khối màu xéo góc', en: 'Tilted corner block' }, photos: [1, 1], layers: [
     { k: 'photo', x: 0, y: 0, w: W, h: 1350 },
@@ -132,6 +217,12 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'rect', c: 'accent', x: -80, y: 850, w: 940, h: 400, rot: -4 },
     { k: 'text', role: 'headline', face: 'display', c: 'onAccent', x: M, y: 878, w: 740, h: 320, rot: -4, max: 136, lines: 2, cas: 'upper', valign: 'middle', lh: 1.02 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'ink', chip: 'cream', x: 480, y: 1258, w: 524, h: 46, max: 28, lines: 1, align: 'right', arrow: true },
+  ], seal: [0.2, 0.16], sealWide: [0.12, 0.26], wide: [
+    { k: 'photo', x: 0, y: 0, w: 1200, h: 900 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'ink', chip: 'cream', x: 700, y: 140, w: 430, h: 34, max: 20, lines: 1, align: 'right', cas: 'upper', track: 0.12 },
+    { k: 'rect', c: 'accent', x: -60, y: 440, w: 780, h: 290, rot: -3 },
+    { k: 'text', role: 'headline', face: 'display', c: 'onAccent', x: 60, y: 462, w: 610, h: 240, rot: -3, max: 100, lines: 2, cas: 'upper', valign: 'middle', lh: 1.03 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'ink', chip: 'cream', x: 700, y: 724, w: 430, h: 42, max: 26, lines: 1, align: 'right', arrow: true },
   ] },
   { key: 'ticket', name: { vi: 'Thẻ mời', en: 'Invitation card' }, photos: [1, 1], layers: [
     { k: 'photo', x: 0, y: 0, w: W, h: 1350 }, { k: 'scrim', side: 'bottom', size: 600, a: 0.42 },
@@ -141,6 +232,13 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: 150, y: 916, w: 780, h: 190, max: 78, lines: 2, align: 'center', valign: 'middle' },
     { k: 'wave', x: 440, y: 1128, w: 200, c: 'accent', t: 5 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'ink', x: 150, y: 1156, w: 780, h: 46, max: 30, lines: 1, align: 'center', arrow: true },
+  ], seal: [0.84, 0.14], sealWide: [0.14, 0.26], wide: [
+    { k: 'photo', x: 0, y: 0, w: 1200, h: 900 },
+    { k: 'rect', c: 'cream', x: 640, y: 140, w: 490, h: 620, r: 18 }, { k: 'rect', c: 'ink', stroke: 2, x: 658, y: 158, w: 454, h: 584, r: 10 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'accentDeep', x: 690, y: 200, w: 390, h: 34, max: 20, lines: 1, align: 'center', cas: 'upper', track: 0.2 },
+    { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: 690, y: 256, w: 390, h: 320, max: 62, lines: 5, align: 'center', valign: 'middle' },
+    { k: 'wave', x: 795, y: 600, w: 180, c: 'accent', t: 5 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'ink', x: 690, y: 640, w: 390, h: 44, max: 28, lines: 1, align: 'center', arrow: true },
   ] },
   { key: 'shade-row', name: { vi: 'Hàng màu sơn', en: 'Row of shades' }, photos: [1, 1], layers: [
     { k: 'fill', c: 'paper' }, { k: 'grain', a: 0.05 },
@@ -151,6 +249,15 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: M, y: 1030, w: IN, h: 190, max: 84, lines: 2, valign: 'middle' },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentDeep', x: M, y: 1244, w: 500, h: 46, max: 30, lines: 1, arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'ink', x: 540, y: 1252, w: 476, h: 34, max: 22, lines: 1, align: 'right' },
+  ], seal: [0.84, 0.14], sealWide: [0.48, 0.26], wide: [
+    { k: 'fill', c: 'paper' }, { k: 'grain', a: 0.05 },
+    { k: 'photo', shape: 'round', r: 24, x: 60, y: 110, w: 620, h: 680 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'ink', x: 730, y: 130, w: 410, h: 32, max: 20, lines: 1, cas: 'upper', track: 0.12 },
+    { k: 'dot', x: 766, y: 226, r: 36, c: 'tone' }, { k: 'ring', x: 766, y: 226, r: 36, c: 'ink', w: 2 },
+    { k: 'dot', x: 848, y: 226, r: 36, c: 'accentSoft' }, { k: 'dot', x: 930, y: 226, r: 36, c: 'accent' }, { k: 'dot', x: 1012, y: 226, r: 36, c: 'accentDeep' }, { k: 'dot', x: 1094, y: 226, r: 36, c: 'toneDeep' },
+    { k: 'text', role: 'headline', face: 'soft', c: 'ink', x: 730, y: 290, w: 410, h: 320, max: 68, lines: 4, valign: 'middle' },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentDeep', x: 730, y: 644, w: 410, h: 44, max: 28, lines: 1, arrow: true },
+    { k: 'text', role: 'link', face: 'mono', c: 'ink', x: 730, y: 714, w: 410, h: 30, max: 18, lines: 1 },
   ] },
   { key: 'outline-type', name: { vi: 'Chữ viền trên ảnh', en: 'Outlined type' }, photos: [1, 1], layers: [
     { k: 'photo', x: 0, y: 0, w: W, h: 1350, dim: 0.44 },
@@ -158,6 +265,12 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'display', c: 'cream', outline: 5, x: 54, y: 250, w: 972, h: 850, max: 236, min: 90, lines: 4, align: 'center', valign: 'middle', cas: 'upper', lh: 1.04 },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'ink', chip: 'cream', x: M, y: 1186, w: IN, h: 48, max: 30, lines: 1, align: 'center', arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'cream', x: M, y: 1270, w: IN, h: 34, max: 22, lines: 1, align: 'center' },
+  ], seal: [0.86, 0.14], sealWide: [0.92, 0.25], wide: [
+    { k: 'photo', x: 0, y: 0, w: 1200, h: 900, dim: 0.44 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'cream', x: 80, y: 134, w: 1040, h: 34, max: 22, lines: 1, align: 'center', cas: 'upper', track: 0.2 },
+    { k: 'text', role: 'headline', face: 'display', c: 'cream', outline: 5, x: 80, y: 190, w: 1040, h: 450, max: 190, min: 70, lines: 3, align: 'center', valign: 'middle', cas: 'upper', lh: 1.04 },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'ink', chip: 'cream', x: 80, y: 668, w: 1040, h: 44, max: 28, lines: 1, align: 'center', arrow: true },
+    { k: 'text', role: 'link', face: 'mono', c: 'cream', x: 80, y: 738, w: 1040, h: 32, max: 20, lines: 1, align: 'center' },
   ] },
   { key: 'fanned-cards', name: { vi: 'Ba ảnh xoè quạt', en: 'Fanned photo cards' }, photos: [2, 3], layers: [
     { k: 'fill', c: 'toneDeep' }, { k: 'grain', a: 0.06 },
@@ -167,6 +280,14 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'photo', i: 0, x: 250, y: 390, w: 580, h: 740, rot: -1, border: 12, borderC: 'white', shadow: true },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentSoft', x: M, y: 1196, w: IN, h: 48, max: 32, lines: 1, align: 'center', arrow: true },
     { k: 'text', role: 'salon', face: 'mono', c: 'tone', x: M, y: 1268, w: IN, h: 36, max: 22, lines: 1, align: 'center', cas: 'upper', track: 0.2 },
+  ], seal: [0.84, 0.34], sealWide: [0.1, 0.74], wide: [
+    { k: 'fill', c: 'toneDeep' }, { k: 'grain', a: 0.06 },
+    { k: 'photo', i: 1, x: 60, y: 200, w: 350, h: 460, rot: -8, border: 10, borderC: 'white', shadow: true },
+    { k: 'photo', i: 2, x: 340, y: 180, w: 340, h: 450, rot: 7, border: 10, borderC: 'white', shadow: true },
+    { k: 'photo', i: 0, x: 190, y: 200, w: 380, h: 510, rot: -1, border: 10, borderC: 'white', shadow: true },
+    { k: 'text', role: 'salon', face: 'mono', c: 'tone', x: 750, y: 150, w: 390, h: 34, max: 20, lines: 1, cas: 'upper', track: 0.18 },
+    { k: 'text', role: 'headline', face: 'softItalic', c: 'cream', x: 750, y: 220, w: 390, h: 380, max: 70, lines: 4, valign: 'middle' },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'accentSoft', x: 750, y: 646, w: 390, h: 44, max: 28, lines: 1, arrow: true },
   ] },
   { key: 'half-arch', name: { vi: 'Nửa vòm, chữ cắt dán', en: 'Half arch, cut-out type' }, photos: [1, 1], layers: [
     { k: 'fill', c: 'tone' }, { k: 'grain', a: 0.05 },
@@ -176,6 +297,13 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'wave', x: M, y: 1136, w: 260, c: 'accent' },
     { k: 'text', role: 'cta', face: 'bodyBold', c: 'toneDeep', x: M, y: 1176, w: 700, h: 50, max: 34, lines: 1, arrow: true },
     { k: 'text', role: 'link', face: 'mono', c: 'toneDeep', x: M, y: 1250, w: IN, h: 36, max: 22, lines: 1 },
+  ], seal: [0.84, 0.2], sealWide: [0.9, 0.26], wide: [
+    { k: 'fill', c: 'tone' }, { k: 'grain', a: 0.05 },
+    { k: 'photo', shape: 'arch', x: 640, y: 70, w: 620, h: 900 },
+    { k: 'text', role: 'salon', face: 'mono', c: 'toneDeep', x: 60, y: 140, w: 500, h: 34, max: 20, lines: 1, cas: 'upper', track: 0.14 },
+    { k: 'text', role: 'headline', face: 'display', c: 'toneDeep', chip: 'tone', x: 70, y: 210, w: 660, h: 430, max: 104, min: 46, lines: 3, cas: 'upper', valign: 'bottom', lh: 1.26 },
+    { k: 'wave', x: 62, y: 668, w: 240, c: 'accent' },
+    { k: 'text', role: 'cta', face: 'bodyBold', c: 'toneDeep', x: 60, y: 700, w: 560, h: 46, max: 30, lines: 1, arrow: true },
   ] },
   { key: 'thin-frame', name: { vi: 'Khung mảnh sang trọng', en: 'Thin frame' }, photos: [1, 1], layers: [
     { k: 'photo', x: 0, y: 0, w: W, h: 1350 },
@@ -185,5 +313,12 @@ export const NAIL_RECIPES: Recipe[] = [
     { k: 'text', role: 'headline', face: 'fineItalic', c: 'cream', x: 110, y: 900, w: 860, h: 270, max: 120, lines: 2, align: 'center', valign: 'bottom', shadow: true, lh: 1 },
     { k: 'rect', c: 'cream', x: 500, y: 1196, w: 80, h: 3 },
     { k: 'text', role: 'cta', face: 'body', c: 'cream', x: 110, y: 1218, w: 860, h: 40, max: 26, lines: 1, align: 'center', cas: 'upper', track: 0.14, arrow: true },
+  ], seal: [0.84, 0.2], sealWide: [0.88, 0.36], wide: [
+    { k: 'photo', x: 0, y: 0, w: 1200, h: 900 }, { k: 'scrim', side: 'top', size: 340, a: 0.55 }, { k: 'scrim', side: 'bottom', size: 560, a: 0.76 },
+    { k: 'rect', c: 'cream', stroke: 3, x: 40, y: 126, w: 1120, h: 648 },
+    { k: 'text', role: 'salon', face: 'fine', c: 'cream', x: 100, y: 156, w: 1000, h: 44, max: 30, lines: 1, align: 'center', cas: 'upper', track: 0.3 },
+    { k: 'text', role: 'headline', face: 'fineItalic', c: 'cream', x: 140, y: 430, w: 920, h: 230, max: 100, lines: 2, align: 'center', valign: 'bottom', shadow: true, lh: 1 },
+    { k: 'rect', c: 'cream', x: 560, y: 684, w: 80, h: 3 },
+    { k: 'text', role: 'cta', face: 'body', c: 'cream', x: 140, y: 704, w: 920, h: 36, max: 24, lines: 1, align: 'center', cas: 'upper', track: 0.14, arrow: true },
   ] },
 ];

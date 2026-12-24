@@ -21,11 +21,13 @@
 import { coverRect } from './design-layout';
 import { bodyFont, displayFont, fineFont, handFont, monoFont, softFont } from './design-draw';
 import { fitBlock, shade, tint, type ComposeWords, type Pic } from './design-compose';
-import { stream } from './design-occasion';
+import { drawOccasion, occasionAccent, stream } from './design-occasion';
 import { fontsReady } from './design-draw';
 
 type Ctx = CanvasRenderingContext2D;
 export const SHEET = { w: 1080, h: 1350 } as const;
+/** rt608: the wide sheet (4:3, for Google). A phone shows its middle 16:9 band, so type stays between y 112 and 788. */
+export const WIDE_SHEET = { w: 1200, h: 900 } as const;
 
 /** A colour: a hex, or a name the renderer fills in from the post (`accent`) or its photo (`tone`). */
 export type Tone = 'accent' | 'accentDeep' | 'accentSoft' | 'onAccent' | 'tone' | 'toneDeep' | 'paper' | 'ink' | 'cream' | 'white' | 'black' | `#${string}`;
@@ -56,6 +58,11 @@ export interface Recipe {
   /** how many photos it shows at least, and at most */
   photos: [number, number];
   layers: Layer[];
+  /** rt608: where an occasion's seal sits (centre, as a share of the sheet) — on the photo, clear of the type */
+  seal: [number, number];
+  /** rt608: the same look on the wide sheet (1200×900), and its seal */
+  wide: Layer[];
+  sealWide: [number, number];
 }
 
 // ------------------------------------------------------------------ colour (pure)
@@ -192,11 +199,16 @@ function grain(ctx: Ctx, W: number, H: number, a: number) {
   ctx.restore();
 }
 
-/** Draw one recipe onto a W×H canvas (4:5). */
-export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords) {
-  const s = W / SHEET.w; const pal = paletteOf(words.accent, pics[0] ? averageOf(pics[0]) : null);
+/**
+ * Draw one recipe onto a W×H canvas: the feed sheet (4:5), or with `shape`
+ * 'wide' the wide one (4:3). For an occasion the season's colour stands in for
+ * the shop's and the seal goes where the recipe says.
+ */
+export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' = 'feed') {
+  const wide = shape === 'wide'; const layers = wide ? recipe.wide : recipe.layers;
+  const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), pics[0] ? averageOf(pics[0]) : null);
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  for (const l of recipe.layers) {
+  for (const l of layers) {
     if (l.k === 'fill') { ctx.fillStyle = colourOf(l.c, pal); ctx.fillRect(0, 0, W, H); }
     else if (l.k === 'grain') grain(ctx, W, H, l.a ?? 0.05);
     else if (l.k === 'photo') drawPhoto(ctx, l, s, pics, pal, words.focus);
@@ -247,10 +259,11 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
     ctx.globalAlpha = 1;
   }
   ctx.restore();
+  drawOccasion(ctx, W, H, words.occasion, { compose: 'recipe', shape, headline: words.headline, lang: words.lang, spot: wide ? recipe.sealWide : recipe.seal });
 }
 
 /** The cover drawn from a recipe: 1080×1350 JPEG. */
-export async function designRecipe(photos: Blob[], words: ComposeWords, recipe: Recipe): Promise<Blob> {
+export async function designRecipe(photos: Blob[], words: ComposeWords, recipe: Recipe, shape: 'feed' | 'wide' = 'feed'): Promise<Blob> {
   const urls: string[] = [];
   try {
     await fontsReady();
@@ -260,8 +273,9 @@ export async function designRecipe(photos: Blob[], words: ComposeWords, recipe: 
       const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image')); i.src = u; });
       pics.push({ el: img, w: img.naturalWidth, h: img.naturalHeight });
     }
-    const c = document.createElement('canvas'); c.width = SHEET.w; c.height = SHEET.h;
-    drawRecipe(c.getContext('2d')!, c.width, c.height, recipe, pics, words);
+    const sheet = shape === 'wide' ? WIDE_SHEET : SHEET;
+    const c = document.createElement('canvas'); c.width = sheet.w; c.height = sheet.h;
+    drawRecipe(c.getContext('2d')!, c.width, c.height, recipe, pics, words, shape);
     return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('export'))), 'image/jpeg', 0.92));
   } finally { for (const u of urls) URL.revokeObjectURL(u); }
 }

@@ -52,6 +52,22 @@ export function PlanWeekApprove({ token, vi, onDone, onOpenDay }: { token: strin
     finally { setBusy(false); }
   }
 
+  // rt637 — THE WHOLE WEEK DESIGNED AGAIN, in one press: every draft that is ready and still ticked gets a new look
+  // (the next ones in the shop's own set), one after another. Nothing already on the calendar or posted is touched.
+  const [again, setAgain] = useState<{ done: number; total: number } | null>(null);
+  async function redesignWeek() {
+    if (!view || !ready.length || busy || again) return;
+    const days = ready.map((i) => i.day); let ok = 0; const bad: string[] = [];
+    setMsg(null); setAgain({ done: 0, total: days.length });
+    for (const d of days) {
+      try { await apiFetch(`/content/plan-sheet/draft/${d}/redesign`, { method: 'POST', token, body: {}, quiet: true }); ok += 1; } catch { bad.push(dm(d)); }
+      setAgain({ done: ok + bad.length, total: days.length });
+    }
+    setAgain(null);
+    setMsg({ ok: !bad.length, text: T(`Đã yêu cầu thiết kế lại ${ok} bài; máy dựng xong thì bài tự cập nhật.${bad.length ? ` Chưa được: ${bad.join(', ')}.` : ''}`, `${ok} posts sent to be designed again.${bad.length ? ` Failed: ${bad.join(', ')}.` : ''}`) });
+    await load(view.from);
+  }
+
   const tone = (s: Item['state']) => (s === 'ready' ? 'var(--ink-good)' : s === 'scheduled' || s === 'posted' ? 'var(--c94a3b8)' : 'var(--ink-warn)');
   const label = (i: Item) => (i.state === 'ready' ? T('Sẵn sàng', 'Ready') : i.why);
   const navBtn = { fontFamily: 'inherit', minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 700, cursor: 'pointer' } as const;
@@ -100,6 +116,10 @@ export function PlanWeekApprove({ token, vi, onDone, onOpenDay }: { token: strin
         <button type="button" disabled={busy || !ready.length} onClick={() => void approve()}
           style={{ fontFamily: 'inherit', minHeight: 44, padding: '0 16px', borderRadius: 10, border: '1px solid var(--ink-good)', background: 'transparent', color: 'var(--ink-good)', fontSize: 14, fontWeight: 700, cursor: busy || !ready.length ? 'not-allowed' : 'pointer', opacity: busy || !ready.length ? 0.5 : 1 }}>
           {busy ? T('Đang lên lịch…', 'Scheduling…') : T(`Duyệt & lên lịch ${ready.length} bài`, `Approve & schedule ${ready.length}`)}
+        </button>
+        <button type="button" disabled={busy || !!again || !ready.length} onClick={() => void redesignWeek()}
+          style={{ fontFamily: 'inherit', minHeight: 44, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, fontWeight: 600, cursor: busy || again || !ready.length ? 'not-allowed' : 'pointer', opacity: busy || again || !ready.length ? 0.5 : 1 }}>
+          {again ? T(`Đang gửi ${again.done}/${again.total}…`, `Sending ${again.done}/${again.total}…`) : T(`Thiết kế lại ${ready.length} bài`, `Design ${ready.length} again`)}
         </button>
         <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bài sẽ lên lịch đúng ngày và gửi tiệm duyệt. Bỏ tích bài nào chưa ưng; muốn sửa thì mở ngày đó trong bảng plan bên dưới.', 'Posts go on the calendar and to the salon for approval. Untick any you are not happy with; to edit one, open its day in the plan below.')}</span>
       </div>

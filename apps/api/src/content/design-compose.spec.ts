@@ -2,7 +2,7 @@
  * rt592 — which compositions a trade's photo post is drawn in.
  */
 import { COMPOSE_NAMES, composesFor, styleFor } from './design-style';
-import { designSpecFor } from './autopilot';
+import { designSpecFor, withCompose } from './autopilot';
 import { dayIndex } from './plan-draft.service';
 
 describe('rt592 compositions by trade', () => {
@@ -46,5 +46,22 @@ describe('rt592 compositions by trade', () => {
     expect(designSpecFor({ kind: 'video', assetIds: ['a'] }, 0, o).compose).toBeUndefined();
     // an older caller with no trade style still gets the plain spec
     expect(designSpecFor({ kind: 'photo', assetIds: ['a'] }, 0, { ...o, style: undefined }).compose).toBeUndefined();
+  });
+  it('rt593: a photo post queued before the compositions existed gets its trade\'s layout when handed to the renderer', () => {
+    const old = { kind: 'photo', industry: 'NAIL', headline: 'Winter Sparkle Set', assetIds: ['a', 'b', 'c'] };
+    const out = withCompose(old, 'post-1');
+    expect(['swatch', 'grid', 'poster']).toContain(out.compose);
+    expect(old).not.toHaveProperty('compose'); // the stored spec is not touched
+    expect(withCompose(old, 'post-1').compose).toBe(out.compose); // the same post always gets the same layout
+  });
+  it('rt593: leaves reels, chosen compositions, option sets, templates and trade-less specs alone', () => {
+    expect(withCompose({ kind: 'reel', industry: 'NAIL', assetIds: ['a'] }, 'x')).not.toHaveProperty('compose');
+    expect(withCompose({ kind: 'photo', industry: 'NAIL', compose: 'grid', assetIds: ['a', 'b'] }, 'x').compose).toBe('grid');
+    expect(withCompose({ kind: 'photo', industry: 'NAIL', options: [{ template: {} }], assetIds: ['a'] }, 'x')).not.toHaveProperty('compose');
+    expect(withCompose({ kind: 'photo', industry: 'NAIL', template: { id: 't' }, assetIds: ['a'] }, 'x')).not.toHaveProperty('compose');
+    expect(withCompose({ kind: 'photo', assetIds: ['a'] }, 'x')).not.toHaveProperty('compose');
+  });
+  it('rt593: one photo never gets the grid', () => {
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) expect(withCompose({ kind: 'photo', industry: 'NAIL', assetIds: ['only'] }, id).compose).not.toBe('grid');
   });
 });

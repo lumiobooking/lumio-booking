@@ -459,6 +459,22 @@ export function designSpecFor(
   };
 }
 
+/**
+ * rt593 — a photo post planned BEFORE the compositions existed still waits in
+ * the drawing queue with the old spec. When it is handed to the renderer it
+ * gets its trade's composition too, so nothing new is drawn in last season's
+ * frame. A spec that already has one, has options to pick from, or was given
+ * a designer's template is left exactly as it is. `seed` turns the layouts
+ * (the post's id). Pure; the stored row is not changed.
+ */
+export function withCompose<T extends Record<string, unknown>>(spec: T, seed: string): T & { compose?: string } {
+  if (spec.kind !== 'photo' || spec.compose || spec.template || (Array.isArray(spec.options) && spec.options.length) || !spec.industry) return spec;
+  const n = Array.isArray(spec.assetIds) ? spec.assetIds.length : 1;
+  let h = 0; for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  const pick = composesFor(String(spec.industry), n, h)[0];
+  return pick ? { ...spec, compose: pick } : spec;
+}
+
 /** The booking link as it is printed on a picture: no scheme, no trailing slash. */
 export function printedLink(url: string | null | undefined): string {
   return String(url ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '');

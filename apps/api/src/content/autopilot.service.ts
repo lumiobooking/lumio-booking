@@ -21,7 +21,7 @@ import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
-  BIN_MAX, READS_PER_DAY, DRIVE_REF_MAX, driveImportPlan, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  BIN_MAX, READS_PER_DAY, DRIVE_REF_MAX, driveImportPlan, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, withCompose, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -619,7 +619,7 @@ export class AutopilotService {
     const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true, transcript: true } }).catch(() => []) : [];
     return {
       items: rows.map((r) => {
-        const spec = (r.designSpec ?? {}) as Record<string, unknown>;
+        const spec = withCompose((r.designSpec ?? {}) as Record<string, unknown>, String(r.id));
         const want = ((spec.assetIds as string[] | undefined) ?? []);
         return { id: r.id, spec, assets: want.map((id) => assets.find((a) => a.id === id)).filter(Boolean).map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
       }).filter((x) => x.assets.length),
@@ -867,7 +867,7 @@ export class AutopilotService {
     }).catch(() => []);
     const out = [];
     for (const r of rows) {
-      const spec = (r.designSpec ?? {}) as Record<string, unknown>;
+      const spec = withCompose((r.designSpec ?? {}) as Record<string, unknown>, String(r.id));
       const want = ((spec.assetIds as string[] | undefined) ?? []);
       const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, id: { in: want } }, select: { id: true, mediaType: true, transcript: true } }).catch(() => []) : [];
       const t: Row = await this.db.tenant.findUnique({ where: { id: r.tenantId }, select: { name: true } }).catch(() => null);

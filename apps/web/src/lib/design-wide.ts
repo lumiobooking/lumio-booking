@@ -55,18 +55,80 @@ const jpeg = (c: HTMLCanvasElement, q = 0.92) => new Promise<Blob>((res, rej) =>
 // ------------------------------------------------------------------ the album picture
 
 /** One album picture in the cover's 4:5, 1080×1350, no words on it. */
-export async function designSlide(photo: Blob, focus?: [number, number]): Promise<Blob> {
+export async function designSlide(photo: Blob, focus?: [number, number], brand?: string): Promise<Blob> {
   const urls: string[] = [];
   try {
     const [p] = await picsOf([photo], 1, urls);
     const c = document.createElement('canvas'); c.width = FEED.w; c.height = FEED.h;
-    drawSlide(c.getContext('2d')!, c.width, c.height, p, focus);
+    await fontsReady();
+    drawSlide(c.getContext('2d')!, c.width, c.height, p, focus, brand);
     return await jpeg(c);
   } finally { for (const u of urls) URL.revokeObjectURL(u); }
 }
 
 /** rt613: the album picture, drawn on a canvas that is already there — the browser's or the server's. */
-export function drawSlide(ctx: Ctx, W: number, H: number, p: Pic, focus?: [number, number]) {
+export function drawSlide(ctx: Ctx, W: number, H: number, p: Pic, focus?: [number, number], brand?: string) {
+  slidePicture(ctx, W, H, p, focus);
+  drawBrandMark(ctx, W, H, brand, focus);
+}
+
+/**
+ * rt615: which corner the shop's signature goes in — the one farthest from
+ * what the photo is about, the bottom ones first when it is a tie (a
+ * signature reads as one at the foot of a picture). Pure.
+ */
+export function markCorner(focus?: [number, number]): 'br' | 'bl' | 'tr' | 'tl' {
+  const [fx, fy] = focus ?? [0.5, 0.42];
+  const at: Record<'br' | 'bl' | 'tr' | 'tl', [number, number]> = { br: [0.82, 0.93], bl: [0.18, 0.93], tr: [0.82, 0.07], tl: [0.18, 0.07] };
+  let best: 'br' | 'bl' | 'tr' | 'tl' = 'br'; let far = -1;
+  for (const k of ['br', 'bl', 'tr', 'tl'] as const) { const d = Math.hypot(at[k][0] - fx, at[k][1] - fy); if (d > far + 0.04) { far = d; best = k; } }
+  return best;
+}
+
+/** The signature as it is set: capitals, at most 28 characters (a longer name is cut at a word). Pure. */
+export function markText(brand?: string): string {
+  const t = String(brand ?? '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('vi');
+  if (t.length <= 28) return t;
+  const cut = t.slice(0, 28); const sp = cut.lastIndexOf(' ');
+  return (sp > 12 ? cut.slice(0, sp) : cut).trim();
+}
+
+/**
+ * rt615 — THE SHOP'S SIGNATURE on a picture that carries no other words: its
+ * name, small, in spaced capitals of the fine serif with a short rule beside
+ * it, in the quietest corner. It takes its ink from what is under it (cream on
+ * a dark corner, near-black on a light one), so it is always readable and
+ * never a sticker. A picture saved or shared on its own still says whose work it is.
+ */
+export function drawBrandMark(ctx: Ctx, W: number, H: number, brand?: string, focus?: [number, number]) {
+  const text = markText(brand); if (!text) return;
+  const s = W / 1080; const m = 46 * s; const corner = markCorner(focus);
+  const right = corner === 'br' || corner === 'tr'; const top = corner === 'tr' || corner === 'tl';
+  ctx.save();
+  let px = 30 * s; const track = 0.3; const rule = 34 * s; const gap = 14 * s;
+  const width = () => { ctx.font = fineFont(px); kit.spacing(ctx, px * track); return ctx.measureText(text).width; };
+  while (px > 17 * s && width() + rule + gap > W * 0.56) px -= s;
+  const tw = width(); const full = tw + rule + gap;
+  const x0 = right ? W - m - full : m; const base = top ? m + px * 0.8 : H - m;
+  // what is under it: light or dark?
+  let dark = true;
+  try {
+    const d = ctx.getImageData(Math.max(0, Math.round(x0)), Math.max(0, Math.round(base - px)), Math.max(1, Math.round(full)), Math.max(1, Math.round(px * 1.3))).data;
+    let sum = 0; for (let i = 0; i < d.length; i += 16) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    dark = sum / Math.ceil(d.length / 16) < 150;
+  } catch { /* cannot read the canvas: assume a dark corner (the shadow below keeps it readable) */ }
+  const ink = dark ? '#FFF6E6' : '#1B1917';
+  ctx.globalAlpha = 0.94; ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = dark ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.5)'; ctx.shadowBlur = 10 * s;
+  // the rule sits on the outer side, the name toward the picture's edge it belongs to
+  const ruleX = right ? x0 : x0 + tw + gap; const textX = right ? x0 + rule + gap : x0;
+  ctx.fillRect(ruleX, base - px * 0.33, rule, Math.max(1.5, 2 * s));
+  ctx.font = fineFont(px); kit.spacing(ctx, px * track); ctx.fillText(text, textX, base);
+  kit.spacing(ctx, 0);
+  ctx.restore();
+}
+
+function slidePicture(ctx: Ctx, W: number, H: number, p: Pic, focus?: [number, number]) {
   if (slideFit(p.w, p.h) === 'crop') { kit.pic(ctx, p, 0, 0, W, H, focus); return; }
   ctx.save(); ctx.filter = 'blur(36px) brightness(0.6) saturate(1.1)';
   const b = coverRect(p.w, p.h, W, H, 1.2); ctx.drawImage(p.el, b.x, b.y, b.dw, b.dh); ctx.restore();

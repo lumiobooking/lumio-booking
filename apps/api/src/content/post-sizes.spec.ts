@@ -146,3 +146,21 @@ describe('rt606 — the design options shown where the post is looked at', () =>
     expect(designOptionsOf(null, null)).toEqual([]);
   });
 });
+
+import { slidesToOriginals } from './post-sizes';
+describe('rt615 before a redesign the album goes back to its originals', () => {
+  const media = [{ url: 'https://m/cover.jpg', kind: 'image' }, { url: 'https://m/cut2.jpg', kind: 'image' }, { url: 'https://m/cut3.jpg', kind: 'image' }];
+  it('the cover is left; each album picture becomes its original', () => {
+    expect(slidesToOriginals(media, ['https://m/a1.jpg', 'https://m/a2.jpg', 'https://m/a3.jpg'])).toEqual([{ url: 'https://m/cover.jpg', kind: 'image' }, { url: 'https://m/a2.jpg', kind: 'image' }, { url: 'https://m/a3.jpg', kind: 'image' }]);
+  });
+  it('nothing is touched when the album does not line up with the photos, has one picture, or is already the originals', () => {
+    expect(slidesToOriginals(media, ['https://m/a1.jpg', 'https://m/a2.jpg'])).toBeNull();
+    expect(slidesToOriginals([media[0]], ['https://m/a1.jpg'])).toBeNull();
+    expect(slidesToOriginals([media[0], { url: 'https://m/a2.jpg', kind: 'image' }], ['https://m/a1.jpg', 'https://m/a2.jpg'])).toBeNull();
+    expect(slidesToOriginals(null, [])).toBeNull();
+  });
+  it('a clip in the album and a missing original are left as they are', () => {
+    const withClip = [media[0], { url: 'https://m/v.mp4', kind: 'video' }, media[2]];
+    expect(slidesToOriginals(withClip, ['https://m/a1.jpg', null, 'https://m/a3.jpg'])).toEqual([media[0], { url: 'https://m/v.mp4', kind: 'video' }, { url: 'https://m/a3.jpg', kind: 'image' }]);
+  });
+});

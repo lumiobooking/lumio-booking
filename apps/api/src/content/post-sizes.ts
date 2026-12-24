@@ -54,6 +54,24 @@ export function slidesWanted(media: unknown, assets: readonly { id: string; url:
   return out;
 }
 
+/**
+ * rt615: before a post is designed again, its album pictures (not the cover)
+ * go back to the bin originals, so they are cut afresh — with whatever the
+ * cut now carries (the shop's signature). Only when the album still lines up
+ * with the post's photos one to one; otherwise nothing is touched. Pure.
+ */
+export function slidesToOriginals(media: unknown, originals: readonly (string | null | undefined)[]): Media[] | null {
+  if (!Array.isArray(media) || media.length < 2 || media.length !== originals.length) return null;
+  const list = media as Media[];
+  let changed = false;
+  const out = list.map((m, i) => {
+    const o = originals[i];
+    if (i === 0 || !m || m.kind !== 'image' || !o || !HTTPS.test(o) || m.url === o) return m;
+    changed = true; return { url: o, kind: 'image' as const };
+  });
+  return changed ? out : null;
+}
+
 /** The media with one album picture replaced by its cut version, or null when `at` is not an album picture. Pure. */
 export function withSlide(media: unknown, at: number, url: string): Media[] | null {
   if (!Array.isArray(media) || !Number.isInteger(at) || at < 1 || at >= media.length || !HTTPS.test(url)) return null;

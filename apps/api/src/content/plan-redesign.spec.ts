@@ -39,7 +39,8 @@ describe('rt602 — a plan post can be designed again', () => {
     await svc.redesign(team('tenant-a'), day);
     const p = posts[0]; const spec = p.designSpec as Record<string, unknown>;
     expect(p.designState).toBe('todo');
-    expect(p.media).toEqual([{ url: 'https://m/old-cover.jpg', kind: 'image' }, { url: 'https://m/a2-cut.jpg', kind: 'image' }]);
+    // the old cover stays until the new one is ready; rt615: the album picture goes back to its original, to be cut (and signed) again
+    expect(p.media).toEqual([{ url: 'https://m/old-cover.jpg', kind: 'image' }, { url: 'https://m/a2.jpg', kind: 'image' }]);
     expect(spec).toMatchObject({ kind: 'photo', headline: 'Christmas nails', lang: 'en', assetIds: ['a1', 'a2'] });
     expect(spec.compose).toBeTruthy();
     // the old cover's record and its wide version are not carried into the new design

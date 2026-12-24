@@ -22,7 +22,7 @@ import {
   DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem,
  wantedFolders, weekOf, weekStateOf } from './plan-draft';
 
-import { sizedUrl } from './post-sizes';
+import { slidesToOriginals, sizedUrl } from './post-sizes';
 import { occasionOf } from './design-occasion';
 import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor } from './plan-folders';
 
@@ -354,7 +354,7 @@ export class PlanDraftService {
     if (!isDayKey(day)) throw new BadRequestException('day must be YYYY-MM-DD');
     const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day];
     if (!e?.postId) throw new BadRequestException('Ngày này chưa có bài nháp.');
-    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, assetIds: true } }).catch(() => null);
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, assetIds: true, media: true } }).catch(() => null);
     if (!p || p.status === 'cancelled') throw new BadRequestException('Ngày này chưa có bài nháp.');
     await this.redesignOne(user, tenantId, p, e, day);
     return { ok: true, view: await this.viewOf(tenantId, day) };
@@ -368,7 +368,7 @@ export class PlanDraftService {
    */
   async redesignPost(user: AuthenticatedUser, postId: unknown) {
     const tenantId = this.team(user);
-    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, assetIds: true, message: true } }).catch(() => null);
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, assetIds: true, message: true, media: true } }).catch(() => null);
     if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài này.');
     const info = await this.info(tenantId);
     const day = dayKeyTz(new Date(p.scheduledAt), info.tz);
@@ -388,7 +388,7 @@ export class PlanDraftService {
     const old = (p.designSpec ?? {}) as { kind?: string; headline?: string; assetIds?: string[] };
     const ids: string[] = ((Array.isArray(old.assetIds) && old.assetIds.length ? old.assetIds : Array.isArray(p.assetIds) ? p.assetIds : []) as unknown[]).map(String).slice(0, 5);
     if (!ids.length) throw new BadRequestException('Bài này không do máy dựng (ảnh do nhân viên đặt vào), nên không có gì để dựng lại.');
-    const rows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids }, purgedAt: null }, select: { id: true, mediaType: true, category: true, framing: true } }).catch(() => []);
+    const rows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids }, purgedAt: null }, select: { id: true, mediaType: true, category: true, framing: true, url: true } }).catch(() => []);
     const assets = ids.map((id: string) => rows.find((r) => r.id === id)).filter(Boolean) as Row[];
     if (!assets.length || assets[0].id !== ids[0]) throw new BadRequestException('Ảnh/clip gốc của bài không còn trong kho. Chọn ảnh khác cho bài rồi tạo lại.');
     const clips = assets.some((a) => a.mediaType === 'video');
@@ -397,7 +397,9 @@ export class PlanDraftService {
     // rt614: a redesign also puts right a headline that was drawn in the wrong language
     const headline = inLanguage(String(old.headline ?? ''), info.lang, fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry), info.name);
     const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length);
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never } });
+    // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
+    const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never, ...(album ? { media: album as never } : {}) } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
   }

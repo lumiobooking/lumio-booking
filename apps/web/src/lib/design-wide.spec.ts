@@ -39,3 +39,19 @@ describe('rt596 — which wide covers are drawn', () => {
   });
   it('a reel has none', () => { expect(widePlan({ kind: 'reel' })).toEqual([]); });
 });
+
+import { markCorner, markText } from './design-wide';
+
+describe('rt615 the shop\u2019s signature on an album picture', () => {
+  it('goes in the corner farthest from what the photo is about', () => {
+    expect(markCorner([0.3, 0.3])).toBe('br'); expect(markCorner([0.75, 0.8])).toBe('tl'); expect(markCorner([0.2, 0.85])).toBe('tr'); expect(markCorner([0.8, 0.2])).toBe('bl');
+  });
+  it('sits at the foot of the picture when nothing says otherwise', () => {
+    expect(markCorner()).toBe('br'); expect(markCorner([0.5, 0.4])).toBe('br');
+  });
+  it('is the shop\u2019s own name in capitals, Vietnamese marks kept, a long name cut at a word', () => {
+    expect(markText('Lumio Salon')).toBe('LUMIO SALON'); expect(markText('  Tiệm Trà   Vườn Nắng ')).toBe('TIỆM TRÀ VƯỜN NẮNG');
+    expect(markText('The Very Long Named Beauty Studio And Day Spa')).toBe('THE VERY LONG NAMED BEAUTY');
+  });
+  it('a post with no shop name gets no mark', () => { expect(markText('')).toBe(''); expect(markText(undefined)).toBe(''); });
+});

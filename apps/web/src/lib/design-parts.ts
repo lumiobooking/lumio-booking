@@ -50,7 +50,7 @@ export async function designParts(
     for (const s of want?.slides ?? []) {
       const a = fixed.find((x) => x.id === s.asset && x.mediaType !== 'video');
       if (!a) continue;
-      try { out.push({ blob: await designSlide(a.blob, s.focus), name: `slide-${s.at + 1}.jpg`, kind: 'image', slide: s.at }); } catch { /* the album keeps the original */ }
+      try { out.push({ blob: await designSlide(a.blob, s.focus, spec.salon), name: `slide-${s.at + 1}.jpg`, kind: 'image', slide: s.at }); } catch { /* the album keeps the original */ }
     }
     if (want?.sizes?.includes('wide')) {
       const photos = fixed.filter((a) => a.mediaType !== 'video').map((a) => a.blob);

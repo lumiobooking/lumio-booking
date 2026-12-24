@@ -821,7 +821,7 @@ export class AutopilotService {
     for (const s of parts.slides) {
       const at = photos.findIndex((a) => String(a.id) === s.asset);
       if (at < 0 || at >= bufs.length) continue;
-      try { await put(await drawer.slide(bufs[at], s.focus), `slide-${s.at + 1}.jpg`, NaN, { slide: s.at }); } catch (e) { if (e instanceof Error && e.message === 'no longer waiting') throw e; }
+      try { await put(await drawer.slide(bufs[at], s.focus, words.salon), `slide-${s.at + 1}.jpg`, NaN, { slide: s.at }); } catch (e) { if (e instanceof Error && e.message === 'no longer waiting') throw e; }
     }
     // then the wide covers, as the browsers do: the cover that completes the set is what finishes the post
     if (parts.sizes.includes('wide' as SizeKey)) for (const [i, key] of looks.entries()) await put(await drawer.draw(key, 'wide', bufs, words), `wide-${i + 1}.jpg`, i, { size: 'wide' as SizeKey });

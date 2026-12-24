@@ -24,7 +24,7 @@ export interface Drawer {
   /** the finished JPEG: the feed sheet (1080×1350) or the wide one (1200×900) */
   draw(recipe: Look, shape: 'feed' | 'wide', photos: Buffer[], words: DrawWords): Promise<Buffer>;
   /** rt613: one album picture cut to the cover's shape (1080×1350), no words on it */
-  slide(photo: Buffer, focus?: [number, number]): Promise<Buffer>;
+  slide(photo: Buffer, focus?: [number, number], brand?: string): Promise<Buffer>;
 }
 
 /** A photo is never drawn from more pixels than this on its long side — a phone photo decoded whole is ~50 MB each. */
@@ -87,10 +87,10 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
     };
     return {
       has: (look, photos) => { const r = find(look); return !!r && recipe.recipeFits(r, photos); },
-      slide: async (photo, focus) => {
+      slide: async (photo, focus, brand) => {
         if (!wide?.drawSlide) throw new Error('slides are not built');
         const out = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h);
-        wide.drawSlide(out.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, await picOf(photo), focus);
+        wide.drawSlide(out.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, await picOf(photo), focus, brand);
         return out.toBuffer('image/jpeg', 92) as Buffer;
       },
       draw: async (key, shape, photos, words) => {

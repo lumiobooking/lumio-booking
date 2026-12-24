@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { useIsMobile } from '../lib/responsive';
 import { ind } from '../lib/ui-industry';
@@ -50,6 +50,12 @@ export interface DetailPost {
   commentLog?: { channel: string; text: string; dueAt: string; status: 'pending' | 'posted' | 'failed'; error?: string | null; fix?: string | null }[];
   mediaPurged?: boolean;
   google?: { button: string; url: string | null } | null;
+  /** rt604: the cover as Google shows it (drawn wide), when there is one */
+  wide?: string | null;
+  /** the designer machine is drawing this post again right now */
+  designing?: boolean;
+  /** the machine drew this post, so it can be asked to draw it again */
+  canRedesign?: boolean;
 }
 
 const CH_NAME: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google Business', tiktok: 'TikTok' };
@@ -78,7 +84,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -89,8 +95,13 @@ export function PostDetailModal({
   /** Post again with the failing channel dropped from this post (see failedChannel). */
   onPublishWithout?: ((channel: string) => void) | null;
   onCancel?: (() => void) | null;
+  /** rt604: "Thiết kế lại" for this post — resolves to null when sent, or to the reason it could not be */
+  onRedesign?: (() => Promise<string | null>) | null;
   busy?: boolean;
 }) {
+  // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
+  const [sel, setSel] = useState(0);
+  const [redo, setRedo] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
   const T = (a: string, b: string) => ind(vi ? a : b);
   const mobile = useIsMobile(760);
   // "instagram: User access is restricted · facebook: …" — the error names the
@@ -114,8 +125,11 @@ export function PostDetailModal({
   const viewerWall = instantToWall(post.scheduledAt, viewerTz);
   const sameZone = !salonTz || salonTz === viewerTz;
   const st = STATUS[post.status] ?? STATUS.draft;
-  const cover = post.media?.[0] ?? null;
-  const others = (post.media ?? []).slice(1);
+  const frames: { url: string; kind: string; tag: string }[] = [
+    ...(post.media ?? []).map((m, i) => ({ ...m, tag: String(i + 1) })),
+    ...(post.wide ? [{ url: post.wide, kind: 'image', tag: 'Google' }] : []),
+  ];
+  const cover = frames[Math.min(sel, Math.max(0, frames.length - 1))] ?? null;
   const live = post.status === 'posted' || post.status === 'publishing';
 
   const Row = ({ k, v }: { k: string; v: ReactNode }) => (
@@ -142,24 +156,34 @@ export function PostDetailModal({
       >
         {/* The picture, as big as the box allows. It is what the customer will
             see; it is the first thing the person checking should see too. */}
-        <div style={{ background: 'var(--c0f172a)', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: mobile ? 200 : 360, maxHeight: mobile ? '38vh' : '94vh', position: 'relative' }}>
+        <div style={{ background: 'var(--c0f172a)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10, minHeight: mobile ? 200 : 360, minWidth: 0 }}>
           {post.mediaPurged ? (
-            <div style={{ color: 'var(--c64748b)', fontSize: 12, textAlign: 'center', padding: 20 }}>{T('File đã được dọn sau khi đăng — bài trên trang vẫn còn.', 'Files were cleaned up after publishing — the post itself is still live.')}</div>
+            <div style={{ color: 'var(--c64748b)', fontSize: 12, textAlign: 'center', padding: 20 }}>{T('File đã được dọn sau khi đăng — bài trên trang vẫn còn.', 'Files were cleaned up after publishing — the post on the page is still there.')}</div>
           ) : cover ? (
+            // The WHOLE picture, never cut: its height is held to the window, less the strip of pictures under it.
             cover.kind === 'video'
-              ? <video src={cover.url} controls style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
-              : <img src={cover.url} alt="" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+              ? <video key={cover.url} src={cover.url} controls style={{ maxWidth: '100%', maxHeight: mobile ? '34vh' : `calc(94vh - ${frames.length > 1 ? 110 : 30}px)`, objectFit: 'contain', borderRadius: 8 }} />
+              // eslint-disable-next-line @next/next/no-img-element
+              : <img key={cover.url} src={cover.url} alt="" style={{ maxWidth: '100%', maxHeight: mobile ? '34vh' : `calc(94vh - ${frames.length > 1 ? 110 : 30}px)`, objectFit: 'contain', borderRadius: 8 }} />
           ) : (
             <div style={{ padding: 24, color: 'var(--c94a3b8)', fontSize: 13, textAlign: 'center' }}>{T('Bài chỉ có chữ, không có hình.', 'Text-only post, no media.')}</div>
           )}
-          {others.length > 0 && (
-            <div style={{ position: 'absolute', bottom: 8, left: 8, display: 'flex', gap: 4 }}>
-              {others.slice(0, 6).map((m, i) => (
-                <div key={i} style={{ width: 40, height: 40, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--c334155)', background: 'var(--c1e293b)' }}>
-                  {m.kind === 'video' ? <div style={{ fontSize: 16, textAlign: 'center', lineHeight: '40px' }}>🎬</div> : <img src={m.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-                </div>
-              ))}
-              {others.length > 6 && <div style={{ fontSize: 11, color: 'var(--ccbd5e1)', alignSelf: 'center' }}>+{others.length - 6}</div>}
+          {!post.mediaPurged && frames.length > 1 && (
+            <div role="tablist" aria-label={T('Các ảnh của bài', 'Pictures of this post')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {frames.map((m, i) => {
+                const on = frames[Math.min(sel, frames.length - 1)] === m;
+                return (
+                  <button key={`${m.url}-${i}`} type="button" role="tab" aria-selected={on} onClick={() => setSel(i)}
+                    title={m.tag === 'Google' ? T('Bản ngang gửi lên Google', 'The wide version sent to Google') : T(`Ảnh ${m.tag}`, `Picture ${m.tag}`)}
+                    style={{ all: 'unset', cursor: 'pointer', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                    <span style={{ width: m.tag === 'Google' ? 64 : 48, height: 48, borderRadius: 7, overflow: 'hidden', border: `2px solid ${on ? 'var(--ink-link)' : 'var(--c334155)'}`, background: 'var(--c1e293b)', display: 'grid', placeItems: 'center' }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {m.kind === 'video' ? <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>video</span> : <img src={m.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                    </span>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: on ? 'var(--ink-link)' : 'var(--c94a3b8)' }}>{m.tag}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -286,10 +310,22 @@ export function PostDetailModal({
             {post.held?.note && <Row k={T('Tiệm nhắn', 'Client')} v={<span style={{ color: 'var(--ink-warn)' }}>{post.held.note}</span>} />}
           </div>
 
+          {(post.designing || redo.text) && (
+            <div role="status" style={{ fontSize: 13, lineHeight: 1.5, fontWeight: 600, color: redo.text && !redo.ok ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
+              {redo.text && !redo.ok ? redo.text : T('Máy đang thiết kế lại bài này. Ảnh mới tự thay vào sau vài phút.', 'This post is being designed again. The new picture replaces this one in a few minutes.')}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto', paddingTop: 4 }}>
             {!live && (
               <button type="button" onClick={onEdit} disabled={busy} style={{ minHeight: 38, padding: '0 16px', borderRadius: 9, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                 ✏️ {T('Sửa bài', 'Edit')}
+              </button>
+            )}
+            {onRedesign && post.canRedesign && !post.designing && !redo.ok && (
+              <button type="button" disabled={busy || redo.busy}
+                onClick={async () => { setRedo({ busy: true }); const why = await onRedesign(); setRedo(why ? { busy: false, ok: false, text: why } : { busy: false, ok: true, text: 'ok' }); }}
+                style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {redo.busy ? T('Đang gửi…', 'Sending…') : T('Thiết kế lại', 'Design again')}
               </button>
             )}
             {onPublishWithout && failedChannel && !live && (

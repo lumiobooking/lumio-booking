@@ -11,7 +11,7 @@ import { gbpPhotoOf,
   metaErrorText,
   deleteRefusal, instagramMedia,
 } from './social-publish';
-import { mediaForChannel, sizedUrls } from './post-sizes';
+import { mediaForChannel, sizedUrl, sizedUrls } from './post-sizes';
 import { stripFlags } from './no-flags';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, type MediaStore } from './media-store';
@@ -823,6 +823,7 @@ export class SocialPublishService {
     };
     const posts = (rows ?? []).map((r) => {
       const media = this.mediaOf(r);
+      const design = { spec: (r.designSpec ?? null) as { assetIds?: unknown[] } | null, state: (r as { designState?: string | null }).designState ?? null };
       const channels = this.channelsOf(r);
       const plan = planPublish({ channels, message: r.message, media, tiktok: this.tiktokOf(r) }, conn?.page ?? null, gbp, tt, igd);
       return {
@@ -865,6 +866,10 @@ export class SocialPublishService {
         // The files are gone from storage; the post itself is untouched on
         // Facebook. The screen draws a placeholder instead of a broken image.
         mediaPurged: Boolean(r.mediaPurgedAt),
+        // rt604: what the reading view needs to show the whole post and offer "Thiết kế lại" on it
+        wide: sizedUrl(design.spec, this.mediaOf(r)[0]?.url, 'wide'),
+        designing: design.state === 'todo',
+        canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,
         // Only meaningful while it is still waiting; a posted row's page state
         // says nothing about what already went out.
         blockers: r.status === 'draft' || r.status === 'scheduled' ? [...plan.problems, ...dupWarn(r)] : [],

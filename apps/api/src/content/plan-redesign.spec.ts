@@ -47,8 +47,8 @@ describe('rt602 — a plan post can be designed again', () => {
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant-a', action: 'content.plan_redesign' }));
   });
 
-  it('a post already on the calendar, already out, or drawn by hand is refused, and nothing changes', async () => {
-    for (const status of ['scheduled', 'posted', 'publishing']) {
+  it('a post already out, or drawn by hand, is refused, and nothing changes', async () => {
+    for (const status of ['posted', 'publishing']) {
       const { svc, posts, team } = make(); posts[0].status = status; const before = JSON.stringify(posts[0]);
       await expect(svc.redesign(team('tenant-a'), day)).rejects.toThrow();
       expect(JSON.stringify(posts[0])).toBe(before);
@@ -103,10 +103,13 @@ describe('rt603 — "Thiết kế lại" on the one post open on the calendar', 
     await expect(svc.redesignPost(team('tenant-a'), 'post-b')).rejects.toThrow();
     expect(JSON.stringify(posts[2])).toBe(before);
   });
-  it('a salon owner cannot use it; a scheduled post is refused', async () => {
+  it('a salon owner cannot use it', async () => {
     const { svc, posts, team } = mk();
     await expect(svc.redesignPost({ userId: 'u', role: UserRole.SALON_ADMIN, tenantId: 'tenant-a' } as never, 'post-a')).rejects.toThrow();
-    posts[0].status = 'scheduled';
-    await expect(svc.redesignPost(team('tenant-a'), 'post-a')).rejects.toThrow(/đã lên lịch/);
+  });
+  it('rt604: a post already on the calendar can be designed again — it stays scheduled and keeps its old picture meanwhile', async () => {
+    const { svc, posts, team } = mk(); posts[0].status = 'scheduled';
+    await svc.redesignPost(team('tenant-a'), 'post-a');
+    expect(posts[0]).toMatchObject({ status: 'scheduled', designState: 'todo', media: [{ url: 'https://m/old.jpg', kind: 'image' }] });
   });
 });

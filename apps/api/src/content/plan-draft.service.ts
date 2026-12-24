@@ -277,7 +277,7 @@ export class PlanDraftService {
         status: p.status, scheduledAt: p.scheduledAt, writerName: p.writerName ?? null, designerName: p.designerName ?? null, teamNote: p.teamNote ?? null, lastError: p.lastError ?? null,
         // rt590: the machine's design state and, with templates, the options to pick from
         // rt602: the machine drew this post (it has the photos it used), so it can be asked to draw it again
-        canRedesign: p.status === 'draft' && p.designState !== 'todo' && Array.isArray((p.designSpec as Row)?.assetIds) && (p.designSpec as Row).assetIds.length > 0,
+        canRedesign: (p.status === 'draft' || p.status === 'scheduled') && p.designState !== 'todo' && Array.isArray((p.designSpec as Row)?.assetIds) && (p.designSpec as Row).assetIds.length > 0,
         designState: p.designState ?? null, options, chosen: Number.isInteger(ds.chosen) ? ds.chosen : 0,
         // rt596: the cover as Google will show it (drawn wide), when this post goes there
         wide: sizedUrl(p.designSpec, Array.isArray(p.media) ? (p.media[0] as Row | undefined)?.url : null, 'wide'),
@@ -362,7 +362,9 @@ export class PlanDraftService {
 
   private async redesignOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string) {
     if (p.status === 'posted' || p.status === 'publishing') throw new BadRequestException('Bài đã đăng, không thiết kế lại được.');
-    if (p.status !== 'draft') throw new BadRequestException('Bài đã lên lịch (tiệm có thể đã duyệt ảnh này). Đưa bài về nháp trước, rồi bấm Thiết kế lại.');
+    // rt604: a post already on the calendar can be designed again too — it keeps its slot, and its old picture
+    // until the new one is ready. (Refusing here was a dead end for the person looking at the post.)
+    if (p.status !== 'draft' && p.status !== 'scheduled') throw new BadRequestException('Bài này không còn ở trạng thái thiết kế lại được.');
     if (new Date(p.scheduledAt).getTime() < Date.now() + 30 * 60 * 1000) throw new BadRequestException('Bài sắp tới giờ đăng, không kịp dựng lại.');
     const old = (p.designSpec ?? {}) as { kind?: string; headline?: string; assetIds?: string[] };
     const ids: string[] = ((Array.isArray(old.assetIds) && old.assetIds.length ? old.assetIds : Array.isArray(p.assetIds) ? p.assetIds : []) as unknown[]).map(String).slice(0, 5);
@@ -375,7 +377,7 @@ export class PlanDraftService {
     const info = await this.info(tenantId);
     const headline = String(old.headline ?? '').trim() || fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry);
     const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length);
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: 'draft' }, data: { designState: 'todo', designSpec: full as never } });
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
   }

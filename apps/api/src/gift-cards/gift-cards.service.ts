@@ -34,6 +34,23 @@ import { ForbiddenException } from '@nestjs/common';
  *  - Redeeming a card at the POS is NOT new revenue (handled in PosService: the
  *    Payment mirror excludes the gift-card-applied portion).
  */
+/**
+ * Which cards the salon's list shows: every card of THIS salon except an
+ * online order not paid yet (rt546 — that is not a card).
+ *
+ * rt616: the first version of this said `NOT: { note: { startsWith: PENDING } }`.
+ * In SQL that is `NOT (note LIKE '…%')`, which is NULL — not true — for a card
+ * with NO note, so every card without a note (nearly all of them: the note is
+ * optional) vanished from the list on 21/12/2026. The cards and their money
+ * were never touched; they simply were not listed. A card with no note is
+ * named here in so many words. Pure.
+ */
+export function listWhere(tenantId: string, status?: string): Prisma.GiftCardWhereInput {
+  const where: Prisma.GiftCardWhereInput = { tenantId, OR: [{ note: null }, { NOT: { note: { startsWith: PENDING } } }] };
+  if (status === 'ACTIVE' || status === 'REDEEMED' || status === 'VOID') where.status = status;
+  return where;
+}
+
 @Injectable()
 export class GiftCardsService {
   constructor(
@@ -90,9 +107,7 @@ export class GiftCardsService {
 
   list(user: AuthenticatedUser, status?: string) {
     const tenantId = this.tenantId(user);
-    // rt546: an online order not paid yet is not a card — keep it off the salon's list.
-    const where: Prisma.GiftCardWhereInput = { tenantId, NOT: { note: { startsWith: PENDING } } };
-    if (status === 'ACTIVE' || status === 'REDEEMED' || status === 'VOID') where.status = status;
+    const where = listWhere(tenantId, status);
     return this.prisma.giftCard.findMany({ where, orderBy: { createdAt: 'desc' } });
   }
 

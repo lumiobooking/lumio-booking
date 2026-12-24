@@ -82,6 +82,8 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [faceOk, setFaceOk] = useState(false);
+  // rt599: the list shows two rows, and more only when asked — it used to run the whole length of the bin
+  const [more, setMore] = useState(16);
   const [upload, setUpload] = useState<{ done: number; total: number; skipped: string[] } | null>(null);
   const [tab, setTab] = useState<'all' | 'ready' | 'faces' | 'rejected' | 'new'>('all');
   const [drag, setDrag] = useState(false);
@@ -495,15 +497,15 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
             ['rejected', L('Bị loại', 'Dropped'), view.counts.rejected],
             ['new', L('Đang xem', 'Reading'), view.counts.waiting],
           ] as [typeof tab, string, number][]).map(([k, label, n]) => (
-            <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
+            <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => { setTab(k); setMore(16); }}
               style={{ ...btn(), padding: '4px 10px', minHeight: 30, fontSize: 13, background: tab === k ? 'var(--c1e293b)' : 'transparent' }}>{label} ({n})</button>
           ))}
         </div>
         {!shown.length && <p style={muted}>{L('Chưa có gì ở đây.', 'Nothing here.')}</p>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
-          {shown.map((a) => (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: 8 }}>
+          {shown.slice(0, more).map((a) => (
             <figure key={a.id} style={{ margin: 0, border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ position: 'relative', aspectRatio: '4 / 5', background: 'var(--c1e293b)' }}>
+              <div style={{ position: 'relative', aspectRatio: '1 / 1', background: 'var(--c1e293b)' }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {/* rt373: only pictures a browser can open here — not a Drive address that needs Lumio's key */}
                 {stillOf(a) && <img src={stillOf(a) as string} alt={a.subject} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
@@ -511,9 +513,9 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
                 {a.mediaType === 'video' && <span style={badge}>▶ {a.durationSec ? `${Math.round(a.durationSec)}s` : ''}</span>}
                 {a.quality !== null && <span style={{ ...badge, left: 6, right: 'auto' }}>{a.quality}/10</span>}
               </div>
-              <figcaption style={{ padding: 8, fontSize: 12, color: 'var(--ce2e8f0)', display: 'grid', gap: 4, flex: 1 }}>
-                <span style={{ color: 'var(--c94a3b8)' }}>{a.status === 'new' ? L('Đang xem…', 'Reading…') : catLabel(a.category)}{a.source && a.source !== 'bin' ? ` · ${SOURCE[a.source] ?? a.source}` : ''}</span>
-                {a.subject && <span>{a.subject}</span>}
+              <figcaption style={{ padding: '6px 8px 8px', fontSize: 12, color: 'var(--ce2e8f0)', display: 'grid', gap: 3, flex: 1 }}>
+                <span style={{ color: 'var(--c94a3b8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.status === 'new' ? L('Đang xem…', 'Reading…') : catLabel(a.category)}{a.source && a.source !== 'bin' ? ` · ${SOURCE[a.source] ?? a.source}` : ''}</span>
+                {a.subject && <span title={a.subject} style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.subject}</span>}
                 {a.status === 'ready' && <span style={{ color: 'var(--ink-good)' }}>{L('Sẵn sàng', 'Ready')}{a.faceOk ? L(' · được đăng mặt', ' · faces OK') : ''}</span>}
                 {a.reason && <span style={{ color: isFaceWait(a) ? 'var(--ink-warn)' : 'var(--ink-bad)' }}>{a.reason}</span>}
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
@@ -532,6 +534,17 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
             </figure>
           ))}
         </div>
+        {shown.length > more && (
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
+            <button type="button" onClick={() => setMore((n) => n + 32)} style={{ ...btn(), minHeight: 44, padding: '0 16px', fontSize: 14 }}>
+              {L(`Xem thêm (còn ${shown.length - more})`, `Show more (${shown.length - more} left)`)}
+            </button>
+            <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(`Đang hiện ${more} trên ${shown.length}`, `Showing ${more} of ${shown.length}`)}</span>
+          </div>
+        )}
+        {more > 16 && shown.length > 16 && shown.length <= more && (
+          <button type="button" onClick={() => setMore(16)} style={{ ...btn(), minHeight: 44, padding: '0 16px', fontSize: 14, marginTop: 10 }}>{L('Thu gọn', 'Show less')}</button>
+        )}
       </Card>
     </div>
   );

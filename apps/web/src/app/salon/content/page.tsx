@@ -13,6 +13,7 @@
  * back at them.
  */
 
+import { useDesignFonts } from '../../../lib/design-fonts';
 import { clientProgress } from '../../../components/plan-sheet';
 import { PlanLinkButton } from '../../../components/PlanLinkButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1103,6 +1104,15 @@ function Inner() {
     } catch { setQueue({ connected: null, posts: [], crowding: [] }); }
   }, [token]);
   useEffect(() => { if (tab === 'queue') loadQueue(); }, [tab, loadQueue]);
+  // rt611: posts waiting to be designed are drawn here, quietly, whenever the team has this page open — no machine has to be left on
+  useDesignFonts();
+  const waitingDesign = (queue?.posts ?? []).some((p) => (p as { designing?: boolean }).designing);
+  useEffect(() => {
+    if (!token || !canEditPlan || !waitingDesign) return;
+    let off = false;
+    void import('../../../lib/design-run').then(({ drawWaiting }) => drawWaiting(token)).then((n) => { if (n && !off) void loadQueue(); });
+    return () => { off = true; };
+  }, [token, canEditPlan, waitingDesign, loadQueue]);
   // The grid needs both halves: the plans (five weeks, drafted on demand) and
   // the schedule (the same posts the queue tab shows). Loaded when the grid is
   // first looked at, refreshed whenever a post is saved from it.

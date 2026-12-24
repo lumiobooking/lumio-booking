@@ -32,3 +32,13 @@ describe('rt607 which looks a post is offered', () => {
     expect(recipesFor('NAIL', 0, 1)).toEqual([]);
   });
 });
+
+import { recipeOptions } from './autopilot';
+describe('rt611 autopilot\'s own photo posts get the same three looks', () => {
+  it('three recipes, each beside a stand-in composition, nothing drawn yet', () => {
+    const o = recipeOptions('NAIL', 1, 5);
+    expect(o.options).toHaveLength(3); expect(o.rendered).toEqual([]);
+    for (const x of o.options!) { expect(x.recipe).toBeTruthy(); expect(x.compose).toBeTruthy(); expect(x.name).toBeTruthy(); }
+  });
+  it('a post with no photo gets none', () => { expect(recipeOptions('NAIL', 0, 1)).toEqual({}); });
+});

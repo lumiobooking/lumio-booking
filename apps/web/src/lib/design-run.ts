@@ -37,3 +37,32 @@ export async function drawPostNow(token: string | null, postId: string): Promise
     return `Chưa dựng được ở đây (${e instanceof Error ? e.message : 'lỗi'}). Bài vẫn xếp hàng cho máy dựng.`;
   }
 }
+
+/** rt611: which waiting posts this tab draws now — photo posts only (a reel is the machine's job), a few at a time, and none another tab took in the last few minutes. Pure. */
+export function waitingToDraw(items: { id: string; spec: { kind?: string } }[], taken: Record<string, number>, now: number, max = 3): string[] {
+  return items.filter((x) => x.spec?.kind === 'photo' && !(now - (taken[x.id] ?? 0) < TAKEN_MS)).slice(0, max).map((x) => x.id);
+}
+const TAKEN_MS = 5 * 60_000; const TAKEN_KEY = 'lumio_design_taken';
+let running = false;
+
+/**
+ * rt611 — NOBODY HAS TO KEEP A MACHINE OPEN. The designer machine is a page
+ * somebody must leave open; when it is closed, drawn-by-plan posts sit waiting.
+ * Any time someone on the team looks at the salon's calendar, their browser
+ * quietly draws that salon's waiting photo posts (up to three), the same way
+ * the machine would. Returns how many it drew. Never throws.
+ */
+export async function drawWaiting(token: string | null): Promise<number> {
+  if (!token || running || typeof window === 'undefined') return 0;
+  running = true; let done = 0;
+  try {
+    const { items } = await apiFetch<{ items: Todo[] }>('/autopilot/design/todo', { token, quiet: true });
+    let taken: Record<string, number> = {};
+    try { taken = JSON.parse(window.localStorage.getItem(TAKEN_KEY) || '{}') as Record<string, number>; } catch { /* no storage: just draw */ }
+    for (const id of waitingToDraw(items, taken, Date.now())) {
+      try { taken = { ...Object.fromEntries(Object.entries(taken).filter(([, t]) => Date.now() - t < TAKEN_MS)), [id]: Date.now() }; window.localStorage.setItem(TAKEN_KEY, JSON.stringify(taken)); } catch { /* fine */ }
+      if ((await drawPostNow(token, id)) === null) done += 1;
+    }
+  } catch { /* not allowed, or offline: the machine still has the queue */ } finally { running = false; }
+  return done;
+}

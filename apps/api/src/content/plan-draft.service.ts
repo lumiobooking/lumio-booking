@@ -13,6 +13,7 @@ import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } fr
 import { recipesFor } from './design-recipes';
 import { reelFormatFor } from './reel-formats';
 import { wornLately } from './shop-signature';
+import { ctaFor } from './post-cta';
 import { LANG_NAME, inLanguage, wrongLanguage, wrongLanguageLines } from './lang-guard';
 import { LEARNED_KEY, cleanLearned, withLearned, type Learned } from './recipe-learn';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
@@ -339,6 +340,8 @@ export class PlanDraftService {
       link: printedLink((kitAll?.shop as { bookingUrl?: string | null } | null)?.bookingUrl ?? ''), music: cleanSettings(ap?.value ?? {}).music,
       style, framing: framing ? cleanFraming(framing) : null,
     });
+    // rt632: the invitation drawn on the post follows the day's goal in the route (save, ask, visit…), not one line for every post
+    spec.sub = ctaFor(e.detail, info.lang, spec.sub);
     // rt590: a photo post is drawn into up to three of the salon's chosen templates (a real designer's
     // layout, its boxes filled); the team picks one. No template chosen → the house style, as before.
     const tpls = spec.kind === 'photo' && this.templates ? await this.templates.optionsFor(tenantId, useOf(e)).catch(() => []) : [];

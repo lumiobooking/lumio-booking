@@ -11,7 +11,7 @@ import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
 import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
-import { reelFormatFor } from './reel-formats';
+import { reelFormatFor, reelSeed } from './reel-formats';
 import { wornLately } from './shop-signature';
 import { ctaFor } from './post-cta';
 import { LANG_NAME, inLanguage, wrongLanguage, wrongLanguageLines } from './lang-guard';
@@ -351,7 +351,7 @@ export class PlanDraftService {
     // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
     const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
     // rt618: a plan reel is edited in the trade's format, turned by the day — and by each "design again" (rt617)
-    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn, shop), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is

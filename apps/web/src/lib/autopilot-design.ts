@@ -22,6 +22,8 @@ export interface DesignSpec {
   music?: boolean;
   /** rt636: keep the clips' own sound (a personal-channel project); absent = muted, music only */
   voice?: boolean;
+  /** rt638: the seed this reel's cut is varied from */
+  vary?: number;
   /** rt367: the trade's house style and the lead picture's composition (absent on older posts) */
   industry?: string; layout?: Layout; place?: Place; type?: TypeFace; transition?: Transition; mood?: Mood;
   photoHold?: number; clipMax?: number; motion?: number; focus?: [number, number];
@@ -451,7 +453,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n);
+    const plan = reelPlan(format, n, spec.vary ?? 0);
     // rt622: every take of a clip is ANOTHER MOMENT of it (one clip cut four ways used to be the same seconds
     // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it.
     //
@@ -620,7 +622,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n);
+    const plan = reelPlan(format, n, spec.vary ?? 0);
     // where each take of each clip starts (the hero take on the clip's best stretch, the others spread along it)
     const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
     const starts: number[][] = [];

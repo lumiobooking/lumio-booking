@@ -12,10 +12,12 @@ export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain';
 export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain'];
 
 export const REELS_BY_TRADE: Record<string, ReelFormat[]> = {
-  NAIL: ['reveal', 'editorial', 'beats'], LASH: ['reveal', 'editorial'], HAIR: ['reveal', 'beats', 'editorial'],
-  SPA: ['editorial', 'reveal'], MASSAGE: ['editorial', 'reveal'],
-  RESTAURANT: ['beats', 'reveal', 'editorial'], FAST_FOOD: ['beats', 'reveal'], CAFE: ['beats', 'editorial', 'reveal'],
-  DENTAL: ['explain', 'editorial'], REAL_ESTATE: ['editorial', 'explain'], SERVICE: ['explain', 'reveal'],
+  // rt638: no trade has fewer than three edits (two meant "design again" came straight back to the first); the ones that
+  // suit the trade best still come first
+  NAIL: ['reveal', 'editorial', 'beats', 'explain'], LASH: ['reveal', 'editorial', 'beats'], HAIR: ['reveal', 'beats', 'editorial', 'explain'],
+  SPA: ['editorial', 'reveal', 'beats'], MASSAGE: ['editorial', 'reveal', 'explain'],
+  RESTAURANT: ['beats', 'reveal', 'editorial'], FAST_FOOD: ['beats', 'reveal', 'explain'], CAFE: ['beats', 'editorial', 'reveal'],
+  DENTAL: ['explain', 'editorial', 'reveal'], REAL_ESTATE: ['editorial', 'explain', 'reveal'], SERVICE: ['explain', 'reveal', 'editorial'],
 };
 
 export const REEL_NAMES_VI: Record<ReelFormat, string> = { reveal: 'Hook rồi lộ thành phẩm', beats: 'Cắt nhanh theo nhịp', editorial: 'Chậm, sang, kiểu tạp chí', explain: 'Giải thích gọn' };
@@ -31,6 +33,16 @@ export function reelCutNote(wanted: unknown, cut: unknown): { name: string; ok: 
   if (!isF(wanted) || cut === undefined || cut === null) return null; // an older reel, or one drawn before the cut was recorded: nothing is claimed
   if (cut === 'spoken') return { name: 'Dựng theo lời nói, có phụ đề (clip có người nói nên không cắt theo kiểu mới)', ok: true };
   return { name: `Cách dựng cũ. Video này được dựng bằng trang chưa tải bản mới: tải lại trang (Ctrl+F5) rồi nhấn "Thiết kế lại" để dựng kiểu "${REEL_NAMES_VI[wanted]}"`, ok: false };
+}
+
+/**
+ * rt638: the seed a reel is cut from — its shop and its turn (the day, plus each "design again"). The same reel always
+ * gets the same seed (the drawers must agree); another shop, another day or another press of "design again" gets
+ * another, and so another cut within the same format. Always positive. Pure.
+ */
+export function reelSeed(tenantId: string | null | undefined, turn: number): number {
+  let h = 0; for (const c of String(tenantId ?? '')) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  return 1 + h + Math.max(0, Math.floor(turn)) * 101;
 }
 
 /** The format of this trade's `index`-th reel; a trade we do not know edits as a service does. Pure. */

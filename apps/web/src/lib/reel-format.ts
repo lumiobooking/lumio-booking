@@ -64,7 +64,9 @@ export interface ReelShot {
   /** rt622: this take is the one the reel is about — it gets the clip's best moment */
   hero?: boolean;
 }
-export interface ReelPlan { format: ReelFormat; shots: ReelShot[]; body: number; end: number; total: number; hookUntil: number; payoffFrom: number }
+export interface ReelPlan { format: ReelFormat; shots: ReelShot[]; body: number; end: number; total: number; hookUntil: number; payoffFrom: number;
+  /** rt638: which of the format's ways of setting its words this reel uses (0 = the first; only a reel with a seed has another) */
+  alt: number }
 
 export const END_CARD = 2.4;
 
@@ -82,8 +84,18 @@ const VIEWS: { zoom: [number, number]; focus: [number, number] }[] = [
  * the best picture). Between four and six shots whatever `n` is; a source is
  * looked at again in a different framing rather than held too long. Pure.
  */
-export function reelPlan(format: ReelFormat, n: number): ReelPlan {
+export function reelPlan(format: ReelFormat, n: number, seed = 0): ReelPlan {
   const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
+  // rt638 — NO TWO REELS CUT ALIKE. A format used to be one fixed edit: the same shots, the same lengths, the same place
+  // for the words, so two reels in one format differed only in their footage and "design again" came back to a reel
+  // already seen. A reel now carries a seed (its post and how many times it was designed again); from it come which
+  // source opens, how long each shot holds, how each is framed, where the framed and split shots fall, which way the
+  // cards lean and how the words are set. Seed 0 is the edit as it always was.
+  const vary = Math.floor(seed) > 0; const rnd = seeded(Math.floor(seed));
+  const rot = vary ? pick(rnd, srcs) : 0; const vshift = vary ? pick(rnd, VIEWS.length) : 0; const par = vary ? pick(rnd, 2) : 0;
+  const lean = vary && pick(rnd, 2) ? -1 : 1; // (never on the shot the hook is still over: words across a framed card or a split read as a mistake)
+  const splitAt = vary ? 2 + pick(rnd, 2) : 2; const cardAt = vary ? 2 + pick(rnd, 3) : -1;
+  const alt = vary ? pick(rnd, 3) : 0;
   const count = format === 'editorial' ? Math.max(3, Math.min(4, srcs + 1)) : Math.max(4, Math.min(format === 'explain' ? 5 : 6, srcs * 2));
   const shots: ReelShot[] = []; const takes = new Array(srcs).fill(0) as number[];
   let at = 0;
@@ -95,14 +107,21 @@ export function reelPlan(format: ReelFormat, n: number): ReelPlan {
       // tease the lead up close, show the rest, and come back to the lead whole — that return is the reveal
       if (i === 0) { src = 0; view = VIEWS[3]; len = 2.2; }
       else if (last) { src = 0; view = VIEWS[0]; len = 2.8; flash = true; }
-      else { const m = srcs - 1; const idx = m > 0 ? (i - 1) % (2 * m) : 0; src = m > 0 ? 1 + (idx < m ? idx : 2 * m - 1 - idx) : 0; view = VIEWS[(i % 2) + 1]; mode = i % 2 ? 'card' : 'full'; len = 1.7; tilt = i % 4 === 1 ? -2.5 : 2.5; }
+      else { const m = srcs - 1; const idx = m > 0 ? (i - 1) % (2 * m) : 0; src = m > 0 ? 1 + (idx < m ? idx : 2 * m - 1 - idx) : 0; view = VIEWS[(i % 2) + 1]; mode = (i + par) % 2 ? 'card' : 'full'; len = 1.7; tilt = (i % 4 === 1 ? -2.5 : 2.5) * lean; }
     } else if (format === 'beats') {
       len = i === 0 ? 1.6 : last ? 2 : 1.2;
-      if (i === 2 && srcs > 1) { mode = 'split'; src2 = (src + 1) % srcs; len = 1.8; }
+      if (i === splitAt && srcs > 1 && !last) { mode = 'split'; src2 = (src + 1) % srcs; len = 1.8; }
+      else if (i === cardAt && i > 0 && !last) { mode = 'card'; tilt = 2 * lean; len = 1.5; }
     } else if (format === 'editorial') {
-      mode = i % 2 ? 'inset' : 'full'; len = 3; dissolve = i > 0;
-      view = { zoom: i % 2 ? [1.02, 1.08] : [1.1, 1.02], focus: [0.5, 0.5] };
+      mode = (i + par) % 2 ? 'inset' : 'full'; len = 3; dissolve = i > 0;
+      view = { zoom: (i + par) % 2 ? [1.02, 1.08] : [1.1, 1.02], focus: [0.5, 0.5] };
     } else { mode = 'panel'; len = 2.4; view = VIEWS[[0, 2, 1][i % 3]]; }
+    if (vary) {
+      // another source leads, the framings turn, and no shot holds exactly as long as it did last time
+      src = (src + rot) % srcs; if (src2 !== undefined) src2 = (src2 + rot) % srcs;
+      const vi = VIEWS.indexOf(view); if (vi >= 0 && !(format === 'reveal' && (i === 0 || last))) view = VIEWS[(vi + vshift) % VIEWS.length];
+      len = Math.round(len * (0.86 + rnd() * 0.3) * 10) / 10;
+    }
     const hero = format === 'reveal' ? last : i === 0;
     // every clip plays at its own speed: a browser slowing a 30 fps phone clip, or changing its speed mid-shot, judders
     const rate = 1; const ramp = false;
@@ -113,8 +132,15 @@ export function reelPlan(format: ReelFormat, n: number): ReelPlan {
   const body = Math.round(at * 100) / 100;
   const lastShot = shots[shots.length - 1];
   return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, // the hook leaves with the first cut in the reveal (it must not ride onto the next shot); elsewhere it holds across it
-    hookUntil: Math.min(body, format === 'editorial' ? 5.4 : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100 };
+    hookUntil: Math.min(body, format === 'editorial' ? 5.4 : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt };
 }
+
+/** A small repeatable generator: the same seed always gives the same reel (the three drawers must agree). Pure. */
+function seeded(seed: number): () => number {
+  let a = (seed * 2654435761) >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const pick = (rnd: () => number, n: number) => Math.min(n - 1, Math.floor(rnd() * n));
 
 /** Which shot is on screen at T, and how far into it. Pure. */
 export function shotAt(plan: ReelPlan, T: number): { i: number; t: number } {
@@ -410,7 +436,9 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     if (T < plan.hookUntil) {
       // the hook: capitals on blocks of the shop's colour, set a little off level, each line landing in turn
       const head = reelFace(displayFont, w.voice); const f = fitted(ctx, head, up(w.headline), wide * 0.9, 3, 124 * k, 60 * k, H * 0.26, 1.3);
-      ctx.save(); ctx.translate(x0, H * 0.24); ctx.rotate((-3 * Math.PI) / 180); ctx.translate(-(1 - out) * W * 0.9, 0); ctx.globalAlpha = out;
+      // rt638: set high and leaning left, lower and leaning right, or level in the middle — by the reel's own seed
+      const [hy, hr] = ([[0.24, -3], [0.46, 3], [0.35, 0]] as const)[plan.alt % 3];
+      ctx.save(); ctx.translate(x0, H * hy); ctx.rotate((hr * Math.PI) / 180); ctx.translate(-(1 - out) * W * 0.9, 0); ctx.globalAlpha = out;
       ctx.font = head(f.px);
       f.lines.forEach((line, n) => {
         const a = popIn(T - 0.1 - n * 0.14); if (a.alpha <= 0) return;
@@ -433,18 +461,23 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     if (T < plan.hookUntil) {
       scrim(ctx, W, H, 0.36, 0.7 * out);
       const head = reelFace(displayFont, w.voice); const f = fitted(ctx, head, up(w.headline), wide, 4, 158 * k, 70 * k, H * 0.3, 1.02);
-      const top = H * 0.735 - f.lines.length * f.px * 1.02;
+      // rt638: low on the left (as before), high under the kicker, or low and centred — by the reel's own seed
+      const high = plan.alt % 3 === 1; const mid = plan.alt % 3 === 2;
+      const top = high ? H * 0.2 : H * 0.735 - f.lines.length * f.px * 1.02;
+      if (high) { const g = ctx.createLinearGradient(0, 0, 0, H * 0.6); g.addColorStop(0, `rgba(0,0,0,${0.62 * out})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.6); }
+      const hx = mid ? x0 + wide / 2 : x0; ctx.textAlign = mid ? 'center' : 'left';
       ctx.font = head(f.px); ctx.fillStyle = pal.cream;
       // each line rises out of its own slot, like type pushed up through a gap — set motion, not a pop
       f.lines.forEach((line, n) => {
         const q = (T - 0.06 - n * 0.1) / 0.38; if (q <= 0) return;
         const base = top + f.px * 0.86 + n * f.px * 1.02; const rise = (1 - backOut(q)) * f.px * 1.1;
-        ctx.save(); ctx.globalAlpha = out; ctx.beginPath(); ctx.rect(0, base - f.px * 0.95, W, f.px * 1.12); ctx.clip(); ctx.fillText(line, x0, base + rise); ctx.restore();
+        ctx.save(); ctx.globalAlpha = out; ctx.beginPath(); ctx.rect(0, base - f.px * 0.95, W, f.px * 1.12); ctx.clip(); ctx.fillText(line, hx, base + rise); ctx.restore();
       });
       // the accent: a stroke of the shop's colour under the last line, drawn as the hook finishes landing
       const lastLine = f.lines[f.lines.length - 1] ?? ''; ctx.globalAlpha = out;
-      stroke(ctx, x0, top + f.lines.length * f.px * 1.02 + 26 * k, Math.min(wide, ctx.measureText(lastLine).width), k, pal.accent, (T - 0.3 - f.lines.length * 0.11) / 0.35);
-      ctx.globalAlpha = 1;
+      const sw = Math.min(wide, ctx.measureText(lastLine).width);
+      stroke(ctx, mid ? hx - sw / 2 : x0, top + f.lines.length * f.px * 1.02 + 26 * k, sw, k, pal.accent, (T - 0.3 - f.lines.length * 0.11) / 0.35);
+      ctx.globalAlpha = 1; ctx.textAlign = 'left';
     }
     if (payoff > 0 && cta) { scrim(ctx, W, H, 0.5, 0.5 * payoff); const px = 60 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700); invite(ctx, cta, x0 + px * 0.5, H * 0.7, px, pal.accent, pal.onAccent, T - plan.payoffFrom); ctx.globalAlpha = 1;
       stamp(ctx, W, H, k, T - plan.payoffFrom - 0.3, [w.sub, w.salon].filter(Boolean).join(' \u2022 '), plan.shots[plan.shots.length - 1].focus, pal.cream, pal.ink); }

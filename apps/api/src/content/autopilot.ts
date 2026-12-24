@@ -20,7 +20,7 @@
 import { stripFlags } from './no-flags';
 import { recipesFor } from './design-recipes';
 import { inLanguage } from './lang-guard';
-import { reelFormatFor } from './reel-formats';
+import { reelFormatFor, reelSeed } from './reel-formats';
 import { shopAccent, shopSig, type ShopSig } from './shop-signature';
 import { TREND_PACK, accentFor, styleFor, cleanFraming, composesFor, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
 import { addDaysToKey, wallTimeToUtcTz, weekdayTz, dayKeyTz } from '../common/salon-time';
@@ -399,6 +399,8 @@ export interface DesignSpec {
   music?: boolean;
   /** rt636: keep the clips' own sound (a personal-channel project); absent = the clips are muted */
   voice?: boolean;
+  /** rt638: the seed this reel's cut is varied from (absent on older reels = the format's first cut) */
+  vary?: number;
   /** rt592: the trade's own composition for a photo post (web lib/design-compose); absent → the house style */
   compose?: string;
   /** rt367: the trade's house style and this picture's composition (absent on older posts) */
@@ -495,7 +497,7 @@ export function designSpecFor(
     // rt611: and three of its trade's recipes to be drawn, so the second look can pick the best — the same as a plan post
     ...(base.kind === 'photo' ? recipeOptions(st.key, base.assetIds.length, index, o.shop) : {}),
     // rt618: a reel is EDITED in its trade's format (hook, changing screen, reveal, end card), turned from reel to reel
-    ...(base.kind === 'reel' ? { reel: reelFormatFor(st.key, index, o.shop) } : {}),
+    ...(base.kind === 'reel' ? { reel: reelFormatFor(st.key, index, o.shop), vary: reelSeed(o.shop?.id, index) } : {}),
   };
 }
 

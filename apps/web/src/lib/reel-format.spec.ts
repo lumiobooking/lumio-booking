@@ -86,3 +86,31 @@ describe('rt622 a reel is cut from different moments, at an editor’s speeds', 
     expect(takeStarts(6, [2, 2, 2], 0, 99)[0]).toBe(3.95);
   });
 });
+
+describe('rt638 no two reels cut alike', () => {
+  const { reelPlan: plan, REEL_FORMATS: F, SAFE: S } = require('./reel-format');
+  const sig = (p: { shots: { src: number; len: number; mode: string; zoom: number[] }[]; alt: number }) => JSON.stringify([p.alt, p.shots.map((s) => [s.src, s.len, s.mode, s.zoom])]);
+  it('seed 0 is the edit as it always was, and the same seed always gives the same reel', () => {
+    for (const f of F) { expect(sig(plan(f, 3))).toBe(sig(plan(f, 3, 0))); expect(plan(f, 3).alt).toBe(0); expect(sig(plan(f, 3, 417))).toBe(sig(plan(f, 3, 417))); }
+  });
+  it('twelve seeds give at least eight different cuts in every format', () => {
+    for (const f of F) for (const n of [1, 3]) {
+      const seen = new Set(Array.from({ length: 12 }, (_, k) => sig(plan(f, n, 500 + k * 101))));
+      expect(seen.size).toBeGreaterThanOrEqual(8);
+    }
+  });
+  it('a varied reel is still a sound edit: shots follow on, lengths stay watchable, sources exist', () => {
+    for (const f of F) for (const n of [1, 2, 3, 5]) for (let k = 1; k < 40; k += 1) {
+      const p = plan(f, n, k * 97); let at = 0;
+      expect(p.shots.length).toBeGreaterThanOrEqual(3);
+      for (const s of p.shots) {
+        expect(Math.abs(s.at - at)).toBeLessThan(0.011); at += s.len;
+        expect(s.len).toBeGreaterThanOrEqual(1); expect(s.len).toBeLessThanOrEqual(4);
+        expect(s.src).toBeGreaterThanOrEqual(0); expect(s.src).toBeLessThan(Math.min(5, n));
+        if (s.src2 !== undefined) expect(s.src2).toBeLessThan(Math.min(5, n));
+      }
+      expect(p.total).toBeGreaterThan(7); expect(p.total).toBeLessThan(20); expect([0, 1, 2]).toContain(p.alt);
+    }
+    expect(S.y0).toBeLessThan(0.2);
+  });
+});

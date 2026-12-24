@@ -337,7 +337,7 @@ export class PlanDraftService {
       shop,
       headline, lang: info.lang,
       accent: String((brandRow?.branding as { accentColor?: unknown } | null)?.accentColor ?? ''), salon: info.name,
-      link: printedLink((kitAll?.shop as { bookingUrl?: string | null } | null)?.bookingUrl ?? ''), music: cleanSettings(ap?.value ?? {}).music,
+      link: printedLink((kitAll?.shop as { bookingUrl?: string | null } | null)?.bookingUrl ?? ''), music: cleanSettings(ap?.value ?? {}).music, voice: cleanSettings(ap?.value ?? {}).voice,
       style, framing: framing ? cleanFraming(framing) : null,
     });
     // rt632: the invitation drawn on the post follows the day's goal in the route (save, ask, visit…), not one line for every post

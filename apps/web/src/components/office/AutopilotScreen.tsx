@@ -36,11 +36,12 @@ interface PostView {
 }
 interface View {
   canChange: boolean;
+  team?: boolean;
   /** rt624: this shop's posts come from its month plan; nothing is scheduled from this screen */
   byPlan?: boolean;
   /** rt620: Vietnamese is offered only to a shop in Vietnam */
   viAllowed?: boolean;
-  settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[]; useExisting?: boolean; driveFolder?: string; music?: boolean };
+  settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[]; useExisting?: boolean; driveFolder?: string; music?: boolean; voice?: boolean };
   channels: { facebook: boolean; instagram: boolean };
   categories: { key: string; label: string }[];
   counts: { total: number; ready: number; used: number; waiting: number; faces: number; rejected: number };
@@ -333,6 +334,13 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
             <input type="checkbox" checked={s.music !== false} disabled={!view.canChange || busy === 'settings'} onChange={(e) => saveSettings({ music: e.target.checked })} />
             {L('Nhạc nền cho reel', 'Background music on reels')}
           </label>
+          {/* rt636: clips are muted in every reel; the team turns their own sound on for a project built on someone speaking */}
+          {view.team && (
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }} title={L('Mặc định tắt: video chỉ lấy hình, tiếng là nhạc nền. Bật cho dự án xây kênh cá nhân, khi lời người nói là nội dung chính.', 'Off by default: reels use the picture only, with music. Turn on for a personal-channel project.')}>
+              <input type="checkbox" checked={s.voice === true} disabled={busy === 'settings'} onChange={(e) => saveSettings({ voice: e.target.checked })} />
+              {L('Giữ tiếng gốc của clip (dự án kênh cá nhân)', 'Keep the clips\' own sound (personal channel)')}
+            </label>
+          )}
           <span style={{ color: 'var(--c94a3b8)' }}>
             {L('Đăng lên: ', 'Posts to: ')}
             Facebook {view.channels.facebook ? '✓' : '✗'} · Instagram {view.channels.instagram ? '✓' : L('(chưa nối)', '(not linked)')}

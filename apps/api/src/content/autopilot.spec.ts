@@ -28,7 +28,7 @@ describe('rt357 autopilot — settings', () => {
   it('cleans the settings and never trusts what is sent', () => {
     expect(cleanSettings({})).toEqual(DEFAULT_SETTINGS);
     const s = cleanSettings({ mode: 'auto', language: 'de', perWeek: 20, channels: ['tiktok', 'instagram'], times: ['25:00', '09:15'] });
-    expect(s).toEqual({ mode: 'auto', language: 'auto', useExisting: true, driveFolder: '', music: true, perWeek: 7, channels: ['instagram'], times: ['09:15'] });
+    expect(s).toEqual({ mode: 'auto', language: 'auto', useExisting: true, driveFolder: '', music: true, voice: false, perWeek: 7, channels: ['instagram'], times: ['09:15'] });
     expect(cleanSettings({ language: 'fr' }).language).toBe('fr');
     expect(cleanSettings({ mode: 'everything', perWeek: 1 }).mode).toBe('off');
     expect(cleanSettings({ perWeek: 1 }).perWeek).toBe(3);
@@ -541,5 +541,18 @@ describe('rt620 the market decides the language, not the shop’s name or a hand
     expect(captionLanguage('vi', { market: 'VN' })).toBe('vi');
     expect(captionLanguage('fr', { market: 'CA', region: 'ON' })).toBe('fr');
     expect(captionLanguage('vi', { market: null })).toBe('vi'); // market not known yet: nothing is overruled
+  });
+});
+
+describe('rt636 clips are muted unless the project keeps their sound', () => {
+  const { cleanSettings: clean, DEFAULT_SETTINGS: D } = require('./autopilot');
+  it('is off for every shop until someone turns it on', () => {
+    expect(D.voice).toBe(false); expect(clean({}).voice).toBe(false);
+    expect(clean({ music: false }, { ...D, voice: undefined }).voice).toBe(false); // settings saved before this rule
+  });
+  it('is kept once on, and only a boolean changes it', () => {
+    expect(clean({ voice: true }).voice).toBe(true);
+    expect(clean({ voice: 'yes' }, { ...D, voice: true }).voice).toBe(true);
+    expect(clean({ voice: false }, { ...D, voice: true }).voice).toBe(false);
   });
 });

@@ -168,6 +168,8 @@ export class AutopilotService {
     const ready = assets.filter((a) => a.status === 'ready').length;
     return {
       canChange: this.isOwner(user),
+      // rt636: the team's own switches (keeping the clips' sound) are drawn for the team only
+      team: user.role === UserRole.SUPER_ADMIN || Boolean(user.supportSession),
       // rt620: Vietnamese is offered only to a shop in Vietnam — elsewhere the market decides
       viAllowed: vietnameseAllowed(info.market),
       // rt624: this shop posts by its month plan — nothing is scheduled from here
@@ -362,6 +364,8 @@ export class AutopilotService {
     if (!this.isOwner(user)) throw new ForbiddenException('Chỉ chủ tiệm mới đổi được cách tự động đăng bài.');
     const before = await this.settingsOf(tenantId);
     const next = cleanSettings(body, before);
+    // rt636: keeping the clips' own sound is the team's call for a special project, not a switch on the shop's screen
+    if (next.voice !== before.voice && user.role !== UserRole.SUPER_ADMIN && !user.supportSession) next.voice = before.voice;
     const value = { ...next, updatedAt: new Date().toISOString(), updatedBy: user.email ?? null } as never;
     await this.db.setting.upsert({
       where: { tenantId_key: { tenantId, key: AUTOPILOT_KEY } },
@@ -550,7 +554,7 @@ export class AutopilotService {
       const lead = byId.get(p.assetIds[0]);
       const spec = designSpecFor(p, i, {
         shop: { id: tenantId, looks: wornLooks, reels: wornReels },
-        headline: inLanguage(headline, lang, fallbackHeadline(p.category, lang, info.industry), info.name), lang, accent, salon: info.name, link, music: settings.music,
+        headline: inLanguage(headline, lang, fallbackHeadline(p.category, lang, info.industry), info.name), lang, accent, salon: info.name, link, music: settings.music, voice: settings.voice,
         style, framing: lead ? cleanFraming(lead.framing) : null,
       });
       // rt621: the next post of this run must not be offered what this one was
@@ -1037,6 +1041,8 @@ export class AutopilotService {
    */
   async transcribeStep(tenantId: string): Promise<void> {
     if (!sttConfigured()) return;
+    // rt636: what is said is only used when the clips' own sound is kept — otherwise nothing is sent to be transcribed (and nothing is paid for)
+    if (!(await this.settingsOf(tenantId)).voice) return;
     const pending: Row[] = await this.db.autopilotAsset.findMany({
       where: { tenantId, mediaType: 'video', status: { in: ['ready', 'used'] }, purgedAt: null, transcript: { path: ['state'], equals: 'pending' } },
       select: { id: true, transcript: true }, take: 10,

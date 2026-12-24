@@ -20,6 +20,8 @@ export interface DesignSpec {
   kind: 'photo' | 'reel'; headline: string; sub: string; look: Look; accent: string; salon: string; link: string; assetIds: string[];
   /** rt365: generated background music (default on) */
   music?: boolean;
+  /** rt636: keep the clips' own sound (a personal-channel project); absent = muted, music only */
+  voice?: boolean;
   /** rt367: the trade's house style and the lead picture's composition (absent on older posts) */
   industry?: string; layout?: Layout; place?: Place; type?: TypeFace; transition?: Transition; mood?: Mood;
   photoHold?: number; clipMax?: number; motion?: number; focus?: [number, number];
@@ -821,7 +823,8 @@ export async function designAny(
   }
   const clips = assets.filter((a) => a.mediaType === 'video');
   // rt618: edited in the trade's format — unless someone speaks in a clip (their sentence must not be chopped)
-  const spoken = clips.some((a) => (a.words ?? []).length > 3);
+  // rt636: only where the shop's project keeps the clips' own sound; everywhere else a clip is picture only, cut like any other
+  const spoken = spec.voice === true && clips.some((a) => (a.words ?? []).length > 3);
   if (isReelFormat(spec.reel) && !spoken) {
     try {
       // rt625: rendered frame by frame where the browser can encode it (no stall can freeze the file); recorded as before where it cannot
@@ -833,7 +836,7 @@ export async function designAny(
   // rt635: a spoken reel is rendered too where the browser can encode picture and voice; recorded as before where it cannot
   const out: { blob: Blob; ext: 'mp4' | 'webm' } = clips.length
     ? await (spoken ? renderSpokenReel(clips.map((a) => a.blob), spec, clips.map((a) => a.words ?? [])).catch(() => null) : Promise.resolve(null))
-      ?? await designReel(clips.map((a) => a.blob), spec, undefined, clips.map((a) => a.words ?? []))
+      ?? await designReel(clips.map((a) => a.blob), spec, undefined, clips.map((a) => (spec.voice === true ? a.words ?? [] : [])))
     : await designSlideshow(assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
   return { blob: out.blob, name: `reel.${out.ext}`, kind: 'video', cut: spoken ? 'spoken' : 'plain' };
 }

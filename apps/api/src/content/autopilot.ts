@@ -51,9 +51,15 @@ export interface AutopilotSettings {
   driveFolder: string;
   /** rt365: put Lumio's own generated background music under reels. */
   music: boolean;
+  /**
+   * rt636: keep the clips' OWN sound in a reel. Off for every shop — a clip shot in a shop carries the radio, the dryer
+   * and other people's talk, so a reel is the picture with Lumio's music. On only for a project built around someone
+   * speaking (a personal channel): then what they say is kept whole, with subtitles.
+   */
+  voice: boolean;
 }
 
-export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', language: 'auto', useExisting: true, driveFolder: '', music: true, perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
+export const DEFAULT_SETTINGS: AutopilotSettings = { mode: 'off', language: 'auto', useExisting: true, driveFolder: '', music: true, voice: false, perWeek: 3, channels: ['facebook', 'instagram'], times: ['11:30', '18:30'] };
 
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -68,7 +74,8 @@ export function cleanSettings(raw: unknown, base: AutopilotSettings = DEFAULT_SE
   const useExisting = typeof r.useExisting === 'boolean' ? r.useExisting : base.useExisting;
   const driveFolder = 'driveFolder' in r ? (driveFolderId(String(r.driveFolder ?? '')) ?? '') : base.driveFolder;
   const music = typeof r.music === 'boolean' ? r.music : base.music;
-  return { mode, language, useExisting, driveFolder, music, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
+  const voice = typeof r.voice === 'boolean' ? r.voice : base.voice === true;
+  return { mode, language, useExisting, driveFolder, music, voice, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
 }
 
 /** May this shop's content be in Vietnamese at all? Only in Vietnam (or when the market is not known yet). Pure. */
@@ -390,6 +397,8 @@ export interface DesignSpec {
   assetIds: string[];
   /** rt365: background music under a reel (Lumio's own, generated — no licence to clear) */
   music?: boolean;
+  /** rt636: keep the clips' own sound (a personal-channel project); absent = the clips are muted */
+  voice?: boolean;
   /** rt592: the trade's own composition for a photo post (web lib/design-compose); absent → the house style */
   compose?: string;
   /** rt367: the trade's house style and this picture's composition (absent on older posts) */
@@ -455,7 +464,7 @@ export function splitHeadline(text: string): { headline: string | null; caption:
 
 export function designSpecFor(
   p: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, index: number,
-  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string; music?: boolean; style?: IndustryStyle; framing?: Framing | null;
+  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string; music?: boolean; voice?: boolean; style?: IndustryStyle; framing?: Framing | null;
     /** rt621: whose post this is, and what that shop wore lately — its own hand, and nothing twice in a row */
     shop?: { id: string; looks?: readonly string[]; reels?: readonly string[] } | null },
 ): DesignSpec {
@@ -464,7 +473,7 @@ export function designSpecFor(
     // rt614: the last door — whatever reached here, the words drawn on the picture are in the post's language
     headline: inLanguage(stripFlags(o.headline), o.lang, fallbackHeadline('other', o.lang, o.style?.key), o.salon), sub: o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online', look: LOOKS[index % LOOKS.length],
     accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
-    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : p.kind === 'video' ? 3 : 4), music: o.music !== false,
+    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : p.kind === 'video' ? 3 : 4), music: o.music !== false, ...(o.voice === true ? { voice: true } : {}),
     // rt600: the language of the shop's customers (its market), so every word the designer adds itself is in it too
     lang: o.lang,
   };

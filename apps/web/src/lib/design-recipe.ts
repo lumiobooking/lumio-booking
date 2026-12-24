@@ -86,9 +86,29 @@ export function photoTones(avg: [number, number, number]): { tone: string; toneD
 }
 
 /** Every named colour for one post. Pure. */
-export function paletteOf(accent: string, avg: [number, number, number] | null): Record<string, string> {
+/** rt621: the paper a shop's designs sit on — four stocks, all light enough to carry dark ink. */
+export const PAPERS: Record<string, { paper: string; cream: string }> = {
+  cream: { paper: '#F4EFE8', cream: '#FFF6E6' }, cool: { paper: '#EEF0EE', cream: '#F8F9F5' },
+  blush: { paper: '#F6ECE9', cream: '#FFF2EC' }, sand: { paper: '#EFE6D8', cream: '#FBF0DC' },
+};
+export function paletteOf(accent: string, avg: [number, number, number] | null, paper?: string): Record<string, string> {
   const t = avg ? photoTones(avg) : { tone: '#EFE7DC', toneDeep: '#2A211B' };
-  return { accent, accentDeep: shade(accent, 0.45), accentSoft: tint(accent, 0.78), onAccent: inkOn(accent), ...t, paper: '#F4EFE8', ink: '#1B1917', cream: '#FFF6E6', white: '#FFFFFF', black: '#0E0D0C' };
+  return { accent, accentDeep: shade(accent, 0.45), accentSoft: tint(accent, 0.78), onAccent: inkOn(accent), ...t, ...(PAPERS[String(paper)] ?? PAPERS.cream), ink: '#1B1917', white: '#FFFFFF', black: '#0E0D0C' };
+}
+
+/**
+ * rt621: the face a HEADLINE is set in for this shop. A recipe names a face;
+ * the shop's voice turns it — so one layout on two shops is not the same
+ * poster. Only headlines turn: the small print, the hand and the mono keep
+ * their part in the layout. Pure.
+ */
+export function voicedFace(face: Face, role: Role, voice?: string): Face {
+  if (role !== 'headline' || face === 'hand' || face === 'mono') return face;
+  const italic = face === 'softItalic' || face === 'fineItalic';
+  if (voice === 'soft') return italic ? 'softItalic' : 'soft';
+  if (voice === 'fine') return italic ? 'fineItalic' : 'fine';
+  if (voice === 'bold') return italic ? 'bodyBold' : face === 'bodyBold' ? 'bodyBold' : 'display';
+  return face;
 }
 export function colourOf(c: Tone, pal: Record<string, string>): string { return c.startsWith('#') ? c : pal[c] ?? '#000000'; }
 /** Ink that reads on a fill: dark on light, cream on dark. Pure. */
@@ -170,7 +190,7 @@ function drawText(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, w: Comp
   let text = wordsFor(l.role, w); if (!text) return;
   if (l.arrow) text = `${text} →`;
   if (l.cas === 'upper') text = text.toLocaleUpperCase('vi'); else if (l.cas === 'lower') text = text.toLocaleLowerCase('vi');
-  const face = FACE[l.face]; const lh = l.lh ?? 1.08; const track = l.track ?? 0;
+  const face = FACE[voicedFace(l.face, l.role, w.sig?.voice)]; const lh = l.lh ?? 1.08; const track = l.track ?? 0;
   const x = l.x * s; const y = l.y * s; const bw = l.w * s; const bh = l.h * s;
   const setTrack = (px: number) => { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px * track}px`; };
   const measure = (t: string, px: number) => { ctx.font = face(px); setTrack(px); return ctx.measureText(t).width; };
@@ -210,7 +230,7 @@ function grain(ctx: Ctx, W: number, H: number, a: number) {
  */
 export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' = 'feed') {
   const wide = shape === 'wide'; const layers = wide ? recipe.wide : recipe.layers;
-  const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), pics[0] ? averageOf(pics[0]) : null);
+  const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), pics[0] ? averageOf(pics[0]) : null, words.sig?.paper);
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   for (const l of layers) {
     if (l.k === 'fill') { ctx.fillStyle = colourOf(l.c, pal); ctx.fillRect(0, 0, W, H); }

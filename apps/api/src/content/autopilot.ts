@@ -21,7 +21,8 @@ import { stripFlags } from './no-flags';
 import { recipesFor } from './design-recipes';
 import { inLanguage } from './lang-guard';
 import { reelFormatFor } from './reel-formats';
-import { TREND_PACK, accentFor, cleanFraming, composesFor, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
+import { shopAccent, shopSig, type ShopSig } from './shop-signature';
+import { TREND_PACK, accentFor, styleFor, cleanFraming, composesFor, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
 import { addDaysToKey, wallTimeToUtcTz, weekdayTz, dayKeyTz } from '../common/salon-time';
 
 // ------------------------------------------------------------------ settings
@@ -372,6 +373,8 @@ export type Look = 'clean' | 'bold' | 'dark';
 const LOOKS: Look[] = ['clean', 'dark', 'bold'];
 
 export interface DesignSpec {
+  /** rt621: the shop's own hand — the lettering of its headlines and the paper its designs sit on */
+  sig?: ShopSig;
   /** rt600: the language the words on the design are in — the shop's market decides (captionLanguage) */
   lang?: 'vi' | 'en' | 'fr';
   /** photo: a 4:5 cover over the first photo · reel: a 9:16 cut of up to three clips */
@@ -451,7 +454,9 @@ export function splitHeadline(text: string): { headline: string | null; caption:
 
 export function designSpecFor(
   p: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, index: number,
-  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string; music?: boolean; style?: IndustryStyle; framing?: Framing | null },
+  o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string; music?: boolean; style?: IndustryStyle; framing?: Framing | null;
+    /** rt621: whose post this is, and what that shop wore lately — its own hand, and nothing twice in a row */
+    shop?: { id: string; looks?: readonly string[]; reels?: readonly string[] } | null },
 ): DesignSpec {
   const base: DesignSpec = {
     kind: p.kind === 'video' || p.kind === 'slideshow' ? 'reel' : 'photo',
@@ -468,22 +473,25 @@ export function designSpecFor(
   const layout = layoutFor(st, f, index);
   return {
     ...base,
-    sub: st.cta[o.lang], look: lookFor(layout, f), accent: accentFor(st, o.accent),
+    sub: st.cta[o.lang], look: lookFor(layout, f),
+    // rt621: the shop's brand colour, else the colour read from its own samples, else a colour of its own from its trade's range
+    accent: o.shop?.id && !/^#[0-9a-f]{6}$/i.test(o.accent) && st.accent === styleFor(st.key).accent ? shopAccent(o.shop.id, st.key) : accentFor(st, o.accent),
+    ...(o.shop?.id ? { sig: shopSig(o.shop.id) } : {}),
     industry: st.key, layout, place: placeFor(f), type: st.type, transition: st.transition, mood: st.mood,
     photoHold: st.photoHold, clipMax: st.clipMax, motion: st.motion, trend: TREND_PACK, fx: [...st.fx],
     ...(f ? { focus: [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] } : {}),
     // rt592: a photo post wears its trade's own composition, turned from post to post
     ...(base.kind === 'photo' ? { compose: composesFor(st.key, base.assetIds.length, index)[0] } : {}),
     // rt611: and three of its trade's recipes to be drawn, so the second look can pick the best — the same as a plan post
-    ...(base.kind === 'photo' ? recipeOptions(st.key, base.assetIds.length, index) : {}),
+    ...(base.kind === 'photo' ? recipeOptions(st.key, base.assetIds.length, index, o.shop) : {}),
     // rt618: a reel is EDITED in its trade's format (hook, changing screen, reveal, end card), turned from reel to reel
-    ...(base.kind === 'reel' ? { reel: reelFormatFor(st.key, index) } : {}),
+    ...(base.kind === 'reel' ? { reel: reelFormatFor(st.key, index, o.shop) } : {}),
   };
 }
 
 /** rt611: a photo post's three recipe looks, each beside the composition that stands in where a recipe cannot be drawn. Pure. */
-export function recipeOptions(tradeKey: string, photos: number, index: number): { options?: { compose: string; recipe: string; name: string }[]; rendered?: string[] } {
-  const recs = recipesFor(tradeKey, photos, index);
+export function recipeOptions(tradeKey: string, photos: number, index: number, shop?: { id: string; looks?: readonly string[] } | null): { options?: { compose: string; recipe: string; name: string }[]; rendered?: string[] } {
+  const recs = recipesFor(tradeKey, photos, index, shop);
   if (!recs.length) return {};
   const fall = composesFor(tradeKey, photos, index)[0] ?? 'poster';
   return { options: recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), rendered: [] };

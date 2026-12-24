@@ -54,7 +54,7 @@ export async function designParts(
     }
     if (want?.sizes?.includes('wide')) {
       const photos = fixed.filter((a) => a.mediaType !== 'video').map((a) => a.blob);
-      const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent || '#5B3FD9', place: spec.place, focus: spec.focus, occasion: spec.occasion, lang: spec.lang };
+      const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent || '#5B3FD9', place: spec.place, focus: spec.focus, occasion: spec.occasion, lang: spec.lang, sig: (spec as { sig?: { voice?: string; paper?: string } }).sig };
       for (const w of photos.length ? widePlan(spec) : []) {
         try {
           const rec = recipeFrom(w);

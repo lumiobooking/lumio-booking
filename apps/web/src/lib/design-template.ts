@@ -124,7 +124,7 @@ export async function designAllOptions<S extends { kind: string; headline: strin
   for (const [i, o] of opts.entries()) {
     // rt607: a recipe (a layout that is data) is drawn when this browser knows it and the post has the photos; else the composition
     const rec = recipeFrom(o);
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang };
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang , sig: (spec as { sig?: { voice?: string; paper?: string } }).sig };
     const blob = rec && recipeFits(rec, photos.length) ? await designRecipe(photos, words, rec)
       : isCompose(o.compose)
       ? await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang }, o.compose)

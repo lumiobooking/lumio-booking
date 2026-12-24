@@ -14,6 +14,8 @@ import { designComposed, isCompose, type Pic } from './design-compose';
 import { isReelFormat, paintEnd, paintShot, paintWords, reelPalette, reelPlan, sourcesOf, type ReelFormat } from './reel-format';
 
 export interface DesignSpec {
+  /** rt621: the shop's own lettering and paper */
+  sig?: { voice?: string; paper?: string };
   kind: 'photo' | 'reel'; headline: string; sub: string; look: Look; accent: string; salon: string; link: string; assetIds: string[];
   /** rt365: generated background music (default on) */
   music?: boolean;
@@ -429,8 +431,8 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     const hold = document.createElement('canvas'); hold.width = W; hold.height = H; const holdCtx = hold.getContext('2d')!;
     if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, plan.total, spec.look, spec.mood);
     const lead = pics()[0];
-    const pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null);
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent };
+    const pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null, spec.sig?.paper);
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice };
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     for (const [i, s] of plan.shots.entries()) {
       const on = sourcesOf(s);

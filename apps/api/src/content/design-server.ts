@@ -15,7 +15,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { checkRecipe } from './recipe-check';
 
-export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string }
+export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string; /** rt621: the shop's own lettering and paper */ sig?: { voice?: string; paper?: string } }
 /** A look: a built-in recipe's key, or (rt613) a recipe that travels with the post as data. */
 export type Look = string | Record<string, unknown>;
 export interface Drawer {

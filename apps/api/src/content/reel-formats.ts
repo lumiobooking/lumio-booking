@@ -6,6 +6,8 @@
  * reel so a feed is not one edit repeated. The keys must match the web's
  * formats — a web test reads this list.
  */
+import { freshReel } from './shop-signature';
+
 export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain';
 export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain'];
 
@@ -32,7 +34,9 @@ export function reelCutNote(wanted: unknown, cut: unknown): { name: string; ok: 
 }
 
 /** The format of this trade's `index`-th reel; a trade we do not know edits as a service does. Pure. */
-export function reelFormatFor(tradeKey: string | null | undefined, index = 0): ReelFormat {
+export function reelFormatFor(tradeKey: string | null | undefined, index = 0, shop?: { id: string; reels?: readonly string[] } | null): ReelFormat {
   const list = REELS_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? REELS_BY_TRADE.SERVICE;
+  // rt621: each shop starts its trade's edits at its own place and does not repeat the edit of its last reel
+  if (shop?.id) return freshReel(list, shop.id, index, shop.reels?.[0]);
   return list[((Math.floor(index) % list.length) + list.length) % list.length];
 }

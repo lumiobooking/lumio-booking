@@ -11,7 +11,8 @@ describe('rt600 — a design speaks the language of the shop\'s market', () => {
     expect(captionLanguage('auto', { market: 'VN' })).toBe('vi');
     expect(captionLanguage('auto', { market: 'CA', region: 'QC' })).toBe('fr');
   });
-  it('a language the shop chose itself overrides its market', () => { expect(captionLanguage('vi', { market: 'US' })).toBe('vi'); });
+  // rt620 (owner's rule): Vietnamese cannot be hand-picked outside Vietnam — the market decides; the other picks still hold
+  it('a hand pick holds, except Vietnamese outside Vietnam', () => { expect(captionLanguage('vi', { market: 'US' })).toBe('en'); expect(captionLanguage('fr', { market: 'US' })).toBe('fr'); expect(captionLanguage('en', { market: 'VN' })).toBe('en'); });
   it('the design records that language, and its booking line is in it', () => {
     expect(spec('en')).toMatchObject({ lang: 'en', sub: 'Book your nails' });
     expect(spec('vi')).toMatchObject({ lang: 'vi', sub: 'Đặt lịch làm móng' });

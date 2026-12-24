@@ -7,6 +7,8 @@
  * The keys must match the web library — a web test reads this list and fails
  * if the two drift apart.
  */
+import { freshLooks, shopWardrobe } from './shop-signature';
+
 export interface RecipeRef { key: string; name: string; min: number }
 
 const NAIL: RecipeRef[] = [
@@ -56,10 +58,12 @@ export const RECIPES_BY_TRADE: Record<string, RecipeRef[]> = {
  * a salon's feed walks through the whole library before a look returns.
  * A look that needs more photos than the post has is left out. Pure.
  */
-export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0): RecipeRef[] {
+export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0, shop?: { id: string; looks?: readonly string[] } | null): RecipeRef[] {
   // rt610: a trade we have no wardrobe for wears the clean one, as it wears the service compositions
   const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN).filter((r) => photos >= r.min);
   if (ok.length < 3) return [];
+  // rt621: a shop wears its own cut of the trade's looks, in its own order, and not what it wore last
+  if (shop?.id) return freshLooks(shopWardrobe(shop.id, ok), index, shop.looks ?? []);
   const n = ok.length; const k = ((index % n) + n) % n; const step = Math.floor(n / 3);
   return [0, 1, 2].map((i) => ok[(k + i * step) % n]);
 }

@@ -12,6 +12,7 @@ import { checkPost } from './post-kit';
 import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
 import { reelFormatFor } from './reel-formats';
+import { wornLately } from './shop-signature';
 import { LANG_NAME, inLanguage, wrongLanguage, wrongLanguageLines } from './lang-guard';
 import { LEARNED_KEY, cleanLearned, withLearned, type Learned } from './recipe-learn';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
@@ -315,7 +316,15 @@ export class PlanDraftService {
     const style = withHouseStyle(styleFor(info.industry), brainKnobs(readBrain(brain?.value ?? null)));
     const ap: Row = await this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null);
     const kitAll = await this.kitOf(tenantId);
+    // rt621: this shop's own hand, and what it has worn lately (its own posts only), so nothing comes round twice in a row
+    const wornRows: Row[] = await this.db.scheduledPost.findMany({
+      where: { tenantId, status: { not: 'cancelled' }, scheduledAt: { lte: new Date(new Date(`${day}T12:00:00Z`).getTime() + 7 * 86_400_000) } },
+      orderBy: { scheduledAt: 'desc' }, take: 12, select: { designSpec: true },
+    }).catch(() => []);
+    const worn = wornLately(wornRows.map((r) => r.designSpec));
+    const shop = { id: tenantId, looks: worn.looks, reels: worn.reels };
     const spec = designSpecFor(design, 0, {
+      shop,
       headline, lang: info.lang,
       accent: String((brandRow?.branding as { accentColor?: unknown } | null)?.accentColor ?? ''), salon: info.name,
       link: printedLink((kitAll?.shop as { bookingUrl?: string | null } | null)?.bookingUrl ?? ''), music: cleanSettings(ap?.value ?? {}).music,
@@ -330,12 +339,12 @@ export class PlanDraftService {
     // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
     const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
     // rt618: a plan reel is edited in the trade's format, turned by the day — and by each "design again" (rt617)
-    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn, shop), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
     // drawn in when a recipe cannot be, and what an older open page draws. rt608: an occasion post wears them too.
-    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn) : [];
+    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop) : [];
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
       // rt613: on one day in three the last of the three is a look the monthly refresh added (when this trade has any)

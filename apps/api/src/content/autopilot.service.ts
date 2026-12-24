@@ -1,3 +1,4 @@
+import { wornLately } from './shop-signature';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -523,6 +524,9 @@ export class AutopilotService {
     const isNew = !firstEver || now.getTime() - new Date(firstEver.createdAt).getTime() < QA_NEW_DAYS * 24 * 3600 * 1000;
     const qa = qaPicks(plan.posts.length, isNew, Math.random());
     const lang = captionLanguage(settings.language, info);
+    // rt621: what this shop has worn lately (its own posts only) — each post planned below is added as it is made
+    const wornRows: Row[] = await this.db.scheduledPost.findMany({ where: { tenantId, status: { not: 'cancelled' } }, orderBy: { scheduledAt: 'desc' }, take: 12, select: { designSpec: true } }).catch(() => []);
+    const wornNow = wornLately(wornRows.map((r) => r.designSpec)); const wornLooks = wornNow.looks; const wornReels = wornNow.reels;
     // rt361: the salon's own colour and link for the designed version.
     const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
     const accent = String((brandRow?.branding as { accentColor?: unknown } | null)?.accentColor ?? '');
@@ -533,9 +537,13 @@ export class AutopilotService {
       recent.unshift(caption);
       const lead = byId.get(p.assetIds[0]);
       const spec = designSpecFor(p, i, {
+        shop: { id: tenantId, looks: wornLooks, reels: wornReels },
         headline: inLanguage(headline, lang, fallbackHeadline(p.category, lang, info.industry), info.name), lang, accent, salon: info.name, link, music: settings.music,
         style, framing: lead ? cleanFraming(lead.framing) : null,
       });
+      // rt621: the next post of this run must not be offered what this one was
+      const made = spec as { reel?: string; options?: { recipe?: string }[] };
+      if (spec.kind === 'reel') { if (made.reel) wornReels.unshift(made.reel); } else for (const o of made.options ?? []) if (o.recipe) wornLooks.unshift(o.recipe);
       // rt601: no national flag in a caption, whoever wrote it
       const message = stripFlags(kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption);
       // Until the designed version is drawn, a reel carries its first clip (several raw clips are not a reel).
@@ -813,7 +821,7 @@ export class AutopilotService {
       for await (const c of b.stream) { size += (c as Buffer).length; if (size > 30_000_000) throw new Error('photo too large'); parts.push(c as Buffer); }
       bufs.push(Buffer.concat(parts));
     }
-    const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
+    const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, sig: spec.sig as { voice?: string; paper?: string } | undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
     const put = async (buf: Buffer, name: string, opt: number, part: { size?: SizeKey; slide?: number }) => {
       const up = await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: 'image/jpeg', originalname: name });
       // read again each time: every file adds to what the post has, and a person may have taken the post back meanwhile

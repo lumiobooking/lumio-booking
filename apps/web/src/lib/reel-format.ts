@@ -22,7 +22,7 @@
  * Only the post's own words are drawn: headline, invitation, shop, link.
  */
 import { coverRect, ease, popIn } from './design-layout';
-import { bodyFont, displayFont, fineFont, monoFont } from './design-draw';
+import { bodyFont, displayFont, fineFont, monoFont, softFont } from './design-draw';
 import { fitBlock, type Pic } from './design-compose';
 import { inkOn, paletteOf } from './design-recipe';
 
@@ -116,14 +116,24 @@ export function sourcesOf(shot: ReelShot): number[] { return shot.src2 !== undef
 
 // ------------------------------------------------------------------ painting
 
-interface Words { headline: string; sub: string; salon: string; link: string; accent: string }
+interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string }
 type Pal = Record<string, string>;
 const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
 const track = (ctx: Ctx, px: number) => { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* no tracking */ } };
 const rr = (ctx: Ctx, x: number, y: number, w: number, h: number, r: number) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
 
 /** The colours of a reel: the shop's accent and the tones of its lead picture. `avg` is that picture's average colour. */
-export function reelPalette(accent: string, avg: [number, number, number] | null): Pal { return paletteOf(/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#5B3FD9', avg); }
+export function reelPalette(accent: string, avg: [number, number, number] | null, paper?: string): Pal { return paletteOf(/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#5B3FD9', avg, paper); }
+
+/**
+ * rt621: the face a reel's big words are set in for this shop — the format's
+ * own face unless the shop's voice is a serif one. Pure.
+ */
+export function reelFace(own: (px: number) => string, voice?: string, italic = false): (px: number) => string {
+  if (voice === 'soft') return (px) => softFont(px, italic);
+  if (voice === 'fine') return (px) => fineFont(px, italic);
+  return own;
+}
 
 function source(ctx: Ctx, p: Pic | undefined, x: number, y: number, w: number, h: number, zoom: number, focus: [number, number], r = 0) {
   ctx.save(); rr(ctx, x, y, w, h, r); ctx.clip();
@@ -200,9 +210,9 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     kicker(ctx, W, H, w, pal.cream, shot.mode === 'full');
     if (T < plan.hookUntil) {
       // the hook: capitals on blocks of the shop's colour, set a little off level, each line landing in turn
-      const f = fitted(ctx, displayFont, up(w.headline), wide * 0.9, 3, 124 * k, 60 * k, H * 0.26, 1.3);
+      const head = reelFace(displayFont, w.voice); const f = fitted(ctx, head, up(w.headline), wide * 0.9, 3, 124 * k, 60 * k, H * 0.26, 1.3);
       ctx.save(); ctx.translate(x0, H * 0.24); ctx.rotate((-3 * Math.PI) / 180); ctx.translate(-(1 - out) * W * 0.9, 0); ctx.globalAlpha = out;
-      ctx.font = displayFont(f.px);
+      ctx.font = head(f.px);
       f.lines.forEach((line, n) => {
         const a = popIn(T - 0.1 - n * 0.14); if (a.alpha <= 0) return;
         ctx.save(); ctx.globalAlpha = out * a.alpha; ctx.translate(f.px * 0.34, n * f.px * 1.3 + f.px); ctx.scale(a.scale, a.scale);
@@ -222,9 +232,9 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     ctx.fillText(`${String(i + 1).padStart(2, '0')}/${String(plan.shots.length).padStart(2, '0')}`, W * SAFE.x1, H * (SAFE.y0 + 0.022)); ctx.restore();
     if (T < plan.hookUntil) {
       scrim(ctx, W, H, 0.36, 0.7 * out);
-      const f = fitted(ctx, displayFont, up(w.headline), wide, 4, 158 * k, 70 * k, H * 0.3, 1.02);
+      const head = reelFace(displayFont, w.voice); const f = fitted(ctx, head, up(w.headline), wide, 4, 158 * k, 70 * k, H * 0.3, 1.02);
       const top = H * 0.735 - f.lines.length * f.px * 1.02;
-      ctx.font = displayFont(f.px); ctx.fillStyle = pal.cream;
+      ctx.font = head(f.px); ctx.fillStyle = pal.cream;
       f.lines.forEach((line, n) => {
         const a = popIn(T - 0.06 - n * 0.11); if (a.alpha <= 0) return;
         ctx.save(); ctx.globalAlpha = out * a.alpha; ctx.translate(x0, top + f.px * 0.86 + n * f.px * 1.02); ctx.scale(a.scale, a.scale); ctx.fillText(line, 0, 0); ctx.restore();
@@ -273,7 +283,7 @@ export function paintEnd(ctx: Ctx, W: number, H: number, plan: ReelPlan, t: numb
     if (last) { ctx.save(); ctx.globalAlpha = 0.55; ctx.filter = 'blur(26px) brightness(0.5)'; ctx.drawImage(last, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); ctx.restore(); }
   }
   const ink = clean ? pal.ink : pal.cream; const wide = W * (SAFE.x1 - SAFE.x0); const cx = W * ((SAFE.x0 + SAFE.x1) / 2);
-  const face = calm ? (px: number) => fineFont(px) : clean ? (px: number) => bodyFont(px, 700) : displayFont;
+  const face = calm ? (px: number) => fineFont(px) : clean ? (px: number) => bodyFont(px, 700) : reelFace(displayFont, w.voice);
   const name = calm || !clean ? up(w.salon) : w.salon;
   const f = fitted(ctx, face, name, wide, 2, (calm ? 120 : clean ? 104 : 170) * k, 56 * k, H * 0.2, 1.04);
   const a1 = popIn(t - 0.05); const top = H * 0.36;

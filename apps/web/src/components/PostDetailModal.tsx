@@ -61,6 +61,8 @@ export interface DetailPost {
   designOptions?: { opt: number; name: string; url: string; on: boolean; ai?: boolean }[];
   /** rt609: why the machine's second look picked the design it marked */
   designWhy?: string;
+  /** rt631: bookings made through this post's own link (null: the post went out before links were marked) */
+  bookings?: number | null;
   /** rt619: for a video, how it was cut — and, when the new edit did not run, why and what to do */
   reelCut?: { name: string; ok: boolean };
 }
@@ -342,6 +344,11 @@ export function PostDetailModal({
               {post.designWhy && post.designOptions!.some((o) => o.ai) && (
                 <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--c94a3b8)' }}>{T('Máy chọn vì: ', 'Machine picked it because: ')}{post.designWhy}{' '}{T('Anh/chị vẫn đổi được sang mẫu khác.', 'You can still pick another.')}</span>
               )}
+            </div>
+          )}
+          {typeof post.bookings === 'number' && (
+            <div style={{ fontSize: 13, lineHeight: 1.5, color: post.bookings > 0 ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>
+              <strong style={{ fontWeight: 700 }}>{T('Đặt lịch từ bài này: ', 'Bookings from this post: ')}</strong>{T(`${post.bookings} lượt (qua link đặt lịch trong bình luận của bài)`, `${post.bookings} (through the booking link in its comments)`)}
             </div>
           )}
           {post.reelCut && !post.designing && !redo.busy && (

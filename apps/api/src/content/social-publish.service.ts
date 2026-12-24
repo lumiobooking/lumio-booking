@@ -15,6 +15,7 @@ import { mediaForChannel, sizedUrl, sizedUrls } from './post-sizes';
 import { stripFlags } from './no-flags';
 import { designOptionsOf } from './post-sizes';
 import { reelCutNote } from './reel-formats';
+import { POST_CAMPAIGN, postCode, taggedBooking, wasTagged } from './post-link';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, type MediaStore } from './media-store';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
@@ -309,7 +310,8 @@ export class SocialPublishService {
       const settings = await this.autoCommentsFor(row.tenantId);
       if (!override?.items && !settings.enabled) return;
       const facts = await this.commentFactsFor(row.tenantId);
-      const jobs = planComments({ settings, override, facts, targets, postedAt });
+      // rt631: the booking link under this post carries the post's own mark, so a booking made through it is counted for it
+      const jobs = planComments({ settings, override, facts, targets, postedAt, bookingFor: (ch) => taggedBooking(facts.bookingUrl, ch, row.id) });
       if (!jobs.length) return;
       await this.posts?.update({ where: { id: row.id }, data: { commentLog: jobs as never } }).catch(() => undefined);
       this.log.log(`Post ${row.id}: ${jobs.length} comment(s) queued (first at ${jobs[0].dueAt})`);
@@ -754,6 +756,14 @@ export class SocialPublishService {
       take: 300,
     }).catch(() => []) as PostRow[];
 
+    // rt631: how many bookings came through each post's own link (this shop's appointments only)
+    const codes = rows.filter((r) => r.status === 'posted').map((r) => postCode(r.id)).filter(Boolean);
+    const booked = new Map<string, number>();
+    if (codes.length) {
+      const got = await (this.prisma as unknown as { appointment: { groupBy: (a: unknown) => Promise<{ utmContent: string | null; _count: { _all: number } }[]> } }).appointment
+        .groupBy({ by: ['utmContent'], where: { tenantId, utmCampaign: POST_CAMPAIGN, utmContent: { in: codes } }, _count: { _all: true } }).catch(() => []);
+      for (const g of got) if (g.utmContent) booked.set(g.utmContent, g._count._all);
+    }
     const conn = await this.pageFor(tenantId);
     const gbp = await this.googleFor(tenantId);
     const tt = await this.tiktokFor(tenantId);
@@ -873,6 +883,8 @@ export class SocialPublishService {
         designing: design.state === 'todo' && (r.status === 'draft' || r.status === 'scheduled'),
         // rt606: the design options the machine drew for this post, so one can be picked where the post is looked at
         designOptions: designOptionsOf(design.spec, media[0]?.url ?? null),
+        // rt631: bookings made through this post's own link; null when the post went out before links were marked
+        bookings: r.status === 'posted' && wasTagged((r as { commentLog?: unknown }).commentLog, r.id) ? booked.get(postCode(r.id)) ?? 0 : null,
         // rt619: for a video, how it was actually cut (and what to do when the new edit did not run)
         reelCut: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? reelCutNote((design.spec as { reel?: unknown }).reel, (design.spec as { cut?: unknown }).cut) ?? undefined : undefined,
         // rt609: the one sentence the second look gave for its pick

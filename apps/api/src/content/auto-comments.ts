@@ -170,6 +170,8 @@ export function planComments(args: {
   facts: CommentFacts;
   targets: PostedTarget[];
   postedAt: Date;
+  /** rt631: the booking link as it should be written on each network (it carries the post's own mark) */
+  bookingFor?: (channel: CommentChannel) => string | null;
 }): CommentJob[] {
   const { settings, override, facts, targets, postedAt } = args;
   if (override?.off) return [];
@@ -185,7 +187,7 @@ export function planComments(args: {
     let n = 0;
     for (const t of source) {
       if (!t.channels.includes(ch)) continue;
-      const text = fillComment(t.text, facts);
+      const text = fillComment(t.text, args.bookingFor ? { ...facts, bookingUrl: args.bookingFor(ch) ?? facts.bookingUrl } : facts);
       if (!text || seen.has(text)) continue;
       seen.add(text);
       if (n >= settings.max) break;

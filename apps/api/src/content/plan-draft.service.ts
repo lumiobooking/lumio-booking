@@ -418,7 +418,7 @@ export class PlanDraftService {
     const url = Array.isArray(ds.rendered) && Number.isInteger(i) ? ds.rendered[i] : null;
     if (!url || !HTTPS.test(url)) throw new BadRequestException('Phương án này chưa dựng xong.');
     const old = Array.isArray(p.media) ? (p.media as Row[]) : [];
-    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId }, data: { media: [{ url, kind: 'image' }, ...old.slice(1)], designSpec: { ...ds, chosen: i } as never } });
+    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId }, data: { media: [{ url, kind: 'image' }, ...old.slice(1)], designSpec: { ...ds, chosen: i, pickedBy: 'team' } as never } });
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.design_choose', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, opt: i } }).catch(() => undefined);
   }
 

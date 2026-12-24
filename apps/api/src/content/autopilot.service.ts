@@ -20,6 +20,7 @@ import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
 import { stripFlags } from './no-flags';
+import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
@@ -728,11 +729,57 @@ export class AutopilotService {
         where: { id: p.id, tenantId: p.tenantId, designState: 'todo' },
         data: { designSpec: { ...spec, rendered, chosen: 0 } as never, ...(all ? { designState: 'done', media: [{ url: rendered[0] ?? first, kind: 'image' }, ...old.slice(1)] } : {}) },
       });
+      // rt609: every look is drawn — a second look, once, picks the best (the post already carries the first, so nothing waits on this)
+      if (all) void this.judgeLooks(String(p.tenantId), String(p.id)).catch((e) => this.log.warn(`judge ${p.id}: ${e instanceof Error ? e.message : e}`));
       return;
     }
     const media = reel ? [{ url, kind: 'video' }] : [{ url, kind: 'image' }, ...old.slice(1)];
     // rt596: the cover's address is kept, so the wide version drawn for it is used only while this cover stands
     await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done', ...(reel ? {} : { designSpec: { ...spec, cover: url } as never }) } });
+  }
+
+  /** The model call, as a field so a test can stand in for it. */
+  private ask: typeof llmChat = llmChat;
+
+  /**
+   * rt609 — the second look: a vision model is shown the drawn looks of ONE
+   * post and the best becomes its picture. Once per drawing (the verdict stays
+   * on the post), at most JUDGES_PER_DAY a salon a day, never over a person's
+   * own pick, and only inside the post's own salon. No key, no reply or an
+   * answer that cannot be read → the post simply keeps its first look.
+   */
+  async judgeLooks(tenantId: string, postId: string): Promise<{ judged: boolean; pick?: number }> {
+    if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { judged: false };
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { id: true, status: true, designState: true, designSpec: true, media: true } }).catch(() => null);
+    const urls = p ? mayJudge(p) : null;
+    if (!p || !urls) return { judged: false };
+    const today: number = await this.db.auditLog.count({ where: { tenantId, action: JUDGE_ACTION, createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) } } }).catch(() => 0);
+    if (today >= JUDGES_PER_DAY) return { judged: false };
+    const info = await this.tenantInfo(tenantId);
+    const out = await this.ask({
+      system: JUDGE_SYSTEM,
+      messages: [{ role: 'user', content: [
+        ...urls.map((url) => ({ type: 'image', source: { type: 'url', url } })),
+        { type: 'text', text: judgeQuestion(styleFor(info.industry).label, urls.length) },
+      ] }] as unknown as ChatMessage[],
+      max_tokens: 220, timeoutMs: 40_000, retry: false,
+    });
+    this.usage?.record({ feature: 'autopilot', tenantId, model: out.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown', input: out.ok ? out.reply.usage?.input ?? 0 : 0, output: out.ok ? out.reply.usage?.output ?? 0 : 0 });
+    const v = parseVerdict(textOf(out), urls.length);
+    // the call is counted even when its answer could not be used, so a bad day cannot run the ceiling past its number
+    await this.audit.log({ tenantId, userId: null, action: JUDGE_ACTION, resourceType: 'scheduled_post', resourceId: postId, metadata: v ? { pick: v.pick, scores: v.scores, bad: v.bad } : { failed: true } }).catch(() => undefined);
+    if (!v) return { judged: false };
+    // the post may have moved while the model looked: read it again and change it only if it is still the same drawing, untouched by a person
+    const now: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { id: true, status: true, designState: true, designSpec: true, media: true } }).catch(() => null);
+    const still = now ? mayJudge(now) : null;
+    if (!now || !still || still.join('|') !== urls.join('|')) return { judged: false };
+    const spec = now.designSpec as Record<string, unknown>;
+    const old = Array.isArray(now.media) ? (now.media as Row[]) : [];
+    await this.db.scheduledPost.updateMany({
+      where: { id: postId, tenantId, designState: 'done', status: { in: ['draft', 'scheduled'] } },
+      data: { media: [{ url: urls[v.pick], kind: 'image' }, ...old.slice(1)], designSpec: { ...spec, chosen: v.pick, pickedBy: 'ai', judge: { pick: v.pick, scores: v.scores, bad: v.bad, why: v.why, at: new Date().toISOString() } } as never },
+    });
+    return { judged: true, pick: v.pick };
   }
 
   /** rt596: what the designer machine should draw besides the cover — the album's other pictures, and a wide cover when the post goes to Google. */

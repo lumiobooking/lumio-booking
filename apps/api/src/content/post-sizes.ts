@@ -113,11 +113,13 @@ export function sizedUrls(spec: unknown): string[] {
  * picture, and whether it is the one the post carries now. Empty when the
  * post has a single design. Pure.
  */
-export function designOptionsOf(spec: unknown, coverUrl: string | null): { opt: number; name: string; url: string; on: boolean }[] {
-  const s = (spec && typeof spec === 'object' ? spec : {}) as { options?: unknown; rendered?: unknown };
+export function designOptionsOf(spec: unknown, coverUrl: string | null): { opt: number; name: string; url: string; on: boolean; ai?: boolean }[] {
+  const s = (spec && typeof spec === 'object' ? spec : {}) as { options?: unknown; rendered?: unknown; judge?: { pick?: unknown } };
+  // rt609: the look the second look picked is marked, so the team sees what the machine chose and can still take another
+  const ai = Number.isInteger(s.judge?.pick) ? Number(s.judge?.pick) : -1;
   const opts = Array.isArray(s.options) ? (s.options as { name?: unknown; template?: { name?: unknown } }[]) : [];
   const rendered = Array.isArray(s.rendered) ? (s.rendered as unknown[]) : [];
   if (opts.length < 2) return [];
   return opts.map((o, i) => ({ opt: i, name: String(o?.template?.name ?? o?.name ?? `Mẫu ${i + 1}`).slice(0, 40), url: rendered[i] })).filter((o): o is { opt: number; name: string; url: string } => typeof o.url === 'string' && HTTPS.test(o.url))
-    .map((o) => ({ ...o, on: o.url === coverUrl }));
+    .map((o) => ({ ...o, on: o.url === coverUrl, ...(o.opt === ai ? { ai: true } : {}) }));
 }

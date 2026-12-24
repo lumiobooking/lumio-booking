@@ -58,7 +58,9 @@ export interface DetailPost {
   /** the machine drew this post, so it can be asked to draw it again */
   canRedesign?: boolean;
   /** rt606: the design options drawn for this post; `on` marks the one it carries */
-  designOptions?: { opt: number; name: string; url: string; on: boolean }[];
+  designOptions?: { opt: number; name: string; url: string; on: boolean; ai?: boolean }[];
+  /** rt609: why the machine's second look picked the design it marked */
+  designWhy?: string;
 }
 
 const CH_NAME: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google Business', tiktok: 'TikTok' };
@@ -331,9 +333,13 @@ export function PostDetailModal({
                       <img src={o.url} alt={o.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                     </span>
                     <span style={{ fontSize: 12, fontWeight: 600, color: o.on ? 'var(--ink-link)' : 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.on ? T('Đang dùng', 'In use') : o.name}</span>
+                    {o.ai && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-good)' }}>{T('Máy chọn', 'Machine pick')}</span>}
                   </button>
                 ))}
               </div>
+              {post.designWhy && post.designOptions!.some((o) => o.ai) && (
+                <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--c94a3b8)' }}>{T('Máy chọn vì: ', 'Machine picked it because: ')}{post.designWhy}{' '}{T('Anh/chị vẫn đổi được sang mẫu khác.', 'You can still pick another.')}</span>
+              )}
             </div>
           )}
           {(post.designing || redo.busy || redo.text) && (

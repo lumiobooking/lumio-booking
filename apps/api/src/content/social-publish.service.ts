@@ -872,6 +872,8 @@ export class SocialPublishService {
         designing: design.state === 'todo' && (r.status === 'draft' || r.status === 'scheduled'),
         // rt606: the design options the machine drew for this post, so one can be picked where the post is looked at
         designOptions: designOptionsOf(design.spec, media[0]?.url ?? null),
+        // rt609: the one sentence the second look gave for its pick
+        designWhy: typeof (design.spec as { judge?: { why?: unknown } } | null)?.judge?.why === 'string' ? String((design.spec as { judge: { why: string } }).judge.why).slice(0, 140) : undefined,
         canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,
         // Only meaningful while it is still waiting; a posted row's page state
         // says nothing about what already went out.

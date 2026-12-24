@@ -17,6 +17,7 @@
  * The service fetches and writes; this file decides.
  */
 
+import { stripFlags } from './no-flags';
 import { TREND_PACK, accentFor, cleanFraming, composesFor, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
 import { addDaysToKey, wallTimeToUtcTz, weekdayTz, dayKeyTz } from '../common/salon-time';
 
@@ -442,7 +443,7 @@ export function designSpecFor(
 ): DesignSpec {
   const base: DesignSpec = {
     kind: p.kind === 'video' || p.kind === 'slideshow' ? 'reel' : 'photo',
-    headline: o.headline, sub: o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online', look: LOOKS[index % LOOKS.length],
+    headline: stripFlags(o.headline), sub: o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online', look: LOOKS[index % LOOKS.length],
     accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
     salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : p.kind === 'video' ? 3 : 4), music: o.music !== false,
     // rt600: the language of the shop's customers (its market), so every word the designer adds itself is in it too

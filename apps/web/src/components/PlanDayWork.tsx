@@ -21,7 +21,7 @@ export interface DayWorkView {
     id: string; message: string; media: DayWorkMedia[]; channels: string[]; stage: string | null; status: string;
     scheduledAt: string; writerName: string | null; designerName: string | null; teamNote: string | null; lastError: string | null;
     /** rt590: the machine's design ('todo' = drawing) and, with templates, the versions to pick from */
-    designState?: string | null; options?: { name: string; url: string | null }[]; chosen?: number; wide?: string | null;
+    canRedesign?: boolean; designState?: string | null; options?: { name: string; url: string | null }[]; chosen?: number; wide?: string | null;
   };
   bin: { id: string; url: string; poster: string | null; kind: 'image' | 'video'; category: string; subject: string; quality: number | null }[];
 }
@@ -33,6 +33,8 @@ export interface DayWorkApi {
   upload?: (file: File) => Promise<DayWorkMedia>;
   /** rt590: pick one of the machine's template versions */
   choose?: (day: string, opt: number) => Promise<{ view: DayWorkView }>;
+  /** rt602: have the machine draw the picture or reel again from the same photos, by today's rules */
+  redesign?: (day: string) => Promise<{ view: DayWorkView }>;
 }
 
 const STEPS: { key: string; vi: string }[] = [
@@ -136,6 +138,14 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
           {p.lastError && <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>Lỗi lần đăng trước: {p.lastError}</div>}
           {p.designState === 'todo' && (
             <div style={{ fontSize: 12, color: 'var(--ink-link)', lineHeight: 1.5 }}>Máy đang dựng ảnh/video theo mẫu của tiệm. Dựng xong, bài tự cập nhật ở đây.</div>
+          )}
+          {p.canRedesign && api.redesign && (
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button type="button" disabled={Boolean(busy)} onClick={() => void run('redesign', () => api.redesign!(day))} style={btn(false, Boolean(busy))}>
+                {busy === 'redesign' ? 'Đang gửi máy dựng…' : 'Thiết kế lại'}
+              </button>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, flex: '1 1 220px' }}>Máy dựng lại ảnh/video từ đúng các ảnh đang dùng, theo mẫu mới nhất. Ảnh cũ giữ nguyên cho tới khi bản mới xong (khoảng vài phút, cần máy dựng đang mở).</span>
+            </div>
           )}
           {p.wide && (
             <div style={{ display: 'grid', gap: 6 }}>

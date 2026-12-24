@@ -43,6 +43,12 @@ export class PlanDraftController {
     return this.drafts.draft(user, day);
   }
 
+  /** rt602: draw the post's picture or reel again from the same photos, by today's rules. Team only; drafts only. */
+  @Post(':day/redesign')
+  redesign(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {
+    return this.drafts.redesign(user, day);
+  }
+
   @Post(':day/choose')
   choose(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: { opt?: number }) {
     return this.drafts.choose(user, day, body?.opt);

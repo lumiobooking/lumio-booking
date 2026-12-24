@@ -364,10 +364,10 @@ export function AvSetup({ d, busy, onReload, onBuild }: { d: AvDetail; busy: boo
                       <span className={lab}>Chữ</span>
                       <div className="flex gap-1">
                         <button type="button" onClick={() => setLanguage("en")} className={chip(language === "en")}>
-                          🇺🇸 English
+                          English
                         </button>
                         <button type="button" onClick={() => setLanguage("vi")} className={chip(language === "vi")}>
-                          🇻🇳 Tiếng Việt
+                          Tiếng Việt
                         </button>
                       </div>
                       <span className={lab}>CTA</span>

@@ -19,6 +19,7 @@ import { cleanFraming, styleFor, withHouseStyle } from './design-style';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
+import { stripFlags } from './no-flags';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
@@ -528,7 +529,8 @@ export class AutopilotService {
         headline: headline ?? fallbackHeadline(p.category, lang, info.industry), lang, accent, salon: info.name, link, music: settings.music,
         style, framing: lead ? cleanFraming(lead.framing) : null,
       });
-      const message = kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption;
+      // rt601: no national flag in a caption, whoever wrote it
+      const message = stripFlags(kit.starter ? `${caption}\n${kit.starter.startsWith('\n') ? '' : '\n'}${kit.starter}`.replace(/\n{3,}/g, '\n\n') : caption);
       // Until the designed version is drawn, a reel carries its first clip (several raw clips are not a reel).
       const media = (p.kind === 'video' ? p.assetIds.slice(0, 1) : p.assetIds).map((id) => byId.get(id)).filter(Boolean)
         // rt373: a clip left on the salon's Drive cannot be fetched by Facebook — until it is designed, the post carries its still

@@ -529,7 +529,7 @@ export function AvEditor({ initial }: { initial: AvDetail }) {
           </span>
         ) : null}
         <span className="rounded-full border border-[#24365c] bg-[#16213a] px-2.5 text-[11.5px] font-semibold leading-[22px] text-[#8db4ff]">
-          {p.language === "vi" ? "Tiếng Việt" : "🇺🇸 English"} · {aspect}{tl ? ` · ${fmtClock(tl.totalMs)}` : ""}
+          {p.language === "vi" ? "Tiếng Việt" : "English"} · {aspect}{tl ? ` · ${fmtClock(tl.totalMs)}` : ""}
           {script?.meta.montage ? " · ghép cảnh" : ""}
         </span>
         <span className="text-[12px] text-[#646d80]">

@@ -3205,6 +3205,7 @@ function Inner() {
                       load: (day) => apiFetch<DayWorkView>(`/content/plan-sheet/draft/${day}`, { token }),
                       draft: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}`, { method: 'POST', token }),
                       finish: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/finish`, { method: 'POST', token, body }),
+                      redesign: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/redesign`, { method: 'POST', token }),
                       choose: (day, opt) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/choose`, { method: 'POST', token, body: { opt } }),
                       // rt542: the same uploads the post composer uses — the photo fitted for Instagram, the clip streamed.
                       upload: async (file) => {

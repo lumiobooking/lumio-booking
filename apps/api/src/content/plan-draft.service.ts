@@ -167,30 +167,9 @@ export class PlanDraftService {
     // the same drawing the autopilot uses, in this salon's house style.
     if (design) {
       try {
-        const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
-        const brain: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BRAIN_KEY } } }).catch(() => null);
-        const style = withHouseStyle(styleFor(info.industry), brainKnobs(readBrain(brain?.value ?? null)));
         const lead = picked.find((a) => a.id === design.assetIds[0]) as (BinItem & { framing?: unknown }) | undefined;
-        const ap: Row = await this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null);
-        const spec = designSpecFor(design, 0, {
-          headline: written.headline ?? fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), lang: info.lang,
-          accent: String((brandRow?.branding as { accentColor?: unknown } | null)?.accentColor ?? ''), salon: info.name,
-          link: printedLink((kitAll?.shop as { bookingUrl?: string | null } | null)?.bookingUrl ?? ''), music: cleanSettings(ap?.value ?? {}).music,
-          style, framing: lead ? cleanFraming(lead.framing) : null,
-        });
-        // rt590: a photo post is drawn into up to three of the salon's chosen templates (a real designer's
-        // layout, its boxes filled); the team picks one. No template chosen → the house style, as before.
-        const tpls = spec.kind === 'photo' && this.templates ? await this.templates.optionsFor(tenantId, useOf(e)).catch(() => []) : [];
-        // rt592: with no template chosen, the trade's own compositions are drawn instead (up to three, turned by
-        // the day so the feed varies); the team picks one. One only → it is simply the design.
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
-        const comps = spec.kind === 'photo' && !tpls.length ? composesFor(style.key, photoCount, dayIndex(day)) : [];
-        // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
-        const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${written.headline ?? ''}`);
-        const dressed = occasion ? { ...spec, occasion } : spec;
-        const full = tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
-          : comps.length > 1 ? { ...dressed, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
-            : comps.length === 1 ? { ...dressed, compose: comps[0] } : dressed;
+        const full = await this.specOf(tenantId, info, day, e, design, written.headline ?? fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), lead?.framing, photoCount);
         await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
@@ -297,12 +276,85 @@ export class PlanDraftService {
         id: p.id, message: String(p.message ?? ''), media: Array.isArray(p.media) ? p.media : [], channels: p.channels ?? [], stage: p.stage ?? null,
         status: p.status, scheduledAt: p.scheduledAt, writerName: p.writerName ?? null, designerName: p.designerName ?? null, teamNote: p.teamNote ?? null, lastError: p.lastError ?? null,
         // rt590: the machine's design state and, with templates, the options to pick from
+        // rt602: the machine drew this post (it has the photos it used), so it can be asked to draw it again
+        canRedesign: p.status === 'draft' && p.designState !== 'todo' && Array.isArray((p.designSpec as Row)?.assetIds) && (p.designSpec as Row).assetIds.length > 0,
         designState: p.designState ?? null, options, chosen: Number.isInteger(ds.chosen) ? ds.chosen : 0,
         // rt596: the cover as Google will show it (drawn wide), when this post goes there
         wide: sizedUrl(p.designSpec, Array.isArray(p.media) ? (p.media[0] as Row | undefined)?.url : null, 'wide'),
       } : null,
       bin,
     };
+  }
+
+  /**
+   * The design a plan day's post is to be drawn in: the trade's house style
+   * around the lead picture, in the shop's language, dressed for an occasion
+   * when the day is one, with the salon's templates or the trade's
+   * compositions as options. Used when a draft is first made and again when
+   * the team asks for it to be designed afresh (rt602).
+   */
+  private async specOf(
+    tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, e: PlanSheet[string],
+    design: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, headline: string, framing: unknown, photoCount: number,
+  ) {
+    const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
+    const brain: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BRAIN_KEY } } }).catch(() => null);
+    const style = withHouseStyle(styleFor(info.industry), brainKnobs(readBrain(brain?.value ?? null)));
+    const ap: Row = await this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null);
+    const kitAll = await this.kitOf(tenantId);
+    const spec = designSpecFor(design, 0, {
+      headline, lang: info.lang,
+      accent: String((brandRow?.branding as { accentColor?: unknown } | null)?.accentColor ?? ''), salon: info.name,
+      link: printedLink((kitAll?.shop as { bookingUrl?: string | null } | null)?.bookingUrl ?? ''), music: cleanSettings(ap?.value ?? {}).music,
+      style, framing: framing ? cleanFraming(framing) : null,
+    });
+    // rt590: a photo post is drawn into up to three of the salon's chosen templates (a real designer's
+    // layout, its boxes filled); the team picks one. No template chosen → the house style, as before.
+    const tpls = spec.kind === 'photo' && this.templates ? await this.templates.optionsFor(tenantId, useOf(e)).catch(() => []) : [];
+    // rt592: with no template chosen, the trade's own compositions are drawn instead (up to three, turned by
+    // the day so the feed varies); the team picks one. One only → it is simply the design.
+    const comps = spec.kind === 'photo' && !tpls.length ? composesFor(style.key, photoCount, dayIndex(day)) : [];
+    // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
+    const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
+    const dressed = occasion ? { ...spec, occasion } : spec;
+    return tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
+      : comps.length > 1 ? { ...dressed, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
+        : comps.length === 1 ? { ...dressed, compose: comps[0] } : dressed;
+  }
+
+  /**
+   * rt602 — "Thiết kế lại". The post's picture or reel is drawn again from the
+   * same photos and clips, by today's rules (the trade's compositions, the
+   * shop's language, the occasion, the wide cover for Google). The words and
+   * the schedule are untouched, and the old picture stays on the post until
+   * the new one is ready, so nothing goes out half-made. A draft only: once a
+   * post is on the calendar the salon may already have approved what it saw.
+   */
+  async redesign(user: AuthenticatedUser, day: unknown) {
+    const tenantId = this.team(user);
+    if (!isDayKey(day)) throw new BadRequestException('day must be YYYY-MM-DD');
+    const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day];
+    if (!e?.postId) throw new BadRequestException('Ngày này chưa có bài nháp.');
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, assetIds: true } }).catch(() => null);
+    if (!p || p.status === 'cancelled') throw new BadRequestException('Ngày này chưa có bài nháp.');
+    if (p.status === 'posted' || p.status === 'publishing') throw new BadRequestException('Bài đã đăng, không thiết kế lại được.');
+    if (p.status !== 'draft') throw new BadRequestException('Bài đã lên lịch (tiệm có thể đã duyệt ảnh này). Đưa bài về nháp trước, rồi bấm Thiết kế lại.');
+    if (new Date(p.scheduledAt).getTime() < Date.now() + 30 * 60 * 1000) throw new BadRequestException('Bài sắp tới giờ đăng, không kịp dựng lại.');
+    const old = (p.designSpec ?? {}) as { kind?: string; headline?: string; assetIds?: string[] };
+    const ids: string[] = ((Array.isArray(old.assetIds) && old.assetIds.length ? old.assetIds : Array.isArray(p.assetIds) ? p.assetIds : []) as unknown[]).map(String).slice(0, 5);
+    if (!ids.length) throw new BadRequestException('Bài này không do máy dựng (ảnh do nhân viên đặt vào), nên không có gì để dựng lại.');
+    const rows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids }, purgedAt: null }, select: { id: true, mediaType: true, category: true, framing: true } }).catch(() => []);
+    const assets = ids.map((id: string) => rows.find((r) => r.id === id)).filter(Boolean) as Row[];
+    if (!assets.length || assets[0].id !== ids[0]) throw new BadRequestException('Ảnh/clip gốc của bài không còn trong kho. Chọn ảnh khác cho bài rồi tạo lại.');
+    const clips = assets.some((a) => a.mediaType === 'video');
+    const kind = old.kind === 'reel' ? (clips ? 'video' : 'slideshow') : assets.length > 1 ? 'carousel' : 'photo';
+    const info = await this.info(tenantId);
+    const headline = String(old.headline ?? '').trim() || fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry);
+    const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length);
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: 'draft' }, data: { designState: 'todo', designSpec: full as never } });
+    if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
+    return { ok: true, view: await this.viewOf(tenantId, day) };
   }
 
   /** rt590: the team picks one of the drawn options; it becomes the post's picture (other slides stay). */

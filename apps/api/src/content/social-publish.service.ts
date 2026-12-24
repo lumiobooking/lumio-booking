@@ -12,6 +12,7 @@ import { gbpPhotoOf,
   deleteRefusal, instagramMedia,
 } from './social-publish';
 import { mediaForChannel, sizedUrls } from './post-sizes';
+import { stripFlags } from './no-flags';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, type MediaStore } from './media-store';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
@@ -954,7 +955,8 @@ export class SocialPublishService {
   }) {
     const tenantId = this.tenantId(user);
     const channels = (body.channels ?? ['facebook']).filter((c) => (CHANNELS as unknown[]).includes(c));
-    const message = (body.message ?? '').trim();
+    // rt601: no national flag in anything Lumio posts for a shop — taken out where every post's text is saved
+    const message = stripFlags(body.message ?? '').trim();
     let media = this.mediaOf({ media: body.media ?? [] });
     const when = body.scheduledAt ? await this.whenOf(tenantId, body.scheduledAt) : null;
     if (!message && !media.length) throw new BadRequestException('Bài chưa có nội dung.');
@@ -1596,7 +1598,9 @@ export class SocialPublishService {
 
   // ---- delivery -------------------------------------------------------------
 
-  private async deliver(row: PostRow): Promise<{ ok: boolean; error: string | null; results: PublishResult[] }> {
+  private async deliver(saved: PostRow): Promise<{ ok: boolean; error: string | null; results: PublishResult[] }> {
+    // rt601: and again where it is sent, so a post written before the rule (or by any other path) carries none either
+    const row: PostRow = { ...saved, message: stripFlags(saved.message) };
     const conn = await this.pageFor(row.tenantId);
     const gbp = await this.googleFor(row.tenantId);
     const tt = await this.tiktokFor(row.tenantId);

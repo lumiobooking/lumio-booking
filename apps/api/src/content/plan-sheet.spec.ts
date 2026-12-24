@@ -192,3 +192,14 @@ describe("the client's answer on a day of the plan (13/11/2026)", () => {
     expect(ideaReady(base)).toBe(true);
   });
 });
+
+import { followsRoute } from './plan-sheet';
+describe('rt624 one planner: a shop on the route gets its posts from the plan', () => {
+  const routeDay = { topic: 'Chọn dáng móng', detail: 'Chủ đề: Chủ đề tương tác · Mục tiêu: Tương tác\nCần thể hiện:\n- …' };
+  it('a sheet holding a day the route wrote is on the route', () => { expect(followsRoute([{ '2026-12-25': routeDay }])).toBe(true); expect(followsRoute([{}, { '2027-01-05': routeDay }])).toBe(true); });
+  it('a sheet of the team’s own notes, of linked posts only, or no sheet at all, is not', () => {
+    expect(followsRoute([{ '2026-12-08': { topic: 'Step into December', detail: '', postId: 'p1' } }])).toBe(false);
+    expect(followsRoute([{ '2026-12-09': { topic: 'Ý của team', detail: 'Chụp bộ móng đỏ' } }])).toBe(false);
+    expect(followsRoute([])).toBe(false); expect(followsRoute([null, 'x', 3])).toBe(false);
+  });
+});

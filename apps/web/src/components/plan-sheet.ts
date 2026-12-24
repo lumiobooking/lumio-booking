@@ -293,3 +293,23 @@ export function monthInRange(today: string, month: string): boolean {
   const off = monthOffset(today.slice(0, 7), month);
   return off >= -MONTHS_BACK && off <= MONTHS_AHEAD;
 }
+
+/**
+ * rt624 — WHAT A DAY IS, AT A GLANCE. The month runs on fifteen fixed topics;
+ * a cell used to show only this month's angle on one ("Nên làm móng bao lâu
+ * một lần?"), and a post the autopilot scheduled by itself showed the opening
+ * of its caption as if that were a topic — so the calendar read as a jumble
+ * and nobody could see the route in it.
+ *  - a route day says its FIXED TOPIC above its title (read from the brief the
+ *    route wrote: "Chủ đề: … · Mục tiêu: …");
+ *  - a day that only carries a post nobody planned (no topic of the route, no
+ *    pillar, no format) is "off the route", and says so.
+ * Pure.
+ */
+export function routeTopicOf(e: { detail?: string | null } | null | undefined): string {
+  return (/^Chủ đề: (.+?) · Mục tiêu: /.exec(String(e?.detail ?? '')) ?? [])[1]?.trim() ?? '';
+}
+export function offRoute(e: { detail?: string | null; pillar?: string | null; format?: string | null; postId?: string | null } | null | undefined): boolean {
+  return Boolean(e?.postId) && !routeTopicOf(e) && !e?.pillar && !e?.format;
+}
+

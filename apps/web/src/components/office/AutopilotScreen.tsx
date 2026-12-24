@@ -35,6 +35,8 @@ interface PostView {
 }
 interface View {
   canChange: boolean;
+  /** rt624: this shop's posts come from its month plan; nothing is scheduled from this screen */
+  byPlan?: boolean;
   /** rt620: Vietnamese is offered only to a shop in Vietnam */
   viAllowed?: boolean;
   settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[]; useExisting?: boolean; driveFolder?: string; music?: boolean };
@@ -404,7 +406,9 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
       {!binOnly && <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
           <h2 style={{ ...h2, margin: 0 }}>{L('Lịch 2 tuần', 'Two-week plan')}</h2>
-          {s.mode !== 'off' && (
+          {/* rt624: one planner — a shop on the route gets its posts from the month plan */}
+          {view.byPlan && <span style={{ fontSize: 13, color: 'var(--ink-warn)', lineHeight: 1.5, flex: '1 1 320px' }}>{L('Tiệm này đăng theo Plan tháng (15 chủ đề). Máy không tự lên bài riêng ở đây nữa: bài được làm từ từng chủ đề của Plan, nhân viên duyệt rồi mới đăng. Các bài đã lên lịch trước đó vẫn giữ.', 'This shop posts by its month plan. Nothing new is scheduled here: posts are made from the plan\'s topics and approved by the team. Posts already scheduled stay.')}</span>}
+          {s.mode !== 'off' && !view.byPlan && (
             <button type="button" style={btn()} disabled={busy === 'plan'} onClick={() => act('plan', async () => {
               const r = await apiFetch<{ planned: number; short: number }>('/autopilot/plan', { token, method: 'POST' });
               setMsg({ ok: true, text: r.planned ? L(`Đã lên thêm ${r.planned} bài.`, `${r.planned} more posts planned.`) : r.short ? L('Kho chưa đủ ảnh/video để lên thêm bài.', 'Not enough in the bin to plan more.') : L('Lịch 2 tuần đã đủ.', 'The two weeks are full.') });

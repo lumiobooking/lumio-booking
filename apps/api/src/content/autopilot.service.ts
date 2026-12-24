@@ -1,3 +1,4 @@
+import { PLAN_SHEET_KEY, followsRoute } from './plan-sheet';
 import { wornLately } from './shop-signature';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, StaffRole, UserRole } from '@prisma/client';
@@ -169,6 +170,8 @@ export class AutopilotService {
       canChange: this.isOwner(user),
       // rt620: Vietnamese is offered only to a shop in Vietnam — elsewhere the market decides
       viAllowed: vietnameseAllowed(info.market),
+      // rt624: this shop posts by its month plan — nothing is scheduled from here
+      byPlan: await this.byPlan(tenantId, new Date(), info.tz),
       settings: vietnameseAllowed(info.market) || settings.language !== 'vi' ? settings : { ...settings, language: 'auto' as const },
       channels,
       categories: CATEGORIES.map((k) => ({ key: k, label: CATEGORY_LABEL[k] })),
@@ -489,6 +492,13 @@ export class AutopilotService {
     }
   }
 
+  /** rt624: does this shop's plan (this month or the next) carry the route? Read from its own sheets only. */
+  private async byPlan(tenantId: string, now: Date, tz: string): Promise<boolean> {
+    const today = dayKeyTz(now, tz); const next = addDaysToKey(`${today.slice(0, 7)}-28`, 7).slice(0, 7);
+    const rows: Row[] = await this.db.setting.findMany({ where: { tenantId, key: { in: [`${PLAN_SHEET_KEY}:${today.slice(0, 7)}`, `${PLAN_SHEET_KEY}:${next}`] } }, select: { value: true } }).catch(() => []);
+    return followsRoute(rows.map((r) => r.value));
+  }
+
   private async planTenantOnce(tenantId: string, now: Date): Promise<{ planned: number; short: number }> {
     const settings = await this.settingsOf(tenantId);
     if (settings.mode === 'off') return { planned: 0, short: 0 };
@@ -496,6 +506,8 @@ export class AutopilotService {
     const avail = await this.channelsAvailable(tenantId);
     const channels = settings.channels.filter((c) => avail[c]);
     if (!channels.length) return { planned: 0, short: 0 };
+    // rt624: a shop whose month runs on the route gets its posts from the plan (drafted per topic, approved by the team) — not a second set from here
+    if (await this.byPlan(tenantId, now, info.tz)) return { planned: 0, short: 0 };
 
     const existing: Row[] = await this.db.scheduledPost.findMany({
       where: { tenantId, autopilot: true, status: { notIn: ['cancelled'] }, scheduledAt: { gte: new Date(now.getTime() - 8 * 24 * 3600 * 1000) } },

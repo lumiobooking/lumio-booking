@@ -26,6 +26,25 @@
  * enough to be worth a migration on a live database.
  */
 
+/**
+ * rt624 — ONE PLANNER. A month laid out on the route's fixed topics is the
+ * plan; "Tự động đăng bài" used to schedule posts of its own beside it (its
+ * own weekdays, no topic), and the calendar filled with posts that belonged to
+ * no topic (Lumio Salon, Dec 2026: 10 of 14). The owner's ruling (24/12/2026):
+ * a shop that has a route gets posts only from the plan, and the team approves
+ * them. This says whether a shop's sheets carry a route — a day still holding
+ * the brief the route writes ("Chủ đề: … · Mục tiêu: …"). Pure.
+ */
+export function followsRoute(sheets: readonly unknown[]): boolean {
+  for (const sheet of sheets) {
+    if (!sheet || typeof sheet !== 'object') continue;
+    for (const e of Object.values(sheet as Record<string, unknown>)) {
+      if (e && typeof e === 'object' && /^Chủ đề: .+ · Mục tiêu: /.test(String((e as { detail?: unknown }).detail ?? ''))) return true;
+    }
+  }
+  return false;
+}
+
 export const PLAN_SHEET_KEY = 'content_plan_sheet';
 
 /** What the post is FOR. The sheet's dropdown, plus two the agency uses in practice. */

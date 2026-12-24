@@ -107,3 +107,18 @@ describe('a month as calendar rows', () => {
     }
   });
 });
+
+import { offRoute, routeTopicOf } from './plan-sheet';
+describe('rt624 a plan day says what it is', () => {
+  const route = { topic: 'Nên làm móng bao lâu một lần?', pillar: 'education', format: 'album', detail: 'Chủ đề: Câu hỏi thường gặp · Mục tiêu: Giải đáp thắc mắc\nCần thể hiện:\n- …' };
+  it('a route day names its fixed topic', () => { expect(routeTopicOf(route)).toBe('Câu hỏi thường gặp'); expect(offRoute({ ...route, postId: 'p1' })).toBe(false); });
+  it('a post the autopilot scheduled by itself — no topic of the route, no pillar, no format — is off the route', () => {
+    expect(offRoute({ topic: 'Three looks for the season: deep red…', detail: '', pillar: '', format: '', postId: 'p9' })).toBe(true);
+    expect(routeTopicOf({ detail: '' })).toBe('');
+  });
+  it('a day the team planned itself, or an idea with no post yet, is not called off the route', () => {
+    expect(offRoute({ topic: 'Ý của team', detail: 'Chụp bộ đỏ', pillar: 'inspiration', format: 'poster', postId: 'p2' })).toBe(false);
+    expect(offRoute({ topic: 'Ý tưởng', detail: '', pillar: '', format: '' })).toBe(false);
+    expect(offRoute(null)).toBe(false);
+  });
+});

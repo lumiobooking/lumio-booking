@@ -5,8 +5,7 @@ import { instantToWall } from '../lib/datetime';
 import { WD_VI, WD_EN, MONTH_VI, MONTH_EN, mondayIndex, addDays } from './plan-grid';
 import {
   AIR, TAG_COLORS, pillarOf, formatOf, emptyEntry, entryHasContent, entryReady, monthWeeks, monthTitle, sheetProgress, tagsOr, tagViews,
-  type PlanEntry, type PlanPatch, type Air, type SheetDay, type PlanTag, type PlanTags, type TagView,
-} from './plan-sheet';
+  type PlanEntry, type PlanPatch, type Air, type SheetDay, type PlanTag, type PlanTags, type TagView, offRoute, routeTopicOf } from './plan-sheet';
 import { ind } from '../lib/ui-industry';
 import { PlanDayWork, type DayWorkApi } from './PlanDayWork';
 import { RouteNote, type RouteNoteView } from './RouteNote';
@@ -135,6 +134,8 @@ export function PlanSheet({
   const postById = useMemo(() => new Map(posts.map((p) => [p.id, p])), [posts]);
   const progress = sheetProgress(weeks, entries);
   const posted = Object.values(entries).filter((e) => e.postId && postById.get(e.postId)?.status === 'posted').length;
+  // rt624: posts that sit in the month without being one of the route's topics
+  const strays = weeks.flat().filter((d) => d.key.startsWith(month) && offRoute(entries[d.key])).length;
   const knowsPosts = postsKnown !== false;
 
   /** The day open in the panel. */
@@ -247,7 +248,13 @@ export function PlanSheet({
 
         {has ? (
           <>
-            <div style={{ fontSize: compact ? 12 : 14, fontWeight: 600, color: 'var(--cf1f5f9)', lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: compact ? 3 : 3, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>
+            {/* rt624: the fixed topic of the route above the title; a post nobody planned says it is off the route */}
+            {routeTopicOf(e)
+              ? <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .3, textTransform: 'uppercase', color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={routeTopicOf(e)}>{routeTopicOf(e)}</div>
+              : offRoute(e)
+                ? <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: .3, textTransform: 'uppercase', color: 'var(--ink-warn)', whiteSpace: 'nowrap' }} title={T('Bài này do "Tự động đăng bài" tự lên lịch, không thuộc 15 chủ đề của lộ trình', 'Scheduled by the autopilot itself, not one of the route\'s topics')}>{T('Ngoài lộ trình', 'Off the route')}</div>
+                : null}
+            <div style={{ fontSize: compact ? 12 : 14, fontWeight: offRoute(e) ? 500 : 600, color: offRoute(e) ? 'var(--c94a3b8)' : 'var(--cf1f5f9)', lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: offRoute(e) ? 2 : 3, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>
               {e.topic ? cellTitle(e.topic) : <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{T('(chưa có chủ đề)', '(no topic yet)')}</span>}
             </div>
             <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: compact ? 4 : 5, flexWrap: 'wrap', minWidth: 0 }}>
@@ -259,7 +266,7 @@ export function PlanSheet({
               ) : e.postId ? (
                 <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)' }}>{T('bài đã xoá', 'post deleted')}</span>
               ) : entryReady(e) ? (
-                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 600, color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>💡 {compact ? T('làm được', 'ready') : T('Ý tưởng · làm được', 'Idea · ready')}</span>
+                <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 600, color: 'var(--ink-warn)', whiteSpace: 'nowrap' }}>💡 {compact ? T('chờ xác nhận', 'to confirm') : T('Ý tưởng · chờ xác nhận', 'Idea · to confirm')}</span>
               ) : (
                 <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--c64748b)', whiteSpace: 'nowrap' }}>💡 {T('Ý tưởng', 'Idea')}</span>
               )}
@@ -320,7 +327,7 @@ export function PlanSheet({
             <div style={{ width: `${pct}%`, height: '100%', background: '#6366f1', borderRadius: 3 }} />
           </div>
           <span style={{ fontSize: 12, color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>
-            <b style={{ color: 'var(--cf1f5f9)' }}>{progress.filled}/{progress.days}</b> {T('ngày có bài', 'days planned')} · <b style={{ color: 'var(--ink-link)' }}>{progress.scheduled}</b> {T('đã lên lịch', 'scheduled')}{knowsPosts ? <> · <b style={{ color: 'var(--ink-good)' }}>{posted}</b> {T('đã đăng', 'posted')}</> : null}
+            <b style={{ color: 'var(--cf1f5f9)' }}>{progress.filled}/{progress.days}</b> {T('ngày có bài', 'days planned')} · <b style={{ color: 'var(--ink-link)' }}>{progress.scheduled}</b> {T('đã lên lịch', 'scheduled')}{knowsPosts ? <> · <b style={{ color: 'var(--ink-good)' }}>{posted}</b> {T('đã đăng', 'posted')}</> : null}{strays > 0 ? <> · <b style={{ color: 'var(--ink-warn)' }}>{strays}</b> <span style={{ color: 'var(--ink-warn)' }}>{T('ngoài lộ trình', 'off the route')}</span></> : null}
           </span>
         </div>
         {!isMobile && (
@@ -723,9 +730,12 @@ function DayPanel({
                   disabled={!ready}
                   onClick={() => { flush(); onSchedule(localRef.current); }}
                   title={ready ? T('Mở khung soạn với nội dung và ngày này', 'Open the composer with this content and day') : T('Cần chủ đề hoặc nội dung, và một kênh', 'Needs a topic or detail, and a network')}
-                  style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: ready ? 'pointer' : 'default', border: `1px solid ${ready ? '#6366f1' : 'var(--c334155)'}`, background: ready ? '#6366f1' : 'transparent', color: ready ? '#fff' : 'var(--c64748b)' }}
+                  style={work
+                    // rt624: with the machine's "Xác nhận ý tưởng" above, writing the post by hand is the second choice, and looks it
+                    ? { minHeight: 38, padding: '0 14px', borderRadius: 9, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: ready ? 'pointer' : 'default', border: '1px solid var(--c334155)', background: 'transparent', color: ready ? 'var(--cf1f5f9)' : 'var(--c64748b)' }
+                    : { minHeight: 38, padding: '0 14px', borderRadius: 9, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: ready ? 'pointer' : 'default', border: `1px solid ${ready ? '#6366f1' : 'var(--c334155)'}`, background: ready ? '#6366f1' : 'transparent', color: ready ? '#fff' : 'var(--c64748b)' }}
                 >
-                  {local.postId ? T('↻ Làm lại bài', '↻ Make the post again') : T('✍ Làm bài này', '✍ Make this post')} →
+                  {local.postId ? T('↻ Làm lại bài', '↻ Make the post again') : work ? T('✍ Tự soạn tay', '✍ Write it by hand') : T('✍ Làm bài này', '✍ Make this post')} →
                 </button>
               )}
             </div>

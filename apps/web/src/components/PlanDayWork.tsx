@@ -126,10 +126,10 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
       {!p ? (
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
-            Chưa có bài. Mỗi sáng hệ thống tự tạo bài nháp cho các ngày trong 7 ngày tới: AI viết caption theo phần “Cần thể hiện”, chọn ảnh/clip hợp nhất trong kho. Muốn làm ngay thì bấm:
+            Ngày này mới là ý tưởng. Bấm xác nhận để máy làm bài: viết caption theo phần “Cần thể hiện”, chọn ảnh/clip hợp nhất trong kho rồi tự thiết kế. Xong, bài hiện ngay tại đây và trong tab Bài đăng để anh/chị duyệt hoặc bấm “Thiết kế lại”. (Không bấm thì mỗi sáng hệ thống vẫn tự làm cho các ngày trong 7 ngày tới.)
           </div>
-          <button type="button" disabled={Boolean(busy)} onClick={() => void run('draft', () => api.draft(day))} style={btn(true, Boolean(busy))}>
-            {busy === 'draft' ? 'Đang viết bài nháp… (10–20 giây)' : '✨ Tạo bài nháp ngay'}
+          <button type="button" disabled={Boolean(busy)} onClick={() => void run('draft', () => api.draft(day))} style={{ ...btn(true, Boolean(busy)), minHeight: 44, fontSize: 14 }}>
+            {busy === 'draft' ? 'Máy đang viết và chọn ảnh… (10–20 giây)' : '✅ Xác nhận ý tưởng · máy thiết kế bài'}
           </button>
         </div>
       ) : (

@@ -102,14 +102,16 @@ export function markText(brand?: string): string {
  */
 export function drawBrandMark(ctx: Ctx, W: number, H: number, brand?: string, focus?: [number, number]) {
   const text = markText(brand); if (!text) return;
-  const s = W / 1080; const m = 46 * s; const corner = markCorner(focus);
+  // rt627: Facebook's photo grid cuts each tile from the middle of its picture (a sixth of the width in the three-picture
+  // grid, a fifth of the height in the square ones) — the signature sits an eighth in from the edges, so it is never cut
+  const s = W / 1080; const m = W * 0.125; const my = H * 0.125; const corner = markCorner(focus);
   const right = corner === 'br' || corner === 'tr'; const top = corner === 'tr' || corner === 'tl';
   ctx.save();
   let px = 30 * s; const track = 0.3; const rule = 34 * s; const gap = 14 * s;
   const width = () => { ctx.font = fineFont(px); kit.spacing(ctx, px * track); return ctx.measureText(text).width; };
   while (px > 17 * s && width() + rule + gap > W * 0.56) px -= s;
   const tw = width(); const full = tw + rule + gap;
-  const x0 = right ? W - m - full : m; const base = top ? m + px * 0.8 : H - m;
+  const x0 = right ? W - m - full : m; const base = top ? my + px * 0.8 : H - my;
   // what is under it: light or dark?
   let dark = true;
   try {

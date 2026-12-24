@@ -186,6 +186,33 @@ function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics:
   });
 }
 
+/**
+ * rt627 — WORDS STAY WHERE FACEBOOK'S PHOTO GRID STILL SHOWS THEM.
+ *
+ * A post of several pictures is shown on Facebook as a grid, and each tile is
+ * cut from the middle of its picture: in the usual three-picture grid a 4:5
+ * cover keeps only the middle five-sixths of its width (a real post,
+ * 24/12/2026: the shop's name down the left edge was cut in half). So on the
+ * tall sheet no word may sit in the outer tenth of the width: a text box that
+ * reaches into it is pulled in and narrowed (its words then fit themselves to
+ * the narrower box, as they always do). A name set up the side keeps its
+ * length and moves in as a whole. Pictures, plates and colour still run to
+ * the edge — only the words move. Pure.
+ */
+export const GRID_SAFE_X = 0.12; // the grid keeps the middle five-sixths (0.083 cut a side); the rest is breathing room
+export function gridSafe<T extends Extract<Layer, { k: 'text' }>>(l: T): T {
+  const lo = SHEET.w * GRID_SAFE_X; const hi = SHEET.w * (1 - GRID_SAFE_X);
+  if (Math.abs(l.rot ?? 0) === 90) { // set up the side: what it covers across the sheet is its height, around its centre
+    const cx = l.x + l.w / 2; const half = l.h / 2;
+    const dx = cx - half < lo ? lo - (cx - half) : cx + half > hi ? hi - (cx + half) : 0;
+    return dx ? { ...l, x: l.x + dx } : l;
+  }
+  const x0 = Math.max(l.x, lo); const x1 = Math.min(l.x + l.w, hi);
+  if (x0 === l.x && x1 === l.x + l.w) return l;
+  if (x1 - x0 < 120) return l; // a box that would all but vanish is left as drawn rather than crushed
+  return { ...l, x: x0, w: x1 - x0 };
+}
+
 function drawText(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, w: ComposeWords, pal: Record<string, string>) {
   let text = wordsFor(l.role, w); if (!text) return;
   if (l.arrow) text = `${text} →`;
@@ -248,7 +275,7 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
       const g = l.side === 'bottom' ? ctx.createLinearGradient(0, H - z, 0, H) : l.side === 'top' ? ctx.createLinearGradient(0, z, 0, 0) : ctx.createLinearGradient(z, 0, 0, 0);
       g.addColorStop(0, 'rgba(14,10,8,0)'); g.addColorStop(1, `rgba(14,10,8,${a})`); ctx.fillStyle = g;
       if (l.side === 'bottom') ctx.fillRect(0, H - z, W, z); else if (l.side === 'top') ctx.fillRect(0, 0, W, z); else ctx.fillRect(0, 0, z, H);
-    } else if (l.k === 'text') drawText(ctx, l, s, words, pal);
+    } else if (l.k === 'text') drawText(ctx, wide ? l : gridSafe(l), s, words, pal);
     else if (l.k === 'tape') {
       const w = l.w * s; const h = w * 0.3;
       turned(ctx, l.x * s, l.y * s, l.rot, () => { ctx.globalAlpha = 0.82; ctx.fillStyle = colourOf(l.c ?? '#F3E7C2', pal); ctx.fillRect(l.x * s - w / 2, l.y * s - h / 2, w, h); ctx.globalAlpha = 0.16; ctx.fillStyle = '#000'; ctx.fillRect(l.x * s - w / 2, l.y * s - h / 2, w * 0.04, h); ctx.fillRect(l.x * s + w * 0.46, l.y * s - h / 2, w * 0.04, h); });

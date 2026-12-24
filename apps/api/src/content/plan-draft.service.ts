@@ -11,6 +11,7 @@ import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
 import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
+import { LEARNED_KEY, cleanLearned, withLearned, type Learned } from './recipe-learn';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { DesignTemplatesService } from './design-templates.service';
@@ -324,7 +325,9 @@ export class PlanDraftService {
     const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, dayIndex(day)) : [];
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
-      return { ...dressed, compose: fall, options: recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), rendered: [] };
+      // rt613: on one day in three the last of the three is a look the monthly refresh added (when this trade has any)
+      const opts = withLearned(recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), await this.learnedLooks(), style.key, photoCount, dayIndex(day));
+      return { ...dressed, compose: fall, options: opts, rendered: [] };
     }
     return tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
       : comps.length > 1 ? { ...dressed, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
@@ -409,6 +412,17 @@ export class PlanDraftService {
     if (!p) throw new NotFoundException('Không tìm thấy bài này.');
     await this.chooseOne(user, tenantId, p, opt, null);
     return { ok: true, id: p.id };
+  }
+
+  /** rt613: the learned looks (platform data, the same for every salon), checked again on the way out and held ten minutes. */
+  private learnedCache: { at: number; list: Learned[] } | null = null;
+  private async learnedLooks(): Promise<Learned[]> {
+    if (this.learnedCache && Date.now() - this.learnedCache.at < 10 * 60_000) return this.learnedCache.list;
+    const row: Row = await this.db.platformConfig?.findUnique({ where: { key: LEARNED_KEY } }).catch(() => null);
+    let list: Learned[] = [];
+    try { list = cleanLearned(row?.value ? JSON.parse(String(row.value)) : []); } catch { list = []; }
+    this.learnedCache = { at: Date.now(), list };
+    return list;
   }
 
   private async chooseOne(user: AuthenticatedUser, tenantId: string, p: Row, opt: unknown, day: string | null) {

@@ -24,6 +24,7 @@ import { PinterestConnectService } from './trends/pinterest-connect.service';
 import { PinterestController } from './trends/pinterest.controller';
 import { SuggestionsService } from './suggestions.service';
 import { PlacesService } from './places.service';
+import { RecipeLearnService } from './recipe-learn.service';
 import { AutopilotService } from './autopilot.service';
 import { PhotoDropService } from './photo-drop.service';
 import { PhotoDropController, PhotoDropPublicController } from './photo-drop.controller';
@@ -63,7 +64,7 @@ import { PlanDraftScheduler } from './plan-draft.scheduler';
     PlanDraftService, PlanDraftScheduler, DesignTemplatesService,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).
-    AutopilotService, PhotoDropService, AutopilotScheduler, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, GoogleSetupService, ClientEvalService, ApiKeyGuard,
+    AutopilotService, PhotoDropService, AutopilotScheduler, RecipeLearnService, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, GoogleSetupService, ClientEvalService, ApiKeyGuard,
     // The compiler checks here that UploadsService really satisfies the port,
     // so the two-line stub used in tests cannot drift away from the real thing.
     { provide: MEDIA_STORE, useExisting: UploadsService },

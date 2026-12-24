@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { SUPPORT_ROLE } from '../support/support.service';
 import { AutopilotService } from './autopilot.service';
+import { RecipeLearnService } from './recipe-learn.service';
 
 /**
  * rt360: Lumio's spot check of autopilot posts — step 6 of the autopilot.
@@ -16,7 +17,7 @@ import { AutopilotService } from './autopilot.service';
  */
 @Controller('support')
 export class AutopilotQaController {
-  constructor(private readonly svc: AutopilotService) {}
+  constructor(private readonly svc: AutopilotService, private readonly learn: RecipeLearnService) {}
 
   @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
   @Get('autopilot-qa')
@@ -30,6 +31,21 @@ export class AutopilotQaController {
   }
 
   // ------------------------------------------------------------ rt362: the render station
+
+  /** rt613: can the API draw by itself, and what has it drawn — shown on the designer-machine page */
+  @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
+  @Get('autopilot-render/server')
+  renderServer() { return this.svc.drawStatus(); }
+
+  /** rt613: the looks the monthly refresh added to the library, and taking one out again */
+  @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
+  @Get('design-recipes/learned')
+  learnedLooks() { return this.learn.list(); }
+
+  @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
+  @Post('design-recipes/learned/:key/remove')
+  @HttpCode(200)
+  removeLearned(@CurrentUser() user: AuthenticatedUser, @Param('key') key: string) { return this.learn.remove(user, String(key ?? '')); }
 
   @Roles(SUPPORT_ROLE, UserRole.SUPER_ADMIN)
   @Get('autopilot-render/todo')

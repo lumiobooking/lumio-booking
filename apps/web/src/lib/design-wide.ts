@@ -60,15 +60,19 @@ export async function designSlide(photo: Blob, focus?: [number, number]): Promis
   try {
     const [p] = await picsOf([photo], 1, urls);
     const c = document.createElement('canvas'); c.width = FEED.w; c.height = FEED.h;
-    const ctx = c.getContext('2d')!;
-    if (slideFit(p.w, p.h) === 'crop') { kit.pic(ctx, p, 0, 0, c.width, c.height, focus); return await jpeg(c); }
-    ctx.save(); ctx.filter = 'blur(36px) brightness(0.6) saturate(1.1)';
-    const b = coverRect(p.w, p.h, c.width, c.height, 1.2); ctx.drawImage(p.el, b.x, b.y, b.dw, b.dh); ctx.restore();
-    const r = Math.min(c.width / p.w, c.height / p.h); const dw = p.w * r; const dh = p.h * r;
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 40; ctx.filter = 'contrast(1.05) saturate(1.06)';
-    ctx.drawImage(p.el, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh); ctx.restore();
+    drawSlide(c.getContext('2d')!, c.width, c.height, p, focus);
     return await jpeg(c);
   } finally { for (const u of urls) URL.revokeObjectURL(u); }
+}
+
+/** rt613: the album picture, drawn on a canvas that is already there — the browser's or the server's. */
+export function drawSlide(ctx: Ctx, W: number, H: number, p: Pic, focus?: [number, number]) {
+  if (slideFit(p.w, p.h) === 'crop') { kit.pic(ctx, p, 0, 0, W, H, focus); return; }
+  ctx.save(); ctx.filter = 'blur(36px) brightness(0.6) saturate(1.1)';
+  const b = coverRect(p.w, p.h, W, H, 1.2); ctx.drawImage(p.el, b.x, b.y, b.dw, b.dh); ctx.restore();
+  const r = Math.min(W / p.w, H / p.h); const dw = p.w * r; const dh = p.h * r;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 40; ctx.filter = 'contrast(1.05) saturate(1.06)';
+  ctx.drawImage(p.el, (W - dw) / 2, (H - dh) / 2, dw, dh); ctx.restore();
 }
 
 // ------------------------------------------------------------------ the wide designs

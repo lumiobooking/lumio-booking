@@ -3,6 +3,7 @@ import { AutopilotService } from './autopilot.service';
 import { AiAnswersService } from './ai-answers.service';
 import { SiteArticlesService } from './site-articles.service';
 import { GoogleSetupService } from './google-setup.service';
+import { RecipeLearnService } from './recipe-learn.service';
 
 /**
  * rt357: the autopilot's clock. Every 30 minutes: read the items salons have
@@ -18,7 +19,7 @@ export class AutopilotScheduler implements OnModuleInit, OnModuleDestroy {
   private running = false;
   private drawTimer: NodeJS.Timeout | null = null;
 
-  constructor(private readonly autopilot: AutopilotService, @Optional() private readonly answers?: AiAnswersService, @Optional() private readonly articles?: SiteArticlesService, @Optional() private readonly google?: GoogleSetupService) {}
+  constructor(private readonly autopilot: AutopilotService, @Optional() private readonly answers?: AiAnswersService, @Optional() private readonly articles?: SiteArticlesService, @Optional() private readonly google?: GoogleSetupService, @Optional() private readonly learn?: RecipeLearnService) {}
 
   onModuleInit() {
     const enabled = process.env.CONTENT_PLANNER_ENABLED ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false');
@@ -51,6 +52,8 @@ export class AutopilotScheduler implements OnModuleInit, OnModuleDestroy {
       // rt423: sites not yet connected to Search Console / GA4 — try the next step.
       const g = (await this.google?.sweep().catch((e) => { this.logger.warn(`google setup: ${String(e)}`); return 0; })) ?? 0;
       if (g) this.logger.log(`Google setup advanced for ${g} salon(s).`);
+      // rt613: once a calendar month the design library asks for new looks (two model calls a month for the whole platform; every other tick this is one read)
+      await this.learn?.runMonthly().catch((e) => this.logger.warn(`recipe refresh: ${String(e)}`));
     } catch (e) { this.logger.warn(`autopilot sweep: ${String(e)}`); } finally { this.running = false; }
   }
 }

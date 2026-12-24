@@ -124,6 +124,7 @@ export default function RenderStation() {
             {on ? 'Dừng' : 'Chạy lại'}
           </button>
         </div>
+        <ServerDraw token={token} />
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4 }}>
           {log.map((l, i) => (
             <li key={i} style={{ fontSize: 13, color: l.ok ? 'var(--ce2e8f0)' : 'var(--ink-bad)' }}>
@@ -133,5 +134,75 @@ export default function RenderStation() {
         </ul>
       </div>
     </main>
+  );
+}
+
+interface ServerStatus { canDraw: boolean; why: string | null; lastRunAt: string | null; drawn: number; lastDrawnAt: string | null; lastError: string | null; everyMinutes: number; waitMinutes: number }
+interface LearnedLooks { lastMonth: string | null; looks: { key: string; name: string; groups: string[]; month: string; score: number }[] }
+const GROUP_VI: Record<string, string> = { NAIL: 'nail', BEAUTY: 'mi, tóc', CALM: 'spa', FOOD: 'quán ăn', CAFE: 'cà phê', CLEAN: 'nha khoa, dịch vụ' };
+const clock = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : null);
+
+/**
+ * rt613: what the server does by itself — whether it can draw posts with no
+ * browser open, how many it has drawn, and the looks the monthly refresh added
+ * (each can be taken out again).
+ */
+function ServerDraw({ token }: { token: string | null }) {
+  const [st, setSt] = useState<ServerStatus | null>(null);
+  const [looks, setLooks] = useState<LearnedLooks | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    if (!token) return;
+    setSt(await apiFetch<ServerStatus>('/support/autopilot-render/server', { token, quiet: true }).catch(() => null));
+    setLooks(await apiFetch<LearnedLooks>('/support/design-recipes/learned', { token, quiet: true }).catch(() => null));
+  }, [token]);
+  useEffect(() => { void load(); const t = setInterval(() => void load(), 60_000); return () => clearInterval(t); }, [load]);
+  if (!st) return null;
+  const card = { padding: 12, borderRadius: 12, border: '1px solid var(--line)', background: 'var(--c111827)', display: 'grid', gap: 6 } as const;
+  return (
+    <>
+      <div style={card}>
+        <strong style={{ fontSize: 15, color: st.canDraw ? 'var(--ink-good)' : 'var(--ink-warn)' }}>{st.canDraw ? '● Máy chủ tự dựng: đang bật' : '○ Máy chủ tự dựng: chưa chạy được'}</strong>
+        <span style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--c94a3b8)' }}>
+          {st.canDraw
+            ? `Bài ảnh chờ quá ${st.waitMinutes} phút mà chưa có trình duyệt nào dựng thì máy chủ tự dựng, ${st.everyMinutes} phút xem một lần. Video vẫn cần trang này.`
+            : `Lý do: ${st.why ?? 'chưa rõ'}. Bài vẫn được dựng bằng trang này như trước.`}
+        </span>
+        {st.canDraw && (
+          <span style={{ fontSize: 13, color: 'var(--ce2e8f0)' }}>
+            Đã tự dựng {st.drawn} bài từ lúc máy chủ khởi động
+            {clock(st.lastDrawnAt) ? ` · bài gần nhất lúc ${clock(st.lastDrawnAt)}` : ''}
+            {clock(st.lastRunAt) ? ` · xem lần cuối lúc ${clock(st.lastRunAt)}` : ' · chưa tới lượt xem đầu tiên'}
+          </span>
+        )}
+        {st.lastError && <span style={{ fontSize: 13, color: 'var(--ink-bad)' }}>Lỗi gần nhất: {st.lastError}</span>}
+      </div>
+      {looks && (
+        <div style={card}>
+          <strong style={{ fontSize: 15 }}>Mẫu máy tự thêm hằng tháng</strong>
+          <span style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--c94a3b8)' }}>
+            Mỗi tháng máy đề xuất vài mẫu mới, tự dựng thử và chỉ giữ mẫu được chấm cao. Mẫu được giữ sẽ xuất hiện làm một trong ba phương án của bài.
+            {looks.lastMonth ? ` Lần chạy gần nhất: tháng ${looks.lastMonth}.` : ' Chưa chạy lần nào.'}
+          </span>
+          {looks.looks.length === 0 && <span style={{ fontSize: 13, color: 'var(--ce2e8f0)' }}>Chưa có mẫu nào được giữ.</span>}
+          {looks.looks.map((l) => (
+            <div key={l.key} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+              <span style={{ color: 'var(--ce2e8f0)', fontWeight: 600 }}>{l.name}</span>
+              <span style={{ color: 'var(--c94a3b8)' }}>cho {l.groups.map((g) => GROUP_VI[g] ?? g).join(', ')} · thêm tháng {l.month} · điểm {l.score}</span>
+              <button type="button"
+                onClick={async () => {
+                  if (ask !== l.key) { setAsk(l.key); return; }
+                  setAsk(null);
+                  await apiFetch(`/support/design-recipes/learned/${encodeURIComponent(l.key)}/remove`, { token, method: 'POST' }).catch(() => undefined);
+                  void load();
+                }}
+                style={{ marginLeft: 'auto', padding: '4px 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: ask === l.key ? 'var(--ink-bad)' : 'var(--ce2e8f0)', fontSize: 13, cursor: 'pointer' }}>
+                {ask === l.key ? 'Bấm lần nữa để gỡ' : 'Gỡ mẫu này'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

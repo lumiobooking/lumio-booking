@@ -20,7 +20,7 @@ import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
 import { stripFlags } from './no-flags';
-import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer } from './design-server';
+import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
@@ -745,6 +745,20 @@ export class AutopilotService {
   private drawer: Drawer | null | undefined;
   private drawFails = new Map<string, number>();
   private drawing = false;
+  /** rt613: what the server drawing has done since this instance started — shown on the designer-machine page */
+  private drawLog: { why: string | null; lastRunAt: string | null; drawn: number; lastDrawnAt: string | null; lastError: string | null } = { why: null, lastRunAt: null, drawn: 0, lastDrawnAt: null, lastError: null };
+
+  /** The drawer, loaded once; null where this API cannot draw (the reason is kept for the status). */
+  getDrawer(): Drawer | null {
+    if (this.drawer === undefined) this.drawer = loadDrawer((m) => { this.drawLog.why = m; this.log.log(m); });
+    return this.drawer;
+  }
+
+  /** rt613: can this API draw, and what has it drawn — platform staff only (the controller says who). No salon data. */
+  drawStatus() {
+    const d = this.getDrawer();
+    return { canDraw: !!d && !!this.uploads, why: d ? (this.uploads ? null : 'chưa cấu hình nơi lưu file') : this.drawLog.why ?? 'không nạp được phần vẽ', lastRunAt: this.drawLog.lastRunAt, drawn: this.drawLog.drawn, lastDrawnAt: this.drawLog.lastDrawnAt, lastError: this.drawLog.lastError, everyMinutes: 5, waitMinutes: SERVER_WAIT_MS / 60_000 };
+  }
 
   /**
    * rt612 — the API draws the waiting photo posts itself, so a post gets its
@@ -757,10 +771,9 @@ export class AutopilotService {
    */
   async serverDraw(limit = 2, now = new Date()): Promise<number> {
     if (this.drawing || !this.uploads) return 0;
-    if (this.drawer === undefined) this.drawer = loadDrawer((m) => this.log.log(m));
-    const drawer = this.drawer;
+    const drawer = this.getDrawer();
     if (!drawer) return 0;
-    this.drawing = true; let done = 0;
+    this.drawing = true; let done = 0; this.drawLog.lastRunAt = now.toISOString();
     try {
       const rows: Row[] = await this.db.scheduledPost.findMany({
         where: { designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(now.getTime() + 20 * 60 * 1000) }, updatedAt: { lt: new Date(now.getTime() - SERVER_WAIT_MS) } },
@@ -769,8 +782,8 @@ export class AutopilotService {
       for (const r of rows) {
         if (done >= limit) break;
         if ((this.drawFails.get(String(r.id)) ?? 0) >= 2) continue;
-        try { if (await this.serverDrawOne(drawer, r)) done += 1; }
-        catch (e) { this.drawFails.set(String(r.id), (this.drawFails.get(String(r.id)) ?? 0) + 1); this.log.warn(`server draw ${r.id}: ${e instanceof Error ? e.message : e}`); }
+        try { if (await this.serverDrawOne(drawer, r)) { done += 1; this.drawLog.drawn += 1; this.drawLog.lastDrawnAt = new Date().toISOString(); } }
+        catch (e) { this.drawFails.set(String(r.id), (this.drawFails.get(String(r.id)) ?? 0) + 1); this.drawLog.lastError = String(e instanceof Error ? e.message : e).slice(0, 160); this.log.warn(`server draw ${r.id}: ${this.drawLog.lastError}`); }
       }
     } finally { this.drawing = false; }
     return done;
@@ -793,17 +806,24 @@ export class AutopilotService {
       bufs.push(Buffer.concat(parts));
     }
     const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
-    const put = async (buf: Buffer, name: string, opt: number, part: { size?: SizeKey }) => {
+    const put = async (buf: Buffer, name: string, opt: number, part: { size?: SizeKey; slide?: number }) => {
       const up = await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: 'image/jpeg', originalname: name });
       // read again each time: every file adds to what the post has, and a person may have taken the post back meanwhile
       const p: Row = await this.db.scheduledPost.findFirst({ where: { id: r.id, tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } }, select: { id: true, tenantId: true, media: true, designSpec: true } });
       if (!p) throw new Error('no longer waiting');
       await this.applyDesigned(p, up.url, opt, part);
     };
-    // the wide covers first, as the browsers do: the cover that completes the set is what finishes the post
-    if (this.partsWanted(r, spec, photos).sizes.includes('wide' as SizeKey)) for (const [i, key] of looks.entries()) await put(await drawer.draw(key, 'wide', bufs, words), `wide-${i + 1}.jpg`, i, { size: 'wide' as SizeKey });
+    const parts = this.partsWanted(r, spec, photos);
+    // rt613: the album's other pictures, cut to the cover's shape; one that cannot be cut keeps its original
+    for (const s of parts.slides) {
+      const at = photos.findIndex((a) => String(a.id) === s.asset);
+      if (at < 0 || at >= bufs.length) continue;
+      try { await put(await drawer.slide(bufs[at], s.focus), `slide-${s.at + 1}.jpg`, NaN, { slide: s.at }); } catch (e) { if (e instanceof Error && e.message === 'no longer waiting') throw e; }
+    }
+    // then the wide covers, as the browsers do: the cover that completes the set is what finishes the post
+    if (parts.sizes.includes('wide' as SizeKey)) for (const [i, key] of looks.entries()) await put(await drawer.draw(key, 'wide', bufs, words), `wide-${i + 1}.jpg`, i, { size: 'wide' as SizeKey });
     for (const [i, key] of looks.entries()) await put(await drawer.draw(key, 'feed', bufs, words), `cover-${i + 1}.jpg`, i, {});
-    await this.audit.log({ tenantId, userId: null, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: String(r.id), metadata: { kind: 'photo', by: 'server', looks } }).catch(() => undefined);
+    await this.audit.log({ tenantId, userId: null, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: String(r.id), metadata: { kind: 'photo', by: 'server', looks: looks.map((l: Look) => (typeof l === 'string' ? l : String(l.key))) } }).catch(() => undefined);
     return true;
   }
 

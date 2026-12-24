@@ -13,13 +13,18 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { checkRecipe } from './recipe-check';
 
 export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string }
+/** A look: a built-in recipe's key, or (rt613) a recipe that travels with the post as data. */
+export type Look = string | Record<string, unknown>;
 export interface Drawer {
   /** can this look be drawn here, with this many photos? */
-  has(recipe: string, photos: number): boolean;
+  has(recipe: Look, photos: number): boolean;
   /** the finished JPEG: the feed sheet (1080×1350) or the wide one (1200×900) */
-  draw(recipe: string, shape: 'feed' | 'wide', photos: Buffer[], words: DrawWords): Promise<Buffer>;
+  draw(recipe: Look, shape: 'feed' | 'wide', photos: Buffer[], words: DrawWords): Promise<Buffer>;
+  /** rt613: one album picture cut to the cover's shape (1080×1350), no words on it */
+  slide(photo: Buffer, focus?: [number, number]): Promise<Buffer>;
 }
 
 /** A photo is never drawn from more pixels than this on its long side — a phone photo decoded whole is ~50 MB each. */
@@ -66,19 +71,33 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
     draw.setDesignFonts({ sans: 'LumioSans', serif: 'LumioSoft', display: 'LumioDisplay', soft: 'LumioSoft', fine: 'LumioFine', mono: 'LumioMono', hand: 'LumioHand' });
     draw.setDesignFaces({ softItalic: 'LumioSoftItalic', fineItalic: 'LumioFineItalic', sansBold: 'LumioSansBold', monoBold: 'LumioMonoBold' });
     recipe.setScratchCanvas((w: number, h: number) => canvas.createCanvas(w, h));
+    const wide: any = fs.existsSync(path.join(lib, 'design-wide.js')) ? require(path.join(lib, 'design-wide.js')) : null;
+    // a built-in look by its key; a look that came as data only after this API's own check of it
+    const find = (look: Look): any => {
+      if (typeof look === 'string') return recipes.recipeOf(look);
+      const c = checkRecipe(look);
+      return c.ok ? c.recipe : null;
+    };
+    const picOf = async (b: Buffer) => {
+      const img = await canvas.loadImage(b);
+      // brought down at once, so a 12-megapixel original is not held while the sheet is drawn
+      const s = fitWithin(img.width, img.height);
+      const c = canvas.createCanvas(s.w, s.h); c.getContext('2d').drawImage(img, 0, 0, s.w, s.h);
+      return { el: c, w: s.w, h: s.h };
+    };
     return {
-      has: (key, photos) => { const r = recipes.recipeOf(key); return !!r && recipe.recipeFits(r, photos); },
+      has: (look, photos) => { const r = find(look); return !!r && recipe.recipeFits(r, photos); },
+      slide: async (photo, focus) => {
+        if (!wide?.drawSlide) throw new Error('slides are not built');
+        const out = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h);
+        wide.drawSlide(out.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, await picOf(photo), focus);
+        return out.toBuffer('image/jpeg', 92) as Buffer;
+      },
       draw: async (key, shape, photos, words) => {
-        const r = recipes.recipeOf(key);
-        if (!r || !recipe.recipeFits(r, photos.length)) throw new Error(`recipe ${key}`);
+        const r = find(key);
+        if (!r || !recipe.recipeFits(r, photos.length)) throw new Error(`recipe ${typeof key === 'string' ? key : String(key.key)}`);
         const pics: { el: unknown; w: number; h: number }[] = [];
-        for (const b of photos.slice(0, r.photos[1])) {
-          const img = await canvas.loadImage(b);
-          // brought down at once, so a 12-megapixel original is not held while the sheet is drawn
-          const s = fitWithin(img.width, img.height);
-          const c = canvas.createCanvas(s.w, s.h); c.getContext('2d').drawImage(img, 0, 0, s.w, s.h);
-          pics.push({ el: c, w: s.w, h: s.h });
-        }
+        for (const b of photos.slice(0, r.photos[1])) pics.push(await picOf(b));
         const sheet = shape === 'wide' ? recipe.WIDE_SHEET : recipe.SHEET;
         const out = canvas.createCanvas(sheet.w, sheet.h);
         recipe.drawRecipe(out.getContext('2d'), sheet.w, sheet.h, r, pics, words, shape);
@@ -97,10 +116,11 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
  * a recipe the drawer knows (a designer's uploaded template and the older
  * compositions are still the browser's). Returns the recipe keys in order. Pure.
  */
-export function serverLooks(spec: unknown, photos: number, has: (recipe: string, photos: number) => boolean): string[] | null {
+export function serverLooks(spec: unknown, photos: number, has: (recipe: Look, photos: number) => boolean): Look[] | null {
   const s = (spec && typeof spec === 'object' ? spec : {}) as { kind?: unknown; options?: unknown };
   if (s.kind !== 'photo' || photos < 1 || !Array.isArray(s.options) || s.options.length < 2 || s.options.length > 4) return null;
-  const keys = (s.options as { recipe?: unknown; template?: unknown }[]).map((o) => (o && !o.template && typeof o.recipe === 'string' ? o.recipe : ''));
+  // rt613: a look the monthly refresh added carries its recipe with it (`data`); a built-in one is its key
+  const keys = (s.options as { recipe?: unknown; template?: unknown; data?: unknown }[]).map((o): Look => (!o || o.template || typeof o.recipe !== 'string' ? '' : o.data && typeof o.data === 'object' ? (o.data as Record<string, unknown>) : o.recipe));
   return keys.every((k) => k && has(k, photos)) ? keys : null;
 }
 

@@ -12,7 +12,7 @@ import { coverRect } from './design-layout';
 import { fontsReady, headFont, bodyFont } from './design-draw';
 import { designComposed, isCompose } from './design-compose';
 import { designRecipe, recipeFits } from './design-recipe';
-import { recipeOf } from './design-recipes';
+import { recipeFrom } from './design-recipes';
 
 export type SlotKind = 'photo' | 'headline' | 'sub' | 'brand';
 export interface TemplateSlot {
@@ -110,7 +110,7 @@ export async function designWithTemplate(photo: Blob | null, templatePic: Blob, 
  * Every version a post wants drawn: one per template option, or the single
  * house-style design. `templatePic` fetches a template picture from our own API.
  */
-export async function designAllOptions<S extends { kind: string; headline: string; sub: string; salon: string; link: string; accent?: string; place?: 'top' | 'bottom'; focus?: [number, number]; options?: { template?: DrawTemplate; compose?: string; recipe?: string }[] }>(
+export async function designAllOptions<S extends { kind: string; headline: string; sub: string; salon: string; link: string; accent?: string; place?: 'top' | 'bottom'; focus?: [number, number]; options?: { template?: DrawTemplate; compose?: string; recipe?: string; data?: unknown }[] }>(
   spec: S,
   assets: { mediaType: string; blob: Blob }[],
   templatePic: (url: string) => Promise<Blob>,
@@ -123,7 +123,7 @@ export async function designAllOptions<S extends { kind: string; headline: strin
   const out: { blob: Blob; name: string; kind: 'image'; opt?: number }[] = [];
   for (const [i, o] of opts.entries()) {
     // rt607: a recipe (a layout that is data) is drawn when this browser knows it and the post has the photos; else the composition
-    const rec = recipeOf(o.recipe);
+    const rec = recipeFrom(o);
     const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang };
     const blob = rec && recipeFits(rec, photos.length) ? await designRecipe(photos, words, rec)
       : isCompose(o.compose)

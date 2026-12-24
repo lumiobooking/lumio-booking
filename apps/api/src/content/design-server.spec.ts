@@ -51,7 +51,7 @@ describe('rt612 the server-draw loop', () => {
     const up = { uploadFile: async (tenantId: string, f: { originalname?: string }) => { uploads.push({ tenantId, name: String(f.originalname) }); return { url: `https://m/${tenantId}/${f.originalname}`, kind: 'image' }; } };
     const svc = new AutopilotService(db as never, { log: async (a: Record<string, any>) => { audits.push(a); } } as never, {} as never, undefined, undefined, up as never);
     const drawn: string[] = [];
-    const drawer: Drawer = { has: () => true, draw: async (k, shape) => { drawn.push(`${k}:${shape}`); return Buffer.from('jpg'); } };
+    const drawer: Drawer = { has: () => true, slide: async () => { drawn.push('slide'); return Buffer.from('jpg'); }, draw: async (k, shape) => { drawn.push(`${typeof k === 'string' ? k : String(k.key)}:${shape}`); return Buffer.from('jpg'); } };
     (svc as any).drawer = drawer;
     (svc as any).bytesOf = async (w: Record<string, any>) => { if (!assets.find(hit(w))) throw new Error('not found'); return { stream: (async function* () { yield Buffer.from('raw'); })(), type: 'image/jpeg', length: 3 }; };
     return { svc, posts, uploads, audits, drawn };
@@ -78,9 +78,26 @@ describe('rt612 the server-draw loop', () => {
     await svc.serverDraw(5, NOW);
     expect(drawn).toEqual(['r1:wide', 'r2:wide', 'r1:feed', 'r2:feed']);
   });
+  it('cuts the album\'s other pictures to the cover\'s shape, in the post\'s own salon', async () => {
+    const { svc, posts, uploads, drawn } = make();
+    posts[0].media = [{ url: 'https://m/raw.jpg', kind: 'image' }, { url: 'https://m/raw2.jpg', kind: 'image' }];
+    posts[0].designSpec.assetIds = ['as-a', 'as-a2'];
+    ((svc as any).db.autopilotAsset as any).findMany = async () => [{ id: 'as-a', tenantId: 'tenant-a', mediaType: 'photo', url: 'https://m/raw.jpg', framing: null }, { id: 'as-a2', tenantId: 'tenant-a', mediaType: 'photo', url: 'https://m/raw2.jpg', framing: null }];
+    (svc as any).bytesOf = async () => ({ stream: (async function* () { yield Buffer.from('raw'); })(), type: 'image/jpeg', length: 3 });
+    await svc.serverDraw(5, NOW);
+    expect(drawn[0]).toBe('slide'); expect(uploads[0]).toEqual({ tenantId: 'tenant-a', name: 'slide-2.jpg' });
+    expect(posts[0].media[1].url).toBe('https://m/tenant-a/slide-2.jpg'); expect(posts[0].designState).toBe('done');
+  });
+  it('draws a look that travels with the post as data, and reports what it has done', async () => {
+    const { svc, posts, drawn } = make();
+    posts[0].designSpec.options = [{ recipe: 'r1' }, { recipe: 'learned-x', data: { key: 'learned-x' } }];
+    await svc.serverDraw(5, NOW);
+    expect(drawn).toEqual(['r1:feed', 'learned-x:feed']);
+    expect(svc.drawStatus()).toMatchObject({ canDraw: true, drawn: 1 });
+  });
   it('gives up on a post after two failures and leaves it to the browsers', async () => {
     const { svc, drawn } = make();
-    (svc as any).drawer = { has: () => true, draw: async () => { drawn.push('x'); throw new Error('boom'); } };
+    (svc as any).drawer = { has: () => true, slide: async () => Buffer.from('s'), draw: async () => { drawn.push('x'); throw new Error('boom'); } };
     await svc.serverDraw(5, NOW); await svc.serverDraw(5, NOW); await svc.serverDraw(5, NOW);
     expect(drawn).toHaveLength(2);
   });
@@ -106,6 +123,12 @@ let canvasHere = false; try { require.resolve('@napi-rs/canvas'); canvasHere = f
     const photo = c.toBuffer('image/jpeg', 80) as Buffer;
     const words = { headline: 'Bộ móng đón Tết đã mở lịch', sub: 'Nhắn tiệm để đặt lịch', salon: 'Tiệm Nail Mộc Lan', link: 'lumiobooking.com/x', accent: '#B4533C', occasion: 'tet', lang: 'vi' };
     expect(d!.has('taped-polaroid', 1)).toBe(true); expect(d!.has('film-strip', 1)).toBe(false); expect(d!.has('nope', 3)).toBe(false);
+    // rt613: a look that came as data is drawn after this API's own check of it; a broken one is refused; an album picture is cut
+    const { EXAMPLE } = require('./recipe-learn');
+    const asData = { ...JSON.parse(JSON.stringify(EXAMPLE)), key: 'as-data' };
+    expect(d!.has(asData, 1)).toBe(true); expect(d!.has({ ...asData, layers: [] }, 1)).toBe(false);
+    const fromData = await loadImage(await d!.draw(asData, 'feed', [photo], words)); expect([fromData.width, fromData.height]).toEqual([1080, 1350]);
+    const cut = await loadImage(await d!.slide(photo, [0.5, 0.4])); expect([cut.width, cut.height]).toEqual([1080, 1350]);
     for (const [shape, w, h] of [['feed', 1080, 1350], ['wide', 1200, 900]] as const) {
       const out = await d!.draw('taped-polaroid', shape, [photo], words);
       expect(out.subarray(0, 2).toString('hex')).toBe('ffd8');

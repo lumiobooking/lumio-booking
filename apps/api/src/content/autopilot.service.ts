@@ -20,6 +20,7 @@ import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
 import { stripFlags } from './no-flags';
+import { LANG_NAME, inLanguage, wrongLanguage } from './lang-guard';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
@@ -528,7 +529,7 @@ export class AutopilotService {
       recent.unshift(caption);
       const lead = byId.get(p.assetIds[0]);
       const spec = designSpecFor(p, i, {
-        headline: headline ?? fallbackHeadline(p.category, lang, info.industry), lang, accent, salon: info.name, link, music: settings.music,
+        headline: inLanguage(headline, lang, fallbackHeadline(p.category, lang, info.industry), info.name), lang, accent, salon: info.name, link, music: settings.music,
         style, framing: lead ? cleanFraming(lead.framing) : null,
       });
       // rt601: no national flag in a caption, whoever wrote it
@@ -614,6 +615,8 @@ export class AutopilotService {
       if (!text) continue;
       const findings = checkPost(`${split.headline ?? ''}\n${text}`, shop).findings.length;
       lastProblems = captionProblems(text, findings, recent);
+      // rt614: one language per post, and the shop's — a caption or headline that drifts into another language is written again
+      if (wrongLanguage(`${split.headline ?? ''}\n${text}`, lang, info.name)) lastProblems.push(`Write ONLY in ${LANG_NAME[lang].en} — not one sentence in another language.`);
       if (!lastProblems.length) return { caption: text, headline: split.headline };
     }
     return fallback;

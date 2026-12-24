@@ -11,6 +11,7 @@ import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
 import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
+import { LANG_NAME, inLanguage, wrongLanguage, wrongLanguageLines } from './lang-guard';
 import { LEARNED_KEY, cleanLearned, withLearned, type Learned } from './recipe-learn';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
@@ -116,17 +117,23 @@ export class PlanDraftService {
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null };
     const month = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long' });
     const hasMedia = picked.length ? `It will show: ${picked.map((p) => p.subject || p.category).join('; ')}.` : 'The picture is not chosen yet.';
-    const out = await llmChat({
-      system: 'You write social media captions for one small local business. Plain text only.',
-      messages: [{ role: 'user', content: draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia }) }],
-      max_tokens: 400, timeoutMs: 25_000,
-    }).catch(() => ({ ok: false }) as { ok: false });
-    const reply = out.ok ? (out as Row).reply : null;
-    this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
-    const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n').trim().replace(/^["“]|["”]$/g, '');
-    if (!text) return { text: fallbackDraft(topic, info.lang), headline: null };
-    const split = splitHeadline(text);
-    return { text: split.caption, headline: split.headline };
+    const ask = draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia });
+    // rt614: one language per post, and the shop's. A reply that drifts into another language (the plan itself is written
+    // in Vietnamese, and the model sometimes follows it) is asked for once more; a second miss is not used at all.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const out = await llmChat({
+        system: 'You write social media captions for one small local business. Plain text only.',
+        messages: [{ role: 'user', content: attempt === 0 ? ask : `${ask}\n\nYour last reply was not entirely in ${LANG_NAME[info.lang].en}. Write the headline and the caption ONLY in ${LANG_NAME[info.lang].en} — not one sentence in another language.` }],
+        max_tokens: 400, timeoutMs: 25_000,
+      }).catch(() => ({ ok: false }) as { ok: false });
+      const reply = out.ok ? (out as Row).reply : null;
+      this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
+      const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n').trim().replace(/^["“]|["”]$/g, '');
+      if (!text) break;
+      const split = splitHeadline(text);
+      if (!wrongLanguage(`${split.headline ?? ''}\n${split.caption}`, info.lang, info.name)) return { text: split.caption, headline: split.headline };
+    }
+    return { text: fallbackDraft(topic, info.lang), headline: null };
   }
 
   /**
@@ -171,7 +178,7 @@ export class PlanDraftService {
       try {
         const lead = picked.find((a) => a.id === design.assetIds[0]) as (BinItem & { framing?: unknown }) | undefined;
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
-        const full = await this.specOf(tenantId, info, day, e, design, written.headline ?? fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), lead?.framing, photoCount);
+        const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount);
         await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
@@ -387,7 +394,8 @@ export class PlanDraftService {
     const clips = assets.some((a) => a.mediaType === 'video');
     const kind = old.kind === 'reel' ? (clips ? 'video' : 'slideshow') : assets.length > 1 ? 'carousel' : 'photo';
     const info = await this.info(tenantId);
-    const headline = String(old.headline ?? '').trim() || fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry);
+    // rt614: a redesign also puts right a headline that was drawn in the wrong language
+    const headline = inLanguage(String(old.headline ?? ''), info.lang, fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry), info.name);
     const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length);
     const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
@@ -464,6 +472,12 @@ export class PlanDraftService {
       const bad = facts ? checkPost(message, facts).findings : [];
       if (bad.length) {
         throw new BadRequestException(`Bài có ${bad.length} thông tin không thuộc về tiệm này: ${bad.map((f) => f.expected ? `"${f.found}" → nên là "${f.expected}"` : `"${f.found}"`).join('; ')}. Sửa rồi gửi lại.`);
+      }
+      // rt614: one language per post, and the shop's — a caption with a line in another language is not sent to the client
+      const info = await this.info(tenantId);
+      const stray = wrongLanguageLines(message, info.lang, info.name);
+      if (stray.length) {
+        throw new BadRequestException(`Tiệm này đăng bằng ${LANG_NAME[info.lang].vi}, nhưng bài có ${stray.length} dòng viết bằng ngôn ngữ khác: "${stray[0].slice(0, 80)}"${stray.length > 1 ? '…' : ''}. Sửa cho đúng một ngôn ngữ rồi gửi lại.`);
       }
     }
     // rt589: the team chose other pictures while the machine was still designing — theirs stand.

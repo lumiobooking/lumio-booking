@@ -199,8 +199,10 @@ export class AutopilotService {
 
   // ------------------------------------------------------------------ the bin
 
-  async addAssets(user: AuthenticatedUser, body: { items?: unknown }) {
+  async addAssets(user: AuthenticatedUser, body: { items?: unknown; folder?: unknown }) {
     const tenantId = this.scope(user);
+    // rt597: files dropped onto a folder on the library page carry that folder's name, read the same way as a Drive folder's.
+    const hint = typeof body?.folder === 'string' && body.folder.trim() ? folderHint(body.folder.trim().slice(0, 40)) : null;
     const items = Array.isArray(body?.items) ? body.items.slice(0, MAX_ADD) : [];
     if (!items.length) throw new BadRequestException('Chưa có ảnh/video nào.');
     // rt362: a bound on what one salon keeps waiting on our host.
@@ -223,6 +225,7 @@ export class AutopilotService {
           sharpness: num(r.sharpness, 1e7),
           faceOk: r.faceOk === true,
           createdBy: user.userId ?? null,
+          ...(hint && !hint.skip ? { flags: hintFlags(hint), ...(hint.category ? { category: hint.category as string } : {}) } : {}),
         },
       });
       ids.push(row.id);

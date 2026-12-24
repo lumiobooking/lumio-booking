@@ -1,0 +1,168 @@
+'use client';
+/**
+ * rt597 — THE LIBRARY AS FOLDERS, AGAINST THE PLAN.
+ *
+ * The library used to be one long grid; nobody could tell from it whether the
+ * coming posts had their pictures. This shows it the way the plan uses it: the
+ * trade's own folders down the left, each saying what goes in and whether it
+ * holds enough for the next three weeks of the plan; the open folder on the
+ * right, with what to shoot, which days are short and by when, a place to drop
+ * files straight into that folder, and what is in it. The API does the
+ * counting (content/plan-folders); this only draws it.
+ */
+import { ChangeEvent, DragEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../../lib/api';
+import { Card } from './OfficeKit';
+
+interface Item { id: string; thumb: string | null; isVideo: boolean; subject: string; quality: number | null; heldFor: string | null }
+interface Folder { key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[] }
+interface Day { day: string; topic: string; folder: string; folderName: string; state: 'done' | 'ok' | 'alt' | 'missing'; due: string; note: string }
+interface View {
+  trade: string; today: string; coverDays: number; dueDaysBefore: number;
+  summary: { total: number; covered: number; short: number; firstDue: string | null; daysLeft: number | null };
+  folders: Folder[]; days: Day[]; others: { reading: number; faces: number; used: number; rejected: number };
+}
+
+const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+
+export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
+  token: string | null; L: (vi: string, en: string) => string;
+  /** files dropped onto a folder: the page uploads them, tagged with the folder's name */
+  onAdd: (files: File[], folder: string) => void; reloadKey: number; busy: boolean;
+}) {
+  const [view, setView] = useState<View | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    try { setView(await apiFetch<View>('/content/plan-sheet/draft/folders', { token, quiet: true })); }
+    catch { setView(null); }
+  }, [token]);
+  useEffect(() => { void load(); }, [load, reloadKey]);
+
+  if (!view) return null;
+  const cur = view.folders.find((f) => f.key === sel) ?? view.folders.find((f) => f.state === 'short') ?? view.folders[0];
+  if (!cur) return null;
+  const s = view.summary;
+  const left = (n: number | null) => (n === null ? '' : n >= 0 ? L(`còn ${n} ngày`, `${n} days left`) : L(`đã quá hạn ${-n} ngày`, `${-n} days overdue`));
+  const tone = (st: Folder['state']) => (st === 'short' ? 'var(--ink-bad)' : st === 'tight' ? 'var(--ink-warn)' : st === 'ok' ? 'var(--ink-good)' : 'var(--c94a3b8)');
+  const chip = (f: Folder) => (f.state === 'short' ? L(`Thiếu ${f.short}`, `${f.short} short`) : f.state === 'tight' ? L('Vừa đủ', 'Just enough') : f.state === 'ok' ? L('Đủ', 'Enough') : L('Plan chưa cần', 'Not needed yet'));
+  const flagged = view.days.filter((d) => d.folder === cur.key && (d.state === 'alt' || d.state === 'missing'));
+  const take = (files: FileList | null) => { const list = files ? Array.from(files) : []; if (list.length) onAdd(list, cur.name); };
+  const cap = { fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', letterSpacing: '.03em' } as const;
+  const box = { flex: '1 1 240px', minWidth: 0, borderRadius: 10, padding: '10px 12px', border: '1px solid var(--c334155)' } as const;
+
+  return (
+    <>
+      <Card>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>
+            {s.total === 0
+              ? L(`Plan ${view.coverDays} ngày tới chưa có ngày nào.`, `Nothing is planned for the next ${view.coverDays} days.`)
+              : L(`Plan ${view.coverDays} ngày tới: kho đủ ảnh cho ${s.covered} trên ${s.total} bài`, `Next ${view.coverDays} days: pictures for ${s.covered} of ${s.total} posts`)}
+          </strong>
+          {s.total > 0 && (s.short > 0 ? (
+            <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-bad)' }}>
+              {L(`Thiếu ảnh đúng loại cho ${s.short} bài`, `${s.short} posts lack the right picture`)}{s.firstDue ? L(` · hạn bổ sung gần nhất ${dm(s.firstDue)} (${left(s.daysLeft)})`, ` · nearest deadline ${dm(s.firstDue)} (${left(s.daysLeft)})`) : ''}
+            </span>
+          ) : <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-good)' }}>{L('Mọi bài sắp tới đều có ảnh đúng loại.', 'Every coming post has the right picture.')}</span>)}
+          <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`Thư mục theo ngành: ${view.trade}. Hạn bổ sung là trước ngày đăng ${view.dueDaysBefore} ngày, để kịp dựng và duyệt.`, `Folders for: ${view.trade}. A picture is due ${view.dueDaysBefore} days before its post, to leave time to design and approve.`)}</span>
+        </div>
+      </Card>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+        <nav aria-label={L('Thư mục', 'Folders')} style={{ flex: '1 1 280px', maxWidth: 400, minWidth: 0 }}>
+          <Card>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={cap}>{L('THƯ MỤC ĐỂ ĐĂNG BÀI', 'FOLDERS FOR POSTS')}</span>
+              {view.folders.map((f) => {
+                const on = f.key === cur.key;
+                return (
+                  <button key={f.key} type="button" onClick={() => setSel(f.key)} aria-pressed={on}
+                    style={{ all: 'unset', cursor: 'pointer', boxSizing: 'border-box', width: '100%', display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, padding: '8px 10px', borderRadius: 10, border: `2px solid ${on ? 'var(--ink-link)' : 'transparent'}` }}>
+                    <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{f.name}</span>
+                      <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{f.put}</span>
+                    </span>
+                    <span style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: tone(f.state), border: `1px solid ${tone(f.state)}`, borderRadius: 7, padding: '2px 8px' }}>{chip(f)}</span>
+                      <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`có ${f.have} · cần ${f.need}`, `${f.have} in · ${f.need} needed`)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+              <span style={{ ...cap, marginTop: 8 }}>{L('KHÔNG DÙNG ĐỂ ĐĂNG', 'NOT FOR POSTS')}</span>
+              {([[L('Mới thả vào, máy đang xếp', 'Just added, being sorted'), view.others.reading], [L('Chờ tiệm cho đăng mặt khách', 'Waiting for face permission'), view.others.faces], [L('Đã lên bài', 'Already posted'), view.others.used], [L('Bị loại (mờ, trùng, tối)', 'Rejected (blurry, duplicate, dark)'), view.others.rejected]] as [string, number][]).map(([name, n]) => (
+                <div key={name} style={{ display: 'flex', gap: 10, padding: '4px 10px', fontSize: 14, color: 'var(--ce2e8f0)' }}>
+                  <span style={{ flex: 1 }}>{name}</span><span style={{ color: 'var(--c94a3b8)' }}>{n}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </nav>
+
+        <div style={{ flex: '999 1 420px', minWidth: 0 }}>
+          <Card>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Thư mục', 'Folder')}: {cur.name}</strong>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <div style={box}>
+                  <div style={cap}>{L('BỎ GÌ VÀO THƯ MỤC NÀY', 'WHAT GOES IN')}</div>
+                  <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ce2e8f0)', marginTop: 4 }}>{cur.guide}</div>
+                </div>
+                <div style={{ ...box, borderColor: tone(cur.state) }}>
+                  <div style={{ ...cap, color: tone(cur.state) }}>{L(`SO VỚI PLAN ${view.coverDays} NGÀY TỚI`, `AGAINST THE NEXT ${view.coverDays} DAYS`)}</div>
+                  <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ce2e8f0)', marginTop: 4 }}>
+                    {cur.state === 'short'
+                      ? L(`Thiếu ảnh cho ${cur.short} bài (ngày ${cur.days.map(dm).join(', ')}). Hạn bổ sung: ${cur.due ? dm(cur.due) : ''}, ${left(cur.daysLeft)}.`, `Short for ${cur.short} posts (${cur.days.map(dm).join(', ')}). Due ${cur.due ? dm(cur.due) : ''}, ${left(cur.daysLeft)}.`)
+                      : cur.state === 'idle' ? L(`Plan chưa có bài nào cần thư mục này. Đang có ${cur.have} ảnh.`, `No coming post needs this folder. ${cur.have} in it.`)
+                        : cur.state === 'tight' ? L(`Plan cần ${cur.need}, kho có đúng ${cur.have}. Nên bổ sung thêm để có lựa chọn.`, `The plan needs ${cur.need}; exactly ${cur.have} here. Add more for choice.`)
+                          : L(`Plan cần ${cur.need}, kho có ${cur.have}. Đủ.`, `The plan needs ${cur.need}; ${cur.have} here. Enough.`)}
+                  </div>
+                </div>
+              </div>
+              {flagged.map((d) => (
+                <div key={d.day} style={{ fontSize: 13, lineHeight: 1.5, color: d.state === 'missing' ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
+                  {dm(d.day)} · {d.topic}: {d.note}.
+                </div>
+              ))}
+              <div
+                onDragOver={(e: DragEvent) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+                onDrop={(e: DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); }}
+                style={{ border: `2px dashed ${over ? 'var(--ink-link)' : 'var(--c334155)'}`, borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center', textAlign: 'center' }}>
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{L(`Kéo thả ảnh, video vào đây để thêm vào thư mục ${cur.name}`, `Drop photos and clips here to add them to ${cur.name}`)}</span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`Hoặc thả vào thư mục con tên "${cur.name}" trên Google Drive của tiệm. Thả nhầm chỗ thì máy vẫn nhìn ảnh và xếp lại.`, `Or drop them in a "${cur.name}" sub-folder on the shop's Google Drive. A file in the wrong place is still looked at and re-sorted.`)}</span>
+                <input ref={input} type="file" multiple accept="image/*,video/*" hidden onChange={(e: ChangeEvent<HTMLInputElement>) => { take(e.target.files); e.target.value = ''; }} />
+                <button type="button" disabled={busy} onClick={() => input.current?.click()}
+                  style={{ fontFamily: 'inherit', minHeight: 44, padding: '0 16px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
+                  {busy ? L('Đang tải lên…', 'Uploading…') : L('Chọn file từ máy', 'Choose files')}
+                </button>
+              </div>
+              {cur.items.length > 0 && (
+                <>
+                  <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(`Đang xem ${cur.items.length} trên ${cur.have} ảnh, video sẵn sàng`, `Showing ${cur.items.length} of ${cur.have} ready`)}</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 8 }}>
+                    {cur.items.map((i) => (
+                      <div key={i.id} style={{ border: '1px solid var(--c334155)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                        {i.thumb
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={i.thumb} alt={i.subject || cur.name} loading="lazy" style={{ width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block' }} />
+                          : <span style={{ aspectRatio: '4 / 5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--c94a3b8)' }}>video</span>}
+                        <span style={{ padding: '6px 8px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.subject || (i.isVideo ? 'Video' : L('Ảnh', 'Photo'))}</span>
+                          <span style={{ fontSize: 12, fontWeight: 600, color: i.heldFor ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>{i.heldFor ? L(`Dành cho bài ${dm(i.heldFor)}`, `For the ${dm(i.heldFor)} post`) : L('Sẵn sàng', 'Ready')}</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

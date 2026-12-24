@@ -13,6 +13,7 @@
  * caption when there is no AI. The service does the reading and writing.
  */
 import { hintOf, topicMatch } from './bin-hint';
+import { SLOT_FOLDERS, fitOf, slotOfEntry, type FolderDef, type FolderKey } from './plan-folders';
 import type { PlanEntry } from './plan-sheet';
 
 /** Days ahead the drafts are written for — not the whole month (AI cost). */
@@ -51,12 +52,26 @@ export function wantedCategories(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail
 }
 
 /**
+ * rt597: the folder a plan day's picture comes from, and the one that may stand
+ * in. A day on the month route follows the route's table (plan-folders); a day
+ * the team wrote itself is read from its words as before, and may fall back to
+ * anything. Pure.
+ */
+export function wantedFolders(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail'>, defs: readonly FolderDef[]): { first: FolderKey; alt: FolderKey | null; strict: boolean } {
+  const slot = slotOfEntry(e);
+  if (slot) return { ...SLOT_FOLDERS[slot], strict: true };
+  const keys = wantedCategories(e).map((c) => defs.find((d) => d.cats.includes(c))?.key).filter((k): k is FolderKey => !!k);
+  const first = keys[0] ?? 'main';
+  return { first, alt: keys.find((k) => k !== first) ?? null, strict: false };
+}
+
+/**
  * Pick the bin items for one draft: a clip for a video day, up to three
  * photos for an album, one photo otherwise. Never an item already in another
  * upcoming post, never a face the salon has not cleared, the subject's
  * categories first, then the best-rated, then the newest.
  */
-export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>): BinItem[] {
+export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>, defs?: readonly FolderDef[]): BinItem[] {
   const video = /video|reel|clip/i.test(e.format);
   const many = /album|carousel/i.test(e.format) ? 4 : 1;
   const want = wantedCategories(e);
@@ -66,13 +81,22 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   const md = String(e.day ?? '').slice(5);
   const forDay = (a: BinItem) => (md && hintOf(a.flags).day === md ? 1 : 0);
   const fit = (a: BinItem) => topicMatch(e.topic, `${a.subject} ${hintOf(a.flags).label}`);
-  const ok = items.filter((a) => !taken.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry'));
+  // rt597: with the trade's folders known, the day's own folder comes first, its stand-in second. On a route day
+  // nothing else is used unless it was shot for that very day — a wrong picture is worse than asking the shop —
+  // except that a subject WITH a stand-in may still take any picture as a last resort (it is then marked as one).
+  const w = defs ? wantedFolders(e, defs) : null;
+  const tier = (a: BinItem) => (!w || !defs ? 0 : forDay(a) ? 0 : { first: 0, alt: 1, other: 2 }[fitOf(a, w, defs)]);
+  const allowed = (a: BinItem) => !w || !w.strict || w.alt !== null || tier(a) < 2;
+  const ok = items.filter((a) => !taken.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry') && allowed(a));
   const pool = (wantVideo: boolean) => ok.filter((a) => (a.mediaType === 'video') === wantVideo)
-    .sort((a, b) => forDay(b) - forDay(a) || fit(b) - fit(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+    .sort((a, b) => forDay(b) - forDay(a) || tier(a) - tier(b) || fit(b) - fit(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
   if (video) {
-    const clip = pool(true)[0];
-    if (clip) return [clip];
-    return pool(false).slice(0, 3); // no clip: photos the designer can turn into a reel
+    // a clip from the day's folder (or its stand-in); else photos from there, which the designer turns into a reel; else any clip
+    const clips = pool(true); const good = clips.find((c) => tier(c) < 2);
+    if (good) return [good];
+    const stills = pool(false).slice(0, 3);
+    if (stills.length && tier(stills[0]) < 2) return stills;
+    return clips[0] ? [clips[0]] : stills;
   }
   const photos = pool(false);
   if (many === 1 || !photos.length) return photos.slice(0, 1);

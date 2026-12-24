@@ -16,6 +16,12 @@ import { PlanDraftService } from './plan-draft.service';
 export class PlanDraftController {
   constructor(private readonly drafts: PlanDraftService) {}
 
+  /** rt597: the library as the trade's folders, checked against the plan ahead. Owner, manager or the Lumio team. */
+  @Get('folders')
+  folders(@CurrentUser() user: AuthenticatedUser) {
+    return this.drafts.folders(user);
+  }
+
   /** rt595: the week's drafts at a glance, and one approval for all that are finished. */
   @Get('week/:day')
   week(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {

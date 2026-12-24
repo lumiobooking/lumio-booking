@@ -1,11 +1,11 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AiUsageService } from '../common/ai-usage.service';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { chat as llmChat } from '../common/llm';
-import { dayKeyTz } from '../common/salon-time';
+import { addDaysToKey, dayKeyTz } from '../common/salon-time';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
@@ -17,9 +17,10 @@ import { useOf } from './design-templates';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import {
   DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem,
- weekOf, weekStateOf } from './plan-draft';
+ wantedFolders, weekOf, weekStateOf } from './plan-draft';
 
 import { sizedUrl } from './post-sizes';
+import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor } from './plan-folders';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HTTPS = /^https:\/\//i;
@@ -139,7 +140,12 @@ export class PlanDraftService {
       if (p && p.status !== 'cancelled') return { id: p.id, created: false };
     }
     const info = await this.info(tenantId);
-    const picked = pickBin(await this.bin(tenantId), e, await this.taken(tenantId));
+    // rt597: the picture comes from the folder the day's subject names (plan-folders), in this trade's own folders.
+    const defs = foldersFor(styleFor(info.industry).key);
+    const picked = pickBin(await this.bin(tenantId), e, await this.taken(tenantId), defs);
+    const want = wantedFolders(e, defs);
+    const standIn = picked.length && fitOf(picked[0], want, defs) !== 'first'
+      ? ` Ảnh thay thế: bài này cần ảnh thư mục "${defs.find((d) => d.key === want.first)?.name}", kho chưa có nên máy lấy tạm ảnh khác — nên đổi khi tiệm gửi ảnh đúng loại.` : '';
     const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked);
     let message = written.text;
     // rt544: a plan draft carries the shop's footer (address, phone, booking link, hashtags) like a post
@@ -154,7 +160,7 @@ export class PlanDraftService {
       : picked.length
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Ảnh/clip gợi ý từ kho, đổi nếu chưa hợp.`
       : `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh/clip hợp — chọn trong kho hoặc chuyển cho thiết kế.`;
-    const r = await this.publisher.save(who, { channels: channelsOf(e.air), message, media, scheduledAt: `${day}T${DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: note });
+    const r = await this.publisher.save(who, { channels: channelsOf(e.air), message, media, scheduledAt: `${day}T${DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${note}${standIn}` });
     if (!r?.id) throw new BadRequestException('Chưa tạo được bài nháp.');
     // rt589: hand it to the designer machine (the render station, or the salon's autopilot page when open):
     // the same drawing the autopilot uses, in this salon's house style.
@@ -196,6 +202,60 @@ export class PlanDraftService {
     await this.writeSheet(tenantId, month, fresh);
     await this.audit?.log({ tenantId, userId: who.userId ?? null, action: 'content.plan_draft', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day, picked: picked.length } }).catch(() => undefined);
     return { id: r.id, created: true };
+  }
+
+  /** rt597: the salon's own people may look at their library too — owner, manager, or the Lumio team. Never another salon's. */
+  private viewer(user: AuthenticatedUser): string {
+    if (user.role === UserRole.STAFF && user.staffRole !== StaffRole.MANAGER && !user.supportSession) throw new ForbiddenException('Chỉ chủ tiệm hoặc quản lý mới mở được mục này.');
+    if (!user.tenantId) throw new BadRequestException('Thiếu tenant.');
+    return user.tenantId;
+  }
+
+  /**
+   * rt597 — THE LIBRARY AS FOLDERS, AGAINST THE PLAN AHEAD. The trade's
+   * folders, what each holds, how many pictures the next three weeks of the
+   * plan want from each, and which days will be short — worked out with the
+   * same picker the drafts use. Read-only; nothing is written.
+   */
+  async folders(user: AuthenticatedUser) {
+    const tenantId = this.viewer(user);
+    const info = await this.info(tenantId);
+    const style = styleFor(info.industry);
+    const defs = foldersFor(style.key);
+    const today = dayKeyTz(new Date(), info.tz);
+    const end = addDaysToKey(today, COVER_DAYS - 1);
+    const months = [...new Set([today.slice(0, 7), end.slice(0, 7)])];
+    const sheet: PlanSheet = Object.assign({}, ...(await Promise.all(months.map((m) => this.sheetOf(tenantId, m)))));
+    const planned = Object.values(sheet).filter((e) => e.day >= today && e.day <= end && (e.topic.trim() || e.detail.trim())).sort((a, b) => a.day.localeCompare(b.day));
+    const ids = planned.map((e) => e.postId).filter((x): x is string => !!x);
+    const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, status: true, media: true } }).catch(() => []) : [];
+    const items = await this.bin(tenantId);
+    const taken = await this.taken(tenantId);
+    const entries = planned.map((e) => {
+      const p = posts.find((x) => x.id === e.postId);
+      const w = wantedFolders(e, defs);
+      return { day: e.day, topic: String(e.topic || '').slice(0, 120), first: w.first, alt: w.alt, done: !!p && p.status !== 'cancelled' && Array.isArray(p.media) && p.media.length > 0 };
+    });
+    const cover = coverPlan(entries, items, defs, (day, tk) => pickBin(items, sheet[day], tk, defs)[0] ?? null, taken);
+    const heldFor = new Map(cover.days.filter((d) => d.itemId).map((d) => [d.itemId as string, d.day]));
+    const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null }, select: { status: true, reason: true }, take: 2000 }).catch(() => []);
+    const face = (r: Row) => /^Có mặt khách/.test(String(r.reason ?? ''));
+    return {
+      trade: style.label, today, coverDays: COVER_DAYS, dueDaysBefore: DUE_DAYS_BEFORE,
+      summary: { total: cover.total, covered: cover.covered, short: cover.short, firstDue: cover.firstDue, daysLeft: cover.firstDue ? daysBetween(today, cover.firstDue) : null },
+      folders: cover.folders.map((f) => ({
+        ...f, daysLeft: f.due ? daysBetween(today, f.due) : null,
+        items: items.filter((a) => !taken.has(a.url) && folderOfItem(a, defs) === f.key).slice(0, 12)
+          .map((a) => ({ id: a.id, thumb: a.mediaType === 'video' ? a.posterUrl ?? null : a.url, isVideo: a.mediaType === 'video', subject: a.subject, quality: a.quality ?? null, heldFor: heldFor.get(a.id) ?? null })),
+      })),
+      days: cover.days.map(({ itemId: _i, ...d }) => d),
+      others: {
+        reading: all.filter((r) => r.status === 'new').length,
+        faces: all.filter((r) => r.status !== 'ready' && r.status !== 'used' && face(r)).length,
+        used: all.filter((r) => r.status === 'used').length,
+        rejected: all.filter((r) => r.status === 'rejected' && !face(r)).length,
+      },
+    };
   }
 
   /** "Tạo bài nháp" on one day. */

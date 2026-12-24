@@ -20,6 +20,7 @@ import { designFontClass, useDesignFonts } from '../../lib/design-fonts';
 import { clipFormat } from './studio-render';
 import { Card, PageTitle, PreviewNote, btn, useVi } from './OfficeKit';
 import { BookButtonsCard } from './BookButtonsCard';
+import { BinFolders } from './BinFolders';
 import { VIDEO_MAX_SEC, preparePhoto, prepareVideo } from '../../lib/autopilot-media';
 
 type Mode = 'off' | 'review' | 'auto';
@@ -186,7 +187,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
   const keyOf = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
   /** One file: measured, uploaded, put in the bin. Throws a message the salon can read. */
-  const sendOne = async (f: File): Promise<string | null> => {
+  const sendOne = async (f: File, folder?: string): Promise<string | null> => {
     const isVideo = f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
     const isPhoto = f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
     let item: Record<string, unknown>;
@@ -212,12 +213,12 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
       return L(`${f.name}: không phải ảnh hay video.`, `${f.name}: not a photo or video.`);
     }
     // Into the bin at once: a dropped connection later loses nothing already sent.
-    await apiFetch('/autopilot/assets', { token, method: 'POST', body: { items: [item] } });
+    await apiFetch('/autopilot/assets', { token, method: 'POST', body: { items: [item], ...(folder ? { folder } : {}) } });
     doneKeys.current.add(keyOf(f));
     return null;
   };
 
-  const addFiles = async (files: File[]) => {
+  const addFiles = async (files: File[], folder?: string) => {
     if (!token || !files.length) return;
     const fresh = files.filter((f) => !doneKeys.current.has(keyOf(f)));
     const already = files.length - fresh.length;
@@ -232,7 +233,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
       for (let f = queue.shift(); f; f = queue.shift()) {
         let note: string | null = null;
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          try { note = await sendOne(f); if (!note) sent += 1; break; }
+          try { note = await sendOne(f, folder); if (!note) sent += 1; break; }
           catch (e) {
             const lost = e instanceof Error && /kết nối|chậm|network|timeout/i.test(e.message);
             if (lost && attempt === 0) continue; // one more try after a dropped connection
@@ -278,6 +279,9 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
         sub={L('Tiệm chỉ cần đổ ảnh, video vào. Lumio phân loại, chấm điểm, lên lịch 2 tuần và tự kiểm tra trước khi đăng.', 'Pour in photos and clips. Lumio sorts, scores, plans two weeks and checks its own work before anything posts.')}
       />}
       {msg && <div role="status" style={{ padding: '10px 12px', borderRadius: 10, background: msg.ok ? 'var(--c052e16)' : 'var(--c450a0a)', color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)', fontSize: 14 }}>{msg.text}</div>}
+
+      {/* rt597: the library as the trade's folders, checked against the plan ahead */}
+      {binOnly && <BinFolders token={token} L={L} onAdd={(files, folder) => void addFiles(files, folder)} reloadKey={view.counts.total + view.counts.ready} busy={!!upload && upload.done < upload.total} />}
 
       {/* ---------------------------------------------------------- how much it does alone */}
       {!binOnly && <Card>

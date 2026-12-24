@@ -337,6 +337,30 @@ export class PlanDraftService {
     if (!e?.postId) throw new BadRequestException('Ngày này chưa có bài nháp.');
     const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, assetIds: true } }).catch(() => null);
     if (!p || p.status === 'cancelled') throw new BadRequestException('Ngày này chưa có bài nháp.');
+    await this.redesignOne(user, tenantId, p, e, day);
+    return { ok: true, view: await this.viewOf(tenantId, day) };
+  }
+
+  /**
+   * rt603 — the same, for the ONE post open on the calendar (by its id, not
+   * its plan day): the button sits on the post being looked at. The plan day
+   * that made it is found from the post; a post with no plan day behind it is
+   * read from its own words.
+   */
+  async redesignPost(user: AuthenticatedUser, postId: unknown) {
+    const tenantId = this.team(user);
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, assetIds: true, message: true } }).catch(() => null);
+    if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài này.');
+    const info = await this.info(tenantId);
+    const day = dayKeyTz(new Date(p.scheduledAt), info.tz);
+    const sheet = await this.sheetOf(tenantId, day.slice(0, 7));
+    const e = Object.values(sheet).find((x) => x.postId === p.id)
+      ?? { day, pillar: '', topic: String(p.message ?? '').split('\n')[0].slice(0, 120), detail: '', mediaUrl: '', air: [], format: '', postId: p.id, updatedAt: null, updatedBy: null } as PlanSheet[string];
+    await this.redesignOne(user, tenantId, p, e, e.day || day);
+    return { ok: true, id: p.id };
+  }
+
+  private async redesignOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string) {
     if (p.status === 'posted' || p.status === 'publishing') throw new BadRequestException('Bài đã đăng, không thiết kế lại được.');
     if (p.status !== 'draft') throw new BadRequestException('Bài đã lên lịch (tiệm có thể đã duyệt ảnh này). Đưa bài về nháp trước, rồi bấm Thiết kế lại.');
     if (new Date(p.scheduledAt).getTime() < Date.now() + 30 * 60 * 1000) throw new BadRequestException('Bài sắp tới giờ đăng, không kịp dựng lại.');
@@ -354,7 +378,6 @@ export class PlanDraftService {
     const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: 'draft' }, data: { designState: 'todo', designSpec: full as never } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
-    return { ok: true, view: await this.viewOf(tenantId, day) };
   }
 
   /** rt590: the team picks one of the drawn options; it becomes the post's picture (other slides stay). */

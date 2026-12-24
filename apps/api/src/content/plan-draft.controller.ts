@@ -43,6 +43,12 @@ export class PlanDraftController {
     return this.drafts.draft(user, day);
   }
 
+  /** rt603: the same for the one post open on the calendar, by its id. Team only; drafts only. */
+  @Post('post/:id/redesign')
+  redesignPost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.drafts.redesignPost(user, id);
+  }
+
   /** rt602: draw the post's picture or reel again from the same photos, by today's rules. Team only; drafts only. */
   @Post(':day/redesign')
   redesign(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {

@@ -68,3 +68,45 @@ describe('rt602 — a plan post can be designed again', () => {
     expect(JSON.stringify(posts[1])).toBe(before);
   });
 });
+
+describe('rt603 — "Thiết kế lại" on the one post open on the calendar', () => {
+  // the same world as above, reached by post id
+  const mk = () => {
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const posts = [
+      { id: 'post-a', tenantId: 'tenant-a', status: 'draft', scheduledAt: new Date(`${day}T15:00:00Z`), message: 'Christmas nails\nBook now', designState: 'done', assetIds: ['a1'], media: [{ url: 'https://m/old.jpg', kind: 'image' }], designSpec: { kind: 'photo', headline: 'Christmas nails', assetIds: ['a1'] } },
+      { id: 'post-a2', tenantId: 'tenant-a', status: 'draft', scheduledAt: new Date(`${day}T18:00:00Z`), message: 'Other', designState: 'done', assetIds: ['a1'], media: [{ url: 'https://m/old2.jpg', kind: 'image' }], designSpec: { kind: 'photo', headline: 'Other', assetIds: ['a1'] } },
+      { id: 'post-b', tenantId: 'tenant-b', status: 'draft', scheduledAt: new Date(`${day}T15:00:00Z`), message: 'B', designState: 'done', assetIds: ['b1'], media: [], designSpec: { kind: 'photo', headline: 'B', assetIds: ['b1'] } },
+    ] as Record<string, unknown>[];
+    const assets = [{ id: 'a1', tenantId: 'tenant-a', mediaType: 'photo', category: 'result', framing: null, purgedAt: null }, { id: 'b1', tenantId: 'tenant-b', mediaType: 'photo', category: 'result', framing: null, purgedAt: null }];
+    const hit = (w: Record<string, unknown>) => (r: Record<string, unknown>) => Object.entries(w).every(([k, v]) => (v && typeof v === 'object' && !(v instanceof Date) ? ('in' in (v as object) ? ((v as { in: unknown[] }).in).includes(r[k]) : true) : r[k] === v));
+    const table = (rows: Record<string, unknown>[]) => ({
+      findFirst: async ({ where }: { where: Record<string, unknown> }) => rows.find(hit(where)) ?? null,
+      findMany: async ({ where }: { where: Record<string, unknown> }) => rows.filter(hit(where)),
+      findUnique: async ({ where }: { where: Record<string, unknown> }) => rows.find((r) => r.id === where.id) ?? null,
+      updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => { const m = rows.filter(hit(where)); m.forEach((r) => Object.assign(r, data)); return { count: m.length }; },
+    });
+    const db = { setting: table([]), scheduledPost: table(posts), autopilotAsset: table(assets), tenant: table([{ id: 'tenant-a', name: 'Lux', timezone: 'UTC', market: 'US', businessType: 'NAIL_SALON' }, { id: 'tenant-b', name: 'B', timezone: 'UTC', market: 'VN', businessType: 'NAIL_SALON' }]) };
+    const svc = new PlanDraftService(db as never, { kitForTenant: async () => null } as never, { log: async () => undefined } as never);
+    return { svc, posts, team: (t: string) => ({ userId: 'u', role: UserRole.SUPER_ADMIN, tenantId: t } as never) };
+  };
+
+  it('only that post is sent back to the designer — the salon\'s other posts are left as they are', async () => {
+    const { svc, posts, team } = mk(); const other = JSON.stringify(posts[1]);
+    await svc.redesignPost(team('tenant-a'), 'post-a');
+    expect(posts[0].designState).toBe('todo');
+    expect((posts[0].designSpec as Record<string, unknown>).lang).toBe('en');
+    expect(JSON.stringify(posts[1])).toBe(other);
+  });
+  it('a post of another salon cannot be reached by its id (tenant isolation)', async () => {
+    const { svc, posts, team } = mk(); const before = JSON.stringify(posts[2]);
+    await expect(svc.redesignPost(team('tenant-a'), 'post-b')).rejects.toThrow();
+    expect(JSON.stringify(posts[2])).toBe(before);
+  });
+  it('a salon owner cannot use it; a scheduled post is refused', async () => {
+    const { svc, posts, team } = mk();
+    await expect(svc.redesignPost({ userId: 'u', role: UserRole.SALON_ADMIN, tenantId: 'tenant-a' } as never, 'post-a')).rejects.toThrow();
+    posts[0].status = 'scheduled';
+    await expect(svc.redesignPost(team('tenant-a'), 'post-a')).rejects.toThrow(/đã lên lịch/);
+  });
+});

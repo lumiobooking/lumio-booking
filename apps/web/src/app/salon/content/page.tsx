@@ -952,6 +952,8 @@ function Inner() {
   const [showPosted, setShowPosted] = useState(true);
   const [postErr, setPostErr] = useState<string | null>(null);
   const [postNote, setPostNote] = useState<string | null>(null);
+  // rt603: "Thiết kế lại" on the post being looked at
+  const [redo, setRedo] = useState<{ busy: boolean; id?: string; ok?: boolean; text?: string }>({ busy: false });
   // Set only when a person has looked at the warnings and said "post it anyway"
   // — a shop really can mention a partner's number. Cleared whenever the draft
   // closes, so the next post starts guarded again.
@@ -4503,6 +4505,25 @@ function Inner() {
                         fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.55,
                       }}>
                         ✂︎ {fitNote}
+                      </div>
+                    )}
+                    {postDraft.id && canEditPlan && (
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+                        <button type="button" disabled={redo.busy}
+                          onClick={async () => {
+                            const id = postDraft.id as string;
+                            setRedo({ busy: true, id });
+                            try {
+                              await apiFetch(`/content/plan-sheet/draft/post/${id}/redesign`, { method: 'POST', token });
+                              setRedo({ busy: false, id, ok: true, text: T('Đã gửi máy dựng lại. Vài phút sau mở lại bài sẽ thấy ảnh mới.', 'Sent to the designer. The old picture stays until the new one is ready; close this post and open it again in a few minutes.') });
+                            } catch (e) { setRedo({ busy: false, id, ok: false, text: e instanceof Error ? e.message : 'error' }); }
+                          }}
+                          style={{ fontFamily: 'inherit', minHeight: 44, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, cursor: redo.busy ? 'default' : 'pointer', opacity: redo.busy ? 0.6 : 1 }}>
+                          {redo.busy ? T('Đang gửi…', 'Sending…') : T('Thiết kế lại bài này', 'Design this post again')}
+                        </button>
+                        {redo.text && redo.id === postDraft.id
+                          ? <span role="status" style={{ fontSize: 13, lineHeight: 1.5, flex: '1 1 240px', color: redo.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{redo.text}</span>
+                          : <span style={{ fontSize: 12, lineHeight: 1.5, flex: '1 1 240px', color: 'var(--c94a3b8)' }}>{T('Chỉ dựng lại ảnh/video của bài này.', 'Only this post is drawn again.')}</span>}
                       </div>
                     )}
                     <div style={{ fontSize: 11, color: 'var(--c64748b)', marginTop: 4, lineHeight: 1.5 }}>

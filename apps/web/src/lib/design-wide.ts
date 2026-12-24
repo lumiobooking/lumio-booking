@@ -14,7 +14,7 @@
 import { coverRect } from './design-layout';
 import { bodyFont, displayFont, fineFont, fontsReady, inkForFill, monoFont, softFont } from './design-draw';
 import { drawOccasion, occasionAccent } from './design-occasion';
-import { kit, leadingNumber, shade, tint, type Compose, type ComposeWords, type Pic } from './design-compose';
+import { kit, leadingNumber, shade, slipTitle, tint, type Compose, type ComposeWords, type Pic } from './design-compose';
 
 type Ctx = CanvasRenderingContext2D;
 export const WIDE = { w: 1200, h: 900 } as const;
@@ -107,7 +107,7 @@ const ticket: Draw = (ctx, W, H, s, p, w) => {
   kit.lines(ctx, f.lines, W - 48 * s, top + 4 * s + f.px, f.px * 1.1, 'right'); ctx.restore();
   // the slip is drawn on the 1080 scale it was made for
   kit.slip(ctx, s * 0.9, 48 * s, bottom - 44 * s, 470 * s, -4, '#FFFDF5', '#1E1206', [
-    { text: 'ORDER', bold: true }, { text: '', rule: true },
+    { text: slipTitle(w.lang), bold: true }, { text: '', rule: true },
     { text: `1 x ${kit.up(w.headline)}`, bold: true, px: 32 }, { text: `  + ${w.sub}` }, { text: '', rule: true },
     { text: w.link ? `${w.link} →` : '', px: 24 },
   ]);
@@ -246,7 +246,7 @@ export function drawWide(ctx: Ctx, W: number, H: number, key: Compose, pics: Pic
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   DRAW[k](ctx, W, H, W / WIDE.w, pics, { ...words, accent: occasionAccent(words.occasion, words.accent) });
   ctx.restore();
-  drawOccasion(ctx, W, H, words.occasion, { compose: k, shape: 'wide', place: words.place, headline: words.headline, focus: words.focus });
+  drawOccasion(ctx, W, H, words.occasion, { compose: k, shape: 'wide', place: words.place, headline: words.headline, focus: words.focus, lang: words.lang });
 }
 
 /** The wide cover: 1200×900 JPEG, for Google Business. */

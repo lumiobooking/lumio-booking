@@ -343,7 +343,7 @@ describe('rt361 designed version', () => {
   it('the spec: reel for clips, photo cover otherwise; looks rotate; a bad colour falls back', () => {
     const o = { headline: 'Fresh set', lang: 'en' as const, accent: 'red', salon: 'Vy Vy Nails', link: printedLink('https://lumiobooking.com/book/vy-vy-nails/') };
     expect(designSpecFor({ kind: 'video', assetIds: ['a', 'b', 'c', 'd'] }, 0, o)).toEqual({
-      kind: 'reel', headline: 'Fresh set', sub: 'Book online', look: 'clean', accent: '#5B3FD9', salon: 'Vy Vy Nails', link: 'lumiobooking.com/book/vy-vy-nails', assetIds: ['a', 'b', 'c'], music: true,
+      kind: 'reel', headline: 'Fresh set', lang: 'en', sub: 'Book online', look: 'clean', accent: '#5B3FD9', salon: 'Vy Vy Nails', link: 'lumiobooking.com/book/vy-vy-nails', assetIds: ['a', 'b', 'c'], music: true,
     });
     expect(designSpecFor({ kind: 'carousel', assetIds: ['a'] }, 1, { ...o, accent: '#D9467A', lang: 'vi' })).toMatchObject({ kind: 'photo', look: 'dark', accent: '#D9467A', sub: 'Đặt lịch online' });
   });

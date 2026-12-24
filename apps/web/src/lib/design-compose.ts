@@ -19,7 +19,7 @@ export type Compose = 'poster' | 'grid' | 'ticket' | 'label' | 'swatch' | 'ritua
 export const COMPOSES: readonly Compose[] = ['poster', 'grid', 'ticket', 'label', 'swatch', 'ritual', 'smile', 'tag'];
 export function isCompose(v: unknown): v is Compose { return (COMPOSES as readonly string[]).includes(String(v)); }
 
-export interface ComposeWords { headline: string; sub: string; salon: string; link: string; accent: string; place?: 'top' | 'bottom'; focus?: [number, number]; /** rt598: the occasion the post is for ('christmas', 'tet', …) */ occasion?: string }
+export interface ComposeWords { headline: string; sub: string; salon: string; link: string; accent: string; place?: 'top' | 'bottom'; focus?: [number, number]; /** rt598: the occasion the post is for ('christmas', 'tet', …) */ occasion?: string; /** rt600: the shop's language, for the words the design adds itself */ lang?: string }
 
 type Ctx = CanvasRenderingContext2D;
 type Pic = { el: CanvasImageSource; w: number; h: number };
@@ -70,6 +70,8 @@ export function photosFor(key: Compose): { min: number; max: number } {
 // ------------------------------------------------------------------ drawing helpers
 
 const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
+/** rt600: the heading of the order slip, in the shop's language. Pure. */
+export function slipTitle(lang?: string): string { return lang === 'vi' ? 'PHIẾU GỌI MÓN' : lang === 'fr' ? 'COMMANDE' : 'ORDER'; }
 function spacing(ctx: Ctx, px: number) { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* older canvas: no tracking */ } }
 function fit(ctx: Ctx, font: (px: number) => string, text: string, maxW: number, maxLines: number, maxPx: number, minPx: number, maxH = Infinity, lh = 1.1) {
   return fitBlock((t, px) => { ctx.font = font(px); return ctx.measureText(t).width; }, text, maxW, maxLines, maxPx, minPx, maxH, lh);
@@ -201,7 +203,7 @@ function ticket(ctx: Ctx, W: number, H: number, s: number, p: Pic[], w: ComposeW
   label(ctx, w.salon, 40 * s, 88 * s, 24 * s, inkForFill(w.accent));
   const paperW = col ? Math.min(600 * s, W - col - 90 * s) : 680 * s;
   slip(ctx, s, 44 * s, H - 150 * s, paperW, -5, '#FFFDF5', '#1E1206', [
-    { text: 'ORDER', bold: true }, { text: '', rule: true },
+    { text: slipTitle(w.lang), bold: true }, { text: '', rule: true },
     { text: `1 x ${up(w.headline)}`, bold: true, px: 32 }, { text: `  + ${w.sub}` }, { text: '', rule: true },
     { text: w.link ? `${w.link} →` : '', px: 24 },
   ]);
@@ -245,7 +247,12 @@ function swatch(ctx: Ctx, W: number, H: number, s: number, p: Pic[], w: ComposeW
       ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(t, x + 30 * s, y + bh - 38 * s);
     }
   });
-  if (n >= 2) label(ctx, w.salon, x0 + tw + gap, 96 * s, 22 * s, ink);
+  if (n >= 2) {
+    // a long shop name is set smaller rather than run off the edge
+    let px = 22 * s;
+    for (; px > 13 * s; px -= s) { ctx.font = bodyFont(px, 700); spacing(ctx, px * 0.16); const wd = ctx.measureText(up(w.salon)).width; spacing(ctx, 0); if (wd <= tw) break; }
+    label(ctx, w.salon, x0 + tw + gap, 96 * s, px, ink);
+  }
   const avail = W - x0 - 40 * s;
   const line = headUsed ? w.sub : w.headline;
   const f = fit(ctx, (px) => softFont(px, true), line, avail, headUsed ? 1 : 2, 76 * s, 38 * s);
@@ -363,7 +370,7 @@ export function drawCompose(ctx: Ctx, W: number, H: number, key: Compose, pics: 
   // rt598: for an occasion the season's colour stands in for the shop's, then the ornament and seal go on top
   DRAW[k](ctx, W, H, W / 1080, pics, { ...words, accent: occasionAccent(words.occasion, words.accent) });
   ctx.restore();
-  drawOccasion(ctx, W, H, words.occasion, { compose: k, shape: 'feed', place: words.place, headline: words.headline, focus: words.focus });
+  drawOccasion(ctx, W, H, words.occasion, { compose: k, shape: 'feed', place: words.place, headline: words.headline, focus: words.focus, lang: words.lang });
 }
 
 function loadImg(url: string): Promise<HTMLImageElement> {

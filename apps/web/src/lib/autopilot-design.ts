@@ -25,6 +25,8 @@ export interface DesignSpec {
   compose?: string; options?: { compose?: string; name?: string }[];
   /** rt598: the occasion the post is for, when its subject is one ('christmas', 'newyear', 'tet', 'valentine', …) */
   occasion?: string;
+  /** rt600: the shop's language ('vi' | 'en' | 'fr'), set by the API from its market */
+  lang?: string;
 }
 
 /** How long each clip plays in the reel: one clip up to 15 s, several up to 5 s each. Pure. */
@@ -386,7 +388,7 @@ export async function designAny(
     // rt592: a composed design places the photos itself (and may use several)
     if (isCompose(spec.compose)) {
       const photos = assets.filter((a) => a.mediaType !== 'video').map((a) => a.blob);
-      if (photos.length) return { blob: await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, place: spec.place, focus: spec.focus, occasion: spec.occasion }, spec.compose), name: 'cover.jpg', kind: 'image' };
+      if (photos.length) return { blob: await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, place: spec.place, focus: spec.focus, occasion: spec.occasion, lang: spec.lang }, spec.compose), name: 'cover.jpg', kind: 'image' };
     }
     return { blob: await designPhoto(assets[0].blob, spec), name: 'cover.jpg', kind: 'image' };
   }

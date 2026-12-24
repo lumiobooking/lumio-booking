@@ -121,7 +121,7 @@ export async function designAllOptions<S extends { kind: string; headline: strin
   const out: { blob: Blob; name: string; kind: 'image'; opt?: number }[] = [];
   for (const [i, o] of opts.entries()) {
     const blob = isCompose(o.compose)
-      ? await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion }, o.compose)
+      ? await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang }, o.compose)
       : await designWithTemplate(photos[0] ?? null, await templatePic(o.template!.image), o.template!, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, focus: spec.focus });
     out.push({ blob, name: `cover-${i + 1}.jpg`, kind: 'image', ...(opts.length > 1 ? { opt: i } : {}) });
   }

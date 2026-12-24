@@ -359,6 +359,8 @@ export type Look = 'clean' | 'bold' | 'dark';
 const LOOKS: Look[] = ['clean', 'dark', 'bold'];
 
 export interface DesignSpec {
+  /** rt600: the language the words on the design are in — the shop's market decides (captionLanguage) */
+  lang?: 'vi' | 'en' | 'fr';
   /** photo: a 4:5 cover over the first photo · reel: a 9:16 cut of up to three clips */
   kind: 'photo' | 'reel';
   headline: string;
@@ -443,6 +445,8 @@ export function designSpecFor(
     headline: o.headline, sub: o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online', look: LOOKS[index % LOOKS.length],
     accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
     salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : p.kind === 'video' ? 3 : 4), music: o.music !== false,
+    // rt600: the language of the shop's customers (its market), so every word the designer adds itself is in it too
+    lang: o.lang,
   };
   if (!o.style) return base;
   // rt367: the trade's house style, laid out around what is in the lead picture.

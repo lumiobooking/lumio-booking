@@ -17,16 +17,16 @@ export type Occasion = 'christmas' | 'newyear' | 'tet' | 'valentine' | 'mothers'
 export const OCCASIONS: readonly Occasion[] = ['christmas', 'newyear', 'tet', 'valentine', 'mothers', 'halloween', 'thanksgiving', 'blackfriday'];
 export function isOccasion(v: unknown): v is Occasion { return (OCCASIONS as readonly string[]).includes(String(v)); }
 
-interface Look { accent: string; seal: string; sealInk: string; en: [string, string]; vi: [string, string] }
+interface Look { accent: string; seal: string; sealInk: string; en: [string, string]; vi: [string, string]; fr: [string, string] }
 export const OCCASION_LOOK: Record<Occasion, Look> = {
-  christmas: { accent: '#8E1B2C', seal: '#1F4D38', sealInk: '#FFF4E0', en: ['Merry', 'CHRISTMAS'], vi: ['Giáng sinh', 'AN LÀNH'] },
-  newyear: { accent: '#C9A24A', seal: '#141414', sealInk: '#E9C877', en: ['Happy', 'NEW YEAR'], vi: ['Chúc mừng', 'NĂM MỚI'] },
-  tet: { accent: '#C8102E', seal: '#C8102E', sealInk: '#FFE08A', en: ['Happy', 'LUNAR NEW YEAR'], vi: ['Chúc mừng', 'NĂM MỚI'] },
-  valentine: { accent: '#C93A5E', seal: '#C93A5E', sealInk: '#FFF1F3', en: ['Happy', "VALENTINE'S"], vi: ['Mừng', 'VALENTINE'] },
-  mothers: { accent: '#C9779A', seal: '#C9779A', sealInk: '#FFF7F9', en: ['Happy', "MOTHER'S DAY"], vi: ['Mừng ngày', 'CỦA MẸ'] },
-  halloween: { accent: '#D9661F', seal: '#1B1420', sealInk: '#F6A04D', en: ['Happy', 'HALLOWEEN'], vi: ['Mừng', 'HALLOWEEN'] },
-  thanksgiving: { accent: '#A65A2A', seal: '#A65A2A', sealInk: '#FFF2DC', en: ['Happy', 'THANKSGIVING'], vi: ['Mừng lễ', 'TẠ ƠN'] },
-  blackfriday: { accent: '#141414', seal: '#141414', sealInk: '#FFD84A', en: ['Black', 'FRIDAY'], vi: ['Black', 'FRIDAY'] },
+  christmas: { accent: '#8E1B2C', seal: '#1F4D38', sealInk: '#FFF4E0', en: ['Merry', 'CHRISTMAS'], vi: ['Giáng sinh', 'AN LÀNH'], fr: ['Joyeux', 'NOËL'] },
+  newyear: { accent: '#C9A24A', seal: '#141414', sealInk: '#E9C877', en: ['Happy', 'NEW YEAR'], vi: ['Chúc mừng', 'NĂM MỚI'], fr: ['Bonne', 'ANNÉE'] },
+  tet: { accent: '#C8102E', seal: '#C8102E', sealInk: '#FFE08A', en: ['Happy', 'LUNAR NEW YEAR'], vi: ['Chúc mừng', 'NĂM MỚI'], fr: ['Bon', 'NOUVEL AN LUNAIRE'] },
+  valentine: { accent: '#C93A5E', seal: '#C93A5E', sealInk: '#FFF1F3', en: ['Happy', "VALENTINE'S"], vi: ['Mừng', 'VALENTINE'], fr: ['Joyeuse', 'ST-VALENTIN'] },
+  mothers: { accent: '#C9779A', seal: '#C9779A', sealInk: '#FFF7F9', en: ['Happy', "MOTHER'S DAY"], vi: ['Mừng ngày', 'CỦA MẸ'], fr: ['Bonne fête', 'DES MÈRES'] },
+  halloween: { accent: '#D9661F', seal: '#1B1420', sealInk: '#F6A04D', en: ['Happy', 'HALLOWEEN'], vi: ['Mừng', 'HALLOWEEN'], fr: ['Joyeuse', 'HALLOWEEN'] },
+  thanksgiving: { accent: '#A65A2A', seal: '#A65A2A', sealInk: '#FFF2DC', en: ['Happy', 'THANKSGIVING'], vi: ['Mừng lễ', 'TẠ ƠN'], fr: ['Joyeuse', 'ACTION DE GRÂCE'] },
+  blackfriday: { accent: '#141414', seal: '#141414', sealInk: '#FFD84A', en: ['Black', 'FRIDAY'], vi: ['Black', 'FRIDAY'], fr: ['Vendredi', 'FOU'] },
 };
 
 /** The colour a design uses for this occasion in place of the shop's own, or the shop's when there is none. Pure. */
@@ -34,8 +34,13 @@ export function occasionAccent(occasion: unknown, accent: string): string {
   return isOccasion(occasion) ? OCCASION_LOOK[occasion].accent : accent;
 }
 
-/** Vietnamese words carry marks English never has; the seal speaks the headline's language. Pure. */
-export function sealWords(occasion: Occasion, headline: string): [string, string] {
+/**
+ * The seal speaks the shop's language — the one the API set from its market
+ * (`lang`). A design queued before that was recorded falls back to reading the
+ * headline: Vietnamese carries marks English never has. Pure.
+ */
+export function sealWords(occasion: Occasion, headline: string, lang?: string): [string, string] {
+  if (lang === 'vi' || lang === 'en' || lang === 'fr') return OCCASION_LOOK[occasion][lang];
   const vi = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i.test(String(headline || '').normalize('NFC'));
   return vi ? OCCASION_LOOK[occasion].vi : OCCASION_LOOK[occasion].en;
 }
@@ -167,7 +172,7 @@ function flowers(ctx: Ctx, cx: number, cy: number, r: number, color: string) {
 }
 
 /** Dress a finished design for its occasion: the edge ornament, then the seal. Nothing is drawn for an unknown key. */
-export function drawOccasion(ctx: Ctx, W: number, H: number, occasion: unknown, o: { compose: string; shape: 'feed' | 'wide'; place?: 'top' | 'bottom'; headline: string; focus?: [number, number] }) {
+export function drawOccasion(ctx: Ctx, W: number, H: number, occasion: unknown, o: { compose: string; shape: 'feed' | 'wide'; place?: 'top' | 'bottom'; headline: string; focus?: [number, number]; lang?: string }) {
   if (!isOccasion(occasion)) return;
   const look = OCCASION_LOOK[occasion]; const s = W / (o.shape === 'wide' ? 1200 : 1080);
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
@@ -178,6 +183,6 @@ export function drawOccasion(ctx: Ctx, W: number, H: number, occasion: unknown, 
   else if (occasion === 'tet') blossom(ctx, cx, cy, r);
   else if (occasion === 'valentine') hearts(ctx, cx, cy, r, look.accent);
   else if (occasion === 'mothers') flowers(ctx, cx, cy, r, look.accent);
-  seal(ctx, cx, cy, r, look, sealWords(occasion, o.headline));
+  seal(ctx, cx, cy, r, look, sealWords(occasion, o.headline, o.lang));
   ctx.restore();
 }

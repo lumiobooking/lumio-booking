@@ -38,3 +38,17 @@ describe('rt598 — the occasion dress', () => {
     expect([a(), a(), a()]).toEqual([b(), b(), b()]);
   });
 });
+
+describe('rt600 — the words a design adds itself are in the shop\'s language', () => {
+  it('the seal follows the language the API set from the shop\'s market, whatever the headline looks like', () => {
+    expect(sealWords('christmas', 'Móng Giáng sinh', 'en')).toEqual(['Merry', 'CHRISTMAS']);
+    expect(sealWords('christmas', 'Christmas nails', 'vi')).toEqual(['Giáng sinh', 'AN LÀNH']);
+    expect(sealWords('christmas', 'Ongles de Noël', 'fr')).toEqual(['Joyeux', 'NOËL']);
+    expect(sealWords('valentine', 'x', 'fr')[1]).toBe('ST-VALENTIN');
+  });
+  it('every occasion has French words too (Québec)', () => { for (const k of OCCASIONS) expect(OCCASION_LOOK[k].fr[1]).toBeTruthy(); });
+  it('a design queued before the language was recorded still reads it off the headline', () => {
+    expect(sealWords('newyear', 'Chào năm mới')).toEqual(OCCASION_LOOK.newyear.vi);
+    expect(sealWords('newyear', 'New Year looks', 'xx')).toEqual(OCCASION_LOOK.newyear.en);
+  });
+});

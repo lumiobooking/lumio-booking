@@ -51,7 +51,7 @@ export async function designParts(
     }
     if (want?.sizes?.includes('wide')) {
       const photos = fixed.filter((a) => a.mediaType !== 'video').map((a) => a.blob);
-      const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent || '#5B3FD9', place: spec.place, focus: spec.focus, occasion: spec.occasion };
+      const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent || '#5B3FD9', place: spec.place, focus: spec.focus, occasion: spec.occasion, lang: spec.lang };
       for (const w of photos.length ? widePlan(spec) : []) {
         try { out.push({ blob: await designWide(photos, words, w.key), name: `wide${w.opt !== undefined ? `-${w.opt + 1}` : ''}.jpg`, kind: 'image', size: 'wide', ...(w.opt !== undefined ? { opt: w.opt } : {}) }); } catch { /* Google gets the cover as it is */ }
       }

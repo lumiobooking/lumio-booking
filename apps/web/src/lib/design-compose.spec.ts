@@ -48,3 +48,10 @@ describe('rt592 composed designs', () => {
     expect(isCompose(undefined)).toBe(false);
   });
 });
+
+import { slipTitle } from './design-compose';
+describe('rt600 — the order slip is headed in the shop\'s language', () => {
+  it('Vietnamese for a shop in Việt Nam, French in Québec, English otherwise', () => {
+    expect(slipTitle('vi')).toBe('PHIẾU GỌI MÓN'); expect(slipTitle('fr')).toBe('COMMANDE'); expect(slipTitle('en')).toBe('ORDER'); expect(slipTitle()).toBe('ORDER');
+  });
+});

@@ -61,6 +61,8 @@ export interface DetailPost {
   designOptions?: { opt: number; name: string; url: string; on: boolean; ai?: boolean }[];
   /** rt609: why the machine's second look picked the design it marked */
   designWhy?: string;
+  /** rt619: for a video, how it was cut — and, when the new edit did not run, why and what to do */
+  reelCut?: { name: string; ok: boolean };
 }
 
 const CH_NAME: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google Business', tiktok: 'TikTok' };
@@ -340,6 +342,11 @@ export function PostDetailModal({
               {post.designWhy && post.designOptions!.some((o) => o.ai) && (
                 <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--c94a3b8)' }}>{T('Máy chọn vì: ', 'Machine picked it because: ')}{post.designWhy}{' '}{T('Anh/chị vẫn đổi được sang mẫu khác.', 'You can still pick another.')}</span>
               )}
+            </div>
+          )}
+          {post.reelCut && !post.designing && !redo.busy && (
+            <div style={{ fontSize: 13, lineHeight: 1.5, color: post.reelCut.ok ? 'var(--c94a3b8)' : 'var(--ink-warn)' }}>
+              <strong style={{ fontWeight: 700 }}>{T('Kiểu dựng video: ', 'Video edit: ')}</strong>{post.reelCut.name}
             </div>
           )}
           {(post.designing || redo.busy || redo.text) && (

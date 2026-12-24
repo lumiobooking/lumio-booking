@@ -69,10 +69,10 @@ export class AutopilotQaController {
   renderDone(
     @CurrentUser() user: AuthenticatedUser, @Param('id') id: string,
     @UploadedFile() file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined,
-    @Body() body: { skip?: string | boolean; opt?: string; slide?: string; size?: string },
+    @Body() body: { skip?: string | boolean; opt?: string; slide?: string; size?: string; cut?: string },
   ) {
     const skip = body?.skip === true || body?.skip === 'true';
     if (!skip && !file) throw new BadRequestException('Thiếu file đã thiết kế.');
-    return this.svc.stationDone(user, id, file, skip, body?.opt !== undefined ? Number(body.opt) : undefined, { slide: body?.slide, size: body?.size });
+    return this.svc.stationDone(user, id, file, skip, body?.opt !== undefined ? Number(body.opt) : undefined, { slide: body?.slide, size: body?.size, cut: body?.cut });
   }
 }

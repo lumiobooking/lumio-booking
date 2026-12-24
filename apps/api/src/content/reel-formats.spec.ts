@@ -21,3 +21,15 @@ describe('rt618 which way a trade\'s reel is edited', () => {
     expect((designSpecFor({ kind: 'photo', assetIds: ['a'] }, 0, o) as { reel?: string }).reel).toBeUndefined();
   });
 });
+
+import { reelCutNote } from './reel-formats';
+describe('rt619 the screen says how a video was actually cut', () => {
+  it('names the format when the new edit ran', () => { expect(reelCutNote('reveal', 'reveal')).toEqual({ name: 'Hook rồi lộ thành phẩm', ok: true }); });
+  it('says so, and what to do, when a page without the new edit drew it', () => {
+    const n = reelCutNote('beats', 'plain')!; expect(n.ok).toBe(false); expect(n.name).toContain('Ctrl+F5'); expect(n.name).toContain('Cắt nhanh theo nhịp');
+  });
+  it('a clip with speech keeps its own cut, and that is not an error', () => { expect(reelCutNote('reveal', 'spoken')!.ok).toBe(true); });
+  it('claims nothing about a reel made before formats, or before the cut was recorded', () => {
+    expect(reelCutNote(undefined, 'plain')).toBeNull(); expect(reelCutNote('reveal', undefined)).toBeNull();
+  });
+});

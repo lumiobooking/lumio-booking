@@ -38,10 +38,12 @@ const HTTPS = /^https:\/\/[^\s]+$/i;
 
 /** The words of a clip for the renderer (only once the transcript is done). */
 /** rt596: which part of a design an upload is — an album picture (`slide`), another shape of the cover (`size`), or neither: the cover. */
-function partOf(body: { slide?: unknown; size?: unknown } | null | undefined): { slide?: number; size?: SizeKey } {
+function partOf(body: { slide?: unknown; size?: unknown; cut?: unknown } | null | undefined): { slide?: number; size?: SizeKey; cut?: string } {
   const raw = body?.slide;
   if (raw !== undefined && raw !== null && raw !== '') return { slide: Number(raw) };
-  return isSizeKey(body?.size) ? { size: body!.size as SizeKey } : {};
+  if (isSizeKey(body?.size)) return { size: body!.size as SizeKey };
+  // rt619: how the reel was actually cut, as the page that drew it says (a short word, nothing else is kept)
+  return typeof body?.cut === 'string' && /^[a-z]{3,12}$/.test(body.cut) ? { cut: body.cut } : {};
 }
 const wordsOf = (t: unknown): CaptionWord[] => {
   const j = (t ?? {}) as { state?: string; words?: CaptionWord[] };
@@ -682,7 +684,7 @@ export class AutopilotService {
   }
 
   /** The drawn version, uploaded: it becomes what the post carries. */
-  async designDone(user: AuthenticatedUser, postId: string, body: { url?: unknown; skip?: unknown; opt?: unknown; slide?: unknown; size?: unknown }) {
+  async designDone(user: AuthenticatedUser, postId: string, body: { url?: unknown; skip?: unknown; opt?: unknown; slide?: unknown; size?: unknown; cut?: unknown }) {
     const tenantId = this.scope(user);
     const p: Row = await this.db.scheduledPost.findFirst({
       where: { id: String(postId ?? ''), tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } },
@@ -706,7 +708,7 @@ export class AutopilotService {
    * one file per option (`opt`); it is done when all are drawn, and carries
    * the first until the team picks another. A photo post keeps its other slides.
    */
-  private async applyDesigned(p: Row, url: string, opt: number, part: { slide?: number; size?: SizeKey } = {}) {
+  private async applyDesigned(p: Row, url: string, opt: number, part: { slide?: number; size?: SizeKey; cut?: string } = {}) {
     const spec = (p.designSpec ?? {}) as { kind?: string; options?: unknown[]; rendered?: (string | null)[] };
     const reel = spec.kind === 'reel';
     const old = Array.isArray(p.media) ? (p.media as { url: string; kind: string }[]) : [];
@@ -739,7 +741,7 @@ export class AutopilotService {
     }
     const media = reel ? [{ url, kind: 'video' }] : [{ url, kind: 'image' }, ...old.slice(1)];
     // rt596: the cover's address is kept, so the wide version drawn for it is used only while this cover stands
-    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done', ...(reel ? {} : { designSpec: { ...spec, cover: url } as never }) } });
+    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done', designSpec: (reel ? { ...spec, cut: part.cut ?? 'plain' } : { ...spec, cover: url }) as never } });
   }
 
   // ------------------------------------------------------------------ the API draws (rt612)
@@ -1074,7 +1076,7 @@ export class AutopilotService {
   }
 
   /** The station's finished file: stored in the post's own salon folder, then put on the post. */
-  async stationDone(user: AuthenticatedUser, postId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, skip: boolean, opt?: number, body: { slide?: unknown; size?: unknown } = {}) {
+  async stationDone(user: AuthenticatedUser, postId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, skip: boolean, opt?: number, body: { slide?: unknown; size?: unknown; cut?: unknown } = {}) {
     const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), designState: 'todo', status: { in: ['draft', 'scheduled'] } }, select: { id: true, tenantId: true, media: true, designSpec: true } });
     if (!p) throw new NotFoundException('Bài không còn chờ thiết kế.');
     if (skip) {

@@ -460,7 +460,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
 /** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
 export async function designAny(
   spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[] }[],
-): Promise<{ blob: Blob; name: string; kind: 'image' | 'video' }> {
+): Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; /** rt619: how a reel was actually cut — its format, or 'plain' for the older cut */ cut?: string }> {
   if (spec.kind === 'photo') {
     // rt592: a composed design places the photos itself (and may use several)
     if (isCompose(spec.compose)) {
@@ -475,11 +475,11 @@ export async function designAny(
   if (isReelFormat(spec.reel) && !spoken) {
     try {
       const cut = await designFormatReel(spec.reel, clips.map((a) => a.blob), assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
-      return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video' };
+      return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video', cut: spec.reel };
     } catch { /* the plain cut below still makes the reel */ }
   }
   const out = clips.length
     ? await designReel(clips.map((a) => a.blob), spec, undefined, clips.map((a) => a.words ?? []))
     : await designSlideshow(assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
-  return { blob: out.blob, name: `reel.${out.ext}`, kind: 'video' };
+  return { blob: out.blob, name: `reel.${out.ext}`, kind: 'video', cut: spoken ? 'spoken' : 'plain' };
 }

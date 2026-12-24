@@ -127,7 +127,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
           for (const out of outs) {
             const f = new FormData(); f.append('file', out.blob, out.name);
             const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);
-            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url, ...(out.opt !== undefined ? { opt: out.opt } : {}), ...(out.slide !== undefined ? { slide: out.slide } : {}), ...(out.size ? { size: out.size } : {}) } });
+            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url, ...(out.opt !== undefined ? { opt: out.opt } : {}), ...(out.slide !== undefined ? { slide: out.slide } : {}), ...(out.cut ? { cut: out.cut } : {}), ...(out.size ? { size: out.size } : {}) } });
           }
         } catch {
           const k = (failed.current.get(it.id) ?? 0) + 1;

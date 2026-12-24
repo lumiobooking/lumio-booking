@@ -16,6 +16,21 @@ export const REELS_BY_TRADE: Record<string, ReelFormat[]> = {
   DENTAL: ['explain', 'editorial'], REAL_ESTATE: ['editorial', 'explain'], SERVICE: ['explain', 'reveal'],
 };
 
+export const REEL_NAMES_VI: Record<ReelFormat, string> = { reveal: 'Hook rồi lộ thành phẩm', beats: 'Cắt nhanh theo nhịp', editorial: 'Chậm, sang, kiểu tạp chí', explain: 'Giải thích gọn' };
+
+/**
+ * rt619: what to tell the person looking at a reel about how it was cut — so
+ * "did the new edit run?" has an answer on the screen. `wanted` is the format
+ * the design asked for, `cut` what the page that drew it reports. Pure.
+ */
+export function reelCutNote(wanted: unknown, cut: unknown): { name: string; ok: boolean } | null {
+  const isF = (v: unknown): v is ReelFormat => (REEL_FORMATS as readonly string[]).includes(String(v));
+  if (isF(cut)) return { name: REEL_NAMES_VI[cut], ok: true };
+  if (!isF(wanted) || cut === undefined || cut === null) return null; // an older reel, or one drawn before the cut was recorded: nothing is claimed
+  if (cut === 'spoken') return { name: 'Dựng theo lời nói, có phụ đề (clip có người nói nên không cắt theo kiểu mới)', ok: true };
+  return { name: `Cách dựng cũ. Video này được dựng bằng trang chưa tải bản mới: tải lại trang (Ctrl+F5) rồi nhấn "Thiết kế lại" để dựng kiểu "${REEL_NAMES_VI[wanted]}"`, ok: false };
+}
+
 /** The format of this trade's `index`-th reel; a trade we do not know edits as a service does. Pure. */
 export function reelFormatFor(tradeKey: string | null | undefined, index = 0): ReelFormat {
   const list = REELS_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? REELS_BY_TRADE.SERVICE;

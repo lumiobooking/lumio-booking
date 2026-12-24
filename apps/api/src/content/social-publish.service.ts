@@ -14,6 +14,7 @@ import { gbpPhotoOf,
 import { mediaForChannel, sizedUrl, sizedUrls } from './post-sizes';
 import { stripFlags } from './no-flags';
 import { designOptionsOf } from './post-sizes';
+import { reelCutNote } from './reel-formats';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, type MediaStore } from './media-store';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
@@ -872,6 +873,8 @@ export class SocialPublishService {
         designing: design.state === 'todo' && (r.status === 'draft' || r.status === 'scheduled'),
         // rt606: the design options the machine drew for this post, so one can be picked where the post is looked at
         designOptions: designOptionsOf(design.spec, media[0]?.url ?? null),
+        // rt619: for a video, how it was actually cut (and what to do when the new edit did not run)
+        reelCut: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? reelCutNote((design.spec as { reel?: unknown }).reel, (design.spec as { cut?: unknown }).cut) ?? undefined : undefined,
         // rt609: the one sentence the second look gave for its pick
         designWhy: typeof (design.spec as { judge?: { why?: unknown } } | null)?.judge?.why === 'string' ? String((design.spec as { judge: { why: string } }).judge.why).slice(0, 140) : undefined,
         canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,

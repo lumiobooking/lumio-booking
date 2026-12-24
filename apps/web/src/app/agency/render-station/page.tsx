@@ -62,6 +62,7 @@ export default function RenderStation() {
             if (out.opt !== undefined) form.append('opt', String(out.opt));
             if (out.slide !== undefined) form.append('slide', String(out.slide));
             if (out.size) form.append('size', out.size);
+            if (out.cut) form.append('cut', out.cut);
             await apiUploadForm(`/support/autopilot-render/${it.id}`, form, token, undefined, undefined, 10 * 60_000);
           }
           setMade((n) => n + 1);

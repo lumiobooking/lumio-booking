@@ -147,7 +147,8 @@ export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: num
     ctx.save(); ctx.translate(W * (1 - e), 0); source(ctx, srcs[s.src2 ?? s.src], 0, hh + gap, W, hh, zoom * 1.1, [0.5, 0.5]); ctx.restore();
   } else if (s.mode === 'card') {
     ctx.fillStyle = pal.toneDeep; ctx.fillRect(0, 0, W, H);
-    const cw = W * 0.8; const ch = H * 0.5; const cx = (W - cw) / 2; const cy = H * 0.205; const e = ease(t / 0.32);
+    // the card fills the frame's working height — a small card on a big dark field reads as an empty screen
+    const cw = W * 0.84; const ch = H * 0.6; const cx = (W - cw) / 2; const cy = H * 0.19; const e = ease(t / 0.32);
     ctx.translate(W / 2, cy + ch / 2); ctx.rotate(((s.tilt + (1 - e) * (s.tilt > 0 ? 4 : -4)) * Math.PI) / 180); ctx.translate(-W / 2, -(cy + ch / 2) + (1 - e) * 60 * k);
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 50 * k; ctx.shadowOffsetY = 22 * k; ctx.fillStyle = '#FDFBF7'; rr(ctx, cx - 14 * k, cy - 14 * k, cw + 28 * k, ch + 28 * k, 26 * k); ctx.fill(); ctx.restore();
     source(ctx, srcs[s.src], cx, cy, cw, ch, zoom, s.focus, 14 * k);
@@ -178,8 +179,8 @@ function chipLine(ctx: Ctx, text: string, x: number, base: number, px: number, f
 /** The shop's name, small, at the top of the safe area — on every frame, so a reel shared on its own still says whose it is. */
 function kicker(ctx: Ctx, W: number, H: number, w: Words, ink: string, shadow: boolean, a = 1) {
   const text = up(w.salon).slice(0, 30); if (!text) return;
-  const k = W / 1080; const px = 30 * k; const x = W * SAFE.x0; const y = H * (SAFE.y0 + 0.022);
-  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = ink; if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12 * k; }
+  const k = W / 1080; const px = 36 * k; const x = W * SAFE.x0; const y = H * (SAFE.y0 + 0.024);
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = ink; if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 16 * k; }
   ctx.fillRect(x, y - px * 0.34, 36 * k, Math.max(2, 2.5 * k));
   ctx.font = fineFont(px); track(ctx, px * 0.28); ctx.textAlign = 'left'; ctx.fillText(text, x + 50 * k, y); track(ctx, 0);
   ctx.restore();

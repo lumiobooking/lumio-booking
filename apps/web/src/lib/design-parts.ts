@@ -18,7 +18,7 @@ import { fixPhoto } from './photo-fix';
 import type { CaptionWord } from './reel-audio';
 
 export interface PartsWant { sizes?: string[]; slides?: { at: number; asset: string; focus?: [number, number] }[] }
-export interface Part { blob: Blob; name: string; kind: 'image' | 'video'; opt?: number; slide?: number; size?: 'wide' }
+export interface Part { blob: Blob; name: string; kind: 'image' | 'video'; opt?: number; slide?: number; size?: 'wide'; cut?: string }
 type Spec = DesignSpec & { options?: { template?: DrawTemplate; compose?: string; recipe?: string; data?: unknown }[] };
 
 /**

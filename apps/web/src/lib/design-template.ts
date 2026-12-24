@@ -114,8 +114,8 @@ export async function designAllOptions<S extends { kind: string; headline: strin
   spec: S,
   assets: { mediaType: string; blob: Blob }[],
   templatePic: (url: string) => Promise<Blob>,
-  single: () => Promise<{ blob: Blob; name: string; kind: 'image' | 'video' }>,
-): Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; opt?: number }[]> {
+  single: () => Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; cut?: string }>,
+): Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; opt?: number; cut?: string }[]> {
   // rt592: an option is either a designer's uploaded template or one of the built-in compositions
   const opts = (spec.options ?? []).filter((o) => (!!o?.template && !!o.template.image) || isCompose(o?.compose));
   if (spec.kind !== 'photo' || opts.length < 1) return [await single()];

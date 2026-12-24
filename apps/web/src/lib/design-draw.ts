@@ -19,19 +19,35 @@ export interface DrawSpec {
 
 const FALLBACK_SANS = "'Segoe UI', system-ui, -apple-system, Roboto, sans-serif";
 const FALLBACK_SERIF = "Georgia, 'Times New Roman', serif";
-let fonts = { sans: FALLBACK_SANS, serif: FALLBACK_SERIF };
+const FALLBACK_DISPLAY = "Impact, 'Arial Narrow', 'Segoe UI', sans-serif";
+const FALLBACK_MONO = "'Courier New', ui-monospace, monospace";
+let fonts = { sans: FALLBACK_SANS, serif: FALLBACK_SERIF, display: FALLBACK_DISPLAY, soft: FALLBACK_SERIF, fine: FALLBACK_SERIF, mono: FALLBACK_MONO };
 
 /** The page hands over the families next/font loaded (their real, hashed names). */
-export function setDesignFonts(f: { sans?: string; serif?: string }) {
-  fonts = { sans: f.sans ? `${f.sans}, ${FALLBACK_SANS}` : fonts.sans, serif: f.serif ? `${f.serif}, ${FALLBACK_SERIF}` : fonts.serif };
+export function setDesignFonts(f: { sans?: string; serif?: string; display?: string; soft?: string; fine?: string; mono?: string }) {
+  fonts = {
+    sans: f.sans ? `${f.sans}, ${FALLBACK_SANS}` : fonts.sans, serif: f.serif ? `${f.serif}, ${FALLBACK_SERIF}` : fonts.serif,
+    // rt592: the faces of the composed designs — a condensed poster face, a soft serif, a fine serif, a typewriter
+    display: f.display ? `${f.display}, ${FALLBACK_DISPLAY}` : fonts.display, soft: f.soft ? `${f.soft}, ${FALLBACK_SERIF}` : fonts.soft,
+    fine: f.fine ? `${f.fine}, ${FALLBACK_SERIF}` : fonts.fine, mono: f.mono ? `${f.mono}, ${FALLBACK_MONO}` : fonts.mono,
+  };
 }
+export function displayFont(px: number): string { return `400 ${px}px ${fonts.display}`; }
+export function softFont(px: number, italic = false): string { return `${italic ? 'italic ' : ''}400 ${px}px ${fonts.soft}`; }
+export function fineFont(px: number, italic = false): string { return `${italic ? 'italic ' : ''}400 ${px}px ${fonts.fine}`; }
+export function monoFont(px: number, bold = false): string { return `${bold ? 700 : 400} ${px}px ${fonts.mono}`; }
 
 /** Wait (briefly) for the faces a canvas needs; a canvas draws in a fallback face if they are not loaded yet. */
 export async function fontsReady(): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return;
   const probe = (fam: string, w: number) => document.fonts.load(`${w} 48px ${fam}`, 'ĐẶT LỊCH ặ').catch(() => undefined);
   await Promise.race([
-    Promise.all([probe(fonts.sans, 700), probe(fonts.sans, 500), probe(fonts.serif, 700)]),
+    Promise.all([
+      probe(fonts.sans, 700), probe(fonts.sans, 500), probe(fonts.serif, 700),
+      probe(fonts.display, 400), probe(fonts.soft, 400), probe(fonts.fine, 400), probe(fonts.mono, 400), probe(fonts.mono, 700),
+      document.fonts.load(`italic 400 48px ${fonts.soft}`, 'ĐẶT ặ').catch(() => undefined),
+      document.fonts.load(`italic 400 48px ${fonts.fine}`, 'ĐẶT ặ').catch(() => undefined),
+    ]),
     new Promise((r) => setTimeout(r, 2500)),
   ]);
 }
@@ -78,28 +94,50 @@ function hexA(hex: string, a: number): string {
   return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
 }
 
-/** The salon's name, small, at the corner away from the words. */
-function salonTag(ctx: CanvasRenderingContext2D, W: number, H: number, s: number, spec: DrawSpec, place: Place, reel: boolean) {
-  if (!spec.salon) return;
-  ctx.save();
-  ctx.font = bodyFont(Math.round(30 * s), 700);
-  const tw = ctx.measureText(spec.salon).width;
-  const pad = 22 * s; const h = 60 * s; const x = 40 * s;
-  const y = place === 'bottom' ? (reel ? H * 0.12 : 40 * s) : (reel ? H * 0.78 - h : H - 40 * s - h);
-  ctx.fillStyle = 'rgba(255,255,255,.93)';
-  roundRect(ctx, x, y, tw + pad * 2 + 24 * s, h, h / 2); ctx.fill();
-  ctx.fillStyle = spec.accent; ctx.beginPath(); ctx.arc(x + pad + 7 * s, y + h / 2, 7 * s, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#1F2430'; ctx.textBaseline = 'middle';
-  ctx.fillText(spec.salon, x + pad + 24 * s, y + h / 2 + 1);
-  ctx.restore();
-}
-
 // ------------------------------------------------------------------ the words
 
 /**
- * The headline, the call to action and the booking link, laid out in the
- * spec's layout and place. `alpha` fades them; `rise` slides them in. With no
- * layout (older posts) the panel layout at the bottom is used.
+ * rt591 — lines set the way a designer sets them: as many words per line as
+ * fit, then the measure narrowed until the last line is as full as the others
+ * (no lone word left on its own line), same number of lines. Pure apart from
+ * the measuring function. Tested.
+ */
+export function balancedLines(measure: (t: string) => number, text: string, max: number, limit = 3): string[] {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const wrap = (w: number) => {
+    const out: string[] = []; let cur = '';
+    for (const x of words) { const t = cur ? `${cur} ${x}` : x; if (measure(t) > w && cur) { out.push(cur); cur = x; } else cur = t; }
+    if (cur) out.push(cur);
+    return out;
+  };
+  const first = wrap(max);
+  if (first.length <= 1) return first.slice(0, limit);
+  let lo = max * 0.5, hi = max, best = first;
+  for (let k = 0; k < 14; k++) {
+    const mid = (lo + hi) / 2;
+    const t = wrap(mid);
+    if (t.length === first.length) { best = t; hi = mid; } else lo = mid;
+  }
+  return best.slice(0, limit);
+}
+
+/** White or near-black ink on a colour, whichever reads (WCAG contrast). Pure. */
+export function inkForFill(hex: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return '#FFFFFF';
+  const l = luma(parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16));
+  const onWhite = 1.05 / (l + 0.05), onDark = (l + 0.05) / 0.06;
+  return onWhite >= onDark ? '#FFFFFF' : '#14171F';
+}
+
+/**
+ * The headline, the line under it and the booking link, laid out in the
+ * spec's layout and place, on an 8-point grid: the salon's name as a small
+ * tracked kicker, a headline sized to its length (a short one large, a long
+ * one smaller, never more than three balanced lines), the offer line, then the
+ * link set quietly. `alpha` fades them; `rise` slides them in; `reveal` pops
+ * the headline in word by word (reels). With no layout (older posts) the panel
+ * layout at the bottom is used.
  */
 export function drawDesignWords(ctx: CanvasRenderingContext2D, W: number, H: number, spec: DrawSpec, o: { alpha?: number; rise?: number; reel?: boolean; link?: boolean; reveal?: number } = {}) {
   const reel = !!o.reel; const s = W / 1080;
@@ -112,71 +150,97 @@ export function drawDesignWords(ctx: CanvasRenderingContext2D, W: number, H: num
   ctx.translate(0, o.rise ?? 0);
   ctx.textBaseline = 'alphabetic';
 
-  // rt368: type leads — a reel opens on oversized words, one idea at a time
-  const headPx = Math.round((spec.type === 'editorial' ? (reel ? 104 : 86) : (reel ? 96 : 76)) * s);
-  const lh = headPx * 1.12;
-  const inner = W - 2 * 80 * s;
+  const margin = 72 * s;
+  const cardIn = layout === 'card' ? 48 * s : 0;
+  const inner = W - 2 * (margin + cardIn);
+  const tx = margin + cardIn;
+
+  // Headline size from its length: a few words get display size, a sentence comes down.
+  const serif = spec.type === 'editorial';
+  const maxPx = Math.round((serif ? (reel ? 124 : 112) : (reel ? 112 : 100)) * s);
+  const minPx = Math.round((reel ? 64 : 56) * s);
+  let headPx = maxPx; let lines: string[] = [];
+  for (; headPx >= minPx; headPx -= Math.max(2, Math.round(4 * s))) {
+    ctx.font = headFont(spec.type, headPx);
+    lines = balancedLines((t) => ctx.measureText(t).width, spec.headline, inner, 9);
+    if (lines.length <= (headPx > maxPx * 0.8 ? 2 : 3)) break;
+  }
+  headPx = Math.max(minPx, headPx);
   ctx.font = headFont(spec.type, headPx);
-  const lines = wrapLines(ctx, spec.headline, inner, 3);
-  const subPx = Math.round(36 * s);
-  const linkPx = Math.round(30 * s);
-  const blockH = lines.length * lh + 18 * s + subPx * 1.3 + (showLink ? 18 * s + linkPx * 1.6 : 0);
-  const pad = 44 * s;
+  lines = balancedLines((t) => ctx.measureText(t).width, spec.headline, inner, 3);
+  const lh = headPx * (serif ? 1.06 : 1.04);
+  const kickPx = Math.round(26 * s);
+  const subPx = Math.round(38 * s);
+  const linkPx = Math.round(28 * s);
+  const kicker = spec.salon ? spec.salon.toUpperCase() : '';
+  const gapKick = 24 * s, gapSub = 44 * s, gapLink = 20 * s;
+  const blockH = (kicker ? kickPx + gapKick : 0) + lines.length * lh + gapSub + subPx + (showLink ? gapLink + linkPx : 0);
+  const pad = (layout === 'card' ? 56 : 64) * s;
   const panelH = blockH + pad * 2;
   const y0 = place === 'bottom' ? zone.bottom - panelH : zone.top;
-  const tx = 80 * s;
   const words = lines.flatMap((l) => l.split(' '));
   const times = wordTimes(words.length);
   const kinetic = o.reveal !== undefined;
   const after = kinetic ? Math.max(0, Math.min(1, ((o.reveal as number) - (times[times.length - 1] ?? 0) - 0.15) / 0.3)) : 1;
 
-  let ink = '#FFFFFF'; let soft = 'rgba(255,255,255,.9)'; let linkInk = '#FFFFFF';
+  let ink = '#FFFFFF'; let soft = 'rgba(255,255,255,.86)'; let kickInk = 'rgba(255,255,255,.8)'; let linkInk = 'rgba(255,255,255,.78)';
   if (layout === 'card') {
-    // rt368: frosted glass — the picture shows through, blurred, under a milky pane with a lit edge
-    const x = 40 * s; const w = W - 80 * s; const r = 36 * s;
+    // A paper card on the picture — solid, a soft long shadow, one accent rule. No glass.
+    const x = 48 * s; const w = W - 96 * s; const r = 18 * s;
     ctx.save();
-    roundRect(ctx, x, y0, w, panelH, r); ctx.clip();
-    ctx.filter = `blur(${Math.round(26 * s)}px) saturate(1.35)`;
-    ctx.drawImage(ctx.canvas, 0, -(o.rise ?? 0));
-    ctx.filter = 'none';
-    ctx.fillStyle = 'rgba(255,255,255,.66)'; ctx.fillRect(x, y0, w, panelH);
-    const sheen = ctx.createLinearGradient(0, y0, 0, y0 + panelH);
-    sheen.addColorStop(0, 'rgba(255,255,255,.35)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = sheen; ctx.fillRect(x, y0, w, panelH * 0.5);
+    ctx.shadowColor = 'rgba(15,18,28,.28)'; ctx.shadowBlur = 48 * s; ctx.shadowOffsetY = 18 * s;
+    ctx.fillStyle = '#FBF8F3'; roundRect(ctx, x, y0, w, panelH, r); ctx.fill();
     ctx.restore();
-    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2 * s; roundRect(ctx, x + s, y0 + s, w - 2 * s, panelH - 2 * s, r); ctx.stroke(); ctx.restore();
-    ink = '#14171F'; soft = '#3D4452'; linkInk = '#14171F';
+    ink = '#16181F'; soft = '#4A4F5C'; kickInk = spec.accent; linkInk = '#6B7080';
   } else if (layout === 'band') {
-    const bandTop = place === 'bottom' ? y0 - 10 * s : (reel ? y0 : 0);
-    const bandH = place === 'bottom' ? (reel ? panelH + 10 * s : H - bandTop) : (reel ? panelH : y0 + panelH);
-    ctx.fillStyle = hexA(spec.accent, 0.94); ctx.fillRect(0, bandTop, W, bandH);
+    // A block of the salon's colour that holds the words, with room to breathe; the ink is whichever reads on it.
+    const bandTop = place === 'bottom' ? y0 : (reel ? y0 : 0);
+    const bandH = place === 'bottom' ? (reel ? panelH : H - bandTop) : (reel ? panelH : y0 + panelH);
+    ctx.fillStyle = spec.accent; ctx.fillRect(0, bandTop, W, bandH);
+    ink = inkForFill(spec.accent);
+    const light = ink === '#FFFFFF';
+    soft = light ? 'rgba(255,255,255,.86)' : 'rgba(20,23,31,.78)'; kickInk = light ? 'rgba(255,255,255,.72)' : 'rgba(20,23,31,.62)'; linkInk = soft;
   } else if (layout === 'scrim') {
-    const g0 = place === 'bottom' ? y0 - 260 * s : (reel ? y0 - 120 * s : 0);
-    const g1 = place === 'bottom' ? (reel ? zone.bottom + 120 * s : H) : y0 + panelH + 260 * s;
+    const g0 = place === 'bottom' ? y0 - 320 * s : (reel ? y0 - 120 * s : 0);
+    const g1 = place === 'bottom' ? (reel ? zone.bottom + 120 * s : H) : y0 + panelH + 320 * s;
     const g = ctx.createLinearGradient(0, g0, 0, g1);
-    if (place === 'bottom') { g.addColorStop(0, 'rgba(8,10,18,0)'); g.addColorStop(0.55, 'rgba(8,10,18,.62)'); g.addColorStop(1, 'rgba(8,10,18,.86)'); }
-    else { g.addColorStop(0, 'rgba(8,10,18,.86)'); g.addColorStop(0.45, 'rgba(8,10,18,.62)'); g.addColorStop(1, 'rgba(8,10,18,0)'); }
+    // an eased ramp (several stops) so the dark comes in like a lens, not a stripe
+    const stops = place === 'bottom' ? [[0, 0], [0.3, 0.18], [0.6, 0.55], [1, 0.82]] : [[0, 0.82], [0.4, 0.55], [0.7, 0.18], [1, 0]];
+    for (const [at, a] of stops) g.addColorStop(at, `rgba(10,11,16,${a})`);
     ctx.fillStyle = g; ctx.fillRect(0, g0, W, g1 - g0);
   } else {
     // editorial: loose type; the ink follows the light actually behind it
     const l = regionLuma(ctx, tx, y0, inner, panelH);
     const k = inkOn(l);
-    if (k.veil) {
-      const g = ctx.createLinearGradient(0, y0 - 80 * s, 0, y0 + panelH + 80 * s);
-      const c = k.ink === 'dark' ? '255,255,255' : '8,10,18';
-      g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(0.5, `rgba(${c},.55)`); g.addColorStop(1, `rgba(${c},0)`);
-      ctx.fillStyle = g; ctx.fillRect(0, y0 - 80 * s, W, panelH + 160 * s);
+    {
+      // always a soft veil behind loose type: a busy picture (food, a full set) breaks letters even when its average light is fine
+      const g = ctx.createLinearGradient(0, y0 - 140 * s, 0, y0 + panelH + 140 * s);
+      const c = k.ink === 'dark' ? '251,248,243' : '10,11,16';
+      const a = k.veil ? 0.72 : 0.5;
+      g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(0.25, `rgba(${c},${a})`); g.addColorStop(0.75, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = g; ctx.fillRect(0, y0 - 140 * s, W, panelH + 280 * s);
     }
-    if (k.ink === 'dark') { ink = '#15171E'; soft = '#2E3440'; linkInk = '#15171E'; }
-    else { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 14 * s; }
-    ctx.fillStyle = spec.accent; ctx.fillRect(tx, y0 + pad - 26 * s, 72 * s, 6 * s);
+    if (k.ink === 'dark') { ink = '#16181F'; soft = '#3A3F4B'; kickInk = spec.accent; linkInk = '#4A4F5C'; }
+    else { ctx.shadowColor = 'rgba(0,0,0,.32)'; ctx.shadowBlur = 18 * s; }
   }
 
-  // the headline, word by word when kinetic
-  let y = y0 + pad + headPx * 0.86;
-  ctx.fillStyle = ink; ctx.font = headFont(spec.type, headPx);
-  let wi = 0; let lastW = 0;
+  let y = y0 + pad;
   const base = ctx.globalAlpha;
+  // the kicker: the salon's name, small and tracked
+  if (kicker) {
+    ctx.save();
+    ctx.globalAlpha = base * after;
+    ctx.font = bodyFont(kickPx, 700); ctx.fillStyle = kickInk;
+    try { (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${Math.round(4 * s)}px`; } catch { /* older canvas: no tracking */ }
+    ctx.fillText(kicker, tx, y + kickPx * 0.8);
+    ctx.restore();
+    y += kickPx + gapKick;
+  }
+  // the headline, word by word when kinetic
+  y += headPx * 0.82;
+  ctx.fillStyle = ink; ctx.font = headFont(spec.type, headPx);
+  try { (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${serif ? 0 : -Math.round(headPx * 0.012)}px`; } catch { /* no tracking */ }
+  let wi = 0; let lastW = 0;
   for (const line of lines) {
     let x = tx;
     for (const w of line.split(' ')) {
@@ -194,22 +258,24 @@ export function drawDesignWords(ctx: CanvasRenderingContext2D, W: number, H: num
     lastW = x - tx - ctx.measureText(' ').width;
     y += lh;
   }
+  try { (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0px'; } catch { /* no tracking */ }
+  y -= lh;
   if (spec.fx?.includes('scribble') && lines.length) {
+    // the underline sits under the last line's descenders, never through them
     const prog = kinetic ? ease(((o.reveal as number) - (times[times.length - 1] ?? 0)) / 0.45) : 1;
-    if (prog > 0) scribble(ctx, tx - 6 * s, tx + Math.min(lastW, inner) + 6 * s, y - lh + headPx * 0.3, layout === 'band' ? 'rgba(255,255,255,.9)' : hexA(spec.accent, 0.9), 10 * s, prog);
+    if (prog > 0) scribble(ctx, tx - 4 * s, tx + Math.min(lastW, inner) + 4 * s, y + headPx * 0.3, layout === 'band' ? (ink === '#FFFFFF' ? 'rgba(255,255,255,.9)' : 'rgba(20,23,31,.7)') : hexA(spec.accent, 0.9), 8 * s, prog);
   }
   ctx.globalAlpha = base * after;
-  y += 18 * s - lh + subPx * 1.3;
-  ctx.fillStyle = layout === 'card' ? spec.accent : soft; ctx.font = bodyFont(subPx, 700);
+  y += gapSub + subPx * 0.95;
+  ctx.fillStyle = soft; ctx.font = bodyFont(subPx, 500);
   ctx.fillText(spec.sub, tx, y);
   if (showLink) {
-    y += 18 * s + linkPx * 1.4;
+    y += gapLink + linkPx;
     ctx.font = bodyFont(linkPx, 600); ctx.fillStyle = linkInk;
-    ctx.fillText(`→ ${spec.link}`, tx, y);
+    ctx.fillText(spec.link, tx, y);
   }
   ctx.globalAlpha = base;
   ctx.shadowColor = 'transparent';
-  salonTag(ctx, W, H, s, spec, place, reel);
   ctx.restore();
 }
 

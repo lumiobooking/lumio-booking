@@ -10,6 +10,7 @@
  */
 import { coverRect } from './design-layout';
 import { fontsReady, headFont, bodyFont } from './design-draw';
+import { designComposed, isCompose } from './design-compose';
 
 export type SlotKind = 'photo' | 'headline' | 'sub' | 'brand';
 export interface TemplateSlot {
@@ -107,18 +108,21 @@ export async function designWithTemplate(photo: Blob | null, templatePic: Blob, 
  * Every version a post wants drawn: one per template option, or the single
  * house-style design. `templatePic` fetches a template picture from our own API.
  */
-export async function designAllOptions<S extends { kind: string; headline: string; sub: string; salon: string; link: string; focus?: [number, number]; options?: { template?: DrawTemplate }[] }>(
+export async function designAllOptions<S extends { kind: string; headline: string; sub: string; salon: string; link: string; accent?: string; place?: 'top' | 'bottom'; focus?: [number, number]; options?: { template?: DrawTemplate; compose?: string }[] }>(
   spec: S,
   assets: { mediaType: string; blob: Blob }[],
   templatePic: (url: string) => Promise<Blob>,
   single: () => Promise<{ blob: Blob; name: string; kind: 'image' | 'video' }>,
 ): Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; opt?: number }[]> {
-  const opts = (spec.options ?? []).map((o) => o?.template).filter((t): t is DrawTemplate => !!t && !!t.image);
+  // rt592: an option is either a designer's uploaded template or one of the built-in compositions
+  const opts = (spec.options ?? []).filter((o) => (!!o?.template && !!o.template.image) || isCompose(o?.compose));
   if (spec.kind !== 'photo' || opts.length < 1) return [await single()];
-  const photo = assets.find((a) => a.mediaType !== 'video')?.blob ?? null;
+  const photos = assets.filter((a) => a.mediaType !== 'video').map((a) => a.blob);
   const out: { blob: Blob; name: string; kind: 'image'; opt?: number }[] = [];
-  for (const [i, t] of opts.entries()) {
-    const blob = await designWithTemplate(photo, await templatePic(t.image), t, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, focus: spec.focus });
+  for (const [i, o] of opts.entries()) {
+    const blob = isCompose(o.compose)
+      ? await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus }, o.compose)
+      : await designWithTemplate(photos[0] ?? null, await templatePic(o.template!.image), o.template!, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, focus: spec.focus });
     out.push({ blob, name: `cover-${i + 1}.jpg`, kind: 'image', ...(opts.length > 1 ? { opt: i } : {}) });
   }
   return out;

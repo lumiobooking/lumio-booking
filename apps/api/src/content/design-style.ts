@@ -233,3 +233,37 @@ export function withHouseStyle(style: IndustryStyle, k: HouseKnobs | null | unde
     ...(k.voice ? { voice: k.voice } : {}),
   };
 }
+
+/**
+ * rt592 — COMPOSITIONS: a photo post is laid out in its trade's own manner,
+ * not one frame for every trade. The browser draws them (web
+ * lib/design-compose); here we only say which ones a trade wears and in what
+ * order. 'poster' and 'grid' suit any trade.
+ */
+export type Compose = 'poster' | 'grid' | 'ticket' | 'label' | 'swatch' | 'ritual' | 'smile' | 'tag';
+export const COMPOSE_NAMES: Record<Compose, string> = {
+  poster: 'Poster chữ lớn', grid: 'Ghép ảnh + dải màu', ticket: 'Phiếu gọi món', label: 'Nhãn ly', swatch: 'Bảng màu móng',
+  ritual: 'Ảnh cắt lệch', smile: 'Chữ cong nụ cười', tag: 'Thẻ treo',
+};
+const COMPOSE_BY_TRADE: Record<string, Compose[]> = {
+  NAIL: ['swatch', 'grid', 'poster'], LASH: ['swatch', 'poster', 'grid'], HAIR: ['swatch', 'poster', 'grid'],
+  SPA: ['ritual', 'tag', 'poster'], MASSAGE: ['ritual', 'poster', 'tag'],
+  DENTAL: ['smile', 'poster', 'grid'],
+  RESTAURANT: ['ticket', 'poster', 'grid'], FAST_FOOD: ['poster', 'ticket', 'grid'], CAFE: ['label', 'tag', 'poster'],
+  REAL_ESTATE: ['poster', 'grid', 'ritual'], SERVICE: ['poster', 'grid', 'smile'],
+};
+/** The fewest photos a composition needs. */
+const COMPOSE_MIN: Partial<Record<Compose, number>> = { grid: 2 };
+
+/**
+ * Up to three compositions for a photo post of this trade — the trade's own
+ * first, turned by `index` so a salon's feed does not repeat one layout —
+ * leaving out any that needs more photos than the post has. Pure.
+ */
+export function composesFor(tradeKey: string | null | undefined, photos: number, index = 0): Compose[] {
+  const list = COMPOSE_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? COMPOSE_BY_TRADE.SERVICE;
+  const ok = list.filter((c) => photos >= (COMPOSE_MIN[c] ?? 1));
+  if (!ok.length) return [];
+  const k = ((index % ok.length) + ok.length) % ok.length;
+  return [...ok.slice(k), ...ok.slice(0, k)].slice(0, 3);
+}

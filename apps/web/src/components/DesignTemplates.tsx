@@ -19,6 +19,8 @@ interface Slot { kind: SlotKind; x: number; y: number; w: number; h: number; col
 interface Tpl { id: string; name: string; use: string; trade: string; image: string; slots: Slot[]; source: 'lumio' | 'salon' }
 interface View { trade: string; library: Tpl[]; own: Tpl[]; picked: string[]; uses: Record<string, string>; missing: string[]; canEditLibrary: boolean }
 
+/** ink on the coloured slot chips (always a saturated colour, in both themes) */
+const CHIP_INK = '#ffffff';
 const KIND: Record<SlotKind, { label: string; color: string; sample: string }> = {
   photo: { label: 'Ảnh', color: '#2563eb', sample: '' },
   headline: { label: 'Tiêu đề', color: '#ea580c', sample: 'Weekday Special' },
@@ -40,7 +42,7 @@ function Preview({ t, slots, children }: { t: { image: string }; slots: Slot[]; 
       <img src={t.image} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', userSelect: 'none' }} />
       {slots.map((s, i) => (
         <div key={i} style={{ position: 'absolute', left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%`, height: `${s.h * 100}%`, border: `2px dashed ${KIND[s.kind].color}`, borderRadius: 3, boxSizing: 'border-box', pointerEvents: 'none' }}>
-          <span style={{ position: 'absolute', top: 0, left: 0, background: KIND[s.kind].color, color: '#fff', fontSize: 11, fontWeight: 700, padding: '1px 5px' }}>{KIND[s.kind].label}</span>
+          <span style={{ position: 'absolute', top: 0, left: 0, background: KIND[s.kind].color, color: CHIP_INK, fontSize: 11, fontWeight: 700, padding: '1px 5px' }}>{KIND[s.kind].label}</span>
         </div>
       ))}
       {children}

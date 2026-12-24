@@ -10,6 +10,7 @@ import { drawDesignWords, drawEndCard, drawSubtitle, fontsReady } from './design
 import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-layout';
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
+import { designComposed, isCompose } from './design-compose';
 
 export interface DesignSpec {
   kind: 'photo' | 'reel'; headline: string; sub: string; look: Look; accent: string; salon: string; link: string; assetIds: string[];
@@ -20,6 +21,8 @@ export interface DesignSpec {
   photoHold?: number; clipMax?: number; motion?: number; focus?: [number, number];
   /** rt368: the trend pack it follows and its touches ('sparkle', 'grain', 'scribble') */
   trend?: string; fx?: string[];
+  /** rt592: the trade's own composition for a photo post ('ticket', 'swatch', …); absent → the house style */
+  compose?: string; options?: { compose?: string; name?: string }[];
 }
 
 /** How long each clip plays in the reel: one clip up to 15 s, several up to 5 s each. Pure. */
@@ -47,7 +50,13 @@ export async function designPhoto(photo: Blob, spec: DesignSpec): Promise<Blob> 
     const img = await loadImg(url);
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
     const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    // rt591: a light grade like an editor's — a touch of contrast and colour, then a soft vignette
+    ctx.filter = 'contrast(1.06) saturate(1.08)';
     cover(ctx, img, img.naturalWidth, img.naturalHeight, c.width, c.height, 1, spec.focus);
+    ctx.filter = 'none';
+    const vg = ctx.createRadialGradient(c.width / 2, c.height * 0.45, c.height * 0.35, c.width / 2, c.height * 0.5, c.height * 0.8);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.22)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, c.width, c.height);
     if (spec.fx?.includes('sparkle')) sparkles(ctx, c.width, c.height, 0.6, spec.focus ?? [0.5, 0.5], 5);
     drawDesignWords(ctx, c.width, c.height, spec);
     if (spec.fx?.includes('grain')) grain(ctx, c.width, c.height, 3, 0.06);
@@ -371,7 +380,14 @@ export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgre
 export async function designAny(
   spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[] }[],
 ): Promise<{ blob: Blob; name: string; kind: 'image' | 'video' }> {
-  if (spec.kind === 'photo') return { blob: await designPhoto(assets[0].blob, spec), name: 'cover.jpg', kind: 'image' };
+  if (spec.kind === 'photo') {
+    // rt592: a composed design places the photos itself (and may use several)
+    if (isCompose(spec.compose)) {
+      const photos = assets.filter((a) => a.mediaType !== 'video').map((a) => a.blob);
+      if (photos.length) return { blob: await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, place: spec.place, focus: spec.focus }, spec.compose), name: 'cover.jpg', kind: 'image' };
+    }
+    return { blob: await designPhoto(assets[0].blob, spec), name: 'cover.jpg', kind: 'image' };
+  }
   const clips = assets.filter((a) => a.mediaType === 'video');
   const out = clips.length
     ? await designReel(clips.map((a) => a.blob), spec, undefined, clips.map((a) => a.words ?? []))

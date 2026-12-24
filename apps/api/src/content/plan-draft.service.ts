@@ -9,7 +9,7 @@ import { dayKeyTz } from '../common/salon-time';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
-import { cleanFraming, styleFor, withHouseStyle } from './design-style';
+import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } from './design-style';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { DesignTemplatesService } from './design-templates.service';
@@ -28,6 +28,9 @@ const HTTPS = /^https:\/\//i;
  * session), like every other write to the plan; every query is fenced by the
  * caller's tenant.
  */
+/** rt592: a number from a plan day ('2026-12-24' → 24) that turns the compositions from post to post. */
+export function dayIndex(day: unknown): number { const n = Number(String(day ?? '').slice(-2)); return Number.isFinite(n) ? n : 0; }
+
 @Injectable()
 export class PlanDraftService {
   private readonly log = new Logger(PlanDraftService.name);
@@ -169,7 +172,13 @@ export class PlanDraftService {
         // rt590: a photo post is drawn into up to three of the salon's chosen templates (a real designer's
         // layout, its boxes filled); the team picks one. No template chosen → the house style, as before.
         const tpls = spec.kind === 'photo' && this.templates ? await this.templates.optionsFor(tenantId, useOf(e)).catch(() => []) : [];
-        const full = tpls.length ? { ...spec, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] } : spec;
+        // rt592: with no template chosen, the trade's own compositions are drawn instead (up to three, turned by
+        // the day so the feed varies); the team picks one. One only → it is simply the design.
+        const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
+        const comps = spec.kind === 'photo' && !tpls.length ? composesFor(style.key, photoCount, dayIndex(day)) : [];
+        const full = tpls.length ? { ...spec, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
+          : comps.length > 1 ? { ...spec, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
+            : comps.length === 1 ? { ...spec, compose: comps[0] } : spec;
         await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
@@ -209,9 +218,9 @@ export class PlanDraftService {
       select: { id: true, message: true, media: true, channels: true, stage: true, status: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, writerName: true, designerName: true, teamNote: true, lastError: true, designState: true, designSpec: true },
     }).catch(() => null) : null;
     const step = stepOf(p);
-    const ds = (p?.designSpec ?? {}) as { options?: { template?: { name?: string } }[]; rendered?: (string | null)[]; chosen?: number };
+    const ds = (p?.designSpec ?? {}) as { options?: { name?: string; template?: { name?: string } }[]; rendered?: (string | null)[]; chosen?: number };
     const options = Array.isArray(ds.options) && ds.options.length > 1
-      ? ds.options.map((o, i) => ({ name: String(o?.template?.name ?? `Phương án ${i + 1}`), url: (Array.isArray(ds.rendered) ? ds.rendered[i] : null) ?? null }))
+      ? ds.options.map((o, i) => ({ name: String(o?.template?.name ?? o?.name ?? `Phương án ${i + 1}`), url: (Array.isArray(ds.rendered) ? ds.rendered[i] : null) ?? null }))
       : [];
     const taken = await this.taken(tenantId, p?.id ?? null);
     const bin = (await this.bin(tenantId)).filter((a) => !taken.has(a.url)).slice(0, 24)

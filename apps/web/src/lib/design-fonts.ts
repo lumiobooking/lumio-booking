@@ -8,17 +8,22 @@
  * lash studios, restaurants).
  */
 import { useEffect } from 'react';
-import { Playfair_Display } from 'next/font/google';
+import { Anton, Cormorant_Garamond, Fraunces, Playfair_Display, Space_Mono } from 'next/font/google';
 import { setDesignFonts } from './design-draw';
 
 const serif = Playfair_Display({ subsets: ['latin', 'vietnamese'], weight: ['700'], display: 'swap' });
+// rt592: the faces of the composed designs (each trade's own layout). All carry Vietnamese marks.
+const display = Anton({ subsets: ['latin', 'vietnamese'], weight: ['400'], display: 'swap' });
+const soft = Fraunces({ subsets: ['latin', 'vietnamese'], weight: ['400'], style: ['normal', 'italic'], display: 'swap' });
+const fine = Cormorant_Garamond({ subsets: ['latin', 'vietnamese'], weight: ['400'], style: ['normal', 'italic'], display: 'swap' });
+const mono = Space_Mono({ subsets: ['latin', 'vietnamese'], weight: ['400', '700'], display: 'swap' });
 
 export function useDesignFonts() {
   useEffect(() => {
     const sans = getComputedStyle(document.documentElement).getPropertyValue('--font-app').trim();
-    setDesignFonts({ sans: sans || undefined, serif: serif.style.fontFamily });
+    setDesignFonts({ sans: sans || undefined, serif: serif.style.fontFamily, display: display.style.fontFamily, soft: soft.style.fontFamily, fine: fine.style.fontFamily, mono: mono.style.fontFamily });
   }, []);
 }
 
 /** Put on any element of the drawing page so the browser actually fetches the serif face. */
-export const designFontClass = serif.className;
+export const designFontClass = [serif.className, display.className, soft.className, fine.className, mono.className].join(' ');

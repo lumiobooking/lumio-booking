@@ -17,7 +17,7 @@
  * The service fetches and writes; this file decides.
  */
 
-import { TREND_PACK, accentFor, cleanFraming, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
+import { TREND_PACK, accentFor, cleanFraming, composesFor, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
 import { addDaysToKey, wallTimeToUtcTz, weekdayTz, dayKeyTz } from '../common/salon-time';
 
 // ------------------------------------------------------------------ settings
@@ -371,6 +371,8 @@ export interface DesignSpec {
   assetIds: string[];
   /** rt365: background music under a reel (Lumio's own, generated — no licence to clear) */
   music?: boolean;
+  /** rt592: the trade's own composition for a photo post (web lib/design-compose); absent → the house style */
+  compose?: string;
   /** rt367: the trade's house style and this picture's composition (absent on older posts) */
   industry?: string;
   layout?: Layout;
@@ -440,7 +442,7 @@ export function designSpecFor(
     kind: p.kind === 'video' || p.kind === 'slideshow' ? 'reel' : 'photo',
     headline: o.headline, sub: o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online', look: LOOKS[index % LOOKS.length],
     accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
-    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : 3), music: o.music !== false,
+    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : p.kind === 'video' ? 3 : 4), music: o.music !== false,
   };
   if (!o.style) return base;
   // rt367: the trade's house style, laid out around what is in the lead picture.
@@ -452,6 +454,8 @@ export function designSpecFor(
     industry: st.key, layout, place: placeFor(f), type: st.type, transition: st.transition, mood: st.mood,
     photoHold: st.photoHold, clipMax: st.clipMax, motion: st.motion, trend: TREND_PACK, fx: [...st.fx],
     ...(f ? { focus: [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] } : {}),
+    // rt592: a photo post wears its trade's own composition, turned from post to post
+    ...(base.kind === 'photo' ? { compose: composesFor(st.key, base.assetIds.length, index)[0] } : {}),
   };
 }
 

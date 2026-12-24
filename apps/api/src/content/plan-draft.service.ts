@@ -17,7 +17,7 @@ import { useOf } from './design-templates';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import {
   DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem,
-} from './plan-draft';
+ weekOf, weekStateOf } from './plan-draft';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HTTPS = /^https:\/\//i;
@@ -298,6 +298,57 @@ export class PlanDraftService {
       await this.publisher.requestReview(user, p.id, 'Bài mới theo Plan tháng — mời anh/chị xem và bấm duyệt ạ.').catch((err) => this.log.warn(`review ask ${p.id}: ${(err as Error).message}`));
     }
     return { ok: true, view: await this.viewOf(tenantId, day) };
+  }
+
+  // ------------------------------------------------------------------ rt595: the week in one approval
+
+  /** The week `day` falls in: each planned day, its draft, and whether it can go on the calendar. This salon's only. */
+  async week(user: AuthenticatedUser, day: unknown) {
+    const tenantId = this.team(user);
+    if (!isDayKey(day)) throw new BadRequestException('day must be YYYY-MM-DD');
+    const days = weekOf(day);
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }).catch(() => null);
+    const today = dayKeyTz(new Date(), String(t?.timezone || 'UTC'));
+    const sheets = new Map<string, PlanSheet>();
+    for (const m of new Set(days.map((d) => d.slice(0, 7)))) sheets.set(m, await this.sheetOf(tenantId, m));
+    const entries = days.map((d) => ({ d, e: sheets.get(d.slice(0, 7))?.[d] })).filter((x) => x.e && (x.e.topic || x.e.detail || x.e.postId));
+    const ids = entries.map((x) => x.e!.postId).filter((x): x is string => !!x);
+    const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({
+      where: { tenantId, id: { in: ids } }, select: { id: true, status: true, message: true, media: true, designState: true, channels: true },
+    }).catch(() => []) : [];
+    const items = entries.map(({ d, e }) => {
+      const p = posts.find((x) => x.id === e!.postId) ?? null;
+      const st = weekStateOf(d, today, p);
+      const first = Array.isArray(p?.media) ? (p.media[0] as Row | undefined) : undefined;
+      return {
+        day: d, topic: String(e!.topic ?? ''), ...st,
+        thumb: first ? String(first.kind === 'video' ? first.poster ?? '' : first.url ?? '') || null : null,
+        isVideo: first?.kind === 'video', text: String(p?.message ?? '').slice(0, 140),
+        channels: Array.isArray(p?.channels) ? p.channels : [],
+      };
+    });
+    return { from: days[0], to: days[6], today, items, ready: items.filter((i) => i.state === 'ready').length };
+  }
+
+  /**
+   * Lock every finished draft of the week onto the calendar and ask the salon
+   * to approve — the same step as the day panel's button, run for each ready
+   * day. `skip` leaves days out. A day that cannot go (another shop's phone in
+   * the caption, a channel not connected…) is reported, not forced; the rest
+   * still go.
+   */
+  async approveWeek(user: AuthenticatedUser, day: unknown, body: { skip?: unknown }) {
+    const tenantId = this.team(user);
+    const view = await this.week(user, day);
+    const skip = new Set(Array.isArray(body?.skip) ? body.skip.map(String) : []);
+    const sent: string[] = []; const failed: { day: string; why: string }[] = [];
+    for (const it of view.items) {
+      if (it.state !== 'ready' || skip.has(it.day)) continue;
+      try { await this.finish(user, it.day, { action: 'send' }); sent.push(it.day); }
+      catch (err) { failed.push({ day: it.day, why: String((err as Error).message ?? 'Chưa lên lịch được').slice(0, 300) }); }
+    }
+    await this.audit?.log({ tenantId, userId: user.userId, action: 'plan.week_approved', resourceType: 'plan_sheet', resourceId: view.from, metadata: { sent, failed: failed.map((f) => f.day), skipped: [...skip] } });
+    return { ok: true, sent, failed, view: await this.week(user, day) };
   }
 
   /**

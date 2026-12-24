@@ -50,6 +50,7 @@ import { MonthCalendar, IgGrid, PostPreview, MediaList, ChannelChips, CHANNEL_NA
 import type { OfferForm } from '../../../components/WeekPlanBoard';
 import { addDays, type AheadBlock } from '../../../components/plan-grid';
 import type { DayIdeas } from '../../../components/PlanSheet';
+import { PlanWeekApprove } from '../../../components/PlanWeekApprove';
 import type { DayWorkView } from '../../../components/PlanDayWork';
 import type { RouteNoteView } from '../../../components/RouteNote';
 import { entryToDraft, entryFromIdea, mergeIdeaInto, entryHasContent, nextMonth, monthTitle, shiftMonth, monthInRange, type PlanEntry, type PlanPatch, type PlanTags } from '../../../components/plan-sheet';
@@ -3176,6 +3177,10 @@ function Inner() {
                       suggestion (rotation + the salon's problems); the client's document reads this plan. */}
                   {(Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN') && (
                     <PlanFillBar month={sheet.month} token={token} vi={vi} onDone={() => void loadSheet(sheet.month)} />
+                  )}
+                  {/* rt595: the week's drafts side by side, one approval for all that are finished */}
+                  {(Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN') && (
+                    <PlanWeekApprove token={token} vi={vi} onDone={() => void loadSheet(sheet.month)} />
                   )}
                   <PlanSheet
                     month={sheet.month}

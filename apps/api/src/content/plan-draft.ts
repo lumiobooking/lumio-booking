@@ -153,3 +153,35 @@ function addDays(day: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
+
+// ------------------------------------------------------------------ rt595: approve a whole week at once
+
+/** The seven days (Monday first) of the week `day` falls in. Pure. */
+export function weekOf(day: string): string[] {
+  const d = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return [];
+  const back = (d.getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => { const x = new Date(d); x.setUTCDate(d.getUTCDate() - back + i); return x.toISOString().slice(0, 10); });
+}
+
+export type WeekState = 'ready' | 'designing' | 'incomplete' | 'scheduled' | 'posted' | 'no_draft' | 'past';
+
+/**
+ * Where one plan day stands for the week's single approval. Only a finished
+ * draft is 'ready': it has words and a picture, the machine is done drawing,
+ * and its day has not passed. Everything else says why not, so nothing
+ * half-made is ever locked onto the calendar. Pure.
+ */
+export function weekStateOf(
+  day: string, today: string,
+  p: { status: string; message?: string | null; media?: unknown; designState?: string | null } | null,
+): { state: WeekState; why: string } {
+  if (!p || p.status === 'cancelled') return { state: 'no_draft', why: 'Chưa có bài nháp' };
+  if (p.status === 'posted') return { state: 'posted', why: 'Đã đăng' };
+  if (p.status === 'scheduled') return { state: 'scheduled', why: 'Đã lên lịch' };
+  if (day < today) return { state: 'past', why: 'Ngày đã qua' };
+  if (p.designState === 'todo') return { state: 'designing', why: 'Máy đang dựng thiết kế' };
+  if (!String(p.message ?? '').trim()) return { state: 'incomplete', why: 'Chưa có nội dung' };
+  if (!(Array.isArray(p.media) && p.media.length)) return { state: 'incomplete', why: 'Chưa có ảnh hoặc clip' };
+  return { state: 'ready', why: '' };
+}

@@ -16,6 +16,17 @@ import { PlanDraftService } from './plan-draft.service';
 export class PlanDraftController {
   constructor(private readonly drafts: PlanDraftService) {}
 
+  /** rt595: the week's drafts at a glance, and one approval for all that are finished. */
+  @Get('week/:day')
+  week(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {
+    return this.drafts.week(user, day);
+  }
+
+  @Post('week/:day/approve')
+  approveWeek(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: { skip?: string[] }) {
+    return this.drafts.approveWeek(user, day, body ?? {});
+  }
+
   @Get(':day')
   view(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {
     return this.drafts.view(user, day);

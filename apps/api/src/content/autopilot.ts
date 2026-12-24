@@ -70,14 +70,23 @@ export function cleanSettings(raw: unknown, base: AutopilotSettings = DEFAULT_SE
   return { mode, language, useExisting, driveFolder, music, perWeek, channels: ch.length ? [...new Set(ch)] : ['facebook'], times: times.length ? times : base.times };
 }
 
+/** May this shop's content be in Vietnamese at all? Only in Vietnam (or when the market is not known yet). Pure. */
+export function vietnameseAllowed(market: string | null | undefined): boolean {
+  const m = String(market ?? '').toUpperCase();
+  return !m || m === 'VN';
+}
+
 /**
  * The language a caption is written in. The owner's pick wins; on 'auto':
  * Vietnam → Vietnamese; a Quebec salon (province QC, or a French name such as
  * "Ongles …", "… Beauté") → French; everywhere else English.
  */
 export function captionLanguage(pick: Lang, t: { market?: string | null; region?: string | null; name?: string | null }): 'vi' | 'en' | 'fr' {
-  if (pick !== 'auto') return pick;
   const market = String(t.market ?? '').toUpperCase();
+  // rt620 (owner's rule, 24/12/2026): the MARKET decides, never the shop's name and
+  // never a hand pick — a shop in the US, Canada or Australia posts in English (French
+  // in Québec) even when its name is Vietnamese, so 'vi' is only for a shop in Vietnam.
+  if (pick !== 'auto' && (pick !== 'vi' || vietnameseAllowed(market))) return pick;
   if (market === 'VN') return 'vi';
   if (market === 'CA') {
     if (String(t.region ?? '').toUpperCase() === 'QC') return 'fr';

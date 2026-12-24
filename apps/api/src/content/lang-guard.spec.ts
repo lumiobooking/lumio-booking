@@ -69,3 +69,16 @@ describe('rt614 the words the system itself puts on a design', () => {
     expect(designSpecFor({ kind: 'photo', assetIds: ['a'] }, 0, { ...base, headline: 'Bộ móng đón Tết', lang: 'vi' }).headline).toBe('Bộ móng đón Tết');
   });
 });
+
+import { nameNote } from './lang-guard';
+import { draftAsk } from './plan-draft';
+describe('rt620 a Vietnamese shop name in an English-speaking market', () => {
+  it('the writer is told the name is a name, not a cue', () => {
+    const ask = draftAsk({ shop: 'Tiệm Nail Mộc Lan', city: 'Houston', trade: 'nail salon', lang: 'en', topic: 'Bộ móng mới', brief: '', month: 'December', hasMedia: '' });
+    expect(ask).toContain(nameNote('en')); expect(ask).toContain('Write the caption in English');
+  });
+  it('the name itself never makes an English post "wrong", but a Vietnamese sentence beside it does', () => {
+    expect(wrongLanguage('Fresh sets all week at Tiệm Nail Mộc Lan. Book online today.', 'en', 'Tiệm Nail Mộc Lan')).toBe(false);
+    expect(wrongLanguage('Tiệm Nail Mộc Lan mời bạn ghé đặt lịch tuần này nhé.', 'en', 'Tiệm Nail Mộc Lan')).toBe(true);
+  });
+});

@@ -20,14 +20,14 @@ import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
 import { stripFlags } from './no-flags';
-import { LANG_NAME, inLanguage, wrongLanguage } from './lang-guard';
+import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
-  BIN_MAX, READS_PER_DAY, DRIVE_REF_MAX, driveImportPlan, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, withCompose, fallbackHeadline, printedLink, splitHeadline, captionLanguage, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  BIN_MAX, READS_PER_DAY, DRIVE_REF_MAX, driveImportPlan, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, withCompose, fallbackHeadline, printedLink, splitHeadline, captionLanguage, vietnameseAllowed, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -166,7 +166,9 @@ export class AutopilotService {
     const ready = assets.filter((a) => a.status === 'ready').length;
     return {
       canChange: this.isOwner(user),
-      settings,
+      // rt620: Vietnamese is offered only to a shop in Vietnam — elsewhere the market decides
+      viAllowed: vietnameseAllowed(info.market),
+      settings: vietnameseAllowed(info.market) || settings.language !== 'vi' ? settings : { ...settings, language: 'auto' as const },
       channels,
       categories: CATEGORIES.map((k) => ({ key: k, label: CATEGORY_LABEL[k] })),
       counts: {
@@ -595,6 +597,7 @@ export class AutopilotService {
       `What it shows: ${p.subjects.join('; ') || CATEGORY_LABEL[p.category as keyof typeof CATEGORY_LABEL] || 'the business'}.`,
       `Posting month: ${month}.`,
       `Write the caption in ${lang === 'vi' ? 'Vietnamese' : lang === 'fr' ? 'Canadian French (Quebec)' : 'English'}: 2–4 short sentences, warm and specific to what is shown, one or two emoji at most,`,
+      nameNote(lang),
       'end with an invitation to book online. NO hashtags, NO phone numbers, NO links, NO prices, NO offers or discounts,',
       'NO opening hours — the post footer adds contact details. Never invent facts.',
       'Reply in this shape only: first line a 2–5 word headline for the picture (same language, no emoji, no numbers), then a blank line, then the caption.',

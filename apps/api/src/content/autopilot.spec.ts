@@ -528,3 +528,18 @@ describe('rt365 subtitles and music', () => {
     expect(designSpecFor({ kind: 'video', assetIds: ['a'] }, 0, { headline: 'H', lang: 'en', accent: '#112233', salon: 'S', link: '', music: false }).music).toBe(false);
   });
 });
+
+describe('rt620 the market decides the language, not the shop’s name or a hand pick', () => {
+  it('a Vietnamese-named shop in the US, Canada or Australia posts in English', () => {
+    for (const market of ['US', 'CA', 'AU']) {
+      expect(captionLanguage('auto', { market, name: 'Tiệm Nail Mộc Lan' })).toBe('en');
+      expect(captionLanguage('vi', { market, name: 'Tiệm Nail Mộc Lan' })).toBe('en'); // a hand pick of Vietnamese does not count there
+    }
+    expect(captionLanguage('vi', { market: 'CA', region: 'QC', name: 'Phở Hà Nội' })).toBe('fr');
+  });
+  it('Vietnam stays Vietnamese, and the other hand picks are kept', () => {
+    expect(captionLanguage('vi', { market: 'VN' })).toBe('vi');
+    expect(captionLanguage('fr', { market: 'CA', region: 'ON' })).toBe('fr');
+    expect(captionLanguage('vi', { market: null })).toBe('vi'); // market not known yet: nothing is overruled
+  });
+});

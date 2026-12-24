@@ -35,6 +35,8 @@ interface PostView {
 }
 interface View {
   canChange: boolean;
+  /** rt620: Vietnamese is offered only to a shop in Vietnam */
+  viAllowed?: boolean;
   settings: { mode: Mode; language: 'auto' | 'vi' | 'en' | 'fr'; perWeek: number; channels: string[]; times: string[]; useExisting?: boolean; driveFolder?: string; music?: boolean };
   channels: { facebook: boolean; instagram: boolean };
   categories: { key: string; label: string }[];
@@ -316,7 +318,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
             {L('Ngôn ngữ chú thích', 'Caption language')}
             <select value={s.language} disabled={!view.canChange || busy === 'settings'} onChange={(e) => saveSettings({ language: e.target.value as View['settings']['language'] })} style={sel}>
               <option value="auto">{L('Tự chọn theo tiệm', 'Automatic')}</option>
-              <option value="vi">Tiếng Việt</option>
+              {view.viAllowed !== false && <option value="vi">Tiếng Việt</option>}
               <option value="en">English</option>
               <option value="fr">Français</option>
             </select>

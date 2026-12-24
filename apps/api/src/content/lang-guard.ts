@@ -60,6 +60,14 @@ export function wrongLanguage(text: unknown, lang: PostLang, shopName?: string |
 
 export const LANG_NAME: Record<PostLang, { vi: string; en: string }> = { vi: { vi: 'tiếng Việt', en: 'Vietnamese' }, en: { vi: 'tiếng Anh', en: 'English' }, fr: { vi: 'tiếng Pháp', en: 'French' } };
 
+/**
+ * rt620: said to the writer with every caption — a shop's name is a name, not
+ * a cue. "Tiệm Nail Mộc Lan" in Texas is written about in English. Pure.
+ */
+export function nameNote(lang: PostLang): string {
+  return `The business's NAME may be in another language than ${LANG_NAME[lang].en}: copy the name exactly as given and let it change nothing else — every other word of the headline and the caption is in ${LANG_NAME[lang].en}, because that is the language of the customers where the business is.`;
+}
+
 /** The words drawn on a design: kept when they are in the post's language, else the stand-in (which is written in it). Pure. */
 export function inLanguage(headline: string | null | undefined, lang: PostLang, fallback: string, shopName?: string | null): string {
   const h = String(headline ?? '').trim();

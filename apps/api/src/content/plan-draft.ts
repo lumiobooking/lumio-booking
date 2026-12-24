@@ -12,6 +12,7 @@
  * Pure: what to draft, which bin items fit, what the AI is asked, the plain
  * caption when there is no AI. The service does the reading and writing.
  */
+import { nameNote } from './lang-guard';
 import { hintOf, topicMatch } from './bin-hint';
 import { SLOT_FOLDERS, fitOf, slotOfEntry, type FolderDef, type FolderKey } from './plan-folders';
 import type { PlanEntry } from './plan-sheet';
@@ -117,6 +118,7 @@ export function draftAsk(o: { shop: string; city: string; trade: string; lang: '
     o.brief ? `The agency's brief for it (what the post must show and why):\n${o.brief.slice(0, 1200)}` : '',
     `Posting month: ${o.month}. ${o.hasMedia}`,
     `Write the caption in ${o.lang === 'vi' ? 'Vietnamese' : o.lang === 'fr' ? 'Canadian French (Quebec)' : 'English'} — the language of the business's customers, even though the brief above is in Vietnamese. Translate the subject's idea, do not copy Vietnamese words: a hook line, then 2–4 short sentences that give the reader the value the brief asks for, then one line inviting them to book online.`,
+    nameNote(o.lang),
     'One or two emoji at most, never a country flag. NO hashtags, NO phone numbers, NO links, NO prices, NO discount figures, NO opening hours — the post footer adds contact details. Never invent facts, awards or numbers.',
     // rt589: the words printed on the designed picture come first, so the caption and the picture match.
     `First line: a headline for the picture, at most 5 words, in the same language as the caption, no emoji, no hashtags, no numbers. Then one blank line, then the caption.`,

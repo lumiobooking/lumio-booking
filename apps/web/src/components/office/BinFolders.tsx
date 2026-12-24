@@ -15,11 +15,11 @@ import { apiFetch } from '../../lib/api';
 import { Card } from './OfficeKit';
 
 interface Item { id: string; thumb: string | null; isVideo: boolean; subject: string; quality: number | null; heldFor: string | null }
-interface Folder { key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[] }
-interface Day { day: string; topic: string; folder: string; folderName: string; state: 'done' | 'ok' | 'alt' | 'missing'; due: string; note: string }
+interface Folder { key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[]; photos?: number; clips?: number; clipDays?: string[] }
+interface Day { day: string; topic: string; folder: string; folderName: string; state: 'done' | 'ok' | 'alt' | 'missing'; due: string; note: string; video?: boolean; stills?: boolean }
 interface View {
   trade: string; today: string; coverDays: number; dueDaysBefore: number;
-  summary: { total: number; covered: number; short: number; firstDue: string | null; daysLeft: number | null };
+  summary: { total: number; covered: number; short: number; clipShort?: number; firstDue: string | null; daysLeft: number | null };
   folders: Folder[]; days: Day[]; others: { reading: number; faces: number; used: number; rejected: number };
 }
 
@@ -49,7 +49,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
   const left = (n: number | null) => (n === null ? '' : n >= 0 ? L(`còn ${n} ngày`, `${n} days left`) : L(`đã quá hạn ${-n} ngày`, `${-n} days overdue`));
   const tone = (st: Folder['state']) => (st === 'short' ? 'var(--ink-bad)' : st === 'tight' ? 'var(--ink-warn)' : st === 'ok' ? 'var(--ink-good)' : 'var(--c94a3b8)');
   const chip = (f: Folder) => (f.state === 'short' ? L(`Thiếu ${f.short}`, `${f.short} short`) : f.state === 'tight' ? L('Vừa đủ', 'Just enough') : f.state === 'ok' ? L('Đủ', 'Enough') : L('Plan chưa cần', 'Not needed yet'));
-  const flagged = view.days.filter((d) => d.folder === cur.key && (d.state === 'alt' || d.state === 'missing'));
+  const flagged = view.days.filter((d) => d.folder === cur.key && (d.state === 'alt' || d.state === 'missing' || d.stills));
   const take = (files: FileList | null) => { const list = files ? Array.from(files) : []; if (list.length) onAdd(list, cur.name); };
   const cap = { fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', letterSpacing: '.03em' } as const;
   const box = { flex: '1 1 240px', minWidth: 0, borderRadius: 10, padding: '10px 12px', border: '1px solid var(--c334155)' } as const;
@@ -68,6 +68,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
               {L(`Thiếu ảnh đúng loại cho ${s.short} bài`, `${s.short} posts lack the right picture`)}{s.firstDue ? L(` · hạn bổ sung gần nhất ${dm(s.firstDue)} (${left(s.daysLeft)})`, ` · nearest deadline ${dm(s.firstDue)} (${left(s.daysLeft)})`) : ''}
             </span>
           ) : <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-good)' }}>{L('Mọi bài sắp tới đều có ảnh đúng loại.', 'Every coming post has the right picture.')}</span>)}
+          {(s.clipShort ?? 0) > 0 && <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)' }}>{L(`${s.clipShort} bài Reel chưa có clip: máy sẽ dựng reel từ ảnh. Tiệm gửi clip 10–30 giây thì bài hay hơn.`, `${s.clipShort} Reels have no clip yet and will be made from photos. A 10–30 second clip makes a better post.`)}</span>}
           <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`Thư mục theo ngành: ${view.trade}. Hạn bổ sung là trước ngày đăng ${view.dueDaysBefore} ngày, để kịp dựng và duyệt.`, `Folders for: ${view.trade}. A picture is due ${view.dueDaysBefore} days before its post, to leave time to design and approve.`)}</span>
         </div>
       </Card>
@@ -88,7 +89,8 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                     </span>
                     <span style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
                       <span style={{ fontSize: 12, fontWeight: 700, color: tone(f.state), border: `1px solid ${tone(f.state)}`, borderRadius: 7, padding: '2px 8px' }}>{chip(f)}</span>
-                      <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`có ${f.have} · cần ${f.need}`, `${f.have} in · ${f.need} needed`)}</span>
+                      <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`${f.photos ?? f.have} ảnh · ${f.clips ?? 0} clip · cần ${f.need}`, `${f.photos ?? f.have} photos · ${f.clips ?? 0} clips · ${f.need} needed`)}</span>
+                      {(f.clipDays?.length ?? 0) > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-warn)' }}>{L(`Thiếu ${f.clipDays!.length} clip`, `${f.clipDays!.length} clips short`)}</span>}
                     </span>
                   </button>
                 );
@@ -125,6 +127,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
               </div>
               {flagged.map((d) => (
                 <div key={d.day} style={{ fontSize: 13, lineHeight: 1.5, color: d.state === 'missing' ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
+                  {d.video ? 'Reel · ' : ''}
                   {dm(d.day)} · {d.topic}: {d.note}.
                 </div>
               ))}

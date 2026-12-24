@@ -13,6 +13,7 @@
  */
 import { coverRect } from './design-layout';
 import { bodyFont, displayFont, fineFont, fontsReady, inkForFill, monoFont, softFont } from './design-draw';
+import { drawOccasion, occasionAccent } from './design-occasion';
 import { kit, leadingNumber, shade, tint, type Compose, type ComposeWords, type Pic } from './design-compose';
 
 type Ctx = CanvasRenderingContext2D;
@@ -243,8 +244,9 @@ const DRAW: Record<Compose, Draw> = { poster, grid, ticket, label: labelCup, swa
 export function drawWide(ctx: Ctx, W: number, H: number, key: Compose, pics: Pic[], words: ComposeWords) {
   const k: Compose = key === 'grid' && pics.length < 2 ? 'poster' : key;
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  DRAW[k](ctx, W, H, W / WIDE.w, pics, words);
+  DRAW[k](ctx, W, H, W / WIDE.w, pics, { ...words, accent: occasionAccent(words.occasion, words.accent) });
   ctx.restore();
+  drawOccasion(ctx, W, H, words.occasion, { compose: k, shape: 'wide', place: words.place, headline: words.headline, focus: words.focus });
 }
 
 /** The wide cover: 1200×900 JPEG, for Google Business. */

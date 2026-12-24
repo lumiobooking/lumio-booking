@@ -161,12 +161,12 @@ export function daysBetween(from: string, to: string): number {
 }
 
 export type DayCover = 'done' | 'ok' | 'alt' | 'missing';
-export interface CoverDay { day: string; topic: string; folder: FolderKey; folderName: string; state: DayCover; due: string; note: string; itemId: string | null }
-export interface CoverFolder { key: FolderKey; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; days: string[] }
-export interface Cover { days: CoverDay[]; folders: CoverFolder[]; covered: number; total: number; short: number; firstDue: string | null }
+export interface CoverDay { day: string; topic: string; folder: FolderKey; folderName: string; state: DayCover; due: string; note: string; itemId: string | null; /** rt598: a Reel day */ video: boolean; /** …that has photos but no clip, so the reel will be made of stills */ stills: boolean }
+export interface CoverFolder { key: FolderKey; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; days: string[]; /** rt598: what it holds, by kind, and the Reel days still without a clip */ photos: number; clips: number; clipDays: string[] }
+export interface Cover { days: CoverDay[]; folders: CoverFolder[]; covered: number; total: number; short: number; firstDue: string | null; /** rt598: Reel days that will go out as stills for want of a clip */ clipShort: number }
 
-interface CoverItem { id: string; url: string; category?: string | null; flags?: readonly string[] | null }
-interface CoverEntry { day: string; topic: string; first: FolderKey; alt: FolderKey | null; done: boolean }
+interface CoverItem { id: string; url: string; mediaType?: string | null; category?: string | null; flags?: readonly string[] | null }
+interface CoverEntry { day: string; topic: string; first: FolderKey; alt: FolderKey | null; done: boolean; video?: boolean }
 
 /**
  * Does the library cover the plan ahead? `entries` are the plan's coming days
@@ -182,29 +182,34 @@ export function coverPlan(
   const name = (k: FolderKey) => defs.find((d) => d.key === k)?.name ?? k;
   const taken = new Set(takenNow);
   const days: CoverDay[] = entries.map((e) => {
-    const base = { day: e.day, topic: e.topic, folder: e.first, folderName: name(e.first), due: dueFor(e.day) };
+    const base = { day: e.day, topic: e.topic, folder: e.first, folderName: name(e.first), due: dueFor(e.day), video: !!e.video, stills: false };
     if (e.done) return { ...base, state: 'done' as const, note: 'Đã có bài', itemId: null };
     const it = pick(e.day, taken);
     if (!it) return { ...base, state: 'missing' as const, note: e.alt ? `Thư mục ${name(e.first)} và ${name(e.alt)} đều chưa có ảnh dùng được` : `Thư mục ${name(e.first)} chưa có ảnh dùng được — bài này không lấy ảnh loại khác thay`, itemId: null };
     taken.add(it.url);
     const fit = fitOf(it, { first: e.first, alt: e.alt }, defs);
-    if (fit === 'first') return { ...base, state: 'ok' as const, note: '', itemId: it.id };
+    // rt598: a Reel day that found photos but no clip is still covered — as a reel of stills — and says so
+    const stills = !!e.video && it.mediaType !== 'video';
+    const clipNote = stills ? `Bài Reel nhưng thư mục ${name(e.first)} chưa có clip — máy sẽ dựng reel từ ảnh` : '';
+    if (fit === 'first') return { ...base, stills, state: 'ok' as const, note: clipNote, itemId: it.id };
     const from = folderOfItem(it, defs);
-    return { ...base, state: 'alt' as const, note: `Ảnh thay thế lấy từ ${from ? name(from) : 'loại khác'} vì thư mục ${name(e.first)} chưa có`, itemId: it.id };
+    return { ...base, stills, state: 'alt' as const, note: `Ảnh thay thế lấy từ ${from ? name(from) : 'loại khác'} vì thư mục ${name(e.first)} chưa có`, itemId: it.id };
   });
   const free = items.filter((a) => !takenNow.has(a.url));
   const folders: CoverFolder[] = defs.map((d) => {
     const mine = days.filter((x) => x.folder === d.key && x.state !== 'done');
     const lacking = mine.filter((x) => x.state !== 'ok');
-    const have = free.filter((a) => folderOfItem(a, defs) === d.key).length;
+    const inIt = free.filter((a) => folderOfItem(a, defs) === d.key); const have = inIt.length;
+    const clips = inIt.filter((a) => a.mediaType === 'video').length;
+    const clipDays = mine.filter((x) => x.video && (x.stills || x.state === 'missing')).map((x) => x.day);
     const due = lacking.map((x) => x.due).sort()[0] ?? null;
     return {
       key: d.key, name: d.name, put: d.put, guide: d.guide, have, need: mine.length, short: lacking.length,
       state: lacking.length ? 'short' : !mine.length ? 'idle' : have === mine.length ? 'tight' : 'ok',
-      due, days: lacking.map((x) => x.day),
+      due, days: lacking.map((x) => x.day), photos: have - clips, clips, clipDays,
     };
   });
   const open = days.filter((x) => x.state !== 'done');
   const lack = open.filter((x) => x.state !== 'ok');
-  return { days, folders, covered: days.length - lack.length, total: days.length, short: lack.length, firstDue: lack.map((x) => x.due).sort()[0] ?? null };
+  return { days, folders, covered: days.length - lack.length, total: days.length, short: lack.length, firstDue: lack.map((x) => x.due).sort()[0] ?? null, clipShort: open.filter((x) => x.stills).length };
 }

@@ -12,13 +12,14 @@
  * link are set. Drawn on a 1080×1350 canvas in the browser.
  */
 import { coverRect } from './design-layout';
+import { drawOccasion, occasionAccent } from './design-occasion';
 import { balancedLines, bodyFont, displayFont, fineFont, fontsReady, inkForFill, monoFont, softFont } from './design-draw';
 
 export type Compose = 'poster' | 'grid' | 'ticket' | 'label' | 'swatch' | 'ritual' | 'smile' | 'tag';
 export const COMPOSES: readonly Compose[] = ['poster', 'grid', 'ticket', 'label', 'swatch', 'ritual', 'smile', 'tag'];
 export function isCompose(v: unknown): v is Compose { return (COMPOSES as readonly string[]).includes(String(v)); }
 
-export interface ComposeWords { headline: string; sub: string; salon: string; link: string; accent: string; place?: 'top' | 'bottom'; focus?: [number, number] }
+export interface ComposeWords { headline: string; sub: string; salon: string; link: string; accent: string; place?: 'top' | 'bottom'; focus?: [number, number]; /** rt598: the occasion the post is for ('christmas', 'tet', …) */ occasion?: string }
 
 type Ctx = CanvasRenderingContext2D;
 type Pic = { el: CanvasImageSource; w: number; h: number };
@@ -359,8 +360,10 @@ const DRAW: Record<Compose, (ctx: Ctx, W: number, H: number, s: number, p: Pic[]
 export function drawCompose(ctx: Ctx, W: number, H: number, key: Compose, pics: Pic[], words: ComposeWords) {
   const k: Compose = pics.length >= photosFor(key).min ? key : 'poster';
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  DRAW[k](ctx, W, H, W / 1080, pics, words);
+  // rt598: for an occasion the season's colour stands in for the shop's, then the ornament and seal go on top
+  DRAW[k](ctx, W, H, W / 1080, pics, { ...words, accent: occasionAccent(words.occasion, words.accent) });
   ctx.restore();
+  drawOccasion(ctx, W, H, words.occasion, { compose: k, shape: 'feed', place: words.place, headline: words.headline, focus: words.focus });
 }
 
 function loadImg(url: string): Promise<HTMLImageElement> {

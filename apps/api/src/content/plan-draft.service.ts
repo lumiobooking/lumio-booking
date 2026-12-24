@@ -20,6 +20,7 @@ import {
  wantedFolders, weekOf, weekStateOf } from './plan-draft';
 
 import { sizedUrl } from './post-sizes';
+import { occasionOf } from './design-occasion';
 import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor } from './plan-folders';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -184,9 +185,12 @@ export class PlanDraftService {
         // the day so the feed varies); the team picks one. One only → it is simply the design.
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
         const comps = spec.kind === 'photo' && !tpls.length ? composesFor(style.key, photoCount, dayIndex(day)) : [];
-        const full = tpls.length ? { ...spec, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
-          : comps.length > 1 ? { ...spec, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
-            : comps.length === 1 ? { ...spec, compose: comps[0] } : spec;
+        // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
+        const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${written.headline ?? ''}`);
+        const dressed = occasion ? { ...spec, occasion } : spec;
+        const full = tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
+          : comps.length > 1 ? { ...dressed, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
+            : comps.length === 1 ? { ...dressed, compose: comps[0] } : dressed;
         await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
@@ -234,7 +238,7 @@ export class PlanDraftService {
     const entries = planned.map((e) => {
       const p = posts.find((x) => x.id === e.postId);
       const w = wantedFolders(e, defs);
-      return { day: e.day, topic: String(e.topic || '').slice(0, 120), first: w.first, alt: w.alt, done: !!p && p.status !== 'cancelled' && Array.isArray(p.media) && p.media.length > 0 };
+      return { day: e.day, topic: String(e.topic || '').slice(0, 120), first: w.first, alt: w.alt, video: /video|reel|clip/i.test(String(e.format ?? '')), done: !!p && p.status !== 'cancelled' && Array.isArray(p.media) && p.media.length > 0 };
     });
     const cover = coverPlan(entries, items, defs, (day, tk) => pickBin(items, sheet[day], tk, defs)[0] ?? null, taken);
     const heldFor = new Map(cover.days.filter((d) => d.itemId).map((d) => [d.itemId as string, d.day]));
@@ -242,7 +246,7 @@ export class PlanDraftService {
     const face = (r: Row) => /^Có mặt khách/.test(String(r.reason ?? ''));
     return {
       trade: style.label, today, coverDays: COVER_DAYS, dueDaysBefore: DUE_DAYS_BEFORE,
-      summary: { total: cover.total, covered: cover.covered, short: cover.short, firstDue: cover.firstDue, daysLeft: cover.firstDue ? daysBetween(today, cover.firstDue) : null },
+      summary: { total: cover.total, covered: cover.covered, short: cover.short, clipShort: cover.clipShort, firstDue: cover.firstDue, daysLeft: cover.firstDue ? daysBetween(today, cover.firstDue) : null },
       folders: cover.folders.map((f) => ({
         ...f, daysLeft: f.due ? daysBetween(today, f.due) : null,
         items: items.filter((a) => !taken.has(a.url) && folderOfItem(a, defs) === f.key).slice(0, 12)

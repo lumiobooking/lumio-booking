@@ -81,8 +81,25 @@ export function draftAsk(o: { shop: string; city: string; trade: string; lang: '
     `Posting month: ${o.month}. ${o.hasMedia}`,
     `Write the caption in ${o.lang === 'vi' ? 'Vietnamese' : o.lang === 'fr' ? 'Canadian French (Quebec)' : 'English'} — the language of the business's customers, even though the brief above is in Vietnamese. Translate the subject's idea, do not copy Vietnamese words: a hook line, then 2–4 short sentences that give the reader the value the brief asks for, then one line inviting them to book online.`,
     'One or two emoji at most. NO hashtags, NO phone numbers, NO links, NO prices, NO discount figures, NO opening hours — the post footer adds contact details. Never invent facts, awards or numbers.',
-    'Reply with the caption only.',
+    // rt589: the words printed on the designed picture come first, so the caption and the picture match.
+    `First line: a headline for the picture, at most 5 words, in the same language as the caption, no emoji, no hashtags, no numbers. Then one blank line, then the caption.`,
   ].filter(Boolean).join('\n');
+}
+
+/**
+ * rt589 — what the machine designs for a plan day, from the bin items picked
+ * for it: one clip → a reel cut from it; photos for a video day → a photo reel
+ * (slideshow); photos otherwise → a designed cover (an album keeps its other
+ * photos as slides). Nothing picked → nothing to design. Pure.
+ */
+export function designKindFor(format: string, picked: Pick<BinItem, 'id' | 'mediaType'>[]): { kind: 'video' | 'slideshow' | 'photo' | 'carousel'; assetIds: string[] } | null {
+  if (!picked.length) return null;
+  const clips = picked.filter((a) => a.mediaType === 'video');
+  const photos = picked.filter((a) => a.mediaType !== 'video');
+  const video = /video|reel|clip/i.test(format);
+  if (clips.length) return { kind: 'video', assetIds: clips.slice(0, 3).map((a) => a.id) };
+  if (video && photos.length >= 2) return { kind: 'slideshow', assetIds: photos.slice(0, 5).map((a) => a.id) };
+  return { kind: photos.length > 1 ? 'carousel' : 'photo', assetIds: photos.map((a) => a.id) };
 }
 
 /** The caption when no AI is reachable: true, plain, finished by a person. */

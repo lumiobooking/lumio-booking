@@ -9,11 +9,14 @@ import { dayKeyTz } from '../common/salon-time';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
-import { styleFor } from './design-style';
-import { AUTOPILOT_KEY, captionLanguage, cleanSettings } from './autopilot';
+import { cleanFraming, styleFor, withHouseStyle } from './design-style';
+import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
+import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
+import { DesignTemplatesService } from './design-templates.service';
+import { useOf } from './design-templates';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import {
-  DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem,
+  DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem,
 } from './plan-draft';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -33,6 +36,7 @@ export class PlanDraftService {
     private readonly publisher: SocialPublishService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly usage?: AiUsageService,
+    @Optional() private readonly templates?: DesignTemplatesService,
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
@@ -69,6 +73,7 @@ export class PlanDraftService {
       // rt505: the post speaks the market's language (the same rule as auto posting); the plan's notes stay Vietnamese.
       lang: captionLanguage(cleanSettings(ap?.value ?? {}).language, { market: t?.market, region: t?.region, name: t?.name }),
       trade: styleFor(String(industry ?? '')).brief,
+      industry: String(industry ?? ''),
     };
   }
 
@@ -76,7 +81,7 @@ export class PlanDraftService {
   private async bin(tenantId: string): Promise<BinItem[]> {
     const rows: Row[] = await this.db.autopilotAsset.findMany({
       where: { tenantId, status: 'ready', purgedAt: null }, orderBy: { createdAt: 'desc' }, take: 200,
-      select: { id: true, url: true, posterUrl: true, mediaType: true, category: true, subject: true, quality: true, flags: true, faceOk: true, createdAt: true },
+      select: { id: true, url: true, posterUrl: true, mediaType: true, category: true, subject: true, quality: true, flags: true, faceOk: true, createdAt: true, framing: true },
     }).catch(() => []);
     return rows.filter((r) => HTTPS.test(String(r.url))).map((r) => ({ ...r, flags: Array.isArray(r.flags) ? r.flags : [], createdAt: new Date(r.createdAt) }));
   }
@@ -85,15 +90,21 @@ export class PlanDraftService {
   private async taken(tenantId: string, except?: string | null): Promise<Set<string>> {
     const rows: Row[] = await this.db.scheduledPost.findMany({
       where: { tenantId, status: { in: ['draft', 'scheduled'] }, scheduledAt: { gte: new Date(Date.now() - 86_400_000) }, ...(except ? { id: { not: except } } : {}) },
-      select: { media: true }, take: 300,
+      select: { media: true, assetIds: true }, take: 300,
     }).catch(() => []);
     const out = new Set<string>();
     for (const r of rows) for (const m of (Array.isArray(r.media) ? r.media : [])) if (m && typeof m.url === 'string') out.add(m.url);
+    // rt589: a designed post carries the drawn file, not the bin item it was drawn from — those stay taken too.
+    const ids = [...new Set(rows.flatMap((r) => (Array.isArray(r.assetIds) ? r.assetIds : [])))];
+    if (ids.length) {
+      const used: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { url: true } }).catch(() => []);
+      for (const u of used) if (typeof u.url === 'string') out.add(u.url);
+    }
     return out;
   }
 
-  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[]): Promise<string> {
-    if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fallbackDraft(topic, info.lang);
+  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[]): Promise<{ text: string; headline: string | null }> {
+    if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null };
     const month = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long' });
     const hasMedia = picked.length ? `It will show: ${picked.map((p) => p.subject || p.category).join('; ')}.` : 'The picture is not chosen yet.';
     const out = await llmChat({
@@ -104,7 +115,9 @@ export class PlanDraftService {
     const reply = out.ok ? (out as Row).reply : null;
     this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
     const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n').trim().replace(/^["“]|["”]$/g, '');
-    return text || fallbackDraft(topic, info.lang);
+    if (!text) return { text: fallbackDraft(topic, info.lang), headline: null };
+    const split = splitHeadline(text);
+    return { text: split.caption, headline: split.headline };
   }
 
   /**
@@ -122,17 +135,44 @@ export class PlanDraftService {
     }
     const info = await this.info(tenantId);
     const picked = pickBin(await this.bin(tenantId), e, await this.taken(tenantId));
-    let message = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked);
+    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked);
+    let message = written.text;
     // rt544: a plan draft carries the shop's footer (address, phone, booking link, hashtags) like a post
     // started in the composer — it used to go out without one.
-    const kit = (await this.kitOf(tenantId))?.kit ?? null;
+    const kitAll = await this.kitOf(tenantId);
+    const kit = kitAll?.kit ?? null;
     if (kit?.starter && !message.includes(kit.starter.trim())) message = `${message.trimEnd()}${kit.starter}`;
     const media = picked.map((a) => ({ url: a.url, kind: a.mediaType === 'video' ? 'video' : 'image', ...(a.mediaType === 'video' && a.posterUrl ? { poster: a.posterUrl } : {}) }));
-    const note = picked.length
+    const design = designKindFor(e.format, picked);
+    const note = design
+      ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Máy đang dựng ${design.kind === 'video' || design.kind === 'slideshow' ? 'video' : 'ảnh'} từ kho theo phong cách của tiệm; dựng xong bài tự cập nhật. Đổi ảnh/clip thì máy thôi dựng.`
+      : picked.length
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Ảnh/clip gợi ý từ kho, đổi nếu chưa hợp.`
       : `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh/clip hợp — chọn trong kho hoặc chuyển cho thiết kế.`;
     const r = await this.publisher.save(who, { channels: channelsOf(e.air), message, media, scheduledAt: `${day}T${DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: note });
     if (!r?.id) throw new BadRequestException('Chưa tạo được bài nháp.');
+    // rt589: hand it to the designer machine (the render station, or the salon's autopilot page when open):
+    // the same drawing the autopilot uses, in this salon's house style.
+    if (design) {
+      try {
+        const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
+        const brain: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BRAIN_KEY } } }).catch(() => null);
+        const style = withHouseStyle(styleFor(info.industry), brainKnobs(readBrain(brain?.value ?? null)));
+        const lead = picked.find((a) => a.id === design.assetIds[0]) as (BinItem & { framing?: unknown }) | undefined;
+        const ap: Row = await this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null);
+        const spec = designSpecFor(design, 0, {
+          headline: written.headline ?? fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), lang: info.lang,
+          accent: String((brandRow?.branding as { accentColor?: unknown } | null)?.accentColor ?? ''), salon: info.name,
+          link: printedLink((kitAll?.shop as { bookingUrl?: string | null } | null)?.bookingUrl ?? ''), music: cleanSettings(ap?.value ?? {}).music,
+          style, framing: lead ? cleanFraming(lead.framing) : null,
+        });
+        // rt590: a photo post is drawn into up to three of the salon's chosen templates (a real designer's
+        // layout, its boxes filled); the team picks one. No template chosen → the house style, as before.
+        const tpls = spec.kind === 'photo' && this.templates ? await this.templates.optionsFor(tenantId, useOf(e)).catch(() => []) : [];
+        const full = tpls.length ? { ...spec, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] } : spec;
+        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
+      } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
+    }
     // Written back to the plan. Somebody else may have drafted this day in
     // the meantime: then theirs stands and ours goes.
     const fresh = await this.sheetOf(tenantId, month);
@@ -166,9 +206,13 @@ export class PlanDraftService {
     const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day] ?? null;
     const p: Row = e?.postId ? await this.db.scheduledPost.findFirst({
       where: { id: e.postId, tenantId },
-      select: { id: true, message: true, media: true, channels: true, stage: true, status: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, writerName: true, designerName: true, teamNote: true, lastError: true },
+      select: { id: true, message: true, media: true, channels: true, stage: true, status: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, writerName: true, designerName: true, teamNote: true, lastError: true, designState: true, designSpec: true },
     }).catch(() => null) : null;
     const step = stepOf(p);
+    const ds = (p?.designSpec ?? {}) as { options?: { template?: { name?: string } }[]; rendered?: (string | null)[]; chosen?: number };
+    const options = Array.isArray(ds.options) && ds.options.length > 1
+      ? ds.options.map((o, i) => ({ name: String(o?.template?.name ?? `Phương án ${i + 1}`), url: (Array.isArray(ds.rendered) ? ds.rendered[i] : null) ?? null }))
+      : [];
     const taken = await this.taken(tenantId, p?.id ?? null);
     const bin = (await this.bin(tenantId)).filter((a) => !taken.has(a.url)).slice(0, 24)
       .map((a) => ({ id: a.id, url: a.url, poster: a.posterUrl, kind: a.mediaType === 'video' ? 'video' : 'image', category: a.category, subject: a.subject, quality: a.quality }));
@@ -177,9 +221,29 @@ export class PlanDraftService {
       post: p && p.status !== 'cancelled' ? {
         id: p.id, message: String(p.message ?? ''), media: Array.isArray(p.media) ? p.media : [], channels: p.channels ?? [], stage: p.stage ?? null,
         status: p.status, scheduledAt: p.scheduledAt, writerName: p.writerName ?? null, designerName: p.designerName ?? null, teamNote: p.teamNote ?? null, lastError: p.lastError ?? null,
+        // rt590: the machine's design state and, with templates, the options to pick from
+        designState: p.designState ?? null, options, chosen: Number.isInteger(ds.chosen) ? ds.chosen : 0,
       } : null,
       bin,
     };
+  }
+
+  /** rt590: the team picks one of the drawn options; it becomes the post's picture (other slides stay). */
+  async choose(user: AuthenticatedUser, day: unknown, opt: unknown) {
+    const tenantId = this.team(user);
+    if (!isDayKey(day)) throw new BadRequestException('day must be YYYY-MM-DD');
+    const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day];
+    if (!e?.postId) throw new BadRequestException('Ngày này chưa có bài nháp.');
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, media: true, designSpec: true } }).catch(() => null);
+    if (!p || p.status === 'cancelled' || p.status === 'posted') throw new BadRequestException('Bài không còn đổi được.');
+    const ds = (p.designSpec ?? {}) as { rendered?: (string | null)[] };
+    const i = Number(opt);
+    const url = Array.isArray(ds.rendered) && Number.isInteger(i) ? ds.rendered[i] : null;
+    if (!url || !HTTPS.test(url)) throw new BadRequestException('Phương án này chưa dựng xong.');
+    const old = Array.isArray(p.media) ? (p.media as Row[]) : [];
+    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId }, data: { media: [{ url, kind: 'image' }, ...old.slice(1)], designSpec: { ...ds, chosen: i } as never } });
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.design_choose', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, opt: i } }).catch(() => undefined);
+    return { ok: true, view: await this.viewOf(tenantId, day) };
   }
 
   /**
@@ -193,7 +257,7 @@ export class PlanDraftService {
     if (!isDayKey(day)) throw new BadRequestException('day must be YYYY-MM-DD');
     const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day];
     if (!e?.postId) throw new BadRequestException('Ngày này chưa có bài nháp.');
-    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, channels: true, media: true, message: true } }).catch(() => null);
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, channels: true, media: true, message: true, designState: true } }).catch(() => null);
     if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài của ngày này.');
     if (p.status === 'posted') throw new BadRequestException('Bài đã đăng rồi.');
     const action = body?.action === 'send' ? 'send' : body?.action === 'design' ? 'design' : 'save';
@@ -211,6 +275,11 @@ export class PlanDraftService {
       if (bad.length) {
         throw new BadRequestException(`Bài có ${bad.length} thông tin không thuộc về tiệm này: ${bad.map((f) => f.expected ? `"${f.found}" → nên là "${f.expected}"` : `"${f.found}"`).join('; ')}. Sửa rồi gửi lại.`);
       }
+    }
+    // rt589: the team chose other pictures while the machine was still designing — theirs stand.
+    const urls = (xs: unknown) => (Array.isArray(xs) ? xs : []).map((m: Row) => String(m?.url ?? '')).join('|');
+    if (p.designState === 'todo' && Array.isArray(body?.media) && urls(media) !== urls(p.media)) {
+      await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, designState: 'todo' }, data: { designState: 'skipped' } }).catch(() => undefined);
     }
     await this.publisher.save(user, {
       id: p.id, channels, message, media, scheduledAt: `${day}T${time}`,

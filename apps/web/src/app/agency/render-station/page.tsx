@@ -15,10 +15,11 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth';
 import { apiBlob, apiFetch, apiUploadForm } from '../../../lib/api';
 import { designAny, type DesignSpec } from '../../../lib/autopilot-design';
+import { designAllOptions, type DrawTemplate } from '../../../lib/design-template';
 import { designFontClass, useDesignFonts } from '../../../lib/design-fonts';
 import { clipFormat } from '../../../components/office/studio-render';
 
-interface Todo { id: string; salon: string; spec: DesignSpec; assets: { id: string; mediaType: string; words?: { t: string; s: number; e: number }[] }[] }
+interface Todo { id: string; tenantId?: string; salon: string; spec: DesignSpec & { options?: { template?: DrawTemplate }[] }; assets: { id: string; mediaType: string; words?: { t: string; s: number; e: number }[] }[] }
 const EVERY_MS = 2 * 60 * 1000;
 
 export default function RenderStation() {
@@ -50,10 +51,16 @@ export default function RenderStation() {
         setNow(`Đang dựng ${it.spec.kind === 'reel' ? 'reel' : 'ảnh bìa'} cho ${it.salon}…`);
         try {
           const blobs = await Promise.all(it.assets.map(async (a) => ({ mediaType: a.mediaType, words: a.words ?? [], blob: await apiBlob(`/support/autopilot-render/assets/${a.id}/bytes`, token, 300_000) })));
-          const out = await designAny(it.spec, blobs);
-          const form = new FormData();
-          form.append('file', out.blob, out.name);
-          await apiUploadForm(`/support/autopilot-render/${it.id}`, form, token, undefined, undefined, 10 * 60_000);
+          // rt590: a post with template options is drawn once per template; each goes up with its number.
+          const outs = await designAllOptions(it.spec, blobs,
+            (url) => apiBlob(`/support/design-templates/image?url=${encodeURIComponent(url)}&tenant=${encodeURIComponent(it.tenantId ?? '')}`, token, 120_000),
+            () => designAny(it.spec, blobs));
+          for (const out of outs) {
+            const form = new FormData();
+            form.append('file', out.blob, out.name);
+            if (out.opt !== undefined) form.append('opt', String(out.opt));
+            await apiUploadForm(`/support/autopilot-render/${it.id}`, form, token, undefined, undefined, 10 * 60_000);
+          }
           setMade((n) => n + 1);
           note(`${it.salon}: xong ${it.spec.kind === 'reel' ? 'reel' : 'ảnh bìa'} "${it.spec.headline}".`);
         } catch (e) {

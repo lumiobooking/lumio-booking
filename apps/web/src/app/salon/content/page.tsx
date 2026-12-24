@@ -62,6 +62,7 @@ import { phashOfUrl } from '../../../lib/media-hash';
 import { guardLines, mergeGuards, type MediaGuardView } from '../../../lib/media-guard-view';
 import { PromoStrategyCard, type StrategyView } from '../../../components/PromoStrategyCard';
 import { ind } from '../../../lib/ui-industry';
+import { DesignTemplates } from '../../../components/DesignTemplates';
 import { AutoCommentsSettings, CommentOutcome, PostCommentsPicker, type AutoCommentsView, type CommentJob, type PostCommentOverride } from '../../../components/AutoCommentsBox';
 
 interface Idea {
@@ -325,7 +326,7 @@ const MISSING_LABEL: Record<string, string> = {
   phone: 'số điện thoại', address: 'địa chỉ', instagram: 'Instagram', website: 'website',
 };
 
-type TabId = 'today' | 'week' | 'trends' | 'calendar' | 'audience' | 'ads' | 'start' | 'map' | 'queue';
+type TabId = 'today' | 'week' | 'trends' | 'calendar' | 'audience' | 'ads' | 'start' | 'map' | 'queue' | 'templates';
 
 /** One post waiting to go out on the salon's own Page / Instagram. */
 interface QueuedPost {
@@ -739,7 +740,7 @@ function Inner() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const want = q.get('tab');
-    const known: TabId[] = ['today', 'week', 'trends', 'calendar', 'audience', 'ads', 'start', 'map', 'queue'];
+    const known: TabId[] = ['today', 'week', 'trends', 'calendar', 'audience', 'ads', 'start', 'map', 'queue', 'templates'];
     if (want && (known as string[]).includes(want)) setTab(want as TabId);
     if (want === 'queue' && q.get('view') === 'list') setPlanView('list');
     // rt504: a link to one plan day (from Việc của team or the work board) opens its panel.
@@ -2198,6 +2199,7 @@ function Inner() {
     // about, and that is what it is now called.
     { id: 'calendar', label: T('Dịp lễ', 'Holidays'), icon: '🎉', group: 'content' },
     { id: 'queue', label: T('Lịch đăng bài', 'Post schedule'), icon: '🚀', group: 'content' },
+    { id: 'templates', label: T('Kho mẫu', 'Templates'), icon: '🎨', group: 'content' },
     { id: 'audience', label: T('Khách & ưu đãi', 'Customers & offers'), icon: '🎯', group: 'growth' },
     { id: 'ads', label: T('Quảng cáo & SEO', 'Ads & SEO'), icon: '📣', group: 'growth' },
     { id: 'start', label: T('Đánh giá khởi đầu', 'Opening assessment'), icon: '🧭', group: 'growth' },
@@ -3198,6 +3200,7 @@ function Inner() {
                       load: (day) => apiFetch<DayWorkView>(`/content/plan-sheet/draft/${day}`, { token }),
                       draft: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}`, { method: 'POST', token }),
                       finish: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/finish`, { method: 'POST', token, body }),
+                      choose: (day, opt) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/choose`, { method: 'POST', token, body: { opt } }),
                       // rt542: the same uploads the post composer uses — the photo fitted for Instagram, the clip streamed.
                       upload: async (file) => {
                         if (file.type.startsWith('video/')) {
@@ -6173,6 +6176,7 @@ function Inner() {
           {/* Fenced: a panel that cannot render is a broken panel, not a broken
               page. Without this, one field the API has not shipped yet replaces
               the ideas, the calendar and the queue with a stack trace. */}
+          {tab === 'templates' && <Panel name="Kho mẫu"><DesignTemplates token={token} /></Panel>}
           {tab === 'start' && <Panel name="Đánh giá khởi đầu"><OnboardingReport token={token} /></Panel>}
           {tab === 'map' && <Panel name="Lộ trình SEO"><SeoRoadmap token={token} /></Panel>}
 

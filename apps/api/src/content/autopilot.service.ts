@@ -612,7 +612,7 @@ export class AutopilotService {
   async designTodo(user: AuthenticatedUser) {
     const tenantId = this.scope(user);
     const rows: Row[] = await this.db.scheduledPost.findMany({
-      where: { tenantId, autopilot: true, designState: 'todo', status: 'scheduled', scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
+      where: { tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
       orderBy: { scheduledAt: 'asc' }, take: 6, select: { id: true, designSpec: true },
     }).catch(() => []);
     const ids = [...new Set(rows.flatMap((r) => ((r.designSpec as { assetIds?: string[] } | null)?.assetIds ?? [])))];
@@ -660,10 +660,10 @@ export class AutopilotService {
   }
 
   /** The drawn version, uploaded: it becomes what the post carries. */
-  async designDone(user: AuthenticatedUser, postId: string, body: { url?: unknown; skip?: unknown }) {
+  async designDone(user: AuthenticatedUser, postId: string, body: { url?: unknown; skip?: unknown; opt?: unknown }) {
     const tenantId = this.scope(user);
     const p: Row = await this.db.scheduledPost.findFirst({
-      where: { id: String(postId ?? ''), tenantId, autopilot: true, designState: 'todo', status: 'scheduled' },
+      where: { id: String(postId ?? ''), tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } },
       select: { id: true, media: true, designSpec: true },
     });
     if (!p) throw new NotFoundException('Bài không còn chờ thiết kế.');
@@ -673,13 +673,34 @@ export class AutopilotService {
     }
     const url = String(body?.url ?? '');
     if (!HTTPS.test(url)) throw new BadRequestException('Thiếu file đã thiết kế.');
-    const reel = (p.designSpec as { kind?: string } | null)?.kind === 'reel';
-    const old = Array.isArray(p.media) ? (p.media as { url: string; kind: string }[]) : [];
-    // A photo post keeps its other slides; the cover is the designed one.
-    const media = reel ? [{ url, kind: 'video' }] : [{ url, kind: 'image' }, ...old.slice(1)];
-    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, designState: 'todo' }, data: { media, designState: 'done' } });
-    await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: reel ? 'reel' : 'photo' } });
+    await this.applyDesigned({ ...p, tenantId }, url, Number(body?.opt));
+    await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: (p.designSpec as { kind?: string } | null)?.kind === 'reel' ? 'reel' : 'photo' } });
     return { ok: true };
+  }
+
+  /**
+   * rt590: the drawn file goes on the post. A post with template options gets
+   * one file per option (`opt`); it is done when all are drawn, and carries
+   * the first until the team picks another. A photo post keeps its other slides.
+   */
+  private async applyDesigned(p: Row, url: string, opt: number) {
+    const spec = (p.designSpec ?? {}) as { kind?: string; options?: unknown[]; rendered?: (string | null)[] };
+    const reel = spec.kind === 'reel';
+    const old = Array.isArray(p.media) ? (p.media as { url: string; kind: string }[]) : [];
+    const n = Array.isArray(spec.options) ? spec.options.length : 0;
+    if (n > 1 && Number.isInteger(opt) && opt >= 0 && opt < n) {
+      const rendered = Array.from({ length: n }, (_, i) => (Array.isArray(spec.rendered) ? spec.rendered[i] ?? null : null));
+      rendered[opt] = url;
+      const all = rendered.every(Boolean);
+      const first = rendered.find(Boolean) as string;
+      await this.db.scheduledPost.updateMany({
+        where: { id: p.id, tenantId: p.tenantId, designState: 'todo' },
+        data: { designSpec: { ...spec, rendered, chosen: 0 } as never, ...(all ? { designState: 'done', media: [{ url: rendered[0] ?? first, kind: 'image' }, ...old.slice(1)] } : {}) },
+      });
+      return;
+    }
+    const media = reel ? [{ url, kind: 'video' }] : [{ url, kind: 'image' }, ...old.slice(1)];
+    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done' } });
   }
 
   // ------------------------------------------------------------------ existing resources and Drive (rt364)
@@ -841,7 +862,7 @@ export class AutopilotService {
 
   async stationTodo(limit = 4) {
     const rows: Row[] = await this.db.scheduledPost.findMany({
-      where: { autopilot: true, designState: 'todo', status: 'scheduled', scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
+      where: { designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
       orderBy: { scheduledAt: 'asc' }, take: Math.min(10, Math.max(1, limit)), select: { id: true, tenantId: true, designSpec: true },
     }).catch(() => []);
     const out = [];
@@ -851,7 +872,7 @@ export class AutopilotService {
       const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, id: { in: want } }, select: { id: true, mediaType: true, transcript: true } }).catch(() => []) : [];
       const t: Row = await this.db.tenant.findUnique({ where: { id: r.tenantId }, select: { name: true } }).catch(() => null);
       const ordered = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean);
-      if (ordered.length) out.push({ id: r.id, salon: t?.name ?? '', spec, assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
+      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
     }
     return { items: out };
   }
@@ -862,14 +883,14 @@ export class AutopilotService {
     if (!a) throw new NotFoundException('Không tìm thấy ảnh/video.');
     // rt366: a photo reel borrows photos another post already holds (asset.postId
     // points there), so look for any post of that salon still waiting that lists it.
-    const p: Row = await this.db.scheduledPost.findFirst({ where: { tenantId: a.tenantId, autopilot: true, designState: 'todo', assetIds: { has: String(assetId) } }, select: { id: true } });
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { tenantId: a.tenantId, designState: 'todo', assetIds: { has: String(assetId) } }, select: { id: true } });
     if (!p) throw new NotFoundException('Không tìm thấy ảnh/video.');
     return this.bytesOf({ id: String(assetId), tenantId: a.tenantId });
   }
 
   /** The station's finished file: stored in the post's own salon folder, then put on the post. */
-  async stationDone(user: AuthenticatedUser, postId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, skip: boolean) {
-    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), autopilot: true, designState: 'todo', status: 'scheduled' }, select: { id: true, tenantId: true, media: true, designSpec: true } });
+  async stationDone(user: AuthenticatedUser, postId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, skip: boolean, opt?: number) {
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), designState: 'todo', status: { in: ['draft', 'scheduled'] } }, select: { id: true, tenantId: true, media: true, designSpec: true } });
     if (!p) throw new NotFoundException('Bài không còn chờ thiết kế.');
     if (skip) {
       await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId }, data: { designState: 'skipped' } });
@@ -877,11 +898,8 @@ export class AutopilotService {
     }
     if (!file?.buffer?.length || !this.uploads) throw new BadRequestException('Thiếu file đã thiết kế.');
     const up = await this.uploads.uploadFile(p.tenantId, file);
-    const reel = (p.designSpec as { kind?: string } | null)?.kind === 'reel';
-    const old = Array.isArray(p.media) ? (p.media as { url: string; kind: string }[]) : [];
-    const media = reel ? [{ url: up.url, kind: 'video' }] : [{ url: up.url, kind: 'image' }, ...old.slice(1)];
-    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done' } });
-    await this.audit.log({ tenantId: p.tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: reel ? 'reel' : 'photo', by: 'station' } });
+    await this.applyDesigned(p, up.url, Number(opt));
+    await this.audit.log({ tenantId: p.tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: (p.designSpec as { kind?: string } | null)?.kind === 'reel' ? 'reel' : 'photo', by: 'station' } });
     return { ok: true };
   }
 

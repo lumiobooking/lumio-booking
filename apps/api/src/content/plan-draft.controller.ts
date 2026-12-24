@@ -26,6 +26,11 @@ export class PlanDraftController {
     return this.drafts.draft(user, day);
   }
 
+  @Post(':day/choose')
+  choose(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: { opt?: number }) {
+    return this.drafts.choose(user, day, body?.opt);
+  }
+
   @Post(':day/finish')
   finish(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: { message?: string; media?: unknown[]; action?: string; time?: string }) {
     return this.drafts.finish(user, day, body ?? {});

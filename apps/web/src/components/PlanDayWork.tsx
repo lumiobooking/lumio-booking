@@ -20,6 +20,8 @@ export interface DayWorkView {
   post: null | {
     id: string; message: string; media: DayWorkMedia[]; channels: string[]; stage: string | null; status: string;
     scheduledAt: string; writerName: string | null; designerName: string | null; teamNote: string | null; lastError: string | null;
+    /** rt590: the machine's design ('todo' = drawing) and, with templates, the versions to pick from */
+    designState?: string | null; options?: { name: string; url: string | null }[]; chosen?: number;
   };
   bin: { id: string; url: string; poster: string | null; kind: 'image' | 'video'; category: string; subject: string; quality: number | null }[];
 }
@@ -29,6 +31,8 @@ export interface DayWorkApi {
   finish: (day: string, body: { message: string; media: DayWorkMedia[]; action: 'save' | 'design' | 'send'; time: string }) => Promise<{ view: DayWorkView }>;
   /** rt542: put a photo or clip from this device straight onto the post — no trip to the library page. */
   upload?: (file: File) => Promise<DayWorkMedia>;
+  /** rt590: pick one of the machine's template versions */
+  choose?: (day: string, opt: number) => Promise<{ view: DayWorkView }>;
 }
 
 const STEPS: { key: string; vi: string }[] = [
@@ -130,6 +134,30 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
         <div style={{ display: 'grid', gap: 10 }}>
           {p.teamNote && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{p.teamNote}</div>}
           {p.lastError && <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>Lỗi lần đăng trước: {p.lastError}</div>}
+          {p.designState === 'todo' && (
+            <div style={{ fontSize: 12, color: 'var(--ink-link)', lineHeight: 1.5 }}>Máy đang dựng ảnh/video theo mẫu của tiệm. Dựng xong, bài tự cập nhật ở đây.</div>
+          )}
+          {(p.options ?? []).length > 1 && (
+            <div style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Chọn 1 phương án thiết kế</span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 8 }}>
+                {(p.options ?? []).map((o, i) => {
+                  const on = (p.chosen ?? 0) === i;
+                  return (
+                    <div key={i} style={{ display: 'grid', gap: 4, padding: 4, borderRadius: 10, border: `2px solid ${on ? '#6366f1' : 'var(--c334155)'}` }}>
+                      <div style={{ aspectRatio: '4 / 5', borderRadius: 7, overflow: 'hidden', background: 'var(--c0f172a)', display: 'grid', placeItems: 'center' }}>
+                        {o.url ? <img src={o.url} alt={o.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ fontSize: 11, color: 'var(--c64748b)' }}>Đang dựng…</span>}
+                      </div>
+                      <span style={{ fontSize: 11, color: 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name}</span>
+                      <button type="button" disabled={done || on || !o.url || !api.choose || Boolean(busy)}
+                        onClick={() => api.choose && void run(`opt${i}`, () => api.choose!(day, i))}
+                        style={btn(!on, done || !o.url || Boolean(busy))}>{on ? 'Đang dùng' : busy === `opt${i}` ? 'Đang đổi…' : 'Chọn'}</button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <label style={{ display: 'grid', gap: 4 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)', textTransform: 'uppercase', letterSpacing: '.04em' }}>1 · Caption đăng</span>

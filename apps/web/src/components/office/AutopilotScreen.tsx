@@ -14,6 +14,7 @@ import { SalonShell } from '../SalonShell';
 import { useAuth } from '../../lib/auth';
 import { apiBlob, apiFetch, apiUploadForm, liveRead } from '../../lib/api';
 import { designAny, type DesignSpec } from '../../lib/autopilot-design';
+import { designAllOptions, type DrawTemplate } from '../../lib/design-template';
 import { designFontClass, useDesignFonts } from '../../lib/design-fonts';
 import { clipFormat } from './studio-render';
 import { Card, PageTitle, PreviewNote, btn, useVi } from './OfficeKit';
@@ -109,7 +110,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
     if (!token || designing.current || typeof document === 'undefined' || document.visibilityState !== 'visible') return;
     designing.current = true;
     try {
-      const todo = await apiFetch<{ items: { id: string; spec: DesignSpec; assets: { id: string; mediaType: string; words?: { t: string; s: number; e: number }[] }[] }[] }>('/autopilot/design/todo', { token, quiet: true });
+      const todo = await apiFetch<{ items: { id: string; spec: DesignSpec & { options?: { template?: DrawTemplate }[] }; assets: { id: string; mediaType: string; words?: { t: string; s: number; e: number }[] }[] }[] }>('/autopilot/design/todo', { token, quiet: true });
       const mp4 = clipFormat()?.ext === 'mp4';
       const items = todo.items.filter((x) => x.spec.kind === 'photo' || mp4);
       let n = 0;
@@ -117,10 +118,14 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
         setDesign({ n: n + 1, of: items.length });
         try {
           const blobs = await Promise.all(it.assets.map(async (a) => ({ mediaType: a.mediaType, words: a.words ?? [], blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
-          const out = await designAny(it.spec, blobs);
-          const f = new FormData(); f.append('file', out.blob, out.name);
-          const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);
-          await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url } });
+          const outs = await designAllOptions(it.spec, blobs,
+            (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000),
+            () => designAny(it.spec, blobs));
+          for (const out of outs) {
+            const f = new FormData(); f.append('file', out.blob, out.name);
+            const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);
+            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url, ...(out.opt !== undefined ? { opt: out.opt } : {}) } });
+          }
         } catch {
           const k = (failed.current.get(it.id) ?? 0) + 1;
           failed.current.set(it.id, k);

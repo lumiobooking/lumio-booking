@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -60,7 +60,7 @@ export class AutopilotController {
 
   // rt361: the designed version, drawn in the browser.
   @Get('design/todo')
-  designTodo(@CurrentUser() user: AuthenticatedUser) { return this.svc.designTodo(user); }
+  designTodo(@CurrentUser() user: AuthenticatedUser, @Query('id') id?: string) { return this.svc.designTodo(user, id); }
 
   @Get('assets/:id/bytes')
   async bytes(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Res() res: Response) {

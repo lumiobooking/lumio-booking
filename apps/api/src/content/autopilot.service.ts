@@ -624,10 +624,11 @@ export class AutopilotService {
    * that asks draws them (canvas) and sends each back with designDone. Only
    * posts at least 20 minutes away, so nothing changes under a post going out.
    */
-  async designTodo(user: AuthenticatedUser) {
+  async designTodo(user: AuthenticatedUser, onlyId?: string) {
     const tenantId = this.scope(user);
+    // rt605: `onlyId` = the one post somebody just asked to be designed again, drawn in their own browser
     const rows: Row[] = await this.db.scheduledPost.findMany({
-      where: { tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
+      where: { tenantId, ...(onlyId ? { id: String(onlyId) } : {}), designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
       orderBy: { scheduledAt: 'asc' }, take: 6, select: { id: true, designSpec: true, media: true, channels: true },
     }).catch(() => []);
     const ids = [...new Set(rows.flatMap((r) => ((r.designSpec as { assetIds?: string[] } | null)?.assetIds ?? [])))];

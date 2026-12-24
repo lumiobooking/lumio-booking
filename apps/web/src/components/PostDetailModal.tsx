@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { useIsMobile } from '../lib/responsive';
 import { ind } from '../lib/ui-industry';
+import { designFontClass, useDesignFonts } from '../lib/design-fonts';
 
 /**
  * ONE POST, IN FULL, WITHOUT LEAVING THE CALENDAR.
@@ -102,6 +103,8 @@ export function PostDetailModal({
   // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
   const [sel, setSel] = useState(0);
   const [redo, setRedo] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
+  // rt605: this window draws the new design itself, so it needs the designer's typefaces
+  useDesignFonts();
   const T = (a: string, b: string) => ind(vi ? a : b);
   const mobile = useIsMobile(760);
   // "instagram: User access is restricted · facebook: …" — the error names the
@@ -144,7 +147,8 @@ export function PostDetailModal({
       role="dialog"
       aria-modal="true"
       onClick={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(2,6,23,.72)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: mobile ? 8 : 24 }}
+      className={designFontClass}
+      style={{ fontFamily: 'inherit', position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(2,6,23,.72)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: mobile ? 8 : 24 }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -310,9 +314,12 @@ export function PostDetailModal({
             {post.held?.note && <Row k={T('Tiệm nhắn', 'Client')} v={<span style={{ color: 'var(--ink-warn)' }}>{post.held.note}</span>} />}
           </div>
 
-          {(post.designing || redo.text) && (
-            <div role="status" style={{ fontSize: 13, lineHeight: 1.5, fontWeight: 600, color: redo.text && !redo.ok ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
-              {redo.text && !redo.ok ? redo.text : T('Máy đang thiết kế lại bài này. Ảnh mới tự thay vào sau vài phút.', 'This post is being designed again. The new picture replaces this one in a few minutes.')}
+          {(post.designing || redo.busy || redo.text) && (
+            <div role="status" style={{ fontSize: 13, lineHeight: 1.5, fontWeight: 600, color: redo.busy ? 'var(--ink-warn)' : redo.ok ? 'var(--ink-good)' : redo.text ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
+              {redo.busy ? T('Đang thiết kế lại… khoảng nửa phút, đừng đóng cửa sổ này.', 'Designing again… about half a minute, keep this window open.')
+                : redo.ok ? T('Đã thiết kế lại xong. Bấm từng ảnh bên trái để xem.', 'Designed again. Tap each picture on the left to look.')
+                  : redo.text ? redo.text
+                    : T('Bài này đang chờ thiết kế lại. Bấm "Thiết kế lại" để dựng ngay tại đây.', 'This post is waiting to be designed again. Press "Design again" to draw it here now.')}
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto', paddingTop: 4 }}>
@@ -321,11 +328,11 @@ export function PostDetailModal({
                 ✏️ {T('Sửa bài', 'Edit')}
               </button>
             )}
-            {onRedesign && post.canRedesign && !post.designing && !redo.ok && (
+            {onRedesign && (post.canRedesign || post.designing) && !redo.ok && (
               <button type="button" disabled={busy || redo.busy}
-                onClick={async () => { setRedo({ busy: true }); const why = await onRedesign(); setRedo(why ? { busy: false, ok: false, text: why } : { busy: false, ok: true, text: 'ok' }); }}
+                onClick={async () => { setRedo({ busy: true }); const why = await onRedesign(); setRedo(why ? { busy: false, ok: false, text: why } : { busy: false, ok: true, text: 'ok' }); setSel(0); }}
                 style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
-                {redo.busy ? T('Đang gửi…', 'Sending…') : T('Thiết kế lại', 'Design again')}
+                {redo.busy ? T('Đang thiết kế…', 'Designing…') : T('Thiết kế lại', 'Design again')}
               </button>
             )}
             {onPublishWithout && failedChannel && !live && (

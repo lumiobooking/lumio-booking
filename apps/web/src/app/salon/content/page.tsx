@@ -2269,8 +2269,13 @@ function Inner() {
             onPublishWithout={(ch) => { setDetailId(null); void postAction(p.id, 'publish', [ch]); }}
             onCancel={() => { setDetailId(null); void postAction(p.id, 'cancel'); }}
             onRedesign={canEditPlan ? async () => {
-              try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/redesign`, { method: 'POST', token }); void loadQueue(); return null; }
+              // rt605: queued, then drawn at once in THIS browser — no waiting on the designer machine
+              try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/redesign`, { method: 'POST', token }); }
               catch (e) { return e instanceof Error ? e.message : 'error'; }
+              const { drawPostNow } = await import('../../../lib/design-run');
+              const why = await drawPostNow(token, p.id);
+              await loadQueue();
+              return why;
             } : null}
           />
         );

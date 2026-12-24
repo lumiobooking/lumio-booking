@@ -868,7 +868,7 @@ export class SocialPublishService {
         mediaPurged: Boolean(r.mediaPurgedAt),
         // rt604: what the reading view needs to show the whole post and offer "Thiết kế lại" on it
         wide: sizedUrl(design.spec, this.mediaOf(r)[0]?.url, 'wide'),
-        designing: design.state === 'todo',
+        designing: design.state === 'todo' && (r.status === 'draft' || r.status === 'scheduled'),
         canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,
         // Only meaningful while it is still waiting; a posted row's page state
         // says nothing about what already went out.

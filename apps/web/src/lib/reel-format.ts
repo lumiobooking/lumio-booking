@@ -174,7 +174,20 @@ export function reelFace(own: (px: number) => string, voice?: string, italic = f
 }
 
 const isStill = (p: Pic) => !('videoWidth' in (p.el as object));
-function source(ctx: Ctx, p: Pic | undefined, x: number, y: number, w: number, h: number, zoom: number, focus: [number, number], r = 0, T = 0) {
+
+/**
+ * rt628 — WHAT A RENDER CAN AFFORD. A reel drawn frame by frame (rt625) is not
+ * racing a clock, so each frame may cost what it costs: a real grade on the
+ * footage, real blur through a cut and behind a card. The recorder (the
+ * fallback for a browser that cannot encode) still draws in real time and
+ * keeps the cheap versions. The renderer turns this on for its run.
+ */
+let rich = false;
+export function reelRich(on: boolean) { rich = on; }
+/** The grade: a little contrast and colour, a touch of warmth — phone footage under salon light comes out flat and cold. */
+const GRADE = 'contrast(1.08) saturate(1.14) brightness(1.02) sepia(0.06)';
+const backOut = (x: number) => { const q = Math.max(0, Math.min(1, x)) - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; };
+function source(ctx: Ctx, p: Pic | undefined, x: number, y: number, w: number, h: number, zoom: number, focus: [number, number], r = 0, T = 0, blur = 0) {
   ctx.save(); rr(ctx, x, y, w, h, r); ctx.clip();
   ctx.fillStyle = '#111'; ctx.fillRect(x, y, w, h);
   if (p && p.w && p.h) {
@@ -182,7 +195,9 @@ function source(ctx: Ctx, p: Pic | undefined, x: number, y: number, w: number, h
     const still = isStill(p); const z = still ? zoom * 1.035 : zoom;
     const c = coverRect(p.w, p.h, w, h, z, focus[0], focus[1]);
     const dx = still ? Math.sin(T * 0.83) * w * 0.006 : 0; const dy = still ? Math.cos(T * 0.61) * h * 0.005 : 0;
-    ctx.drawImage(p.el, x + c.x + dx, y + c.y + dy, c.dw, c.dh); // no canvas filter here: on every frame of a 1080×1920 recording it costs frames
+    // graded, and blurred through a cut, when the reel is rendered; plain when it is recorded in real time (a filter there costs frames)
+    if (rich) ctx.filter = blur > 0.5 ? `blur(${blur.toFixed(1)}px) ${GRADE}` : GRADE;
+    ctx.drawImage(p.el, x + c.x + dx, y + c.y + dy, c.dw, c.dh); ctx.filter = 'none';
   }
   ctx.restore();
 }
@@ -197,6 +212,10 @@ let soft: HTMLCanvasElement | null = null; let softer: HTMLCanvasElement | null 
 function backdrop(ctx: Ctx, p: Pic | undefined, W: number, H: number, tint: string, dim: number) {
   ctx.fillStyle = tint; ctx.fillRect(0, 0, W, H);
   if (!p || !p.w || !p.h || typeof document === 'undefined') return;
+  if (rich) { // a true out-of-focus copy of the footage
+    const c = coverRect(p.w, p.h, W, H, 1.3, 0.5, 0.5); ctx.save(); ctx.filter = `blur(${Math.round(W * 0.034)}px) saturate(1.2)`; ctx.drawImage(p.el, c.x, c.y, c.dw, c.dh); ctx.filter = 'none';
+    ctx.globalAlpha = dim; ctx.fillStyle = '#0C0A08'; ctx.fillRect(0, 0, W, H); ctx.restore(); return;
+  }
   // down in two steps and up in two: each step averages, so no blocks or bands show when it fills the frame
   soft ??= Object.assign(document.createElement('canvas'), { width: 144, height: 256 }); softer ??= Object.assign(document.createElement('canvas'), { width: 144, height: 256 });
   const a = soft.getContext('2d')!; a.imageSmoothingEnabled = true; a.imageSmoothingQuality = 'high';
@@ -236,10 +255,14 @@ export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: num
   const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
   // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor
   const zoom = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * (p * p * (3 - 2 * p));
-  // a hard cut lands with a small punch-in that settles in a fifth of a second — the cut is felt, not smoothed over
-  const punch = plan.format === 'beats' || (plan.format === 'reveal' && s.mode === 'full' && i > 0) ? 1 + 0.07 * (1 - ease(t / 0.2)) : 1;
+  // rt628: the camera goes THROUGH a cut — it rushes in as a shot ends and lands, settling, as the next begins, with
+  // the picture smeared for those few frames. It is the cut an editor makes by hand; a bare jump reads as a slideshow.
+  const through = plan.format === 'beats' || plan.format === 'reveal'; const D = 0.2;
+  const zin = through && i > 0 ? 1 - ease(t / D) : 0;
+  const zout = through && i < plan.shots.length - 1 && s.len - t < D ? ((D - (s.len - t)) / D) ** 2 : 0;
+  const punch = 1 + 0.2 * zin + 0.16 * zout; const smear = (zin + zout) * 18 * k;
   ctx.save(); ctx.textBaseline = 'alphabetic';
-  if (s.mode === 'full') { source(ctx, srcs[s.src], 0, 0, W, H, zoom * punch, s.focus, 0, T); vignette(ctx, W, H); }
+  if (s.mode === 'full') { source(ctx, srcs[s.src], 0, 0, W, H, zoom * punch, s.focus, 0, T, smear); vignette(ctx, W, H); }
   else if (s.mode === 'split') {
     const gap = 12 * k; const hh = (H - gap) / 2; const e = ease(t / 0.28);
     ctx.fillStyle = pal.tone; ctx.fillRect(0, 0, W, H);
@@ -321,10 +344,49 @@ function glints(ctx: Ctx, W: number, H: number, k: number, t: number, colour: st
   ctx.restore();
 }
 
+/**
+ * rt628: where the reel is, as the bars at the top of a story — one per shot,
+ * filling as it plays. It gives the eye a rhythm to follow and says the reel
+ * is short, which keeps a viewer to the end.
+ */
+function bars(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, ink: string) {
+  const k = W / 1080; const x0 = W * SAFE.x0; const wide = W * (SAFE.x1 - SAFE.x0); const n = plan.shots.length; const gap = 8 * k; const bw = (wide - gap * (n - 1)) / n; const y = H * SAFE.y0; const h = 6 * k;
+  ctx.save();
+  plan.shots.forEach((sh, j) => {
+    const x = x0 + j * (bw + gap); const done = Math.max(0, Math.min(1, (T - sh.at) / sh.len));
+    ctx.globalAlpha = 0.38; ctx.fillStyle = ink; rr(ctx, x, y, bw, h, h / 2); ctx.fill();
+    if (done > 0) { ctx.globalAlpha = 1; rr(ctx, x, y, Math.max(h, bw * done), h, h / 2); ctx.fill(); }
+  });
+  ctx.restore();
+}
+
+/**
+ * rt628: a round stamp that turns slowly — the invitation and the shop's name
+ * set around a disc in the shop's colour. It lands at the pay-off in the
+ * corner farthest from what the shot is about, so it never sits on the work.
+ */
+function stamp(ctx: Ctx, W: number, H: number, k: number, since: number, text: string, focus: [number, number], fill: string, ink: string) {
+  if (since <= 0 || !text.trim()) return;
+  const spots: [number, number][] = [[0.27, 0.27], [0.69, 0.27], [0.69, 0.56]]; // (the lower left belongs to the invitation)
+  let at = spots[0]; let far = -1; for (const sp of spots) { const d = Math.hypot(sp[0] - focus[0], sp[1] - focus[1]); if (d > far) { far = d; at = sp; } }
+  const land = backOut(since / 0.45); const R = 134 * k * land; if (R < 2) return;
+  ctx.save(); ctx.translate(W * at[0], H * at[1]); ctx.rotate(-0.25 + since * 0.5);
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 24 * k; ctx.shadowOffsetY = 8 * k; ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowColor = 'transparent'; ctx.strokeStyle = ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.arc(0, 0, R * 0.56, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  // the words, letter by letter, round the rim
+  const px = R * 0.2; ctx.font = bodyFont(px, 700); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const ring = `${text.toLocaleUpperCase('vi')} \u2022 `; let line = ring; while (ctx.measureText(line + ring).width < 2 * Math.PI * R * 0.78 * 0.98) line += ring;
+  const chars = [...line]; const step = (Math.PI * 2) / chars.length;
+  chars.forEach((ch, j) => { ctx.save(); ctx.rotate(j * step); ctx.translate(0, -R * 0.78); ctx.fillText(ch, 0, 0); ctx.restore(); });
+  // an arrow at the heart of it, which does not turn with the rim
+  ctx.rotate(-(-0.25 + since * 0.5)); ctx.font = bodyFont(R * 0.62, 700); ctx.fillText('\u2192', 0, R * 0.03);
+  ctx.restore();
+}
+
 /** The shop's name, small, at the top of the safe area — on every frame, so a reel shared on its own still says whose it is. */
 function kicker(ctx: Ctx, W: number, H: number, w: Words, ink: string, shadow: boolean, a = 1) {
   const text = up(w.salon).slice(0, 30); if (!text) return;
-  const k = W / 1080; const px = 38 * k; const x = W * SAFE.x0; const y = H * (SAFE.y0 + 0.024);
+  const k = W / 1080; const px = 38 * k; const x = W * SAFE.x0; const y = H * (SAFE.y0 + 0.036);
   // over footage the name sits on a soft fall of shade from the top, so it reads on a white towel as on a dark table
   if (shadow) { const g = ctx.createLinearGradient(0, 0, 0, H * 0.24); g.addColorStop(0, `rgba(10,8,6,${0.5 * a})`); g.addColorStop(1, 'rgba(10,8,6,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.24); }
   ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = ink; if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 14 * k; }
@@ -363,26 +425,29 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
       invite(ctx, cta, x0 + px * 0.5, H * 0.7, px, pal.accent, pal.onAccent, T - plan.payoffFrom);
     }
     glints(ctx, W, H, k, T - plan.shots[plan.shots.length - 1].at - 0.15, pal.cream);
+    ctx.globalAlpha = 1; bars(ctx, W, H, plan, T, pal.cream);
+    stamp(ctx, W, H, k, T - plan.payoffFrom - 0.35, [w.sub, w.salon].filter(Boolean).join(' \u2022 '), plan.shots[plan.shots.length - 1].focus, pal.cream, pal.ink);
   } else if (plan.format === 'beats') {
     kicker(ctx, W, H, w, pal.cream, true);
-    // the count of the cut, where an editor's eye goes: 01/05 — numbers only, no words
-    ctx.save(); ctx.font = monoFont(30 * k, true); ctx.textAlign = 'right'; ctx.fillStyle = pal.cream; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 10 * k;
-    ctx.fillText(`${String(i + 1).padStart(2, '0')}/${String(plan.shots.length).padStart(2, '0')}`, W * SAFE.x1, H * (SAFE.y0 + 0.022)); ctx.restore();
+    bars(ctx, W, H, plan, T, pal.cream);
     if (T < plan.hookUntil) {
       scrim(ctx, W, H, 0.36, 0.7 * out);
       const head = reelFace(displayFont, w.voice); const f = fitted(ctx, head, up(w.headline), wide, 4, 158 * k, 70 * k, H * 0.3, 1.02);
       const top = H * 0.735 - f.lines.length * f.px * 1.02;
       ctx.font = head(f.px); ctx.fillStyle = pal.cream;
+      // each line rises out of its own slot, like type pushed up through a gap — set motion, not a pop
       f.lines.forEach((line, n) => {
-        const a = popIn(T - 0.06 - n * 0.11); if (a.alpha <= 0) return;
-        ctx.save(); ctx.globalAlpha = out * a.alpha; ctx.translate(x0, top + f.px * 0.86 + n * f.px * 1.02); ctx.scale(a.scale, a.scale); ctx.fillText(line, 0, 0); ctx.restore();
+        const q = (T - 0.06 - n * 0.1) / 0.38; if (q <= 0) return;
+        const base = top + f.px * 0.86 + n * f.px * 1.02; const rise = (1 - backOut(q)) * f.px * 1.1;
+        ctx.save(); ctx.globalAlpha = out; ctx.beginPath(); ctx.rect(0, base - f.px * 0.95, W, f.px * 1.12); ctx.clip(); ctx.fillText(line, x0, base + rise); ctx.restore();
       });
       // the accent: a stroke of the shop's colour under the last line, drawn as the hook finishes landing
       const lastLine = f.lines[f.lines.length - 1] ?? ''; ctx.globalAlpha = out;
       stroke(ctx, x0, top + f.lines.length * f.px * 1.02 + 26 * k, Math.min(wide, ctx.measureText(lastLine).width), k, pal.accent, (T - 0.3 - f.lines.length * 0.11) / 0.35);
       ctx.globalAlpha = 1;
     }
-    if (payoff > 0 && cta) { scrim(ctx, W, H, 0.5, 0.5 * payoff); const px = 60 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700); invite(ctx, cta, x0 + px * 0.5, H * 0.7, px, pal.accent, pal.onAccent, T - plan.payoffFrom); }
+    if (payoff > 0 && cta) { scrim(ctx, W, H, 0.5, 0.5 * payoff); const px = 60 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700); invite(ctx, cta, x0 + px * 0.5, H * 0.7, px, pal.accent, pal.onAccent, T - plan.payoffFrom); ctx.globalAlpha = 1;
+      stamp(ctx, W, H, k, T - plan.payoffFrom - 0.3, [w.sub, w.salon].filter(Boolean).join(' \u2022 '), plan.shots[plan.shots.length - 1].focus, pal.cream, pal.ink); }
   } else if (plan.format === 'editorial') {
     kicker(ctx, W, H, w, lightBg ? pal.ink : pal.cream, !lightBg);
     const ink = lightBg ? pal.ink : pal.cream;
@@ -437,12 +502,12 @@ export function paintEnd(ctx: Ctx, W: number, H: number, plan: ReelPlan, t: numb
   ctx.globalAlpha = a2; ctx.fillRect(cx - 50 * k * a2, below + 34 * k, 100 * k * a2, 3 * k);
   const a3 = popIn(t - 0.5);
   if (w.sub && a3.alpha > 0) {
-    const px = 48 * k; ctx.font = bodyFont(px, 700); const text = `${w.sub} →`; const tw = ctx.measureText(text).width;
-    ctx.save(); ctx.globalAlpha = a3.alpha; ctx.translate(cx, below + 130 * k); ctx.scale(a3.scale, a3.scale); ctx.textAlign = 'left';
-    chipLine(ctx, text, -tw / 2, 0, px, clean || !calm ? pal.accent : pal.cream, clean || !calm ? pal.onAccent : pal.ink); ctx.restore();
+    const px = 56 * k; ctx.font = bodyFont(px, 700); const text = `${w.sub} →`; const tw = ctx.measureText(text).width;
+    ctx.save(); ctx.globalAlpha = a3.alpha; ctx.textAlign = 'left';
+    invite(ctx, text, cx - tw / 2, below + 150 * k, px, clean || !calm ? pal.accent : pal.cream, clean || !calm ? pal.onAccent : pal.ink, t - 0.5); ctx.restore();
   }
   const a4 = ease((t - 0.75) / 0.4);
-  if (w.link && a4 > 0) { const px = 30 * k; ctx.globalAlpha = a4; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = monoFont(px); ctx.fillText(w.link.slice(0, 44), cx, below + 230 * k); }
+  if (w.link && a4 > 0) { const px = 30 * k; ctx.globalAlpha = a4; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = monoFont(px); ctx.fillText(w.link.slice(0, 44), cx, below + 262 * k); }
   ctx.restore();
 }
 

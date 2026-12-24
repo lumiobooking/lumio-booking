@@ -12,7 +12,7 @@ import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Tra
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
-import { isReelFormat, paintEnd, paintShot, paintWords, reelPalette, reelPlan, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
+import { isReelFormat, paintEnd, paintShot, paintWords, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -523,7 +523,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       snap.drawImage(hold, 0, 0);
     }
     playing = [];
-    await playFor(plan.end, (t) => { paintEnd(ctx, W, H, plan, t, hold, words, pal); loopBack(ctx, first, t); }, (t) => onProgress?.(Math.min(1, (plan.body + t) / plan.total)));
+    await playFor(plan.end, (t) => { paintEnd(ctx, W, H, plan, t, hold, words, pal); }, (t) => onProgress?.(Math.min(1, (plan.body + t) / plan.total)));
     return await r.stop();
   } finally {
     music?.stop(); if (holdClips) holdListeners.delete(holdClips); setHold('clip', false);
@@ -646,7 +646,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
       },
       error: (e) => { got.broke = e instanceof Error ? e : new Error(String(e)); },
     });
-    encoder.configure(cfg);
+    encoder.configure(cfg); reelRich(true);
     const total = Math.round(plan.total * FPS); const bodyFrames = Math.round(plan.body * FPS);
     let pal: ReturnType<typeof reelPalette> | null = null; let first: HTMLCanvasElement | null = null; let lastShot = -1;
     const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice };
@@ -665,7 +665,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         if (!first && f === 2) first = copyOf(hold);
       } else {
         if (!pal) pal = reelPalette(spec.accent, null, spec.sig?.paper);
-        const t = T - plan.body; paintEnd(ctx, W, H, plan, t, hold, words, pal); loopBack(ctx, first, t);
+        const t = T - plan.body; paintEnd(ctx, W, H, plan, t, hold, words, pal); // (no melt back to the first frame: a reel paused on its last frame showed a ghost of the end card over the footage)
       }
       const vf = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
       encoder.encode(vf, { keyFrame: f % FPS === 0 }); vf.close();
@@ -680,6 +680,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     onProgress?.(1);
     return { blob: new Blob([file as BlobPart], { type: 'video/mp4' }), ext: 'mp4' };
   } finally {
+    reelRich(false);
     try { if (encoder && encoder.state !== 'closed') encoder.close(); } catch { /* already closed */ }
     for (const x of vids) URL.revokeObjectURL(x.url);
     for (const u of urls) URL.revokeObjectURL(u);

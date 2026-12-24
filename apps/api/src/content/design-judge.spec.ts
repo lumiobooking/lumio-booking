@@ -53,3 +53,11 @@ describe('rt609 which posts are looked at', () => {
     expect(mayJudge({ status: 'draft', designState: 'done', designSpec: { ...spec, rendered: ['https://m/1.jpg', null, 'https://m/3.jpg'] } })).toBeNull();
   });
 });
+
+describe('rt617 the reason never leans on a design\u2019s number', () => {
+  it('"Thiết kế 0 để móng tay nổi bật" reads as "Mẫu này để móng tay nổi bật"', () => {
+    const v = parseVerdict('{"designs":[{"score":9},{"score":5}],"why":"Thiết kế 0 để móng tay nổi bật, chữ rõ ràng."}', 2)!;
+    expect(v.why).toBe('Mẫu này để móng tay nổi bật, chữ rõ ràng.');
+    expect(parseVerdict('{"designs":[{"score":9},{"score":5}],"why":"Design #1 keeps the nails clear."}', 2)!.why).toBe('Mẫu này keeps the nails clear.');
+  });
+});

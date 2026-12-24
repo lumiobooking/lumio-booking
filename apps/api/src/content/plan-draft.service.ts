@@ -305,7 +305,10 @@ export class PlanDraftService {
   private async specOf(
     tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, e: PlanSheet[string],
     design: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, headline: string, framing: unknown, photoCount: number,
+    /** rt617: how many times this post has been designed AGAIN — each time it is offered the next looks, not the same three */
+    redo = 0,
   ) {
+    const turn = dayIndex(day) + Math.max(0, Math.floor(redo));
     const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
     const brain: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BRAIN_KEY } } }).catch(() => null);
     const style = withHouseStyle(styleFor(info.industry), brainKnobs(readBrain(brain?.value ?? null)));
@@ -322,19 +325,19 @@ export class PlanDraftService {
     const tpls = spec.kind === 'photo' && this.templates ? await this.templates.optionsFor(tenantId, useOf(e)).catch(() => []) : [];
     // rt592: with no template chosen, the trade's own compositions are drawn instead (up to three, turned by
     // the day so the feed varies); the team picks one. One only → it is simply the design.
-    const comps = spec.kind === 'photo' && !tpls.length ? composesFor(style.key, photoCount, dayIndex(day)) : [];
+    const comps = spec.kind === 'photo' && !tpls.length ? composesFor(style.key, photoCount, turn) : [];
     // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
     const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
     const dressed = occasion ? { ...spec, occasion } : spec;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
     // drawn in when a recipe cannot be, and what an older open page draws. rt608: an occasion post wears them too.
-    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, dayIndex(day)) : [];
+    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn) : [];
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
       // rt613: on one day in three the last of the three is a look the monthly refresh added (when this trade has any)
-      const opts = withLearned(recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), await this.learnedLooks(), style.key, photoCount, dayIndex(day));
-      return { ...dressed, compose: fall, options: opts, rendered: [] };
+      const opts = withLearned(recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), await this.learnedLooks(), style.key, photoCount, turn);
+      return { ...dressed, compose: fall, options: opts, rendered: [], ...(redo > 0 ? { redo } : {}) };
     }
     return tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
       : comps.length > 1 ? { ...dressed, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
@@ -385,7 +388,9 @@ export class PlanDraftService {
     // until the new one is ready. (Refusing here was a dead end for the person looking at the post.)
     if (p.status !== 'draft' && p.status !== 'scheduled') throw new BadRequestException('Bài này không còn ở trạng thái thiết kế lại được.');
     if (new Date(p.scheduledAt).getTime() < Date.now() + 30 * 60 * 1000) throw new BadRequestException('Bài sắp tới giờ đăng, không kịp dựng lại.');
-    const old = (p.designSpec ?? {}) as { kind?: string; headline?: string; assetIds?: string[] };
+    const old = (p.designSpec ?? {}) as { kind?: string; headline?: string; assetIds?: string[]; redo?: unknown };
+    // rt617: "design again" must give something NEW — the same three looks drawn a second time look like nothing happened
+    const redo = (Number.isInteger(old.redo) ? Number(old.redo) : 0) + 1;
     const ids: string[] = ((Array.isArray(old.assetIds) && old.assetIds.length ? old.assetIds : Array.isArray(p.assetIds) ? p.assetIds : []) as unknown[]).map(String).slice(0, 5);
     if (!ids.length) throw new BadRequestException('Bài này không do máy dựng (ảnh do nhân viên đặt vào), nên không có gì để dựng lại.');
     const rows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids }, purgedAt: null }, select: { id: true, mediaType: true, category: true, framing: true, url: true } }).catch(() => []);
@@ -396,7 +401,7 @@ export class PlanDraftService {
     const info = await this.info(tenantId);
     // rt614: a redesign also puts right a headline that was drawn in the wrong language
     const headline = inLanguage(String(old.headline ?? ''), info.lang, fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry), info.name);
-    const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length);
+    const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length, redo);
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
     const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never, ...(album ? { media: album as never } : {}) } });

@@ -34,6 +34,17 @@ describe('rt602 — a plan post can be designed again', () => {
     return { svc, posts, team, audit };
   }
 
+  it('rt617: every "design again" offers looks the post did not have the time before', async () => {
+    const { svc, posts, team } = make();
+    const looks = () => ((posts[0].designSpec as { options?: { recipe: string }[] }).options ?? []).map((o) => o.recipe);
+    await svc.redesign(team('tenant-a'), day); const first = looks();
+    await svc.redesign(team('tenant-a'), day); const second = looks();
+    await svc.redesign(team('tenant-a'), day); const third = looks();
+    expect(first).toHaveLength(3); expect(second).toHaveLength(3);
+    expect(second.filter((k) => first.includes(k))).toEqual([]); expect(third.filter((k) => second.includes(k))).toEqual([]);
+    expect((posts[0].designSpec as { redo?: number }).redo).toBe(3);
+  });
+
   it('the draft goes back to the designer with a fresh design by today\'s rules, and keeps its old picture meanwhile', async () => {
     const { svc, posts, team, audit } = make();
     await svc.redesign(team('tenant-a'), day);

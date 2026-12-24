@@ -28,7 +28,7 @@ export function judgeQuestion(trade: string, n: number): string {
     + '- "score" 1-10: the work in the photo (nails, lashes, the dish, the room) is clearly visible and is the hero; every line of type is easy to read against what is behind it; the layout is balanced and looks made by a professional; it suits this trade.\n'
     + '- "bad": true only for a real defect — type or a shape covers the main subject or a face, a line of type is hard to read, type is cut off or overlaps other type, or the photo is cropped so the subject is lost.\n'
     + 'Judge only what you see. Do not prefer a design for its position in the list.\n'
-    + `Return JSON: {"designs":[{"score":n,"bad":true|false} × ${n}],"why":"one short sentence in Vietnamese (at most 18 words) saying why the best one is best"}`;
+    + `Return JSON: {"designs":[{"score":n,"bad":true|false} × ${n}],"why":"one short sentence in Vietnamese (at most 18 words) saying why the best one is best — describe the design, never refer to it by its number"}`;
 }
 
 /**
@@ -53,7 +53,8 @@ export function parseVerdict(text: unknown, n: number): Verdict | null {
   const scores = list.map((d) => Number(d?.score));
   if (scores.some((s) => !Number.isFinite(s) || s < 1 || s > 10)) return null;
   const bad = list.map((d) => d?.bad === true);
-  const why = stripFlags(String(o.why ?? '')).replace(/\s+/g, ' ').trim().slice(0, 140);
+  // a design's number means nothing to the person reading (the picker shows names), so a reason that leans on it is reworded
+  const why = stripFlags(String(o.why ?? '')).replace(/(thiết kế|mẫu|phương án|design)\s*(số\s*|thứ\s*|#\s*)?\d+/giu, 'Mẫu này').replace(/\s+/g, ' ').trim().slice(0, 140);
   return { pick: pickBest(scores, bad), scores: scores.map((s) => Math.round(s * 10) / 10), bad, why };
 }
 

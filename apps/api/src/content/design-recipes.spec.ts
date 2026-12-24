@@ -42,3 +42,12 @@ describe('rt611 autopilot\'s own photo posts get the same three looks', () => {
   });
   it('a post with no photo gets none', () => { expect(recipeOptions('NAIL', 0, 1)).toEqual({}); });
 });
+
+describe('rt617 designing a post again offers NEW looks', () => {
+  it.each(Object.keys(RECIPES_BY_TRADE))('%s: the next turn shares no look with this one, for a one-photo and a three-photo post', (t) => {
+    for (const photos of [1, 3]) for (let d = 1; d <= 31; d += 1) {
+      const now = recipesFor(t, photos, d).map((r) => r.key); const again = recipesFor(t, photos, d + 1).map((r) => r.key);
+      expect(again.filter((k) => now.includes(k))).toEqual([]);
+    }
+  });
+});

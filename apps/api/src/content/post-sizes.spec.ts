@@ -131,3 +131,18 @@ describe('rt596 — a design part is saved to its own salon’s post only (tenan
     expect((posts[0].media as { url: string }[])[0].url).toBe(A);
   });
 });
+
+import { designOptionsOf } from './post-sizes';
+describe('rt606 — the design options shown where the post is looked at', () => {
+  const spec = { options: [{ compose: 'poster', name: 'Áp phích' }, { compose: 'swatch', name: 'Bảng màu' }, { template: { name: 'Mẫu của Hà' } }], rendered: ['https://m/1.jpg', null, 'https://m/3.jpg'] };
+  it('each drawn option has its name, picture and number; the one on the post is marked; one not drawn yet is left out', () => {
+    expect(designOptionsOf(spec, 'https://m/3.jpg')).toEqual([
+      { opt: 0, name: 'Áp phích', url: 'https://m/1.jpg', on: false },
+      { opt: 2, name: 'Mẫu của Hà', url: 'https://m/3.jpg', on: true },
+    ]);
+  });
+  it('a post with a single design, or none, offers nothing to choose', () => {
+    expect(designOptionsOf({ compose: 'poster' }, 'https://m/1.jpg')).toEqual([]);
+    expect(designOptionsOf(null, null)).toEqual([]);
+  });
+});

@@ -43,6 +43,12 @@ export class PlanDraftController {
     return this.drafts.draft(user, day);
   }
 
+  /** rt606: pick one of the drawn design options for the post open on the calendar. Team only. */
+  @Post('post/:id/choose')
+  choosePost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { opt?: number }) {
+    return this.drafts.choosePost(user, id, body?.opt);
+  }
+
   /** rt603: the same for the one post open on the calendar, by its id. Team only; drafts only. */
   @Post('post/:id/redesign')
   redesignPost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {

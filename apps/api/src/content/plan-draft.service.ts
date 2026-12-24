@@ -389,7 +389,21 @@ export class PlanDraftService {
     const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day];
     if (!e?.postId) throw new BadRequestException('Ngày này chưa có bài nháp.');
     const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, media: true, designSpec: true } }).catch(() => null);
-    if (!p || p.status === 'cancelled' || p.status === 'posted') throw new BadRequestException('Bài không còn đổi được.');
+    await this.chooseOne(user, tenantId, p, opt, day);
+    return { ok: true, view: await this.viewOf(tenantId, day) };
+  }
+
+  /** rt606: the same choice, made on the post open on the calendar (by its id). */
+  async choosePost(user: AuthenticatedUser, postId: unknown, opt: unknown) {
+    const tenantId = this.team(user);
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), tenantId }, select: { id: true, status: true, media: true, designSpec: true } }).catch(() => null);
+    if (!p) throw new NotFoundException('Không tìm thấy bài này.');
+    await this.chooseOne(user, tenantId, p, opt, null);
+    return { ok: true, id: p.id };
+  }
+
+  private async chooseOne(user: AuthenticatedUser, tenantId: string, p: Row, opt: unknown, day: string | null) {
+    if (!p || p.status === 'cancelled' || p.status === 'posted' || p.status === 'publishing') throw new BadRequestException('Bài không còn đổi được.');
     const ds = (p.designSpec ?? {}) as { rendered?: (string | null)[] };
     const i = Number(opt);
     const url = Array.isArray(ds.rendered) && Number.isInteger(i) ? ds.rendered[i] : null;
@@ -397,7 +411,6 @@ export class PlanDraftService {
     const old = Array.isArray(p.media) ? (p.media as Row[]) : [];
     await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId }, data: { media: [{ url, kind: 'image' }, ...old.slice(1)], designSpec: { ...ds, chosen: i } as never } });
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.design_choose', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, opt: i } }).catch(() => undefined);
-    return { ok: true, view: await this.viewOf(tenantId, day) };
   }
 
   /**

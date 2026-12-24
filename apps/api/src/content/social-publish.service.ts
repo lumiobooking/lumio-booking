@@ -13,6 +13,7 @@ import { gbpPhotoOf,
 } from './social-publish';
 import { mediaForChannel, sizedUrl, sizedUrls } from './post-sizes';
 import { stripFlags } from './no-flags';
+import { designOptionsOf } from './post-sizes';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, type MediaStore } from './media-store';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
@@ -869,6 +870,8 @@ export class SocialPublishService {
         // rt604: what the reading view needs to show the whole post and offer "Thiết kế lại" on it
         wide: sizedUrl(design.spec, this.mediaOf(r)[0]?.url, 'wide'),
         designing: design.state === 'todo' && (r.status === 'draft' || r.status === 'scheduled'),
+        // rt606: the design options the machine drew for this post, so one can be picked where the post is looked at
+        designOptions: designOptionsOf(design.spec, media[0]?.url ?? null),
         canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,
         // Only meaningful while it is still waiting; a posted row's page state
         // says nothing about what already went out.

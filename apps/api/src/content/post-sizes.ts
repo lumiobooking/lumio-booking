@@ -107,3 +107,17 @@ export function sizedUrls(spec: unknown): string[] {
   if (!all || typeof all !== 'object') return [];
   return Object.values(all as Record<string, unknown>).flatMap((l) => (Array.isArray(l) ? l : [])).filter((u): u is string => typeof u === 'string' && HTTPS.test(u));
 }
+
+/**
+ * rt606: the design options drawn for a post — each with its name, its
+ * picture, and whether it is the one the post carries now. Empty when the
+ * post has a single design. Pure.
+ */
+export function designOptionsOf(spec: unknown, coverUrl: string | null): { opt: number; name: string; url: string; on: boolean }[] {
+  const s = (spec && typeof spec === 'object' ? spec : {}) as { options?: unknown; rendered?: unknown };
+  const opts = Array.isArray(s.options) ? (s.options as { name?: unknown; template?: { name?: unknown } }[]) : [];
+  const rendered = Array.isArray(s.rendered) ? (s.rendered as unknown[]) : [];
+  if (opts.length < 2) return [];
+  return opts.map((o, i) => ({ opt: i, name: String(o?.template?.name ?? o?.name ?? `Mẫu ${i + 1}`).slice(0, 40), url: rendered[i] })).filter((o): o is { opt: number; name: string; url: string } => typeof o.url === 'string' && HTTPS.test(o.url))
+    .map((o) => ({ ...o, on: o.url === coverUrl }));
+}

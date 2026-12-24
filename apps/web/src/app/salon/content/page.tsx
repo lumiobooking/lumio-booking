@@ -2268,6 +2268,10 @@ function Inner() {
             onPublish={() => { setDetailId(null); void postAction(p.id, 'publish'); }}
             onPublishWithout={(ch) => { setDetailId(null); void postAction(p.id, 'publish', [ch]); }}
             onCancel={() => { setDetailId(null); void postAction(p.id, 'cancel'); }}
+            onChoose={canEditPlan ? async (opt) => {
+              try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/choose`, { method: 'POST', token, body: { opt } }); await loadQueue(); return null; }
+              catch (e) { return e instanceof Error ? e.message : 'error'; }
+            } : null}
             onRedesign={canEditPlan ? async () => {
               // rt605: queued, then drawn at once in THIS browser — no waiting on the designer machine
               try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/redesign`, { method: 'POST', token }); }

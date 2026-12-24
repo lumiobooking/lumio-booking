@@ -57,6 +57,8 @@ export interface DetailPost {
   designing?: boolean;
   /** the machine drew this post, so it can be asked to draw it again */
   canRedesign?: boolean;
+  /** rt606: the design options drawn for this post; `on` marks the one it carries */
+  designOptions?: { opt: number; name: string; url: string; on: boolean }[];
 }
 
 const CH_NAME: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google Business', tiktok: 'TikTok' };
@@ -85,7 +87,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onChoose, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -98,6 +100,8 @@ export function PostDetailModal({
   onCancel?: (() => void) | null;
   /** rt604: "Thiết kế lại" for this post — resolves to null when sent, or to the reason it could not be */
   onRedesign?: (() => Promise<string | null>) | null;
+  /** rt606: use another of the drawn design options for this post */
+  onChoose?: ((opt: number) => Promise<string | null>) | null;
   busy?: boolean;
 }) {
   // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
@@ -314,6 +318,24 @@ export function PostDetailModal({
             {post.held?.note && <Row k={T('Tiệm nhắn', 'Client')} v={<span style={{ color: 'var(--ink-warn)' }}>{post.held.note}</span>} />}
           </div>
 
+          {onChoose && !live && (post.designOptions?.length ?? 0) > 1 && (
+            <div style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)' }}>{T('CHỌN MẪU THIẾT KẾ', 'CHOOSE A DESIGN')}</span>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {post.designOptions!.map((o) => (
+                  <button key={o.opt} type="button" disabled={busy || redo.busy || o.on} aria-pressed={o.on}
+                    onClick={async () => { setRedo({ busy: true }); const why = await onChoose(o.opt); setRedo(why ? { busy: false, ok: false, text: why } : { busy: false }); setSel(0); }}
+                    style={{ all: 'unset', cursor: o.on ? 'default' : 'pointer', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 3, width: 84 }}>
+                    <span style={{ aspectRatio: '4 / 5', borderRadius: 8, overflow: 'hidden', border: `2px solid ${o.on ? 'var(--ink-link)' : 'var(--c334155)'}`, background: 'var(--c1e293b)' }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={o.url} alt={o.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                    </span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: o.on ? 'var(--ink-link)' : 'var(--c94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.on ? T('Đang dùng', 'In use') : o.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {(post.designing || redo.busy || redo.text) && (
             <div role="status" style={{ fontSize: 13, lineHeight: 1.5, fontWeight: 600, color: redo.busy ? 'var(--ink-warn)' : redo.ok ? 'var(--ink-good)' : redo.text ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>
               {redo.busy ? T('Đang thiết kế lại… khoảng nửa phút, đừng đóng cửa sổ này.', 'Designing again… about half a minute, keep this window open.')

@@ -234,6 +234,13 @@ export class PlanDraftService {
     const heldFor = new Map(cover.days.filter((d) => d.itemId).map((d) => [d.itemId as string, d.day]));
     const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null }, select: { status: true, reason: true }, take: 2000 }).catch(() => []);
     const face = (r: Row) => /^Có mặt khách/.test(String(r.reason ?? ''));
+    // rt630: what the shop sent that cannot be used yet, shown IN its folder with the reason — the team sees why a clip
+    // "is not in the library" without leaving the page (a real case, 24/12/2026: 18 clips sent, none usable, none visible here)
+    const heldRows: Row[] = await this.db.autopilotAsset.findMany({
+      where: { tenantId, status: 'rejected', purgedAt: null }, orderBy: { createdAt: 'desc' }, take: 300,
+      select: { id: true, url: true, posterUrl: true, mediaType: true, category: true, subject: true, reason: true, flags: true },
+    }).catch(() => []);
+    const heldIn = (key: string) => heldRows.filter((r) => (folderOfItem({ category: r.category, flags: Array.isArray(r.flags) ? r.flags : [] }, defs) ?? 'other') === key);
     return {
       trade: style.label, today, coverDays: COVER_DAYS, dueDaysBefore: DUE_DAYS_BEFORE,
       summary: { total: cover.total, covered: cover.covered, short: cover.short, clipShort: cover.clipShort, firstDue: cover.firstDue, daysLeft: cover.firstDue ? daysBetween(today, cover.firstDue) : null },
@@ -241,6 +248,8 @@ export class PlanDraftService {
         ...f, daysLeft: f.due ? daysBetween(today, f.due) : null,
         items: items.filter((a) => !taken.has(a.url) && folderOfItem(a, defs) === f.key).slice(0, 12)
           .map((a) => ({ id: a.id, thumb: a.mediaType === 'video' ? a.posterUrl ?? null : a.url, isVideo: a.mediaType === 'video', subject: a.subject, quality: a.quality ?? null, heldFor: heldFor.get(a.id) ?? null })),
+        heldCount: heldIn(f.key).length,
+        held: heldIn(f.key).slice(0, 12).map((r) => ({ id: String(r.id), thumb: r.mediaType === 'video' ? r.posterUrl ?? null : (HTTPS.test(String(r.url)) ? String(r.url) : null), isVideo: r.mediaType === 'video', subject: String(r.subject ?? ''), reason: String(r.reason ?? ''), face: face(r) })),
       })),
       days: cover.days.map(({ itemId: _i, ...d }) => d),
       others: {

@@ -15,7 +15,9 @@ import { apiFetch } from '../../lib/api';
 import { Card } from './OfficeKit';
 
 interface Item { id: string; thumb: string | null; isVideo: boolean; subject: string; quality: number | null; heldFor: string | null }
-interface Folder { key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[]; photos?: number; clips?: number; clipDays?: string[] }
+/** rt630: a file the shop sent that cannot be used yet, and why */
+interface Held { id: string; thumb: string | null; isVideo: boolean; subject: string; reason: string; face: boolean }
+interface Folder { held?: Held[]; heldCount?: number; key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[]; photos?: number; clips?: number; clipDays?: string[] }
 interface Day { day: string; topic: string; folder: string; folderName: string; state: 'done' | 'ok' | 'alt' | 'missing'; due: string; note: string; video?: boolean; stills?: boolean }
 interface View {
   trade: string; today: string; coverDays: number; dueDaysBefore: number;
@@ -40,6 +42,12 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     try { setView(await apiFetch<View>('/content/plan-sheet/draft/folders', { token, quiet: true })); }
     catch { setView(null); }
   }, [token]);
+  // rt630: the shop (or the team for it) confirms the customer agreed — the file then goes back through the library's checks
+  const allowFace = async (id: string) => {
+    if (!token) return;
+    try { await apiFetch(`/autopilot/assets/${id}`, { token, method: 'PATCH', body: { faceOk: true } }); } catch { /* the list below says what is still held */ }
+    await load();
+  };
   useEffect(() => { void load(); }, [load, reloadKey]);
 
   if (!view) return null;
@@ -162,6 +170,32 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                     ))}
                   </div>
                 </>
+              )}
+              {/* rt630: what was sent into this folder and cannot be used yet — each with its reason, and the one thing that frees it */}
+              {(cur.heldCount ?? 0) > 0 && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-warn)' }}>{L(`Chưa dùng được: ${cur.heldCount} ảnh, video`, `${cur.heldCount} not usable yet`)}</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 8 }}>
+                    {(cur.held ?? []).map((i) => (
+                      <div key={i.id} style={{ border: '1px dashed var(--c334155)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                        {i.thumb
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={i.thumb} alt={i.subject || cur.name} loading="lazy" style={{ width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block', opacity: .7 }} />
+                          : <span style={{ aspectRatio: '4 / 5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--c94a3b8)' }}>video</span>}
+                        <span style={{ padding: '6px 8px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.subject || (i.isVideo ? 'Video' : L('Ảnh', 'Photo'))}</span>
+                          <span style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.4 }}>{i.reason}</span>
+                          {i.face && (
+                            <button type="button" disabled={busy} onClick={() => { if (window.confirm(L('Khách trong ảnh/clip này đã đồng ý cho đăng? Bấm OK để cho phép dùng.', 'Has the customer in this picture agreed to be shown? OK to allow it.'))) void allowFace(i.id); }}
+                              style={{ fontFamily: 'inherit', minHeight: 36, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 12, fontWeight: 600, cursor: busy ? 'default' : 'pointer' }}>
+                              {L('Khách đã đồng ý · cho dùng', 'Customer agreed · allow')}
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           </Card>

@@ -20,6 +20,7 @@
 import { stripFlags } from './no-flags';
 import { recipesFor } from './design-recipes';
 import { inLanguage } from './lang-guard';
+import { reelFormatFor } from './reel-formats';
 import { TREND_PACK, accentFor, cleanFraming, composesFor, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
 import { addDaysToKey, wallTimeToUtcTz, weekdayTz, dayKeyTz } from '../common/salon-time';
 
@@ -466,6 +467,8 @@ export function designSpecFor(
     ...(base.kind === 'photo' ? { compose: composesFor(st.key, base.assetIds.length, index)[0] } : {}),
     // rt611: and three of its trade's recipes to be drawn, so the second look can pick the best — the same as a plan post
     ...(base.kind === 'photo' ? recipeOptions(st.key, base.assetIds.length, index) : {}),
+    // rt618: a reel is EDITED in its trade's format (hook, changing screen, reveal, end card), turned from reel to reel
+    ...(base.kind === 'reel' ? { reel: reelFormatFor(st.key, index) } : {}),
   };
 }
 

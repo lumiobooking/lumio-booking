@@ -1,0 +1,57 @@
+import { END_CARD, REEL_FORMATS, SAFE, isReelFormat, reelPlan, shotAt, sourcesOf } from './reel-format';
+import { REELS_BY_TRADE, REEL_FORMATS as API_FORMATS } from '../../../api/src/content/reel-formats';
+
+describe('rt618 a reel is edited, not just played', () => {
+  const cases = REEL_FORMATS.flatMap((f) => [1, 2, 3, 5].map((n) => [f, n] as const));
+  it.each(cases)('%s with %d source(s): the screen changes often enough, and the reel is short', (f, n) => {
+    const p = reelPlan(f, n);
+    expect(p.shots.length).toBeGreaterThanOrEqual(3); expect(p.shots.length).toBeLessThanOrEqual(6);
+    for (const s of p.shots) { expect(s.len).toBeGreaterThanOrEqual(1.2); expect(s.len).toBeLessThanOrEqual(3); }
+    expect(p.total).toBeLessThanOrEqual(16); expect(p.total).toBeCloseTo(p.body + END_CARD, 5);
+  });
+  it.each(cases)('%s with %d source(s): shots follow one another without a gap and use only sources that exist', (f, n) => {
+    const p = reelPlan(f, n); let at = 0;
+    for (const s of p.shots) { expect(s.at).toBeCloseTo(at, 2); at += s.len; for (const i of sourcesOf(s)) { expect(i).toBeGreaterThanOrEqual(0); expect(i).toBeLessThan(n); } }
+    expect(p.body).toBeCloseTo(at, 2);
+  });
+  it.each(cases)('%s with %d source(s): never the same framing of the same source twice in a row', (f, n) => {
+    const p = reelPlan(f, n);
+    for (let i = 1; i < p.shots.length; i += 1) {
+      const a = p.shots[i - 1]; const b = p.shots[i];
+      expect(a.src === b.src && a.mode === b.mode && a.zoom[0] === b.zoom[0]).toBe(false);
+    }
+  });
+  it('one clip is still cut into at least four different looks', () => {
+    for (const f of ['reveal', 'beats', 'explain'] as const) {
+      const p = reelPlan(f, 1); expect(p.shots.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(p.shots.map((s) => `${s.mode}:${s.zoom[0]}`)).size).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('the reveal teases the lead up close, comes back to it whole at the end, and marks only that cut', () => {
+    const p = reelPlan('reveal', 3); const first = p.shots[0]; const last = p.shots[p.shots.length - 1];
+    expect(first.src).toBe(0); expect(last.src).toBe(0); expect(first.zoom[0]).toBeGreaterThan(last.zoom[0]);
+    expect(p.shots.filter((s) => s.flash)).toEqual([last]);
+    expect(p.hookUntil).toBeLessThanOrEqual(first.len); // the hook leaves with the first cut
+  });
+  it('fast cuts split the screen once when there are two things to show; slow editorial dissolves, the others cut hard', () => {
+    expect(reelPlan('beats', 3).shots.filter((s) => s.mode === 'split')).toHaveLength(1); expect(reelPlan('beats', 1).shots.some((s) => s.mode === 'split')).toBe(false);
+    expect(reelPlan('editorial', 3).shots.slice(1).every((s) => s.dissolve)).toBe(true);
+    for (const f of ['reveal', 'beats', 'explain'] as const) expect(reelPlan(f, 3).shots.some((s) => s.dissolve)).toBe(false);
+  });
+  it('the close views never zoom past what a phone clip stays sharp at', () => {
+    for (const f of REEL_FORMATS) for (const s of reelPlan(f, 2).shots) expect(Math.max(...s.zoom)).toBeLessThanOrEqual(1.5);
+  });
+  it('knows which shot is on screen, and the invitation comes during the last one', () => {
+    const p = reelPlan('beats', 4);
+    expect(shotAt(p, 0)).toEqual({ i: 0, t: 0 }); expect(shotAt(p, p.shots[1].at + 0.5).i).toBe(1); expect(shotAt(p, 999).i).toBe(p.shots.length - 1);
+    expect(shotAt(p, p.payoffFrom).i).toBe(p.shots.length - 1);
+  });
+  it('words stay in the part of the frame the apps leave clear', () => {
+    expect(SAFE.y0).toBeGreaterThanOrEqual(0.13); expect(SAFE.y1).toBeLessThanOrEqual(0.75); expect(SAFE.x1).toBeLessThanOrEqual(0.88); expect(SAFE.x0).toBeGreaterThanOrEqual(0.08);
+  });
+  it('the API and the browser agree on the formats', () => {
+    expect([...API_FORMATS].sort()).toEqual([...REEL_FORMATS].sort());
+    for (const l of Object.values(REELS_BY_TRADE)) for (const f of l) expect(isReelFormat(f)).toBe(true);
+    expect(isReelFormat('nope')).toBe(false); expect(isReelFormat(undefined)).toBe(false);
+  });
+});

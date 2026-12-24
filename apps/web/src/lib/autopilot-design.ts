@@ -10,7 +10,8 @@ import { drawDesignWords, drawEndCard, drawSubtitle, fontsReady } from './design
 import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-layout';
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
-import { designComposed, isCompose } from './design-compose';
+import { designComposed, isCompose, type Pic } from './design-compose';
+import { isReelFormat, paintEnd, paintShot, paintWords, reelPalette, reelPlan, sourcesOf, type ReelFormat } from './reel-format';
 
 export interface DesignSpec {
   kind: 'photo' | 'reel'; headline: string; sub: string; look: Look; accent: string; salon: string; link: string; assetIds: string[];
@@ -27,6 +28,8 @@ export interface DesignSpec {
   occasion?: string;
   /** rt600: the shop's language ('vi' | 'en' | 'fr'), set by the API from its market */
   lang?: string;
+  /** rt618: the way this reel is edited ('reveal' | 'beats' | 'editorial' | 'explain'); absent → the older plain cut */
+  reel?: string;
 }
 
 /** How long each clip plays in the reel: one clip up to 15 s, several up to 5 s each. Pure. */
@@ -380,6 +383,80 @@ export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgre
   }
 }
 
+/** The average colour of what a source shows right now (its tones dress the reel). */
+function averageOfSource(p: Pic): [number, number, number] | null {
+  try {
+    const c = document.createElement('canvas'); c.width = 12; c.height = 12;
+    const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(p.el, 0, 0, 12, 12);
+    const d = x.getImageData(0, 0, 12, 12).data; let r = 0; let g = 0; let b = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+    const n = d.length / 4; return [r / n, g / n, b / n];
+  } catch { return null; }
+}
+
+/**
+ * rt618 — the reel, EDITED in a format (reel-format.ts): the hook on the first
+ * frame, the screen changing every couple of seconds, hard cuts, the reveal
+ * marked, the invitation at the pay-off, an end card. Clips play through it
+ * (each from its best-looking stretch, paused while another is on screen);
+ * photos are held and moved. A clip in which someone speaks is not cut this
+ * way — its words would be chopped — so those keep the older cut (designReel).
+ */
+export async function designFormatReel(format: ReelFormat, clips: Blob[], photos: Blob[], spec: DesignSpec, onProgress?: (p: number) => void): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
+  const vids: { v: HTMLVideoElement; url: string }[] = []; const urls: string[] = [];
+  let music: Music | null = null;
+  try {
+    await fontsReady();
+    const imgs: HTMLImageElement[] = [];
+    if (clips.length) for (const b of clips.slice(0, 4)) vids.push(await videoOf(b));
+    else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
+    const n = vids.length || imgs.length;
+    if (!n) throw new Error('Không có clip hay ảnh để dựng.');
+    const plan = reelPlan(format, n);
+    // each clip starts at its best-looking stretch, with room for every second the edit will ask of it
+    const need = new Array(n).fill(0) as number[];
+    for (const s of plan.shots) for (const i of sourcesOf(s)) need[i] += s.len;
+    for (let i = 0; i < vids.length; i += 1) {
+      const v = vids[i].v;
+      const { scores, step } = await scoreClip(v).catch(() => ({ scores: [] as number[], step: 0.5 }));
+      v.currentTime = bestStart(scores, step, Math.min(need[i], Math.max(0.5, (v.duration || need[i]) - 0.1)), v.duration || 0);
+      await new Promise<void>((res) => { const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); setTimeout(done, 1500); });
+      v.loop = true; // a clip shorter than its share goes round rather than freezing on its last frame
+    }
+    const pics = (): (Pic | undefined)[] => (vids.length ? vids.map(({ v }) => ({ el: v, w: v.videoWidth, h: v.videoHeight })) : imgs.map((im) => ({ el: im, w: im.naturalWidth, h: im.naturalHeight })));
+    const r = await startRecorder(1080, 1920, spec.music !== false);
+    const { ctx, W, H, snapshot } = r; const snap = snapshot.getContext('2d')!;
+    const hold = document.createElement('canvas'); hold.width = W; hold.height = H; const holdCtx = hold.getContext('2d')!;
+    if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, plan.total, spec.look, spec.mood);
+    const lead = pics()[0];
+    const pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null);
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent };
+    const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
+    for (const [i, s] of plan.shots.entries()) {
+      const on = sourcesOf(s);
+      for (const [k, x] of vids.entries()) { if (on.includes(k)) await x.v.play().catch(() => undefined); else x.v.pause(); }
+      // sound marks what the edit does, sparingly: the hook landing, the screen becoming something else, the reveal
+      if (i === 0) cue('pop', 'pop'); else if (s.flash) cue('reveal', 'sparkle'); else if (s.mode !== plan.shots[i - 1].mode) cue(`cut${i}`, 'whoosh');
+      await playFor(s.len, (t) => {
+        frame += 1;
+        paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
+        holdCtx.drawImage(ctx.canvas, 0, 0);
+        if (spec.fx?.includes('grain')) grain(ctx, W, H, frame);
+        paintWords(ctx, W, H, plan, s.at + t, words, pal);
+        if (!first && i === 0 && t > 0.05) first = copyOf(hold);
+      }, (t) => onProgress?.(Math.min(1, (s.at + t) / plan.total)));
+      snap.drawImage(hold, 0, 0);
+    }
+    for (const x of vids) x.v.pause();
+    await playFor(plan.end, (t) => { paintEnd(ctx, W, H, plan, t, hold, words, pal); loopBack(ctx, first, t); }, (t) => onProgress?.(Math.min(1, (plan.body + t) / plan.total)));
+    return await r.stop();
+  } finally {
+    music?.stop();
+    for (const x of vids) URL.revokeObjectURL(x.url);
+    for (const u of urls) URL.revokeObjectURL(u);
+  }
+}
+
 /** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
 export async function designAny(
   spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[] }[],
@@ -393,6 +470,14 @@ export async function designAny(
     return { blob: await designPhoto(assets[0].blob, spec), name: 'cover.jpg', kind: 'image' };
   }
   const clips = assets.filter((a) => a.mediaType === 'video');
+  // rt618: edited in the trade's format — unless someone speaks in a clip (their sentence must not be chopped)
+  const spoken = clips.some((a) => (a.words ?? []).length > 3);
+  if (isReelFormat(spec.reel) && !spoken) {
+    try {
+      const cut = await designFormatReel(spec.reel, clips.map((a) => a.blob), assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);
+      return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video' };
+    } catch { /* the plain cut below still makes the reel */ }
+  }
   const out = clips.length
     ? await designReel(clips.map((a) => a.blob), spec, undefined, clips.map((a) => a.words ?? []))
     : await designSlideshow(assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob), spec);

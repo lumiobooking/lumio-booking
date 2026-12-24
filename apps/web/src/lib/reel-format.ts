@@ -1,0 +1,297 @@
+/**
+ * rt618 — A REEL IS EDITED, NOT JUST PLAYED.
+ *
+ * The first reels were every clip in turn with a slow push-in, a cross-fade
+ * and the headline over the opening: correct, and exactly what a machine does
+ * when nobody tells it how an editor works. An editor does four things this
+ * file does:
+ *   1. opens on the hook — the words are on the first frame, on the most
+ *      telling shot, because most people watch muted and decide in a second;
+ *   2. changes what the screen IS every couple of seconds (full frame → a
+ *      framed card → a split screen → a close detail), so there is always a
+ *      reason to keep looking;
+ *   3. cuts hard and on purpose — a transition marks the reveal, it is not
+ *      sprinkled on every cut;
+ *   4. keeps every word inside the part of the screen the apps do not cover,
+ *      and ends on who it was and how to book.
+ * A FORMAT is one such way of editing. Each trade wears the ones that suit it.
+ *
+ * This file is the plan (pure, tested) and the painters (canvas only — a frame
+ * at time T from whatever the sources show at that moment). The recorder that
+ * plays clips and photos through it lives in autopilot-design.ts.
+ * Only the post's own words are drawn: headline, invitation, shop, link.
+ */
+import { coverRect, ease, popIn } from './design-layout';
+import { bodyFont, displayFont, fineFont, monoFont } from './design-draw';
+import { fitBlock, type Pic } from './design-compose';
+import { inkOn, paletteOf } from './design-recipe';
+
+type Ctx = CanvasRenderingContext2D;
+
+export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain';
+export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain'];
+export function isReelFormat(v: unknown): v is ReelFormat { return (REEL_FORMATS as readonly string[]).includes(String(v)); }
+export const REEL_NAMES: Record<ReelFormat, { vi: string; en: string }> = {
+  reveal: { vi: 'Mở bằng câu hook, kết bằng thành phẩm', en: 'Hook, then the reveal' },
+  beats: { vi: 'Cắt nhanh theo nhịp', en: 'Fast cuts on the beat' },
+  editorial: { vi: 'Chậm, sang, kiểu tạp chí', en: 'Slow editorial' },
+  explain: { vi: 'Khung giải thích gọn', en: 'Clean explainer' },
+};
+
+/** The part of a 9:16 frame TikTok and Reels do not cover: tabs on top, caption below, buttons on the right. */
+export const SAFE = { x0: 0.08, x1: 0.86, y0: 0.13, y1: 0.75 } as const;
+
+export type ShotMode = 'full' | 'card' | 'split' | 'inset' | 'panel';
+export interface ReelShot {
+  /** which source (clip or photo) fills it, and for a split screen the second one */
+  src: number; src2?: number;
+  /** when it starts and how long it holds, in seconds */
+  at: number; len: number;
+  mode: ShotMode;
+  /** how the source is framed: zoom from → to, around this point of it */
+  zoom: [number, number]; focus: [number, number];
+  tilt: number;
+  /** the one marked cut of the reel (a flash) — the reveal */
+  flash?: boolean;
+  /** melts in from the shot before (the editorial format); every other cut is hard */
+  dissolve?: boolean;
+}
+export interface ReelPlan { format: ReelFormat; shots: ReelShot[]; body: number; end: number; total: number; hookUntil: number; payoffFrom: number }
+
+export const END_CARD = 2.4;
+
+/** Four ways to look at one source, so even a single clip gives an editor something to cut between. */
+const VIEWS: { zoom: [number, number]; focus: [number, number] }[] = [
+  { zoom: [1, 1.07], focus: [0.5, 0.5] },
+  // close, but never closer than a phone clip stays sharp at
+  { zoom: [1.34, 1.4], focus: [0.42, 0.46] },
+  { zoom: [1.2, 1.12], focus: [0.5, 0.52] },
+  { zoom: [1.5, 1.42], focus: [0.58, 0.54] },
+];
+
+/**
+ * The edit of a reel in one format, for `n` sources (the first is the lead —
+ * the best picture). Between four and six shots whatever `n` is; a source is
+ * looked at again in a different framing rather than held too long. Pure.
+ */
+export function reelPlan(format: ReelFormat, n: number): ReelPlan {
+  const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
+  const count = format === 'editorial' ? Math.max(3, Math.min(4, srcs + 1)) : Math.max(4, Math.min(format === 'explain' ? 5 : 6, srcs * 2));
+  const shots: ReelShot[] = [];
+  let at = 0;
+  for (let i = 0; i < count; i += 1) {
+    const last = i === count - 1;
+    let src = i % srcs; let view = VIEWS[Math.floor(i / srcs) % VIEWS.length];
+    let mode: ShotMode = 'full'; let len = 1.8; let tilt = 0; let src2: number | undefined; let flash = false; let dissolve = false;
+    if (format === 'reveal') {
+      // tease the lead up close, show the rest, and come back to the lead whole — that return is the reveal
+      if (i === 0) { src = 0; view = VIEWS[3]; len = 2.2; }
+      else if (last) { src = 0; view = VIEWS[0]; len = 2.8; flash = true; }
+      else { const m = srcs - 1; const idx = m > 0 ? (i - 1) % (2 * m) : 0; src = m > 0 ? 1 + (idx < m ? idx : 2 * m - 1 - idx) : 0; view = VIEWS[(i % 2) + 1]; mode = i % 2 ? 'card' : 'full'; len = 1.7; tilt = i % 4 === 1 ? -2.5 : 2.5; }
+    } else if (format === 'beats') {
+      len = i === 0 ? 1.6 : last ? 2 : 1.2;
+      if (i === 2 && srcs > 1) { mode = 'split'; src2 = (src + 1) % srcs; len = 1.8; }
+    } else if (format === 'editorial') {
+      mode = i % 2 ? 'inset' : 'full'; len = 3; dissolve = i > 0;
+      view = { zoom: i % 2 ? [1.02, 1.08] : [1.1, 1.02], focus: [0.5, 0.5] };
+    } else { mode = 'panel'; len = 2.4; view = VIEWS[[0, 2, 1][i % 3]]; }
+    shots.push({ src, ...(src2 !== undefined ? { src2 } : {}), at: Math.round(at * 100) / 100, len, mode, zoom: view.zoom, focus: view.focus, tilt, ...(flash ? { flash } : {}), ...(dissolve ? { dissolve } : {}) });
+    at += len;
+  }
+  const body = Math.round(at * 100) / 100;
+  const lastShot = shots[shots.length - 1];
+  return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, // the hook leaves with the first cut in the reveal (it must not ride onto the next shot); elsewhere it holds across it
+    hookUntil: Math.min(body, format === 'editorial' ? 5.4 : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100 };
+}
+
+/** Which shot is on screen at T, and how far into it. Pure. */
+export function shotAt(plan: ReelPlan, T: number): { i: number; t: number } {
+  let i = plan.shots.length - 1;
+  for (let k = 0; k < plan.shots.length; k += 1) if (T < plan.shots[k].at + plan.shots[k].len) { i = k; break; }
+  return { i, t: Math.max(0, T - plan.shots[i].at) };
+}
+
+/** Which sources must be running while a shot shows (a split screen plays two). Pure. */
+export function sourcesOf(shot: ReelShot): number[] { return shot.src2 !== undefined && shot.src2 !== shot.src ? [shot.src, shot.src2] : [shot.src]; }
+
+// ------------------------------------------------------------------ painting
+
+interface Words { headline: string; sub: string; salon: string; link: string; accent: string }
+type Pal = Record<string, string>;
+const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
+const track = (ctx: Ctx, px: number) => { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* no tracking */ } };
+const rr = (ctx: Ctx, x: number, y: number, w: number, h: number, r: number) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+
+/** The colours of a reel: the shop's accent and the tones of its lead picture. `avg` is that picture's average colour. */
+export function reelPalette(accent: string, avg: [number, number, number] | null): Pal { return paletteOf(/^#[0-9a-f]{6}$/i.test(accent) ? accent : '#5B3FD9', avg); }
+
+function source(ctx: Ctx, p: Pic | undefined, x: number, y: number, w: number, h: number, zoom: number, focus: [number, number], r = 0) {
+  ctx.save(); rr(ctx, x, y, w, h, r); ctx.clip();
+  ctx.fillStyle = '#111'; ctx.fillRect(x, y, w, h);
+  if (p && p.w && p.h) { const c = coverRect(p.w, p.h, w, h, zoom, focus[0], focus[1]); ctx.filter = 'contrast(1.05) saturate(1.06)'; ctx.drawImage(p.el, x + c.x, y + c.y, c.dw, c.dh); }
+  ctx.restore();
+}
+
+/** One shot at `t` seconds into it. `prev` is the frame before the cut, for the format that dissolves. */
+export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null) {
+  const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len);
+  const zoom = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * p;
+  // a hard cut lands with a small punch-in that settles in a fifth of a second — the cut is felt, not smoothed over
+  const punch = plan.format === 'beats' || (plan.format === 'reveal' && s.mode === 'full' && i > 0) ? 1 + 0.07 * (1 - ease(t / 0.2)) : 1;
+  ctx.save(); ctx.textBaseline = 'alphabetic';
+  if (s.mode === 'full') source(ctx, srcs[s.src], 0, 0, W, H, zoom * punch, s.focus);
+  else if (s.mode === 'split') {
+    const gap = 12 * k; const hh = (H - gap) / 2; const e = ease(t / 0.28);
+    ctx.fillStyle = pal.tone; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(-W * (1 - e), 0); source(ctx, srcs[s.src], 0, 0, W, hh, zoom, s.focus); ctx.restore();
+    ctx.save(); ctx.translate(W * (1 - e), 0); source(ctx, srcs[s.src2 ?? s.src], 0, hh + gap, W, hh, zoom * 1.1, [0.5, 0.5]); ctx.restore();
+  } else if (s.mode === 'card') {
+    ctx.fillStyle = pal.toneDeep; ctx.fillRect(0, 0, W, H);
+    const cw = W * 0.8; const ch = H * 0.5; const cx = (W - cw) / 2; const cy = H * 0.205; const e = ease(t / 0.32);
+    ctx.translate(W / 2, cy + ch / 2); ctx.rotate(((s.tilt + (1 - e) * (s.tilt > 0 ? 4 : -4)) * Math.PI) / 180); ctx.translate(-W / 2, -(cy + ch / 2) + (1 - e) * 60 * k);
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 50 * k; ctx.shadowOffsetY = 22 * k; ctx.fillStyle = '#FDFBF7'; rr(ctx, cx - 14 * k, cy - 14 * k, cw + 28 * k, ch + 28 * k, 26 * k); ctx.fill(); ctx.restore();
+    source(ctx, srcs[s.src], cx, cy, cw, ch, zoom, s.focus, 14 * k);
+  } else if (s.mode === 'inset') {
+    ctx.fillStyle = pal.paper; ctx.fillRect(0, 0, W, H);
+    source(ctx, srcs[s.src], W * 0.08, H * 0.19, W * 0.84, H * 0.43, zoom, s.focus);
+  } else {
+    ctx.fillStyle = pal.accentSoft; ctx.fillRect(0, 0, W, H);
+    source(ctx, srcs[s.src], W * 0.06, H * 0.135, W * 0.88, H * 0.45, zoom, s.focus, 44 * k);
+  }
+  ctx.restore();
+  if (s.dissolve && prev && t < 0.55) { ctx.save(); ctx.globalAlpha = 1 - ease(t / 0.55); ctx.drawImage(prev, 0, 0, W, H); ctx.restore(); }
+  if (s.flash && t < 0.22) { ctx.save(); ctx.globalAlpha = 0.85 * (1 - t / 0.22); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+}
+
+function fitted(ctx: Ctx, face: (px: number) => string, text: string, maxW: number, lines: number, maxPx: number, minPx: number, maxH: number, lh: number) {
+  return fitBlock((t, px) => { ctx.font = face(px); return ctx.measureText(t).width; }, text, maxW, lines, maxPx, minPx, maxH, lh);
+}
+function scrim(ctx: Ctx, W: number, H: number, from: number, a: number) {
+  const g = ctx.createLinearGradient(0, H * from, 0, H); g.addColorStop(0, 'rgba(10,8,6,0)'); g.addColorStop(0.55, `rgba(10,8,6,${a})`); g.addColorStop(1, `rgba(10,8,6,${a})`);
+  ctx.fillStyle = g; ctx.fillRect(0, H * from, W, H * (1 - from));
+}
+function chipLine(ctx: Ctx, text: string, x: number, base: number, px: number, fill: string, ink: string, padX = 0.34) {
+  const w = ctx.measureText(text).width; ctx.fillStyle = fill; ctx.fillRect(x - px * padX, base - px * 0.9, w + px * padX * 2, px * 1.22);
+  ctx.fillStyle = ink; ctx.fillText(text, x, base);
+}
+
+/** The shop's name, small, at the top of the safe area — on every frame, so a reel shared on its own still says whose it is. */
+function kicker(ctx: Ctx, W: number, H: number, w: Words, ink: string, shadow: boolean, a = 1) {
+  const text = up(w.salon).slice(0, 30); if (!text) return;
+  const k = W / 1080; const px = 30 * k; const x = W * SAFE.x0; const y = H * (SAFE.y0 + 0.022);
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = ink; if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12 * k; }
+  ctx.fillRect(x, y - px * 0.34, 36 * k, Math.max(2, 2.5 * k));
+  ctx.font = fineFont(px); track(ctx, px * 0.28); ctx.textAlign = 'left'; ctx.fillText(text, x + 50 * k, y); track(ctx, 0);
+  ctx.restore();
+}
+
+/** Everything written over the body of the reel at time T: the hook, the shop, the invitation at the pay-off. */
+export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, w: Words, pal: Pal) {
+  const k = W / 1080; const { i } = shotAt(plan, T); const shot = plan.shots[i];
+  const x0 = W * SAFE.x0; const wide = W * (SAFE.x1 - SAFE.x0);
+  const lightBg = shot.mode === 'inset' || shot.mode === 'panel';
+  const cta = w.sub ? `${w.sub} →` : '';
+  ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  const out = Math.max(0, Math.min(1, (plan.hookUntil - T) / 0.25));
+  const payoff = Math.max(0, Math.min(1, (T - plan.payoffFrom) / 0.3));
+
+  if (plan.format === 'reveal') {
+    kicker(ctx, W, H, w, pal.cream, shot.mode === 'full');
+    if (T < plan.hookUntil) {
+      // the hook: capitals on blocks of the shop's colour, set a little off level, each line landing in turn
+      const f = fitted(ctx, displayFont, up(w.headline), wide * 0.9, 3, 124 * k, 60 * k, H * 0.26, 1.3);
+      ctx.save(); ctx.translate(x0, H * 0.24); ctx.rotate((-3 * Math.PI) / 180); ctx.translate(-(1 - out) * W * 0.9, 0); ctx.globalAlpha = out;
+      ctx.font = displayFont(f.px);
+      f.lines.forEach((line, n) => {
+        const a = popIn(T - 0.1 - n * 0.14); if (a.alpha <= 0) return;
+        ctx.save(); ctx.globalAlpha = out * a.alpha; ctx.translate(f.px * 0.34, n * f.px * 1.3 + f.px); ctx.scale(a.scale, a.scale);
+        chipLine(ctx, line, 0, 0, f.px, pal.accent, pal.onAccent); ctx.restore();
+      });
+      ctx.restore();
+    }
+    if (payoff > 0 && cta) {
+      scrim(ctx, W, H, 0.5, 0.55 * payoff);
+      const px = 54 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700);
+      chipLine(ctx, cta, x0 + px * 0.34, H * 0.7 + (1 - ease(payoff)) * 30 * k, px, pal.cream, pal.ink);
+    }
+  } else if (plan.format === 'beats') {
+    kicker(ctx, W, H, w, pal.cream, true);
+    // the count of the cut, where an editor's eye goes: 01/05 — numbers only, no words
+    ctx.save(); ctx.font = monoFont(30 * k, true); ctx.textAlign = 'right'; ctx.fillStyle = pal.cream; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 10 * k;
+    ctx.fillText(`${String(i + 1).padStart(2, '0')}/${String(plan.shots.length).padStart(2, '0')}`, W * SAFE.x1, H * (SAFE.y0 + 0.022)); ctx.restore();
+    if (T < plan.hookUntil) {
+      scrim(ctx, W, H, 0.36, 0.7 * out);
+      const f = fitted(ctx, displayFont, up(w.headline), wide, 4, 158 * k, 70 * k, H * 0.3, 1.02);
+      const top = H * 0.735 - f.lines.length * f.px * 1.02;
+      ctx.font = displayFont(f.px); ctx.fillStyle = pal.cream;
+      f.lines.forEach((line, n) => {
+        const a = popIn(T - 0.06 - n * 0.11); if (a.alpha <= 0) return;
+        ctx.save(); ctx.globalAlpha = out * a.alpha; ctx.translate(x0, top + f.px * 0.86 + n * f.px * 1.02); ctx.scale(a.scale, a.scale); ctx.fillText(line, 0, 0); ctx.restore();
+      });
+    }
+    if (payoff > 0 && cta) { const px = 54 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700); chipLine(ctx, cta, x0 + px * 0.34, H * 0.7, px, pal.accent, pal.onAccent); }
+  } else if (plan.format === 'editorial') {
+    kicker(ctx, W, H, w, lightBg ? pal.ink : pal.cream, !lightBg);
+    const ink = lightBg ? pal.ink : pal.cream;
+    if (T < plan.hookUntil) {
+      const a = Math.min(ease((T - 0.3) / 0.7), out); if (!lightBg) scrim(ctx, W, H, 0.42, 0.6 * a);
+      const f = fitted(ctx, (px) => fineFont(px, true), w.headline, wide, 3, 104 * k, 52 * k, H * 0.11, 1.04);
+      const top = H * 0.735 - f.lines.length * f.px * 1.04;
+      ctx.globalAlpha = Math.max(0, a); ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = fineFont(f.px, true);
+      ctx.fillRect(W / 2 - 40 * k * Math.max(0, a), top - 26 * k, 80 * k * Math.max(0, a), 3 * k);
+      f.lines.forEach((line, n) => ctx.fillText(line, W / 2, top + f.px * 0.84 + n * f.px * 1.04 + (1 - Math.max(0, a)) * 16 * k));
+    }
+    if (payoff > 0 && cta) {
+      if (!lightBg) scrim(ctx, W, H, 0.5, 0.5 * payoff);
+      const px = 30 * k; ctx.globalAlpha = payoff; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = bodyFont(px, 500); track(ctx, px * 0.16); ctx.fillText(up(cta), W / 2, H * 0.72); track(ctx, 0);
+    }
+  } else {
+    // the explainer: a white panel under the picture carries the words the whole way through
+    const px0 = W * 0.06; const py = H * 0.52; const pw = W * 0.8; const ph = H * 0.23; const a = ease(T / 0.35);
+    ctx.save(); ctx.translate(0, (1 - a) * 60 * k); ctx.globalAlpha = a;
+    ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 40 * k; ctx.shadowOffsetY = 14 * k; ctx.fillStyle = '#FFFFFF'; rr(ctx, px0, py, pw, ph, 36 * k); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(px0 + 52 * k, py + 62 * k, 13 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pal.accentDeep; ctx.font = monoFont(26 * k, true); track(ctx, 26 * k * 0.14); ctx.fillText(up(w.salon).slice(0, 26), px0 + 80 * k, py + 71 * k); track(ctx, 0);
+    const room = ph - 110 * k - (payoff > 0 && cta ? 84 * k : 20 * k);
+    const f = fitted(ctx, (px) => bodyFont(px, 700), w.headline, pw - 96 * k, 3, 66 * k, 38 * k, room, 1.14);
+    ctx.fillStyle = pal.ink; ctx.font = bodyFont(f.px, 700);
+    f.lines.forEach((line, n) => ctx.fillText(line, px0 + 48 * k, py + 110 * k + f.px * 0.84 + n * f.px * 1.14));
+    if (payoff > 0 && cta) { const px = 34 * k; ctx.globalAlpha = a * payoff; ctx.font = bodyFont(px, 700); chipLine(ctx, cta, px0 + 48 * k + px * 0.34, py + ph - 42 * k, px, pal.accent, pal.onAccent); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** The end card, `t` seconds in: who it was and how to book, built up over the last frame gone soft. */
+export function paintEnd(ctx: Ctx, W: number, H: number, plan: ReelPlan, t: number, last: CanvasImageSource | null, w: Words, pal: Pal) {
+  const k = W / 1080; const calm = plan.format === 'editorial'; const clean = plan.format === 'explain';
+  ctx.save(); ctx.textBaseline = 'alphabetic';
+  if (clean) { ctx.fillStyle = pal.accentSoft; ctx.fillRect(0, 0, W, H); }
+  else {
+    ctx.fillStyle = pal.toneDeep; ctx.fillRect(0, 0, W, H);
+    if (last) { ctx.save(); ctx.globalAlpha = 0.55; ctx.filter = 'blur(26px) brightness(0.5)'; ctx.drawImage(last, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); ctx.restore(); }
+  }
+  const ink = clean ? pal.ink : pal.cream; const wide = W * (SAFE.x1 - SAFE.x0); const cx = W * ((SAFE.x0 + SAFE.x1) / 2);
+  const face = calm ? (px: number) => fineFont(px) : clean ? (px: number) => bodyFont(px, 700) : displayFont;
+  const name = calm || !clean ? up(w.salon) : w.salon;
+  const f = fitted(ctx, face, name, wide, 2, (calm ? 120 : clean ? 104 : 170) * k, 56 * k, H * 0.2, 1.04);
+  const a1 = popIn(t - 0.05); const top = H * 0.36;
+  ctx.textAlign = 'center'; ctx.fillStyle = ink; ctx.font = face(f.px); if (calm) track(ctx, f.px * 0.12);
+  ctx.save(); ctx.globalAlpha = a1.alpha; ctx.translate(cx, top); ctx.scale(a1.scale, a1.scale);
+  f.lines.forEach((line, n) => ctx.fillText(line, 0, f.px * 0.86 + n * f.px * 1.04)); ctx.restore(); track(ctx, 0);
+  const below = top + f.lines.length * f.px * 1.04;
+  const a2 = ease((t - 0.3) / 0.35);
+  ctx.globalAlpha = a2; ctx.fillRect(cx - 50 * k * a2, below + 34 * k, 100 * k * a2, 3 * k);
+  const a3 = popIn(t - 0.5);
+  if (w.sub && a3.alpha > 0) {
+    const px = 48 * k; ctx.font = bodyFont(px, 700); const text = `${w.sub} →`; const tw = ctx.measureText(text).width;
+    ctx.save(); ctx.globalAlpha = a3.alpha; ctx.translate(cx, below + 130 * k); ctx.scale(a3.scale, a3.scale); ctx.textAlign = 'left';
+    chipLine(ctx, text, -tw / 2, 0, px, clean || !calm ? pal.accent : pal.cream, clean || !calm ? pal.onAccent : pal.ink); ctx.restore();
+  }
+  const a4 = ease((t - 0.75) / 0.4);
+  if (w.link && a4 > 0) { const px = 30 * k; ctx.globalAlpha = a4; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = monoFont(px); ctx.fillText(w.link.slice(0, 44), cx, below + 230 * k); }
+  ctx.restore();
+}
+
+/** Ink that reads on a colour — re-exported for the recorder's own touches. */
+export { inkOn };

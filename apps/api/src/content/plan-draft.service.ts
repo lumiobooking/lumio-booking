@@ -11,6 +11,7 @@ import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
 import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
+import { reelFormatFor } from './reel-formats';
 import { LANG_NAME, inLanguage, wrongLanguage, wrongLanguageLines } from './lang-guard';
 import { LEARNED_KEY, cleanLearned, withLearned, type Learned } from './recipe-learn';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
@@ -328,7 +329,9 @@ export class PlanDraftService {
     const comps = spec.kind === 'photo' && !tpls.length ? composesFor(style.key, photoCount, turn) : [];
     // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
     const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
-    const dressed = occasion ? { ...spec, occasion } : spec;
+    // rt618: a plan reel is edited in the trade's format, turned by the day — and by each "design again" (rt617)
+    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn), ...(redo > 0 ? { redo } : {}) } : spec;
+    const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
     // drawn in when a recipe cannot be, and what an older open page draws. rt608: an occasion post wears them too.

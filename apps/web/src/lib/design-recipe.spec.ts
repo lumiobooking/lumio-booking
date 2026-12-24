@@ -1,4 +1,8 @@
 import { SHEET, colourOf, inkOn, paletteOf, photoIndex, photoTones, recipeFits, wordsFor } from './design-recipe';
+import { RECIPES_BY_TRADE } from '../../../api/src/content/design-recipes';
+import { ALL_RECIPES, recipeOf } from './design-recipes';
+import { WIDE_SHEET } from './design-recipe';
+import { widePlan } from './design-parts';
 import { NAIL_RECIPES } from './design-recipes-nail';
 
 const lum = (hex: string) => { const n = parseInt(hex.slice(1), 16); return (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 255000; };
@@ -67,14 +71,14 @@ describe('rt607 the nail library', () => {
   it('has enough looks for a post with a single photo', () => {
     expect(NAIL_RECIPES.filter((r) => recipeFits(r, 1)).length).toBeGreaterThanOrEqual(15);
   });
-  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s shows a photo, the headline and the shop, once each', (_k, r) => {
+  it.each(ALL_RECIPES.map((r) => [r.key, r] as const))('%s shows a photo, the headline and the shop, once each', (_k, r) => {
     const texts = r.layers.filter((l) => l.k === 'text') as Extract<(typeof r.layers)[number], { k: 'text' }>[];
     expect(r.layers.some((l) => l.k === 'photo')).toBe(true);
     for (const role of ['headline', 'salon'] as const) expect(texts.filter((t) => t.role === role)).toHaveLength(1);
     expect(texts.filter((t) => t.role === 'cta').length).toBe(1);
     expect(texts.filter((t) => t.role === 'link').length).toBeLessThanOrEqual(1);
   });
-  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s keeps its type on the sheet and big enough to read on a phone', (_k, r) => {
+  it.each(ALL_RECIPES.map((r) => [r.key, r] as const))('%s keeps its type on the sheet and big enough to read on a phone', (_k, r) => {
     for (const l of r.layers) {
       if (l.k !== 'text') continue;
       expect(l.max).toBeGreaterThanOrEqual(20);
@@ -83,7 +87,7 @@ describe('rt607 the nail library', () => {
       expect(l.y).toBeGreaterThanOrEqual(40); expect(l.y + l.h).toBeLessThanOrEqual(SHEET.h - 36);
     }
   });
-  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s never asks for more photos than it says', (_k, r) => {
+  it.each(ALL_RECIPES.map((r) => [r.key, r] as const))('%s never asks for more photos than it says', (_k, r) => {
     const most = Math.max(...r.layers.map((l) => (l.k === 'photo' ? (l.i ?? 0) + 1 : 0)));
     expect(most).toBeLessThanOrEqual(r.photos[1]);
     expect(r.photos[0]).toBeLessThanOrEqual(r.photos[1]);
@@ -91,8 +95,6 @@ describe('rt607 the nail library', () => {
 });
 
 // the API says which looks a trade has; the browser holds the drawings — the two lists must match
-import { RECIPES_BY_TRADE } from '../../../api/src/content/design-recipes';
-import { recipeOf } from './design-recipes';
 
 describe('rt607 the API and the browser agree on the library', () => {
   it('every look the API offers can be drawn, under the same name and photo count', () => {
@@ -103,26 +105,27 @@ describe('rt607 the API and the browser agree on the library', () => {
       expect(d!.photos[0]).toBe(r.min);
     }
   });
-  it('every nail look drawn is on offer', () => {
+  it('every nail look drawn is on offer to nail salons, and every look drawn is on offer to some trade', () => {
     expect(RECIPES_BY_TRADE.NAIL.map((r) => r.key).sort()).toEqual(NAIL_RECIPES.map((r) => r.key).sort());
+    const offered = new Set(Object.values(RECIPES_BY_TRADE).flat().map((r) => r.key));
+    for (const r of ALL_RECIPES) expect(offered.has(r.key)).toBe(true);
+    expect(new Set(ALL_RECIPES.map((r) => r.key)).size).toBe(ALL_RECIPES.length);
   });
   it('an unknown key is no recipe, so the post falls back to its composition', () => {
     expect(recipeOf('nope')).toBeNull(); expect(recipeOf(undefined)).toBeNull();
   });
 });
 
-import { WIDE_SHEET } from './design-recipe';
-import { widePlan } from './design-parts';
 
 describe('rt608 every look has a wide form for Google and a place for the occasion seal', () => {
-  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s wide: photo, headline, shop and invitation once each', (_k, r) => {
+  it.each(ALL_RECIPES.map((r) => [r.key, r] as const))('%s wide: photo, headline, shop and invitation once each', (_k, r) => {
     const texts = r.wide.filter((l) => l.k === 'text') as Extract<(typeof r.wide)[number], { k: 'text' }>[];
     expect(r.wide.some((l) => l.k === 'photo')).toBe(true);
     for (const role of ['headline', 'salon', 'cta'] as const) expect(texts.filter((t) => t.role === role)).toHaveLength(1);
     const most = Math.max(...r.wide.map((l) => (l.k === 'photo' ? (l.i ?? 0) + 1 : 0)));
     expect(most).toBeLessThanOrEqual(r.photos[1]);
   });
-  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s wide: type stays inside the band a phone keeps (16:9)', (_k, r) => {
+  it.each(ALL_RECIPES.map((r) => [r.key, r] as const))('%s wide: type stays inside the band a phone keeps (16:9)', (_k, r) => {
     const top = (WIDE_SHEET.h - (WIDE_SHEET.w * 9) / 16) / 2; const bottom = WIDE_SHEET.h - top;
     for (const l of r.wide) {
       if (l.k !== 'text' || (l.rot && Math.abs(l.rot) > 45)) continue;
@@ -131,7 +134,7 @@ describe('rt608 every look has a wide form for Google and a place for the occasi
       expect(l.max).toBeGreaterThanOrEqual(18);
     }
   });
-  it.each(NAIL_RECIPES.map((r) => [r.key, r] as const))('%s keeps its seal on the sheet, and on the wide one inside the kept band', (_k, r) => {
+  it.each(ALL_RECIPES.map((r) => [r.key, r] as const))('%s keeps its seal on the sheet, and on the wide one inside the kept band', (_k, r) => {
     for (const v of [...r.seal, ...r.sealWide]) { expect(v).toBeGreaterThan(0.08); expect(v).toBeLessThan(0.93); }
     expect(r.sealWide[1] * WIDE_SHEET.h - 84).toBeGreaterThanOrEqual(112);
     expect(r.sealWide[1] * WIDE_SHEET.h + 84).toBeLessThanOrEqual(788);

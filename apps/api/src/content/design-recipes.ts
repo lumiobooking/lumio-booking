@@ -22,17 +22,43 @@ const NAIL: RecipeRef[] = [
   { key: 'half-arch', name: 'Nửa vòm, chữ cắt dán', min: 1 }, { key: 'thin-frame', name: 'Khung mảnh sang trọng', min: 1 },
 ];
 
-export const RECIPES_BY_TRADE: Record<string, RecipeRef[]> = { NAIL };
+/** rt610: the looks a nail salon would not wear — for food, cafés, spas, lashes and hair, clinics and services. */
+const MORE: RecipeRef[] = [
+  { key: 'close-bands', name: 'Dải ảnh cận cảnh', min: 1 }, { key: 'soft-split', name: 'Nửa màu, nửa ảnh', min: 1 },
+  { key: 'calm-band', name: 'Dải chữ tĩnh', min: 1 }, { key: 'paper-slip', name: 'Phiếu giấy ghi món', min: 1 },
+  { key: 'dark-plate', name: 'Ảnh tròn nền tối', min: 1 }, { key: 'sticker-type', name: 'Chữ dán nổi', min: 1 },
+  { key: 'kraft-label', name: 'Nhãn giấy kraft', min: 1 }, { key: 'clean-card', name: 'Thẻ trắng gọn', min: 1 },
+];
+const BY_KEY = new Map([...NAIL, ...MORE].map((r) => [r.key, r]));
+const of = (keys: string): RecipeRef[] => keys.split(' ').map((k) => { const r = BY_KEY.get(k); if (!r) throw new Error(`recipe ${k}`); return r; });
 
 /**
- * Three looks for a photo post of this trade, or none when the trade has no
- * recipes yet. The three are taken a third of the list apart, so they differ
+ * Each trade's own wardrobe, in its manner: beauty is close and soft, a spa is
+ * still and editorial, food is loud and poster-like, a café is handmade, a
+ * clinic or a service is clean. The order is the order the feed walks in, so
+ * neighbours are of different manners.
+ */
+const BEAUTY = of('close-bands mag-cover taped-polaroid arch-deep soft-split circle-stamp side-rail note-card triptych thin-frame half-arch fanned-cards duo-overlap plaid-label ticket outline-type');
+const CALM = of('calm-band arch-deep soft-split thin-frame circle-stamp close-bands mag-cover half-arch triptych note-card ticket duo-overlap side-rail');
+const FOOD = of('paper-slip zigzag-band dark-plate big-type sticker-type corner-block mag-cover checker-frame outline-type film-strip side-rail duo-overlap fanned-cards taped-polaroid');
+const CAFE = of('kraft-label taped-polaroid plaid-label paper-slip checker-frame note-card circle-stamp triptych half-arch ticket duo-overlap zigzag-band dark-plate');
+const CLEAN = of('clean-card soft-split calm-band ticket circle-stamp half-arch side-rail big-type corner-block mag-cover duo-overlap thin-frame');
+
+export const RECIPES_BY_TRADE: Record<string, RecipeRef[]> = {
+  NAIL, LASH: BEAUTY, HAIR: BEAUTY, SPA: CALM, MASSAGE: CALM,
+  RESTAURANT: FOOD, FAST_FOOD: FOOD, CAFE,
+  DENTAL: CLEAN, REAL_ESTATE: CLEAN, SERVICE: CLEAN,
+};
+
+/**
+ * Three looks for a photo post of this trade. The three are taken a third of the list apart, so they differ
  * in manner (not three scrapbook pages), and the start moves with `index`, so
  * a salon's feed walks through the whole library before a look returns.
  * A look that needs more photos than the post has is left out. Pure.
  */
 export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0): RecipeRef[] {
-  const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? []).filter((r) => photos >= r.min);
+  // rt610: a trade we have no wardrobe for wears the clean one, as it wears the service compositions
+  const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN).filter((r) => photos >= r.min);
   if (ok.length < 3) return [];
   const n = ok.length; const k = ((index % n) + n) % n; const step = Math.floor(n / 3);
   return [0, 1, 2].map((i) => ok[(k + i * step) % n]);

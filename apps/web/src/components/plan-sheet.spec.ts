@@ -134,3 +134,18 @@ describe('rt626 the route’s brief is never a caption', () => {
     expect(entryToDraft(e, ALL).message).toBe('Fresh red set, booked in 45 minutes.');
   });
 });
+
+describe('rt634 bookings by route topic', () => {
+  const { topicBookings } = require('./plan-sheet');
+  const d = (t: string) => `Chủ đề: ${t} · Mục tiêu: Khách mới`;
+  it('adds up posted, measured posts by topic, the best first', () => {
+    const entries = { a: { detail: d('Bộ sưu tập'), postId: '1' }, b: { detail: d('Bộ sưu tập'), postId: '2' }, c: { detail: d('Hậu trường'), postId: '3' } };
+    const posts = [{ id: '1', status: 'posted', bookings: 1 }, { id: '2', status: 'posted', bookings: 0 }, { id: '3', status: 'posted', bookings: 4 }];
+    expect(topicBookings(entries, posts)).toEqual([{ topic: 'Hậu trường', posts: 1, bookings: 4 }, { topic: 'Bộ sưu tập', posts: 2, bookings: 1 }]);
+  });
+  it('leaves out a post that was not measured, not yet posted, or off the route', () => {
+    const entries = { a: { detail: d('X'), postId: '1' }, b: { detail: d('X'), postId: '2' }, c: { detail: 'tự viết', postId: '3' }, e: { detail: d('X'), postId: 'gone' } };
+    const posts = [{ id: '1', status: 'posted', bookings: null }, { id: '2', status: 'scheduled', bookings: 0 }, { id: '3', status: 'posted', bookings: 2 }];
+    expect(topicBookings(entries, posts)).toEqual([]);
+  });
+});

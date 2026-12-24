@@ -318,3 +318,21 @@ export function offRoute(e: { detail?: string | null; pillar?: string | null; fo
   return Boolean(e?.postId) && !routeTopicOf(e) && !e?.pillar && !e?.format;
 }
 
+
+/**
+ * rt634 — WHICH TOPIC OF THE ROUTE BROUGHT BOOKINGS. The month's posted days, grouped by the route's fixed topic, with
+ * the bookings that came through each post's own link (rt631). Only posts whose link was marked are counted — an older
+ * post has no count, and adding it as a zero would say "this topic brings nobody" when nobody was measuring. A minimum:
+ * someone who saw the post and booked another way is not in it. Topics with the most bookings first. Pure.
+ */
+export function topicBookings(entries: Record<string, { detail?: string | null; postId?: string | null }>, posts: { id: string; status: string; bookings?: number | null }[]): { topic: string; posts: number; bookings: number }[] {
+  const byId = new Map(posts.map((p) => [p.id, p]));
+  const rows = new Map<string, { topic: string; posts: number; bookings: number }>();
+  for (const e of Object.values(entries)) {
+    const topic = routeTopicOf(e); const p = e.postId ? byId.get(e.postId) : undefined;
+    if (!topic || !p || p.status !== 'posted' || typeof p.bookings !== 'number') continue;
+    const r = rows.get(topic) ?? { topic, posts: 0, bookings: 0 };
+    r.posts += 1; r.bookings += p.bookings; rows.set(topic, r);
+  }
+  return [...rows.values()].sort((a, b) => b.bookings - a.bookings || b.posts - a.posts || a.topic.localeCompare(b.topic));
+}

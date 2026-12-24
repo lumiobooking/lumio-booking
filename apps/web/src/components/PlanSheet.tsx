@@ -5,7 +5,7 @@ import { instantToWall } from '../lib/datetime';
 import { WD_VI, WD_EN, MONTH_VI, MONTH_EN, mondayIndex, addDays } from './plan-grid';
 import {
   AIR, TAG_COLORS, pillarOf, formatOf, emptyEntry, entryHasContent, entryReady, monthWeeks, monthTitle, sheetProgress, tagsOr, tagViews,
-  type PlanEntry, type PlanPatch, type Air, type SheetDay, type PlanTag, type PlanTags, type TagView, offRoute, routeTopicOf } from './plan-sheet';
+  type PlanEntry, type PlanPatch, type Air, type SheetDay, type PlanTag, type PlanTags, type TagView, offRoute, routeTopicOf, topicBookings } from './plan-sheet';
 import { ind } from '../lib/ui-industry';
 import { PlanDayWork, type DayWorkApi } from './PlanDayWork';
 import { RouteNote, type RouteNoteView } from './RouteNote';
@@ -38,7 +38,7 @@ import { RouteNote, type RouteNoteView } from './RouteNote';
  * Dates are the salon's calendar days; times on status chips are salon time.
  */
 
-export interface SheetPost { id: string; status: string; scheduledAt: string; stage?: string | null; approvedAt?: string | null; held?: unknown }
+export interface SheetPost { id: string; status: string; /** rt631 */ bookings?: number | null; scheduledAt: string; stage?: string | null; approvedAt?: string | null; held?: unknown }
 
 export { stepOf, type DayStep } from '../lib/plan-step';
 import { stepOf, type DayStep } from '../lib/plan-step';
@@ -379,6 +379,29 @@ export function PlanSheet({
       )}
 
       {route && <RouteNote route={route} isMobile={isMobile} month={month} entries={entries} />}
+
+      {/* rt634: which of the route's topics brought bookings this month — the team's eyes only */}
+      {canEdit && (() => {
+        const rows = topicBookings(entries, posts); if (!rows.length) return null;
+        const total = rows.reduce((n, r) => n + r.bookings, 0);
+        return (
+          <div style={{ marginTop: 12, borderRadius: 12, border: '1px solid var(--c334155)', padding: '12px 14px', display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+              <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>{T('Đặt lịch theo chủ đề', 'Bookings by topic')}</b>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T(`${total} lượt qua link dưới bài đăng. Con số tối thiểu: khách xem bài rồi gọi điện hay nhắn tin không tính vào đây.`, `${total} through the link under the posts. A minimum: calls and messages are not counted.`)}</span>
+            </div>
+            <div style={{ display: 'grid', gap: 4 }}>
+              {rows.map((r) => (
+                <div key={r.topic} style={{ display: 'flex', gap: 10, alignItems: 'baseline', fontSize: 13 }}>
+                  <span style={{ flex: 1, minWidth: 0, color: 'var(--ccbd5e1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.topic}>{r.topic}</span>
+                  <span style={{ color: 'var(--c94a3b8)', whiteSpace: 'nowrap' }}>{T(`${r.posts} bài`, `${r.posts} posts`)}</span>
+                  <b style={{ minWidth: 64, textAlign: 'right', whiteSpace: 'nowrap', color: r.bookings > 0 ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>{T(`${r.bookings} lượt`, `${r.bookings}`)}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {open && dayOf(open) && (
         <DayPanel

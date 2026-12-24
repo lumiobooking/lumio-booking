@@ -9,6 +9,7 @@
  * ("Duyệt hết"), or hands it over ("Tự làm hết"). Nothing goes out unapproved.
  */
 
+import { binMatch } from '../../lib/bin-search';
 import { ChangeEvent, DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SalonShell } from '../SalonShell';
 import { useAuth } from '../../lib/auth';
@@ -262,9 +263,12 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
   const onPick = (e: ChangeEvent<HTMLInputElement>) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(fs); };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); void addFiles(Array.from(e.dataTransfer.files ?? [])); };
 
-  const shown = useMemo(() => (view?.assets ?? []).filter((a) => tab === 'all' ? true
-    : tab === 'faces' ? isFaceWait(a) : tab === 'rejected' ? a.status === 'rejected' && !isFaceWait(a) : a.status === tab), [view, tab]);
   const catLabel = (k: string) => view?.categories.find((c) => c.key === k)?.label ?? k;
+  // rt634: the search box narrows whichever tab is open
+  const [q, setQ] = useState('');
+  const shown = useMemo(() => (view?.assets ?? []).filter((a) => tab === 'all' ? true
+    : tab === 'faces' ? isFaceWait(a) : tab === 'rejected' ? a.status === 'rejected' && !isFaceWait(a) : a.status === tab)
+    .filter((a) => binMatch(q, a, view?.categories.find((c) => c.key === a.category)?.label ?? '')), [view, tab, q]);
   const when = (iso: string) => new Date(iso).toLocaleString(vi ? 'vi-VN' : 'en-US', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: view?.timezone });
 
   if (err) return <div style={{ padding: 16 }}><PreviewNote /><Card><p style={{ color: 'var(--ink-bad)', margin: 0 }}>{err}</p></Card></div>;
@@ -507,7 +511,10 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
               style={{ ...btn(), padding: '4px 10px', minHeight: 30, fontSize: 13, background: tab === k ? 'var(--c1e293b)' : 'transparent' }}>{label} ({n})</button>
           ))}
         </div>
-        {!shown.length && <p style={muted}>{L('Chưa có gì ở đây.', 'Nothing here.')}</p>}
+        <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setMore(16); }} aria-label={L('Tìm trong kho', 'Search the bin')}
+          placeholder={L('Tìm trong kho: pedicure, mặt tiền, video…', 'Search: pedicure, storefront, video…')}
+          style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 14, minHeight: 38, padding: '0 12px', marginBottom: 10, borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)' }} />
+        {!shown.length && <p style={muted}>{q.trim() ? L(`Không thấy file nào khớp "${q.trim()}".`, `Nothing matches "${q.trim()}".`) : L('Chưa có gì ở đây.', 'Nothing here.')}</p>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: 8 }}>
           {shown.slice(0, more).map((a) => (
             <figure key={a.id} style={{ margin: 0, border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>

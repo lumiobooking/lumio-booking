@@ -48,7 +48,8 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
   const s = view.summary;
   const left = (n: number | null) => (n === null ? '' : n >= 0 ? L(`còn ${n} ngày`, `${n} days left`) : L(`đã quá hạn ${-n} ngày`, `${-n} days overdue`));
   const tone = (st: Folder['state']) => (st === 'short' ? 'var(--ink-bad)' : st === 'tight' ? 'var(--ink-warn)' : st === 'ok' ? 'var(--ink-good)' : 'var(--c94a3b8)');
-  const chip = (f: Folder) => (f.state === 'short' ? L(`Thiếu ${f.short}`, `${f.short} short`) : f.state === 'tight' ? L('Vừa đủ', 'Just enough') : f.state === 'ok' ? L('Đủ', 'Enough') : L('Plan chưa cần', 'Not needed yet'));
+  // rt629: a folder holding only clips while the plan's day is a photo post said just "Thiếu 1" beside "4 clip" — it now says what is missing
+  const chip = (f: Folder) => (f.state === 'short' ? ((f.photos ?? f.have) === 0 && (f.clips ?? 0) > 0 ? L(`Thiếu ${f.short} ảnh`, `${f.short} photos short`) : L(`Thiếu ${f.short}`, `${f.short} short`)) : f.state === 'tight' ? L('Vừa đủ', 'Just enough') : f.state === 'ok' ? L('Đủ', 'Enough') : L('Plan chưa cần', 'Not needed yet'));
   const flagged = view.days.filter((d) => d.folder === cur.key && (d.state === 'alt' || d.state === 'missing' || d.stills));
   const take = (files: FileList | null) => { const list = files ? Array.from(files) : []; if (list.length) onAdd(list, cur.name); };
   const cap = { fontSize: 12, fontWeight: 700, color: 'var(--c94a3b8)', letterSpacing: '.03em' } as const;
@@ -118,7 +119,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                   <div style={{ ...cap, color: tone(cur.state) }}>{L(`SO VỚI PLAN ${view.coverDays} NGÀY TỚI`, `AGAINST THE NEXT ${view.coverDays} DAYS`)}</div>
                   <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ce2e8f0)', marginTop: 4 }}>
                     {cur.state === 'short'
-                      ? L(`Thiếu ảnh cho ${cur.short} bài (ngày ${cur.days.map(dm).join(', ')}). Hạn bổ sung: ${cur.due ? dm(cur.due) : ''}, ${left(cur.daysLeft)}.`, `Short for ${cur.short} posts (${cur.days.map(dm).join(', ')}). Due ${cur.due ? dm(cur.due) : ''}, ${left(cur.daysLeft)}.`)
+                      ? L(`Thiếu ảnh cho ${cur.short} bài (ngày ${cur.days.map(dm).join(', ')}). Hạn bổ sung: ${cur.due ? dm(cur.due) : ''}, ${left(cur.daysLeft)}.${(cur.photos ?? cur.have) === 0 && (cur.clips ?? 0) > 0 ? ` Thư mục đang có ${cur.clips} clip, nhưng bài này là bài ảnh nên cần ảnh.` : ''}`, `Short for ${cur.short} posts (${cur.days.map(dm).join(', ')}). Due ${cur.due ? dm(cur.due) : ''}, ${left(cur.daysLeft)}.`)
                       : cur.state === 'idle' ? L(`Plan chưa có bài nào cần thư mục này. Đang có ${cur.have} ảnh.`, `No coming post needs this folder. ${cur.have} in it.`)
                         : cur.state === 'tight' ? L(`Plan cần ${cur.need}, kho có đúng ${cur.have}. Nên bổ sung thêm để có lựa chọn.`, `The plan needs ${cur.need}; exactly ${cur.have} here. Add more for choice.`)
                           : L(`Plan cần ${cur.need}, kho có ${cur.have}. Đủ.`, `The plan needs ${cur.need}; ${cur.have} here. Enough.`)}

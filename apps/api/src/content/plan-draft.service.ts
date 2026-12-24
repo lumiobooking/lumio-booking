@@ -10,6 +10,7 @@ import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
 import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } from './design-style';
+import { recipesFor } from './design-recipes';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { DesignTemplatesService } from './design-templates.service';
@@ -317,6 +318,14 @@ export class PlanDraftService {
     // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
     const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
     const dressed = occasion ? { ...spec, occasion } : spec;
+    // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
+    // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
+    // drawn in, and what an older open page draws. A post dressed for an occasion keeps its compositions for now.
+    const recs = spec.kind === 'photo' && !tpls.length && !occasion ? recipesFor(style.key, photoCount, dayIndex(day)) : [];
+    if (recs.length) {
+      const fall = comps[0] ?? 'poster';
+      return { ...dressed, compose: fall, options: recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), rendered: [] };
+    }
     return tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
       : comps.length > 1 ? { ...dressed, compose: comps[0], options: comps.map((c) => ({ compose: c, name: COMPOSE_NAMES[c] })), rendered: [] }
         : comps.length === 1 ? { ...dressed, compose: comps[0] } : dressed;

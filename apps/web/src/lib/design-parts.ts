@@ -17,7 +17,7 @@ import type { CaptionWord } from './reel-audio';
 
 export interface PartsWant { sizes?: string[]; slides?: { at: number; asset: string; focus?: [number, number] }[] }
 export interface Part { blob: Blob; name: string; kind: 'image' | 'video'; opt?: number; slide?: number; size?: 'wide' }
-type Spec = DesignSpec & { options?: { template?: DrawTemplate; compose?: string }[] };
+type Spec = DesignSpec & { options?: { template?: DrawTemplate; compose?: string; recipe?: string }[] };
 
 /**
  * Which wide covers to draw: one per built-in composition on offer (a

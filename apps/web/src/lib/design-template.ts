@@ -11,6 +11,8 @@
 import { coverRect } from './design-layout';
 import { fontsReady, headFont, bodyFont } from './design-draw';
 import { designComposed, isCompose } from './design-compose';
+import { designRecipe, recipeFits } from './design-recipe';
+import { recipeOf } from './design-recipes';
 
 export type SlotKind = 'photo' | 'headline' | 'sub' | 'brand';
 export interface TemplateSlot {
@@ -108,7 +110,7 @@ export async function designWithTemplate(photo: Blob | null, templatePic: Blob, 
  * Every version a post wants drawn: one per template option, or the single
  * house-style design. `templatePic` fetches a template picture from our own API.
  */
-export async function designAllOptions<S extends { kind: string; headline: string; sub: string; salon: string; link: string; accent?: string; place?: 'top' | 'bottom'; focus?: [number, number]; options?: { template?: DrawTemplate; compose?: string }[] }>(
+export async function designAllOptions<S extends { kind: string; headline: string; sub: string; salon: string; link: string; accent?: string; place?: 'top' | 'bottom'; focus?: [number, number]; options?: { template?: DrawTemplate; compose?: string; recipe?: string }[] }>(
   spec: S,
   assets: { mediaType: string; blob: Blob }[],
   templatePic: (url: string) => Promise<Blob>,
@@ -120,7 +122,11 @@ export async function designAllOptions<S extends { kind: string; headline: strin
   const photos = assets.filter((a) => a.mediaType !== 'video').map((a) => a.blob);
   const out: { blob: Blob; name: string; kind: 'image'; opt?: number }[] = [];
   for (const [i, o] of opts.entries()) {
-    const blob = isCompose(o.compose)
+    // rt607: a recipe (a layout that is data) is drawn when this browser knows it and the post has the photos; else the composition
+    const rec = recipeOf(o.recipe);
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, lang: (spec as { lang?: string }).lang };
+    const blob = rec && recipeFits(rec, photos.length) ? await designRecipe(photos, words, rec)
+      : isCompose(o.compose)
       ? await designComposed(photos, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent ?? '#5B3FD9', place: spec.place, focus: spec.focus, occasion: (spec as { occasion?: string }).occasion, lang: (spec as { lang?: string }).lang }, o.compose)
       : await designWithTemplate(photos[0] ?? null, await templatePic(o.template!.image), o.template!, { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, focus: spec.focus });
     out.push({ blob, name: `cover-${i + 1}.jpg`, kind: 'image', ...(opts.length > 1 ? { opt: i } : {}) });

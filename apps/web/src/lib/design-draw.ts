@@ -21,21 +21,25 @@ const FALLBACK_SANS = "'Segoe UI', system-ui, -apple-system, Roboto, sans-serif"
 const FALLBACK_SERIF = "Georgia, 'Times New Roman', serif";
 const FALLBACK_DISPLAY = "Impact, 'Arial Narrow', 'Segoe UI', sans-serif";
 const FALLBACK_MONO = "'Courier New', ui-monospace, monospace";
-let fonts = { sans: FALLBACK_SANS, serif: FALLBACK_SERIF, display: FALLBACK_DISPLAY, soft: FALLBACK_SERIF, fine: FALLBACK_SERIF, mono: FALLBACK_MONO };
+const FALLBACK_HAND = "'Segoe Print', 'Bradley Hand', cursive";
+let fonts = { sans: FALLBACK_SANS, serif: FALLBACK_SERIF, display: FALLBACK_DISPLAY, soft: FALLBACK_SERIF, fine: FALLBACK_SERIF, mono: FALLBACK_MONO, hand: FALLBACK_HAND };
 
 /** The page hands over the families next/font loaded (their real, hashed names). */
-export function setDesignFonts(f: { sans?: string; serif?: string; display?: string; soft?: string; fine?: string; mono?: string }) {
+export function setDesignFonts(f: { sans?: string; serif?: string; display?: string; soft?: string; fine?: string; mono?: string; hand?: string }) {
   fonts = {
     sans: f.sans ? `${f.sans}, ${FALLBACK_SANS}` : fonts.sans, serif: f.serif ? `${f.serif}, ${FALLBACK_SERIF}` : fonts.serif,
     // rt592: the faces of the composed designs — a condensed poster face, a soft serif, a fine serif, a typewriter
     display: f.display ? `${f.display}, ${FALLBACK_DISPLAY}` : fonts.display, soft: f.soft ? `${f.soft}, ${FALLBACK_SERIF}` : fonts.soft,
     fine: f.fine ? `${f.fine}, ${FALLBACK_SERIF}` : fonts.fine, mono: f.mono ? `${f.mono}, ${FALLBACK_MONO}` : fonts.mono,
+    // rt607: a handwriting face, for the notes and captions of the recipe designs
+    hand: f.hand ? `${f.hand}, ${FALLBACK_HAND}` : fonts.hand,
   };
 }
 export function displayFont(px: number): string { return `400 ${px}px ${fonts.display}`; }
 export function softFont(px: number, italic = false): string { return `${italic ? 'italic ' : ''}400 ${px}px ${fonts.soft}`; }
 export function fineFont(px: number, italic = false): string { return `${italic ? 'italic ' : ''}400 ${px}px ${fonts.fine}`; }
 export function monoFont(px: number, bold = false): string { return `${bold ? 700 : 400} ${px}px ${fonts.mono}`; }
+export function handFont(px: number): string { return `400 ${px}px ${fonts.hand}`; }
 
 /** Wait (briefly) for the faces a canvas needs; a canvas draws in a fallback face if they are not loaded yet. */
 export async function fontsReady(): Promise<void> {
@@ -43,7 +47,7 @@ export async function fontsReady(): Promise<void> {
   const probe = (fam: string, w: number) => document.fonts.load(`${w} 48px ${fam}`, 'ĐẶT LỊCH ặ').catch(() => undefined);
   await Promise.race([
     Promise.all([
-      probe(fonts.sans, 700), probe(fonts.sans, 500), probe(fonts.serif, 700),
+      probe(fonts.hand, 400), probe(fonts.sans, 700), probe(fonts.sans, 500), probe(fonts.serif, 700),
       probe(fonts.display, 400), probe(fonts.soft, 400), probe(fonts.fine, 400), probe(fonts.mono, 400), probe(fonts.mono, 700),
       document.fonts.load(`italic 400 48px ${fonts.soft}`, 'ĐẶT ặ').catch(() => undefined),
       document.fonts.load(`italic 400 48px ${fonts.fine}`, 'ĐẶT ặ').catch(() => undefined),

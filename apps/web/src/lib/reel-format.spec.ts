@@ -55,3 +55,34 @@ describe('rt618 a reel is edited, not just played', () => {
     expect(isReelFormat('nope')).toBe(false); expect(isReelFormat(undefined)).toBe(false);
   });
 });
+
+import { rateAt, takeStarts } from './reel-format';
+describe('rt622 a reel is cut from different moments, at an editor’s speeds', () => {
+  it('every shot knows which take of its clip it is, and exactly one take is the hero', () => {
+    for (const f of ['reveal', 'beats', 'editorial', 'explain'] as const) for (const n of [1, 2, 3, 4]) {
+      const plan = reelPlan(f, n); const seen = new Map<number, number>();
+      for (const s of plan.shots) { expect(s.take).toBe(seen.get(s.src) ?? 0); seen.set(s.src, s.take + 1); expect(s.rate).toBe(1); }
+      expect(plan.shots.filter((s) => s.hero).length).toBe(1);
+    }
+  });
+  it('clips play at their own speed — no slow motion, no speed change mid-shot (a browser judders on both)', () => {
+    for (const f of ['reveal', 'beats', 'editorial', 'explain'] as const) for (const sh of reelPlan(f, 3).shots) { expect(sh.rate).toBe(1); expect(sh.ramp).toBeUndefined(); expect(rateAt(sh, 0)).toBe(1); }
+    const r = reelPlan('reveal', 1); expect(r.shots[r.shots.length - 1].hero).toBe(true);
+  });
+  it('a ramp, where a shot has one, opens fast and has settled a third of a second in', () => {
+    const sh = { ...reelPlan('beats', 2).shots[1], ramp: true };
+    expect(rateAt(sh, 0)).toBeCloseTo(1.9, 1); expect(rateAt(sh, 0.17)).toBeGreaterThan(1); expect(rateAt(sh, 0.4)).toBe(1);
+  });
+  it('the takes of one clip are different moments, the hero on the best one, all inside the clip', () => {
+    const lens = [2.2, 1.7, 1.7, 1.96]; const st = takeStarts(20, lens, 3, 12.5);
+    expect(st[3]).toBe(12.5);
+    for (let i = 0; i < 4; i += 1) { expect(st[i]).toBeGreaterThanOrEqual(0); expect(st[i] + lens[i]).toBeLessThanOrEqual(20); }
+    const sorted = [...st].sort((a, b) => a - b); for (let i = 1; i < 4; i += 1) expect(sorted[i] - sorted[i - 1]).toBeGreaterThan(2); // no two takes show the same seconds
+  });
+  it('a short clip, one take, or an unknown length is handled without leaving the clip', () => {
+    expect(takeStarts(3, [2, 2], 0, 0.5)).toEqual([0.5, 0.95]);
+    expect(takeStarts(10, [2], 0, 4)).toEqual([4]);
+    expect(takeStarts(NaN, [2, 2], 1, 3)).toEqual([0, 0]);
+    expect(takeStarts(6, [2, 2, 2], 0, 99)[0]).toBe(3.95);
+  });
+});

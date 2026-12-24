@@ -55,6 +55,14 @@ export interface ReelShot {
   flash?: boolean;
   /** melts in from the shot before (the editorial format); every other cut is hard */
   dissolve?: boolean;
+  /** rt622: how fast the clip plays in this shot — the pay-off and the calm formats run a little slow, as an editor would */
+  rate: number;
+  /** rt622: the shot opens fast and settles to `rate` (a speed ramp) — the beat format's cuts */
+  ramp?: boolean;
+  /** rt622: which TAKE of its source this is (0 = its first). A new take is another moment of the clip, not the same second reframed. */
+  take: number;
+  /** rt622: this take is the one the reel is about — it gets the clip's best moment */
+  hero?: boolean;
 }
 export interface ReelPlan { format: ReelFormat; shots: ReelShot[]; body: number; end: number; total: number; hookUntil: number; payoffFrom: number }
 
@@ -77,7 +85,7 @@ const VIEWS: { zoom: [number, number]; focus: [number, number] }[] = [
 export function reelPlan(format: ReelFormat, n: number): ReelPlan {
   const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
   const count = format === 'editorial' ? Math.max(3, Math.min(4, srcs + 1)) : Math.max(4, Math.min(format === 'explain' ? 5 : 6, srcs * 2));
-  const shots: ReelShot[] = [];
+  const shots: ReelShot[] = []; const takes = new Array(srcs).fill(0) as number[];
   let at = 0;
   for (let i = 0; i < count; i += 1) {
     const last = i === count - 1;
@@ -95,7 +103,11 @@ export function reelPlan(format: ReelFormat, n: number): ReelPlan {
       mode = i % 2 ? 'inset' : 'full'; len = 3; dissolve = i > 0;
       view = { zoom: i % 2 ? [1.02, 1.08] : [1.1, 1.02], focus: [0.5, 0.5] };
     } else { mode = 'panel'; len = 2.4; view = VIEWS[[0, 2, 1][i % 3]]; }
-    shots.push({ src, ...(src2 !== undefined ? { src2 } : {}), at: Math.round(at * 100) / 100, len, mode, zoom: view.zoom, focus: view.focus, tilt, ...(flash ? { flash } : {}), ...(dissolve ? { dissolve } : {}) });
+    const hero = format === 'reveal' ? last : i === 0;
+    // every clip plays at its own speed: a browser slowing a 30 fps phone clip, or changing its speed mid-shot, judders
+    const rate = 1; const ramp = false;
+    const take = takes[src]; takes[src] += 1;
+    shots.push({ src, ...(src2 !== undefined ? { src2 } : {}), at: Math.round(at * 100) / 100, len, mode, zoom: view.zoom, focus: view.focus, tilt, ...(flash ? { flash } : {}), ...(dissolve ? { dissolve } : {}), rate, ...(ramp ? { ramp } : {}), take, ...(hero ? { hero } : {}) });
     at += len;
   }
   const body = Math.round(at * 100) / 100;
@@ -109,6 +121,32 @@ export function shotAt(plan: ReelPlan, T: number): { i: number; t: number } {
   let i = plan.shots.length - 1;
   for (let k = 0; k < plan.shots.length; k += 1) if (T < plan.shots[k].at + plan.shots[k].len) { i = k; break; }
   return { i, t: Math.max(0, T - plan.shots[i].at) };
+}
+
+/**
+ * rt622: where in a clip each take of it starts. One clip cut into four shots
+ * used to be the same seconds reframed — it read as a zoom, not an edit. Now
+ * every take is another moment: the takes are spread along the clip, and the
+ * hero take sits on the clip's best stretch (`best`). `lens` is how much of
+ * the clip each take plays (seconds of source, after its speed). A clip too
+ * short to give the takes different moments keeps them where it can. Pure.
+ */
+export function takeStarts(duration: number, lens: readonly number[], hero: number, best: number): number[] {
+  const m = lens.length; const D = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const cap = (s: number, len: number) => Math.round(Math.max(0, Math.min(s, Math.max(0, D - len - 0.05))) * 100) / 100;
+  if (m <= 1 || D <= 0) return lens.map((len) => cap(best, len));
+  // slots along the clip, one per take; the hero takes the slot nearest the best moment and sits exactly on it
+  const slots = lens.map((_, j) => (D * (j + 0.5)) / m);
+  let near = 0; for (let j = 1; j < m; j += 1) if (Math.abs(slots[j] - best) < Math.abs(slots[near] - best)) near = j;
+  const rest = slots.map((_, j) => j).filter((j) => j !== near); const out: number[] = [];
+  for (let k = 0; k < m; k += 1) out.push(k === hero ? cap(best, lens[k]) : cap(slots[rest.shift() ?? near] - lens[k] / 2, lens[k]));
+  return out;
+}
+
+/** The speed a shot's clip plays at `t` seconds into it: a ramp opens at nearly double and settles in a third of a second. Pure. */
+export function rateAt(shot: ReelShot, t: number): number {
+  if (!shot.ramp || t >= 0.34) return shot.rate;
+  return Math.round((shot.rate + 0.9 * (1 - ease(t / 0.34))) * 100) / 100;
 }
 
 /** Which sources must be running while a shot shows (a split screen plays two). Pure. */
@@ -135,43 +173,105 @@ export function reelFace(own: (px: number) => string, voice?: string, italic = f
   return own;
 }
 
-function source(ctx: Ctx, p: Pic | undefined, x: number, y: number, w: number, h: number, zoom: number, focus: [number, number], r = 0) {
+const isStill = (p: Pic) => !('videoWidth' in (p.el as object));
+function source(ctx: Ctx, p: Pic | undefined, x: number, y: number, w: number, h: number, zoom: number, focus: [number, number], r = 0, T = 0) {
   ctx.save(); rr(ctx, x, y, w, h, r); ctx.clip();
   ctx.fillStyle = '#111'; ctx.fillRect(x, y, w, h);
-  if (p && p.w && p.h) { const c = coverRect(p.w, p.h, w, h, zoom, focus[0], focus[1]); ctx.filter = 'contrast(1.05) saturate(1.06)'; ctx.drawImage(p.el, x + c.x, y + c.y, c.dw, c.dh); }
+  if (p && p.w && p.h) {
+    // rt622: a photo is never dead still — it breathes the way a hand-held shot does (a clip already moves by itself)
+    const still = isStill(p); const z = still ? zoom * 1.035 : zoom;
+    const c = coverRect(p.w, p.h, w, h, z, focus[0], focus[1]);
+    const dx = still ? Math.sin(T * 0.83) * w * 0.006 : 0; const dy = still ? Math.cos(T * 0.61) * h * 0.005 : 0;
+    ctx.drawImage(p.el, x + c.x + dx, y + c.y + dy, c.dw, c.dh); // no canvas filter here: on every frame of a 1080×1920 recording it costs frames
+  }
   ctx.restore();
+}
+
+/**
+ * rt622: the ground behind a framed shot is the footage itself, far out of
+ * focus and dimmed — not a flat colour. It is what an editor does so a card
+ * sits in the scene instead of on a slide. Drawn small and scaled up (a blur
+ * filter on a full frame, sixty times a second, would drop frames).
+ */
+let soft: HTMLCanvasElement | null = null; let softer: HTMLCanvasElement | null = null;
+function backdrop(ctx: Ctx, p: Pic | undefined, W: number, H: number, tint: string, dim: number) {
+  ctx.fillStyle = tint; ctx.fillRect(0, 0, W, H);
+  if (!p || !p.w || !p.h || typeof document === 'undefined') return;
+  // down in two steps and up in two: each step averages, so no blocks or bands show when it fills the frame
+  soft ??= Object.assign(document.createElement('canvas'), { width: 144, height: 256 }); softer ??= Object.assign(document.createElement('canvas'), { width: 144, height: 256 });
+  const a = soft.getContext('2d')!; a.imageSmoothingEnabled = true; a.imageSmoothingQuality = 'high';
+  const c = coverRect(p.w, p.h, soft.width, soft.height, 1.25, 0.5, 0.5); a.drawImage(p.el, c.x, c.y, c.dw, c.dh);
+  const b = softer.getContext('2d')!; b.imageSmoothingEnabled = true; b.imageSmoothingQuality = 'high';
+  b.drawImage(soft, 0, 0, 144, 256, 0, 0, 18, 32); b.drawImage(softer, 0, 0, 18, 32, 0, 0, 72, 128); b.drawImage(softer, 0, 0, 72, 128, 0, 0, 144, 256);
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(softer, -W * 0.04, -H * 0.04, W * 1.08, H * 1.08);
+  ctx.globalAlpha = dim; ctx.fillStyle = '#0C0A08'; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
+
+/**
+ * A filled plate with its soft shadow, drawn ONCE and reused: a 50-pixel
+ * shadow blur recomputed on every frame is what makes a recording stutter.
+ */
+const plates = new Map<string, HTMLCanvasElement>();
+function plate(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string, blur: number, dy: number, alpha: number) {
+  if (typeof document === 'undefined') { ctx.fillStyle = fill; rr(ctx, x, y, w, h, r); ctx.fill(); return; }
+  const m = Math.ceil(blur * 2 + dy); const key = [Math.round(w), Math.round(h), Math.round(r), fill, blur, dy, alpha].join('|');
+  let c = plates.get(key);
+  if (!c) {
+    if (plates.size > 12) plates.clear();
+    c = Object.assign(document.createElement('canvas'), { width: Math.ceil(w + m * 2), height: Math.ceil(h + m * 2) });
+    const p = c.getContext('2d')!; p.shadowColor = `rgba(20,14,10,${alpha})`; p.shadowBlur = blur; p.shadowOffsetY = dy; p.fillStyle = fill; rr(p, m, m, w, h, r); p.fill();
+    plates.set(key, c);
+  }
+  ctx.drawImage(c, x - m, y - m);
+}
+
+/** rt622: the corners fall off a little, as through a lens — the eye goes to the middle and a flat phone clip gets depth. */
+function vignette(ctx: Ctx, W: number, H: number, a = 0.3) {
+  const g = ctx.createRadialGradient(W / 2, H * 0.48, H * 0.3, W / 2, H * 0.48, H * 0.78);
+  g.addColorStop(0, 'rgba(8,6,4,0)'); g.addColorStop(1, `rgba(8,6,4,${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 }
 
 /** One shot at `t` seconds into it. `prev` is the frame before the cut, for the format that dissolves. */
 export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null) {
-  const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len);
-  const zoom = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * p;
+  const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
+  // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor
+  const zoom = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * (p * p * (3 - 2 * p));
   // a hard cut lands with a small punch-in that settles in a fifth of a second — the cut is felt, not smoothed over
   const punch = plan.format === 'beats' || (plan.format === 'reveal' && s.mode === 'full' && i > 0) ? 1 + 0.07 * (1 - ease(t / 0.2)) : 1;
   ctx.save(); ctx.textBaseline = 'alphabetic';
-  if (s.mode === 'full') source(ctx, srcs[s.src], 0, 0, W, H, zoom * punch, s.focus);
+  if (s.mode === 'full') { source(ctx, srcs[s.src], 0, 0, W, H, zoom * punch, s.focus, 0, T); vignette(ctx, W, H); }
   else if (s.mode === 'split') {
     const gap = 12 * k; const hh = (H - gap) / 2; const e = ease(t / 0.28);
     ctx.fillStyle = pal.tone; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.translate(-W * (1 - e), 0); source(ctx, srcs[s.src], 0, 0, W, hh, zoom, s.focus); ctx.restore();
     ctx.save(); ctx.translate(W * (1 - e), 0); source(ctx, srcs[s.src2 ?? s.src], 0, hh + gap, W, hh, zoom * 1.1, [0.5, 0.5]); ctx.restore();
   } else if (s.mode === 'card') {
-    ctx.fillStyle = pal.toneDeep; ctx.fillRect(0, 0, W, H);
+    backdrop(ctx, srcs[s.src], W, H, pal.toneDeep, 0.46); vignette(ctx, W, H, 0.36);
     // the card fills the frame's working height — a small card on a big dark field reads as an empty screen
     const cw = W * 0.84; const ch = H * 0.6; const cx = (W - cw) / 2; const cy = H * 0.19; const e = ease(t / 0.32);
     ctx.translate(W / 2, cy + ch / 2); ctx.rotate(((s.tilt + (1 - e) * (s.tilt > 0 ? 4 : -4)) * Math.PI) / 180); ctx.translate(-W / 2, -(cy + ch / 2) + (1 - e) * 60 * k);
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 50 * k; ctx.shadowOffsetY = 22 * k; ctx.fillStyle = '#FDFBF7'; rr(ctx, cx - 14 * k, cy - 14 * k, cw + 28 * k, ch + 28 * k, 26 * k); ctx.fill(); ctx.restore();
-    source(ctx, srcs[s.src], cx, cy, cw, ch, zoom, s.focus, 14 * k);
+    plate(ctx, cx - 14 * k, cy - 14 * k, cw + 28 * k, ch + 28 * k, 26 * k, '#FDFBF7', 50 * k, 22 * k, 0.45);
+    source(ctx, srcs[s.src], cx, cy, cw, ch, zoom, s.focus, 14 * k, T);
   } else if (s.mode === 'inset') {
     ctx.fillStyle = pal.paper; ctx.fillRect(0, 0, W, H);
-    source(ctx, srcs[s.src], W * 0.08, H * 0.19, W * 0.84, H * 0.43, zoom, s.focus);
+    // a photograph laid on the page: it casts a soft shadow
+    plate(ctx, W * 0.08, H * 0.19, W * 0.84, H * 0.43, 0, pal.paper, 46 * k, 18 * k, 0.22);
+    source(ctx, srcs[s.src], W * 0.08, H * 0.19, W * 0.84, H * 0.43, zoom, s.focus, 0, T);
   } else {
     ctx.fillStyle = pal.accentSoft; ctx.fillRect(0, 0, W, H);
-    source(ctx, srcs[s.src], W * 0.06, H * 0.135, W * 0.88, H * 0.45, zoom, s.focus, 44 * k);
+    plate(ctx, W * 0.06, H * 0.135, W * 0.88, H * 0.45, 44 * k, pal.accentSoft, 40 * k, 16 * k, 0.2);
+    source(ctx, srcs[s.src], W * 0.06, H * 0.135, W * 0.88, H * 0.45, zoom, s.focus, 44 * k, T);
   }
   ctx.restore();
   if (s.dissolve && prev && t < 0.55) { ctx.save(); ctx.globalAlpha = 1 - ease(t / 0.55); ctx.drawImage(prev, 0, 0, W, H); ctx.restore(); }
-  if (s.flash && t < 0.22) { ctx.save(); ctx.globalAlpha = 0.85 * (1 - t / 0.22); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  // rt622: the reveal arrives on a sweep of warm light across the frame (a lens catching the sun), not a white-out
+  if (s.flash && t < 0.6) {
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    if (t < 0.26) { ctx.globalAlpha = 0.5 * (1 - t / 0.26); ctx.fillStyle = '#FFF4E2'; ctx.fillRect(0, 0, W, H); }
+    const x = -W * 0.6 + (W * 2.2) * ease(t / 0.6); const g = ctx.createLinearGradient(x - W * 0.5, 0, x + W * 0.5, H * 0.5);
+    g.addColorStop(0, 'rgba(255,214,160,0)'); g.addColorStop(0.5, 'rgba(255,222,176,.55)'); g.addColorStop(1, 'rgba(255,214,160,0)');
+    ctx.globalAlpha = 1 - t / 0.6; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
 }
 
 function fitted(ctx: Ctx, face: (px: number) => string, text: string, maxW: number, lines: number, maxPx: number, minPx: number, maxH: number, lh: number) {
@@ -186,13 +286,50 @@ function chipLine(ctx: Ctx, text: string, x: number, base: number, px: number, f
   ctx.fillStyle = ink; ctx.fillText(text, x, base);
 }
 
+/**
+ * rt622 — THE ACCENT. One mark in the shop's colour that the eye lands on: a
+ * brush stroke drawn under the hook as it lands (a hand underlining the point).
+ * `p` 0→1 draws it on.
+ */
+function stroke(ctx: Ctx, x: number, y: number, w: number, k: number, colour: string, p: number) {
+  if (p <= 0) return; const n = 22; const upTo = Math.max(1, Math.round(n * Math.min(1, p)));
+  ctx.save(); ctx.strokeStyle = colour; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 16 * k; ctx.beginPath();
+  for (let j = 0; j <= upTo; j += 1) { const q = j / n; const px = x + w * q; const py = y + Math.sin(q * Math.PI * 1.15) * -9 * k + q * 6 * k; if (j) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+  ctx.stroke(); ctx.restore();
+}
+
+/** The invitation at the pay-off: it lands with a small overshoot and then breathes once a second, so it is seen without shouting. */
+function invite(ctx: Ctx, text: string, x: number, base: number, px: number, fill: string, ink: string, since: number) {
+  const land = popIn(since); const beat = since > 0.5 ? 1 + 0.035 * Math.max(0, Math.sin((since - 0.5) * Math.PI * 2 / 1.1)) : 1;
+  const w = ctx.measureText(text).width; const s = land.scale * beat;
+  ctx.save(); ctx.globalAlpha *= land.alpha; ctx.translate(x + w / 2, base - px * 0.3); ctx.scale(s, s); ctx.translate(-(x + w / 2), -(base - px * 0.3));
+  const padX = px * 0.5; ctx.fillStyle = fill; rr(ctx, x - padX, base - px * 1.02, w + padX * 2, px * 1.5, px * 0.75); ctx.fill();
+  ctx.fillStyle = ink; ctx.fillText(text, x, base); ctx.restore();
+}
+
+/** Small four-point glints that open and close around the pay-off — the catch-light of a finished piece. */
+function glints(ctx: Ctx, W: number, H: number, k: number, t: number, colour: string) {
+  if (t < 0 || t > 1.1) return;
+  const at: [number, number, number, number][] = [[0.78, 0.2, 34, 0], [0.16, 0.3, 22, 0.16], [0.7, 0.56, 26, 0.3]];
+  ctx.save(); ctx.fillStyle = colour;
+  for (const [fx, fy, r0, d] of at) {
+    const q = (t - d) / 0.7; if (q <= 0 || q >= 1) continue; const r = r0 * k * Math.sin(q * Math.PI); const cx = W * fx; const cy = H * fy;
+    ctx.globalAlpha = Math.sin(q * Math.PI); ctx.beginPath();
+    for (let j = 0; j < 8; j += 1) { const an = (j / 8) * Math.PI * 2 + q * 0.6; const rad = j % 2 ? r * 0.18 : r; ctx.lineTo(cx + Math.cos(an) * rad, cy + Math.sin(an) * rad); }
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** The shop's name, small, at the top of the safe area — on every frame, so a reel shared on its own still says whose it is. */
 function kicker(ctx: Ctx, W: number, H: number, w: Words, ink: string, shadow: boolean, a = 1) {
   const text = up(w.salon).slice(0, 30); if (!text) return;
-  const k = W / 1080; const px = 36 * k; const x = W * SAFE.x0; const y = H * (SAFE.y0 + 0.024);
-  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = ink; if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 16 * k; }
+  const k = W / 1080; const px = 38 * k; const x = W * SAFE.x0; const y = H * (SAFE.y0 + 0.024);
+  // over footage the name sits on a soft fall of shade from the top, so it reads on a white towel as on a dark table
+  if (shadow) { const g = ctx.createLinearGradient(0, 0, 0, H * 0.24); g.addColorStop(0, `rgba(10,8,6,${0.5 * a})`); g.addColorStop(1, 'rgba(10,8,6,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.24); }
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = ink; if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 14 * k; }
   ctx.fillRect(x, y - px * 0.34, 36 * k, Math.max(2, 2.5 * k));
-  ctx.font = fineFont(px); track(ctx, px * 0.28); ctx.textAlign = 'left'; ctx.fillText(text, x + 50 * k, y); track(ctx, 0);
+  ctx.font = bodyFont(px * 0.82, 700); track(ctx, px * 0.2); ctx.textAlign = 'left'; ctx.fillText(text, x + 50 * k, y); track(ctx, 0);
   ctx.restore();
 }
 
@@ -222,9 +359,10 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     }
     if (payoff > 0 && cta) {
       scrim(ctx, W, H, 0.5, 0.55 * payoff);
-      const px = 54 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700);
-      chipLine(ctx, cta, x0 + px * 0.34, H * 0.7 + (1 - ease(payoff)) * 30 * k, px, pal.cream, pal.ink);
+      const px = 60 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700);
+      invite(ctx, cta, x0 + px * 0.5, H * 0.7, px, pal.accent, pal.onAccent, T - plan.payoffFrom);
     }
+    glints(ctx, W, H, k, T - plan.shots[plan.shots.length - 1].at - 0.15, pal.cream);
   } else if (plan.format === 'beats') {
     kicker(ctx, W, H, w, pal.cream, true);
     // the count of the cut, where an editor's eye goes: 01/05 — numbers only, no words
@@ -239,8 +377,12 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
         const a = popIn(T - 0.06 - n * 0.11); if (a.alpha <= 0) return;
         ctx.save(); ctx.globalAlpha = out * a.alpha; ctx.translate(x0, top + f.px * 0.86 + n * f.px * 1.02); ctx.scale(a.scale, a.scale); ctx.fillText(line, 0, 0); ctx.restore();
       });
+      // the accent: a stroke of the shop's colour under the last line, drawn as the hook finishes landing
+      const lastLine = f.lines[f.lines.length - 1] ?? ''; ctx.globalAlpha = out;
+      stroke(ctx, x0, top + f.lines.length * f.px * 1.02 + 26 * k, Math.min(wide, ctx.measureText(lastLine).width), k, pal.accent, (T - 0.3 - f.lines.length * 0.11) / 0.35);
+      ctx.globalAlpha = 1;
     }
-    if (payoff > 0 && cta) { const px = 54 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700); chipLine(ctx, cta, x0 + px * 0.34, H * 0.7, px, pal.accent, pal.onAccent); }
+    if (payoff > 0 && cta) { scrim(ctx, W, H, 0.5, 0.5 * payoff); const px = 60 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700); invite(ctx, cta, x0 + px * 0.5, H * 0.7, px, pal.accent, pal.onAccent, T - plan.payoffFrom); }
   } else if (plan.format === 'editorial') {
     kicker(ctx, W, H, w, lightBg ? pal.ink : pal.cream, !lightBg);
     const ink = lightBg ? pal.ink : pal.cream;
@@ -279,8 +421,8 @@ export function paintEnd(ctx: Ctx, W: number, H: number, plan: ReelPlan, t: numb
   ctx.save(); ctx.textBaseline = 'alphabetic';
   if (clean) { ctx.fillStyle = pal.accentSoft; ctx.fillRect(0, 0, W, H); }
   else {
-    ctx.fillStyle = pal.toneDeep; ctx.fillRect(0, 0, W, H);
-    if (last) { ctx.save(); ctx.globalAlpha = 0.55; ctx.filter = 'blur(26px) brightness(0.5)'; ctx.drawImage(last, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); ctx.restore(); }
+    // the last frame, far out of focus and dimmed (drawn small and scaled up — a blur filter on every frame costs frames)
+    backdrop(ctx, last ? { el: last, w: W, h: H } : undefined, W, H, pal.toneDeep, 0.58);
   }
   const ink = clean ? pal.ink : pal.cream; const wide = W * (SAFE.x1 - SAFE.x0); const cx = W * ((SAFE.x0 + SAFE.x1) / 2);
   const face = calm ? (px: number) => fineFont(px) : clean ? (px: number) => bodyFont(px, 700) : reelFace(displayFont, w.voice);

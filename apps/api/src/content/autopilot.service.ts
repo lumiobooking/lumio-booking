@@ -20,6 +20,7 @@ import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
 import { stripFlags } from './no-flags';
+import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer } from './design-server';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
@@ -736,6 +737,74 @@ export class AutopilotService {
     const media = reel ? [{ url, kind: 'video' }] : [{ url, kind: 'image' }, ...old.slice(1)];
     // rt596: the cover's address is kept, so the wide version drawn for it is used only while this cover stands
     await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done', ...(reel ? {} : { designSpec: { ...spec, cover: url } as never }) } });
+  }
+
+  // ------------------------------------------------------------------ the API draws (rt612)
+
+  /** undefined = not tried yet; null = cannot draw here (the reason was logged once). A test hands one in. */
+  private drawer: Drawer | null | undefined;
+  private drawFails = new Map<string, number>();
+  private drawing = false;
+
+  /**
+   * rt612 — the API draws the waiting photo posts itself, so a post gets its
+   * design even when nobody has a browser open. Only posts every look of which
+   * is a recipe; only after a browser has had SERVER_WAIT_MS to do it; a few a
+   * run, one at a time (memory); a post that fails twice is left to the
+   * browsers. Each file is stored in the post's OWN salon folder and put on
+   * the post through the same door the designer machine uses. No AI here —
+   * the one second look per drawing follows by itself (rt609).
+   */
+  async serverDraw(limit = 2, now = new Date()): Promise<number> {
+    if (this.drawing || !this.uploads) return 0;
+    if (this.drawer === undefined) this.drawer = loadDrawer((m) => this.log.log(m));
+    const drawer = this.drawer;
+    if (!drawer) return 0;
+    this.drawing = true; let done = 0;
+    try {
+      const rows: Row[] = await this.db.scheduledPost.findMany({
+        where: { designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(now.getTime() + 20 * 60 * 1000) }, updatedAt: { lt: new Date(now.getTime() - SERVER_WAIT_MS) } },
+        orderBy: { scheduledAt: 'asc' }, take: 8, select: { id: true, tenantId: true, designSpec: true, media: true, channels: true },
+      }).catch(() => []);
+      for (const r of rows) {
+        if (done >= limit) break;
+        if ((this.drawFails.get(String(r.id)) ?? 0) >= 2) continue;
+        try { if (await this.serverDrawOne(drawer, r)) done += 1; }
+        catch (e) { this.drawFails.set(String(r.id), (this.drawFails.get(String(r.id)) ?? 0) + 1); this.log.warn(`server draw ${r.id}: ${e instanceof Error ? e.message : e}`); }
+      }
+    } finally { this.drawing = false; }
+    return done;
+  }
+
+  private async serverDrawOne(drawer: Drawer, r: Row): Promise<boolean> {
+    const tenantId = String(r.tenantId);
+    const spec = (r.designSpec ?? {}) as Record<string, unknown>;
+    const want = Array.isArray(spec.assetIds) ? (spec.assetIds as string[]) : [];
+    // the post's own photos, from its own salon only
+    const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: want } }, select: { id: true, mediaType: true, url: true, framing: true } }).catch(() => []) : [];
+    const photos = want.map((id) => assets.find((a) => a.id === id)).filter((a): a is Row => !!a && a.mediaType !== 'video');
+    const looks = serverLooks(spec, photos.length, drawer.has);
+    if (!looks) return false;
+    const bufs: Buffer[] = [];
+    for (const a of photos.slice(0, 4)) {
+      const b = await this.bytesOf({ id: String(a.id), tenantId });
+      const parts: Buffer[] = []; let size = 0;
+      for await (const c of b.stream) { size += (c as Buffer).length; if (size > 30_000_000) throw new Error('photo too large'); parts.push(c as Buffer); }
+      bufs.push(Buffer.concat(parts));
+    }
+    const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
+    const put = async (buf: Buffer, name: string, opt: number, part: { size?: SizeKey }) => {
+      const up = await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: 'image/jpeg', originalname: name });
+      // read again each time: every file adds to what the post has, and a person may have taken the post back meanwhile
+      const p: Row = await this.db.scheduledPost.findFirst({ where: { id: r.id, tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } }, select: { id: true, tenantId: true, media: true, designSpec: true } });
+      if (!p) throw new Error('no longer waiting');
+      await this.applyDesigned(p, up.url, opt, part);
+    };
+    // the wide covers first, as the browsers do: the cover that completes the set is what finishes the post
+    if (this.partsWanted(r, spec, photos).sizes.includes('wide' as SizeKey)) for (const [i, key] of looks.entries()) await put(await drawer.draw(key, 'wide', bufs, words), `wide-${i + 1}.jpg`, i, { size: 'wide' as SizeKey });
+    for (const [i, key] of looks.entries()) await put(await drawer.draw(key, 'feed', bufs, words), `cover-${i + 1}.jpg`, i, {});
+    await this.audit.log({ tenantId, userId: null, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: String(r.id), metadata: { kind: 'photo', by: 'server', looks } }).catch(() => undefined);
+    return true;
   }
 
   /** The model call, as a field so a test can stand in for it. */

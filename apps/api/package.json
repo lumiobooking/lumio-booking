@@ -5,7 +5,7 @@
   "description": "Lumio Booking backend API (NestJS) - runs on port 8005",
   "scripts": {
     "dev": "nest start --watch",
-    "build": "nest build",
+    "build": "nest build && node scripts/build-design-lib.cjs",
     "start": "node dist/src/main.js",
     "start:prod": "node dist/src/main.js",
     "db:generate": "prisma generate",
@@ -15,6 +15,9 @@
     "db:studio": "prisma studio",
     "test": "jest",
     "test:e2e": "jest --config ./test/jest-e2e.json"
+  },
+  "optionalDependencies": {
+    "@napi-rs/canvas": "^1.2.1"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",

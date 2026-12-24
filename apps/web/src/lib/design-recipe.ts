@@ -112,9 +112,13 @@ export function recipeFits(r: Recipe, photos: number): boolean { return photos >
 
 // ------------------------------------------------------------------ drawing (browser)
 
+/** rt612: how a small scratch canvas is made — the page's own by default; the server hands in its own maker. */
+let scratch: ((w: number, h: number) => HTMLCanvasElement) | null = null;
+export function setScratchCanvas(make: typeof scratch) { scratch = make; }
+
 function averageOf(p: Pic): [number, number, number] | null {
   try {
-    const c = document.createElement('canvas'); c.width = 12; c.height = 12;
+    const c = scratch ? scratch(12, 12) : document.createElement('canvas'); c.width = 12; c.height = 12;
     const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(p.el, 0, 0, 12, 12);
     const d = x.getImageData(0, 0, 12, 12).data; let r = 0; let g = 0; let b = 0;
     for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }

@@ -16,6 +16,7 @@ export class AutopilotScheduler implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AutopilotScheduler.name);
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  private drawTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly autopilot: AutopilotService, @Optional() private readonly answers?: AiAnswersService, @Optional() private readonly articles?: SiteArticlesService, @Optional() private readonly google?: GoogleSetupService) {}
 
@@ -26,10 +27,14 @@ export class AutopilotScheduler implements OnModuleInit, OnModuleDestroy {
     this.timer = setInterval(() => void this.tick(), 30 * 60 * 1000);
     this.timer.unref?.();
     this.logger.log('Content autopilot on (every 30 minutes).');
+    // rt612: every 5 minutes the API draws the photo posts no browser has drawn (no AI in this; it is one cheap query when nothing waits)
+    this.drawTimer = setInterval(() => void this.autopilot.serverDraw().then((n) => { if (n) this.logger.log(`Drew ${n} post design(s) on the server.`); }).catch((e) => this.logger.warn(`server draw: ${String(e)}`)), 5 * 60 * 1000);
+    this.drawTimer.unref?.();
   }
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    if (this.drawTimer) clearInterval(this.drawTimer);
   }
 
   private async tick() {

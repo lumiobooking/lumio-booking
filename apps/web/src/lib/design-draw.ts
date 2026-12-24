@@ -35,10 +35,17 @@ export function setDesignFonts(f: { sans?: string; serif?: string; display?: str
     hand: f.hand ? `${f.hand}, ${FALLBACK_HAND}` : fonts.hand,
   };
 }
+
+/**
+ * rt612: where the drawing runs on the server, a family holds ONE face — its canvas cannot pick the italic or the bold
+ * out of a family the way a browser does. So the server names a family per face, and these are used when given.
+ */
+let faces: { softItalic?: string; fineItalic?: string; sansBold?: string; monoBold?: string } = {};
+export function setDesignFaces(f: typeof faces) { faces = { ...f }; }
 export function displayFont(px: number): string { return `400 ${px}px ${fonts.display}`; }
-export function softFont(px: number, italic = false): string { return `${italic ? 'italic ' : ''}400 ${px}px ${fonts.soft}`; }
-export function fineFont(px: number, italic = false): string { return `${italic ? 'italic ' : ''}400 ${px}px ${fonts.fine}`; }
-export function monoFont(px: number, bold = false): string { return `${bold ? 700 : 400} ${px}px ${fonts.mono}`; }
+export function softFont(px: number, italic = false): string { return italic && faces.softItalic ? `400 ${px}px ${faces.softItalic}, ${FALLBACK_SERIF}` : `${italic ? 'italic ' : ''}400 ${px}px ${fonts.soft}`; }
+export function fineFont(px: number, italic = false): string { return italic && faces.fineItalic ? `400 ${px}px ${faces.fineItalic}, ${FALLBACK_SERIF}` : `${italic ? 'italic ' : ''}400 ${px}px ${fonts.fine}`; }
+export function monoFont(px: number, bold = false): string { return bold && faces.monoBold ? `700 ${px}px ${faces.monoBold}, ${FALLBACK_MONO}` : `${bold ? 700 : 400} ${px}px ${fonts.mono}`; }
 export function handFont(px: number): string { return `400 ${px}px ${fonts.hand}`; }
 
 /** Wait (briefly) for the faces a canvas needs; a canvas draws in a fallback face if they are not loaded yet. */
@@ -65,7 +72,7 @@ export function headFont(type: TypeFace | undefined, px: number): string {
     default: return `700 ${px}px ${fonts.sans}`;
   }
 }
-export function bodyFont(px: number, weight = 500): string { return `${weight} ${px}px ${fonts.sans}`; }
+export function bodyFont(px: number, weight = 500): string { return weight >= 600 && faces.sansBold ? `700 ${px}px ${faces.sansBold}, ${FALLBACK_SANS}` : `${weight} ${px}px ${fonts.sans}`; }
 
 // ------------------------------------------------------------------ helpers
 

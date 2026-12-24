@@ -74,7 +74,7 @@ export class AutopilotController {
 
   @Post('design/:id')
   @HttpCode(200)
-  designDone(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { url?: unknown; skip?: unknown }) {
+  designDone(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { url?: unknown; skip?: unknown; opt?: unknown; slide?: unknown; size?: unknown }) {
     return this.svc.designDone(user, id, body ?? {});
   }
 

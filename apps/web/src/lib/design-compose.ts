@@ -347,6 +347,10 @@ function tag(ctx: Ctx, W: number, H: number, s: number, p: Pic[], w: ComposeWord
   ctx.font = bodyFont(26 * s, 700); lines(ctx, wrap(ctx, w.link ? `${w.link} →` : '', W * 0.5, 1), W - 48 * s, H - 50 * s, 0, 'right');
 }
 
+/** The drawing kit, for the other shapes of the same designs (design-wide). */
+export const kit = { up, spacing, fit, fitFew, pic, label, lines, wrap, slip };
+export type { Pic };
+
 const DRAW: Record<Compose, (ctx: Ctx, W: number, H: number, s: number, p: Pic[], w: ComposeWords) => void> = {
   poster, grid, ticket, label: labelCup, swatch, ritual, smile, tag,
 };

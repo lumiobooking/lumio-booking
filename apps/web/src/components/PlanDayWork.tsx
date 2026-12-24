@@ -21,7 +21,7 @@ export interface DayWorkView {
     id: string; message: string; media: DayWorkMedia[]; channels: string[]; stage: string | null; status: string;
     scheduledAt: string; writerName: string | null; designerName: string | null; teamNote: string | null; lastError: string | null;
     /** rt590: the machine's design ('todo' = drawing) and, with templates, the versions to pick from */
-    designState?: string | null; options?: { name: string; url: string | null }[]; chosen?: number;
+    designState?: string | null; options?: { name: string; url: string | null }[]; chosen?: number; wide?: string | null;
   };
   bin: { id: string; url: string; poster: string | null; kind: 'image' | 'video'; category: string; subject: string; quality: number | null }[];
 }
@@ -136,6 +136,14 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
           {p.lastError && <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>Lỗi lần đăng trước: {p.lastError}</div>}
           {p.designState === 'todo' && (
             <div style={{ fontSize: 12, color: 'var(--ink-link)', lineHeight: 1.5 }}>Máy đang dựng ảnh/video theo mẫu của tiệm. Dựng xong, bài tự cập nhật ở đây.</div>
+          )}
+          {p.wide && (
+            <div style={{ display: 'grid', gap: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Bản ngang gửi lên Google</span>
+              <a href={p.wide} target="_blank" rel="noreferrer" style={{ display: 'block', maxWidth: 240, aspectRatio: '4 / 3', borderRadius: 8, overflow: 'hidden', background: 'var(--c0f172a)' }}>
+                <img src={p.wide} alt="Bản ngang gửi lên Google" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              </a>
+            </div>
           )}
           {(p.options ?? []).length > 1 && (
             <div style={{ display: 'grid', gap: 6 }}>

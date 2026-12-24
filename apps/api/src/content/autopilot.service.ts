@@ -19,6 +19,7 @@ import { cleanFraming, styleFor, withHouseStyle } from './design-style';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
+import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
@@ -32,6 +33,12 @@ const MAX_ADD = 40;
 const HTTPS = /^https:\/\/[^\s]+$/i;
 
 /** The words of a clip for the renderer (only once the transcript is done). */
+/** rt596: which part of a design an upload is — an album picture (`slide`), another shape of the cover (`size`), or neither: the cover. */
+function partOf(body: { slide?: unknown; size?: unknown } | null | undefined): { slide?: number; size?: SizeKey } {
+  const raw = body?.slide;
+  if (raw !== undefined && raw !== null && raw !== '') return { slide: Number(raw) };
+  return isSizeKey(body?.size) ? { size: body!.size as SizeKey } : {};
+}
 const wordsOf = (t: unknown): CaptionWord[] => {
   const j = (t ?? {}) as { state?: string; words?: CaptionWord[] };
   return j.state === 'done' && Array.isArray(j.words) ? j.words : [];
@@ -616,15 +623,16 @@ export class AutopilotService {
     const tenantId = this.scope(user);
     const rows: Row[] = await this.db.scheduledPost.findMany({
       where: { tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
-      orderBy: { scheduledAt: 'asc' }, take: 6, select: { id: true, designSpec: true },
+      orderBy: { scheduledAt: 'asc' }, take: 6, select: { id: true, designSpec: true, media: true, channels: true },
     }).catch(() => []);
     const ids = [...new Set(rows.flatMap((r) => ((r.designSpec as { assetIds?: string[] } | null)?.assetIds ?? [])))];
-    const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true, transcript: true } }).catch(() => []) : [];
+    const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true, transcript: true, url: true, framing: true } }).catch(() => []) : [];
     return {
       items: rows.map((r) => {
         const spec = withCompose((r.designSpec ?? {}) as Record<string, unknown>, String(r.id));
         const want = ((spec.assetIds as string[] | undefined) ?? []);
-        return { id: r.id, spec, assets: want.map((id) => assets.find((a) => a.id === id)).filter(Boolean).map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
+        const mine = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean) as Row[];
+        return { id: r.id, spec, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
       }).filter((x) => x.assets.length),
     };
   }
@@ -663,7 +671,7 @@ export class AutopilotService {
   }
 
   /** The drawn version, uploaded: it becomes what the post carries. */
-  async designDone(user: AuthenticatedUser, postId: string, body: { url?: unknown; skip?: unknown; opt?: unknown }) {
+  async designDone(user: AuthenticatedUser, postId: string, body: { url?: unknown; skip?: unknown; opt?: unknown; slide?: unknown; size?: unknown }) {
     const tenantId = this.scope(user);
     const p: Row = await this.db.scheduledPost.findFirst({
       where: { id: String(postId ?? ''), tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } },
@@ -676,8 +684,9 @@ export class AutopilotService {
     }
     const url = String(body?.url ?? '');
     if (!HTTPS.test(url)) throw new BadRequestException('Thiếu file đã thiết kế.');
-    await this.applyDesigned({ ...p, tenantId }, url, Number(body?.opt));
-    await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: (p.designSpec as { kind?: string } | null)?.kind === 'reel' ? 'reel' : 'photo' } });
+    const part = partOf(body);
+    await this.applyDesigned({ ...p, tenantId }, url, Number(body?.opt), part);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: (p.designSpec as { kind?: string } | null)?.kind === 'reel' ? 'reel' : 'photo', ...part } });
     return { ok: true };
   }
 
@@ -686,10 +695,23 @@ export class AutopilotService {
    * one file per option (`opt`); it is done when all are drawn, and carries
    * the first until the team picks another. A photo post keeps its other slides.
    */
-  private async applyDesigned(p: Row, url: string, opt: number) {
+  private async applyDesigned(p: Row, url: string, opt: number, part: { slide?: number; size?: SizeKey } = {}) {
     const spec = (p.designSpec ?? {}) as { kind?: string; options?: unknown[]; rendered?: (string | null)[] };
     const reel = spec.kind === 'reel';
     const old = Array.isArray(p.media) ? (p.media as { url: string; kind: string }[]) : [];
+    // rt596: an album picture cut to the cover's shape, or the cover drawn again for another network.
+    // Both arrive BEFORE the cover itself, while the post is still waiting; neither finishes it.
+    if (part.slide !== undefined) {
+      const media = reel ? null : withSlide(old, part.slide, url);
+      if (!media) throw new BadRequestException('Ảnh này không thuộc album của bài.');
+      await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media } });
+      return;
+    }
+    if (part.size) {
+      if (reel) throw new BadRequestException('Bài video không có bản ảnh ngang.');
+      await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { designSpec: withSized(spec, part.size, Number.isInteger(opt) ? opt : 0, url) as never } });
+      return;
+    }
     const n = Array.isArray(spec.options) ? spec.options.length : 0;
     if (n > 1 && Number.isInteger(opt) && opt >= 0 && opt < n) {
       const rendered = Array.from({ length: n }, (_, i) => (Array.isArray(spec.rendered) ? spec.rendered[i] ?? null : null));
@@ -703,7 +725,18 @@ export class AutopilotService {
       return;
     }
     const media = reel ? [{ url, kind: 'video' }] : [{ url, kind: 'image' }, ...old.slice(1)];
-    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done' } });
+    // rt596: the cover's address is kept, so the wide version drawn for it is used only while this cover stands
+    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId: p.tenantId, designState: 'todo' }, data: { media, designState: 'done', ...(reel ? {} : { designSpec: { ...spec, cover: url } as never }) } });
+  }
+
+  /** rt596: what the designer machine should draw besides the cover — the album's other pictures, and a wide cover when the post goes to Google. */
+  private partsWanted(post: Row, spec: Record<string, unknown>, assets: Row[]) {
+    if (spec.kind !== 'photo') return { sizes: [], slides: [] };
+    const withFocus = assets.filter((a) => a.mediaType !== 'video').map((a) => {
+      const f = cleanFraming(a.framing);
+      return { id: String(a.id), url: String(a.url), focus: f ? [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] : null };
+    });
+    return { sizes: sizesWanted(post.channels, spec.kind), slides: slidesWanted(post.media, withFocus) };
   }
 
   // ------------------------------------------------------------------ existing resources and Drive (rt364)
@@ -870,16 +903,16 @@ export class AutopilotService {
   async stationTodo(limit = 4) {
     const rows: Row[] = await this.db.scheduledPost.findMany({
       where: { designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
-      orderBy: { scheduledAt: 'asc' }, take: Math.min(10, Math.max(1, limit)), select: { id: true, tenantId: true, designSpec: true },
+      orderBy: { scheduledAt: 'asc' }, take: Math.min(10, Math.max(1, limit)), select: { id: true, tenantId: true, designSpec: true, media: true, channels: true },
     }).catch(() => []);
     const out = [];
     for (const r of rows) {
       const spec = withCompose((r.designSpec ?? {}) as Record<string, unknown>, String(r.id));
       const want = ((spec.assetIds as string[] | undefined) ?? []);
-      const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, id: { in: want } }, select: { id: true, mediaType: true, transcript: true } }).catch(() => []) : [];
+      const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, id: { in: want } }, select: { id: true, mediaType: true, transcript: true, url: true, framing: true } }).catch(() => []) : [];
       const t: Row = await this.db.tenant.findUnique({ where: { id: r.tenantId }, select: { name: true } }).catch(() => null);
       const ordered = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean);
-      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
+      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
     }
     return { items: out };
   }
@@ -896,7 +929,7 @@ export class AutopilotService {
   }
 
   /** The station's finished file: stored in the post's own salon folder, then put on the post. */
-  async stationDone(user: AuthenticatedUser, postId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, skip: boolean, opt?: number) {
+  async stationDone(user: AuthenticatedUser, postId: string, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, skip: boolean, opt?: number, body: { slide?: unknown; size?: unknown } = {}) {
     const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), designState: 'todo', status: { in: ['draft', 'scheduled'] } }, select: { id: true, tenantId: true, media: true, designSpec: true } });
     if (!p) throw new NotFoundException('Bài không còn chờ thiết kế.');
     if (skip) {
@@ -905,8 +938,9 @@ export class AutopilotService {
     }
     if (!file?.buffer?.length || !this.uploads) throw new BadRequestException('Thiếu file đã thiết kế.');
     const up = await this.uploads.uploadFile(p.tenantId, file);
-    await this.applyDesigned(p, up.url, Number(opt));
-    await this.audit.log({ tenantId: p.tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: (p.designSpec as { kind?: string } | null)?.kind === 'reel' ? 'reel' : 'photo', by: 'station' } });
+    const part = partOf(body);
+    await this.applyDesigned(p, up.url, Number(opt), part);
+    await this.audit.log({ tenantId: p.tenantId, userId: user.userId, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: p.id, metadata: { kind: (p.designSpec as { kind?: string } | null)?.kind === 'reel' ? 'reel' : 'photo', by: 'station', ...part } });
     return { ok: true };
   }
 

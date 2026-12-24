@@ -11,6 +11,7 @@ import { gbpPhotoOf,
   metaErrorText,
   deleteRefusal, instagramMedia,
 } from './social-publish';
+import { mediaForChannel, sizedUrls } from './post-sizes';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, type MediaStore } from './media-store';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
@@ -58,6 +59,8 @@ interface PostRow {
   results: unknown; postedAt: Date | null; createdByName: string | null; ideaId: string | null;
   createdAt?: Date;
   mediaPurgedAt?: Date | null;
+  /** rt596: the design's record — among it, the cover drawn wide for Google (see post-sizes). */
+  designSpec?: unknown;
   /** An open client request nobody has closed out. Red on the calendar. */
   heldAt?: Date | null;
   approvedAt?: Date | null;
@@ -1138,7 +1141,7 @@ export class SocialPublishService {
       const plan = planPublish({ channels: this.channelsOf(row), message: row.message, media: this.mediaOf(row), tiktok: this.tiktokOf(row), gbpAck: gOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       blockers = plan.ready ? [] : plan.problems;
       if (plan.ready && this.channelsOf(row).includes('google')) {
-        const g = await this.googleGate(tenantId, row.message, this.mediaOf(row), { ack: gOpts?.ack ?? null, enforceAi: true });
+        const g = await this.googleGate(tenantId, row.message, mediaForChannel('google', this.mediaOf(row), row.designSpec), { ack: gOpts?.ack ?? null, enforceAi: true });
         if (g) blockers = [g];
       }
       status = blockers.length === 0 ? 'scheduled' : 'draft';
@@ -1549,7 +1552,7 @@ export class SocialPublishService {
       where: { OR: [{ mediaPurgedAt: null }, { status: { not: 'posted' } }] },
       orderBy: { postedAt: 'asc' },
       take: 2000,
-      select: { id: true, status: true, postedAt: true, mediaPurgedAt: true, media: true, imageUrl: true },
+      select: { id: true, status: true, postedAt: true, mediaPurgedAt: true, media: true, imageUrl: true, designSpec: true },
     }).catch(() => []) as (PostRow & { media: unknown })[];
 
     const forPlan: RetentionPost[] = (rows ?? []).map((r) => ({
@@ -1557,7 +1560,8 @@ export class SocialPublishService {
       status: r.status,
       postedAt: r.postedAt ?? null,
       mediaPurgedAt: r.mediaPurgedAt ?? null,
-      mediaUrls: this.mediaOf(r).map((m) => m.url),
+      // rt596: the wide cover drawn for Google goes when the post's own pictures go
+      mediaUrls: [...this.mediaOf(r).map((m) => m.url), ...sizedUrls(r.designSpec)],
     }));
 
     const plan = planPurge(forPlan, publicBase, now, days);
@@ -1613,8 +1617,10 @@ export class SocialPublishService {
     // does not run again as a refusal: this post has already passed a person
     // and the word list, and a second thought from a vision model at 5pm is
     // not worth a silent failure nobody is watching (see gbp-screen).
+    // rt596: Google shows a post's picture landscape, so it is sent the cover drawn wide for it (when one was).
+    const gMedia = mediaForChannel('google', media, row.designSpec);
     if (channels.includes('google')) {
-      const g = await this.googleGate(row.tenantId, row.message, media, { ack: this.gbpOf(row)?.ack ?? null, enforceAi: false });
+      const g = await this.googleGate(row.tenantId, row.message, gMedia, { ack: this.gbpOf(row)?.ack ?? null, enforceAi: false });
       if (g) { await this.fail(row, g); return { ok: false, error: g, results: [] }; }
     }
 
@@ -1646,7 +1652,7 @@ export class SocialPublishService {
     const fresh: PublishResult[] = [];
     for (const p of stillDue(plan.plans, prior)) {
       const r = p.channel === 'google'
-        ? await this.toGoogle(row.tenantId, row.message, media, this.googleOf(row))
+        ? await this.toGoogle(row.tenantId, row.message, gMedia, this.googleOf(row))
         : p.channel === 'tiktok'
           ? await this.toTikTok(row.tenantId, row.message, media, this.tiktokOf(row))
           : p.channel === 'facebook'

@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
 
-interface Item { day: string; topic: string; state: 'ready' | 'designing' | 'incomplete' | 'scheduled' | 'posted' | 'no_draft' | 'past'; why: string; thumb: string | null; isVideo: boolean; text: string }
+interface Item { day: string; topic: string; state: 'ready' | 'designing' | 'incomplete' | 'scheduled' | 'posted' | 'no_draft' | 'past'; why: string; thumb: string | null; isVideo: boolean; text: string; wide?: string | null }
 interface WeekView { from: string; to: string; today: string; items: Item[]; ready: number }
 
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -74,7 +74,7 @@ export function PlanWeekApprove({ token, vi, onDone, onOpenDay }: { token: strin
             const can = i.state === 'ready'; const on = can && !skip.has(i.day);
             return (
               <div key={i.day} style={{ border: `1px solid ${on ? 'var(--ink-good)' : 'var(--c334155)'}`, borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: can || i.state === 'scheduled' || i.state === 'posted' ? 1 : 0.75 }}>
-                <button type="button" onClick={() => onOpenDay?.(i.day)} title={T('Mở ngày này', 'Open this day')} style={{ all: 'unset', cursor: onOpenDay ? 'pointer' : 'default', display: 'block', aspectRatio: '4 / 5', background: 'var(--c1e293b)' }}>
+                <button type="button" onClick={() => onOpenDay?.(i.day)} title={onOpenDay ? T('Mở ngày này', 'Open this day') : undefined} style={{ all: 'unset', cursor: onOpenDay ? 'pointer' : 'default', display: 'block', aspectRatio: '4 / 5', background: 'var(--c1e293b)' }}>
                   {i.thumb
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={i.thumb} alt={i.topic || dm(i.day)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -83,6 +83,7 @@ export function PlanWeekApprove({ token, vi, onDone, onOpenDay }: { token: strin
                 <div style={{ padding: '6px 8px 8px', display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ce2e8f0)' }}>{dm(i.day)}{i.isVideo ? ' · video' : ''}</span>
                   <span style={{ fontSize: 12, color: 'var(--c94a3b8)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.topic || i.text}</span>
+                  {i.wide && <a href={i.wide} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: 'var(--ink-link)', textDecoration: 'none' }}>{T('Xem bản ngang cho Google ↗', 'See the wide version for Google ↗')}</a>}
                   {can ? (
                     <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: tone(i.state), minHeight: 28, cursor: 'pointer' }}>
                       <input type="checkbox" checked={on} onChange={() => setSkip((s) => { const n = new Set(s); if (n.has(i.day)) n.delete(i.day); else n.add(i.day); return n; })} />
@@ -100,7 +101,7 @@ export function PlanWeekApprove({ token, vi, onDone, onOpenDay }: { token: strin
           style={{ fontFamily: 'inherit', minHeight: 44, padding: '0 16px', borderRadius: 10, border: '1px solid var(--ink-good)', background: 'transparent', color: 'var(--ink-good)', fontSize: 14, fontWeight: 700, cursor: busy || !ready.length ? 'not-allowed' : 'pointer', opacity: busy || !ready.length ? 0.5 : 1 }}>
           {busy ? T('Đang lên lịch…', 'Scheduling…') : T(`Duyệt & lên lịch ${ready.length} bài`, `Approve & schedule ${ready.length}`)}
         </button>
-        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bài sẽ lên lịch đúng ngày và gửi tiệm duyệt. Bỏ tích bài nào chưa ưng; bấm vào ảnh để mở sửa.', 'Posts go on the calendar and to the salon for approval. Untick any you are not happy with; tap a picture to open it.')}</span>
+        <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bài sẽ lên lịch đúng ngày và gửi tiệm duyệt. Bỏ tích bài nào chưa ưng; muốn sửa thì mở ngày đó trong bảng plan bên dưới.', 'Posts go on the calendar and to the salon for approval. Untick any you are not happy with; to edit one, open its day in the plan below.')}</span>
       </div>
       {msg && <div role="status" style={{ fontSize: 13, color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg.text}</div>}
     </section>

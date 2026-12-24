@@ -19,6 +19,8 @@ import {
   DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem,
  weekOf, weekStateOf } from './plan-draft';
 
+import { sizedUrl } from './post-sizes';
+
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HTTPS = /^https:\/\//i;
 
@@ -232,6 +234,8 @@ export class PlanDraftService {
         status: p.status, scheduledAt: p.scheduledAt, writerName: p.writerName ?? null, designerName: p.designerName ?? null, teamNote: p.teamNote ?? null, lastError: p.lastError ?? null,
         // rt590: the machine's design state and, with templates, the options to pick from
         designState: p.designState ?? null, options, chosen: Number.isInteger(ds.chosen) ? ds.chosen : 0,
+        // rt596: the cover as Google will show it (drawn wide), when this post goes there
+        wide: sizedUrl(p.designSpec, Array.isArray(p.media) ? (p.media[0] as Row | undefined)?.url : null, 'wide'),
       } : null,
       bin,
     };
@@ -314,7 +318,7 @@ export class PlanDraftService {
     const entries = days.map((d) => ({ d, e: sheets.get(d.slice(0, 7))?.[d] })).filter((x) => x.e && (x.e.topic || x.e.detail || x.e.postId));
     const ids = entries.map((x) => x.e!.postId).filter((x): x is string => !!x);
     const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({
-      where: { tenantId, id: { in: ids } }, select: { id: true, status: true, message: true, media: true, designState: true, channels: true },
+      where: { tenantId, id: { in: ids } }, select: { id: true, status: true, message: true, media: true, designState: true, channels: true, designSpec: true },
     }).catch(() => []) : [];
     const items = entries.map(({ d, e }) => {
       const p = posts.find((x) => x.id === e!.postId) ?? null;
@@ -325,6 +329,7 @@ export class PlanDraftService {
         thumb: first ? String(first.kind === 'video' ? first.poster ?? '' : first.url ?? '') || null : null,
         isVideo: first?.kind === 'video', text: String(p?.message ?? '').slice(0, 140),
         channels: Array.isArray(p?.channels) ? p.channels : [],
+        wide: first && first.kind !== 'video' ? sizedUrl(p?.designSpec, first.url, 'wide') : null,
       };
     });
     return { from: days[0], to: days[6], today, items, ready: items.filter((i) => i.state === 'ready').length };

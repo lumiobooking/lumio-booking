@@ -13,8 +13,9 @@ import { ChangeEvent, DragEvent, useCallback, useEffect, useMemo, useRef, useSta
 import { SalonShell } from '../SalonShell';
 import { useAuth } from '../../lib/auth';
 import { apiBlob, apiFetch, apiUploadForm, liveRead } from '../../lib/api';
-import { designAny, type DesignSpec } from '../../lib/autopilot-design';
-import { designAllOptions, type DrawTemplate } from '../../lib/design-template';
+import { type DesignSpec } from '../../lib/autopilot-design';
+import { type DrawTemplate } from '../../lib/design-template';
+import { designParts, type PartsWant } from '../../lib/design-parts';
 import { designFontClass, useDesignFonts } from '../../lib/design-fonts';
 import { clipFormat } from './studio-render';
 import { Card, PageTitle, PreviewNote, btn, useVi } from './OfficeKit';
@@ -110,21 +111,20 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
     if (!token || designing.current || typeof document === 'undefined' || document.visibilityState !== 'visible') return;
     designing.current = true;
     try {
-      const todo = await apiFetch<{ items: { id: string; spec: DesignSpec & { options?: { template?: DrawTemplate }[] }; assets: { id: string; mediaType: string; words?: { t: string; s: number; e: number }[] }[] }[] }>('/autopilot/design/todo', { token, quiet: true });
+      const todo = await apiFetch<{ items: { id: string; want?: PartsWant; spec: DesignSpec & { options?: { template?: DrawTemplate }[] }; assets: { id: string; mediaType: string; words?: { t: string; s: number; e: number }[] }[] }[] }>('/autopilot/design/todo', { token, quiet: true });
       const mp4 = clipFormat()?.ext === 'mp4';
       const items = todo.items.filter((x) => x.spec.kind === 'photo' || mp4);
       let n = 0;
       for (const it of items) {
         setDesign({ n: n + 1, of: items.length });
         try {
-          const blobs = await Promise.all(it.assets.map(async (a) => ({ mediaType: a.mediaType, words: a.words ?? [], blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
-          const outs = await designAllOptions(it.spec, blobs,
-            (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000),
-            () => designAny(it.spec, blobs));
+          const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
+          const outs = await designParts(it.spec, blobs, it.want,
+            (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000));
           for (const out of outs) {
             const f = new FormData(); f.append('file', out.blob, out.name);
             const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);
-            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url, ...(out.opt !== undefined ? { opt: out.opt } : {}) } });
+            await apiFetch(`/autopilot/design/${it.id}`, { token, method: 'POST', body: { url: up.url, ...(out.opt !== undefined ? { opt: out.opt } : {}), ...(out.slide !== undefined ? { slide: out.slide } : {}), ...(out.size ? { size: out.size } : {}) } });
           }
         } catch {
           const k = (failed.current.get(it.id) ?? 0) + 1;

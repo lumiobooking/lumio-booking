@@ -373,7 +373,8 @@ describe('rt361 designed version', () => {
     await s.designDone(owner('tenant-A'), 'p1', { url: 'https://m/cover.jpg' });
     const up = log.find((x) => x.op === 'updateMany')!.args as { where: Record<string, unknown>; data: Record<string, unknown> };
     expect(up.where).toMatchObject({ id: 'p1', tenantId: 'tenant-A', designState: 'todo' });
-    expect(up.data).toEqual({ media: [{ url: 'https://m/cover.jpg', kind: 'image' }, { url: 'https://m/b.jpg', kind: 'image' }], designState: 'done' });
+    // rt596: the cover's address is recorded with the design, so a wide version drawn for it is used only while it stands
+    expect(up.data).toEqual({ media: [{ url: 'https://m/cover.jpg', kind: 'image' }, { url: 'https://m/b.jpg', kind: 'image' }], designState: 'done', designSpec: { kind: 'photo', cover: 'https://m/cover.jpg' } });
     await expect(s.designDone(owner('tenant-B'), 'p1', { url: 'https://m/x.jpg' })).rejects.toBeInstanceOf(NotFoundException);
     await expect(s.designDone(owner('tenant-A'), 'p1', { url: 'javascript:x' })).rejects.toBeInstanceOf(BadRequestException);
 

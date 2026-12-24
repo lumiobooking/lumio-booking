@@ -148,8 +148,13 @@ export function entryToDraft(
     const first = (['facebook', 'instagram', 'google', 'tiktok'] as Air[]).find((a) => connected[a]);
     channels = first ? [first] : ['facebook'];
   }
-  const message = (e.detail.trim() || e.topic.trim());
-  const note = [e.topic.trim() ? `Plan: ${e.topic.trim()}` : '', e.mediaUrl.trim() ? `Ảnh/clip: ${e.mediaUrl.trim()}` : ''].filter(Boolean).join(' · ');
+  // rt626: a day the route wrote carries a BRIEF for the team ("Chủ đề: … · Mục tiêu: … Cần thể hiện: …"), in
+  // Vietnamese — it is not a caption. Opening such a day in the composer used to paste the brief in as the post's
+  // words (and it would have gone out to the shop's customers). The caption starts empty; the brief's topic goes
+  // in the team's note, and the brief itself stays on the plan.
+  const brief = routeTopicOf(e);
+  const message = brief ? '' : (e.detail.trim() || e.topic.trim());
+  const note = [e.topic.trim() ? `Plan: ${e.topic.trim()}` : '', brief ? `Chủ đề: ${brief}` : '', e.mediaUrl.trim() ? `Ảnh/clip: ${e.mediaUrl.trim()}` : ''].filter(Boolean).join(' · ');
   return { message, channels, at: `${e.day}T10:00`, teamNote: note.slice(0, 200) };
 }
 

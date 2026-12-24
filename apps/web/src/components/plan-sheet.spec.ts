@@ -122,3 +122,15 @@ describe('rt624 a plan day says what it is', () => {
     expect(offRoute(null)).toBe(false);
   });
 });
+
+describe('rt626 the route’s brief is never a caption', () => {
+  it('a route day opened in the composer starts with an empty caption, and the note says which topic it is', () => {
+    const e = { ...emptyEntry('2027-01-01'), topic: 'Happy New Year: lời chúc từ tiệm', detail: 'Chủ đề: Giới thiệu thương hiệu · Mục tiêu: Nhận diện\nCần thể hiện:\n- Góc của tháng…', air: ['facebook' as const, 'instagram' as const] };
+    const d = entryToDraft(e, ALL);
+    expect(d.message).toBe(''); expect(d.teamNote).toContain('Chủ đề: Giới thiệu thương hiệu'); expect(d.teamNote).toContain('Happy New Year');
+  });
+  it('a caption the team wrote itself still goes in as before', () => {
+    const e = { ...emptyEntry('2027-01-02'), topic: 'Bộ đỏ', detail: 'Fresh red set, booked in 45 minutes.', air: ['facebook' as const] };
+    expect(entryToDraft(e, ALL).message).toBe('Fresh red set, booked in 45 minutes.');
+  });
+});

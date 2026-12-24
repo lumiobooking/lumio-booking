@@ -533,6 +533,18 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
   }
 }
 
+/**
+ * rt626: let the page breathe between frames WITHOUT a timer. A page that is
+ * not on screen has its timers slowed to one a second; a render that yielded
+ * with setTimeout took minutes there. A message to ourselves is not slowed.
+ */
+function breath(): Promise<void> {
+  return new Promise((res) => {
+    if (typeof MessageChannel === 'undefined') { setTimeout(res, 0); return; }
+    const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); res(); }; ch.port2.postMessage(0);
+  });
+}
+
 /** rt625: can this browser render a reel frame by frame (encode H.264 itself)? */
 const FPS = 30;
 const H264 = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'];
@@ -658,8 +670,8 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
       const vf = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
       encoder.encode(vf, { keyFrame: f % FPS === 0 }); vf.close();
       // the encoder must not fall far behind the drawing (its queue holds whole frames in memory)
-      while (encoder.encodeQueueSize > 6 && !got.broke) await new Promise((res) => setTimeout(res, 8));
-      if (f % 6 === 0) { onProgress?.(Math.min(1, f / total)); await new Promise((res) => setTimeout(res, 0)); }
+      while (encoder.encodeQueueSize > 6 && !got.broke) await breath();
+      if (f % 6 === 0) { onProgress?.(Math.min(1, f / total)); await breath(); }
     }
     await encoder.flush();
     if (got.broke) throw got.broke;

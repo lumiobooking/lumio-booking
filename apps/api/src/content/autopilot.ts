@@ -291,6 +291,7 @@ export function planSlots(slots: Slot[], ready: Asset[], prevCategory: string | 
         ids.push(v.id);
       }
     }
+    if (lead.mediaType === 'photo' && !slideshow && ids.length === 2) ids.pop(); // rt633: never an album of two (Facebook cuts two-picture grids hardest)
     ids.forEach((id) => used.add(id));
     const items = ids.map((id) => pool.find((a) => a.id === id)!);
     posts.push({

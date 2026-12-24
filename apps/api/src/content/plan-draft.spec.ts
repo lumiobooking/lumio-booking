@@ -93,3 +93,19 @@ describe('rt504 — PlanDraftService fences', () => {
     await expect(svc.draft(support, '../x')).rejects.toThrow(/YYYY-MM-DD/);
   });
 });
+
+describe('rt633 a reel from several clips, and never an album of two', () => {
+  it('a reel takes up to three clips of the same subject, the best first', () => {
+    const bin = [item('v1', { mediaType: 'video', category: 'process', quality: 8 }), item('v2', { mediaType: 'video', category: 'process', quality: 7 }), item('v3', { mediaType: 'video', category: 'process', quality: 6 }), item('v4', { mediaType: 'video', category: 'process', quality: 5 }), item('v5', { mediaType: 'video', category: 'interior', quality: 9 })];
+    const got = pickBin(bin, entry('x', { format: 'video', topic: 'Quy trình làm móng' }), new Set()).map((a) => a.id);
+    expect(got.length).toBe(3); expect(new Set(got).size).toBe(3);
+    const cats = new Set(got.map((id) => bin.find((b) => b.id === id)!.category)); expect(cats.size).toBe(1); // one subject, not a mix
+  });
+  it('one clip is still a reel of one clip', () => {
+    expect(pickBin([item('v', { mediaType: 'video' })], entry('x', { format: 'video' }), new Set()).map((a) => a.id)).toEqual(['v']);
+  });
+  it('with only two pictures an album becomes one picture; with three or more it is unchanged', () => {
+    expect(pickBin([item('a'), item('b')], entry('x', { format: 'album' }), new Set()).length).toBe(1);
+    expect(pickBin([item('a'), item('b'), item('c')], entry('x', { format: 'album' }), new Set()).length).toBe(3);
+  });
+});

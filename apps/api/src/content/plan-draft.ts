@@ -94,7 +94,9 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   if (video) {
     // a clip from the day's folder (or its stand-in); else photos from there, which the designer turns into a reel; else any clip
     const clips = pool(true); const good = clips.find((c) => tier(c) < 2);
-    if (good) return [good];
+    // rt633: a reel is cut from up to THREE clips of the same subject, not one — one clip cut four ways is the same scene
+    // four times, and reads as an amateur's edit (a real post, 27/12/2026, used 1 of the 5 clips waiting in its folder)
+    if (good) return [good, ...clips.filter((c) => c !== good && tier(c) < 2 && c.category === good.category)].slice(0, 3);
     const stills = pool(false).slice(0, 3);
     if (stills.length && tier(stills[0]) < 2) return stills;
     return clips[0] ? [clips[0]] : stills;
@@ -106,7 +108,10 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   const same = photos.slice(1).filter((a) => (dir && hintOf(a.flags).label === dir) || a.category === lead.category);
   const own = [lead, ...same].slice(0, many);
   // a fourth picture only when it belongs with the others; otherwise fill to three, as before
-  return own.length >= 3 ? own : [...own, ...photos.slice(1).filter((a) => !same.includes(a))].slice(0, 3);
+  const album = own.length >= 3 ? own : [...own, ...photos.slice(1).filter((a) => !same.includes(a))].slice(0, 3);
+  // rt633: never an album of TWO — Facebook shows two pictures as two narrow tiles and cuts each far harder than the
+  // three- and four-picture grids (rt627); with only two to hand the post is one picture, and the other is kept for later
+  return album.length === 2 ? album.slice(0, 1) : album;
 }
 
 /** The ask for the caption, from the day's brief. */

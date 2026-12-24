@@ -42,6 +42,23 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     try { setView(await apiFetch<View>('/content/plan-sheet/draft/folders', { token, quiet: true })); }
     catch { setView(null); }
   }, [token]);
+  // rt633 — WHAT THE SHOP SHOULD SHOOT THIS WEEK. The plan's coming days that have nothing fitting in the library
+  // (or a Reel day with no clip) become a short list the team can send the owner as it is: what to shoot, for which
+  // day, by when, and three things that keep a clip from being turned away (most rejected clips are blurry, too
+  // short, or show another shop's name).
+  const [copied, setCopied] = useState(false);
+  const shotList = (v: View): { lines: string[]; text: string } => {
+    const need = v.days.filter((d) => d.state === 'missing' || d.state === 'alt' || d.stills);
+    const dmy = (k: string) => `${Number(k.slice(8, 10))}/${Number(k.slice(5, 7))}`;
+    const lines = need.map((d) => {
+      const f = v.folders.find((x) => x.key === d.folder);
+      const what = d.video ? L('1–3 clip, mỗi clip 8–15 giây', '1–3 clips of 8–15 seconds') : L('3–4 ảnh', '3–4 photos');
+      return `${L('Trước', 'By')} ${dmy(d.due)} · ${what} · ${d.folderName}: ${f?.put ?? ''} (${L('cho bài', 'for the post of')} ${dmy(d.day)}: ${d.topic})`;
+    });
+    const tips = [L('Quay nơi đủ sáng, lau ống kính trước khi quay.', 'Shoot in good light; wipe the lens first.'), L('Giữ máy đứng yên ít nhất 5 giây mỗi cảnh, quay dọc.', 'Hold still for at least 5 seconds a shot, upright.'), L('Không để lọt tên, logo tiệm khác; khách có mặt thì hỏi ý khách trước.', 'No other shop\'s name or logo in frame; ask a customer before showing their face.')];
+    const text = [L('Tiệm ơi, tuần này Lumio cần mấy thứ sau để làm bài cho tiệm:', 'This week Lumio needs the following for your posts:'), ...lines.map((l, i) => `${i + 1}. ${l}`), '', L('Lưu ý khi quay:', 'When shooting:'), ...tips.map((t) => `- ${t}`), '', L('Gửi vào đúng thư mục trên Google Drive của tiệm giúp Lumio nhé.', 'Please drop them into the matching folder on your Google Drive.')].join('\n');
+    return { lines, text };
+  };
   // rt630: the shop (or the team for it) confirms the customer agreed — the file then goes back through the library's checks
   const allowFace = async (id: string) => {
     if (!token) return;
@@ -79,6 +96,24 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
           ) : <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-good)' }}>{L('Mọi bài sắp tới đều có ảnh đúng loại.', 'Every coming post has the right picture.')}</span>)}
           {(s.clipShort ?? 0) > 0 && <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)' }}>{L(`${s.clipShort} bài Reel chưa có clip: máy sẽ dựng reel từ ảnh. Tiệm gửi clip 10–30 giây thì bài hay hơn.`, `${s.clipShort} Reels have no clip yet and will be made from photos. A 10–30 second clip makes a better post.`)}</span>}
           <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`Thư mục theo ngành: ${view.trade}. Hạn bổ sung là trước ngày đăng ${view.dueDaysBefore} ngày, để kịp dựng và duyệt.`, `Folders for: ${view.trade}. A picture is due ${view.dueDaysBefore} days before its post, to leave time to design and approve.`)}</span>
+          {/* rt633: what to ask the shop for this week — ready to copy and send */}
+          {(() => {
+            const sl = shotList(view); if (!sl.lines.length) return null;
+            return (
+              <div style={{ marginTop: 6, padding: 12, borderRadius: 10, border: '1px solid var(--c334155)', display: 'grid', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <b style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{L(`Cần tiệm quay, chụp: ${sl.lines.length} việc`, `To shoot: ${sl.lines.length}`)}</b>
+                  <button type="button" onClick={() => { void navigator.clipboard?.writeText(sl.text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); }).catch(() => undefined); }}
+                    style={{ marginLeft: 'auto', fontFamily: 'inherit', minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                    {copied ? L('Đã sao chép', 'Copied') : L('Sao chép để gửi tiệm', 'Copy to send the shop')}
+                  </button>
+                </div>
+                <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
+                  {sl.lines.map((l) => <li key={l} style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{l}</li>)}
+                </ol>
+              </div>
+            );
+          })()}
         </div>
       </Card>
 

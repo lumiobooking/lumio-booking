@@ -18,6 +18,7 @@ import { SHOP } from './client-view';
 import { cleanFraming, styleFor, withHouseStyle } from './design-style';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
+import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
@@ -165,7 +166,7 @@ export class AutopilotService {
       need: Math.max(0, slotsAhead - posts.filter((p) => p.scheduledAt > new Date()).length - ready),
       assets: assets.map((a) => ({
         id: a.id, url: a.url, posterUrl: a.posterUrl ?? null, mediaType: a.mediaType, durationSec: a.durationSec ?? null,
-        category: a.category, subject: a.subject, quality: a.quality ?? null, flags: a.flags ?? [], faceOk: !!a.faceOk,
+        category: a.category, subject: a.subject, quality: a.quality ?? null, flags: ((a.flags ?? []) as string[]).filter((f) => !isHintFlag(f)), folder: hintOf(a.flags).label || null, planDay: hintOf(a.flags).day, faceOk: !!a.faceOk,
         status: a.status, reason: a.reason ?? null, createdAt: new Date(a.createdAt).toISOString(), source: a.source ?? 'bin',
       })),
       // rt364: Lumio's Drive reader — the e-mail a salon shares its folder with (not a secret), and the last import.
@@ -303,6 +304,7 @@ export class AutopilotService {
         { type: 'image', source: { type: 'url', url: still } },
         { type: 'text', text:
           `Doanh nghiệp: ${styleFor(info.industry).label} tên "${info.name}". ${styleFor(info.industry).brief}\nĐây là ${r.mediaType === 'video' ? 'một khung hình của video' : 'một ảnh'}.\n`
+          + (hintOf(r.flags).label ? `Nhân viên để file này trong thư mục "${hintOf(r.flags).label}" — dùng làm gợi ý khi phân loại.\n` : '')
           + 'Trả về JSON: {"category": một trong "result" (kết quả làm xong, móng/mi/tóc đã làm), "process" (đang làm dịch vụ), "interior" (không gian tiệm), '
           + '"team" (thợ, nhân viên), "product" (sản phẩm, chai lọ, màu sơn), "promo" (ảnh thiết kế có chữ khuyến mãi), "food" (món ăn), "other"; '
           + '"subject": mô tả ngắn tiếng Việt ≤ 10 từ điều thấy được (kiểu, màu, món…); '
@@ -325,7 +327,8 @@ export class AutopilotService {
     if (!read) return;
     await this.db.autopilotAsset.updateMany({
       where: { id, tenantId },
-      data: { category: read.category, subject: read.subject, quality: read.quality, flags: read.flags, framing: (read.framing ?? undefined) as never, readAt: new Date() },
+      // rt594: the team's folder decides the kind of content when it names one; its hints stay on the item
+      data: { category: hintOf(r.flags).category ?? read.category, subject: read.subject, quality: read.quality, flags: [...read.flags, ...((r.flags ?? []) as string[]).filter(isHintFlag)], framing: (read.framing ?? undefined) as never, readAt: new Date() },
     });
     await this.rejudge(tenantId, id);
   }
@@ -765,6 +768,8 @@ export class AutopilotService {
       const seen = new Set(known.filter((k) => k.source === 'drive').map((k) => k.sourceRef));
       for (const f of files) {
         if (added >= 12 || seen.has(f.id)) continue;
+        // rt594: a folder or file the team named "Không đăng" / "Riêng" / "Nháp" is never brought in
+        if (folderHint(f.folder, f.name).skip) continue;
         const video = /^video\//.test(f.mimeType);
         const size = Number(f.size ?? 0);
         const dur = f.videoMediaMetadata?.durationMillis ? Number(f.videoMediaMetadata.durationMillis) / 1000 : null;
@@ -795,6 +800,8 @@ export class AutopilotService {
         const row: Row = await this.db.autopilotAsset.create({
           data: {
             tenantId, url, posterUrl, mediaType: video ? 'video' : 'photo', source: 'drive', sourceRef: f.id, durationSec: dur,
+            // rt594: what its folder / file name says (kind of content, the plan day) — kept as flags, believed over a guess
+            flags: hintFlags(folderHint(f.folder, f.name)), ...(folderHint(f.folder, f.name).category ? { category: folderHint(f.folder, f.name).category as string } : {}),
             width: f.videoMediaMetadata?.width ?? f.imageMediaMetadata?.width ?? null, height: f.videoMediaMetadata?.height ?? f.imageMediaMetadata?.height ?? null,
           },
         });

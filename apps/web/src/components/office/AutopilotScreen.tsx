@@ -346,6 +346,10 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
               <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('3. Dán link thư mục vào đây:', '3. Paste the folder link here:')}</span>
               <DriveField initial={view.drive.folder ?? ''} disabled={!view.canChange || busy === 'settings'} onSave={(v) => saveSettings({ driveFolder: v })} L={L} />
               {view.drive.folder && <span style={{ fontSize: 13, color: 'var(--ink-good)' }}>{L('Đã nối thư mục. Lumio xem thư mục mỗi 30 phút.', 'Folder linked. Lumio checks it every 30 minutes.')}</span>}
+              {/* rt594: sorting is optional — a plainly named folder is believed, nothing more is asked */}
+              <span style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{L(
+                'Không cần sắp xếp kỹ: cứ thả ảnh/clip vào, máy tự nhìn và phân loại. Muốn máy chọn chắc hơn thì đặt ảnh vào thư mục con tên đơn giản — Thành phẩm, Quá trình, Không gian, Đội ngũ, Sản phẩm, Khuyến mãi, Món ăn. Thư mục đặt theo ngày (ví dụ "24-12 Noel") thì ảnh trong đó dành cho bài ngày đó trong plan. Thư mục "Không đăng" máy sẽ bỏ qua.',
+                'No sorting needed: drop photos/clips in and Lumio reads each one. For a surer pick, use simply named sub-folders — Results, Process, Space, Team, Products, Promo, Food. A folder named for a day (e.g. "24-12 Noel") is used for that day in the plan. A folder named "Không đăng" (do not post) is skipped.')}</span>
               {view.drive.last && <span style={{ fontSize: 13, color: view.drive.last.error ? 'var(--ink-bad)' : 'var(--c94a3b8)' }}>{view.drive.last.error ?? L(`Lần lấy gần nhất: ${view.drive.last.added} file mới.`, `Last check: ${view.drive.last.added} new.`)}</span>}
             </>
           ) : (

@@ -12,6 +12,7 @@
  * Pure: what to draft, which bin items fit, what the AI is asked, the plain
  * caption when there is no AI. The service does the reading and writing.
  */
+import { hintOf, topicMatch } from './bin-hint';
 import type { PlanEntry } from './plan-sheet';
 
 /** Days ahead the drafts are written for — not the whole month (AI cost). */
@@ -55,20 +56,32 @@ export function wantedCategories(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail
  * upcoming post, never a face the salon has not cleared, the subject's
  * categories first, then the best-rated, then the newest.
  */
-export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'>, taken: Set<string>): BinItem[] {
+export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>): BinItem[] {
   const video = /video|reel|clip/i.test(e.format);
-  const many = /album|carousel/i.test(e.format) ? 3 : 1;
+  const many = /album|carousel/i.test(e.format) ? 4 : 1;
   const want = wantedCategories(e);
   const rank = (c: string) => { const i = want.indexOf(c); return i < 0 ? want.length : i; };
+  // rt594: what was shot FOR this day (its folder or file carries the date) comes first; then what shows the
+  // day's own subject (the words of the topic found in what the AI saw, or in the folder's name); then the kind.
+  const md = String(e.day ?? '').slice(5);
+  const forDay = (a: BinItem) => (md && hintOf(a.flags).day === md ? 1 : 0);
+  const fit = (a: BinItem) => topicMatch(e.topic, `${a.subject} ${hintOf(a.flags).label}`);
   const ok = items.filter((a) => !taken.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry'));
   const pool = (wantVideo: boolean) => ok.filter((a) => (a.mediaType === 'video') === wantVideo)
-    .sort((a, b) => rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+    .sort((a, b) => forDay(b) - forDay(a) || fit(b) - fit(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
   if (video) {
     const clip = pool(true)[0];
     if (clip) return [clip];
     return pool(false).slice(0, 3); // no clip: photos the designer can turn into a reel
   }
-  return pool(false).slice(0, many);
+  const photos = pool(false);
+  if (many === 1 || !photos.length) return photos.slice(0, 1);
+  // an album stays on one subject: the lead, then the others from its folder or of its kind
+  const lead = photos[0]; const dir = hintOf(lead.flags).label;
+  const same = photos.slice(1).filter((a) => (dir && hintOf(a.flags).label === dir) || a.category === lead.category);
+  const own = [lead, ...same].slice(0, many);
+  // a fourth picture only when it belongs with the others; otherwise fill to three, as before
+  return own.length >= 3 ? own : [...own, ...photos.slice(1).filter((a) => !same.includes(a))].slice(0, 3);
 }
 
 /** The ask for the caption, from the day's brief. */

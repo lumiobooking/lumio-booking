@@ -86,6 +86,8 @@ export interface DriveFile {
   id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; thumbnailLink?: string;
   videoMediaMetadata?: { durationMillis?: string; width?: number; height?: number };
   imageMediaMetadata?: { width?: number; height?: number };
+  /** rt594: the sub-folder it sits in ('' = the shared folder itself) */
+  folder?: string;
 }
 
 async function query(t: string, q: string, fields: string, max: number): Promise<DriveFile[]> {
@@ -133,7 +135,7 @@ export async function listFolder(folderId: string, max = 100): Promise<DriveFile
   const subs = await query(t, `'${id}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'`, 'files(id,name)', 20).catch(() => []);
   for (const f of subs) {
     if (out.length >= max) break;
-    out.push(...await query(t, `'${f.id.replace(/'/g, '')}' in parents and trashed = false and ${media}`, fields, max - out.length).catch(() => []));
+    out.push(...(await query(t, `'${f.id.replace(/'/g, '')}' in parents and trashed = false and ${media}`, fields, max - out.length).catch(() => [])).map((x) => ({ ...x, folder: f.name })));
   }
   return out;
 }

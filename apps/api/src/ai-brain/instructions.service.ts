@@ -245,9 +245,11 @@ export class AiInstructionsService {
     if (!this.canEdit(user)) throw new ForbiddenException('Only the owner or a manager can teach the AI');
     const tenantId = this.tenantId(user);
     const r = (dto && typeof dto === 'object' ? dto : {}) as Row;
-    const c = cleanInstruction({ ...r, triggers: Array.isArray(r.triggers) && r.triggers.length ? r.triggers : ['_'] });
+    // An answer can be read before its question is written: a stand-in passes the check and is dropped again.
+    const given = Array.isArray(r.triggers) && r.triggers.some((x) => typeof x === 'string' && x.trim().length >= 2);
+    const c = cleanInstruction({ ...r, triggers: given ? r.triggers : ['(none yet)'] });
     if (!c.ok) throw new BadRequestException(c.error);
-    const triggers = Array.isArray(r.triggers) ? c.value.triggers : [];
+    const triggers = given ? c.value.triggers : [];
     const lang = r.lang === 'en' ? 'en' : 'vi';
     const it = await this.interpret(tenantId, { ...c.value, triggers, sourceQuestion: typeof r.sourceQuestion === 'string' ? r.sourceQuestion.slice(0, 600) : null, sourceReply: typeof r.sourceReply === 'string' ? r.sourceReply.slice(0, 1200) : null }, lang);
     return { ...(it ?? { rule: '', explain: '', fixes: [], suggestKind: null }), ok: !!it, key: meaningKey({ ...c.value, triggers }) };

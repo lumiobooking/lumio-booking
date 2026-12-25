@@ -33,6 +33,12 @@ export interface InstructionRow {
   meaningNote?: string | null;
 }
 
+const KINDS: { id: InsKind; vi: string; en: string; viEx: string; enEx: string }[] = [
+  { id: 'always', vi: 'Dặn chung', en: 'General rule', viEx: 'AI làm theo với mọi khách. VD: luôn xưng “em”, gọi khách là “chị”.', enEx: 'For every customer. e.g. always greet by name.' },
+  { id: 'answer', vi: 'Trả lời một câu hỏi', en: 'Answer a question', viEx: 'Khách hỏi câu này thì AI trả lời đúng ý bạn. VD: hỏi giá, hỏi giờ mở cửa.', enEx: 'When they ask this, the AI answers your way. e.g. prices, hours.' },
+  { id: 'never', vi: 'Cấm AI làm', en: 'Never do', viEx: 'Việc AI không được làm. VD: không hứa giảm giá.', enEx: 'What the AI must not do. e.g. never promise a discount.' },
+];
+
 const REASONS: { id: string; vi: string; en: string }[] = [
   { id: 'wrong_info', vi: 'Sai thông tin', en: 'Wrong information' },
   { id: 'promised', vi: 'Hứa điều tiệm không có', en: 'Promised something we don’t offer' },
@@ -41,6 +47,20 @@ const REASONS: { id: string; vi: string; en: string }[] = [
 ];
 
 const L = (vi: boolean, v: string, e: string) => (vi ? v : e);
+
+/** The server answers in English; a Vietnamese screen says it in Vietnamese. */
+const SAID: [RegExp, string][] = [
+  [/at least one question/i, 'Hãy ghi câu khách hỏi.'],
+  [/what the AI must say or do/i, 'Hãy ghi điều AI phải nói hoặc làm.'],
+  [/under \d+ characters/i, 'Lời dặn dài quá. Hãy viết ngắn lại.'],
+  [/at least one channel/i, 'Hãy chọn ít nhất một kênh.'],
+  [/only the owner or a manager/i, 'Chỉ chủ tiệm hoặc quản lý được dặn AI.'],
+];
+export function said(e: unknown, vi: boolean, fallback: string): string {
+  const m = e instanceof Error ? e.message : '';
+  if (!vi) return m || fallback;
+  return SAID.find(([re]) => re.test(m))?.[1] ?? fallback;
+}
 
 interface Props {
   token: string | null;
@@ -70,7 +90,7 @@ export function TeachAiPanel(p: Props) {
   const mobile = useIsMobile();
   const ed = p.editing ?? null;
   const [reason, setReason] = useState<string | null>(ed?.reason ?? null);
-  const [kind, setKind] = useState<InsKind>(ed?.kind ?? 'answer');
+  const [kind, setKind] = useState<InsKind>(ed?.kind ?? ((p.question ?? '').trim() || p.reply ? 'answer' : 'always'));
   const [text, setText] = useState(ed?.text ?? '');
   const [mode, setMode] = useState<InsMode>(ed?.mode ?? 'meaning');
   const firstQ = (p.question ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -90,15 +110,22 @@ export function TeachAiPanel(p: Props) {
   const [meaning, setMeaning] = useState<Meaning | null>(ed?.meaningNote ? { busy: false, for: '', explain: ed.meaningNote } : null);
   const reqId = useRef(0);
 
-  const triggers = kind === 'answer' ? answerTrig : ruleTrig;
+  const listed = kind === 'answer' ? answerTrig : ruleTrig;
   const setTriggers = kind === 'answer' ? setAnswerTrig : setRuleTrig;
+  // What is typed in the question box counts as it stands: nobody should have to find "+ Thêm" first.
+  const typed = newTrig.replace(/\s+/g, ' ').trim().slice(0, 200);
+  const triggers = useMemo(
+    () => (typed.length >= 2 && listed.length < 12 && !listed.some((x) => x.toLowerCase() === typed.toLowerCase()) ? [...listed, typed] : listed),
+    [listed, typed],
+  );
+  const [more, setMore] = useState(!!ed && (ed.mode === 'verbatim' || ed.channels.length > 0 || (ed.kind !== 'answer' && ed.triggers.length > 0)));
   const allCh = chans.size === INS_CHANNELS.length;
   const body = useMemo(() => ({
     kind, text: text.trim(), triggers, mode: kind === 'answer' ? mode : 'meaning',
     channels: allCh ? [] : [...chans], reason,
   }), [kind, text, triggers, mode, allCh, chans, reason]);
   // What the note is, as words: a new one is read again; the same one keeps its reading.
-  const sig = JSON.stringify([kind, kind === 'answer' ? mode : 'meaning', text.trim(), kind === 'answer' ? triggers : ruleTrig]);
+  const sig = JSON.stringify([kind, kind === 'answer' ? mode : 'meaning', text.trim(), triggers]);
   const readable = text.trim().length >= 3 && !(kind === 'answer' && mode === 'verbatim');
   const untouched = !!ed && text.trim() === ed.text && kind === ed.kind && (kind !== 'answer' || mode === ed.mode);
   useEffect(() => {
@@ -109,8 +136,8 @@ export function TeachAiPanel(p: Props) {
     const t = window.setTimeout(async () => {
       try {
         const r = await apiFetch<{ ok: boolean; rule: string; explain: string; key: string; fixes: string[]; suggestKind: InsKind | null }>('/ai-brain/instructions/interpret', {
-          method: 'POST', token: p.token,
-          body: { kind, text: text.trim(), triggers: kind === 'answer' ? triggers : ruleTrig, mode: kind === 'answer' ? mode : 'meaning', sourceQuestion: p.question ?? null, sourceReply: p.reply ?? null, lang: vi ? 'vi' : 'en' },
+          method: 'POST', token: p.token, quiet: true,
+          body: { kind, text: text.trim(), triggers, mode: kind === 'answer' ? mode : 'meaning', sourceQuestion: p.question ?? null, sourceReply: p.reply ?? null, lang: vi ? 'vi' : 'en' },
         });
         if (id !== reqId.current) return;
         setMeaning(r.ok ? { busy: false, for: sig, explain: r.explain, rule: r.rule, key: r.key, fixes: r.fixes, suggestKind: r.suggestKind } : { busy: false, for: sig, failed: true });
@@ -134,24 +161,30 @@ export function TeachAiPanel(p: Props) {
   }, [onClose]);
 
   const addTrig = () => {
-    const t = newTrig.replace(/\s+/g, ' ').trim().slice(0, 200);
-    if (t.length >= 2 && !triggers.some((x) => x.toLowerCase() === t.toLowerCase()) && triggers.length < 12) setTriggers([...triggers, t]);
+    if (typed.length >= 2 && !listed.some((x) => x.toLowerCase() === typed.toLowerCase()) && listed.length < 12) setTriggers([...listed, typed]);
     setNewTrig('');
   };
+  // The message tried: the customer's own words when there are some, else the first question written here.
+  const tryText = (firstQ || (kind === 'answer' ? triggers[0] ?? '' : tryQ)).trim();
+  const missing = [
+    kind === 'answer' && !triggers.length ? L(vi, 'câu khách hỏi', 'the customer’s question') : '',
+    text.trim().length < 3 ? (kind === 'answer' ? L(vi, 'câu AI phải trả lời', 'the answer') : L(vi, 'lời dặn', 'the instruction')) : '',
+    !chans.size ? L(vi, 'ít nhất một kênh', 'at least one channel') : '',
+  ].filter(Boolean);
   const toggleCh = (c: InsChannel) => { const n = new Set(chans); if (n.has(c)) n.delete(c); else n.add(c); setChans(n); };
 
   async function runTry() {
-    if (!p.token || !tryQ.trim() || text.trim().length < 3) return;
+    if (!p.token || !tryText || text.trim().length < 3) return;
     setTrial({ busy: true });
     try {
       const r = await apiFetch<{ reply: string; followed: boolean; corrected: boolean }>('/ai-brain/instructions/try', {
-        method: 'POST', token: p.token,
-        body: { ...body, ...(kind === 'answer' && !triggers.length ? {} : shownMeaning), triggers: kind === 'answer' && !triggers.length ? [tryQ.trim().slice(0, 200)] : triggers, question: tryQ.trim(), channel: p.channel ?? 'messenger', context: p.context ?? [], editingId: ed?.id ?? null },
+        method: 'POST', token: p.token, quiet: true,
+        body: { ...body, ...(kind === 'answer' && !triggers.length ? {} : shownMeaning), triggers: kind === 'answer' && !triggers.length ? [tryText.slice(0, 200)] : triggers, question: tryText, channel: p.channel ?? 'messenger', context: p.context ?? [], editingId: ed?.id ?? null },
       });
       setTrial({ busy: false, reply: r.reply, followed: r.followed, corrected: r.corrected });
       if (p.onSendCorrection && !fix.text.trim() && r.reply) setFix((f) => ({ ...f, text: r.reply }));
     } catch (e) {
-      setTrial({ busy: false, error: e instanceof Error ? e.message : L(vi, 'Không thử được', 'Could not try it') });
+      setTrial({ busy: false, error: said(e, vi, L(vi, 'Chưa thử được. Bấm thử lại sau ít phút.', 'Could not try it. Try again in a moment.')) });
     }
   }
 
@@ -160,9 +193,9 @@ export function TeachAiPanel(p: Props) {
     setBusy(true); setErr(null);
     try {
       const row = ed
-        ? await apiFetch<InstructionRow>(`/ai-brain/instructions/${ed.id}`, { method: 'PATCH', token: p.token, body: { ...body, ...shownMeaning, lang: vi ? 'vi' : 'en' } })
+        ? await apiFetch<InstructionRow>(`/ai-brain/instructions/${ed.id}`, { method: 'PATCH', token: p.token, quiet: true, body: { ...body, ...shownMeaning, lang: vi ? 'vi' : 'en' } })
         : await apiFetch<InstructionRow>('/ai-brain/instructions', {
-          method: 'POST', token: p.token,
+          method: 'POST', token: p.token, quiet: true,
           body: { ...body, ...shownMeaning, lang: vi ? 'vi' : 'en', sourceKind: p.source?.kind ?? 'manual', sourceId: p.source?.id ?? null, sourceQuestion: p.question ?? null, sourceReply: p.reply ?? null },
         });
       const after: string[] = [];
@@ -178,7 +211,7 @@ export function TeachAiPanel(p: Props) {
       if (after.length) setErr(after.join(' '));
       else setTimeout(() => p.onClose(), 1100);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : L(vi, 'Không lưu được', 'Could not save'));
+      setErr(said(e, vi, L(vi, 'Chưa lưu được. Bấm lưu lại sau ít phút.', 'Could not save. Try again in a moment.')));
     } finally { setBusy(false); }
   }
 
@@ -231,29 +264,56 @@ export function TeachAiPanel(p: Props) {
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>{L(vi, 'Chủ tiệm dặn', 'Your instruction')}</span>
-            <div role="radiogroup" aria-label={L(vi, 'Kiểu lời dặn', 'Kind')} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', border: '1px solid var(--c475569)', borderRadius: 10, overflow: 'hidden' }}>
-              <button type="button" role="radio" aria-checked={kind === 'answer'} onClick={() => setKind('answer')} style={seg(kind === 'answer', true)}>{L(vi, 'Câu trả lời đúng', 'Right answer')}</button>
-              <button type="button" role="radio" aria-checked={kind === 'always'} onClick={() => setKind('always')} style={seg(kind === 'always', false)}>{L(vi, 'Luôn làm…', 'Always…')}</button>
-              <button type="button" role="radio" aria-checked={kind === 'never'} onClick={() => setKind('never')} style={seg(kind === 'never', false)}>{L(vi, 'Không bao giờ…', 'Never…')}</button>
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>{L(vi, 'Bạn muốn dặn AI kiểu nào?', 'What kind of instruction?')}</span>
+            <div role="radiogroup" aria-label={L(vi, 'Kiểu lời dặn', 'Kind')} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {KINDS.map((k) => (
+                <label key={k.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '9px 12px', borderRadius: 10, cursor: 'pointer', border: kind === k.id ? '2px solid #6366f1' : '1px solid var(--c475569)', background: kind === k.id ? 'rgba(99,102,241,.12)' : 'transparent' }}>
+                  <input type="radio" name="teach-kind" checked={kind === k.id} onChange={() => setKind(k.id)} style={{ marginTop: 2, width: 17, height: 17, accentColor: '#6366f1', flexShrink: 0 }} />
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 14, fontWeight: 700 }}>{L(vi, k.vi, k.en)}</span><span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.45 }}>{L(vi, k.viEx, k.enEx)}</span></span>
+                </label>
+              ))}
             </div>
-            <label htmlFor="teach-text" style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>
-              {kind === 'answer' ? L(vi, 'Lần sau gặp câu hỏi này, AI phải trả lời:', 'Next time, the AI must answer:')
-                : kind === 'always' ? L(vi, 'AI luôn phải:', 'The AI must always:')
-                  : L(vi, 'AI không bao giờ được:', 'The AI must never:')}
+          </div>
+
+          {kind === 'answer' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>{L(vi, '1. Khách hỏi gì?', '1. What does the customer ask?')}</span>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {listed.map((t) => (
+                  <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, background: 'var(--c334155)', borderRadius: 999, padding: '4px 4px 4px 10px', maxWidth: '100%' }}>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
+                    <button type="button" aria-label={L(vi, `Bỏ “${t}”`, `Remove “${t}”`)} onClick={() => setTriggers(listed.filter((x) => x !== t))}
+                      style={{ width: 24, height: 24, borderRadius: 999, border: 0, background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 14 }}>×</button>
+                  </span>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <label htmlFor="teach-trig" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{L(vi, 'Thêm câu khách hay hỏi', 'Add a question')}</label>
+                <input id="teach-trig" value={newTrig} maxLength={200} onChange={(e) => setNewTrig(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTrig(); } }}
+                  placeholder={listed.length ? L(vi, 'Cách hỏi khác (không bắt buộc)', 'Another way they ask (optional)') : L(vi, 'VD: Tiệm có giảm giá cho khách mới không?', 'e.g. Do you have a first-visit discount?')} style={{ ...ui.input, flex: 1, minWidth: 0 }} />
+                <button type="button" onClick={addTrig} disabled={typed.length < 2}
+                  style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid #818cf8', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: typed.length < 2 ? 0.5 : 1 }}>+ {L(vi, 'Cách hỏi khác', 'Another')}</button>
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label htmlFor="teach-text" style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>
+              {kind === 'answer' ? L(vi, '2. AI phải trả lời sao?', '2. What must the AI answer?')
+                : kind === 'always' ? L(vi, 'AI luôn phải làm gì?', 'What must the AI always do?')
+                  : L(vi, 'AI không được làm gì?', 'What must the AI never do?')}
             </label>
             <textarea id="teach-text" rows={4} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
-              placeholder={kind === 'answer' ? L(vi, 'VD: Hiện tiệm không có giảm giá cho khách lần đầu…', 'e.g. We don’t have a first-visit discount right now…')
-                : kind === 'always' ? L(vi, 'VD: Hỏi khách có đau lưng hay đang mang thai không trước khi đặt Deep Tissue', 'e.g. Ask about back pain or pregnancy before booking Deep Tissue')
-                  : L(vi, 'VD: Hứa giảm giá không có trong bảng khuyến mãi', 'e.g. Promise a discount that is not on the promo list')}
+              placeholder={kind === 'answer' ? L(vi, 'VD: Hiện tiệm không có giảm giá cho khách lần đầu', 'e.g. We don’t have a first-visit discount right now')
+                : kind === 'always' ? L(vi, 'VD: Luôn hỏi tên và số điện thoại trước khi đặt lịch', 'e.g. Always ask for a name and phone number before booking')
+                  : L(vi, 'VD: Hứa giảm giá khi tiệm không có khuyến mãi', 'e.g. Promise a discount when there is no promotion')}
               style={{ ...ui.input, minHeight: 96, lineHeight: 1.55, resize: 'vertical', fontFamily: 'inherit', borderColor: '#6366f1' }} />
-            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Viết ngắn, viết tắt cũng được — AI hiểu ý bạn và trả lời khách bằng tiếng của khách.', 'Short is fine, shorthand too — the AI works out what you mean and answers in the customer’s language.')}</span>
-            {readable && meaning && (
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Viết ngắn như nhắn tin cho nhân viên là được.', 'Write it the way you would text a staff member.')}</span>
+            {readable && meaning && (meaning.busy || meaning.explain) && (
               <div aria-live="polite" style={{ borderRadius: 12, border: '1px solid #818cf8', background: 'var(--wash-blue)', padding: '11px 13px', display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.03em', color: 'var(--ink-link)' }}>✦ {L(vi, 'AI HIỂU LỜI DẶN CỦA BẠN LÀ', 'HOW THE AI READS YOUR NOTE')}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-link)' }}>{L(vi, 'AI hiểu ý bạn như sau', 'The AI reads it as')}</span>
                 {meaning.busy && !meaning.explain && <span style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{L(vi, 'AI đang đọc…', 'Reading…')}</span>}
                 {meaning.explain && <span style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--ce2e8f0)', opacity: meaning.busy ? 0.55 : 1 }}>{meaning.explain}</span>}
-                {meaning.failed && !meaning.explain && <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(vi, 'Chưa đọc được lúc này — AI sẽ dùng đúng câu bạn viết, và đọc lại sau khi lưu.', 'Could not read it right now — the AI uses your words as written and reads them again after saving.')}</span>}
                 {!!meaning.fixes?.length && !meaning.busy && (
                   <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {meaning.fixes.map((x) => <span key={x} style={{ fontSize: 12, fontWeight: 600, color: 'var(--ccbd5e1)', background: 'var(--raised)', border: '1px solid var(--line)', borderRadius: 999, padding: '3px 9px' }}>{L(vi, 'Đã hiểu: ', 'Read as: ')}{x}</span>)}
@@ -266,7 +326,7 @@ export function TeachAiPanel(p: Props) {
                       : L(vi, 'Lời dặn này là quy tắc chung — nên áp dụng cho mọi câu hỏi tương tự.', 'This is a general rule — it should apply to every similar question.')}
                     <button type="button" onClick={() => setKind(meaning.suggestKind as InsKind)}
                       style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid #4f46e5', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
-                      {L(vi, `Đổi sang “${meaning.suggestKind === 'never' ? 'Không bao giờ' : meaning.suggestKind === 'always' ? 'Luôn làm' : 'Câu trả lời đúng'}”`, `Switch to “${meaning.suggestKind === 'never' ? 'Never' : meaning.suggestKind === 'always' ? 'Always' : 'Right answer'}”`)}
+                      {L(vi, `Đổi sang “${meaning.suggestKind === 'never' ? 'Cấm AI làm' : meaning.suggestKind === 'always' ? 'Dặn chung' : 'Trả lời một câu hỏi'}”`, `Switch to “${meaning.suggestKind === 'never' ? 'Never do' : meaning.suggestKind === 'always' ? 'General rule' : 'Answer a question'}”`)}
                     </button>
                   </span>
                 )}
@@ -275,9 +335,13 @@ export function TeachAiPanel(p: Props) {
             )}
           </div>
 
+          <details open={more} onToggle={(e) => setMore((e.currentTarget as HTMLDetailsElement).open)} style={{ borderRadius: 10, border: '1px solid var(--c334155)', padding: '10px 12px' }}>
+            <summary style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)', cursor: 'pointer' }}>{L(vi, 'Tuỳ chọn thêm (không bắt buộc)', 'More options (optional)')}</summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 12 }}>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Không chọn gì thì lời dặn dùng cho mọi kênh, mọi khách.', 'Leave these alone and it applies to every channel and customer.')}</span>
           {kind === 'answer' && (
             <fieldset style={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <legend style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)', marginBottom: 8 }}>{L(vi, 'AI dùng lời dặn thế nào', 'How the AI uses it')}</legend>
+              <legend style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)', marginBottom: 8 }}>{L(vi, 'AI nói câu trả lời thế nào', 'How the AI says it')}</legend>
               {([['meaning', L(vi, 'Đúng ý này, AI tự nói cho tự nhiên', 'This meaning, in the AI’s own words'), L(vi, 'Giữ nguyên nội dung, không thêm bớt thông tin.', 'Keeps every fact; adds nothing.')],
                 ['verbatim', L(vi, 'Nói đúng nguyên văn câu tôi viết', 'Say exactly what I wrote'), L(vi, 'Gửi đúng câu của bạn. Khách nói tiếng khác thì dịch sát nghĩa.', 'Your words, as written. Translated faithfully for other languages.')]] as const).map(([id, t, d]) => (
                 <label key={id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 10, cursor: 'pointer', border: mode === id ? '2px solid #6366f1' : '1px solid var(--c475569)', background: mode === id ? 'rgba(99,102,241,.12)' : 'transparent' }}>
@@ -287,17 +351,14 @@ export function TeachAiPanel(p: Props) {
               ))}
             </fieldset>
           )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>
-              {kind === 'answer' ? L(vi, 'Áp dụng khi khách hỏi những câu như', 'When the customer asks things like')
-                : L(vi, 'Chỉ khi khách nói về… (để trống = lúc nào cũng áp dụng)', 'Only when the customer talks about… (empty = always)')}
-            </span>
+              {kind !== 'answer' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>{L(vi, 'Chỉ dùng khi khách nói về (để trống là lúc nào cũng dùng)', 'Only when the customer talks about (empty = always)')}</span>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {triggers.map((t) => (
+              {listed.map((t) => (
                 <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, background: 'var(--c334155)', borderRadius: 999, padding: '4px 4px 4px 10px', maxWidth: '100%' }}>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
-                  <button type="button" aria-label={L(vi, `Bỏ “${t}”`, `Remove “${t}”`)} onClick={() => setTriggers(triggers.filter((x) => x !== t))}
+                  <button type="button" aria-label={L(vi, `Bỏ “${t}”`, `Remove “${t}”`)} onClick={() => setTriggers(listed.filter((x) => x !== t))}
                     style={{ width: 24, height: 24, borderRadius: 999, border: 0, background: 'transparent', color: 'var(--ccbd5e1)', cursor: 'pointer', fontSize: 14 }}>×</button>
                 </span>
               ))}
@@ -305,15 +366,14 @@ export function TeachAiPanel(p: Props) {
             <div style={{ display: 'flex', gap: 8 }}>
               <label htmlFor="teach-trig" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{L(vi, 'Thêm câu khách hay hỏi', 'Add a question')}</label>
               <input id="teach-trig" value={newTrig} maxLength={200} onChange={(e) => setNewTrig(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTrig(); } }}
-                placeholder={L(vi, 'Thêm câu khách hay hỏi…', 'Add another way customers ask…')} style={{ ...ui.input, flex: 1, minWidth: 0 }} />
-              <button type="button" onClick={addTrig} disabled={newTrig.trim().length < 2}
-                style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid #818cf8', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: newTrig.trim().length < 2 ? 0.5 : 1 }}>+ {L(vi, 'Thêm', 'Add')}</button>
+                placeholder={L(vi, 'VD: giá, giảm giá, khuyến mãi', 'e.g. price, discount, promo')} style={{ ...ui.input, flex: 1, minWidth: 0 }} />
+              <button type="button" onClick={addTrig} disabled={typed.length < 2}
+                style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid #818cf8', background: 'transparent', color: 'var(--ink-link)', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: typed.length < 2 ? 0.5 : 1 }}>+ {L(vi, 'Thêm', 'Add')}</button>
             </div>
-            {kind === 'answer' && !triggers.length && <span style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{L(vi, 'Thêm ít nhất một câu khách hỏi.', 'Add at least one question.')}</span>}
-          </div>
-
+                </div>
+              )}
           <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-            <legend style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)', marginBottom: 8 }}>{L(vi, 'Kênh', 'Channels')}</legend>
+            <legend style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)', marginBottom: 8 }}>{L(vi, 'Dùng cho kênh nào', 'Which channels')}</legend>
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 14 }}>
               {INS_CHANNELS.map((c) => (
                 <label key={c.id} style={{ display: 'flex', gap: 6, alignItems: 'center', minHeight: 32, cursor: 'pointer' }}>
@@ -323,12 +383,15 @@ export function TeachAiPanel(p: Props) {
             </div>
             {!chans.size && <span style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{L(vi, 'Chọn ít nhất một kênh.', 'Pick at least one channel.')}</span>}
           </fieldset>
+            </div>
+          </details>
 
+          {(trial || (kind !== 'answer' && !firstQ)) && (
           <div style={{ borderRadius: 10, background: 'var(--c0f172a)', border: '1px solid var(--c334155)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={sectionLabel}>{L(vi, 'THỬ LẠI — AI SẼ TRẢ LỜI', 'TRY IT — THE AI WOULD SAY')}</span>
-            {!firstQ && (
+            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ccbd5e1)' }}>{L(vi, 'Xem AI trả lời thử', 'See how the AI would answer')}</span>
+            {!firstQ && kind !== 'answer' && (
               <>
-                <label htmlFor="teach-try" style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Câu khách hỏi để thử', 'A customer message to try')}</label>
+                <label htmlFor="teach-try" style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Ghi một câu khách hay hỏi, rồi bấm “Xem AI trả lời thử”', 'Write something a customer asks, then press “See the AI’s answer”')}</label>
                 <input id="teach-try" value={tryQ} maxLength={500} onChange={(e) => setTryQ(e.target.value)} style={ui.input} />
               </>
             )}
@@ -342,8 +405,9 @@ export function TeachAiPanel(p: Props) {
                 <span style={{ fontSize: 14, lineHeight: 1.55 }}>“{trial.reply}”</span>
               </>
             )}
-            {!trial && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Bấm “Thử lại” để xem AI trả lời câu này thế nào với lời dặn mới. Không gửi gì cho khách.', 'Press “Try” to see how the AI answers with this instruction. Nothing is sent.')}</span>}
+            {!trial && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Chỉ để xem thử. Không gửi gì cho khách.', 'A preview only. Nothing is sent.')}</span>}
           </div>
+          )}
 
           {p.onSendCorrection && !ed && (
             <div style={{ borderRadius: 10, border: '1px solid var(--c334155)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -355,7 +419,7 @@ export function TeachAiPanel(p: Props) {
                 <>
                   <label htmlFor="teach-fix" style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Tin nhắn gửi khách (bằng tiếng của khách):', 'Message to the customer (in their language):')}</label>
                   <textarea id="teach-fix" rows={3} maxLength={1000} value={fix.text} onChange={(e) => setFix({ ...fix, text: e.target.value })}
-                    placeholder={L(vi, 'Bấm “Thử lại” để có sẵn câu trả lời đúng, hoặc tự viết.', 'Press “Try” to fill in the right answer, or write it.')}
+                    placeholder={L(vi, 'Bấm “Xem AI trả lời thử” để có sẵn câu trả lời đúng, hoặc tự viết.', 'Press “See the AI’s answer” to fill in the right answer, or write it.')}
                     style={{ ...ui.input, lineHeight: 1.5, resize: 'vertical', fontFamily: 'inherit' }} />
                   <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Chỉ gửi khi bạn bấm Lưu.', 'Sent only when you press Save.')}</span>
                 </>
@@ -378,13 +442,14 @@ export function TeachAiPanel(p: Props) {
         </div>
 
         <div style={{ borderTop: '1px solid var(--c334155)', padding: '12px 16px', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" onClick={() => void runTry()} disabled={!!trial?.busy || text.trim().length < 3 || !tryQ.trim()}
-            style={{ flex: '1 1 120px', minHeight: 44, borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', opacity: trial?.busy || text.trim().length < 3 || !tryQ.trim() ? 0.55 : 1 }}>
-            {L(vi, 'Thử lại', 'Try')}
+          {!!missing.length && !done && <span style={{ flex: '1 1 100%', fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Còn thiếu: ', 'Still needed: ')}{missing.join(', ')}</span>}
+          <button type="button" onClick={() => void runTry()} disabled={!!trial?.busy || text.trim().length < 3 || !tryText}
+            style={{ flex: '1 1 120px', minHeight: 44, borderRadius: 8, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', opacity: trial?.busy || text.trim().length < 3 || !tryText ? 0.55 : 1 }}>
+            {L(vi, 'Xem AI trả lời thử', 'See the AI’s answer')}
           </button>
           <button type="button" onClick={() => void save()} disabled={!canSave}
             style={{ ...ui.primaryBtn, flex: '2 1 200px', minHeight: 44, fontSize: 14, fontWeight: 700, background: '#4f46e5', opacity: canSave ? 1 : 0.55 }}>
-            {busy ? L(vi, 'Đang lưu…', 'Saving…') : ed ? L(vi, 'Lưu thay đổi', 'Save changes') : L(vi, 'Lưu lời dặn — áp dụng ngay', 'Save — use it now')}
+            {busy ? L(vi, 'Đang lưu…', 'Saving…') : ed ? L(vi, 'Lưu thay đổi', 'Save changes') : L(vi, 'Lưu lời dặn', 'Save')}
           </button>
         </div>
       </aside>

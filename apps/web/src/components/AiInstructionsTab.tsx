@@ -103,8 +103,8 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
 
   const canEdit = !!data?.canEdit;
   const filters: { id: Filter; label: string }[] = [
-    { id: 'all', label: L(vi, 'Tất cả', 'All') }, { id: 'always', label: L(vi, 'Luôn', 'Always') }, { id: 'never', label: L(vi, 'Không bao giờ', 'Never') },
-    { id: 'answer', label: L(vi, 'Câu trả lời', 'Answers') }, { id: 'off', label: L(vi, 'Đang tắt', 'Off') },
+    { id: 'all', label: L(vi, 'Tất cả', 'All') }, { id: 'always', label: L(vi, 'Dặn chung', 'General') }, { id: 'never', label: L(vi, 'Cấm AI làm', 'Never do') },
+    { id: 'answer', label: L(vi, 'Trả lời câu hỏi', 'Answers') }, { id: 'off', label: L(vi, 'Đang tắt', 'Off') },
   ];
   const chans = (i: InstructionRow) => (!i.channels.length ? L(vi, 'Mọi kênh', 'Every channel') : i.channels.map((c) => { const x = INS_CHANNELS.find((y) => y.id === c); return x ? L(vi, x.vi, x.en) : c; }).join(' · '));
   const filterBtn = (on: boolean) => ({
@@ -116,8 +116,8 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <p style={{ flex: '1 1 320px', margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--c94a3b8)' }}>
-          {L(vi, 'Dặn ngắn thôi — AI hiểu ý bạn, áp dụng cho mọi khách, mọi kênh, trước mọi thứ khác. Câu trả lời trái lời dặn bị chặn và viết lại trước khi tới khách.',
-            'Keep it short — the AI works out what you mean and applies it to every customer and channel, before anything else. A reply that breaks one is stopped and rewritten before it is sent.')}
+          {L(vi, 'Dặn AI như dặn nhân viên mới: viết ngắn, AI làm theo với mọi khách. Có ba kiểu: dặn chung, trả lời một câu hỏi, cấm AI làm.',
+            'Tell the AI what you would tell a new hire: keep it short and it follows it with every customer. Three kinds: a general rule, the answer to one question, something it must never do.')}
         </p>
         {canEdit && <button type="button" onClick={() => setPanel({ editing: null })} style={primaryBtn}>+ {L(vi, 'Thêm lời dặn', 'Add instruction')}</button>}
       </div>
@@ -133,7 +133,7 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
 
       {data && page === 'rules' && (
         <>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {!!data.items.length && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {[
               [`${data.stats.on}/${data.stats.total}`, L(vi, 'đang bật', 'on'), ''],
               [String(data.stats.used), L(vi, 'lần AI đã làm theo', 'times followed'), ''],
@@ -144,19 +144,19 @@ export function AiInstructionsTab({ token, vi }: { token: string | null; vi: boo
                 <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{t}</span>
               </span>
             ))}
-          </div>
+          </div>}
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          {!!data.items.length && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <Search id="ins-find" value={q} onChange={setQ} label={L(vi, 'Tìm lời dặn', 'Find')} placeholder={L(vi, 'Tìm lời dặn…', 'Find an instruction…')} />
             <div role="group" aria-label={L(vi, 'Lọc', 'Filter')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {filters.map((f) => <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)} style={filterBtn(filter === f.id)}>{f.label}</button>)}
             </div>
-          </div>
+          </div>}
 
           {!canEdit && <div style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(vi, 'Chỉ chủ tiệm hoặc quản lý được thêm và sửa lời dặn. Bạn đang xem.', 'Only the owner or a manager can add or change instructions. You are viewing.')}</div>}
 
           {!data.items.length ? (
-            <Empty>{L(vi, 'Chưa có lời dặn nào. Thấy AI trả lời sai trong Hộp thư hay cuộc gọi, bấm “Sửa” ngay dưới câu đó — hoặc “+ Thêm lời dặn”.', 'No instructions yet. When the AI gets something wrong in the Inbox or a call, press “Fix” under that reply — or “+ Add instruction”.')}</Empty>
+            <Empty>{L(vi, 'Chưa có lời dặn nào. Bấm “+ Thêm lời dặn” để dặn chung cho AI. Khi thấy AI trả lời sai trong Hộp thư hay cuộc gọi, bấm “Sửa” ngay dưới câu đó.', 'No instructions yet. When the AI gets something wrong in the Inbox or a call, press “Fix” under that reply — or “+ Add instruction”.')}</Empty>
           ) : !shown.length ? (
             <Empty>{L(vi, 'Không có lời dặn nào khớp.', 'Nothing matches.')}</Empty>
           ) : (

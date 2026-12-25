@@ -108,6 +108,15 @@ describe('what the owner means — stored with the instruction', () => {
     expect(rows).toHaveLength(0);
   });
 
+  it('preview: an answer is read before its customer question is written — no error, and the stand-in is not kept', async () => {
+    const { svc } = build();
+    mocked.mockResolvedValueOnce(reply({ rule: 'Say there is no first-visit discount.', explain: 'AI sẽ nói tiệm không giảm giá cho khách lần đầu.', fixes: [], suggestKind: null }));
+    const note = { kind: 'answer', text: 'không giảm giá khách lần đầu', triggers: [], mode: 'meaning' };
+    const p = await svc.preview(owner('ta'), note);
+    expect(p).toMatchObject({ ok: true, key: meaningKey({ ...note, triggers: [] } as never) });
+    expect(JSON.stringify(mocked.mock.calls[0][0])).not.toContain('none yet');
+  });
+
   it('save with the meaning the owner was shown: stored as is, no second model call', async () => {
     const { svc, rows } = build();
     const v = await svc.create(owner('ta'), { ...yelpNote, meaning: YELP, meaningNote: 'AI sẽ bỏ Yelp.', meaningKey: meaningKey(yelpNote) });

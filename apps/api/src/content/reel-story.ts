@@ -14,10 +14,10 @@
  * cost). The lines are short, in the post's language, and never carry a
  * number, a price or a promise. A reel with no lines is cut as before. Pure.
  */
-export type StoryKind = 'steps' | 'tips' | 'ask' | 'detail';
-export const STORY_KINDS: readonly StoryKind[] = ['steps', 'tips', 'ask', 'detail'];
+export type StoryKind = 'steps' | 'tips' | 'ask' | 'detail' | 'pov';
+export const STORY_KINDS: readonly StoryKind[] = ['steps', 'tips', 'ask', 'detail', 'pov'];
 export interface ReelStory { kind: StoryKind; lines: string[] }
-export const STORY_NAMES_VI: Record<StoryKind, string> = { steps: 'Quy trình từng bước', tips: 'Mẹo / lý do theo số', ask: 'Hỏi rồi đáp', detail: 'Gọi tên chi tiết' };
+export const STORY_NAMES_VI: Record<StoryKind, string> = { steps: 'Quy trình từng bước', tips: 'Mẹo / lý do theo số', ask: 'Hỏi rồi đáp', detail: 'Gọi tên chi tiết', pov: 'Góc nhìn của khách' };
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
@@ -28,6 +28,8 @@ export function storyKind(e: { topic?: string | null; detail?: string | null; pi
   if (/hoi dap|giai dap|cau hoi|thac mac|\bfaq\b|q&a|question/.test(t)) return 'ask';
   if (/\bmeo\b|\btips?\b|ly do|reasons?|sai lam|mistakes?|luu y|cham soc tai nha|aftercare|kien thuc|nen biet/.test(t)) return 'tips';
   if (/quy trinh|process|cac buoc|tung buoc|\bsteps?\b|how we|hau truong|behind/.test(t) || e.pillar === 'behind') return 'steps';
+  // rt641: a post about being there (the visit, the room, an hour to oneself) is told from the customer's side
+  if (/trai nghiem|experience|\bpov\b|mot ngay|a day (at|in)|khong gian|thu gian|relax|self.?care|cham soc ban than|me time/.test(t)) return 'pov';
   return 'detail';
 }
 
@@ -38,6 +40,7 @@ export function storyAsk(kind: StoryKind): string {
     tips: '3 lines, each one short tip or reason about this subject, 2 to 5 words each.',
     ask: '3 lines: first a question customers often ask about this subject (at most 7 words, ending with a question mark), then the answer in two lines of 2 to 5 words each.',
     detail: '3 lines of 2 to 4 words each, naming what the viewer is looking at or would feel (a detail, a texture, a moment). Describe; do not claim.',
+    pov: '3 lines: the first starts with "POV:" and names the moment from the customer\'s side (at most 7 words after it), then two lines of 2 to 4 words each saying what they notice or feel there. Describe; do not claim.',
   }[kind];
   return `After the caption, on its own line write SCENES: and then, one per line, the words that appear on screen during the video — ${what} Same language as the caption. No numbers, no prices, no promises of a result, no emoji, no hashtags, no punctuation at the end except a question mark.`;
 }
@@ -50,7 +53,7 @@ export function splitScenes(text: string, kind: StoryKind | null): { body: strin
   const body = t.slice(0, m.index).trim();
   if (!kind) return { body, lines: [] };
   const lines = m[1].split('\n').map((l) => l.replace(/^[\s\-–—•*·]+|^\(?\d+[.)]\s*/g, '').replace(/[*_"“”]/g, '').trim().replace(/[.!,;:…]+$/, '').trim())
-    .filter((l, i) => l.length >= 2 && l.length <= (kind === 'ask' && i === 0 ? 52 : 34) && !/[\d#@%$€£₫]|https?:|www\./i.test(l))
+    .filter((l, i) => l.length >= 2 && l.length <= ((kind === 'ask' || kind === 'pov') && i === 0 ? 52 : 34) && !/[\d#@%$€£₫]|https?:|www\./i.test(l))
     .slice(0, 4);
   return { body, lines: lines.length >= 2 ? lines : [] };
 }

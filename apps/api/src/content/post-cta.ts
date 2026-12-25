@@ -71,6 +71,21 @@ export function ctaFor(detail: string | null | undefined, lang: Lang, booking: s
 export const CTA_LINES = LINES;
 
 /**
+ * rt641 — THE SHOP'S OWN NUMBER ON THE END CARD: its Google rating and how many reviews stand behind it. Only what
+ * Google itself reported for this shop, and only when it is worth showing (4.5 or better, thirty reviews or more) and
+ * fresh (read within 45 days). The count is rounded DOWN with a plus, so the line stays true while the reel stays up.
+ * Nothing is promised: it is a fact about the past. Pure.
+ */
+export function proofLine(g: { googleRating?: unknown; googleTotal?: unknown; googleStatsAt?: unknown } | null | undefined, lang: Lang, now: Date = new Date()): string | null {
+  const rating = Number(g?.googleRating); const total = Number(g?.googleTotal); const at = new Date(String(g?.googleStatsAt ?? '')).getTime();
+  if (!Number.isFinite(rating) || !Number.isFinite(total) || rating < 4.5 || rating > 5 || total < 30) return null;
+  if (!Number.isFinite(at) || now.getTime() - at > 45 * 86_400_000) return null;
+  const step = total >= 1000 ? 100 : total >= 200 ? 50 : 10; const floor = Math.floor(total / step) * step;
+  const r = (Math.floor(rating * 10) / 10).toFixed(1);
+  return lang === 'vi' ? `${r.replace('.', ',')} trên Google · hơn ${floor} đánh giá` : lang === 'fr' ? `${r.replace('.', ',')} sur Google · plus de ${floor} avis` : `${r} on Google · ${floor}+ reviews`;
+}
+
+/**
  * rt640 — WHAT THE REEL IS ABOUT, AND HOW LONG IT TAKES: "Pedicure · 45 min", from the shop's OWN menu. Only when the
  * day's title names a service the shop really offers; the time is the menu's (a range when several of its services
  * are of that kind), and a service the shop has not timed (0 minutes) gives the name alone. Never a price: prices

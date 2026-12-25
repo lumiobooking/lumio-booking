@@ -181,7 +181,7 @@ export function sourcesOf(shot: ReelShot): number[] { return shot.src2 !== undef
 
 // ------------------------------------------------------------------ painting
 
-interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string }
+interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string }
 type Pal = Record<string, string>;
 const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
 const track = (ctx: Ctx, px: number) => { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* no tracking */ } };
@@ -514,11 +514,11 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
   ctx.restore();
 }
 
-export type StoryKind = 'steps' | 'tips' | 'ask' | 'detail';
+export type StoryKind = 'steps' | 'tips' | 'ask' | 'detail' | 'pov';
 export interface ReelStory { kind: StoryKind; lines: string[] }
 export function isStory(v: unknown): v is ReelStory {
   const r = v as ReelStory | null;
-  return !!r && typeof r === 'object' && ['steps', 'tips', 'ask', 'detail'].includes(String(r.kind)) && Array.isArray(r.lines) && r.lines.length >= 2 && r.lines.every((l) => typeof l === 'string');
+  return !!r && typeof r === 'object' && ['steps', 'tips', 'ask', 'detail', 'pov'].includes(String(r.kind)) && Array.isArray(r.lines) && r.lines.length >= 2 && r.lines.every((l) => typeof l === 'string');
 }
 
 /**
@@ -605,12 +605,12 @@ export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     const top = base - npx * 0.36 - (f.lines.length * f.px * 1.12) / 2;
     ctx.font = body(f.px); ctx.fillStyle = ink; shade();
     f.lines.forEach((l, r) => ctx.fillText(l, tx + slide, top + f.px * 0.86 + r * f.px * 1.12));
-  } else if (story.kind === 'ask') {
-    // the question on a light plate, the answer on the shop's colour
+  } else if (story.kind === 'ask' || (story.kind === 'pov' && n === 0)) {
+    // the question on a light plate, the answer on the shop's colour (a POV opens on the same light plate, untagged)
     const isQ = n === 0; const body = (px: number) => bodyFont(px, 700);
     const f = fitted(ctx, body, line, wide * 0.86, 3, 66 * k, 40 * k, H * 0.15, 1.34);
     const top = base - f.lines.length * f.px * 1.34; ctx.font = body(f.px);
-    const tag = isQ ? 'Q' : 'A'; ctx.save(); ctx.font = monoFont(34 * k); ctx.fillStyle = isQ ? ink : pal.accent; shade(); ctx.fillText(tag, x0 - slide, top - 22 * k); ctx.restore();
+    const tag = story.kind === 'pov' ? '' : isQ ? 'Q' : 'A'; ctx.save(); ctx.font = monoFont(34 * k); ctx.fillStyle = isQ ? ink : pal.accent; shade(); ctx.fillText(tag, x0 - slide, top - 22 * k); ctx.restore();
     f.lines.forEach((l, r) => { ctx.font = body(f.px); chipLine(ctx, l, x0 + f.px * 0.34 - slide, top + f.px + r * f.px * 1.34, f.px, isQ ? (light ? pal.ink : pal.cream) : pal.accent, isQ ? (light ? pal.cream : pal.ink) : pal.onAccent); });
   } else {
     // a fine line naming what is in view, a short rule of the shop's colour before it, and a ring drawn round the detail
@@ -661,6 +661,9 @@ export function paintEnd(ctx: Ctx, W: number, H: number, plan: ReelPlan, t: numb
   }
   const a4 = ease((t - 0.75) / 0.4);
   if (w.link && a4 > 0) { const px = 30 * k; ctx.globalAlpha = a4; ctx.fillStyle = ink; ctx.textAlign = side; ctx.font = monoFont(px); ctx.fillText(w.link.slice(0, 44), ax, below + 262 * k); }
+  // rt641: the shop's own Google number, last and quietly
+  const a5 = ease((t - 1) / 0.4);
+  if (w.proof && a5 > 0) { const px = 34 * k; ctx.globalAlpha = a5 * 0.92; ctx.fillStyle = ink; ctx.textAlign = side; ctx.font = bodyFont(px, 600); ctx.fillText(w.proof.slice(0, 48), ax, below + 340 * k); }
   ctx.restore();
 }
 

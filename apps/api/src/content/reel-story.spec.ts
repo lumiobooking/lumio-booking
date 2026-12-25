@@ -33,3 +33,12 @@ describe('rt639 a reel tells its post\'s story on the screen', () => {
     expect(cleanStory({ kind: 'dance', lines: ['a b', 'c d'] })).toBeNull(); expect(cleanStory({ kind: 'tips', lines: ['only'] })).toBeNull(); expect(cleanStory(null)).toBeNull();
   });
 });
+
+describe('rt641 the customer\'s side', () => {
+  it('a post about being there is told as a POV, and its first line may be longer', () => {
+    expect(storyKind({ topic: 'Trải nghiệm một buổi chiều thư giãn', format: 'video' })).toBe('pov');
+    expect(storyKind({ topic: 'Quy trình thư giãn', format: 'video' })).toBe('steps'); // a process stays a process
+    const r = splitScenes('Cap.\n\nSCENES:\nPOV: your Sunday reset has finally begun\nWarm towels\nQuiet room', 'pov');
+    expect(r.lines).toEqual(['POV: your Sunday reset has finally begun', 'Warm towels', 'Quiet room']);
+  });
+});

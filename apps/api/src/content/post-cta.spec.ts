@@ -65,3 +65,20 @@ describe('rt640 the service and its time, from the shop\'s own menu', () => {
   });
   it('never carries a price', () => { expect(tag('pedicure', [{ name: 'Pedicure $35', durationMinutes: 45 }], 'en')).toBe('Pedicure · 45 min'); });
 });
+
+describe('rt641 the shop\'s own Google number', () => {
+  const { proofLine: proof } = require('./post-cta');
+  const now = new Date('2026-12-25T00:00:00Z'); const fresh = '2026-12-20T00:00:00Z';
+  it('shows the rating rounded down and the count rounded down with a plus', () => {
+    expect(proof({ googleRating: 4.87, googleTotal: 411, googleStatsAt: fresh }, 'en', now)).toBe('4.8 on Google · 400+ reviews');
+    expect(proof({ googleRating: 4.6, googleTotal: 57, googleStatsAt: fresh }, 'vi', now)).toBe('4,6 trên Google · hơn 50 đánh giá');
+    expect(proof({ googleRating: 5, googleTotal: 1234, googleStatsAt: fresh }, 'fr', now)).toBe('5,0 sur Google · plus de 1200 avis');
+  });
+  it('says nothing for a middling rating, few reviews, a stale reading or no reading', () => {
+    expect(proof({ googleRating: 4.4, googleTotal: 500, googleStatsAt: fresh }, 'en', now)).toBeNull();
+    expect(proof({ googleRating: 4.9, googleTotal: 12, googleStatsAt: fresh }, 'en', now)).toBeNull();
+    expect(proof({ googleRating: 4.9, googleTotal: 500, googleStatsAt: '2026-10-01T00:00:00Z' }, 'en', now)).toBeNull();
+    expect(proof({ googleRating: 4.9, googleTotal: 500 }, 'en', now)).toBeNull(); expect(proof(null, 'en', now)).toBeNull();
+    expect(proof({ googleRating: null, googleTotal: null, googleStatsAt: fresh }, 'en', now)).toBeNull();
+  });
+});

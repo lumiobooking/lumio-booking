@@ -13,7 +13,7 @@ import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } fr
 import { recipesFor } from './design-recipes';
 import { reelFormatFor, reelSeed } from './reel-formats';
 import { wornLately } from './shop-signature';
-import { ctaFor, serviceTag } from './post-cta';
+import { ctaFor, proofLine, serviceTag } from './post-cta';
 import { cleanStory, splitScenes, storyAsk, storyKind, type ReelStory, type StoryKind } from './reel-story';
 import { LANG_NAME, inLanguage, nameNote, wrongLanguage, wrongLanguageLines } from './lang-guard';
 import { LEARNED_KEY, cleanLearned, withLearned, type Learned } from './recipe-learn';
@@ -382,7 +382,10 @@ export class PlanDraftService {
     // rt640: a reel about a service on the shop's own menu says which, and how long it takes (this shop's rows only)
     const menu: Row[] = spec.kind === 'reel' ? await Promise.resolve().then(() => this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true, durationMinutes: true }, take: 200 })).catch(() => []) : [];
     const tag = spec.kind === 'reel' ? serviceTag(e.topic, menu, info.lang) : null;
-    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    // rt641: and the shop's own Google rating closes it (this shop's setting only; nothing when Google has not reported it lately)
+    const gr: Row = spec.kind === 'reel' ? await Promise.resolve().then(() => this.db.setting.findFirst({ where: { tenantId, key: 'googleReviews' }, select: { value: true } })).catch(() => null) : null;
+    const proof = spec.kind === 'reel' ? proofLine(gr?.value ?? null, info.lang) : null;
+    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is

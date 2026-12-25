@@ -60,6 +60,8 @@ export const metadata = {
   title: 'Lumio Booking',
   description: 'Online booking, calendar, checkout and appointment reminders for nail and beauty salons in the United States and Canada. By Lumio Agency LLC.',
   manifest: '/manifest.webmanifest',
+  // rt678: <meta name="google" content="notranslate"> — see the note on <html> below
+  other: { google: 'notranslate' },
   appleWebApp: {
     capable: true,
     title: 'Lumio',
@@ -97,7 +99,12 @@ export const viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-US" className={`${appFont.variable} ${docFont.variable}`}>
+    // rt678 — NO AUTOMATIC TRANSLATION. The app writes its own Vietnamese and English; the page says lang="en-US", so
+    // Chrome on a Vietnamese computer offered to translate it — and a shop that pressed "always translate" got a page
+    // whose text nodes the browser had replaced. React then removes a node that is no longer where it put it and the
+    // screen dies with "removeChild … not a child of this node" (a till at a shop, 25/12/2026, again and again).
+    // translate="no" + the notranslate class + the google meta below are the three switches browsers read.
+    <html lang="en-US" translate="no" className={`notranslate ${appFont.variable} ${docFont.variable}`}>
       <head>
         {/* The two palettes. Dark sits on :root with the ORIGINAL hex values,
             so a browser that never runs the boot script renders exactly what

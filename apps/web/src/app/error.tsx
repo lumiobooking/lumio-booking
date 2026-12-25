@@ -21,8 +21,22 @@ import { hardReload, isStaleBuild, reloadOnceForStaleBuild } from '../lib/stale-
  */
 export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const stale = useStaleReload(error);
+  // rt678: the browser's own translation rewrote the page under React ("removeChild/insertBefore … not a child of this
+  // node"). Not a defect to screenshot: translation must be switched off for this site, then the page reloaded.
+  const translated = !stale && (/(removeChild|insertBefore)/.test(String(error?.message ?? '')) || (typeof document !== 'undefined' && /\btranslated-(ltr|rtl)\b/.test(document.documentElement.className)));
+  if (translated) return (
+    <div translate="no" className="notranslate" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 20, background: '#0f172a', color: '#e2e8f0', fontFamily: 'var(--font-app), system-ui, sans-serif' }}>
+      <div style={{ maxWidth: 560, width: '100%' }}>
+        <h1 style={{ fontSize: 20, margin: '0 0 10px' }}>Trình duyệt đang tự dịch trang này</h1>
+        <p style={{ fontSize: 15, lineHeight: 1.5, color: '#e2e8f0', margin: '0 0 8px' }}>Tính năng Dịch của trình duyệt làm trang bị lỗi. Lumio đã có sẵn tiếng Việt, không cần dịch.</p>
+        <p style={{ fontSize: 15, lineHeight: 1.5, color: '#94a3b8', margin: '0 0 14px' }}>Bấm biểu tượng Dịch ở góc trên của cửa sổ, chọn &quot;Không bao giờ dịch trang web này&quot;, rồi bấm Tải lại.</p>
+        <p style={{ fontSize: 13, lineHeight: 1.5, color: '#94a3b8', margin: '0 0 14px' }}>Your browser is translating this page, which breaks it. Turn translation off for this site, then reload.</p>
+        <button onClick={() => hardReload()} style={{ width: '100%', padding: '12px 16px', borderRadius: 10, border: 'none', background: '#6366f1', color: '#fff', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>Tải lại · Reload</button>
+      </div>
+    </div>
+  );
   return (
-    <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 20, background: '#0f172a', color: '#e2e8f0', fontFamily: 'var(--font-app), system-ui, sans-serif' }}>
+    <div translate="no" className="notranslate" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 20, background: '#0f172a', color: '#e2e8f0', fontFamily: 'var(--font-app), system-ui, sans-serif' }}>
       <div style={{ maxWidth: 560, width: '100%' }}>
         <div style={{ fontSize: 40, marginBottom: 10 }}>{stale ? '🔄' : '😵'}</div>
         <h1 style={{ fontSize: 20, margin: '0 0 6px' }}>{stale ? 'Lumio vừa cập nhật · Lumio was just updated' : 'Có lỗi xảy ra · Something broke'}</h1>

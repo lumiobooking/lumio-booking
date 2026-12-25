@@ -11,7 +11,7 @@ import { hardReload, isStaleBuild, reloadOnceForStaleBuild } from '../lib/stale-
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const stale = useStaleReload(error);
   return (
-    <html lang="en">
+    <html lang="en" translate="no" className="notranslate">
       <body style={{ margin: 0, minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 20, background: '#0f172a', color: '#e2e8f0', fontFamily: 'system-ui, sans-serif' }}>
         <div style={{ maxWidth: 560, width: '100%' }}>
           <h1 style={{ fontSize: 20, margin: '0 0 6px' }}>{stale ? 'Lumio vừa cập nhật · Lumio was just updated' : 'Có lỗi xảy ra · Something broke'}</h1>

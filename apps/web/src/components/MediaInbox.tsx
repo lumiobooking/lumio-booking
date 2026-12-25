@@ -18,6 +18,11 @@ const WHEN: { vi: string; en: string; keys: string[] }[] = [
   { vi: 'KHI CÓ ƯU ĐÃI', en: 'WHEN THERE IS AN OFFER', keys: ['promo'] },
   { vi: 'KHI CÓ KHÁCH KHEN', en: 'WHEN A CUSTOMER PRAISES YOU', keys: ['customer'] },
 ];
+/** rt669: a week's worth of each kind when the plan asks for nothing in particular (a post takes 3–4 photos or 1–2 clips). */
+const BASE: Record<string, { photos: number; clips: number }> = {
+  main: { photos: 5, clips: 2 }, process: { photos: 2, clips: 3 }, space: { photos: 5, clips: 0 }, team: { photos: 3, clips: 0 },
+  product: { photos: 5, clips: 0 }, promo: { photos: 2, clips: 0 }, customer: { photos: 3, clips: 0 },
+};
 /** One go. The library itself holds 300 waiting files a shop. */
 const BATCH_MAX = 60;
 export interface MediaInboxProps {
@@ -100,18 +105,36 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
   // rt668: the page IS the guide — one numbered card per kind, said in a shop owner's words, each with its own button.
   const due = new Map(view.asks.map((a) => [a.folder, a.due] as [string, string]));
   const when = (key: string) => WHEN.find((g) => g.keys.includes(key));
-  const cards: { n: number; key: string; name: string; text: string; tag: string; hot: boolean; need: string | null; send: () => void }[] = view.folders.map((f, i) => {
+  // rt669: how many to send and when to send next — a suggestion per kind, from what the plan still lacks
+  const inDays = (n: number) => { const d = new Date(Date.now() + n * 86400000); return `${d.getDate()}/${d.getMonth() + 1}`; };
+  const amount = (key: string, short: number) => {
+    const base = BASE[key] ?? { photos: 3, clips: 0 };
+    const photos = Math.max(base.photos, base.clips > base.photos ? 0 : short * 3);
+    const clips = base.clips ? Math.max(base.clips, base.clips > base.photos ? short * 2 : short) : 0;
+    return clips ? L(`khoảng ${photos} ảnh và ${clips} clip`, `about ${photos} photos and ${clips} clips`) : L(`khoảng ${photos} ảnh`, `about ${photos} photos`);
+  };
+  const nextTime = (f: Folder, d: string | undefined): { text: string; urgent: boolean } => {
+    if (d) return { text: L(`trước ${dmy(d)} (Lumio đang cần cho bài sắp đăng)`, `by ${dmy(d)} (needed for an upcoming post)`), urgent: true };
+    if (f.key === 'main' || f.key === 'process') return { text: L(`trước ${inDays(7)}, rồi mỗi tuần một lần`, `by ${inDays(7)}, then once a week`), urgent: false };
+    if (f.key === 'promo') return { text: L('khi tiệm có ưu đãi mới', 'when you have a new offer'), urgent: false };
+    if (f.key === 'customer') return { text: L('mỗi khi có khách khen', 'whenever a customer praises you'), urgent: false };
+    return f.photos + f.clips > 0
+      ? { text: L('đã đủ, gửi thêm khi tiệm có gì mới', 'enough for now; send more when something changes'), urgent: false }
+      : { text: L(`trước ${inDays(7)} (Lumio chưa có ảnh loại này)`, `by ${inDays(7)} (Lumio has none of this kind yet)`), urgent: false };
+  };
+  const cards: { n: number; key: string; name: string; text: string; tag: string; hot: boolean; qty: string | null; next: { text: string; urgent: boolean } | null; have: string | null; send: () => void }[] = view.folders.map((f, i) => {
     const d = due.get(f.key);
     return {
       n: i + 1, key: f.key, name: f.name, text: f.ask || f.put, hot: f.key === 'main' || f.key === 'process',
       tag: L(when(f.key)?.vi ?? '', when(f.key)?.en ?? ''),
-      need: d ? L(`Lumio đang cần · gửi trước ${dmy(d)}`, `Lumio needs this · send by ${dmy(d)}`) : null,
+      qty: amount(f.key, f.short), next: nextTime(f, d),
+      have: L(`Lumio đang có ${f.photos} ảnh, ${f.clips} clip`, `Lumio has ${f.photos} photos, ${f.clips} clips`),
       send: () => pick(f.name, false),
     };
   });
   const main = view.folders.find((f) => f.key === 'main');
-  if (main) cards.push({ n: cards.length + 1, key: 'before', name: L('Ảnh trước khi làm', 'Before photos'), text: L('Ảnh của khách lúc chưa làm, rồi chụp lại khi xong. Lumio ghép thành bài Trước/Sau.', 'The customer before the service, then again when done. Lumio makes a before/after post.'), tag: L('ĐỂ LÀM BÀI TRƯỚC/SAU', 'FOR BEFORE/AFTER POSTS'), hot: false, need: null, send: () => pick(main.name, true) });
-  cards.push({ n: cards.length + 1, key: 'any', name: L('Không biết loại nào', 'Not sure which'), text: L('Cứ gửi chung một lần, Lumio tự xếp vào đúng loại.', 'Send everything together; Lumio files each one.'), tag: L('GỬI CHUNG', 'SEND TOGETHER'), hot: false, need: null, send: () => pick('', false) });
+  if (main) cards.push({ n: cards.length + 1, key: 'before', name: L('Ảnh trước khi làm', 'Before photos'), text: L('Ảnh của khách lúc chưa làm, rồi chụp lại khi xong. Lumio ghép thành bài Trước/Sau.', 'The customer before the service, then again when done. Lumio makes a before/after post.'), tag: L('ĐỂ LÀM BÀI TRƯỚC/SAU', 'FOR BEFORE/AFTER POSTS'), hot: false, qty: L('1 ảnh trước và 1 ảnh sau cho mỗi khách, 2–3 khách', '1 before and 1 after per customer, 2–3 customers'), next: { text: L('gửi ảnh trước và ảnh sau trong cùng một ngày', 'send the before and the after on the same day'), urgent: false }, have: null, send: () => pick(main.name, true) });
+  cards.push({ n: cards.length + 1, key: 'any', name: L('Không biết loại nào', 'Not sure which'), text: L('Cứ gửi chung một lần, Lumio tự xếp vào đúng loại.', 'Send everything together; Lumio files each one.'), tag: L('GỬI CHUNG', 'SEND TOGETHER'), hot: false, qty: L('tối đa 60 file mỗi lần', 'up to 60 files each time'), next: null, have: null, send: () => pick('', false) });
   const cardStyle = (hot: boolean) => ({ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6, padding: 14, borderRadius: 14, border: hot ? '2px solid var(--ink-link)' : '1px solid var(--c334155)', background: hot ? 'var(--wash-blue)' : 'var(--c111827)' }) as const;
 
   return (
@@ -150,7 +173,11 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
                 <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', color: 'var(--c94a3b8)' }}>{c.tag}</span>
                 <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{c.n}. {c.name}</strong>
                 <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{c.text}</span>
-                {c.need && <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-bad)' }}>{c.need}</span>}
+                <div style={{ display: 'grid', gap: 2, paddingTop: 6, borderTop: '1px solid var(--c334155)' }}>
+                  {c.qty && <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}><strong>{L('Nên gửi:', 'Send:')}</strong> {c.qty}</span>}
+                  {c.next && <span style={{ fontSize: 13, lineHeight: 1.45, color: c.next.urgent ? 'var(--ink-bad)' : 'var(--ce2e8f0)', fontWeight: c.next.urgent ? 700 : 400 }}><strong>{L('Lần gửi kế tiếp:', 'Next:')}</strong> {c.next.text}</span>}
+                  {c.have && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{c.have}</span>}
+                </div>
                 <button type="button" disabled={busy} onClick={c.send} style={{ ...btn(c.key === 'any' ? 'primary' : 'ghost'), fontFamily: 'inherit', marginTop: 'auto', minHeight: 44, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
                   {c.key === 'any' ? L('Gửi tất cả ảnh, video', 'Send everything') : L('Gửi loại này', 'Send this kind')}
                 </button>

@@ -172,6 +172,27 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   return album.length === 2 ? album.slice(0, 1) : album;
 }
 
+/** rt653: a "before" and an "after" are paired only when the shop sent them within this long of each other. */
+export const PAIR_HOURS = 24;
+/**
+ * rt653 — THE SHOP'S OWN BEFORE AND AFTER, for the "Vấn đề và giải pháp" album. A picture the shop marked as taken
+ * BEFORE the service, and the finished picture sent closest to it in time — the nearest thing the library has to
+ * "the same visit". No finished picture within PAIR_HOURS of the before → no pair: two pictures of two customers
+ * put side by side as one before/after would be a lie, so the day is then drafted the ordinary way. Never a clip,
+ * never a file already in a post, a face the shop has not cleared, another shop's name, or a blurry picture. Pure.
+ */
+export function pickBeforeAfter(items: BinItem[], taken: ReadonlySet<string>, again: ReadonlySet<string> = new Set()): [BinItem, BinItem] | null {
+  const usable = (a: BinItem) => a.mediaType !== 'video' && !taken.has(a.url) && !again.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry');
+  const befores = items.filter((a) => usable(a) && a.flags.includes('before'));
+  const afters = items.filter((a) => usable(a) && !a.flags.includes('before') && a.category === 'result');
+  let best: [BinItem, BinItem] | null = null; let gap = PAIR_HOURS * 3_600_000;
+  for (const b of befores) for (const a of afters) {
+    const d = Math.abs(a.createdAt.getTime() - b.createdAt.getTime());
+    if (d <= gap) { gap = d; best = [b, a]; }
+  }
+  return best;
+}
+
 /** The ask for the caption, from the day's brief. */
 export function draftAsk(o: { shop: string; city: string; trade: string; lang: 'vi' | 'en' | 'fr'; topic: string; brief: string; month: string; hasMedia: string }): string {
   return [

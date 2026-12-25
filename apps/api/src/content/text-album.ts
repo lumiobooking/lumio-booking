@@ -76,3 +76,58 @@ export function cleanAlbum(raw: unknown): TextAlbum | null {
   if (!title || !close || panels.length < 2) return null;
   return { kicker: s(r.kicker, 28), title, sub: s(r.sub, 90), panels, close, cta: s(r.cta, 40), turn: Number.isInteger(r.turn) ? Number(r.turn) : 0 };
 }
+
+// ------------------------------------------------------------------ rt653: the before/after album ("Vấn đề và giải pháp")
+
+/**
+ * Three sheets: the problem in a customer's own words; the shop's own BEFORE and AFTER photos, each plainly
+ * labelled; how the shop handles it, in three steps, and where to book. The two photos are real and the shop's —
+ * the words say how the trade handles the problem in general, never what happened to this one customer.
+ */
+export interface BeforeAfterAlbum { kicker: string; question: string; lead: string; steps: { head: string; line: string }[]; before: string; after: string; credit: string; how: string; cta: string; turn?: number }
+
+export const BA_LABELS: Record<'vi' | 'en' | 'fr', { kicker: string; before: string; after: string; credit: string; how: string }> = {
+  vi: { kicker: 'Vấn đề và cách xử lý', before: 'Trước', after: 'Sau', credit: 'Ảnh thật tại tiệm', how: 'Tiệm xử lý thế nào' },
+  en: { kicker: 'Problem and fix', before: 'Before', after: 'After', credit: 'Real work from our salon', how: 'How we handle it' },
+  fr: { kicker: 'Problème et solution', before: 'Avant', after: 'Après', credit: 'Travail réel de notre salon', how: 'Notre façon de faire' },
+};
+
+export function baAsk(): string {
+  return [
+    'After the caption, on its own line write SLIDES: and then exactly these five lines, in the same language as the caption. They are printed on a swipe-through set of three pictures (the problem; the shop\'s own before and after photos; how the shop handles it):',
+    'QUESTION: the problem as a customer would say it, in their own words, at most 12 words',
+    'LEAD: one line of at most 9 words promising to show how the shop handles it',
+    'STEP: a heading of one to three words | one plain sentence of at most 9 words',
+    'STEP: a heading of one to three words | one plain sentence of at most 9 words',
+    'STEP: a heading of one to three words | one plain sentence of at most 9 words',
+    'The three steps are how a careful shop of this trade handles this problem in general, in the order it is done. Do not say what happened to one customer, do not promise how long a result lasts. No prices, no figures, no time spans, no medical claims, no emoji, no hashtags, no links.',
+  ].join('\n');
+}
+
+export function splitBeforeAfter(text: string, lang: 'vi' | 'en' | 'fr'): { body: string; ba: BeforeAfterAlbum | null } {
+  const t = String(text ?? '').replace(/\r/g, '');
+  const m = /\n\s*\**\s*SLIDES\s*\**\s*:\s*\**\s*\n?([\s\S]*)$/i.exec(t);
+  if (!m) return { body: t.trim(), ba: null };
+  const body = t.slice(0, m.index).trim();
+  let question = ''; let lead = ''; const steps: { head: string; line: string }[] = [];
+  for (const raw of m[1].split('\n')) {
+    const x = /^\s*[-–•*]*\s*\**\s*(QUESTION|LEAD|STEP)\s*\d?\s*\**\s*:\s*\**\s*(.+)$/i.exec(raw);
+    if (!x) continue;
+    const k = x[1].toUpperCase(); const v = clean(x[2]);
+    if (k === 'QUESTION' && !question) question = v.replace(/^['‘’]+|['‘’]+$/g, '');
+    else if (k === 'LEAD' && !lead) lead = v;
+    else if (k === 'STEP') { const [head, line] = v.split('|').map((p) => clean(p).replace(/[;,]+$/, '')); if (head && line && ok(head, 26, 4) && ok(line, 70, 12)) steps.push({ head, line }); }
+  }
+  if (steps.length !== 3 || !ok(question, 90, 16) || !ok(lead, 70, 12)) return { body, ba: null };
+  return { body, ba: { ...BA_LABELS[lang], question, lead, steps, cta: ALBUM_CTA[lang] } };
+}
+
+export function cleanBeforeAfter(raw: unknown): BeforeAfterAlbum | null {
+  const r = raw as Partial<BeforeAfterAlbum> | null;
+  if (!r || typeof r !== 'object' || !Array.isArray(r.steps)) return null;
+  const s = (v: unknown, n: number) => (typeof v === 'string' ? clean(v).slice(0, n) : '');
+  const steps = r.steps.map((x) => ({ head: s(x?.head, 26), line: s(x?.line, 70) })).filter((x) => x.head && x.line).slice(0, 3);
+  const question = s(r.question, 90); const before = s(r.before, 14); const after = s(r.after, 14);
+  if (!question || !before || !after || steps.length < 2) return null;
+  return { kicker: s(r.kicker, 28), question, lead: s(r.lead, 70), steps, before, after, credit: s(r.credit, 40), how: s(r.how, 28), cta: s(r.cta, 40), turn: Number.isInteger(r.turn) ? Number(r.turn) : 0 };
+}

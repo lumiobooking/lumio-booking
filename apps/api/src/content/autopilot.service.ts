@@ -26,7 +26,7 @@ import { folderHint, hintFlags, hintOf, isHintFlag, isBeforeDir, movedFlags } fr
 import { stripFlags } from './no-flags';
 import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
-import { cleanAlbum } from './text-album';
+import { cleanAlbum, cleanBeforeAfter } from './text-album';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
@@ -705,7 +705,8 @@ export class AutopilotService {
         const want = ((spec.assetIds as string[] | undefined) ?? []);
         const mine = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean) as Row[];
         return { id: r.id, spec, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
-      }).filter((x) => x.assets.length),
+      // rt653: the albums (words; before/after) are the API's to draw — a browser would draw an ordinary cover from the "before" photo
+      }).filter((x) => x.assets.length && !(x.spec as Record<string, unknown>).ba && !(x.spec as Record<string, unknown>).text),
     };
   }
 
@@ -872,6 +873,26 @@ export class AutopilotService {
       const done = await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } }, data: { media: urls.map((url) => ({ url, kind: 'image' })) as never, designState: 'done', designSpec: { ...spec, cover: urls[0] } as never } });
       if (!done?.count) throw new Error('no longer waiting');
       await this.audit.log({ tenantId, userId: null, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: String(r.id), metadata: { kind: 'text_album', by: 'server', sheets: urls.length } }).catch(() => undefined);
+      return true;
+    }
+    // rt653: the before/after album — the shop's own two photos (its own rows only, read above), three sheets, one write
+    const ba = cleanBeforeAfter(spec.ba);
+    if (ba) {
+      if (!drawer.beforeAfter || photos.length < 2) return false;
+      const two: Buffer[] = [];
+      for (const a of photos.slice(0, 2)) {
+        const b = await this.bytesOf({ id: String(a.id), tenantId });
+        const parts: Buffer[] = []; let size = 0;
+        for await (const c of b.stream) { size += (c as Buffer).length; if (size > 30_000_000) throw new Error('photo too large'); parts.push(c as Buffer); }
+        two.push(Buffer.concat(parts));
+      }
+      const accent = /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9';
+      const sheets = await drawer.beforeAfter(ba as unknown as Record<string, unknown>, { salon: String(spec.salon ?? ''), accent, sig: spec.sig as { voice?: string; paper?: string } | undefined, industry: typeof spec.industry === 'string' ? spec.industry : undefined }, two[0], two[1]);
+      const urls: string[] = [];
+      for (const [i, buf] of sheets.entries()) urls.push((await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: 'image/jpeg', originalname: `before-after-${i + 1}.jpg` })).url);
+      const done = await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } }, data: { media: urls.map((url) => ({ url, kind: 'image' })) as never, designState: 'done', designSpec: { ...spec, cover: urls[0] } as never } });
+      if (!done?.count) throw new Error('no longer waiting');
+      await this.audit.log({ tenantId, userId: null, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: String(r.id), metadata: { kind: 'before_after_album', by: 'server', sheets: urls.length } }).catch(() => undefined);
       return true;
     }
     const looks = serverLooks(spec, photos.length, drawer.has);

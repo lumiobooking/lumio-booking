@@ -27,6 +27,8 @@ export interface Drawer {
   slide(photo: Buffer, focus?: [number, number], brand?: string): Promise<Buffer>;
   /** rt651: an album made of words (no photo): every sheet, in order, as JPEGs of 1080×1350. Absent where the drawing code for it is not built. */
   textAlbum?(album: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }): Promise<Buffer[]>;
+  /** rt653: the before/after album — three sheets around the shop's own two photos. Absent where it is not built. */
+  beforeAfter?(ba: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }, before: Buffer, after: Buffer): Promise<Buffer[]>;
 }
 
 /** A photo is never drawn from more pixels than this on its long side — a phone photo decoded whole is ~50 MB each. */
@@ -102,6 +104,17 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
           for (let i = 0; i < n; i += 1) {
             const c = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h);
             albumLib.drawTextAlbumSlide(c.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, album, i, words);
+            out.push(c.toBuffer('image/jpeg', 92) as Buffer);
+          }
+          return out;
+        },
+      } : {}),
+      ...(albumLib?.drawBeforeAfterSlide ? {
+        beforeAfter: async (ba: any, words: any, before: Buffer, after: Buffer) => {
+          const pics = { before: await picOf(before), after: await picOf(after) }; const out: Buffer[] = [];
+          for (let i = 0; i < albumLib.BA_SHEETS; i += 1) {
+            const c = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h);
+            albumLib.drawBeforeAfterSlide(c.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, ba, i, words, pics);
             out.push(c.toBuffer('image/jpeg', 92) as Buffer);
           }
           return out;

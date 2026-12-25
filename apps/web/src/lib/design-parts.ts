@@ -15,7 +15,7 @@ import { designRecipe, recipeFits } from './design-recipe';
 import { recipeFrom } from './design-recipes';
 import { designSlide, designWide } from './design-wide';
 import { fixPhoto } from './photo-fix';
-import type { CaptionWord } from './reel-audio';
+import { setLibraryTrack, type CaptionWord } from './reel-audio';
 import { drawLogoSeal } from './design-seal';
 
 export interface PartsWant { sizes?: string[]; slides?: { at: number; asset: string; focus?: [number, number] }[] }
@@ -43,6 +43,8 @@ export async function designParts(
   templatePic: (url: string) => Promise<Blob>,
   /** rt654: the shop's logo (a data: address from the API, or a file) — laid as a faint seal on every cover; none → no seal */
   logo?: string | Blob | null,
+  /** rt655: the library track the queue chose for this video (its file); none → the machine-made music as before */
+  track?: Blob | null,
 ): Promise<Part[]> {
   // the photos, put right once, for every drawing that follows (clips are left as shot)
   const fixed = spec.kind === 'photo'
@@ -66,7 +68,12 @@ export async function designParts(
       }
     }
   }
-  const covers = await designAllOptions(spec, fixed, templatePic, () => designAny(spec, fixed));
+  // rt655: a video with a library track has it decoded once and set for this one drawing; a file that will not decode is no track
+  const music = spec.kind === 'reel' && track ? await decodeTrack(track).catch(() => null) : null;
+  setLibraryTrack(music);
+  let covers: Awaited<ReturnType<typeof designAllOptions>>;
+  try { covers = await designAllOptions(spec, fixed, templatePic, () => designAny(spec, fixed)); }
+  finally { setLibraryTrack(null); }
   const all: Part[] = [...out, ...covers];
   // rt654: the shop's seal goes on the finished covers (feed and wide) — never on a video, never on an album's inner pictures
   const mark = logo ? await logoPic(logo).catch(() => null) : null;
@@ -91,4 +98,13 @@ async function sealed(blob: Blob, logo: ImageBitmap): Promise<Blob> {
   ctx.drawImage(pic, 0, 0);
   drawLogoSeal(ctx, c.width, c.height, { el: logo, w: logo.width, h: logo.height });
   return new Promise<Blob>((res) => c.toBlob((b) => res(b ?? blob), 'image/jpeg', 0.92));
+}
+
+/** A music file as sound the audio graph can play. */
+async function decodeTrack(file: Blob): Promise<AudioBuffer> {
+  const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AC) throw new Error('no audio');
+  const ctx = new AC();
+  try { return await ctx.decodeAudioData(await file.arrayBuffer()); }
+  finally { void ctx.close().catch(() => undefined); }
 }

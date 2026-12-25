@@ -27,6 +27,7 @@ import { stripFlags } from './no-flags';
 import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
 import { cleanAlbum, cleanBeforeAfter } from './text-album';
+import { MusicLibraryService } from './music-library.service';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
@@ -92,6 +93,8 @@ export class AutopilotService {
     @Optional() private readonly usage?: AiUsageService,
     @Optional() private readonly push?: PushService,
     @Optional() private readonly uploads?: UploadsService,
+    /** rt655: Lumio's music library — a video in the queue is handed a track from it, when one fits */
+    @Optional() private readonly music?: MusicLibraryService,
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
@@ -701,12 +704,14 @@ export class AutopilotService {
     const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true, transcript: true, url: true, framing: true } }).catch(() => []) : [];
     // rt654: the shop's logo rides with its queue, so whichever browser draws the cover can lay the seal
     const logo = rows.some((r) => (r.designSpec as { kind?: string } | null)?.kind === 'photo') ? await this.logoData(tenantId) : null;
+    const tracks = new Map<string, { id: string; name: string } | null>();
+    for (const r of rows) tracks.set(String(r.id), await this.trackFor(r, (r.designSpec ?? {}) as Record<string, unknown>));
     return {
       items: rows.map((r) => {
         const spec = withCompose((r.designSpec ?? {}) as Record<string, unknown>, String(r.id));
         const want = ((spec.assetIds as string[] | undefined) ?? []);
         const mine = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean) as Row[];
-        return { id: r.id, spec, logo, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
+        return { id: r.id, spec, logo, track: tracks.get(String(r.id)) ?? null, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
       // rt653: the albums (words; before/after) are the API's to draw — a browser would draw an ordinary cover from the "before" photo
       }).filter((x) => x.assets.length && !(x.spec as Record<string, unknown>).ba && !(x.spec as Record<string, unknown>).text),
     };
@@ -767,6 +772,17 @@ export class AutopilotService {
     this.logos.set(tenantId, { at: Date.now(), buf, type });
     return buf ? { buf, type } : null;
   }
+  /**
+   * rt655: the library track for one video in the queue — by the video's mood and by where the post goes (a track that
+   * may only be used on Facebook and Instagram is never handed to a post that also goes elsewhere). Its id and name
+   * only. None fitting, music switched off for the post, or no library → null: the video keeps its machine-made music.
+   */
+  private async trackFor(post: Row, spec: Record<string, unknown>): Promise<{ id: string; name: string } | null> {
+    if (spec.kind !== 'reel' || spec.music === false || !this.music) return null;
+    const seed = Number.isFinite(Number(spec.vary)) ? Number(spec.vary) : [...String(post.id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+    return this.music.forVideo({ mood: typeof spec.mood === 'string' ? spec.mood : null, channels: Array.isArray(post.channels) ? post.channels.map(String) : [], seed }).catch(() => null);
+  }
+
   /** The same, as a data: address a browser can draw without asking anyone. */
   private async logoData(tenantId: string): Promise<string | null> {
     const l = await this.logoOf(tenantId).catch(() => null);
@@ -1195,7 +1211,8 @@ export class AutopilotService {
       if (spec.ba || spec.text) continue;
       // rt654: this shop's own logo, for the seal (by this row's tenant: never another shop's)
       const logo = spec.kind === 'photo' ? await this.logoData(String(r.tenantId)) : null;
-      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, logo, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
+      const track = await this.trackFor(r, spec);
+      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, logo, track, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
     }
     return { items: out };
   }

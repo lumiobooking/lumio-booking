@@ -55,6 +55,37 @@ const KEYS: Record<string, [number, number[]][]> = {
 
 export interface Music { gain: GainNode; stop: () => void }
 
+/**
+ * rt655 — A REAL TRACK UNDER THE VIDEO. The team keeps a library of music from free sources (Lumio's music page);
+ * the queue hands a video one of its tracks, the page decodes it once and sets it here for the length of that one
+ * video. Every place that starts music then plays the track — same level, same fades and the same ducking under a
+ * speaking voice as the made music — without knowing where it came from. Cleared after each video.
+ */
+let libraryTrack: AudioBuffer | null = null;
+export function setLibraryTrack(buffer: AudioBuffer | null): void { libraryTrack = buffer; }
+/** Where in a track to begin: past a quiet intro when the track is long enough to spare it. Pure. */
+export function trackOffset(trackSeconds: number, videoSeconds: number): number {
+  const spare = trackSeconds - videoSeconds;
+  return spare > 12 ? Math.min(8, spare / 3) : 0;
+}
+function startTrack(ctx: BaseAudioContext, dest: AudioNode, seconds: number, buffer: AudioBuffer): Music {
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(dest);
+  const t0 = ctx.currentTime + 0.05;
+  // a finished recording is louder than the synthesiser's pads: it sits a little lower, so it stays under the picture
+  master.gain.linearRampToValueAtTime(0.22, t0 + 0.8);
+  master.gain.setValueAtTime(0.22, Math.max(t0 + 0.9, t0 + seconds - 1.6));
+  master.gain.linearRampToValueAtTime(0, t0 + seconds);
+  const level = ctx.createGain(); level.gain.value = 0.7; level.connect(master);
+  const src = ctx.createBufferSource();
+  src.buffer = buffer; src.loop = buffer.duration < seconds + 0.5;
+  src.connect(level);
+  src.start(t0, trackOffset(buffer.duration, seconds));
+  src.stop(t0 + seconds + 0.1);
+  return { gain: master, stop: () => { try { src.stop(); } catch { /* already ended */ } } };
+}
+
 /** A room for the music: a decaying noise impulse (no file to load). */
 function reverb(ctx: BaseAudioContext, seconds: number): ConvolverNode {
   const len = Math.floor(ctx.sampleRate * seconds);
@@ -77,6 +108,8 @@ function noiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {
  * Fades in and out; returns its gain so a speaking voice can duck it.
  */
 export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, look: string, mood?: string): Music {
+  // rt655: a track from Lumio's music library, when the queue handed this video one, plays instead of the made music
+  if (libraryTrack) return startTrack(ctx, dest, seconds, libraryTrack);
   const plan = musicPlan(mood);
   const master = ctx.createGain();
   master.gain.value = 0;

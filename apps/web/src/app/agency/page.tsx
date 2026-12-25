@@ -725,6 +725,9 @@ export default function AgencyPage() {
           <a href="/agency/google-book" title="Nút “Book online” trên Google cho mọi tiệm: tiệm nào vào feed, tiệm nào cần sửa dữ liệu" style={benchLink}>
             <span>📍</span>Nút Google
           </a>
+          <a href="/agency/music" title="Thêm nhạc từ nguồn miễn phí để máy dùng cho video của các tiệm" style={benchLink}>
+            <span>🎵</span>Nhạc video
+          </a>
           <a href="/agency/render-station" title="Để mở trên máy luôn bật: dựng ảnh bìa và reel cho bài tự động của mọi tiệm" style={benchLink}>
             <span>🖥</span>Máy dựng
           </a>

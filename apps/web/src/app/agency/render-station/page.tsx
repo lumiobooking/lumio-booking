@@ -55,7 +55,8 @@ export default function RenderStation() {
           // rt590: a post with template options is drawn once per template; each goes up with its number.
           // rt596: the album's other pictures and the wide cover for Google come first, the cover(s) last.
           const outs = await designParts(it.spec, blobs, it.want,
-            (url) => apiBlob(`/support/design-templates/image?url=${encodeURIComponent(url)}&tenant=${encodeURIComponent(it.tenantId ?? '')}`, token, 120_000), (it as { logo?: string | null }).logo ?? null);
+            (url) => apiBlob(`/support/design-templates/image?url=${encodeURIComponent(url)}&tenant=${encodeURIComponent(it.tenantId ?? '')}`, token, 120_000), (it as { logo?: string | null }).logo ?? null,
+            (it as { track?: { id: string } | null }).track?.id ? await apiBlob(`/music/${encodeURIComponent((it as { track?: { id: string } | null }).track?.id ?? '')}/bytes`, token, 120_000).catch(() => null) : null);
           for (const out of outs) {
             const form = new FormData();
             form.append('file', out.blob, out.name);

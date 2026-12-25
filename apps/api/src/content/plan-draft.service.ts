@@ -28,7 +28,7 @@ import {
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
 import { occasionOf } from './design-occasion';
-import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor } from './plan-folders';
+import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor, planDaysOf } from './plan-folders';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HTTPS = /^https:\/\//i;
@@ -281,7 +281,7 @@ export class PlanDraftService {
       trade: style.label, today, coverDays: COVER_DAYS, dueDaysBefore: DUE_DAYS_BEFORE,
       summary: { total: cover.total, covered: cover.covered, short: cover.short, clipShort: cover.clipShort, firstDue: cover.firstDue, daysLeft: cover.firstDue ? daysBetween(today, cover.firstDue) : null },
       folders: cover.folders.map((f) => ({
-        ...f, daysLeft: f.due ? daysBetween(today, f.due) : null,
+        ...f, daysLeft: f.due ? daysBetween(today, f.due) : null, planDays: planDaysOf(f.key, defs),
         items: items.filter((a) => !taken.has(a.url) && folderOfItem(a, defs) === f.key).slice(0, 12)
           .map((a) => ({ id: a.id, thumb: a.mediaType === 'video' ? a.posterUrl ?? null : a.url, isVideo: a.mediaType === 'video', subject: a.subject, quality: a.quality ?? null, heldFor: heldFor.get(a.id) ?? null, before: a.flags.includes('before') })),
         heldCount: heldIn(f.key).length,
@@ -295,6 +295,51 @@ export class PlanDraftService {
         rejected: all.filter((r) => r.status === 'rejected' && !face(r)).length,
       },
     };
+  }
+
+  /**
+   * rt647 — "GỬI ẢNH, VIDEO CHO LUMIO": the shop's own screen. The library page sits behind the AI office switch, so an
+   * owner had nowhere to send a picture but a Drive folder (1 shop in 127 had one). This is the same folders view cut
+   * down to what an owner needs: what Lumio is waiting for this week, and the trade's folders with one word each on
+   * whether the plan needs more. No file ids, no reasons, nothing of the team's working notes. Owner only; the tenant
+   * comes from the token.
+   */
+  async inbox(user: AuthenticatedUser) {
+    const tenantId = this.owner(user);
+    const open = await this.inboxOpen(tenantId);
+    if (!open) return { open: false as const, asks: [], folders: [], faces: 0 };
+    const v = await this.folders(user);
+    const asks = v.days.filter((d) => d.state === 'missing' || d.state === 'alt' || d.stills).slice(0, 6).map((d) => {
+      const f = v.folders.find((x) => x.key === d.folder);
+      return { folder: d.folder, folderName: d.folderName, put: f?.put ?? '', video: !!d.video, due: d.due, day: d.day, topic: d.topic };
+    });
+    return {
+      open: true as const, asks,
+      folders: v.folders.map((f) => ({ key: f.key, name: f.name, put: f.put, guide: f.guide, state: f.state, short: f.short, photos: f.photos ?? f.have, clips: f.clips ?? 0 })),
+      faces: v.others.faces,
+    };
+  }
+  /** Files from the shop's own screen go into the same library, by the same door. Refused when Lumio keeps no plan for the shop. */
+  async inboxGate(user: AuthenticatedUser): Promise<void> {
+    const tenantId = this.owner(user);
+    if (!(await this.inboxOpen(tenantId))) throw new ForbiddenException('Tiệm chưa có kế hoạch đăng bài với Lumio.');
+  }
+  private owner(user: AuthenticatedUser): string {
+    if (user.role !== UserRole.SALON_ADMIN && user.role !== UserRole.SUPER_ADMIN) throw new ForbiddenException('Chỉ chủ tiệm mới gửi được ảnh, video.');
+    if (!user.tenantId) throw new BadRequestException('Thiếu tenant.');
+    return user.tenantId;
+  }
+  /** The shop has a plan from this month on, or already keeps a library: the two signs that Lumio posts for it. Two small reads. */
+  private async inboxOpen(tenantId: string): Promise<boolean> {
+    const info = await this.info(tenantId);
+    const today = dayKeyTz(new Date(), info.tz);
+    const months = [...new Set([today.slice(0, 7), addDaysToKey(today, COVER_DAYS - 1).slice(0, 7)])];
+    for (const m of months) {
+      const sheet = await this.sheetOf(tenantId, m);
+      if (Object.values(sheet).some((e) => e.day >= today && (e.topic.trim() || e.detail.trim()))) return true;
+    }
+    const any: number = await this.db.autopilotAsset.count({ where: { tenantId, purgedAt: null } }).catch(() => 0);
+    return any > 0;
   }
 
   /** "Tạo bài nháp" on one day. */

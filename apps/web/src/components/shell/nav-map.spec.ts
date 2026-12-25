@@ -178,7 +178,7 @@ describe('rt530 — six daily entries under Marketing', () => {
   it('opens on Hôm nay, team only, and keeps every screen it had', () => {
     expect(growth.items[0].href).toBe('/salon/marketing/today');
     expect(growth.items[0].team).toBe(true);
-    expect(growth.items.map((i) => i.href)).toEqual(['/salon/marketing/today', '/salon/content', '/salon/office/library', '/salon/marketing', '/salon/office/ads', '/salon/office/growth', '/salon/channels']);
+    expect(growth.items.map((i) => i.href)).toEqual(['/salon/marketing/today', '/salon/content', '/salon/media', '/salon/office/library', '/salon/marketing', '/salon/office/ads', '/salon/office/growth', '/salon/channels']);
     for (const h of ['/salon/upsell', '/salon/email', '/salon/ai', '/salon/messenger', '/salon/voice', '/salon/approve-posts', '/salon/marketing/monthly']) expect([h, !!SCREEN_BY_HREF[h]]).toEqual([h, true]);
   });
   it('Quảng cáo left the AI office tabs', () => {

@@ -36,7 +36,7 @@ export class AutopilotController {
   settings(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) { return this.svc.saveSettings(user, body); }
 
   @Post('assets')
-  add(@CurrentUser() user: AuthenticatedUser, @Body() body: { items?: unknown; folder?: unknown }) { return this.svc.addAssets(user, body ?? {}); }
+  add(@CurrentUser() user: AuthenticatedUser, @Body() body: { items?: unknown; folder?: unknown; before?: unknown }) { return this.svc.addAssets(user, body ?? {}); }
 
   @Patch('assets/:id')
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: Record<string, unknown>) {

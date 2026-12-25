@@ -49,6 +49,8 @@ const P: Record<string, React.ReactNode> = {
   pie: <><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12V3.5Z" /><path d="M15 3.9A8.5 8.5 0 0 1 20.1 9H15V3.9Z" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13.5" rx="2" /><path d="m4.5 7.5 7.5 6 7.5-6" /></>,
   heart: <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z" />,
+  // rt647: "Gửi ảnh cho Lumio" — a camera
+  camera: <><path d="M4 8h3.2l1.5-2.5h6.6L16.8 8H20v11H4V8Z" /><circle cx="12" cy="13.2" r="3.4" /></>,
   star: <path d="m12 3.8 2.6 5.2 5.8.8-4.2 4.1 1 5.7-5.2-2.7-5.2 2.7 1-5.7L3.6 9.8l5.8-.8L12 3.8Z" />,
   check: <><circle cx="12" cy="12" r="8.5" /><path d="m8.3 12.2 2.5 2.6 4.9-5.4" /></>,
   chat: <path d="M4 5.5h16v11H10l-4.5 4v-4H4v-11Z" />,

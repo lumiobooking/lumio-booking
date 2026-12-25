@@ -218,10 +218,12 @@ export class AutopilotService {
 
   // ------------------------------------------------------------------ the bin
 
-  async addAssets(user: AuthenticatedUser, body: { items?: unknown; folder?: unknown }) {
+  async addAssets(user: AuthenticatedUser, body: { items?: unknown; folder?: unknown; before?: unknown }) {
     const tenantId = this.scope(user);
     // rt597: files dropped onto a folder on the library page carry that folder's name, read the same way as a Drive folder's.
     const hint = typeof body?.folder === 'string' && body.folder.trim() ? folderHint(body.folder.trim().slice(0, 40)) : null;
+    // rt647: the person sending ticks "taken BEFORE the service" — the picture then only ever opens a before/after, never posts alone
+    const before = body?.before === true;
     const items = Array.isArray(body?.items) ? body.items.slice(0, MAX_ADD) : [];
     if (!items.length) throw new BadRequestException('Chưa có ảnh/video nào.');
     // rt362: a bound on what one salon keeps waiting on our host.
@@ -244,7 +246,7 @@ export class AutopilotService {
           sharpness: num(r.sharpness, 1e7),
           faceOk: r.faceOk === true,
           createdBy: user.userId ?? null,
-          ...(hint && !hint.skip ? { flags: hintFlags(hint), ...(hint.category ? { category: hint.category as string } : {}) } : {}),
+          ...(hint && !hint.skip ? { flags: [...hintFlags(hint), ...(before && mediaType === 'photo' ? ['before'] : [])], ...(hint.category ? { category: hint.category as string } : {}) } : before && mediaType === 'photo' ? { flags: ['before'] } : {}),
         },
       });
       ids.push(row.id);
@@ -370,7 +372,8 @@ export class AutopilotService {
       where: { id, tenantId },
       // rt594: the team's folder decides the kind of content when it names one; its hints stay on the item
       // rt643: a file left in a "Trước khi làm" folder is a before picture whatever the reading made of it
-      data: { category: hintOf(r.flags).category ?? read.category, subject: read.subject, quality: read.quality, flags: [...new Set([...read.flags, ...(isBeforeDir(hintOf(r.flags).label) ? ['before'] : [])]), ...((r.flags ?? []) as string[]).filter(isHintFlag)], framing: (read.framing ?? undefined) as never, readAt: new Date() },
+      // rt647: …and so is one the sender ticked as "before" when sending it
+      data: { category: hintOf(r.flags).category ?? read.category, subject: read.subject, quality: read.quality, flags: [...new Set([...read.flags, ...(isBeforeDir(hintOf(r.flags).label) || ((r.flags ?? []) as string[]).includes('before') ? ['before'] : [])]), ...((r.flags ?? []) as string[]).filter(isHintFlag)], framing: (read.framing ?? undefined) as never, readAt: new Date() },
     });
     await this.rejudge(tenantId, id);
   }

@@ -112,6 +112,25 @@ export const SLOT_FOLDERS: Record<SlotKey, { first: FolderKey; alt: FolderKey | 
   book: { first: 'main', alt: 'space' },
 };
 
+/**
+ * rt647 — the table as ONE TRADE reads it. A clinic's "Mẹo chăm sóc tại nhà" was drawn over a photo of its machines
+ * (its `product` folder is "Thiết bị"); advice for home sits better on a finished result, the machines second.
+ */
+const FAMILY_SLOTS: Partial<Record<Family, Partial<Record<SlotKey, { first: FolderKey; alt: FolderKey | null }>>>> = {
+  clinic: { home: { first: 'main', alt: 'product' } },
+};
+const familyOfDefs = (defs: readonly FolderDef[]): Family | null => (Object.keys(FOLDERS) as Family[]).find((f) => FOLDERS[f] === defs) ?? null;
+export function slotFoldersFor(slot: SlotKey, defs?: readonly FolderDef[] | null): { first: FolderKey; alt: FolderKey | null } {
+  const fam = defs ? familyOfDefs(defs) : null;
+  return (fam && FAMILY_SLOTS[fam]?.[slot]) || SLOT_FOLDERS[slot];
+}
+/** The day of the month each of the fifteen subjects is planned on (growth/content-calendar MONTH_SLOTS). */
+export const SLOT_DAY: Record<SlotKey, number> = { brand: 1, hero: 3, tips: 5, result: 7, problem: 9, team: 11, review: 13, new: 15, process: 17, home: 19, faq: 21, space: 23, engage: 25, offer: 27, book: 29 };
+/** rt647: which days of the month's route take their picture from this folder first — shown on the folder so the plan and the library read as one. Pure. */
+export function planDaysOf(folder: FolderKey, defs?: readonly FolderDef[] | null): number[] {
+  return (Object.keys(SLOT_DAY) as SlotKey[]).filter((s) => slotFoldersFor(s, defs).first === folder).map((s) => SLOT_DAY[s]).sort((x, y) => x - y);
+}
+
 // The subject's name as the route writes it at the head of a day's brief. Order matters: "ưu đãi hoặc dịch vụ nổi bật" is the offer.
 const SLOT_WORDS: [SlotKey, RegExp][] = [
   ['offer', /\buu dai\b/], ['brand', /\bthuong hieu\b/], ['hero', /\bnoi bat\b/], ['tips', /\bkien thuc\b/],

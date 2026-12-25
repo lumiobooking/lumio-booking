@@ -15,7 +15,7 @@
 import { isBeforeAfter } from './reel-story';
 import { nameNote } from './lang-guard';
 import { hintOf, topicMatch } from './bin-hint';
-import { SLOT_FOLDERS, fitOf, slotOfEntry, type FolderDef, type FolderKey } from './plan-folders';
+import { slotFoldersFor, fitOf, slotOfEntry, type FolderDef, type FolderKey } from './plan-folders';
 import type { PlanEntry } from './plan-sheet';
 
 /** Days ahead the drafts are written for — not the whole month (AI cost). */
@@ -61,7 +61,7 @@ export function wantedCategories(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail
  */
 export function wantedFolders(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail'>, defs: readonly FolderDef[]): { first: FolderKey; alt: FolderKey | null; strict: boolean } {
   const slot = slotOfEntry(e);
-  if (slot) return { ...SLOT_FOLDERS[slot], strict: true };
+  if (slot) return { ...slotFoldersFor(slot, defs), strict: true };
   const keys = wantedCategories(e).map((c) => defs.find((d) => d.cats.includes(c))?.key).filter((k): k is FolderKey => !!k);
   const first = keys[0] ?? 'main';
   return { first, alt: keys.find((k) => k !== first) ?? null, strict: false };

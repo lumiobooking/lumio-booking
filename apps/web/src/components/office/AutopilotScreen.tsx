@@ -22,7 +22,8 @@ import { clipFormat } from './studio-render';
 import { Card, PageTitle, PreviewNote, btn, useVi } from './OfficeKit';
 import { BookButtonsCard } from './BookButtonsCard';
 import { BinFolders } from './BinFolders';
-import { VIDEO_MAX_SEC, preparePhoto, prepareVideo } from '../../lib/autopilot-media';
+import { sendToBin } from '../../lib/bin-send';
+import { VIDEO_MAX_SEC } from '../../lib/autopilot-media';
 
 type Mode = 'off' | 'review' | 'auto';
 interface AssetView {
@@ -194,39 +195,14 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
   const doneKeys = useRef(new Set<string>());
   const keyOf = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
-  /** One file: measured, uploaded, put in the bin. Throws a message the salon can read. */
-  const sendOne = async (f: File, folder?: string): Promise<string | null> => {
-    const isVideo = f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
-    const isPhoto = f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
-    let item: Record<string, unknown>;
-    if (isVideo) {
-      const v = await prepareVideo(f);
-      if (v.durationSec > VIDEO_MAX_SEC) {
-        return L(`${f.name}: dài ${Math.round(v.durationSec)} giây — Reels tối đa ${VIDEO_MAX_SEC} giây, chưa tải lên.`, `${f.name}: ${Math.round(v.durationSec)}s — Reels take up to ${VIDEO_MAX_SEC}s, not uploaded.`);
-      }
-      let posterUrl: string | null = null;
-      if (v.poster) {
-        const pf = new FormData(); pf.append('file', v.poster, 'poster.jpg');
-        posterUrl = (await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token)).url;
-      }
-      const vf = new FormData(); vf.append('file', v.file, v.file.name);
-      const up = await apiUploadForm<{ url: string }>('/uploads/post-video', vf, token, undefined, undefined, 10 * 60_000);
-      item = { url: up.url, mediaType: 'video', posterUrl, width: v.width, height: v.height, durationSec: v.durationSec, sharpness: v.sharpness, phash: v.phash, faceOk };
-    } else if (isPhoto) {
-      const p = await preparePhoto(f);
-      const pf = new FormData(); pf.append('file', p.file, f.name.replace(/\.[^.]+$/, '') + '.jpg');
-      const up = await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token);
-      item = { url: up.url, mediaType: 'photo', width: p.width, height: p.height, sharpness: p.sharpness, phash: p.phash, faceOk };
-    } else {
-      return L(`${f.name}: không phải ảnh hay video.`, `${f.name}: not a photo or video.`);
-    }
-    // Into the bin at once: a dropped connection later loses nothing already sent.
-    await apiFetch('/autopilot/assets', { token, method: 'POST', body: { items: [item], ...(folder ? { folder } : {}) } });
-    doneKeys.current.add(keyOf(f));
-    return null;
+  /** One file: measured, uploaded, put in the bin (lib/bin-send, shared with the shop's own page). */
+  const sendOne = async (f: File, folder?: string, before?: boolean): Promise<string | null> => {
+    const note = await sendToBin(f, { token, L, folder, before, faceOk });
+    if (!note) doneKeys.current.add(keyOf(f));
+    return note;
   };
 
-  const addFiles = async (files: File[], folder?: string) => {
+  const addFiles = async (files: File[], folder?: string, before?: boolean) => {
     if (!token || !files.length) return;
     const fresh = files.filter((f) => !doneKeys.current.has(keyOf(f)));
     const already = files.length - fresh.length;
@@ -241,7 +217,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
       for (let f = queue.shift(); f; f = queue.shift()) {
         let note: string | null = null;
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          try { note = await sendOne(f, folder); if (!note) sent += 1; break; }
+          try { note = await sendOne(f, folder, before); if (!note) sent += 1; break; }
           catch (e) {
             const lost = e instanceof Error && /kết nối|chậm|network|timeout/i.test(e.message);
             if (lost && attempt === 0) continue; // one more try after a dropped connection
@@ -292,7 +268,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
       {msg && <div role="status" style={{ padding: '10px 12px', borderRadius: 10, background: msg.ok ? 'var(--c052e16)' : 'var(--c450a0a)', color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)', fontSize: 14 }}>{msg.text}</div>}
 
       {/* rt597: the library as the trade's folders, checked against the plan ahead */}
-      {binOnly && <BinFolders token={token} L={L} onAdd={(files, folder) => void addFiles(files, folder)} reloadKey={view.counts.total + view.counts.ready} busy={!!upload && upload.done < upload.total} />}
+      {binOnly && <BinFolders token={token} L={L} onAdd={(files, folder, before) => void addFiles(files, folder || undefined, before)} reloadKey={view.counts.total + view.counts.ready} busy={!!upload && upload.done < upload.total} />}
 
       {/* ---------------------------------------------------------- how much it does alone */}
       {!binOnly && <Card>

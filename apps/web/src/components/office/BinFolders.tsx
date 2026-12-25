@@ -14,15 +14,18 @@ import { ChangeEvent, DragEvent, useCallback, useEffect, useRef, useState } from
 import { apiFetch } from '../../lib/api';
 import { Card, btn } from './OfficeKit';
 
-interface Item { id: string; thumb: string | null; isVideo: boolean; subject: string; quality: number | null; heldFor: string | null; /** rt643: a picture taken BEFORE the service */ before?: boolean }
+interface Item { id: string; thumb: string | null; isVideo: boolean; subject: string; quality: number | null; heldFor: string | null; /** rt643: a picture taken BEFORE the service */ before?: boolean; /** rt648: sent within the last two weeks */ fresh?: boolean }
 /** rt630: a file the shop sent that cannot be used yet, and why */
 interface Held { id: string; thumb: string | null; isVideo: boolean; subject: string; reason: string; face: boolean }
-interface Folder { held?: Held[]; heldCount?: number; key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[]; photos?: number; clips?: number; clipDays?: string[]; /** rt647: days of the month's route that take their picture from this folder */ planDays?: number[] }
+interface Folder { held?: Held[]; heldCount?: number; key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[]; photos?: number; clips?: number; clipDays?: string[]; /** rt647: days of the month's route that take their picture from this folder */ planDays?: number[]; /** rt648: unused files sent within the last two weeks */ fresh?: number }
 interface Day { day: string; topic: string; folder: string; folderName: string; state: 'done' | 'ok' | 'alt' | 'missing'; due: string; note: string; video?: boolean; stills?: boolean }
 interface View {
   trade: string; today: string; coverDays: number; dueDaysBefore: number;
   summary: { total: number; covered: number; short: number; clipShort?: number; firstDue: string | null; daysLeft: number | null };
   folders: Folder[]; days: Day[]; others: { reading: number; faces: number; used: number; rejected: number };
+  /** rt648: drafts made without a picture from their own folder, for which a fitting file has since arrived */
+  renew?: { day: string; topic: string; folderName: string }[];
+  rules?: { freshDays: number; reuseAfterDays: number; reuseGapDays: number };
 }
 
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -71,6 +74,17 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     await load();
   };
   const [how, setHow] = useState(false);
+  // rt648: make a draft again so it takes the files the shop has just sent (team only; the API refuses anything already sent for approval)
+  const [renewing, setRenewing] = useState<string | null>(null);
+  const [renewNote, setRenewNote] = useState<string | null>(null);
+  const renewDay = async (day: string) => {
+    if (!token || renewing) return;
+    setRenewing(day); setRenewNote(null);
+    try { await apiFetch(`/content/plan-sheet/draft/${day}/renew`, { token, method: 'POST' }); setRenewNote(L('Đã làm lại bài nháp với file mới. Máy đang dựng hình.', 'The draft was made again with the new files. The design is being drawn.')); }
+    catch (e) { setRenewNote(e instanceof Error ? e.message : L('Chưa làm lại được.', 'Could not remake it.')); }
+    setRenewing(null);
+    await load();
+  };
   useEffect(() => { void load(); }, [load, reloadKey]);
 
   const [beforeNext, setBeforeNext] = useState(false);
@@ -120,6 +134,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
         <span style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{o.put}</span>
         {(o.days?.length ?? 0) > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-link)' }}>{L(`Plan ngày ${o.days!.join(' · ')}`, `Plan days ${o.days!.join(' · ')}`)}</span>}
         {o.have && <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{o.have}</span>}
+        {(o.f?.fresh ?? 0) > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-good)' }}>{L(`${o.f!.fresh} file mới gửi, được dùng trước`, `${o.f!.fresh} newly sent, used first`)}</span>}
         {o.need && <span style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--ink-bad)' }}>{o.need}</span>}
         {isMain && (
           <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.4, color: 'var(--c94a3b8)', cursor: 'pointer', minHeight: 32 }}>
@@ -150,6 +165,23 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
         {stat(s.short, s.short > 0 && s.firstDue ? L(`bài còn thiếu · hạn gần nhất ${dm(s.firstDue)} (${left(s.daysLeft)})`, `posts short · nearest deadline ${dm(s.firstDue)} (${left(s.daysLeft)})`) : L('bài còn thiếu', 'posts short'), s.short > 0 ? 'var(--ink-bad)' : undefined)}
       </div>
       {(s.clipShort ?? 0) > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-warn)' }}>{L(`${s.clipShort} bài Reel chưa có clip: máy sẽ dựng reel từ ảnh. Tiệm gửi clip 10–30 giây thì bài hay hơn.`, `${s.clipShort} Reels have no clip yet and will be made from photos. A 10–30 second clip makes a better post.`)}</span>}
+
+      {((view.renew?.length ?? 0) > 0 || renewNote) && (
+        <Card>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {(view.renew?.length ?? 0) > 0 && <strong style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>{L('Tiệm vừa gửi file đúng loại cho bài nháp đang dùng ảnh thay thế', 'New files have arrived for drafts that used a stand-in')}</strong>}
+            {(view.renew ?? []).map((r) => (
+              <div key={r.day} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                <span style={{ flex: '1 1 220px', minWidth: 0, fontSize: 14, color: 'var(--ce2e8f0)' }}>{L(`Bài ${dmy(r.day)}`, `Post of ${dmy(r.day)}`)}: {r.topic} <span style={{ color: 'var(--c94a3b8)' }}>· {r.folderName}</span></span>
+                <button type="button" disabled={!!renewing} onClick={() => void renewDay(r.day)} style={{ ...ghost, opacity: renewing ? 0.6 : 1, cursor: renewing ? 'default' : 'pointer' }}>
+                  {renewing === r.day ? L('Đang làm lại…', 'Remaking…') : L('Làm lại bài với file mới', 'Remake with the new files')}
+                </button>
+              </div>
+            ))}
+            {renewNote && <span role="status" style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{renewNote}</span>}
+          </div>
+        </Card>
+      )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
         <section aria-label={L('Bỏ file vào đúng ô', 'Put files in the right box')} style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -202,6 +234,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                 </div>
               ))}
               <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{L('File chờ đồng ý hoặc bị loại nằm trong ô của nó: bấm "Xem file trong ô này" để thấy lý do.', 'Waiting and rejected files sit in their box: open it to see why.')}</span>
+              {view.rules && <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{L(`Cũ và mới: file đã lên bài không được lấy lại trong ${view.rules.reuseAfterDays} ngày. File gửi trong ${view.rules.freshDays} ngày gần nhất được dùng trước. Hết file chưa dùng thì máy mới dùng lại file cũ, tối đa một bài mỗi ${view.rules.reuseGapDays} ngày, và ghi rõ "DÙNG LẠI" trong ghi chú của bài.`, `Old and new: a posted file is not picked again for ${view.rules.reuseAfterDays} days. Files sent in the last ${view.rules.freshDays} days go first. Only when nothing unused is left is an old file used again, at most one post every ${view.rules.reuseGapDays} days, marked in the post's note.`)}</span>}
               <button type="button" onClick={() => setHow((x) => !x)} aria-expanded={how} style={ghost}>
                 {how ? L('Ẩn cách gửi qua Google Drive', 'Hide the Google Drive way') : L('Cách gửi qua Google Drive', 'Sending through Google Drive')}
               </button>
@@ -241,7 +274,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                           : <span style={{ aspectRatio: '4 / 5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--c94a3b8)' }}>video</span>}
                         <span style={{ padding: '6px 8px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
                           <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.subject || (i.isVideo ? 'Video' : L('Ảnh', 'Photo'))}</span>
-                          <span style={{ fontSize: 12, fontWeight: 600, color: i.heldFor ? 'var(--ink-good)' : i.before ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>{i.heldFor ? L(`Dành cho bài ${dm(i.heldFor)}`, `For the ${dm(i.heldFor)} post`) : i.before ? L('Ảnh TRƯỚC khi làm · chỉ dùng cho bài Trước/Sau', 'BEFORE picture · before/after posts only') : L('Sẵn sàng', 'Ready')}</span>
+                          <span style={{ fontSize: 12, fontWeight: 600, color: i.heldFor ? 'var(--ink-good)' : i.before ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>{i.heldFor ? L(`Dành cho bài ${dm(i.heldFor)}`, `For the ${dm(i.heldFor)} post`) : i.before ? L('Ảnh TRƯỚC khi làm · chỉ dùng cho bài Trước/Sau', 'BEFORE picture · before/after posts only') : i.fresh ? L('Mới gửi · được dùng trước', 'Newly sent · used first') : L('Sẵn sàng', 'Ready')}</span>
                           {!i.heldFor && (
                             <select value="" disabled={busy} aria-label={L('Chuyển thư mục', 'Move to folder')} onChange={(e: ChangeEvent<HTMLSelectElement>) => void move(i.id, e.target.value)}
                               style={{ fontFamily: 'inherit', fontSize: 12, minHeight: 32, marginTop: 2, borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)' }}>

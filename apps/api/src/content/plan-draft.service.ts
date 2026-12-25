@@ -23,7 +23,7 @@ import { DesignTemplatesService } from './design-templates.service';
 import { useOf } from './design-templates';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import {
-  DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem,
+  DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, isFresh,
  wantedFolders, weekOf, weekStateOf } from './plan-draft';
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
@@ -32,6 +32,9 @@ import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfIte
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HTTPS = /^https:\/\//i;
+/** rt648: how a draft made from an already-posted file says so in the team's note — also how such posts are found again. */
+const REUSED_TEXT = 'DÙNG LẠI: bài này dựng từ ảnh/clip đã đăng';
+const REUSED_NOTE = /DÙNG LẠI: bài này dựng từ ảnh\/clip đã đăng/;
 
 /**
  * rt504 — the plan's day panel as the one place a post is made.
@@ -100,22 +103,41 @@ export class PlanDraftService {
     return rows.filter((r) => HTTPS.test(String(r.url))).map((r) => ({ ...r, flags: Array.isArray(r.flags) ? r.flags : [], createdAt: new Date(r.createdAt) }));
   }
 
-  /** Addresses already in the salon's upcoming posts — one picture, one post. */
-  private async taken(tenantId: string, except?: string | null): Promise<Set<string>> {
+  /**
+   * rt648 — WHAT HAS ALREADY BEEN SHOWN. A post made from the plan never marked its library files as used: once it
+   * went out, the same picture was free to be picked for a later day. One reading of the shop's posts now answers
+   * three things:
+   *   `taken` — in a post still to come, or in one that went out within REUSE_AFTER_DAYS: never picked;
+   *   `again` — in a post that went out longer ago than that: may be used once more, as a last resort;
+   *   `reusedDays` — the days whose post was made from such a file (so two never fall in the same week).
+   * Tenant-scoped; no file is written or marked.
+   */
+  private async shown(tenantId: string, except?: string | null): Promise<{ taken: Set<string>; again: Set<string>; reusedDays: string[] }> {
+    const now = Date.now();
     const rows: Row[] = await this.db.scheduledPost.findMany({
-      where: { tenantId, status: { in: ['draft', 'scheduled'] }, scheduledAt: { gte: new Date(Date.now() - 86_400_000) }, ...(except ? { id: { not: except } } : {}) },
-      select: { media: true, assetIds: true }, take: 300,
+      where: { tenantId, ...(except ? { id: { not: except } } : {}), OR: [{ status: { in: ['draft', 'scheduled'] }, scheduledAt: { gte: new Date(now - 86_400_000) } }, { status: { in: ['posted', 'publishing'] } }] },
+      select: { media: true, assetIds: true, status: true, scheduledAt: true, postedAt: true, teamNote: true }, orderBy: { scheduledAt: 'desc' }, take: 600,
     }).catch(() => []);
-    const out = new Set<string>();
-    for (const r of rows) for (const m of (Array.isArray(r.media) ? r.media : [])) if (m && typeof m.url === 'string') out.add(m.url);
-    // rt589: a designed post carries the drawn file, not the bin item it was drawn from — those stay taken too.
     const ids = [...new Set(rows.flatMap((r) => (Array.isArray(r.assetIds) ? r.assetIds : [])))];
+    // rt589: a designed post carries the drawn file, not the bin item it was drawn from — those count too.
+    const byId = new Map<string, string>();
     if (ids.length) {
-      const used: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { url: true } }).catch(() => []);
-      for (const u of used) if (typeof u.url === 'string') out.add(u.url);
+      const used: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, url: true } }).catch(() => []);
+      for (const u of used) if (typeof u.url === 'string') byId.set(String(u.id), u.url);
     }
-    return out;
+    const taken = new Set<string>(); const old = new Set<string>(); const reusedDays: string[] = [];
+    for (const r of rows) {
+      const urls = [...(Array.isArray(r.media) ? r.media : []).map((m: Row) => m?.url).filter((u: unknown): u is string => typeof u === 'string'), ...(Array.isArray(r.assetIds) ? r.assetIds : []).map((id: string) => byId.get(String(id))).filter((u: unknown): u is string => typeof u === 'string')];
+      const went = r.status === 'posted' || r.status === 'publishing';
+      const at = new Date(r.postedAt ?? r.scheduledAt ?? now).getTime();
+      const longAgo = went && now - at > REUSE_AFTER_DAYS * 86_400_000;
+      for (const u of urls) (longAgo ? old : taken).add(u);
+      if (REUSED_NOTE.test(String(r.teamNote ?? '')) && r.scheduledAt) reusedDays.push(new Date(r.scheduledAt).toISOString().slice(0, 10));
+    }
+    return { taken, again: new Set([...old].filter((u) => !taken.has(u))), reusedDays };
   }
+  /** Addresses that may not be picked: in a post to come, or shown within the last REUSE_AFTER_DAYS. */
+  private async taken(tenantId: string, except?: string | null): Promise<Set<string>> { return (await this.shown(tenantId, except)).taken; }
 
   private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null): Promise<{ text: string; headline: string | null; story: ReelStory | null; order?: number[] }> {
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
@@ -185,7 +207,16 @@ export class PlanDraftService {
     const info = await this.info(tenantId);
     // rt597: the picture comes from the folder the day's subject names (plan-folders), in this trade's own folders.
     const defs = foldersFor(styleFor(info.industry).key);
-    let picked = pickBin(await this.bin(tenantId), e, await this.taken(tenantId), defs);
+    const bin = await this.bin(tenantId);
+    const shown = await this.shown(tenantId);
+    let picked = pickBin(bin, e, shown.taken, defs, { again: shown.again });
+    // rt648: a post made from a file that already went out is the last resort, and never two in one week — when
+    // another such post sits within REUSE_GAP_DAYS, this day is drafted without it and the shop is asked instead.
+    let reused = picked.some((a) => shown.again.has(a.url));
+    if (reused && shown.reusedDays.some((d) => Math.abs(daysBetween(d, day)) <= REUSE_GAP_DAYS)) {
+      picked = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs);
+      reused = false;
+    }
     const want = wantedFolders(e, defs);
     const standIn = picked.length && fitOf(picked[0], want, defs) !== 'first'
       ? ` Ảnh thay thế: bài này cần ảnh thư mục "${defs.find((d) => d.key === want.first)?.name}", kho chưa có nên máy lấy tạm ảnh khác — nên đổi khi tiệm gửi ảnh đúng loại.` : '';
@@ -208,7 +239,8 @@ export class PlanDraftService {
       : picked.length
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Ảnh/clip gợi ý từ kho, đổi nếu chưa hợp.`
       : `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh/clip hợp — chọn trong kho hoặc chuyển cho thiết kế.`;
-    const r = await this.publisher.save(who, { channels: channelsOf(e.air), message, media, scheduledAt: `${day}T${DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${note}${standIn}` });
+    const again = reused ? ` ${REUSED_TEXT} (hơn ${REUSE_AFTER_DAYS} ngày trước) vì kho không còn file chưa dùng cho chủ đề này. Máy đã chọn kiểu thiết kế khác lần trước; nhân viên xem kỹ trước khi duyệt và đổi ngay khi tiệm gửi file mới.` : '';
+    const r = await this.publisher.save(who, { channels: channelsOf(e.air), message, media, scheduledAt: `${day}T${DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${note}${standIn}${again}` });
     if (!r?.id) throw new BadRequestException('Chưa tạo được bài nháp.');
     // rt589: hand it to the designer machine (the render station, or the salon's autopilot page when open):
     // the same drawing the autopilot uses, in this salon's house style.
@@ -216,7 +248,7 @@ export class PlanDraftService {
       try {
         const lead = picked.find((a) => a.id === design.assetIds[0]) as (BinItem & { framing?: unknown }) | undefined;
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
-        const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, 0, written.story);
+        const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, reused ? 1 : 0, written.story);
         await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
@@ -258,16 +290,31 @@ export class PlanDraftService {
     const sheet: PlanSheet = Object.assign({}, ...(await Promise.all(months.map((m) => this.sheetOf(tenantId, m)))));
     const planned = Object.values(sheet).filter((e) => e.day >= today && e.day <= end && (e.topic.trim() || e.detail.trim())).sort((a, b) => a.day.localeCompare(b.day));
     const ids = planned.map((e) => e.postId).filter((x): x is string => !!x);
-    const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, status: true, media: true } }).catch(() => []) : [];
+    const posts: Row[] = ids.length ? await this.db.scheduledPost.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, status: true, media: true, assetIds: true } }).catch(() => []) : [];
     const items = await this.bin(tenantId);
-    const taken = await this.taken(tenantId);
+    const shown = await this.shown(tenantId);
+    const taken = shown.taken;
     const entries = planned.map((e) => {
       const p = posts.find((x) => x.id === e.postId);
       const w = wantedFolders(e, defs);
       return { day: e.day, topic: String(e.topic || '').slice(0, 120), first: w.first, alt: w.alt, video: /video|reel|clip/i.test(String(e.format ?? '')), done: !!p && p.status !== 'cancelled' && Array.isArray(p.media) && p.media.length > 0 };
     });
-    const cover = coverPlan(entries, items, defs, (day, tk) => pickBin(items, sheet[day], tk, defs)[0] ?? null, taken);
+    const cover = coverPlan(entries, items, defs, (day, tk) => pickBin(items, sheet[day], new Set([...tk, ...shown.again]), defs)[0] ?? null, taken);
     const heldFor = new Map(cover.days.filter((d) => d.itemId).map((d) => [d.itemId as string, d.day]));
+    // rt648 — NEW FILES FOR A DRAFT ALREADY MADE. A draft nobody has sent for approval yet, made without a picture from
+    // its own folder (a stand-in, or nothing), while a fitting file has since arrived: the team is told, and may
+    // make the draft again. Never done by the machine alone — a re-draft writes a new caption.
+    const now = new Date();
+    const renew = planned.filter((e) => {
+      const p = posts.find((x) => x.id === e.postId);
+      if (!p || p.status !== 'draft') return false;
+      const w = wantedFolders(e, defs);
+      const mine = items.filter((a) => (Array.isArray(p.assetIds) ? p.assetIds : []).includes(a.id) || (Array.isArray(p.media) ? p.media : []).some((m: Row) => m?.url === a.url));
+      if (mine.some((a) => fitOf(a, w, defs) === 'first')) return false;
+      const cand = pickBin(items, sheet[e.day], taken, defs)[0];
+      return !!cand && fitOf(cand, w, defs) === 'first';
+    }).map((e) => ({ day: e.day, topic: String(e.topic || '').slice(0, 120), folderName: defs.find((d) => d.key === wantedFolders(e, defs).first)?.name ?? '' }));
+    const freeItems = items.filter((a) => !taken.has(a.url));
     const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null }, select: { status: true, reason: true }, take: 2000 }).catch(() => []);
     const face = (r: Row) => /^Có mặt khách/.test(String(r.reason ?? ''));
     // rt630: what the shop sent that cannot be used yet, shown IN its folder with the reason — the team sees why a clip
@@ -282,16 +329,18 @@ export class PlanDraftService {
       summary: { total: cover.total, covered: cover.covered, short: cover.short, clipShort: cover.clipShort, firstDue: cover.firstDue, daysLeft: cover.firstDue ? daysBetween(today, cover.firstDue) : null },
       folders: cover.folders.map((f) => ({
         ...f, daysLeft: f.due ? daysBetween(today, f.due) : null, planDays: planDaysOf(f.key, defs),
+        fresh: freeItems.filter((a) => folderOfItem(a, defs) === f.key && isFresh(a, now)).length,
         items: items.filter((a) => !taken.has(a.url) && folderOfItem(a, defs) === f.key).slice(0, 12)
-          .map((a) => ({ id: a.id, thumb: a.mediaType === 'video' ? a.posterUrl ?? null : a.url, isVideo: a.mediaType === 'video', subject: a.subject, quality: a.quality ?? null, heldFor: heldFor.get(a.id) ?? null, before: a.flags.includes('before') })),
+          .map((a) => ({ id: a.id, thumb: a.mediaType === 'video' ? a.posterUrl ?? null : a.url, isVideo: a.mediaType === 'video', subject: a.subject, quality: a.quality ?? null, heldFor: heldFor.get(a.id) ?? null, before: a.flags.includes('before'), fresh: isFresh(a, now) })),
         heldCount: heldIn(f.key).length,
         held: heldIn(f.key).slice(0, 12).map((r) => ({ id: String(r.id), thumb: r.mediaType === 'video' ? r.posterUrl ?? null : (HTTPS.test(String(r.url)) ? String(r.url) : null), isVideo: r.mediaType === 'video', subject: String(r.subject ?? ''), reason: String(r.reason ?? ''), face: face(r) })),
       })),
       days: cover.days.map(({ itemId: _i, ...d }) => d),
+      renew, rules: { freshDays: FRESH_DAYS, reuseAfterDays: REUSE_AFTER_DAYS, reuseGapDays: REUSE_GAP_DAYS },
       others: {
         reading: all.filter((r) => r.status === 'new').length,
         faces: all.filter((r) => r.status !== 'ready' && r.status !== 'used' && face(r)).length,
-        used: all.filter((r) => r.status === 'used').length,
+        used: all.filter((r) => r.status === 'used').length + items.filter((a) => taken.has(a.url) || shown.again.has(a.url)).length,
         rejected: all.filter((r) => r.status === 'rejected' && !face(r)).length,
       },
     };
@@ -340,6 +389,24 @@ export class PlanDraftService {
     }
     const any: number = await this.db.autopilotAsset.count({ where: { tenantId, purgedAt: null } }).catch(() => 0);
     return any > 0;
+  }
+
+  /**
+   * rt648 — "Làm lại bài với file mới": a draft still in the team's hands is thrown away and made again, so it takes
+   * what the shop has sent since. Team only; only a draft (nothing sent for approval, nothing scheduled) — a post the
+   * shop has seen is never replaced behind its back. One caption is written, as for any new draft.
+   */
+  async renew(user: AuthenticatedUser, day: unknown) {
+    const tenantId = this.team(user);
+    if (!isDayKey(day)) throw new BadRequestException('day must be YYYY-MM-DD');
+    const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day];
+    if (!e?.postId) throw new BadRequestException('Ngày này chưa có bài nháp.');
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true } }).catch(() => null);
+    if (p && p.status !== 'draft' && p.status !== 'cancelled') throw new BadRequestException('Bài đã gửi duyệt hoặc đã lên lịch, không làm lại tự động được.');
+    if (p?.status === 'draft') await this.db.scheduledPost.deleteMany({ where: { id: p.id, tenantId, status: 'draft' } });
+    const r = await this.draftFor(tenantId, day, user);
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_draft_renewed', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day, replaced: p?.id ?? null } }).catch(() => undefined);
+    return { ok: true, ...r };
   }
 
   /** "Tạo bài nháp" on one day. */

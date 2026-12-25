@@ -73,7 +73,24 @@ export function wantedFolders(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail'>,
  * upcoming post, never a face the salon has not cleared, the subject's
  * categories first, then the best-rated, then the newest.
  */
-export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>, defs?: readonly FolderDef[]): BinItem[] {
+/** rt648: a file the shop sent within this many days is "new": between two files that fit a day equally, the new one goes first. */
+export const FRESH_DAYS = 14;
+/** rt648: a file that went out in a post may be used again only after this many days — and then only when nothing unused fits. */
+export const REUSE_AFTER_DAYS = 60;
+/** rt648: at most one post made from an already-posted file within this many days either side. */
+export const REUSE_GAP_DAYS = 7;
+export const isFresh = (a: Pick<BinItem, 'createdAt'>, now: Date = new Date()) => now.getTime() - a.createdAt.getTime() <= FRESH_DAYS * 86_400_000;
+
+export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>, defs?: readonly FolderDef[],
+  /** rt648: `again` = addresses of files that already went out in a post long enough ago to be used once more (see REUSE_AFTER_DAYS) */
+  o: { now?: Date; again?: ReadonlySet<string> } = {}): BinItem[] {
+  const now = o.now ?? new Date();
+  // rt648 — OLD AND NEW. A file never posted always comes before one that was (a stand-in folder's unused picture
+  // before the day's own folder's posted one: the feed must not show the same nails twice while anything else is
+  // left); and between two files that fit the day equally, the one the shop sent in the last two weeks goes first,
+  // so what the shop has just shot is what its customers see next.
+  const again = (a: BinItem) => (o.again?.has(a.url) ? 1 : 0);
+  const fresh = (a: BinItem) => (isFresh(a, now) ? 1 : 0);
   const video = /video|reel|clip/i.test(e.format);
   const many = /album|carousel/i.test(e.format) ? 4 : 1;
   const want = wantedCategories(e);
@@ -93,7 +110,7 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   // rt642: a "before" picture is never a post's own picture — only the first half of a before/after (below)
   const ok = items.filter((a) => clean(a) && !a.flags.includes('before') && allowed(a));
   const pool = (wantVideo: boolean) => ok.filter((a) => (a.mediaType === 'video') === wantVideo)
-    .sort((a, b) => forDay(b) - forDay(a) || tier(a) - tier(b) || fit(b) - fit(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+    .sort((a, b) => forDay(b) - forDay(a) || again(a) - again(b) || tier(a) - tier(b) || fit(b) - fit(a) || fresh(b) - fresh(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
   if (video && isBeforeAfter(e)) {
     // rt642: the shop's own "before" picture, then up to two finished ones — stills only, so the order on screen is the order here
     const before = items.filter((a) => clean(a) && a.flags.includes('before') && a.mediaType !== 'video').sort((a, b) => fit(b) - fit(a) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime())[0];

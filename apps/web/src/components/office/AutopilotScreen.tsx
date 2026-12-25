@@ -271,20 +271,8 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
       {/* rt597: the library as the trade's folders, checked against the plan ahead */}
       {binOnly && <BinFolders token={token} L={L} onAdd={(files, folder, before) => void addFiles(files, folder || undefined, before)} reloadKey={view.counts.total + view.counts.ready} busy={!!upload && upload.done < upload.total} />}
 
-      {/* rt665: most owners do not sort anything — they put everything in one Google Drive folder once. The team links
-          that folder here, on the page they already work on; the machine fetches and files each one. */}
-      {binOnly && view.drive?.email && (
-        <Card>
-          <h2 style={h2}>{L('Tiệm đã tải sẵn lên Google Drive?', 'The shop already keeps everything on Google Drive?')}</h2>
-          <div style={{ display: 'grid', gap: 6, fontSize: 14, color: 'var(--ce2e8f0)' }}>
-            <span style={{ fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{L('Không cần tải lại hay phân loại. Nhờ tiệm chia sẻ thư mục đó (quyền Người xem) cho email dưới đây, rồi dán link thư mục vào ô. Máy tự lấy file mới mỗi 30 phút và tự xếp vào đúng ô; nhân viên chỉ sửa chỗ xếp sai.', 'No re-uploading and no sorting. Ask the shop to share that folder (Viewer) with the email below, then paste the folder link. New files are fetched every 30 minutes and filed in the right box; the team only fixes what was filed wrong.')}</span>
-            <code style={{ fontSize: 13, padding: '6px 8px', borderRadius: 8, background: 'var(--c0f172a)', userSelect: 'all', overflowWrap: 'anywhere' }}>{view.drive.email}</code>
-            <DriveField initial={view.drive.folder ?? ''} disabled={!view.canChange || busy === 'settings'} onSave={(v) => saveSettings({ driveFolder: v })} L={L} />
-            {view.drive.folder && <span style={{ fontSize: 13, color: 'var(--ink-good)' }}>{L('Đã nối thư mục. Máy xem thư mục mỗi 30 phút.', 'Folder linked. Checked every 30 minutes.')}</span>}
-            {view.drive.last && <span style={{ fontSize: 13, color: view.drive.last.error ? 'var(--ink-bad)' : 'var(--c94a3b8)' }}>{view.drive.last.error ?? L(`Lần lấy gần nhất: ${view.drive.last.added} file mới.`, `Last check: ${view.drive.last.added} new.`)}</span>}
-          </div>
-        </Card>
-      )}
+      {/* rt674: the Drive-folder card that sat here is gone — the team does not link folders on this page (CEO, 25/12);
+          a shop sends through its link, and a folder already linked keeps being read. */}
 
       {/* ---------------------------------------------------------- how much it does alone */}
       {!binOnly && <Card>

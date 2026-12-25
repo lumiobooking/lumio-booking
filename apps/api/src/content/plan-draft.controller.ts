@@ -22,6 +22,12 @@ export class PlanDraftController {
     return this.drafts.folders(user);
   }
 
+  /** rt672: bookings by the plan's fifteen subjects, last three months. Declared before `:day` so it is not read as a day. */
+  @Get('topic-results')
+  topicResults(@CurrentUser() user: AuthenticatedUser) {
+    return this.drafts.topicResults(user);
+  }
+
   /** rt595: the week's drafts at a glance, and one approval for all that are finished. */
   @Get('week/:day')
   week(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {

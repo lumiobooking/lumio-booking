@@ -154,6 +154,30 @@ describe('rt597 — the folder view shows a salon its own library and plan only 
     const b = await svc.folders(owner('tenant-b'));
     expect(b.unsorted.items.map((i) => i.id)).toEqual(['b2']);
   });
+  it('rt672: bookings by subject read one shop\'s plan, posts and appointments only', async () => {
+    const month = new Date().toISOString().slice(0, 7);
+    const day = `${month}-07`;
+    const entry = (postId: string) => ({ [day]: { day, pillar: 'showcase', topic: 'Kết quả', detail: '', mediaUrl: '', air: ['facebook'], format: 'photo', postId, updatedAt: null, updatedBy: null } });
+    const code = (id: string) => `p${id.slice(0, 8)}`;
+    const log = (id: string) => [{ text: `Đặt lịch: https://lumiobooking.com/x?utm_content=${code(id)}` }];
+    const settings = [{ tenantId: 'tenant-a', key: `content_plan_sheet:${month}`, value: entry('aaaaaaaa1') }, { tenantId: 'tenant-b', key: `content_plan_sheet:${month}`, value: entry('bbbbbbbb1') }];
+    const posts = [{ id: 'aaaaaaaa1', tenantId: 'tenant-a', status: 'posted', commentLog: log('aaaaaaaa1') }, { id: 'bbbbbbbb1', tenantId: 'tenant-b', status: 'posted', commentLog: log('bbbbbbbb1') }];
+    const appts = [{ tenantId: 'tenant-a', utmContent: code('aaaaaaaa1') }, { tenantId: 'tenant-a', utmContent: code('aaaaaaaa1') }, { tenantId: 'tenant-b', utmContent: code('aaaaaaaa1') }, { tenantId: 'tenant-b', utmContent: code('bbbbbbbb1') }];
+    const seen: string[] = [];
+    const db = {
+      setting: { findFirst: async ({ where }: { where: { tenantId: string; key: string } }) => { seen.push(where.tenantId); return settings.find((r) => r.tenantId === where.tenantId && r.key === where.key) ?? null; } },
+      scheduledPost: { findMany: async ({ where }: { where: { tenantId: string; id: { in: string[] } } }) => { seen.push(where.tenantId); return posts.filter((r) => r.tenantId === where.tenantId && where.id.in.includes(r.id)); } },
+      appointment: { groupBy: async ({ where }: { where: { tenantId: string; utmContent: { in: string[] } } }) => { seen.push(where.tenantId); const mine = appts.filter((r) => r.tenantId === where.tenantId && where.utmContent.in.includes(r.utmContent)); return [...new Set(mine.map((r) => r.utmContent))].map((u) => ({ utmContent: u, _count: { _all: mine.filter((r) => r.utmContent === u).length } })); } },
+      tenant: { findUnique: async ({ where }: { where: { id: string } }) => { seen.push(where.id); return { id: where.id, name: 'X', timezone: 'UTC', businessType: 'NAIL_SALON' }; } },
+    };
+    const svc = new PlanDraftService(db as never, {} as never);
+    const a = await svc.topicResults(owner('tenant-a'));
+    expect(a).toMatchObject({ posted: 1, measured: 1, bookings: 2, best: 'result' });
+    expect(seen.every((t) => t === 'tenant-a')).toBe(true);
+    const b = await svc.topicResults(owner('tenant-b'));
+    expect(b).toMatchObject({ posted: 1, bookings: 1 });
+    await expect(svc.topicResults({ userId: 'u', role: UserRole.STAFF, staffRole: StaffRole.TECHNICIAN, tenantId: 'tenant-a' } as never)).rejects.toThrow();
+  });
   it('a technician cannot open it; a manager can', async () => {
     const { svc } = make();
     await expect(svc.folders({ userId: 'u', role: UserRole.STAFF, staffRole: StaffRole.TECHNICIAN, tenantId: 'tenant-a' } as never)).rejects.toThrow();

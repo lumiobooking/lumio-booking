@@ -19,7 +19,7 @@ export interface TenantRow {
   /** Scheduled posts the shop sent back with a note — each one is waiting on us. */
   heldPosts?: number;
   /** rt644: the shop's library against its plan — coming plan days with no post yet, files standing ready, Drive folder connected */
-  library?: { waiting: number; ready: number; drive: boolean } | null;
+  library?: { waiting: number; ready: number; drive: boolean; /** rt672: the last time the shop sent a file (ISO), and how many in the last 14 days */ lastSent?: string | null; sent14?: number } | null;
   /** Scheduled posts the shop has not approved yet — waiting on THEM. */
   awaitingApproval?: number;
   /** Scheduled posts the shop has approved, still to go out — done on both sides. */

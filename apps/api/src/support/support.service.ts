@@ -155,12 +155,21 @@ export class SupportService {
       Promise.resolve().then(() => (this.prisma as unknown as Record<string, { groupBy: (a: unknown) => Promise<{ tenantId: string; _count: { _all: number } }[]> }>).autopilotAsset
         .groupBy({ by: ['tenantId'], where: { tenantId: { in: ids }, status: 'ready', purgedAt: null }, _count: { _all: true } })).catch(() => [] as { tenantId: string; _count: { _all: number } }[]),
     ]);
+    // rt672: when did each shop last send anything, and how much in the last two weeks — two grouped reads for the list
+    const since = new Date(Date.now() - 14 * 86_400_000);
+    const asset = (this.prisma as unknown as Record<string, { groupBy: (a: unknown) => Promise<{ tenantId: string; _count?: { _all: number }; _max?: { createdAt: Date | null } }[]> }>).autopilotAsset;
+    const [lastRows, recentRows] = await Promise.all([
+      Promise.resolve().then(() => asset.groupBy({ by: ['tenantId'], where: { tenantId: { in: ids }, purgedAt: null }, _max: { createdAt: true } })).catch(() => []),
+      Promise.resolve().then(() => asset.groupBy({ by: ['tenantId'], where: { tenantId: { in: ids }, purgedAt: null, createdAt: { gte: since } }, _count: { _all: true } })).catch(() => []),
+    ]);
+    const lastBy = new Map(lastRows.map((x) => [x.tenantId, x._max?.createdAt ? new Date(x._max.createdAt).toISOString() : null]));
+    const recentBy = new Map(recentRows.map((x) => [x.tenantId, x._count?._all ?? 0]));
     const sheetsBy = new Map<string, unknown[]>(); for (const x of sheetRows) sheetsBy.set(x.tenantId, [...(sheetsBy.get(x.tenantId) ?? []), x.value]);
     const driveBy = new Map(apRows.map((x) => [x.tenantId, Boolean(String((x.value as { driveFolder?: unknown } | null)?.driveFolder ?? '').trim())]));
     const libReadyBy = new Map(readyRows.map((x) => [x.tenantId, x._count._all]));
     return rows.map(({ businessType: _bt, ...r }) => ({
       ...r,
-      library: { waiting: daysWaiting(sheetsBy.get(r.id) ?? [], today), ready: libReadyBy.get(r.id) ?? 0, drive: driveBy.get(r.id) ?? false },
+      library: { waiting: daysWaiting(sheetsBy.get(r.id) ?? [], today), ready: libReadyBy.get(r.id) ?? 0, drive: driveBy.get(r.id) ?? false, lastSent: lastBy.get(r.id) ?? null, sent14: recentBy.get(r.id) ?? 0 },
       bookingReady: readyBy.get(r.id) ?? null,
       notes: notesBy.get(r.id) ?? null,
       bot: botBy.get(r.id) ?? 'none',

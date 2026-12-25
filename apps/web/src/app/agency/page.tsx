@@ -249,6 +249,10 @@ export default function AgencyPage() {
       if (r.status === 'SUSPENDED') flags.push('locked');
       if (r.connections?.fbPage && r.connections.fbLost) flags.push('fblost');
       if (unbookable(r)) flags.push('unbookable');
+      // rt672: the two things that stop a shop's posts — no pictures for the coming plan days, and drafts nobody approved
+      if (r.library && r.library.waiting > 0 && r.library.ready < r.library.waiting) flags.push('nolib');
+      if (r.library && r.library.waiting > 0 && (r.library.sent14 ?? 0) === 0) flags.push('nosend');
+      if ((r.awaitingApproval ?? 0) > 0) flags.push('approve');
       m.set(r.id, {
         id: r.id,
         term: termStatus(r.serviceTerm, today).state,
@@ -411,6 +415,9 @@ export default function AgencyPage() {
           { value: 'waiting', label: 'Đang chờ Lumio trả lời', sub: 'góp ý bài, tin nhắn, file gửi', icon: 'alert', tint: C.bad },
           { value: 'unbookable', label: 'Khách chưa đặt lịch được', sub: 'chưa có dịch vụ online, có dịch vụ 0 phút, hoặc chưa có thợ nhận lịch', icon: 'alert', tint: C.bad },
           { value: 'fblost', label: 'Mất kết nối Facebook', sub: 'bài không đăng được, bot không trả lời — cần kết nối lại Trang', icon: 'x', tint: C.bad },
+          { value: 'nolib', label: 'Kho thiếu ảnh cho plan', sub: 'bài sắp tới nhiều hơn số ảnh, clip dùng được trong kho', icon: 'alert', tint: C.warn },
+          { value: 'nosend', label: 'Tiệm chưa gửi gì 14 ngày', sub: 'có plan đang chờ mà 14 ngày qua không có file mới', icon: 'alert', tint: C.warn },
+          { value: 'approve', label: 'Có bài chờ duyệt', sub: 'bài đã làm xong, đang chờ tiệm hoặc team duyệt', icon: 'alert', tint: C.warn },
           { value: 'new', label: 'Tiệm mới tuần này', icon: 'check', tint: C.good },
           { value: 'locked', label: 'Đang bị khoá', sub: 'khoá đăng nhập ở Super Admin', icon: 'x', tint: C.bad },
         ],

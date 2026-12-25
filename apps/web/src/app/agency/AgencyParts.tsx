@@ -763,7 +763,7 @@ export function SalonPanel({
               background: 'transparent', color: C.warn, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left',
             }}>
               <span style={{ flex: 1, minWidth: 0 }}>
-                {`Kho ảnh: ${t.library.waiting} bài sắp tới chưa có bài, kho đang có ${t.library.ready} ảnh/clip dùng được`}{t.library.drive ? '' : ' · chưa nối thư mục Google Drive'}
+                {`Kho ảnh: ${t.library.waiting} bài sắp tới chưa có bài, kho đang có ${t.library.ready} ảnh/clip dùng được`}{t.library.lastSent ? ` · tiệm gửi lần cuối ${new Date(t.library.lastSent).getDate()}/${new Date(t.library.lastSent).getMonth() + 1}, 14 ngày qua ${t.library.sent14 ?? 0} file` : ' · tiệm chưa gửi file nào'}
               </span>
               <span>Mở kho →</span>
             </button>

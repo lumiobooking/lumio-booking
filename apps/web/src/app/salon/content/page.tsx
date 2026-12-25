@@ -52,6 +52,7 @@ import type { OfferForm } from '../../../components/WeekPlanBoard';
 import { addDays, type AheadBlock } from '../../../components/plan-grid';
 import type { DayIdeas } from '../../../components/PlanSheet';
 import { PlanWeekApprove } from '../../../components/PlanWeekApprove';
+import { TopicResults } from '../../../components/TopicResults';
 import type { DayWorkView } from '../../../components/PlanDayWork';
 import type { RouteNoteView } from '../../../components/RouteNote';
 import { entryToDraft, entryFromIdea, mergeIdeaInto, entryHasContent, nextMonth, monthTitle, shiftMonth, monthInRange, type PlanEntry, type PlanPatch, type PlanTags } from '../../../components/plan-sheet';
@@ -3203,6 +3204,8 @@ function Inner() {
                   {(Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN') && (
                     <PlanFillBar month={sheet.month} token={token} vi={vi} onDone={() => void loadSheet(sheet.month)} />
                   )}
+                  {/* rt672: which subject of the plan brought bookings — the team's own reading, shown before the month is planned */}
+                  {(Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN') && <TopicResults token={token} vi={vi} />}
                   {/* rt595: the week's drafts side by side, one approval for all that are finished */}
                   {(Boolean(user?.supportSession) || user?.role === 'SUPER_ADMIN') && (
                     <PlanWeekApprove token={token} vi={vi} onDone={() => void loadSheet(sheet.month)} />

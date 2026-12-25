@@ -1,4 +1,6 @@
 import { receivedByDay } from './received';
+import { topicResults } from './topic-results';
+import { POST_CAMPAIGN, postCode, wasTagged } from './post-link';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -394,6 +396,27 @@ export class PlanDraftService {
         rejected: all.filter((r) => r.status === 'rejected' && !face(r)).length,
       },
     };
+  }
+
+  /**
+   * rt672 — WHICH SUBJECT OF THE PLAN BROUGHT BOOKINGS, over this month and the two before it. One shop's plan, one
+   * shop's posts, one shop's appointments: every read carries the tenant from the token. Owner, manager or the team.
+   */
+  async topicResults(user: AuthenticatedUser) {
+    const tenantId = this.viewer(user);
+    const info = await this.info(tenantId);
+    const today = dayKeyTz(new Date(), info.tz);
+    const y = Number(today.slice(0, 4)); const m = Number(today.slice(5, 7));
+    const months = [0, 1, 2].map((back) => new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 7));
+    const sheets = await Promise.all(months.map((mo) => this.sheetOf(tenantId, mo)));
+    const entries = sheets.flatMap((sh) => Object.values(sh)).filter((e) => e.postId).map((e) => ({ day: e.day, postId: e.postId as string }));
+    const ids = [...new Set(entries.map((e) => e.postId))];
+    const rows: Row[] = ids.length ? await this.db.scheduledPost.findMany({ where: { tenantId, id: { in: ids }, status: 'posted' }, select: { id: true, commentLog: true } }).catch(() => []) : [];
+    const codes = rows.map((r) => postCode(String(r.id))).filter(Boolean);
+    const got: Row[] = codes.length ? await this.db.appointment.groupBy({ by: ['utmContent'], where: { tenantId, utmCampaign: POST_CAMPAIGN, utmContent: { in: codes } }, _count: { _all: true } }).catch(() => []) : [];
+    const booked = new Map<string, number>(got.filter((g) => g.utmContent).map((g) => [String(g.utmContent), Number(g._count?._all ?? 0)]));
+    const res = topicResults(entries, rows.map((r) => ({ id: String(r.id), measured: wasTagged(r.commentLog, String(r.id)), bookings: booked.get(postCode(String(r.id))) ?? 0 })));
+    return { months: [...months].reverse(), ...res };
   }
 
   /**

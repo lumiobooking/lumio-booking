@@ -31,7 +31,7 @@ const KINDS: [Category, RegExp][] = [
   ['process', /\b(qua trinh|quy trinh|dang lam|process|hau truong|behind|bts|making|kien thuc|education|meo|tips?|huong dan)\b/],
   ['interior', /\b(khong gian|interior|space|decor|phong|san vuon|mat tien|quay)\b/],
   ['team', /\b(doi ngu|nhan vien|team|staff|chu tiem|chu quan|tho|bac si|dau bep|ky thuat vien)\b/],
-  ['product', /\b(san pham|product|nguyen lieu|my pham|mau son|retail)\b/],
+  ['product', /\b(san pham|product|nguyen lieu|my pham|mau son|retail|thiet bi|dung cu|may moc|equipment)\b/],
   ['food', /\b(mon an|mon|food|menu|thuc don|do uong|drink|nuoc|banh|dish)\b/],
   ['result', /\b(thanh pham|ket qua|result|finished|mau moi|mau|bo suu tap|collection|truoc sau|before after|feedback|danh gia|review|cam hung|inspiration|portfolio)\b/],
 ];
@@ -64,6 +64,19 @@ export function hintFlags(h: BinHint): string[] {
   return [...(h.category ? [`in:${h.category}`] : []), ...(h.day ? [`day:${h.day}`] : []), ...(h.label ? [`dir:${h.label}`] : [])];
 }
 export const isHintFlag = (f: string) => /^(in|day|dir):/.test(String(f));
+/**
+ * rt643: a folder the shop named for pictures taken BEFORE the service ("Trước khi làm", "Ảnh trước", "Before") — but
+ * not a "trước sau / before after" folder, which holds finished comparisons.
+ */
+export const isBeforeDir = (label: string | null | undefined): boolean => { const t = plain(String(label ?? '')); return /\b(truoc khi lam|anh truoc|hinh truoc|before)\b/.test(t) && !/\b(sau|after)\b/.test(t); };
+/**
+ * rt643: a person MOVES a file to another folder. What they chose replaces every earlier hint of where it belongs
+ * (the folder it was dropped in, what the AI took it for); the day it was shot for stays. Pure.
+ */
+export function movedFlags(flags: readonly string[] | null | undefined, folderName: string, category: string | null): string[] {
+  const keep = (flags ?? []).map(String).filter((f) => !/^(in|dir):/.test(f));
+  return [...keep, ...(category ? [`in:${category}`] : []), `dir:${String(folderName).slice(0, 40)}`];
+}
 /** Read the hint back off an item's flags. */
 export function hintOf(flags: readonly string[] | null | undefined): { category: string | null; day: string | null; label: string } {
   const get = (p: string) => (flags ?? []).find((f) => String(f).startsWith(p))?.slice(p.length) ?? null;

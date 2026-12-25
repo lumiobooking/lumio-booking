@@ -47,6 +47,24 @@ export function followsRoute(sheets: readonly unknown[]): boolean {
 
 export const PLAN_SHEET_KEY = 'content_plan_sheet';
 
+/**
+ * rt644: how many of the plan's days from `today` through the next `days` have no post yet — the days that will each
+ * need a picture or a clip from the shop's library. Pure.
+ */
+export function daysWaiting(sheets: readonly unknown[], today: string, days = 21): number {
+  const end = new Date(`${today}T12:00:00Z`); end.setUTCDate(end.getUTCDate() + days); const last = end.toISOString().slice(0, 10);
+  let n = 0;
+  for (const sheet of sheets) {
+    if (!sheet || typeof sheet !== 'object') continue;
+    for (const [day, e] of Object.entries(sheet as Record<string, unknown>)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today || day > last || !e || typeof e !== 'object') continue;
+      const x = e as { topic?: unknown; postId?: unknown };
+      if (String(x.topic ?? '').trim() && !x.postId) n += 1;
+    }
+  }
+  return n;
+}
+
 /** What the post is FOR. The sheet's dropdown, plus two the agency uses in practice. */
 export const PILLARS = ['inspiration', 'promotion', 'feedback', 'cta', 'education', 'behind'] as const;
 export type Pillar = typeof PILLARS[number];

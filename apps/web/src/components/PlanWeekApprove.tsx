@@ -25,6 +25,8 @@ export function PlanWeekApprove({ token, vi, onDone, onOpenDay }: { token: strin
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // rt637 (kept ABOVE the early return below: a hook after it made the page crash once the week had loaded — React #310)
+  const [again, setAgain] = useState<{ done: number; total: number } | null>(null);
 
   const load = useCallback(async (day: string) => {
     if (!token) return;
@@ -54,7 +56,6 @@ export function PlanWeekApprove({ token, vi, onDone, onOpenDay }: { token: strin
 
   // rt637 — THE WHOLE WEEK DESIGNED AGAIN, in one press: every draft that is ready and still ticked gets a new look
   // (the next ones in the shop's own set), one after another. Nothing already on the calendar or posted is touched.
-  const [again, setAgain] = useState<{ done: number; total: number } | null>(null);
   async function redesignWeek() {
     if (!view || !ready.length || busy || again) return;
     const days = ready.map((i) => i.day); let ok = 0; const bad: string[] = [];

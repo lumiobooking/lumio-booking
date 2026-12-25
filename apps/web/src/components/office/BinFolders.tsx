@@ -14,7 +14,7 @@ import { ChangeEvent, DragEvent, useCallback, useEffect, useRef, useState } from
 import { apiFetch } from '../../lib/api';
 import { Card } from './OfficeKit';
 
-interface Item { id: string; thumb: string | null; isVideo: boolean; subject: string; quality: number | null; heldFor: string | null }
+interface Item { id: string; thumb: string | null; isVideo: boolean; subject: string; quality: number | null; heldFor: string | null; /** rt643: a picture taken BEFORE the service */ before?: boolean }
 /** rt630: a file the shop sent that cannot be used yet, and why */
 interface Held { id: string; thumb: string | null; isVideo: boolean; subject: string; reason: string; face: boolean }
 interface Folder { held?: Held[]; heldCount?: number; key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[]; photos?: number; clips?: number; clipDays?: string[] }
@@ -65,6 +65,13 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     try { await apiFetch(`/autopilot/assets/${id}`, { token, method: 'PATCH', body: { faceOk: true } }); } catch { /* the list below says what is still held */ }
     await load();
   };
+  // rt643: a person puts a file where it belongs — another folder, or "taken before the service". Their choice stands.
+  const move = async (id: string, to: string) => {
+    if (!token || !to) return;
+    try { await apiFetch(`/autopilot/assets/${id}`, { token, method: 'PATCH', body: to === '__before' ? { before: true } : to === '__after' ? { before: false } : { folder: to } }); } catch { /* the list is read again below */ }
+    await load();
+  };
+  const [how, setHow] = useState(false);
   useEffect(() => { void load(); }, [load, reloadKey]);
 
   if (!view) return null;
@@ -96,6 +103,22 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
           ) : <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-good)' }}>{L('Mọi bài sắp tới đều có ảnh đúng loại.', 'Every coming post has the right picture.')}</span>)}
           {(s.clipShort ?? 0) > 0 && <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-warn)' }}>{L(`${s.clipShort} bài Reel chưa có clip: máy sẽ dựng reel từ ảnh. Tiệm gửi clip 10–30 giây thì bài hay hơn.`, `${s.clipShort} Reels have no clip yet and will be made from photos. A 10–30 second clip makes a better post.`)}</span>}
           <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`Thư mục theo ngành: ${view.trade}. Hạn bổ sung là trước ngày đăng ${view.dueDaysBefore} ngày, để kịp dựng và duyệt.`, `Folders for: ${view.trade}. A picture is due ${view.dueDaysBefore} days before its post, to leave time to design and approve.`)}</span>
+          {/* rt643: how to send files so the plan finds them — the same four rules for the shop and for the team */}
+          <div style={{ marginTop: 6 }}>
+            <button type="button" onClick={() => setHow((x) => !x)} aria-expanded={how}
+              style={{ fontFamily: 'inherit', minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              {how ? L('Ẩn cách gửi ảnh, video', 'Hide how to send files') : L('Cách gửi ảnh, video cho đúng', 'How to send files')}
+            </button>
+            {how && (
+              <ol style={{ margin: '8px 0 0', paddingLeft: 20, display: 'grid', gap: 6, fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+                <li>{L(`Trên Google Drive của tiệm, tạo sẵn ${view.folders.length} thư mục con đúng tên: ${view.folders.map((f) => f.name).join(', ')}. Quay, chụp gì thì bỏ vào thư mục đó.`, `On the shop's Google Drive keep ${view.folders.length} sub-folders with exactly these names: ${view.folders.map((f) => f.name).join(', ')}.`)}</li>
+                <li>{L('Quay riêng cho một bài thì ghi ngày đăng vào tên thư mục hoặc tên file, ví dụ "05-01 gel acrylic". Bài ngày đó sẽ lấy đúng file này trước.', 'Shot for one post? Put its date in the folder or file name, e.g. "05-01 gel acrylic". That day\'s post takes it first.')}</li>
+                <li>{L('Ảnh chụp TRƯỚC khi làm bỏ vào thư mục "Trước khi làm". Máy chỉ dùng cho bài Trước/Sau, không bao giờ đăng riêng.', 'Pictures taken BEFORE the service go in a "Trước khi làm" folder. They are used only in before/after posts.')}</li>
+                <li>{L('Chưa muốn đăng thì bỏ vào thư mục "Không đăng". Có mặt khách thì máy giữ lại cho tới khi tiệm bấm "Khách đã đồng ý".', 'Not for posting yet? Use a "Không đăng" folder. A file showing a customer\'s face waits until the shop confirms they agreed.')}</li>
+                <li>{L('Máy xếp sai thư mục thì nhân viên bấm "Xếp sai? Chuyển sang…" dưới ảnh. Lựa chọn của người luôn thắng máy.', 'If a file is in the wrong folder, use "Wrong place? Move to…" under it. A person\'s choice always stands.')}</li>
+              </ol>
+            )}
+          </div>
           {/* rt633: what to ask the shop for this week — ready to copy and send */}
           {(() => {
             const sl = shotList(view); if (!sl.lines.length) return null;
@@ -180,7 +203,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                 onDrop={(e: DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); }}
                 style={{ border: `2px dashed ${over ? 'var(--ink-link)' : 'var(--c334155)'}`, borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center', textAlign: 'center' }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{L(`Kéo thả ảnh, video vào đây để thêm vào thư mục ${cur.name}`, `Drop photos and clips here to add them to ${cur.name}`)}</span>
-                <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`Hoặc thả vào thư mục con tên "${cur.name}" trên Google Drive của tiệm. Thả nhầm chỗ thì máy vẫn nhìn ảnh và xếp lại.`, `Or drop them in a "${cur.name}" sub-folder on the shop's Google Drive. A file in the wrong place is still looked at and re-sorted.`)}</span>
+                <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`Hoặc thả vào thư mục con tên "${cur.name}" trên Google Drive của tiệm. File để trong thư mục nào thì thuộc thư mục đó; file để ngoài thì máy tự nhìn và xếp.`, `Or drop them in a "${cur.name}" sub-folder on the shop's Google Drive. A file in the wrong place is still looked at and re-sorted.`)}</span>
                 <input ref={input} type="file" multiple accept="image/*,video/*" hidden onChange={(e: ChangeEvent<HTMLInputElement>) => { take(e.target.files); e.target.value = ''; }} />
                 <button type="button" disabled={busy} onClick={() => input.current?.click()}
                   style={{ fontFamily: 'inherit', minHeight: 44, padding: '0 16px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>
@@ -199,7 +222,15 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                           : <span style={{ aspectRatio: '4 / 5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--c94a3b8)' }}>video</span>}
                         <span style={{ padding: '6px 8px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
                           <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ce2e8f0)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.subject || (i.isVideo ? 'Video' : L('Ảnh', 'Photo'))}</span>
-                          <span style={{ fontSize: 12, fontWeight: 600, color: i.heldFor ? 'var(--ink-good)' : 'var(--c94a3b8)' }}>{i.heldFor ? L(`Dành cho bài ${dm(i.heldFor)}`, `For the ${dm(i.heldFor)} post`) : L('Sẵn sàng', 'Ready')}</span>
+                          <span style={{ fontSize: 12, fontWeight: 600, color: i.heldFor ? 'var(--ink-good)' : i.before ? 'var(--ink-warn)' : 'var(--c94a3b8)' }}>{i.heldFor ? L(`Dành cho bài ${dm(i.heldFor)}`, `For the ${dm(i.heldFor)} post`) : i.before ? L('Ảnh TRƯỚC khi làm · chỉ dùng cho bài Trước/Sau', 'BEFORE picture · before/after posts only') : L('Sẵn sàng', 'Ready')}</span>
+                          {!i.heldFor && (
+                            <select value="" disabled={busy} aria-label={L('Chuyển thư mục', 'Move to folder')} onChange={(e: ChangeEvent<HTMLSelectElement>) => void move(i.id, e.target.value)}
+                              style={{ fontFamily: 'inherit', fontSize: 12, minHeight: 32, marginTop: 2, borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)' }}>
+                              <option value="">{L('Xếp sai? Chuyển sang…', 'Wrong place? Move to…')}</option>
+                              {view.folders.filter((f) => f.key !== cur.key).map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}
+                              {!i.isVideo && <option value={i.before ? '__after' : '__before'}>{i.before ? L('Bỏ dấu "ảnh trước khi làm"', 'Not a "before" picture') : L('Đánh dấu: ảnh TRƯỚC khi làm', 'Mark: taken BEFORE the service')}</option>}
+                            </select>
+                          )}
                         </span>
                       </div>
                     ))}

@@ -1,4 +1,5 @@
 import { PLAN_SHEET_KEY, followsRoute } from './plan-sheet';
+import { foldersFor } from './plan-folders';
 import { splitScenes, storyAsk, type ReelStory, type StoryKind } from './reel-story';
 import { wornLately } from './shop-signature';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
@@ -21,7 +22,7 @@ import { SHOP } from './client-view';
 import { cleanFraming, styleFor, withHouseStyle } from './design-style';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
-import { folderHint, hintFlags, hintOf, isHintFlag } from './bin-hint';
+import { folderHint, hintFlags, hintOf, isHintFlag, isBeforeDir, movedFlags } from './bin-hint';
 import { stripFlags } from './no-flags';
 import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
@@ -75,6 +76,9 @@ function textOf(out: { ok: boolean; reply?: unknown }): string {
  *
  * Tenant from the token only; every query is fenced by tenantId.
  */
+/** rt644: the bounds of feeding a route shop's library (see feedRouteShops). */
+const FEED_SHOPS_A_PASS = 10; const FEED_FILES_A_DAY = 12; const FEED_LIBRARY_ENOUGH = 24;
+
 @Injectable()
 export class AutopilotService {
   private readonly log = new Logger(AutopilotService.name);
@@ -261,6 +265,18 @@ export class AutopilotService {
     const data: Record<string, unknown> = {};
     if ('faceOk' in body) data.faceOk = body.faceOk === true;
     if ('category' in body && (CATEGORIES as readonly string[]).includes(String(body.category))) data.category = String(body.category);
+    // rt643: a person moves the file to another of the trade's folders — their choice stands over the AI's reading
+    if ('folder' in body) {
+      const def = foldersFor(styleFor((await this.tenantInfo(tenantId)).industry).key).find((d) => d.key === String(body.folder));
+      if (!def) throw new BadRequestException('Không có thư mục này.');
+      if (def.cats[0]) data.category = def.cats[0];
+      data.flags = movedFlags(cur.flags as string[], def.name, def.cats[0] ?? null);
+    }
+    // …or marks it as a picture taken BEFORE the service (used only as the first half of a before/after)
+    if ('before' in body) {
+      const base = ((data.flags ?? cur.flags ?? []) as string[]).filter((f) => f !== 'before');
+      data.flags = body.before === true ? [...base, 'before'] : base;
+    }
     if (!Object.keys(data).length) throw new BadRequestException('Không có gì để đổi.');
     await this.db.autopilotAsset.updateMany({ where: { id: cur.id, tenantId }, data });
     await this.audit.log({
@@ -353,7 +369,8 @@ export class AutopilotService {
     await this.db.autopilotAsset.updateMany({
       where: { id, tenantId },
       // rt594: the team's folder decides the kind of content when it names one; its hints stay on the item
-      data: { category: hintOf(r.flags).category ?? read.category, subject: read.subject, quality: read.quality, flags: [...read.flags, ...((r.flags ?? []) as string[]).filter(isHintFlag)], framing: (read.framing ?? undefined) as never, readAt: new Date() },
+      // rt643: a file left in a "Trước khi làm" folder is a before picture whatever the reading made of it
+      data: { category: hintOf(r.flags).category ?? read.category, subject: read.subject, quality: read.quality, flags: [...new Set([...read.flags, ...(isBeforeDir(hintOf(r.flags).label) ? ['before'] : [])]), ...((r.flags ?? []) as string[]).filter(isHintFlag)], framing: (read.framing ?? undefined) as never, readAt: new Date() },
     });
     await this.rejudge(tenantId, id);
   }
@@ -948,7 +965,7 @@ export class AutopilotService {
    * any other), AI-video uploads, and what the shop sent through "Tiệm gửi
    * ảnh/clip". Imported once each; files stay where they are.
    */
-  async importExisting(tenantId: string): Promise<number> {
+  async importExisting(tenantId: string, limit = 30): Promise<number> {
     const [lib, foot, sent]: Row[][] = await Promise.all([
       this.db.mediaLibraryItem.findMany({ where: { tenantId, aiAllowed: true }, select: { id: true, url: true, consent: true }, orderBy: { createdAt: 'desc' }, take: 200 }).catch(() => []),
       this.db.avFootage.findMany({ where: { tenantId, url: { not: '' } }, select: { id: true, url: true, mime: true, durationMs: true }, orderBy: { createdAt: 'desc' }, take: 100 }).catch(() => []),
@@ -961,7 +978,7 @@ export class AutopilotService {
       const media = Array.isArray(r.media) ? (r.media as { url?: string; kind?: string }[]) : [];
       media.forEach((m, i) => { const u = String(m?.url ?? ''); const t = mediaTypeOf(u, m?.kind === 'video' ? 'video/x' : m?.kind === 'image' ? 'image/x' : null); if (t) all.push({ source: 'shop_sent', sourceRef: `${r.id}:${i}`, url: u, mediaType: t, faceOk: false, durationSec: null }); });
     }
-    const fresh = newCandidates(all, await this.known(tenantId), 30);
+    const fresh = newCandidates(all, await this.known(tenantId), limit);
     return this.addCandidates(tenantId, fresh);
   }
 
@@ -1210,6 +1227,46 @@ export class AutopilotService {
     return { ok: true };
   }
 
+  // ------------------------------------------------------------------ the library of a shop on the route (rt644)
+
+  private readonly fedOn = new Map<string, string>();
+
+  /**
+   * rt644 — A SHOP ON THE ROUTE HAS A LIBRARY TOO. Its posts are drafted from the plan (rt589) out of its library, but
+   * the library was filled only for shops with "Tự động đăng bài" switched on: what the shop already keeps in Lumio and
+   * what it drops in its Drive folder was never brought in for the others (25/12/2026: 102 shops with a plan, 1,037
+   * plan days in the next three weeks, 968 with no picture — one shop with anything in its library).
+   *
+   * So each shop whose month is laid on the route is fed once a day, with the autopilot off: its own Lumio pictures
+   * (only those it allowed) while its library is thin, its Drive folder, and the reading of what arrived. Nothing is
+   * planned or posted here. Kept small on purpose — ten shops a pass, twelve new files and twelve readings a shop a
+   * day, and no more of its old pictures once two dozen stand ready — so the reading bill stays bounded.
+   */
+  private async feedRouteShops(settings: Map<string, AutopilotSettings>, now: Date): Promise<void> {
+    const day = now.toISOString().slice(0, 10); const month = day.slice(0, 7);
+    const sheets: Row[] = await this.db.setting.findMany({ where: { key: `${PLAN_SHEET_KEY}:${month}` }, select: { tenantId: true, value: true } }).catch(() => []);
+    let done = 0;
+    for (const sh of sheets) {
+      if (done >= FEED_SHOPS_A_PASS) break;
+      const tenantId = String(sh.tenantId); const s = settings.get(tenantId) ?? DEFAULT_SETTINGS;
+      if (s.mode !== 'off' || this.fedOn.get(tenantId) === day || !followsRoute([sh.value])) continue; // a shop with the autopilot on is fed below
+      this.fedOn.set(tenantId, day);
+      const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { status: true } }).catch(() => null);
+      if (t?.status && t.status !== 'ACTIVE') continue;
+      done += 1;
+      try {
+        const waiting = await this.db.autopilotAsset.count({ where: { tenantId, purgedAt: null, status: { notIn: ['used', 'rejected'] } } }).catch(() => FEED_LIBRARY_ENOUGH);
+        if (s.useExisting && waiting < FEED_LIBRARY_ENOUGH) await this.importExisting(tenantId, FEED_FILES_A_DAY).catch(() => 0);
+        if (s.driveFolder && saEmail() && this.uploads) await this.importDrive(tenantId, s.driveFolder).catch(() => 0);
+        const unread: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, readAt: null }, select: { id: true }, take: FEED_FILES_A_DAY, orderBy: { createdAt: 'asc' } });
+        for (const a of unread) await this.readAsset(tenantId, a.id).catch(() => undefined);
+        await this.releaseAssetsOfCancelled(tenantId);
+      } catch (e) {
+        this.log.warn(`feed ${tenantId}: ${String(e)}`);
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ the clock
 
   /** Every salon that turned the autopilot on: read what is unread, keep two weeks filled. */
@@ -1218,6 +1275,7 @@ export class AutopilotService {
     const withBin: Row[] = await this.db.autopilotAsset.findMany({ where: { purgedAt: null, status: { in: ['used', 'rejected'] } }, distinct: ['tenantId'], select: { tenantId: true }, take: 2000 }).catch(() => []);
     for (const t of withBin) await this.purgeTenant(t.tenantId, now).catch((e) => this.log.warn(`autopilot purge ${t.tenantId}: ${String(e)}`));
     const rows: Row[] = await this.db.setting.findMany({ where: { key: AUTOPILOT_KEY }, select: { tenantId: true, value: true } }).catch(() => []);
+    await this.feedRouteShops(new Map(rows.map((r) => [String(r.tenantId), cleanSettings(r.value, DEFAULT_SETTINGS)])), now).catch((e) => this.log.warn(`feed route shops: ${String(e)}`));
     for (const r of rows) {
       const s = cleanSettings(r.value, DEFAULT_SETTINGS);
       if (s.mode === 'off') continue;

@@ -756,6 +756,19 @@ export function SalonPanel({
             </div>
           )}
 
+          {/* rt644: the plan is waiting on pictures the shop has not sent — said here, with the way in */}
+          {t.library && t.library.waiting > 0 && t.library.ready < t.library.waiting && (
+            <button type="button" disabled={suspended || busy} onClick={() => onEnter(t, '/salon/office/library')} style={{
+              display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, border: `1px solid ${C.line}`,
+              background: 'transparent', color: C.warn, fontFamily: 'inherit', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'left',
+            }}>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                {`Kho ảnh: ${t.library.waiting} bài sắp tới chưa có bài, kho đang có ${t.library.ready} ảnh/clip dùng được`}{t.library.drive ? '' : ' · chưa nối thư mục Google Drive'}
+              </span>
+              <span>Mở kho →</span>
+            </button>
+          )}
+
           <TermBlock key={`${t.id}:${t.serviceTerm?.end ?? ''}`} t={t} today={today} phone={phone} onTerm={onTerm} onRenewal={onRenewal} />
 
           <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

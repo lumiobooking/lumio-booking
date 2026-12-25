@@ -474,3 +474,44 @@ test('no conditional / fallback white text on a themed surface', () => {
   // The fix: the theme's ink — var(--cf1f5f9) — not white.
   expect(offenders).toEqual([]);
 });
+
+/**
+ * rt645 — NO HOOK AFTER AN EARLY RETURN (kept in this file because the deploy gate already runs it). A `useState`
+ * added below `if (!view) return null` made /salon/content crash for every shop as soon as its week had loaded
+ * (React #310, 25/12/2026): the first render stopped at the return and the second ran one hook more. The build has no
+ * lint for it, so this reads every screen's source: in a component, once a top-level `if (…) return` has been passed,
+ * no top-level hook may follow.
+ */
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const hookFs = require('fs') as typeof import('fs');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const hookJoin = (require('path') as typeof import('path')).join;
+const HOOK_ROOT = hookJoin(__dirname, '..');
+function hookFiles(dir: string): string[] {
+  return hookFs.readdirSync(dir).flatMap((n) => { const p = hookJoin(dir, n); return hookFs.statSync(p).isDirectory() ? (n === 'node_modules' ? [] : hookFiles(p)) : p.endsWith('.tsx') ? [p] : []; });
+}
+function hooksAfterReturn(src: string): string[] {
+  const lines = src.split('\n'); const bad: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/^(export )?(default )?function [A-Z]\w*\(/.test(lines[i]) && !/^export default function/.test(lines[i])) continue;
+    let ret = -1; let j = i + 1;
+    for (; j < lines.length && !/^}/.test(lines[j]); j += 1) {
+      const l = lines[j];
+      if (ret < 0 && /^ {2}if \(.*\) return\b/.test(l)) ret = j;
+      if (ret >= 0 && (/^ {2}(const|let) .*=\s*use(State|Memo|Callback|Ref|Effect|Reducer|Context)\b/.test(l) || /^ {2}use(Effect|LayoutEffect|Memo|Callback)\(/.test(l))) bad.push(`line ${j + 1} (after the return on line ${ret + 1}): ${l.trim().slice(0, 80)}`);
+    }
+    i = j;
+  }
+  return bad;
+}
+
+describe('rt645 no hook after an early return', () => {
+  it('catches the mistake', () => {
+    expect(hooksAfterReturn('export function A() {\n  const [a] = useState(0);\n  if (!a) return null;\n  const [b] = useState(1);\n  return b;\n}').length).toBe(1);
+    expect(hooksAfterReturn('export function A() {\n  const [a] = useState(0);\n  const [b] = useState(1);\n  if (!a) return null;\n  return b;\n}')).toEqual([]);
+  });
+  it('no screen has one', () => {
+    const found = hookFiles(HOOK_ROOT).flatMap((f) => hooksAfterReturn(hookFs.readFileSync(f, 'utf8')).map((b) => `${f.slice(HOOK_ROOT.length + 1)} ${b}`));
+    expect(found).toEqual([]);
+  });
+});

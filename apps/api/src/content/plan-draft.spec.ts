@@ -1,5 +1,5 @@
 import { UserRole } from '@prisma/client';
-import { draftDays, pickBin, stepOf, channelsOf, briefOf, wantedCategories, type BinItem } from './plan-draft';
+import { designKindFor, draftDays, pickBin, stepOf, channelsOf, briefOf, wantedCategories, type BinItem } from './plan-draft';
 import { PlanDraftService } from './plan-draft.service';
 import type { PlanEntry } from './plan-sheet';
 
@@ -122,5 +122,29 @@ describe('rt642 the shop\'s "before" picture', () => {
   it('without a real "before" picture the day is cut as any other — never faked', () => {
     const got = pickBin([item('r1', { category: 'result' }), item('r2', { category: 'result' })], entry('x', { format: 'video', topic: 'Before and after' }), new Set());
     expect(got.every((a) => !a.flags.includes('before'))).toBe(true); expect(got.length).toBeGreaterThan(0);
+  });
+});
+
+describe('rt643 the day\'s own folder comes before the kind of file', () => {
+  const { foldersFor } = require('./plan-folders');
+  const defs = foldersFor('NAIL');
+  const tips = (o: Partial<PlanEntry> = {}) => entry('2027-01-05', { topic: 'Phân biệt Gel và Acrylic', detail: 'Chủ đề: Kiến thức chuyên môn · Mục tiêu: Chuyên môn', ...o });
+  it('a photo day whose folder holds only clips is cut from those clips, not from another folder\'s photo', () => {
+    const bin = [item('r', { category: 'result', quality: 10 }), item('c1', { mediaType: 'video', category: 'process' }), item('c2', { mediaType: 'video', category: 'process' })];
+    const got = pickBin(bin, tips({ format: 'photo' }), new Set(), defs);
+    expect(got.every((a) => a.mediaType === 'video' && a.category === 'process')).toBe(true); expect(got.length).toBe(2);
+    expect(designKindFor('photo', got)?.kind).toBe('video');
+  });
+  it('a photo in the day\'s own folder still wins on a photo day', () => {
+    const bin = [item('p', { category: 'process' }), item('c1', { mediaType: 'video', category: 'process' })];
+    expect(pickBin(bin, tips({ format: 'photo' }), new Set(), defs).map((a) => a.id)).toEqual(['p']);
+  });
+  it('a reel day takes its own folder\'s photos before a clip borrowed from the stand-in folder', () => {
+    const bin = [item('p1', { category: 'process' }), item('p2', { category: 'process' }), item('v', { mediaType: 'video', category: 'result' })];
+    expect(pickBin(bin, tips({ format: 'video' }), new Set(), defs).every((a) => a.category === 'process')).toBe(true);
+  });
+  it('a day the team wrote itself (no route subject) is unchanged', () => {
+    const bin = [item('r', { category: 'result' }), item('c1', { mediaType: 'video', category: 'process' })];
+    expect(pickBin(bin, entry('x', { format: 'photo' }), new Set(), defs).map((a) => a.id)).toEqual(['r']);
   });
 });

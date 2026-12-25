@@ -95,3 +95,29 @@ describe('rt594 a plan day picks the right pictures', () => {
     expect(pickBin(bin, entry('2026-12-24'), new Set(['https://m/taken.jpg'])).map((a) => a.id)).toEqual(['ok']);
   });
 });
+
+describe('rt643 the folders a shop is shown are all understood, and a person can move a file', () => {
+  const { foldersFor, folderOfItem } = require('./plan-folders');
+  const { folderHint: hint, hintFlags: flagsOf, isBeforeDir, movedFlags } = require('./bin-hint');
+  it('a file dropped in ANY folder of ANY trade lands in that folder', () => {
+    for (const trade of ['NAIL', 'SPA', 'RESTAURANT', 'CAFE', 'DENTAL', 'REAL_ESTATE', 'SERVICE']) {
+      const defs = foldersFor(trade);
+      for (const d of defs) {
+        const h = hint(d.name, 'IMG_1234.jpg');
+        // what the AI would say is deliberately wrong here: the folder the person chose must decide
+        const got = folderOfItem({ category: h.category ?? 'other', flags: flagsOf(h) }, defs);
+        expect(`${trade}/${d.name} → ${got}`).toBe(`${trade}/${d.name} → ${d.key}`);
+      }
+    }
+  });
+  it('knows a "before" folder, and does not take a before/after folder for one', () => {
+    for (const n of ['Trước khi làm', 'Ảnh trước', 'BEFORE', 'before pics']) expect(isBeforeDir(n)).toBe(true);
+    for (const n of ['Trước sau', 'Before after', 'Thành phẩm', '', null]) expect(isBeforeDir(n)).toBe(false);
+  });
+  it('moving a file replaces where it was said to belong and keeps the day it was shot for', () => {
+    expect(movedFlags(['face', 'in:result', 'dir:Thành phẩm', 'day:01-05'], 'Khuyến mãi', 'promo')).toEqual(['face', 'day:01-05', 'in:promo', 'dir:Khuyến mãi']);
+    const defs = foldersFor('NAIL');
+    expect(folderOfItem({ category: 'result', flags: movedFlags(['in:result', 'dir:Thành phẩm'], 'Khách hàng', null) }, defs)).toBe('customer');
+    expect(folderOfItem({ category: 'promo', flags: movedFlags(['dir:Khách hàng'], 'Khuyến mãi', 'promo') }, defs)).toBe('promo');
+  });
+});

@@ -103,14 +103,25 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   if (video) {
     // a clip from the day's folder (or its stand-in); else photos from there, which the designer turns into a reel; else any clip
     const clips = pool(true); const good = clips.find((c) => tier(c) < 2);
+    const stills = pool(false).slice(0, 3);
+    // rt643: THE FOLDER COMES BEFORE THE KIND OF FILE. Photos from the day's own folder make a truer reel than a clip
+    // borrowed from the stand-in folder (the clip is of something else).
+    if (good && stills.length && tier(stills[0]) < tier(good)) return stills;
     // rt633: a reel is cut from up to THREE clips of the same subject, not one — one clip cut four ways is the same scene
     // four times, and reads as an amateur's edit (a real post, 27/12/2026, used 1 of the 5 clips waiting in its folder)
     if (good) return [good, ...clips.filter((c) => c !== good && tier(c) < 2 && c.category === good.category)].slice(0, 3);
-    const stills = pool(false).slice(0, 3);
     if (stills.length && tier(stills[0]) < 2) return stills;
     return clips[0] ? [clips[0]] : stills;
   }
   const photos = pool(false);
+  // rt643: …and the same the other way. A photo day whose own folder holds only clips used to take a photo from another
+  // folder and ask the shop for "one more photo" while clips of exactly that subject sat unused (Lumio Salon, 05/01/2027:
+  // "Phân biệt Gel và Acrylic" drew a finished set from Thành phẩm with two process clips waiting). With the folders
+  // known, the day's own clips are used and the post is cut as a short video.
+  if (w && defs) {
+    const own = pool(true).filter((c) => tier(c) === 0);
+    if (own.length && (!photos.length || tier(photos[0]) > 0)) return [own[0], ...own.slice(1).filter((c) => c.category === own[0].category)].slice(0, 3);
+  }
   if (many === 1 || !photos.length) return photos.slice(0, 1);
   // an album stays on one subject: the lead, then the others from its folder or of its kind
   const lead = photos[0]; const dir = hintOf(lead.flags).label;

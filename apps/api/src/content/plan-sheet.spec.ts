@@ -203,3 +203,12 @@ describe('rt624 one planner: a shop on the route gets its posts from the plan', 
     expect(followsRoute([])).toBe(false); expect(followsRoute([null, 'x', 3])).toBe(false);
   });
 });
+
+describe('rt644 the plan days still waiting on a post', () => {
+  const { daysWaiting } = require('./plan-sheet');
+  const sheet = { '2026-12-24': { topic: 'Đã qua' }, '2026-12-25': { topic: 'Hôm nay' }, '2026-12-30': { topic: 'Có bài', postId: 'p1' }, '2027-01-10': { topic: 'Trong 21 ngày' }, '2027-01-20': { topic: 'Ngoài 21 ngày' }, '2027-01-02': { topic: '  ' }, note: 'x' };
+  it('counts today and the next three weeks, only days with a subject and no post', () => {
+    expect(daysWaiting([sheet], '2026-12-25')).toBe(2); expect(daysWaiting([sheet, { '2027-01-05': { topic: 'Tháng sau' } }], '2026-12-25')).toBe(3);
+  });
+  it('an empty or broken sheet counts nothing', () => { expect(daysWaiting([], '2026-12-25')).toBe(0); expect(daysWaiting([null, 'x', 5], '2026-12-25')).toBe(0); });
+});

@@ -283,7 +283,7 @@ export class PlanDraftService {
       folders: cover.folders.map((f) => ({
         ...f, daysLeft: f.due ? daysBetween(today, f.due) : null,
         items: items.filter((a) => !taken.has(a.url) && folderOfItem(a, defs) === f.key).slice(0, 12)
-          .map((a) => ({ id: a.id, thumb: a.mediaType === 'video' ? a.posterUrl ?? null : a.url, isVideo: a.mediaType === 'video', subject: a.subject, quality: a.quality ?? null, heldFor: heldFor.get(a.id) ?? null })),
+          .map((a) => ({ id: a.id, thumb: a.mediaType === 'video' ? a.posterUrl ?? null : a.url, isVideo: a.mediaType === 'video', subject: a.subject, quality: a.quality ?? null, heldFor: heldFor.get(a.id) ?? null, before: a.flags.includes('before') })),
         heldCount: heldIn(f.key).length,
         held: heldIn(f.key).slice(0, 12).map((r) => ({ id: String(r.id), thumb: r.mediaType === 'video' ? r.posterUrl ?? null : (HTTPS.test(String(r.url)) ? String(r.url) : null), isVideo: r.mediaType === 'video', subject: String(r.subject ?? ''), reason: String(r.reason ?? ''), face: face(r) })),
       })),

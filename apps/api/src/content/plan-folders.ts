@@ -190,7 +190,9 @@ export function coverPlan(
     const fit = fitOf(it, { first: e.first, alt: e.alt }, defs);
     // rt598: a Reel day that found photos but no clip is still covered — as a reel of stills — and says so
     const stills = !!e.video && it.mediaType !== 'video';
-    const clipNote = stills ? `Bài Reel nhưng thư mục ${name(e.first)} chưa có clip — máy sẽ dựng reel từ ảnh` : '';
+    // rt643: …and a photo day whose folder holds only clips goes out as a short video cut from them
+    const asClip = !e.video && it.mediaType === 'video';
+    const clipNote = stills ? `Bài Reel nhưng thư mục ${name(e.first)} chưa có clip — máy sẽ dựng reel từ ảnh` : asClip ? `Plan ghi bài ảnh, thư mục ${name(e.first)} đang có clip — máy dựng thành video ngắn từ clip` : '';
     if (fit === 'first') return { ...base, stills, state: 'ok' as const, note: clipNote, itemId: it.id };
     const from = folderOfItem(it, defs);
     return { ...base, stills, state: 'alt' as const, note: `Ảnh thay thế lấy từ ${from ? name(from) : 'loại khác'} vì thư mục ${name(e.first)} chưa có`, itemId: it.id };

@@ -1,4 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { PLAN_SHEET_KEY, daysWaiting } from '../content/plan-sheet';
+import { AUTOPILOT_KEY } from '../content/autopilot';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { TenantStatus, UserRole } from '@prisma/client';
@@ -143,8 +145,22 @@ export class SupportService {
     const notesBy = await summariesFor(this.prisma as never, ids);
     // rt358: can a customer book this salon at all? Three grouped queries. See ./booking-ready.
     const readyBy = await this.readyByTenant(rows);
+    // rt644: does each shop's library cover its plan? The coming plan days with no post yet, what stands ready in the
+    // library, and whether a Drive folder is connected — three grouped reads for the whole list. A shop whose plan is
+    // waiting on pictures it never sent is the commonest reason nothing goes out for it.
+    const today = new Date().toISOString().slice(0, 10); const nextMonth = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 1)).toISOString().slice(0, 7);
+    const [sheetRows, apRows, readyRows] = await Promise.all([
+      this.prisma.setting.findMany({ where: { tenantId: { in: ids }, key: { in: [`${PLAN_SHEET_KEY}:${today.slice(0, 7)}`, `${PLAN_SHEET_KEY}:${nextMonth}`] } }, select: { tenantId: true, value: true } }).catch(() => [] as { tenantId: string; value: unknown }[]),
+      this.prisma.setting.findMany({ where: { tenantId: { in: ids }, key: AUTOPILOT_KEY }, select: { tenantId: true, value: true } }).catch(() => [] as { tenantId: string; value: unknown }[]),
+      Promise.resolve().then(() => (this.prisma as unknown as Record<string, { groupBy: (a: unknown) => Promise<{ tenantId: string; _count: { _all: number } }[]> }>).autopilotAsset
+        .groupBy({ by: ['tenantId'], where: { tenantId: { in: ids }, status: 'ready', purgedAt: null }, _count: { _all: true } })).catch(() => [] as { tenantId: string; _count: { _all: number } }[]),
+    ]);
+    const sheetsBy = new Map<string, unknown[]>(); for (const x of sheetRows) sheetsBy.set(x.tenantId, [...(sheetsBy.get(x.tenantId) ?? []), x.value]);
+    const driveBy = new Map(apRows.map((x) => [x.tenantId, Boolean(String((x.value as { driveFolder?: unknown } | null)?.driveFolder ?? '').trim())]));
+    const libReadyBy = new Map(readyRows.map((x) => [x.tenantId, x._count._all]));
     return rows.map(({ businessType: _bt, ...r }) => ({
       ...r,
+      library: { waiting: daysWaiting(sheetsBy.get(r.id) ?? [], today), ready: libReadyBy.get(r.id) ?? 0, drive: driveBy.get(r.id) ?? false },
       bookingReady: readyBy.get(r.id) ?? null,
       notes: notesBy.get(r.id) ?? null,
       bot: botBy.get(r.id) ?? 'none',

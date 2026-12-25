@@ -26,6 +26,7 @@ export default function PhotoDropSheet() {
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j?.message || ''); setInfo({ salon: String(j.salon ?? ''), lang: String(j.lang ?? 'vi') }); })
       .catch((e) => setGone(e instanceof Error && e.message ? e.message : 'Mã không còn dùng được.'));
   }, [code]);
+  useEffect(() => { if (info) document.title = DROP_WORDS[dropLang(info.lang)].sheetTitle; }, [info]);
 
   if (gone) return <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, fontSize: 16, color: '#475467', background: '#fff' }}>{gone}</main>;
   if (!info) return <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', fontSize: 15, color: '#667085', background: '#fff' }}>…</main>;

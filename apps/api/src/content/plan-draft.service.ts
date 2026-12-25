@@ -359,7 +359,7 @@ export class PlanDraftService {
       return !!cand && fitOf(cand, w, defs) === 'first';
     }).map((e) => ({ day: e.day, topic: String(e.topic || '').slice(0, 120), folderName: defs.find((d) => d.key === wantedFolders(e, defs).first)?.name ?? '' }));
     const freeItems = items.filter((a) => !taken.has(a.url));
-    const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null }, select: { status: true, reason: true, createdAt: true, mediaType: true }, orderBy: { createdAt: 'desc' }, take: 2000 }).catch(() => []);
+    const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null }, select: { status: true, reason: true, createdAt: true, mediaType: true, sourceRef: true }, orderBy: { createdAt: 'desc' }, take: 2000 }).catch(() => []);
     const face = (r: Row) => /^Có mặt khách/.test(String(r.reason ?? ''));
     // rt630: what the shop sent that cannot be used yet, shown IN its folder with the reason — the team sees why a clip
     // "is not in the library" without leaving the page (a real case, 24/12/2026: 18 clips sent, none usable, none visible here)
@@ -382,7 +382,11 @@ export class PlanDraftService {
       days: cover.days.map(({ itemId: _i, ...d }) => d),
       renew, rules: { freshDays: FRESH_DAYS, reuseAfterDays: REUSE_AFTER_DAYS, reuseGapDays: REUSE_GAP_DAYS },
       // rt670: what the shop sent lately, by its own day — this tenant's rows only (the query above is scoped by tenantId)
-      received: receivedByDay(all.filter((r) => r.createdAt) as never, info.tz, now),
+      received: {
+        ...receivedByDay(all.filter((r) => r.createdAt) as never, info.tz, now),
+        // rt677: how many of the last 14 days' files the shop's own staff sent through the counter QR (this tenant's rows)
+        viaQr: all.filter((r) => r.sourceRef === 'drop' && r.createdAt && now.getTime() - new Date(r.createdAt).getTime() <= 14 * 86_400_000).length,
+      },
       // rt671: files that passed the checks but sit in no folder of this trade — a person places them (this tenant's library only)
       unsorted: {
         count: freeItems.filter((a) => !folderOfItem(a, defs)).length,

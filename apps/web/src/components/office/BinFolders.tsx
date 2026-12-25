@@ -32,7 +32,7 @@ interface View {
   summary: { total: number; covered: number; short: number; clipShort?: number; firstDue: string | null; daysLeft: number | null };
   folders: Folder[]; days: Day[]; others: { reading: number; faces: number; used: number; rejected: number };
   /** rt670: what the shop sent lately, by its own day */
-  received?: { windowDays: number; last: RecDay | null; days: RecDay[]; total: Omit<RecDay, 'day'> };
+  received?: { windowDays: number; last: RecDay | null; days: RecDay[]; total: Omit<RecDay, 'day'>; /** rt677: sent by the shop's staff through the counter QR */ viaQr?: number };
   /** rt671: usable files that sit in no box of this trade — a person places them */
   unsorted?: { count: number; items: Item[] };
   /** rt648: drafts made without a picture from their own folder, for which a fitting file has since arrived */
@@ -283,6 +283,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
               {rec.total.reading > 0 && <span style={{ color: 'var(--c94a3b8)' }}>{L(` · đang xếp ${rec.total.reading}`, ` · ${rec.total.reading} being sorted`)}</span>}
             </span>
           )}
+          {(rec?.viaQr ?? 0) > 0 && <span style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--ink-link)', fontWeight: 600 }}>{L(`Trong đó ${rec!.viaQr} ảnh thợ gửi qua mã QR ở quầy.`, `${rec!.viaQr} of them sent by staff through the counter QR.`)}</span>}
           {(rec?.days.length ?? 0) > 1 && <span style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--c94a3b8)' }}>{rec!.days.map((d) => `${dmy(d.day)}: ${d.photos + d.clips}`).join(' · ')} {L('file', 'files')}</span>}
         </div>
         <div style={{ ...box(), flex: '1.4 1 280px' }}>

@@ -27,6 +27,8 @@ export default function PhotoDropPage() {
   const [err, setErr] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // rt677: the browser tab's title in the page's own language (the layout's is Vietnamese)
+  useEffect(() => { if (salon !== null) document.title = DROP_WORDS[lang].title; }, [lang, salon]);
   useEffect(() => {
     if (!code) return;
     fetch(`${API_URL}/public/photo-drop/${encodeURIComponent(code)}/info`)

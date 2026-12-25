@@ -96,6 +96,10 @@ describe('an English reply does not open with "Dạ," (17/11/2026)', () => {
   it('the golden-run case', () => {
     expect(dropStrayParticle("Dạ, we're at 5900 Balcones Drive 🙂 We're open every day.", 'en')).toBe("We're at 5900 Balcones Drive 🙂 We're open every day.");
     expect(dropStrayParticle('Dạ vâng, sure — what time works?', 'en')).toBe('Sure — what time works?');
+    // rt664: after a greeting too (Lux Nail Spa's web chat, 24/12/2026)
+    expect(dropStrayParticle("Thanks for reaching out to Lux Nail Spa! Dạ, no, we don't offer waxing. We specialize in nails.", 'en')).toBe("Thanks for reaching out to Lux Nail Spa! No, we don't offer waxing. We specialize in nails.");
+    expect(dropStrayParticle('Hi Anna!\nDạ, 2 PM is open.', 'en')).toBe('Hi Anna!\n2 PM is open.');
+    expect(dropStrayParticle('Hello! Dạ, tiệm mở cửa từ 9 giờ ạ.', 'en')).toBe('Hello! Dạ, tiệm mở cửa từ 9 giờ ạ.');
   });
   it('a Vietnamese customer keeps it, and so does a Vietnamese reply to a customer whose language was guessed wrong', () => {
     expect(dropStrayParticle('Dạ, tiệm mở cửa từ 9 giờ ạ.', 'vi')).toBe('Dạ, tiệm mở cửa từ 9 giờ ạ.');

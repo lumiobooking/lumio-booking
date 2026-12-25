@@ -5934,7 +5934,7 @@ export class MessengerService implements OnModuleInit {
       : null;
     // rt662: link or phone — the salon's own switch; null where there is no brain (the sales page)
     const sendLinks: boolean | null = brainOut ? brainOut.brain.booking.sendLinks !== false : null;
-    const infoBlock = await this.systemKnowledge(tenantId, tenant?.contactPhone ?? null, tenant?.contactEmail ?? null, sendLinks);
+    const infoBlock = await this.systemKnowledge(tenantId, tenant?.contactPhone ?? null, tenant?.contactEmail ?? null, sendLinks, brainOut?.brain.booking.linkUrl || null);
     if (brainOut) {
       ctx.brainLang = brainOut.lang;
       ctx.agentName = brainOut.brain.persona.agentName || ctx.agentName;
@@ -7625,7 +7625,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     return ((row?.value ?? {}) as { showPricesOnBooking?: unknown }).showPricesOnBooking === false;
   }
 
-  private async systemKnowledge(tenantId: string, phone: string | null, email: string | null, sendLinks: boolean | null = null): Promise<string> {
+  private async systemKnowledge(tenantId: string, phone: string | null, email: string | null, sendLinks: boolean | null = null, ownLink: string | null = null): Promise<string> {
     const out: string[] = [];
     const hidePrices = await this.pricesHidden(tenantId);
     const promptLocale = await this.customerLocale(tenantId);
@@ -7712,12 +7712,12 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       out.push(`TEAM (${staff.length}): ${staff.map((st) => `${st.firstName}${st.lastName ? ' ' + st.lastName : ''}`).join(', ')}.`);
     }
     if (giftCards > 0) out.push('Gift cards are available at this salon.');
-    const info = await this.salonInfoBlock(tenantId, phone, email, sendLinks);
+    const info = await this.salonInfoBlock(tenantId, phone, email, sendLinks, ownLink);
     if (info) out.push(info);
     return out.join('\n');
   }
 
-  private async salonInfoBlock(tenantId: string, phone: string | null, email: string | null, sendLinks: boolean | null = null): Promise<string> {
+  private async salonInfoBlock(tenantId: string, phone: string | null, email: string | null, sendLinks: boolean | null = null, ownLink: string | null = null): Promise<string> {
     const lines: string[] = [];
     try {
       const rules = await this.settings.getBookingRules(tenantId);
@@ -7739,7 +7739,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     if (phone) lines.push(`Salon phone: ${phone}`);
     if (email) lines.push(`Salon email: ${email}`);
     // rt662: the booking page's real address when the salon sends links; the no-link rule and the phone when it does not
-    if (sendLinks !== null) lines.push(...linkLines(sendLinks, sendLinks ? await this.bookingUrlOf(tenantId).catch(() => null) : null, phone));
+    if (sendLinks !== null) lines.push(...linkLines(sendLinks, sendLinks ? (ownLink || await this.bookingUrlOf(tenantId).catch(() => null)) : null, phone));
     return lines.join('\n');
   }
 

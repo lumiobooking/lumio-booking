@@ -85,7 +85,7 @@ interface Brain {
   persona: { agentName: string; tone: 'warm' | 'professional' | 'brief'; intro: string; greeting: string; signoff: string };
   languages: { primary: Lang; allowed: Lang[]; voiceOpening: 'auto' | 'menu' | 'single' };
   knowledge: { facts: { label: string; value: string; on: boolean; from?: string; until?: string }[]; rules: string };
-  booking: { canBook: boolean; allowGroup: boolean; maxParty: number; canReschedule: boolean; canCancel: boolean; askExtras: boolean; whenFull: 'offer-nearest' | 'say-full' | 'waitlist'; sendLinks?: boolean };
+  booking: { canBook: boolean; allowGroup: boolean; maxParty: number; canReschedule: boolean; canCancel: boolean; askExtras: boolean; whenFull: 'offer-nearest' | 'say-full' | 'waitlist'; sendLinks?: boolean; linkUrl?: string };
   handoff: { transferNumber: string; silenceRetries: number; staffQuietMins: number; notifyOwnerPush: boolean; notifyDeskPush: boolean; notifyOwnerSms: boolean; when?: string[] };
   channels: { voice: { greeting: string; extra: string }; chat: { greeting: string; extra: string; sendPhotos: boolean; nudgeHours: number; yieldMins: number; answersOnly?: boolean } };
   version: number; updatedAt: string | null; updatedBy: string | null;
@@ -1031,6 +1031,13 @@ function Booking({ brain, patch, vi, canEdit }: { brain: Brain; patch: (fn: (b: 
         <Toggle on={b.canCancel} disabled={!canEdit} onChange={(v) => setB('canCancel', v)} label={L(vi, 'Huỷ lịch', 'Cancel')} hint={L(vi, 'Tắt: AI chỉ ghi nhận và báo tiệm. Bật: huỷ sau khi khách xác nhận rõ ràng.', 'Off: the assistant notes it and tells the desk. On: cancels after a clear confirmation.')} />
         <Toggle on={b.askExtras} disabled={!canEdit} onChange={(v) => setB('askExtras', v)} label={L(vi, 'Hỏi add-on "hỏi trước khi đặt"', 'Ask the "ask before booking" add-ons')} hint={L(vi, 'Ví dụ "Có vẽ design không?" — hỏi một lần, đúng dịch vụ.', 'E.g. "Would you like a design?" — once, on the right service.')} />
         <Toggle on={b.sendLinks !== false} disabled={!canEdit} onChange={(v) => setB('sendLinks', v)} label={L(vi, 'Gửi link cho khách', 'Send links to customers')} hint={L(vi, 'Bật: AI gửi link đặt lịch của tiệm khi khách muốn tự đặt, và link xem lịch hẹn sau khi đặt xong. Tắt: AI không gửi link nào, chỉ đưa số điện thoại của tiệm (lấy từ Cài đặt).', 'On: the assistant sends the salon\'s booking link when a customer wants to book by themselves, and the appointment link after booking. Off: no link is ever sent; the salon\'s phone (from Settings) is given instead.')} />
+        {b.sendLinks !== false && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 0 8px 28px', fontSize: 13, color: 'var(--ccbd5e1)' }}>
+            {L(vi, 'Link đặt lịch AI gửi cho khách', 'The booking link the assistant sends')}
+            <input type="url" inputMode="url" value={b.linkUrl ?? ''} disabled={!canEdit} maxLength={200} placeholder="https://" onChange={(e) => setB('linkUrl', e.target.value)} style={{ ...f.input }} />
+            <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{L(vi, 'Để trống: AI gửi trang đặt lịch Lumio của tiệm. Tiệm có trang đặt lịch riêng trên website thì dán link đó vào (bắt đầu bằng https://).', 'Empty: the salon\'s Lumio booking page. If the salon books on its own website, paste that link (starting with https://).')}</span>
+          </label>
+        )}
         <label style={{ ...f.label, marginTop: 8 }}>{f.L('Khách xin giờ đã kín', 'When the asked time is taken')}</label>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {([['offer-nearest', f.L('Mời 2–3 giờ gần nhất', 'Offer 2–3 nearest times')], ['say-full', f.L('Chỉ nói "đã kín"', 'Just say it is taken')], ['waitlist', f.L('Ghi vào danh sách chờ', 'Offer the waiting list')]] as const).map(([k, lbl]) => (

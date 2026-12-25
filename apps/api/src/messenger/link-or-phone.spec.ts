@@ -3,7 +3,7 @@
  * Off: no address reaches the prompt, the phone is given, and the code attaches nothing after a booking.
  */
 import { linkLines, linkToAttach, withBookingLink } from './booking-link';
-import { defaultBrain, sanitizeBrain } from '../ai-brain/brain-settings';
+import { cleanLink, defaultBrain, sanitizeBrain } from '../ai-brain/brain-settings';
 
 describe('rt662 — link or phone', () => {
   it('new and old salons send links unless they switch it off; the switch survives a save', () => {
@@ -53,5 +53,23 @@ describe('rt663 — tools ran and no words came', () => {
   it('the note asks for the read-back and is recognised as a correction', () => {
     expect(EMPTY_CORRECTION).toMatch(/service, the day and time, the name/);
     expect(wasCorrected([{ role: 'user', content: EMPTY_CORRECTION }])).toBe(true);
+  });
+});
+
+describe('rt664 — the salon\'s own booking link', () => {
+  it('is kept only when it is a plain https address', () => {
+    expect(cleanLink(' https://luxnailspa.net/booking/ ')).toBe('https://luxnailspa.net/booking/');
+    expect(cleanLink('http://luxnailspa.net/booking')).toBe('');
+    expect(cleanLink('javascript:alert(1)')).toBe('');
+    expect(cleanLink('https://a.com/x y')).toBe('');
+    expect(cleanLink('luxnailspa.net')).toBe('');
+    expect(cleanLink(42)).toBe('');
+  });
+  it('survives a save, and an old brain without it reads as empty', () => {
+    expect(defaultBrain().booking.linkUrl).toBe('');
+    expect(sanitizeBrain({ booking: { linkUrl: 'https://luxnailspa.net/booking/' } }, defaultBrain()).booking.linkUrl).toBe('https://luxnailspa.net/booking/');
+    expect(sanitizeBrain({ booking: { linkUrl: 'not a link' } }, defaultBrain()).booking.linkUrl).toBe('');
+    const kept = sanitizeBrain({ booking: { canCancel: true } }, sanitizeBrain({ booking: { linkUrl: 'https://luxnailspa.net/booking/' } }, defaultBrain()));
+    expect(kept.booking.linkUrl).toBe('https://luxnailspa.net/booking/');
   });
 });

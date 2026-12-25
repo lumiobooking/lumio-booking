@@ -97,7 +97,7 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
 
   return (
     <div style={{ padding: 16, maxWidth: 720, margin: '0 auto', display: 'grid', gap: 14 }}>
-      <PageTitle title={L('Gửi ảnh, video cho Lumio', 'Send photos and clips to Lumio')} sub={L('Chụp xong bấm vào đúng ô bên dưới. Lumio lo phần thiết kế và đăng bài.', 'After shooting, tap the matching box below. Lumio designs and posts.')} />
+      <PageTitle title={L('Gửi ảnh, video cho Lumio', 'Send photos and clips to Lumio')} sub={L('Gửi hết một lần, không cần phân loại. Lumio tự xếp, thiết kế và đăng bài.', 'After shooting, tap the matching box below. Lumio designs and posts.')} />
       <input ref={input} type="file" multiple accept="image/*,video/*" hidden
         onChange={(e: ChangeEvent<HTMLInputElement>) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void sendAll(fs, target.current.name, target.current.before); }} />
 
@@ -124,6 +124,25 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
             </div>
           )}
 
+          <Card>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <button type="button" disabled={busy} onClick={() => pick('', false)} style={{ ...btn('primary'), fontFamily: 'inherit', minHeight: 52, fontSize: 16, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
+                {busy ? L('Đang gửi…', 'Sending…') : L('Gửi tất cả ảnh, video', 'Send all your photos and clips')}
+              </button>
+              <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Chọn hết ảnh, video trong máy rồi gửi một lần, tối đa 60 file mỗi lần. Không cần phân loại: Lumio tự xếp vào đúng loại.', 'Pick everything on your phone and send it in one go, up to 60 files at a time. No sorting needed: Lumio files each one in the right kind.')}</span>
+              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)', cursor: 'pointer', minHeight: 44 }}>
+                <input type="checkbox" checked={faceOk} onChange={(e: ChangeEvent<HTMLInputElement>) => setFaceOk(e.target.checked)} style={{ marginTop: 3 }} />
+                <span>{L('Khách trong ảnh, video sắp gửi đã đồng ý cho đăng. Không tick thì Lumio giữ lại, chưa đăng ảnh thấy mặt khách.', 'Customers in the files I am about to send agreed to be shown. Unticked, Lumio holds back anything showing a face.')}</span>
+              </label>
+              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)', cursor: 'pointer', minHeight: 44 }}>
+                <input type="checkbox" checked={before} onChange={(e: ChangeEvent<HTMLInputElement>) => setBefore(e.target.checked)} style={{ marginTop: 3 }} />
+                <span>{L(`Ảnh sắp gửi vào ô ${view.folders.find((f) => f.key === 'main')?.name ?? ''} là ảnh TRƯỚC khi làm. Lumio chỉ dùng để ghép bài Trước/Sau, không đăng riêng.`, `The photos I send to ${view.folders.find((f) => f.key === 'main')?.name ?? ''} next were taken BEFORE the service. Lumio uses them only in before/after posts.`)}</span>
+              </label>
+              {view.faces > 0 && <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>{L(`${view.faces} ảnh, video có mặt khách đang chờ tiệm đồng ý. Báo cho Lumio nếu khách đã đồng ý.`, `${view.faces} files showing a customer are waiting for consent. Tell Lumio once the customers agree.`)}</span>}
+              <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--c94a3b8)' }}>{L('Mẹo: quay nơi đủ sáng, lau ống kính, giữ máy yên 5 giây mỗi cảnh. Không để lọt tên hay logo tiệm khác.', 'Tips: shoot in good light, wipe the lens, hold still 5 seconds a shot. Keep other shops\' names and logos out of frame.')}</span>
+            </div>
+          </Card>
+
           {view.asks.length > 0 && (
             <section style={{ display: 'grid', gap: 10 }}>
               <span style={cap}>{L('TUẦN NÀY LUMIO CẦN', 'LUMIO NEEDS THIS WEEK')}</span>
@@ -143,7 +162,7 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
           )}
 
           <section style={{ display: 'grid', gap: 10 }}>
-            <span style={cap}>{view.asks.length > 0 ? L('HOẶC CHỌN LOẠI RỒI GỬI', 'OR CHOOSE A KIND AND SEND') : L('CHỌN LOẠI RỒI GỬI', 'CHOOSE A KIND AND SEND')}</span>
+            <span style={cap}>{L('MUỐN XẾP SẴN THEO LOẠI? KHÔNG BẮT BUỘC', 'WANT TO SORT THEM YOURSELF? OPTIONAL')}</span>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
               {view.folders.map((f) => (
                 <button key={f.key} type="button" disabled={busy} onClick={() => pick(f.name, f.key === 'main' && before)} style={tileStyle}>
@@ -164,24 +183,6 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
               </button>
             </div>
           </section>
-
-          <Card>
-            <div style={{ display: 'grid', gap: 10 }}>
-              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)', cursor: 'pointer', minHeight: 44 }}>
-                <input type="checkbox" checked={faceOk} onChange={(e: ChangeEvent<HTMLInputElement>) => setFaceOk(e.target.checked)} style={{ marginTop: 3 }} />
-                <span>{L('Khách trong ảnh, video sắp gửi đã đồng ý cho đăng. Không tick thì Lumio giữ lại, chưa đăng ảnh thấy mặt khách.', 'Customers in the files I am about to send agreed to be shown. Unticked, Lumio holds back anything showing a face.')}</span>
-              </label>
-              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)', cursor: 'pointer', minHeight: 44 }}>
-                <input type="checkbox" checked={before} onChange={(e: ChangeEvent<HTMLInputElement>) => setBefore(e.target.checked)} style={{ marginTop: 3 }} />
-                <span>{L(`Ảnh sắp gửi vào ô ${view.folders.find((f) => f.key === 'main')?.name ?? ''} là ảnh TRƯỚC khi làm. Lumio chỉ dùng để ghép bài Trước/Sau, không đăng riêng.`, `The photos I send to ${view.folders.find((f) => f.key === 'main')?.name ?? ''} next were taken BEFORE the service. Lumio uses them only in before/after posts.`)}</span>
-              </label>
-              <button type="button" disabled={busy} onClick={() => pick('', false)} style={{ ...btn('primary'), fontFamily: 'inherit', minHeight: 52, fontSize: 16, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
-                {busy ? L('Đang gửi…', 'Sending…') : L('Chụp hoặc chọn ảnh, video', 'Take or choose photos and clips')}
-              </button>
-              {view.faces > 0 && <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>{L(`${view.faces} ảnh, video có mặt khách đang chờ tiệm đồng ý. Báo cho Lumio nếu khách đã đồng ý.`, `${view.faces} files showing a customer are waiting for consent. Tell Lumio once the customers agree.`)}</span>}
-              <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--c94a3b8)' }}>{L('Mẹo: quay nơi đủ sáng, lau ống kính, giữ máy yên 5 giây mỗi cảnh. Không để lọt tên hay logo tiệm khác.', 'Tips: shoot in good light, wipe the lens, hold still 5 seconds a shot. Keep other shops\' names and logos out of frame.')}</span>
-            </div>
-          </Card>
         </>
       )}
     </div>

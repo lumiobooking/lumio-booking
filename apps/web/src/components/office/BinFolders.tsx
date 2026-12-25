@@ -252,7 +252,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                 <a href="/salon/office/studio" style={{ ...ghost, flex: '1 1 120px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{L('Thiết kế ảnh', 'Design a picture')}</a>
                 <a href="/salon/office/video" style={{ ...ghost, flex: '1 1 120px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{L('Dựng video AI', 'Make an AI video')}</a>
               </div>
-              <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{L('Không cần tạo thư mục ở đâu cả: bỏ file vào ô trên trang này là xong. Máy tự lưu một bản vào Google Drive của Lumio, xếp theo từng tiệm và từng ô.', 'No folders to make anywhere: put the file in a box on this page. A copy is filed in Lumio\'s Google Drive by itself, by shop and by box.')}</span>
+              <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{L('Không cần tạo thư mục ở đâu cả. Tiệm gửi chung không phân loại thì máy tự xếp vào ô; file máy chưa xếp được nằm ở ô "Chưa biết loại nào" để nhân viên chọn lọc. Máy tự lưu một bản vào Google Drive của Lumio.', 'No folders to make anywhere: put the file in a box on this page. A copy is filed in Lumio\'s Google Drive by itself, by shop and by box.')}</span>
             </div>
           </Card>
         </div>

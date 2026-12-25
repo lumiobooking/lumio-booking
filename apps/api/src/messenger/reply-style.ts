@@ -222,10 +222,12 @@ export function afterCardsText(text: string, lang: string): string {
 export function dropStrayParticle(text: string, lang: string | null | undefined): string {
   const t = String(text ?? '');
   if (!t || lang === 'vi') return t;
-  const m = /^\s*(?:Dạ vâng|Dạ|Vâng)[,!.]?\s+(?=\S)/u.exec(t);
-  if (!m) return t;
-  const rest = t.slice(m[0].length);
-  const first = rest.split(/[.!?\n]/)[0] ?? '';
-  if (/[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i.test(first)) return t;
-  return rest.charAt(0).toUpperCase() + rest.slice(1);
+  // rt664: at the start of ANY sentence, not only the first — "Thanks for reaching out to Lux Nail Spa! Dạ, no, we
+  // don't offer waxing." reached a customer in Texas on 24/12/2026: the greeting came first, so the opening-only
+  // rule never saw the particle.
+  return t.replace(/(^\s*|[.!?…]\s+|\n\s*)(?:Dạ vâng|Dạ|Vâng)[,!.]?[ \t]+(\S[^.!?\n]*)/gu, (whole: string, lead: string, sentence: string) => {
+    if (VI_LETTER.test(sentence)) return whole;
+    return lead + sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  });
 }
+const VI_LETTER = /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i;

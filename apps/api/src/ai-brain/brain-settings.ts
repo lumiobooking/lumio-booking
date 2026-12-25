@@ -47,6 +47,11 @@ export interface AiBrain {
      * phone number given. Off = no link is sent by the model or attached by the code; the phone is given.
      */
     sendLinks: boolean;
+    /**
+     * rt664: the salon's OWN booking address, when it has one (Lux Nail Spa books at luxnailspa.net/booking and its
+     * greeting says so). Empty = the salon's Lumio booking page. https only.
+     */
+    linkUrl: string;
   };
   handoff: {
     transferNumber: string; silenceRetries: number; staffQuietMins: number;
@@ -76,7 +81,7 @@ export function defaultBrain(market?: string | null): AiBrain {
     persona: { agentName: '', tone: 'warm', intro: '', greeting: '', signoff: '' },
     languages: { primary: vn ? 'vi' : 'en', allowed: ['en', 'vi'], voiceOpening: 'auto' },
     knowledge: { facts: [], rules: '' },
-    booking: { canBook: true, allowGroup: true, maxParty: 6, canReschedule: true, canCancel: false, askExtras: true, whenFull: 'offer-nearest', sendLinks: true },
+    booking: { canBook: true, allowGroup: true, maxParty: 6, canReschedule: true, canCancel: false, askExtras: true, whenFull: 'offer-nearest', sendLinks: true, linkUrl: '' },
     handoff: { transferNumber: '', silenceRetries: 3, staffQuietMins: 120, notifyOwnerPush: true, notifyDeskPush: true, notifyOwnerSms: false, when: [] },
     channels: { voice: { greeting: '', extra: '' }, chat: { greeting: '', extra: '', sendPhotos: true, nudgeHours: 2, yieldMins: 0, answersOnly: false } },
     version: 0,
@@ -85,6 +90,11 @@ export function defaultBrain(market?: string | null): AiBrain {
   };
 }
 
+/** A link a customer will be sent: https, one host, no spaces, 200 characters at most. Anything else is dropped. */
+export function cleanLink(v: unknown): string {
+  const t = typeof v === 'string' ? v.trim().slice(0, 200) : '';
+  return /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s<>"']*)?$/i.test(t) ? t : '';
+}
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\r/g, '').trim().slice(0, max) : '');
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 const int = (v: unknown, d: number, lo: number, hi: number) => {
@@ -158,6 +168,7 @@ export function sanitizeBrain(raw: unknown, base: AiBrain): AiBrain {
       canCancel: bool(b.canCancel, base.booking.canCancel),
       askExtras: bool(b.askExtras, base.booking.askExtras),
       sendLinks: bool(b.sendLinks, base.booking.sendLinks),
+      linkUrl: cleanLink('linkUrl' in b ? b.linkUrl : base.booking.linkUrl),
       whenFull: oneOf(b.whenFull, ['offer-nearest', 'say-full', 'waitlist'] as const, base.booking.whenFull),
     },
     handoff: {

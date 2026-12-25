@@ -275,6 +275,12 @@ function Inner() {
             {canEdit && <button type="button" disabled={aiBusy} onClick={() => void toggleAi()} style={{ ...ghost, minHeight: 44, opacity: aiBusy ? 0.6 : 1 }}>{aiBusy ? '…' : ov.aiOn ? L(vi, 'Tạm dừng AI', 'Pause the AI') : L(vi, 'Bật lại AI', 'Switch the AI back on')}</button>}
           </div>
         )}
+        {tab !== 'sandbox' && (
+          <button type="button" onClick={() => { setTab('sandbox'); window.setTimeout(() => document.getElementById('ai-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }}
+            style={{ ...ghost, minHeight: 44, fontWeight: 700, borderColor: '#6366f1', color: 'var(--ink-link)' }}>
+            {L(vi, 'Nhắn thử với AI', 'Chat with the AI to test')}
+          </button>
+        )}
         {canEdit && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {msg && <span style={{ fontSize: 13, color: msg.startsWith('✓') ? 'var(--ink-good)' : 'var(--ink-bad)' }}>{msg}</span>}
@@ -310,7 +316,7 @@ function Inner() {
           </div>
         )}
         {(
-          <div style={{ minWidth: 0, marginTop: 16 }}>
+          <div id="ai-section" style={{ minWidth: 0, marginTop: 16, scrollMarginTop: 12 }}>
             {activeTabs.length > 1 && <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--ce2e8f0)', margin: '0 0 4px' }}>{tabLabel[tab]}</h2>}
             {tab !== 'home' && tab !== 'learn' && (
             <p style={{ fontSize: 12, fontWeight: 700, margin: '0 0 14px', color: tab === 'chat' ? 'var(--c38bdf8)' : tab === 'voice' ? 'var(--cfbbf24)' : 'var(--ca5b4fc)' }}>

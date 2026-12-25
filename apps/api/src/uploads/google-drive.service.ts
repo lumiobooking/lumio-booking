@@ -380,6 +380,17 @@ export class GoogleDriveService {
     return { folderId: f.id, folderUrl: `https://drive.google.com/drive/folders/${f.id}` };
   }
 
+  /**
+   * rt658: a box of the salon's library — "<salon>/<root>/<box>", made the first time a file is filed there.
+   * Always under THIS tenant's own folder.
+   */
+  async libraryFolder(tenantId: string, root: string, box: string): Promise<{ folderId: string }> {
+    const { folderId: salon } = await this.folderForTenant(tenantId);
+    const lib = await this.folder(root.slice(0, 100), salon);
+    const f = await this.folder(box.slice(0, 100), lib.id);
+    return { folderId: f.id };
+  }
+
   /** The salon's folder link if one exists, without creating anything. */
   async folderLink(tenantId: string): Promise<string | null> {
     const row = await this.prisma.setting.findFirst({ where: { tenantId, key: 'google_drive' }, select: { value: true } }).catch(() => null);

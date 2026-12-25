@@ -114,7 +114,7 @@ export function AutoMarketing() {
   // What only the owner can do, in the order it unblocks the rest.
   const todo: { text: string; href: string; go: string }[] = [];
   if (auto && !hasChannel) todo.push({ text: L('Nối trang Facebook của tiệm', 'Connect the salon’s Facebook Page'), href: '/salon/channels', go: L('Nối', 'Connect') });
-  if (auto && postsOn && auto.counts.total === 0) todo.push({ text: L('Đưa ảnh của tiệm cho máy (tải lên hoặc chọn thư mục Drive)', 'Give the machine the salon’s photos'), href: '/salon/office/autopilot', go: L('Thêm ảnh', 'Add') });
+  if (auto && postsOn && auto.counts.total === 0) todo.push({ text: L('Đưa ảnh, video của tiệm vào Kho (bỏ vào đúng ô trên trang Kho)', 'Give the machine the salon’s photos'), href: '/salon/office/autopilot', go: L('Thêm ảnh', 'Add') });
   if (waiting.length) todo.push({ text: L(`Xem ${waiting.length} bài máy đã làm, chờ anh/chị đồng ý`, `Review ${waiting.length} posts waiting for you`), href: '/salon/office/autopilot', go: L('Xem', 'Review') });
   if (auto && postsOn && auto.need > 0 && auto.counts.total > 0) todo.push({ text: L(`Thêm ảnh mới: còn thiếu ${auto.need} ảnh cho 2 tuần tới`, `Add photos: ${auto.need} more needed for the next 2 weeks`), href: '/salon/office/autopilot', go: L('Thêm', 'Add') });
   if (started && !started.ready) todo.push({ text: L('Mở Chrome trên máy tính, cài Lumio Ads Helper và nhập mã để AI dựng quảng cáo', 'Open Chrome on a computer, install Lumio Ads Helper and enter the code'), href: '/salon/office/ads', go: L('Hướng dẫn', 'How') });

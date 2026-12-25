@@ -28,6 +28,8 @@ import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
 import { cleanAlbum, cleanBeforeAfter } from './text-album';
 import { MusicLibraryService } from './music-library.service';
+import { GoogleDriveService } from '../uploads/google-drive.service';
+import { LIBRARY_ROOT, archiveFileName, archiveFolder } from './library-archive';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
@@ -95,6 +97,8 @@ export class AutopilotService {
     @Optional() private readonly uploads?: UploadsService,
     /** rt655: Lumio's music library — a video in the queue is handed a track from it, when one fits */
     @Optional() private readonly music?: MusicLibraryService,
+    /** rt658: Lumio's own Drive — a copy of every file sent in is filed there by the machine, nobody makes folders */
+    @Optional() private readonly drive?: GoogleDriveService,
   ) {}
 
   private get db(): Row { return this.prisma as Row; }
@@ -235,6 +239,7 @@ export class AutopilotService {
     const waiting: number = await this.db.autopilotAsset.count({ where: { tenantId, status: { in: ['new', 'ready', 'rejected'] } } }).catch(() => 0);
     if (waiting >= BIN_MAX) throw new BadRequestException(`Kho đang có ${waiting} ảnh/video chưa dùng (tối đa ${BIN_MAX}). Xoá bớt ảnh bị loại hoặc chờ Lumio đăng bớt.`);
     const ids: string[] = [];
+    const filed: { id: string; url: string; mediaType: string }[] = [];
     for (const raw of items) {
       const r = (raw ?? {}) as Record<string, unknown>;
       const url = String(r.url ?? '');
@@ -255,13 +260,38 @@ export class AutopilotService {
         },
       });
       ids.push(row.id);
+      filed.push({ id: row.id, url, mediaType });
     }
     if (ids.length) {
       await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.assets_added', resourceType: 'autopilot_asset', metadata: { count: ids.length } });
       // Read in the background: the screen comes back at once, the grid fills as each is read.
       void (async () => { for (const id of ids) await this.readAsset(tenantId, id).catch(() => undefined); })();
+      void this.archive(tenantId, filed, body?.folder, before);
     }
     return { added: ids.length };
+  }
+
+  /**
+   * rt658: a copy of what was just sent, filed in Lumio's Drive under the salon's own folder and the box it was
+   * put in. In the background, one file at a time (the copy is held in memory), after the person has their answer.
+   * Drive not connected, a clip over the copy cap, Google not answering: the file is in the library all the same.
+   */
+  async archive(tenantId: string, files: { id: string; url: string; mediaType: string }[], box: unknown, before: boolean): Promise<number> {
+    if (!this.drive || !files.length) return 0;
+    let done = 0;
+    try {
+      if (!(await this.drive.configured())) return 0;
+      const folders = new Map<string, string>();
+      for (const f of files) {
+        try {
+          const name = archiveFolder(box, before, f.mediaType);
+          let folderId = folders.get(name);
+          if (!folderId) { folderId = (await this.drive.libraryFolder(tenantId, LIBRARY_ROOT, name)).folderId; folders.set(name, folderId); }
+          if (await this.drive.mirrorFromUrl(tenantId, f.url, archiveFileName(f, new Date()), f.mediaType === 'video' ? 'video' : 'image', folderId)) done += 1;
+        } catch (e) { this.log.warn(`library copy to Drive skipped (${tenantId}): ${e instanceof Error ? e.message : e}`); }
+      }
+    } catch (e) { this.log.warn(`library copy to Drive not started (${tenantId}): ${e instanceof Error ? e.message : e}`); }
+    return done;
   }
 
   async updateAsset(user: AuthenticatedUser, id: string, body: Record<string, unknown>) {

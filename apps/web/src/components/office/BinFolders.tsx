@@ -7,7 +7,7 @@
  *      open first), says what goes in, which days of the plan it feeds, what it holds, and — in red — what the plan
  *      still needs from it and by when. A last tile takes files the person cannot place: the machine sorts those.
  *   2. ASK THE SHOP. What is missing, by date, ready to copy; and the link to the shop's own sending page.
- *   3. FILES TO DEAL WITH. Faces waiting for consent, rejected files, the how-to.
+ *   3. FILES TO DEAL WITH. Faces waiting for consent, rejected files.
  * A folder's contents open below only when asked for. The API does the counting (content/plan-folders).
  */
 import { ChangeEvent, DragEvent, useCallback, useEffect, useRef, useState } from 'react';
@@ -71,7 +71,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     const tips = [M('Quay nơi đủ sáng, lau ống kính trước khi quay.', 'Shoot in good light and wipe the lens first.', 'Filmez dans un endroit bien éclairé et essuyez l\'objectif avant.'), M('Giữ máy đứng yên ít nhất 5 giây mỗi cảnh, quay dọc.', 'Hold the phone still for at least 5 seconds a shot, upright.', 'Tenez le téléphone immobile au moins 5 secondes par plan, à la verticale.'), M('Không để lọt tên, logo tiệm khác; khách có mặt thì hỏi ý khách trước.', 'Keep other businesses\' names and logos out of frame; ask a customer before showing their face.', 'Aucun nom ni logo d\'un autre commerce à l\'image; demandez l\'accord du client avant de montrer son visage.')];
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const text = [M('Tiệm ơi, tuần này Lumio cần mấy thứ sau để làm bài cho tiệm:', 'Hi! This week Lumio needs the following to make your posts:', 'Bonjour! Cette semaine, Lumio a besoin de ceci pour préparer vos publications :'), ...lines.map((l, i) => `${i + 1}. ${l}`), '', M('Lưu ý khi quay:', 'When shooting:', 'Pour le tournage :'), ...tips.map((t) => `- ${t}`), '',
-      M(`Tiệm gửi tại ${origin}/salon/media (đăng nhập tài khoản tiệm, bấm đúng ô rồi chọn ảnh, video), hoặc bỏ vào thư mục Google Drive của tiệm.`, `Send them at ${origin}/salon/media (sign in with your shop account and tap the matching box), or drop them in your shop's Google Drive folder.`, `Envoyez-les sur ${origin}/salon/media (connectez-vous avec le compte du commerce et touchez la case correspondante), ou déposez-les dans le dossier Google Drive du commerce.`)].join('\n');
+      M(`Tiệm gửi tại ${origin}/salon/media (đăng nhập tài khoản tiệm, bấm đúng ô rồi chọn ảnh, video).`, `Send them at ${origin}/salon/media (sign in with your shop account and tap the matching box).`, `Envoyez-les sur ${origin}/salon/media (connectez-vous avec le compte du commerce et touchez la case correspondante).`)].join('\n');
     return { lines, text };
   };
   // rt630: the shop (or the team for it) confirms the customer agreed — the file then goes back through the library's checks
@@ -86,7 +86,6 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     try { await apiFetch(`/autopilot/assets/${id}`, { token, method: 'PATCH', body: to === '__before' ? { before: true } : to === '__after' ? { before: false } : { folder: to } }); } catch { /* the list is read again below */ }
     await load();
   };
-  const [how, setHow] = useState(false);
   // rt648: make a draft again so it takes the files the shop has just sent (team only; the API refuses anything already sent for approval)
   const [renewing, setRenewing] = useState<string | null>(null);
   const [renewNote, setRenewNote] = useState<string | null>(null);
@@ -253,17 +252,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
                 <a href="/salon/office/studio" style={{ ...ghost, flex: '1 1 120px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{L('Thiết kế ảnh', 'Design a picture')}</a>
                 <a href="/salon/office/video" style={{ ...ghost, flex: '1 1 120px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{L('Dựng video AI', 'Make an AI video')}</a>
               </div>
-              <button type="button" onClick={() => setHow((x) => !x)} aria-expanded={how} style={ghost}>
-                {how ? L('Ẩn cách gửi qua Google Drive', 'Hide the Google Drive way') : L('Cách gửi qua Google Drive', 'Sending through Google Drive')}
-              </button>
-              {how && (
-                <ol style={{ margin: '4px 0 0', paddingLeft: 20, display: 'grid', gap: 6, fontSize: 13, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
-                  <li>{L(`Trên Google Drive của tiệm, tạo sẵn ${view.folders.length} thư mục con đúng tên: ${view.folders.map((f) => f.name).join(', ')}. Quay, chụp gì thì bỏ vào thư mục đó.`, `On the shop's Google Drive keep ${view.folders.length} sub-folders with exactly these names: ${view.folders.map((f) => f.name).join(', ')}.`)}</li>
-                  <li>{L('Quay riêng cho một bài thì ghi ngày đăng vào tên thư mục hoặc tên file, ví dụ "05-01 gel acrylic". Bài ngày đó sẽ lấy đúng file này trước.', 'Shot for one post? Put its date in the folder or file name, e.g. "05-01 gel acrylic". That day\'s post takes it first.')}</li>
-                  <li>{L('Ảnh chụp TRƯỚC khi làm bỏ vào thư mục "Trước khi làm". Máy chỉ dùng cho bài Trước/Sau, không bao giờ đăng riêng.', 'Pictures taken BEFORE the service go in a "Trước khi làm" folder. They are used only in before/after posts.')}</li>
-                  <li>{L('Chưa muốn đăng thì bỏ vào thư mục "Không đăng".', 'Not for posting yet? Use a "Không đăng" folder.')}</li>
-                </ol>
-              )}
+              <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{L('Không cần tạo thư mục ở đâu cả: bỏ file vào ô trên trang này là xong. Máy tự lưu một bản vào Google Drive của Lumio, xếp theo từng tiệm và từng ô.', 'No folders to make anywhere: put the file in a box on this page. A copy is filed in Lumio\'s Google Drive by itself, by shop and by box.')}</span>
             </div>
           </Card>
         </div>

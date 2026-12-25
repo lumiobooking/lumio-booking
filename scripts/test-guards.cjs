@@ -41,6 +41,15 @@ function summarize(rawLines, signal) {
 module.exports = { summarize };
 
 if (require.main === module) {
+  // rt646: React's own rule on the order of hooks, over every screen, before the tests. A hook after an early return
+  // crashed /salon/content for every shop on 25/12/2026 and nothing in the build said so. Runs once per build (not in
+  // the shards after the first), and only blocks on a real finding — a missing tool is reported and the build goes on.
+  const shard = process.argv.slice(2).find((a) => a.startsWith('--shard='));
+  if (!shard || shard === '--shard=1/3') {
+    const lint = require('./lint-hooks.cjs').run();
+    if (lint.code !== 0) { process.stdout.write(lint.report); process.exit(1); }
+    process.stdout.write(lint.skipped ? `hook-order check SKIPPED: ${lint.skipped}` : `hook-order check: ${lint.checked} files, none out of order\n`);
+  }
   const jest = path.join(__dirname, '..', 'node_modules', '.bin', process.platform === 'win32' ? 'jest.cmd' : 'jest');
   const args = ['--selectProjects', 'api', 'web', '--maxWorkers=2', '--workerIdleMemoryLimit=768MB', '--testPathPattern', PATTERN, ...process.argv.slice(2)];
   const lines = [];

@@ -64,7 +64,7 @@ import { AiInstructionsService, instructionChannel } from '../ai-brain/instructi
 import { correctionFor, hotBlock, labelOf, lastResort, wordsBlock } from '../ai-brain/instructions';
 import { questionAnswered } from './knowledge-gaps';
 import { detectLanguage as detectBrainLanguage } from '../ai-brain/brain-rules';
-import { withBookingLink } from './booking-link';
+import { withBookingLink, linkLines, linkToAttach } from './booking-link';
 import { FbPageRow, FbPagesBody, walkFbPages } from './fb-pages';
 import { runLimited } from './run-limited';
 import { isSameVisit, servicesAsked, type OpenVisit } from './one-visit';
@@ -5921,7 +5921,6 @@ export class MessengerService implements OnModuleInit {
       ...history.filter((h) => h.role === 'user').map((h) => (typeof h.content === 'string' ? h.content : '')),
       userText,
     ]) ?? (ctx.mode === 'sales' ? null : defaultLangForMarket((tenant as { market?: string } | null)?.market));
-    const infoBlock = await this.systemKnowledge(tenantId, tenant?.contactPhone ?? null, tenant?.contactEmail ?? null);
     // The salon's brain (ai-brain/): the language this customer writes in
     // among the ones the salon serves, and the persona, facts, rules and
     // booking policy every assistant shares. Booking mode only; the sales
@@ -5933,6 +5932,9 @@ export class MessengerService implements OnModuleInit {
           return this.brain!.promptBlocks(tenantId, 'chat', l).then((r) => ({ ...r, lang: l }));
         })().catch(() => null)
       : null;
+    // rt662: link or phone — the salon's own switch; null where there is no brain (the sales page)
+    const sendLinks: boolean | null = brainOut ? brainOut.brain.booking.sendLinks !== false : null;
+    const infoBlock = await this.systemKnowledge(tenantId, tenant?.contactPhone ?? null, tenant?.contactEmail ?? null, sendLinks);
     if (brainOut) {
       ctx.brainLang = brainOut.lang;
       ctx.agentName = brainOut.brain.persona.agentName || ctx.agentName;
@@ -7002,7 +7004,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
             if (fix.ok && passes(fix.text) && !(await clock.time('check', () => this.secondReaderHolds(tenantId, fix.text)))) {
               ctx.traceGuards?.push('instruction');
               this.logger.warn(`Reply repaired by the checker (owner instruction): ${text.slice(0, 100)} → ${fix.text.slice(0, 100)}`);
-              return withBookingLink(fix.text, ctx.booked?.url);
+              return withBookingLink(fix.text, linkToAttach(sendLinks, ctx.booked?.url));
             }
             this.logger.log(`quick repair not used (${fix.ok ? 'a gate or the second reader refused it' : fix.why}) — writing again`);
           }
@@ -7027,7 +7029,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
             if (again && !again.silent && !again.broken.length) {
               ctx.traceGuards?.push('instruction-reread');
               this.logger.warn(`Reply blocked twice, but a second reading finds it compliant — sending: ${text.slice(0, 120)}`);
-              return withBookingLink(text, ctx.booked?.url);
+              return withBookingLink(text, linkToAttach(sendLinks, ctx.booked?.url));
             }
           }
           this.logger.warn(`Reply blocked twice (owner instruction); ${last ? 'sending the corrected reply' : 'no correction available — holding the reply for a person'}`);
@@ -7035,7 +7037,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
           // told). Never a canned "let me double-check" — that sentence is
           // exactly what an owner forbids, and it went out regardless.
           if (!last || isNoReply(last)) return isNoReply(last) ? SILENT : HELD;
-          return withBookingLink(last, ctx.booked?.url);
+          return withBookingLink(last, linkToAttach(sendLinks, ctx.booked?.url));
         } else if (chk?.applied.length) {
           noteUse(chk.applied, []);
         }
@@ -7051,14 +7053,14 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       if (text && exact && !wasCorrected(messages) && text.trim() !== exact && await clock.time('check', () => this.secondReaderHolds(tenantId, text))) {
         ctx.traceGuards?.push('meta');
         this.logger.warn(`Reply replaced by the owner's exact answers (it was not addressed to the customer): ${text.slice(0, 160)}`);
-        return withBookingLink(exact, ctx.booked?.url);
+        return withBookingLink(exact, linkToAttach(sendLinks, ctx.booked?.url));
       }
       if (text && wasCorrected(messages) && await clock.time('check', () => this.secondReaderHolds(tenantId, text))) {
         ctx.traceGuards?.push('meta');
         this.logger.warn(`Reply held (second reader: not addressed to the customer): ${text.slice(0, 160)}`);
         return HELD;
       }
-      return withBookingLink(text || (customerLang === 'vi' ? 'Dạ em nghe ạ — em giúp gì thêm cho anh/chị không ạ?' : 'Got it! How else can I help you book?'), ctx.booked?.url);
+      return withBookingLink(text || (customerLang === 'vi' ? 'Dạ em nghe ạ — em giúp gì thêm cho anh/chị không ạ?' : 'Got it! How else can I help you book?'), linkToAttach(sendLinks, ctx.booked?.url));
     }
     // Out of loops right after a blocked "you're booked": the holding line
     // would leave the customer without the question that moves them forward.
@@ -7615,7 +7617,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     return ((row?.value ?? {}) as { showPricesOnBooking?: unknown }).showPricesOnBooking === false;
   }
 
-  private async systemKnowledge(tenantId: string, phone: string | null, email: string | null): Promise<string> {
+  private async systemKnowledge(tenantId: string, phone: string | null, email: string | null, sendLinks: boolean | null = null): Promise<string> {
     const out: string[] = [];
     const hidePrices = await this.pricesHidden(tenantId);
     const promptLocale = await this.customerLocale(tenantId);
@@ -7702,12 +7704,12 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       out.push(`TEAM (${staff.length}): ${staff.map((st) => `${st.firstName}${st.lastName ? ' ' + st.lastName : ''}`).join(', ')}.`);
     }
     if (giftCards > 0) out.push('Gift cards are available at this salon.');
-    const info = await this.salonInfoBlock(tenantId, phone, email);
+    const info = await this.salonInfoBlock(tenantId, phone, email, sendLinks);
     if (info) out.push(info);
     return out.join('\n');
   }
 
-  private async salonInfoBlock(tenantId: string, phone: string | null, email: string | null): Promise<string> {
+  private async salonInfoBlock(tenantId: string, phone: string | null, email: string | null, sendLinks: boolean | null = null): Promise<string> {
     const lines: string[] = [];
     try {
       const rules = await this.settings.getBookingRules(tenantId);
@@ -7724,10 +7726,12 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     try {
       const extra = await this.settings.getCompanyExtra(tenantId);
       if (extra?.address) lines.push(`Address: ${extra.address}`);
-      if (extra?.website) lines.push(`Website: ${extra.website}`);
+      if (extra?.website && sendLinks !== false) lines.push(`Website: ${extra.website}`);
     } catch { /* address is best-effort */ }
     if (phone) lines.push(`Salon phone: ${phone}`);
     if (email) lines.push(`Salon email: ${email}`);
+    // rt662: the booking page's real address when the salon sends links; the no-link rule and the phone when it does not
+    if (sendLinks !== null) lines.push(...linkLines(sendLinks, sendLinks ? await this.bookingUrlOf(tenantId).catch(() => null) : null, phone));
     return lines.join('\n');
   }
 

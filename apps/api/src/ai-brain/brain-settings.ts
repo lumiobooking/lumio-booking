@@ -41,6 +41,12 @@ export interface AiBrain {
   booking: {
     canBook: boolean; allowGroup: boolean; maxParty: number; canReschedule: boolean; canCancel: boolean;
     askExtras: boolean; whenFull: WhenFull;
+    /**
+     * rt662: may the assistant send links in chat — the salon's booking page, and the "view your appointment" link
+     * after it books? Some salons want the link in every answer about booking; others want no link at all and their
+     * phone number given. Off = no link is sent by the model or attached by the code; the phone is given.
+     */
+    sendLinks: boolean;
   };
   handoff: {
     transferNumber: string; silenceRetries: number; staffQuietMins: number;
@@ -70,7 +76,7 @@ export function defaultBrain(market?: string | null): AiBrain {
     persona: { agentName: '', tone: 'warm', intro: '', greeting: '', signoff: '' },
     languages: { primary: vn ? 'vi' : 'en', allowed: ['en', 'vi'], voiceOpening: 'auto' },
     knowledge: { facts: [], rules: '' },
-    booking: { canBook: true, allowGroup: true, maxParty: 6, canReschedule: true, canCancel: false, askExtras: true, whenFull: 'offer-nearest' },
+    booking: { canBook: true, allowGroup: true, maxParty: 6, canReschedule: true, canCancel: false, askExtras: true, whenFull: 'offer-nearest', sendLinks: true },
     handoff: { transferNumber: '', silenceRetries: 3, staffQuietMins: 120, notifyOwnerPush: true, notifyDeskPush: true, notifyOwnerSms: false, when: [] },
     channels: { voice: { greeting: '', extra: '' }, chat: { greeting: '', extra: '', sendPhotos: true, nudgeHours: 2, yieldMins: 0, answersOnly: false } },
     version: 0,
@@ -151,6 +157,7 @@ export function sanitizeBrain(raw: unknown, base: AiBrain): AiBrain {
       canReschedule: bool(b.canReschedule, base.booking.canReschedule),
       canCancel: bool(b.canCancel, base.booking.canCancel),
       askExtras: bool(b.askExtras, base.booking.askExtras),
+      sendLinks: bool(b.sendLinks, base.booking.sendLinks),
       whenFull: oneOf(b.whenFull, ['offer-nearest', 'say-full', 'waitlist'] as const, base.booking.whenFull),
     },
     handoff: {

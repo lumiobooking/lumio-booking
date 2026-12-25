@@ -31,3 +31,37 @@ export function withBookingLink(text: string, url?: string | null): string {
   if (body.includes(link)) return body;
   return body ? `${body}\n${link}` : link;
 }
+
+/**
+ * rt662 — LINK OR PHONE: THE SALON DECIDES, AND THE ASSISTANT IS TOLD WHICH.
+ *
+ * Two things were wrong. The assistant was never given the salon's booking page address, so an owner's "always send
+ * the booking link" had nothing true to send. And the appointment link above is attached by code AFTER the owner's
+ * instructions are checked, so an owner's "never send links" could not stop it. The salon's choice is now a switch
+ * (brain.booking.sendLinks) read here, not something inferred from free text:
+ *   on   → the booking page's real address is in the prompt, with when to send it;
+ *   off  → no address is in the prompt, the model is told to send no link and to give the phone, and the code
+ *          attaches nothing (linkToAttach).
+ * `null` (the sales page, or a salon with no brain) says nothing, as before.
+ */
+export function linkLines(sendLinks: boolean | null, bookingPage: string | null | undefined, phone: string | null | undefined): string[] {
+  if (sendLinks === null) return [];
+  const url = String(bookingPage ?? '').trim();
+  const tel = String(phone ?? '').trim();
+  if (sendLinks) {
+    return url
+      ? [`Online booking page: ${url} — the ONLY booking link you may send, exactly as written. Send it when the customer asks for a link or wants to book by themselves; never invent or shorten a link.`]
+      : [];
+  }
+  return [
+    'LINKS: this salon does not send links in chat. Never send any web address (no booking page, no website, no "view your appointment" link), even when asked for one.',
+    tel
+      ? `When the customer wants to book by themselves, change or check an appointment, or reach the salon, give the salon phone: ${tel}.`
+      : 'When the customer wants to reach the salon, say the staff will contact them; do not invent a phone number.',
+  ];
+}
+
+/** What the code may attach after a booking: nothing when the salon sends no links. */
+export function linkToAttach(sendLinks: boolean | null, url: string | null | undefined): string | null {
+  return sendLinks === false ? null : (url ?? null);
+}

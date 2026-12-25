@@ -1,0 +1,41 @@
+/**
+ * rt662 — link or phone is the salon's own switch. On: the real booking address is given, never an invented one.
+ * Off: no address reaches the prompt, the phone is given, and the code attaches nothing after a booking.
+ */
+import { linkLines, linkToAttach, withBookingLink } from './booking-link';
+import { defaultBrain, sanitizeBrain } from '../ai-brain/brain-settings';
+
+describe('rt662 — link or phone', () => {
+  it('new and old salons send links unless they switch it off; the switch survives a save', () => {
+    expect(defaultBrain().booking.sendLinks).toBe(true);
+    expect(sanitizeBrain({ booking: {} }, defaultBrain()).booking.sendLinks).toBe(true);
+    expect(sanitizeBrain({ booking: { sendLinks: false } }, defaultBrain()).booking.sendLinks).toBe(false);
+    expect(sanitizeBrain({ booking: { sendLinks: 'no' } }, defaultBrain()).booking.sendLinks).toBe(true);
+  });
+
+  it('on: the booking page\'s own address is in the prompt, and it is the only link allowed', () => {
+    const l = linkLines(true, 'https://lumiobooking.com/b/lux-nails', '(512) 555-0147').join('\n');
+    expect(l).toContain('https://lumiobooking.com/b/lux-nails');
+    expect(l).toMatch(/never invent/i);
+    expect(linkLines(true, null, '(512) 555-0147')).toEqual([]);
+  });
+
+  it('off: no address at all, a plain rule, and the salon\'s phone', () => {
+    const l = linkLines(false, 'https://lumiobooking.com/b/lux-nails', '(512) 555-0147').join('\n');
+    expect(l).not.toContain('http');
+    expect(l).toMatch(/Never send any web address/);
+    expect(l).toContain('(512) 555-0147');
+    expect(linkLines(false, null, null).join('\n')).toMatch(/do not invent a phone number/);
+  });
+
+  it('the sales page and a salon with no brain are told nothing, as before', () => {
+    expect(linkLines(null, 'https://x.test/b/a', '1')).toEqual([]);
+    expect(linkToAttach(null, 'https://x.test/a/1')).toBe('https://x.test/a/1');
+  });
+
+  it('after a booking the code attaches the appointment link only when the salon sends links', () => {
+    const url = 'https://lumiobooking.com/a/abc';
+    expect(withBookingLink('You are all set!', linkToAttach(true, url))).toBe(`You are all set!\n${url}`);
+    expect(withBookingLink('You are all set!', linkToAttach(false, url))).toBe('You are all set!');
+  });
+});

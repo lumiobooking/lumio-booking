@@ -19,10 +19,13 @@ interface Item { id: string; thumb: string | null; isVideo: boolean; subject: st
 interface Held { id: string; thumb: string | null; isVideo: boolean; subject: string; reason: string; face: boolean }
 interface Folder { held?: Held[]; heldCount?: number; key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[]; photos?: number; clips?: number; clipDays?: string[]; /** rt647: days of the month's route that take their picture from this folder */ planDays?: number[]; /** rt648: unused files sent within the last two weeks */ fresh?: number }
 interface Day { day: string; topic: string; folder: string; folderName: string; state: 'done' | 'ok' | 'alt' | 'missing'; due: string; note: string; video?: boolean; stills?: boolean }
+interface RecDay { day: string; photos: number; clips: number; usable: number; held: number; reading: number }
 interface View {
   trade: string; /** rt649: the language of the shop's market — what a message TO the shop is written in */ lang?: 'vi' | 'en' | 'fr'; today: string; coverDays: number; dueDaysBefore: number;
   summary: { total: number; covered: number; short: number; clipShort?: number; firstDue: string | null; daysLeft: number | null };
   folders: Folder[]; days: Day[]; others: { reading: number; faces: number; used: number; rejected: number };
+  /** rt670: what the shop sent lately, by its own day */
+  received?: { windowDays: number; last: RecDay | null; days: RecDay[]; total: Omit<RecDay, 'day'> };
   /** rt648: drafts made without a picture from their own folder, for which a fitting file has since arrived */
   renew?: { day: string; topic: string; folderName: string }[];
   rules?: { freshDays: number; reuseAfterDays: number; reuseGapDays: number };
@@ -177,6 +180,42 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
         {stat(s.short, s.short > 0 && s.firstDue ? L(`bài còn thiếu · hạn gần nhất ${dm(s.firstDue)} (${left(s.daysLeft)})`, `posts short · nearest deadline ${dm(s.firstDue)} (${left(s.daysLeft)})`) : L('bài còn thiếu', 'posts short'), s.short > 0 ? 'var(--ink-bad)' : undefined)}
       </div>
       {(s.clipShort ?? 0) > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-warn)' }}>{L(`${s.clipShort} bài Reel chưa có clip: máy sẽ dựng reel từ ảnh. Tiệm gửi clip 10–30 giây thì bài hay hơn.`, `${s.clipShort} Reels have no clip yet and will be made from photos. A 10–30 second clip makes a better post.`)}</span>}
+
+      {view.received && (
+        <Card>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <h2 style={h2}>{L('Tiệm đã gửi gì', 'What the shop has sent')}</h2>
+            {view.received.last ? (
+              <>
+                <span style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>
+                  <strong>{L(`Lần gửi gần nhất: ${dmy(view.received.last.day)}`, `Last sent: ${dmy(view.received.last.day)}`)}</strong>
+                  {' · '}{L(`${view.received.last.photos} ảnh, ${view.received.last.clips} clip`, `${view.received.last.photos} photos, ${view.received.last.clips} clips`)}
+                </span>
+                <span style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>
+                  {L(`${view.received.windowDays} ngày qua: ${view.received.total.photos} ảnh, ${view.received.total.clips} clip.`, `Last ${view.received.windowDays} days: ${view.received.total.photos} photos, ${view.received.total.clips} clips.`)}{' '}
+                  <span style={{ color: 'var(--ink-good)', fontWeight: 600 }}>{L(`Dùng được ${view.received.total.usable}`, `${view.received.total.usable} usable`)}</span>
+                  {view.received.total.held > 0 && <span style={{ color: 'var(--ink-bad)', fontWeight: 600 }}>{L(` · bị giữ hoặc loại ${view.received.total.held}`, ` · ${view.received.total.held} held or rejected`)}</span>}
+                  {view.received.total.reading > 0 && <span style={{ color: 'var(--c94a3b8)' }}>{L(` · máy đang xếp ${view.received.total.reading}`, ` · ${view.received.total.reading} being sorted`)}</span>}
+                </span>
+                {view.received.days.length > 1 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {view.received.days.map((d) => (
+                      <span key={d.day} style={{ fontSize: 13, color: 'var(--ce2e8f0)', border: '1px solid var(--c334155)', borderRadius: 999, padding: '3px 10px' }}>{dmy(d.day)}: {L(`${d.photos} ảnh, ${d.clips} clip`, `${d.photos} photos, ${d.clips} clips`)}</span>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-bad)' }}>{L(`Tiệm chưa gửi gì trong ${view.received.windowDays} ngày qua.`, `Nothing sent in the last ${view.received.windowDays} days.`)}</span>
+            )}
+            <span style={{ fontSize: 14, color: s.short > 0 ? 'var(--ink-bad)' : 'var(--ink-good)', fontWeight: 600 }}>
+              {s.short > 0
+                ? L(`Đợt này (${view.coverDays} ngày tới) còn thiếu ảnh, clip cho ${s.short} trên ${s.total} bài. Thiếu gì, hạn nào: xem mục "2. Nhắc tiệm gửi".`, `This round (next ${view.coverDays} days): ${s.short} of ${s.total} posts still lack pictures. See "2. Remind the shop" for what and by when.`)
+                : L(`Đợt này (${view.coverDays} ngày tới) đã đủ ảnh, clip cho cả ${s.total} bài.`, `This round (next ${view.coverDays} days): all ${s.total} posts have their pictures.`)}
+            </span>
+          </div>
+        </Card>
+      )}
 
       {((view.renew?.length ?? 0) > 0 || renewNote) && (
         <Card>

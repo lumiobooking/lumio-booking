@@ -1,3 +1,4 @@
+import { receivedByDay } from './received';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { StaffRole, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -356,7 +357,7 @@ export class PlanDraftService {
       return !!cand && fitOf(cand, w, defs) === 'first';
     }).map((e) => ({ day: e.day, topic: String(e.topic || '').slice(0, 120), folderName: defs.find((d) => d.key === wantedFolders(e, defs).first)?.name ?? '' }));
     const freeItems = items.filter((a) => !taken.has(a.url));
-    const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null }, select: { status: true, reason: true }, take: 2000 }).catch(() => []);
+    const all: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, purgedAt: null }, select: { status: true, reason: true, createdAt: true, mediaType: true }, orderBy: { createdAt: 'desc' }, take: 2000 }).catch(() => []);
     const face = (r: Row) => /^Có mặt khách/.test(String(r.reason ?? ''));
     // rt630: what the shop sent that cannot be used yet, shown IN its folder with the reason — the team sees why a clip
     // "is not in the library" without leaving the page (a real case, 24/12/2026: 18 clips sent, none usable, none visible here)
@@ -378,6 +379,8 @@ export class PlanDraftService {
       })),
       days: cover.days.map(({ itemId: _i, ...d }) => d),
       renew, rules: { freshDays: FRESH_DAYS, reuseAfterDays: REUSE_AFTER_DAYS, reuseGapDays: REUSE_GAP_DAYS },
+      // rt670: what the shop sent lately, by its own day — this tenant's rows only (the query above is scoped by tenantId)
+      received: receivedByDay(all.filter((r) => r.createdAt) as never, info.tz, now),
       others: {
         reading: all.filter((r) => r.status === 'new').length,
         faces: all.filter((r) => r.status !== 'ready' && r.status !== 'used' && face(r)).length,

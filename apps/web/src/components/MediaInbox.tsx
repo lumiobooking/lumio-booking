@@ -11,6 +11,13 @@ interface Ask { folder: string; folderName: string; put: string; video: boolean;
 interface Folder { key: string; name: string; put: string; guide: string; state: 'ok' | 'tight' | 'short' | 'idle'; short: number; photos: number; clips: number }
 export interface MediaInboxView { open: boolean; asks: Ask[]; folders: Folder[]; faces: number }
 type View = MediaInboxView;
+/** When each kind is wanted, in a shop owner's words. The kinds themselves (name, what goes in) come per trade from the server. */
+const WHEN: { vi: string; en: string; keys: string[] }[] = [
+  { vi: 'GỬI MỖI TUẦN', en: 'EVERY WEEK', keys: ['main', 'process'] },
+  { vi: 'CHỤP MỘT LẦN LÀ ĐỦ', en: 'ONCE IS ENOUGH', keys: ['space', 'team', 'product'] },
+  { vi: 'KHI CÓ ƯU ĐÃI, KHI CÓ KHÁCH KHEN', en: 'WHEN THERE IS AN OFFER OR A HAPPY CUSTOMER', keys: ['promo', 'customer'] },
+];
+const lower = (t: string) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 /** One go. The library itself holds 300 waiting files a shop. */
 const BATCH_MAX = 60;
 export interface MediaInboxProps {
@@ -105,6 +112,28 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
         <Card><p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>{L('Tiệm chưa có kế hoạch đăng bài với Lumio nên chưa cần gửi ảnh, video ở đây. Khi Lumio lên kế hoạch cho tiệm, trang này sẽ ghi rõ cần gửi gì.', 'Lumio has no posting plan for this shop yet, so nothing needs sending here. Once there is a plan, this page will say what to send.')}</p></Card>
       ) : (
         <>
+          {/* rt667: what to send, said the way a shop owner talks — no camera technique, only "what" and "when" */}
+          <Card>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Tiệm cần gửi gì', 'What to send')}</strong>
+              <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Lấy điện thoại chụp, quay như bình thường là được. Không cần dàn dựng, không cần biết kỹ thuật.', 'Just use your phone as usual. No setup and no camera skills needed.')}</span>
+              {WHEN.map((g) => {
+                const rows = view.folders.filter((f) => g.keys.includes(f.key));
+                if (!rows.length) return null;
+                return (
+                  <div key={g.vi} style={{ display: 'grid', gap: 4, paddingTop: 8, borderTop: '1px solid var(--c334155)' }}>
+                    <span style={cap}>{L(g.vi, g.en)}</span>
+                    {rows.map((f) => <span key={f.key} style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}><strong>{f.name}:</strong> {lower(f.put)}</span>)}
+                  </div>
+                );
+              })}
+              <div style={{ display: 'grid', gap: 4, paddingTop: 8, borderTop: '1px solid var(--c334155)' }}>
+                <span style={cap}>{L('HAI ĐIỀU CẦN NHỚ', 'TWO THINGS TO REMEMBER')}</span>
+                <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Thấy rõ mặt khách thì hỏi khách một câu trước khi gửi.', 'If a customer\'s face shows clearly, ask them before sending.')}</span>
+                <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Chỉ gửi ảnh, video của chính tiệm mình. Đừng gửi ảnh lấy trên mạng hay ảnh có tên tiệm khác.', 'Send only your own shop\'s photos and clips. Nothing from the internet or showing another shop\'s name.')}</span>
+              </div>
+            </div>
+          </Card>
           {up && (
             <div role="status" style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c334155)', display: 'grid', gap: 6 }}>
               <strong style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{L(`Đã gửi ${up.done} trên ${up.total} file. Giữ nguyên trang này.`, `${up.done} of ${up.total} files sent. Keep this page open.`)}</strong>
@@ -140,7 +169,6 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
                 <span>{L(`Ảnh sắp gửi vào ô ${view.folders.find((f) => f.key === 'main')?.name ?? ''} là ảnh TRƯỚC khi làm. Lumio chỉ dùng để ghép bài Trước/Sau, không đăng riêng.`, `The photos I send to ${view.folders.find((f) => f.key === 'main')?.name ?? ''} next were taken BEFORE the service. Lumio uses them only in before/after posts.`)}</span>
               </label>
               {view.faces > 0 && <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>{L(`${view.faces} ảnh, video có mặt khách đang chờ tiệm đồng ý. Báo cho Lumio nếu khách đã đồng ý.`, `${view.faces} files showing a customer are waiting for consent. Tell Lumio once the customers agree.`)}</span>}
-              <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--c94a3b8)' }}>{L('Mẹo: quay nơi đủ sáng, lau ống kính, giữ máy yên 5 giây mỗi cảnh. Không để lọt tên hay logo tiệm khác.', 'Tips: shoot in good light, wipe the lens, hold still 5 seconds a shot. Keep other shops\' names and logos out of frame.')}</span>
             </div>
           </Card>
 
@@ -152,7 +180,7 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
                   <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                       <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{a.put || a.folderName}</strong>
-                      <span style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{a.video ? L('1–3 clip, mỗi clip 8–15 giây, quay dọc.', '1–3 clips of 8–15 seconds, upright.') : L('3–4 ảnh, đủ sáng, rõ nét.', '3–4 photos, well lit and sharp.')} {L(`Cho bài ngày ${dmy(a.day)}.`, `For the post of ${dmy(a.day)}.`)}</span>
+                      <span style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{a.video ? L('Vài clip ngắn là được.', 'A few short clips will do.') : L('Vài tấm ảnh là được.', 'A few photos will do.')} {L(`Cho bài ngày ${dmy(a.day)}.`, `For the post of ${dmy(a.day)}.`)}</span>
                       <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-bad)' }}>{L(`Gửi trước ${dmy(a.due)}`, `Send by ${dmy(a.due)}`)}</span>
                     </div>
                     <button type="button" disabled={busy} onClick={() => pick(a.folderName, false)} style={{ ...btn('primary'), fontFamily: 'inherit', flex: 'none', minHeight: 44, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>{L('Gửi ngay', 'Send')}</button>

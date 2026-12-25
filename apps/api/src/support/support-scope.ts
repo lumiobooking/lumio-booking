@@ -174,6 +174,8 @@ export const CAP_CATALOG: { id: Capability; label: string; private: boolean }[] 
   { id: 'kitchen', label: 'Màn hình bếp (nhà hàng)', private: false },
   { id: 'forms', label: 'Form ký của khách (xem nội dung)', private: true },
   { id: 'forms.edit', label: 'Sửa mẫu form ký', private: false },
+  // rt673: the capability the system gained with the staff inbox (rt258) was never listed here, so the screen could not offer it
+  { id: 'inbox', label: 'Hộp thư (quyền riêng của nhân viên tiệm)', private: false },
 ];
 
 /**

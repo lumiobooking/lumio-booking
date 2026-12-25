@@ -23,7 +23,7 @@ import { DesignTemplatesService } from './design-templates.service';
 import { useOf } from './design-templates';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import {
-  DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, isFresh,
+  DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, SAME_SUBJECT_DAYS, isFresh,
  wantedFolders, weekOf, weekStateOf } from './plan-draft';
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
@@ -112,7 +112,7 @@ export class PlanDraftService {
    *   `reusedDays` — the days whose post was made from such a file (so two never fall in the same week).
    * Tenant-scoped; no file is written or marked.
    */
-  private async shown(tenantId: string, except?: string | null): Promise<{ taken: Set<string>; again: Set<string>; reusedDays: string[] }> {
+  private async shown(tenantId: string, except?: string | null): Promise<{ taken: Set<string>; again: Set<string>; reusedDays: string[]; recent: string[] }> {
     const now = Date.now();
     const rows: Row[] = await this.db.scheduledPost.findMany({
       where: { tenantId, ...(except ? { id: { not: except } } : {}), OR: [{ status: { in: ['draft', 'scheduled'] }, scheduledAt: { gte: new Date(now - 86_400_000) } }, { status: { in: ['posted', 'publishing'] } }] },
@@ -120,21 +120,23 @@ export class PlanDraftService {
     }).catch(() => []);
     const ids = [...new Set(rows.flatMap((r) => (Array.isArray(r.assetIds) ? r.assetIds : [])))];
     // rt589: a designed post carries the drawn file, not the bin item it was drawn from — those count too.
-    const byId = new Map<string, string>();
+    const byId = new Map<string, string>(); const subjectOf = new Map<string, string>();
     if (ids.length) {
-      const used: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, url: true } }).catch(() => []);
-      for (const u of used) if (typeof u.url === 'string') byId.set(String(u.id), u.url);
+      const used: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, url: true, subject: true } }).catch(() => []);
+      for (const u of used) if (typeof u.url === 'string') { byId.set(String(u.id), u.url); if (u.subject) subjectOf.set(String(u.id), String(u.subject)); }
     }
-    const taken = new Set<string>(); const old = new Set<string>(); const reusedDays: string[] = [];
+    const taken = new Set<string>(); const old = new Set<string>(); const reusedDays: string[] = []; const recent: string[] = [];
     for (const r of rows) {
       const urls = [...(Array.isArray(r.media) ? r.media : []).map((m: Row) => m?.url).filter((u: unknown): u is string => typeof u === 'string'), ...(Array.isArray(r.assetIds) ? r.assetIds : []).map((id: string) => byId.get(String(id))).filter((u: unknown): u is string => typeof u === 'string')];
       const went = r.status === 'posted' || r.status === 'publishing';
       const at = new Date(r.postedAt ?? r.scheduledAt ?? now).getTime();
       const longAgo = went && now - at > REUSE_AFTER_DAYS * 86_400_000;
       for (const u of urls) (longAgo ? old : taken).add(u);
+      // rt649: what the posts of the last weeks (and those waiting to go out) showed, so the next one shows something else
+      if (Math.abs(now - at) <= SAME_SUBJECT_DAYS * 86_400_000) for (const id of (Array.isArray(r.assetIds) ? r.assetIds : [])) { const sj = subjectOf.get(String(id)); if (sj) recent.push(sj); }
       if (REUSED_NOTE.test(String(r.teamNote ?? '')) && r.scheduledAt) reusedDays.push(new Date(r.scheduledAt).toISOString().slice(0, 10));
     }
-    return { taken, again: new Set([...old].filter((u) => !taken.has(u))), reusedDays };
+    return { taken, again: new Set([...old].filter((u) => !taken.has(u))), reusedDays, recent };
   }
   /** Addresses that may not be picked: in a post to come, or shown within the last REUSE_AFTER_DAYS. */
   private async taken(tenantId: string, except?: string | null): Promise<Set<string>> { return (await this.shown(tenantId, except)).taken; }
@@ -209,12 +211,12 @@ export class PlanDraftService {
     const defs = foldersFor(styleFor(info.industry).key);
     const bin = await this.bin(tenantId);
     const shown = await this.shown(tenantId);
-    let picked = pickBin(bin, e, shown.taken, defs, { again: shown.again });
+    let picked = pickBin(bin, e, shown.taken, defs, { again: shown.again, recent: shown.recent });
     // rt648: a post made from a file that already went out is the last resort, and never two in one week — when
     // another such post sits within REUSE_GAP_DAYS, this day is drafted without it and the shop is asked instead.
     let reused = picked.some((a) => shown.again.has(a.url));
     if (reused && shown.reusedDays.some((d) => Math.abs(daysBetween(d, day)) <= REUSE_GAP_DAYS)) {
-      picked = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs);
+      picked = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent });
       reused = false;
     }
     const want = wantedFolders(e, defs);
@@ -325,7 +327,7 @@ export class PlanDraftService {
     }).catch(() => []);
     const heldIn = (key: string) => heldRows.filter((r) => (folderOfItem({ category: r.category, flags: Array.isArray(r.flags) ? r.flags : [] }, defs) ?? 'other') === key);
     return {
-      trade: style.label, today, coverDays: COVER_DAYS, dueDaysBefore: DUE_DAYS_BEFORE,
+      trade: style.label, lang: info.lang, today, coverDays: COVER_DAYS, dueDaysBefore: DUE_DAYS_BEFORE,
       summary: { total: cover.total, covered: cover.covered, short: cover.short, clipShort: cover.clipShort, firstDue: cover.firstDue, daysLeft: cover.firstDue ? daysBetween(today, cover.firstDue) : null },
       folders: cover.folders.map((f) => ({
         ...f, daysLeft: f.due ? daysBetween(today, f.due) : null, planDays: planDaysOf(f.key, defs),

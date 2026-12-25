@@ -10,16 +10,8 @@
  */
 import { AutopilotScreen } from '../../../../components/office/AutopilotScreen';
 
-const link = { fontSize: 13, fontWeight: 600, padding: '6px 12px', borderRadius: 9, border: '1px solid var(--line)', textDecoration: 'none', color: 'inherit' } as const;
-
+// rt649: the two links ("Thiết kế ảnh", "Dựng video AI") moved into the page's own third card — fixed over the corner
+// they covered the "ask the shop" column of the new layout.
 export default function LibraryPage() {
-  return (
-    <>
-      <div style={{ position: 'fixed', right: 'max(16px, env(safe-area-inset-right, 0px))', bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', zIndex: 20, display: 'flex', gap: 6, background: 'var(--c111827)', padding: 6, borderRadius: 12, border: '1px solid var(--line)', boxShadow: '0 4px 14px rgba(0,0,0,.12)' }}>
-        <a href="/salon/office/studio" style={link}>🖼 Thiết kế ảnh</a>
-        <a href="/salon/office/video" style={link}>🎬 Dựng video AI</a>
-      </div>
-      <AutopilotScreen binOnly />
-    </>
-  );
+  return <AutopilotScreen binOnly />;
 }

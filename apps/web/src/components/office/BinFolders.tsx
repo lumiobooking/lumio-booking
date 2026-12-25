@@ -20,7 +20,7 @@ interface Held { id: string; thumb: string | null; isVideo: boolean; subject: st
 interface Folder { held?: Held[]; heldCount?: number; key: string; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; daysLeft: number | null; days: string[]; items: Item[]; photos?: number; clips?: number; clipDays?: string[]; /** rt647: days of the month's route that take their picture from this folder */ planDays?: number[]; /** rt648: unused files sent within the last two weeks */ fresh?: number }
 interface Day { day: string; topic: string; folder: string; folderName: string; state: 'done' | 'ok' | 'alt' | 'missing'; due: string; note: string; video?: boolean; stills?: boolean }
 interface View {
-  trade: string; today: string; coverDays: number; dueDaysBefore: number;
+  trade: string; /** rt649: the language of the shop's market — what a message TO the shop is written in */ lang?: 'vi' | 'en' | 'fr'; today: string; coverDays: number; dueDaysBefore: number;
   summary: { total: number; covered: number; short: number; clipShort?: number; firstDue: string | null; daysLeft: number | null };
   folders: Folder[]; days: Day[]; others: { reading: number; faces: number; used: number; rejected: number };
   /** rt648: drafts made without a picture from their own folder, for which a fitting file has since arrived */
@@ -29,6 +29,11 @@ interface View {
 }
 
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+/** rt649: what to shoot for each folder, in the shop's own language (the folders' on-screen names are the team's). */
+const FOLDER_ASK: Record<'en' | 'fr', Record<string, string>> = {
+  en: { main: 'finished work, close up', process: 'the work being done', space: 'the shop: corners, seating, the sign outside', team: 'the team or the owner', product: 'the products you use and sell', promo: 'pictures for the current offer', customer: 'happy customers or their kind words (with their OK)' },
+  fr: { main: 'le résultat fini, en gros plan', process: 'le travail en cours', space: 'le commerce : coins, sièges, enseigne', team: 'l\'équipe ou la propriétaire', product: 'les produits utilisés et vendus', promo: 'des images pour l\'offre en cours', customer: 'des clients satisfaits ou leurs bons mots (avec leur accord)' },
+};
 
 export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
   token: string | null; L: (vi: string, en: string) => string;
@@ -49,16 +54,24 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
   // day, by when, and three things that keep a clip from being turned away (most rejected clips are blurry, too
   // short, or show another shop's name).
   const [copied, setCopied] = useState(false);
+  // rt649: the message is FOR THE SHOP, so it is written in the language of the shop's market — not in the language the
+  // team member happens to read the screen in (a Vietnamese message was being copied for English-market shops).
   const shotList = (v: View): { lines: string[]; text: string } => {
+    const lang = v.lang ?? 'vi';
+    const M = (vi: string, en: string, fr: string) => (lang === 'vi' ? vi : lang === 'fr' ? fr : en);
     const need = v.days.filter((d) => d.state === 'missing' || d.state === 'alt' || d.stills);
-    const dmy = (k: string) => `${Number(k.slice(8, 10))}/${Number(k.slice(5, 7))}`;
+    const dmy = (k: string) => (lang === 'en' ? `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))}` : `${Number(k.slice(8, 10))}/${Number(k.slice(5, 7))}`);
     const lines = need.map((d) => {
       const f = v.folders.find((x) => x.key === d.folder);
-      const what = d.video ? L('1–3 clip, mỗi clip 8–15 giây', '1–3 clips of 8–15 seconds') : L('3–4 ảnh', '3–4 photos');
-      return `${L('Trước', 'By')} ${dmy(d.due)} · ${what} · ${d.folderName}: ${f?.put ?? ''} (${L('cho bài', 'for the post of')} ${dmy(d.day)}: ${d.topic})`;
+      const what = d.video ? M('1–3 clip, mỗi clip 8–15 giây', '1–3 clips of 8–15 seconds each', '1 à 3 clips de 8 à 15 secondes') : M('3–4 ảnh', '3–4 photos', '3 ou 4 photos');
+      // the folder's own words are the team's (Vietnamese); a shop in another market gets the plain ask and the date only
+      return lang === 'vi' ? `Trước ${dmy(d.due)} · ${what} · ${d.folderName}: ${f?.put ?? ''} (cho bài ${dmy(d.day)}: ${d.topic})`
+        : `${M('', 'By', 'Avant le')} ${dmy(d.due)} · ${what} · ${FOLDER_ASK[lang][d.folder] ?? ''} (${M('', 'for the post of', 'pour la publication du')} ${dmy(d.day)})`;
     });
-    const tips = [L('Quay nơi đủ sáng, lau ống kính trước khi quay.', 'Shoot in good light; wipe the lens first.'), L('Giữ máy đứng yên ít nhất 5 giây mỗi cảnh, quay dọc.', 'Hold still for at least 5 seconds a shot, upright.'), L('Không để lọt tên, logo tiệm khác; khách có mặt thì hỏi ý khách trước.', 'No other shop\'s name or logo in frame; ask a customer before showing their face.')];
-    const text = [L('Tiệm ơi, tuần này Lumio cần mấy thứ sau để làm bài cho tiệm:', 'This week Lumio needs the following for your posts:'), ...lines.map((l, i) => `${i + 1}. ${l}`), '', L('Lưu ý khi quay:', 'When shooting:'), ...tips.map((t) => `- ${t}`), '', L(`Tiệm gửi tại ${typeof window !== 'undefined' ? window.location.origin : ''}/salon/media (đăng nhập tài khoản tiệm, bấm đúng ô rồi chọn ảnh, video), hoặc bỏ vào thư mục Google Drive của tiệm.`, `Send them at ${typeof window !== 'undefined' ? window.location.origin : ''}/salon/media (sign in with the shop's account, tap the matching box), or drop them in the shop's Google Drive folder.`)].join('\n');
+    const tips = [M('Quay nơi đủ sáng, lau ống kính trước khi quay.', 'Shoot in good light and wipe the lens first.', 'Filmez dans un endroit bien éclairé et essuyez l\'objectif avant.'), M('Giữ máy đứng yên ít nhất 5 giây mỗi cảnh, quay dọc.', 'Hold the phone still for at least 5 seconds a shot, upright.', 'Tenez le téléphone immobile au moins 5 secondes par plan, à la verticale.'), M('Không để lọt tên, logo tiệm khác; khách có mặt thì hỏi ý khách trước.', 'Keep other businesses\' names and logos out of frame; ask a customer before showing their face.', 'Aucun nom ni logo d\'un autre commerce à l\'image; demandez l\'accord du client avant de montrer son visage.')];
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const text = [M('Tiệm ơi, tuần này Lumio cần mấy thứ sau để làm bài cho tiệm:', 'Hi! This week Lumio needs the following to make your posts:', 'Bonjour! Cette semaine, Lumio a besoin de ceci pour préparer vos publications :'), ...lines.map((l, i) => `${i + 1}. ${l}`), '', M('Lưu ý khi quay:', 'When shooting:', 'Pour le tournage :'), ...tips.map((t) => `- ${t}`), '',
+      M(`Tiệm gửi tại ${origin}/salon/media (đăng nhập tài khoản tiệm, bấm đúng ô rồi chọn ảnh, video), hoặc bỏ vào thư mục Google Drive của tiệm.`, `Send them at ${origin}/salon/media (sign in with your shop account and tap the matching box), or drop them in your shop's Google Drive folder.`, `Envoyez-les sur ${origin}/salon/media (connectez-vous avec le compte du commerce et touchez la case correspondante), ou déposez-les dans le dossier Google Drive du commerce.`)].join('\n');
     return { lines, text };
   };
   // rt630: the shop (or the team for it) confirms the customer agreed — the file then goes back through the library's checks
@@ -235,6 +248,11 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
               ))}
               <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{L('File chờ đồng ý hoặc bị loại nằm trong ô của nó: bấm "Xem file trong ô này" để thấy lý do.', 'Waiting and rejected files sit in their box: open it to see why.')}</span>
               {view.rules && <span style={{ fontSize: 12, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{L(`Cũ và mới: file đã lên bài không được lấy lại trong ${view.rules.reuseAfterDays} ngày. File gửi trong ${view.rules.freshDays} ngày gần nhất được dùng trước. Hết file chưa dùng thì máy mới dùng lại file cũ, tối đa một bài mỗi ${view.rules.reuseGapDays} ngày, và ghi rõ "DÙNG LẠI" trong ghi chú của bài.`, `Old and new: a posted file is not picked again for ${view.rules.reuseAfterDays} days. Files sent in the last ${view.rules.freshDays} days go first. Only when nothing unused is left is an old file used again, at most one post every ${view.rules.reuseGapDays} days, marked in the post's note.`)}</span>}
+              {/* rt649: these two sat in a bar fixed over the page's corner and covered this column */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <a href="/salon/office/studio" style={{ ...ghost, flex: '1 1 120px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{L('Thiết kế ảnh', 'Design a picture')}</a>
+                <a href="/salon/office/video" style={{ ...ghost, flex: '1 1 120px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{L('Dựng video AI', 'Make an AI video')}</a>
+              </div>
               <button type="button" onClick={() => setHow((x) => !x)} aria-expanded={how} style={ghost}>
                 {how ? L('Ẩn cách gửi qua Google Drive', 'Hide the Google Drive way') : L('Cách gửi qua Google Drive', 'Sending through Google Drive')}
               </button>

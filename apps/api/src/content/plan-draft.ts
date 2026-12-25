@@ -15,6 +15,7 @@
 import { isBeforeAfter } from './reel-story';
 import { nameNote } from './lang-guard';
 import { hintOf, topicMatch } from './bin-hint';
+import { plain } from './bin-hint';
 import { slotFoldersFor, fitOf, slotOfEntry, type FolderDef, type FolderKey } from './plan-folders';
 import type { PlanEntry } from './plan-sheet';
 
@@ -73,6 +74,21 @@ export function wantedFolders(e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail'>,
  * upcoming post, never a face the salon has not cleared, the subject's
  * categories first, then the best-rated, then the newest.
  */
+/** rt649: how far back a post counts as "recent" when keeping the same subject from showing twice running. */
+export const SAME_SUBJECT_DAYS = 21;
+/** The words of a library description that say WHAT is shown (no filler), for telling two pictures of one thing apart from two things. */
+export function subjectKey(text: string | null | undefined): Set<string> {
+  return new Set(plain(String(text ?? '')).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !SUBJECT_FILLER.has(w)));
+}
+const SUBJECT_FILLER = new Set(['the', 'and', 'with', 'for', 'bo', 'mong', 'nail', 'nails', 'anh', 'hinh', 'clip', 'video', 'cua', 'mot', 'tay', 'photo', 'picture', 'set', 'hand', 'hands']);
+/** Two descriptions are of the same thing when most of the shorter one's words are in the other. */
+export function sameSubject(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  const small = a.size <= b.size ? a : b; const big = small === a ? b : a;
+  if (small.size < 2) return false;
+  let hit = 0; for (const w of small) if (big.has(w)) hit += 1;
+  return hit / small.size >= 0.75;
+}
+
 /** rt648: a file the shop sent within this many days is "new": between two files that fit a day equally, the new one goes first. */
 export const FRESH_DAYS = 14;
 /** rt648: a file that went out in a post may be used again only after this many days — and then only when nothing unused fits. */
@@ -83,7 +99,7 @@ export const isFresh = (a: Pick<BinItem, 'createdAt'>, now: Date = new Date()) =
 
 export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>, defs?: readonly FolderDef[],
   /** rt648: `again` = addresses of files that already went out in a post long enough ago to be used once more (see REUSE_AFTER_DAYS) */
-  o: { now?: Date; again?: ReadonlySet<string> } = {}): BinItem[] {
+  o: { now?: Date; again?: ReadonlySet<string>; /** rt649: what the shop's posts of the last weeks showed, in the library's own words */ recent?: readonly string[] } = {}): BinItem[] {
   const now = o.now ?? new Date();
   // rt648 — OLD AND NEW. A file never posted always comes before one that was (a stand-in folder's unused picture
   // before the day's own folder's posted one: the feed must not show the same nails twice while anything else is
@@ -91,6 +107,11 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   // so what the shop has just shot is what its customers see next.
   const again = (a: BinItem) => (o.again?.has(a.url) ? 1 : 0);
   const fresh = (a: BinItem) => (isFresh(a, now) ? 1 : 0);
+  // rt649 — NOT THE SAME SET TWICE IN A ROW. Two different photos of one set of nails are not duplicates to the
+  // fingerprint, but to a follower they are the same post again. Between files that fit the day equally, one whose
+  // subject the shop's recent posts already showed goes after one they did not.
+  const seen = (o.recent ?? []).map(subjectKey).filter((k) => k.size >= 2);
+  const shownBefore = (a: BinItem) => { const k = subjectKey(a.subject); return k.size >= 2 && seen.some((r) => sameSubject(k, r)) ? 1 : 0; };
   const video = /video|reel|clip/i.test(e.format);
   const many = /album|carousel/i.test(e.format) ? 4 : 1;
   const want = wantedCategories(e);
@@ -110,7 +131,7 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   // rt642: a "before" picture is never a post's own picture — only the first half of a before/after (below)
   const ok = items.filter((a) => clean(a) && !a.flags.includes('before') && allowed(a));
   const pool = (wantVideo: boolean) => ok.filter((a) => (a.mediaType === 'video') === wantVideo)
-    .sort((a, b) => forDay(b) - forDay(a) || again(a) - again(b) || tier(a) - tier(b) || fit(b) - fit(a) || fresh(b) - fresh(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+    .sort((a, b) => forDay(b) - forDay(a) || again(a) - again(b) || tier(a) - tier(b) || fit(b) - fit(a) || shownBefore(a) - shownBefore(b) || fresh(b) - fresh(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
   if (video && isBeforeAfter(e)) {
     // rt642: the shop's own "before" picture, then up to two finished ones — stills only, so the order on screen is the order here
     const before = items.filter((a) => clean(a) && a.flags.includes('before') && a.mediaType !== 'video').sort((a, b) => fit(b) - fit(a) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime())[0];

@@ -5,7 +5,7 @@
  *  • between two files that fit a day equally, the one the shop has just sent goes first;
  *  • all of it reads the token's tenant only.
  */
-import { pickBin, isFresh, FRESH_DAYS, REUSE_AFTER_DAYS, type BinItem } from './plan-draft';
+import { pickBin, isFresh, sameSubject, subjectKey, FRESH_DAYS, REUSE_AFTER_DAYS, type BinItem } from './plan-draft';
 import { foldersFor } from './plan-folders';
 import { PlanDraftService } from './plan-draft.service';
 
@@ -33,6 +33,24 @@ describe('rt648 — the picker tells old from new', () => {
     const e = { ...day, detail: 'Chủ đề: Dịch vụ nổi bật · Mục tiêu: Tạo nhu cầu' }; // Thành phẩm, stand-in Quá trình
     expect(pickBin([shown, standIn], e, new Set(), defs, { now: NOW, again: new Set([shown.url]) })[0].id).toBe('proc');
     expect(pickBin([shown], e, new Set(), defs, { now: NOW, again: new Set([shown.url]) })[0].id).toBe('shown');
+  });
+});
+
+describe('rt649 — not the same set twice running', () => {
+  it('two descriptions of one set read as the same; two different sets do not', () => {
+    expect(sameSubject(subjectKey('Pink chrome almond nails with gold flakes'), subjectKey('pink chrome almond nails, gold flakes, close up'))).toBe(true);
+    expect(sameSubject(subjectKey('Pink chrome almond nails with gold flakes'), subjectKey('White french tips on short square nails'))).toBe(false);
+    expect(sameSubject(subjectKey('nails'), subjectKey('nails'))).toBe(false); // one filler word says nothing
+  });
+  it('a set the recent posts already showed goes after one they did not, when both fit the day', () => {
+    const shownSet = item('again', { subject: 'pink chrome almond nails gold flakes', quality: 95 });
+    const other = item('other', { subject: 'white french tips short square', quality: 60 });
+    expect(pickBin([shownSet, other], day, new Set(), defs, { now: NOW, recent: ['Pink chrome almond nails with gold flakes'] })[0].id).toBe('other');
+    expect(pickBin([shownSet, other], day, new Set(), defs, { now: NOW })[0].id).toBe('again');
+  });
+  it('but it is still used when it is all there is', () => {
+    const only = item('again', { subject: 'pink chrome almond nails gold flakes' });
+    expect(pickBin([only], day, new Set(), defs, { now: NOW, recent: ['pink chrome almond nails gold flakes'] })[0].id).toBe('again');
   });
 });
 

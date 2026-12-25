@@ -181,7 +181,7 @@ export function sourcesOf(shot: ReelShot): number[] { return shot.src2 !== undef
 
 // ------------------------------------------------------------------ painting
 
-interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string }
+interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string }
 type Pal = Record<string, string>;
 const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
 const track = (ctx: Ctx, px: number) => { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* no tracking */ } };
@@ -535,6 +535,15 @@ export function storySlots(plan: ReelPlan, n: number): { from: number; len: numb
 }
 
 /**
+ * rt640: the picture pushes in a touch as each line of the story lands and settles back — the small "punch" an editor
+ * puts on a point being made. 1 = no push. Pure.
+ */
+export function storyPunch(plan: ReelPlan, T: number, lines: number): number {
+  for (const s of storySlots(plan, lines)) { const q = T - s.from; if (q >= 0 && q < 0.5) return 1 + 0.045 * (1 - ease(q / 0.5)); }
+  return 1;
+}
+
+/**
  * rt639 — THE STORY ON THE SCREEN. Between the hook and the invitation a reel now says something every couple of
  * seconds, in the way its story calls for: a numbered step with the row of steps under it, a large numeral beside a
  * tip, a question on a light plate and its answer on the shop's colour, or a fine line naming the detail in view with
@@ -634,20 +643,24 @@ export function paintEnd(ctx: Ctx, W: number, H: number, plan: ReelPlan, t: numb
   const name = calm || !clean ? up(w.salon) : w.salon;
   const f = fitted(ctx, face, name, wide, 2, (calm ? 120 : clean ? 104 : 170) * k, 56 * k, H * 0.2, 1.04);
   const a1 = popIn(t - 0.05); const top = H * 0.36;
-  ctx.textAlign = 'center'; ctx.fillStyle = ink; ctx.font = face(f.px); if (calm) track(ctx, f.px * 0.12);
-  ctx.save(); ctx.globalAlpha = a1.alpha; ctx.translate(cx, top); ctx.scale(a1.scale, a1.scale);
+  // rt640: the end card is set centred, or ranged left on the safe margin with a bar of the shop's colour — by the reel's seed
+  const left = plan.alt % 3 === 1; const ax = left ? W * SAFE.x0 : cx; const side: CanvasTextAlign = left ? 'left' : 'center';
+  if (left) { ctx.save(); ctx.globalAlpha = ease(t / 0.4); ctx.fillStyle = pal.accent; ctx.fillRect(ax - 34 * k, top - 10 * k, 10 * k, (f.lines.length * f.px * 1.04 + 20 * k) * ease(t / 0.5)); ctx.restore(); }
+  if (w.tag) { const px = 30 * k; ctx.save(); ctx.globalAlpha = ease((t - 0.2) / 0.35); ctx.textAlign = side; ctx.fillStyle = clean ? pal.accentDeep : pal.cream; ctx.font = monoFont(px, true); track(ctx, px * 0.16); ctx.fillText(up(w.tag).slice(0, 34), ax, top - 44 * k); track(ctx, 0); ctx.restore(); }
+  ctx.textAlign = side; ctx.fillStyle = ink; ctx.font = face(f.px); if (calm) track(ctx, f.px * 0.12);
+  ctx.save(); ctx.globalAlpha = a1.alpha; ctx.translate(ax, top); ctx.scale(a1.scale, a1.scale);
   f.lines.forEach((line, n) => ctx.fillText(line, 0, f.px * 0.86 + n * f.px * 1.04)); ctx.restore(); track(ctx, 0);
   const below = top + f.lines.length * f.px * 1.04;
   const a2 = ease((t - 0.3) / 0.35);
-  ctx.globalAlpha = a2; ctx.fillRect(cx - 50 * k * a2, below + 34 * k, 100 * k * a2, 3 * k);
+  ctx.globalAlpha = a2; ctx.fillRect(left ? ax : cx - 50 * k * a2, below + 34 * k, 100 * k * a2, 3 * k);
   const a3 = popIn(t - 0.5);
   if (w.sub && a3.alpha > 0) {
     const px = 56 * k; ctx.font = bodyFont(px, 700); const text = `${w.sub} →`; const tw = ctx.measureText(text).width;
     ctx.save(); ctx.globalAlpha = a3.alpha; ctx.textAlign = 'left';
-    invite(ctx, text, cx - tw / 2, below + 150 * k, px, clean || !calm ? pal.accent : pal.cream, clean || !calm ? pal.onAccent : pal.ink, t - 0.5); ctx.restore();
+    invite(ctx, text, left ? ax + px * 0.5 : cx - tw / 2, below + 150 * k, px, clean || !calm ? pal.accent : pal.cream, clean || !calm ? pal.onAccent : pal.ink, t - 0.5); ctx.restore();
   }
   const a4 = ease((t - 0.75) / 0.4);
-  if (w.link && a4 > 0) { const px = 30 * k; ctx.globalAlpha = a4; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.font = monoFont(px); ctx.fillText(w.link.slice(0, 44), cx, below + 262 * k); }
+  if (w.link && a4 > 0) { const px = 30 * k; ctx.globalAlpha = a4; ctx.fillStyle = ink; ctx.textAlign = side; ctx.font = monoFont(px); ctx.fillText(w.link.slice(0, 44), ax, below + 262 * k); }
   ctx.restore();
 }
 

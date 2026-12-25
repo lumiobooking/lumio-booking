@@ -1,4 +1,5 @@
 import { PLAN_SHEET_KEY, followsRoute } from './plan-sheet';
+import { splitScenes, storyAsk, type ReelStory, type StoryKind } from './reel-story';
 import { wornLately } from './shop-signature';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, StaffRole, UserRole } from '@prisma/client';
@@ -549,7 +550,7 @@ export class AutopilotService {
     const link = printedLink(shop.bookingUrl);
     let planned = 0;
     for (const [i, p] of plan.posts.entries()) {
-      const { caption, headline } = await this.writeCaption(tenantId, info, p, shop, recent, lang, (style as { voice?: string }).voice);
+      const { caption, headline, story } = await this.writeCaption(tenantId, info, p, shop, recent, lang, (style as { voice?: string }).voice);
       recent.unshift(caption);
       const lead = byId.get(p.assetIds[0]);
       const spec = designSpecFor(p, i, {
@@ -557,6 +558,8 @@ export class AutopilotService {
         headline: inLanguage(headline, lang, fallbackHeadline(p.category, lang, info.industry), info.name), lang, accent, salon: info.name, link, music: settings.music, voice: settings.voice,
         style, framing: lead ? cleanFraming(lead.framing) : null,
       });
+      // rt640: a reel made by the automatic poster shows its story on screen too (the lines came with its caption)
+      if (spec.kind === 'reel' && story) (spec as { story?: unknown }).story = story;
       // rt621: the next post of this run must not be offered what this one was
       const made = spec as { reel?: string; options?: { recipe?: string }[] };
       if (spec.kind === 'reel') { if (made.reel) wornReels.unshift(made.reel); } else for (const o of made.options ?? []) if (o.recipe) wornLooks.unshift(o.recipe);
@@ -609,8 +612,10 @@ export class AutopilotService {
   private async writeCaption(
     tenantId: string, info: { name: string; market: string; restaurant: boolean; city: string; tz: string; industry?: string },
     p: PlannedPost, shop: Parameters<typeof checkPost>[1], recent: string[], lang: 'vi' | 'en' | 'fr', voice?: string,
-  ): Promise<{ caption: string; headline: string | null }> {
-    const fallback = { caption: fallbackCaption(info.name, p.category, p.subjects, lang), headline: null };
+  ): Promise<{ caption: string; headline: string | null; story: ReelStory | null }> {
+    const fallback = { caption: fallbackCaption(info.name, p.category, p.subjects, lang), headline: null, story: null };
+    // rt640: a reel's request also asks for the lines shown on screen — its steps when the clip is of work being done, else the details in view
+    const kind: StoryKind | null = p.kind === 'video' || p.kind === 'slideshow' ? (p.category === 'process' ? 'steps' : 'detail') : null;
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fallback;
     const month = new Date(p.slot.at).toLocaleDateString('en-US', { month: 'long', timeZone: info.tz });
     const ask = [
@@ -625,13 +630,14 @@ export class AutopilotService {
       'end with an invitation to book online. NO hashtags, NO phone numbers, NO links, NO prices, NO offers or discounts,',
       'NO opening hours — the post footer adds contact details. Never invent facts.',
       'Reply in this shape only: first line a 2–5 word headline for the picture (same language, no emoji, no numbers), then a blank line, then the caption.',
+      ...(kind ? [storyAsk(kind)] : []),
     ].join('\n');
     let lastProblems: string[] = [];
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const out = await llmChat({
         system: 'You write social media captions for one small local business. Plain text only.',
         messages: [{ role: 'user', content: attempt === 0 ? ask : `${ask}\n\nYour last try failed these checks: ${lastProblems.join(' ')} Write a different caption.` }],
-        max_tokens: 300,
+        max_tokens: kind ? 380 : 300,
         timeoutMs: 25_000,
       });
       this.usage?.record({
@@ -639,14 +645,18 @@ export class AutopilotService {
         model: out.ok ? out.reply.usage?.model ?? 'unknown' : 'unknown',
         input: out.ok ? out.reply.usage?.input ?? 0 : 0, output: out.ok ? out.reply.usage?.output ?? 0 : 0,
       });
-      const split = splitHeadline(textOf(out));
+      const cut = splitScenes(textOf(out), kind);
+      const split = splitHeadline(cut.body);
       const text = split.caption.replace(/^["“]|["”]$/g, '').trim();
       if (!text) continue;
       const findings = checkPost(`${split.headline ?? ''}\n${text}`, shop).findings.length;
       lastProblems = captionProblems(text, findings, recent);
       // rt614: one language per post, and the shop's — a caption or headline that drifts into another language is written again
       if (wrongLanguage(`${split.headline ?? ''}\n${text}`, lang, info.name)) lastProblems.push(`Write ONLY in ${LANG_NAME[lang].en} — not one sentence in another language.`);
-      if (!lastProblems.length) return { caption: text, headline: split.headline };
+      if (!lastProblems.length) {
+        const lines = kind && cut.lines.length && !wrongLanguage(cut.lines.join('. '), lang, info.name) && !checkPost(cut.lines.join('. '), shop).findings.length ? cut.lines : [];
+        return { caption: text, headline: split.headline, story: kind && lines.length >= 2 ? { kind, lines } : null };
+      }
     }
     return fallback;
   }

@@ -12,7 +12,7 @@ import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Tra
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
-import { isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
+import { isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -26,6 +26,8 @@ export interface DesignSpec {
   vary?: number;
   /** rt639: the lines shown on screen during the reel (its steps, tips, question and answer, or details) */
   story?: unknown;
+  /** rt640: the service this reel is about and how long it takes ("Pedicure · 45 min"), from the shop's own menu */
+  tag?: string;
   /** rt367: the trade's house style and the lead picture's composition (absent on older posts) */
   industry?: string; layout?: Layout; place?: Place; type?: TypeFace; transition?: Transition; mood?: Mood;
   photoHold?: number; clipMax?: number; motion?: number; focus?: [number, number];
@@ -500,7 +502,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, plan.total, spec.look, spec.mood);
     const lead = pics()[0];
     const pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null, spec.sig?.paper);
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice };
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined };
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     // the clips on screen stop with the edit's clock while the page is hidden, and go on with it
     let playing: HTMLVideoElement[] = [];
@@ -519,7 +521,12 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       await playFor(s.len, (t) => {
         frame += 1;
         if (s.ramp && t < 0.4) for (const u of on) if (u.el) u.el.playbackRate = rateAt(s, t);
-        paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
+        { // rt640: the picture pushes in a touch as each line of the story lands
+          const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story.lines.length) : 1;
+          if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
+          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
+          if (pz > 1) ctx.restore();
+        }
         // the clean frame is kept only where it is needed (the opening, and the last moments before a cut): a full-frame copy on every frame costs frames
         if (t >= s.len - 0.15 || (!first && i === 0)) holdCtx.drawImage(ctx.canvas, 0, 0);
         if (spec.fx?.includes('grain')) grain(ctx, W, H, frame);
@@ -660,7 +667,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     encoder.configure(cfg); reelRich(true);
     const total = Math.round(plan.total * FPS); const bodyFrames = Math.round(plan.body * FPS);
     let pal: ReturnType<typeof reelPalette> | null = null; let first: HTMLCanvasElement | null = null; let lastShot = -1;
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice };
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined };
     for (let f = 0; f < total; f += 1) {
       if (got.broke) throw got.broke;
       const T = f / FPS;
@@ -669,7 +676,12 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         if (i !== lastShot) { if (lastShot >= 0) snap.drawImage(hold, 0, 0); lastShot = i; }
         if (vids.length) for (const u of cast[i]) await frameOf(vids[u.src].v, u.at + t);
         if (!pal) { const lead = pics()[0]; pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null, spec.sig?.paper); }
-        paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
+        { // rt640: the picture pushes in a touch as each line of the story lands
+          const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story.lines.length) : 1;
+          if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
+          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
+          if (pz > 1) ctx.restore();
+        }
         holdCtx.drawImage(canvas, 0, 0);
         if (spec.fx?.includes('grain')) grain(ctx, W, H, f);
         paintWords(ctx, W, H, plan, T, words, pal); paintStory(ctx, W, H, plan, T, isStory(spec.story) ? spec.story : null, words, pal);

@@ -69,3 +69,25 @@ export function ctaFor(detail: string | null | undefined, lang: Lang, booking: s
   return serviceLine(title, lang) ?? (kind ? LINES[kind][lang] : booking);
 }
 export const CTA_LINES = LINES;
+
+/**
+ * rt640 — WHAT THE REEL IS ABOUT, AND HOW LONG IT TAKES: "Pedicure · 45 min", from the shop's OWN menu. Only when the
+ * day's title names a service the shop really offers; the time is the menu's (a range when several of its services
+ * are of that kind), and a service the shop has not timed (0 minutes) gives the name alone. Never a price: prices
+ * change and a reel stays up. Pure.
+ */
+const NOUN: Record<Lang, string>[] = [
+  { vi: 'Làm mày', en: 'Brows', fr: 'Sourcils' }, { vi: 'Làm mi', en: 'Lashes', fr: 'Cils' }, { vi: 'Pedicure', en: 'Pedicure', fr: 'Pédicure' },
+  { vi: 'Manicure', en: 'Manicure', fr: 'Manucure' }, { vi: 'Vẽ móng', en: 'Nail art', fr: 'Nail art' }, { vi: 'Gội đầu', en: 'Head spa', fr: 'Head spa' },
+  { vi: 'Chăm sóc da', en: 'Facial', fr: 'Soin visage' }, { vi: 'Massage', en: 'Massage', fr: 'Massage' }, { vi: 'Wax', en: 'Waxing', fr: 'Épilation' },
+];
+export function serviceTag(title: string | null | undefined, menu: { name: string; durationMinutes?: number | null }[], lang: Lang): string | null {
+  const t = plain(String(title ?? '')); const at = t ? SERVICES.findIndex(([re]) => re.test(t)) : -1;
+  if (at < 0) return null;
+  const own = menu.filter((m) => SERVICES[at][0].test(plain(String(m.name ?? ''))));
+  if (!own.length) return null; // the shop does not sell it: say nothing rather than advertise what is not on the menu
+  const mins = own.map((m) => Number(m.durationMinutes)).filter((n) => Number.isFinite(n) && n >= 10 && n <= 240);
+  if (!mins.length) return NOUN[at][lang];
+  const lo = Math.min(...mins); const hi = Math.max(...mins); const unit = lang === 'vi' ? 'phút' : 'min';
+  return `${NOUN[at][lang]} · ${lo === hi ? lo : `${lo}–${hi}`} ${unit}`;
+}

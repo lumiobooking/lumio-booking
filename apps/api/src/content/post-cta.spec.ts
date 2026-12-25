@@ -51,3 +51,17 @@ describe('rt635 the booking line names the service', () => {
     }
   });
 });
+
+describe('rt640 the service and its time, from the shop\'s own menu', () => {
+  const { serviceTag: tag } = require('./post-cta');
+  const menu = [{ name: 'Classic Pedicure', durationMinutes: 40 }, { name: 'Deluxe Spa Pedicure', durationMinutes: 60 }, { name: 'Gel Manicure', durationMinutes: 45 }, { name: 'Eyebrow wax', durationMinutes: 0 }];
+  it('names the service and the range of its times', () => {
+    expect(tag('Quy trình pedicure tại tiệm', menu, 'en')).toBe('Pedicure · 40–60 min');
+    expect(tag('Gel manicure mùa lễ', menu, 'vi')).toBe('Manicure · 45 phút');
+  });
+  it('a service the shop has not timed gives its name alone; one not on the menu gives nothing', () => {
+    expect(tag('Brows before and after', menu, 'en')).toBe('Brows');
+    expect(tag('Relaxing massage', menu, 'en')).toBeNull(); expect(tag('Bộ sưu tập mùa lễ', menu, 'en')).toBeNull(); expect(tag('Pedicure', [], 'en')).toBeNull();
+  });
+  it('never carries a price', () => { expect(tag('pedicure', [{ name: 'Pedicure $35', durationMinutes: 45 }], 'en')).toBe('Pedicure · 45 min'); });
+});

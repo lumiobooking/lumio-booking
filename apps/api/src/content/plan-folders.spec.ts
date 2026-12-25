@@ -120,6 +120,8 @@ describe('rt597 — the folder view shows a salon its own library and plan only 
     const assets = [
       { id: 'a1', tenantId: 'tenant-a', url: 'https://m/a1.jpg', status: 'ready', purgedAt: null, mediaType: 'photo', category: 'result', subject: 'Móng của A', quality: 8, flags: [], faceOk: true, createdAt: new Date() },
       { id: 'b1', tenantId: 'tenant-b', url: 'https://m/b1.jpg', status: 'ready', purgedAt: null, mediaType: 'photo', category: 'team', subject: 'Thợ của B', quality: 8, flags: [], faceOk: true, createdAt: new Date() },
+      { id: 'a2', tenantId: 'tenant-a', url: 'https://m/a2.jpg', status: 'ready', purgedAt: null, mediaType: 'photo', category: 'no-such-box', subject: 'Chưa rõ của A', quality: 8, flags: [], faceOk: true, createdAt: new Date() },
+      { id: 'b2', tenantId: 'tenant-b', url: 'https://m/b2.jpg', status: 'ready', purgedAt: null, mediaType: 'photo', category: 'no-such-box', subject: 'Chưa rõ của B', quality: 8, flags: [], faceOk: true, createdAt: new Date() },
     ];
     const seen: string[] = [];
     const hit = (w: Record<string, unknown>) => (r: Record<string, unknown>) => Object.entries(w).every(([k, v]) => (v && typeof v === 'object' && !(v instanceof Date) ? true : r[k] === v));
@@ -142,6 +144,15 @@ describe('rt597 — the folder view shows a salon its own library and plan only 
     expect(text).not.toContain('Thợ của B'); expect(text).not.toContain('Bài của tiệm B'); expect(text).not.toContain('b1');
     expect(seen.every((t) => t === 'tenant-a')).toBe(true);
     expect(v.summary).toMatchObject({ total: 1, covered: 1, short: 0 });
+  });
+  it('rt671: files in no box are counted and listed for their own salon only', async () => {
+    const { svc } = make();
+    const a = await svc.folders(owner('tenant-a'));
+    expect(a.unsorted.count).toBe(1);
+    expect(a.unsorted.items.map((i) => i.id)).toEqual(['a2']);
+    expect(JSON.stringify(a)).not.toContain('Chưa rõ của B');
+    const b = await svc.folders(owner('tenant-b'));
+    expect(b.unsorted.items.map((i) => i.id)).toEqual(['b2']);
   });
   it('a technician cannot open it; a manager can', async () => {
     const { svc } = make();

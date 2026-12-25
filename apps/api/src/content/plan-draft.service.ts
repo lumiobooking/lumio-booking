@@ -381,6 +381,12 @@ export class PlanDraftService {
       renew, rules: { freshDays: FRESH_DAYS, reuseAfterDays: REUSE_AFTER_DAYS, reuseGapDays: REUSE_GAP_DAYS },
       // rt670: what the shop sent lately, by its own day — this tenant's rows only (the query above is scoped by tenantId)
       received: receivedByDay(all.filter((r) => r.createdAt) as never, info.tz, now),
+      // rt671: files that passed the checks but sit in no folder of this trade — a person places them (this tenant's library only)
+      unsorted: {
+        count: freeItems.filter((a) => !folderOfItem(a, defs)).length,
+        items: freeItems.filter((a) => !folderOfItem(a, defs)).slice(0, 24)
+          .map((a) => ({ id: a.id, thumb: a.mediaType === 'video' ? a.posterUrl ?? null : a.url, isVideo: a.mediaType === 'video', subject: a.subject, quality: a.quality ?? null, heldFor: null, before: a.flags.includes('before'), fresh: isFresh(a, now) })),
+      },
       others: {
         reading: all.filter((r) => r.status === 'new').length,
         faces: all.filter((r) => r.status !== 'ready' && r.status !== 'used' && face(r)).length,

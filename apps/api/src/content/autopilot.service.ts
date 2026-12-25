@@ -26,6 +26,7 @@ import { folderHint, hintFlags, hintOf, isHintFlag, isBeforeDir, movedFlags } fr
 import { stripFlags } from './no-flags';
 import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
+import { cleanAlbum } from './text-album';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
@@ -859,6 +860,20 @@ export class AutopilotService {
     // the post's own photos, from its own salon only
     const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: want } }, select: { id: true, mediaType: true, url: true, framing: true } }).catch(() => []) : [];
     const photos = want.map((id) => assets.find((a) => a.id === id)).filter((a): a is Row => !!a && a.mediaType !== 'video');
+    // rt651: an album made of words has no photo to fetch — every sheet is drawn here and the post is finished in one write
+    const album = cleanAlbum(spec.text);
+    if (album && !want.length) {
+      if (!drawer.textAlbum) return false;
+      const accent = /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9';
+      const sheets = await drawer.textAlbum(album as unknown as Record<string, unknown>, { salon: String(spec.salon ?? ''), accent, sig: spec.sig as { voice?: string; paper?: string } | undefined, industry: typeof spec.industry === 'string' ? spec.industry : undefined });
+      const urls: string[] = [];
+      for (const [i, buf] of sheets.entries()) urls.push((await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: 'image/jpeg', originalname: `album-${i + 1}.jpg` })).url);
+      // only while it is still waiting: a person may have put their own picture on the post meanwhile
+      const done = await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } }, data: { media: urls.map((url) => ({ url, kind: 'image' })) as never, designState: 'done', designSpec: { ...spec, cover: urls[0] } as never } });
+      if (!done?.count) throw new Error('no longer waiting');
+      await this.audit.log({ tenantId, userId: null, action: 'autopilot.designed', resourceType: 'scheduled_post', resourceId: String(r.id), metadata: { kind: 'text_album', by: 'server', sheets: urls.length } }).catch(() => undefined);
+      return true;
+    }
     const looks = serverLooks(spec, photos.length, drawer.has);
     if (!looks) return false;
     const bufs: Buffer[] = [];

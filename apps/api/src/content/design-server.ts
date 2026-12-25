@@ -25,6 +25,8 @@ export interface Drawer {
   draw(recipe: Look, shape: 'feed' | 'wide', photos: Buffer[], words: DrawWords): Promise<Buffer>;
   /** rt613: one album picture cut to the cover's shape (1080×1350), no words on it */
   slide(photo: Buffer, focus?: [number, number], brand?: string): Promise<Buffer>;
+  /** rt651: an album made of words (no photo): every sheet, in order, as JPEGs of 1080×1350. Absent where the drawing code for it is not built. */
+  textAlbum?(album: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }): Promise<Buffer[]>;
 }
 
 /** A photo is never drawn from more pixels than this on its long side — a phone photo decoded whole is ~50 MB each. */
@@ -85,6 +87,7 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
       const c = canvas.createCanvas(s.w, s.h); c.getContext('2d').drawImage(img, 0, 0, s.w, s.h);
       return { el: c, w: s.w, h: s.h };
     };
+    const albumLib: any = fs.existsSync(path.join(lib, 'design-text-album.js')) ? require(path.join(lib, 'design-text-album.js')) : null;
     return {
       has: (look, photos) => { const r = find(look); return !!r && recipe.recipeFits(r, photos); },
       slide: async (photo, focus, brand) => {
@@ -93,6 +96,17 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
         wide.drawSlide(out.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, await picOf(photo), focus, brand);
         return out.toBuffer('image/jpeg', 92) as Buffer;
       },
+      ...(albumLib?.drawTextAlbumSlide ? {
+        textAlbum: async (album: any, words: any) => {
+          const n = albumLib.albumSheets(album); const out: Buffer[] = [];
+          for (let i = 0; i < n; i += 1) {
+            const c = canvas.createCanvas(recipe.SHEET.w, recipe.SHEET.h);
+            albumLib.drawTextAlbumSlide(c.getContext('2d'), recipe.SHEET.w, recipe.SHEET.h, album, i, words);
+            out.push(c.toBuffer('image/jpeg', 92) as Buffer);
+          }
+          return out;
+        },
+      } : {}),
       draw: async (key, shape, photos, words) => {
         const r = find(key);
         if (!r || !recipe.recipeFits(r, photos.length)) throw new Error(`recipe ${typeof key === 'string' ? key : String(key.key)}`);

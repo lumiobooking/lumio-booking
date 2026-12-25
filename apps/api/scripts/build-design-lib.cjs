@@ -13,7 +13,7 @@ const path = require('path');
 
 const SRC = path.join(__dirname, '..', '..', 'web', 'src', 'lib');
 const OUT = path.join(__dirname, '..', 'dist', 'design-lib');
-const ENTRIES = ['design-recipe', 'design-recipes', 'design-wide'];
+const ENTRIES = ['design-recipe', 'design-recipes', 'design-wide', 'design-text-album'];
 
 try {
   const ts = require('typescript');

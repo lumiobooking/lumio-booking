@@ -28,7 +28,8 @@ import {
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
 import { occasionOf } from './design-occasion';
-import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor, planDaysOf } from './plan-folders';
+import { albumAsk, cleanAlbum, isAlbumSlot, splitAlbum, type TextAlbum } from './text-album';
+import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor, planDaysOf, slotOfEntry } from './plan-folders';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HTTPS = /^https:\/\//i;
@@ -141,7 +142,7 @@ export class PlanDraftService {
   /** Addresses that may not be picked: in a post to come, or shown within the last REUSE_AFTER_DAYS. */
   private async taken(tenantId: string, except?: string | null): Promise<Set<string>> { return (await this.shown(tenantId, except)).taken; }
 
-  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null): Promise<{ text: string; headline: string | null; story: ReelStory | null; order?: number[] }> {
+  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null, /** rt651: also ask for the words of an album made of words (a knowledge day with no picture) — the same call */ wantAlbum = false): Promise<{ text: string; headline: string | null; story: ReelStory | null; order?: number[]; album?: TextAlbum | null }> {
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
     const month = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long' });
     const hasMedia = picked.length ? `It will show: ${picked.map((p) => p.subject || p.category).join('; ')}.` : 'The picture is not chosen yet.';
@@ -149,26 +150,30 @@ export class PlanDraftService {
     // rt642: a reel cut from several clips whose contents the library already knows gets one line PER CLIP (still the same call)
     const subjects = picked.length >= 2 && picked.every((p) => p.mediaType === 'video') ? picked.slice(0, 3).map((p) => String(p.subject || '').trim()) : [];
     const aligned = !!story && ['steps', 'detail', 'pov'].includes(story) && subjects.length >= 2 && subjects.every(Boolean) && new Set(subjects.map((x) => x.toLowerCase())).size >= 2;
-    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia })}${story ? `\n${aligned ? clipAsk(story, subjects) : storyAsk(story)}` : ''}`;
+    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia: wantAlbum ? 'It will be shown as a set of pictures made only of words (no photo).' : hasMedia })}${story ? `\n${aligned ? clipAsk(story, subjects) : storyAsk(story)}` : ''}${wantAlbum ? `\n${albumAsk()}` : ''}`;
     // rt614: one language per post, and the shop's. A reply that drifts into another language (the plan itself is written
     // in Vietnamese, and the model sometimes follows it) is asked for once more; a second miss is not used at all.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const out = await llmChat({
         system: 'You write social media captions for one small local business. Plain text only.',
         messages: [{ role: 'user', content: attempt === 0 ? ask : `${ask}\n\nYour last reply was not entirely in ${LANG_NAME[info.lang].en}. Write the headline and the caption ONLY in ${LANG_NAME[info.lang].en} — not one sentence in another language.` }],
-        max_tokens: story ? 500 : 400, timeoutMs: 25_000,
+        max_tokens: wantAlbum ? 700 : story ? 500 : 400, timeoutMs: 25_000,
       }).catch(() => ({ ok: false }) as { ok: false });
       const reply = out.ok ? (out as Row).reply : null;
       this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
       const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n').trim().replace(/^["“]|["”]$/g, '');
       if (!text) break;
-      const byClip = aligned && story ? splitClipScenes(text, story, subjects.length) : null;
-      const cut = byClip ?? splitScenes(text, story);
+      // rt651: the album's words come off the end first; they obey the one-language rule like everything printed
+      const al = wantAlbum ? splitAlbum(text, info.lang) : null;
+      const albumText = al?.album ? [al.album.kicker, al.album.title, al.album.sub, al.album.close, ...al.album.panels.flatMap((p) => [p.word, ...p.points])].join('. ') : '';
+      const album = al?.album && !wrongLanguage(albumText, info.lang, info.name) ? al.album : null;
+      const byClip = aligned && story ? splitClipScenes(al ? al.body : text, story, subjects.length) : null;
+      const cut = byClip ?? splitScenes(al ? al.body : text, story);
       const split = splitHeadline(cut.body);
       if (!wrongLanguage(`${split.headline ?? ''}\n${split.caption}`, info.lang, info.name)) {
         // the on-screen lines obey the same one-language rule; a line in another language drops the whole story, not the post
         const lines = story && cut.lines.length && !wrongLanguage(cut.lines.join('. '), info.lang, info.name) ? cut.lines : [];
-        return { text: split.caption, headline: split.headline, story: story && lines.length >= 2 ? { kind: story, lines, ...(byClip ? { by: 'clip' as const } : {}) } : null, ...(byClip && lines.length ? { order: byClip.order } : {}) };
+        return { text: split.caption, headline: split.headline, story: story && lines.length >= 2 ? { kind: story, lines, ...(byClip ? { by: 'clip' as const } : {}) } : null, ...(byClip && lines.length ? { order: byClip.order } : {}), ...(wantAlbum ? { album } : {}) };
       }
     }
     return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
@@ -224,7 +229,11 @@ export class PlanDraftService {
       ? ` Ảnh thay thế: bài này cần ảnh thư mục "${defs.find((d) => d.key === want.first)?.name}", kho chưa có nên máy lấy tạm ảnh khác — nên đổi khi tiệm gửi ảnh đúng loại.` : '';
     // rt642: a day that opens on the shop's own "before" picture is a before/after: its two words are fixed, nothing is asked for
     const ba = !!picked[0]?.flags.includes('before');
-    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked, ba ? null : storyKind(e));
+    // rt651: a knowledge day with nothing to show is drawn as an album of words — asked for with the caption, never for a
+    // subject that needs the real picture (the team, the room, a result)
+    const wantAlbum = !picked.length && isAlbumSlot(slotOfEntry(e));
+    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked, ba ? null : storyKind(e), wantAlbum);
+    const album = wantAlbum ? written.album ?? null : null;
     if (ba) written.story = baStory(info.lang);
     // rt642: lines written per clip → the clips play in the order the lines were given (the order the service happens)
     if (written.order?.length) { const o = written.order; picked = [...o.map((i) => picked[i]), ...picked.filter((_, i) => !o.includes(i))].filter(Boolean); }
@@ -240,6 +249,8 @@ export class PlanDraftService {
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Máy đang dựng ${design.kind === 'video' || design.kind === 'slideshow' ? 'video' : 'ảnh'} từ kho theo phong cách của tiệm; dựng xong bài tự cập nhật. Đổi ảnh/clip thì máy thôi dựng.`
       : picked.length
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Ảnh/clip gợi ý từ kho, đổi nếu chưa hợp.`
+      : album
+      ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh cho chủ đề này nên máy dựng bộ ảnh chữ ${2 + album.panels.length} trang (không dùng ảnh tiệm); dựng xong bài tự cập nhật. Nhân viên đọc kỹ từng trang trước khi duyệt; tiệm gửi ảnh thì đổi được.`
       : `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh/clip hợp — chọn trong kho hoặc chuyển cho thiết kế.`;
     const again = reused ? ` ${REUSED_TEXT} (hơn ${REUSE_AFTER_DAYS} ngày trước) vì kho không còn file chưa dùng cho chủ đề này. Máy đã chọn kiểu thiết kế khác lần trước; nhân viên xem kỹ trước khi duyệt và đổi ngay khi tiệm gửi file mới.` : '';
     const r = await this.publisher.save(who, { channels: channelsOf(e.air), message, media, scheduledAt: `${day}T${DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${note}${standIn}${again}` });
@@ -253,6 +264,14 @@ export class PlanDraftService {
         const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, reused ? 1 : 0, written.story);
         await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
+    }
+    if (album && !design) {
+      try {
+        // the shop's own colours, paper and voice, by the same road as a photo design (nothing of another shop's is read)
+        const base = await this.specOf(tenantId, info, day, e, { kind: 'photo', assetIds: [] }, inLanguage(written.headline, info.lang, album.title, info.name), null, 1, 0, null) as Record<string, unknown>;
+        const { options: _o, rendered: _r, compose: _c, template: _t, ...plain } = base;
+        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: { ...plain, kind: 'photo', assetIds: [], industry: styleFor(info.industry).key, text: { ...album, turn: dayIndex(day) } } as never } });
+      } catch (err) { this.log.warn(`text album ${r.id}: ${(err as Error).message}`); }
     }
     // Written back to the plan. Somebody else may have drafted this day in
     // the meantime: then theirs stands and ours goes.
@@ -447,7 +466,7 @@ export class PlanDraftService {
         status: p.status, scheduledAt: p.scheduledAt, writerName: p.writerName ?? null, designerName: p.designerName ?? null, teamNote: p.teamNote ?? null, lastError: p.lastError ?? null,
         // rt590: the machine's design state and, with templates, the options to pick from
         // rt602: the machine drew this post (it has the photos it used), so it can be asked to draw it again
-        canRedesign: (p.status === 'draft' || p.status === 'scheduled') && p.designState !== 'todo' && Array.isArray((p.designSpec as Row)?.assetIds) && (p.designSpec as Row).assetIds.length > 0,
+        canRedesign: (p.status === 'draft' || p.status === 'scheduled') && p.designState !== 'todo' && ((Array.isArray((p.designSpec as Row)?.assetIds) && (p.designSpec as Row).assetIds.length > 0) || !!cleanAlbum((p.designSpec as Row)?.text)),
         designState: p.designState ?? null, options, chosen: Number.isInteger(ds.chosen) ? ds.chosen : 0,
         // rt596: the cover as Google will show it (drawn wide), when this post goes there
         wide: sizedUrl(p.designSpec, Array.isArray(p.media) ? (p.media[0] as Row | undefined)?.url : null, 'wide'),
@@ -572,6 +591,14 @@ export class PlanDraftService {
     const old = (p.designSpec ?? {}) as { kind?: string; headline?: string; assetIds?: string[]; redo?: unknown; story?: unknown };
     // rt617: "design again" must give something NEW — the same three looks drawn a second time look like nothing happened
     const redo = (Number.isInteger(old.redo) ? Number(old.redo) : 0) + 1;
+    // rt651: an album of words is drawn again in its next look (the grounds turn); its words stay — they were read and approved
+    const oldAlbum = cleanAlbum((p.designSpec as Row)?.text);
+    if (oldAlbum && !(Array.isArray(old.assetIds) && old.assetIds.length)) {
+      const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: { ...(p.designSpec as Row), redo, text: { ...oldAlbum, turn: (oldAlbum.turn ?? 0) + 1 } } as never } });
+      if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
+      await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind: 'text_album' } }).catch(() => undefined);
+      return;
+    }
     const ids: string[] = ((Array.isArray(old.assetIds) && old.assetIds.length ? old.assetIds : Array.isArray(p.assetIds) ? p.assetIds : []) as unknown[]).map(String).slice(0, 5);
     if (!ids.length) throw new BadRequestException('Bài này không do máy dựng (ảnh do nhân viên đặt vào), nên không có gì để dựng lại.');
     const rows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids }, purgedAt: null }, select: { id: true, mediaType: true, category: true, framing: true, url: true } }).catch(() => []);

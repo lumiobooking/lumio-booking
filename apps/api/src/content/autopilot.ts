@@ -604,6 +604,31 @@ export function purgePlan(assets: PurgeAsset[], posts: PurgePost[], now: Date): 
   return out;
 }
 
+/**
+ * rt650 — RETIRING WHAT THE PLAN'S POSTS HAVE SHOWN. A post made from the month plan leaves its library files as
+ * "ready" (rt648 keeps them from being picked again by reading the posts), so they were never cleared from the host
+ * and counted against the shop's limit of waiting files for ever. A file whose LAST appearance was in a post that
+ * went out more than SHOWN_KEEP_DAYS ago, and that no post still to come carries, is retired: it becomes "used" by
+ * that post, and the ordinary purge then removes the file and keeps the row (so the same picture sent again is still
+ * turned away as a duplicate). 120 days: long enough to be used once more after the 60-day rest (rt648).
+ * Pure: says which, changes nothing.
+ */
+export const SHOWN_KEEP_DAYS = 120;
+export interface ShownPost { id: string; status: string; at: Date | null; assetIds: string[]; urls: string[] }
+export function retirePlan(assets: { id: string; url: string }[], posts: ShownPost[], now: Date, keepDays = SHOWN_KEEP_DAYS): { id: string; postId: string; at: Date }[] {
+  const cut = now.getTime() - keepDays * 24 * 3600 * 1000;
+  const out: { id: string; postId: string; at: Date }[] = [];
+  for (const a of assets) {
+    const mine = posts.filter((p) => p.status !== 'cancelled' && (p.assetIds.includes(a.id) || p.urls.includes(a.url)));
+    if (!mine.length) continue;
+    // still to go out, on its way, or with no date we can trust: the file is needed
+    if (mine.some((p) => p.status !== 'posted' || !p.at)) continue;
+    const last = mine.reduce((x, p) => ((p.at as Date).getTime() > (x.at as Date).getTime() ? p : x));
+    if ((last.at as Date).getTime() < cut) out.push({ id: a.id, postId: last.id, at: last.at as Date });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ the salon's existing resources (rt364)
 
 export interface Candidate { source: 'library' | 'footage' | 'shop_sent' | 'drive'; sourceRef: string; url: string; mediaType: 'photo' | 'video'; faceOk: boolean; durationSec: number | null }

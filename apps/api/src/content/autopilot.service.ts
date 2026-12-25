@@ -32,6 +32,7 @@ import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isD
 import {
   AUTOPILOT_KEY, CATEGORIES, CATEGORY_LABEL, DEFAULT_SETTINGS, type Asset, type AutopilotSettings, type PlannedPost,
   BIN_MAX, READS_PER_DAY, DRIVE_REF_MAX, driveImportPlan, purgePlan, ownsFile, newCandidates, mediaTypeOf, type Candidate, QA_NEW_DAYS, designSpecFor, withCompose, fallbackHeadline, printedLink, splitHeadline, captionLanguage, vietnameseAllowed, captionProblems, cleanSettings, fallbackCaption, qaPicks, weekReadyPush, judgeAsset, parseAssetReading, planSlots, weekSlots, weeksAhead,
+  retirePlan, SHOWN_KEEP_DAYS,
 } from './autopilot';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1161,6 +1162,33 @@ export class AutopilotService {
     return out.deleted;
   }
 
+  /**
+   * rt650: mark as used the library files whose last post went out more than SHOWN_KEEP_DAYS ago (retirePlan), so the
+   * purge below clears them. One shop at a time, the shop's own posts only; bounded reads; at most once a day a shop.
+   */
+  private retiredOn = new Map<string, string>();
+  private retireSweptOn = '';
+  async retireShown(tenantId: string, now = new Date()): Promise<number> {
+    const day = now.toISOString().slice(0, 10);
+    if (this.retiredOn.get(tenantId) === day) return 0;
+    this.retiredOn.set(tenantId, day);
+    const cut = new Date(now.getTime() - SHOWN_KEEP_DAYS * 24 * 3600 * 1000);
+    // a file shown that long ago was in the library that long ago
+    const assets: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, status: 'ready', purgedAt: null, createdAt: { lt: cut } }, select: { id: true, url: true }, orderBy: { createdAt: 'asc' }, take: 300 }).catch(() => []);
+    if (!assets.length) return 0;
+    const posts: Row[] = await this.db.scheduledPost.findMany({ where: { tenantId, status: { not: 'cancelled' } }, select: { id: true, status: true, postedAt: true, media: true, assetIds: true }, orderBy: { scheduledAt: 'desc' }, take: 1500 }).catch(() => []);
+    // more posts than one reading holds: an older post may be missing from it, so nothing is judged this time
+    if (posts.length >= 1500) return 0;
+    const plan = retirePlan(
+      assets.map((a) => ({ id: String(a.id), url: String(a.url) })),
+      posts.map((p) => ({ id: String(p.id), status: String(p.status), at: p.postedAt ? new Date(p.postedAt) : null, assetIds: Array.isArray(p.assetIds) ? p.assetIds.map(String) : [], urls: (Array.isArray(p.media) ? p.media : []).map((m: Row) => m?.url).filter((u: unknown): u is string => typeof u === 'string') })),
+      now,
+    );
+    for (const x of plan) await this.db.autopilotAsset.updateMany({ where: { id: x.id, tenantId, status: 'ready' }, data: { status: 'used', postId: x.postId, usedAt: x.at } });
+    if (plan.length) await this.audit.log({ tenantId, userId: null, action: 'autopilot.assets_retired', resourceType: 'autopilot_asset', metadata: { count: plan.length, keepDays: SHOWN_KEEP_DAYS } }).catch(() => undefined);
+    return plan.length;
+  }
+
   /** Clear the host of one salon's bin files that are no longer needed (purgePlan). */
   async purgeTenant(tenantId: string, now = new Date()): Promise<{ files: number; rows: number }> {
     const assets: Row[] = await this.db.autopilotAsset.findMany({
@@ -1276,7 +1304,16 @@ export class AutopilotService {
   async sweep(now = new Date()): Promise<void> {
     // rt362: clear old files for every salon with a bin — on or off.
     const withBin: Row[] = await this.db.autopilotAsset.findMany({ where: { purgedAt: null, status: { in: ['used', 'rejected'] } }, distinct: ['tenantId'], select: { tenantId: true }, take: 2000 }).catch(() => []);
-    for (const t of withBin) await this.purgeTenant(t.tenantId, now).catch((e) => this.log.warn(`autopilot purge ${t.tenantId}: ${String(e)}`));
+    // rt650: first retire what the plan's posts showed long ago, so the purge that follows clears it. Asked for once a day.
+    const today = now.toISOString().slice(0, 10);
+    let retired: Row[] = [];
+    if (this.retireSweptOn !== today) {
+      this.retireSweptOn = today;
+      const old: Row[] = await this.db.autopilotAsset.findMany({ where: { purgedAt: null, status: 'ready', createdAt: { lt: new Date(now.getTime() - SHOWN_KEEP_DAYS * 24 * 3600 * 1000) } }, distinct: ['tenantId'], select: { tenantId: true }, take: 2000 }).catch(() => []);
+      for (const t of old) { const n = await this.retireShown(t.tenantId, now).catch((e) => { this.log.warn(`autopilot retire ${t.tenantId}: ${String(e)}`); return 0; }); if (n) retired.push(t); }
+    }
+    const purgeList = [...new Set([...withBin, ...retired].map((t) => String(t.tenantId)))];
+    for (const tenantId of purgeList) await this.purgeTenant(tenantId, now).catch((e) => this.log.warn(`autopilot purge ${tenantId}: ${String(e)}`));
     const rows: Row[] = await this.db.setting.findMany({ where: { key: AUTOPILOT_KEY }, select: { tenantId: true, value: true } }).catch(() => []);
     await this.feedRouteShops(new Map(rows.map((r) => [String(r.tenantId), cleanSettings(r.value, DEFAULT_SETTINGS)])), now).catch((e) => this.log.warn(`feed route shops: ${String(e)}`));
     for (const r of rows) {

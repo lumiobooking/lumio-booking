@@ -16,6 +16,7 @@ import { recipeFrom } from './design-recipes';
 import { designSlide, designWide } from './design-wide';
 import { fixPhoto } from './photo-fix';
 import type { CaptionWord } from './reel-audio';
+import { drawLogoSeal } from './design-seal';
 
 export interface PartsWant { sizes?: string[]; slides?: { at: number; asset: string; focus?: [number, number] }[] }
 export interface Part { blob: Blob; name: string; kind: 'image' | 'video'; opt?: number; slide?: number; size?: 'wide'; cut?: string }
@@ -40,6 +41,8 @@ export async function designParts(
   assets: { id: string; mediaType: string; blob: Blob; words?: CaptionWord[] }[],
   want: PartsWant | undefined,
   templatePic: (url: string) => Promise<Blob>,
+  /** rt654: the shop's logo (a data: address from the API, or a file) — laid as a faint seal on every cover; none → no seal */
+  logo?: string | Blob | null,
 ): Promise<Part[]> {
   // the photos, put right once, for every drawing that follows (clips are left as shot)
   const fixed = spec.kind === 'photo'
@@ -64,5 +67,28 @@ export async function designParts(
     }
   }
   const covers = await designAllOptions(spec, fixed, templatePic, () => designAny(spec, fixed));
-  return [...out, ...covers];
+  const all: Part[] = [...out, ...covers];
+  // rt654: the shop's seal goes on the finished covers (feed and wide) — never on a video, never on an album's inner pictures
+  const mark = logo ? await logoPic(logo).catch(() => null) : null;
+  if (!mark) return all;
+  return Promise.all(all.map(async (p) => (p.kind === 'image' && p.slide === undefined ? { ...p, blob: await sealed(p.blob, mark).catch(() => p.blob) } : p)));
+}
+
+/** The logo, ready to draw. A data: address is decoded here (no network), a file is read as it is. */
+async function logoPic(logo: string | Blob): Promise<ImageBitmap> {
+  if (typeof logo !== 'string') return createImageBitmap(logo);
+  const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(logo);
+  if (!m) throw new Error('not a logo');
+  const bin = atob(m[2]); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return createImageBitmap(new Blob([bytes], { type: m[1] }));
+}
+/** A finished cover with the shop's seal laid on it (design-seal picks the calm corner). */
+async function sealed(blob: Blob, logo: ImageBitmap): Promise<Blob> {
+  const pic = await createImageBitmap(blob);
+  const c = document.createElement('canvas'); c.width = pic.width; c.height = pic.height;
+  const ctx = c.getContext('2d'); if (!ctx) return blob;
+  ctx.drawImage(pic, 0, 0);
+  drawLogoSeal(ctx, c.width, c.height, { el: logo, w: logo.width, h: logo.height });
+  return new Promise<Blob>((res) => c.toBlob((b) => res(b ?? blob), 'image/jpeg', 0.92));
 }

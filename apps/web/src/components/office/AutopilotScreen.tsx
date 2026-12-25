@@ -130,7 +130,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
         try {
           const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
           const outs = await designParts(it.spec, blobs, it.want,
-            (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000));
+            (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000), (it as { logo?: string | null }).logo ?? null);
           for (const out of outs) {
             const f = new FormData(); f.append('file', out.blob, out.name);
             const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);

@@ -54,7 +54,7 @@ export function ContentWork({ days, today, phone, onSaved, focus = null, fromPla
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ ...docBox, padding: '12px 14px', display: 'grid', gap: 6, fontSize: 13, color: C.mute, lineHeight: 1.6 }}>
-        <div><b style={{ color: C.ink }}>Làm ở đâu:</b> chỉ một chỗ là <b style={{ color: C.ink }}>Plan tháng</b>. Hệ thống tự điền chủ đề và mỗi sáng tự tạo bài nháp cho 7 ngày tới (caption + ảnh gợi ý từ kho). Bấm vào ngày → <b style={{ color: C.ink }}>Làm bài</b>: sửa caption, chọn ảnh, chuyển thiết kế, gửi khách duyệt và lên lịch. Bảng dưới và Bảng việc chỉ để xem; bấm “Làm bài” ở từng dòng để mở đúng ngày.</div>
+        <div><b style={{ color: C.ink }}>Làm ở đâu:</b> chỉ một chỗ là <b style={{ color: C.ink }}>Plan tháng</b>. Hệ thống tự điền chủ đề và mỗi sáng tự tạo bài nháp cho 14 ngày tới (caption + ảnh gợi ý từ kho). Bấm vào ngày → <b style={{ color: C.ink }}>Làm bài</b>: sửa caption, chọn ảnh, chuyển thiết kế, gửi khách duyệt và lên lịch. Bảng dưới và Bảng việc chỉ để xem; bấm “Làm bài” ở từng dòng để mở đúng ngày.</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <a href="/salon/content?tab=week" style={btn(true)}>Mở Plan tháng</a>
           <a href="/salon/content?tab=queue" style={btn(false)}>Mở Bảng việc</a>

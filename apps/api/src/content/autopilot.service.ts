@@ -699,12 +699,14 @@ export class AutopilotService {
     }).catch(() => []);
     const ids = [...new Set(rows.flatMap((r) => ((r.designSpec as { assetIds?: string[] } | null)?.assetIds ?? [])))];
     const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true, transcript: true, url: true, framing: true } }).catch(() => []) : [];
+    // rt654: the shop's logo rides with its queue, so whichever browser draws the cover can lay the seal
+    const logo = rows.some((r) => (r.designSpec as { kind?: string } | null)?.kind === 'photo') ? await this.logoData(tenantId) : null;
     return {
       items: rows.map((r) => {
         const spec = withCompose((r.designSpec ?? {}) as Record<string, unknown>, String(r.id));
         const want = ((spec.assetIds as string[] | undefined) ?? []);
         const mine = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean) as Row[];
-        return { id: r.id, spec, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
+        return { id: r.id, spec, logo, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
       // rt653: the albums (words; before/after) are the API's to draw — a browser would draw an ordinary cover from the "before" photo
       }).filter((x) => x.assets.length && !(x.spec as Record<string, unknown>).ba && !(x.spec as Record<string, unknown>).text),
     };
@@ -741,6 +743,34 @@ export class AutopilotService {
       type: /^(image|video)\//.test(type) ? type : 'application/octet-stream',
       length: Number.isFinite(len) && len > 0 ? len : null,
     };
+  }
+
+  /**
+   * rt654 — THE SHOP'S OWN LOGO, for the seal on its designed pictures. Read from that shop's branding (the logo it set
+   * in Cài đặt), fetched once and kept for six hours; only an https PNG, JPEG or WebP of at most 600 KB is taken — an
+   * SVG or anything larger is simply no seal. Keyed by tenant: one shop's logo is never handed to another's picture.
+   */
+  private logos = new Map<string, { at: number; buf: Buffer | null; type: string }>();
+  private async logoOf(tenantId: string): Promise<{ buf: Buffer; type: string } | null> {
+    const hit = this.logos.get(tenantId);
+    if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.buf ? { buf: hit.buf, type: hit.type } : null;
+    let buf: Buffer | null = null; let type = '';
+    try {
+      const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } });
+      const url = String((t?.branding as { logoUrl?: unknown } | null)?.logoUrl ?? '');
+      if (HTTPS.test(url)) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'follow' });
+        type = String(res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+        if (res.ok && /^image\/(png|jpeg|webp)$/.test(type)) { const b = Buffer.from(await res.arrayBuffer()); if (b.length > 0 && b.length <= 600_000) buf = b; }
+      }
+    } catch { buf = null; }
+    this.logos.set(tenantId, { at: Date.now(), buf, type });
+    return buf ? { buf, type } : null;
+  }
+  /** The same, as a data: address a browser can draw without asking anyone. */
+  private async logoData(tenantId: string): Promise<string | null> {
+    const l = await this.logoOf(tenantId).catch(() => null);
+    return l ? `data:${l.type};base64,${l.buf.toString('base64')}` : null;
   }
 
   /** The drawn version, uploaded: it becomes what the post carries. */
@@ -889,6 +919,9 @@ export class AutopilotService {
       const accent = /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9';
       const sheets = await drawer.beforeAfter(ba as unknown as Record<string, unknown>, { salon: String(spec.salon ?? ''), accent, sig: spec.sig as { voice?: string; paper?: string } | undefined, industry: typeof spec.industry === 'string' ? spec.industry : undefined }, two[0], two[1]);
       const urls: string[] = [];
+      // rt654: the sheet that shows the shop's work carries the shop's seal
+      const mark = drawer.seal ? await this.logoOf(tenantId).catch(() => null) : null;
+      if (mark && drawer.seal && sheets[1]) sheets[1] = await drawer.seal(sheets[1], mark.buf).catch(() => sheets[1]);
       for (const [i, buf] of sheets.entries()) urls.push((await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: 'image/jpeg', originalname: `before-after-${i + 1}.jpg` })).url);
       const done = await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } }, data: { media: urls.map((url) => ({ url, kind: 'image' })) as never, designState: 'done', designSpec: { ...spec, cover: urls[0] } as never } });
       if (!done?.count) throw new Error('no longer waiting');
@@ -905,7 +938,10 @@ export class AutopilotService {
       bufs.push(Buffer.concat(parts));
     }
     const words = { headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), salon: String(spec.salon ?? ''), link: String(spec.link ?? ''), accent: /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9', focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, sig: spec.sig as { voice?: string; paper?: string } | undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
-    const put = async (buf: Buffer, name: string, opt: number, part: { size?: SizeKey; slide?: number }) => {
+    // rt654: the shop's seal on every cover the API draws (never on an album's inner pictures); a logo that cannot be laid is no seal
+    const mark = drawer.seal ? await this.logoOf(tenantId).catch(() => null) : null;
+    const put = async (raw: Buffer, name: string, opt: number, part: { size?: SizeKey; slide?: number }) => {
+      const buf = mark && drawer.seal && part.slide === undefined ? await drawer.seal(raw, mark.buf).catch(() => raw) : raw;
       const up = await this.uploads!.uploadFile(tenantId, { buffer: buf, mimetype: 'image/jpeg', originalname: name });
       // read again each time: every file adds to what the post has, and a person may have taken the post back meanwhile
       const p: Row = await this.db.scheduledPost.findFirst({ where: { id: r.id, tenantId, designState: 'todo', status: { in: ['draft', 'scheduled'] } }, select: { id: true, tenantId: true, media: true, designSpec: true } });
@@ -1155,7 +1191,11 @@ export class AutopilotService {
       const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId: r.tenantId, id: { in: want } }, select: { id: true, mediaType: true, transcript: true, url: true, framing: true } }).catch(() => []) : [];
       const t: Row = await this.db.tenant.findUnique({ where: { id: r.tenantId }, select: { name: true } }).catch(() => null);
       const ordered = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean);
-      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
+      // rt653: the two albums (words; before/after) are the API's to draw — the station would draw an ordinary cover from the "before" photo
+      if (spec.ba || spec.text) continue;
+      // rt654: this shop's own logo, for the seal (by this row's tenant: never another shop's)
+      const logo = spec.kind === 'photo' ? await this.logoData(String(r.tenantId)) : null;
+      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, logo, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
     }
     return { items: out };
   }

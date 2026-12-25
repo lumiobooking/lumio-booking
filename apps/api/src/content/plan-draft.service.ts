@@ -23,7 +23,7 @@ import { DesignTemplatesService } from './design-templates.service';
 import { useOf } from './design-templates';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import {
-  DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBeforeAfter, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, SAME_SUBJECT_DAYS, isFresh,
+  DRAFT_AHEAD_DAYS, DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBeforeAfter, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, SAME_SUBJECT_DAYS, isFresh,
  wantedFolders, weekOf, weekStateOf } from './plan-draft';
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
@@ -793,8 +793,8 @@ export class PlanDraftService {
 
   /**
    * Once a day: every salon with a plan gets drafts for its subjects due in
-   * the next week — at most DRAFT_PER_RUN per salon per run, so a salon
-   * whose plan was just filled is drafted over two days, not in one burst.
+   * the next DRAFT_AHEAD_DAYS (two weeks) — at most DRAFT_PER_RUN per salon per run, so a salon
+   * whose plan was just filled is drafted over a few days, not in one burst.
    */
   async sweep(): Promise<number> {
     const rows: Row[] = await this.db.setting.findMany({ where: { key: { startsWith: `${PLAN_SHEET_KEY}:` } }, select: { tenantId: true }, distinct: ['tenantId'], take: 2000 }).catch(() => []);
@@ -803,7 +803,7 @@ export class PlanDraftService {
       const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { status: true, timezone: true } }).catch(() => null);
       if (!t || t.status !== 'ACTIVE') continue;
       const today = dayKeyTz(new Date(), String(t.timezone || 'UTC'));
-      const months = [...new Set([today.slice(0, 7), addMonthOf(today, 7)])];
+      const months = [...new Set([today.slice(0, 7), addMonthOf(today, DRAFT_AHEAD_DAYS)])];
       const due: string[] = [];
       for (const m of months) due.push(...draftDays(await this.sheetOf(tenantId, m), today));
       const who = { tenantId, userId: null, email: 'Lumio (plan tự động)', role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser;

@@ -20,7 +20,8 @@ import { slotFoldersFor, fitOf, slotOfEntry, type FolderDef, type FolderKey } fr
 import type { PlanEntry } from './plan-sheet';
 
 /** Days ahead the drafts are written for — not the whole month (AI cost). */
-export const DRAFT_AHEAD_DAYS = 7;
+/** rt654: two weeks, by the owner's decision (25/12/2026) — the team sees and approves a fortnight at a time. Was 7. */
+export const DRAFT_AHEAD_DAYS = 14;
 /** At most this many drafts per salon per sweep run. */
 export const DRAFT_PER_RUN = 4;
 /** The hour (salon-local) a drafted post is pencilled in for. */

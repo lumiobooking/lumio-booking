@@ -7,7 +7,7 @@ const entry = (day: string, o: Partial<PlanEntry> = {}): PlanEntry => ({ day, pi
 const item = (id: string, o: Partial<BinItem> = {}): BinItem => ({ id, url: `https://m/${id}.jpg`, posterUrl: null, mediaType: 'photo', category: 'result', subject: id, quality: 7, flags: [], faceOk: false, createdAt: new Date('2026-12-01'), ...o });
 
 describe('rt504 — the plan makes its own drafts', () => {
-  it('drafts only the coming week’s subjects that have no post yet', () => {
+  it('drafts only the coming two weeks’ subjects that have no post yet (rt654: 14 days by the owner’s decision, was 7)', () => {
     const sheet = {
       '2026-12-17': entry('2026-12-17'),
       '2026-12-19': entry('2026-12-19'),
@@ -16,7 +16,9 @@ describe('rt504 — the plan makes its own drafts', () => {
       '2026-12-24': entry('2026-12-24'),
       '2026-12-27': entry('2026-12-27'),
     };
-    expect(draftDays(sheet, '2026-12-18')).toEqual(['2026-12-19', '2026-12-24']);
+    expect(draftDays(sheet, '2026-12-18')).toEqual(['2026-12-19', '2026-12-24', '2026-12-27']);
+    expect(draftDays(sheet, '2026-12-18', 7)).toEqual(['2026-12-19', '2026-12-24']);
+    expect(draftDays(sheet, '2026-12-12')).toEqual(['2026-12-17', '2026-12-19', '2026-12-24']); // the 27th is a day too far
   });
 
   it('picks from the bin: the subject’s kind first, the best one, never a face or a picture another post holds', () => {

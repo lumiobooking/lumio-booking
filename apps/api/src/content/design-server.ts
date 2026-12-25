@@ -27,6 +27,8 @@ export interface Drawer {
   slide(photo: Buffer, focus?: [number, number], brand?: string): Promise<Buffer>;
   /** rt651: an album made of words (no photo): every sheet, in order, as JPEGs of 1080×1350. Absent where the drawing code for it is not built. */
   textAlbum?(album: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }): Promise<Buffer[]>;
+  /** rt654: a finished JPEG with the shop's logo laid on it as a faint seal, in the calmest corner. Absent where it is not built. */
+  seal?(jpeg: Buffer, logo: Buffer): Promise<Buffer>;
   /** rt653: the before/after album — three sheets around the shop's own two photos. Absent where it is not built. */
   beforeAfter?(ba: Record<string, unknown>, words: { salon: string; accent: string; sig?: { voice?: string; paper?: string }; industry?: string }, before: Buffer, after: Buffer): Promise<Buffer[]>;
 }
@@ -90,6 +92,7 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
       return { el: c, w: s.w, h: s.h };
     };
     const albumLib: any = fs.existsSync(path.join(lib, 'design-text-album.js')) ? require(path.join(lib, 'design-text-album.js')) : null;
+    const sealLib: any = fs.existsSync(path.join(lib, 'design-seal.js')) ? require(path.join(lib, 'design-seal.js')) : null;
     return {
       has: (look, photos) => { const r = find(look); return !!r && recipe.recipeFits(r, photos); },
       slide: async (photo, focus, brand) => {
@@ -118,6 +121,15 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
             out.push(c.toBuffer('image/jpeg', 92) as Buffer);
           }
           return out;
+        },
+      } : {}),
+      ...(sealLib?.drawLogoSeal ? {
+        seal: async (jpeg: Buffer, logo: Buffer) => {
+          const img = await canvas.loadImage(jpeg); const mark = await canvas.loadImage(logo);
+          const c = canvas.createCanvas(img.width, img.height); const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          sealLib.drawLogoSeal(ctx, img.width, img.height, { el: mark, w: mark.width, h: mark.height });
+          return c.toBuffer('image/jpeg', 92) as Buffer;
         },
       } : {}),
       draw: async (key, shape, photos, words) => {

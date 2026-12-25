@@ -11,18 +11,21 @@ interface Ask { folder: string; folderName: string; put: string; video: boolean;
 interface Folder { key: string; name: string; put: string; guide: string; state: 'ok' | 'tight' | 'short' | 'idle'; short: number; photos: number; clips: number }
 export interface MediaInboxView { open: boolean; asks: Ask[]; folders: Folder[]; faces: number }
 type View = MediaInboxView;
+/** One go. The library itself holds 300 waiting files a shop. */
+const BATCH_MAX = 60;
 export interface MediaInboxProps {
   L: (vi: string, en: string) => string;
   /** Null while the door is not ready (no session yet). */
   read: (() => Promise<MediaInboxView>) | null;
   /** One file into the library; a line to show when it was not taken, null when it went in. */
-  send: (f: File, o: { folder?: string; before: boolean; faceOk: boolean }) => Promise<string | null>;
+  send: (f: File, o: { folder?: string; before: boolean; faceOk: boolean; onProgress?: (f: number) => void }) => Promise<string | null>;
 }
 
 export function MediaInbox({ L, read, send }: MediaInboxProps) {
   const [view, setView] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [up, setUp] = useState<{ done: number; total: number } | null>(null);
+  const [up, setUp] = useState<{ done: number; total: number; clips: Record<string, number> } | null>(null);
+  const [again, setAgain] = useState<{ files: File[]; folder: string; before: boolean } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; notes: string[] } | null>(null);
   const [before, setBefore] = useState(false);
   const [faceOk, setFaceOk] = useState(false);
@@ -37,27 +40,47 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
   useEffect(() => { void load(); }, [load]);
 
   const busy = !!up && up.done < up.total;
+  const isClip = (f: File) => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
+  /**
+   * rt661: a shop sends dozens of files at once. Photos (shrunk on the phone, light) go three at a time; clips two
+   * at a time, straight to Drive (a clip that has to pass through our own server still waits its turn — bin-send).
+   * Photos first, so most of the batch is in within the first minute. What failed is kept for one "send again".
+   */
   const sendAll = async (files: File[], folder: string, isBefore: boolean) => {
-    const list = files.slice(0, 20);
+    const list = files.slice(0, BATCH_MAX);
     if (!read || !list.length || busy) return;
-    const notes: string[] = []; let sent = 0;
-    setMsg(null); setUp({ done: 0, total: list.length });
-    // one at a time: the media host takes a single upload connection per shop
-    for (const f of list) {
-      let note: string | null = null;
+    const notes: string[] = []; const failed: File[] = []; let sent = 0;
+    setMsg(null); setAgain(null); setUp({ done: 0, total: list.length, clips: {} });
+    const one = async (f: File, lane: string) => {
+      let note: string | null = null; let lost = false;
       for (let attempt = 0; attempt < 2; attempt += 1) {
-        try { note = await send(f, { folder: folder || undefined, before: isBefore, faceOk }); if (!note) sent += 1; break; }
-        catch (e) {
-          const lost = e instanceof Error && /kết nối|chậm|network|timeout/i.test(e.message);
-          if (lost && attempt === 0) continue;
+        try {
+          note = await send(f, { folder: folder || undefined, before: isBefore, faceOk, onProgress: isClip(f) ? (p) => setUp((u) => (u ? { ...u, clips: { ...u.clips, [lane]: p } } : u)) : undefined });
+          if (!note) sent += 1; lost = false; break;
+        } catch (e) {
+          lost = true;
+          const net = e instanceof Error && /kết nối|chậm|network|timeout/i.test(e.message);
+          if (net && attempt === 0) continue;
           note = `${f.name}: ${e instanceof Error ? e.message : L('lỗi tải lên', 'upload failed')}`;
         }
       }
       if (note) notes.push(note);
-      setUp((u) => (u ? { ...u, done: u.done + 1 } : u));
-    }
-    if (files.length > list.length) notes.push(L(`Mỗi lần gửi tối đa 20 file; còn ${files.length - list.length} file chưa gửi.`, `Up to 20 files at a time; ${files.length - list.length} were not sent.`));
+      if (lost) failed.push(f);
+      setUp((u) => { if (!u) return u; const clips = { ...u.clips }; delete clips[lane]; return { ...u, done: u.done + 1, clips }; });
+    };
+    const pool = async (items: File[], width: number, name: string) => {
+      const queue = [...items];
+      await Promise.all(Array.from({ length: Math.min(width, queue.length) }, async (_, i) => { for (let f = queue.shift(); f; f = queue.shift()) await one(f, `${name}${i}`); }));
+    };
+    let lock: { release?: () => Promise<void> } | null = null;
+    try { lock = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* the screen may sleep; the upload goes on while the page is open */ }
+    try {
+      await pool(list.filter((f) => !isClip(f)), 3, 'p');
+      await pool(list.filter(isClip), 2, 'c');
+    } finally { try { await lock?.release?.(); } catch { /* already released */ } }
+    if (files.length > list.length) notes.push(L(`Mỗi lần gửi tối đa ${BATCH_MAX} file; còn ${files.length - list.length} file chưa gửi, chọn gửi tiếp giúp em.`, `Up to ${BATCH_MAX} files at a time; ${files.length - list.length} were not sent — please send them next.`));
     setMsg({ ok: sent > 0, notes, text: sent > 0 ? L(`Lumio đã nhận ${sent} ảnh, video. Cảm ơn tiệm.`, `Lumio received ${sent} files. Thank you.`) : L('Chưa gửi được file nào.', 'Nothing was sent.') });
+    setAgain(failed.length ? { files: failed, folder, before: isBefore } : null);
     setUp(null);
     await load();
   };
@@ -82,11 +105,22 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
         <Card><p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>{L('Tiệm chưa có kế hoạch đăng bài với Lumio nên chưa cần gửi ảnh, video ở đây. Khi Lumio lên kế hoạch cho tiệm, trang này sẽ ghi rõ cần gửi gì.', 'Lumio has no posting plan for this shop yet, so nothing needs sending here. Once there is a plan, this page will say what to send.')}</p></Card>
       ) : (
         <>
-          {up && <div role="status" style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c334155)', fontSize: 14, fontWeight: 600, color: 'var(--ce2e8f0)' }}>{L(`Đang gửi ${Math.min(up.done + 1, up.total)} trên ${up.total}… Giữ nguyên trang này.`, `Sending ${Math.min(up.done + 1, up.total)} of ${up.total}… Keep this page open.`)}</div>}
+          {up && (
+            <div role="status" style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c334155)', display: 'grid', gap: 6 }}>
+              <strong style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{L(`Đã gửi ${up.done} trên ${up.total} file. Giữ nguyên trang này.`, `${up.done} of ${up.total} files sent. Keep this page open.`)}</strong>
+              <div aria-hidden style={{ height: 6, borderRadius: 999, background: 'var(--c334155)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${Math.round((up.done / up.total) * 100)}%`, background: 'var(--ink-good)' }} /></div>
+              {Object.values(up.clips).map((p, i) => <span key={i} style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L(`Đang gửi một clip: ${Math.round(p * 100)}%`, `Sending a clip: ${Math.round(p * 100)}%`)}</span>)}
+            </div>
+          )}
           {msg && (
             <div role="status" style={{ padding: '10px 12px', borderRadius: 10, background: msg.ok ? 'var(--c052e16)' : 'var(--c450a0a)', color: msg.ok ? 'var(--ink-good)' : 'var(--ink-bad)', fontSize: 14, display: 'grid', gap: 4 }}>
               <strong>{msg.text}</strong>
               {msg.notes.map((n) => <span key={n} style={{ fontSize: 13 }}>{n}</span>)}
+              {again && !busy && (
+                <button type="button" onClick={() => { const a = again; void sendAll(a.files, a.folder, a.before); }} style={{ ...btn('primary'), fontFamily: 'inherit', minHeight: 44, fontWeight: 700, justifySelf: 'start' }}>
+                  {L(`Gửi lại ${again.files.length} file chưa được`, `Send the ${again.files.length} failed files again`)}
+                </button>
+              )}
             </div>
           )}
 

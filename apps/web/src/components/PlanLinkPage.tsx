@@ -110,6 +110,11 @@ export function PlanLinkPage() {
         io: {
           upload: (kind, form, timeoutMs) => sendForm<{ url: string }>(`${base}/media/${kind}`, form, timeoutMs),
           add: (body) => call(`${base}/media/assets`, { method: 'POST', body: JSON.stringify(body) }),
+          direct: {
+            session: (body) => call(`${base}/media/video/session`, { method: 'POST', body: JSON.stringify(body) }),
+            import: (body) => call(`${base}/media/video/import`, { method: 'POST', body: JSON.stringify(body) }),
+            status: (jobId) => call(`${base}/media/video/import/${encodeURIComponent(jobId)}`),
+          },
         },
       },
       samples: () => call(`${base}/samples/all`),

@@ -32,7 +32,7 @@ describe('rt659 — sending from the plan link', () => {
     const gets = Object.getOwnPropertyNames(proto)
       .filter((k) => k !== 'constructor' && Reflect.getMetadata('method', proto[k] as object) === 0)
       .map((k) => String(Reflect.getMetadata('path', proto[k] as object)));
-    expect(gets).toEqual([':token/media/view']);
+    expect(gets.sort()).toEqual([':token/media/video/import/:jobId', ':token/media/view']);
     for (const g of gets) expect(g.split('/').length).toBeGreaterThanOrEqual(3);
   });
 
@@ -53,7 +53,7 @@ describe('rt659 — sending from the plan link', () => {
     const [user, body] = (bin.addAssets.mock.calls as unknown as [{ tenantId: string; role: string }, Record<string, unknown>][])[0];
     expect(user.tenantId).toBe('tenant-A');
     expect(user.role).toBe('SALON_ADMIN');
-    expect(Object.keys(body).sort()).toEqual(['before', 'folder', 'items']);
+    expect(Object.keys(body).sort()).toEqual(['before', 'folder', 'inDrive', 'items']);
     await c.photo('tok-A', jpg, { tenantId: 'tenant-B' } as never);
     expect((uploads.uploadFile.mock.calls as unknown as unknown[][])[0][0]).toBe('tenant-A');
   });
@@ -87,6 +87,24 @@ describe('rt659 — sending from the plan link', () => {
     await expect(c.video('tok-A', jpg, {})).rejects.toBeInstanceOf(BadRequestException);
     await expect(c.photo('tok-A', undefined, {})).rejects.toBeInstanceOf(BadRequestException);
     expect((await c.photo('tok-A', jpg, {})).url).toBe('https://cdn.test/x.jpg');
+  });
+
+  it('rt661: the clip-to-Drive doors resolve the token, pass the gate, and hand on the token\'s tenant only', async () => {
+    const direct = { session: jest.fn(async () => ({ direct: true, sessionUrl: 'u' })), import: jest.fn(async () => ({ jobId: 'j' })), status: jest.fn(() => ({ state: 'done' })) };
+    const base = make();
+    const c = new PublicMediaController(base.review as never, base.drafts as never, base.bin as never, base.uploads as never, direct as never);
+    await c.session('tok-A', { mime: 'video/mp4', size: 5, tenantId: 'tenant-B' } as never, 'https://lumiobooking.com');
+    await c.importClip('tok-B', { fileId: 'x' });
+    await c.importStatus('tok-A', 'j');
+    expect((direct.session.mock.calls as unknown as unknown[][])[0][0]).toBe('tenant-A');
+    expect((direct.import.mock.calls as unknown as unknown[][])[0][0]).toBe('tenant-B');
+    expect((direct.status.mock.calls as unknown as unknown[][])[0]).toEqual(['tenant-A', 'j']);
+    await expect(c.session('nope', {}, '')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(c.importClip('nope', {})).rejects.toBeInstanceOf(NotFoundException);
+    const shut = make({ open: false });
+    const c2 = new PublicMediaController(shut.review as never, shut.drafts as never, shut.bin as never, shut.uploads as never, direct as never);
+    await expect(c2.session('tok-A', {}, '')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(await base.c.session('tok-A', {}, '')).toEqual({ direct: false });
   });
 
   it('the link stands in for the owner of its own shop only', () => {

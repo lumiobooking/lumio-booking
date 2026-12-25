@@ -49,6 +49,7 @@ import { MessengerModule } from '../messenger/messenger.module';
 import { PlanDraftController } from './plan-draft.controller';
 import { MediaInboxController } from './media-inbox.controller';
 import { PublicMediaController } from './public-media.controller';
+import { DirectUploadService } from './direct-upload.service';
 import { MusicBytesController, MusicLibraryController } from './music-library.controller';
 import { MusicLibraryService } from './music-library.service';
 import { DesignTemplatesController, DesignTemplatesStationController } from './design-templates.controller';
@@ -65,7 +66,7 @@ import { PlanDraftScheduler } from './plan-draft.scheduler';
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ClientProgramsService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     // rt504: the plan's day panel makes the post.
-    PlanDraftService, PlanDraftScheduler, DesignTemplatesService,
+    PlanDraftService, PlanDraftScheduler, DesignTemplatesService, DirectUploadService,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).
     AutopilotService, MusicLibraryService, PhotoDropService, AutopilotScheduler, RecipeLearnService, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, GoogleSetupService, ClientEvalService, ApiKeyGuard,

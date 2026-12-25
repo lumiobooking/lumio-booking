@@ -391,6 +391,39 @@ export class GoogleDriveService {
     return { folderId: f.id };
   }
 
+  /**
+   * rt661: a clip goes from the phone STRAIGHT to Drive. The server opens a resumable upload for one file in one
+   * folder and hands the phone the address of that upload; the bytes never pass through this process, so the speed
+   * is Drive's own and nothing is held in memory here. The address is good for this one file only.
+   * `origin` is the page's origin: Google answers the phone's cross-site request only when the upload was opened
+   * with it.
+   */
+  async uploadSession(folderId: string, name: string, mime: string, size: number, origin: string): Promise<string> {
+    const token = await this.accessToken();
+    const res = await fetch(`${UPLOAD}/files?uploadType=resumable&fields=id`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json; charset=UTF-8',
+        'x-upload-content-type': mime,
+        'x-upload-content-length': String(size),
+        ...(origin ? { origin } : {}),
+      },
+      body: JSON.stringify({ name, parents: [folderId] }),
+    });
+    const at = res.headers.get('location');
+    if (!res.ok || !at) throw new Error(`Drive upload session ${res.status}`);
+    return at;
+  }
+
+  /** The folders a file sits in — to prove a file handed back by a phone is the one we opened an upload for. */
+  async parentsOf(fileId: string): Promise<string[]> {
+    const id = String(fileId).replace(/[^A-Za-z0-9_-]/g, '');
+    if (!id) return [];
+    const m = await this.api<{ parents?: string[] }>(`/files/${id}?fields=parents`).catch(() => null);
+    return m?.parents ?? [];
+  }
+
   /** The salon's folder link if one exists, without creating anything. */
   async folderLink(tenantId: string): Promise<string | null> {
     const row = await this.prisma.setting.findFirst({ where: { tenantId, key: 'google_drive' }, select: { value: true } }).catch(() => null);

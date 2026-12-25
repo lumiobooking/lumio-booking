@@ -85,7 +85,7 @@ export function PlanLinkView({ api, vi, langToggle }: { api: ReviewApi; vi: bool
   const pick = (k: TabKey) => { touched.current = true; setTab(k); };
   // rt659: the shop sends its photos and clips from this link, into the box it taps
   const mediaRead = useMemo(() => (api.media ? api.media.read : null), [api]);
-  const mediaSend = useCallback((f: File, o: { folder?: string; before: boolean; faceOk: boolean }) => sendToBin(f, { token: null, L: (v: string, e: string) => (vi ? v : e), io: api.media?.io, ...o }), [api, vi]);
+  const mediaSend = useCallback((f: File, o: { folder?: string; before: boolean; faceOk: boolean; onProgress?: (f: number) => void }) => sendToBin(f, { token: null, L: (v: string, e: string) => (vi ? v : e), io: api.media?.io, ...o }), [api, vi]);
   useEffect(() => {
     if (!api.evalView) return;
     api.evalView().then((x) => { const e = (x?.eval ?? null) as typeof evalData; setEvalData(e); if (e && !touched.current) setTab((cur) => (cur === 'todo' && api.growth ? 'growth' : cur)); }).catch(() => undefined);

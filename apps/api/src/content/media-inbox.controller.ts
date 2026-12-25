@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Optional, Param, Post } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { AutopilotService } from './autopilot.service';
 import { PlanDraftService } from './plan-draft.service';
+import { DirectUploadService } from './direct-upload.service';
 
 /**
  * rt647 — "Gửi ảnh, video cho Lumio": the shop owner's own door into the library.
@@ -17,7 +18,7 @@ import { PlanDraftService } from './plan-draft.service';
 @Roles(UserRole.SALON_ADMIN)
 @Controller('media-inbox')
 export class MediaInboxController {
-  constructor(private readonly drafts: PlanDraftService, private readonly bin: AutopilotService) {}
+  constructor(private readonly drafts: PlanDraftService, private readonly bin: AutopilotService, @Optional() private readonly direct?: DirectUploadService) {}
 
   @Get()
   view(@CurrentUser() user: AuthenticatedUser) { return this.drafts.inbox(user); }
@@ -26,5 +27,28 @@ export class MediaInboxController {
   async add(@CurrentUser() user: AuthenticatedUser, @Body() body: { items?: unknown; folder?: unknown; before?: unknown }) {
     await this.drafts.inboxGate(user);
     return this.bin.addAssets(user, body ?? {});
+  }
+
+  // ---- rt661: a clip straight to Drive (direct-upload.service.ts). The tenant is the token's. ----
+
+  @Post('video/session')
+  async session(@CurrentUser() user: AuthenticatedUser, @Body() body: { mime?: unknown; size?: unknown; folder?: unknown }, @Headers('origin') origin?: string) {
+    await this.drafts.inboxGate(user);
+    if (!this.direct || !user.tenantId) return { direct: false as const };
+    return this.direct.session(user.tenantId, body ?? {}, String(origin ?? ''));
+  }
+
+  @Post('video/import')
+  async importClip(@CurrentUser() user: AuthenticatedUser, @Body() body: { fileId?: unknown; folder?: unknown }) {
+    await this.drafts.inboxGate(user);
+    if (!this.direct || !user.tenantId) throw new BadRequestException('Google Drive chưa kết nối.');
+    return this.direct.import(user.tenantId, body ?? {});
+  }
+
+  @Get('video/import/:jobId')
+  async importStatus(@CurrentUser() user: AuthenticatedUser, @Param('jobId') jobId: string) {
+    await this.drafts.inboxGate(user);
+    if (!this.direct || !user.tenantId) throw new BadRequestException('Không tìm thấy tiến trình này.');
+    return this.direct.status(user.tenantId, jobId);
   }
 }

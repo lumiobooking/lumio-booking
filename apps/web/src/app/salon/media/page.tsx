@@ -25,6 +25,6 @@ function Inner() {
   const { token } = useAuth();
   const { L } = useVi();
   const read = useCallback(() => apiFetch<MediaInboxView>('/media-inbox', { token, quiet: true }), [token]);
-  const send = useCallback((f: File, o: { folder?: string; before: boolean; faceOk: boolean }) => sendToBin(f, { token, L, path: '/media-inbox/assets', ...o }), [token, L]);
+  const send = useCallback((f: File, o: { folder?: string; before: boolean; faceOk: boolean; onProgress?: (f: number) => void }) => sendToBin(f, { token, L, path: '/media-inbox/assets', ...o }), [token, L]);
   return <MediaInbox L={L} read={token ? read : null} send={send} />;
 }

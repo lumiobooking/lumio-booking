@@ -227,7 +227,7 @@ export class AutopilotService {
 
   // ------------------------------------------------------------------ the bin
 
-  async addAssets(user: AuthenticatedUser, body: { items?: unknown; folder?: unknown; before?: unknown }) {
+  async addAssets(user: AuthenticatedUser, body: { items?: unknown; folder?: unknown; before?: unknown; inDrive?: unknown }) {
     const tenantId = this.scope(user);
     // rt597: files dropped onto a folder on the library page carry that folder's name, read the same way as a Drive folder's.
     const hint = typeof body?.folder === 'string' && body.folder.trim() ? folderHint(body.folder.trim().slice(0, 40)) : null;
@@ -266,7 +266,8 @@ export class AutopilotService {
       await this.audit.log({ tenantId, userId: user.userId, action: 'autopilot.assets_added', resourceType: 'autopilot_asset', metadata: { count: ids.length } });
       // Read in the background: the screen comes back at once, the grid fills as each is read.
       void (async () => { for (const id of ids) await this.readAsset(tenantId, id).catch(() => undefined); })();
-      void this.archive(tenantId, filed, body?.folder, before);
+      // rt661: a clip that reached us THROUGH Drive is already in the shop's folder there — no second copy
+      if (body?.inDrive !== true) void this.archive(tenantId, filed, body?.folder, before);
     }
     return { added: ids.length };
   }

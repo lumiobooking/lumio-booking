@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, NotFoundException, Optional, Param, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UserRole } from '@prisma/client';
 import { Public } from '../auth/decorators/public.decorator';
@@ -9,6 +9,7 @@ import { PostReviewService } from './post-review.service';
 import { PlanDraftService } from './plan-draft.service';
 import { AutopilotService } from './autopilot.service';
 import { UploadsService } from '../uploads/uploads.service';
+import { DirectUploadService } from './direct-upload.service';
 
 /**
  * rt659 — THE SHOP SENDS ITS PHOTOS FROM THE LINK IT ALREADY OPENS.
@@ -35,6 +36,7 @@ export class PublicMediaController {
     private readonly drafts: PlanDraftService,
     private readonly bin: AutopilotService,
     private readonly uploads: UploadsService,
+    @Optional() private readonly direct?: DirectUploadService,
   ) {}
 
   private async tenantOf(token: string): Promise<string> {
@@ -55,7 +57,7 @@ export class PublicMediaController {
   }
 
   @Post(':token/media/photo')
-  @RateLimit(60, 10 * 60_000)
+  @RateLimit(300, 10 * 60_000)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15_000_000 } }))
   async photo(@Param('token') token: string, @UploadedFile() file: Upload, @Body() body: { phash?: unknown }) {
     const tenantId = await this.tenantOf(token);
@@ -78,12 +80,40 @@ export class PublicMediaController {
     return { url: out.url };
   }
 
+  // ---- rt661: a clip straight to Drive (see direct-upload.service.ts). Three segments or more, always. ----
+
+  @Post(':token/media/video/session')
+  @RateLimit(120, 10 * 60_000)
+  async session(@Param('token') token: string, @Body() body: { mime?: unknown; size?: unknown; folder?: unknown }, @Headers('origin') origin?: string) {
+    const tenantId = await this.tenantOf(token);
+    await this.drafts.inboxGate(linkOwner(tenantId));
+    if (!this.direct) return { direct: false as const };
+    return this.direct.session(tenantId, body ?? {}, String(origin ?? ''));
+  }
+
+  @Post(':token/media/video/import')
+  @RateLimit(120, 10 * 60_000)
+  async importClip(@Param('token') token: string, @Body() body: { fileId?: unknown; folder?: unknown }) {
+    const tenantId = await this.tenantOf(token);
+    await this.drafts.inboxGate(linkOwner(tenantId));
+    if (!this.direct) throw new BadRequestException('Google Drive chưa kết nối.');
+    return this.direct.import(tenantId, body ?? {});
+  }
+
+  @Get(':token/media/video/import/:jobId')
+  @RateLimit(600, 10 * 60_000)
+  async importStatus(@Param('token') token: string, @Param('jobId') jobId: string) {
+    const tenantId = await this.tenantOf(token);
+    if (!this.direct) throw new BadRequestException('Không tìm thấy tiến trình này.');
+    return this.direct.status(tenantId, jobId);
+  }
+
   /** Into the library, in the box the owner tapped. The gate first: a shop Lumio keeps no plan for cannot send. */
   @Post(':token/media/assets')
-  @RateLimit(60, 10 * 60_000)
-  async add(@Param('token') token: string, @Body() body: { items?: unknown; folder?: unknown; before?: unknown }) {
+  @RateLimit(300, 10 * 60_000)
+  async add(@Param('token') token: string, @Body() body: { items?: unknown; folder?: unknown; before?: unknown; inDrive?: unknown }) {
     const owner = linkOwner(await this.tenantOf(token));
     await this.drafts.inboxGate(owner);
-    return this.bin.addAssets(owner, { items: body?.items, folder: body?.folder, before: body?.before });
+    return this.bin.addAssets(owner, { items: body?.items, folder: body?.folder, before: body?.before, inDrive: body?.inDrive });
   }
 }

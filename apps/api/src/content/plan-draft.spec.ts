@@ -109,3 +109,18 @@ describe('rt633 a reel from several clips, and never an album of two', () => {
     expect(pickBin([item('a'), item('b'), item('c')], entry('x', { format: 'album' }), new Set()).length).toBe(3);
   });
 });
+
+describe('rt642 the shop\'s "before" picture', () => {
+  it('is never a post\'s own picture', () => {
+    expect(pickBin([item('b', { flags: ['before'], quality: 10 }), item('r', { quality: 5 })], entry('x', { format: 'photo' }), new Set()).map((a) => a.id)).toEqual(['r']);
+    expect(pickBin([item('b', { flags: ['before'] })], entry('x', { format: 'photo' }), new Set())).toEqual([]);
+  });
+  it('opens a before/after day, followed by finished work', () => {
+    const bin = [item('r1', { category: 'result', quality: 9 }), item('b', { flags: ['before'], category: 'result' }), item('r2', { category: 'result', quality: 8 }), item('r3', { category: 'result', quality: 7 })];
+    expect(pickBin(bin, entry('x', { format: 'video', topic: 'Trước và sau khi làm gel' }), new Set()).map((a) => a.id)).toEqual(['b', 'r1', 'r2']);
+  });
+  it('without a real "before" picture the day is cut as any other — never faked', () => {
+    const got = pickBin([item('r1', { category: 'result' }), item('r2', { category: 'result' })], entry('x', { format: 'video', topic: 'Before and after' }), new Set());
+    expect(got.every((a) => !a.flags.includes('before'))).toBe(true); expect(got.length).toBeGreaterThan(0);
+  });
+});

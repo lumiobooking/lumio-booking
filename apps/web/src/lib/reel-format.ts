@@ -84,15 +84,17 @@ const VIEWS: { zoom: [number, number]; focus: [number, number] }[] = [
  * the best picture). Between four and six shots whatever `n` is; a source is
  * looked at again in a different framing rather than held too long. Pure.
  */
-export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false): ReelPlan {
+export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false, shape?: 'ba' | 'clips'): ReelPlan {
   const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
+  if (shape === 'ba' && srcs >= 2) return baPlan(srcs, Math.floor(seed) > 0 ? pick(seeded(Math.floor(seed)), 3) : 0);
   // rt638 — NO TWO REELS CUT ALIKE. A format used to be one fixed edit: the same shots, the same lengths, the same place
   // for the words, so two reels in one format differed only in their footage and "design again" came back to a reel
   // already seen. A reel now carries a seed (its post and how many times it was designed again); from it come which
   // source opens, how long each shot holds, how each is framed, where the framed and split shots fall, which way the
   // cards lean and how the words are set. Seed 0 is the edit as it always was.
   const vary = Math.floor(seed) > 0; const rnd = seeded(Math.floor(seed));
-  const rot = vary ? pick(rnd, srcs) : 0; const vshift = vary ? pick(rnd, VIEWS.length) : 0; const par = vary ? pick(rnd, 2) : 0;
+  // (rt642: a reel whose lines belong to its clips keeps the clips in their given order — the order the service happens)
+  const rot = vary && shape !== 'clips' ? pick(rnd, srcs) : pick(rnd, 1); const vshift = vary ? pick(rnd, VIEWS.length) : 0; const par = vary ? pick(rnd, 2) : 0;
   const lean = vary && pick(rnd, 2) ? -1 : 1; // (never on the shot the hook is still over: words across a framed card or a split read as a mistake)
   const splitAt = vary ? 2 + pick(rnd, 2) : 2; const cardAt = vary ? 2 + pick(rnd, 3) : -1;
   const alt = vary ? pick(rnd, 3) : 0;
@@ -129,11 +131,38 @@ export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false)
     shots.push({ src, ...(src2 !== undefined ? { src2 } : {}), at: Math.round(at * 100) / 100, len, mode, zoom: view.zoom, focus: view.focus, tilt, ...(flash ? { flash } : {}), ...(dissolve ? { dissolve } : {}), rate, ...(ramp ? { ramp } : {}), take, ...(hero ? { hero } : {}) });
     at += len;
   }
+  // rt642: with a line waiting for each clip, the hook leaves early and the opening shot stays long enough for the first
+  // clip's own line to be read on it
+  const lead = shape === 'clips' ? 1.8 : 0;
+  if (lead) {
+    // …and no later shot is too short for a line to be read on it
+    shots[0].len = Math.max(shots[0].len, lead + 1.5);
+    at = 0; for (const sh of shots) { if (sh !== shots[0]) sh.len = Math.max(sh.len, 1.6); sh.at = Math.round(at * 100) / 100; sh.len = Math.round(sh.len * 10) / 10; at += sh.len; }
+  }
   const body = Math.round(at * 100) / 100;
   const lastShot = shots[shots.length - 1];
+  if (lead) return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: lead, payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt };
   return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, // the hook leaves with the first cut in the reveal (it must not ride onto the next shot); elsewhere it holds across it
     // (rt639: with lines to show after it, the slow format's headline leaves sooner)
     hookUntil: Math.min(body, format === 'editorial' ? (story ? 3.2 : 5.4) : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt };
+}
+
+/**
+ * rt642 — BEFORE / AFTER, cut as one: the shop's "before" picture held and looked at closely, the finished work arriving
+ * on the reel's one marked cut, then seen again from nearer. Source 0 is the "before"; 1 (and 2) the finished work. Pure.
+ */
+function baPlan(srcs: number, alt: number): ReelPlan {
+  const more = srcs > 2 ? 2 : 1;
+  const rows: [number, number, ShotMode, number, number, boolean][] = [ // src, len, mode, view, tilt, flash
+    [0, 2.8, 'full', 0, 0, false], [0, 1.6, 'card', 1, -2.5, false], [1, 2.6, 'full', 0, 0, true], [more, 1.7, 'card', 2, 2.5, false], [1, 2.6, 'full', 1, 0, false],
+  ];
+  const shots: ReelShot[] = []; let at = 0; const takes = [0, 0, 0];
+  for (const [src, len, mode, v, tilt, flash] of rows) {
+    shots.push({ src, at: Math.round(at * 100) / 100, len, mode, zoom: VIEWS[v].zoom, focus: VIEWS[v].focus, tilt, ...(flash ? { flash, hero: true } : {}), rate: 1, take: takes[src] });
+    takes[src] += 1; at += len;
+  }
+  const body = Math.round(at * 100) / 100;
+  return { format: 'reveal', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: 2.2, payoffFrom: Math.round((shots[4].at + 0.5) * 100) / 100, alt };
 }
 
 /** A small repeatable generator: the same seed always gives the same reel (the three drawers must agree). Pure. */
@@ -514,11 +543,13 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
   ctx.restore();
 }
 
-export type StoryKind = 'steps' | 'tips' | 'ask' | 'detail' | 'pov';
-export interface ReelStory { kind: StoryKind; lines: string[] }
+export type StoryKind = 'steps' | 'tips' | 'ask' | 'detail' | 'pov' | 'ba';
+export interface ReelStory { kind: StoryKind; lines: string[]; /** rt642: line N belongs to the Nth clip */ by?: 'clip' }
+/** The shape of plan a story calls for (before/after is its own cut; lines per clip keep the clips in order). */
+export const storyShape = (s: ReelStory | null | undefined): 'ba' | 'clips' | undefined => (s?.kind === 'ba' ? 'ba' : s?.by === 'clip' ? 'clips' : undefined);
 export function isStory(v: unknown): v is ReelStory {
   const r = v as ReelStory | null;
-  return !!r && typeof r === 'object' && ['steps', 'tips', 'ask', 'detail', 'pov'].includes(String(r.kind)) && Array.isArray(r.lines) && r.lines.length >= 2 && r.lines.every((l) => typeof l === 'string');
+  return !!r && typeof r === 'object' && ['steps', 'tips', 'ask', 'detail', 'pov', 'ba'].includes(String(r.kind)) && Array.isArray(r.lines) && r.lines.length >= 2 && r.lines.every((l) => typeof l === 'string');
 }
 
 /**
@@ -538,9 +569,50 @@ export function storySlots(plan: ReelPlan, n: number): { from: number; len: numb
  * rt640: the picture pushes in a touch as each line of the story lands and settles back — the small "punch" an editor
  * puts on a point being made. 1 = no push. Pure.
  */
-export function storyPunch(plan: ReelPlan, T: number, lines: number): number {
-  for (const s of storySlots(plan, lines)) { const q = T - s.from; if (q >= 0 && q < 0.5) return 1 + 0.045 * (1 - ease(q / 0.5)); }
+export function storyPunch(plan: ReelPlan, T: number, story: ReelStory): number {
+  for (const s of storyWindows(plan, story)) { if (!s) continue; const q = T - s.from; if (q >= 0 && q < 0.5) return 1 + 0.045 * (1 - ease(q / 0.5)); }
   return 1;
+}
+
+/**
+ * rt642: when each line is up. A story whose lines belong to the clips shows line N on the first shot of clip N that
+ * comes after the line before it, for as long as that shot holds (a line needs 1.1 s clear of the hook); a line whose
+ * clip never gets such a shot is left out. Fewer than two placed → the lines simply share the time, as before. A
+ * before/after has no timed lines (its two words follow the picture). Pure.
+ */
+export function storyWindows(plan: ReelPlan, story: ReelStory): ({ from: number; len: number } | null)[] {
+  if (story.kind === 'ba') return [];
+  if (story.by === 'clip') {
+    const clear = plan.hookUntil + 0.1; const out: ({ from: number; len: number } | null)[] = []; let ptr = 0;
+    for (let k = 0; k < story.lines.length; k += 1) {
+      let hit: { from: number; len: number } | null = null;
+      for (let i = ptr; i < plan.shots.length; i += 1) {
+        const sh = plan.shots[i]; if (sh.src !== k) continue;
+        const from = Math.max(sh.at + 0.05, clear); const to = Math.min(sh.at + sh.len, plan.payoffFrom - 0.05);
+        if (to - from >= 1.1) { hit = { from: Math.round(from * 100) / 100, len: Math.round((to - from) * 100) / 100 }; ptr = i + 1; break; }
+      }
+      out.push(hit);
+    }
+    if (out.filter(Boolean).length >= 2) return out;
+  }
+  return storySlots(plan, story.lines.length);
+}
+
+/** rt642: the two words of a before/after, each on the picture it names: the first on a dark plate, the second on the shop's colour. */
+function paintBeforeAfter(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, story: ReelStory, w: Words, pal: Pal) {
+  if (T < plan.hookUntil + 0.1 || T >= plan.body) return;
+  const { i, t } = shotAt(plan, T); const sh = plan.shots[i]; const after = sh.src !== 0; const k = W / 1080;
+  // how long this word has been up: since the hook left, or since the picture changed sides
+  let since = t; for (let j = i - 1; j >= 0 && (plan.shots[j].src !== 0) === after; j -= 1) since += plan.shots[j].len;
+  if (!after) since = Math.min(since, T - plan.hookUntil - 0.1);
+  const pop = popIn(since); if (pop.alpha <= 0) return;
+  const text = up(story.lines[after ? 1 : 0] ?? ''); const px = 92 * k; const head = reelFace(displayFont, w.voice);
+  ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = head(px);
+  const tw = ctx.measureText(text).width; const x = W * SAFE.x0; const y = H * 0.262; // clear below the shop's name
+  ctx.globalAlpha = pop.alpha; ctx.translate(x, y); ctx.scale(pop.scale, pop.scale);
+  ctx.fillStyle = after ? pal.accent : 'rgba(18,14,12,.86)'; ctx.fillRect(0, -px * 0.92, tw + px * 0.7, px * 1.24);
+  ctx.fillStyle = after ? pal.onAccent : pal.cream; ctx.fillText(text, px * 0.35, 0);
+  ctx.restore();
 }
 
 /**
@@ -551,10 +623,11 @@ export function storyPunch(plan: ReelPlan, T: number, lines: number): number {
  */
 export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, story: ReelStory | null | undefined, w: Words, pal: Pal) {
   if (!story || !isStory(story)) return;
-  const slots = storySlots(plan, story.lines.length); if (!slots.length) return;
-  let n = -1; for (let i = 0; i < slots.length; i += 1) if (T >= slots[i].from && T < slots[i].from + slots[i].len) { n = i; break; }
+  if (story.kind === 'ba') { paintBeforeAfter(ctx, W, H, plan, T, story, w, pal); return; }
+  const wins = storyWindows(plan, story); const slots = wins.filter((x): x is { from: number; len: number } => !!x); if (!slots.length) return;
+  let n = -1; for (let i = 0; i < wins.length; i += 1) { const x = wins[i]; if (x && T >= x.from && T < x.from + x.len) { n = i; break; } }
   if (n < 0) return;
-  const q = T - slots[n].from; const len = slots[n].len; const k = W / 1080;
+  const q = T - wins[n]!.from; const len = wins[n]!.len; const k = W / 1080;
   const a = Math.max(0, Math.min(ease(q / 0.24), 1 - ease((q - (len - 0.2)) / 0.2))); if (a <= 0) return;
   const { i } = shotAt(plan, T); const mode = plan.shots[i].mode; const light = mode === 'inset' || mode === 'panel';
   const ink = light ? pal.ink : pal.cream; const x0 = W * SAFE.x0; const wide = W * (SAFE.x1 - SAFE.x0); const slide = (1 - ease(q / 0.3)) * 46 * k;
@@ -591,10 +664,11 @@ export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     ctx.shadowColor = 'transparent';
     // the row of steps: where this one sits among them
     const dw = 46 * k; const gap = 12 * k; const y = base + 30 * k;
+    const here = wins.slice(0, n + 1).filter(Boolean).length - 1;
     for (let d = 0; d < slots.length; d += 1) {
-      ctx.globalAlpha = a * (d <= n ? 1 : 0.4); ctx.fillStyle = d === n ? pal.accent : ink;
-      ctx.fillRect(x0 + d * (dw + gap), y, d === n ? dw * Math.min(1, q / Math.max(0.3, len - 0.3)) : dw, 5 * k);
-      if (d === n) { ctx.globalAlpha = a * 0.4; ctx.fillStyle = ink; ctx.fillRect(x0 + d * (dw + gap), y, dw, 5 * k); }
+      ctx.globalAlpha = a * (d <= here ? 1 : 0.4); ctx.fillStyle = d === here ? pal.accent : ink;
+      ctx.fillRect(x0 + d * (dw + gap), y, d === here ? dw * Math.min(1, q / Math.max(0.3, len - 0.3)) : dw, 5 * k);
+      if (d === here) { ctx.globalAlpha = a * 0.4; ctx.fillStyle = ink; ctx.fillRect(x0 + d * (dw + gap), y, dw, 5 * k); }
     }
   } else if (story.kind === 'tips') {
     // a large numeral in the shop's colour, the tip beside it

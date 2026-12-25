@@ -14,7 +14,7 @@ import { recipesFor } from './design-recipes';
 import { reelFormatFor, reelSeed } from './reel-formats';
 import { wornLately } from './shop-signature';
 import { ctaFor, proofLine, serviceTag } from './post-cta';
-import { cleanStory, splitScenes, storyAsk, storyKind, type ReelStory, type StoryKind } from './reel-story';
+import { baStory, cleanStory, clipAsk, splitClipScenes, splitScenes, storyAsk, storyKind, type ReelStory, type StoryKind } from './reel-story';
 import { LANG_NAME, inLanguage, nameNote, wrongLanguage, wrongLanguageLines } from './lang-guard';
 import { LEARNED_KEY, cleanLearned, withLearned, type Learned } from './recipe-learn';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
@@ -117,12 +117,15 @@ export class PlanDraftService {
     return out;
   }
 
-  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null): Promise<{ text: string; headline: string | null; story: ReelStory | null }> {
+  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null): Promise<{ text: string; headline: string | null; story: ReelStory | null; order?: number[] }> {
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
     const month = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long' });
     const hasMedia = picked.length ? `It will show: ${picked.map((p) => p.subject || p.category).join('; ')}.` : 'The picture is not chosen yet.';
     // rt639: a video day's request also asks for the few lines shown on screen during the reel (the same call, no second one)
-    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia })}${story ? `\n${storyAsk(story)}` : ''}`;
+    // rt642: a reel cut from several clips whose contents the library already knows gets one line PER CLIP (still the same call)
+    const subjects = picked.length >= 2 && picked.every((p) => p.mediaType === 'video') ? picked.slice(0, 3).map((p) => String(p.subject || '').trim()) : [];
+    const aligned = !!story && ['steps', 'detail', 'pov'].includes(story) && subjects.length >= 2 && subjects.every(Boolean) && new Set(subjects.map((x) => x.toLowerCase())).size >= 2;
+    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia })}${story ? `\n${aligned ? clipAsk(story, subjects) : storyAsk(story)}` : ''}`;
     // rt614: one language per post, and the shop's. A reply that drifts into another language (the plan itself is written
     // in Vietnamese, and the model sometimes follows it) is asked for once more; a second miss is not used at all.
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -135,12 +138,13 @@ export class PlanDraftService {
       this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
       const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n').trim().replace(/^["“]|["”]$/g, '');
       if (!text) break;
-      const cut = splitScenes(text, story);
+      const byClip = aligned && story ? splitClipScenes(text, story, subjects.length) : null;
+      const cut = byClip ?? splitScenes(text, story);
       const split = splitHeadline(cut.body);
       if (!wrongLanguage(`${split.headline ?? ''}\n${split.caption}`, info.lang, info.name)) {
         // the on-screen lines obey the same one-language rule; a line in another language drops the whole story, not the post
         const lines = story && cut.lines.length && !wrongLanguage(cut.lines.join('. '), info.lang, info.name) ? cut.lines : [];
-        return { text: split.caption, headline: split.headline, story: story && lines.length >= 2 ? { kind: story, lines } : null };
+        return { text: split.caption, headline: split.headline, story: story && lines.length >= 2 ? { kind: story, lines, ...(byClip ? { by: 'clip' as const } : {}) } : null, ...(byClip && lines.length ? { order: byClip.order } : {}) };
       }
     }
     return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
@@ -181,11 +185,16 @@ export class PlanDraftService {
     const info = await this.info(tenantId);
     // rt597: the picture comes from the folder the day's subject names (plan-folders), in this trade's own folders.
     const defs = foldersFor(styleFor(info.industry).key);
-    const picked = pickBin(await this.bin(tenantId), e, await this.taken(tenantId), defs);
+    let picked = pickBin(await this.bin(tenantId), e, await this.taken(tenantId), defs);
     const want = wantedFolders(e, defs);
     const standIn = picked.length && fitOf(picked[0], want, defs) !== 'first'
       ? ` Ảnh thay thế: bài này cần ảnh thư mục "${defs.find((d) => d.key === want.first)?.name}", kho chưa có nên máy lấy tạm ảnh khác — nên đổi khi tiệm gửi ảnh đúng loại.` : '';
-    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked, storyKind(e));
+    // rt642: a day that opens on the shop's own "before" picture is a before/after: its two words are fixed, nothing is asked for
+    const ba = !!picked[0]?.flags.includes('before');
+    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked, ba ? null : storyKind(e));
+    if (ba) written.story = baStory(info.lang);
+    // rt642: lines written per clip → the clips play in the order the lines were given (the order the service happens)
+    if (written.order?.length) { const o = written.order; picked = [...o.map((i) => picked[i]), ...picked.filter((_, i) => !o.includes(i))].filter(Boolean); }
     let message = written.text;
     // rt544: a plan draft carries the shop's footer (address, phone, booking link, hashtags) like a post
     // started in the composer — it used to go out without one.
@@ -385,7 +394,7 @@ export class PlanDraftService {
     // rt641: and the shop's own Google rating closes it (this shop's setting only; nothing when Google has not reported it lately)
     const gr: Row = spec.kind === 'reel' ? await Promise.resolve().then(() => this.db.setting.findFirst({ where: { tenantId, key: 'googleReviews' }, select: { value: true } })).catch(() => null) : null;
     const proof = spec.kind === 'reel' ? proofLine(gr?.value ?? null, info.lang) : null;
-    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...spec, reel: story?.kind === 'ba' ? 'reveal' : reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is

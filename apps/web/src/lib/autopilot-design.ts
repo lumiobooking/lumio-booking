@@ -12,7 +12,7 @@ import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Tra
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
-import { isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
+import { isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -459,7 +459,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story));
+    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined);
     // rt622: every take of a clip is ANOTHER MOMENT of it (one clip cut four ways used to be the same seconds
     // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it.
     //
@@ -524,7 +524,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
         frame += 1;
         if (s.ramp && t < 0.4) for (const u of on) if (u.el) u.el.playbackRate = rateAt(s, t);
         { // rt640: the picture pushes in a touch as each line of the story lands
-          const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story.lines.length) : 1;
+          const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
           paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
           if (pz > 1) ctx.restore();
@@ -633,7 +633,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story));
+    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined);
     // where each take of each clip starts (the hero take on the clip's best stretch, the others spread along it)
     const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
     const starts: number[][] = [];
@@ -679,7 +679,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         if (vids.length) for (const u of cast[i]) await frameOf(vids[u.src].v, u.at + t);
         if (!pal) { const lead = pics()[0]; pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null, spec.sig?.paper); }
         { // rt640: the picture pushes in a touch as each line of the story lands
-          const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story.lines.length) : 1;
+          const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
           paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
           if (pz > 1) ctx.restore();

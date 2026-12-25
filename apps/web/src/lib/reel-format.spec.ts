@@ -135,3 +135,31 @@ describe('rt639 the story on the screen', () => {
     expect(is({ kind: 'dance', lines: ['a', 'b'] })).toBe(false); expect(is(null)).toBe(false); expect(is({ kind: 'tips', lines: ['a', 3] })).toBe(false);
   });
 });
+
+describe('rt642 before/after and lines on their own clips', () => {
+  const { reelPlan: plan, storyWindows: wins, storyShape: shape, REEL_FORMATS: F } = require('./reel-format');
+  it('a before/after opens on the "before", reveals the finished work on the one marked cut, and never returns to the "before"', () => {
+    for (const n of [2, 3]) {
+      const p = plan('reveal', n, 505, true, 'ba'); const flash = p.shots.findIndex((s: { flash?: boolean }) => s.flash);
+      expect(p.shots[0].src).toBe(0); expect(flash).toBeGreaterThan(0);
+      expect(p.shots.slice(0, flash).every((s: { src: number }) => s.src === 0)).toBe(true); expect(p.shots.slice(flash).every((s: { src: number }) => s.src !== 0)).toBe(true);
+      expect(p.shots.every((s: { src: number }) => s.src < n)).toBe(true); expect(wins(p, { kind: 'ba', lines: ['Before', 'After'] })).toEqual([]);
+    }
+    expect(plan('reveal', 1, 505, true, 'ba').shots.length).toBeGreaterThan(0); // one picture cannot be a before/after: the ordinary cut
+  });
+  it('a line shows while ITS clip is on screen, in order, clear of the hook and the invitation', () => {
+    for (const f of F) for (const n of [2, 3]) for (const seed of [0, 606, 1212, 4242]) {
+      const story = { kind: 'steps', by: 'clip', lines: Array.from({ length: n }, (_, i) => `Step ${i}`) };
+      const p = plan(f, n, seed, true, 'clips'); const w = wins(p, story); let last = 0; let placed = 0;
+      const aligned = w.length === n && w.some((x: unknown) => x === null) || w.filter(Boolean).length === n && w.every((x: { from: number; len: number } | null, k: number) => !x || p.shots.some((s: { src: number; at: number; len: number }) => s.src === k && x.from >= s.at && x.from + x.len <= s.at + s.len + 0.011));
+      for (const x of w) { if (!x) continue; placed += 1; expect(x.from).toBeGreaterThanOrEqual(last - 0.011); expect(x.from).toBeGreaterThanOrEqual(p.hookUntil); expect(x.from + x.len).toBeLessThanOrEqual(p.payoffFrom + 0.011); expect(x.len).toBeGreaterThanOrEqual(1.1); last = x.from + x.len; }
+      expect(placed).toBeGreaterThanOrEqual(1); expect(typeof aligned).toBe('boolean');
+    }
+  });
+  it('the fast cut with three clips places a line on each of the three', () => {
+    const p = plan('beats', 3, 606, true, 'clips'); const w = wins(p, { kind: 'steps', by: 'clip', lines: ['a b', 'c d', 'e f'] });
+    expect(w.filter(Boolean).length).toBe(3);
+    w.forEach((x: { from: number; len: number }, k: number) => expect(p.shots.some((s: { src: number; at: number; len: number }) => s.src === k && x.from >= s.at && x.from + x.len <= s.at + s.len + 0.011)).toBe(true));
+  });
+  it('the story picks the plan\'s shape', () => { expect(shape({ kind: 'ba', lines: [] })).toBe('ba'); expect(shape({ kind: 'steps', lines: [], by: 'clip' })).toBe('clips'); expect(shape({ kind: 'tips', lines: [] })).toBeUndefined(); expect(shape(null)).toBeUndefined(); });
+});

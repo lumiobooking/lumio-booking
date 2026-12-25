@@ -12,6 +12,7 @@
  * Pure: what to draft, which bin items fit, what the AI is asked, the plain
  * caption when there is no AI. The service does the reading and writing.
  */
+import { isBeforeAfter } from './reel-story';
 import { nameNote } from './lang-guard';
 import { hintOf, topicMatch } from './bin-hint';
 import { SLOT_FOLDERS, fitOf, slotOfEntry, type FolderDef, type FolderKey } from './plan-folders';
@@ -88,9 +89,17 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   const w = defs ? wantedFolders(e, defs) : null;
   const tier = (a: BinItem) => (!w || !defs ? 0 : forDay(a) ? 0 : { first: 0, alt: 1, other: 2 }[fitOf(a, w, defs)]);
   const allowed = (a: BinItem) => !w || !w.strict || w.alt !== null || tier(a) < 2;
-  const ok = items.filter((a) => !taken.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry') && allowed(a));
+  const clean = (a: BinItem) => !taken.has(a.url) && (a.faceOk || !a.flags.includes('face')) && !a.flags.includes('other_shop') && !a.flags.includes('blurry');
+  // rt642: a "before" picture is never a post's own picture — only the first half of a before/after (below)
+  const ok = items.filter((a) => clean(a) && !a.flags.includes('before') && allowed(a));
   const pool = (wantVideo: boolean) => ok.filter((a) => (a.mediaType === 'video') === wantVideo)
     .sort((a, b) => forDay(b) - forDay(a) || tier(a) - tier(b) || fit(b) - fit(a) || rank(a.category) - rank(b.category) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime());
+  if (video && isBeforeAfter(e)) {
+    // rt642: the shop's own "before" picture, then up to two finished ones — stills only, so the order on screen is the order here
+    const before = items.filter((a) => clean(a) && a.flags.includes('before') && a.mediaType !== 'video').sort((a, b) => fit(b) - fit(a) || (b.quality ?? 0) - (a.quality ?? 0) || b.createdAt.getTime() - a.createdAt.getTime())[0];
+    const after = pool(false).filter((a) => a.category === 'result').slice(0, 2);
+    if (before && after.length) return [before, ...after];
+  }
   if (video) {
     // a clip from the day's folder (or its stand-in); else photos from there, which the designer turns into a reel; else any clip
     const clips = pool(true); const good = clips.find((c) => tier(c) < 2);

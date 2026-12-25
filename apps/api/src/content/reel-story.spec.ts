@@ -42,3 +42,25 @@ describe('rt641 the customer\'s side', () => {
     expect(r.lines).toEqual(['POV: your Sunday reset has finally begun', 'Warm towels', 'Quiet room']);
   });
 });
+
+describe('rt642 before/after, and a line on its own clip', () => {
+  const { isBeforeAfter, baStory, clipAsk, splitClipScenes } = require('./reel-story');
+  it('knows a transformation day in three languages, and not an ordinary one', () => {
+    for (const t of ['Trước và sau khi làm gel', 'Before & after: builder gel', 'Biến hoá bộ móng cũ', 'Avant / après']) expect(isBeforeAfter({ topic: t })).toBe(true);
+    expect(isBeforeAfter({ topic: 'Quy trình pedicure' })).toBe(false); expect(isBeforeAfter({ topic: 'Chăm sóc sau khi làm móng' })).toBe(false);
+  });
+  it('its two words are fixed and in the post language', () => { expect(baStory('en').lines).toEqual(['Before', 'After']); expect(baStory('vi').lines).toEqual(['Trước', 'Sau']); expect(baStory('fr').kind).toBe('ba'); });
+  it('the request names each clip and asks for one numbered line per clip, with no number in the words', () => {
+    const a = clipAsk('steps', ['ngâm chân trong bồn', 'massage bắp chân', 'sơn móng chân']);
+    expect(a).toMatch(/Clip 1 shows: ngâm chân/); expect(a).toMatch(/Clip 3 shows: sơn móng chân/); expect(a).toMatch(/order the service really happens/); expect(a).toMatch(/No numbers in the words, no prices, no promises/);
+  });
+  it('reads the lines with their clip and the order they were given in', () => {
+    const r = splitClipScenes('Cap.\n\nSCENES:\n2 | Warm soak\n1 | Calf massage\n3 | Fresh polish', 'steps', 3);
+    expect(r).toEqual({ body: 'Cap.', lines: ['Warm soak', 'Calf massage', 'Fresh polish'], order: [1, 0, 2] });
+  });
+  it('drops a line for a clip that does not exist, a clip named twice, or words with a number; fewer than two = not aligned', () => {
+    expect(splitClipScenes('Cap.\n\nSCENES:\n1 | Soak\n1 | Soak again\n5 | Nothing\n2 | Scrub', 'steps', 3)!.order).toEqual([0, 1]);
+    expect(splitClipScenes('Cap.\n\nSCENES:\n1 | Lasts 3 weeks\n2 | Scrub', 'steps', 2)).toBeNull();
+    expect(splitClipScenes('Cap.\n\nSCENES:\nWarm soak\nScrub', 'steps', 2)).toBeNull(); expect(splitClipScenes('Cap only', 'steps', 2)).toBeNull();
+  });
+});

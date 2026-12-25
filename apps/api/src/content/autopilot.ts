@@ -201,7 +201,7 @@ export function parseAssetReading(text: string): Reading | null {
   try { j = JSON.parse(m[0]); } catch { return null; }
   const category = (CATEGORIES as readonly string[]).includes(String(j.category)) ? (j.category as Category) : 'other';
   const q = Math.round(Number(j.quality));
-  const flags = Array.isArray(j.flags) ? [...new Set(j.flags.map(String).filter((f) => ['face', 'other_shop', 'text', 'blurry', 'logo_only'].includes(f)))] : [];
+  const flags = Array.isArray(j.flags) ? [...new Set(j.flags.map(String).filter((f) => ['face', 'other_shop', 'text', 'blurry', 'logo_only', 'before'].includes(f)))] : [];
   return {
     category,
     subject: String(j.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
@@ -261,7 +261,8 @@ export function planSlots(slots: Slot[], ready: Asset[], prevCategory: string | 
   // the dish for a restaurant, the finished set for a nail salon, the room for a spa.
   const tier = (a: Asset) => ((a.quality ?? 0) >= 7 ? 1 : 0);
   const rank = (a: Asset) => (style ? leadRank(style, a.category) : 0);
-  const pool = [...ready].filter((a) => a.status === 'ready')
+  // rt642: a picture of the state BEFORE the service is never a post on its own — only the first half of a before/after
+  const pool = [...ready].filter((a) => a.status === 'ready' && !a.flags.includes('before'))
     .sort((a, b) => tier(b) - tier(a) || rank(a) - rank(b) || (b.quality ?? 0) - (a.quality ?? 0) || a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
   const used = new Set<string>();
   const posts: PlannedPost[] = [];

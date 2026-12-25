@@ -1,0 +1,85 @@
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UserRole } from '@prisma/client';
+import { Public } from '../auth/decorators/public.decorator';
+import { RateLimit } from '../common/security/rate-limit.guard';
+import type { AuthenticatedUser } from '../common/tenant/tenant-context';
+import { PlanPinGuard } from './plan-pin.guard';
+import { PostReviewService } from './post-review.service';
+import { PlanDraftService } from './plan-draft.service';
+import { AutopilotService } from './autopilot.service';
+import { UploadsService } from '../uploads/uploads.service';
+
+/**
+ * rt659 — THE SHOP SENDS ITS PHOTOS FROM THE LINK IT ALREADY OPENS.
+ *
+ * Owners live on the plan link (assessment, approvals, calendar); most never sign in to the software. "Gửi ảnh,
+ * video" is now a tab there: the same boxes as the signed-in page (/salon/media), the same library, the same checks.
+ *
+ * The door is the link's own: the token resolves to exactly one tenant or to nothing, and every route needs the key
+ * the PIN screen hands out (PlanPinGuard). The tenant NEVER comes from the request body. A file sent here is only
+ * material: nothing is posted without the team's draft and an approval, and a face is held until consent.
+ */
+export function linkOwner(tenantId: string): AuthenticatedUser {
+  return { userId: undefined, email: 'plan-link', role: UserRole.SALON_ADMIN, tenantId } as unknown as AuthenticatedUser;
+}
+
+type Upload = { buffer: Buffer; mimetype?: string; originalname?: string } | undefined;
+
+@Public()
+@UseGuards(PlanPinGuard)
+@Controller('public/review')
+export class PublicMediaController {
+  constructor(
+    private readonly review: PostReviewService,
+    private readonly drafts: PlanDraftService,
+    private readonly bin: AutopilotService,
+    private readonly uploads: UploadsService,
+  ) {}
+
+  private async tenantOf(token: string): Promise<string> {
+    const tenantId = await this.review.resolveToken(String(token ?? ''));
+    if (!tenantId) throw new NotFoundException('Link không còn hiệu lực. Nhắn đội Lumio để nhận link mới nhé.');
+    return tenantId;
+  }
+
+  /** What Lumio is waiting for and the trade's boxes — the same view as the owner's signed-in page. */
+  @Get(':token/media')
+  @RateLimit(60, 60_000)
+  async view(@Param('token') token: string) {
+    return this.drafts.inbox(linkOwner(await this.tenantOf(token)));
+  }
+
+  @Post(':token/media/photo')
+  @RateLimit(60, 10 * 60_000)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15_000_000 } }))
+  async photo(@Param('token') token: string, @UploadedFile() file: Upload, @Body() body: { phash?: unknown }) {
+    const tenantId = await this.tenantOf(token);
+    await this.drafts.inboxGate(linkOwner(tenantId));
+    if (!file) throw new BadRequestException('Chưa chọn được file.');
+    if (!String(file.mimetype ?? '').startsWith('image/') && !/\.(png|jpe?g|webp)$/i.test(String(file.originalname ?? ''))) throw new BadRequestException('Chỉ nhận ảnh (PNG/JPG/WebP).');
+    const out = await this.uploads.uploadFile(tenantId, file, { userId: null, staff: false, phash: typeof body?.phash === 'string' ? body.phash : null });
+    return { url: out.url };
+  }
+
+  @Post(':token/media/video')
+  @RateLimit(30, 10 * 60_000)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 130_000_000 } }))
+  async video(@Param('token') token: string, @UploadedFile() file: Upload, @Body() body: { phash?: unknown }) {
+    const tenantId = await this.tenantOf(token);
+    await this.drafts.inboxGate(linkOwner(tenantId));
+    if (!file) throw new BadRequestException('Chưa chọn được file.');
+    if (!String(file.mimetype ?? '').startsWith('video/') && !/\.(mp4|mov|m4v|webm)$/i.test(String(file.originalname ?? ''))) throw new BadRequestException('Chỉ nhận video (MP4/MOV/WebM).');
+    const out = await this.uploads.uploadFile(tenantId, file, { userId: null, staff: false, phash: typeof body?.phash === 'string' ? body.phash : null });
+    return { url: out.url };
+  }
+
+  /** Into the library, in the box the owner tapped. The gate first: a shop Lumio keeps no plan for cannot send. */
+  @Post(':token/media/assets')
+  @RateLimit(60, 10 * 60_000)
+  async add(@Param('token') token: string, @Body() body: { items?: unknown; folder?: unknown; before?: unknown }) {
+    const owner = linkOwner(await this.tenantOf(token));
+    await this.drafts.inboxGate(owner);
+    return this.bin.addAssets(owner, { items: body?.items, folder: body?.folder, before: body?.before });
+  }
+}

@@ -45,6 +45,26 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/** rt659: one file through the link's own door — multipart, with the key the PIN screen handed out. */
+function sendForm<T>(path: string, form: FormData, timeoutMs: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}${path}`);
+    if (planKey) xhr.setRequestHeader('x-plan-key', planKey);
+    xhr.timeout = timeoutMs;
+    xhr.onload = () => {
+      let body: unknown = null;
+      try { body = JSON.parse(xhr.responseText); } catch { /* no JSON */ }
+      if (xhr.status === 401 && (body as { code?: string })?.code === PIN_REQUIRED) { onLocked?.(); reject(new Error('Nhập mật khẩu để xem.')); return; }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
+      else reject(new Error((body as { message?: string })?.message || 'Không tải lên được'));
+    };
+    xhr.onerror = () => reject(new Error('Mất kết nối khi đang tải lên'));
+    xhr.ontimeout = () => reject(new Error('Mạng chậm quá, thử lại'));
+    xhr.send(form);
+  });
+}
+
 export function PlanLinkPage() {
   const params = useParams();
   const token = String((params as Record<string, string | string[]>)?.token ?? '');
@@ -85,6 +105,13 @@ export function PlanLinkPage() {
       comment: (postId, body, name) => call(`${base}/posts/${postId}/comments`, { method: 'POST', body: JSON.stringify({ name, body }) }),
       approveIdea: (day, name) => call(`${base}/plan/${day}/approve`, { method: 'POST', body: JSON.stringify({ name }) }),
       changeIdea: (day, body, name) => call(`${base}/plan/${day}/change`, { method: 'POST', body: JSON.stringify({ name, body }) }),
+      media: {
+        read: () => call(`${base}/media`),
+        io: {
+          upload: (kind, form, timeoutMs) => sendForm<{ url: string }>(`${base}/media/${kind}`, form, timeoutMs),
+          add: (body) => call(`${base}/media/assets`, { method: 'POST', body: JSON.stringify(body) }),
+        },
+      },
       samples: () => call(`${base}/samples/all`),
       evalView: () => call(`${base}/eval/view`),
       report: () => call(`${base}/report/view`),

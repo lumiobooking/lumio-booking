@@ -1,0 +1,87 @@
+/**
+ * rt659 — the shop sends its photos from the plan link. What must hold: a dead link opens nothing; the tenant is the
+ * token's and never the body's; the gate (a plan with Lumio) comes before any file is taken; a file that is not a
+ * photo or a clip is refused; two links never reach each other's library.
+ */
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { PublicMediaController, linkOwner } from './public-media.controller';
+import { PlanPinGuard } from './plan-pin.guard';
+
+const make = (o: { open?: boolean } = {}) => {
+  const order: string[] = [];
+  const review = { resolveToken: jest.fn(async (t: string) => (t === 'tok-A' ? 'tenant-A' : t === 'tok-B' ? 'tenant-B' : null)) };
+  const drafts = {
+    inbox: jest.fn(async (u: { tenantId: string }) => ({ open: true, asks: [], folders: [], faces: 0, _t: u.tenantId })),
+    inboxGate: jest.fn(async () => { order.push('gate'); if (o.open === false) throw new ForbiddenException('Tiệm chưa có kế hoạch đăng bài với Lumio.'); }),
+  };
+  const bin = { addAssets: jest.fn(async () => { order.push('add'); return { added: 1 }; }) };
+  const uploads = { uploadFile: jest.fn(async () => { order.push('upload'); return { url: 'https://cdn.test/x.jpg', kind: 'image' }; }) };
+  return { c: new PublicMediaController(review as never, drafts as never, bin as never, uploads as never), review, drafts, bin, uploads, order };
+};
+const jpg = { buffer: Buffer.from('x'), mimetype: 'image/jpeg', originalname: 'a.jpg' };
+const mp4 = { buffer: Buffer.from('x'), mimetype: 'video/mp4', originalname: 'a.mp4' };
+
+describe('rt659 — sending from the plan link', () => {
+  it('sits behind the link\'s PIN guard and under the link\'s own path', () => {
+    expect(Reflect.getMetadata('__guards__', PublicMediaController)).toContain(PlanPinGuard);
+    expect(Reflect.getMetadata('path', PublicMediaController)).toBe('public/review');
+  });
+
+  it('a dead or unknown link opens nothing and takes nothing', async () => {
+    const { c, drafts, uploads, bin } = make();
+    await expect(c.view('nope')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(c.photo('nope', jpg, {})).rejects.toBeInstanceOf(NotFoundException);
+    await expect(c.video('nope', mp4, {})).rejects.toBeInstanceOf(NotFoundException);
+    await expect(c.add('nope', { items: [] })).rejects.toBeInstanceOf(NotFoundException);
+    expect(drafts.inbox).not.toHaveBeenCalled();
+    expect(uploads.uploadFile).not.toHaveBeenCalled();
+    expect(bin.addAssets).not.toHaveBeenCalled();
+  });
+
+  it('the tenant is the token\'s — a tenantId in the body is not read', async () => {
+    const { c, bin, uploads } = make();
+    await c.add('tok-A', { items: [{ url: 'https://cdn.test/1.jpg' }], folder: 'Thành phẩm', tenantId: 'tenant-B' } as never);
+    const [user, body] = (bin.addAssets.mock.calls as unknown as [{ tenantId: string; role: string }, Record<string, unknown>][])[0];
+    expect(user.tenantId).toBe('tenant-A');
+    expect(user.role).toBe('SALON_ADMIN');
+    expect(Object.keys(body).sort()).toEqual(['before', 'folder', 'items']);
+    await c.photo('tok-A', jpg, { tenantId: 'tenant-B' } as never);
+    expect((uploads.uploadFile.mock.calls as unknown as unknown[][])[0][0]).toBe('tenant-A');
+  });
+
+  it('two links never reach each other\'s library', async () => {
+    const { c, bin, drafts } = make();
+    await c.add('tok-A', { items: [] });
+    await c.add('tok-B', { items: [] });
+    await c.view('tok-B');
+    const users = (bin.addAssets.mock.calls as unknown as [{ tenantId: string }][]).map((x) => x[0].tenantId);
+    expect(users).toEqual(['tenant-A', 'tenant-B']);
+    expect((drafts.inbox.mock.calls as unknown as [{ tenantId: string }][])[0][0].tenantId).toBe('tenant-B');
+  });
+
+  it('the gate comes first: a shop with no plan cannot upload or add', async () => {
+    const shut = make({ open: false });
+    await expect(shut.c.photo('tok-A', jpg, {})).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(shut.c.video('tok-A', mp4, {})).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(shut.c.add('tok-A', { items: [] })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(shut.uploads.uploadFile).not.toHaveBeenCalled();
+    expect(shut.bin.addAssets).not.toHaveBeenCalled();
+    const open = make();
+    await open.c.photo('tok-A', jpg, {});
+    await open.c.add('tok-A', { items: [] });
+    expect(open.order).toEqual(['gate', 'upload', 'gate', 'add']);
+  });
+
+  it('only photos on the photo door and clips on the video door', async () => {
+    const { c } = make();
+    await expect(c.photo('tok-A', { buffer: Buffer.from('x'), mimetype: 'application/pdf', originalname: 'a.pdf' }, {})).rejects.toBeInstanceOf(BadRequestException);
+    await expect(c.video('tok-A', jpg, {})).rejects.toBeInstanceOf(BadRequestException);
+    await expect(c.photo('tok-A', undefined, {})).rejects.toBeInstanceOf(BadRequestException);
+    expect((await c.photo('tok-A', jpg, {})).url).toBe('https://cdn.test/x.jpg');
+  });
+
+  it('the link stands in for the owner of its own shop only', () => {
+    expect(linkOwner('t9')).toMatchObject({ tenantId: 't9', role: 'SALON_ADMIN' });
+    expect((linkOwner('t9') as { supportSession?: boolean }).supportSession).toBeUndefined();
+  });
+});

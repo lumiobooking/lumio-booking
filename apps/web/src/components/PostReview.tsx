@@ -80,6 +80,8 @@ export interface ReviewApi {
   /** Logged-in door only: store a photo she attaches to a note, return its address. */
   upload?: (file: File) => Promise<string>;
   /** rt344, the plan link only: trending samples the salon can pick for the team to make. */
+  /** rt659: the client's link — the shop sends its photos and clips from here, into the right box. */
+  media?: { read: () => Promise<import('./MediaInbox').MediaInboxView>; io: import('../lib/bin-send').BinIo };
   samples?: SampleApi['samples'];
   /** rt375, the plan link only: the team's ads proposal. */
   /** rt421, the plan link only: the team's published assessment and plan, and the results report. */

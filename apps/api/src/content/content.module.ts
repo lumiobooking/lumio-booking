@@ -48,6 +48,7 @@ import { MessengerModule } from '../messenger/messenger.module';
 
 import { PlanDraftController } from './plan-draft.controller';
 import { MediaInboxController } from './media-inbox.controller';
+import { PublicMediaController } from './public-media.controller';
 import { MusicBytesController, MusicLibraryController } from './music-library.controller';
 import { MusicLibraryService } from './music-library.service';
 import { DesignTemplatesController, DesignTemplatesStationController } from './design-templates.controller';
@@ -59,7 +60,7 @@ import { PlanDraftScheduler } from './plan-draft.scheduler';
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
   imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
-  controllers: [PlanDraftController, MediaInboxController, MusicLibraryController, MusicBytesController, DesignTemplatesController, DesignTemplatesStationController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
+  controllers: [PlanDraftController, MediaInboxController, PublicMediaController, MusicLibraryController, MusicBytesController, DesignTemplatesController, DesignTemplatesStationController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ClientProgramsService, PinterestConnectService, PostReviewService,
     SuggestionsService,

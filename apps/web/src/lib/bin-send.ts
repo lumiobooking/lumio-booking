@@ -10,10 +10,19 @@
 import { apiFetch, apiUploadForm } from './api';
 import { VIDEO_MAX_SEC, preparePhoto, prepareVideo } from './autopilot-media';
 
-export interface BinSend { token: string | null; L: (vi: string, en: string) => string; path?: string; folder?: string; before?: boolean; faceOk?: boolean }
+/** rt659: the plan link has no login — it brings its own way to upload a file and to put it in the library. */
+export interface BinIo {
+  upload(kind: 'photo' | 'video', form: FormData, timeoutMs: number): Promise<{ url: string }>;
+  add(body: Record<string, unknown>): Promise<unknown>;
+}
+export interface BinSend { token: string | null; L: (vi: string, en: string) => string; path?: string; folder?: string; before?: boolean; faceOk?: boolean; io?: BinIo }
 
 export async function sendToBin(f: File, o: BinSend): Promise<string | null> {
   const { token, L } = o;
+  const io: BinIo = o.io ?? {
+    upload: (kind, form, timeoutMs) => apiUploadForm<{ url: string }>(kind === 'video' ? '/uploads/post-video' : '/uploads/post-image', form, token, undefined, undefined, timeoutMs),
+    add: (body) => apiFetch(o.path ?? '/autopilot/assets', { token, method: 'POST', body }),
+  };
   const faceOk = o.faceOk === true;
   const isVideo = f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
   const isPhoto = f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
@@ -26,20 +35,20 @@ export async function sendToBin(f: File, o: BinSend): Promise<string | null> {
     let posterUrl: string | null = null;
     if (v.poster) {
       const pf = new FormData(); pf.append('file', v.poster, 'poster.jpg');
-      posterUrl = (await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token)).url;
+      posterUrl = (await io.upload('photo', pf, 120_000)).url;
     }
     const vf = new FormData(); vf.append('file', v.file, v.file.name);
-    const up = await apiUploadForm<{ url: string }>('/uploads/post-video', vf, token, undefined, undefined, 10 * 60_000);
+    const up = await io.upload('video', vf, 10 * 60_000);
     item = { url: up.url, mediaType: 'video', posterUrl, width: v.width, height: v.height, durationSec: v.durationSec, sharpness: v.sharpness, phash: v.phash, faceOk };
   } else if (isPhoto) {
     const p = await preparePhoto(f);
     const pf = new FormData(); pf.append('file', p.file, f.name.replace(/\.[^.]+$/, '') + '.jpg');
-    const up = await apiUploadForm<{ url: string }>('/uploads/post-image', pf, token);
+    const up = await io.upload('photo', pf, 120_000);
     item = { url: up.url, mediaType: 'photo', width: p.width, height: p.height, sharpness: p.sharpness, phash: p.phash, faceOk };
   } else {
     return L(`${f.name}: không phải ảnh hay video.`, `${f.name}: not a photo or video.`);
   }
   // Into the library at once: a dropped connection later loses nothing already sent.
-  await apiFetch(o.path ?? '/autopilot/assets', { token, method: 'POST', body: { items: [item], ...(o.folder ? { folder: o.folder } : {}), ...(o.before ? { before: true } : {}) } });
+  await io.add({ items: [item], ...(o.folder ? { folder: o.folder } : {}), ...(o.before ? { before: true } : {}) });
   return null;
 }

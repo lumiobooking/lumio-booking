@@ -84,7 +84,7 @@ const VIEWS: { zoom: [number, number]; focus: [number, number] }[] = [
  * the best picture). Between four and six shots whatever `n` is; a source is
  * looked at again in a different framing rather than held too long. Pure.
  */
-export function reelPlan(format: ReelFormat, n: number, seed = 0): ReelPlan {
+export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false): ReelPlan {
   const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
   // rt638 — NO TWO REELS CUT ALIKE. A format used to be one fixed edit: the same shots, the same lengths, the same place
   // for the words, so two reels in one format differed only in their footage and "design again" came back to a reel
@@ -132,7 +132,8 @@ export function reelPlan(format: ReelFormat, n: number, seed = 0): ReelPlan {
   const body = Math.round(at * 100) / 100;
   const lastShot = shots[shots.length - 1];
   return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, // the hook leaves with the first cut in the reveal (it must not ride onto the next shot); elsewhere it holds across it
-    hookUntil: Math.min(body, format === 'editorial' ? 5.4 : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt };
+    // (rt639: with lines to show after it, the slow format's headline leaves sooner)
+    hookUntil: Math.min(body, format === 'editorial' ? (story ? 3.2 : 5.4) : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt };
 }
 
 /** A small repeatable generator: the same seed always gives the same reel (the three drawers must agree). Pure. */
@@ -509,6 +510,112 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
     f.lines.forEach((line, n) => ctx.fillText(line, px0 + 48 * k, py + 110 * k + f.px * 0.84 + n * f.px * 1.14));
     if (payoff > 0 && cta) { const px = 34 * k; ctx.globalAlpha = a * payoff; ctx.font = bodyFont(px, 700); chipLine(ctx, cta, px0 + 48 * k + px * 0.34, py + ph - 42 * k, px, pal.accent, pal.onAccent); }
     ctx.restore();
+  }
+  ctx.restore();
+}
+
+export type StoryKind = 'steps' | 'tips' | 'ask' | 'detail';
+export interface ReelStory { kind: StoryKind; lines: string[] }
+export function isStory(v: unknown): v is ReelStory {
+  const r = v as ReelStory | null;
+  return !!r && typeof r === 'object' && ['steps', 'tips', 'ask', 'detail'].includes(String(r.kind)) && Array.isArray(r.lines) && r.lines.length >= 2 && r.lines.every((l) => typeof l === 'string');
+}
+
+/**
+ * rt639: when each on-screen line of the story is up. The lines share the stretch between the hook leaving and the
+ * invitation arriving; a line needs at least 1.3 s to be read, so a short reel shows the first few and drops the rest
+ * rather than flashing them all. Pure.
+ */
+export function storySlots(plan: ReelPlan, n: number): { from: number; len: number }[] {
+  const from = plan.hookUntil + 0.15; const to = plan.payoffFrom - 0.1; const room = to - from;
+  const count = Math.max(0, Math.min(Math.floor(n), Math.floor(room / 1.3)));
+  if (count < 1) return [];
+  const len = Math.round((room / count) * 100) / 100;
+  return Array.from({ length: count }, (_, i) => ({ from: Math.round((from + i * len) * 100) / 100, len }));
+}
+
+/**
+ * rt639 — THE STORY ON THE SCREEN. Between the hook and the invitation a reel now says something every couple of
+ * seconds, in the way its story calls for: a numbered step with the row of steps under it, a large numeral beside a
+ * tip, a question on a light plate and its answer on the shop's colour, or a fine line naming the detail in view with
+ * a ring drawn round it. Each line slides in, holds and leaves before the next. Only the post's own lines are drawn.
+ */
+export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, story: ReelStory | null | undefined, w: Words, pal: Pal) {
+  if (!story || !isStory(story)) return;
+  const slots = storySlots(plan, story.lines.length); if (!slots.length) return;
+  let n = -1; for (let i = 0; i < slots.length; i += 1) if (T >= slots[i].from && T < slots[i].from + slots[i].len) { n = i; break; }
+  if (n < 0) return;
+  const q = T - slots[n].from; const len = slots[n].len; const k = W / 1080;
+  const a = Math.max(0, Math.min(ease(q / 0.24), 1 - ease((q - (len - 0.2)) / 0.2))); if (a <= 0) return;
+  const { i } = shotAt(plan, T); const mode = plan.shots[i].mode; const light = mode === 'inset' || mode === 'panel';
+  const ink = light ? pal.ink : pal.cream; const x0 = W * SAFE.x0; const wide = W * (SAFE.x1 - SAFE.x0); const slide = (1 - ease(q / 0.3)) * 46 * k;
+  const line = story.lines[n]; const head = reelFace(displayFont, w.voice);
+  ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  if (plan.format === 'explain') {
+    // the explainer's white panel carries the words: while a line is up it takes the headline's place there
+    const px0 = W * 0.06; const py = H * 0.52; const pw = W * 0.8; const ph = H * 0.23;
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(px0 + 24 * k, py + 96 * k, pw - 48 * k, ph - 120 * k);
+    ctx.globalAlpha = a;
+    const tag = story.kind === 'steps' ? String(n + 1).padStart(2, '0') : story.kind === 'tips' ? String(n + 1) : story.kind === 'ask' ? (n === 0 ? 'Q' : 'A') : '';
+    let tx = px0 + 48 * k;
+    if (tag) { const tp = 54 * k; ctx.font = bodyFont(tp, 700); ctx.fillStyle = pal.accent; ctx.fillText(tag, tx, py + 110 * k + tp * 0.84); tx += ctx.measureText(tag).width + 26 * k; }
+    const body = (px: number) => bodyFont(px, 700);
+    const f = fitted(ctx, body, line, px0 + pw - 48 * k - tx, 2, 60 * k, 36 * k, ph - 130 * k, 1.14);
+    ctx.fillStyle = pal.ink; ctx.font = body(f.px);
+    f.lines.forEach((l, r) => ctx.fillText(l, tx + slide * 0.5, py + 110 * k + f.px * 0.84 + r * f.px * 1.14));
+    ctx.restore(); return;
+  }
+  if (!light) scrim(ctx, W, H, 0.44, 0.52 * a);
+  ctx.globalAlpha = a;
+  const shade = () => { if (!light) { ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 16 * k; ctx.shadowOffsetY = 3 * k; } };
+  // on a page (the framed picture ends at 0.62 of the height) the line sits clear below the picture
+  const base = H * (light ? 0.745 : 0.705);
+  if (story.kind === 'steps') {
+    const f = fitted(ctx, head, up(line), wide * 0.94, 2, 104 * k, 56 * k, H * 0.12, 1.04);
+    const top = base - f.lines.length * f.px * 1.04;
+    // the step's number on the shop's colour, set just above its name
+    const npx = 40 * k; ctx.font = monoFont(npx); const num = String(n + 1).padStart(2, '0'); const nw = ctx.measureText(num).width;
+    ctx.fillStyle = pal.accent; ctx.fillRect(x0 - slide, top - npx * 1.75, nw + npx * 0.9, npx * 1.4);
+    ctx.fillStyle = pal.onAccent; ctx.fillText(num, x0 - slide + npx * 0.45, top - npx * 0.72);
+    ctx.font = head(f.px); ctx.fillStyle = ink; shade();
+    f.lines.forEach((l, r) => ctx.fillText(l, x0 - slide, top + f.px * 0.86 + r * f.px * 1.04));
+    ctx.shadowColor = 'transparent';
+    // the row of steps: where this one sits among them
+    const dw = 46 * k; const gap = 12 * k; const y = base + 30 * k;
+    for (let d = 0; d < slots.length; d += 1) {
+      ctx.globalAlpha = a * (d <= n ? 1 : 0.4); ctx.fillStyle = d === n ? pal.accent : ink;
+      ctx.fillRect(x0 + d * (dw + gap), y, d === n ? dw * Math.min(1, q / Math.max(0.3, len - 0.3)) : dw, 5 * k);
+      if (d === n) { ctx.globalAlpha = a * 0.4; ctx.fillStyle = ink; ctx.fillRect(x0 + d * (dw + gap), y, dw, 5 * k); }
+    }
+  } else if (story.kind === 'tips') {
+    // a large numeral in the shop's colour, the tip beside it
+    const npx = 300 * k; ctx.font = head(npx); const num = String(n + 1); const nw = ctx.measureText(num).width;
+    const pop = popIn(q); ctx.save(); ctx.translate(x0 + nw / 2, base); ctx.scale(pop.scale, pop.scale); ctx.fillStyle = pal.accent; shade(); ctx.textAlign = 'center'; ctx.fillText(num, 0, 0); ctx.restore();
+    const tx = x0 + nw + 34 * k; const body = (px: number) => bodyFont(px, 700);
+    const f = fitted(ctx, body, line, wide - nw - 34 * k, 3, 70 * k, 40 * k, H * 0.14, 1.12);
+    const top = base - npx * 0.36 - (f.lines.length * f.px * 1.12) / 2;
+    ctx.font = body(f.px); ctx.fillStyle = ink; shade();
+    f.lines.forEach((l, r) => ctx.fillText(l, tx + slide, top + f.px * 0.86 + r * f.px * 1.12));
+  } else if (story.kind === 'ask') {
+    // the question on a light plate, the answer on the shop's colour
+    const isQ = n === 0; const body = (px: number) => bodyFont(px, 700);
+    const f = fitted(ctx, body, line, wide * 0.86, 3, 66 * k, 40 * k, H * 0.15, 1.34);
+    const top = base - f.lines.length * f.px * 1.34; ctx.font = body(f.px);
+    const tag = isQ ? 'Q' : 'A'; ctx.save(); ctx.font = monoFont(34 * k); ctx.fillStyle = isQ ? ink : pal.accent; shade(); ctx.fillText(tag, x0 - slide, top - 22 * k); ctx.restore();
+    f.lines.forEach((l, r) => { ctx.font = body(f.px); chipLine(ctx, l, x0 + f.px * 0.34 - slide, top + f.px + r * f.px * 1.34, f.px, isQ ? (light ? pal.ink : pal.cream) : pal.accent, isQ ? (light ? pal.cream : pal.ink) : pal.onAccent); });
+  } else {
+    // a fine line naming what is in view, a short rule of the shop's colour before it, and a ring drawn round the detail
+    const fine = (px: number) => fineFont(px, true);
+    const f = fitted(ctx, fine, line, wide * 0.9, 2, 88 * k, 50 * k, H * 0.11, 1.08);
+    const top = base - f.lines.length * f.px * 1.08;
+    ctx.fillStyle = pal.accent; ctx.fillRect(x0, top - 24 * k, 96 * k * ease(q / 0.4), 6 * k);
+    ctx.font = fine(f.px); ctx.fillStyle = ink; shade();
+    f.lines.forEach((l, r) => ctx.fillText(l, x0, top + f.px * 0.86 + r * f.px * 1.08 + slide * 0.4));
+    ctx.shadowColor = 'transparent';
+    if (!light && q < 1.1) {
+      const g = q / 1.1; ctx.globalAlpha = a * (1 - g) * 0.9; ctx.strokeStyle = pal.cream; ctx.lineWidth = 4 * k;
+      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.4, (70 + 90 * ease(g)) * k, 0, Math.PI * 2); ctx.stroke();
+    }
   }
   ctx.restore();
 }

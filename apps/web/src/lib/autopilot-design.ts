@@ -12,7 +12,7 @@ import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Tra
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
-import { isReelFormat, paintEnd, paintShot, paintWords, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
+import { isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -24,6 +24,8 @@ export interface DesignSpec {
   voice?: boolean;
   /** rt638: the seed this reel's cut is varied from */
   vary?: number;
+  /** rt639: the lines shown on screen during the reel (its steps, tips, question and answer, or details) */
+  story?: unknown;
   /** rt367: the trade's house style and the lead picture's composition (absent on older posts) */
   industry?: string; layout?: Layout; place?: Place; type?: TypeFace; transition?: Transition; mood?: Mood;
   photoHold?: number; clipMax?: number; motion?: number; focus?: [number, number];
@@ -453,7 +455,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0);
+    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story));
     // rt622: every take of a clip is ANOTHER MOMENT of it (one clip cut four ways used to be the same seconds
     // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it.
     //
@@ -521,7 +523,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
         // the clean frame is kept only where it is needed (the opening, and the last moments before a cut): a full-frame copy on every frame costs frames
         if (t >= s.len - 0.15 || (!first && i === 0)) holdCtx.drawImage(ctx.canvas, 0, 0);
         if (spec.fx?.includes('grain')) grain(ctx, W, H, frame);
-        paintWords(ctx, W, H, plan, s.at + t, words, pal);
+        paintWords(ctx, W, H, plan, s.at + t, words, pal); paintStory(ctx, W, H, plan, s.at + t, isStory(spec.story) ? spec.story : null, words, pal);
         if (!first && i === 0 && t > 0.05) first = copyOf(hold);
       }, (t) => onProgress?.(Math.min(1, (s.at + t) / plan.total)));
       snap.drawImage(hold, 0, 0);
@@ -622,7 +624,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0);
+    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story));
     // where each take of each clip starts (the hero take on the clip's best stretch, the others spread along it)
     const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
     const starts: number[][] = [];
@@ -670,7 +672,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null);
         holdCtx.drawImage(canvas, 0, 0);
         if (spec.fx?.includes('grain')) grain(ctx, W, H, f);
-        paintWords(ctx, W, H, plan, T, words, pal);
+        paintWords(ctx, W, H, plan, T, words, pal); paintStory(ctx, W, H, plan, T, isStory(spec.story) ? spec.story : null, words, pal);
         if (!first && f === 2) first = copyOf(hold);
       } else {
         if (!pal) pal = reelPalette(spec.accent, null, spec.sig?.paper);

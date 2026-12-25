@@ -114,3 +114,24 @@ describe('rt638 no two reels cut alike', () => {
     expect(S.y0).toBeLessThan(0.2);
   });
 });
+
+describe('rt639 the story on the screen', () => {
+  const { reelPlan: plan, storySlots: slots, isStory: is, REEL_FORMATS: F } = require('./reel-format');
+  it('the lines sit between the hook and the invitation, in order, each long enough to read', () => {
+    for (const f of F) for (const n of [1, 3]) for (const seed of [0, 707, 1313]) {
+      const p = plan(f, n, seed); const s = slots(p, 4);
+      let at = p.hookUntil;
+      for (const x of s) { expect(x.from).toBeGreaterThanOrEqual(at - 0.011); expect(x.len).toBeGreaterThanOrEqual(1.3); at = x.from + x.len; }
+      if (s.length) expect(at).toBeLessThanOrEqual(p.payoffFrom + 0.011);
+      expect(s.length).toBeLessThanOrEqual(4);
+    }
+  });
+  it('a reel too short for every line shows fewer, never faster', () => {
+    const p = plan('beats', 1); const room = p.payoffFrom - p.hookUntil;
+    expect(slots(p, 9).length).toBeLessThanOrEqual(Math.floor(room / 1.3)); expect(slots(p, 0)).toEqual([]);
+  });
+  it('only a well-formed story is drawn', () => {
+    expect(is({ kind: 'steps', lines: ['Soak', 'Scrub'] })).toBe(true); expect(is({ kind: 'steps', lines: ['Soak'] })).toBe(false);
+    expect(is({ kind: 'dance', lines: ['a', 'b'] })).toBe(false); expect(is(null)).toBe(false); expect(is({ kind: 'tips', lines: ['a', 3] })).toBe(false);
+  });
+});

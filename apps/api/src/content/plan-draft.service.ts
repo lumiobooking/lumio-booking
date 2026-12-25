@@ -14,7 +14,8 @@ import { recipesFor } from './design-recipes';
 import { reelFormatFor, reelSeed } from './reel-formats';
 import { wornLately } from './shop-signature';
 import { ctaFor } from './post-cta';
-import { LANG_NAME, inLanguage, wrongLanguage, wrongLanguageLines } from './lang-guard';
+import { cleanStory, splitScenes, storyAsk, storyKind, type ReelStory, type StoryKind } from './reel-story';
+import { LANG_NAME, inLanguage, nameNote, wrongLanguage, wrongLanguageLines } from './lang-guard';
 import { LEARNED_KEY, cleanLearned, withLearned, type Learned } from './recipe-learn';
 import { AUTOPILOT_KEY, captionLanguage, cleanSettings, designSpecFor, fallbackHeadline, printedLink, splitHeadline } from './autopilot';
 import { BRAIN_KEY, brainKnobs, readBrain } from '../ai-video/av.brain';
@@ -116,27 +117,52 @@ export class PlanDraftService {
     return out;
   }
 
-  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[]): Promise<{ text: string; headline: string | null }> {
-    if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null };
+  private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null): Promise<{ text: string; headline: string | null; story: ReelStory | null }> {
+    if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
     const month = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long' });
     const hasMedia = picked.length ? `It will show: ${picked.map((p) => p.subject || p.category).join('; ')}.` : 'The picture is not chosen yet.';
-    const ask = draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia });
+    // rt639: a video day's request also asks for the few lines shown on screen during the reel (the same call, no second one)
+    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia })}${story ? `\n${storyAsk(story)}` : ''}`;
     // rt614: one language per post, and the shop's. A reply that drifts into another language (the plan itself is written
     // in Vietnamese, and the model sometimes follows it) is asked for once more; a second miss is not used at all.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const out = await llmChat({
         system: 'You write social media captions for one small local business. Plain text only.',
         messages: [{ role: 'user', content: attempt === 0 ? ask : `${ask}\n\nYour last reply was not entirely in ${LANG_NAME[info.lang].en}. Write the headline and the caption ONLY in ${LANG_NAME[info.lang].en} — not one sentence in another language.` }],
-        max_tokens: 400, timeoutMs: 25_000,
+        max_tokens: story ? 500 : 400, timeoutMs: 25_000,
       }).catch(() => ({ ok: false }) as { ok: false });
       const reply = out.ok ? (out as Row).reply : null;
       this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
       const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n').trim().replace(/^["“]|["”]$/g, '');
       if (!text) break;
-      const split = splitHeadline(text);
-      if (!wrongLanguage(`${split.headline ?? ''}\n${split.caption}`, info.lang, info.name)) return { text: split.caption, headline: split.headline };
+      const cut = splitScenes(text, story);
+      const split = splitHeadline(cut.body);
+      if (!wrongLanguage(`${split.headline ?? ''}\n${split.caption}`, info.lang, info.name)) {
+        // the on-screen lines obey the same one-language rule; a line in another language drops the whole story, not the post
+        const lines = story && cut.lines.length && !wrongLanguage(cut.lines.join('. '), info.lang, info.name) ? cut.lines : [];
+        return { text: split.caption, headline: split.headline, story: story && lines.length >= 2 ? { kind: story, lines } : null };
+      }
     }
-    return { text: fallbackDraft(topic, info.lang), headline: null };
+    return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
+  }
+
+  /**
+   * rt639: the on-screen lines for a reel that has none yet (a post drafted before reels told a story), asked for once
+   * when it is designed again — a small request, and what it returns is stored with the design so it is never asked twice.
+   */
+  private async scenesFor(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, e: PlanSheet[string]): Promise<ReelStory | null> {
+    const kind = storyKind(e);
+    if (!kind || (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY)) return null;
+    const out = await llmChat({
+      system: 'You write the few short lines shown on screen during a small local business\'s short video. Plain text only.',
+      messages: [{ role: 'user', content: `Business: ${info.name} — ${info.trade}.\nThis video's subject: ${e.topic}.\nWrite in ${LANG_NAME[info.lang].en}, the language of the business's customers, even if the subject above is in Vietnamese.\n${nameNote(info.lang)}\nReply with one line "ok" and then:\n${storyAsk(kind)}` }],
+      max_tokens: 140, timeoutMs: 20_000,
+    }).catch(() => ({ ok: false }) as { ok: false });
+    const reply = out.ok ? (out as Row).reply : null;
+    this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
+    const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n');
+    const lines = splitScenes(`\n${text}`, kind).lines;
+    return lines.length >= 2 && !wrongLanguage(lines.join('. '), info.lang, info.name) ? { kind, lines } : null;
   }
 
   /**
@@ -159,7 +185,7 @@ export class PlanDraftService {
     const want = wantedFolders(e, defs);
     const standIn = picked.length && fitOf(picked[0], want, defs) !== 'first'
       ? ` Ảnh thay thế: bài này cần ảnh thư mục "${defs.find((d) => d.key === want.first)?.name}", kho chưa có nên máy lấy tạm ảnh khác — nên đổi khi tiệm gửi ảnh đúng loại.` : '';
-    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked);
+    const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), picked, storyKind(e));
     let message = written.text;
     // rt544: a plan draft carries the shop's footer (address, phone, booking link, hashtags) like a post
     // started in the composer — it used to go out without one.
@@ -181,7 +207,7 @@ export class PlanDraftService {
       try {
         const lead = picked.find((a) => a.id === design.assetIds[0]) as (BinItem & { framing?: unknown }) | undefined;
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
-        const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount);
+        const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, 0, written.story);
         await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
@@ -319,6 +345,8 @@ export class PlanDraftService {
     design: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, headline: string, framing: unknown, photoCount: number,
     /** rt617: how many times this post has been designed AGAIN — each time it is offered the next looks, not the same three */
     redo = 0,
+    /** rt639: the lines shown on screen during a reel (its steps, tips, question…) */
+    story: ReelStory | null = null,
   ) {
     const turn = dayIndex(day) + Math.max(0, Math.floor(redo));
     const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
@@ -351,7 +379,7 @@ export class PlanDraftService {
     // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
     const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
     // rt618: a plan reel is edited in the trade's format, turned by the day — and by each "design again" (rt617)
-    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...spec, reel: reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), ...(story ? { story } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
@@ -412,7 +440,7 @@ export class PlanDraftService {
     // until the new one is ready. (Refusing here was a dead end for the person looking at the post.)
     if (p.status !== 'draft' && p.status !== 'scheduled') throw new BadRequestException('Bài này không còn ở trạng thái thiết kế lại được.');
     if (new Date(p.scheduledAt).getTime() < Date.now() + 30 * 60 * 1000) throw new BadRequestException('Bài sắp tới giờ đăng, không kịp dựng lại.');
-    const old = (p.designSpec ?? {}) as { kind?: string; headline?: string; assetIds?: string[]; redo?: unknown };
+    const old = (p.designSpec ?? {}) as { kind?: string; headline?: string; assetIds?: string[]; redo?: unknown; story?: unknown };
     // rt617: "design again" must give something NEW — the same three looks drawn a second time look like nothing happened
     const redo = (Number.isInteger(old.redo) ? Number(old.redo) : 0) + 1;
     const ids: string[] = ((Array.isArray(old.assetIds) && old.assetIds.length ? old.assetIds : Array.isArray(p.assetIds) ? p.assetIds : []) as unknown[]).map(String).slice(0, 5);
@@ -425,7 +453,8 @@ export class PlanDraftService {
     const info = await this.info(tenantId);
     // rt614: a redesign also puts right a headline that was drawn in the wrong language
     const headline = inLanguage(String(old.headline ?? ''), info.lang, fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry), info.name);
-    const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length, redo);
+    const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length, redo,
+      old.kind === 'reel' ? cleanStory(old.story) ?? await this.scenesFor(tenantId, info, e) : null);
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
     const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never, ...(album ? { media: album as never } : {}) } });

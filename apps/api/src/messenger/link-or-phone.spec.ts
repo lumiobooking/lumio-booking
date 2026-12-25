@@ -39,3 +39,19 @@ describe('rt662 — link or phone', () => {
     expect(withBookingLink('You are all set!', linkToAttach(false, url))).toBe('You are all set!');
   });
 });
+
+import { EMPTY_CORRECTION, wroteNothing } from './booking-guards';
+import { wasCorrected } from './correction-guard';
+
+describe('rt663 — tools ran and no words came', () => {
+  it('is caught only when tools ran and the text is empty', () => {
+    expect(wroteNothing('', 2)).toBe(true);
+    expect(wroteNothing('   \n', 1)).toBe(true);
+    expect(wroteNothing('', 0)).toBe(false);
+    expect(wroteNothing('Sure, 2 PM works.', 3)).toBe(false);
+  });
+  it('the note asks for the read-back and is recognised as a correction', () => {
+    expect(EMPTY_CORRECTION).toMatch(/service, the day and time, the name/);
+    expect(wasCorrected([{ role: 'user', content: EMPTY_CORRECTION }])).toBe(true);
+  });
+});

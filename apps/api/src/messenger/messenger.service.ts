@@ -47,7 +47,7 @@ import { mergeHistory, isHidden, turnKeys, metaRole } from './history-merge';
 import { KnowledgeGapsService } from './knowledge-gaps.service';
 import { igCustomer, igVerdict } from './instagram-status';
 import { decideFollowUp, threadStateFrom, contextualNudge, followUpSettingsFrom, isNudgeLine, saysStop, CHAT_FOLLOWUP_KEY, WINDOW_MS, type StoredTurn } from './followup';
-import { claimsBooked, vagueAvailability, mayTalkAsBooked, notBookedYetLine, BOOKED_CORRECTION, VAGUE_CORRECTION, repeatCorrection, notRepeatLine, asksQuestion, aboutTheBooking, isBookingRecap, questionFirstCorrection, answersBeforeRecap, endsOnFiller, customerWrappingUp, FILLER_CORRECTION } from './booking-guards';
+import { claimsBooked, vagueAvailability, mayTalkAsBooked, notBookedYetLine, BOOKED_CORRECTION, VAGUE_CORRECTION, repeatCorrection, notRepeatLine, asksQuestion, aboutTheBooking, isBookingRecap, questionFirstCorrection, answersBeforeRecap, endsOnFiller, customerWrappingUp, FILLER_CORRECTION, EMPTY_CORRECTION, wroteNothing } from './booking-guards';
 import { fetchZaloProfile, sendZaloText, ZALO_SEND_TRACE_KEY, sendZaloImage } from './zalo-oa';
 import { isWebPage, webPageId } from './web-chat';
 import {
@@ -6557,6 +6557,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
     let vagueRetried = false;
     let repeatRetried = false;
     let questionRetried = false;
+    let emptyRetried = false;
     let fillerRetried = false;
     let ownerRetried = false;
     let silenceChecked = false;
@@ -6926,6 +6927,13 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
         this.logger.warn(`Booking reply blocked (recap sent over an unanswered question): ${text.slice(0, 140)}`);
         messages.push({ role: 'assistant', content: blocks });
         messages.push({ role: 'user', content: questionFirstCorrection(userText) });
+        continue;
+      }
+      // rt663: tools ran and no words came — never the stand-in line over a pair of buttons; asked once for the words
+      if (ctx.mode === 'booking' && !emptyRetried && loop < MAX_TOOL_LOOPS - 1 && !ctx.booked && wroteNothing(text, toolsUsed.size)) {
+        emptyRetried = true;
+        this.logger.warn('Booking reply blocked (tools ran, no words written)');
+        messages.push({ role: 'user', content: EMPTY_CORRECTION });
         continue;
       }
       // No dead-end endings: before the booking exists, a message never closes

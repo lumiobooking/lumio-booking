@@ -185,6 +185,21 @@ export function endsOnFiller(reply: string | null | undefined): boolean {
   return /(any other questions|anything else (i can|you'?d like|you need)|is there anything else|let me know if you have|feel free to (ask|reach)|còn (câu hỏi|thắc mắc) (nào|gì)|cần hỏi thêm gì|có gì thắc mắc|cứ nhắn em nhé|cần gì cứ nhắn)/i.test(last);
 }
 
+/**
+ * rt663: the model used its tools (saved the contact, checked the time, set "Confirm / Change" buttons) and then
+ * wrote NOTHING — the customer got the stand-in "Got it! How else can I help you book?" over two buttons, with the
+ * service, day and time never read back (seen on Lumio Salon, 25/12/2026). Sent back once for the words.
+ */
+export const EMPTY_CORRECTION =
+  'SYSTEM CORRECTION — you sent no words to the customer.\n'
+  + 'Write the message now. If the booking is ready to confirm, read it back in one or two sentences — the service, the day and time, the name, and the last 4 digits of the phone — and ask them to confirm; any buttons you set appear under your message, do not list them. '
+  + 'Otherwise answer what they asked, or ask for the ONE next missing detail. Same language as the conversation. Send only the reply.';
+
+/** Tools ran, the turn ended, and there is nothing to send. */
+export function wroteNothing(text: string | null | undefined, toolsUsed: number): boolean {
+  return toolsUsed > 0 && !String(text ?? '').trim();
+}
+
 export const FILLER_CORRECTION =
   'SYSTEM CORRECTION — that reply was blocked before it was sent.\n'
   + 'It ends with a line like "any other questions?" that leads nowhere. Before a booking is made, every message ends with one easy step towards it.\n'

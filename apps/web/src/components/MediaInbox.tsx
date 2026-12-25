@@ -97,7 +97,7 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
 
   return (
     <div style={{ padding: 16, maxWidth: 720, margin: '0 auto', display: 'grid', gap: 14 }}>
-      <PageTitle title={L('Gửi ảnh, video cho Lumio', 'Send photos and clips to Lumio')} sub={L('Gửi hết một lần, không cần phân loại. Lumio tự xếp, thiết kế và đăng bài.', 'After shooting, tap the matching box below. Lumio designs and posts.')} />
+      <PageTitle title={L('Gửi ảnh, video cho Lumio', 'Send photos and clips to Lumio')} sub={L('Có hai cách gửi, cách nào Lumio cũng nhận: gửi hết một lần, hoặc bỏ đúng từng ô.', 'Two ways to send, both fine: everything at once, or each file in its box.')} />
       <input ref={input} type="file" multiple accept="image/*,video/*" hidden
         onChange={(e: ChangeEvent<HTMLInputElement>) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void sendAll(fs, target.current.name, target.current.before); }} />
 
@@ -124,12 +124,13 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
             </div>
           )}
 
+          <span style={cap}>{L('CÁCH 1 · GỬI HẾT MỘT LẦN', 'WAY 1 · SEND EVERYTHING AT ONCE')}</span>
           <Card>
             <div style={{ display: 'grid', gap: 10 }}>
               <button type="button" disabled={busy} onClick={() => pick('', false)} style={{ ...btn('primary'), fontFamily: 'inherit', minHeight: 52, fontSize: 16, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
                 {busy ? L('Đang gửi…', 'Sending…') : L('Gửi tất cả ảnh, video', 'Send all your photos and clips')}
               </button>
-              <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Chọn hết ảnh, video trong máy rồi gửi một lần, tối đa 60 file mỗi lần. Không cần phân loại: Lumio tự xếp vào đúng loại.', 'Pick everything on your phone and send it in one go, up to 60 files at a time. No sorting needed: Lumio files each one in the right kind.')}</span>
+              <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Nhanh nhất: chọn hết ảnh, video trong máy rồi gửi, tối đa 60 file mỗi lần. Lumio tự xếp vào đúng loại.', 'Fastest: pick everything on your phone and send, up to 60 files at a time. Lumio files each one in the right kind.')}</span>
               <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)', cursor: 'pointer', minHeight: 44 }}>
                 <input type="checkbox" checked={faceOk} onChange={(e: ChangeEvent<HTMLInputElement>) => setFaceOk(e.target.checked)} style={{ marginTop: 3 }} />
                 <span>{L('Khách trong ảnh, video sắp gửi đã đồng ý cho đăng. Không tick thì Lumio giữ lại, chưa đăng ảnh thấy mặt khách.', 'Customers in the files I am about to send agreed to be shown. Unticked, Lumio holds back anything showing a face.')}</span>
@@ -162,7 +163,7 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
           )}
 
           <section style={{ display: 'grid', gap: 10 }}>
-            <span style={cap}>{L('MUỐN XẾP SẴN THEO LOẠI? KHÔNG BẮT BUỘC', 'WANT TO SORT THEM YOURSELF? OPTIONAL')}</span>
+            <span style={cap}>{L('CÁCH 2 · BỎ ĐÚNG Ô — LUMIO CHỌN ẢNH ĐÚNG CHỦ ĐỀ HƠN', 'WAY 2 · PUT EACH IN ITS BOX — LUMIO PICKS MORE ACCURATELY')}</span>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
               {view.folders.map((f) => (
                 <button key={f.key} type="button" disabled={busy} onClick={() => pick(f.name, f.key === 'main' && before)} style={tileStyle}>

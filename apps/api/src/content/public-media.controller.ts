@@ -43,8 +43,12 @@ export class PublicMediaController {
     return tenantId;
   }
 
-  /** What Lumio is waiting for and the trade's boxes — the same view as the owner's signed-in page. */
-  @Get(':token/media')
+  /**
+   * What Lumio is waiting for and the trade's boxes — the same view as the owner's signed-in page.
+   * Three segments on purpose (rt372): a two-segment GET here is answered by the customer review page's
+   * `public/review/:slug/:staffId` first, with "Salon not found" — which is what rt659 shipped with.
+   */
+  @Get(':token/media/view')
   @RateLimit(60, 60_000)
   async view(@Param('token') token: string) {
     return this.drafts.inbox(linkOwner(await this.tenantOf(token)));

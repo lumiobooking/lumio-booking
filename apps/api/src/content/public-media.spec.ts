@@ -27,6 +27,15 @@ describe('rt659 — sending from the plan link', () => {
     expect(Reflect.getMetadata('path', PublicMediaController)).toBe('public/review');
   });
 
+  it('no GET here has two segments: `public/review/:slug/:staffId` (the customer review page) would answer it first', () => {
+    const proto = PublicMediaController.prototype as unknown as Record<string, unknown>;
+    const gets = Object.getOwnPropertyNames(proto)
+      .filter((k) => k !== 'constructor' && Reflect.getMetadata('method', proto[k] as object) === 0)
+      .map((k) => String(Reflect.getMetadata('path', proto[k] as object)));
+    expect(gets).toEqual([':token/media/view']);
+    for (const g of gets) expect(g.split('/').length).toBeGreaterThanOrEqual(3);
+  });
+
   it('a dead or unknown link opens nothing and takes nothing', async () => {
     const { c, drafts, uploads, bin } = make();
     await expect(c.view('nope')).rejects.toBeInstanceOf(NotFoundException);

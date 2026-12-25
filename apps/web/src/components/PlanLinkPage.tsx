@@ -106,7 +106,7 @@ export function PlanLinkPage() {
       approveIdea: (day, name) => call(`${base}/plan/${day}/approve`, { method: 'POST', body: JSON.stringify({ name }) }),
       changeIdea: (day, body, name) => call(`${base}/plan/${day}/change`, { method: 'POST', body: JSON.stringify({ name, body }) }),
       media: {
-        read: () => call(`${base}/media`),
+        read: () => call(`${base}/media/view`),
         io: {
           upload: (kind, form, timeoutMs) => sendForm<{ url: string }>(`${base}/media/${kind}`, form, timeoutMs),
           add: (body) => call(`${base}/media/assets`, { method: 'POST', body: JSON.stringify(body) }),

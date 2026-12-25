@@ -51,7 +51,9 @@ describe('rt647 — the shop inbox', () => {
     const { svc } = make({ assets: 2 });
     const v = await svc.inbox(owner('t1'));
     expect(v.folders.map((f) => f.name)).toEqual(['Thành phẩm', 'Quá trình', 'Không gian', 'Đội ngũ', 'Sản phẩm', 'Khuyến mãi', 'Khách hàng']);
-    for (const f of v.folders) expect(Object.keys(f).sort()).toEqual(['clips', 'guide', 'key', 'name', 'photos', 'put', 'short', 'state']);
+    for (const f of v.folders) expect(Object.keys(f).sort()).toEqual(['ask', 'clips', 'guide', 'key', 'name', 'photos', 'put', 'short', 'state']);
+    // rt668: what to shoot is said without camera technique
+    for (const f of v.folders) { expect(f.ask.length).toBeGreaterThan(10); expect(f.ask).not.toMatch(/góc|độ sáng|đủ sáng|giây|quay dọc|ống kính|nền sạch/i); }
   });
 
   it('the upload goes through the gate first, then the library\'s own door, with the user from the token', async () => {

@@ -8,16 +8,16 @@ import { ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Card, PageTitle, btn } from './office/OfficeKit';
 
 interface Ask { folder: string; folderName: string; put: string; video: boolean; due: string; day: string; topic: string }
-interface Folder { key: string; name: string; put: string; guide: string; state: 'ok' | 'tight' | 'short' | 'idle'; short: number; photos: number; clips: number }
+interface Folder { key: string; name: string; put: string; ask?: string; guide: string; state: 'ok' | 'tight' | 'short' | 'idle'; short: number; photos: number; clips: number }
 export interface MediaInboxView { open: boolean; asks: Ask[]; folders: Folder[]; faces: number }
 type View = MediaInboxView;
 /** When each kind is wanted, in a shop owner's words. The kinds themselves (name, what goes in) come per trade from the server. */
 const WHEN: { vi: string; en: string; keys: string[] }[] = [
   { vi: 'GỬI MỖI TUẦN', en: 'EVERY WEEK', keys: ['main', 'process'] },
   { vi: 'CHỤP MỘT LẦN LÀ ĐỦ', en: 'ONCE IS ENOUGH', keys: ['space', 'team', 'product'] },
-  { vi: 'KHI CÓ ƯU ĐÃI, KHI CÓ KHÁCH KHEN', en: 'WHEN THERE IS AN OFFER OR A HAPPY CUSTOMER', keys: ['promo', 'customer'] },
+  { vi: 'KHI CÓ ƯU ĐÃI', en: 'WHEN THERE IS AN OFFER', keys: ['promo'] },
+  { vi: 'KHI CÓ KHÁCH KHEN', en: 'WHEN A CUSTOMER PRAISES YOU', keys: ['customer'] },
 ];
-const lower = (t: string) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 /** One go. The library itself holds 300 waiting files a shop. */
 const BATCH_MAX = 60;
 export interface MediaInboxProps {
@@ -34,7 +34,6 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
   const [up, setUp] = useState<{ done: number; total: number; clips: Record<string, number> } | null>(null);
   const [again, setAgain] = useState<{ files: File[]; folder: string; before: boolean } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; notes: string[] } | null>(null);
-  const [before, setBefore] = useState(false);
   const [faceOk, setFaceOk] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<{ name: string; before: boolean }>({ name: '', before: false });
@@ -98,42 +97,33 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
 
   const dmy = (k: string) => `${Number(k.slice(8, 10))}/${Number(k.slice(5, 7))}`;
   const cap = { fontSize: 13, fontWeight: 700, color: 'var(--c94a3b8)', letterSpacing: '.04em' } as const;
-  const tone = (st: Folder['state']) => (st === 'short' ? 'var(--ink-bad)' : st === 'idle' ? 'var(--c94a3b8)' : 'var(--ink-good)');
-  const chip = (f: Folder) => (f.state === 'short' ? L(`Cần ${f.short}`, `Needs ${f.short}`) : f.state === 'idle' ? L('Chưa cần', 'Not yet') : L('Đủ', 'Enough'));
-  const tileStyle = { all: 'unset', cursor: busy ? 'default' : 'pointer', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 4, minHeight: 104, padding: 12, borderRadius: 14, border: '1px solid var(--c334155)', opacity: busy ? 0.6 : 1 } as const;
+  // rt668: the page IS the guide — one numbered card per kind, said in a shop owner's words, each with its own button.
+  const due = new Map(view.asks.map((a) => [a.folder, a.due] as [string, string]));
+  const when = (key: string) => WHEN.find((g) => g.keys.includes(key));
+  const cards: { n: number; key: string; name: string; text: string; tag: string; hot: boolean; need: string | null; send: () => void }[] = view.folders.map((f, i) => {
+    const d = due.get(f.key);
+    return {
+      n: i + 1, key: f.key, name: f.name, text: f.ask || f.put, hot: f.key === 'main' || f.key === 'process',
+      tag: L(when(f.key)?.vi ?? '', when(f.key)?.en ?? ''),
+      need: d ? L(`Lumio đang cần · gửi trước ${dmy(d)}`, `Lumio needs this · send by ${dmy(d)}`) : null,
+      send: () => pick(f.name, false),
+    };
+  });
+  const main = view.folders.find((f) => f.key === 'main');
+  if (main) cards.push({ n: cards.length + 1, key: 'before', name: L('Ảnh trước khi làm', 'Before photos'), text: L('Ảnh của khách lúc chưa làm, rồi chụp lại khi xong. Lumio ghép thành bài Trước/Sau.', 'The customer before the service, then again when done. Lumio makes a before/after post.'), tag: L('ĐỂ LÀM BÀI TRƯỚC/SAU', 'FOR BEFORE/AFTER POSTS'), hot: false, need: null, send: () => pick(main.name, true) });
+  cards.push({ n: cards.length + 1, key: 'any', name: L('Không biết loại nào', 'Not sure which'), text: L('Cứ gửi chung một lần, Lumio tự xếp vào đúng loại.', 'Send everything together; Lumio files each one.'), tag: L('GỬI CHUNG', 'SEND TOGETHER'), hot: false, need: null, send: () => pick('', false) });
+  const cardStyle = (hot: boolean) => ({ boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6, padding: 14, borderRadius: 14, border: hot ? '2px solid var(--ink-link)' : '1px solid var(--c334155)', background: hot ? 'var(--wash-blue)' : 'var(--c111827)' }) as const;
 
   return (
-    <div style={{ padding: 16, maxWidth: 720, margin: '0 auto', display: 'grid', gap: 14 }}>
-      <PageTitle title={L('Gửi ảnh, video cho Lumio', 'Send photos and clips to Lumio')} sub={L('Có hai cách gửi, cách nào Lumio cũng nhận: gửi hết một lần, hoặc bỏ đúng từng ô.', 'Two ways to send, both fine: everything at once, or each file in its box.')} />
+    <div style={{ padding: 16, maxWidth: 860, margin: '0 auto', display: 'grid', gap: 16 }}>
+      <PageTitle title={L('Tiệm cần gửi gì cho Lumio', 'What to send to Lumio')} sub={L('Lấy điện thoại chụp, quay như bình thường là được. Không cần dàn dựng, không cần biết kỹ thuật.', 'Just use your phone as usual. No setup and no camera skills needed.')} />
       <input ref={input} type="file" multiple accept="image/*,video/*" hidden
         onChange={(e: ChangeEvent<HTMLInputElement>) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void sendAll(fs, target.current.name, target.current.before); }} />
 
       {!view.open ? (
-        <Card><p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>{L('Tiệm chưa có kế hoạch đăng bài với Lumio nên chưa cần gửi ảnh, video ở đây. Khi Lumio lên kế hoạch cho tiệm, trang này sẽ ghi rõ cần gửi gì.', 'Lumio has no posting plan for this shop yet, so nothing needs sending here. Once there is a plan, this page will say what to send.')}</p></Card>
+        <Card><p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--ce2e8f0)' }}>{L('Tiệm chưa có kế hoạch đăng bài với Lumio nên chưa cần gửi ảnh, video ở đây. Khi Lumio lên kế hoạch cho tiệm, trang này sẽ hiện những thứ cần gửi.', 'Lumio has no posting plan for your shop yet, so nothing needs sending here. Once a plan is made, this page shows what to send.')}</p></Card>
       ) : (
         <>
-          {/* rt667: what to send, said the way a shop owner talks — no camera technique, only "what" and "when" */}
-          <Card>
-            <div style={{ display: 'grid', gap: 10 }}>
-              <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Tiệm cần gửi gì', 'What to send')}</strong>
-              <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Lấy điện thoại chụp, quay như bình thường là được. Không cần dàn dựng, không cần biết kỹ thuật.', 'Just use your phone as usual. No setup and no camera skills needed.')}</span>
-              {WHEN.map((g) => {
-                const rows = view.folders.filter((f) => g.keys.includes(f.key));
-                if (!rows.length) return null;
-                return (
-                  <div key={g.vi} style={{ display: 'grid', gap: 4, paddingTop: 8, borderTop: '1px solid var(--c334155)' }}>
-                    <span style={cap}>{L(g.vi, g.en)}</span>
-                    {rows.map((f) => <span key={f.key} style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}><strong>{f.name}:</strong> {lower(f.put)}</span>)}
-                  </div>
-                );
-              })}
-              <div style={{ display: 'grid', gap: 4, paddingTop: 8, borderTop: '1px solid var(--c334155)' }}>
-                <span style={cap}>{L('HAI ĐIỀU CẦN NHỚ', 'TWO THINGS TO REMEMBER')}</span>
-                <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Thấy rõ mặt khách thì hỏi khách một câu trước khi gửi.', 'If a customer\'s face shows clearly, ask them before sending.')}</span>
-                <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Chỉ gửi ảnh, video của chính tiệm mình. Đừng gửi ảnh lấy trên mạng hay ảnh có tên tiệm khác.', 'Send only your own shop\'s photos and clips. Nothing from the internet or showing another shop\'s name.')}</span>
-              </div>
-            </div>
-          </Card>
           {up && (
             <div role="status" style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c334155)', display: 'grid', gap: 6 }}>
               <strong style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{L(`Đã gửi ${up.done} trên ${up.total} file. Giữ nguyên trang này.`, `${up.done} of ${up.total} files sent. Keep this page open.`)}</strong>
@@ -153,65 +143,33 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
             </div>
           )}
 
-          <span style={cap}>{L('CÁCH 1 · GỬI HẾT MỘT LẦN', 'WAY 1 · SEND EVERYTHING AT ONCE')}</span>
+          <span style={cap}>{L('BẤM VÀO Ô ĐỂ GỬI ĐÚNG LOẠI, HOẶC GỬI HẾT MỘT LẦN BẰNG NÚT Ở CUỐI', 'TAP A BOX TO SEND THAT KIND, OR SEND EVERYTHING WITH THE BUTTON AT THE END')}</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
+            {cards.map((c) => (
+              <div key={c.key} style={cardStyle(c.hot)}>
+                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.04em', color: 'var(--c94a3b8)' }}>{c.tag}</span>
+                <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{c.n}. {c.name}</strong>
+                <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{c.text}</span>
+                {c.need && <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-bad)' }}>{c.need}</span>}
+                <button type="button" disabled={busy} onClick={c.send} style={{ ...btn(c.key === 'any' ? 'primary' : 'ghost'), fontFamily: 'inherit', marginTop: 'auto', minHeight: 44, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
+                  {c.key === 'any' ? L('Gửi tất cả ảnh, video', 'Send everything') : L('Gửi loại này', 'Send this kind')}
+                </button>
+              </div>
+            ))}
+          </div>
+
           <Card>
             <div style={{ display: 'grid', gap: 10 }}>
-              <button type="button" disabled={busy} onClick={() => pick('', false)} style={{ ...btn('primary'), fontFamily: 'inherit', minHeight: 52, fontSize: 16, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>
-                {busy ? L('Đang gửi…', 'Sending…') : L('Gửi tất cả ảnh, video', 'Send all your photos and clips')}
-              </button>
-              <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Nhanh nhất: chọn hết ảnh, video trong máy rồi gửi, tối đa 60 file mỗi lần. Lumio tự xếp vào đúng loại.', 'Fastest: pick everything on your phone and send, up to 60 files at a time. Lumio files each one in the right kind.')}</span>
+              <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Hai điều cần nhớ', 'Two things to remember')}</strong>
               <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)', cursor: 'pointer', minHeight: 44 }}>
                 <input type="checkbox" checked={faceOk} onChange={(e: ChangeEvent<HTMLInputElement>) => setFaceOk(e.target.checked)} style={{ marginTop: 3 }} />
-                <span>{L('Khách trong ảnh, video sắp gửi đã đồng ý cho đăng. Không tick thì Lumio giữ lại, chưa đăng ảnh thấy mặt khách.', 'Customers in the files I am about to send agreed to be shown. Unticked, Lumio holds back anything showing a face.')}</span>
+                <span>{L('1. Thấy rõ mặt khách thì hỏi khách một câu trước khi gửi. Khách đồng ý rồi thì tick ô này. Không tick thì Lumio giữ lại ảnh thấy mặt khách, chưa đăng.', '1. If a customer\'s face shows clearly, ask them first. Tick this once they agree. Unticked, Lumio holds back anything showing a face.')}</span>
               </label>
-              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)', cursor: 'pointer', minHeight: 44 }}>
-                <input type="checkbox" checked={before} onChange={(e: ChangeEvent<HTMLInputElement>) => setBefore(e.target.checked)} style={{ marginTop: 3 }} />
-                <span>{L(`Ảnh sắp gửi vào ô ${view.folders.find((f) => f.key === 'main')?.name ?? ''} là ảnh TRƯỚC khi làm. Lumio chỉ dùng để ghép bài Trước/Sau, không đăng riêng.`, `The photos I send to ${view.folders.find((f) => f.key === 'main')?.name ?? ''} next were taken BEFORE the service. Lumio uses them only in before/after posts.`)}</span>
-              </label>
+              <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('2. Chỉ gửi ảnh, video của chính tiệm mình. Đừng gửi ảnh lấy trên mạng hay ảnh có tên tiệm khác.', '2. Send only your own shop\'s photos and clips. Nothing from the internet or showing another shop\'s name.')}</span>
+              <span style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{L('Mỗi lần chọn tối đa 60 file. Gửi bao nhiêu lần cũng được.', 'Up to 60 files each time. Send as often as you like.')}</span>
               {view.faces > 0 && <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>{L(`${view.faces} ảnh, video có mặt khách đang chờ tiệm đồng ý. Báo cho Lumio nếu khách đã đồng ý.`, `${view.faces} files showing a customer are waiting for consent. Tell Lumio once the customers agree.`)}</span>}
             </div>
           </Card>
-
-          {view.asks.length > 0 && (
-            <section style={{ display: 'grid', gap: 10 }}>
-              <span style={cap}>{L('TUẦN NÀY LUMIO CẦN', 'LUMIO NEEDS THIS WEEK')}</span>
-              {view.asks.map((a) => (
-                <Card key={a.day}>
-                  <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{a.put || a.folderName}</strong>
-                      <span style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{a.video ? L('Vài clip ngắn là được.', 'A few short clips will do.') : L('Vài tấm ảnh là được.', 'A few photos will do.')} {L(`Cho bài ngày ${dmy(a.day)}.`, `For the post of ${dmy(a.day)}.`)}</span>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-bad)' }}>{L(`Gửi trước ${dmy(a.due)}`, `Send by ${dmy(a.due)}`)}</span>
-                    </div>
-                    <button type="button" disabled={busy} onClick={() => pick(a.folderName, false)} style={{ ...btn('primary'), fontFamily: 'inherit', flex: 'none', minHeight: 44, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>{L('Gửi ngay', 'Send')}</button>
-                  </div>
-                </Card>
-              ))}
-            </section>
-          )}
-
-          <section style={{ display: 'grid', gap: 10 }}>
-            <span style={cap}>{L('CÁCH 2 · BỎ ĐÚNG Ô — LUMIO CHỌN ẢNH ĐÚNG CHỦ ĐỀ HƠN', 'WAY 2 · PUT EACH IN ITS BOX — LUMIO PICKS MORE ACCURATELY')}</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
-              {view.folders.map((f) => (
-                <button key={f.key} type="button" disabled={busy} onClick={() => pick(f.name, f.key === 'main' && before)} style={tileStyle}>
-                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                    <strong style={{ fontSize: 15, color: 'var(--ce2e8f0)', minWidth: 0 }}>{f.name}</strong>
-                    <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, color: tone(f.state), border: `1px solid ${tone(f.state)}`, borderRadius: 999, padding: '2px 8px' }}>{chip(f)}</span>
-                  </span>
-                  <span style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{f.put}</span>
-                  <span style={{ marginTop: 'auto', fontSize: 12, color: 'var(--c94a3b8)' }}>{L(`Đang có ${f.photos} ảnh · ${f.clips} clip`, `${f.photos} photos · ${f.clips} clips so far`)}</span>
-                </button>
-              ))}
-              <button type="button" disabled={busy} onClick={() => pick('', false)} style={tileStyle}>
-                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                  <strong style={{ fontSize: 15, color: 'var(--ce2e8f0)' }}>{L('Không chắc?', 'Not sure?')}</strong>
-                  <span style={{ flex: 'none', fontSize: 12, fontWeight: 700, color: 'var(--ink-link)', border: '1px solid var(--ink-link)', borderRadius: 999, padding: '2px 8px' }}>{L('Gửi chung', 'Any')}</span>
-                </span>
-                <span style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--c94a3b8)' }}>{L('Cứ gửi, Lumio tự xếp giúp.', 'Just send; Lumio sorts it.')}</span>
-              </button>
-            </div>
-          </section>
         </>
       )}
     </div>

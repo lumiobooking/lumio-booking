@@ -31,6 +31,8 @@ export interface FolderDef {
   name: string;
   /** a few words: what goes in */
   put: string;
+  /** rt668: what to shoot, in a shop owner's own words — the subject and the moment, never camera technique. */
+  ask: string;
   /** how to shoot it, for the shop */
   guide: string;
   /** the bin categories it holds */
@@ -50,39 +52,39 @@ export function familyOf(styleKey: string): Family {
   return 'service';
 }
 
-const CUSTOMER: FolderDef = { key: 'customer', name: 'Khách hàng', put: 'Khách khen, khách quay lại', guide: 'Ảnh chụp màn hình lời khen của khách, hoặc ảnh khách vui vẻ sau khi dùng dịch vụ (khách đã đồng ý cho đăng).', cats: [] };
-const PROMO: FolderDef = { key: 'promo', name: 'Khuyến mãi', put: 'Ảnh cho chương trình ưu đãi', guide: 'Ảnh muốn dùng cho chương trình ưu đãi đang chạy. Không cần chèn chữ, Lumio tự thiết kế.', cats: ['promo'] };
+const CUSTOMER: FolderDef = { key: 'customer', name: 'Khách hàng', put: 'Khách khen, khách quay lại', ask: 'Tin nhắn khách khen (chụp màn hình), hoặc khách vui vẻ sau khi dùng dịch vụ.', guide: 'Ảnh chụp màn hình lời khen của khách, hoặc ảnh khách vui vẻ sau khi dùng dịch vụ (khách đã đồng ý cho đăng).', cats: [] };
+const PROMO: FolderDef = { key: 'promo', name: 'Khuyến mãi', put: 'Ảnh cho chương trình ưu đãi', ask: 'Dịch vụ hoặc món đang giảm giá, tặng quà.', guide: 'Ảnh muốn dùng cho chương trình ưu đãi đang chạy. Không cần chèn chữ, Lumio tự thiết kế.', cats: ['promo'] };
 const FOLDERS: Record<Family, FolderDef[]> = {
   beauty: [
-    { key: 'main', name: 'Thành phẩm', put: 'Kết quả đã làm xong', guide: 'Ảnh hoặc clip kết quả đã làm xong, chụp gần, rõ nét, đủ sáng. Mỗi mẫu 2–3 góc là đủ.', cats: ['result'] },
-    { key: 'process', name: 'Quá trình', put: 'Thợ đang làm cho khách', guide: 'Ảnh hoặc clip 10–30 giây lúc thợ đang làm. Không cần thấy mặt khách.', cats: ['process'] },
-    { key: 'space', name: 'Không gian', put: 'Góc tiệm, bàn ghế, bảng hiệu', guide: 'Ảnh tiệm sạch, gọn, chụp ngang tầm mắt. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
-    { key: 'team', name: 'Đội ngũ', put: 'Thợ, nhân viên, chủ tiệm', guide: 'Ảnh thợ, nhân viên: từ ngang ngực trở lên, đủ sáng, đang cười hoặc đang làm.', cats: ['team'] },
-    { key: 'product', name: 'Sản phẩm', put: 'Sản phẩm tiệm dùng và bán', guide: 'Ảnh sản phẩm trên nền sạch, thấy rõ nhãn.', cats: ['product'] },
+    { key: 'main', name: 'Thành phẩm', put: 'Kết quả đã làm xong', ask: 'Kết quả vừa làm xong cho khách. Xong khách nào, chụp khách đó.', guide: 'Ảnh hoặc clip kết quả đã làm xong, chụp gần, rõ nét, đủ sáng. Mỗi mẫu 2–3 góc là đủ.', cats: ['result'] },
+    { key: 'process', name: 'Quá trình', put: 'Thợ đang làm cho khách', ask: 'Lúc đang làm cho khách. Quay một đoạn ngắn là được.', guide: 'Ảnh hoặc clip 10–30 giây lúc thợ đang làm. Không cần thấy mặt khách.', cats: ['process'] },
+    { key: 'space', name: 'Không gian', put: 'Góc tiệm, bàn ghế, bảng hiệu', ask: 'Tiệm mình: bàn ghế, quầy, bảng hiệu, mặt tiền.', guide: 'Ảnh tiệm sạch, gọn, chụp ngang tầm mắt. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
+    { key: 'team', name: 'Đội ngũ', put: 'Thợ, nhân viên, chủ tiệm', ask: 'Thợ, nhân viên, chủ tiệm. Đang làm hoặc đứng chung.', guide: 'Ảnh thợ, nhân viên: từ ngang ngực trở lên, đủ sáng, đang cười hoặc đang làm.', cats: ['team'] },
+    { key: 'product', name: 'Sản phẩm', put: 'Sản phẩm tiệm dùng và bán', ask: 'Đồ tiệm đang dùng hoặc đang bán.', guide: 'Ảnh sản phẩm trên nền sạch, thấy rõ nhãn.', cats: ['product'] },
     PROMO, CUSTOMER,
   ],
   food: [
-    { key: 'main', name: 'Món ăn', put: 'Món, đồ uống đã lên đĩa', guide: 'Ảnh hoặc clip món vừa ra, chụp chéo 45 độ hoặc từ trên xuống, gần cửa sổ cho đủ sáng.', cats: ['food', 'result'] },
-    { key: 'process', name: 'Bếp đang làm', put: 'Đang nấu, đang pha chế', guide: 'Ảnh hoặc clip 10–30 giây lúc bếp đang nấu, đang pha, đang bày món.', cats: ['process'] },
-    { key: 'space', name: 'Không gian quán', put: 'Bàn ghế, mặt tiền, bảng hiệu', guide: 'Ảnh quán sạch, gọn, chụp ngang tầm mắt. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
-    { key: 'team', name: 'Đội ngũ', put: 'Đầu bếp, nhân viên, chủ quán', guide: 'Ảnh đầu bếp, nhân viên: từ ngang ngực trở lên, đủ sáng, đang cười hoặc đang làm.', cats: ['team'] },
-    { key: 'product', name: 'Nguyên liệu', put: 'Nguyên liệu, hàng mang về', guide: 'Ảnh nguyên liệu tươi, món đóng gói mang về, trên nền sạch.', cats: ['product'] },
+    { key: 'main', name: 'Món ăn', put: 'Món, đồ uống đã lên đĩa', ask: 'Món, đồ uống vừa làm xong, lúc mới bưng ra.', guide: 'Ảnh hoặc clip món vừa ra, chụp chéo 45 độ hoặc từ trên xuống, gần cửa sổ cho đủ sáng.', cats: ['food', 'result'] },
+    { key: 'process', name: 'Bếp đang làm', put: 'Đang nấu, đang pha chế', ask: 'Lúc bếp đang nấu, đang pha. Quay một đoạn ngắn là được.', guide: 'Ảnh hoặc clip 10–30 giây lúc bếp đang nấu, đang pha, đang bày món.', cats: ['process'] },
+    { key: 'space', name: 'Không gian quán', put: 'Bàn ghế, mặt tiền, bảng hiệu', ask: 'Quán mình: bàn ghế, quầy, bảng hiệu, mặt tiền.', guide: 'Ảnh quán sạch, gọn, chụp ngang tầm mắt. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
+    { key: 'team', name: 'Đội ngũ', put: 'Đầu bếp, nhân viên, chủ quán', ask: 'Đầu bếp, nhân viên, chủ quán. Đang làm hoặc đứng chung.', guide: 'Ảnh đầu bếp, nhân viên: từ ngang ngực trở lên, đủ sáng, đang cười hoặc đang làm.', cats: ['team'] },
+    { key: 'product', name: 'Nguyên liệu', put: 'Nguyên liệu, hàng mang về', ask: 'Nguyên liệu tươi, món đóng gói mang về.', guide: 'Ảnh nguyên liệu tươi, món đóng gói mang về, trên nền sạch.', cats: ['product'] },
     PROMO, CUSTOMER,
   ],
   clinic: [
-    { key: 'main', name: 'Kết quả điều trị', put: 'Kết quả sau điều trị', guide: 'Ảnh kết quả sau điều trị (khách đã đồng ý cho đăng), chụp gần, đủ sáng, nền gọn.', cats: ['result'] },
-    { key: 'process', name: 'Quy trình', put: 'Bác sĩ đang làm việc', guide: 'Ảnh hoặc clip 10–30 giây lúc bác sĩ, kỹ thuật viên đang làm. Không cần thấy mặt khách.', cats: ['process'] },
-    { key: 'space', name: 'Phòng khám', put: 'Phòng, quầy, bảng hiệu', guide: 'Ảnh phòng khám sạch, gọn, sáng. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
-    { key: 'team', name: 'Bác sĩ, đội ngũ', put: 'Bác sĩ, kỹ thuật viên, lễ tân', guide: 'Ảnh bác sĩ, nhân viên: từ ngang ngực trở lên, đủ sáng, mặc đồng phục.', cats: ['team'] },
-    { key: 'product', name: 'Thiết bị', put: 'Máy móc, dụng cụ, sản phẩm', guide: 'Ảnh thiết bị, dụng cụ sạch, sắp gọn; sản phẩm thấy rõ nhãn.', cats: ['product'] },
+    { key: 'main', name: 'Kết quả điều trị', put: 'Kết quả sau điều trị', ask: 'Kết quả sau khi điều trị cho khách.', guide: 'Ảnh kết quả sau điều trị (khách đã đồng ý cho đăng), chụp gần, đủ sáng, nền gọn.', cats: ['result'] },
+    { key: 'process', name: 'Quy trình', put: 'Bác sĩ đang làm việc', ask: 'Lúc bác sĩ, kỹ thuật viên đang làm. Quay một đoạn ngắn là được.', guide: 'Ảnh hoặc clip 10–30 giây lúc bác sĩ, kỹ thuật viên đang làm. Không cần thấy mặt khách.', cats: ['process'] },
+    { key: 'space', name: 'Phòng khám', put: 'Phòng, quầy, bảng hiệu', ask: 'Phòng khám mình: phòng, quầy, bảng hiệu, mặt tiền.', guide: 'Ảnh phòng khám sạch, gọn, sáng. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
+    { key: 'team', name: 'Bác sĩ, đội ngũ', put: 'Bác sĩ, kỹ thuật viên, lễ tân', ask: 'Bác sĩ, kỹ thuật viên, lễ tân. Đang làm hoặc đứng chung.', guide: 'Ảnh bác sĩ, nhân viên: từ ngang ngực trở lên, đủ sáng, mặc đồng phục.', cats: ['team'] },
+    { key: 'product', name: 'Thiết bị', put: 'Máy móc, dụng cụ, sản phẩm', ask: 'Máy móc, dụng cụ, sản phẩm phòng khám đang dùng.', guide: 'Ảnh thiết bị, dụng cụ sạch, sắp gọn; sản phẩm thấy rõ nhãn.', cats: ['product'] },
     PROMO, CUSTOMER,
   ],
   service: [
-    { key: 'main', name: 'Kết quả', put: 'Việc đã làm xong cho khách', guide: 'Ảnh hoặc clip kết quả đã làm xong cho khách, chụp rõ, đủ sáng.', cats: ['result', 'food'] },
-    { key: 'process', name: 'Quá trình', put: 'Đang làm việc', guide: 'Ảnh hoặc clip 10–30 giây lúc đang làm việc cho khách.', cats: ['process'] },
-    { key: 'space', name: 'Không gian', put: 'Văn phòng, cửa hàng, bảng hiệu', guide: 'Ảnh nơi làm việc sạch, gọn. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
-    { key: 'team', name: 'Đội ngũ', put: 'Nhân viên, chủ doanh nghiệp', guide: 'Ảnh nhân viên: từ ngang ngực trở lên, đủ sáng, đang cười hoặc đang làm.', cats: ['team'] },
-    { key: 'product', name: 'Sản phẩm', put: 'Sản phẩm, dụng cụ', guide: 'Ảnh sản phẩm trên nền sạch, thấy rõ nhãn.', cats: ['product'] },
+    { key: 'main', name: 'Kết quả', put: 'Việc đã làm xong cho khách', ask: 'Việc vừa làm xong cho khách. Xong việc nào, chụp việc đó.', guide: 'Ảnh hoặc clip kết quả đã làm xong cho khách, chụp rõ, đủ sáng.', cats: ['result', 'food'] },
+    { key: 'process', name: 'Quá trình', put: 'Đang làm việc', ask: 'Lúc đang làm việc cho khách. Quay một đoạn ngắn là được.', guide: 'Ảnh hoặc clip 10–30 giây lúc đang làm việc cho khách.', cats: ['process'] },
+    { key: 'space', name: 'Không gian', put: 'Văn phòng, cửa hàng, bảng hiệu', ask: 'Nơi làm việc: văn phòng, cửa hàng, bảng hiệu.', guide: 'Ảnh nơi làm việc sạch, gọn. Có một ảnh mặt tiền và bảng hiệu.', cats: ['interior'] },
+    { key: 'team', name: 'Đội ngũ', put: 'Nhân viên, chủ doanh nghiệp', ask: 'Nhân viên, chủ doanh nghiệp. Đang làm hoặc đứng chung.', guide: 'Ảnh nhân viên: từ ngang ngực trở lên, đủ sáng, đang cười hoặc đang làm.', cats: ['team'] },
+    { key: 'product', name: 'Sản phẩm', put: 'Sản phẩm, dụng cụ', ask: 'Sản phẩm, dụng cụ đang dùng hoặc đang bán.', guide: 'Ảnh sản phẩm trên nền sạch, thấy rõ nhãn.', cats: ['product'] },
     PROMO, CUSTOMER,
   ],
 };
@@ -181,7 +183,7 @@ export function daysBetween(from: string, to: string): number {
 
 export type DayCover = 'done' | 'ok' | 'alt' | 'missing';
 export interface CoverDay { day: string; topic: string; folder: FolderKey; folderName: string; state: DayCover; due: string; note: string; itemId: string | null; /** rt598: a Reel day */ video: boolean; /** …that has photos but no clip, so the reel will be made of stills */ stills: boolean }
-export interface CoverFolder { key: FolderKey; name: string; put: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; days: string[]; /** rt598: what it holds, by kind, and the Reel days still without a clip */ photos: number; clips: number; clipDays: string[] }
+export interface CoverFolder { key: FolderKey; name: string; put: string; ask: string; guide: string; have: number; need: number; short: number; state: 'ok' | 'tight' | 'short' | 'idle'; due: string | null; days: string[]; /** rt598: what it holds, by kind, and the Reel days still without a clip */ photos: number; clips: number; clipDays: string[] }
 export interface Cover { days: CoverDay[]; folders: CoverFolder[]; covered: number; total: number; short: number; firstDue: string | null; /** rt598: Reel days that will go out as stills for want of a clip */ clipShort: number }
 
 interface CoverItem { id: string; url: string; mediaType?: string | null; category?: string | null; flags?: readonly string[] | null }
@@ -225,7 +227,7 @@ export function coverPlan(
     const clipDays = mine.filter((x) => x.video && (x.stills || x.state === 'missing')).map((x) => x.day);
     const due = lacking.map((x) => x.due).sort()[0] ?? null;
     return {
-      key: d.key, name: d.name, put: d.put, guide: d.guide, have, need: mine.length, short: lacking.length,
+      key: d.key, name: d.name, put: d.put, ask: d.ask, guide: d.guide, have, need: mine.length, short: lacking.length,
       state: lacking.length ? 'short' : !mine.length ? 'idle' : have === mine.length ? 'tight' : 'ok',
       due, days: lacking.map((x) => x.day), photos: have - clips, clips, clipDays,
     };

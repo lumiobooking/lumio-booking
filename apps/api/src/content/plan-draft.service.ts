@@ -405,7 +405,7 @@ export class PlanDraftService {
     });
     return {
       open: true as const, asks,
-      folders: v.folders.map((f) => ({ key: f.key, name: f.name, put: f.put, guide: f.guide, state: f.state, short: f.short, photos: f.photos ?? f.have, clips: f.clips ?? 0 })),
+      folders: v.folders.map((f) => ({ key: f.key, name: f.name, put: f.put, ask: f.ask, guide: f.guide, state: f.state, short: f.short, photos: f.photos ?? f.have, clips: f.clips ?? 0 })),
       faces: v.others.faces,
     };
   }

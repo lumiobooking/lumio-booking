@@ -60,7 +60,7 @@ describe('rt482 — a counter QR sends photos to its own salon only', () => {
     await expect(svc.info(a)).rejects.toThrow('Mã không còn dùng được');
     await svc.update(A, { enabled: true, rotate: true });
     await expect(svc.receive(a, 'data:image/jpeg;base64,AAAA')).rejects.toThrow('Mã không còn dùng được');
-    await expect(svc.info(codeOf((await svc.view(A)).url))).resolves.toEqual({ salon: 'Salon A' });
+    await expect(svc.info(codeOf((await svc.view(A)).url))).resolves.toMatchObject({ salon: 'Salon A' });
   });
 
   it('stops at the daily cap', async () => {

@@ -5,7 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser, resolveTenantScope } from '../common/tenant/tenant-context';
 import { UploadsService } from '../uploads/uploads.service';
 import { AutopilotService } from './autopilot.service';
-import { BIN_MAX } from './autopilot';
+import { AUTOPILOT_KEY, BIN_MAX, captionLanguage, cleanSettings } from './autopilot';
 import { CODE_LEN, DROP_KEY, DROP_PER_DAY, cleanDrop, isCode, makeCode, type DropSetting } from './photo-drop';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -30,6 +30,16 @@ export class PhotoDropService {
     await this.db.setting.upsert({ where: { tenantId_key: { tenantId, key: DROP_KEY } }, create: { tenantId, key: DROP_KEY, value: v as never }, update: { value: v as never } });
   }
   private url(code: string) { return `${process.env.PUBLIC_WEB_URL || 'https://lumiobooking.com'}/gui-anh/${code}`; }
+
+  /**
+   * rt676 — the counter link for a tenant the caller has ALREADY resolved (the plan link's token, the owner's own
+   * login): made on first ask, never looked up from anything the request carries. The owner hands it to the staff.
+   */
+  async linkFor(tenantId: string): Promise<{ url: string; enabled: boolean }> {
+    let v = await this.row(tenantId);
+    if (!v) { v = { code: makeCode(randomBytes(CODE_LEN)), enabled: true, createdAt: new Date().toISOString() }; await this.save(tenantId, v); }
+    return { url: this.url(v.code), enabled: v.enabled };
+  }
 
   /** The salon's link (made on first ask), and how many photos came through it in the last 30 days. */
   async view(user: AuthenticatedUser) {
@@ -65,11 +75,14 @@ export class PhotoDropService {
     return hit.tenantId;
   }
 
-  /** What the phone page shows: the salon's name only. */
+  /** What the phone page shows: the salon's name and the language of its market — nothing else. */
   async info(code: string) {
     const tenantId = await this.tenantOf(code);
-    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
-    return { salon: String(t?.name ?? '') };
+    const t: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { name: true, market: true, region: true } });
+    // rt675: the page and the sheet printed for the counter speak the language of the shop's market (the same rule as its posts)
+    const ap: Row = await Promise.resolve().then(() => this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: AUTOPILOT_KEY } } })).catch(() => null);
+    const lang = captionLanguage(cleanSettings(ap?.value ?? {}).language, { market: t?.market, region: t?.region, name: t?.name });
+    return { salon: String(t?.name ?? ''), lang };
   }
 
   /** One photo from the counter into this salon's bin. */

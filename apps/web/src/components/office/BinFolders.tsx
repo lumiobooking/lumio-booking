@@ -110,6 +110,15 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
     await load();
   };
   useEffect(() => { void load(); }, [load, reloadKey]);
+  // rt675: the counter QR of this shop — the sheet the owner prints so the staff send photos without being asked
+  const [drop, setDrop] = useState<{ url: string; enabled: boolean } | null>(null);
+  const [sheetCopied, setSheetCopied] = useState(false);
+  useEffect(() => {
+    if (!token) return;
+    let off = false;
+    apiFetch<{ url: string; enabled: boolean }>('/photo-drop', { token, quiet: true }).then((d) => { if (!off) setDrop(d); }).catch(() => undefined);
+    return () => { off = true; };
+  }, [token]);
 
   const [beforeNext, setBeforeNext] = useState(false);
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -377,6 +386,16 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
               <button type="button" onClick={() => copy(shopLink, setLinked)} style={ghost}>
                 {linked ? L('Đã sao chép link', 'Link copied') : L('Sao chép link trang gửi ảnh của tiệm', 'Copy the link to the shop\'s sending page')}
               </button>
+              {drop?.url && drop.enabled && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
+                  <strong style={{ fontSize: 14, color: 'var(--ce2e8f0)' }}>{L('Tờ mã QR dán quầy', 'The QR sheet for the counter')}</strong>
+                  <span style={sub}>{L('Gửi link này cho chủ tiệm. Chủ tiệm mở ra, bấm In, dán ở quầy. Thợ làm xong thì quét mã và gửi ảnh, không cần đăng nhập.', 'Send this link to the owner. They open it, press Print and put it at the desk. Staff scan it and send a photo; no login.')}</span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <button type="button" onClick={() => copy(`${drop.url}/in`, setSheetCopied)} style={{ ...ghost, flex: '1 1 150px' }}>{sheetCopied ? L('Đã sao chép link', 'Link copied') : L('Sao chép link tờ in', 'Copy the sheet\'s link')}</button>
+                    <a href={`${drop.url}/in`} target="_blank" rel="noreferrer" style={{ ...ghost, flex: '1 1 110px', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{L('Mở tờ in', 'Open the sheet')}</a>
+                  </div>
+                </div>
+              )}
             </div>
           </Card>
           <details style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--c94a3b8)' }}>

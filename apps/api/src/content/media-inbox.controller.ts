@@ -6,6 +6,7 @@ import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { AutopilotService } from './autopilot.service';
 import { PlanDraftService } from './plan-draft.service';
 import { DirectUploadService } from './direct-upload.service';
+import { PhotoDropService } from './photo-drop.service';
 
 /**
  * rt647 — "Gửi ảnh, video cho Lumio": the shop owner's own door into the library.
@@ -18,10 +19,15 @@ import { DirectUploadService } from './direct-upload.service';
 @Roles(UserRole.SALON_ADMIN)
 @Controller('media-inbox')
 export class MediaInboxController {
-  constructor(private readonly drafts: PlanDraftService, private readonly bin: AutopilotService, @Optional() private readonly direct?: DirectUploadService) {}
+  constructor(private readonly drafts: PlanDraftService, private readonly bin: AutopilotService, @Optional() private readonly direct?: DirectUploadService, @Optional() private readonly drop?: PhotoDropService) {}
 
   @Get()
-  view(@CurrentUser() user: AuthenticatedUser) { return this.drafts.inbox(user); }
+  async view(@CurrentUser() user: AuthenticatedUser) {
+    const view = await this.drafts.inbox(user);
+    // rt676: the QR and the link the owner hands to the staff (the tenant is the token's)
+    const drop = view.open && this.drop && user.tenantId ? await this.drop.linkFor(user.tenantId).catch(() => null) : null;
+    return { ...view, drop };
+  }
 
   @Post('assets')
   async add(@CurrentUser() user: AuthenticatedUser, @Body() body: { items?: unknown; folder?: unknown; before?: unknown }) {

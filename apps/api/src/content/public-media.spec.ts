@@ -107,6 +107,21 @@ describe('rt659 — sending from the plan link', () => {
     expect(await base.c.session('tok-A', {}, '')).toEqual({ direct: false });
   });
 
+  it('rt676: the QR link handed to the staff is the token\'s own shop\'s, and absent where sending is closed', async () => {
+    const review = { resolveToken: jest.fn(async (t: string) => (t === 'tok-A' ? 'tenant-A' : t === 'tok-B' ? 'tenant-B' : null)) };
+    const open = { inbox: jest.fn(async () => ({ open: true, asks: [], folders: [], faces: 0 })) };
+    const drop = { linkFor: jest.fn(async (tenantId: string) => ({ url: `https://lumiobooking.com/gui-anh/code-of-${tenantId}`, enabled: true })) };
+    const c = new PublicMediaController(review as never, open as never, {} as never, {} as never, undefined, drop as never);
+    expect((await c.view('tok-A')).drop).toEqual({ url: 'https://lumiobooking.com/gui-anh/code-of-tenant-A', enabled: true });
+    expect((await c.view('tok-B')).drop?.url).toContain('tenant-B');
+    expect(drop.linkFor.mock.calls.map((x) => x[0])).toEqual(['tenant-A', 'tenant-B']);
+    await expect(c.view('nope')).rejects.toBeInstanceOf(NotFoundException);
+    const closed = { inbox: jest.fn(async () => ({ open: false, asks: [], folders: [], faces: 0 })) };
+    const c2 = new PublicMediaController(review as never, closed as never, {} as never, {} as never, undefined, drop as never);
+    expect((await c2.view('tok-A')).drop).toBeNull();
+    expect(drop.linkFor).toHaveBeenCalledTimes(2);
+  });
+
   it('the link stands in for the owner of its own shop only', () => {
     expect(linkOwner('t9')).toMatchObject({ tenantId: 't9', role: 'SALON_ADMIN' });
     expect((linkOwner('t9') as { supportSession?: boolean }).supportSession).toBeUndefined();

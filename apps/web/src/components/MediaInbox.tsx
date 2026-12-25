@@ -6,10 +6,11 @@
  */
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Card, PageTitle, btn } from './office/OfficeKit';
+import { qrImg } from './feedback/FeedbackFlow';
 
 interface Ask { folder: string; folderName: string; put: string; video: boolean; due: string; day: string; topic: string }
 interface Folder { key: string; name: string; put: string; ask?: string; guide: string; state: 'ok' | 'tight' | 'short' | 'idle'; short: number; photos: number; clips: number }
-export interface MediaInboxView { open: boolean; asks: Ask[]; folders: Folder[]; faces: number }
+export interface MediaInboxView { open: boolean; asks: Ask[]; folders: Folder[]; faces: number; /** rt676: the counter QR link of this shop, for its staff */ drop?: { url: string; enabled: boolean } | null }
 type View = MediaInboxView;
 /** When each kind is wanted, in a shop owner's words. The kinds themselves (name, what goes in) come per trade from the server. */
 const WHEN: { vi: string; en: string; keys: string[] }[] = [
@@ -31,6 +32,50 @@ export interface MediaInboxProps {
   read: (() => Promise<MediaInboxView>) | null;
   /** One file into the library; a line to show when it was not taken, null when it went in. */
   send: (f: File, o: { folder?: string; before: boolean; faceOk: boolean; onProgress?: (f: number) => void }) => Promise<string | null>;
+}
+
+/**
+ * rt676 — LET THE STAFF SEND. The owner is the busiest person in the shop; the people holding the finished work are the
+ * staff. This card gives the owner three ways to hand them the door, none needing a login: download the QR, print the
+ * ready sheet for the counter, or send the link itself (a group chat is where most shops already talk).
+ */
+function StaffDrop({ url, L }: { url: string; L: (vi: string, en: string) => string }) {
+  const [note, setNote] = useState<string | null>(null);
+  const say = (t: string) => { setNote(t); setTimeout(() => setNote(null), 3000); };
+  const copy = () => { void navigator.clipboard?.writeText(url).then(() => say(L('Đã sao chép link. Dán vào nhóm chat của tiệm.', 'Link copied. Paste it in your staff chat.'))).catch(() => say(url)); };
+  const share = () => {
+    const nav = navigator as Navigator & { share?: (d: { title?: string; text?: string; url?: string }) => Promise<void> };
+    if (typeof nav.share === 'function') { void nav.share({ text: L('Làm xong thì bấm link này để gửi ảnh, không cần đăng nhập:', 'When you finish a job, tap this link to send the photo. No login:'), url }).catch(() => undefined); return; }
+    copy();
+  };
+  const download = async () => {
+    try {
+      const blob = await (await fetch(qrImg(url, 1000))).blob();
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = href; a.download = 'lumio-qr.png'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 4000);
+      say(L('Đã tải mã QR về máy.', 'QR code downloaded.'));
+    } catch { window.open(qrImg(url, 1000), '_blank', 'noopener'); }
+  };
+  const ghost = { fontFamily: 'inherit', minHeight: 44, padding: '0 14px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', flex: '1 1 150px' } as const;
+  return (
+    <Card>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={qrImg(url, 400)} alt={L('Mã QR gửi ảnh cho thợ', 'QR code for staff to send photos')} width={148} height={148} style={{ flex: 'none', borderRadius: 8, background: '#fff', padding: 6, border: '1px solid var(--c334155)' }} />
+        <div style={{ flex: '1 1 260px', minWidth: 0, display: 'grid', gap: 10 }}>
+          <strong style={{ fontSize: 16, color: 'var(--ce2e8f0)' }}>{L('Bận quá? Để thợ gửi ảnh thay', 'Too busy? Let your staff send the photos')}</strong>
+          <span style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--ce2e8f0)' }}>{L('Thợ làm xong, chụp ảnh, quét mã này hoặc bấm link là gửi được. Không cần đăng nhập, không cần phân loại. Ảnh vào thẳng kho của tiệm.', 'When a job is done, staff take a photo and scan this code or tap the link. No login and no sorting. The photo goes straight to your shop\'s library.')}</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <a href={`${url}/in`} target="_blank" rel="noreferrer" style={{ ...ghost, ...btn('primary'), minHeight: 44, fontWeight: 700 }}>{L('In tờ dán ở quầy', 'Print the sheet')}</a>
+            <button type="button" onClick={() => void download()} style={ghost}>{L('Tải mã QR', 'Download the QR')}</button>
+            <button type="button" onClick={share} style={ghost}>{L('Gửi link cho thợ', 'Send the link to staff')}</button>
+          </div>
+          <span style={{ fontSize: 13, lineHeight: 1.45, color: 'var(--c94a3b8)', overflowWrap: 'anywhere' }}>{note ?? L('Mã này chỉ nhận ảnh, mỗi lần tối đa 10 ảnh. Clip thì gửi bằng các ô ở trên.', 'This code takes photos only, up to 10 at a time. Send clips with the boxes above.')}</span>
+        </div>
+      </div>
+    </Card>
+  );
 }
 
 export function MediaInbox({ L, read, send }: MediaInboxProps) {
@@ -184,6 +229,8 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
               </div>
             ))}
           </div>
+
+          {view.drop?.url && view.drop.enabled && <StaffDrop url={view.drop.url} L={L} />}
 
           <Card>
             <div style={{ display: 'grid', gap: 10 }}>

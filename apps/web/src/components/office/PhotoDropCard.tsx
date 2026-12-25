@@ -42,7 +42,9 @@ export function PhotoDropCard({ phone }: { phone: boolean }) {
         <div style={{ fontSize: 13, color: C.faint, overflowWrap: 'anywhere' }}>{v.url}</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" style={btn} onClick={() => void copy()}>Chép link</button>
-          <a href={qrImg(v.url, 1000)} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none' }}>Mở mã lớn để in</a>
+          {/* rt675: a whole sheet to print (shop's name, the code, three steps), and its link to send the owner */}
+          <a href={`${v.url}/in`} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none' }}>Mở tờ in dán quầy</a>
+          <button type="button" style={btn} onClick={() => { void navigator.clipboard.writeText(`${v.url}/in`).then(() => setMsg('Đã chép link tờ in. Gửi cho chủ tiệm để in.')).catch(() => setMsg(`${v.url}/in`)); }}>Chép link tờ in</button>
           <button type="button" style={btn} onClick={() => void patch({ enabled: !v.enabled }, v.enabled ? 'Đã tắt mã.' : 'Đã bật mã.')}>{v.enabled ? 'Tắt mã' : 'Bật mã'}</button>
           <button type="button" style={{ ...btn, color: C.warn }} onClick={() => void patch({ rotate: true }, 'Đã đổi mã mới. Mã cũ không còn dùng được, cần in lại.')}>Đổi mã mới</button>
         </div>

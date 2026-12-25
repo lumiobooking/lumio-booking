@@ -10,6 +10,7 @@ import { PlanDraftService } from './plan-draft.service';
 import { AutopilotService } from './autopilot.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { DirectUploadService } from './direct-upload.service';
+import { PhotoDropService } from './photo-drop.service';
 
 /**
  * rt659 — THE SHOP SENDS ITS PHOTOS FROM THE LINK IT ALREADY OPENS.
@@ -37,6 +38,7 @@ export class PublicMediaController {
     private readonly bin: AutopilotService,
     private readonly uploads: UploadsService,
     @Optional() private readonly direct?: DirectUploadService,
+    @Optional() private readonly drop?: PhotoDropService,
   ) {}
 
   private async tenantOf(token: string): Promise<string> {
@@ -53,7 +55,11 @@ export class PublicMediaController {
   @Get(':token/media/view')
   @RateLimit(60, 60_000)
   async view(@Param('token') token: string) {
-    return this.drafts.inbox(linkOwner(await this.tenantOf(token)));
+    const tenantId = await this.tenantOf(token);
+    const view = await this.drafts.inbox(linkOwner(tenantId));
+    // rt676: the QR and the link the owner hands to the staff — this link's own shop, and only where sending is open
+    const drop = view.open && this.drop ? await this.drop.linkFor(tenantId).catch(() => null) : null;
+    return { ...view, drop };
   }
 
   @Post(':token/media/photo')

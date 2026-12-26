@@ -586,7 +586,40 @@ export class PlanDraftService {
       } : null,
       bin,
       tiktok: await this.tiktokView(tenantId, p),
+      // rt684: the approval screen — the words per channel, and what the machine checked (each line a real check, run now)
+      texts: p && p.status !== 'cancelled' && typeof (this.publisher as Row)?.textsFor === 'function' ? await this.publisher.textsFor(tenantId, String(p.message ?? '')).catch(() => null) : null,
+      checks: p && p.status !== 'cancelled' ? await this.checksOf(tenantId, p) : [],
+      lang: p ? (await this.info(tenantId)).lang : null,
+      // rt684: does the plan already have this day's subject (then the request form does not ask for one)
+      hasIdea: !!e && !!(e.topic.trim() || e.detail.trim()), topic: e?.topic ?? '',
     };
+  }
+
+  /**
+   * rt684 — "Máy đã kiểm": the checks that stand between a draft and the shop, run on the post as it is now and shown
+   * to the person approving. Only checks that exist: the post's language, another business's details in it, and the
+   * channels it will go to. Nothing is asserted that was not tested.
+   */
+  private async checksOf(tenantId: string, p: Row): Promise<{ ok: boolean; vi: string }[]> {
+    const out: { ok: boolean; vi: string }[] = [];
+    const message = String(p.message ?? '');
+    const info = await this.info(tenantId);
+    const stray = wrongLanguageLines(message, info.lang, info.name);
+    out.push(stray.length
+      ? { ok: false, vi: `Có ${stray.length} dòng không phải ${LANG_NAME[info.lang].vi}: "${stray[0].slice(0, 60)}"` }
+      : { ok: true, vi: `Đúng ngôn ngữ của tiệm (${LANG_NAME[info.lang].vi})` });
+    const facts = (await this.kitOf(tenantId))?.shop ?? null;
+    if (facts) {
+      const bad = checkPost(message, facts).findings;
+      out.push(bad.length ? { ok: false, vi: `Có ${bad.length} thông tin không thuộc về tiệm này: "${bad[0].found}"` } : { ok: true, vi: 'Số điện thoại, địa chỉ, link trong bài đều là của tiệm này' });
+    }
+    const media: Row[] = Array.isArray(p.media) ? p.media : [];
+    out.push(media.length ? { ok: true, vi: `Có ${media.length} ảnh/clip` } : { ok: false, vi: 'Chưa có ảnh/clip' });
+    if (p.designState === 'todo') out.push({ ok: false, vi: 'Máy đang dựng thiết kế, chưa xong' });
+    const names: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google', tiktok: 'TikTok' };
+    const ch: string[] = Array.isArray(p.channels) ? p.channels : [];
+    out.push({ ok: ch.length > 0, vi: ch.length ? `Kênh sẽ đăng: ${ch.map((c) => names[c] ?? c).join(', ')}` : 'Chưa có kênh nào' });
+    return out;
   }
 
   /**

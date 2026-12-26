@@ -60,6 +60,7 @@ export function PlanDayRequest({ day, tz, hasIdea, bin, busy, onAsk, upload, kee
   keep?: (media: DayWorkMedia[]) => Promise<void>;
 }) {
   const [slot, setSlot] = useState('new');
+  const [more, setMore] = useState(false);
   const [brief, setBrief] = useState('');
   const [from, setFrom] = useState<'auto' | 'bin' | 'new'>('auto');
   const [ids, setIds] = useState<string[]>([]);
@@ -104,9 +105,13 @@ export function PlanDayRequest({ day, tz, hasIdea, bin, busy, onAsk, upload, kee
       <div style={{ display: 'grid', gap: 6 }}>
         <span style={label}>1 · Bài này nói về gì</span>
         {!hasIdea && (
-          <select aria-label="Chủ đề của bài" value={slot} onChange={(e) => setSlot(e.target.value)} style={field}>
-            {REQUEST_SLOTS.map((s) => <option key={s.key || 'other'} value={s.key}>{s.vi}</option>)}
-          </select>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {REQUEST_SLOTS.filter((x, i) => more || i < 5 || x.key === '' || x.key === slot).map((x) => (
+              <button key={x.key || 'other'} type="button" aria-pressed={slot === x.key} onClick={() => setSlot(x.key)}
+                style={{ ...pick(slot === x.key), borderRadius: 999, textAlign: 'center' }}>{x.vi}</button>
+            ))}
+            {!more && <button type="button" onClick={() => setMore(true)} style={{ ...pick(false), borderRadius: 999, borderStyle: 'dashed', color: 'var(--c94a3b8)' }}>Chủ đề khác…</button>}
+          </div>
         )}
         <input type="text" aria-label="Ý chính muốn nói" value={brief} maxLength={400} onChange={(e) => setBrief(e.target.value)} style={field}
           placeholder={hasIdea ? 'Ý chính muốn nhấn (không bắt buộc)' : 'Ý chính, ví dụ: bộ sơn mới về, chiều nay còn 4 chỗ'} />

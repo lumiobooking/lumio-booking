@@ -48,6 +48,8 @@ export interface DayWorkApi {
   request?: (day: string, body: DayRequestBody) => Promise<{ view: DayWorkView }>;
   /** rt681: file new uploads in the shop's library too */
   keep?: (media: DayWorkMedia[]) => Promise<void>;
+  /** rt684: open the full "Làm bài trong ngày" window for this day */
+  openMachine?: (day: string) => void;
 }
 
 const STEPS: { key: string; vi: string }[] = [
@@ -132,6 +134,7 @@ export function PlanDayWork({ day, tz, api, onChanged, hasIdea = true }: { day: 
     <div style={{ borderRadius: 12, border: '1px solid #6366f1', background: 'rgba(99,102,241,.07)', padding: 12, display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>Làm bài của ngày này</b>
+        {p && api.openMachine && <button type="button" onClick={() => api.openMachine!(day)} style={{ ...btn(false), minHeight: 32 }}>Mở màn xem trước và duyệt</button>}
         <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: view.step === 'failed' ? 'var(--ink-bad)' : 'var(--ink-link)' }}>{view.label}</span>
       </div>
 
@@ -149,6 +152,11 @@ export function PlanDayWork({ day, tz, api, onChanged, hasIdea = true }: { day: 
       {!p ? (
         day < todayIn(tz) ? (
           <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>Ngày này đã qua và không có bài. Chọn hôm nay hoặc một ngày sắp tới để máy làm bài.</div>
+        ) : api.openMachine ? (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>Ngày này chưa có bài. Máy viết content, lấy ảnh/clip trong kho (hoặc file anh/chị chọn) và thiết kế; anh/chị xem rồi duyệt lịch đăng.</div>
+            <button type="button" onClick={() => api.openMachine!(day)} style={{ ...btn(true), minHeight: 48, fontSize: 14 }}>Máy tự làm bài ngày này</button>
+          </div>
         ) : api.request ? (
           <>
             {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', lineHeight: 1.5 }}>{err}</div>}

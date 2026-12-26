@@ -53,7 +53,9 @@ import { addDays, type AheadBlock } from '../../../components/plan-grid';
 import type { DayIdeas } from '../../../components/PlanSheet';
 import { PlanWeekApprove } from '../../../components/PlanWeekApprove';
 import { TopicResults } from '../../../components/TopicResults';
-import type { DayWorkView } from '../../../components/PlanDayWork';
+import type { DayWorkApi, DayWorkView } from '../../../components/PlanDayWork';
+import { MachinePost } from '../../../components/MachinePost';
+import { todayIn } from '../../../components/PlanDayRequest';
 import type { RouteNoteView } from '../../../components/RouteNote';
 import { entryToDraft, entryFromIdea, mergeIdeaInto, entryHasContent, nextMonth, monthTitle, shiftMonth, monthInRange, type PlanEntry, type PlanPatch, type PlanTags } from '../../../components/plan-sheet';
 import { MonthBriefEditor, type MonthBriefData } from '../../../components/MonthBrief';
@@ -791,6 +793,8 @@ function Inner() {
   const [planMonth, setPlanMonth] = useState<string>('');
   /** The day the plan should open on next — set when an idea is sent there. */
   const [planFocusDay, setPlanFocusDay] = useState<string | null>(null);
+  // rt684: the day the "Làm bài trong ngày" window is open for (null = closed)
+  const [machineDay, setMachineDay] = useState<string | null>(null);
   const [aheadTz, setAheadTz] = useState<string>('');
   const [aheadBusy, setAheadBusy] = useState(false);
   /** The post open in the reading view — never the editor — on the schedule. */
@@ -1218,6 +1222,44 @@ function Inner() {
    * The idea fills only what the day still lacks; a planned day is never
    * overwritten by a suggestion.
    */
+  /**
+   * rt683 — "Máy tự làm bài": from the new-post window (or the button beside "+ Bài mới") straight to that day's
+   * "Làm bài của ngày này" on the Plan, where the staff ask the machine for the post. Team only; the day's own shop.
+   */
+  function askMachineFor(dayKey: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return;
+    setPostDraft(null); setPostErr(null);
+    setMachineDay(dayKey);
+  }
+
+  /** The plan day's tools (make, redo, design, approve) — one object for the plan's day panel and the "Làm bài trong ngày" window. */
+  function planWorkApi(): DayWorkApi & { onChanged: () => void } {
+    return {
+                      load: (day) => apiFetch<DayWorkView>(`/content/plan-sheet/draft/${day}`, { token }),
+                      draft: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}`, { method: 'POST', token }),
+                      finish: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/finish`, { method: 'POST', token, body }),
+                      redesign: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/redesign`, { method: 'POST', token }),
+                      choose: (day, opt) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/choose`, { method: 'POST', token, body: { opt } }),
+                      // rt681: "Máy tự làm bài này" — any day from today on; new uploads are filed in the shop's library too
+                      request: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/request`, { method: 'POST', token, body }),
+                      keep: async (media) => { await apiFetch('/autopilot/assets', { method: 'POST', token, quiet: true, body: { items: media.map((m) => ({ url: m.url, mediaType: m.kind === 'video' ? 'video' : 'photo', ...(m.poster ? { posterUrl: m.poster } : {}) })) } }); },
+                      // rt542: the same uploads the post composer uses — the photo fitted for Instagram, the clip streamed.
+                      upload: async (file) => {
+                        if (file.type.startsWith('video/')) {
+                          const { url } = await apiUpload('/uploads/post-video', file, token);
+                          return { url, kind: 'video' as const };
+                        }
+                        if (!file.type.startsWith('image/')) throw new Error(T('không phải ảnh hay clip', 'not a photo or clip'));
+                        const { dataUrl } = await fitForSocial(file, { maxChars: 1_600_000 });
+                        const phash = await phashOfUrl(dataUrl);
+                        const { url } = await apiFetch<{ url: string }>('/uploads/service-photo', { method: 'POST', token, body: { dataUrl, check: true, ...(phash ? { phash } : {}) } });
+                        return { url, kind: 'image' as const };
+                      },
+                      onChanged: () => { void loadQueue(); void loadSheet(sheet?.month); },
+      openMachine: (day) => setMachineDay(day),
+    };
+  }
+
   async function sendIdeaToPlan(job: { kind: string; text: string; why?: string; brief?: { caption?: string; hashtags?: string[]; channel?: string } | null }, dayKey: string) {
     if (!token) return;
     try {
@@ -2260,6 +2302,10 @@ function Inner() {
           instead — see the aside below. */}
       {/* The reading view of one post — opened from the grid and from the
           schedule. The editor is a button inside it, never the door. */}
+      {machineDay && token && (
+        <MachinePost day={machineDay} tz={sheet?.tz || salonTz() || 'UTC'} today={todayIn(sheet?.tz || salonTz() || 'UTC')} api={planWorkApi()}
+          onDay={(d) => setMachineDay(d)} onClose={() => setMachineDay(null)} onChanged={() => { void loadQueue(); void loadSheet(sheet?.month); }} />
+      )}
       {detailId && (() => {
         const p = queue?.posts.find((x) => x.id === detailId);
         if (!p) return null;
@@ -2350,6 +2396,13 @@ function Inner() {
               }}>{(postAlerts + readyFiles) > 9 ? '9+' : (postAlerts + readyFiles)}</span>
             )}
           </button>
+          {canEditPlan && (
+            <button type="button" onClick={() => askMachineFor(todayIn(sheet?.tz || salonTz() || 'UTC'))}
+              title={T('Máy viết content, chọn ảnh trong kho và thiết kế bài cho hôm nay; nhân viên xem rồi duyệt', 'The machine writes, picks photos and designs today\'s post; staff review and approve')}
+              style={{ minHeight: 40, padding: '0 16px', borderRadius: 10, border: '1px solid #6366f1', background: 'rgba(99,102,241,.14)', color: 'var(--cf1f5f9)', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>
+              {T('Máy tự làm bài hôm nay', 'Machine makes today\'s post')}
+            </button>
+          )}
           <button
             onClick={() => newPost()}
             style={{ ...ui.primaryBtn, minHeight: 40, padding: '0 16px', fontSize: 14, fontWeight: 600 }}
@@ -3229,29 +3282,7 @@ function Inner() {
                     onClear={clearPlanEntry}
                     onMoveDay={movePlanEntry}
                     onIdeas={(day, again) => apiFetch<DayIdeas>('/content/ideas/for-day', { method: 'POST', token, body: { day, again } })}
-                    work={{
-                      load: (day) => apiFetch<DayWorkView>(`/content/plan-sheet/draft/${day}`, { token }),
-                      draft: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}`, { method: 'POST', token }),
-                      finish: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/finish`, { method: 'POST', token, body }),
-                      redesign: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/redesign`, { method: 'POST', token }),
-                      choose: (day, opt) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/choose`, { method: 'POST', token, body: { opt } }),
-                      // rt681: "Máy tự làm bài này" — any day from today on; new uploads are filed in the shop's library too
-                      request: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/request`, { method: 'POST', token, body }),
-                      keep: async (media) => { await apiFetch('/autopilot/assets', { method: 'POST', token, quiet: true, body: { items: media.map((m) => ({ url: m.url, mediaType: m.kind === 'video' ? 'video' : 'photo', ...(m.poster ? { posterUrl: m.poster } : {}) })) } }); },
-                      // rt542: the same uploads the post composer uses — the photo fitted for Instagram, the clip streamed.
-                      upload: async (file) => {
-                        if (file.type.startsWith('video/')) {
-                          const { url } = await apiUpload('/uploads/post-video', file, token);
-                          return { url, kind: 'video' as const };
-                        }
-                        if (!file.type.startsWith('image/')) throw new Error(T('không phải ảnh hay clip', 'not a photo or clip'));
-                        const { dataUrl } = await fitForSocial(file, { maxChars: 1_600_000 });
-                        const phash = await phashOfUrl(dataUrl);
-                        const { url } = await apiFetch<{ url: string }>('/uploads/service-photo', { method: 'POST', token, body: { dataUrl, check: true, ...(phash ? { phash } : {}) } });
-                        return { url, kind: 'image' as const };
-                      },
-                      onChanged: () => { void loadQueue(); void loadSheet(sheet.month); },
-                    }}
+                    work={planWorkApi()}
                     tags={sheet.tags}
                     route={sheet.route ?? null}
                     onSaveTags={async (tags) => {
@@ -4210,6 +4241,19 @@ function Inner() {
                   )}
 
                   {composerOpen && (<>
+                  {/* rt683: a new post can be handed to the machine from here — the one place staff open to make a post */}
+                  {canEditPlan && !postDraft.id && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14, padding: '10px 14px', borderRadius: 10, border: '1px solid #6366f1', background: 'rgba(99,102,241,.10)' }}>
+                      <div style={{ flex: '1 1 260px', minWidth: 0, fontSize: 13, lineHeight: 1.5, color: 'var(--cf1f5f9)' }}>
+                        <b>{T('Không muốn tự làm?', 'Rather not make it by hand?')}</b>{' '}
+                        {T('Máy viết content, lấy ảnh/clip trong kho (hoặc file anh/chị chọn) và thiết kế. Anh/chị xem, sửa rồi duyệt lịch đăng.', 'The machine writes it, takes photos or clips from the library (or the ones you pick) and designs it. You review, edit and approve.')}
+                      </div>
+                      <button type="button" onClick={() => askMachineFor(postDraft.at.slice(0, 10))}
+                        style={{ minHeight: 44, padding: '0 18px', borderRadius: 10, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>
+                        {T('Máy tự làm bài ngày ', 'Machine makes the post for ')}{postDraft.at.slice(8, 10)}/{postDraft.at.slice(5, 7)}
+                      </button>
+                    </div>
+                  )}
                   {/* Two columns: the post itself on the left, where and when it goes
                       on the right. Everything channel-specific or team-only folds under
                       "Nâng cao" unless that channel is picked or the post already exists. */}

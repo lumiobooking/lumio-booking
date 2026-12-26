@@ -731,6 +731,12 @@ export class SocialPublishService {
     return { target, creator: (await this.tiktok.creatorFor(tenantId)) ?? target.creator };
   }
 
+  /** rt684: one post's words as each channel will receive them — for the approval screen. This tenant's own context only. */
+  async textsFor(tenantId: string, message: string): Promise<Record<CaptionChannel, string> | null> {
+    const cctx = await this.captionCtx(tenantId).catch(() => null);
+    return cctx ? channelCaptions(message, cctx) : null;
+  }
+
   /** rt682: would TikTok take this post with these choices? The reason when not. Judged on the caption TikTok will receive. */
   async tiktokCheck(tenantId: string, draft: { message: string; media: MediaItem[] }, opts: TikTokPostOptions | null): Promise<string | null> {
     const facts = await this.tiktokFacts(tenantId);

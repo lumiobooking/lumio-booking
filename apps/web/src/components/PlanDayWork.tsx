@@ -48,6 +48,8 @@ export interface DayWorkApi {
   request?: (day: string, body: DayRequestBody) => Promise<{ view: DayWorkView }>;
   /** rt681: file new uploads in the shop's library too */
   keep?: (media: DayWorkMedia[]) => Promise<void>;
+  /** rt685: "Viết lại content" — the draft's words written again, its pictures and design kept */
+  rewrite?: (postId: string, ask: string) => Promise<{ view: DayWorkView }>;
   /** rt684: open the full "Làm bài trong ngày" window for this day */
   openMachine?: (day: string) => void;
 }

@@ -26,11 +26,12 @@ import { DesignTemplatesService } from './design-templates.service';
 import { useOf } from './design-templates';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import { MONTH_SLOTS } from '../growth/content-calendar';
+import { stripFlags } from './no-flags';
 import { PRIVACY_LABEL, cleanTikTokOptions, type TikTokPostOptions } from '../tiktok/tiktok';
 import { TIKTOK_CHECKLIST } from '../tiktok/tiktok-policy';
 import {
   DRAFT_AHEAD_DAYS, DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBeforeAfter, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, SAME_SUBJECT_DAYS, isFresh,
- wantedFolders, weekOf, weekStateOf, REQUESTS_PER_DAY, adhocEntry, cleanDayRequest, withStaffAsk, type DayRequest } from './plan-draft';
+ wantedFolders, weekOf, weekStateOf, REQUESTS_PER_DAY, STAFF_ASK, adhocEntry, cleanDayRequest, withStaffAsk, type DayRequest } from './plan-draft';
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
 import { occasionOf } from './design-occasion';
@@ -541,6 +542,41 @@ export class PlanDraftService {
     const r = await this.draftFor(tenantId, day, user, req);
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_draft_requested', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day, adhoc: !has, brief: !!req.brief, chosen: req.assetIds.length, uploaded: req.media.length, ownWords: !!req.message, replaced: p?.id ?? null } }).catch(() => undefined);
     return { ok: true, ...r, view: await this.viewOf(tenantId, day) };
+  }
+
+  /**
+   * rt685 — "Viết lại content": the words of one draft written again, its pictures and design left as they are. The
+   * new caption follows today's writing rules (hook alone, short middle, one invitation) and the sentence the staff
+   * gave, and is told what the earlier one said so it does not come back the same. Drafts only — a post the shop has
+   * been shown is edited by hand. Team only, this shop's post only; one caption call, counted in the same daily limit.
+   */
+  async rewrite(user: AuthenticatedUser, postId: unknown, body: { ask?: unknown }) {
+    const tenantId = this.team(user);
+    if (typeof postId !== 'string' || !/^[\w-]{1,64}$/.test(postId)) throw new BadRequestException('Bài không hợp lệ.');
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { id: true, status: true, message: true, scheduledAt: true, assetIds: true, designSpec: true } }).catch(() => null);
+    if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài này.');
+    if (p.status !== 'draft') throw new BadRequestException('Bài đã gửi duyệt hoặc đã lên lịch nên máy không viết lại. Bấm "Sửa bài" để sửa tay.');
+    const used: number = await this.db.auditLog.count({ where: { tenantId, action: 'content.plan_draft_requested', createdAt: { gte: new Date(Date.now() - 24 * 3_600_000) } } }).catch(() => 0);
+    if (used >= REQUESTS_PER_DAY) throw new BadRequestException(`Tiệm này đã yêu cầu máy làm bài ${used} lần trong 24 giờ (tối đa ${REQUESTS_PER_DAY}). Sửa tay, hoặc thử lại sau.`);
+    const info = await this.info(tenantId);
+    const day = dayKeyTz(new Date(p.scheduledAt), info.tz);
+    const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day] ?? null;
+    const old = String(p.message ?? '').split(/\n[─—-]{5,}/)[0].trim();
+    const topic = e?.topic?.trim() || String((p.designSpec as Row)?.headline ?? '').trim() || old.split('\n')[0].slice(0, 120);
+    if (!topic) throw new BadRequestException('Bài chưa có chủ đề để máy viết lại.');
+    const ask = typeof body?.ask === 'string' ? body.ask.replace(/\s+/g, ' ').trim().slice(0, 400) : '';
+    const brief = [briefOf(e?.detail ?? ''), ask ? `${STAFF_ASK} ${ask}` : '',
+      old ? `This post was written once already and the team asked for it to be written again. Give it a different opening line and different wording from this earlier version:\n"${old.slice(0, 600)}"` : ''].filter(Boolean).join('\n');
+    const ids: string[] = Array.isArray(p.assetIds) ? p.assetIds.filter((x: unknown): x is string => typeof x === 'string').slice(0, 10) : [];
+    const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, url: true, posterUrl: true, mediaType: true, category: true, subject: true, quality: true, flags: true, faceOk: true, createdAt: true } }).catch(() => []) : [];
+    const written = await this.caption(tenantId, info, day, topic, brief, assets.map((a) => ({ ...a, flags: Array.isArray(a.flags) ? a.flags : [], createdAt: new Date(a.createdAt) })) as BinItem[]);
+    let message = stripFlags(written.text).trim();
+    if (!message) throw new BadRequestException('Máy chưa viết được, thử lại sau ít phút.');
+    const kit = (await this.kitOf(tenantId))?.kit ?? null;
+    if (kit?.starter && !message.includes(kit.starter.trim())) message = `${message.trimEnd()}${kit.starter}`;
+    await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: 'draft' }, data: { message } });
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_draft_requested', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, rewrite: true, ask: !!ask } }).catch(() => undefined);
+    return { ok: true, message, view: await this.viewOf(tenantId, day) };
   }
 
   /** "Tạo bài nháp" on one day. */

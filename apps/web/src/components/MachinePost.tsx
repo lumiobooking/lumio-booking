@@ -230,15 +230,16 @@ export function MachinePost({ day, tz, today, api, onDay, onClose, onChanged }: 
                 <div style={card}>
                   <h2 style={h2}>Chưa ưng? Yêu cầu máy làm lại</h2>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }}>
+                    {api.rewrite && <button type="button" disabled={Boolean(busy) || !isDraft} title="Máy viết lại chữ theo câu anh/chị ghi bên dưới (nếu có); giữ nguyên ảnh/video và thiết kế" onClick={() => void run('rewrite', async () => { const r = await api.rewrite!(p.id, redo.trim()); setRedo(''); return r; })} style={btn('line', Boolean(busy) || !isDraft)}>{busy === 'rewrite' ? 'Máy đang viết…' : 'Viết lại content'}</button>}
                     {api.redesign && <button type="button" disabled={Boolean(busy) || !p.canRedesign} title={p.canRedesign ? 'Giữ nguyên content và ảnh, máy dựng kiểu thiết kế khác' : 'Bài này chưa thiết kế lại được (máy đang dựng, hoặc bài không do máy thiết kế)'} onClick={() => void run('redesign', () => api.redesign!(day))} style={btn('line', Boolean(busy) || !p.canRedesign)}>{busy === 'redesign' ? 'Đang gửi máy dựng…' : 'Thiết kế lại, kiểu khác'}</button>}
                     {api.request && <button type="button" disabled={Boolean(busy) || !isDraft} onClick={() => setAgain(true)} style={btn('line', Boolean(busy) || !isDraft)}>Đổi ảnh, clip rồi làm lại</button>}
                   </div>
                   {api.request && (
                     <label style={{ display: 'grid', gap: 4, ...small }}>
-                      Muốn khác đi thế nào? Ghi một câu rồi bấm, máy viết lại content và chọn lại ảnh
+                      Muốn khác đi thế nào? Ghi một câu. “Viết lại content” chỉ đổi chữ; “Làm lại cả bài” đổi cả chữ lẫn ảnh
                       <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <input type="text" value={redo} maxLength={400} disabled={!isDraft} onChange={(e) => setRedo(e.target.value)} placeholder="Ví dụ: nhấn mạnh chiều nay còn 4 chỗ" style={{ ...field, flex: '1 1 220px', minWidth: 0 }} />
-                        <button type="button" disabled={Boolean(busy) || !isDraft} onClick={() => void run('request', async () => { const r = await api.request!(day, redo.trim() ? { brief: redo.trim() } : {}); setRedo(''); return r; })} style={btn('line', Boolean(busy) || !isDraft)}>{busy === 'request' ? 'Máy đang làm lại…' : 'Làm lại theo ý này'}</button>
+                        <button type="button" disabled={Boolean(busy) || !isDraft} onClick={() => void run('request', async () => { const r = await api.request!(day, redo.trim() ? { brief: redo.trim() } : {}); setRedo(''); return r; })} style={btn('line', Boolean(busy) || !isDraft)}>{busy === 'request' ? 'Máy đang làm lại…' : 'Làm lại cả bài'}</button>
                       </span>
                     </label>
                   )}

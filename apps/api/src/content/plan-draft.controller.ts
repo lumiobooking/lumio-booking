@@ -61,6 +61,12 @@ export class PlanDraftController {
     return this.drafts.redesignPost(user, id);
   }
 
+  /** rt685: "Viết lại content" — the draft's words written again, pictures and design kept. Team only; drafts only. */
+  @Post('post/:id/rewrite')
+  rewritePost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { ask?: string }) {
+    return this.drafts.rewrite(user, id, body ?? {});
+  }
+
   /** rt648: throw the day's draft away and make it again from what the library holds now. Team only; drafts only. */
   @Post(':day/renew')
   renew(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string) {

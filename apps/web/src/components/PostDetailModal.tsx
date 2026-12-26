@@ -95,7 +95,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onChoose, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onChoose, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -108,6 +108,8 @@ export function PostDetailModal({
   onCancel?: (() => void) | null;
   /** rt604: "Thiết kế lại" for this post — resolves to null when sent, or to the reason it could not be */
   onRedesign?: (() => Promise<string | null>) | null;
+  /** rt685: "Viết lại content" for this draft — the words written again, pictures and design kept. Resolves to null when done, or to the reason it could not be. */
+  onRewrite?: ((ask: string) => Promise<string | null>) | null;
   /** rt606: use another of the drawn design options for this post */
   onChoose?: ((opt: number) => Promise<string | null>) | null;
   busy?: boolean;
@@ -115,6 +117,8 @@ export function PostDetailModal({
   // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
   const [sel, setSel] = useState(0);
   const [redo, setRedo] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
+  // rt685: the "Viết lại content" row — closed until asked for
+  const [rw, setRw] = useState<{ open: boolean; ask: string; busy: boolean; note: string; bad: boolean }>({ open: false, ask: '', busy: false, note: '', bad: false });
   // rt679: which channel's text is being read
   const [seeCh, setSeeCh] = useState<string | null>(null);
   // rt605: this window draws the new design itself, so it needs the designer's typefaces
@@ -382,6 +386,24 @@ export function PostDetailModal({
                     : T('Bài này đang chờ thiết kế lại. Bấm "Thiết kế lại" để dựng ngay tại đây.', 'This post is waiting to be designed again. Press "Design again" to draw it here now.')}
             </div>
           )}
+          {onRewrite && rw.open && post.status === 'draft' && (
+            <div style={{ display: 'grid', gap: 6, marginBottom: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c1e293b)' }}>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--c94a3b8)' }}>
+                {T('Muốn content khác đi thế nào? Ghi một câu (không bắt buộc). Máy viết lại chữ, giữ nguyên ảnh/video và thiết kế.', 'How should it differ? One sentence (optional). The machine rewrites the words and keeps the pictures and design.')}
+                <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <input type="text" value={rw.ask} maxLength={400} disabled={rw.busy} onChange={(e) => setRw({ ...rw, ask: e.target.value })}
+                    placeholder={T('Ví dụ: ngắn hơn, mở bằng một câu hỏi, nhấn vào tư vấn miễn phí', 'e.g. shorter, open with a question')}
+                    style={{ flex: '1 1 220px', minWidth: 0, minHeight: 44, borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', padding: '0 10px', fontSize: 14, fontFamily: 'inherit' }} />
+                  <button type="button" disabled={rw.busy}
+                    onClick={async () => { setRw({ ...rw, busy: true, note: '' }); const why = await onRewrite(rw.ask.trim()); setRw(why ? { ...rw, busy: false, note: why, bad: true } : { open: true, ask: '', busy: false, bad: false, note: T('Đã viết lại. Xem content mới ở trên; chưa ưng thì bấm lần nữa.', 'Rewritten. See the new caption above.') }); }}
+                    style={{ minHeight: 44, padding: '0 16px', borderRadius: 9, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontWeight: 700, fontSize: 13, cursor: rw.busy ? 'default' : 'pointer', opacity: rw.busy ? 0.6 : 1, fontFamily: 'inherit' }}>
+                    {rw.busy ? T('Máy đang viết… (10–20 giây)', 'Writing…') : T('Máy viết lại', 'Rewrite')}
+                  </button>
+                </span>
+              </label>
+              {rw.note && <div role="status" style={{ fontSize: 12, lineHeight: 1.5, color: rw.bad ? 'var(--ink-bad)' : 'var(--ink-good)' }}>{rw.note}</div>}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto', paddingTop: 4 }}>
             {!live && (
               <button type="button" onClick={onEdit} disabled={busy} style={{ minHeight: 38, padding: '0 16px', borderRadius: 9, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -393,6 +415,12 @@ export function PostDetailModal({
                 onClick={async () => { setRedo({ busy: true }); const why = await onRedesign(); setRedo(why ? { busy: false, ok: false, text: why } : { busy: false, ok: true, text: 'ok' }); setSel(0); }}
                 style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {redo.busy ? T('Đang thiết kế…', 'Designing…') : T('Thiết kế lại', 'Design again')}
+              </button>
+            )}
+            {onRewrite && post.status === 'draft' && (
+              <button type="button" disabled={busy || rw.busy} aria-expanded={rw.open} onClick={() => setRw({ ...rw, open: !rw.open, note: '' })}
+                style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: '1px solid var(--c475569)', background: rw.open ? 'var(--c1e293b)' : 'transparent', color: 'var(--ce2e8f0)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {T('Viết lại content', 'Rewrite the caption')}
               </button>
             )}
             {onPublishWithout && failedChannel && !live && (

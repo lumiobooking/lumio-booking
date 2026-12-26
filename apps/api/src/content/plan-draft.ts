@@ -204,7 +204,7 @@ export function draftAsk(o: { shop: string; city: string; trade: string; lang: '
     `Posting month: ${o.month}. ${o.hasMedia}`,
     `Write the caption in ${o.lang === 'vi' ? 'Vietnamese' : o.lang === 'fr' ? 'Canadian French (Quebec)' : 'English'} — the language of the business's customers, even though the brief above is in Vietnamese. Translate the subject's idea, do not copy Vietnamese words: a hook line, then 2–4 short sentences that give the reader the value the brief asks for, then one line inviting them to book online.`,
     // rt679: the caption arrives laid out, so every channel can keep its shape
-    'Lay the caption out in exactly three parts with ONE blank line between them: (1) the hook alone, at most 9 words; (2) one or two full sentences; (3) one line with a single invitation. Never one long paragraph.',
+    'Lay the caption out with ONE blank line between its parts: (1) the hook alone on the first line, at most 9 words, specific to this subject (never a generic greeting); (2) the middle, 2 to 4 sentences in all, in paragraphs of at most two sentences each, every sentence giving the reader something concrete from the brief; (3) one last line with a single clear invitation. Never one long paragraph, and no sentence longer than 22 words.',
     nameNote(o.lang),
     'One or two emoji at most, never a country flag. NO hashtags, NO phone numbers, NO links, NO prices, NO discount figures, NO opening hours — the post footer adds contact details. Never invent facts, awards or numbers.',
     // rt589: the words printed on the designed picture come first, so the caption and the picture match.

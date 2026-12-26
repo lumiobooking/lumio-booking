@@ -55,22 +55,57 @@ function sentences(text: string): string[] {
   return out.map((x) => x.trim()).filter(Boolean);
 }
 
+/** A paragraph longer than this, or of more than two sentences, is a wall of text on a phone. */
+const PARA_MAX = 220;
+
+/** Sentences gathered two at a time (fewer when they are long), so no paragraph is a wall. */
+function chunks(ss: string[]): string[] {
+  const out: string[] = [];
+  let cur: string[] = [];
+  for (const x of ss) {
+    if (cur.length && (cur.length >= 2 || cur.join(' ').length + x.length + 1 > PARA_MAX)) { out.push(cur.join(' ')); cur = []; }
+    cur.push(x);
+  }
+  if (cur.length) out.push(cur.join(' '));
+  return out;
+}
+
 /**
- * The words, in three parts with a blank line between: the opening line on its own, the middle, the invitation.
- * A text that already has its own paragraphs is the writer's layout and is left as it is.
+ * The words laid out to be read on a phone: the opening line on its own, the middle in short paragraphs (two
+ * sentences at most), the invitation on its own line — a blank line between each.
+ *
+ * rt685: a text that came with paragraphs used to be left exactly as it was, so a post whose middle was one long
+ * block (most of those written before rt679) still read as a wall of text. Now only a text whose paragraphs are ALL
+ * short, or one the writer laid out as a list, is left alone; anything else is laid out again. No word is changed.
  */
 export function reflow(body: string): string {
   const text = String(body ?? '').trim();
-  if (!text || /\n\s*\n/.test(text)) return text;
-  const rows = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  // "Title\nthe rest…" — a first line with no full stop is already a hook
-  const titled = rows.length >= 2 && rows[0].length <= 80 && !/[.!?…]$/.test(rows[0].replace(/\p{Extended_Pictographic}|\uFE0F|\s/gu, ''));
-  const hookLine = titled ? rows[0] : null;
-  const rest = sentences((titled ? rows.slice(1) : rows).join(' '));
-  if (!hookLine && rest.length < 3) return text;
-  const hook = hookLine ?? rest.shift()!;
-  const ask = rest.length >= 2 && ASK.test(rest[rest.length - 1]) ? rest.pop()! : null;
-  return [hook, rest.join(' '), ask].filter(Boolean).join('\n\n');
+  if (!text) return text;
+  if (/^\s*(?:[-•✓✔▪◦*]|\d+[.)])\s+\S/m.test(text)) return text;   // a list is the writer's own layout
+  const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  let parts: string[];
+  if (paras.length > 1) {
+    if (paras.every((p) => p.length <= PARA_MAX && sentences(p.replace(/\n/g, ' ')).length <= 2)) return text;
+    parts = [];
+    paras.forEach((p, i) => {
+      const ss = sentences(p.replace(/\n/g, ' '));
+      if (i === 0 && ss.length > 1 && ss[0].length <= 90) parts.push(ss.shift()!);
+      parts.push(...chunks(ss));
+    });
+  } else {
+    const rows = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    // "Title\nthe rest…" — a first line with no full stop is already a hook
+    const titled = rows.length >= 2 && rows[0].length <= 80 && !/[.!?…]$/.test(rows[0].replace(/\p{Extended_Pictographic}|\uFE0F|\s/gu, ''));
+    const hookLine = titled ? rows[0] : null;
+    const rest = sentences((titled ? rows.slice(1) : rows).join(' '));
+    if (!hookLine && rest.length < 3) return text;
+    const hook = hookLine ?? rest.shift()!;
+    parts = [hook, ...chunks(rest)];
+  }
+  // the invitation stands alone: lifted off the end of the last paragraph when it shares it
+  const last = sentences(parts[parts.length - 1] ?? '');
+  if (parts.length >= 2 && last.length >= 2 && ASK.test(last[last.length - 1])) parts.splice(parts.length - 1, 1, last.slice(0, -1).join(' '), last[last.length - 1]);
+  return parts.filter(Boolean).join('\n\n');
 }
 
 /** The kind of place, as people tag it — English, and the Vietnamese tag where the market is Vietnam. */

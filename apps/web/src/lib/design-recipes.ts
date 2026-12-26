@@ -3,8 +3,9 @@ import type { Recipe } from './design-recipe';
 import { NAIL_RECIPES } from './design-recipes-nail';
 import { MORE_RECIPES } from './design-recipes-more';
 import { CRAFT_RECIPES } from './design-recipes-craft';
+import { PRO_RECIPES } from './design-recipes-pro';
 
-export const ALL_RECIPES: readonly Recipe[] = [...NAIL_RECIPES, ...MORE_RECIPES, ...CRAFT_RECIPES];
+export const ALL_RECIPES: readonly Recipe[] = [...NAIL_RECIPES, ...MORE_RECIPES, ...CRAFT_RECIPES, ...PRO_RECIPES];
 /** The recipe with this key, or null — an unknown key falls back to the post's composition. Pure. */
 export function recipeOf(key: unknown): Recipe | null { return ALL_RECIPES.find((r) => r.key === String(key ?? '')) ?? null; }
 

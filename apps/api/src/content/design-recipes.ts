@@ -47,7 +47,29 @@ const CRAFT: RecipeRef[] = [
   { key: 'craft-paper-cut', name: 'Giấy màu cắt kéo', min: 1 }, { key: 'craft-specimen', name: 'Ảnh gắn góc, nhãn giấy', min: 1 },
   { key: 'craft-calendar', name: 'Tờ lịch xé', min: 1 }, { key: 'craft-washi-grid', name: 'Lưới ảnh dán băng washi', min: 1 },
 ];
-const BY_KEY = new Map([...NAIL, ...MORE, ...CRAFT].map((r) => [r.key, r]));
+/**
+ * rt692: a designer's collection for each manner — six looks a print designer makes FOR that trade
+ * (web lib/design-recipes-pro): editorial for beauty, quiet luxury for calm, menu-and-poster for food,
+ * indie print for a café, clear-and-trusted for a clinic or a service.
+ */
+const P = (key: string, name: string, min = 1): RecipeRef => ({ key, name, min });
+const PRO: Record<'BEAUTY' | 'CALM' | 'FOOD' | 'CAFE' | 'CLEAN', RecipeRef[]> = {
+  BEAUTY: [P('pro-gallery-mat', 'Khung tranh phòng trưng bày'), P('pro-poster-rule', 'Áp phích kẻ dòng'), P('pro-pill-column', 'Ảnh viên thuốc, cột chữ'), P('pro-block-overlap', 'Khối màu đè lên ảnh'), P('pro-twin-crop', 'Hai khung cận, thẻ chữ'), P('pro-caption-rail', 'Ảnh lớn, dải chú thích')],
+  CALM: [P('pro-moon', 'Vầng trăng'), P('pro-triple-arch', 'Ba ô cửa vòm'), P('pro-horizon', 'Đường chân trời'), P('pro-inset-frame', 'Khung mảnh lồng trong ảnh'), P('pro-quiet-column', 'Cột ảnh tĩnh'), P('pro-pebbles', 'Đá cuội')],
+  FOOD: [P('pro-menu-board', 'Bảng thực đơn nền tối'), P('pro-big-plate', 'Đĩa lớn tràn lề'), P('pro-heat-split', 'Nửa màu đậm, nửa ảnh'), P('pro-window-grid', 'Một lớn, hai nhỏ'), P('pro-round-badge', 'Huy hiệu tròn trên ảnh'), P('pro-chalkboard', 'Bảng phấn quán ăn')],
+  CAFE: [P('pro-two-ink-arch', 'Vòm in hai màu mực'), P('pro-menu-card', 'Thẻ thực đơn viền đôi'), P('pro-postcard', 'Bưu thiếp viết tay'), P('pro-shelf', 'Hai ô vòm trên kệ'), P('pro-morning-paper', 'Trang báo buổi sáng'), P('pro-cup-rings', 'Vệt đáy ly trên giấy')],
+  CLEAN: [P('pro-top-bar', 'Thanh màu trên, nút tròn'), P('pro-side-panel', 'Nền màu nhạt, ảnh bo góc'), P('pro-bottom-card', 'Thẻ trắng dưới ảnh'), P('pro-two-circles', 'Hai hình tròn'), P('pro-fine-grid', 'Nền kẻ ô mảnh'), P('pro-accent-frame', 'Khung màu thương hiệu')],
+};
+/**
+ * Spread a trade's designer looks evenly through its list, the first of them second in line — so a shop
+ * meets one every few posts and the trade's own first look stays first. Pure.
+ */
+export function withPro(list: readonly RecipeRef[], pro: readonly RecipeRef[]): RecipeRef[] {
+  const step = Math.max(2, Math.floor(list.length / Math.max(1, pro.length))); const out: RecipeRef[] = []; let next = 0;
+  list.forEach((r, i) => { out.push(r); if (i % step === 0 && next < pro.length) { out.push(pro[next]); next += 1; } });
+  return [...out, ...pro.slice(next)];
+}
+const BY_KEY = new Map([...NAIL, ...MORE, ...CRAFT, ...Object.values(PRO).flat()].map((r) => [r.key, r]));
 /**
  * A trade's own looks with the hand-made ones woven between them — one of its own, one made by hand — so the
  * feed never shows two scrapbook pages running, and the trade's first look stays its first. `start` turns the
@@ -75,8 +97,8 @@ const CLEAN = of('clean-card soft-split calm-band ticket circle-stamp half-arch 
 
 // rt691: paint dabs are a salon's; cut-out letters and a two-ink print are too loud for a clinic or a service
 const NOT_FOOD = ['craft-shade-dabs']; const NOT_CLEAN = ['craft-shade-dabs', 'craft-riso', 'craft-cut-letters'];
-const NAIL_ALL = withCraft(NAIL, 0); const BEAUTY_ALL = withCraft(BEAUTY, 3); const CALM_ALL = withCraft(CALM, 7, ['craft-cut-letters']);
-const FOOD_ALL = withCraft(FOOD, 11, NOT_FOOD); const CAFE_ALL = withCraft(CAFE, 5, NOT_FOOD); const CLEAN_ALL = withCraft(CLEAN, 9, NOT_CLEAN);
+const NAIL_ALL = withPro(withCraft(NAIL, 0), PRO.BEAUTY); const BEAUTY_ALL = withPro(withCraft(BEAUTY, 3), PRO.BEAUTY); const CALM_ALL = withPro(withCraft(CALM, 7, ['craft-cut-letters']), PRO.CALM);
+const FOOD_ALL = withPro(withCraft(FOOD, 11, NOT_FOOD), PRO.FOOD); const CAFE_ALL = withPro(withCraft(CAFE, 5, NOT_FOOD), PRO.CAFE); const CLEAN_ALL = withPro(withCraft(CLEAN, 9, NOT_CLEAN), PRO.CLEAN);
 export const RECIPES_BY_TRADE: Record<string, RecipeRef[]> = {
   NAIL: NAIL_ALL, LASH: BEAUTY_ALL, HAIR: BEAUTY_ALL, SPA: CALM_ALL, MASSAGE: CALM_ALL,
   RESTAURANT: FOOD_ALL, FAST_FOOD: FOOD_ALL, CAFE: CAFE_ALL,

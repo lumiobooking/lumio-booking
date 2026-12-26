@@ -33,9 +33,9 @@ describe('rt621 one design is not put on every shop', () => {
   });
   it('each shop wears its own cut of the trade — not all of it, never fewer than nine, and not the same cut as its neighbour', () => {
     const nail = RECIPES_BY_TRADE.NAIL; const cuts = shops.map((id) => shopWardrobe(id, nail));
-    for (const c of cuts) { expect(c.length).toBe(28); expect(new Set(c).size).toBe(28); } // rt691: forty looks now, seven in ten of them
+    for (const c of cuts) { expect(c.length).toBe(33); expect(new Set(c).size).toBe(33); } // rt691 + rt692: forty-six looks now, seven in ten of them
     expect(new Set(cuts.map((c) => keys([...c].sort((a, b) => a.key.localeCompare(b.key))))).size).toBeGreaterThan(30);
-    expect(shopWardrobe('x', RECIPES_BY_TRADE.DENTAL).length).toBe(21);
+    expect(shopWardrobe('x', RECIPES_BY_TRADE.DENTAL).length).toBe(25);
   });
   it('the video edit starts at each shop’s own place', () => {
     expect(new Set(shops.map((id) => reelFormatFor('NAIL', 0, { id }))).size).toBe(REELS_BY_TRADE.NAIL.length);
@@ -70,6 +70,8 @@ describe('rt621 a shop’s feed keeps changing', () => {
     ])).toEqual({ looks: ['b', 'c'], reels: ['beats'] });
   });
   it('without a shop the old choice is unchanged (older callers)', () => {
-    expect(keys(recipesFor('NAIL', 1, 0))).toBe('taped-polaroid plaid-label corner-block');
+    // rt692: the list grew by the designer collection, so the third of three falls on another look; the first stays the trade's own
+    expect(keys(recipesFor('NAIL', 1, 0))).toBe('taped-polaroid plaid-label pro-twin-crop');
+    expect(keys(recipesFor('NAIL', 1, 0))).toBe(keys(recipesFor('NAIL', 1, 0, null)));
   });
 });

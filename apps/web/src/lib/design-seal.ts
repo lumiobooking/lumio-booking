@@ -49,8 +49,68 @@ export function pickCorner(energy: Record<Corner, number>, calm = CALM): Corner 
   return CORNERS.find((c) => energy[c] <= calm) ?? [...CORNERS].sort((a, b) => energy[a] - energy[b])[0];
 }
 
+/**
+ * rt689 — WHAT KIND OF LOGO FILE THIS IS, read from its pixels, so every shop's logo sits well in the seal whatever
+ * was uploaded. Shops send three kinds: the mark on a transparent ground; the mark on a flat coloured square (black,
+ * white, the brand colour) with wide margins; a picture that fills its frame. Drawn as they are, the second kind showed
+ * as a small dark square floating in a pale disc.
+ *
+ *   · `kind` — 'ground' (a mark on a flat square), 'mark' (on a transparent ground), 'picture' (fills its frame);
+ *   · `bg`   — the flat ground's colour when the file has one (its four corners are opaque and agree), else null;
+ *   · `box`  — where the mark itself is, as fractions of the file: the margins are cut off, so the mark fills the seal;
+ *   · `light`— a transparent mark that is pale (white, gold) and so needs a dark disc under it.
+ *
+ * `px` is the logo drawn into an n×n RGBA patch, inside `rect` (the rest of the patch transparent). Pure.
+ */
+export interface LogoShape { kind: 'ground' | 'mark' | 'picture'; bg: [number, number, number] | null; box: { x: number; y: number; w: number; h: number }; light: boolean }
+export function logoShape(px: ArrayLike<number>, n: number, rect: { x: number; y: number; w: number; h: number }): LogoShape {
+  const x0 = Math.max(0, Math.round(rect.x)); const y0 = Math.max(0, Math.round(rect.y));
+  const x1 = Math.min(n, Math.round(rect.x + rect.w)) - 1; const y1 = Math.min(n, Math.round(rect.y + rect.h)) - 1;
+  const at = (x: number, y: number) => { const i = (y * n + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]] as const; };
+  const far = (a: readonly number[], b: readonly number[]) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  const whole: LogoShape = { kind: 'mark', bg: null, box: { x: 0, y: 0, w: 1, h: 1 }, light: false };
+  if (x1 - x0 < 3 || y1 - y0 < 3) return whole;
+  const corners = [at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)];
+  const opaque = corners.every((c) => c[3] > 200);
+  const flat = opaque && corners.every((c) => far(c, corners[0]) < 36);
+  const bg: [number, number, number] | null = flat ? [0, 1, 2].map((k) => Math.round(corners.reduce((t, c) => t + c[k], 0) / 4)) as [number, number, number] : null;
+  // a file that fills its frame with a picture has no ground to trim against: it is used whole
+  if (opaque && !flat) return { ...whole, kind: 'picture' };
+  let bx0 = x1; let by0 = y1; let bx1 = x0; let by1 = y0; let lum = 0; let count = 0;
+  for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+    const c = at(x, y);
+    const mark = bg ? c[3] > 24 && far(c, bg) > 60 : c[3] > 40;
+    if (!mark) continue;
+    if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
+    lum += c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114; count += 1;
+  }
+  if (!count) return { ...whole, kind: bg ? 'ground' : 'mark', bg };
+  const W = x1 - x0 + 1; const H = y1 - y0 + 1;
+  // a hair of margin kept round the mark, so an edge sampled one pixel short is not shaved
+  const pad = 1;
+  const fx0 = Math.max(0, bx0 - x0 - pad) / W; const fy0 = Math.max(0, by0 - y0 - pad) / H;
+  const fx1 = Math.min(W, bx1 - x0 + 1 + pad) / W; const fy1 = Math.min(H, by1 - y0 + 1 + pad) / H;
+  return { kind: bg ? 'ground' : 'mark', bg, box: { x: fx0, y: fy0, w: Math.max(0.05, fx1 - fx0), h: Math.max(0.05, fy1 - fy0) }, light: !bg && lum / count > 150 };
+}
+
+/** The logo's pixels, read on the picture's own canvas (a patch is borrowed and put back), so this runs in the browser and on the server alike. */
+function readLogo(ctx: Ctx, logo: SealPic): LogoShape | null {
+  const n = 72;
+  try {
+    const keep = ctx.getImageData(0, 0, n, n);
+    const k = Math.min(n / logo.w, n / logo.h); const w = logo.w * k; const h = logo.h * k; const x = (n - w) / 2; const y = (n - h) / 2;
+    ctx.save(); ctx.globalAlpha = 1; ctx.clearRect(0, 0, n, n);
+    ctx.drawImage(logo.el as CanvasImageSource, x, y, w, h);
+    const px = ctx.getImageData(0, 0, n, n).data;
+    ctx.restore(); ctx.putImageData(keep, 0, 0);
+    return logoShape(px, n, { x, y, w, h });
+  } catch { return null; }
+}
+
 /** Lays the seal on the picture already drawn on `ctx` (W×H) and says where it went. */
 export function drawLogoSeal(ctx: Ctx, W: number, H: number, logo: SealPic): Corner {
+  // rt689: read the logo file first — its ground, its margins — so the mark fills the seal instead of floating in it
+  const shape = readLogo(ctx, logo);
   const energy = {} as Record<Corner, number>; const light = {} as Record<Corner, number>;
   for (const c of CORNERS) {
     const b = sealBox(W, H, c); const x = Math.round(b.cx - b.d / 2); const y = Math.round(b.cy - b.d / 2);
@@ -63,20 +123,32 @@ export function drawLogoSeal(ctx: Ctx, W: number, H: number, logo: SealPic): Cor
   }
   const corner = pickCorner(energy);
   const { cx, cy, d } = sealBox(W, H, corner);
-  // on a pale ground a white ring disappears: the ring and the disc turn dark there
+  // on a pale ground a white ring disappears: the ring turns dark there
   const pale = light[corner] > 176;
   ctx.save();
-  ctx.globalAlpha = 0.86;
+  ctx.globalAlpha = 0.9;
   ctx.lineWidth = Math.max(2, d * 0.02); ctx.strokeStyle = pale ? 'rgba(27,25,23,0.78)' : 'rgba(255,255,255,0.9)';
   ctx.beginPath(); ctx.arc(cx, cy, d / 2 - ctx.lineWidth, 0, Math.PI * 2); ctx.stroke();
-  const r = d * 0.34;
-  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  // the disc: the logo's own ground when it has one (a black square logo becomes a black round badge), else white —
+  // or dark under a pale mark, which would vanish on white. It fills the ring but for a thin breath of the picture.
+  const r = d * 0.41;
+  const bg = shape?.bg ?? null;
+  if (bg) ctx.globalAlpha = 1;   // the logo's own ground is solid, so the mark's rectangle does not show against it
+  ctx.fillStyle = bg ? `rgb(${bg[0]},${bg[1]},${bg[2]})` : shape?.light ? 'rgba(27,25,23,0.9)' : 'rgba(255,255,255,0.92)';
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-  // the logo whole, inside the disc (a wide wordmark is fitted to the disc's width, not cropped)
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
-  const side = r * 2 * 0.74; const k = Math.min(side / logo.w, side / logo.h);
-  ctx.globalAlpha = 0.95;
-  ctx.drawImage(logo.el as CanvasImageSource, cx - (logo.w * k) / 2, cy - (logo.h * k) / 2, logo.w * k, logo.h * k);
+  ctx.globalAlpha = 1;
+  const box = shape?.box ?? { x: 0, y: 0, w: 1, h: 1 };
+  const sw = logo.w * box.w; const sh = logo.h * box.h;
+  if (shape?.kind === 'picture') {
+    // a picture that fills its frame: it covers the disc, cut round
+    const k = Math.max((r * 2) / logo.w, (r * 2) / logo.h);
+    ctx.drawImage(logo.el as CanvasImageSource, cx - (logo.w * k) / 2, cy - (logo.h * k) / 2, logo.w * k, logo.h * k);
+  } else {
+    // the mark alone (margins cut off), whole inside the disc: a round mark may reach nearer the edge than a wide wordmark's corners can
+    const side = r * 2 * 0.72; const k = Math.min(side / sw, side / sh);
+    ctx.drawImage(logo.el as CanvasImageSource, logo.w * box.x, logo.h * box.y, sw, sh, cx - (sw * k) / 2, cy - (sh * k) / 2, sw * k, sh * k);
+  }
   ctx.restore();
   return corner;
 }

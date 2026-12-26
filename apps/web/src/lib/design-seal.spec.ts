@@ -1,7 +1,7 @@
 /**
  * rt654 — the shop's seal looks before it lands: never on lettering, a label or an ornament.
  */
-import { CALM, CORNERS, patchEnergy, pickCorner, sealBox } from './design-seal';
+import { CALM, CORNERS, logoShape, patchEnergy, pickCorner, sealBox } from './design-seal';
 
 const patch = (w: number, h: number, paint: (x: number, y: number) => number) => {
   const d = new Uint8ClampedArray(w * h * 4);
@@ -32,5 +32,44 @@ describe('rt654 — where the seal goes', () => {
       expect(b.cy - b.d / 2).toBeGreaterThanOrEqual(50); expect(b.cy + b.d / 2).toBeLessThanOrEqual(1300);
     }
     expect(sealBox(1200, 900, 'tr').d).toBe(180);
+  });
+});
+
+
+/** rt689 — the logo file is read before it is drawn, so any shop's upload sits well in the seal. */
+describe('rt689 logoShape', () => {
+  const N = 40;
+  const patch = (paint: (x: number, y: number) => [number, number, number, number]) => {
+    const px = new Uint8ClampedArray(N * N * 4);
+    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) px.set(paint(x, y), (y * N + x) * 4);
+    return px;
+  };
+  const rect = { x: 0, y: 0, w: N, h: N };
+  const inMark = (x: number, y: number) => x >= 12 && x < 28 && y >= 14 && y < 26;
+
+  it('a gold mark on a black square: the ground is black and the wide margins are cut off', () => {
+    const s = logoShape(patch((x, y) => (inMark(x, y) ? [212, 175, 55, 255] : [0, 0, 0, 255])), N, rect);
+    expect(s.kind).toBe('ground');
+    expect(s.bg).toEqual([0, 0, 0]);
+    expect(s.box.w).toBeLessThan(0.5);
+    expect(s.box.x).toBeGreaterThan(0.2);
+    expect(s.box.x + s.box.w).toBeLessThan(0.8);
+  });
+  it('a dark mark on a transparent ground keeps a white disc; a pale one asks for a dark disc', () => {
+    const dark = logoShape(patch((x, y) => (inMark(x, y) ? [20, 20, 20, 255] : [0, 0, 0, 0])), N, rect);
+    expect(dark).toMatchObject({ kind: 'mark', bg: null, light: false });
+    expect(dark.box.w).toBeLessThan(0.5);
+    expect(logoShape(patch((x, y) => (inMark(x, y) ? [255, 250, 240, 255] : [0, 0, 0, 0])), N, rect).light).toBe(true);
+  });
+  it('a picture that fills its frame is used whole, never trimmed against a ground it does not have', () => {
+    const s = logoShape(patch((x, y) => [x * 6, y * 6, 120, 255]), N, rect);
+    expect(s).toMatchObject({ kind: 'picture', bg: null, box: { x: 0, y: 0, w: 1, h: 1 } });
+  });
+  it('a wide wordmark drawn into the patch with empty bands above and below is read inside its own rectangle', () => {
+    const r = { x: 0, y: 12, w: N, h: 16 };   // a 40×16 logo, contained
+    const s = logoShape(patch((x, y) => (y >= 12 && y < 28 ? (x >= 4 && x < 36 && y >= 16 && y < 24 ? [30, 30, 30, 255] : [255, 255, 255, 255]) : [0, 0, 0, 0])), N, r);
+    expect(s.kind).toBe('ground');
+    expect(s.bg).toEqual([255, 255, 255]);
+    expect(s.box.h).toBeLessThan(0.75);
   });
 });

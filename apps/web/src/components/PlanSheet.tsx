@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { WD_VI, WD_EN, MONTH_VI, MONTH_EN, mondayIndex, addDays } from './plan-grid';
 import {
@@ -42,6 +42,7 @@ export interface SheetPost { id: string; status: string; /** rt631 */ bookings?:
 
 export { stepOf, type DayStep } from '../lib/plan-step';
 import { stepOf, type DayStep } from '../lib/plan-step';
+import { PlanDayLean } from './PlanDayLean';
 
 /** What /content/ideas/for-day answers. */
 export interface DayIdeas {
@@ -454,6 +455,17 @@ const field: CSSProperties = {
   width: '100%', boxSizing: 'border-box', minHeight: 38, padding: '9px 11px', borderRadius: 9, fontSize: 14, fontFamily: 'inherit',
   border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', outline: 'none', lineHeight: 1.5,
 };
+/** rt687: a row of the lean drawer — a rarely-used thing, opened only when pressed */
+const foldRow: CSSProperties = { width: '100%', minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 4px', border: 0, borderTop: '1px solid var(--line)', background: 'transparent', color: 'var(--cf1f5f9)', fontSize: 14, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', textAlign: 'left', listStyle: 'none' };
+function Fold({ on, title, children }: { on: boolean; title: string; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <details>
+      <summary style={foldRow}>{title}<span aria-hidden="true">›</span></summary>
+      <div style={{ display: 'grid', gap: 14, padding: '8px 0 12px' }}>{children}</div>
+    </details>
+  );
+}
 const labelStyle: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: 'var(--c94a3b8)', marginBottom: 6 };
 const editLink: CSSProperties = { marginLeft: 'auto', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11, fontWeight: 600, textTransform: 'none', letterSpacing: 0, color: 'var(--ink-link)' };
 
@@ -542,6 +554,8 @@ function DayPanel({
 
   const L = (() => { const [, m, d] = day.key.split('-').map(Number); return { wd: (vi ? WD_VI : WD_EN)[mondayIndex(day.key)], d, m: (vi ? MONTH_VI : MONTH_EN)[m - 1] }; })();
   const st = post ? stepOf(post) : null;
+  // rt687: the Lumio team gets the lean day — one status, the post, one main button, the rest folded
+  const lean = canEdit && Boolean(work?.openMachine);
   const ready = entryReady(local);
   const missing = [!local.topic && !local.detail ? T('chủ đề hoặc nội dung', 'a topic or detail') : '', !local.air.length ? T('ít nhất một kênh', 'at least one network') : ''].filter(Boolean);
 
@@ -597,28 +611,30 @@ function DayPanel({
               <b style={{ color: 'var(--cf1f5f9)' }}>Ghi chú:</b> {note}
             </div>
           )}
-          {/* rt686: the ONE button the team looks for, first in the drawer — make the post, or look at it and approve its schedule */}
-          {canEdit && work?.openMachine && (entry.postId || !day.past) && post?.status !== 'posted' && (
-            <div style={{ display: 'grid', gap: 6, padding: 12, borderRadius: 12, border: '1px solid #6366f1', background: 'rgba(99,102,241,.10)' }}>
-              <button type="button" onClick={() => work.openMachine!(day.key)}
-                style={{ minHeight: 52, borderRadius: 10, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontSize: 15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>
-                {entry.postId ? 'Xem trước, thiết kế và duyệt lịch đăng' : 'Máy tự làm bài ngày này'}
-              </button>
-              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
-                {entry.postId ? 'Mở một màn: xem bài từng kênh, viết lại content, thiết kế lại, chọn giờ rồi bấm duyệt để bài lên lịch.' : 'Máy viết content, lấy ảnh/clip trong kho và thiết kế. Anh/chị xem rồi duyệt lịch đăng.'}
-              </span>
-            </div>
-          )}
+          {/* rt687: the lean day — where it stands, the post, ONE main button; the rest is folded below */}
+          {lean && work ? (
+            <>
+              <PlanDayLean day={day.key} past={day.past} tz={tz} topic={local.topic} post={post} st={st} api={work} onOpenPost={onOpenPost}
+                onTopic={(v) => { typingRef.current = true; set({ topic: v }); }} onTopicDone={() => { typingRef.current = false; void commit({ topic: localRef.current.topic }); }} />
+              {post
+                ? <button type="button" onClick={() => onOpenPost(post.id)} style={foldRow}>{T('Sửa bài bằng tay: đổi chữ, thay ảnh/video của mình', 'Edit the post by hand')}<span aria-hidden="true">›</span></button>
+                : !day.past && <button type="button" onClick={() => { flush(); onSchedule(localRef.current); }} style={foldRow}>{T('Tự soạn bài bằng tay', 'Write the post by hand')}<span aria-hidden="true">›</span></button>}
+            </>
+          ) : (
+            <>
           {/* status first: the one thing a reader wants to know */}
-          {/* rt529: where the post is in its one line of steps, and the one thing that moves it on */}
-          {st && post ? <DaySteps post={post} st={st} tz={tz} vi={vi} onOpenPost={onOpenPost} onStage={onStage} /> : null}
+            {/* rt529: where the post is in its one line of steps, and the one thing that moves it on */}
+            {st && post ? <DaySteps post={post} st={st} tz={tz} vi={vi} onOpenPost={onOpenPost} onStage={onStage} /> : null}
 
-          {/* rt681: a day the plan does not have can be asked of the machine too — "Làm bài trong ngày" */}
-          {work && ((entryHasContent(entry) && Boolean(entry.topic.trim() || entry.detail.trim())) || (canEdit && Boolean(work.request))) && (
-            <PlanDayWork day={day.key} tz={tz} api={work} onChanged={work.onChanged} hasIdea={entryHasContent(entry) && Boolean(entry.topic.trim() || entry.detail.trim())} />
+            {/* rt681: a day the plan does not have can be asked of the machine too — "Làm bài trong ngày" */}
+            {work && ((entryHasContent(entry) && Boolean(entry.topic.trim() || entry.detail.trim())) || (canEdit && Boolean(work.request))) && (
+              <PlanDayWork day={day.key} tz={tz} api={work} onChanged={work.onChanged} hasIdea={entryHasContent(entry) && Boolean(entry.topic.trim() || entry.detail.trim())} />
+            )}
+            </>
           )}
 
-          {onIdeas && (
+          {onIdeas && (!lean || !post) && (
+            <Fold on={lean} title={T('Gợi ý 3 ý tưởng khác', 'Suggest 3 other ideas')}>
             <div style={{ borderRadius: 10, border: '1px dashed var(--c334155)', padding: '10px 12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bí ý tưởng cho ngày này?', 'Stuck for this day?')}</span>
@@ -656,8 +672,10 @@ function DayPanel({
                 </div>
               )}
             </div>
+            </Fold>
           )}
 
+          <Fold on={lean} title={T('Sửa ý tưởng, ghi chú cho máy', 'Edit the idea and the notes for the machine')}>
           <div>
             <div style={{ ...labelStyle, display: 'flex', alignItems: 'center' }}>
               <span>{T('Pillar · bài này để làm gì', 'Pillar · what this post is for')}</span>
@@ -721,12 +739,38 @@ function DayPanel({
               </div>
             </div>
           </div>
+          </Fold>
+          {lean && ((moveTargets && moveTargets.length > 0) || entryHasContent(entry)) && (
+            <Fold on title={T('Dời sang ngày khác, xoá bài', 'Move to another day, delete')}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {moveTargets && moveTargets.length > 0 && (
+                <select
+                  value=""
+                  onChange={(ev) => { const to = ev.target.value; if (to) { flush(); void onMoveTo(to); } }}
+                  title={T('Dời nội dung sang ngày khác (ngày đã có bài thì đổi chỗ)', 'Move to another day (a planned day trades places)')}
+                  style={{ minHeight: 32, maxWidth: 170, padding: '0 8px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', fontSize: 12, fontFamily: 'inherit', cursor: 'pointer' }}
+                >
+                  <option value="">↔ {T('Dời sang ngày…', 'Move to…')}</option>
+                  {moveTargets.map((k) => {
+                    const [, m, d] = k.split('-').map(Number);
+                    const taken = entryHasContent(filledDays[k]);
+                    return <option key={k} value={k}>{(vi ? WD_VI : WD_EN)[mondayIndex(k)]} {d}/{m}{taken ? T(' · đổi chỗ', ' · swap') : ''}</option>;
+                  })}
+                </select>
+              )}
+              {/* rt547: an AI-written day can be deleted even with its unsent draft (the draft is cancelled, the route leaves the day empty). */}
+              {entryHasContent(entry) && (!post || ['draft', 'failed', 'expired'].includes(post.status)) && (
+                <button type="button" onClick={() => { if (window.confirm(post ? T('Xoá ngày này và huỷ bài nháp của nó? Lộ trình sẽ không tự điền lại ngày này.', 'Delete this day and cancel its draft? The route will not fill it again.') : T('Xoá nội dung ngày này? Lộ trình sẽ không tự điền lại ngày này.', 'Clear this day? The route will not fill it again.'))) void onClear(day.key); }} style={{ fontSize: 12, color: 'var(--ink-bad)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>{T('Xoá ngày', 'Clear')}</button>
+              )}
+              </div>
+            </Fold>
+          )}
         </div>
 
         {/* the footer: where the two things a person does next live —
             keep it (saved already, but a button that says so is what
             people look for) and turn it into a post */}
-        {canEdit && (
+        {canEdit && !lean && (
           <div style={{ padding: '10px 14px', borderTop: '1px solid var(--line)', background: 'var(--c0f172a)', display: 'grid', gap: 8 }}>
             {!post && !ready && (
               <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>{T(`Để lên lịch cần thêm: ${missing.join(' · ')}`, `To schedule, add: ${missing.join(' · ')}`)}</div>

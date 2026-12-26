@@ -601,8 +601,9 @@ function DayPanel({
           {/* rt529: where the post is in its one line of steps, and the one thing that moves it on */}
           {st && post ? <DaySteps post={post} st={st} tz={tz} vi={vi} onOpenPost={onOpenPost} onStage={onStage} /> : null}
 
-          {work && entryHasContent(entry) && (entry.topic.trim() || entry.detail.trim()) && (
-            <PlanDayWork day={day.key} tz={tz} api={work} onChanged={work.onChanged} />
+          {/* rt681: a day the plan does not have can be asked of the machine too — "Làm bài trong ngày" */}
+          {work && ((entryHasContent(entry) && Boolean(entry.topic.trim() || entry.detail.trim())) || (canEdit && Boolean(work.request))) && (
+            <PlanDayWork day={day.key} tz={tz} api={work} onChanged={work.onChanged} hasIdea={entryHasContent(entry) && Boolean(entry.topic.trim() || entry.detail.trim())} />
           )}
 
           {onIdeas && (

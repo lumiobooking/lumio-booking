@@ -3235,6 +3235,9 @@ function Inner() {
                       finish: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/finish`, { method: 'POST', token, body }),
                       redesign: (day) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/redesign`, { method: 'POST', token }),
                       choose: (day, opt) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/choose`, { method: 'POST', token, body: { opt } }),
+                      // rt681: "Máy tự làm bài này" — any day from today on; new uploads are filed in the shop's library too
+                      request: (day, body) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/${day}/request`, { method: 'POST', token, body }),
+                      keep: async (media) => { await apiFetch('/autopilot/assets', { method: 'POST', token, quiet: true, body: { items: media.map((m) => ({ url: m.url, mediaType: m.kind === 'video' ? 'video' : 'photo', ...(m.poster ? { posterUrl: m.poster } : {}) })) } }); },
                       // rt542: the same uploads the post composer uses — the photo fitted for Instagram, the clip streamed.
                       upload: async (file) => {
                         if (file.type.startsWith('video/')) {

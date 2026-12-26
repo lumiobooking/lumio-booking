@@ -11,6 +11,7 @@
  */
 import { useEffect, useState, type CSSProperties } from 'react';
 import { instantToWall } from '../lib/datetime';
+import { PlanDayRequest, todayIn, type DayRequestBody } from './PlanDayRequest';
 
 export interface DayWorkMedia { url: string; kind: 'image' | 'video'; poster?: string }
 export interface DayWorkView {
@@ -35,6 +36,10 @@ export interface DayWorkApi {
   choose?: (day: string, opt: number) => Promise<{ view: DayWorkView }>;
   /** rt602: have the machine draw the picture or reel again from the same photos, by today's rules */
   redesign?: (day: string) => Promise<{ view: DayWorkView }>;
+  /** rt681: "Máy tự làm bài này" — ask the machine for this day's post (any day from today on), or to make the draft again */
+  request?: (day: string, body: DayRequestBody) => Promise<{ view: DayWorkView }>;
+  /** rt681: file new uploads in the shop's library too */
+  keep?: (media: DayWorkMedia[]) => Promise<void>;
 }
 
 const STEPS: { key: string; vi: string }[] = [
@@ -47,7 +52,7 @@ const btn = (primary: boolean, disabled = false): CSSProperties => ({
   border: `1px solid ${primary ? '#6366f1' : 'var(--c334155)'}`, background: primary ? '#6366f1' : 'transparent', color: primary ? '#fff' : 'var(--cf1f5f9)', opacity: disabled ? 0.5 : 1,
 });
 
-export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: string; api: DayWorkApi; onChanged: () => void }) {
+export function PlanDayWork({ day, tz, api, onChanged, hasIdea = true }: { day: string; tz: string; api: DayWorkApi; onChanged: () => void; /** rt681: the plan has a subject for this day */ hasIdea?: boolean }) {
   const [view, setView] = useState<DayWorkView | null>(null);
   const [busy, setBusy] = useState<string>('');
   const [err, setErr] = useState('');
@@ -56,6 +61,7 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
   const [time, setTime] = useState('10:00');
   const [picking, setPicking] = useState(false);
   const [upMsg, setUpMsg] = useState('');
+  const [redo, setRedo] = useState('');
   const uploadFiles = async (files: File[]) => {
     if (!api.upload || !files.length) return;
     const room = Math.max(0, 10 - media.length);
@@ -124,14 +130,24 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
       </div>
 
       {!p ? (
+        day < todayIn(tz) ? (
+          <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>Ngày này đã qua và không có bài. Chọn hôm nay hoặc một ngày sắp tới để máy làm bài.</div>
+        ) : api.request ? (
+          <>
+            {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', lineHeight: 1.5 }}>{err}</div>}
+            <PlanDayRequest day={day} tz={tz} hasIdea={hasIdea} bin={view.bin} busy={busy === 'request'} upload={api.upload} keep={api.keep}
+              onAsk={(body) => void run('request', () => api.request!(day, body))} />
+          </>
+        ) : (
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
-            Ngày này mới là ý tưởng. Bấm xác nhận để máy làm bài: viết caption theo phần “Cần thể hiện”, chọn ảnh/clip hợp nhất trong kho rồi tự thiết kế. Xong, bài hiện ngay tại đây và trong tab Bài đăng để anh/chị duyệt hoặc bấm “Thiết kế lại”. (Không bấm thì mỗi sáng hệ thống vẫn tự làm cho các ngày trong 14 ngày tới.)
+            Ngày này mới là ý tưởng. Bấm xác nhận để máy làm bài.
           </div>
           <button type="button" disabled={Boolean(busy)} onClick={() => void run('draft', () => api.draft(day))} style={{ ...btn(true, Boolean(busy)), minHeight: 44, fontSize: 14 }}>
             {busy === 'draft' ? 'Máy đang viết và chọn ảnh… (10–20 giây)' : '✅ Xác nhận ý tưởng · máy thiết kế bài'}
           </button>
         </div>
+        )
       ) : (
         <div style={{ display: 'grid', gap: 10 }}>
           {p.teamNote && <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{p.teamNote}</div>}
@@ -174,6 +190,21 @@ export function PlanDayWork({ day, tz, api, onChanged }: { day: string; tz: stri
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {/* rt681: not happy with it — one sentence, and the machine makes the draft again (drafts only; a post the shop has seen is edited by hand) */}
+          {api.request && p.status === 'draft' && (
+            <div style={{ display: 'grid', gap: 6, padding: '8px 10px', borderRadius: 9, border: '1px dashed var(--c334155)' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--c94a3b8)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Chưa ưng? Yêu cầu máy làm lại</span>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <input type="text" aria-label="Muốn bài khác đi thế nào" value={redo} maxLength={400} onChange={(e) => setRedo(e.target.value)} placeholder="Ghi một câu, ví dụ: nhấn mạnh chiều nay còn 4 chỗ"
+                  style={{ flex: '1 1 200px', minWidth: 0, minHeight: 44, borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', padding: '0 10px', fontSize: 14, fontFamily: 'inherit' }} />
+                <button type="button" disabled={Boolean(busy)} onClick={() => void run('request', async () => { const r = await api.request!(day, redo.trim() ? { brief: redo.trim() } : {}); setRedo(''); return r; })} style={{ ...btn(false, Boolean(busy)), minHeight: 44 }}>
+                  {busy === 'request' ? 'Máy đang làm lại…' : 'Máy làm lại bài'}
+                </button>
+              </div>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>Máy bỏ bản nháp này, viết lại content và chọn lại ảnh trong kho (gồm file tiệm mới gửi). Chỉ muốn đổi kiểu thiết kế thì bấm “Thiết kế lại” ở trên.</span>
             </div>
           )}
 

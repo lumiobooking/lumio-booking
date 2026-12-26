@@ -78,6 +78,12 @@ export class PlanDraftController {
     return this.drafts.choose(user, day, body?.opt);
   }
 
+  /** rt681: "Máy tự làm bài này" — a post asked for on any day from today on, with the staff's subject, sentence and files. Team only. */
+  @Post(':day/request')
+  request(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: unknown) {
+    return this.drafts.request(user, day, body ?? {});
+  }
+
   @Post(':day/finish')
   finish(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: { message?: string; media?: unknown[]; action?: string; time?: string }) {
     return this.drafts.finish(user, day, body ?? {});

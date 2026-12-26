@@ -298,3 +298,55 @@ export function weekStateOf(
   if (!(Array.isArray(p.media) && p.media.length)) return { state: 'incomplete', why: 'Chưa có ảnh hoặc clip' };
   return { state: 'ready', why: '' };
 }
+
+// ------------------------------------------------------------------ rt681: a post asked for on the day
+
+/**
+ * rt681 — "LÀM BÀI TRONG NGÀY". The team asks the machine for a post on any day from today on: a day with no plan row
+ * gets one written from the subject and the sentence the staff typed, and from there it is an ordinary plan day (the
+ * same picker, caption, design, review and approval). Pure helpers; the service does the reading and writing.
+ */
+export const STAFF_ASK = 'Ý chính của nhân viên (bài phải xoay quanh ý này):';
+/** How many times a shop's posts may be asked of the machine in 24 hours — each is one caption call. */
+export const REQUESTS_PER_DAY = 12;
+
+/** The day's brief with the staff's sentence set (replacing an earlier one). An empty sentence changes nothing. Pure. */
+export function withStaffAsk(detail: string, ask: string): string {
+  const a = ask.replace(/\s+/g, ' ').trim().slice(0, 400);
+  if (!a) return detail;
+  const kept = String(detail ?? '').split('\n').filter((l) => !l.trim().startsWith(STAFF_ASK));
+  return [...kept, `${STAFF_ASK} ${a}`].join('\n').trim();
+}
+
+/** The plan row for a day the plan did not have: the subject's own head line (so the library box is the subject's) and the staff's sentence. Pure. */
+export function adhocEntry(slot: { topic: string; goal: string } | null, brief: string): { topic: string; detail: string } | null {
+  const b = brief.replace(/\s+/g, ' ').trim().slice(0, 400);
+  if (!slot && !b) return null;
+  const head = slot ? `Chủ đề: ${slot.topic} · Mục tiêu: ${slot.goal}` : '';
+  return { topic: (b || slot!.topic).slice(0, 200), detail: withStaffAsk(head, b) || head };
+}
+
+export interface DayRequest {
+  slot: string | null; brief: string; assetIds: string[]; message: string; time: string | null;
+  media: { url: string; kind: 'image' | 'video'; poster?: string }[];
+}
+
+/** What the request form may send; anything else is dropped. Pure. */
+export function cleanDayRequest(raw: unknown): DayRequest {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const https = /^https:\/\//i;
+  const ids = Array.isArray(o.assetIds) ? o.assetIds.filter((x): x is string => typeof x === 'string' && /^[\w-]{1,64}$/.test(x)) : [];
+  const media = (Array.isArray(o.media) ? o.media : [])
+    .map((m) => (m && typeof m === 'object' ? m : {}) as Record<string, unknown>)
+    .filter((m) => typeof m.url === 'string' && https.test(m.url))
+    .slice(0, 10)
+    .map((m) => ({ url: String(m.url), kind: m.kind === 'video' ? 'video' as const : 'image' as const, ...(m.kind === 'video' && typeof m.poster === 'string' && https.test(m.poster) ? { poster: m.poster } : {}) }));
+  return {
+    slot: typeof o.slot === 'string' && /^[a-z]{2,12}$/.test(o.slot) ? o.slot : null,
+    brief: typeof o.brief === 'string' ? o.brief.replace(/\s+/g, ' ').trim().slice(0, 400) : '',
+    assetIds: [...new Set(ids)].slice(0, 10),
+    media,
+    message: typeof o.message === 'string' ? o.message.trim().slice(0, 5000) : '',
+    time: typeof o.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(o.time) ? o.time : null,
+  };
+}

@@ -95,7 +95,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onChoose, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onChoose, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -108,6 +108,8 @@ export function PostDetailModal({
   onCancel?: (() => void) | null;
   /** rt604: "Thiết kế lại" for this post — resolves to null when sent, or to the reason it could not be */
   onRedesign?: (() => Promise<string | null>) | null;
+  /** rt686: "Máy thiết kế bài này" for a draft that has words only — resolves to null when the machine has taken it, or to the reason it could not */
+  onDesign?: (() => Promise<string | null>) | null;
   /** rt685: "Viết lại content" for this draft — the words written again, pictures and design kept. Resolves to null when done, or to the reason it could not be. */
   onRewrite?: ((ask: string) => Promise<string | null>) | null;
   /** rt606: use another of the drawn design options for this post */
@@ -117,6 +119,8 @@ export function PostDetailModal({
   // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
   const [sel, setSel] = useState(0);
   const [redo, setRedo] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
+  // rt686: "Máy thiết kế bài này" — a draft with no picture
+  const [mk, setMk] = useState<{ busy: boolean; note: string }>({ busy: false, note: '' });
   // rt685: the "Viết lại content" row — closed until asked for
   const [rw, setRw] = useState<{ open: boolean; ask: string; busy: boolean; note: string; bad: boolean }>({ open: false, ask: '', busy: false, note: '', bad: false });
   // rt679: which channel's text is being read
@@ -188,7 +192,20 @@ export function PostDetailModal({
               // eslint-disable-next-line @next/next/no-img-element
               : <img key={cover.url} src={cover.url} alt="" style={{ maxWidth: '100%', maxHeight: mobile ? '34vh' : `calc(94vh - ${frames.length > 1 ? 110 : 30}px)`, objectFit: 'contain', borderRadius: 8 }} />
           ) : (
-            <div style={{ padding: 24, color: 'var(--c94a3b8)', fontSize: 13, textAlign: 'center' }}>{T('Bài chỉ có chữ, không có hình.', 'Text-only post, no media.')}</div>
+            <div style={{ padding: 24, color: 'var(--c94a3b8)', fontSize: 13, textAlign: 'center', display: 'grid', gap: 12, justifyItems: 'center' }}>
+              <span>{T('Bài chỉ có chữ, chưa có hình.', 'Text-only post, no media yet.')}</span>
+              {onDesign && post.status === 'draft' && (
+                <>
+                  <button type="button" disabled={busy || mk.busy}
+                    onClick={async () => { setMk({ busy: true, note: '' }); const why = await onDesign(); setMk({ busy: false, note: why ?? '' }); }}
+                    style={{ minHeight: 48, padding: '0 22px', borderRadius: 10, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontWeight: 700, fontSize: 14, cursor: mk.busy ? 'default' : 'pointer', opacity: mk.busy ? 0.6 : 1, fontFamily: 'inherit' }}>
+                    {mk.busy ? T('Máy đang thiết kế… (khoảng 1 phút)', 'Designing…') : T('Máy thiết kế bài này', 'Machine designs this post')}
+                  </button>
+                  <span style={{ fontSize: 12, lineHeight: 1.5, maxWidth: 360 }}>{T('Máy tìm lại ảnh/clip trong kho của tiệm. Kho vẫn chưa có file hợp chủ đề thì máy dựng bộ ảnh chữ theo phong cách của tiệm. Muốn dùng ảnh riêng: bấm "Sửa bài".', 'The machine searches the library again; with nothing that fits it draws a set of designed word pictures. To use your own photos press Edit.')}</span>
+                  {mk.note && <span role="alert" style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--ink-bad)', maxWidth: 360 }}>{mk.note}</span>}
+                </>
+              )}
+            </div>
           )}
           {!post.mediaPurged && frames.length > 1 && (
             <div role="tablist" aria-label={T('Các ảnh của bài', 'Pictures of this post')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>

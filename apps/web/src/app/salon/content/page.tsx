@@ -1257,6 +1257,9 @@ function Inner() {
                       },
                       onChanged: () => { void loadQueue(); void loadSheet(sheet?.month); },
       openMachine: (day) => setMachineDay(day),
+      // rt686: a draft with words only gets a design; and a queued design is drawn at once in this browser
+      design: (postId) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/post/${postId}/design`, { method: 'POST', token }),
+      drawNow: async (postId) => { const { drawPostNow } = await import('../../../lib/design-run'); await drawPostNow(token, postId); },
       // rt685: "Viết lại content" — the words again, pictures and design kept
       rewrite: (postId, ask) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/post/${postId}/rewrite`, { method: 'POST', token, body: ask ? { ask } : {} }),
     };
@@ -2330,6 +2333,17 @@ function Inner() {
             onChoose={canEditPlan ? async (opt) => {
               try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/choose`, { method: 'POST', token, body: { opt } }); await loadQueue(); return null; }
               catch (e) { return e instanceof Error ? e.message : 'error'; }
+            } : null}
+            onDesign={canEditPlan ? async () => {
+              // rt686: the draft is made again with a design (a new post id), then drawn at once in THIS browser
+              let made: { id: string };
+              try { made = await apiFetch<{ id: string }>(`/content/plan-sheet/draft/post/${p.id}/design`, { method: 'POST', token }); }
+              catch (e) { return e instanceof Error ? e.message : 'error'; }
+              const { drawPostNow } = await import('../../../lib/design-run');
+              const why = await drawPostNow(token, made.id);
+              await loadQueue(); void loadSheet(sheet?.month);
+              setDetailId(made.id);
+              return why;
             } : null}
             onRewrite={canEditPlan ? async (ask) => {
               try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/rewrite`, { method: 'POST', token, body: ask ? { ask } : {} }); await loadQueue(); return null; }

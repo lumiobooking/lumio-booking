@@ -220,7 +220,7 @@ export class PlanDraftService {
    * is a draft in "writing": nothing is sent anywhere until a person
    * presses "Gửi khách duyệt".
    */
-  private async draftFor(tenantId: string, day: string, who: AuthenticatedUser, ask: Pick<DayRequest, 'assetIds' | 'media' | 'message' | 'time'> | null = null): Promise<{ id: string; created: boolean }> {
+  private async draftFor(tenantId: string, day: string, who: AuthenticatedUser, ask: Pick<DayRequest, 'assetIds' | 'media' | 'message' | 'time'> | null = null, /** rt686: nothing in the library fits → a set of designed word pictures, whatever the subject (the staff asked the machine to design a post that has no picture) */ albumAny = false): Promise<{ id: string; created: boolean }> {
     const month = day.slice(0, 7);
     const e = (await this.sheetOf(tenantId, month))[day];
     if (!e || !(e.topic.trim() || e.detail.trim())) throw new BadRequestException('Ngày này chưa có chủ đề trong Plan.');
@@ -258,7 +258,7 @@ export class PlanDraftService {
     const ba = !!picked[0]?.flags.includes('before');
     // rt651: a knowledge day with nothing to show is drawn as an album of words — asked for with the caption, never for a
     // subject that needs the real picture (the team, the room, a result)
-    const wantAlbum = !manual && !picked.length && isAlbumSlot(slot);
+    const wantAlbum = !manual && !picked.length && (albumAny || isAlbumSlot(slot));
     const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), pair ?? picked, ba ? null : storyKind(e), pair ? 'ba' : wantAlbum);
     const album = wantAlbum ? written.album ?? null : null;
     // the words came back sound → the post IS the before/after album, and its two photos are the pair
@@ -542,6 +542,34 @@ export class PlanDraftService {
     const r = await this.draftFor(tenantId, day, user, req);
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_draft_requested', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day, adhoc: !has, brief: !!req.brief, chosen: req.assetIds.length, uploaded: req.media.length, ownWords: !!req.message, replaced: p?.id ?? null } }).catch(() => undefined);
     return { ok: true, ...r, view: await this.viewOf(tenantId, day) };
+  }
+
+  /**
+   * rt686 — "MÁY THIẾT KẾ BÀI NÀY": a plan draft that came out with words only (the library had nothing for its
+   * subject) had no "Thiết kế lại" — there was no design to do again — so the person looking at it had no way to get
+   * a design at all. This makes the post again with a design: the library is searched afresh (the shop may have sent
+   * files since); if it still has nothing for the subject, the post is drawn as a set of designed word pictures in the
+   * shop's own style. Drafts only, plan posts only. Team only, this shop only; one caption call, in the daily limit.
+   */
+  async designBare(user: AuthenticatedUser, postId: unknown) {
+    const tenantId = this.team(user);
+    if (typeof postId !== 'string' || !/^[\w-]{1,64}$/.test(postId)) throw new BadRequestException('Bài không hợp lệ.');
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { id: true, status: true, scheduledAt: true, media: true } }).catch(() => null);
+    if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài này.');
+    if (p.status !== 'draft') throw new BadRequestException('Bài đã gửi duyệt hoặc đã lên lịch. Bấm "Sửa bài" để thêm ảnh, hoặc "Thiết kế lại".');
+    if (Array.isArray(p.media) && p.media.length) throw new BadRequestException('Bài này đã có ảnh/clip. Bấm "Thiết kế lại" để đổi kiểu thiết kế.');
+    const used: number = await this.db.auditLog.count({ where: { tenantId, action: 'content.plan_draft_requested', createdAt: { gte: new Date(Date.now() - 24 * 3_600_000) } } }).catch(() => 0);
+    if (used >= REQUESTS_PER_DAY) throw new BadRequestException(`Tiệm này đã yêu cầu máy làm bài ${used} lần trong 24 giờ (tối đa ${REQUESTS_PER_DAY}). Thử lại sau, hoặc bấm "Sửa bài" để thêm ảnh.`);
+    const info = await this.info(tenantId);
+    const guess = dayKeyTz(new Date(p.scheduledAt), info.tz);
+    const sheet = await this.sheetOf(tenantId, guess.slice(0, 7));
+    const e = Object.values(sheet).find((x) => x.postId === p.id) ?? null;
+    if (!e || !(e.topic.trim() || e.detail.trim())) throw new BadRequestException('Bài này không nằm trong Plan nên máy chưa tự thiết kế được. Bấm "Sửa bài" để thêm ảnh.');
+    const day = e.day || guess;
+    await this.db.scheduledPost.deleteMany({ where: { id: p.id, tenantId, status: 'draft' } });
+    const r = await this.draftFor(tenantId, day, user, null, true);
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_draft_requested', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day, design: true, replaced: p.id } }).catch(() => undefined);
+    return { ok: true, id: r.id, day, view: await this.viewOf(tenantId, day) };
   }
 
   /**

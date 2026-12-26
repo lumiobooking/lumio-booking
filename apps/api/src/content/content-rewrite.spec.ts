@@ -77,3 +77,42 @@ describe('rt685 PlanDraftService.rewrite — "Viết lại content"', () => {
     await expect(make(null).svc.rewrite(support, 'post-of-shop-B', {})).rejects.toThrow(/Không tìm thấy/);
   });
 });
+
+describe('rt686 PlanDraftService.designBare — "Máy thiết kế bài này" for a draft with words only', () => {
+  const make = (post: Record<string, unknown> | null, linked = true) => {
+    const seen: { tenantIds: string[]; deleted: unknown[]; drafted: unknown[] } = { tenantIds: [], deleted: [], drafted: [] };
+    const note = (a: { where?: { tenantId?: string } }) => { if (a?.where?.tenantId) seen.tenantIds.push(a.where.tenantId); };
+    const prisma = {
+      setting: { findFirst: jest.fn(async (a) => { note(a); return null; }) },
+      scheduledPost: { findFirst: jest.fn(async (a) => { note(a); return post; }), deleteMany: jest.fn(async (a) => { note(a); seen.deleted.push(a.where); return null; }) },
+      auditLog: { count: jest.fn(async (a) => { note(a); return 0; }) },
+      tenant: { findUnique: jest.fn(async () => ({ name: 'Resort Nail Salon', timezone: 'America/Chicago', market: 'US' })) },
+    };
+    const svc = new PlanDraftService(prisma as never, {} as never);
+    const x = svc as unknown as Record<string, unknown>;
+    x.sheetOf = async (t: string) => { seen.tenantIds.push(t); return linked ? { '2099-06-11': { day: '2099-06-11', topic: 'Video mẫu móng gợi ý 2027', detail: '', postId: 'p1', air: [] } } : {}; };
+    x.draftFor = async (t: string, day: string, _w: unknown, ask: unknown, albumAny: boolean) => { seen.tenantIds.push(t); seen.drafted.push({ day, ask, albumAny }); return { id: 'p2', created: true }; };
+    x.viewOf = async (t: string) => { seen.tenantIds.push(t); return {}; };
+    return { svc, seen };
+  };
+  const bare = { id: 'p1', status: 'draft', scheduledAt: new Date('2099-06-11T15:00:00Z'), media: [] };
+  const support = { userId: 'u2', tenantId: 'tA', role: UserRole.SALON_ADMIN, supportSession: true, email: 's@lumio' } as never;
+  const owner = { userId: 'u1', tenantId: 'tA', role: UserRole.SALON_ADMIN, email: 'o@a' } as never;
+
+  it('makes the draft again WITH a design: word pictures are allowed whatever the subject', async () => {
+    const { svc, seen } = make(bare);
+    const r = await svc.designBare(support, 'p1');
+    expect(r).toMatchObject({ id: 'p2', day: '2099-06-11' });
+    expect(seen.deleted).toEqual([{ id: 'p1', tenantId: 'tA', status: 'draft' }]);
+    expect(seen.drafted).toEqual([{ day: '2099-06-11', ask: null, albumAny: true }]);
+    expect(new Set(seen.tenantIds)).toEqual(new Set(['tA']));
+  });
+  it('never replaces a post that has pictures, one the shop has seen, or one outside the plan — and is the team\'s only', async () => {
+    for (const [post, linked, why] of [[{ ...bare, media: [{ url: 'https://x/a.jpg', kind: 'image' }] }, true, /đã có ảnh/], [{ ...bare, status: 'scheduled' }, true, /đã gửi duyệt/], [bare, false, /không nằm trong Plan/], [null, true, /Không tìm thấy/]] as const) {
+      const { svc, seen } = make(post as never, linked);
+      await expect(svc.designBare(support, 'p1')).rejects.toThrow(why);
+      expect(seen.deleted).toEqual([]);
+    }
+    await expect(make(bare).svc.designBare(owner, 'p1')).rejects.toThrow(/team Lumio/);
+  });
+});

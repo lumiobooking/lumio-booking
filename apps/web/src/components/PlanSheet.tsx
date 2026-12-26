@@ -597,6 +597,18 @@ function DayPanel({
               <b style={{ color: 'var(--cf1f5f9)' }}>Ghi chú:</b> {note}
             </div>
           )}
+          {/* rt686: the ONE button the team looks for, first in the drawer — make the post, or look at it and approve its schedule */}
+          {canEdit && work?.openMachine && (entry.postId || !day.past) && post?.status !== 'posted' && (
+            <div style={{ display: 'grid', gap: 6, padding: 12, borderRadius: 12, border: '1px solid #6366f1', background: 'rgba(99,102,241,.10)' }}>
+              <button type="button" onClick={() => work.openMachine!(day.key)}
+                style={{ minHeight: 52, borderRadius: 10, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontSize: 15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>
+                {entry.postId ? 'Xem trước, thiết kế và duyệt lịch đăng' : 'Máy tự làm bài ngày này'}
+              </button>
+              <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+                {entry.postId ? 'Mở một màn: xem bài từng kênh, viết lại content, thiết kế lại, chọn giờ rồi bấm duyệt để bài lên lịch.' : 'Máy viết content, lấy ảnh/clip trong kho và thiết kế. Anh/chị xem rồi duyệt lịch đăng.'}
+              </span>
+            </div>
+          )}
           {/* status first: the one thing a reader wants to know */}
           {/* rt529: where the post is in its one line of steps, and the one thing that moves it on */}
           {st && post ? <DaySteps post={post} st={st} tz={tz} vi={vi} onOpenPost={onOpenPost} onStage={onStage} /> : null}

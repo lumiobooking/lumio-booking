@@ -91,7 +91,12 @@ export function MachinePost({ day, tz, today, api, onDay, onClose, onChanged }: 
 
   const run = async (what: string, fn: () => Promise<{ view: DayWorkView }>) => {
     setBusy(what); setErr('');
-    try { take((await fn()).view as View); onChanged(); }
+    try {
+      const v = (await fn()).view as View;
+      take(v); onChanged();
+      // a design the machine has queued is drawn at once in this browser, then the screen is read again
+      if (v.post?.designState === 'todo' && api.drawNow) void api.drawNow(v.post.id).then(() => api.load(day)).then((n) => { take(n as View); onChanged(); }).catch(() => undefined);
+    }
     catch (e) { setErr(e instanceof Error ? e.message : 'Chưa làm được'); }
     finally { setBusy(''); }
   };
@@ -126,7 +131,7 @@ export function MachinePost({ day, tz, today, api, onDay, onClose, onChanged }: 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 280px', minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-link)' }}>{asking || !view ? 'Bước 1 · Yêu cầu máy làm bài' : 'Bước 2 · Xem trước, sửa, duyệt lịch đăng'}</div>
-            <h1 style={{ margin: '2px 0 0', fontSize: 24, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{asking || !view ? 'Làm bài trong ngày' : done ? 'Bài đã đăng' : sent ? 'Bài đã lên lịch' : 'Máy đã làm xong. Xem trước rồi duyệt'}</h1>
+            <h1 style={{ margin: '2px 0 0', fontSize: 24, fontWeight: 700, color: 'var(--cf1f5f9)' }}>{asking || !view ? 'Làm bài trong ngày' : done ? 'Bài đã đăng' : sent ? 'Bài đã lên lịch' : p && !p.media.length ? 'Bài mới có chữ, chưa có hình' : 'Máy đã làm xong. Xem trước rồi duyệt'}</h1>
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--c94a3b8)' }}>
             Bài cho ngày
@@ -185,7 +190,14 @@ export function MachinePost({ day, tz, today, api, onDay, onClose, onChanged }: 
                 {lead ? (lead.kind === 'video'
                   ? <video src={lead.url} poster={lead.poster} controls playsInline style={{ display: 'block', width: '100%', maxHeight: 420, background: '#000' }} />
                   : <img src={opts[p.chosen ?? 0]?.url || lead.url} alt="Ảnh của bài" style={{ display: 'block', width: '100%', maxHeight: 420, objectFit: 'contain', background: '#000' }} />)
-                  : <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--ink-warn)' }}>Bài chưa có ảnh/clip</div>}
+                  : (
+                    <div style={{ padding: 20, textAlign: 'center', display: 'grid', gap: 10, justifyItems: 'center' }}>
+                      <span style={{ fontSize: 13, color: 'var(--ink-warn)' }}>Bài chưa có ảnh/clip nên chưa duyệt được.</span>
+                      {api.design && isDraft && <button type="button" disabled={Boolean(busy)} onClick={() => void run('design', () => api.design!(p.id))} style={btn('main', Boolean(busy))}>{busy === 'design' ? 'Máy đang thiết kế…' : 'Máy thiết kế bài này'}</button>}
+                      {api.request && isDraft && <button type="button" disabled={Boolean(busy)} onClick={() => setAgain(true)} style={btn('line', Boolean(busy))}>Tôi chọn ảnh, clip</button>}
+                      <span style={{ ...small, maxWidth: 340 }}>Máy tìm lại trong kho của tiệm; kho chưa có file hợp chủ đề thì máy dựng bộ ảnh chữ theo phong cách của tiệm.</span>
+                    </div>
+                  )}
               </div>
               {p.media.length > 1 && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

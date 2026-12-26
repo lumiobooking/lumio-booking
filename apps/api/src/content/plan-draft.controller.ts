@@ -61,6 +61,12 @@ export class PlanDraftController {
     return this.drafts.redesignPost(user, id);
   }
 
+  /** rt686: "Máy thiết kế bài này" — a plan draft with words only gets a design (library searched again, else designed word pictures). Team only; drafts only. */
+  @Post('post/:id/design')
+  designPost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.drafts.designBare(user, id);
+  }
+
   /** rt685: "Viết lại content" — the draft's words written again, pictures and design kept. Team only; drafts only. */
   @Post('post/:id/rewrite')
   rewritePost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: { ask?: string }) {

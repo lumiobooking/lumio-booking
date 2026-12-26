@@ -23,6 +23,8 @@ export interface DetailPost {
   id: string;
   channels: string[];
   message: string;
+  /** rt679: the text each channel carries, written from `message` by the server */
+  texts?: Record<string, string> | null;
   media: { url: string; kind: string }[];
   scheduledAt: string;
   status: string;
@@ -113,6 +115,8 @@ export function PostDetailModal({
   // rt604: every picture of the post can be looked at, one at a time, and the wide one Google gets
   const [sel, setSel] = useState(0);
   const [redo, setRedo] = useState<{ busy: boolean; ok?: boolean; text?: string }>({ busy: false });
+  // rt679: which channel's text is being read
+  const [seeCh, setSeeCh] = useState<string | null>(null);
   // rt605: this window draws the new design itself, so it needs the designer's typefaces
   useDesignFonts();
   const T = (a: string, b: string) => ind(vi ? a : b);
@@ -233,10 +237,24 @@ export function PostDetailModal({
             )}
           </div>
 
+          {/* rt679: one stored post, a text per channel — the team reads exactly what each channel gets */}
+          {post.texts && post.channels.length > 0 && (
+            <div role="tablist" aria-label={T('Nội dung theo kênh', 'Text by channel')} style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {post.channels.filter((c) => post.texts?.[c]).map((c) => {
+                const on = (seeCh ?? post.channels.find((x) => post.texts?.[x]) ?? '') === c;
+                return (
+                  <button key={c} type="button" role="tab" aria-selected={on} onClick={() => setSeeCh(c)}
+                    style={{ fontFamily: 'inherit', minHeight: 36, padding: '0 12px', borderRadius: 10, border: `1px solid ${on ? 'var(--ink-link)' : 'var(--c334155)'}`, background: 'transparent', color: on ? 'var(--ink-link)' : 'var(--c94a3b8)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                    {T('Bản', 'Text for')} {CH_NAME[c] ?? c}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {/* The caption: the only thing allowed to scroll, inside its own box,
               so a long one cannot push the buttons off the screen. */}
           <div style={{ flex: '1 1 auto', minHeight: 60, maxHeight: mobile ? 140 : 300, overflowY: 'auto', padding: '10px 12px', borderRadius: 10, background: 'var(--c1e293b)', border: '1px solid var(--c334155)', fontSize: 14, lineHeight: 1.6, color: 'var(--ce2e8f0)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-            {post.message}
+            {(post.texts && (post.texts[seeCh ?? ''] ?? post.texts[post.channels.find((x) => post.texts?.[x]) ?? ''])) || post.message}
           </div>
 
           <div style={{ display: 'grid', gap: 5 }}>

@@ -29,6 +29,8 @@ export interface ReviewPost {
   id: string;
   channels: string[];
   message: string;
+  /** rt679: the text each channel carries, written by the server from `message` */
+  texts?: Record<string, string> | null;
   media: { url: string; kind: 'image' | 'video' }[];
   scheduledAt: string;
   postedAt: string | null;
@@ -682,7 +684,9 @@ function Detail(props: {
   const swipeBadge = Math.abs(dragX) > 40
     ? <span style={dragX > 0 ? swipeYes : swipeNext}>{dragX > 0 ? `✓ ${dragX > SWIPE_AT ? T('Thả tay để duyệt', 'Let go to approve') : T('Duyệt', 'Approve')}` : `${T('Bài sau', 'Next')} ›`}</span>
     : null;
-  const lines = p.message.split('\n');
+  // rt679: the preview shows the text THIS channel will carry
+  const said = p.texts?.[mode] ?? p.message;
+  const lines = said.split('\n');
 
   // ---- the post, as it will look over there ----
   const preview = (
@@ -725,9 +729,9 @@ function Detail(props: {
             </div>
           </div>
 
-          {mode === 'facebook' && p.message && (
+          {mode === 'facebook' && said && (
             <div style={{ padding: '8px 13px 10px', fontSize: 14, lineHeight: 1.45, whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
-              {expanded || p.message.length <= fold ? p.message : <>{p.message.slice(0, fold).trimEnd()}… <span onClick={() => setExpanded(true)} style={{ color: '#65676b', fontWeight: 600, cursor: 'pointer' }}>{T('Xem thêm', 'See more')}</span></>}
+              {expanded || said.length <= fold ? said : <>{said.slice(0, fold).trimEnd()}… <span onClick={() => setExpanded(true)} style={{ color: '#65676b', fontWeight: 600, cursor: 'pointer' }}>{T('Xem thêm', 'See more')}</span></>}
             </div>
           )}
 
@@ -749,10 +753,10 @@ function Detail(props: {
           ) : (
             <>
               <div style={{ display: 'flex', gap: 14, padding: '10px 13px 2px', fontSize: 20 }}><span>♡</span><span>💬</span><span>➤</span></div>
-              {p.message && (
+              {said && (
                 <div style={{ padding: '4px 13px 12px', fontSize: 14, lineHeight: 1.45, wordBreak: 'break-word' }}>
                   <b>{feedMeta.igUsername || feedMeta.pageName}</b>{' '}
-                  {expanded || lines[0].length <= fold ? <span style={{ whiteSpace: 'pre-line' }}>{p.message}</span> : <>{lines[0].slice(0, fold).trimEnd()}… <span onClick={() => setExpanded(true)} style={{ color: '#65676b', fontWeight: 600, cursor: 'pointer' }}>{T('thêm', 'more')}</span></>}
+                  {expanded || lines[0].length <= fold ? <span style={{ whiteSpace: 'pre-line' }}>{said}</span> : <>{lines[0].slice(0, fold).trimEnd()}… <span onClick={() => setExpanded(true)} style={{ color: '#65676b', fontWeight: 600, cursor: 'pointer' }}>{T('thêm', 'more')}</span></>}
                 </div>
               )}
             </>

@@ -49,6 +49,13 @@ const REUSED_NOTE = /DÙNG LẠI: bài này dựng từ ảnh\/clip đã đăng/
 /** rt592: a number from a plan day ('2026-12-24' → 24) that turns the compositions from post to post. */
 export function dayIndex(day: unknown): number { const n = Number(String(day ?? '').slice(-2)); return Number.isFinite(n) ? n : 0; }
 
+/** rt680: one line for the team's note — which connected channel the machine could not add, and why. */
+const CH_VI: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google', tiktok: 'TikTok' };
+function channelNote(auto: { channels: string[]; skipped: { channel: string; why: string }[] }): string {
+  const on = ` Kênh đăng: ${auto.channels.map((c) => CH_VI[c] ?? c).join(', ')}.`;
+  return auto.skipped.length ? `${on} Chưa thêm ${auto.skipped.map((x) => `${CH_VI[x.channel] ?? x.channel} (${x.why})`).join('; ')}` : on;
+}
+
 @Injectable()
 export class PlanDraftService {
   private readonly log = new Logger(PlanDraftService.name);
@@ -269,7 +276,9 @@ export class PlanDraftService {
       ? `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh cho chủ đề này nên máy dựng bộ ảnh chữ ${2 + album.panels.length} trang (không dùng ảnh tiệm); dựng xong bài tự cập nhật. Nhân viên đọc kỹ từng trang trước khi duyệt; tiệm gửi ảnh thì đổi được.`
       : `Bài nháp tự tạo từ Plan tháng: "${e.topic}". Kho chưa có ảnh/clip hợp — chọn trong kho hoặc chuyển cho thiết kế.`;
     const again = reused ? ` ${REUSED_TEXT} (hơn ${REUSE_AFTER_DAYS} ngày trước) vì kho không còn file chưa dùng cho chủ đề này. Máy đã chọn kiểu thiết kế khác lần trước; nhân viên xem kỹ trước khi duyệt và đổi ngay khi tiệm gửi file mới.` : '';
-    const r = await this.publisher.save(who, { channels: channelsOf(e.air), message, media, scheduledAt: `${day}T${DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${note}${baAlbum ? '' : standIn}${baAlbum ? '' : again}` });
+    // rt680: a post the machine makes goes on every channel the shop has connected, not only the plan row's default
+    const auto = await this.channelsFor(tenantId, { message, media: media as never }, channelsOf(e.air));
+    const r = await this.publisher.save(who, { channels: auto.channels, message, media, scheduledAt: `${day}T${DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${note}${baAlbum ? '' : standIn}${baAlbum ? '' : again}${channelNote(auto)}` });
     if (!r?.id) throw new BadRequestException('Chưa tạo được bài nháp.');
     // rt589: hand it to the designer machine (the render station, or the salon's autopilot page when open):
     // the same drawing the autopilot uses, in this salon's house style.
@@ -724,6 +733,12 @@ export class PlanDraftService {
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.design_choose', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, opt: i } }).catch(() => undefined);
   }
 
+  /** rt680: the post's channels plus every connected one that accepts it; a failure to read connections changes nothing. */
+  private async channelsFor(tenantId: string, draft: { message: string; media: never }, base: never[] | string[], strict = false): Promise<{ channels: never[]; skipped: { channel: string; why: string }[] }> {
+    try { return await this.publisher.autoChannels(tenantId, draft, base as never, strict) as never; }
+    catch { return { channels: base as never[], skipped: [] }; }
+  }
+
   /**
    * The panel's buttons. save = keep the words and pictures; design = hand
    * the post to the designer; send = lock it on the calendar and ask the
@@ -744,7 +759,11 @@ export class PlanDraftService {
       ? (body.media as Row[]).filter((m) => m && typeof m.url === 'string' && HTTPS.test(m.url)).slice(0, 10).map((m) => ({ url: String(m.url), kind: m.kind === 'video' ? 'video' : 'image', ...(m.kind === 'video' && typeof m.poster === 'string' ? { poster: m.poster } : {}) }))
       : (Array.isArray(p.media) ? p.media : []);
     const time = typeof body?.time === 'string' && /^\d{2}:\d{2}$/.test(body.time) ? body.time : DRAFT_HOUR;
-    const channels = Array.isArray(p.channels) && p.channels.length ? p.channels : channelsOf(e.air);
+    const had: Row[] = Array.isArray(p.channels) && p.channels.length ? p.channels : channelsOf(e.air);
+    // rt680: locking it on the calendar is when the channels are settled — every connected channel that accepts this
+    // post is added (a draft made before this rule gets them here); one that would refuse it is left out, not forced
+    const auto = action === 'send' ? await this.channelsFor(tenantId, { message, media: media as never }, had as never, true) : { channels: had as never[], skipped: [] };
+    const channels = auto.channels;
     // rt544: the composer's rule, here too — a caption naming another business's phone, address,
     // site or handle is not sent to the client.
     if (action === 'send') {
@@ -772,7 +791,7 @@ export class PlanDraftService {
     if (action === 'send') {
       await this.publisher.requestReview(user, p.id, 'Bài mới theo Plan tháng — mời anh/chị xem và bấm duyệt ạ.').catch((err) => this.log.warn(`review ask ${p.id}: ${(err as Error).message}`));
     }
-    return { ok: true, view: await this.viewOf(tenantId, day) };
+    return { ok: true, view: await this.viewOf(tenantId, day), channels, skipped: auto.skipped };
   }
 
   // ------------------------------------------------------------------ rt595: the week in one approval

@@ -19,6 +19,8 @@ import { POST_CAMPAIGN, postCode, taggedBooking, wasTagged } from './post-link';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
 import { MEDIA_STORE, type MediaStore } from './media-store';
 import { buildPostKit, applyFooter, cleanFooter, POST_FOOTER_KEY, type ShopFacts } from './post-kit';
+import { channelCaption, channelCaptions, type CaptionChannel, type CaptionContext } from './channel-caption';
+import { captionContextFor } from './caption-context';
 import { publicWebBase } from '../common/public-url.util';
 import { bookingLinkFor } from '../common/booking-link';
 import { explainPublishGap, type GapCause, type PublishGrant } from '../messenger/publish-grant';
@@ -526,6 +528,11 @@ export class SocialPublishService {
     return { shop, kit: applyFooter(buildPostKit(industry, tenant.market, shop), cleanFooter(footerRow?.value)) };
   }
 
+  /** rt679 — one tenant's name, city, market and trade, for writing each channel's own text (channel-caption). */
+  private captionCtx(tenantId: string): Promise<CaptionContext | null> {
+    return captionContextFor(this.prisma, tenantId);
+  }
+
   /**
    * Save the text every new post opens with, for this shop. Empty text puts
    * the built block back. Anyone on the shop may do this: it is the shop's
@@ -649,6 +656,46 @@ export class SocialPublishService {
    * The Google Business location this tenant may post to — looked up FROM the
    * tenant, like the Page, never off a post row. Null when not connected.
    */
+  /**
+   * rt680 — EVERY CONNECTED CHANNEL THAT CAN CARRY THIS POST.
+   *
+   * A post made from the plan went only where the plan's row said (Facebook and Instagram by default), even when the
+   * shop had also connected its Google profile. The owner's rule: what the machine makes is scheduled on all the
+   * channels the shop has connected. This adds, to the channels a post already has, each connected channel that would
+   * accept it — read from this tenant's own connections, never another's.
+   *
+   *   · `strict` (the moment a post is locked on the calendar): a channel is added only if the publisher's own plan and
+   *     Google's file check pass for it, so an added channel cannot be what stops the post.
+   *   · TikTok is never added by the machine. TikTok requires the person publishing to choose the privacy of each video
+   *     and confirm its checklist (tiktok.ts); a default chosen for them is against TikTok's posting rules. It is
+   *     reported in `skipped` so the team is told to add it by hand.
+   */
+  async autoChannels(tenantId: string, draft: { message: string; media: MediaItem[] }, base: Channel[], strict = false): Promise<{ channels: Channel[]; skipped: { channel: Channel; why: string }[] }> {
+    const out: Channel[] = [...new Set(base)];
+    const skipped: { channel: Channel; why: string }[] = [];
+    try {
+      const [conn, gbp, tt, igd] = await Promise.all([this.pageFor(tenantId), this.googleFor(tenantId), this.tiktokFor(tenantId), this.igdFor(tenantId)]);
+      const page = conn?.page ?? null;
+      const connected: Record<Channel, boolean> = {
+        facebook: Boolean(page?.pageId && page.enabled !== false),
+        instagram: Boolean(page?.igId || igd),
+        google: Boolean(gbp),
+        tiktok: Boolean(tt && !tt.needsReconnect),
+      };
+      for (const ch of ['facebook', 'instagram', 'google'] as Channel[]) {
+        if (out.includes(ch) || !connected[ch]) continue;
+        if (!strict) { out.push(ch); continue; }
+        const plan = planPublish({ channels: [ch], message: draft.message, media: draft.media }, page, gbp, tt, igd);
+        let why = plan.ready ? null : plan.problems.join(' ');
+        if (!why && ch === 'google') why = await this.googleGate(tenantId, draft.message, mediaForChannel('google', draft.media, null), { ack: null, enforceAi: false }).catch(() => 'Chưa kiểm được ảnh cho Google.');
+        if (why) skipped.push({ channel: ch, why: String(why).slice(0, 240) }); else out.push(ch);
+      }
+      const video = draft.media.some((m) => m.kind === 'video');
+      if (connected.tiktok && !out.includes('tiktok') && video) skipped.push({ channel: 'tiktok', why: 'TikTok bắt buộc người đăng tự chọn quyền riêng tư và xác nhận cho từng video. Mở bài ở Lịch đăng bài, tick TikTok và chọn quyền riêng tư.' });
+    } catch (err) { this.log.warn(`autoChannels ${tenantId}: ${(err as Error).message}`); }
+    return { channels: out, skipped };
+  }
+
   private async googleFor(tenantId: string): Promise<GoogleLocation | null> {
     if (!this.google) return null;
     return this.google.postingLocation(tenantId).catch(() => null);
@@ -756,6 +803,7 @@ export class SocialPublishService {
       take: 300,
     }).catch(() => []) as PostRow[];
 
+    const cctx = await this.captionCtx(tenantId);
     // rt631: how many bookings came through each post's own link (this shop's appointments only)
     const codes = rows.filter((r) => r.status === 'posted').map((r) => postCode(r.id)).filter(Boolean);
     const booked = new Map<string, number>();
@@ -843,6 +891,8 @@ export class SocialPublishService {
         ideaId: r.ideaId,
         channels,
         message: r.message,
+        // rt679: what each channel will actually carry (or carried) — written from the stored text, never saved
+        texts: cctx ? channelCaptions(r.message, cctx) : null,
         media,
         shape: shapeOf(media),
         scheduledAt: r.scheduledAt,
@@ -1679,14 +1729,17 @@ export class SocialPublishService {
     // stays exactly one Facebook post; only Instagram is tried now.
     const prior = priorSuccesses(row.results) as PublishResult[];
     const fresh: PublishResult[] = [];
+    // rt679: each channel gets its own text from the one stored post — layout, contact lines and hashtags that fit it
+    const cctx = await this.captionCtx(row.tenantId);
+    const say = (ch: CaptionChannel) => (cctx ? channelCaption(ch, row.message, cctx) : row.message);
     for (const p of stillDue(plan.plans, prior)) {
       const r = p.channel === 'google'
-        ? await this.toGoogle(row.tenantId, row.message, gMedia, this.googleOf(row))
+        ? await this.toGoogle(row.tenantId, say('google'), gMedia, this.googleOf(row))
         : p.channel === 'tiktok'
-          ? await this.toTikTok(row.tenantId, row.message, media, this.tiktokOf(row))
+          ? await this.toTikTok(row.tenantId, say('tiktok'), media, this.tiktokOf(row))
           : p.channel === 'facebook'
-            ? await this.toFacebook(p.targetId!, conn!.token, row.message, media)
-            : await this.toInstagramGuarded(row, p.targetId!, conn?.token ?? null, instagramMedia(media));
+            ? await this.toFacebook(p.targetId!, conn!.token, say('facebook'), media)
+            : await this.toInstagramGuarded(row, p.targetId!, conn?.token ?? null, instagramMedia(media), say('instagram'));
       fresh.push(r);
     }
     const results = [...prior, ...fresh];
@@ -2166,7 +2219,7 @@ export class SocialPublishService {
    * recorded as posted, and a container the last try finished is published
    * instead of making a new one.
    */
-  private async toInstagramGuarded(row: PostRow, target: string, pageToken: string | null, media: MediaItem[]): Promise<PublishResult> {
+  private async toInstagramGuarded(row: PostRow, target: string, pageToken: string | null, media: MediaItem[], /** rt679: Instagram's own text; the stored one when absent */ caption: string = row.message): Promise<PublishResult> {
     const direct = target.startsWith(IG_DIRECT_PREFIX);
     const igId = direct ? target.slice(IG_DIRECT_PREFIX.length) : target;
     const host = direct ? IG_GRAPH : GRAPH;
@@ -2175,14 +2228,16 @@ export class SocialPublishService {
     if (!token) return { channel: 'instagram', id: null, url: null, error: 'Kết nối Instagram đã hết hạn hoặc bị gỡ. Vào Kết nối kênh để kết nối lại.', ...tag };
     if ((row.attempts ?? 0) > 0) {
       const since = new Date(Math.max(new Date(row.createdAt ?? row.scheduledAt).getTime() - 3_600_000, Date.now() - 3 * 86_400_000));
-      const hit = alreadyLive(await recentIgMedia(host, igId, token), row.message, since);
+      // rt679: an earlier try may have gone out with the stored text (before channel texts) — both count as this post
+      const live = await recentIgMedia(host, igId, token);
+      const hit = alreadyLive(live, caption, since) ?? alreadyLive(live, row.message, since);
       if (hit) {
         this.log.log(`Post ${row.id}: already live on Instagram (${hit.id}) — recorded, not posted again`);
         return { channel: 'instagram', id: hit.id, url: hit.permalink ?? null, error: null, recovered: true, ...tag };
       }
     }
     const lastTry = (Array.isArray(row.results) ? row.results as PublishResult[] : []).filter((r) => r?.channel === 'instagram' && r.error && r.containerId).pop();
-    const r = await this.toInstagram(igId, token, media, row.message, host, lastTry?.containerId ?? null);
+    const r = await this.toInstagram(igId, token, media, caption, host, lastTry?.containerId ?? null);
     return { ...r, ...tag };
   }
 

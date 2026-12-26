@@ -1,3 +1,5 @@
+import { channelCaptions } from './channel-caption';
+import { captionContextFor } from './caption-context';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { randomBytes, timingSafeEqual } from 'crypto';
 import { UserRole } from '@prisma/client';
@@ -21,6 +23,8 @@ export interface ClientPost {
   id: string;
   channels: string[];
   message: string;
+  /** rt679: the text each channel carries */
+  texts?: Record<string, string> | null;
   media: { url: string; kind: 'image' | 'video' }[];
   scheduledAt: Date;
   postedAt: Date | null;
@@ -102,6 +106,8 @@ export class PostReviewService {
     ]);
     if (!tenant) throw new NotFoundException('Salon not found');
 
+    // rt679: the shop reads what each channel will carry, written from the stored text (this tenant's own facts)
+    const cctx = await captionContextFor(this.prisma, tenantId);
     const posts: ClientPost[] = [];
     for (const r of rows ?? []) {
       const status = clientStatusOf(r as { status: string; heldAt?: Date | null; approvedAt?: Date | null; scheduledAt?: Date | null });
@@ -116,6 +122,7 @@ export class PostReviewService {
         id: String(r.id),
         channels: Array.isArray(r.channels) ? (r.channels as string[]) : ['facebook'],
         message: String(r.message ?? ''),
+        texts: cctx ? channelCaptions(String(r.message ?? ''), cctx) : null,
         media,
         scheduledAt: r.scheduledAt as Date,
         postedAt: (r.postedAt as Date | null) ?? null,

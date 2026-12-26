@@ -231,7 +231,7 @@ export function MemoryPanel({ token, L }: { token: string | null; L: L }) {
   };
 
   if (!b) return <div style={{ fontSize: 14, color: 'var(--c94a3b8)' }}>{msg?.text ?? L('Đang tải…', 'Loading…')}</div>;
-  const kindIcon = (k?: string) => (k === 'photo' ? '🖼' : k === 'link' ? '🔗' : '🎬');
+  const kindIcon = (k?: string) => (k === 'photo' ? '🖼' : k === 'link' ? '🔗' : k === 'text' ? '✎' : '🎬');
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       {msg && <div role="status" style={{ ...note, color: msg.ok ? 'var(--c86efac)' : 'var(--cfca5a5)' }}>{msg.text}</div>}

@@ -1257,6 +1257,8 @@ function Inner() {
                       },
                       onChanged: () => { void loadQueue(); void loadSheet(sheet?.month); },
       openMachine: (day) => setMachineDay(day),
+      // rt688: a hint (words, sample pictures, a clip) learned into THIS shop's style memory before a design is done again
+      learnHint: async (body) => { const r = await apiFetch<{ learned?: { recipe?: string } }>('/ai-video/brain/learn', { method: 'POST', token, body }); return { recipe: r.learned?.recipe ?? '' }; },
       // rt686: a draft with words only gets a design; and a queued design is drawn at once in this browser
       design: (postId) => apiFetch<{ view: DayWorkView }>(`/content/plan-sheet/draft/post/${postId}/design`, { method: 'POST', token }),
       drawNow: async (postId) => { const { drawPostNow } = await import('../../../lib/design-run'); await drawPostNow(token, postId); },
@@ -2333,6 +2335,10 @@ function Inner() {
             onChoose={canEditPlan ? async (opt) => {
               try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/choose`, { method: 'POST', token, body: { opt } }); await loadQueue(); return null; }
               catch (e) { return e instanceof Error ? e.message : 'error'; }
+            } : null}
+            onHint={canEditPlan ? async (body) => {
+              const r = await apiFetch<{ learned?: { recipe?: string } }>('/ai-video/brain/learn', { method: 'POST', token, body });
+              return { recipe: r.learned?.recipe ?? '' };
             } : null}
             onDesign={canEditPlan ? async () => {
               // rt686: the draft is made again with a design (a new post id), then drawn at once in THIS browser

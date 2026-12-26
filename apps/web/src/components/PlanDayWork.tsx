@@ -48,6 +48,8 @@ export interface DayWorkApi {
   request?: (day: string, body: DayRequestBody) => Promise<{ view: DayWorkView }>;
   /** rt681: file new uploads in the shop's library too */
   keep?: (media: DayWorkMedia[]) => Promise<void>;
+  /** rt688: teach the shop's style memory a hint before designing again */
+  learnHint?: (body: import('./DesignHint').HintBody) => Promise<{ recipe: string }>;
   /** rt686: "Máy thiết kế bài này" — a draft with words only is made again with a design */
   design?: (postId: string) => Promise<{ view: DayWorkView }>;
   /** rt686: draw a queued design at once in this browser (no waiting on the designer machine) */

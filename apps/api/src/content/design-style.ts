@@ -213,6 +213,8 @@ export function accentFor(style: IndustryStyle, salonAccent: string | null | und
 export interface HouseKnobs {
   layout?: Layout; type?: TypeFace; transition?: Transition; pace?: 'slow' | 'medium' | 'fast';
   mood?: Mood; accent?: string; fx?: Fx[]; voice?: string;
+  /** rt688: the composition this shop's samples and hints ask for first */
+  compose?: string;
 }
 const PACE: Record<'slow' | 'medium' | 'fast', { photoHold: number; clipMax: number; motion: number }> = {
   slow: { photoHold: 3.0, clipMax: 5, motion: 0.03 },
@@ -266,4 +268,14 @@ export function composesFor(tradeKey: string | null | undefined, photos: number,
   if (!ok.length) return [];
   const k = ((index % ok.length) + ok.length) % ok.length;
   return [...ok.slice(k), ...ok.slice(0, k)].slice(0, 3);
+}
+
+/**
+ * rt688 — the shop's own taste goes first: when its samples or a hint name a composition this post can wear (enough
+ * photos for it), that one leads the options; the trade's follow. No taste named → the trade's list as it was. Pure.
+ */
+export function composesWith(list: Compose[], want: string | null | undefined, photos: number): Compose[] {
+  const w = String(want ?? '') as Compose;
+  if (!(w in COMPOSE_NAMES) || photos < (COMPOSE_MIN[w] ?? 1) || !list.length) return list;
+  return [w, ...list.filter((c) => c !== w)].slice(0, 3);
 }

@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { PlanDayRequest, type DayRequestBody } from './PlanDayRequest';
+import { DesignHint } from './DesignHint';
 import type { DayWorkApi, DayWorkTikTok, DayWorkView } from './PlanDayWork';
 
 type View = DayWorkView & {
@@ -246,6 +247,10 @@ export function MachinePost({ day, tz, today, api, onDay, onClose, onChanged }: 
                     {api.redesign && <button type="button" disabled={Boolean(busy) || !p.canRedesign} title={p.canRedesign ? 'Giữ nguyên content và ảnh, máy dựng kiểu thiết kế khác' : 'Bài này chưa thiết kế lại được (máy đang dựng, hoặc bài không do máy thiết kế)'} onClick={() => void run('redesign', () => api.redesign!(day))} style={btn('line', Boolean(busy) || !p.canRedesign)}>{busy === 'redesign' ? 'Đang gửi máy dựng…' : 'Thiết kế lại, kiểu khác'}</button>}
                     {api.request && <button type="button" disabled={Boolean(busy) || !isDraft} onClick={() => setAgain(true)} style={btn('line', Boolean(busy) || !isDraft)}>Đổi ảnh, clip rồi làm lại</button>}
                   </div>
+                  {api.learnHint && api.redesign && p.canRedesign && (
+                    <DesignHint learn={api.learnHint} disabled={Boolean(busy)}
+                      redesign={async () => { try { const v = (await api.redesign!(day)).view as View; take(v); onChanged(); if (v.post?.designState === 'todo' && api.drawNow) void api.drawNow(v.post.id).then(() => api.load(day)).then((n) => { take(n as View); onChanged(); }).catch(() => undefined); return null; } catch (e) { return e instanceof Error ? e.message : 'Chưa thiết kế lại được'; } }} />
+                  )}
                   {api.request && (
                     <label style={{ display: 'grid', gap: 4, ...small }}>
                       Muốn khác đi thế nào? Ghi một câu. “Viết lại content” chỉ đổi chữ; “Làm lại cả bài” đổi cả chữ lẫn ảnh

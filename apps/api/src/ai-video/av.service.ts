@@ -18,7 +18,7 @@ import { synthVoice, VOICE_MAX_CHARS, VOICE_NAMES, VOICES, voiceConfigured, voic
 import { buildTimeline } from './core/timeline';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { STOCK_NOTE, STOCK_PREFIX, STOCK_SETTING_KEY, downloadStock, isStockName, resolvePick, searchPicker, searchStock, stockIdOf, stockLabel, stockSource, stockNeeded, stockQueries } from './av.stock';
-import { BRAIN_KEY, brainKnobs, brainPrompt, imageAsBase64, learnFromFrames, linkPreview, sampleLinkOk, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch } from './av.brain';
+import { BRAIN_KEY, brainKnobs, brainPrompt, imageAsBase64, learnFromFrames, linkPreview, sampleLinkOk, patchBrain, readBrain, reflect, signatureFor, standingNote, type AvBrain, type BrainPatch, HINT_TITLE } from './av.brain';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -172,7 +172,10 @@ export class AiVideoService {
   async learnSample(user: AuthenticatedUser, body: Record<string, unknown>) {
     const tenantId = this.scope(user);
     if (user.role !== UserRole.SALON_ADMIN) throw new ForbiddenException('Only the owner can teach Ngọc a style');
-    const kind: 'video' | 'photo' | 'link' = body?.kind === 'photo' ? 'photo' : typeof body?.link === 'string' && body.link.trim() ? 'link' : 'video';
+    const kind: 'video' | 'photo' | 'link' | 'text' = body?.kind === 'text' ? 'text' : body?.kind === 'photo' ? 'photo' : typeof body?.link === 'string' && body.link.trim() ? 'link' : 'video';
+    // rt688: a hint given while asking for a design again — words, pictures, or both — is learned the same way
+    const hint = body?.hint === true;
+    const note = String(body?.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
     let title = String(body?.title ?? '').slice(0, 120);
     let frames: Array<string | { data: string; type: string }> = [];
     let source: string | undefined;
@@ -185,6 +188,8 @@ export class AiVideoService {
       frames = [img];
       source = u.toString();
       if (!title) title = pv.title || u.hostname.replace(/^www\./, '');
+    } else if (kind === 'text') {
+      if (note.length < 8) throw new BadRequestException('Gợi ý quá ngắn — ghi rõ muốn thiết kế thế nào (ít nhất vài chữ).');
     } else {
       frames = (Array.isArray(body?.frames) ? body.frames : []).map(String).filter((x) => /^[A-Za-z0-9+/=]{100,}$/.test(x) && x.length < 500_000).slice(0, kind === 'photo' ? 6 : 24);
       if (kind === 'video' && frames.length < 4) throw new BadRequestException('Không đọc được đủ khung hình từ video mẫu — thử file MP4 khác.');
@@ -192,12 +197,16 @@ export class AiVideoService {
     }
     await this.assertBudget(tenantId, user);
     const cur = await this.getBrain(tenantId);
-    if (cur.samples.length >= 8) throw new BadRequestException('Đã đủ 8 mẫu — xoá bớt một mẫu cũ trước.');
-    const r = await learnFromFrames(avSettings().model, title, String(body?.note ?? '').slice(0, 300), frames, fetch, process.env, { kind, source });
+    // a full memory: a new hint takes the place of the OLDEST HINT (never of a sample someone taught on purpose)
+    const oldHint = hint && cur.samples.length >= 8 ? [...cur.samples].reverse().find((x) => x.title.startsWith(HINT_TITLE)) ?? null : null;
+    if (cur.samples.length >= 8 && !oldHint) throw new BadRequestException('Bộ nhớ phong cách của tiệm đã đủ 8 mẫu — vào AI video › Ghi nhớ xoá bớt một mẫu cũ trước.');
+    if (hint) title = `${HINT_TITLE} · ${new Date().toISOString().slice(0, 10)}${note ? ` · ${note.slice(0, 60)}` : ''}`.slice(0, 120);
+    const r = await learnFromFrames(avSettings().model, title, note, frames, fetch, process.env, { kind, source });
+    if (oldHint) await this.saveBrain(tenantId, { removeSampleId: oldHint.id });
     await this.logClaude(tenantId, null, r, user.userId, 'learn-sample');
     const b = await this.saveBrain(tenantId, { addSample: r.sample });
-    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.sample_learned', resourceType: 'setting', resourceId: BRAIN_KEY, metadata: { title: r.sample.title, kind } });
-    return { brain: b, canEdit: true };
+    await this.audit.log({ tenantId, userId: user.userId, action: 'ai_video.sample_learned', resourceType: 'setting', resourceId: BRAIN_KEY, metadata: { title: r.sample.title, kind, hint, support: !!user.supportSession } });
+    return { brain: b, canEdit: true, learned: { recipe: r.sample.recipe, knobs: r.sample.knobs ?? {} } };
   }
 
   /**

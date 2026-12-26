@@ -1,5 +1,6 @@
 'use client';
 
+import { DesignHint, type HintBody } from './DesignHint';
 import { useEffect, useState, type ReactNode } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { useIsMobile } from '../lib/responsive';
@@ -95,7 +96,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onChoose, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onHint, onChoose, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -108,6 +109,8 @@ export function PostDetailModal({
   onCancel?: (() => void) | null;
   /** rt604: "Thiết kế lại" for this post — resolves to null when sent, or to the reason it could not be */
   onRedesign?: (() => Promise<string | null>) | null;
+  /** rt688: teach the shop's style memory a hint (words, sample pictures or a clip) before designing again; answers the recipe written down */
+  onHint?: ((body: HintBody) => Promise<{ recipe: string }>) | null;
   /** rt686: "Máy thiết kế bài này" for a draft that has words only — resolves to null when the machine has taken it, or to the reason it could not */
   onDesign?: (() => Promise<string | null>) | null;
   /** rt685: "Viết lại content" for this draft — the words written again, pictures and design kept. Resolves to null when done, or to the reason it could not be. */
@@ -401,6 +404,12 @@ export function PostDetailModal({
                 : redo.ok ? T('Đã thiết kế lại xong. Bấm từng ảnh bên trái để xem.', 'Designed again. Tap each picture on the left to look.')
                   : redo.text ? redo.text
                     : T('Bài này đang chờ thiết kế lại. Bấm "Thiết kế lại" để dựng ngay tại đây.', 'This post is waiting to be designed again. Press "Design again" to draw it here now.')}
+            </div>
+          )}
+          {/* rt688: a hint for the machine — words, sample pictures or a clip — learned for this shop, then the post is designed again */}
+          {onHint && onRedesign && post.canRedesign && !post.designing && (
+            <div style={{ marginBottom: 10, display: 'grid' }}>
+              <DesignHint learn={onHint} disabled={busy} redesign={async () => { const why = await onRedesign(); if (!why) setSel(0); return why; }} />
             </div>
           )}
           {onRewrite && rw.open && post.status === 'draft' && (

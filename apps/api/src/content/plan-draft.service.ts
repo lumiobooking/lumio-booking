@@ -12,7 +12,7 @@ import { addDaysToKey, dayKeyTz } from '../common/salon-time';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
-import { COMPOSE_NAMES, cleanFraming, composesFor, styleFor, withHouseStyle } from './design-style';
+import { COMPOSE_NAMES, cleanFraming, composesFor, composesWith, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
 import { reelFormatFor, reelSeed } from './reel-formats';
 import { wornLately } from './shop-signature';
@@ -734,7 +734,8 @@ export class PlanDraftService {
     const turn = dayIndex(day) + Math.max(0, Math.floor(redo));
     const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
     const brain: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: BRAIN_KEY } } }).catch(() => null);
-    const style = withHouseStyle(styleFor(info.industry), brainKnobs(readBrain(brain?.value ?? null)));
+    const knobs = brainKnobs(readBrain(brain?.value ?? null));
+    const style = withHouseStyle(styleFor(info.industry), knobs);
     const ap: Row = await this.db.setting.findFirst({ where: { tenantId, key: AUTOPILOT_KEY }, select: { value: true } }).catch(() => null);
     const kitAll = await this.kitOf(tenantId);
     // rt621: this shop's own hand, and what it has worn lately (its own posts only), so nothing comes round twice in a row
@@ -758,7 +759,8 @@ export class PlanDraftService {
     const tpls = spec.kind === 'photo' && this.templates ? await this.templates.optionsFor(tenantId, useOf(e)).catch(() => []) : [];
     // rt592: with no template chosen, the trade's own compositions are drawn instead (up to three, turned by
     // the day so the feed varies); the team picks one. One only → it is simply the design.
-    const comps = spec.kind === 'photo' && !tpls.length ? composesFor(style.key, photoCount, turn) : [];
+    // rt688: the composition the shop's own samples or the team's hint asked for leads the options
+    const comps = spec.kind === 'photo' && !tpls.length ? composesWith(composesFor(style.key, photoCount, turn), knobs.compose, photoCount) : [];
     // rt598: a post about Christmas, the New Year, Tết, Valentine's… is dressed for it (the season's colour, an ornament, a seal)
     const occasion = occasionOf(day, `${e.topic} ${String(e.detail ?? '').slice(0, 400)} ${headline}`);
     // rt618: a plan reel is edited in the trade's format, turned by the day — and by each "design again" (rt617)

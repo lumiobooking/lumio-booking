@@ -44,12 +44,14 @@ function layerOf(raw: unknown, sheet: { w: number; h: number }, photosMax: numbe
     if (l.borderC !== undefined) { const c = tone(l.borderC); if (!c) return bad('border colour'); o.borderC = c; }
     for (const [name, lo, hi] of [['r', 0, 400], ['rot', -12, 12], ['border', 0, 30], ['blur', 0, 40], ['dim', 0, 0.6], ['zoom', 1, 2.5]] as const) if (!opt(o, name, l[name], lo, hi)) return bad(name);
     if (l.shadow === true) o.shadow = true; if (l.polaroid === true) o.polaroid = true;
+    if (l.duo !== undefined) { const d = Array.isArray(l.duo) ? l.duo : []; const a = tone(d[0]); const b2 = tone(d[1]); if (d.length !== 2 || !a || !b2) return bad('two inks'); o.duo = [a, b2]; }
     return o;
   }
   if (k === 'rect') {
     const b = box(); const c = tone(l.c); if (!b || !c) return bad('box or colour');
     const o: Obj = { k, c, ...b };
     for (const [name, lo, hi] of [['r', 0, 400], ['rot', -12, 12], ['a', 0.05, 1], ['stroke', 1, 12]] as const) if (!opt(o, name, l[name], lo, hi)) return bad(name);
+    if (l.shadow === true) o.shadow = true;
     return o;
   }
   if (k === 'ring' || k === 'dot' || k === 'star') {
@@ -91,6 +93,31 @@ function layerOf(raw: unknown, sheet: { w: number; h: number }, photosMax: numbe
     if (l.cas !== undefined) { const a = pick(l.cas, new Set(['upper', 'lower'])); if (!a) return bad('case'); o.cas = a; }
     if (l.chip !== undefined) { const a = tone(l.chip); if (!a) return bad('chip'); o.chip = a; }
     if (l.shadow === true) o.shadow = true; if (l.arrow === true) o.arrow = true;
+    // rt691: cut-out letters, a highlighter stroke, a second shifted print, room kept clear inside the box
+    if (l.tiles === true) o.tiles = true;
+    for (const name of ['mark', 'echo'] as const) if (l[name] !== undefined) { const a = tone(l[name]); if (!a) return bad(name); o[name] = a; }
+    if (!opt(o, 'pad', l.pad, 0, 200)) return bad('pad');
+    return o;
+  }
+  // rt691 — the hand-made layers (web lib/design-recipe `drawCraft`): shapes and colours only, never words
+  if (k === 'torn') {
+    const y = num(l.y, 0, sheet.h); const c = tone(l.c); if (y === null || !c) return bad('place or colour');
+    const o: Obj = { k, y, c };
+    if (l.side !== undefined) { const a = pick(l.side, new Set(['bottom', 'top'])); if (!a) return bad('side'); o.side = a; }
+    return opt(o, 'seed', l.seed, 0, 999) ? o : bad('seed');
+  }
+  if (k === 'sheet' || k === 'doodle' || k === 'tag' || k === 'stub' || k === 'blob' || k === 'corners') {
+    const b = box(); const c = tone(l.c); if (!b || !c) return bad('box or colour');
+    const o: Obj = { k, c, ...b };
+    if (k === 'sheet') { const kind = pick(l.kind, new Set(['grid', 'dots', 'lines'])); if (!kind) return bad('kind'); o.kind = kind; return opt(o, 'gap', l.gap, 12, 200) ? o : bad('gap'); }
+    if (k === 'corners') return opt(o, 'size', l.size, 20, 160) ? o : bad('size');
+    if (!opt(o, 'rot', l.rot, -20, 20)) return bad('turn');
+    if (k === 'doodle') {
+      const shape = pick(l.shape, new Set(['arrow', 'circle', 'underline', 'star', 'check', 'box', 'clip'])); if (!shape) return bad('shape'); o.shape = shape;
+      if (l.flip === true) o.flip = true; return opt(o, 't', l.t, 2, 12) ? o : bad('line');
+    }
+    if (k === 'stub') return opt(o, 'cut', l.cut, 0, sheet.w) ? o : bad('cut');
+    if (k === 'blob') { if (l.shadow === true) o.shadow = true; return opt(o, 'seed', l.seed, 0, 999) ? o : bad('seed'); }
     return o;
   }
   return bad('not a layer this renderer draws');

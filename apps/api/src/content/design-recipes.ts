@@ -31,7 +31,34 @@ const MORE: RecipeRef[] = [
   { key: 'dark-plate', name: 'Ảnh tròn nền tối', min: 1 }, { key: 'sticker-type', name: 'Chữ dán nổi', min: 1 },
   { key: 'kraft-label', name: 'Nhãn giấy kraft', min: 1 }, { key: 'clean-card', name: 'Thẻ trắng gọn', min: 1 },
 ];
-const BY_KEY = new Map([...NAIL, ...MORE].map((r) => [r.key, r]));
+/**
+ * rt691: twenty looks made by hand (paper, tape, scissors, a pen, a stamp) — web lib/design-recipes-craft.
+ * Every trade wears them beside its own; a few do not suit every trade and are left out there.
+ */
+const CRAFT: RecipeRef[] = [
+  { key: 'craft-taped-print', name: 'Ảnh in dán băng dính', min: 1 }, { key: 'craft-instant-stack', name: 'Ba ảnh lấy liền xếp chồng', min: 1 },
+  { key: 'craft-torn-edge', name: 'Mép giấy xé', min: 1 }, { key: 'craft-shade-dabs', name: 'Vệt màu bên ảnh', min: 1 },
+  { key: 'craft-brush-swipe', name: 'Vệt cọ làm nền chữ', min: 1 }, { key: 'craft-appointment', name: 'Thẻ hẹn viết tay', min: 1 },
+  { key: 'craft-sticky-notes', name: 'Giấy nhớ dán quanh ảnh', min: 1 }, { key: 'craft-film-ring', name: 'Dải phim khoanh bút đỏ', min: 1 },
+  { key: 'craft-cut-letters', name: 'Chữ cắt dán từ báo', min: 1 }, { key: 'craft-rubber-stamp', name: 'Con dấu và thẻ giấy', min: 1 },
+  { key: 'craft-notebook', name: 'Trang sổ tay ghi chú', min: 1 }, { key: 'craft-riso', name: 'In hai màu, in lệch khuôn', min: 1 },
+  { key: 'craft-this-or-that', name: 'Chọn một trong hai', min: 2 }, { key: 'craft-pinned-note', name: 'Mảnh giấy ghim trên ảnh', min: 1 },
+  { key: 'craft-typed-letter', name: 'Lá thư đánh máy kẹp ảnh', min: 1 }, { key: 'craft-paper-ticket', name: 'Vé giấy có lỗ bấm', min: 1 },
+  { key: 'craft-paper-cut', name: 'Giấy màu cắt kéo', min: 1 }, { key: 'craft-specimen', name: 'Ảnh gắn góc, nhãn giấy', min: 1 },
+  { key: 'craft-calendar', name: 'Tờ lịch xé', min: 1 }, { key: 'craft-washi-grid', name: 'Lưới ảnh dán băng washi', min: 1 },
+];
+const BY_KEY = new Map([...NAIL, ...MORE, ...CRAFT].map((r) => [r.key, r]));
+/**
+ * A trade's own looks with the hand-made ones woven between them — one of its own, one made by hand — so the
+ * feed never shows two scrapbook pages running, and the trade's first look stays its first. `start` turns the
+ * hand-made list so two trades do not meet them in the same order; `skip` leaves out what does not suit. Pure.
+ */
+export function withCraft(own: readonly RecipeRef[], start: number, skip: readonly string[] = []): RecipeRef[] {
+  const craft = CRAFT.filter((r) => !skip.includes(r.key)); const n = craft.length;
+  const turned = craft.map((_, i) => craft[(i + start) % n]); const out: RecipeRef[] = [];
+  for (let i = 0; i < Math.max(own.length, n); i += 1) { if (own[i]) out.push(own[i]); if (turned[i]) out.push(turned[i]); }
+  return out;
+}
 const of = (keys: string): RecipeRef[] => keys.split(' ').map((k) => { const r = BY_KEY.get(k); if (!r) throw new Error(`recipe ${k}`); return r; });
 
 /**
@@ -46,10 +73,14 @@ const FOOD = of('paper-slip zigzag-band dark-plate big-type sticker-type corner-
 const CAFE = of('kraft-label taped-polaroid plaid-label paper-slip checker-frame note-card circle-stamp triptych half-arch ticket duo-overlap zigzag-band dark-plate');
 const CLEAN = of('clean-card soft-split calm-band ticket circle-stamp half-arch side-rail big-type corner-block mag-cover duo-overlap thin-frame');
 
+// rt691: paint dabs are a salon's; cut-out letters and a two-ink print are too loud for a clinic or a service
+const NOT_FOOD = ['craft-shade-dabs']; const NOT_CLEAN = ['craft-shade-dabs', 'craft-riso', 'craft-cut-letters'];
+const NAIL_ALL = withCraft(NAIL, 0); const BEAUTY_ALL = withCraft(BEAUTY, 3); const CALM_ALL = withCraft(CALM, 7, ['craft-cut-letters']);
+const FOOD_ALL = withCraft(FOOD, 11, NOT_FOOD); const CAFE_ALL = withCraft(CAFE, 5, NOT_FOOD); const CLEAN_ALL = withCraft(CLEAN, 9, NOT_CLEAN);
 export const RECIPES_BY_TRADE: Record<string, RecipeRef[]> = {
-  NAIL, LASH: BEAUTY, HAIR: BEAUTY, SPA: CALM, MASSAGE: CALM,
-  RESTAURANT: FOOD, FAST_FOOD: FOOD, CAFE,
-  DENTAL: CLEAN, REAL_ESTATE: CLEAN, SERVICE: CLEAN,
+  NAIL: NAIL_ALL, LASH: BEAUTY_ALL, HAIR: BEAUTY_ALL, SPA: CALM_ALL, MASSAGE: CALM_ALL,
+  RESTAURANT: FOOD_ALL, FAST_FOOD: FOOD_ALL, CAFE: CAFE_ALL,
+  DENTAL: CLEAN_ALL, REAL_ESTATE: CLEAN_ALL, SERVICE: CLEAN_ALL,
 };
 
 /**
@@ -60,7 +91,7 @@ export const RECIPES_BY_TRADE: Record<string, RecipeRef[]> = {
  */
 export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0, shop?: { id: string; looks?: readonly string[] } | null): RecipeRef[] {
   // rt610: a trade we have no wardrobe for wears the clean one, as it wears the service compositions
-  const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN).filter((r) => photos >= r.min);
+  const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN_ALL).filter((r) => photos >= r.min);
   if (ok.length < 3) return [];
   // rt621: a shop wears its own cut of the trade's looks, in its own order, and not what it wore last
   if (shop?.id) return freshLooks(shopWardrobe(shop.id, ok), index, shop.looks ?? []);

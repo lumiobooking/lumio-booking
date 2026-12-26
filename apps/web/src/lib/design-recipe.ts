@@ -38,19 +38,27 @@ interface Box { x: number; y: number; w: number; h: number }
 export type Layer =
   | { k: 'fill'; c: Tone }
   | { k: 'grain'; a?: number }
-  | ({ k: 'photo'; i?: number; shape?: 'rect' | 'round' | 'arch' | 'circle' | 'pill'; r?: number; rot?: number; shadow?: boolean; border?: number; borderC?: Tone; blur?: number; dim?: number; zoom?: number; polaroid?: boolean } & Box)
-  | ({ k: 'rect'; c: Tone; r?: number; rot?: number; a?: number; stroke?: number } & Box)
+  | ({ k: 'photo'; i?: number; shape?: 'rect' | 'round' | 'arch' | 'circle' | 'pill'; r?: number; rot?: number; shadow?: boolean; border?: number; borderC?: Tone; blur?: number; dim?: number; zoom?: number; polaroid?: boolean; /** rt691: printed in two inks (shadows, lights), like a risograph */ duo?: [Tone, Tone] } & Box)
+  | ({ k: 'rect'; c: Tone; r?: number; rot?: number; a?: number; stroke?: number; shadow?: boolean } & Box)
   | { k: 'ring'; x: number; y: number; r: number; c: Tone; w?: number }
   | { k: 'dot'; x: number; y: number; r: number; c: Tone }
   | { k: 'scrim'; side: 'bottom' | 'top' | 'left'; size: number; a?: number }
-  | ({ k: 'text'; role: Role; face: Face; c: Tone; max: number; min?: number; lines?: number; lh?: number; align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom'; cas?: 'upper' | 'lower'; track?: number; rot?: number; shadow?: boolean; outline?: number; chip?: Tone; arrow?: boolean } & Box)
+  | ({ k: 'text'; role: Role; face: Face; c: Tone; max: number; min?: number; lines?: number; lh?: number; align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom'; cas?: 'upper' | 'lower'; track?: number; rot?: number; shadow?: boolean; outline?: number; chip?: Tone; arrow?: boolean; /** rt691: each letter on its own scrap of paper */ tiles?: boolean; /** a highlighter stroke behind each line */ mark?: Tone; /** a second, shifted print of the line in this ink */ echo?: Tone; /** room kept clear inside the box, each side */ pad?: number } & Box)
   | { k: 'tape'; x: number; y: number; w: number; rot?: number; c?: Tone }
   | { k: 'star'; x: number; y: number; r: number; c: Tone }
   | { k: 'wave'; x: number; y: number; w: number; c: Tone; t?: number }
   | ({ k: 'checker'; n: number; c1: Tone; c2: Tone } & Box)
   | ({ k: 'plaid'; c: Tone; c2: Tone } & Box)
   | { k: 'holes'; x: number; y: number; h: number; n: number; c: Tone }
-  | { k: 'zigzag'; x: number; y: number; w: number; c: Tone };
+  | { k: 'zigzag'; x: number; y: number; w: number; c: Tone }
+  // rt691 — things made by hand: torn paper, ruled sheets, pen marks, tags, stubs, cut shapes, photo corners
+  | { k: 'torn'; y: number; c: Tone; side?: 'bottom' | 'top'; seed?: number }
+  | ({ k: 'sheet'; kind: 'grid' | 'dots' | 'lines'; c: Tone; gap?: number } & Box)
+  | ({ k: 'doodle'; shape: 'arrow' | 'circle' | 'underline' | 'star' | 'check' | 'box' | 'clip'; c: Tone; rot?: number; t?: number; flip?: boolean } & Box)
+  | ({ k: 'tag'; c: Tone; rot?: number } & Box)
+  | ({ k: 'stub'; c: Tone; rot?: number; cut?: number } & Box)
+  | ({ k: 'blob'; c: Tone; rot?: number; seed?: number; shadow?: boolean } & Box)
+  | ({ k: 'corners'; c: Tone; size?: number } & Box);
 
 export interface Recipe {
   key: string;
@@ -114,6 +122,8 @@ export function colourOf(c: Tone, pal: Record<string, string>): string { return 
 /** Ink that reads on a fill: dark on light, cream on dark. Pure. */
 export function inkOn(fill: string): string { return lumOf(fill) > 0.58 ? '#1B1917' : '#FFF6E6'; }
 
+/** rt691: the faces cut-out letters are taken from, in turn — as if from different headlines. */
+const TILE_FACES: Face[] = ['display', 'soft', 'mono', 'display', 'softItalic'];
 const FACE: Record<Face, (px: number) => string> = {
   display: displayFont, soft: (px) => softFont(px), softItalic: (px) => softFont(px, true), fine: (px) => fineFont(px), fineItalic: (px) => fineFont(px, true),
   body: (px) => bodyFont(px, 500), bodyBold: (px) => bodyFont(px, 700), mono: (px) => monoFont(px, true), hand: handFont,
@@ -181,7 +191,14 @@ function drawPhoto(ctx: Ctx, l: Extract<Layer, { k: 'photo' }>, s: number, pics:
     const lead = photoIndex(l.i, pics.length) === 0;
     const r = coverRect(p.w, p.h, pw, ph, l.zoom ?? 1, lead ? focus?.[0] ?? 0.5 : 0.5, lead ? focus?.[1] ?? 0.5 : 0.5);
     ctx.filter = `${l.blur ? `blur(${l.blur * s}px) ` : ''}contrast(1.05) saturate(1.07)${l.dim ? ` brightness(${1 - l.dim})` : ''}`;
+    if (l.duo) ctx.filter = 'grayscale(1) contrast(1.25)';
     ctx.drawImage(p.el, px + r.x, py + r.y, r.dw, r.dh);
+    if (l.duo) { // two inks: the darks take the first, the lights the second
+      ctx.filter = 'none';
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = colourOf(l.duo[0], pal); ctx.fillRect(px, py, pw, ph);
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = colourOf(l.duo[1], pal); ctx.fillRect(px, py, pw, ph);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.restore();
   });
 }
@@ -218,9 +235,14 @@ function drawText(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, w: Comp
   if (l.arrow) text = `${text} →`;
   if (l.cas === 'upper') text = text.toLocaleUpperCase('vi'); else if (l.cas === 'lower') text = text.toLocaleLowerCase('vi');
   const face = FACE[voicedFace(l.face, l.role, w.sig?.voice)]; const lh = l.lh ?? 1.08; const track = l.track ?? 0;
-  const x = l.x * s; const y = l.y * s; const bw = l.w * s; const bh = l.h * s;
+  const inset = (l.pad ?? 0) * s; const x = l.x * s + inset; const y = l.y * s; const bw = l.w * s - inset * 2; const bh = l.h * s;
   const setTrack = (px: number) => { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px * track}px`; };
-  const measure = (t: string, px: number) => { ctx.font = face(px); setTrack(px); return ctx.measureText(t).width; };
+  const tile = (i: number) => TILE_FACES[i % TILE_FACES.length];
+  const tileW = (ch: string, i: number, px: number) => { ctx.font = FACE[tile(i)](px); return ctx.measureText(ch).width + px * 0.36; };
+  const measure = (t: string, px: number) => {
+    if (l.tiles) return Array.from(t).reduce((sum, ch, i) => sum + (ch === ' ' ? px * 0.42 : tileW(ch, i, px) + px * 0.08), 0);
+    ctx.font = face(px); setTrack(px); return ctx.measureText(t).width;
+  };
   const pad = l.chip ? 0.36 : 0;
   const f = fitBlock(measure, text, bw * (l.chip ? 0.9 : 1), l.lines ?? 3, l.max * s, (l.min ?? Math.max(18, l.max * 0.34)) * s, bh / (1 + pad * 0.5), lh);
   const blockH = f.lines.length * f.px * lh;
@@ -229,8 +251,32 @@ function drawText(ctx: Ctx, l: Extract<Layer, { k: 'text' }>, s: number, w: Comp
   turned(ctx, x + bw / 2, y + bh / 2, l.rot, () => {
     ctx.font = face(f.px); setTrack(f.px); ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
     const ink = colourOf(l.c, pal);
+    if (l.tiles) { // rt691: cut-out letters — each on its own scrap, each a little askew
+      const scraps: [string, string][] = [[pal.ink, pal.cream], [pal.accent, pal.onAccent], [pal.cream, pal.ink], ['#F2C230', pal.ink], [pal.toneDeep, pal.cream]];
+      let n = 0;
+      f.lines.forEach((line, i) => {
+        const lw = measure(line, f.px); let cx = align === 'center' ? ax - lw / 2 : align === 'right' ? ax - lw : ax;
+        const base = top + f.px * 0.84 + i * f.px * lh;
+        Array.from(line).forEach((ch, j) => {
+          if (ch === ' ') { cx += f.px * 0.42; return; }
+          const w = tileW(ch, j, f.px); const [bg, fg] = scraps[n % scraps.length]; const tilt = ((n * 7) % 5 - 2) * 2.2; n += 1;
+          turned(ctx, cx + w / 2, base - f.px * 0.36, tilt, () => {
+            ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = f.px * 0.1; ctx.shadowOffsetY = f.px * 0.04;
+            ctx.fillStyle = bg; ctx.fillRect(cx, base - f.px * 0.92, w, f.px * 1.12); ctx.restore();
+            ctx.font = FACE[tile(j)](f.px); ctx.textAlign = 'center'; ctx.fillStyle = fg; ctx.fillText(ch, cx + w / 2, base);
+          });
+          cx += w + f.px * 0.08;
+        });
+      });
+      return;
+    }
     f.lines.forEach((line, i) => {
       const base = top + f.px * 0.84 + i * f.px * lh;
+      if (l.mark) {
+        const lw = ctx.measureText(line).width; const lx = align === 'center' ? ax - lw / 2 : align === 'right' ? ax - lw : ax;
+        ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = colourOf(l.mark, pal); ctx.fillRect(lx - f.px * 0.12, base - f.px * 0.46, lw + f.px * 0.24, f.px * 0.6); ctx.restore();
+      }
+      if (l.echo) { ctx.fillStyle = colourOf(l.echo, pal); ctx.fillText(line, ax + f.px * 0.07, base + f.px * 0.07); }
       if (l.chip) {
         const lw = ctx.measureText(line).width; const px = f.px * pad; const lx = align === 'center' ? ax - lw / 2 : align === 'right' ? ax - lw : ax;
         ctx.fillStyle = colourOf(l.chip, pal); ctx.fillRect(lx - px, base - f.px * 0.9, lw + px * 2, f.px * 1.24);
@@ -251,6 +297,78 @@ function grain(ctx: Ctx, W: number, H: number, a: number) {
 }
 
 /**
+ * rt691 — THE HAND-MADE LAYERS. What a person with paper, scissors, tape and a
+ * pen leaves behind: an edge that was torn, a ruled sheet, a pen mark that is
+ * not quite round, a tag on a string, a ticket stub, a shape cut from coloured
+ * paper, the corners that hold a print in an album. Each is drawn from a
+ * seeded stream, so the same recipe draws the same sheet every time (the
+ * browser and the API must agree) and yet no line is ruler-straight.
+ */
+function drawCraft(ctx: Ctx, l: Layer, s: number, W: number, H: number, pal: Record<string, string>) {
+  const soft = (blur: number, dy: number, a = 0.3) => { ctx.shadowColor = `rgba(0,0,0,${a})`; ctx.shadowBlur = blur * s; ctx.shadowOffsetY = dy * s; };
+  if (l.k === 'torn') {
+    const rnd = stream(l.seed ?? 7); const top = l.side === 'top'; const y = l.y * s; const n = 46;
+    ctx.save(); soft(18, top ? 6 : -6, 0.28); ctx.fillStyle = colourOf(l.c, pal); ctx.beginPath(); ctx.moveTo(0, top ? 0 : H);
+    for (let i = 0; i <= n; i += 1) ctx.lineTo((W * i) / n, y + (rnd() - 0.5) * 30 * s + Math.sin(i * 0.9) * 6 * s);
+    ctx.lineTo(W, top ? 0 : H); ctx.closePath(); ctx.fill(); ctx.restore();
+  } else if (l.k === 'sheet') {
+    const x = l.x * s; const y = l.y * s; const w = l.w * s; const h = l.h * s; const gap = (l.gap ?? 54) * s;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.fillStyle = colourOf(l.c, pal); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 2 * s; ctx.globalAlpha = 0.5;
+    if (l.kind === 'dots') { for (let yy = y + gap / 2; yy < y + h; yy += gap) for (let xx = x + gap / 2; xx < x + w; xx += gap) { ctx.beginPath(); ctx.arc(xx, yy, 2.6 * s, 0, Math.PI * 2); ctx.fill(); } }
+    else {
+      ctx.beginPath();
+      for (let yy = y + gap; yy < y + h; yy += gap) { ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); }
+      if (l.kind === 'grid') for (let xx = x + gap; xx < x + w; xx += gap) { ctx.moveTo(xx, y); ctx.lineTo(xx, y + h); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (l.k === 'doodle') {
+    const x = l.x * s; const y = l.y * s; const w = l.w * s; const h = l.h * s;
+    turned(ctx, x + w / 2, y + h / 2, l.rot, () => {
+      ctx.save(); if (l.flip) { ctx.translate(x * 2 + w, 0); ctx.scale(-1, 1); }
+      ctx.lineWidth = (l.t ?? 7) * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = colourOf(l.c, pal); ctx.beginPath();
+      const P = (u: number, v: number): [number, number] => [x + w * u, y + h * v];
+      if (l.shape === 'arrow') { ctx.moveTo(...P(0, 0.08)); ctx.bezierCurveTo(...P(0.3, -0.05), ...P(0.72, 0.3), ...P(0.94, 0.94)); ctx.moveTo(...P(0.94, 0.94)); ctx.lineTo(...P(0.62, 0.78)); ctx.moveTo(...P(0.94, 0.94)); ctx.lineTo(...P(1, 0.56)); }
+      else if (l.shape === 'circle') { ctx.moveTo(...P(0.1, 0.56)); ctx.bezierCurveTo(...P(0.02, 0.1), ...P(0.52, -0.04), ...P(0.84, 0.12)); ctx.bezierCurveTo(...P(1.1, 0.3), ...P(0.98, 0.9), ...P(0.52, 0.98)); ctx.bezierCurveTo(...P(0.1, 1.02), ...P(-0.06, 0.62), ...P(0.16, 0.34)); }
+      else if (l.shape === 'underline') { ctx.moveTo(...P(0, 0.4)); ctx.bezierCurveTo(...P(0.3, 0.1), ...P(0.6, 0.7), ...P(1, 0.3)); ctx.moveTo(...P(0.12, 0.86)); ctx.bezierCurveTo(...P(0.4, 0.6), ...P(0.7, 1), ...P(0.92, 0.74)); }
+      else if (l.shape === 'star') { for (let i = 0; i <= 5; i += 1) { const a = (i * 4 * Math.PI) / 5 - Math.PI / 2; const q = P(0.5 + Math.cos(a) * 0.48, 0.5 + Math.sin(a) * 0.48); if (i) ctx.lineTo(...q); else ctx.moveTo(...q); } }
+      else if (l.shape === 'check') { ctx.moveTo(...P(0.06, 0.56)); ctx.lineTo(...P(0.36, 0.92)); ctx.bezierCurveTo(...P(0.5, 0.5), ...P(0.74, 0.2), ...P(0.98, 0.04)); }
+      else if (l.shape === 'box') { ctx.moveTo(...P(0.06, 0.08)); ctx.bezierCurveTo(...P(0.4, 0.02), ...P(0.7, 0.1), ...P(0.96, 0.05)); ctx.bezierCurveTo(...P(0.99, 0.4), ...P(0.93, 0.7), ...P(0.97, 0.95)); ctx.bezierCurveTo(...P(0.6, 0.99), ...P(0.3, 0.92), ...P(0.05, 0.97)); ctx.bezierCurveTo(...P(0.02, 0.6), ...P(0.09, 0.3), ...P(0.06, 0.08)); }
+      else { ctx.moveTo(...P(0.3, 0.8)); ctx.lineTo(...P(0.3, 0.22)); ctx.bezierCurveTo(...P(0.3, -0.04), ...P(0.78, -0.04), ...P(0.78, 0.22)); ctx.lineTo(...P(0.78, 0.84)); ctx.bezierCurveTo(...P(0.78, 1.06), ...P(0.06, 1.06), ...P(0.06, 0.84)); ctx.lineTo(...P(0.06, 0.32)); }
+      ctx.stroke(); ctx.restore();
+    });
+  } else if (l.k === 'tag') {
+    const x = l.x * s; const y = l.y * s; const w = l.w * s; const h = l.h * s; const nose = h * 0.5;
+    turned(ctx, x + w / 2, y + h / 2, l.rot, () => {
+      ctx.save(); soft(18, 8); ctx.fillStyle = colourOf(l.c, pal); ctx.beginPath();
+      ctx.moveTo(x, y + h / 2); ctx.lineTo(x + nose, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x + nose, y + h); ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.fillStyle = pal.paper; ctx.beginPath(); ctx.arc(x + nose * 0.86, y + h / 2, h * 0.09, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (l.k === 'stub') {
+    const x = l.x * s; const y = l.y * s; const w = l.w * s; const h = l.h * s; const q = h * 0.1;
+    turned(ctx, x + w / 2, y + h / 2, l.rot, () => {
+      ctx.save(); soft(26, 10, 0.4); ctx.fillStyle = colourOf(l.c, pal); ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h / 2 - q); ctx.arc(x + w, y + h / 2, q, -Math.PI / 2, Math.PI / 2, true);
+      ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h / 2 + q); ctx.arc(x, y + h / 2, q, Math.PI / 2, -Math.PI / 2, true); ctx.closePath(); ctx.fill(); ctx.restore();
+      if (l.cut) { ctx.save(); ctx.setLineDash([10 * s, 10 * s]); ctx.lineWidth = 3 * s; ctx.strokeStyle = 'rgba(40,30,20,.5)'; ctx.beginPath(); ctx.moveTo(x + l.cut * s, y + 12 * s); ctx.lineTo(x + l.cut * s, y + h - 12 * s); ctx.stroke(); ctx.restore(); }
+    });
+  } else if (l.k === 'blob') {
+    const cx = (l.x + l.w / 2) * s; const cy = (l.y + l.h / 2) * s; const rx = (l.w / 2) * s; const ry = (l.h / 2) * s; const rnd = stream(l.seed ?? 3); const n = 9;
+    const pts = Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; const k = 0.82 + rnd() * 0.3; return [cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k] as const; });
+    turned(ctx, cx, cy, l.rot, () => {
+      ctx.save(); if (l.shadow) soft(20, 8); ctx.fillStyle = colourOf(l.c, pal); ctx.beginPath();
+      const mid = (a: readonly [number, number], b: readonly [number, number]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
+      const m0 = mid(pts[n - 1], pts[0]); ctx.moveTo(m0[0], m0[1]);
+      for (let i = 0; i < n; i += 1) { const m = mid(pts[i], pts[(i + 1) % n]); ctx.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); }
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    });
+  } else if (l.k === 'corners') {
+    const x = l.x * s; const y = l.y * s; const w = l.w * s; const h = l.h * s; const q = (l.size ?? 70) * s; ctx.fillStyle = colourOf(l.c, pal);
+    for (const [px, py, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]] as const) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + q * dx, py); ctx.lineTo(px, py + q * dy); ctx.closePath(); ctx.fill(); }
+  }
+}
+
+/**
  * Draw one recipe onto a W×H canvas: the feed sheet (4:5), or with `shape`
  * 'wide' the wide one (4:3). For an occasion the season's colour stands in for
  * the shop's and the seal goes where the recipe says.
@@ -266,7 +384,8 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
     else if (l.k === 'rect') {
       turned(ctx, (l.x + l.w / 2) * s, (l.y + l.h / 2) * s, l.rot, () => {
         ctx.globalAlpha = l.a ?? 1; shapePath(ctx, l.r ? 'round' : 'rect', l.x * s, l.y * s, l.w * s, l.h * s, (l.r ?? 0) * s);
-        if (l.stroke) { ctx.lineWidth = l.stroke * s; ctx.strokeStyle = colourOf(l.c, pal); ctx.stroke(); } else { ctx.fillStyle = colourOf(l.c, pal); ctx.fill(); }
+        if (l.stroke) { ctx.lineWidth = l.stroke * s; ctx.strokeStyle = colourOf(l.c, pal); ctx.stroke(); }
+        else { if (l.shadow) { ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 26 * s; ctx.shadowOffsetY = 10 * s; } ctx.fillStyle = colourOf(l.c, pal); ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
       });
     } else if (l.k === 'ring') { ctx.beginPath(); ctx.arc(l.x * s, l.y * s, l.r * s, 0, Math.PI * 2); ctx.lineWidth = (l.w ?? 3) * s; ctx.strokeStyle = colourOf(l.c, pal); ctx.stroke(); }
     else if (l.k === 'dot') { ctx.beginPath(); ctx.arc(l.x * s, l.y * s, l.r * s, 0, Math.PI * 2); ctx.fillStyle = colourOf(l.c, pal); ctx.fill(); }
@@ -306,7 +425,7 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
       const w = l.w * s; const n = 36; const q = w / n; ctx.fillStyle = colourOf(l.c, pal); ctx.beginPath(); ctx.moveTo(l.x * s, l.y * s);
       for (let i = 0; i < n; i += 1) { ctx.lineTo(l.x * s + q * (i + 0.5), l.y * s - q * 0.6); ctx.lineTo(l.x * s + q * (i + 1), l.y * s); }
       ctx.closePath(); ctx.fill();
-    }
+    } else drawCraft(ctx, l, s, W, H, pal);
     ctx.globalAlpha = 1;
   }
   ctx.restore();

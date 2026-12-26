@@ -106,7 +106,9 @@ describe('rt607 the API and the browser agree on the library', () => {
     }
   });
   it('every nail look drawn is on offer to nail salons, and every look drawn is on offer to some trade', () => {
-    expect(RECIPES_BY_TRADE.NAIL.map((r) => r.key).sort()).toEqual(NAIL_RECIPES.map((r) => r.key).sort());
+    // rt691: a nail salon wears its own twenty and the twenty made by hand
+    expect(RECIPES_BY_TRADE.NAIL.map((r) => r.key).filter((k) => !k.startsWith('craft-')).sort()).toEqual(NAIL_RECIPES.map((r) => r.key).sort());
+    expect(RECIPES_BY_TRADE.NAIL.filter((r) => r.key.startsWith('craft-'))).toHaveLength(20);
     const offered = new Set(Object.values(RECIPES_BY_TRADE).flat().map((r) => r.key));
     for (const r of ALL_RECIPES) expect(offered.has(r.key)).toBe(true);
     expect(new Set(ALL_RECIPES.map((r) => r.key)).size).toBe(ALL_RECIPES.length);

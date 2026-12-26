@@ -1,7 +1,7 @@
 /**
  * rt654 — the shop's seal looks before it lands: never on lettering, a label or an ornament.
  */
-import { CALM, CORNERS, logoShape, patchEnergy, pickCorner, sealBox } from './design-seal';
+import { CALM, CORNERS, WORDS, logoShape, patchEnergy, patchHard, pickCorner, sealBox, sealCost } from './design-seal';
 
 const patch = (w: number, h: number, paint: (x: number, y: number) => number) => {
   const d = new Uint8ClampedArray(w * h * 4);
@@ -71,5 +71,32 @@ describe('rt689 logoShape', () => {
     expect(s.kind).toBe('ground');
     expect(s.bg).toEqual([255, 255, 255]);
     expect(s.box.h).toBeLessThan(0.75);
+  });
+});
+
+
+/** rt690 — the seal keeps off lettering: a headline is worse ground than a photograph, though it has fewer edges. */
+describe('rt690 lettering under the seal', () => {
+  const N = 120;
+  const patch = (paint: (x: number, y: number) => number) => { const px = new Uint8ClampedArray(N * N * 4); for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) { const v = paint(x, y); px.set([v, v, v, 255], (y * N + x) * 4); } return px; };
+  // big cream letters on a dark photo: wide flat bars, few edges for their area
+  const headline = patch((x, y) => (Math.floor(x / 24) % 2 === 0 && y > 20 && y < 100 ? 235 : 40));
+  // a photograph's texture: many small changes, none of them hard
+  const texture = patch((x, y) => 110 + ((x * 7 + y * 13) % 5) * 9);
+  it('big type has hard edges, a photograph has texture — and the type costs more', () => {
+    expect(patchHard(headline, N, N)).toBeGreaterThan(WORDS);
+    expect(patchHard(texture, N, N)).toBe(0);
+    expect(patchEnergy(texture, N, N)).toBeGreaterThan(patchEnergy(headline, N, N));   // by texture alone the headline looked calmer: the old mistake
+    expect(sealCost(patchEnergy(headline, N, N), patchHard(headline, N, N))).toBeGreaterThan(sealCost(patchEnergy(texture, N, N), patchHard(texture, N, N)));
+  });
+  it('the corner with the headline is the last one taken', () => {
+    const cost = (px: Uint8ClampedArray) => sealCost(patchEnergy(px, N, N), patchHard(px, N, N));
+    expect(pickCorner({ tr: cost(headline), tl: cost(headline), br: cost(texture), bl: cost(headline) })).toBe('br');
+  });
+  it('a smaller seal sits in the same corner, inside the picture', () => {
+    const full = sealBox(1080, 1350, 'bl'); const small = sealBox(1080, 1350, 'bl', 0.62);
+    expect(small.d).toBeLessThan(full.d);
+    expect(small.cx - small.d / 2).toBe(full.cx - full.d / 2);
+    expect(small.cy + small.d / 2).toBe(full.cy + full.d / 2);
   });
 });

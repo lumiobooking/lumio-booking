@@ -210,6 +210,9 @@ export function PostDetailModal({
               )}
             </div>
           )}
+          {!post.mediaPurged && post.wide && (
+            <div style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5, textAlign: 'center' }}>{T('Cùng một thiết kế, hai khổ: khổ dọc cho Facebook và Instagram, khổ ngang cho Google (Google cắt ảnh dọc).', 'One design in two sizes: tall for Facebook and Instagram, wide for Google.')}</div>
+          )}
           {!post.mediaPurged && frames.length > 1 && (
             <div role="tablist" aria-label={T('Các ảnh của bài', 'Pictures of this post')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
               {frames.map((m, i) => {
@@ -222,7 +225,7 @@ export function PostDetailModal({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {m.kind === 'video' ? <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>video</span> : <img src={m.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
                     </span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: on ? 'var(--ink-link)' : 'var(--c94a3b8)' }}>{m.tag}</span>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: on ? 'var(--ink-link)' : 'var(--c94a3b8)' }}>{m.tag === 'Google' ? T('Google · khổ ngang', 'Google · wide') : post.wide && (post.media?.length ?? 0) === 1 ? T('Facebook, Instagram · khổ dọc', 'Facebook, Instagram · tall') : m.tag}</span>
                   </button>
                 );
               })}

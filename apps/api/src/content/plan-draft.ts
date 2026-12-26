@@ -90,6 +90,8 @@ export function sameSubject(a: ReadonlySet<string>, b: ReadonlySet<string>): boo
   return hit / small.size >= 0.75;
 }
 
+/** rt690: a photo day takes three pictures only while at least this many unused photos are to hand; below it, one. */
+export const PHOTO_SPARE = 6;
 /** rt648: a file the shop sent within this many days is "new": between two files that fit a day equally, the new one goes first. */
 export const FRESH_DAYS = 14;
 /** rt648: a file that went out in a post may be used again only after this many days — and then only when nothing unused fits. */
@@ -161,11 +163,17 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
     const own = pool(true).filter((c) => tier(c) === 0);
     if (own.length && (!photos.length || tier(photos[0]) > 0)) return [own[0], ...own.slice(1).filter((c) => c.category === own[0].category)].slice(0, 3);
   }
-  if (many === 1 || !photos.length) return photos.slice(0, 1);
+  // rt690: A PHOTO POST IS THREE PICTURES WHEN THE LIBRARY CAN SPARE THEM. A day that is not an album used to take
+  // exactly one photo, so most posts went out as a single picture; three of one subject read as a post someone put
+  // together. Not from a thin library though: with fewer than PHOTO_SPARE unused photos to hand, the day keeps to one
+  // and the rest are saved for the days after it.
+  const unused = photos.filter((a) => !again(a)).length;
+  const set = many > 1 ? many : unused >= PHOTO_SPARE ? 3 : 1;
+  if (set === 1 || !photos.length) return photos.slice(0, 1);
   // an album stays on one subject: the lead, then the others from its folder or of its kind
   const lead = photos[0]; const dir = hintOf(lead.flags).label;
   const same = photos.slice(1).filter((a) => (dir && hintOf(a.flags).label === dir) || a.category === lead.category);
-  const own = [lead, ...same].slice(0, many);
+  const own = [lead, ...same].slice(0, set);
   // a fourth picture only when it belongs with the others; otherwise fill to three, as before
   const album = own.length >= 3 ? own : [...own, ...photos.slice(1).filter((a) => !same.includes(a))].slice(0, 3);
   // rt633: never an album of TWO — Facebook shows two pictures as two narrow tiles and cuts each far harder than the

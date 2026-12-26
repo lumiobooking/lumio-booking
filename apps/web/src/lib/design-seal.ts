@@ -25,8 +25,8 @@ export const CALM = 1.5;
 export const EDGE = 26;
 
 /** Where the seal sits in a corner: its centre and diameter, in the picture's own units. Pure. */
-export function sealBox(W: number, H: number, corner: Corner): { cx: number; cy: number; d: number } {
-  const d = Math.round(Math.min(W, H) * 0.2); const m = Math.round(Math.min(W, H) * 0.055);
+export function sealBox(W: number, H: number, corner: Corner, scale = 1): { cx: number; cy: number; d: number } {
+  const d = Math.round(Math.min(W, H) * 0.2 * scale); const m = Math.round(Math.min(W, H) * 0.055);
   return { cx: corner === 'tr' || corner === 'br' ? W - m - d / 2 : m + d / 2, cy: corner === 'tr' || corner === 'tl' ? m + d / 2 : H - m - d / 2, d };
 }
 
@@ -43,6 +43,30 @@ export function patchEnergy(data: ArrayLike<number>, w: number, h: number): numb
   }
   return n ? (edges * 100) / n : 0;
 }
+
+/** A change in brightness this large is lettering or a hard graphic edge (cream type on a dark photo, black type on paper), not the photo's own texture. */
+export const HARD = 90;
+/**
+ * rt690 — how much LETTERING a patch holds: the share, in percent, of neighbouring samples with a HARD edge between
+ * them. Big bold type has few edges for its area (its insides are flat), so by `patchEnergy` alone a headline looked
+ * calmer than a photograph and the seal was laid across it. Pure.
+ */
+export function patchHard(data: ArrayLike<number>, w: number, h: number): number {
+  const step = Math.max(1, Math.floor(Math.min(w, h) / 48));
+  const lum = (x: number, y: number) => { const i = (y * w + x) * 4; return data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114; };
+  let edges = 0; let n = 0;
+  for (let y = 0; y + step < h; y += step) for (let x = 0; x + step < w; x += step) {
+    const a = lum(x, y);
+    if (Math.abs(a - lum(x + step, y)) > HARD) edges += 1;
+    if (Math.abs(a - lum(x, y + step)) > HARD) edges += 1;
+    n += 2;
+  }
+  return n ? (edges * 100) / n : 0;
+}
+/** One number for "how bad would the seal be here": lettering counts far more than texture. Pure. */
+export const sealCost = (energy: number, hard: number) => hard * 6 + energy;
+/** Lettering under the seal above this share means the seal is on words. */
+export const WORDS = 0.6;
 
 /** The corner the seal takes: the first calm one in the owner's order; none calm → the calmest. Pure. */
 export function pickCorner(energy: Record<Corner, number>, calm = CALM): Corner {
@@ -111,18 +135,28 @@ function readLogo(ctx: Ctx, logo: SealPic): LogoShape | null {
 export function drawLogoSeal(ctx: Ctx, W: number, H: number, logo: SealPic): Corner {
   // rt689: read the logo file first — its ground, its margins — so the mark fills the seal instead of floating in it
   const shape = readLogo(ctx, logo);
-  const energy = {} as Record<Corner, number>; const light = {} as Record<Corner, number>;
-  for (const c of CORNERS) {
-    const b = sealBox(W, H, c); const x = Math.round(b.cx - b.d / 2); const y = Math.round(b.cy - b.d / 2);
-    try {
-      const px = ctx.getImageData(x, y, b.d, b.d).data;
-      energy[c] = patchEnergy(px, b.d, b.d);
-      let s = 0; for (let i = 0; i < px.length; i += 4 * 53) s += px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
-      light[c] = s / Math.max(1, Math.ceil(px.length / (4 * 53)));
-    } catch { energy[c] = c === 'tr' ? 0 : 100; light[c] = 128; }
-  }
-  const corner = pickCorner(energy);
-  const { cx, cy, d } = sealBox(W, H, corner);
+  // rt690: each corner is judged for texture AND for lettering; a corner with words under it is the last choice. When
+  // every corner at full size has words, the seal is drawn smaller and the corners are judged again — a smaller mark
+  // beside the headline, not a full one across it.
+  const look = (scale: number) => {
+    const cost = {} as Record<Corner, number>; const hard = {} as Record<Corner, number>; const light = {} as Record<Corner, number>;
+    for (const c of CORNERS) {
+      const b = sealBox(W, H, c, scale); const x = Math.round(b.cx - b.d / 2); const y = Math.round(b.cy - b.d / 2);
+      try {
+        const px = ctx.getImageData(x, y, b.d, b.d).data;
+        hard[c] = patchHard(px, b.d, b.d);
+        cost[c] = sealCost(patchEnergy(px, b.d, b.d), hard[c]);
+        let t = 0; for (let i = 0; i < px.length; i += 4 * 53) t += px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+        light[c] = t / Math.max(1, Math.ceil(px.length / (4 * 53)));
+      } catch { cost[c] = c === 'tr' ? 0 : 100; hard[c] = 0; light[c] = 128; }
+    }
+    const corner = pickCorner(cost);
+    return { corner, hard: hard[corner], light: light[corner], scale };
+  };
+  let at = look(1);
+  if (at.hard > WORDS) { const small = look(0.62); if (small.hard < at.hard) at = small; }
+  const corner = at.corner; const light = { [corner]: at.light } as Record<Corner, number>;
+  const { cx, cy, d } = sealBox(W, H, corner, at.scale);
   // on a pale ground a white ring disappears: the ring turns dark there
   const pale = light[corner] > 176;
   ctx.save();

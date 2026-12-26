@@ -14,7 +14,7 @@ import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
 import { COMPOSE_NAMES, cleanFraming, composesFor, composesWith, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
-import { reelFormatFor, reelSeed } from './reel-formats';
+import { reelDressFor, reelFormatFor, reelSeed } from './reel-formats';
 import { wornLately } from './shop-signature';
 import { ctaFor, proofLine, serviceTag } from './post-cta';
 import { baStory, cleanStory, clipAsk, splitClipScenes, splitScenes, storyAsk, storyKind, type ReelStory, type StoryKind } from './reel-story';
@@ -770,7 +770,7 @@ export class PlanDraftService {
     // rt641: and the shop's own Google rating closes it (this shop's setting only; nothing when Google has not reported it lately)
     const gr: Row = spec.kind === 'reel' ? await Promise.resolve().then(() => this.db.setting.findFirst({ where: { tenantId, key: 'googleReviews' }, select: { value: true } })).catch(() => null) : null;
     const proof = spec.kind === 'reel' ? proofLine(gr?.value ?? null, info.lang) : null;
-    const turned = spec.kind === 'reel' ? { ...spec, reel: story?.kind === 'ba' ? 'reveal' : reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...spec, reel: story?.kind === 'ba' ? 'reveal' : reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is

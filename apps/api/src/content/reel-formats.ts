@@ -45,6 +45,21 @@ export function reelSeed(tenantId: string | null | undefined, turn: number): num
   return 1 + h + Math.max(0, Math.floor(turn)) * 101;
 }
 
+/**
+ * rt693 — what a trade's reel is MADE OF (the web's lib/reel-dress draws it): the same materials as its photo posts,
+ * so a shop's pictures and videos read as one hand. The format says how the reel is cut; the dress is the paper it is
+ * cut from. The keys must match the web's dresses — a web test reads this list.
+ */
+export type ReelDress = 'craft' | 'dish' | 'calm' | 'steps' | 'print';
+export const REEL_DRESSES: readonly ReelDress[] = ['craft', 'dish', 'calm', 'steps', 'print'];
+export const DRESS_BY_TRADE: Record<string, ReelDress> = {
+  NAIL: 'craft', LASH: 'craft', HAIR: 'craft', SPA: 'calm', MASSAGE: 'calm',
+  RESTAURANT: 'dish', FAST_FOOD: 'dish', CAFE: 'print',
+  DENTAL: 'steps', REAL_ESTATE: 'steps', SERVICE: 'steps',
+};
+/** The dress of this trade's reels; a trade we do not know dresses as a service does. Pure. */
+export function reelDressFor(tradeKey: string | null | undefined): ReelDress { return DRESS_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? 'steps'; }
+
 /** The format of this trade's `index`-th reel; a trade we do not know edits as a service does. Pure. */
 export function reelFormatFor(tradeKey: string | null | undefined, index = 0, shop?: { id: string; reels?: readonly string[] } | null): ReelFormat {
   const list = REELS_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? REELS_BY_TRADE.SERVICE;

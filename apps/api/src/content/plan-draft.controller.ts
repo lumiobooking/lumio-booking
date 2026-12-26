@@ -85,7 +85,7 @@ export class PlanDraftController {
   }
 
   @Post(':day/finish')
-  finish(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: { message?: string; media?: unknown[]; action?: string; time?: string }) {
+  finish(@CurrentUser() user: AuthenticatedUser, @Param('day') day: string, @Body() body: { message?: string; media?: unknown[]; action?: string; time?: string; tiktok?: unknown }) {
     return this.drafts.finish(user, day, body ?? {});
   }
 }

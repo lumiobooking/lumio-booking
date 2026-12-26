@@ -119,6 +119,8 @@ export interface PostDraft {
   media: MediaItem[];
   /** TikTok's per-post decisions (privacy, toggles, disclosure) — see tiktok/tiktok.ts. */
   tiktok?: TikTokPostOptions | null;
+  /** rt682: the caption TikTok will actually receive (channel-caption) — its rules are judged on that, not on the Facebook text with its phone and link. */
+  tiktokText?: string | null;
   /** Google policy risks the team has accepted for this post — see gbp-policy. */
   gbpAck?: readonly string[] | null;
 }
@@ -225,7 +227,7 @@ export function planPublish(draft: PostDraft, page: ConnectedPage | null, google
   for (const channel of wanted) {
     if (channel === 'tiktok') {
       // The whole rulebook lives next to the API it serves (tiktok/tiktok.ts).
-      const refusal = tiktokRefusal({ text, media }, tiktok, draft.tiktok ?? null);
+      const refusal = tiktokRefusal({ text: (draft.tiktokText ?? text).trim(), media }, tiktok, draft.tiktok ?? null);
       plans.push({ channel, ok: refusal === null, targetId: refusal === null ? 'tiktok' : null, refusal });
       continue;
     }

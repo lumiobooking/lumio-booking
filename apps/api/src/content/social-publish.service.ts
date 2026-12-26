@@ -691,7 +691,7 @@ export class SocialPublishService {
         if (why) skipped.push({ channel: ch, why: String(why).slice(0, 240) }); else out.push(ch);
       }
       const video = draft.media.some((m) => m.kind === 'video');
-      if (connected.tiktok && !out.includes('tiktok') && video) skipped.push({ channel: 'tiktok', why: 'TikTok bắt buộc người đăng tự chọn quyền riêng tư và xác nhận cho từng video. Mở bài ở Lịch đăng bài, tick TikTok và chọn quyền riêng tư.' });
+      if (connected.tiktok && !out.includes('tiktok') && video) skipped.push({ channel: 'tiktok', why: 'bài có video: ở ô Làm bài của ngày này, chọn quyền riêng tư TikTok rồi duyệt là bài lên lịch TikTok (TikTok yêu cầu người đăng tự chọn cho từng video).' });
     } catch (err) { this.log.warn(`autoChannels ${tenantId}: ${(err as Error).message}`); }
     return { channels: out, skipped };
   }
@@ -711,6 +711,32 @@ export class SocialPublishService {
   private async tiktokFor(tenantId: string): Promise<TikTokTarget | null> {
     if (!this.tiktok) return null;
     return this.tiktok.targetFor(tenantId).catch(() => null);
+  }
+
+  /** rt682: the words TikTok will be sent for this post (its own short caption, no phone or link) — what its rules are judged on. */
+  private async ttText(tenantId: string, message: string, channels: readonly string[]): Promise<string | null> {
+    if (!channels.includes('tiktok')) return null;
+    const cctx = await this.captionCtx(tenantId).catch(() => null);
+    return cctx ? channelCaption('tiktok', message, cctx) : null;
+  }
+
+  /**
+   * rt682 — TIKTOK ON A PLAN POST, CHOSEN AT APPROVAL. TikTok's Content Sharing Guidelines: the person posting picks the
+   * privacy level themselves from the account's own options, with no default. So the machine never picks; the plan's
+   * approval panel shows this shop's account and its options, and the staff's pick there is that choice.
+   */
+  async tiktokFacts(tenantId: string): Promise<{ target: TikTokTarget; creator: Awaited<ReturnType<TikTokService['creatorFor']>> } | null> {
+    const target = await this.tiktokFor(tenantId);
+    if (!target || !this.tiktok) return null;
+    return { target, creator: (await this.tiktok.creatorFor(tenantId)) ?? target.creator };
+  }
+
+  /** rt682: would TikTok take this post with these choices? The reason when not. Judged on the caption TikTok will receive. */
+  async tiktokCheck(tenantId: string, draft: { message: string; media: MediaItem[] }, opts: TikTokPostOptions | null): Promise<string | null> {
+    const facts = await this.tiktokFacts(tenantId);
+    const target = facts ? { ...facts.target, creator: facts.creator } : null;
+    const plan = planPublish({ channels: ['tiktok'], message: draft.message, media: draft.media, tiktok: opts, tiktokText: await this.ttText(tenantId, draft.message, ['tiktok']) }, null, null, target, null);
+    return plan.ready ? null : plan.problems.join(' ') || 'TikTok chưa nhận được bài này.';
   }
 
   private tiktokOf(row: { tiktok?: unknown }): TikTokPostOptions | null {
@@ -885,7 +911,7 @@ export class SocialPublishService {
       const media = this.mediaOf(r);
       const design = { spec: (r.designSpec ?? null) as { assetIds?: unknown[] } | null, state: (r as { designState?: string | null }).designState ?? null };
       const channels = this.channelsOf(r);
-      const plan = planPublish({ channels, message: r.message, media, tiktok: this.tiktokOf(r) }, conn?.page ?? null, gbp, tt, igd);
+      const plan = planPublish({ channels, message: r.message, media, tiktok: this.tiktokOf(r), tiktokText: cctx && channels.includes('tiktok') ? channelCaption('tiktok', r.message, cctx) : null }, conn?.page ?? null, gbp, tt, igd);
       return {
         id: r.id,
         ideaId: r.ideaId,
@@ -1078,7 +1104,7 @@ export class SocialPublishService {
       // Refuse at write time, while the person who wrote it is still looking at
       // it, rather than failing in a scheduler run nobody is watching.
       const conn = await this.pageFor(tenantId);
-      const plan = planPublish({ channels, message, media, tiktok: tiktokOpts, gbpAck: googleOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
+      const plan = planPublish({ channels, message, media, tiktok: tiktokOpts, tiktokText: await this.ttText(tenantId, message, channels), gbpAck: googleOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       if (!plan.ready) throw new BadRequestException(plan.problems.join(' '));
       if (channels.includes('google')) {
         const g = await this.googleGate(tenantId, message, media, { ack: googleOpts?.ack ?? null, enforceAi: true });
@@ -1215,7 +1241,7 @@ export class SocialPublishService {
     if (stage === 'ready') {
       const conn = await this.pageFor(tenantId);
       const gOpts = cleanGbpOptions((row as { google?: unknown }).google);
-      const plan = planPublish({ channels: this.channelsOf(row), message: row.message, media: this.mediaOf(row), tiktok: this.tiktokOf(row), gbpAck: gOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
+      const plan = planPublish({ channels: this.channelsOf(row), message: row.message, media: this.mediaOf(row), tiktok: this.tiktokOf(row), tiktokText: await this.ttText(tenantId, row.message, this.channelsOf(row)), gbpAck: gOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       blockers = plan.ready ? [] : plan.problems;
       if (plan.ready && this.channelsOf(row).includes('google')) {
         const g = await this.googleGate(tenantId, row.message, mediaForChannel('google', this.mediaOf(row), row.designSpec), { ack: gOpts?.ack ?? null, enforceAi: true });
@@ -1681,7 +1707,7 @@ export class SocialPublishService {
     const tt = await this.tiktokFor(row.tenantId);
     const channels = this.channelsOf(row);
     const media = this.mediaOf(row);
-    const plan: PublishPlan = planPublish({ channels, message: row.message, media, tiktok: this.tiktokOf(row) }, conn?.page ?? null, gbp, tt, await this.igdFor(row.tenantId));
+    const plan: PublishPlan = planPublish({ channels, message: row.message, media, tiktok: this.tiktokOf(row), tiktokText: await this.ttText(row.tenantId, row.message, channels) }, conn?.page ?? null, gbp, tt, await this.igdFor(row.tenantId));
     // A Meta channel that planned OK has a Page behind it (the planner refuses
     // otherwise); the second clause only keeps the compiler honest about `conn`.
     // rt500: an Instagram on Instagram Login needs no Page.

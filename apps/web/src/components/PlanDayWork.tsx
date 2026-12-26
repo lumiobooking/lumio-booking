@@ -25,11 +25,19 @@ export interface DayWorkView {
     canRedesign?: boolean; designState?: string | null; options?: { name: string; url: string | null }[]; chosen?: number; wide?: string | null;
   };
   bin: { id: string; url: string; poster: string | null; kind: 'image' | 'video'; category: string; subject: string; quality: number | null }[];
+  /** rt682: the shop's TikTok, when connected — its account, the privacy levels TikTok allows it, and whether this post fits */
+  tiktok?: null | {
+    account: string; fits: boolean; why: string; video: string | null;
+    privacyOptions: { key: string; vi: string }[]; commentDisabled: boolean; duetDisabled: boolean; stitchDisabled: boolean; checklist: string[];
+    saved: null | { privacy: string; allowComment: boolean; allowDuet: boolean; allowStitch: boolean; yourBrand: boolean; aigc: boolean; confirmed: boolean };
+  };
 }
+/** rt682: what the staff chose for TikTok on this post; null = taken off TikTok. */
+export type DayWorkTikTok = { privacy: string; allowComment: boolean; allowDuet: boolean; allowStitch: boolean; disclose: boolean; yourBrand: boolean; aigc: boolean; confirmed: boolean } | null;
 export interface DayWorkApi {
   load: (day: string) => Promise<DayWorkView>;
   draft: (day: string) => Promise<{ view: DayWorkView }>;
-  finish: (day: string, body: { message: string; media: DayWorkMedia[]; action: 'save' | 'design' | 'send'; time: string }) => Promise<{ view: DayWorkView }>;
+  finish: (day: string, body: { message: string; media: DayWorkMedia[]; action: 'save' | 'design' | 'send'; time: string; tiktok?: DayWorkTikTok }) => Promise<{ view: DayWorkView }>;
   /** rt542: put a photo or clip from this device straight onto the post — no trip to the library page. */
   upload?: (file: File) => Promise<DayWorkMedia>;
   /** rt590: pick one of the machine's template versions */
@@ -62,6 +70,8 @@ export function PlanDayWork({ day, tz, api, onChanged, hasIdea = true }: { day: 
   const [picking, setPicking] = useState(false);
   const [upMsg, setUpMsg] = useState('');
   const [redo, setRedo] = useState('');
+  // rt682: TikTok is chosen here, by the person approving — never defaulted (TikTok's Content Sharing Guidelines)
+  const [tt, setTt] = useState({ on: false, privacy: '', allowComment: false, allowDuet: false, allowStitch: false, yourBrand: false, aigc: false, confirmed: false });
   const uploadFiles = async (files: File[]) => {
     if (!api.upload || !files.length) return;
     const room = Math.max(0, 10 - media.length);
@@ -83,6 +93,8 @@ export function PlanDayWork({ day, tz, api, onChanged, hasIdea = true }: { day: 
       setMessage(v.post.message);
       setMedia(v.post.media);
       setTime(instantToWall(v.post.scheduledAt, tz).slice(11, 16) || '10:00');
+      const sv = v.tiktok?.saved ?? null;
+      setTt(sv ? { on: true, ...sv } : { on: false, privacy: '', allowComment: false, allowDuet: false, allowStitch: false, yourBrand: false, aigc: false, confirmed: false });
     }
   };
   useEffect(() => {
@@ -98,7 +110,12 @@ export function PlanDayWork({ day, tz, api, onChanged, hasIdea = true }: { day: 
     catch (e) { setErr(e instanceof Error ? e.message : 'Chưa làm được'); }
     finally { setBusy(''); }
   };
-  const finish = (action: 'save' | 'design' | 'send') => run(action, () => api.finish(day, { message, media, action, time }));
+  const ttFits = Boolean(view?.tiktok?.fits);
+  const ttBody = (): { tiktok?: DayWorkTikTok } => (!ttFits ? {} : tt.on
+    ? { tiktok: { privacy: tt.privacy, allowComment: tt.allowComment, allowDuet: tt.allowDuet, allowStitch: tt.allowStitch, disclose: tt.yourBrand, yourBrand: tt.yourBrand, aigc: tt.aigc, confirmed: tt.confirmed } }
+    : view?.tiktok?.saved ? { tiktok: null } : {});
+  const ttMissing = ttFits && tt.on ? (!tt.privacy ? 'TikTok: chưa chọn ai xem được video.' : !tt.confirmed ? 'TikTok: chưa xác nhận đã xem video.' : '') : '';
+  const finish = (action: 'save' | 'design' | 'send') => run(action, () => api.finish(day, { message, media, action, time, ...(action === 'save' && ttMissing ? {} : ttBody()) }));
 
   if (!view) return err ? <div style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{err}</div> : <div style={{ fontSize: 12, color: 'var(--c64748b)' }}>Đang tải bài của ngày này…</div>;
 
@@ -267,12 +284,65 @@ export function PlanDayWork({ day, tz, api, onChanged, hasIdea = true }: { day: 
             </label>
           )}
 
+          {/* rt682: TikTok — shown when the shop has connected it. The person approving chooses who can see the video. */}
+          {!done && view.tiktok && (
+            <div style={{ display: 'grid', gap: 8, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--c334155)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <b style={{ fontSize: 13, color: 'var(--cf1f5f9)' }}>TikTok · {view.tiktok.account}</b>
+                {view.tiktok.fits && (
+                  <label style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, fontSize: 13, fontWeight: 700, color: 'var(--cf1f5f9)', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={tt.on} onChange={(e) => setTt({ ...tt, on: e.target.checked })} style={{ width: 18, height: 18 }} /> Đăng cả lên TikTok
+                  </label>
+                )}
+              </div>
+              {!view.tiktok.fits && <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>{view.tiktok.why}</span>}
+              {view.tiktok.fits && tt.on && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--c94a3b8)' }}>
+                    Ai xem được video này (TikTok yêu cầu người đăng tự chọn)
+                    <select value={tt.privacy} onChange={(e) => setTt({ ...tt, privacy: e.target.value })}
+                      style={{ minHeight: 44, borderRadius: 9, border: '1px solid var(--c334155)', background: 'var(--c0f172a)', color: 'var(--cf1f5f9)', padding: '0 10px', fontSize: 14, fontFamily: 'inherit' }}>
+                      <option value="">Chọn…</option>
+                      {view.tiktok.privacyOptions.map((o) => <option key={o.key} value={o.key}>{o.vi}</option>)}
+                    </select>
+                  </label>
+                  {!view.tiktok.privacyOptions.length && <span style={{ fontSize: 12, color: 'var(--ink-warn)', lineHeight: 1.5 }}>Chưa đọc được các lựa chọn của tài khoản này từ TikTok. Mở lại ô này sau ít phút, hoặc kết nối lại TikTok.</span>}
+                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: 'var(--cf1f5f9)' }}>
+                    {([['allowComment', 'Cho bình luận', view.tiktok.commentDisabled], ['allowDuet', 'Cho Duet', view.tiktok.duetDisabled], ['allowStitch', 'Cho Stitch', view.tiktok.stitchDisabled]] as const).map(([k, vi, off]) => (
+                      <label key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, opacity: off ? 0.5 : 1 }} title={off ? 'Tài khoản đã tắt mục này trong TikTok' : undefined}>
+                        <input type="checkbox" disabled={off} checked={!off && tt[k]} onChange={(e) => setTt({ ...tt, [k]: e.target.checked })} /> {vi}
+                      </label>
+                    ))}
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--cf1f5f9)', lineHeight: 1.5 }}>
+                    <input type="checkbox" checked={tt.yourBrand} onChange={(e) => setTt({ ...tt, yourBrand: e.target.checked })} style={{ marginTop: 3 }} />
+                    <span>Video quảng bá dịch vụ, ưu đãi của chính tiệm <span style={{ color: 'var(--c94a3b8)' }}>(TikTok gắn nhãn “Promotional content”; bài có giá, ưu đãi mà không tick sẽ bị chặn)</span></span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'var(--cf1f5f9)', lineHeight: 1.5 }}>
+                    <input type="checkbox" checked={tt.aigc} onChange={(e) => setTt({ ...tt, aigc: e.target.checked })} style={{ marginTop: 3 }} />
+                    <span>Video có hình hoặc giọng do AI tạo ra</span>
+                  </label>
+                  <details style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>
+                    <summary style={{ cursor: 'pointer', minHeight: 32, display: 'flex', alignItems: 'center' }}>{view.tiktok.checklist.length} điều phải đúng với video (bấm để xem)</summary>
+                    <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{view.tiktok.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
+                  </details>
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--cf1f5f9)', lineHeight: 1.5 }}>
+                    <input type="checkbox" checked={tt.confirmed} onChange={(e) => setTt({ ...tt, confirmed: e.target.checked })} style={{ marginTop: 3 }} />
+                    <span>Tôi đã xem video và xác nhận các điều trên đều đúng</span>
+                  </label>
+                  <span style={{ fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 }}>Khi duyệt, anh/chị đồng ý với Music Usage Confirmation của TikTok. Bài lên TikTok theo đúng giờ đăng ở trên.</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {err && <div style={{ fontSize: 12, color: 'var(--ink-bad)', lineHeight: 1.5 }}>{err}</div>}
+          {!done && ttMissing && <div style={{ fontSize: 12, color: 'var(--ink-warn)' }}>{ttMissing}</div>}
           {!done && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button type="button" disabled={Boolean(busy)} onClick={() => void finish('save')} style={btn(false, Boolean(busy))}>{busy === 'save' ? 'Đang lưu…' : 'Lưu'}</button>
               <button type="button" disabled={Boolean(busy)} onClick={() => void finish('design')} title="Bài chuyển sang bước Ảnh / video cho bạn thiết kế" style={btn(false, Boolean(busy))}>{busy === 'design' ? 'Đang chuyển…' : 'Chuyển thiết kế'}</button>
-              <button type="button" disabled={Boolean(busy) || !media.length || !message.trim()} onClick={() => void finish('send')} title={!media.length ? 'Cần ít nhất một ảnh hoặc clip' : 'Lên lịch và gửi tiệm duyệt'} style={{ ...btn(true, Boolean(busy) || !media.length || !message.trim()), marginLeft: 'auto' }}>
+              <button type="button" disabled={Boolean(busy) || !media.length || !message.trim() || Boolean(ttMissing)} onClick={() => void finish('send')} title={!media.length ? 'Cần ít nhất một ảnh hoặc clip' : 'Lên lịch và gửi tiệm duyệt'} style={{ ...btn(true, Boolean(busy) || !media.length || !message.trim()), marginLeft: 'auto' }}>
                 {busy === 'send' ? 'Đang gửi…' : view.step === 'review' || view.step === 'scheduled' ? 'Lưu & gửi khách xem lại' : 'Gửi khách duyệt & lên lịch'}
               </button>
             </div>

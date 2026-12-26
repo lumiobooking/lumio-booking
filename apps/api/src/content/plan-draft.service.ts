@@ -26,6 +26,8 @@ import { DesignTemplatesService } from './design-templates.service';
 import { useOf } from './design-templates';
 import { PLAN_SHEET_KEY, cleanSheet, isDayKey, mergeEntry, type PlanSheet } from './plan-sheet';
 import { MONTH_SLOTS } from '../growth/content-calendar';
+import { PRIVACY_LABEL, cleanTikTokOptions, type TikTokPostOptions } from '../tiktok/tiktok';
+import { TIKTOK_CHECKLIST } from '../tiktok/tiktok-policy';
 import {
   DRAFT_AHEAD_DAYS, DRAFT_HOUR, DRAFT_PER_RUN, STEP_LABEL, briefOf, channelsOf, designKindFor, draftAsk, draftDays, fallbackDraft, pickBeforeAfter, pickBin, stepOf, type BinItem, FRESH_DAYS, REUSE_AFTER_DAYS, REUSE_GAP_DAYS, SAME_SUBJECT_DAYS, isFresh,
  wantedFolders, weekOf, weekStateOf, REQUESTS_PER_DAY, adhocEntry, cleanDayRequest, withStaffAsk, type DayRequest } from './plan-draft';
@@ -560,7 +562,7 @@ export class PlanDraftService {
     const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day] ?? null;
     const p: Row = e?.postId ? await this.db.scheduledPost.findFirst({
       where: { id: e.postId, tenantId },
-      select: { id: true, message: true, media: true, channels: true, stage: true, status: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, writerName: true, designerName: true, teamNote: true, lastError: true, designState: true, designSpec: true },
+      select: { id: true, tiktok: true, message: true, media: true, channels: true, stage: true, status: true, scheduledAt: true, approvedAt: true, reviewRequestedAt: true, writerName: true, designerName: true, teamNote: true, lastError: true, designState: true, designSpec: true },
     }).catch(() => null) : null;
     const step = stepOf(p);
     const ds = (p?.designSpec ?? {}) as { options?: { name?: string; template?: { name?: string } }[]; rendered?: (string | null)[]; chosen?: number };
@@ -583,6 +585,37 @@ export class PlanDraftService {
         wide: sizedUrl(p.designSpec, Array.isArray(p.media) ? (p.media[0] as Row | undefined)?.url : null, 'wide'),
       } : null,
       bin,
+      tiktok: await this.tiktokView(tenantId, p),
+    };
+  }
+
+  /**
+   * rt682 — TikTok on the approval panel: this shop's account, the privacy levels TikTok allows it (never a default —
+   * TikTok's guidelines have the person posting choose), and whether this post can go there (one video, no photos,
+   * the machine's reel finished). Null when the shop has not connected TikTok. This tenant's connection only.
+   */
+  private async tiktokView(tenantId: string, p: Row) {
+    if (!p || p.status === 'cancelled' || typeof (this.publisher as Row)?.tiktokFacts !== 'function') return null;
+    const f = await this.publisher.tiktokFacts(tenantId).catch(() => null);
+    if (!f) return null;
+    const media: Row[] = Array.isArray(p.media) ? p.media : [];
+    const vids = media.filter((m) => m?.kind === 'video');
+    const photos = media.filter((m) => m?.kind !== 'video');
+    const why = f.target.needsReconnect ? 'Kết nối TikTok của tiệm đã hết hạn, cần kết nối lại ở Lịch đăng bài.'
+      : !vids.length ? 'Bài này không có video nên không lên TikTok.'
+      : vids.length > 1 ? 'TikTok đăng một video mỗi bài.'
+      : photos.length ? 'TikTok không đăng chung ảnh với video.'
+      : p.designState === 'todo' ? 'Máy đang dựng video. Dựng xong mới chọn TikTok được.' : '';
+    const video = vids[0]?.url ? String(vids[0].url) : null;
+    const saved = Array.isArray(p.channels) && p.channels.includes('tiktok') ? cleanTikTokOptions(p.tiktok) : null;
+    const c = f.creator;
+    return {
+      account: f.target.username ? `@${f.target.username}` : f.target.displayName ?? 'TikTok',
+      fits: !why, why, video,
+      privacyOptions: (c?.privacyOptions ?? []).map((k) => ({ key: k, vi: PRIVACY_LABEL[k].vi })),
+      commentDisabled: !!c?.commentDisabled, duetDisabled: !!c?.duetDisabled, stitchDisabled: !!c?.stitchDisabled,
+      checklist: TIKTOK_CHECKLIST.map((x) => x.vi),
+      saved: saved ? { privacy: saved.privacy, allowComment: saved.allowComment, allowDuet: saved.allowDuet, allowStitch: saved.allowStitch, yourBrand: saved.disclose && saved.yourBrand, aigc: saved.aigc, confirmed: saved.confirmed && saved.confirmedFor === video } : null,
     };
   }
 
@@ -791,7 +824,7 @@ export class PlanDraftService {
    * salon to approve. The publisher does the checking, as it does for the
    * composer, so a post that cannot go out is refused here too.
    */
-  async finish(user: AuthenticatedUser, day: unknown, body: { message?: unknown; media?: unknown; action?: unknown; time?: unknown }) {
+  async finish(user: AuthenticatedUser, day: unknown, body: { message?: unknown; media?: unknown; action?: unknown; time?: unknown; tiktok?: unknown }) {
     const tenantId = this.team(user);
     if (!isDayKey(day)) throw new BadRequestException('day must be YYYY-MM-DD');
     const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day];
@@ -809,7 +842,24 @@ export class PlanDraftService {
     // rt680: locking it on the calendar is when the channels are settled — every connected channel that accepts this
     // post is added (a draft made before this rule gets them here); one that would refuse it is left out, not forced
     const auto = action === 'send' ? await this.channelsFor(tenantId, { message, media: media as never }, had as never, true) : { channels: had as never[], skipped: [] };
-    const channels = auto.channels;
+    let channels: never[] = auto.channels;
+    // rt682: TikTok goes on a plan post when the staff chose its privacy level in the panel (TikTok's rule: the person
+    // posting chooses, no default). Judged before anything is saved, so a refusal is read by the person who chose.
+    let tiktok: TikTokPostOptions | null = null;
+    if (body?.tiktok === null) channels = channels.filter((c) => c !== 'tiktok');
+    else if (body?.tiktok !== undefined) {
+      const o = cleanTikTokOptions(body.tiktok);
+      const video = (media as Row[]).find((m) => m?.kind === 'video');
+      if (!o) throw new BadRequestException('TikTok: chưa chọn quyền riêng tư cho video này.');
+      if (!video) throw new BadRequestException('TikTok: bài này không có video.');
+      tiktok = { ...o, confirmedFor: o.confirmed ? String(video.url) : null };
+      if (action === 'send') {
+        const no = await this.publisher.tiktokCheck(tenantId, { message, media: media as never }, tiktok);
+        if (no) throw new BadRequestException(`TikTok: ${no}`);
+      }
+      channels = [...new Set([...channels, 'tiktok' as never])];
+      await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_tiktok_chosen', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, privacy: o.privacy, send: action === 'send' } }).catch(() => undefined);
+    }
     // rt544: the composer's rule, here too — a caption naming another business's phone, address,
     // site or handle is not sent to the client.
     if (action === 'send') {
@@ -831,7 +881,7 @@ export class PlanDraftService {
       await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, designState: 'todo' }, data: { designState: 'skipped' } }).catch(() => undefined);
     }
     await this.publisher.save(user, {
-      id: p.id, channels, message, media, scheduledAt: `${day}T${time}`,
+      id: p.id, channels, message, media, scheduledAt: `${day}T${time}`, ...(tiktok ? { tiktok } : {}),
       status: action === 'send' ? 'scheduled' : 'draft', stage: action === 'send' ? 'ready' : action === 'design' ? 'design' : 'writing',
     });
     if (action === 'send') {

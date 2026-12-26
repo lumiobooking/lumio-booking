@@ -338,6 +338,9 @@ export class TikTokService {
     return { creator: info };
   }
 
+  /** rt682: what this shop's account may post, for the plan's approval panel — the same hour-old cache the composer uses. This tenant's connection only. */
+  creatorFor(tenantId: string): Promise<CreatorInfo | null> { return this.freshCreator(tenantId).catch(() => null); }
+
   private async freshCreator(tenantId: string): Promise<CreatorInfo | null> {
     const s = await this.getSettings(tenantId);
     const age = s.creator ? Date.now() - Date.parse(s.creator.checkedAt) : Infinity;

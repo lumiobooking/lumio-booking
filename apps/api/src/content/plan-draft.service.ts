@@ -730,6 +730,8 @@ export class PlanDraftService {
     redo = 0,
     /** rt639: the lines shown on screen during a reel (its steps, tips, question…) */
     story: ReelStory | null = null,
+    /** rt694: the looks this very post was offered the time before — "design again" never offers one of them back */
+    avoid: readonly string[] = [],
   ) {
     const turn = dayIndex(day) + Math.max(0, Math.floor(redo));
     const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
@@ -744,7 +746,9 @@ export class PlanDraftService {
       orderBy: { scheduledAt: 'desc' }, take: 12, select: { designSpec: true },
     }).catch(() => []);
     const worn = wornLately(wornRows.map((r) => r.designSpec));
-    const shop = { id: tenantId, looks: worn.looks, reels: worn.reels };
+    // (rt694: the post's own last three lead the list, so they are the first left out — with forty looks to a trade,
+    // skipping only what the shop CHOSE lately could still bring one of the three back)
+    const shop = { id: tenantId, looks: [...avoid, ...worn.looks], reels: worn.reels };
     const spec = designSpecFor(design, 0, {
       shop,
       headline, lang: info.lang,
@@ -861,7 +865,8 @@ export class PlanDraftService {
     // rt614: a redesign also puts right a headline that was drawn in the wrong language
     const headline = inLanguage(String(old.headline ?? ''), info.lang, fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry), info.name);
     const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length, redo,
-      old.kind === 'reel' ? cleanStory(old.story) ?? await this.scenesFor(tenantId, info, e) : null);
+      old.kind === 'reel' ? cleanStory(old.story) ?? await this.scenesFor(tenantId, info, e) : null,
+      (Array.isArray((p.designSpec as Row)?.options) ? ((p.designSpec as Row).options as Row[]) : []).map((o) => String(o?.recipe ?? '')).filter(Boolean));
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
     const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never, ...(album ? { media: album as never } : {}) } });

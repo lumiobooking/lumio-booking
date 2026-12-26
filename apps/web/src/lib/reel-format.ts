@@ -308,10 +308,30 @@ function vignette(ctx: Ctx, W: number, H: number, a = 0.3) {
 }
 
 /** One shot at `t` seconds into it. `prev` is the frame before the cut, for the format that dissolves. */
-export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown) {
+/**
+ * rt695 — EVERY SHOT LOOKS AT THE WORK. The cut used to frame each source about fixed points near the middle of the
+ * picture, whatever was there: a clip of a pedicure with the technician's head in the middle gave a reel — and an end
+ * card — of the back of a head (the CEO's review of 26/12/2026). The reading of each file already says where the work
+ * is; `at` is that point. The framing's own small drift is kept around it, and where the picture has no room to slide
+ * (a phone clip is the shape of the frame) the shot steps in just far enough to bring the work toward the middle —
+ * never past what a phone clip stays sharp at. No point known → the framing as it was. Pure.
+ */
+export const AIM_MAX_ZOOM = 1.5;
+export function aimAt(zoom: number, focus: [number, number], at: readonly [number, number] | null | undefined): { zoom: number; focus: [number, number] } {
+  if (!at || !Number.isFinite(at[0]) || !Number.isFinite(at[1])) return { zoom, focus };
+  const c = (v: number) => Math.max(0.06, Math.min(0.94, v));
+  const off = Math.max(Math.abs(at[0] - 0.5), Math.abs(at[1] - 0.5));
+  const need = off > 0.06 ? Math.min(AIM_MAX_ZOOM, 1 / Math.max(0.4, 1 - 2 * off * 0.85)) : 1;
+  return { zoom: Math.max(zoom, need), focus: [c(at[0] + (focus[0] - 0.5) * 0.3), c(at[1] + (focus[1] - 0.5) * 0.3)] };
+}
+
+export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[]) {
   const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
   // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor
-  const zoom = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * (p * p * (3 - 2 * p));
+  const move = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * (p * p * (3 - 2 * p));
+  // rt695: the shot is framed on the work in its source (and a split's second source on its own)
+  const at = foci?.[s.src]; const aimed = aimAt(move, s.focus, at); const zoom = aimed.zoom; const focus = aimed.focus;
+  const second = aimAt(move * 1.1, [0.5, 0.5], foci?.[s.src2 ?? s.src]);
   // rt628: the camera goes THROUGH a cut — it rushes in as a shot ends and lands, settling, as the next begins, with
   // the picture smeared for those few frames. It is the cut an editor makes by hand; a bare jump reads as a slideshow.
   const through = plan.format === 'beats' || plan.format === 'reveal'; const D = 0.2;
@@ -319,27 +339,29 @@ export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: num
   const zout = through && i < plan.shots.length - 1 && s.len - t < D ? ((D - (s.len - t)) / D) ** 2 : 0;
   const punch = 1 + 0.2 * zin + 0.16 * zout; const smear = (zin + zout) * 18 * k;
   ctx.save(); ctx.textBaseline = 'alphabetic';
-  if (s.mode === 'full') { source(ctx, srcs[s.src], 0, 0, W, H, zoom * punch, s.focus, 0, T, smear); vignette(ctx, W, H); }
+  if (s.mode === 'full') { source(ctx, srcs[s.src], 0, 0, W, H, zoom * punch, focus, 0, T, smear); vignette(ctx, W, H); }
   else if (s.mode === 'split') {
     const gap = 12 * k; const hh = (H - gap) / 2; const e = ease(t / 0.28);
     ctx.fillStyle = pal.tone; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(-W * (1 - e), 0); source(ctx, srcs[s.src], 0, 0, W, hh, zoom, s.focus); ctx.restore();
-    ctx.save(); ctx.translate(W * (1 - e), 0); source(ctx, srcs[s.src2 ?? s.src], 0, hh + gap, W, hh, zoom * 1.1, [0.5, 0.5]); ctx.restore();
+    ctx.save(); ctx.translate(-W * (1 - e), 0); source(ctx, srcs[s.src], 0, 0, W, hh, zoom, focus); ctx.restore();
+    ctx.save(); ctx.translate(W * (1 - e), 0); source(ctx, srcs[s.src2 ?? s.src], 0, hh + gap, W, hh, second.zoom, second.focus); ctx.restore();
   } else if (s.mode === 'card') {
     backdrop(ctx, srcs[s.src], W, H, pal.toneDeep, 0.46); vignette(ctx, W, H, 0.36);
     // the card fills the frame's working height — a small card on a big dark field reads as an empty screen
     const cw = W * 0.84; const ch = H * 0.6; const cx = (W - cw) / 2; const cy = H * 0.19; const e = ease(t / 0.32);
     ctx.translate(W / 2, cy + ch / 2); ctx.rotate(((s.tilt + (1 - e) * (s.tilt > 0 ? 4 : -4)) * Math.PI) / 180); ctx.translate(-W / 2, -(cy + ch / 2) + (1 - e) * 60 * k);
     plate(ctx, cx - 14 * k, cy - 14 * k, cw + 28 * k, ch + 28 * k, 26 * k, '#FDFBF7', 50 * k, 22 * k, 0.45);
-    source(ctx, srcs[s.src], cx, cy, cw, ch, zoom, s.focus, 14 * k, T);
+    source(ctx, srcs[s.src], cx, cy, cw, ch, zoom, focus, 14 * k, T);
   } else if (s.mode === 'inset') {
     // rt693: the slow format's second look is the same footage seen CLOSE, filling the frame. It used to be a small
     // print on an empty page — half the screen was blank paper (the CEO's review of 26/12/2026).
-    source(ctx, srcs[s.src], 0, 0, W, H, zoom * 1.5, [i % 4 === 1 ? 0.34 : 0.66, 0.56], 0, T); vignette(ctx, W, H, 0.4);
+    // (rt695: close ON THE WORK when the file's reading says where it is; else to one side, as before)
+    source(ctx, srcs[s.src], 0, 0, W, H, at ? Math.max(zoom, AIM_MAX_ZOOM) : move * 1.5, at ? focus : [i % 4 === 1 ? 0.34 : 0.66, 0.56], 0, T); vignette(ctx, W, H, 0.4);
   } else {
     // rt693: the explainer's picture fills the frame (its subject kept in the upper half) and the words ride on a card
     // over it. It used to be a picture and a panel on a flat field with the lower half of the screen empty.
-    source(ctx, srcs[s.src], 0, 0, W, H, zoom * 1.12, [s.focus[0], Math.min(s.focus[1], 0.34)], 0, T); vignette(ctx, W, H, 0.3);
+    // (rt695: the work is brought into the upper half, clear of the card: the crop is centred a little BELOW it)
+    source(ctx, srcs[s.src], 0, 0, W, H, at ? Math.max(zoom, 1.3) : move * 1.12, at ? [focus[0], Math.min(0.94, focus[1] + 0.16)] : [s.focus[0], Math.min(s.focus[1], 0.34)], 0, T); vignette(ctx, W, H, 0.3);
     scrim(ctx, W, H, 0.62, 0.4);
   }
   ctx.restore();

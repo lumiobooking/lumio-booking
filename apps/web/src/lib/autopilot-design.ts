@@ -45,6 +45,8 @@ export interface DesignSpec {
   reel?: string;
   /** rt693: what the reel is made of — its trade's dress (lib/reel-dress): 'craft' | 'dish' | 'calm' | 'steps' | 'print' */
   dress?: string;
+  /** rt695: where the work is in each source of a reel (0–1 across, 0–1 down), in the order the cut loads them; null = not known */
+  foci?: ([number, number] | null)[];
 }
 
 /** How long each clip plays in the reel: one clip up to 15 s, several up to 5 s each. Pure. */
@@ -528,7 +530,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
         { // rt640: the picture pushes in a touch as each line of the story lands
           const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
-          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress);
+          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, spec.foci);
           if (pz > 1) ctx.restore();
         }
         // the clean frame is kept only where it is needed (the opening, and the last moments before a cut): a full-frame copy on every frame costs frames
@@ -683,7 +685,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         { // rt640: the picture pushes in a touch as each line of the story lands
           const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
-          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress);
+          paintShot(ctx, W, H, plan, i, t, pics(), pal, i > 0 ? snapshot : null, spec.dress, spec.foci);
           if (pz > 1) ctx.restore();
         }
         holdCtx.drawImage(canvas, 0, 0);
@@ -831,7 +833,7 @@ export async function renderSpokenReel(clips: Blob[], spec: DesignSpec, words: C
 
 /** One entry point for both renderers: clips → cut reel, photos → photo reel, else the cover. */
 export async function designAny(
-  spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[] }[],
+  spec: DesignSpec, assets: { mediaType: string; blob: Blob; words?: CaptionWord[]; focus?: [number, number] | null }[],
 ): Promise<{ blob: Blob; name: string; kind: 'image' | 'video'; /** rt619: how a reel was actually cut — its format, or 'plain' for the older cut */ cut?: string }> {
   if (spec.kind === 'photo') {
     // rt592: a composed design places the photos itself (and may use several)
@@ -848,8 +850,10 @@ export async function designAny(
   if (isReelFormat(spec.reel) && !spoken) {
     try {
       // rt625: rendered frame by frame where the browser can encode it (no stall can freeze the file); recorded as before where it cannot
-      const fmt = spec.reel; const cl = clips.map((a) => a.blob); const ph = assets.filter((a) => a.mediaType === 'photo').map((a) => a.blob);
-      const cut = await renderFormatReel(fmt, cl, ph, spec).catch(() => designFormatReel(fmt, cl, ph, spec));
+      const fmt = spec.reel; const cl = clips.map((a) => a.blob); const stills = assets.filter((a) => a.mediaType === 'photo'); const ph = stills.map((a) => a.blob);
+      // rt695: each source's subject point goes with it (the clips' when there are clips, else the photos' — the same order the cut loads them in)
+      const aimed: DesignSpec = { ...spec, foci: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => a.focus ?? null) };
+      const cut = await renderFormatReel(fmt, cl, ph, aimed).catch(() => designFormatReel(fmt, cl, ph, aimed));
       return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video', cut: spec.reel };
     } catch { /* the plain cut below still makes the reel */ }
   }

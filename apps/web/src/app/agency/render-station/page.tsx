@@ -51,7 +51,7 @@ export default function RenderStation() {
         if (it.spec.kind === 'reel' && !mp4) { note(`${it.salon}: trình duyệt này không quay được MP4 — dùng Chrome hoặc Edge mới.`, false); continue; }
         setNow(`Đang dựng ${it.spec.kind === 'reel' ? 'reel' : 'ảnh bìa'} cho ${it.salon}…`);
         try {
-          const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], blob: await apiBlob(`/support/autopilot-render/assets/${a.id}/bytes`, token, 300_000) })));
+          const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/support/autopilot-render/assets/${a.id}/bytes`, token, 300_000) })));
           // rt590: a post with template options is drawn once per template; each goes up with its number.
           // rt596: the album's other pictures and the wide cover for Google come first, the cover(s) last.
           const outs = await designParts(it.spec, blobs, it.want,

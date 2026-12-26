@@ -84,6 +84,17 @@ function textOf(out: { ok: boolean; reply?: unknown }): string {
 /** rt644: the bounds of feeding a route shop's library (see feedRouteShops). */
 const FEED_SHOPS_A_PASS = 10; const FEED_FILES_A_DAY = 12; const FEED_LIBRARY_ENOUGH = 24;
 
+/**
+ * rt695: where the WORK is in a photo or clip (0–1 across, 0–1 down), as the reading of that file found it — sent with
+ * each file to whichever browser cuts the reel, so every shot is framed on the product and not on whatever is in the
+ * middle of the picture. A file never read has none (the cut then frames it as before). Pure.
+ */
+export function focusOf(framing: unknown): [number, number] | null {
+  if (!framing || typeof framing !== 'object') return null;
+  const f = cleanFraming(framing); if (!f) return null;
+  return [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100];
+}
+
 @Injectable()
 export class AutopilotService {
   private readonly log = new Logger(AutopilotService.name);
@@ -742,7 +753,7 @@ export class AutopilotService {
         const spec = withCompose((r.designSpec ?? {}) as Record<string, unknown>, String(r.id));
         const want = ((spec.assetIds as string[] | undefined) ?? []);
         const mine = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean) as Row[];
-        return { id: r.id, spec, logo, track: tracks.get(String(r.id)) ?? null, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript) })) };
+        return { id: r.id, spec, logo, track: tracks.get(String(r.id)) ?? null, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript), focus: focusOf(a.framing) })) };
       // rt653: the albums (words; before/after) are the API's to draw — a browser would draw an ordinary cover from the "before" photo
       }).filter((x) => x.assets.length && !(x.spec as Record<string, unknown>).ba && !(x.spec as Record<string, unknown>).text),
     };
@@ -1243,7 +1254,7 @@ export class AutopilotService {
       // rt654: this shop's own logo, for the seal (by this row's tenant: never another shop's)
       const logo = spec.kind === 'photo' ? await this.logoData(String(r.tenantId)) : null;
       const track = await this.trackFor(r, spec);
-      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, logo, track, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript) })) });
+      if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, logo, track, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript), focus: focusOf(a.framing) })) });
     }
     return { items: out };
   }

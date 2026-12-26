@@ -128,7 +128,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
       for (const it of items) {
         setDesign({ n: n + 1, of: items.length });
         try {
-          const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
+          const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
           const outs = await designParts(it.spec, blobs, it.want,
             (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000), (it as { logo?: string | null }).logo ?? null,
             (it as { track?: { id: string } | null }).track?.id ? await apiBlob(`/music/${encodeURIComponent((it as { track?: { id: string } | null }).track?.id ?? '')}/bytes`, token, 120_000).catch(() => null) : null);

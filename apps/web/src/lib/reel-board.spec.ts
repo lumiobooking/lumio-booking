@@ -3,7 +3,8 @@
  */
 import { BOARD_NAMES, BOARD_PAPERS, BOARD_SCENES, BOARD_SETS, boardLeave, boardScenes, paintBoard, paintBoardWords } from './reel-board';
 import { REEL_DRESSES } from './reel-dress';
-import { paintEnd, paintShot, paintStory, paintWords, reelPalette, reelPlan, sourcesOf, REEL_NAMES } from './reel-format';
+import { BOARD_MIN, cutFor, paintEnd, paintShot, paintStory, paintWords, reelPalette, reelPlan, sourcesOf, REEL_FORMATS, REEL_NAMES } from './reel-format';
+import { BOARD_MIN as API_MIN } from '../../../api/src/content/reel-formats';
 import { REELS_BY_TRADE, REEL_NAMES_VI } from '../../../api/src/content/reel-formats';
 
 function fake() { // a canvas that records every word drawn and where
@@ -83,5 +84,12 @@ describe('rt696 the board reel', () => {
   it('every trade has the board among its edits, and it has a name on both sides', () => {
     for (const list of Object.values(REELS_BY_TRADE)) { expect(list).toContain('board'); expect(new Set(list).size).toBe(list.length); }
     expect(REEL_NAMES.board.vi).toBeTruthy(); expect(REEL_NAMES_VI.board).toBeTruthy();
+  });
+  it('rt697: a board asked for with one or two sources is cut in the dress\u2019s own edit; three or more stay a board; no other format is touched', () => {
+    expect(BOARD_MIN).toBe(API_MIN);
+    const other: Record<string, string> = { craft: 'reveal', dish: 'beats', calm: 'editorial', steps: 'explain', print: 'beats' };
+    for (const d of REEL_DRESSES) { for (const n of [0, 1, 2]) expect(cutFor('board', n, d)).toBe(other[d]); for (const n of [3, 4, 5]) expect(cutFor('board', n, d)).toBe('board'); }
+    expect(cutFor('board', 1, undefined)).toBe('explain');
+    for (const f of REEL_FORMATS) if (f !== 'board') for (const n of [1, 2, 5]) expect(cutFor(f, n, 'craft')).toBe(f);
   });
 });

@@ -17,7 +17,8 @@ describe('rt618 which way a trade\'s reel is edited', () => {
   it('a reel\'s design says how it is edited; a photo post\'s does not', () => {
     const o = { headline: 'Chrome French', lang: 'en' as const, accent: '#112233', salon: 'Lumio Salon', link: 'x', style: styleFor('NAIL') };
     expect((designSpecFor({ kind: 'video', assetIds: ['a'] }, 0, o) as { reel?: string }).reel).toBe('reveal');
-    expect((designSpecFor({ kind: 'slideshow', assetIds: ['a', 'b'] }, 1, o) as { reel?: string }).reel).toBe('board'); // (rt696: the board is every trade's second edit)
+    expect((designSpecFor({ kind: 'slideshow', assetIds: ['a', 'b'] }, 1, o) as { reel?: string }).reel).toBe('editorial'); // (rt697: two files are too few for a board, so the trade's other edits turn as before)
+    expect((designSpecFor({ kind: 'slideshow', assetIds: ['a', 'b', 'c'] }, 1, o) as { reel?: string }).reel).toBe('board'); // (rt696: with three or more, the board is every trade's second edit)
     expect((designSpecFor({ kind: 'photo', assetIds: ['a'] }, 0, o) as { reel?: string }).reel).toBeUndefined();
   });
 });
@@ -47,4 +48,19 @@ describe('rt638 design again does not come straight back', () => {
   it('the seed differs by shop and by turn, and is never zero', () => {
     expect(seed('shop-a', 3)).not.toBe(seed('shop-b', 3)); expect(seed('shop-a', 3)).not.toBe(seed('shop-a', 4)); expect(seed(null, 0)).toBeGreaterThan(0);
   });
+});
+
+describe('rt697 a board is only laid out when there is enough to lay on it', () => {
+  const { REELS_BY_TRADE: T, reelFormatFor: fmt, BOARD_MIN: MIN } = require('./reel-formats');
+  it('with one or two files no trade, no shop and no turn gets a board; with three or more it can', () => {
+    expect(MIN).toBe(3);
+    for (const t of Object.keys(T)) { let boards = 0;
+      for (let i = 0; i < 12; i += 1) for (const shop of [null, { id: 'shop-a' }, { id: 'shop-b', reels: ['reveal'] }]) {
+        for (const n of [0, 1, 2]) expect(fmt(t, i, shop, n)).not.toBe('board');
+        if (fmt(t, i, shop, 3) === 'board') boards += 1; expect(T[t]).toContain(fmt(t, i, shop, 5));
+      }
+      expect(boards).toBeGreaterThan(0);
+    }
+  });
+  it('without a count it turns exactly as before', () => { for (const t of Object.keys(T)) for (let i = 0; i < 6; i += 1) expect(fmt(t, i)).toBe(T[t][i % T[t].length]); });
 });

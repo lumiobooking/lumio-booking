@@ -62,8 +62,12 @@ export const DRESS_BY_TRADE: Record<string, ReelDress> = {
 export function reelDressFor(tradeKey: string | null | undefined): ReelDress { return DRESS_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? 'steps'; }
 
 /** The format of this trade's `index`-th reel; a trade we do not know edits as a service does. Pure. */
-export function reelFormatFor(tradeKey: string | null | undefined, index = 0, shop?: { id: string; reels?: readonly string[] } | null): ReelFormat {
-  const list = REELS_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? REELS_BY_TRADE.SERVICE;
+/** rt697: a board needs at least this many clips or photos — with fewer, every card on the sheet shows the same picture. */
+export const BOARD_MIN = 3;
+export function reelFormatFor(tradeKey: string | null | undefined, index = 0, shop?: { id: string; reels?: readonly string[] } | null, sources?: number): ReelFormat {
+  const all = REELS_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? REELS_BY_TRADE.SERVICE;
+  // rt697: a post with one or two files is never laid out as a board; it is cut in the trade's other edits (which show different moments of one clip)
+  const list = sources !== undefined && sources < BOARD_MIN ? all.filter((f) => f !== 'board') : all;
   // rt621: each shop starts its trade's edits at its own place and does not repeat the edit of its last reel
   if (shop?.id) return freshReel(list, shop.id, index, shop.reels?.[0]);
   return list[((Math.floor(index) % list.length) + list.length) % list.length];

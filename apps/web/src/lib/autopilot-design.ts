@@ -12,7 +12,7 @@ import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Tra
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
-import { isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
+import { cutFor, isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
 
 export interface DesignSpec {
   /** rt621: the shop's own lettering and paper */
@@ -850,11 +850,13 @@ export async function designAny(
   if (isReelFormat(spec.reel) && !spoken) {
     try {
       // rt625: rendered frame by frame where the browser can encode it (no stall can freeze the file); recorded as before where it cannot
-      const fmt = spec.reel; const cl = clips.map((a) => a.blob); const stills = assets.filter((a) => a.mediaType === 'photo'); const ph = stills.map((a) => a.blob);
+      const cl = clips.map((a) => a.blob); const stills = assets.filter((a) => a.mediaType === 'photo'); const ph = stills.map((a) => a.blob);
+      // rt697: a board is only laid out from three or more clips (or photos); with fewer it is cut in the trade's own edit
+      const fmt = cutFor(spec.reel, cl.length ? Math.min(4, cl.length) : Math.min(5, ph.length), spec.dress);
       // rt695: each source's subject point goes with it (the clips' when there are clips, else the photos' — the same order the cut loads them in)
       const aimed: DesignSpec = { ...spec, foci: (cl.length ? clips.slice(0, 4) : stills.slice(0, 5)).map((a) => a.focus ?? null) };
       const cut = await renderFormatReel(fmt, cl, ph, aimed).catch(() => designFormatReel(fmt, cl, ph, aimed));
-      return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video', cut: spec.reel };
+      return { blob: cut.blob, name: `reel.${cut.ext}`, kind: 'video', cut: fmt };
     } catch { /* the plain cut below still makes the reel */ }
   }
   // rt635: a spoken reel is rendered too where the browser can encode picture and voice; recorded as before where it cannot

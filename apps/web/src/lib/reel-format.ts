@@ -172,6 +172,17 @@ function baPlan(srcs: number, alt: number): ReelPlan {
   return { format: 'reveal', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: 2.2, payoffFrom: Math.round((shots[4].at + 0.5) * 100) / 100, alt };
 }
 
+/** rt697: a board needs at least this many sources — with fewer, every card on the sheet shows the same picture. */
+export const BOARD_MIN = 3;
+const BOARD_ELSE: Record<string, ReelFormat> = { craft: 'reveal', dish: 'beats', calm: 'editorial', steps: 'explain', print: 'beats' };
+/**
+ * rt697: the format a reel is really cut in. A board asked for with fewer than three sources is cut in its dress's
+ * own first edit instead (which shows different moments of the one clip); every other request stands. Pure.
+ */
+export function cutFor(format: ReelFormat, sources: number, dress?: unknown): ReelFormat {
+  return format === 'board' && sources < BOARD_MIN ? BOARD_ELSE[String(dress)] ?? 'explain' : format;
+}
+
 /**
  * rt696 — THE BOARD: four scenes on one sheet of paper (reel-board.ts picks them from the trade's twenty by what the
  * post has to show and to say). Each scene holds long enough for its cards to land and be looked at; a scene with

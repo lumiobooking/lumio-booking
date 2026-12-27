@@ -53,6 +53,7 @@ import { postMayPublish } from '../ai-office/autonomy';
 import { autopilotMayPublish } from './autopilot';
 import { IgDirectService, recentIgMedia } from '../instagram/ig-direct.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { loadPromos } from '../promotions/promo-read';
 import { REVIEW_NOTIFY_KEY, mayNotify, ownerEmails, reviewEmail } from './review-notify';
 import { tokenFresh } from './post-review';
 import { IG_DIRECT_PREFIX, IG_GRAPH, alreadyLive, duplicateOf, type DupCandidate } from '../instagram/ig-direct';
@@ -838,6 +839,7 @@ export class SocialPublishService {
     }).catch(() => []) as PostRow[];
 
     const cctx = await this.captionCtx(tenantId);
+    const heldPromos = new Set((await loadPromos(this.prisma, tenantId)).runs.filter((x) => x.status === 'draft' || x.status === 'waiting').map((x) => x.id));
     // rt631: how many bookings came through each post's own link (this shop's appointments only)
     const codes = rows.filter((r) => r.status === 'posted').map((r) => postCode(r.id)).filter(Boolean);
     const booked = new Map<string, number>();
@@ -977,6 +979,8 @@ export class SocialPublishService {
         designWhy: typeof (design.spec as { judge?: { why?: unknown } } | null)?.judge?.why === 'string' ? String((design.spec as { judge: { why: string } }).judge.why).slice(0, 140) : undefined,
         // rt709: the channels this post will not go to because the shop has not connected them (or did not, once posted)
         skipped: r.status === 'draft' || r.status === 'scheduled' || r.status === 'failed' ? plan.skipped : [],
+        // rt711: a post of a promotion the owner has not agreed to yet: it waits for them, not for "Duyệt"
+        ...(r.status === 'draft' && heldPromos.has(String((design.spec as { promo?: { id?: unknown } } | null)?.promo?.id ?? '')) ? { promoWait: true } : {}),
         canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,
         // Only meaningful while it is still waiting; a posted row's page state
         // says nothing about what already went out.
@@ -1065,7 +1069,7 @@ export class SocialPublishService {
     tiktok?: unknown;
     google?: unknown;
     comments?: unknown;
-  }, /** rt710: approved in one press — a TikTok with no privacy level chosen is left out, as when the clock sends it */ o: { unattended?: boolean } = {}) {
+  }, /** rt710: approved in one press — a TikTok with no privacy level chosen is left out, as when the clock sends it */ o: { unattended?: boolean; /** rt711: called by the promotion itself, right after the owner's yes */ promoAgreed?: boolean } = {}) {
     const tenantId = this.tenantId(user);
     const channels = (body.channels ?? ['facebook']).filter((c) => (CHANNELS as unknown[]).includes(c));
     // rt601: no national flag in anything Lumio posts for a shop — taken out where every post's text is saved
@@ -1107,6 +1111,7 @@ export class SocialPublishService {
       teamNote: typeof body.teamNote === 'string' ? body.teamNote.trim().slice(0, 2000) || null : prevRow?.teamNote ?? null,
     };
     if (status === 'scheduled') {
+      if (body.id && !o.promoAgreed) await this.promoGate(tenantId, body.id);
       // A slot in the past is not a schedule. The sweeper would send it within
       // the minute — "post at 09/09 10:00" chosen on the 16th means a typo,
       // never "post it now". "Post now" has its own path (publishNow).
@@ -1178,6 +1183,15 @@ export class SocialPublishService {
    * words the composer uses. Stepping back from ready pulls it out of the
    * sweep at once.
    */
+  /** rt711: a post of a promotion the owner has not agreed to (or has stopped) cannot be put out by any other button. */
+  private async promoGate(tenantId: string, postId: string): Promise<void> {
+    const row = await this.posts?.findFirst({ where: { id: postId, tenantId }, select: { designSpec: true } }).catch(() => null) as { designSpec?: { promo?: { id?: unknown } } | null } | null;
+    const id = row?.designSpec?.promo?.id; if (typeof id !== 'string') return;
+    const run = (await loadPromos(this.prisma, tenantId)).runs.find((r) => r.id === id);
+    if (run?.status === 'running') return;
+    throw new BadRequestException(run?.status === 'stopped' ? 'Khuyến mãi của bài này đã dừng nên bài không đăng được.' : 'Bài này thuộc khuyến mãi đang chờ chủ tiệm đồng ý. Chủ tiệm đồng ý là bài tự lên lịch.');
+  }
+
   /**
    * "Gửi tiệm duyệt lại" — the team's half of the approval loop.
    *
@@ -1251,6 +1265,7 @@ export class SocialPublishService {
     let status = row.status;
     let blockers: string[] = [];
     if (stage === 'ready') {
+      await this.promoGate(tenantId, row.id);
       const conn = await this.pageFor(tenantId);
       const gOpts = cleanGbpOptions((row as { google?: unknown }).google);
       const plan = planPublish({ channels: this.channelsOf(row), message: row.message, media: this.mediaOf(row), tiktok: this.tiktokOf(row), tiktokText: await this.ttText(tenantId, row.message, this.channelsOf(row)), gbpAck: gOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
@@ -1544,6 +1559,7 @@ export class SocialPublishService {
     if (!row) throw new NotFoundException('Không tìm thấy bài này.');
     if (row.status === 'posted') throw new BadRequestException('Bài này đã đăng rồi.');
     if (row.status === 'publishing') throw new BadRequestException('Bài này đang được đăng, chờ một chút.');
+    await this.promoGate(tenantId, row.id);
 
     // "Post again, without Instagram": the one channel Meta is refusing is
     // dropped from THIS post so the rest goes out on time. The channel list is

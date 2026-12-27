@@ -56,6 +56,8 @@ import { PlanWeekApprove } from '../../../components/PlanWeekApprove';
 import { TopicResults } from '../../../components/TopicResults';
 import type { DayWorkApi, DayWorkView } from '../../../components/PlanDayWork';
 import { MachinePost } from '../../../components/MachinePost';
+import { PromoRunWindow, PromoStrip } from '../../../components/PromoRun';
+import type { PromoState } from '../../../lib/promo-run';
 import { todayIn } from '../../../components/PlanDayRequest';
 import type { RouteNoteView } from '../../../components/RouteNote';
 import { entryToDraft, entryFromIdea, mergeIdeaInto, entryHasContent, nextMonth, monthTitle, shiftMonth, monthInRange, type PlanEntry, type PlanPatch, type PlanTags } from '../../../components/plan-sheet';
@@ -798,6 +800,8 @@ function Inner() {
   const [planFocusDay, setPlanFocusDay] = useState<string | null>(null);
   // rt684: the day the "Làm bài trong ngày" window is open for (null = closed)
   const [machineDay, setMachineDay] = useState<string | null>(null);
+  // rt711: the salon's promotion (null = not read, or this person has no part in it) and its window
+  const [promo, setPromo] = useState<PromoState | null>(null); const [promoOpen, setPromoOpen] = useState(false);
   const [aheadTz, setAheadTz] = useState<string>('');
   const [aheadBusy, setAheadBusy] = useState(false);
   /** The post open in the reading view — never the editor — on the schedule. */
@@ -1116,6 +1120,11 @@ function Inner() {
     } catch { setQueue({ connected: null, posts: [], crowding: [] }); }
   }, [token]);
   useEffect(() => { if (tab === 'queue') loadQueue(); }, [tab, loadQueue]);
+  const loadPromo = useCallback(async () => {
+    if (!token) return;
+    try { setPromo(await apiFetch<PromoState>('/content/promo-run', { token, quiet: true })); } catch { setPromo(null); }
+  }, [token]);
+  useEffect(() => { if (tab === 'queue') void loadPromo(); }, [tab, loadPromo]);
   // rt611: posts waiting to be designed are drawn here, quietly, whenever the team has this page open — no machine has to be left on
   useDesignFonts();
   const waitingDesign = (queue?.posts ?? []).some((p) => (p as { designing?: boolean }).designing);
@@ -2343,6 +2352,10 @@ function Inner() {
           instead — see the aside below. */}
       {/* The reading view of one post — opened from the grid and from the
           schedule. The editor is a button inside it, never the door. */}
+      {promoOpen && promo && token && (
+        <PromoRunWindow token={token} state={promo} setState={setPromo} drawNow={async (id) => { const { drawPostNow } = await import('../../../lib/design-run'); return drawPostNow(token, id); }}
+          onOpenPost={(id) => { void loadQueue(); setPromoOpen(false); setDetailId(id); }} onClose={() => setPromoOpen(false)} onChanged={() => { void loadQueue(); }} />
+      )}
       {machineDay && token && (
         <MachinePost day={machineDay} tz={sheet?.tz || salonTz() || 'UTC'} today={todayIn(sheet?.tz || salonTz() || 'UTC')} api={planWorkApi()}
           onDay={(d) => setMachineDay(d)} onClose={() => setMachineDay(null)} onChanged={() => { void loadQueue(); void loadSheet(sheet?.month); }} />
@@ -2495,6 +2508,12 @@ function Inner() {
           >
             + {T('Bài mới', 'New post')}
           </button>
+          {canEditPlan && promo && (
+            <button type="button" onClick={() => { void loadPromo(); setPromoOpen(true); }}
+              style={{ minHeight: 40, padding: '0 16px', borderRadius: 10, border: '1px solid #15803d', background: '#15803d', color: '#fff', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>
+              {T('Chạy khuyến mãi', 'Run a promotion')}
+            </button>
+          )}
           {toolsOpen && (<>
             <div onClick={() => setToolsOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
             <div style={{
@@ -3228,7 +3247,7 @@ function Inner() {
               <button type="button" onClick={() => newPost()} style={{ marginLeft: 'auto', minHeight: 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--cf1f5f9)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>＋ {T('Bài mới', 'New post')}</button>
             </div>
           )}
-          {tab === 'queue' && <div style={{ marginBottom: 12 }}>{approvalStrip}{workStrip}</div>}
+          {tab === 'queue' && <div style={{ marginBottom: 12 }}><PromoStrip state={promo} onOpen={() => { void loadPromo(); setPromoOpen(true); }} />{approvalStrip}{workStrip}</div>}
           {tab === 'queue' && planView === 'cal' && (
             <>
               {/* ---- the month, in the owner's words ----

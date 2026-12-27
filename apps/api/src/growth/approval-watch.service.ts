@@ -3,6 +3,7 @@ import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PushService } from '../push/push.service';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
+import { loadPromos } from '../promotions/promo-read';
 import { cleanTeam } from '../support/support-teams';
 import { DIGEST_AHEAD_H, HOUR, MISSED_H, cleanState, watch, type WatchPost } from './approval-watch';
 
@@ -37,9 +38,13 @@ export class ApprovalWatchService implements OnModuleInit, OnModuleDestroy {
     const of = new Map(salons.map((s) => [s.id, s])); if (!of.size) return [];
     const rows: Row[] = await this.db.scheduledPost.findMany({
       where: { tenantId: { in: [...of.keys()] }, scheduledAt: { gte: from, lte: to }, OR: [{ status: 'draft' }, { status: 'scheduled', autopilot: true, approvedAt: null }] },
-      orderBy: { scheduledAt: 'asc' }, take: 1000, select: { id: true, tenantId: true, scheduledAt: true, message: true, status: true, designState: true, media: true, heldAt: true },
+      orderBy: { scheduledAt: 'asc' }, take: 1000, select: { id: true, tenantId: true, scheduledAt: true, message: true, status: true, designState: true, media: true, heldAt: true, designSpec: true },
     });
-    return rows.filter((r) => of.has(r.tenantId)).map((r) => ({ ...r, salon: of.get(r.tenantId)!.name, tz: of.get(r.tenantId)!.timezone || 'UTC' }));
+    // rt711: a promotion's posts wait for the owner's yes, not for the team's "Duyệt" — they are not listed until it runs
+    const pid = (r: Row) => (r.designSpec as { promo?: { id?: unknown } } | null)?.promo?.id;
+    const held = new Set<string>();
+    for (const t of new Set<string>(rows.filter((r) => r.status === 'draft' && pid(r)).map((r) => String(r.tenantId)))) for (const x of (await loadPromos(this.prisma, t)).runs) if (x.status !== 'running') held.add(x.id);
+    return rows.filter((r) => of.has(r.tenantId) && !held.has(String(pid(r) ?? ''))).map(({ designSpec: _d, ...r }) => ({ ...r, salon: of.get(r.tenantId)!.name, tz: of.get(r.tenantId)!.timezone || 'UTC' }));
   }
 
   async tick(now = new Date()): Promise<number> {

@@ -1,3 +1,5 @@
+import { loadPromos } from '../promotions/promo-read';
+import { salonYmd } from '../settings/promo-window';
 import { GiftShopService } from './gift-shop.service';
 import { socialLinks } from '../common/social-links';
 import { venmoOption } from './venmo-option';
@@ -273,6 +275,13 @@ export class PublicSalonController {
     });
   }
 
+  /** rt711: only a gift the owner agreed to and whose last day is not behind us; no id but the menu category's, which the page already has. */
+  private async promoGiftFor(tenantId: string, tz: string) {
+    const today = salonYmd(new Date(), tz);
+    const r = (await loadPromos(this.prisma, tenantId)).runs.find((x) => x.status === 'running' && x.kind === 'gift' && x.endDate >= today);
+    return r ? { gift: r.gift, categoryId: r.categoryId, categoryName: r.categoryName, startDate: r.startDate, endDate: r.endDate } : null;
+  }
+
   private async buildSalon(tenant: { id: string; name: string; slug: string; businessType: string; timezone: string; branding: unknown; contactPhone: string | null }) {
     // Read the settings rows in parallel (avoids sequential DB round-trips).
     const [booking, weekdayDiscounts, dateDiscounts, deposit, firstVisit, groupDiscount, pos, areaRows, extra, ratingAgg, analytics, industryRow, partyDep, social] = await Promise.all([
@@ -345,6 +354,8 @@ export class PublicSalonController {
       // Program promos (public-safe): shown as banners; the % is applied
       // server-side at booking time so it can never be spoofed client-side.
       firstVisit: firstVisit.enabled && ((firstVisit.rules?.length ?? 0) > 0 || !!firstVisit.gift) && appliesOn(firstVisit, 'online') ? firstVisit : { enabled: false, percent: 0, message: '', rules: [] },
+      // rt711: the running promotion's gift, as the page shows it (a % promotion is already in dateDiscounts)
+      promoGift: await this.promoGiftFor(tenant.id, tenant.timezone),
       // rt546: the salon sells gift cards online (its shop link shows on the page).
       giftShop: this.giftShop ? Boolean((await this.giftShop.view(tenant.id).catch(() => null))?.open) : false,
       groupDiscount: groupDiscount.enabled && groupDiscount.tiers.length > 0 && appliesOn(groupDiscount, 'online') ? groupDiscount : { enabled: false, message: '', tiers: [] },

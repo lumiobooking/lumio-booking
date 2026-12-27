@@ -11,6 +11,8 @@ import { COMMENT_ONLY_REASON, UNREACHABLE_REASON, commentOnly, pickComment, post
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
 import { onSale, salePrice } from '../common/discount';
 import { discountRules, promoKnowledge, type PromoInputs } from './promo-knowledge';
+import { loadPromos } from '../promotions/promo-read';
+import { promotionLines } from '../promotions/promo-run';
 import { aiPriceText } from '../common/price-label';
 import { AiBrainService } from '../ai-brain/ai-brain.service';
 import { withPhotoSwitch } from './photo-switch';
@@ -7764,7 +7766,10 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       where: { tenantId, key: { in: ['weekday_discounts', 'date_discounts', 'first_visit_discount', 'group_discount'] } },
       select: { key: true, value: true },
     });
-    if (!Array.isArray(rows) || !rows.length) return [];
+    const today = dayKeyTz(new Date(), await this.tzOf(tenantId));
+    // rt711: the running promotion's gift or gift-card extra (a % promotion is already among the date rules below)
+    const run = promotionLines(await loadPromos(this.prisma, tenantId), today);
+    if (!Array.isArray(rows) || !rows.length) return run;
     const by = new Map<string, unknown>(rows.map((r) => [r.key, r.value as unknown] as [string, unknown]));
     const names = new Map<string, string>();
     for (const sv of services) if (sv.categoryId && sv.category?.name) names.set(sv.categoryId, sv.category.name);
@@ -7774,7 +7779,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       firstVisit: (by.get('first_visit_discount') ?? null) as PromoInputs['firstVisit'],
       group: (by.get('group_discount') ?? null) as PromoInputs['group'],
     };
-    return promoKnowledge(inputs, { today: dayKeyTz(new Date(), await this.tzOf(tenantId)), categoryName: (id) => names.get(id) }, 'online');
+    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online')];
   }
 
   /**

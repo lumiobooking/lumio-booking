@@ -58,6 +58,18 @@ export function wrongLanguageLines(text: unknown, lang: PostLang, shopName?: str
 }
 export function wrongLanguage(text: unknown, lang: PostLang, shopName?: string | null): boolean { return wrongLanguageLines(text, lang, shopName).length > 0; }
 
+/**
+ * rt711: a few words a person typed for customers to read ("vẽ 2 móng miễn phí"), too short for the sentence rule above:
+ * mostly Vietnamese letters in an English or French shop, or an English "Free …" in a Vietnamese one. One dish name
+ * among English words ("Free phở upgrade") is fine. Pure.
+ */
+export function phraseWrong(text: string, lang: PostLang): boolean {
+  const w = wordsOf(text); if (!w.length) return false;
+  if (lang === 'vi') return /\b(free|off|extra|gift)\b/i.test(text) && !VI_MARKS.test(text);
+  const marked = w.filter((x) => VI_MARKS.test(x)).length;
+  return /^(tặng|miễn|giảm|thêm)(\s|$)/i.test(text.trim()) || (marked >= 2 && marked * 2 >= w.length);
+}
+
 export const LANG_NAME: Record<PostLang, { vi: string; en: string }> = { vi: { vi: 'tiếng Việt', en: 'Vietnamese' }, en: { vi: 'tiếng Anh', en: 'English' }, fr: { vi: 'tiếng Pháp', en: 'French' } };
 
 /**

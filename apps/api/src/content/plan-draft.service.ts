@@ -38,6 +38,7 @@ import { slidesToOriginals, sizedUrl } from './post-sizes';
 import { cleanTune } from './music-library';
 import { occasionOf } from './design-occasion';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
+import { statesOffer, withOffer } from '../promotions/promo-run';
 import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor, planDaysOf, slotOfEntry } from './plan-folders';
 
 type Row = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -64,6 +65,17 @@ function channelNote(auto: { channels: string[]; skipped: { channel: string; why
 
 /** What an approval reads of a post. */
 const FINISH_SELECT = { id: true, status: true, channels: true, media: true, message: true, designState: true } as const;
+
+/**
+ * rt711 — a post of a promotion (promotions/promo-run.ts): a post like the plan's, made by the same hand, but not a
+ * day of the plan. What it promises (`offer`, `headline`, `sub`) is fixed by the system and travels with the post's
+ * design, so writing or designing it again can never change what the customer was told.
+ */
+export interface PromoPost { id: string; n: number; topic: string; detail: string; offer: string; headline: string; sub: string; fallback: string }
+export function promoOf(spec: unknown): PromoPost | null {
+  const p = (spec as { promo?: unknown } | null)?.promo as Partial<PromoPost> | undefined;
+  return p && typeof p.id === 'string' && typeof p.offer === 'string' ? { id: p.id, n: Number(p.n) || 0, topic: String(p.topic ?? ''), detail: String(p.detail ?? ''), offer: p.offer, headline: String(p.headline ?? ''), sub: String(p.sub ?? ''), fallback: String(p.fallback ?? '') } : null;
+}
 
 @Injectable()
 export class PlanDraftService {
@@ -226,9 +238,9 @@ export class PlanDraftService {
    * is a draft in "writing": nothing is sent anywhere until a person
    * presses "Gửi khách duyệt".
    */
-  private async draftFor(tenantId: string, day: string, who: AuthenticatedUser, ask: Pick<DayRequest, 'assetIds' | 'media' | 'message' | 'time'> | null = null, /** rt686: nothing in the library fits → a set of designed word pictures, whatever the subject (the staff asked the machine to design a post that has no picture) */ albumAny = false): Promise<{ id: string; created: boolean }> {
+  private async draftFor(tenantId: string, day: string, who: AuthenticatedUser, ask: Pick<DayRequest, 'assetIds' | 'media' | 'message' | 'time'> | null = null, /** rt686: nothing in the library fits → a set of designed word pictures, whatever the subject (the staff asked the machine to design a post that has no picture) */ albumAny = false, /** rt711: a promotion's post — not a day of the plan: the sheet is neither read for it nor written */ promo: PromoPost | null = null): Promise<{ id: string; created: boolean }> {
     const month = day.slice(0, 7);
-    const e = (await this.sheetOf(tenantId, month))[day];
+    const e = promo ? ({ day, pillar: 'promotion', topic: promo.topic, detail: promo.detail, mediaUrl: '', air: [], format: 'poster', postId: null, updatedAt: null, updatedBy: null } as unknown as PlanSheet[string]) : (await this.sheetOf(tenantId, month))[day];
     if (!e || !(e.topic.trim() || e.detail.trim())) throw new BadRequestException('Ngày này chưa có chủ đề trong Plan.');
     if (e.postId) {
       const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true } }).catch(() => null);
@@ -259,14 +271,16 @@ export class PlanDraftService {
     // rt653: "Vấn đề và giải pháp" as an album is built around the shop's own before and after — when the library holds a
     // pair sent together (pickBeforeAfter). No pair → the day is drafted as before.
     const slot = slotOfEntry(e);
-    const pair = !manual && slot === 'problem' && !/video|reel|clip/i.test(e.format) ? pickBeforeAfter(bin, shown.taken, shown.again) : null;
+    const pair = !manual && !promo && slot === 'problem' && !/video|reel|clip/i.test(e.format) ? pickBeforeAfter(bin, shown.taken, shown.again) : null;
     // rt642: a day that opens on the shop's own "before" picture is a before/after: its two words are fixed, nothing is asked for
     const ba = !!picked[0]?.flags.includes('before');
     // rt651: a knowledge day with nothing to show is drawn as an album of words — asked for with the caption, never for a
     // subject that needs the real picture (the team, the room, a result)
     const wantAlbum = !manual && !picked.length && (albumAny || isAlbumSlot(slot));
     const written = await this.caption(tenantId, info, day, e.topic, briefOf(e.detail), pair ?? picked, ba ? null : storyKind(e), pair ? 'ba' : wantAlbum);
-    const album = wantAlbum ? written.album ?? null : null;
+    let album = wantAlbum ? written.album ?? null : null;
+    // rt711: the cover of a promotion's word album says the offer's own words; an album that states another offer is not used
+    if (album && promo) album = statesOffer([album.kicker, album.title, album.sub, album.close, ...album.panels.flatMap((x) => [x.word, ...x.points])].join('. ')) ? null : cleanAlbum({ ...album, title: promo.headline, sub: promo.sub });
     // the words came back sound → the post IS the before/after album, and its two photos are the pair
     const baAlbum = pair ? written.ba ?? null : null;
     if (baAlbum && pair) { picked = pair; reused = false; }
@@ -275,6 +289,9 @@ export class PlanDraftService {
     if (written.order?.length) { const o = written.order; picked = [...o.map((i) => picked[i]), ...picked.filter((_, i) => !o.includes(i))].filter(Boolean); }
     // rt681: "Tôi tự viết" — the staff's own words are the post; the machine's are not used
     let message = ask?.message || written.text;
+    // rt711: the machine writes around the offer; the offer itself is printed by the system. Words that state an offer of
+    // their own (a number, a price, a date), or that could not be written, are not used.
+    if (promo) { message = withOffer(written.text === fallbackDraft(e.topic, info.lang) || statesOffer(message) ? promo.fallback : message, promo.offer); written.headline = promo.headline; }
     // rt544: a plan draft carries the shop's footer (address, phone, booking link, hashtags) like a post
     // started in the composer — it used to go out without one.
     const kitAll = await this.kitOf(tenantId);
@@ -297,7 +314,7 @@ export class PlanDraftService {
     const again = reused ? ` ${REUSED_TEXT} (hơn ${REUSE_AFTER_DAYS} ngày trước) vì kho không còn file chưa dùng cho chủ đề này. Máy đã chọn kiểu thiết kế khác lần trước; nhân viên xem kỹ trước khi duyệt và đổi ngay khi tiệm gửi file mới.` : '';
     // rt680: a post the machine makes goes on every channel the shop has connected, not only the plan row's default
     const auto = await this.channelsFor(tenantId, { message, media: media as never }, channelsOf(e.air));
-    const r = await this.publisher.save(who, { channels: auto.channels, message, media, scheduledAt: `${day}T${ask?.time ?? DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${note}${baAlbum ? '' : standIn}${baAlbum ? '' : again}${channelNote(auto)}` });
+    const r = await this.publisher.save(who, { channels: auto.channels, message, media, scheduledAt: `${day}T${ask?.time ?? DRAFT_HOUR}`, status: 'draft', stage: 'writing', teamNote: `${promo ? note.replace(/Bài nháp tự tạo từ Plan tháng: "[^"]*"\./, 'Bài khuyến mãi máy tự làm. Chỉ đăng khi chủ tiệm đồng ý.') : note}${baAlbum ? '' : standIn}${baAlbum ? '' : again}${channelNote(auto)}` });
     if (!r?.id) throw new BadRequestException('Chưa tạo được bài nháp.');
     // rt589: hand it to the designer machine (the render station, or the salon's autopilot page when open):
     // the same drawing the autopilot uses, in this salon's house style.
@@ -307,7 +324,7 @@ export class PlanDraftService {
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
         const clipCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType === 'video').length;
         const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, reused ? 1 : 0, written.story, [], clipCount ? Math.min(4, clipCount) : Math.min(5, design.assetIds.length));
-        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
+        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: (promo ? { ...full, headline: promo.headline, sub: promo.sub, promo } : full) as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
     if (baAlbum && pair) {
@@ -322,8 +339,14 @@ export class PlanDraftService {
         // the shop's own colours, paper and voice, by the same road as a photo design (nothing of another shop's is read)
         const base = await this.specOf(tenantId, info, day, e, { kind: 'photo', assetIds: [] }, inLanguage(written.headline, info.lang, album.title, info.name), null, 1, 0, null) as Record<string, unknown>;
         const { options: _o, rendered: _r, compose: _c, template: _t, ...plain } = base;
-        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: { ...plain, kind: 'photo', assetIds: [], industry: styleFor(info.industry).key, text: { ...album, turn: dayIndex(day) } } as never } });
+        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: { ...plain, kind: 'photo', assetIds: [], industry: styleFor(info.industry).key, text: { ...album, turn: dayIndex(day) }, ...(promo ? { promo } : {}) } as never } });
       } catch (err) { this.log.warn(`text album ${r.id}: ${(err as Error).message}`); }
+    }
+    if (promo) {
+      // (a post that got no design still says which promotion it belongs to, so it cannot go out before the owner's yes)
+      if (!design && !album) await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designSpec: { promo } as never } });
+      await this.audit?.log({ tenantId, userId: who.userId ?? null, action: 'content.promo_post', resourceType: 'scheduled_post', resourceId: r.id, metadata: { day, promo: promo.id, n: promo.n, picked: picked.length } }).catch(() => undefined);
+      return { id: r.id, created: true };
     }
     // Written back to the plan. Somebody else may have drafted this day in
     // the meantime: then theirs stands and ours goes.
@@ -595,7 +618,9 @@ export class PlanDraftService {
     if (used >= REQUESTS_PER_DAY) throw new BadRequestException(`Tiệm này đã yêu cầu máy làm bài ${used} lần trong 24 giờ (tối đa ${REQUESTS_PER_DAY}). Sửa tay, hoặc thử lại sau.`);
     const info = await this.info(tenantId);
     const day = dayKeyTz(new Date(p.scheduledAt), info.tz);
-    const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day] ?? null;
+    // rt711: the plan day that MADE this post (two posts may sit on one day now); a promotion's post has its own subject
+    const promo = promoOf(p.designSpec);
+    const e = promo ? ({ topic: promo.topic, detail: promo.detail } as PlanSheet[string]) : Object.values(await this.sheetOf(tenantId, day.slice(0, 7))).find((x) => x.postId === p.id) ?? null;
     const old = String(p.message ?? '').split(/\n[─—-]{5,}/)[0].trim();
     const topic = e?.topic?.trim() || String((p.designSpec as Row)?.headline ?? '').trim() || old.split('\n')[0].slice(0, 120);
     if (!topic) throw new BadRequestException('Bài chưa có chủ đề để máy viết lại.');
@@ -606,6 +631,7 @@ export class PlanDraftService {
     const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, url: true, posterUrl: true, mediaType: true, category: true, subject: true, quality: true, flags: true, faceOk: true, createdAt: true } }).catch(() => []) : [];
     const written = await this.caption(tenantId, info, day, topic, brief, assets.map((a) => ({ ...a, flags: Array.isArray(a.flags) ? a.flags : [], createdAt: new Date(a.createdAt) })) as BinItem[]);
     let message = stripFlags(written.text).trim();
+    if (promo) message = withOffer(written.text === fallbackDraft(topic, info.lang) || statesOffer(message) ? promo.fallback : message, promo.offer);
     if (!message) throw new BadRequestException('Máy chưa viết được, thử lại sau ít phút.');
     const kit = (await this.kitOf(tenantId))?.kit ?? null;
     if (kit?.starter && !message.includes(kit.starter.trim())) message = `${message.trimEnd()}${kit.starter}`;
@@ -889,9 +915,11 @@ export class PlanDraftService {
       clipsN ? Math.min(4, clipsN) : Math.min(5, assets.length), woreEdit(p.designSpec));
     // rt707: the music this reel had goes along, so the next drawing takes another
     const tune = (full as Row).kind === 'reel' ? cleanTune((p.designSpec as Row)?.tune) : null;
+    // rt711: a promotion's words on the picture are the offer the owner agreed to; only the look changes
+    const kept = promoOf(p.designSpec);
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: (tune ? { ...full, tune } : full) as never, ...(album ? { media: album as never } : {}) } });
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: { ...full, ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
   }
@@ -1042,7 +1070,37 @@ export class PlanDraftService {
     return { ok: true, id: p.id, ...r };
   }
 
-  private async finishOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string, body: { message?: unknown; media?: unknown; action?: unknown; time?: unknown; tiktok?: unknown }, leaveOutTikTok = false) {
+  // ------------------------------------------------------------------ rt711: a promotion's posts
+
+  /** One post of a promotion, made now. Team only (the caller's salon); it stays a draft until the owner agrees. */
+  async promoPost(user: AuthenticatedUser, slot: { day: string; time: string }, promo: PromoPost): Promise<{ id: string }> {
+    const tenantId = this.team(user);
+    const r = await this.draftFor(tenantId, slot.day, user, { assetIds: [], media: [], message: '', time: slot.time }, true, promo);
+    return { id: r.id };
+  }
+
+  /** The owner said yes: one post of the promotion goes on the calendar at `slot`. false = it cannot go out as it is (and why). */
+  async promoSchedule(tenantId: string, promoId: string, postId: string, slot: { day: string; time: string }, by: string): Promise<{ ok: boolean; why?: string }> {
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: postId, tenantId }, select: { ...FINISH_SELECT, designSpec: true } }).catch(() => null);
+    if (!p || p.status !== 'draft' || promoOf(p.designSpec)?.id !== promoId) return { ok: false, why: 'Bài không còn là bản nháp của khuyến mãi này.' };
+    if (p.designState === 'todo') return { ok: false, why: 'Bài còn đang thiết kế.' };
+    if (!(Array.isArray(p.media) && p.media.length)) return { ok: false, why: 'Bài chưa có hình.' };
+    const who = { tenantId, userId: null, email: by, role: UserRole.SUPER_ADMIN } as unknown as AuthenticatedUser;
+    try {
+      await this.finishOne(who, tenantId, p, { day: slot.day, postId, air: [] } as unknown as PlanSheet[string], slot.day, { action: 'send', time: slot.time }, true, true);
+      await this.db.scheduledPost.updateMany({ where: { id: postId, tenantId }, data: { approvedAt: new Date(), approvedByName: by } });
+      return { ok: true };
+    } catch (e) { return { ok: false, why: String((e as Error).message ?? '').slice(0, 240) }; }
+  }
+
+  /** What the promotion window shows of each post. This salon's posts only. */
+  async promoPosts(tenantId: string, ids: string[]) {
+    if (!ids.length) return [];
+    const rows: Row[] = await this.db.scheduledPost.findMany({ where: { tenantId, id: { in: ids }, status: { not: 'cancelled' } }, select: { id: true, status: true, message: true, media: true, designState: true, scheduledAt: true } }).catch(() => []);
+    return rows.map((p) => { const m = Array.isArray(p.media) ? (p.media[0] as Row | undefined) : undefined; return { id: String(p.id), status: String(p.status), message: String(p.message ?? ''), scheduledAt: new Date(p.scheduledAt).toISOString(), image: m ? String(m.kind === 'video' ? m.poster ?? '' : m.url ?? '') || null : null, video: m?.kind === 'video' ? String(m.url ?? '') : null, drawing: p.designState === 'todo' }; });
+  }
+
+  private async finishOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string, body: { message?: unknown; media?: unknown; action?: unknown; time?: unknown; tiktok?: unknown }, leaveOutTikTok = false, /** rt711: the owner has just said yes to this very post — it is not sent to them again */ agreed = false) {
     if (p.status === 'posted') throw new BadRequestException('Bài đã đăng rồi.');
     const action = body?.action === 'send' ? 'send' : body?.action === 'design' ? 'design' : 'save';
     const message = typeof body?.message === 'string' ? body.message.slice(0, 63206) : String(p.message ?? '');
@@ -1095,8 +1153,8 @@ export class PlanDraftService {
     await this.publisher.save(user, {
       id: p.id, channels, message, media, scheduledAt: `${day}T${time}`, ...(tiktok ? { tiktok } : {}),
       status: action === 'send' ? 'scheduled' : 'draft', stage: action === 'send' ? 'ready' : action === 'design' ? 'design' : 'writing',
-    }, ...(leaveOutTikTok ? [{ unattended: true }] : []));
-    if (action === 'send') {
+    }, ...(leaveOutTikTok ? [{ unattended: true, ...(agreed ? { promoAgreed: true } : {}) }] : []));
+    if (action === 'send' && !agreed) {
       await this.publisher.requestReview(user, p.id, 'Bài mới theo Plan tháng — mời anh/chị xem và bấm duyệt ạ.').catch((err) => this.log.warn(`review ask ${p.id}: ${(err as Error).message}`));
     }
     return { channels, skipped: auto.skipped };

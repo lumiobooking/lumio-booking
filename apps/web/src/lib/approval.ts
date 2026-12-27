@@ -3,10 +3,10 @@
  * nothing being drawn, no client request open and not handed to a designer is finished work: it only needs a yes, and
  * without one it does not go out. Pure.
  */
-export interface ApprovalPost { id: string; status: string; stage?: string | null; message?: string | null; media?: { url: string }[] | null; designing?: boolean; held?: unknown; scheduledAt: string }
+export interface ApprovalPost { id: string; status: string; stage?: string | null; message?: string | null; media?: { url: string }[] | null; designing?: boolean; held?: unknown; scheduledAt: string; /** rt711: waits for the shop's owner to agree to its promotion */ promoWait?: boolean }
 
 export function needsApproval(p: Omit<ApprovalPost, 'id' | 'scheduledAt'>): boolean {
-  return p.status === 'draft' && p.stage !== 'design' && !p.held && !p.designing && Boolean(p.message?.trim()) && Boolean(p.media?.length);
+  return p.status === 'draft' && !p.promoWait && p.stage !== 'design' && !p.held && !p.designing && Boolean(p.message?.trim()) && Boolean(p.media?.length);
 }
 
 /** The ones still ahead, soonest first, then the ones whose hour went by (they need a new time first). */

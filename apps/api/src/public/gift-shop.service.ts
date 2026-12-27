@@ -1,3 +1,5 @@
+import { loadPromos, salonDay } from '../promotions/promo-read';
+import { cardBonus } from '../promotions/promo-run';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PaymentStatus, PaymentType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -26,7 +28,11 @@ export class GiftShopService {
 
   async sale(tenantId: string): Promise<GiftSale> {
     const row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: GIFT_SALE_KEY } } }).catch(() => null);
-    return cleanSale(row?.value ?? {}, DEFAULT_GIFT_SALE);
+    const sale = cleanSale(row?.value ?? {}, DEFAULT_GIFT_SALE);
+    // rt711: a running gift-card promotion raises the extra for its days; the better of the two, never both
+    const promos = sale.enabled ? await loadPromos(this.prisma, tenantId) : null;
+    const extra = promos?.runs.some((r) => r.status === 'running' && r.kind === 'card') ? cardBonus(promos, await salonDay(this.prisma, tenantId, new Date())) : 0;
+    return extra > sale.bonusPercent ? { ...sale, bonusPercent: extra } : sale;
   }
 
   private async currencyOf(tenantId: string): Promise<string> {

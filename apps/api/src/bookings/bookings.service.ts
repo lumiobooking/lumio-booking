@@ -77,6 +77,8 @@ import { repairTillLinks } from './till-repair';
 import { dayKeyTz, startOfDayTz } from '../common/salon-time';
 import { openTimesFor, type BusyBlock } from './open-times';
 import { hasPromoWindow, inPromoWindow, salonYmd, type PromoWindow } from '../settings/promo-window';
+import { loadPromos, salonDay } from '../promotions/promo-read';
+import { giftFor } from '../promotions/promo-run';
 import { appliesOn, channelOfSource, type SaleChannel } from '../settings/promo-channel';
 
 const BOOKING_INCLUDE = {
@@ -402,6 +404,15 @@ export class BookingsService {
     } catch {
       return '';
     }
+  }
+
+  /** rt711: what a running promotion gives this visit (promotions/promo-run.ts), by the day of the visit. This salon's only; '' on any doubt. */
+  private async promotionGift(tenantId: string, visitAt: Date, categoryIds: (string | null)[]): Promise<string> {
+    try {
+      const store = await loadPromos(this.prisma, tenantId);
+      if (!store.runs.some((r) => r.status === 'running' && r.kind === 'gift')) return '';
+      return giftFor(store, await salonDay(this.prisma, tenantId, visitAt), categoryIds)?.gift ?? '';
+    } catch { return ''; }
   }
 
   /** Category-independent program promos: first-visit (verified new customer)
@@ -923,6 +934,8 @@ export class BookingsService {
       const wd = Math.max(await this.promoDiscountPercent(tenantId, start, s.categoryId, saleWhere), programPct);
       extraItems.push({ id: s.id, name: s.name, priceCents: Math.round((net * (100 - wd)) / 100), durationMinutes: s.durationMinutes, kind: 'service' });
     }
+    // rt711: the running promotion's gift, when one of the services booked is what it goes with — written for the desk.
+    const promoGift = await this.promotionGift(tenantId, start, [service.categoryId, ...extraServices.map((s) => s.categoryId)]);
     const extraPrice = extraItems.reduce((sum, x) => sum + x.priceCents, 0);
     const extraDuration = extraItems.reduce((sum, x) => sum + x.durationMinutes, 0);
 
@@ -1072,7 +1085,7 @@ export class BookingsService {
           currency: salonMoneyCurrency(service.currency, await this.salonCurrencyOf(tenantId)),
           addons: lineItems as unknown as Prisma.InputJsonValue,
           // Dishes ordered ahead and the address are also written into the notes, which every screen already shows.
-          notes: ([dto.notes, newClientGift ? `🎁 Quà khách mới: ${newClientGift}` : null, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
+          notes: ([dto.notes, promoGift ? `🎁 Quà khuyến mãi: ${promoGift}` : null, newClientGift ? `🎁 Quà khách mới: ${newClientGift}` : null, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
           source: srcOf,
           staffPick: pick,
           device: device ?? null,

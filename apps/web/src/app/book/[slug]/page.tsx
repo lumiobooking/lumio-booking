@@ -119,6 +119,7 @@ interface WeekdayDiscounts extends PromoWindow { enabled: boolean; message: stri
 interface DateRule { startDate: string; endDate: string | null; categoryId: string | null; percent: number; label?: string }
 interface DateDiscounts { enabled: boolean; rules: DateRule[] }
 interface DepositPolicy { enabled: boolean; type: 'percent' | 'fixed'; percent: number; fixedCents: number; scope: 'all' | 'new' | 'repeat_noshow'; noShowThreshold: number; refundHours?: number; holdMinutes?: number; allowPayInFull?: boolean; fullLateKeep?: 'deposit' | 'all' }
+interface PromoGift { gift: string; categoryId: string | null; categoryName: string | null; startDate: string; endDate: string }
 interface Salon {
   name: string; slug: string; businessType?: string; timezone: string; address?: string | null; contactPhone?: string | null;
   branding?: { accentColor: string; logoUrl: string; logoScale?: number; seasonalTheme?: string; seasonBanner?: string; seasonPickedAt?: string; cartArt?: string; cartTitle?: string; cartHint?: string; buttonColor?: string; buttonTextColor?: string; socialStyle?: string }; booking?: BookingRules;
@@ -128,6 +129,8 @@ interface Salon {
   partyDeposit?: { enabled: boolean; fromParty: number; perPersonCents: number };
   firstVisit?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string } & PromoWindow;
   groupDiscount?: { enabled: boolean; message: string; tiers: { minSize: number; percent: number }[] } & PromoWindow;
+  /** rt711: what the salon's running promotion gives with a visit in its days. */
+  promoGift?: PromoGift | null;
   /** rt546: the salon sells gift cards online. */
   giftShop?: boolean;
   rating?: { value: number; count: number } | null;
@@ -1562,7 +1565,7 @@ export default function PublicBookingPage() {
                       </span>
                     </div>
                   )}
-                  <ProgramBanner fv={salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
+                  <ProgramBanner pg={salon?.promoGift} fv={salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
                   {salon?.giftShop && (
                     <a href={`/gift-shop/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--c7c5c22)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
                       🎁 {bt('Buy a gift card')}
@@ -1685,6 +1688,7 @@ export default function PublicBookingPage() {
               {step === 4 && slot && (
                 <>
                 <ConfirmStep
+                  promoGift={(() => { const pg = salon?.promoGift; const d = slot ? dayKey(slot.start) : ''; return pg && d >= pg.startDate && d <= pg.endDate && (!pg.categoryId || pickedServiceIds.some((id) => services.find((x) => x.id === id)?.categoryId === pg.categoryId)) ? pg.gift : ''; })()}
                   onRepick={timeError && selectedDate ? () => { setError(null); setTimeError(false); setSlot(null); setSelectedDate(new Date(selectedDate.getTime())); setStep(3); } : undefined}
                   unpriced={party ? party.reduce((n, g) => n + g.lines.filter((x) => x.noPrice).length, 0) : unpricedN} salon={salon} slot={slot} employee={employee} lines={allLines} fmt={fmt} totalCents={grand ? grand.cents : totalCents} party={party}
                   depositCents={depositCents} cardFee={salon?.cardFee} rules={rules} paymentType={paymentType} setPaymentType={setPaymentType}
@@ -3053,7 +3057,9 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
 // ---------------------------------------------------------------------------
 // Step 4 · Confirm — appointment card, services, your details, payment.
 // ---------------------------------------------------------------------------
-function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress, who }: {
+function ConfirmStep({ promoGift, onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress, who }: {
+  /** rt711: what this very visit is given by the running promotion ('' = nothing). */
+  promoGift?: string;
   /** rt444 — signed in: book as me, or for a friend (credits my invite). */
   who?: { name: string; forFriend: boolean; pick: (friend: boolean) => void; signOut: () => void; referral: { code: string; youGet: number; friendGets: number } | null };
   salon: Salon | null; slot: Slot; employee: Staff | null; lines: Line[]; fmt: (c: number) => string; totalCents: number; party?: Party | null;
@@ -3133,6 +3139,7 @@ function ConfirmStep({ onRepick, unpriced, salon, slot, employee, lines, fmt, to
           );
         })()}
         <UnpricedNote cents={totalCents} unpriced={unpriced ?? 0} />
+        {promoGift && <div style={{ fontSize: 13, color: '#7c5c22', background: '#fdf7ee', border: '1px solid #f0e2cc', borderRadius: 8, padding: '8px 11px', marginTop: 8, lineHeight: 1.5, fontWeight: 600 }}>🎁 {btf('Your booking comes with: {gift}. Nothing to enter.', { gift: promoGift })}</div>}
         {salon?.firstVisit?.enabled && ((salon.firstVisit.rules?.length ?? 0) > 0 || !!salon.firstVisit.gift) && (
           <div style={{ fontSize: 12, color: '#7c5c22', background: '#fdf7ee', border: '1px solid #f0e2cc', borderRadius: 8, padding: '7px 11px', marginTop: 8, lineHeight: 1.5 }}>
             {(salon.firstVisit.rules?.length ?? 0) > 0
@@ -3846,7 +3853,8 @@ function windowSpan(w: PromoWindow | undefined, today: string): string {
   return '';
 }
 
-function ProgramBanner({ fv, gr, today }: {
+function ProgramBanner({ pg, fv, gr, today }: {
+  pg?: PromoGift | null;
   fv?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string } & PromoWindow;
   gr?: { enabled: boolean; message: string; tiers: { minSize: number; percent: number }[] } & PromoWindow;
   /** Salon-local YYYY-MM-DD: a program past its last day is not advertised. */
@@ -3854,6 +3862,8 @@ function ProgramBanner({ fv, gr, today }: {
 }) {
   const lines: string[] = [];
   const span = (w?: PromoWindow) => windowSpan(w, today);
+  // rt711: the running promotion's gift
+  if (pg && !windowEnded(pg, today)) lines.push(`🎁 ${pg.categoryName ? btf('{gift} with {what}', { gift: pg.gift, what: pg.categoryName }) : btf('{gift} with your visit', { gift: pg.gift })}${span(pg)}`);
   const ord = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
   const fvRules = fv?.enabled && !windowEnded(fv, today) ? (fv.rules?.length ? fv.rules : (fv.percent > 0 ? [{ visit: 1, percent: fv.percent }] : [])) : [];
   if (fvRules.length) {

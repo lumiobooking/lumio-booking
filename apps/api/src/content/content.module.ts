@@ -55,18 +55,20 @@ import { MusicLibraryService } from './music-library.service';
 import { DesignTemplatesController, DesignTemplatesStationController } from './design-templates.controller';
 import { DesignTemplatesService } from './design-templates.service';
 import { PlanDraftService } from './plan-draft.service';
+import { PromoRunService } from './promo-run.service';
+import { PromoRunController, PromoRunPublicController } from './promo-run.controller';
 import { PlanDraftScheduler } from './plan-draft.scheduler';
 
 @Module({
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
   imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
-  controllers: [PlanDraftController, MediaInboxController, PublicMediaController, MusicLibraryController, MusicBytesController, DesignTemplatesController, DesignTemplatesStationController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
+  controllers: [PromoRunController, PromoRunPublicController, PlanDraftController, MediaInboxController, PublicMediaController, MusicLibraryController, MusicBytesController, DesignTemplatesController, DesignTemplatesStationController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ClientProgramsService, PinterestConnectService, PostReviewService,
     SuggestionsService,
     // rt504: the plan's day panel makes the post.
-    PlanDraftService, PlanDraftScheduler, DesignTemplatesService, DirectUploadService,
+    PlanDraftService, PromoRunService, PlanDraftScheduler, DesignTemplatesService, DirectUploadService,
     PlacesService,
     // rt357: the content autopilot (bin → read → judged → two weeks of posts).
     AutopilotService, MusicLibraryService, PhotoDropService, AutopilotScheduler, RecipeLearnService, BookButtonsService, AiAnswersService, SiteArticlesService, SeoReportService, GoogleSetupService, ClientEvalService, ApiKeyGuard,

@@ -64,6 +64,8 @@ export interface DetailPost {
   designing?: boolean;
   /** the machine drew this post, so it can be asked to draw it again */
   canRedesign?: boolean;
+  /** rt711: a post of a promotion the shop's owner has not agreed to yet */
+  promoWait?: boolean;
   /** rt606: the design options drawn for this post; `on` marks the one it carries */
   designOptions?: { opt: number; name: string; url: string; on: boolean; ai?: boolean }[];
   /** rt609: why the machine's second look picked the design it marked */
@@ -489,7 +491,12 @@ export function PostDetailModal({
           )}
           </div>
           {/* rt710: the one thing a finished draft needs, first and largest; what else can be done stays below it */}
-          {onApprove && post.status === 'draft' && (
+          {post.promoWait && (
+            <div style={{ flex: '0 0 auto', paddingTop: 10, borderTop: '1px solid var(--c334155)', fontSize: 14, lineHeight: 1.5, color: 'var(--ink-warn)' }}>
+              {T('Bài của khuyến mãi: chủ tiệm đồng ý là tự lên lịch. Sửa xong, bấm “Làm tiếp” ở dòng khuyến mãi trên lịch.', 'Part of a promotion: it is scheduled when the owner agrees.')}
+            </div>
+          )}
+          {onApprove && !post.promoWait && post.status === 'draft' && (
             <div style={{ flex: '0 0 auto', display: 'grid', gap: 6, paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" disabled={busy || ok.busy || redo.busy || Boolean(cannot)}

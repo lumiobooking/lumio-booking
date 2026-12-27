@@ -68,7 +68,7 @@ export function DesignHint({ learn, redesign, disabled }: {
     return (
       <button type="button" disabled={disabled} onClick={() => setOpen(true)}
         style={{ minHeight: 44, padding: '0 14px', borderRadius: 10, border: '1px dashed #6366f1', background: 'transparent', color: 'var(--cf1f5f9)', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1, textAlign: 'left' }}>
-        Gợi ý cho máy: thiết kế theo ảnh mẫu hoặc lời dặn
+        Thiết kế lại toàn bộ theo gợi ý: ảnh mẫu hoặc lời dặn
       </button>
     );
   }
@@ -97,7 +97,7 @@ export function DesignHint({ learn, redesign, disabled }: {
       </div>
       <button type="button" disabled={busy || !ready || disabled} onClick={() => void go()}
         style={{ minHeight: 48, borderRadius: 10, border: '1px solid #6366f1', background: '#6366f1', color: '#fff', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: busy || !ready ? 'default' : 'pointer', opacity: busy || !ready || disabled ? 0.5 : 1 }}>
-        {step === 'read' ? 'Đang đọc file mẫu…' : step === 'learn' ? 'Máy đang học gợi ý… (khoảng 30 giây)' : step === 'draw' ? 'Máy đang thiết kế lại…' : 'Máy học và thiết kế lại'}
+        {step === 'read' ? 'Đang đọc file mẫu…' : step === 'learn' ? 'Máy đang học gợi ý… (khoảng 30 giây)' : step === 'draw' ? 'Máy đang thiết kế lại…' : 'Máy học và thiết kế lại toàn bộ'}
       </button>
       {err && <div role="alert" style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--ink-bad)' }}>{err}</div>}
       {done && <div role="status" style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--ink-good)' }}><b>Máy đã học và thiết kế lại.</b> Máy ghi nhớ: {done}</div>}

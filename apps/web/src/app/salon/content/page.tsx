@@ -1257,6 +1257,13 @@ function Inner() {
                       },
                       onChanged: () => { void loadQueue(); void loadSheet(sheet?.month); },
       openMachine: (day) => setMachineDay(day),
+      // rt698: correct one detail of a post's design (the design is kept), then draw the corrected design at once in this browser
+      fix: async (postId, prompt) => {
+        const r = await apiFetch<import('../../../lib/design-fix').FixResult>(`/content/plan-sheet/draft/post/${postId}/fix`, { method: 'POST', token, body: { prompt } });
+        if (!r.ok) return r;
+        const { drawPostNow } = await import('../../../lib/design-run');
+        return { ...r, draw: await drawPostNow(token, postId) };
+      },
       // rt688: a hint (words, sample pictures, a clip) learned into THIS shop's style memory before a design is done again
       learnHint: async (body) => { const r = await apiFetch<{ learned?: { recipe?: string } }>('/ai-video/brain/learn', { method: 'POST', token, body }); return { recipe: r.learned?.recipe ?? '' }; },
       // rt686: a draft with words only gets a design; and a queued design is drawn at once in this browser
@@ -2335,6 +2342,15 @@ function Inner() {
             onChoose={canEditPlan ? async (opt) => {
               try { await apiFetch(`/content/plan-sheet/draft/post/${p.id}/choose`, { method: 'POST', token, body: { opt } }); await loadQueue(); return null; }
               catch (e) { return e instanceof Error ? e.message : 'error'; }
+            } : null}
+            onFix={canEditPlan ? async (prompt) => {
+              // rt698: the wrong detail is corrected on the API (the design kept), then the same design is drawn again here
+              const r = await apiFetch<import('../../../lib/design-fix').FixResult>(`/content/plan-sheet/draft/post/${p.id}/fix`, { method: 'POST', token, body: { prompt } });
+              if (!r.ok) return r;
+              const { drawPostNow } = await import('../../../lib/design-run');
+              const draw = await drawPostNow(token, p.id);
+              await loadQueue();
+              return { ...r, draw };
             } : null}
             onHint={canEditPlan ? async (body) => {
               const r = await apiFetch<{ learned?: { recipe?: string } }>('/ai-video/brain/learn', { method: 'POST', token, body });

@@ -56,6 +56,12 @@ export class PlanDraftController {
   }
 
   /** rt603: the same for the one post open on the calendar, by its id. Team only; drafts only. */
+  /** rt698: correct ONE detail of this post's design (the design itself is kept) */
+  @Post('post/:id/fix')
+  fixPost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() body: unknown) {
+    return this.drafts.fixPost(user, id, body);
+  }
+
   @Post('post/:id/redesign')
   redesignPost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.drafts.redesignPost(user, id);

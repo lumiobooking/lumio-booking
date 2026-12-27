@@ -1,6 +1,8 @@
 'use client';
 
 import { DesignHint, type HintBody } from './DesignHint';
+import { DesignFix } from './DesignFix';
+import type { FixResult } from '../lib/design-fix';
 import { useEffect, useState, type ReactNode } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { useIsMobile } from '../lib/responsive';
@@ -96,7 +98,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onHint, onChoose, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onHint, onFix, onChoose, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -109,6 +111,8 @@ export function PostDetailModal({
   onCancel?: (() => void) | null;
   /** rt604: "Thiết kế lại" for this post — resolves to null when sent, or to the reason it could not be */
   onRedesign?: (() => Promise<string | null>) | null;
+  /** rt698: "Sửa chỗ sai" — correct one detail of this post's design by a sentence; the design is kept (never a redesign) */
+  onFix?: ((prompt: string) => Promise<FixResult & { draw?: string | null }>) | null;
   /** rt688: teach the shop's style memory a hint (words, sample pictures or a clip) before designing again; answers the recipe written down */
   onHint?: ((body: HintBody) => Promise<{ recipe: string }>) | null;
   /** rt686: "Máy thiết kế bài này" for a draft that has words only — resolves to null when the machine has taken it, or to the reason it could not */
@@ -409,9 +413,16 @@ export function PostDetailModal({
                     : T('Bài này đang chờ thiết kế lại. Bấm "Thiết kế lại" để dựng ngay tại đây.', 'This post is waiting to be designed again. Press "Design again" to draw it here now.')}
             </div>
           )}
-          {/* rt688: a hint for the machine — words, sample pictures or a clip — learned for this shop, then the post is designed again */}
-          {onHint && onRedesign && post.canRedesign && !post.designing && (
+          {/* rt698: two separate things. First: correct a wrong detail and keep the design. */}
+          {onFix && post.canRedesign && !post.designing && (
             <div style={{ marginBottom: 10, display: 'grid' }}>
+              <DesignFix fix={async (prompt) => { const r = await onFix(prompt); if (r.ok) setSel(0); return r; }} disabled={busy || redo.busy} video={Boolean(post.reelCut)} />
+            </div>
+          )}
+          {/* rt688: second — design the WHOLE post again, optionally by a hint (words, sample pictures or a clip) learned for this shop */}
+          {onHint && onRedesign && post.canRedesign && !post.designing && (
+            <div style={{ marginBottom: 10, display: 'grid', gap: 6 }}>
+              <b style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{T('Thiết kế lại toàn bộ (đổi sang kiểu khác)', 'Design the whole post again (another look)')}</b>
               <DesignHint learn={onHint} disabled={busy} redesign={async () => { const why = await onRedesign(); if (!why) setSel(0); return why; }} />
             </div>
           )}
@@ -443,7 +454,7 @@ export function PostDetailModal({
               <button type="button" disabled={busy || redo.busy}
                 onClick={async () => { setRedo({ busy: true }); const why = await onRedesign(); setRedo(why ? { busy: false, ok: false, text: why } : { busy: false, ok: true, text: 'ok' }); setSel(0); }}
                 style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
-                {redo.busy ? T('Đang thiết kế…', 'Designing…') : T('Thiết kế lại', 'Design again')}
+                {redo.busy ? T('Đang thiết kế…', 'Designing…') : T('Thiết kế lại toàn bộ', 'Design all again')}
               </button>
             )}
             {onRewrite && post.status === 'draft' && (

@@ -30,6 +30,7 @@ import { cleanAlbum, cleanBeforeAfter } from './text-album';
 import { MusicLibraryService } from './music-library.service';
 import { GoogleDriveService } from '../uploads/google-drive.service';
 import { LIBRARY_ROOT, archiveFileName, archiveFolder } from './library-archive';
+import { pinOf } from './design-fix';
 import { JUDGES_PER_DAY, JUDGE_ACTION, JUDGE_SYSTEM, judgeQuestion, mayJudge, parseVerdict } from './design-judge';
 import { isSizeKey, sizesWanted, slidesWanted, withSized, withSlide, type SizeKey } from './post-sizes';
 import { download as driveDownload, driveRef, folderInfo as driveFolderInfo, isDriveRef, listFolder as driveList, readSa, saEmail, streamRef as driveStream, thumbnail as driveThumb } from './drive-sa';
@@ -879,12 +880,14 @@ export class AutopilotService {
       rendered[opt] = url;
       const all = rendered.every(Boolean);
       const first = rendered.find(Boolean) as string;
+      // rt698: a post whose detail was corrected keeps the look it wore (its pin) — the correction must not come back as another design
+      const pin = pinOf(spec, n); const keep = pin ?? 0;
       await this.db.scheduledPost.updateMany({
         where: { id: p.id, tenantId: p.tenantId, designState: 'todo' },
-        data: { designSpec: { ...spec, rendered, chosen: 0 } as never, ...(all ? { designState: 'done', media: [{ url: rendered[0] ?? first, kind: 'image' }, ...old.slice(1)] } : {}) },
+        data: { designSpec: { ...spec, rendered, chosen: keep } as never, ...(all ? { designState: 'done', media: [{ url: rendered[keep] ?? first, kind: 'image' }, ...old.slice(1)] } : {}) },
       });
       // rt609: every look is drawn — a second look, once, picks the best (the post already carries the first, so nothing waits on this)
-      if (all) void this.judgeLooks(String(p.tenantId), String(p.id)).catch((e) => this.log.warn(`judge ${p.id}: ${e instanceof Error ? e.message : e}`));
+      if (all && pin === null) void this.judgeLooks(String(p.tenantId), String(p.id)).catch((e) => this.log.warn(`judge ${p.id}: ${e instanceof Error ? e.message : e}`));
       return;
     }
     const media = reel ? [{ url, kind: 'video' }] : [{ url, kind: 'image' }, ...old.slice(1)];

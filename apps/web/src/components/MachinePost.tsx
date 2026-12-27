@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { PlanDayRequest, type DayRequestBody } from './PlanDayRequest';
 import { DesignHint } from './DesignHint';
+import { DesignFix } from './DesignFix';
 import type { DayWorkApi, DayWorkTikTok, DayWorkView } from './PlanDayWork';
 
 type View = DayWorkView & {
@@ -239,12 +240,18 @@ export function MachinePost({ day, tz, today, api, onDay, onClose, onChanged }: 
                 <span style={small}>Sửa ở đây, máy tự chia lại cho từng kênh khi lưu. Bài viết bằng ngôn ngữ của thị trường tiệm.</span>
               </div>
 
+              {/* rt698: two separate things. First: correct a wrong detail and keep the design. */}
+              {!done && api.fix && p.canRedesign && (
+                <DesignFix disabled={Boolean(busy)} video={p.media.some((m) => m.kind === 'video')}
+                  fix={async (prompt) => { const r = await api.fix!(p.id, prompt); if (r.ok) { const v = await api.load(day); take(v as View); onChanged(); } return r; }} />
+              )}
+
               {!done && (
                 <div style={card}>
-                  <h2 style={h2}>Chưa ưng? Yêu cầu máy làm lại</h2>
+                  <h2 style={h2}>Chưa ưng cả bài? Yêu cầu máy làm lại toàn bộ</h2>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }}>
                     {api.rewrite && <button type="button" disabled={Boolean(busy) || !isDraft} title="Máy viết lại chữ theo câu anh/chị ghi bên dưới (nếu có); giữ nguyên ảnh/video và thiết kế" onClick={() => void run('rewrite', async () => { const r = await api.rewrite!(p.id, redo.trim()); setRedo(''); return r; })} style={btn('line', Boolean(busy) || !isDraft)}>{busy === 'rewrite' ? 'Máy đang viết…' : 'Viết lại content'}</button>}
-                    {api.redesign && <button type="button" disabled={Boolean(busy) || !p.canRedesign} title={p.canRedesign ? 'Giữ nguyên content và ảnh, máy dựng kiểu thiết kế khác' : 'Bài này chưa thiết kế lại được (máy đang dựng, hoặc bài không do máy thiết kế)'} onClick={() => void run('redesign', () => api.redesign!(day))} style={btn('line', Boolean(busy) || !p.canRedesign)}>{busy === 'redesign' ? 'Đang gửi máy dựng…' : 'Thiết kế lại, kiểu khác'}</button>}
+                    {api.redesign && <button type="button" disabled={Boolean(busy) || !p.canRedesign} title={p.canRedesign ? 'Giữ nguyên content và ảnh, máy dựng kiểu thiết kế khác' : 'Bài này chưa thiết kế lại được (máy đang dựng, hoặc bài không do máy thiết kế)'} onClick={() => void run('redesign', () => api.redesign!(day))} style={btn('line', Boolean(busy) || !p.canRedesign)}>{busy === 'redesign' ? 'Đang gửi máy dựng…' : 'Thiết kế lại toàn bộ, kiểu khác'}</button>}
                     {api.request && <button type="button" disabled={Boolean(busy) || !isDraft} onClick={() => setAgain(true)} style={btn('line', Boolean(busy) || !isDraft)}>Đổi ảnh, clip rồi làm lại</button>}
                   </div>
                   {api.learnHint && api.redesign && p.canRedesign && (

@@ -8,6 +8,7 @@ import { AuditService } from '../audit/audit.service';
 import { AiUsageService } from '../common/ai-usage.service';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
 import { chat as llmChat } from '../common/llm';
+import { FIXES_PER_DAY, FIX_ACTION, FIX_SYSTEM, applyFix, fixClips, fixFields, fixQuestion, parseFix, quickFix } from './design-fix';
 import { addDaysToKey, dayKeyTz } from '../common/salon-time';
 import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { SocialPublishService } from './social-publish.service';
@@ -873,6 +874,64 @@ export class PlanDraftService {
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
   }
+
+  /**
+   * rt698 — "Sửa chỗ sai": the staff say what is wrong on this post's design and the machine corrects THAT, keeping
+   * the design (design-fix.ts). Kept apart from "Thiết kế lại toàn bộ" above: this never turns to another look, and
+   * when it cannot find what to correct it changes nothing. The post's own salon only; the team only; every
+   * correction is written to the audit log with what was asked and what was changed.
+   */
+  async fixPost(user: AuthenticatedUser, postId: unknown, body: unknown) {
+    const tenantId = this.team(user);
+    const prompt = String((body as { prompt?: unknown } | null)?.prompt ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
+    if (prompt.length < 4) throw new BadRequestException('Ghi rõ chỗ sai và muốn sửa thành gì (ví dụ: đổi "Pedcure" thành "Pedicure").');
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), tenantId }, select: { id: true, status: true, scheduledAt: true, designSpec: true, designState: true } }).catch(() => null);
+    if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài này.');
+    if (p.status === 'posted' || p.status === 'publishing') throw new BadRequestException('Bài đã đăng, không sửa thiết kế được.');
+    if (p.status !== 'draft' && p.status !== 'scheduled') throw new BadRequestException('Bài này không còn ở trạng thái sửa được.');
+    if (p.designState === 'todo') throw new BadRequestException('Máy đang dựng bài này. Đợi dựng xong rồi sửa.');
+    if (new Date(p.scheduledAt).getTime() < Date.now() + 30 * 60 * 1000) throw new BadRequestException('Bài sắp tới giờ đăng, không kịp dựng lại.');
+    const spec = (p.designSpec ?? null) as Record<string, unknown> | null;
+    const fields = fixFields(spec);
+    if (!spec || (spec.kind !== 'photo' && spec.kind !== 'reel') || !fields.length) throw new BadRequestException('Bài này không do máy thiết kế nên không sửa chi tiết ở đây được. Bấm "Sửa bài" để đổi ảnh hoặc chữ.');
+    const info = await this.info(tenantId);
+    const ids = (Array.isArray(spec.assetIds) ? spec.assetIds : []).map(String);
+    const rows: Row[] = spec.kind === 'reel' && ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, category: true } }).catch(() => []) : [];
+    const clips = fixClips(spec, rows.map((r) => ({ id: String(r.id), mediaType: r.mediaType, category: r.category })));
+    // a correction written as "A" thành "B" is read here, with no model; anything else is read by the model, within the shop's daily number
+    let ask = quickFix(prompt, fields); const by = ask ? 'quick' : 'ai';
+    if (!ask) {
+      if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) throw new BadRequestException('Máy chưa đọc được câu này. Ghi theo mẫu: đổi "chữ sai" thành "chữ đúng".');
+      const today: number = await this.db.auditLog?.count({ where: { tenantId, action: FIX_ACTION, createdAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) } } }).catch(() => 0) ?? 0;
+      if (today >= FIXES_PER_DAY) throw new BadRequestException(`Hôm nay tiệm này đã dùng hết ${FIXES_PER_DAY} lần sửa bằng máy. Ghi theo mẫu: đổi "chữ sai" thành "chữ đúng" (không tính lượt), hoặc thử lại ngày mai.`);
+      const out = await this.askFix({
+        system: FIX_SYSTEM,
+        messages: [{ role: 'user', content: fixQuestion({ shop: info.name, trade: info.trade, language: LANG_NAME[info.lang].en, kind: spec.kind === 'reel' ? 'a short vertical video' : 'a picture post', fields, clips, accent: String(spec.accent ?? ''), music: spec.kind === 'reel' ? spec.music !== false : null, prompt }) }],
+        max_tokens: 500, timeoutMs: 30_000,
+      }).catch(() => ({ ok: false }) as { ok: false });
+      const reply = out.ok ? (out as Row).reply : null;
+      this.usage?.record({ feature: 'autopilot', tenantId, model: reply?.usage?.model ?? 'unknown', input: reply?.usage?.input ?? 0, output: reply?.usage?.output ?? 0, failed: !out.ok });
+      const text = ((reply?.content ?? []) as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text || '').join('\n');
+      ask = parseFix(text);
+      if (!ask) {
+        // (counted, so a bad day cannot run past the daily number)
+        await this.audit?.log({ tenantId, userId: user.userId ?? null, action: FIX_ACTION, resourceType: 'scheduled_post', resourceId: p.id, metadata: { prompt, by, failed: true } }).catch(() => undefined);
+        return { ok: false, id: p.id, understood: '', applied: [], skipped: [], cannot: 'Máy chưa đọc được yêu cầu này. Ghi rõ hơn chỗ sai và muốn sửa thành gì. Bài được giữ nguyên.' };
+      }
+    }
+    const res = applyFix(spec, ask, info.lang, info.name);
+    if (!res.applied.length) {
+      await this.audit?.log({ tenantId, userId: user.userId ?? null, action: FIX_ACTION, resourceType: 'scheduled_post', resourceId: p.id, metadata: { prompt, by, applied: [], skipped: res.skipped } }).catch(() => undefined);
+      return { ok: false, id: p.id, understood: ask.understood, applied: [], skipped: res.skipped, cannot: ask.cannot || (res.skipped.length ? '' : 'Máy không thấy phần nào trong thiết kế cần sửa theo câu này. Bài được giữ nguyên; muốn đổi kiểu thiết kế thì bấm "Thiết kế lại toàn bộ".') };
+    }
+    const log = [...(Array.isArray(spec.fixes) ? (spec.fixes as unknown[]) : []).slice(-9), { at: new Date().toISOString(), by: user.userId ?? null, prompt, applied: res.applied }];
+    // only while the post is still what was read: a person may have changed it meanwhile
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] }, designState: p.designState }, data: { designState: 'todo', designSpec: { ...res.spec, fixes: log } as never } });
+    if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: FIX_ACTION, resourceType: 'scheduled_post', resourceId: p.id, metadata: { prompt, by, applied: res.applied, skipped: res.skipped } }).catch(() => undefined);
+    return { ok: true, id: p.id, understood: ask.understood, applied: res.applied, skipped: res.skipped, cannot: ask.cannot };
+  }
+  private askFix: typeof llmChat = llmChat;
 
   /** rt590: the team picks one of the drawn options; it becomes the post's picture (other slides stay). */
   async choose(user: AuthenticatedUser, day: unknown, opt: unknown) {

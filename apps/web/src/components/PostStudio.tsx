@@ -1,5 +1,6 @@
 'use client';
 
+import { needsApproval } from '../lib/approval';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { moveItem } from '../lib/reorder';
 import { dayKeyInTz, hourInTz, fmtInTz } from '../lib/datetime';
@@ -139,14 +140,16 @@ export interface StudioPost {
  */
 export { stillUp, takenDown, type PostResult };
 
-export type Tone = 'held' | 'failed' | 'blocked' | 'posted' | 'removed' | 'writing' | 'design' | 'approved' | 'ready' | 'plain';
+export type Tone = 'held' | 'failed' | 'blocked' | 'posted' | 'removed' | 'review' | 'writing' | 'design' | 'approved' | 'ready' | 'plain';
 
-export function postTone(p: { held?: unknown; blockers: string[]; status: string; stage?: Stage; approvedAt?: string | null; results?: PostResult[] }): Tone {
+export function postTone(p: { held?: unknown; blockers: string[]; status: string; stage?: Stage; approvedAt?: string | null; results?: PostResult[]; message?: string; media?: { url: string }[]; designing?: boolean }): Tone {
   if (p.held) return 'held';
   if (p.status === 'failed' || p.status === 'expired') return 'failed';
   if (p.status === 'posted') return takenDown(p) ? 'removed' : 'posted';
   // The team's own path, before anything the platform has to say about it: a
   // caption with no picture yet is "in design", not "blocked".
+  // rt710: words and picture are there and nothing is being drawn — it is not being written any more, it waits for a yes
+  if (needsApproval(p)) return 'review';
   if (p.stage === 'writing') return 'writing';
   if (p.stage === 'design') return 'design';
   if (p.blockers.length) return 'blocked';
@@ -175,6 +178,7 @@ export const TONES: Record<Tone, { bg: string; border: string; fg: string; bar: 
   held:    { bg: 'var(--c450a0a)', border: '#ef4444', fg: 'var(--cfecaca)', bar: '#ef4444', alarm: true,  icon: '🔴', vi: 'Khách yêu cầu sửa', en: 'Client asked for a change' },
   failed:  { bg: 'var(--c450a0a)', border: '#f87171', fg: 'var(--cfecaca)', bar: '#f87171', alarm: true,  icon: '⚠', vi: 'Đăng lỗi', en: 'Failed' },
   blocked: { bg: 'var(--c451a03)', border: '#f59e0b', fg: 'var(--ce2e8f0)', bar: '#f59e0b', alarm: true,  icon: '⚠', vi: 'Thiếu điều kiện đăng', en: 'Cannot publish as is' },
+  review:  { bg: 'var(--c1e293b)', border: '#f59e0b', fg: 'var(--ce2e8f0)', bar: '#f59e0b', alarm: false, icon: '●', vi: 'Chờ duyệt', en: 'Needs approval' },
   writing: { bg: 'var(--c1e293b)', border: '#60a5fa', fg: 'var(--ce2e8f0)', bar: '#60a5fa', alarm: false, icon: '✍', vi: 'Đang viết content', en: 'Writing' },
   design:  { bg: 'var(--c1e293b)', border: '#c084fc', fg: 'var(--ce2e8f0)', bar: '#c084fc', alarm: false, icon: '🎨', vi: 'Đang thiết kế', en: 'In design' },
   ready:   { bg: 'var(--c1e293b)', border: '#22c55e', fg: 'var(--ce2e8f0)', bar: '#22c55e', alarm: false, icon: '📅', vi: 'Đã chốt lịch · chờ khách duyệt', en: 'Scheduled · awaiting client' },
@@ -353,7 +357,7 @@ export function MonthCalendar({
         : (p.blockers[0] || '');
     const detail = t.alarm
       ? `${t.icon} ${vi ? t.vi : t.en}${alarmWhy ? ` — ${alarmWhy}` : ''}`
-      : tone === 'writing' || tone === 'design'
+      : tone === 'writing' || tone === 'design' || tone === 'review'
         ? `${t.icon} ${vi ? t.vi : t.en}${owner ? ` · ${owner}` : ''}`
         : tone === 'approved'
           ? `${t.icon} ${vi ? t.vi : t.en}${approvedLine(p, vi)}`

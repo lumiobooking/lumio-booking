@@ -90,6 +90,22 @@ describe('rt504 — PlanDraftService fences', () => {
     expect(publisher.save).toHaveBeenCalledTimes(1);
   });
 
+  it('rt710: "Duyệt" in the post window locks THAT post at the day and hour it has, through the same checks', async () => {
+    const { svc, publisher } = make(); const x = svc as unknown as Record<string, unknown>; const when = new Date(Date.now() + 3 * 86_400_000); when.setUTCHours(18, 30, 0, 0);
+    x.sheetOf = async () => ({}); x.viewOf = async () => { throw new Error('no plan day needed'); }; x.info = async () => ({ tz: 'UTC', lang: 'en', name: 'Vy Vy Nails' });
+    publisher.requestReview.mockResolvedValue(null); (publisher as Record<string, unknown>).kitForTenant = async () => ({ kit: { starter: '' }, shop: { name: 'Vy Vy Nails', phone: '(512) 886-8189' } });
+    const prisma = (svc as unknown as { prisma: { scheduledPost: { findFirst: jest.Mock } } }).prisma; let row: Record<string, unknown> | null = { id: 'p1', status: 'draft', channels: ['facebook', 'tiktok'], media: [{ url: 'https://x.test/a.mp4', kind: 'video' }], message: 'Fresh set today', designState: 'done', scheduledAt: when };
+    prisma.scheduledPost.findFirst.mockImplementation(async () => row);
+    await expect(svc.approvePost(owner, 'p1')).rejects.toThrow(/team Lumio/);
+    await svc.approvePost(support, 'p1');
+    expect(publisher.save).toHaveBeenCalledTimes(1); const [, body, o] = publisher.save.mock.calls[0] as unknown as [unknown, Record<string, unknown>, unknown];
+    expect(body).toMatchObject({ id: 'p1', status: 'scheduled', stage: 'ready', scheduledAt: `${when.toISOString().slice(0, 10)}T18:30` }); expect(o).toEqual({ unattended: true });
+    for (const c of prisma.scheduledPost.findFirst.mock.calls) expect((c[0] as { where: { tenantId: string } }).where.tenantId).toBe('tA');
+    const good = row!;
+    for (const [bad, why] of [[{ designState: 'todo' }, /đang dựng/], [{ media: [] }, /chưa có ảnh/], [{ scheduledAt: new Date(Date.now() - 1000) }, /đã qua/], [{ status: 'scheduled' }, /đã duyệt/], [{ message: 'Call (702) 555-0199' }, /không thuộc về tiệm/]] as const) { row = { ...good, ...bad }; await expect(svc.approvePost(support, 'p1')).rejects.toThrow(why); }
+    row = null; await expect(svc.approvePost(support, 'of-another-salon')).rejects.toThrow(/Không tìm thấy/); expect(publisher.save).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a day that is not a date', async () => {
     const { svc } = make();
     await expect(svc.draft(support, '../x')).rejects.toThrow(/YYYY-MM-DD/);

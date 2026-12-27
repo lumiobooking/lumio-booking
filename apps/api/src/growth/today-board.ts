@@ -45,6 +45,10 @@ export interface TodayFacts {
   /** Scheduled within the next 3 days but not finished (writing / design). */
   unfinished: { id: string; preview: string; stage: string; scheduledAt: string }[];
   /** Finished, not yet approved by the salon, scheduled within 3 days. */
+  /** rt710: drafts due within a day · drafts whose hour went by · videos no page is drawing */
+  due: { id: string; preview: string; stage: string; scheduledAt: string }[];
+  missed: { id: string; preview: string; stage: string; scheduledAt: string }[];
+  stuck: { id: string; preview: string; stage: string; scheduledAt: string }[];
   unapproved: { id: string; preview: string; sentAt: string; scheduledAt: string }[];
   lowReviews: { id: string; stars: number; name: string | null; text: string | null; at: string | null }[];
   threads: { id: string; name: string | null; text: string | null; at: string | null; followUp: boolean; note: string | null }[];
@@ -57,7 +61,7 @@ export interface TodayFacts {
 }
 
 export const emptyFacts = (): TodayFacts => ({
-  held: [], ideaChanges: [], failed: [], unfinished: [], unapproved: [], lowReviews: [], threads: [], stock: null, planned14: 0, tasks: [], steps: [],
+  held: [], ideaChanges: [], failed: [], unfinished: [], due: [], missed: [], stuck: [], unapproved: [], lowReviews: [], threads: [], stock: null, planned14: 0, tasks: [], steps: [],
 });
 
 const short = (s: string | null | undefined, n = 60) => {
@@ -132,10 +136,35 @@ export function buildToday(f: TodayFacts, now: Date, tz: string, done: Record<st
     source: `Messenger · ${ago(t.at, now)}`,
     href: `/salon/inbox`, at: t.at, canDone: true,
   });
+  for (const p of f.due) push({
+    key: `due:${p.id}`, level: 'now', kind: 'approval',
+    title: `Bài chưa duyệt, đăng trong ${Math.max(1, Math.round((new Date(p.scheduledAt).getTime() - now.getTime()) / 3_600_000))} giờ nữa`,
+    detail: `${quote(p.preview, 70)} · Không duyệt thì bài không đăng.`,
+    source: `Lịch content · ${dayLabel(p.scheduledAt, tz)}`,
+    href: `/salon/content?tab=queue&post=${p.id}&approve=1`, at: p.scheduledAt, canDone: false,
+  });
+  // one row a salon: on 27/12/2026 the list held 243 of these from 61 salons, and nothing else could be seen
+  if (f.missed.length) {
+    const last = f.missed[f.missed.length - 1]; const n = f.missed.length;
+    push({
+      key: `missed:${f.missed.map((p) => p.id).sort().join(',')}`, level: 'now', kind: 'approval',
+      title: n > 1 ? `${n} bài lỡ giờ vì chưa duyệt` : `Bài ${dayLabel(last.scheduledAt, tz)} lỡ giờ vì chưa duyệt`,
+      detail: `${quote(last.preview, 70)}${n > 1 ? ` và ${n - 1} bài nữa trong 3 ngày qua` : ''} · Bài chưa đăng. Chọn giờ mới rồi duyệt, hoặc huỷ bài.`,
+      source: 'Lịch content',
+      href: `/salon/content?tab=queue&post=${last.id}&approve=1`, at: last.scheduledAt, canDone: true,
+    });
+  }
+  if (f.stuck.length) push({
+    key: `stuck:${f.stuck.map((p) => p.id).sort().join(',')}`, level: 'now', kind: 'post',
+    title: `${f.stuck.length} video chờ dựng quá 3 giờ`,
+    detail: 'Video chỉ được dựng khi có trang Máy dựng đang mở. Mở trang Máy dựng trên một máy luôn bật, hoặc mở bài và bấm “Thiết kế lại toàn bộ”.',
+    source: 'Máy dựng',
+    href: `/salon/content?tab=queue&post=${f.stuck[0].id}&approve=1`, at: f.stuck[0].scheduledAt, canDone: false,
+  });
   for (const p of f.unfinished) push({
     key: `unfinished:${p.id}`, level: 'today', kind: 'post',
-    title: `Bài ${dayLabel(p.scheduledAt, tz)} ${STAGE_VI[p.stage] ?? 'chưa xong'}`,
-    detail: `${quote(p.preview, 70)} · Bài chưa xong thì không lên lịch đăng.`,
+    title: `Bài ${dayLabel(p.scheduledAt, tz)} ${STAGE_VI[p.stage] ?? 'chưa duyệt'}`,
+    detail: `${quote(p.preview, 70)} · Bài chưa duyệt thì không lên lịch đăng.`,
     source: 'Lịch content',
     href: `/salon/content?tab=queue&post=${p.id}`, at: p.scheduledAt, canDone: false,
   });

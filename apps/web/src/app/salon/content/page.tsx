@@ -13,6 +13,7 @@
  * back at them.
  */
 
+import { approvalQueue, hoursLeft, leftText, needsApproval } from '../../../lib/approval';
 import { useDesignFonts } from '../../../lib/design-fonts';
 import { clientProgress } from '../../../components/plan-sheet';
 import { PlanLinkButton } from '../../../components/PlanLinkButton';
@@ -801,6 +802,8 @@ function Inner() {
   const [aheadBusy, setAheadBusy] = useState(false);
   /** The post open in the reading view — never the editor — on the schedule. */
   const [detailId, setDetailId] = useState<string | null>(null);
+  // rt710: approving one after another — the posts left for later in this round, or null when not in a round
+  const [round, setRound] = useState<{ later: string[]; done: number } | null>(null);
   /**
    * The zone the composer's digits belong to. Salon time by default — the
    * one a shop owner means — and switchable, because a writer in Vietnam
@@ -952,6 +955,8 @@ function Inner() {
     const post = q.get('post');
     const chat = q.get('chat');
     if (post) { setFocusPost(post); setView('list'); setWorkFilter('all'); }
+    // rt710: a link from the unapproved list opens the post itself, ready to approve
+    if (post && q.get('approve') === '1') { setTab('queue'); setDetailId(post); }
     if (chat) setFocusChat(chat);
   }, []);
   /** The shop's raw files — folded away unless something new arrived. */
@@ -1709,7 +1714,7 @@ function Inner() {
     switch (workFilter) {
       case 'held': return all.filter((p) => p.held);
       case 'problem': return all.filter((p) => open(p) && !p.held && (p.status === 'failed' || p.status === 'expired' || p.blockers.length > 0));
-      case 'writing': return all.filter((p) => open(p) && p.stage === 'writing');
+      case 'writing': return all.filter((p) => open(p) && p.stage === 'writing' && !needsApproval(p));
       case 'design': return all.filter((p) => open(p) && p.stage === 'design');
       case 'ready': return all.filter((p) => p.status === 'scheduled' && !p.held && !p.approvedAt);
       case 'approved': return all.filter((p) => p.status === 'scheduled' && !p.held && Boolean(p.approvedAt));
@@ -2200,6 +2205,26 @@ function Inner() {
   const connScopes = queue?.connected?.missingScopes;
   const connHealthy = Boolean(queue?.connected) && (connScopes == null || connScopes.length === 0) && !queue?.tiktok?.needsReconnect;
 
+  // rt710: finished drafts waiting for a yes — one line, one button, soonest first
+  const approvals = approvalQueue(queue?.posts ?? []);
+  const approvalStrip = canEditPlan && (approvals.ahead.length > 0 || approvals.missed.length > 0) ? (() => {
+    const first = approvals.ahead[0]; const soon = approvals.missed.length > 0 || (first ? hoursLeft(first.scheduledAt) < 24 : false); const ink = soon ? 'var(--ink-bad)' : 'var(--ink-warn)';
+    return (
+      <div style={{ ...ui.card, marginBottom: 12, padding: '12px 14px', border: `1.5px solid ${ink}`, display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' }}>
+        <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: ink }}>
+            {[approvals.ahead.length ? T(`${approvals.ahead.length} bài chờ duyệt`, `${approvals.ahead.length} to approve`) : '', approvals.missed.length ? T(`${approvals.missed.length} bài lỡ giờ vì chưa duyệt`, `${approvals.missed.length} missed`) : ''].filter(Boolean).join(' · ')}
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 2 }}>
+            {first ? T(`Bài gần nhất ${leftText(first.scheduledAt)}. Không duyệt thì bài không đăng.`, `The next is due with ${leftText(first.scheduledAt, false)}. Unapproved posts do not go out.`) : T('Bài chưa đăng. Mở bài, chọn giờ mới rồi duyệt.', 'They did not go out. Open one, choose a new time, then approve.')}
+          </div>
+        </div>
+        {approvals.missed.length > 0 && <button type="button" onClick={() => { setRound(null); setDetailId(approvals.missed[0].id); }} style={{ minHeight: 44, padding: '0 14px', borderRadius: 9, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Xem bài lỡ giờ', 'See missed')}</button>}
+        {first && <button type="button" onClick={() => { setRound({ later: [], done: 0 }); setDetailId(first.id); }} style={{ minHeight: 44, padding: '0 18px', borderRadius: 9, border: '1px solid transparent', background: '#15803d', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{T('Duyệt lần lượt', 'Approve one by one')}</button>}
+      </div>
+    );
+  })() : null;
+
   // rt529: the work board sits on top of Lịch content, in both views; a tile filters the list.
   const workStrip = queue && (() => {
                 const all = queue.posts;
@@ -2208,7 +2233,7 @@ function Inner() {
                 const counts = {
                   held: all.filter((p) => p.held).length,
                   problem: all.filter((p) => open(p) && !p.held && (p.status === 'failed' || p.status === 'expired' || p.blockers.length > 0)).length,
-                  writing: all.filter((p) => open(p) && p.stage === 'writing').length,
+                  writing: all.filter((p) => open(p) && p.stage === 'writing' && !needsApproval(p)).length,
                   design: all.filter((p) => open(p) && p.stage === 'design').length,
                   ready: all.filter((p) => p.status === 'scheduled' && !p.held && !p.approvedAt).length,
                   approved: all.filter((p) => p.status === 'scheduled' && !p.held && Boolean(p.approvedAt)).length,
@@ -2327,11 +2352,28 @@ function Inner() {
         if (!p) return null;
         return (
           <PostDetailModal
+            key={p.id}
             post={p}
             vi={vi}
             salonTz={aheadTz || salonTz()}
             busy={queueBusy}
-            onClose={() => setDetailId(null)}
+            onClose={() => { setDetailId(null); setRound(null); }}
+            onApprove={canEditPlan && p.status === 'draft' ? async () => {
+              try {
+                const res = await apiFetch<{ skipped?: { channel: string; why: string }[] }>(`/content/plan-sheet/draft/post/${p.id}/approve`, { method: 'POST', token });
+                void res;
+                const next = round ? approvalQueue(queue?.posts ?? []).ahead.find((x) => x.id !== p.id && !round.later.includes(x.id)) : null;
+                setDetailId(next?.id ?? null); setRound(next && round ? { ...round, done: round.done + 1 } : null);
+                setPostNote(next ? null : T('Đã duyệt. Bài sẽ tự đăng đúng giờ.', 'Approved. It will go out on time.'));
+                await loadQueue(); void loadSheet(sheet?.month);
+                return null;
+              } catch (e) { return e instanceof Error ? e.message : 'error'; }
+            } : null}
+            turn={round ? (() => { const left = approvalQueue(queue?.posts ?? []).ahead.filter((x) => !round.later.includes(x.id)); return left.some((x) => x.id === p.id) ? { n: round.done + round.later.length + 1, of: round.done + round.later.length + left.length } : null; })() : null}
+            onSkip={round ? () => {
+              const later = [...round.later, p.id]; const next = approvalQueue(queue?.posts ?? []).ahead.find((x) => !later.includes(x.id));
+              setDetailId(next?.id ?? null); setRound(next ? { ...round, later } : null);
+            } : null}
             onEdit={() => {
               setDetailId(null);
               // rt544: Edit always opens the full composer — its footer and its "not this salon's details" check
@@ -3186,7 +3228,7 @@ function Inner() {
               <button type="button" onClick={() => newPost()} style={{ marginLeft: 'auto', minHeight: 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--cf1f5f9)', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>＋ {T('Bài mới', 'New post')}</button>
             </div>
           )}
-          {tab === 'queue' && <div style={{ marginBottom: 12 }}>{workStrip}</div>}
+          {tab === 'queue' && <div style={{ marginBottom: 12 }}>{approvalStrip}{workStrip}</div>}
           {tab === 'queue' && planView === 'cal' && (
             <>
               {/* ---- the month, in the owner's words ----

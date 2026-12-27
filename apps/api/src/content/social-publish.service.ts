@@ -919,7 +919,7 @@ export class SocialPublishService {
       const media = this.mediaOf(r);
       const design = { spec: (r.designSpec ?? null) as { assetIds?: unknown[] } | null, state: (r as { designState?: string | null }).designState ?? null };
       const channels = this.channelsOf(r);
-      const plan = planPublish({ channels, message: r.message, media, tiktok: this.tiktokOf(r), tiktokText: cctx && channels.includes('tiktok') ? channelCaption('tiktok', r.message, cctx) : null }, conn?.page ?? null, gbp, tt, igd);
+      const plan = planPublish({ unattended: r.status === 'scheduled', channels, message: r.message, media, tiktok: this.tiktokOf(r), tiktokText: cctx && channels.includes('tiktok') ? channelCaption('tiktok', r.message, cctx) : null }, conn?.page ?? null, gbp, tt, igd);
       return {
         id: r.id,
         ideaId: r.ideaId,
@@ -1065,7 +1065,7 @@ export class SocialPublishService {
     tiktok?: unknown;
     google?: unknown;
     comments?: unknown;
-  }) {
+  }, /** rt710: approved in one press — a TikTok with no privacy level chosen is left out, as when the clock sends it */ o: { unattended?: boolean } = {}) {
     const tenantId = this.tenantId(user);
     const channels = (body.channels ?? ['facebook']).filter((c) => (CHANNELS as unknown[]).includes(c));
     // rt601: no national flag in anything Lumio posts for a shop — taken out where every post's text is saved
@@ -1116,7 +1116,7 @@ export class SocialPublishService {
       // Refuse at write time, while the person who wrote it is still looking at
       // it, rather than failing in a scheduler run nobody is watching.
       const conn = await this.pageFor(tenantId);
-      const plan = planPublish({ channels, message, media, tiktok: tiktokOpts, tiktokText: await this.ttText(tenantId, message, channels), gbpAck: googleOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
+      const plan = planPublish({ unattended: o.unattended, channels, message, media, tiktok: tiktokOpts, tiktokText: await this.ttText(tenantId, message, channels), gbpAck: googleOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       if (!plan.ready) throw new BadRequestException(plan.problems.join(' '));
       if (plan.plans.some((p) => p.channel === 'google')) {
         const g = await this.googleGate(tenantId, message, media, { ack: googleOpts?.ack ?? null, enforceAi: true });

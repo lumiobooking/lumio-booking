@@ -62,6 +62,12 @@ export class PlanDraftController {
     return this.drafts.fixPost(user, id, body);
   }
 
+  /** rt710: "Duyệt" for the ONE post open on the calendar — locks it at the day and hour it has. Team only; this salon's posts only. */
+  @Post('post/:id/approve')
+  approvePost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.drafts.approvePost(user, id);
+  }
+
   @Post('post/:id/redesign')
   redesignPost(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.drafts.redesignPost(user, id);

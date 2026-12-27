@@ -35,6 +35,7 @@ import { enterSupportSession } from '../../lib/support-session';
 import { fresh } from '../../lib/live';
 import { useIsMobile } from '../../lib/responsive';
 import { groupInbox, groupSummary, type InboxItem } from '../../lib/inbox-groups';
+import { ApprovalAlert } from '../../components/ApprovalAlert';
 import { LumioLogo } from '../../components/LumioLogo';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { TeamBell, noticesByTenant, noticeSummary, ago as agoShort, type RowNotice, type TeamNotice } from '../../components/TeamBell';
@@ -715,6 +716,9 @@ export default function AgencyPage() {
             Sign out
           </button>
         </div>
+
+        {/* rt710: posts due soon that nobody approved — first thing seen, gone when there are none */}
+        <ApprovalAlert token={token} onOpen={(i) => { void enter(rows.find((x) => x.id === i.tenantId) ?? { id: i.tenantId, name: i.salon, slug: '', status: 'ACTIVE', createdAt: '' }, `/salon/content?tab=queue&post=${i.id}&approve=1`); }} />
 
         {/* The bench: two people running thirty clients answer "what now" more often than "open which salon". */}
         <div className="ag-scroll" style={{ display: 'flex', gap: 8, marginBottom: 14, overflowX: 'auto' }}>

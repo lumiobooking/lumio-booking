@@ -227,7 +227,7 @@ export function draftAsk(o: { shop: string; city: string; trade: string; lang: '
 /**
  * rt589 — what the machine designs for a plan day, from the bin items picked
  * for it: one clip → a reel cut from it; photos for a video day → a photo reel
- * (slideshow); photos otherwise → a designed cover (an album keeps its other
+ * (slideshow, even from a single one); photos otherwise → a designed cover (an album keeps its other
  * photos as slides). Nothing picked → nothing to design. Pure.
  */
 export function designKindFor(format: string, picked: Pick<BinItem, 'id' | 'mediaType'>[]): { kind: 'video' | 'slideshow' | 'photo' | 'carousel'; assetIds: string[] } | null {
@@ -236,7 +236,8 @@ export function designKindFor(format: string, picked: Pick<BinItem, 'id' | 'medi
   const photos = picked.filter((a) => a.mediaType !== 'video');
   const video = /video|reel|clip/i.test(format);
   if (clips.length) return { kind: 'video', assetIds: clips.slice(0, 3).map((a) => a.id) };
-  if (video && photos.length >= 2) return { kind: 'slideshow', assetIds: photos.slice(0, 5).map((a) => a.id) };
+  // rt710: a video day with one photo is still a video — one source is cut four ways, as one clip is
+  if (video && photos.length >= 1) return { kind: 'slideshow', assetIds: photos.slice(0, 5).map((a) => a.id) };
   return { kind: photos.length > 1 ? 'carousel' : 'photo', assetIds: photos.map((a) => a.id) };
 }
 

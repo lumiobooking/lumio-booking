@@ -1,5 +1,6 @@
 'use client';
 
+import { needsApproval } from '../lib/approval';
 import { DesignHint, type HintBody } from './DesignHint';
 import { DesignFix } from './DesignFix';
 import type { FixResult } from '../lib/design-fix';
@@ -70,6 +71,8 @@ export interface DetailPost {
   /** rt631: bookings made through this post's own link (null: the post went out before links were marked) */
   bookings?: number | null;
   /** rt619: for a video, how it was cut — and, when the new edit did not run, why and what to do */
+  /** TikTok's choices for this post (absent: nobody chose who may see it) */
+  tiktok?: unknown;
   /** rt709: channels left out because the shop has not connected them */
   skipped?: { channel: string; reason: string }[];
   reelCut?: { name: string; ok: boolean };
@@ -103,7 +106,7 @@ const fmtWall = (w: string, vi: boolean) => {
 };
 
 export function PostDetailModal({
-  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onHint, onFix, onChoose, busy,
+  post, vi, salonTz, onClose, onEdit, onPublish, onPublishWithout, onCancel, onRedesign, onRewrite, onDesign, onHint, onFix, onChoose, onApprove, turn, onSkip, busy,
 }: {
   post: DetailPost;
   vi: boolean;
@@ -111,6 +114,11 @@ export function PostDetailModal({
   onClose: () => void;
   onEdit: () => void;
   onPublish?: (() => void) | null;
+  /** rt710: "Duyệt" — lock this draft on the calendar at the time it has. Resolves to null when done, or to the reason it could not be */
+  onApprove?: (() => Promise<string | null>) | null;
+  /** rt710: approving one after another: this is the n-th of so many; `onSkip` leaves it for later and shows the next */
+  turn?: { n: number; of: number } | null;
+  onSkip?: (() => void) | null;
   /** Post again with the failing channel dropped from this post (see failedChannel). */
   onPublishWithout?: ((channel: string) => void) | null;
   onCancel?: (() => void) | null;
@@ -135,6 +143,8 @@ export function PostDetailModal({
   const [mk, setMk] = useState<{ busy: boolean; note: string }>({ busy: false, note: '' });
   // rt685: the "Viết lại content" row — closed until asked for
   const [rw, setRw] = useState<{ open: boolean; ask: string; busy: boolean; note: string; bad: boolean }>({ open: false, ask: '', busy: false, note: '', bad: false });
+  // rt710: the approval's own answer
+  const [ok, setOk] = useState<{ busy: boolean; note: string }>({ busy: false, note: '' });
   // rt679: which channel's text is being read
   const [seeCh, setSeeCh] = useState<string | null>(null);
   // rt605: this window draws the new design itself, so it needs the designer's typefaces
@@ -148,6 +158,12 @@ export function PostDetailModal({
   }, []);
   const T = (a: string, b: string) => ind(vi ? a : b);
   const mobile = useIsMobile(760);
+  // rt710: is it finished work (then "Đang viết" is not said of it), and what keeps it from being approved right now
+  const finished = needsApproval(post);
+  const cannot = post.designing ? T('Máy đang dựng hình/video. Dựng xong sẽ duyệt được.', 'The design is still being drawn.')
+    : !post.media?.length ? T('Bài chưa có ảnh hoặc video nên chưa duyệt được.', 'No picture or video yet.')
+      : !post.message?.trim() ? T('Bài chưa có nội dung nên chưa duyệt được.', 'No caption yet.')
+        : new Date(post.scheduledAt).getTime() <= Date.now() ? T('Giờ đăng của bài đã qua, bài chưa đăng. Bấm Sửa bài, chọn giờ mới rồi duyệt.', 'Its time has passed and it did not go out. Press Edit, choose a new time, then approve.') : '';
   // "instagram: User access is restricted · facebook: …" — the error names the
   // channel that failed. When only ONE channel is failing and the post has
   // others, the honest fast fix is to send it without that channel.
@@ -256,7 +272,8 @@ export function PostDetailModal({
           <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingRight: 4 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: st.ink, padding: '3px 9px', borderRadius: 20, border: `1px solid ${'var(--c334155)'}` }}>{vi ? st.vi : st.en}</span>
-            {post.stage && !live && <span style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{vi ? STAGE[post.stage]?.vi : STAGE[post.stage]?.en}</span>}
+            {turn && <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-warn)' }}>{T(`Bài ${turn.n} trên ${turn.of} cần duyệt`, `${turn.n} of ${turn.of} to approve`)}</span>}
+            {post.stage && !live && !finished && <span style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{vi ? STAGE[post.stage]?.vi : STAGE[post.stage]?.en}</span>}
             {post.held && <span style={{ fontSize: 11, color: 'var(--ink-bad)', fontWeight: 600 }}>🔴 {T('Tiệm đang chờ trả lời', 'Client is waiting')}</span>}
             <button type="button" onClick={onClose} aria-label="close" style={{ marginLeft: 'auto', width: 30, height: 30, borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', cursor: 'pointer', fontSize: 16, fontFamily: 'inherit' }}>×</button>
           </div>
@@ -471,10 +488,31 @@ export function PostDetailModal({
             </div>
           )}
           </div>
+          {/* rt710: the one thing a finished draft needs, first and largest; what else can be done stays below it */}
+          {onApprove && post.status === 'draft' && (
+            <div style={{ flex: '0 0 auto', display: 'grid', gap: 6, paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" disabled={busy || ok.busy || redo.busy || Boolean(cannot)}
+                  onClick={async () => { setOk({ busy: true, note: '' }); const why = await onApprove(); setOk({ busy: false, note: why ?? '' }); }}
+                  style={{ flex: '1 1 260px', minHeight: 48, padding: '0 18px', borderRadius: 10, border: '1px solid transparent', background: cannot ? 'var(--c334155)' : '#15803d', color: cannot ? 'var(--c94a3b8)' : '#fff', fontWeight: 700, fontSize: 15, cursor: cannot || ok.busy ? 'default' : 'pointer', opacity: ok.busy ? 0.7 : 1, fontFamily: 'inherit' }}>
+                  {ok.busy ? T('Đang duyệt…', 'Approving…') : T(`Duyệt, đăng ${fmtWall(salonWall, vi)}`, `Approve for ${fmtWall(salonWall, vi)}`)}
+                </button>
+                {onSkip && (
+                  <button type="button" disabled={ok.busy} onClick={onSkip} style={{ minHeight: 48, padding: '0 16px', borderRadius: 10, border: '1px solid var(--c475569)', background: 'transparent', color: 'var(--ce2e8f0)', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    {T('Để sau, xem bài kế', 'Later, show the next')}
+                  </button>
+                )}
+              </div>
+              {(ok.note || cannot) && <div role={ok.note ? 'alert' : undefined} style={{ fontSize: 13, lineHeight: 1.5, color: ok.note ? 'var(--ink-bad)' : 'var(--ink-warn)' }}>{ok.note || cannot}</div>}
+              {!cannot && post.channels.includes('tiktok') && !post.tiktok && !post.skipped?.some((x) => x.channel === 'tiktok') && (
+                <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--ink-warn)' }}>{T('TikTok chưa chọn ai được xem, nên duyệt bây giờ thì bài bỏ qua TikTok. Muốn đăng cả TikTok: bấm Sửa bài để chọn.', 'Nobody chose who may see this on TikTok, so approving now leaves TikTok out. To include it, press Edit and choose.')}</div>
+              )}
+            </div>
+          )}
           {/* rt700: the actions are always in reach — what is above them scrolls, they do not */}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: '0 0 auto', paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
             {!live && (
-              <button type="button" onClick={onEdit} disabled={busy} style={{ minHeight: 38, padding: '0 16px', borderRadius: 9, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+              <button type="button" onClick={onEdit} disabled={busy} style={{ minHeight: 38, padding: '0 16px', borderRadius: 9, border: onApprove ? '1px solid var(--c475569)' : '1px solid transparent', background: onApprove ? 'transparent' : '#6366f1', color: onApprove ? 'var(--ce2e8f0)' : '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                 ✏️ {T('Sửa bài', 'Edit')}
               </button>
             )}
@@ -503,7 +541,7 @@ export function PostDetailModal({
               </button>
             )}
             {onPublish && !live && post.status !== 'cancelled' && (
-              <button type="button" onClick={onPublish} disabled={busy} style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: '1px solid #22c55e', background: 'rgba(34,197,94,.14)', color: 'var(--ink-good)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
+              <button type="button" onClick={onPublish} disabled={busy} style={{ minHeight: 38, padding: '0 14px', borderRadius: 9, border: onApprove ? '1px solid var(--c475569)' : '1px solid #22c55e', background: onApprove ? 'transparent' : 'rgba(34,197,94,.14)', color: onApprove ? 'var(--ce2e8f0)' : 'var(--ink-good)', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                 🚀 {T('Đăng ngay', 'Post now')}
               </button>
             )}

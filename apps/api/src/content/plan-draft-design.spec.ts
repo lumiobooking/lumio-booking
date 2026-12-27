@@ -14,8 +14,8 @@ describe('what the machine designs for a plan day', () => {
   it('photos for a video day become a photo reel', () => {
     expect(designKindFor('reel', [photo('a'), photo('b'), photo('c')])).toEqual({ kind: 'slideshow', assetIds: ['a', 'b', 'c'] });
   });
-  it('one photo for a video day is still a designed cover', () => {
-    expect(designKindFor('video', [photo('a')])).toEqual({ kind: 'photo', assetIds: ['a'] });
+  it('rt710: one photo for a video day is still a video (one source, cut four ways)', () => {
+    expect(designKindFor('video', [photo('a')])).toEqual({ kind: 'slideshow', assetIds: ['a'] });
   });
   it('a poster day gets a designed cover; an album keeps its slides', () => {
     expect(designKindFor('poster', [photo('a')])).toEqual({ kind: 'photo', assetIds: ['a'] });

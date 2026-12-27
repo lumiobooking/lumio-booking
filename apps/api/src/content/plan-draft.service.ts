@@ -62,6 +62,9 @@ function channelNote(auto: { channels: string[]; skipped: { channel: string; why
   return auto.skipped.length ? `${on} Chưa thêm ${auto.skipped.map((x) => `${CH_VI[x.channel] ?? x.channel} (${x.why})`).join('; ')}` : on;
 }
 
+/** What an approval reads of a post. */
+const FINISH_SELECT = { id: true, status: true, channels: true, media: true, message: true, designState: true } as const;
+
 @Injectable()
 export class PlanDraftService {
   private readonly log = new Logger(PlanDraftService.name);
@@ -1010,8 +1013,36 @@ export class PlanDraftService {
     if (!isDayKey(day)) throw new BadRequestException('day must be YYYY-MM-DD');
     const e = (await this.sheetOf(tenantId, day.slice(0, 7)))[day];
     if (!e?.postId) throw new BadRequestException('Ngày này chưa có bài nháp.');
-    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: { id: true, status: true, channels: true, media: true, message: true, designState: true } }).catch(() => null);
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: e.postId, tenantId }, select: FINISH_SELECT }).catch(() => null);
     if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài của ngày này.');
+    const r = await this.finishOne(user, tenantId, p, e, day, body);
+    return { ok: true, view: await this.viewOf(tenantId, day), ...r };
+  }
+
+  /**
+   * rt710 — "Duyệt" in the post window: the same approval as the day panel's, for the ONE post open on the calendar, at
+   * the day and hour it already has (a post moved on the calendar is approved where it now is). The same checks run:
+   * the shop's own contact details, one language, each channel's rules. A TikTok nobody chose a privacy level for is
+   * left out and named, never a reason to refuse the rest. This salon's posts only; the team only.
+   */
+  async approvePost(user: AuthenticatedUser, postId: unknown) {
+    const tenantId = this.team(user);
+    const p: Row = await this.db.scheduledPost.findFirst({ where: { id: String(postId ?? ''), tenantId }, select: { ...FINISH_SELECT, scheduledAt: true } }).catch(() => null);
+    if (!p || p.status === 'cancelled') throw new NotFoundException('Không tìm thấy bài này.');
+    if (p.status !== 'draft') throw new BadRequestException('Bài này đã duyệt rồi.');
+    if (p.designState === 'todo') throw new BadRequestException('Máy đang dựng hình/video cho bài này. Đợi dựng xong, xem lại rồi duyệt.');
+    if (!(Array.isArray(p.media) && p.media.length)) throw new BadRequestException('Bài chưa có ảnh hoặc video. Bấm "Sửa bài" để thêm, hoặc để máy thiết kế.');
+    const at = new Date(p.scheduledAt);
+    if (at.getTime() < Date.now()) throw new BadRequestException('Giờ đăng của bài đã qua. Bấm "Sửa bài", chọn giờ mới rồi duyệt.');
+    const info = await this.info(tenantId); const day = dayKeyTz(at, info.tz);
+    const time = new Intl.DateTimeFormat('en-GB', { timeZone: info.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+    const e = Object.values(await this.sheetOf(tenantId, day.slice(0, 7))).find((x) => x.postId === p.id) ?? ({ day, postId: p.id, air: [] } as unknown as PlanSheet[string]);
+    const r = await this.finishOne(user, tenantId, p, e, day, { action: 'send', time }, true);
+    await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.post_locked', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, time } }).catch(() => undefined);
+    return { ok: true, id: p.id, ...r };
+  }
+
+  private async finishOne(user: AuthenticatedUser, tenantId: string, p: Row, e: PlanSheet[string], day: string, body: { message?: unknown; media?: unknown; action?: unknown; time?: unknown; tiktok?: unknown }, leaveOutTikTok = false) {
     if (p.status === 'posted') throw new BadRequestException('Bài đã đăng rồi.');
     const action = body?.action === 'send' ? 'send' : body?.action === 'design' ? 'design' : 'save';
     const message = typeof body?.message === 'string' ? body.message.slice(0, 63206) : String(p.message ?? '');
@@ -1064,11 +1095,11 @@ export class PlanDraftService {
     await this.publisher.save(user, {
       id: p.id, channels, message, media, scheduledAt: `${day}T${time}`, ...(tiktok ? { tiktok } : {}),
       status: action === 'send' ? 'scheduled' : 'draft', stage: action === 'send' ? 'ready' : action === 'design' ? 'design' : 'writing',
-    });
+    }, ...(leaveOutTikTok ? [{ unattended: true }] : []));
     if (action === 'send') {
       await this.publisher.requestReview(user, p.id, 'Bài mới theo Plan tháng — mời anh/chị xem và bấm duyệt ạ.').catch((err) => this.log.warn(`review ask ${p.id}: ${(err as Error).message}`));
     }
-    return { ok: true, view: await this.viewOf(tenantId, day), channels, skipped: auto.skipped };
+    return { channels, skipped: auto.skipped };
   }
 
   // ------------------------------------------------------------------ rt595: the week in one approval

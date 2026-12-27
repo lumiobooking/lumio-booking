@@ -63,6 +63,17 @@ describe('rt530 — Hôm nay (pure)', () => {
   });
 });
 
+describe('rt710 — posts nobody approved', () => {
+  const at = (h: number) => new Date(NOW.getTime() + h * 3_600_000).toISOString(); const row = (id: string, h: number) => ({ id, preview: `Post ${id}`, stage: 'writing', scheduledAt: at(h) });
+  it('due within a day is for now, each on its own; what went by is one row for the salon; both open the post ready to approve', () => {
+    const items = buildToday({ ...emptyFacts(), due: [row('d1', 5), row('d2', 20)], missed: [row('m1', -50), row('m2', -30), row('m3', -2)], unfinished: [row('u', 50)], stuck: [row('v', 10)] }, NOW, 'UTC');
+    const t = items.map((x) => [x.level, x.title]); expect(t.filter(([l]) => l === 'now').length).toBe(4);
+    expect(items.find((x) => x.key === 'due:d1')).toMatchObject({ title: 'Bài chưa duyệt, đăng trong 5 giờ nữa', href: '/salon/content?tab=queue&post=d1&approve=1' });
+    const m = items.filter((x) => x.key.startsWith('missed:')); expect(m.length).toBe(1); expect(m[0]).toMatchObject({ title: '3 bài lỡ giờ vì chưa duyệt', href: '/salon/content?tab=queue&post=m3&approve=1' });
+    expect(items.some((x) => x.title === '1 video chờ dựng quá 3 giờ')).toBe(true); expect(items.find((x) => x.key === 'unfinished:u')!.level).toBe('today');
+  });
+});
+
 describe('rt530 — every read is one salon’s own', () => {
   function fakePrisma() {
     const seen: unknown[] = [];

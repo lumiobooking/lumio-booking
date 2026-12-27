@@ -8,6 +8,7 @@ import { INDUSTRY_KEY, industryDef, resolveIndustry } from '../common/industry';
 import { GrowthService } from './growth.service';
 import { TASKS_KEY } from './team-tasks';
 import { PLAN_SHEET_KEY } from '../content/plan-sheet';
+import { DUE_H, HOUR, STUCK_H } from './approval-watch';
 import {
   buildToday, cleanDone, countToday, emptyFacts, sortToday, TODAY_DONE_KEY, type TodayFacts, type TodayItem,
 } from './today-board';
@@ -44,10 +45,10 @@ export class TodayBoardService {
     const two = new Date(now.getTime() - 2 * DAY);
     const posts = this.db.scheduledPost;
     const open = { notIn: ['posted', 'cancelled', 'expired'] };
-    const [held, failed, unfinished, unapproved, reviews, threads, follow, stock, planned, taskRow] = await Promise.all([
+    const [held, failed, coming, unapproved, reviews, threads, follow, stock, planned, taskRow] = await Promise.all([
       posts.findMany({ where: { tenantId, heldAt: { not: null }, status: open }, select: { id: true, message: true, heldAt: true, scheduledAt: true }, orderBy: { heldAt: 'asc' }, take: 20 }).catch(() => []),
       posts.findMany({ where: { tenantId, status: 'failed', scheduledAt: { gte: new Date(now.getTime() - 7 * DAY) } }, select: { id: true, message: true, lastError: true, scheduledAt: true }, orderBy: { scheduledAt: 'desc' }, take: 20 }).catch(() => []),
-      posts.findMany({ where: { tenantId, stage: { in: ['writing', 'design'] }, status: open, heldAt: null, scheduledAt: { lte: soon } }, select: { id: true, message: true, stage: true, scheduledAt: true }, orderBy: { scheduledAt: 'asc' }, take: 20 }).catch(() => []),
+      posts.findMany({ where: { tenantId, status: 'draft', heldAt: null, scheduledAt: { gte: new Date(now.getTime() - 3 * DAY), lte: soon } }, select: { id: true, message: true, stage: true, scheduledAt: true, designState: true, designSpec: true, updatedAt: true }, orderBy: { scheduledAt: 'asc' }, take: 30 }).catch(() => []),
       posts.findMany({ where: { tenantId, stage: 'ready', status: { in: ['draft', 'scheduled'] }, approvedAt: null, heldAt: null, scheduledAt: { gte: now, lte: soon }, OR: [{ reviewRequestedAt: { lte: two } }, { reviewRequestedAt: null, updatedAt: { lte: two } }] }, select: { id: true, message: true, reviewRequestedAt: true, updatedAt: true, scheduledAt: true }, orderBy: { scheduledAt: 'asc' }, take: 20 }).catch(() => []),
       this.db.googleReview.findMany({ where: { tenantId, status: 'NEEDS_ATTENTION', createdAt: { gte: new Date(now.getTime() - 14 * DAY) } }, select: { id: true, starRating: true, reviewerName: true, comment: true, reviewCreatedAt: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 10 }).catch(() => []),
       this.db.messengerThread.findMany({ where: { tenantId, status: 'open', handoff: true, lastCustomerAt: { gte: new Date(now.getTime() - DAY) } }, select: { id: true, senderName: true, lastText: true, lastCustomerAt: true, readAt: true, lastMessageAt: true }, orderBy: { lastCustomerAt: 'desc' }, take: 20 }).catch(() => []),
@@ -80,7 +81,14 @@ export class TodayBoardService {
       }
     }
     f.failed = failed.map((p: Row) => ({ id: p.id, preview: p.message, error: p.lastError ?? null, scheduledAt: iso(p.scheduledAt) ?? '' }));
-    f.unfinished = unfinished.map((p: Row) => ({ id: p.id, preview: p.message, stage: p.stage, scheduledAt: iso(p.scheduledAt) ?? '' }));
+    // rt710: a draft is a post nobody approved. Its hour gone by → it did not go out; within a day → now; else → still to finish
+    const row = (p: Row) => ({ id: p.id, preview: p.message, stage: p.stage, scheduledAt: iso(p.scheduledAt) ?? '' });
+    const at = (p: Row) => new Date(p.scheduledAt).getTime() - now.getTime();
+    f.missed = coming.filter((p: Row) => at(p) <= 0).map(row);
+    f.due = coming.filter((p: Row) => at(p) > 0 && at(p) <= DUE_H * HOUR).map(row);
+    f.unfinished = coming.filter((p: Row) => at(p) > DUE_H * HOUR).map(row);
+    // a video is drawn by an open designer page: one waiting for hours means none is open
+    f.stuck = coming.filter((p: Row) => p.designState === 'todo' && p.designSpec?.kind === 'reel' && at(p) > 0 && now.getTime() - new Date(p.updatedAt).getTime() >= STUCK_H * HOUR).map(row);
     f.unapproved = unapproved.map((p: Row) => ({ id: p.id, preview: p.message, sentAt: iso(p.reviewRequestedAt ?? p.updatedAt) ?? '', scheduledAt: iso(p.scheduledAt) ?? '' }));
     f.lowReviews = reviews.map((r: Row) => ({ id: r.id, stars: Number(r.starRating) || 1, name: r.reviewerName ?? null, text: r.comment ?? null, at: iso(r.reviewCreatedAt ?? r.createdAt) }));
     // Waiting = the customer wrote after a person last read it.
@@ -149,7 +157,7 @@ export class TodayBoardService {
     const where: Row = { deletedAt: null, status: { notIn: ['CANCELLED', 'SUSPENDED'] } };
     if (!everyone) where.supportTeam = team; // no team → the salons no team owns yet
     const salons: Row[] = await this.db.tenant.findMany({
-      where, select: { id: true, name: true, slug: true, timezone: true, businessType: true, market: true }, orderBy: { name: 'asc' }, take: 80,
+      where, select: { id: true, name: true, slug: true, timezone: true, businessType: true, market: true }, orderBy: { name: 'asc' }, take: 400, // rt710: was 80 — with more salons than that the last ones of the alphabet were never on the list
     }).catch(() => []);
     const ind: Row[] = salons.length ? await this.db.setting.findMany({ where: { tenantId: { in: salons.map((s) => s.id) }, key: INDUSTRY_KEY }, select: { tenantId: true, value: true } }).catch(() => []) : [];
     const indOf = new Map(ind.map((r) => [r.tenantId, r.value]));
@@ -168,7 +176,7 @@ export class TodayBoardService {
       who: me?.firstName ?? null, team, everyone, at: now.toISOString(),
       salons: rows.length, idle: rows.filter((r) => r.items.length === 0).length,
       counts: countToday(flat), urgentSalons: new Set(flat.filter((x) => x.level === 'now').map((x) => x.tenantId)).size,
-      items: flat.slice(0, 400),
+      items: flat.slice(0, 1000),
     };
   }
 

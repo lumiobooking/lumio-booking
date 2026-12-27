@@ -63,17 +63,17 @@ export function ChannelDots({ channels, size = 7 }: { channels: Channel[]; size?
  * Outlined rather than filled on purpose — the colour has to carry in both
  * themes, and a hard-coded ink on a hard-coded fill cannot.
  */
-export function ChannelChips({ channels }: { channels: Channel[] }) {
+export function ChannelChips({ channels, planned }: { channels: Channel[]; /** rt702: these are only the channels the plan intends — no post exists yet (drawn fainter, with a dashed edge) */ planned?: boolean }) {
   const list = (['facebook', 'instagram', 'google', 'tiktok'] as Channel[]).filter((c) => channels?.includes(c));
   return (
-    <span title={list.map((c) => CHANNEL_NAME[c]).join(' + ')} style={{ display: 'inline-flex', gap: 3, alignItems: 'center', flexShrink: 0 }}>
+    <span title={`${planned ? 'Dự kiến: ' : 'Đăng lên: '}${list.map((c) => CHANNEL_NAME[c]).join(' + ')}`} style={{ display: 'inline-flex', gap: 3, alignItems: 'center', flexShrink: 0, opacity: planned ? 0.6 : 1 }}>
       {list.map((c) => (
         <span
           key={c}
           style={{
             fontSize: 10, fontWeight: 700, letterSpacing: .3, lineHeight: 1, // rt326: 8.5px was hard to read on a phone
             padding: '2px 3px', borderRadius: 3,
-            color: CHANNEL_COLOR[c], border: `1px solid ${CHANNEL_COLOR[c]}`,
+            color: CHANNEL_COLOR[c], border: `1px ${planned ? 'dashed' : 'solid'} ${CHANNEL_COLOR[c]}`,
           }}
         >{CHANNEL_SHORT[c]}</span>
       ))}

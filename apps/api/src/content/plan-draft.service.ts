@@ -784,7 +784,11 @@ export class PlanDraftService {
     // rt701: the edit is the trade's next in turn — never the one this reel just wore, and a board only with enough to lay on it (then with the shop's next turn through its scenes)
     const edit = story?.kind === 'ba' ? 'reveal' : reelFormatFor(style.key, turn, shop, sources);
     const { boardTurn: _old, ...plain } = spec as typeof spec & { boardTurn?: number }; void _old;
-    const turned = spec.kind === 'reel' ? { ...plain, reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    // rt702: ONE video file goes to every channel of the post, and TikTok may be added when the post is approved — so a plan
+    // reel is made to the strictest channel's rule: no web link (and never a phone number) is drawn inside the video.
+    // TikTok keeps such videos off its For You page and its checklist makes the staff confirm there is none; the link is
+    // in the caption or the bio on every channel anyway.
+    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is

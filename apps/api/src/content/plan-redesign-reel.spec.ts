@@ -41,6 +41,12 @@ describe('rt701 — a reel designed again is never cut the way it just was', () 
     expect(seen.has('board')).toBe(true); expect(turns.every((t) => Number.isInteger(t) && t >= 0)).toBe(true); expect([...seen].sort()).toEqual([...REELS_BY_TRADE.NAIL].sort());
   });
 
+  it('rt702: a plan reel carries no web link inside the video (one file goes to every channel, TikTok included); a picture post keeps its link', async () => {
+    const { svc, team, drawn, posts } = make(3); await svc.redesign(team('tenant-a'), day); const s = drawn();
+    expect(s.kind).toBe('reel'); expect(s.link).toBe(''); expect(String(s.salon)).toBe('Lumio Salon');
+    expect(JSON.stringify(posts[0].designSpec)).not.toMatch(/https?:|lumiobooking/);
+  });
+
   it('what a reel wore is what was really drawn, when the page said so', () => {
     expect(woreEdit({ kind: 'reel', reel: 'board', cut: 'reveal' })).toBe('reveal'); expect(woreEdit({ kind: 'reel', reel: 'beats' })).toBe('beats'); expect(woreEdit({ kind: 'reel', reel: 'beats', cut: 'plain' })).toBe('beats');
     expect(woreEdit({ kind: 'photo', reel: 'beats' })).toBeNull(); expect(woreEdit(null)).toBeNull(); expect(woreEdit({ kind: 'reel', reel: 'nope' })).toBeNull();

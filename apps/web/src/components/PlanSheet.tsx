@@ -38,11 +38,12 @@ import { RouteNote, type RouteNoteView } from './RouteNote';
  * Dates are the salon's calendar days; times on status chips are salon time.
  */
 
-export interface SheetPost { id: string; status: string; /** rt631 */ bookings?: number | null; scheduledAt: string; stage?: string | null; approvedAt?: string | null; held?: unknown }
+export interface SheetPost { id: string; /** rt702: the channels the post really goes to */ channels?: string[]; status: string; /** rt631 */ bookings?: number | null; scheduledAt: string; stage?: string | null; approvedAt?: string | null; held?: unknown }
 
 export { stepOf, type DayStep } from '../lib/plan-step';
 import { stepOf, type DayStep } from '../lib/plan-step';
 import { PlanDayLean } from './PlanDayLean';
+import { ChannelChips } from './PostStudio';
 
 /** What /content/ideas/for-day answers. */
 export interface DayIdeas {
@@ -258,7 +259,9 @@ export function PlanSheet({
             <div style={{ fontSize: compact ? 12 : 14, fontWeight: offRoute(e) ? 500 : 600, color: offRoute(e) ? 'var(--c94a3b8)' : 'var(--cf1f5f9)', lineHeight: 1.35, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: offRoute(e) ? 2 : 3, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}>
               {e.topic ? cellTitle(e.topic) : <span style={{ color: 'var(--c94a3b8)', fontWeight: 500 }}>{T('(chưa có chủ đề)', '(no topic yet)')}</span>}
             </div>
-            <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: compact ? 4 : 5, flexWrap: 'wrap', minWidth: 0 }}>
+            {/* rt702: which channels this day is for — the post's own once there is a post (solid), else the plan's intent (dashed) */}
+            {(() => { const real = post?.channels?.length ? post.channels : null; const list = (real ?? e.air ?? []) as Parameters<typeof ChannelChips>[0]['channels']; return list.length ? <div style={{ marginTop: 'auto', display: 'flex' }}><ChannelChips channels={list} planned={!real} /></div> : null; })()}
+            <div style={{ marginTop: (post?.channels?.length || e.air?.length) ? 2 : 'auto', display: 'flex', alignItems: 'center', gap: compact ? 4 : 5, flexWrap: 'wrap', minWidth: 0 }}>
               {e.format && <span title={formatOf(e.format, formats)?.[vi ? 'vi' : 'en']} style={{ fontSize: 11, color: 'var(--c94a3b8)', fontWeight: 600, whiteSpace: 'nowrap' }}>{iconOf(e.format)}{compact ? '' : ` ${formatOf(e.format, formats)?.[vi ? 'vi' : 'en'] ?? ''}`}</span>}
               {st ? (
                 <span style={{ marginLeft: 'auto', fontSize: compact ? 10 : 11, fontWeight: 700, padding: compact ? '1px 6px' : '2px 7px', borderRadius: 999, background: st.bg, color: st.ink, whiteSpace: 'nowrap' }}>{st.icon} {st.key === 'scheduled' || st.key === 'posted' ? hm : (vi ? st.vi : st.en)}</span>

@@ -85,12 +85,16 @@ describe('rt696 the board reel', () => {
     for (const list of Object.values(REELS_BY_TRADE)) { expect(list).toContain('board'); expect(new Set(list).size).toBe(list.length); }
     expect(REEL_NAMES.board.vi).toBeTruthy(); expect(REEL_NAMES_VI.board).toBeTruthy();
   });
-  it('rt697: a board asked for with one or two sources is cut in the dress\u2019s own edit; three or more stay a board; no other format is touched', () => {
-    expect(BOARD_MIN).toBe(API_MIN);
-    const other: Record<string, string> = { craft: 'reveal', dish: 'beats', calm: 'editorial', steps: 'explain', print: 'beats' };
-    for (const d of REEL_DRESSES) { for (const n of [0, 1, 2]) expect(cutFor('board', n, d)).toBe(other[d]); for (const n of [3, 4, 5]) expect(cutFor('board', n, d)).toBe('board'); }
-    expect(cutFor('board', 1, undefined)).toBe('explain');
+  it('rt703: a board is made from one clip too — only with scenes that show it once; with two, no scene has more than two windows', () => {
+    expect(BOARD_MIN).toBe(API_MIN); expect(BOARD_MIN).toBe(1);
+    for (const d of REEL_DRESSES) for (const lines of [false, true]) for (const turn of [undefined, 0, 1, 2, 3]) {
+      const one = boardScenes(d, 1, 1 + 40 + (turn ?? 2) * 101, lines, 4, turn); expect(one.length).toBe(4); for (const x of one) { expect(BOARD_SCENES[x.scene].slots).toBe(1); expect(x.srcs).toEqual([0]); }
+      const two = boardScenes(d, 2, 1 + 40 + (turn ?? 2) * 101, lines, 4, turn); expect(two.length).toBe(4); for (const x of two) { expect(BOARD_SCENES[x.scene].slots).toBeLessThanOrEqual(2); expect(new Set(x.srcs).size).toBe(x.srcs.length); }
+    }
+    for (const d of REEL_DRESSES) { for (const n of [1, 2, 3, 5]) expect(cutFor('board', n, d)).toBe('board'); expect(cutFor('board', 0, d)).not.toBe('board'); }
     for (const f of REEL_FORMATS) if (f !== 'board') for (const n of [1, 2, 5]) expect(cutFor(f, n, 'craft')).toBe(f);
+    // a one-clip shop's boards still turn: the next board is not the same four scenes
+    const a = boardScenes('craft', 1, 1 + 9, false, 4, 0).map((x) => x.scene).join(); const b = boardScenes('craft', 1, 1 + 9 + 101, false, 4, 1).map((x) => x.scene).join(); expect(b).not.toBe(a);
   });
   it('rt699: with the shop\u2019s turn the scenes are walked, not drawn by lot — the same turn gives the same board, the next turn none of the same scenes', () => {
     for (const d of REEL_DRESSES) { const a = boardScenes(d, 4, 1 + 37 + 0 * 101, true, 4, 0).map((x) => x.scene); const again = boardScenes(d, 4, 1 + 37 + 6 * 101, true, 4, 0).map((x) => x.scene); const b = boardScenes(d, 4, 1 + 37 + 3 * 101, true, 4, 1).map((x) => x.scene);

@@ -28,10 +28,10 @@ describe('rt701 — a reel designed again is never cut the way it just was', () 
     return { svc, posts, team, drawn };
   }
 
-  it('one clip: eight presses in a row, never the same edit twice running, never a board, and every other edit of the trade comes up', async () => {
+  it('one clip: ten presses in a row, never the same edit twice running, and every edit of the trade comes up — the board too (rt703)', async () => {
     const { svc, posts, team, drawn } = make(1); const seen: string[] = ['reveal'];
-    for (let i = 0; i < 8; i += 1) { await svc.redesign(team('tenant-a'), day); const s = drawn(); expect(s.reel).not.toBe(seen[seen.length - 1]); expect(s.reel).not.toBe('board'); expect('boardTurn' in s).toBe(false); expect(s.redo).toBe(i + 1); seen.push(String(s.reel)); }
-    expect([...new Set(seen)].sort()).toEqual(REELS_BY_TRADE.NAIL.filter((f) => f !== 'board').sort());
+    for (let i = 0; i < 10; i += 1) { await svc.redesign(team('tenant-a'), day); const s = drawn(); expect(s.reel).not.toBe(seen[seen.length - 1]); if (s.reel === 'board') expect(Number.isInteger(s.boardTurn)).toBe(true); else expect('boardTurn' in s).toBe(false); expect(s.redo).toBe(i + 1); seen.push(String(s.reel)); }
+    expect([...new Set(seen)].sort()).toEqual([...REELS_BY_TRADE.NAIL].sort());
     expect((posts[1].designSpec as { reel: string }).reel).toBe('reveal'); // the other salon's reel is not touched
   });
 

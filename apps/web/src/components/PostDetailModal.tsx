@@ -3,6 +3,7 @@
 import { DesignHint, type HintBody } from './DesignHint';
 import { DesignFix } from './DesignFix';
 import type { FixResult } from '../lib/design-fix';
+import { staleBuild } from '../lib/build-check';
 import { useEffect, useState, type ReactNode } from 'react';
 import { instantToWall } from '../lib/datetime';
 import { useIsMobile } from '../lib/responsive';
@@ -134,6 +135,13 @@ export function PostDetailModal({
   const [seeCh, setSeeCh] = useState<string | null>(null);
   // rt605: this window draws the new design itself, so it needs the designer's typefaces
   useDesignFonts();
+  // rt703: this window draws with the code THIS page loaded — after a deploy a page left open still draws the old way
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    let on = true; const base = process.env.NEXT_PUBLIC_API_URL;
+    if (base && typeof fetch === 'function') void fetch(`${base}/health`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((h: { commit?: string } | null) => { if (on && staleBuild(process.env.NEXT_PUBLIC_BUILD_ID, h?.commit)) setStale(true); }).catch(() => undefined);
+    return () => { on = false; };
+  }, []);
   const T = (a: string, b: string) => ind(vi ? a : b);
   const mobile = useIsMobile(760);
   // "instagram: User access is restricted · facebook: …" — the error names the
@@ -413,6 +421,12 @@ export function PostDetailModal({
                 : redo.ok ? T('Đã thiết kế lại xong. Bấm từng ảnh bên trái để xem.', 'Designed again. Tap each picture on the left to look.')
                   : redo.text ? redo.text
                     : T('Bài này đang chờ thiết kế lại. Bấm "Thiết kế lại" để dựng ngay tại đây.', 'This post is waiting to be designed again. Press "Design again" to draw it here now.')}
+            </div>
+          )}
+          {stale && post.canRedesign && (
+            <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 10, border: '1px solid #f59e0b', background: 'rgba(245,158,11,.12)', fontSize: 13, lineHeight: 1.5, color: 'var(--ink-warn)' }}>
+              <span style={{ flex: '1 1 240px', minWidth: 0 }}>{T('Hệ thống vừa cập nhật. Tải lại trang rồi hãy thiết kế lại, nếu không trang này vẫn dựng theo mẫu cũ. Nếu dòng này vẫn còn sau khi tải lại, đợi vài phút cho bản mới lên xong.', 'The system was just updated. Reload before designing again, or this page still draws the old way.')}</span>
+              <button type="button" onClick={() => window.location.reload()} style={{ minHeight: 36, padding: '0 12px', borderRadius: 8, border: '1px solid #f59e0b', background: 'transparent', color: 'var(--ink-warn)', fontWeight: 700, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' }}>{T('Tải lại trang', 'Reload')}</button>
             </div>
           )}
           {/* rt698: two separate things. First: correct a wrong detail and keep the design. */}

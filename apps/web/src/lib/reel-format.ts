@@ -180,8 +180,12 @@ function baPlan(srcs: number, alt: number): ReelPlan {
   return { format: 'reveal', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: 2.2, payoffFrom: Math.round((shots[4].at + 0.5) * 100) / 100, alt, make: alt };
 }
 
-/** rt697: a board needs at least this many sources — with fewer, every card on the sheet shows the same picture. */
-export const BOARD_MIN = 3;
+/**
+ * rt697 → rt703: how many sources a board needs. It was three (with fewer, every card of a scene showed the same picture);
+ * now a board made from one or two sources lays only scenes with one or two windows (reel-board), so ONE is enough —
+ * and a one-clip post gets a really different structure when it is designed again: cards on paper, not only full screen.
+ */
+export const BOARD_MIN = 1;
 const BOARD_ELSE: Record<string, ReelFormat> = { craft: 'reveal', dish: 'beats', calm: 'editorial', steps: 'explain', print: 'beats' };
 /**
  * rt697: the format a reel is really cut in. A board asked for with fewer than three sources is cut in its dress's

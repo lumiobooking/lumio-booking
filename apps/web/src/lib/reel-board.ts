@@ -68,7 +68,9 @@ function seeded(seed: number): () => number { let a = (Math.floor(seed) * 7919 +
  */
 export function boardScenes(dress: unknown, n: number, seed = 0, lines = false, count = 4, turn?: number): { scene: BoardScene; srcs: number[] }[] {
   const d: ReelDress = isReelDress(dress) ? dress : 'steps'; const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
-  const fits = (s: BoardScene) => BOARD_SCENES[s].need <= srcs && (lines || !BOARD_SCENES[s].lines);
+  // rt703: with one or two sources a scene never shows the same picture twice — only scenes with no more windows than
+  // there are sources are laid (one clip: the one-card scenes — a big print, a torn window, a ticket, a postcard…)
+  const fits = (s: BoardScene) => BOARD_SCENES[s].need <= srcs && (lines || !BOARD_SCENES[s].lines) && (srcs >= 3 || BOARD_SCENES[s].slots <= srcs);
   const out: { scene: BoardScene; srcs: number[] }[] = []; const rnd = seeded(seed);
   let next = Math.floor(seed) > 0 ? Math.floor(rnd() * srcs) : 0;
   const lay = (scene: BoardScene) => { const slots = BOARD_SCENES[scene].slots; const list: number[] = []; for (let j = 0; j < slots; j += 1) list.push((next + j) % srcs); next = (next + Math.min(slots, srcs)) % srcs; out.push({ scene, srcs: list }); };

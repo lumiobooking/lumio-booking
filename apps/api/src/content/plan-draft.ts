@@ -210,6 +210,8 @@ export function draftAsk(o: { shop: string; city: string; trade: string; lang: '
     `This post's subject: ${o.topic}.`,
     o.brief ? `The agency's brief for it (what the post must show and why):\n${o.brief.slice(0, 1200)}` : '',
     `Posting month: ${o.month}. ${o.hasMedia}`,
+    // rt701: a year is only ever the posting year (a New Year post once greeted the wrong one)
+    `If the caption or the headline names a year, it is the year in the posting month above — never any other year.`,
     `Write the caption in ${o.lang === 'vi' ? 'Vietnamese' : o.lang === 'fr' ? 'Canadian French (Quebec)' : 'English'} — the language of the business's customers, even though the brief above is in Vietnamese. Translate the subject's idea, do not copy Vietnamese words: a hook line, then 2–4 short sentences that give the reader the value the brief asks for, then one line inviting them to book online.`,
     // rt679: the caption arrives laid out, so every channel can keep its shape
     'Lay the caption out with ONE blank line between its parts: (1) the hook alone on the first line, at most 9 words, specific to this subject (never a generic greeting); (2) the middle, 2 to 4 sentences in all, in paragraphs of at most two sentences each, every sentence giving the reader something concrete from the brief; (3) one last line with a single clear invitation. Never one long paragraph, and no sentence longer than 22 words.',

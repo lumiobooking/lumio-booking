@@ -72,7 +72,9 @@ export interface ReelShot {
 }
 export interface ReelPlan { format: ReelFormat; shots: ReelShot[]; body: number; end: number; total: number; hookUntil: number; payoffFrom: number;
   /** rt638: which of the format's ways of setting its words this reel uses (0 = the first; only a reel with a seed has another) */
-  alt: number }
+  alt: number;
+  /** rt701: which MAKE of its trade's dress this reel wears (0–2): the same materials put together another way, so a reel designed again does not come back with the same hook and invitation */
+  make: number }
 
 export const END_CARD = 2.4;
 
@@ -148,11 +150,17 @@ export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false,
   }
   const body = Math.round(at * 100) / 100;
   const lastShot = shots[shots.length - 1];
-  if (lead) return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: lead, payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt };
+  if (lead) return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: lead, payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt, make: makeOf(seed) };
   return { format, shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, // the hook leaves with the first cut in the reveal (it must not ride onto the next shot); elsewhere it holds across it
     // (rt639: with lines to show after it, the slow format's headline leaves sooner)
-    hookUntil: Math.min(body, format === 'editorial' ? (story ? 3.2 : 5.4) : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt };
+    hookUntil: Math.min(body, format === 'editorial' ? (story ? 3.2 : 5.4) : format === 'reveal' ? shots[0].len : 2.6), payoffFrom: Math.round((lastShot.at + 0.5) * 100) / 100, alt, make: makeOf(seed) };
 }
+
+/**
+ * rt701: the make a reel wears, from its seed. The seed is 1 + the shop's part + its turn × 101 (API reelSeed), so each
+ * turn — the next day's reel, or one more press of "design again" — moves to the NEXT make; three turns come round. Pure.
+ */
+export function makeOf(seed: number): number { const s = Math.max(0, Math.floor(seed)); return s > 0 ? (Math.floor((s - 1) / 101) + ((s - 1) % 101)) % 3 : 0; }
 
 /**
  * rt642 — BEFORE / AFTER, cut as one: the shop's "before" picture held and looked at closely, the finished work arriving
@@ -169,7 +177,7 @@ function baPlan(srcs: number, alt: number): ReelPlan {
     takes[src] += 1; at += len;
   }
   const body = Math.round(at * 100) / 100;
-  return { format: 'reveal', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: 2.2, payoffFrom: Math.round((shots[4].at + 0.5) * 100) / 100, alt };
+  return { format: 'reveal', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: 2.2, payoffFrom: Math.round((shots[4].at + 0.5) * 100) / 100, alt, make: alt };
 }
 
 /** rt697: a board needs at least this many sources — with fewer, every card on the sheet shows the same picture. */
@@ -198,7 +206,7 @@ function boardPlan(srcs: number, seed: number, story: boolean, dress: unknown, t
     at += len;
   });
   const body = Math.round(at * 100) / 100; const last = shots[shots.length - 1];
-  return { format: 'board', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: shots[0].len, payoffFrom: Math.round((last.at + 0.5) * 100) / 100, alt: paper % 3 };
+  return { format: 'board', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: shots[0].len, payoffFrom: Math.round((last.at + 0.5) * 100) / 100, alt: paper % 3, make: 0 };
 }
 
 /** A small repeatable generator: the same seed always gives the same reel (the three drawers must agree). Pure. */
@@ -246,7 +254,7 @@ export function sourcesOf(shot: ReelShot): number[] { if (shot.srcs?.length) ret
 
 // ------------------------------------------------------------------ painting
 
-interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string; /** rt693: what the reel is made of — its trade's dress (reel-dress.ts) */ dress?: string; /** rt699: the occasion the post is for, and the shop's language (a board's seal names the day) */ occasion?: string; lang?: string }
+interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string; /** rt693: what the reel is made of — its trade's dress (reel-dress.ts) */ dress?: string; /** rt699: the occasion the post is for, and the shop's language (a board's seal names the day) */ occasion?: string; lang?: string; /** rt701: the last shot is framed on the work, so the craft dress may ring it */ ring?: boolean }
 type Pal = Record<string, string>;
 const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
 const track = (ctx: Ctx, px: number) => { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* no tracking */ } };
@@ -537,7 +545,7 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
 
   if (plan.format === 'reveal') {
     kicker(ctx, W, H, w, pal.cream, shot.mode === 'full');
-    if (T < plan.hookUntil && dress && dressHook(ctx, W, H, dress, T, out, plan.alt, w, pal, x0, wide)) { /* rt693: the hook in the trade's own material */ }
+    if (T < plan.hookUntil && dress && dressHook(ctx, W, H, dress, T, out, plan.alt, w, pal, x0, wide, plan.make)) { /* rt693: the hook in the trade's own material */ }
     else if (T < plan.hookUntil) {
       // the hook: capitals on blocks of the shop's colour, set a little off level, each line landing in turn
       const head = reelFace(displayFont, w.voice); const f = fitted(ctx, head, up(w.headline), wide * 0.9, 3, 124 * k, 60 * k, H * 0.26, 1.3);
@@ -552,7 +560,7 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
       });
       ctx.restore();
     }
-    const own = payoff > 0 && cta && dress ? (scrim(ctx, W, H, 0.5, 0.4 * payoff), dressInvite(ctx, W, H, dress, T - plan.payoffFrom, w, pal, x0, wide)) : false;
+    const own = payoff > 0 && cta && dress ? (scrim(ctx, W, H, 0.5, 0.4 * payoff), dressInvite(ctx, W, H, dress, T - plan.payoffFrom, w, pal, x0, wide, plan.make)) : false;
     if (payoff > 0 && cta && !own) {
       scrim(ctx, W, H, 0.5, 0.55 * payoff);
       const px = 60 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700);
@@ -565,7 +573,7 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
   } else if (plan.format === 'beats') {
     kicker(ctx, W, H, w, pal.cream, true);
     bars(ctx, W, H, plan, T, pal.cream);
-    if (T < plan.hookUntil && dress && dressHook(ctx, W, H, dress, T, out, plan.alt, w, pal, x0, wide)) { /* rt693 */ }
+    if (T < plan.hookUntil && dress && dressHook(ctx, W, H, dress, T, out, plan.alt, w, pal, x0, wide, plan.make)) { /* rt693 */ }
     else if (T < plan.hookUntil) {
       scrim(ctx, W, H, 0.36, 0.7 * out);
       const head = reelFace(displayFont, w.voice); const f = fitted(ctx, head, up(w.headline), wide, 4, 158 * k, 70 * k, H * 0.3, 1.02);
@@ -587,7 +595,7 @@ export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
       stroke(ctx, mid ? hx - sw / 2 : x0, top + f.lines.length * f.px * 1.02 + 26 * k, sw, k, pal.accent, (T - 0.3 - f.lines.length * 0.11) / 0.35);
       ctx.globalAlpha = 1; ctx.textAlign = 'left';
     }
-    if (payoff > 0 && cta && dress && (scrim(ctx, W, H, 0.5, 0.4 * payoff), dressInvite(ctx, W, H, dress, T - plan.payoffFrom, w, pal, x0, wide))) {
+    if (payoff > 0 && cta && dress && (scrim(ctx, W, H, 0.5, 0.4 * payoff), dressInvite(ctx, W, H, dress, T - plan.payoffFrom, w, pal, x0, wide, plan.make))) {
       if (dress === 'print') stamp(ctx, W, H, k, T - plan.payoffFrom - 0.3, [w.sub, w.salon].filter(Boolean).join(' \u2022 '), plan.shots[plan.shots.length - 1].focus, pal.cream, pal.ink);
     } else if (payoff > 0 && cta) { scrim(ctx, W, H, 0.5, 0.5 * payoff); const px = 60 * k; ctx.globalAlpha = payoff; ctx.font = bodyFont(px, 700); invite(ctx, cta, x0 + px * 0.5, H * 0.7, px, pal.accent, pal.onAccent, T - plan.payoffFrom); ctx.globalAlpha = 1;
       stamp(ctx, W, H, k, T - plan.payoffFrom - 0.3, [w.sub, w.salon].filter(Boolean).join(' \u2022 '), plan.shots[plan.shots.length - 1].focus, pal.cream, pal.ink); }

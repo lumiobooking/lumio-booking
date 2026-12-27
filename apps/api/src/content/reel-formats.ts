@@ -72,3 +72,13 @@ export function reelFormatFor(tradeKey: string | null | undefined, index = 0, sh
   if (shop?.id) return freshReel(list, shop.id, index, shop.reels?.[0]);
   return list[((Math.floor(index) % list.length) + list.length) % list.length];
 }
+
+/**
+ * rt701: the edit a reel wore until now, read off its design — what was really drawn (`cut`) when the page that drew
+ * it said so, else what was asked for. Null for a design that is not a reel or names no known edit. Pure.
+ */
+export function woreEdit(spec: unknown): ReelFormat | null {
+  const s = spec as { kind?: unknown; reel?: unknown; cut?: unknown } | null; if (!s || typeof s !== 'object' || s.kind !== 'reel') return null;
+  const is = (v: unknown): v is ReelFormat => (REEL_FORMATS as readonly string[]).includes(String(v));
+  return is(s.cut) ? s.cut : is(s.reel) ? s.reel : null;
+}

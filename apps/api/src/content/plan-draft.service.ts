@@ -15,8 +15,8 @@ import { SocialPublishService } from './social-publish.service';
 import { checkPost } from './post-kit';
 import { COMPOSE_NAMES, cleanFraming, composesFor, composesWith, styleFor, withHouseStyle } from './design-style';
 import { recipesFor } from './design-recipes';
-import { reelDressFor, reelFormatFor, reelSeed } from './reel-formats';
-import { wornLately } from './shop-signature';
+import { reelDressFor, reelFormatFor, reelSeed, woreEdit } from './reel-formats';
+import { wornLately, nextBoardTurn } from './shop-signature';
 import { ctaFor, proofLine, serviceTag } from './post-cta';
 import { baStory, cleanStory, clipAsk, splitClipScenes, splitScenes, storyAsk, storyKind, type ReelStory, type StoryKind } from './reel-story';
 import { LANG_NAME, inLanguage, nameNote, wrongLanguage, wrongLanguageLines } from './lang-guard';
@@ -159,7 +159,8 @@ export class PlanDraftService {
 
   private async caption(tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, topic: string, brief: string, picked: BinItem[], story: StoryKind | null = null, /** rt651: also ask for the words of an album made of words (a knowledge day with no picture) — the same call */ wantAlbum: false | true | 'ba' = false): Promise<{ text: string; headline: string | null; story: ReelStory | null; order?: number[]; album?: TextAlbum | null; ba?: BeforeAfterAlbum | null }> {
     if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return { text: fallbackDraft(topic, info.lang), headline: null, story: null };
-    const month = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long' });
+    // rt701: the year goes with the month — a New Year post written with only "January" named the wrong year
+    const month = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const hasMedia = picked.length ? `It will show: ${picked.map((p) => p.subject || p.category).join('; ')}.` : 'The picture is not chosen yet.';
     // rt639: a video day's request also asks for the few lines shown on screen during the reel (the same call, no second one)
     // rt642: a reel cut from several clips whose contents the library already knows gets one line PER CLIP (still the same call)
@@ -300,7 +301,8 @@ export class PlanDraftService {
       try {
         const lead = picked.find((a) => a.id === design.assetIds[0]) as (BinItem & { framing?: unknown }) | undefined;
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
-        const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, reused ? 1 : 0, written.story);
+        const clipCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType === 'video').length;
+        const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, reused ? 1 : 0, written.story, [], clipCount ? Math.min(4, clipCount) : Math.min(5, design.assetIds.length));
         await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: full as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
@@ -733,6 +735,10 @@ export class PlanDraftService {
     story: ReelStory | null = null,
     /** rt694: the looks this very post was offered the time before — "design again" never offers one of them back */
     avoid: readonly string[] = [],
+    /** rt701: how many clips (or, with none, photos) the reel is cut from — a board is not asked for with fewer than three */
+    sources?: number,
+    /** rt701: the edit this very reel wore until now — "design again" never cuts it the same way twice running */
+    wore?: string | null,
   ) {
     const turn = dayIndex(day) + Math.max(0, Math.floor(redo));
     const brandRow: Row = await this.db.tenant.findUnique({ where: { id: tenantId }, select: { branding: true } }).catch(() => null);
@@ -749,7 +755,7 @@ export class PlanDraftService {
     const worn = wornLately(wornRows.map((r) => r.designSpec));
     // (rt694: the post's own last three lead the list, so they are the first left out — with forty looks to a trade,
     // skipping only what the shop CHOSE lately could still bring one of the three back)
-    const shop = { id: tenantId, looks: [...avoid, ...worn.looks], reels: worn.reels, boards: worn.boards };
+    const shop = { id: tenantId, looks: [...avoid, ...worn.looks], reels: wore ? [wore, ...worn.reels] : worn.reels, boards: worn.boards };
     const spec = designSpecFor(design, 0, {
       shop,
       headline, lang: info.lang,
@@ -775,7 +781,10 @@ export class PlanDraftService {
     // rt641: and the shop's own Google rating closes it (this shop's setting only; nothing when Google has not reported it lately)
     const gr: Row = spec.kind === 'reel' ? await Promise.resolve().then(() => this.db.setting.findFirst({ where: { tenantId, key: 'googleReviews' }, select: { value: true } })).catch(() => null) : null;
     const proof = spec.kind === 'reel' ? proofLine(gr?.value ?? null, info.lang) : null;
-    const turned = spec.kind === 'reel' ? { ...spec, reel: story?.kind === 'ba' ? 'reveal' : reelFormatFor(style.key, turn, shop), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    // rt701: the edit is the trade's next in turn — never the one this reel just wore, and a board only with enough to lay on it (then with the shop's next turn through its scenes)
+    const edit = story?.kind === 'ba' ? 'reveal' : reelFormatFor(style.key, turn, shop, sources);
+    const { boardTurn: _old, ...plain } = spec as typeof spec & { boardTurn?: number }; void _old;
+    const turned = spec.kind === 'reel' ? { ...plain, reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
@@ -860,14 +869,16 @@ export class PlanDraftService {
     const rows: Row[] = await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids }, purgedAt: null }, select: { id: true, mediaType: true, category: true, framing: true, url: true } }).catch(() => []);
     const assets = ids.map((id: string) => rows.find((r) => r.id === id)).filter(Boolean) as Row[];
     if (!assets.length || assets[0].id !== ids[0]) throw new BadRequestException('Ảnh/clip gốc của bài không còn trong kho. Chọn ảnh khác cho bài rồi tạo lại.');
-    const clips = assets.some((a) => a.mediaType === 'video');
+    const clipsN = assets.filter((a) => a.mediaType === 'video').length; const clips = clipsN > 0;
     const kind = old.kind === 'reel' ? (clips ? 'video' : 'slideshow') : assets.length > 1 ? 'carousel' : 'photo';
     const info = await this.info(tenantId);
     // rt614: a redesign also puts right a headline that was drawn in the wrong language
     const headline = inLanguage(String(old.headline ?? ''), info.lang, fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry), info.name);
     const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length, redo,
       old.kind === 'reel' ? cleanStory(old.story) ?? await this.scenesFor(tenantId, info, e) : null,
-      (Array.isArray((p.designSpec as Row)?.options) ? ((p.designSpec as Row).options as Row[]) : []).map((o) => String(o?.recipe ?? '')).filter(Boolean));
+      (Array.isArray((p.designSpec as Row)?.options) ? ((p.designSpec as Row).options as Row[]) : []).map((o) => String(o?.recipe ?? '')).filter(Boolean),
+      // rt701: as the drawer will count them (clips when there are any, else photos), and the edit the reel wore until now (what was really drawn, when that is known)
+      clipsN ? Math.min(4, clipsN) : Math.min(5, assets.length), woreEdit(p.designSpec));
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
     const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never, ...(album ? { media: album as never } : {}) } });

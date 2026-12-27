@@ -119,7 +119,7 @@ export class MusicLibraryService {
     const others = rows.map((r) => ({ far: Math.abs(new Date(r.scheduledAt).getTime() - at), tune: cleanTune((r.designSpec as Row)?.tune) })).filter((x): x is { far: number; tune: Tune } => !!x.tune).sort((a, b) => a.far - b.far).slice(0, 60);
     const own = had ? [had.id, ...(had.was ?? [])].slice(0, 12) : [];
     const list = [...await this.list().catch(() => []), ...await this.builtins().catch(() => [])];
-    const pick = chooseTune(list, { mood: typeof spec.mood === 'string' ? spec.mood : null, occasion: typeof spec.occasion === 'string' ? spec.occasion : null, pillar: typeof spec.pillar === 'string' ? spec.pillar : null, channels: Array.isArray(post.channels) ? post.channels.map(String) : [], near: others.map((x) => x.tune.id), own, seed });
+    const pick = chooseTune(list, { mood: typeof spec.mood === 'string' ? spec.mood : null, trade: typeof spec.industry === 'string' ? spec.industry : null, occasion: typeof spec.occasion === 'string' ? spec.occasion : null, pillar: typeof spec.pillar === 'string' ? spec.pillar : null, channels: Array.isArray(post.channels) ? post.channels.map(String) : [], near: others.map((x) => x.tune.id), own, seed });
     const turn = Math.max(-1, ...others.map((x) => x.tune.turn), had ? had.turn : -1) + 1;
     return { id: pick.id, ...(pick.name ? { name: pick.name } : {}), for: seed, ...(own.length ? { was: own } : {}), turn };
   }

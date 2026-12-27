@@ -6,11 +6,14 @@
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { builtinTracks, checkNewTrack, chooseTune, cleanLibrary, cleanTune, trackAllowed, tuneName, MOODS, MUSIC_KEY, MUSIC_OFF_KEY, type Track } from './music-library';
 import { MusicLibraryService } from './music-library.service';
+import { styleFor } from './design-style';
 import { OCCASIONS } from '../../../web/src/lib/design-occasion';
 import { existsSync, statSync } from 'fs';
 import { join } from 'path';
 
 const t = (id: string, o: Partial<Track> = {}): Track => ({ id: `track-${id}-0000`, name: id, mood: 'any', url: `https://cdn/lumio-music/${id}.mp3`, source: 'pixabay', license: 'https://pixabay.com/music/x', metaOnly: false, on: true, addedBy: 'a', addedAt: '', ...o });
+
+const TRADES = ['NAIL', 'LASH', 'HAIR', 'SPA', 'MASSAGE', 'DENTAL', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'REAL_ESTATE', 'SERVICE'];
 
 describe('rt655 — the rules', () => {
   it('a new track needs a name, a source and a licence note; Meta\'s source is Meta-only whatever was ticked', () => {
@@ -87,7 +90,7 @@ describe('rt655 — the service', () => {
     await m.svc.update(user, t('b').id, { on: false }); expect(await heard()).not.toContain(t('b').id);
   });
   it('rt706: a built-in track can be switched off and on, never deleted, and does not count as one of the team\u2019s 200', async () => {
-    const m = make([t('a')]); const v = await m.svc.view(); expect(v.tracks.length).toBe(57); expect(v.tracks.filter((x) => x.builtin).length).toBe(56);
+    const m = make([t('a')]); const v = await m.svc.view(); expect(v.tracks.length).toBe(201); expect(v.tracks.filter((x) => x.builtin).length).toBe(200);
     await m.svc.update(user, 'lumio-calm-01', { on: false }); expect((await m.svc.view()).tracks.filter((x) => !x.on).map((x) => x.id)).toEqual(['lumio-calm-01']);
     const got: string[] = []; for (let i = 0; i < 20; i += 1) got.push(chooseTune((await m.svc.view()).tracks, { mood: 'calm', channels: ['tiktok'], near: [...got].reverse(), seed: 5 }).id); const ids = new Set(got);
     expect(ids.has('lumio-calm-01')).toBe(false); expect(ids.has('lumio-calm-02')).toBe(true);
@@ -97,10 +100,11 @@ describe('rt655 — the service', () => {
 });
 
 describe('rt706 — the built-in tracks', () => {
-  it('eight a mood and two an occasion, each with its own id and name, and its file is in the web app', () => {
-    const list = builtinTracks([]); expect(new Set(list.map((x) => x.id)).size).toBe(56); expect(new Set(list.map((x) => x.name)).size).toBe(56);
-    for (const mood of MOODS) expect(list.filter((x) => x.mood === mood && !x.occasion).length).toBe(8);
-    for (const o of OCCASIONS) expect(list.filter((x) => x.occasion === o).length).toBe(2);
+  it('two hundred: eight a mood, nine a trade, seven or eight an occasion, each with its own id and name, and its file is in the web app', () => {
+    const list = builtinTracks([]); expect(new Set(list.map((x) => x.id)).size).toBe(200); expect(new Set(list.map((x) => x.name)).size).toBe(200);
+    for (const mood of MOODS) expect(list.filter((x) => x.mood === mood).length).toBe(8);
+    for (const o of OCCASIONS) expect([7, 8]).toContain(list.filter((x) => x.occasion === o).length);
+    for (const trade of TRADES) expect(list.filter((x) => x.trade === trade).length).toBe(9); expect(list.every((x) => !x.trade || TRADES.includes(x.trade))).toBe(true);
     for (const x of list) { const f = join(__dirname, '../../../web/public', x.url); expect(existsSync(f)).toBe(true); expect(statSync(f).size).toBeLessThan(600_000); }
   });
 });
@@ -132,9 +136,21 @@ describe('rt707 — the music is right for the subject, and the one the shop has
       expect(w.posts.map((p) => cleanTune(p.designSpec.tune)!.turn)).toEqual(Array.from({ length: 18 }, (_, n) => n));
     }
   });
+  it('rt708: each trade goes through seventeen tracks and the made music before one comes back, and never plays another trade\u2019s', async () => {
+    const all = new Map(builtinTracks([]).map((x) => [x.id, x])); const heard = new Map<string, Set<string>>();
+    for (const trade of TRADES) for (const every of [1, 3, 5]) {
+      const w = world(); const got: string[] = []; const mood = styleFor(trade).mood;
+      for (let n = 0; n < 36; n += 1) got.push((await w.draw(w.add('s', n, every, { mood, industry: trade }), seedOf(21, n * every))).id);
+      for (let i = 0; i + 18 <= got.length; i += 1) expect(new Set(got.slice(i, i + 18)).size).toBe(18);
+      for (const id of got) { const x = all.get(id); if (x) { expect(x.occasion).toBeUndefined(); expect(x.trade === undefined ? x.mood === mood : x.trade === trade).toBe(true); } }
+      heard.set(trade, new Set(got));
+    }
+    for (const trade of TRADES) expect(styleFor(trade).key).toBe(trade); // the catalog's trades are the design's own keys
+    const both = [...heard.get('NAIL')!].filter((x) => heard.get('DENTAL')!.has(x)); expect(both.length).toBe(9); // the shared eight and the made music; the other nine are each trade's own
+  });
   it('a post for an occasion takes that occasion\u2019s music, in any trade; no other post ever does', async () => {
     const feast = new Map(builtinTracks([]).map((x) => [x.id, x.occasion]));
-    for (const occasion of OCCASIONS) { const w = world(); const got: string[] = []; for (let n = 0; n < 4; n += 1) got.push((await w.draw(w.add('s', n, 3, { mood: 'calm', occasion }), seedOf(5, n * 3))).id); for (const id of got) expect(feast.get(id)).toBe(occasion); expect(got[0]).not.toBe(got[1]); expect(got[2]).toBe(got[0]); }
+    for (const occasion of OCCASIONS) { const w = world(); const got: string[] = []; for (let n = 0; n < 9; n += 1) got.push((await w.draw(w.add('s', n, 3, { mood: 'calm', occasion }), seedOf(5, n * 3))).id); for (const id of got) expect(feast.get(id)).toBe(occasion); expect(new Set(got.slice(0, 7)).size).toBe(7); }
     const w = world(); for (let n = 0; n < 30; n += 1) expect(feast.get((await w.draw(w.add('s', n, 1, { mood: 'warm' }), seedOf(5, n))).id)).toBeUndefined();
   });
   it('a promotion gets the lively half of its mood, a lesson the quiet half; both keep turning', async () => {

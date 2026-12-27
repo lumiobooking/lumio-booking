@@ -92,7 +92,7 @@ describe('rt705 — the sounds are the trade’s own, and turn', () => {
     for (const k of used) expect(isSample(k) || (SFX_KINDS as readonly string[]).includes(k)).toBe(true); expect(isSample('constructor')).toBe(false);
   });
   it('rt706: a pitched sound moves to the music\u2019s key by the shortest way; every built-in track has a key', () => {
-    expect([0, 2, 6, 7, 10, -4].map(tuneShift)).toEqual([0, 2, 6, -5, -2, -4]); expect(Object.keys(TRACK_KEYS).length).toBe(56);
+    expect([0, 2, 6, 7, 10, -4].map(tuneShift)).toEqual([0, 2, 6, -5, -2, -4]); expect(Object.keys(TRACK_KEYS).length).toBe(200);
     for (const id of Object.keys(TRACK_KEYS)) expect(existsSync(join(__dirname, '../../public/music', `${id}.mp3`))).toBe(true);
   });
   it('rt706: a Christmas video rings its reveal; any other day it does not', () => {

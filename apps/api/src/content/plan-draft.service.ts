@@ -35,6 +35,7 @@ import {
  wantedFolders, weekOf, weekStateOf, REQUESTS_PER_DAY, STAFF_ASK, adhocEntry, cleanDayRequest, withStaffAsk, type DayRequest } from './plan-draft';
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
+import { cleanTune } from './music-library';
 import { occasionOf } from './design-occasion';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
 import { COVER_DAYS, DUE_DAYS_BEFORE, coverPlan, daysBetween, fitOf, folderOfItem, foldersFor, planDaysOf, slotOfEntry } from './plan-folders';
@@ -788,7 +789,7 @@ export class PlanDraftService {
     // reel is made to the strictest channel's rule: no web link (and never a phone number) is drawn inside the video.
     // TikTok keeps such videos off its For You page and its checklist makes the staff confirm there is none; the link is
     // in the caption or the bio on every channel anyway.
-    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) + Math.max(0, Math.floor(redo)) /* rt704: a board designed again turns to OTHER scenes — the post's own earlier board is no longer in its spec to be counted */ } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) + Math.max(0, Math.floor(redo)) /* rt704: a board designed again turns to OTHER scenes — the post's own earlier board is no longer in its spec to be counted */ } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(e.pillar ? { pillar: e.pillar } : {}) /* rt707: what the post is for sets the pace of its music */, ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
@@ -883,9 +884,11 @@ export class PlanDraftService {
       (Array.isArray((p.designSpec as Row)?.options) ? ((p.designSpec as Row).options as Row[]) : []).map((o) => String(o?.recipe ?? '')).filter(Boolean),
       // rt701: as the drawer will count them (clips when there are any, else photos), and the edit the reel wore until now (what was really drawn, when that is known)
       clipsN ? Math.min(4, clipsN) : Math.min(5, assets.length), woreEdit(p.designSpec));
+    // rt707: the music this reel had goes along, so the next drawing takes another
+    const tune = (full as Row).kind === 'reel' ? cleanTune((p.designSpec as Row)?.tune) : null;
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: full as never, ...(album ? { media: album as never } : {}) } });
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: (tune ? { ...full, tune } : full) as never, ...(album ? { media: album as never } : {}) } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
   }

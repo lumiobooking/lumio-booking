@@ -1,4 +1,4 @@
-import { SAMPLES, isSample, tuneShift, KEY_SHIFTS, LOOPS, SFX_BY_DRESS, SFX_KINDS, liftFor, musicTake, reelCues, sfxFor } from './reel-sound';
+import { soundSeed, SAMPLES, isSample, tuneShift, KEY_SHIFTS, LOOPS, SFX_BY_DRESS, SFX_KINDS, liftFor, musicTake, reelCues, sfxFor } from './reel-sound';
 import { musicPlan } from './design-layout';
 import { REEL_DRESSES } from './reel-dress';
 import { existsSync, readFileSync } from 'fs';
@@ -79,7 +79,7 @@ describe('rt705 — the sounds are the trade’s own, and turn', () => {
   });
   it('the reels pass their own seed to the music and take their sounds from here', () => {
     const src = readFileSync(join(__dirname, 'autopilot-design.ts'), 'utf8');
-    expect(src).not.toContain('spec.look, spec.mood)'); expect((src.match(/spec\.look, spec\.mood, spec\.vary\)/g) ?? []).length).toBe(5);
+    expect(src).not.toContain('spec.look, spec.mood)'); expect((src.match(/spec\.look, spec\.mood, soundSeed\(spec\)\)/g) ?? []).length).toBe(5); expect(src).not.toContain('seed: spec.vary');
     expect(src).not.toMatch(/cue\([^)]*, '(whoosh|pop|sparkle)'\)/);
   });
   it('a finished sound is lifted to be heard, never into clipping, and silence is left alone', () => {
@@ -92,11 +92,19 @@ describe('rt705 — the sounds are the trade’s own, and turn', () => {
     for (const k of used) expect(isSample(k) || (SFX_KINDS as readonly string[]).includes(k)).toBe(true); expect(isSample('constructor')).toBe(false);
   });
   it('rt706: a pitched sound moves to the music\u2019s key by the shortest way; every built-in track has a key', () => {
-    expect([0, 2, 6, 7, 10, -4].map(tuneShift)).toEqual([0, 2, 6, -5, -2, -4]); expect(Object.keys(TRACK_KEYS).length).toBe(40);
+    expect([0, 2, 6, 7, 10, -4].map(tuneShift)).toEqual([0, 2, 6, -5, -2, -4]); expect(Object.keys(TRACK_KEYS).length).toBe(56);
     for (const id of Object.keys(TRACK_KEYS)) expect(existsSync(join(__dirname, '../../public/music', `${id}.mp3`))).toBe(true);
   });
   it('rt706: a Christmas video rings its reveal; any other day it does not', () => {
     for (let turn = 0; turn < 6; turn += 1) expect(['sleigh', 'bellTree', 'musicBox']).toContain(reelCues(shots, { dress: 'dish', seed: seedOf(1, turn), occasion: 'christmas' }).find((x) => x.event === 'reveal')!.kind);
     for (let turn = 0; turn < 20; turn += 1) expect(reelCues(shots, { dress: 'craft', seed: seedOf(1, turn) }).some((x) => x.kind === 'sleigh')).toBe(false);
+  });
+  it('rt707: a shop with a video every N days still turns through its sounds and made tunes: they follow the video\u2019s number, not the day', () => {
+    for (const every of [1, 2, 3, 5, 7, 10, 14, 15]) for (const dress of REEL_DRESSES) {
+      const runs = Array.from({ length: 30 }, (_, n) => soundSeed({ vary: seedOf(40, 20000 + n * every), tune: { turn: n } }));
+      const opens = runs.map((seed) => reelCues(shots, { dress, seed })[0].kind); for (let i = 1; i < opens.length; i += 1) expect(opens[i]).not.toBe(opens[i - 1]);
+      expect(new Set(opens).size).toBe(SFX_BY_DRESS[dress].open.length); expect(new Set(runs.map((seed) => musicTake('soft', 'clean', seed).id)).size).toBe(30);
+    }
+    expect(soundSeed({ vary: 77 })).toBe(77); expect(soundSeed({})).toBeUndefined();
   });
 });

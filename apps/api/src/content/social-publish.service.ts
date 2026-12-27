@@ -14,6 +14,7 @@ import { gbpPhotoOf,
 import { mediaForChannel, sizedUrl, sizedUrls } from './post-sizes';
 import { stripFlags } from './no-flags';
 import { designOptionsOf } from './post-sizes';
+import { tuneName } from './music-library';
 import { reelCutNote } from './reel-formats';
 import { POST_CAMPAIGN, postCode, taggedBooking, wasTagged } from './post-link';
 import { planPurge, storagePathOf, DEFAULT_RETENTION_DAYS, type RetentionPost } from './media-retention';
@@ -969,6 +970,8 @@ export class SocialPublishService {
         bookings: r.status === 'posted' && wasTagged((r as { commentLog?: unknown }).commentLog, r.id) ? booked.get(postCode(r.id)) ?? 0 : null,
         // rt619: for a video, how it was actually cut (and what to do when the new edit did not run)
         reelCut: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? reelCutNote((design.spec as { reel?: unknown }).reel, (design.spec as { cut?: unknown }).cut, (design.spec as { redo?: unknown }).redo) ?? undefined : undefined,
+        // rt707: which music the video carries, by name
+        reelMusic: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? tuneName((design.spec as { tune?: unknown }).tune, (design.spec as { music?: unknown }).music) : undefined,
         // rt609: the one sentence the second look gave for its pick
         designWhy: typeof (design.spec as { judge?: { why?: unknown } } | null)?.judge?.why === 'string' ? String((design.spec as { judge: { why: string } }).judge.why).slice(0, 140) : undefined,
         canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,

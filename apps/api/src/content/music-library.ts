@@ -24,6 +24,10 @@ export interface Track {
   license: string; metaOnly: boolean; on: boolean; addedBy: string; addedAt: string;
   /** rt706: one of the tracks that ship with the web app (its file is /music/<id>.mp3 there) */
   builtin?: boolean;
+  /** rt707: for this occasion only */
+  occasion?: string;
+  /** rt707: what kind of post it suits within its mood (absent: any) */
+  pace?: 'lively' | 'quiet' | 'both';
 }
 
 const HTTPS = /^https:\/\/[^\s"'<>]+$/i;
@@ -75,68 +79,117 @@ export const MUSIC_OFF_KEY = 'music_builtin_off';
  * Lumio and played with the instrument samples of the FluidR3 soundfont (MIT licence; web/public/music/LICENSE.txt).
  * No artist, no label and no credit line, so they may go under any shop's video on any channel.
  */
-const BUILTIN: readonly [string, string, MusicMood][] = [
-  ['lumio-soft-01', 'Nắng sớm', 'soft'],
-  ['lumio-soft-02', 'Cánh hồng', 'soft'],
-  ['lumio-soft-03', 'Tay ngọc', 'soft'],
-  ['lumio-soft-04', 'Hẹn cuối tuần', 'soft'],
-  ['lumio-soft-05', 'Kẹo bông', 'soft'],
-  ['lumio-soft-06', 'Sơn hồng nude', 'soft'],
-  ['lumio-soft-07', 'Bướm trắng', 'soft'],
-  ['lumio-soft-08', 'Dạo phố', 'soft'],
-  ['lumio-calm-01', 'Suối sớm', 'calm'],
-  ['lumio-calm-02', 'Hương sả', 'calm'],
-  ['lumio-calm-03', 'Đá ấm', 'calm'],
-  ['lumio-calm-04', 'Vườn thiền', 'calm'],
-  ['lumio-calm-05', 'Mưa ngoài hiên', 'calm'],
-  ['lumio-calm-06', 'Nến thơm', 'calm'],
-  ['lumio-calm-07', 'Lụa trắng', 'calm'],
-  ['lumio-calm-08', 'Trăng nước', 'calm'],
-  ['lumio-warm-01', 'Bếp nhà', 'warm'],
-  ['lumio-warm-02', 'Phin đầu ngày', 'warm'],
-  ['lumio-warm-03', 'Bossa góc phố', 'warm'],
-  ['lumio-warm-04', 'Lửa than', 'warm'],
-  ['lumio-warm-05', 'Bánh mì nóng', 'warm'],
-  ['lumio-warm-06', 'Chiều hiên quán', 'warm'],
-  ['lumio-warm-07', 'Chợ sớm', 'warm'],
-  ['lumio-warm-08', 'Bữa tối gia đình', 'warm'],
-  ['lumio-upbeat-01', 'Phố đêm', 'upbeat'],
-  ['lumio-upbeat-02', 'Kéo và lược', 'upbeat'],
-  ['lumio-upbeat-03', 'Giòn tan', 'upbeat'],
-  ['lumio-upbeat-04', 'Garage hai bước', 'upbeat'],
-  ['lumio-upbeat-05', 'Disco quầy bar', 'upbeat'],
-  ['lumio-upbeat-06', 'Vỉa hè', 'upbeat'],
-  ['lumio-upbeat-07', 'Nắng hè', 'upbeat'],
-  ['lumio-upbeat-08', 'Kèn đồng', 'upbeat'],
-  ['lumio-elegant-01', 'Pha lê', 'elegant'],
-  ['lumio-elegant-02', 'Jazz tầng mái', 'elegant'],
-  ['lumio-elegant-03', 'Hàng mi cong', 'elegant'],
-  ['lumio-elegant-04', 'Khung cửa lớn', 'elegant'],
-  ['lumio-elegant-05', 'Nhung đen', 'elegant'],
-  ['lumio-elegant-06', 'Điệu vanxơ', 'elegant'],
-  ['lumio-elegant-07', 'Ngọc trai', 'elegant'],
-  ['lumio-elegant-08', 'Đêm phòng triển lãm', 'elegant'],
+const BUILTIN: readonly [string, string, MusicMood, 'lively' | 'quiet' | 'both'][] = [
+  ['lumio-soft-01', 'Nắng sớm', 'soft', 'both'],
+  ['lumio-soft-02', 'Cánh hồng', 'soft', 'quiet'],
+  ['lumio-soft-03', 'Tay ngọc', 'soft', 'both'],
+  ['lumio-soft-04', 'Hẹn cuối tuần', 'soft', 'lively'],
+  ['lumio-soft-05', 'Kẹo bông', 'soft', 'lively'],
+  ['lumio-soft-06', 'Sơn hồng nude', 'soft', 'quiet'],
+  ['lumio-soft-07', 'Bướm trắng', 'soft', 'quiet'],
+  ['lumio-soft-08', 'Dạo phố', 'soft', 'lively'],
+  ['lumio-calm-01', 'Suối sớm', 'calm', 'both'],
+  ['lumio-calm-02', 'Hương sả', 'calm', 'lively'],
+  ['lumio-calm-03', 'Đá ấm', 'calm', 'quiet'],
+  ['lumio-calm-04', 'Vườn thiền', 'calm', 'both'],
+  ['lumio-calm-05', 'Mưa ngoài hiên', 'calm', 'lively'],
+  ['lumio-calm-06', 'Nến thơm', 'calm', 'quiet'],
+  ['lumio-calm-07', 'Lụa trắng', 'calm', 'lively'],
+  ['lumio-calm-08', 'Trăng nước', 'calm', 'quiet'],
+  ['lumio-warm-01', 'Bếp nhà', 'warm', 'both'],
+  ['lumio-warm-02', 'Phin đầu ngày', 'warm', 'quiet'],
+  ['lumio-warm-03', 'Bossa góc phố', 'warm', 'both'],
+  ['lumio-warm-04', 'Lửa than', 'warm', 'lively'],
+  ['lumio-warm-05', 'Bánh mì nóng', 'warm', 'lively'],
+  ['lumio-warm-06', 'Chiều hiên quán', 'warm', 'quiet'],
+  ['lumio-warm-07', 'Chợ sớm', 'warm', 'lively'],
+  ['lumio-warm-08', 'Bữa tối gia đình', 'warm', 'quiet'],
+  ['lumio-upbeat-01', 'Phố đêm', 'upbeat', 'lively'],
+  ['lumio-upbeat-02', 'Kéo và lược', 'upbeat', 'quiet'],
+  ['lumio-upbeat-03', 'Giòn tan', 'upbeat', 'lively'],
+  ['lumio-upbeat-04', 'Garage hai bước', 'upbeat', 'lively'],
+  ['lumio-upbeat-05', 'Disco quầy bar', 'upbeat', 'both'],
+  ['lumio-upbeat-06', 'Vỉa hè', 'upbeat', 'quiet'],
+  ['lumio-upbeat-07', 'Nắng hè', 'upbeat', 'quiet'],
+  ['lumio-upbeat-08', 'Kèn đồng', 'upbeat', 'both'],
+  ['lumio-elegant-01', 'Pha lê', 'elegant', 'quiet'],
+  ['lumio-elegant-02', 'Jazz tầng mái', 'elegant', 'lively'],
+  ['lumio-elegant-03', 'Hàng mi cong', 'elegant', 'both'],
+  ['lumio-elegant-04', 'Khung cửa lớn', 'elegant', 'quiet'],
+  ['lumio-elegant-05', 'Nhung đen', 'elegant', 'quiet'],
+  ['lumio-elegant-06', 'Điệu vanxơ', 'elegant', 'lively'],
+  ['lumio-elegant-07', 'Ngọc trai', 'elegant', 'both'],
+  ['lumio-elegant-08', 'Đêm phòng triển lãm', 'elegant', 'lively'],
+];
+/** rt707: two for each occasion the machine dresses a post for (design-occasion); played for that occasion only, in every trade. */
+const FEASTS: readonly [string, string, string][] = [
+  ['lumio-christmas-01', 'Tuyết đầu mùa', 'christmas'],
+  ['lumio-christmas-02', 'Bên lò sưởi', 'christmas'],
+  ['lumio-newyear-01', 'Đếm ngược', 'newyear'],
+  ['lumio-newyear-02', 'Trang đầu tiên', 'newyear'],
+  ['lumio-tet-01', 'Hoa mai', 'tet'],
+  ['lumio-tet-02', 'Sum vầy', 'tet'],
+  ['lumio-valentine-01', 'Thư tay', 'valentine'],
+  ['lumio-valentine-02', 'Hai ly vang', 'valentine'],
+  ['lumio-mothers-01', 'Tay mẹ', 'mothers'],
+  ['lumio-mothers-02', 'Bữa sáng cho mẹ', 'mothers'],
+  ['lumio-halloween-01', 'Đèn bí ngô', 'halloween'],
+  ['lumio-halloween-02', 'Mặt nạ', 'halloween'],
+  ['lumio-thanksgiving-01', 'Bàn dài', 'thanksgiving'],
+  ['lumio-thanksgiving-02', 'Lá phong', 'thanksgiving'],
+  ['lumio-blackfriday-01', 'Mở cửa sớm', 'blackfriday'],
+  ['lumio-blackfriday-02', 'Giỏ đầy', 'blackfriday'],
 ];
 export function builtinTracks(off: unknown): Track[] {
   const no = new Set(Array.isArray(off) ? off.map(String) : []);
-  return BUILTIN.map(([id, name, mood]) => ({ id, name, mood, url: `/music/${id}.mp3`, source: 'own', license: 'Nhạc của Lumio, dùng được mọi kênh', metaOnly: false, on: !no.has(id), addedBy: 'Lumio', addedAt: '', builtin: true }));
+  const one = (id: string, name: string, mood: MusicMood, more: Partial<Track>): Track => ({ id, name, mood, url: `/music/${id}.mp3`, source: 'own', license: 'Nhạc của Lumio, dùng được mọi kênh', metaOnly: false, on: !no.has(id), addedBy: 'Lumio', addedAt: '', builtin: true, ...more });
+  return [...BUILTIN.map(([id, name, mood, pace]) => one(id, name, mood, { pace })), ...FEASTS.map(([id, name, occasion]) => one(id, name, 'any', { occasion }))];
 }
 
-/** Turns the machine-made music always keeps among the tracks, so it stays in the rotation too. */
-export const MADE_TURNS = 2;
-/** With fewer fitting tracks than this, the made music (many tunes, see the web's reel-sound) takes the empty turns. */
-export const TRACK_TURNS = 5;
+/** The machine-made music, as one more choice beside the tracks (it is different every time; see the web's reel-sound). */
+export const MADE = 'made';
+/** What a video's design keeps about its music: which, for which drawing (`for` = the design's seed), what it had before, and its number among the shop's videos. */
+export interface Tune { id: string; name?: string; for: number; was?: string[]; turn: number }
+export function cleanTune(v: unknown): Tune | null {
+  const t = v as Partial<Tune> | null;
+  if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !t.id || !Number.isFinite(t.for)) return null;
+  return { id: t.id.slice(0, 40), ...(typeof t.name === 'string' ? { name: t.name.slice(0, 80) } : {}), for: Number(t.for), was: (Array.isArray(t.was) ? t.was : []).map(String).slice(0, 12), turn: Number.isInteger(t.turn) && Number(t.turn) >= 0 ? Number(t.turn) : 0 };
+}
+
+/** What the post is for → the pace its music should have. A promotion or an invitation is lively; a lesson or a customer's words are quiet; the rest take any. */
+const PACE_OF: Record<string, 'lively' | 'quiet'> = { promotion: 'lively', cta: 'lively', education: 'quiet', feedback: 'quiet' };
+
 /**
- * The track for one video: of those allowed on its channels, the ones in the video's mood and those marked for any
- * mood; `seed` turns through them one by one (its parts are the shop's place and the turn, 101 apart — see reelSeed).
- * rt705: a library with ONE fitting track used to put that one song under every video. Now each track gets its turn
- * and the turns left over are null: the video keeps the machine-made music, which is different every time (always
- * MADE_TURNS of them, more while there are fewer than TRACK_TURNS turns). None fitting → null. Pure.
+ * rt707 — THE MUSIC FOR ONE VIDEO: RIGHT FOR ITS SUBJECT, AND THE ONE THIS SHOP HAS GONE LONGEST WITHOUT.
+ *
+ * It used to follow the calendar day, so a shop with a video every five days heard two pieces in turn out of eight.
+ * Now it follows what the shop's own videos really carry:
+ *   1. SUBJECT — a post for an occasion (Christmas, Tết, Valentine's…) takes that occasion's tracks. Any other takes
+ *      its trade's mood, and within it the pace of what the post is for (PACE_OF). The team's own tracks (mood, or any
+ *      mood) stand beside Lumio's; the machine-made music is one more choice.
+ *   2. TURN — `own` is what this very post had before (newest first), `near` what the shop's other videos carry, the
+ *      nearest on the calendar first. The choice is the one never used, else the one used furthest away; `seed` settles
+ *      a tie, so two shops of one trade do not start on the same piece.
+ * A track is never offered to a channel its licence does not cover. Pure.
  */
-export function pickTrack(list: readonly Track[], o: { mood?: string | null; channels: readonly string[]; seed?: number }): Track | null {
+export function chooseTune(list: readonly Track[], o: { mood?: string | null; occasion?: string | null; pillar?: string | null; channels: readonly string[]; near?: readonly string[]; own?: readonly string[]; seed?: number }): { id: string; name?: string } {
   const ok = list.filter((t) => trackAllowed(t, o.channels));
-  const pool = [...ok.filter((t) => t.mood === o.mood && t.mood !== 'any'), ...ok.filter((t) => t.mood === 'any')];
-  if (!pool.length) return null;
-  const n = Math.abs(Math.floor(Number(o.seed) || 0));
-  return pool[(Math.floor(n / 101) + (n % 101)) % Math.max(pool.length + MADE_TURNS, TRACK_TURNS)] ?? null;
+  const feast = o.occasion ? ok.filter((t) => t.occasion === o.occasion) : [];
+  let pool: { id: string; name?: string }[] = feast;
+  if (!feast.length) {
+    const mine = ok.filter((t) => !t.occasion && (t.mood === o.mood || t.mood === 'any')); const pace = PACE_OF[String(o.pillar ?? '')];
+    const paced = pace ? mine.filter((t) => !t.pace || t.pace === 'both' || t.pace === pace) : mine;
+    pool = [...(paced.length ? paced : mine), { id: MADE }];
+  }
+  const worn = [...(o.own ?? []), ...(o.near ?? [])]; const far = (id: string) => { const i = worn.indexOf(id); return i < 0 ? Infinity : i; };
+  const n = Math.abs(Math.floor(Number(o.seed) || 0)); const from = (Math.floor(n / 101) + (n % 101)) % pool.length;
+  let best = pool[from];
+  for (let k = 1; k < pool.length; k += 1) { const c = pool[(from + k) % pool.length]; if (far(c.id) > far(best.id)) best = c; }
+  return best.name ? { id: best.id, name: best.name } : { id: best.id };
+}
+
+/** What the post window says about a video's music; undefined when it is not known (drawn before rt707) or switched off. Pure. */
+export function tuneName(tune: unknown, music?: unknown): string | undefined {
+  const t = cleanTune(tune); if (!t || music === false) return undefined;
+  return t.id === MADE ? MADE : t.name || undefined;
 }

@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
-import { MUSIC_KEY, MUSIC_MAX, MUSIC_OFF_KEY, builtinTracks, checkNewTrack, cleanLibrary, pickTrack, type Track } from './music-library';
+import { MUSIC_KEY, MUSIC_MAX, MUSIC_OFF_KEY, builtinTracks, checkNewTrack, chooseTune, cleanLibrary, cleanTune, MADE, type Track, type Tune } from './music-library';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -102,11 +102,35 @@ export class MusicLibraryService {
     return { ok: true };
   }
 
-  /** The track for one video (music-library.pickTrack), as the queue hands it to a designer page: its id and name only. */
-  async forVideo(o: { mood?: string | null; channels: readonly string[]; seed?: number }): Promise<{ id: string; name: string } | null> {
-    const t = pickTrack([...await this.list().catch(() => []), ...await this.builtins().catch(() => [])], o);
-    return t ? { id: t.id, name: t.name } : null;
+  /**
+   * rt707: the track for one video waiting to be drawn, chosen once for each drawing and kept in the post's design
+   * (`tune`), so the page and the render station get the same one however often they ask, and "design again" (a new
+   * seed) gets another. What the shop's other videos carry is read from that shop's posts only. The write is refused
+   * when the post changed meanwhile (a press of "design again" must never be overwritten by an older design).
+   */
+  async tuneFor(post: { id: unknown; tenantId?: unknown; scheduledAt?: unknown; updatedAt?: unknown; channels?: unknown }, tenantId: string, spec: Record<string, unknown>, seed: number): Promise<Tune> {
+    const had = cleanTune(spec.tune);
+    if (had && had.for === seed) return had;
+    const at = post.scheduledAt ? new Date(post.scheduledAt as string).getTime() : Date.now(); const span = 120 * 86_400_000;
+    const rows: Row[] = await this.db.scheduledPost.findMany({
+      where: { tenantId, id: { not: String(post.id) }, status: { not: 'cancelled' }, scheduledAt: { gte: new Date(at - span), lte: new Date(at + span) } },
+      orderBy: { scheduledAt: 'desc' }, take: 300, select: { scheduledAt: true, designSpec: true },
+    }).catch(() => []);
+    const others = rows.map((r) => ({ far: Math.abs(new Date(r.scheduledAt).getTime() - at), tune: cleanTune((r.designSpec as Row)?.tune) })).filter((x): x is { far: number; tune: Tune } => !!x.tune).sort((a, b) => a.far - b.far).slice(0, 60);
+    const own = had ? [had.id, ...(had.was ?? [])].slice(0, 12) : [];
+    const list = [...await this.list().catch(() => []), ...await this.builtins().catch(() => [])];
+    const pick = chooseTune(list, { mood: typeof spec.mood === 'string' ? spec.mood : null, occasion: typeof spec.occasion === 'string' ? spec.occasion : null, pillar: typeof spec.pillar === 'string' ? spec.pillar : null, channels: Array.isArray(post.channels) ? post.channels.map(String) : [], near: others.map((x) => x.tune.id), own, seed });
+    const turn = Math.max(-1, ...others.map((x) => x.tune.turn), had ? had.turn : -1) + 1;
+    return { id: pick.id, ...(pick.name ? { name: pick.name } : {}), for: seed, ...(own.length ? { was: own } : {}), turn };
   }
+  async keepTune(post: { id: unknown; updatedAt?: unknown; designSpec?: unknown }, tenantId: string, tune: Tune): Promise<void> {
+    await this.db.scheduledPost.updateMany({
+      where: { id: String(post.id), tenantId, designState: 'todo', ...(post.updatedAt ? { updatedAt: post.updatedAt } : {}) },
+      data: { designSpec: { ...((post.designSpec ?? {}) as Row), tune } },
+    }).catch(() => undefined);
+  }
+  /** Is this the machine-made music rather than a track? */
+  static isMade(id: string): boolean { return id === MADE; }
 
   /** A track's bytes, from our own origin (the browser decodes them; a file fetched straight from the media host is refused by it). Only a track that is in the library. */
   async bytes(id: string): Promise<{ stream: Readable; type: string; length: number | null }> {

@@ -179,3 +179,13 @@ export function liftFor(peak: number): number {
   if (!Number.isFinite(peak) || peak < 0.001) return 1;
   return Math.min(8, 0.85 / peak);
 }
+
+/**
+ * rt707: what the made music and the sounds turn by — the video's number among the shop's videos (`tune.turn`, counted
+ * by the API) with the shop's own part of its seed. The seed alone follows the calendar day, and a shop with a video
+ * every five days would open every one with the same sound. No number → the seed, as before. Pure.
+ */
+export function soundSeed(spec: { vary?: number; tune?: { turn?: number } | null }): number | undefined {
+  const turn = spec.tune?.turn; if (!Number.isInteger(turn) || (turn as number) < 0) return spec.vary;
+  return (Number.isFinite(spec.vary) ? Math.abs(Math.floor(spec.vary as number)) % 101 : 0) + (turn as number) * 101;
+}

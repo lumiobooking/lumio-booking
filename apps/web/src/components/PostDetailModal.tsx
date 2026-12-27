@@ -71,6 +71,8 @@ export interface DetailPost {
   bookings?: number | null;
   /** rt619: for a video, how it was cut — and, when the new edit did not run, why and what to do */
   reelCut?: { name: string; ok: boolean };
+  /** rt707: the music the video carries */
+  reelMusic?: string;
 }
 
 const CH_NAME: Record<string, string> = { facebook: 'Facebook', instagram: 'Instagram', google: 'Google Business', tiktok: 'TikTok' };
@@ -412,7 +414,7 @@ export function PostDetailModal({
           )}
           {post.reelCut && !post.designing && !redo.busy && (
             <div style={{ fontSize: 13, lineHeight: 1.5, color: post.reelCut.ok ? 'var(--c94a3b8)' : 'var(--ink-warn)' }}>
-              <strong style={{ fontWeight: 700 }}>{T('Kiểu dựng video: ', 'Video edit: ')}</strong>{post.reelCut.name}
+              <strong style={{ fontWeight: 700 }}>{T('Kiểu dựng video: ', 'Video edit: ')}</strong>{post.reelCut.name}{post.reelMusic ? <> · <strong style={{ fontWeight: 700 }}>{T('Nhạc: ', 'Music: ')}</strong>{post.reelMusic === 'made' ? T('máy tự tạo', 'made by the system') : post.reelMusic}</> : null}
             </div>
           )}
           {(post.designing || redo.busy || redo.text) && (

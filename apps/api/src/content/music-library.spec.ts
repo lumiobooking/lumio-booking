@@ -4,8 +4,9 @@
  * its made music; only a track in the library can be read or removed, and removing touches only the library's folder.
  */
 import { NotFoundException, BadRequestException } from '@nestjs/common';
-import { builtinTracks, checkNewTrack, cleanLibrary, pickTrack, trackAllowed, MOODS, MUSIC_KEY, MUSIC_OFF_KEY, type Track } from './music-library';
+import { builtinTracks, checkNewTrack, chooseTune, cleanLibrary, cleanTune, trackAllowed, tuneName, MOODS, MUSIC_KEY, MUSIC_OFF_KEY, type Track } from './music-library';
 import { MusicLibraryService } from './music-library.service';
+import { OCCASIONS } from '../../../web/src/lib/design-occasion';
 import { existsSync, statSync } from 'fs';
 import { join } from 'path';
 
@@ -36,31 +37,11 @@ describe('rt655 — the rules', () => {
     expect(trackAllowed(t('p'), ['facebook', 'tiktok'])).toBe(true);
     expect(trackAllowed(t('off', { on: false }), ['facebook'])).toBe(false);
   });
-  it('picks by the video\'s mood, else an any-mood track, turns through them by the seed, and gives none when nothing fits', () => {
-    const lib = [t('soft1', { mood: 'soft' }), t('soft2', { mood: 'soft' }), t('any1'), t('calm', { mood: 'calm' }), t('meta', { mood: 'upbeat', metaOnly: true })];
-    expect(pickTrack(lib, { mood: 'soft', channels: ['facebook'], seed: 0 })!.name).toBe('soft1');
-    expect(pickTrack(lib, { mood: 'soft', channels: ['facebook'], seed: 1 })!.name).toBe('soft2');
-    expect(pickTrack(lib, { mood: 'elegant', channels: ['facebook'], seed: 5 })!.name).toBe('any1');
-    expect(pickTrack(lib, { mood: 'upbeat', channels: ['facebook', 'instagram'], seed: 0 })!.name).toBe('meta');
-    expect(pickTrack(lib, { mood: 'upbeat', channels: ['facebook', 'tiktok'], seed: 0 })!.name).toBe('any1');
-    expect(pickTrack([t('meta', { mood: 'upbeat', metaOnly: true })], { mood: 'upbeat', channels: ['tiktok'] })).toBeNull();
-    expect(pickTrack([], { mood: 'soft', channels: ['facebook'] })).toBeNull();
-  });
-});
-
-describe('rt705 — one track in the library is not the song of every video', () => {
-  const seed = (shop: number, turn: number) => 1 + shop + turn * 101;
-  it('one fitting track plays on one video in five; the others keep the made music', () => {
-    const got = Array.from({ length: 20 }, (_, turn) => pickTrack([t('only')], { mood: 'soft', channels: ['facebook'], seed: seed(38, turn) }));
-    expect(got.filter(Boolean).length).toBe(4); for (let i = 1; i < got.length; i += 1) expect(got[i] && got[i - 1]).toBeFalsy();
-  });
-  it('with many tracks every one is used and none twice running; the mood\u2019s own and the any-mood ones both take turns, another mood\u2019s never', () => {
-    const lib = [t('a', { mood: 'soft' }), t('b', { mood: 'soft' }), t('c'), t('d'), t('e'), t('f'), t('no', { mood: 'upbeat' })];
-    for (const shop of [0, 38, 9000]) {
-      const got = Array.from({ length: 12 }, (_, turn) => pickTrack(lib, { mood: 'soft', channels: ['facebook'], seed: seed(shop, turn) })?.name ?? null);
-      expect([...new Set(got.filter(Boolean))].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']); for (let i = 1; i < got.length; i += 1) if (got[i]) expect(got[i]).not.toBe(got[i - 1]);
-      expect(got.slice(0, 8).filter((x) => !x).length).toBe(2); // rt706: the made music keeps two turns
-    }
+  it('a track goes only where its licence lets it; the mood\u2019s own and the any-mood ones are offered, another mood\u2019s never', () => {
+    const lib = [t('soft1', { mood: 'soft' }), t('any1'), t('up', { mood: 'upbeat' }), t('meta', { mood: 'soft', metaOnly: true }), t('off', { mood: 'soft', on: false })];
+    const all = (channels: string[]) => { const got: string[] = []; for (let n = 0; n < 8; n += 1) got.push(chooseTune(lib, { mood: 'soft', channels, near: [...got].reverse(), seed: 1 }).id); return new Set(got); };
+    expect(all(['facebook', 'instagram'])).toEqual(new Set([t('soft1').id, t('any1').id, t('meta').id, 'made'])); expect(all(['facebook', 'tiktok'])).toEqual(new Set([t('soft1').id, t('any1').id, 'made']));
+    expect(chooseTune([], { mood: 'soft', channels: ['facebook'] })).toEqual({ id: 'made' });
   });
 });
 
@@ -101,14 +82,14 @@ describe('rt655 — the service', () => {
   it('only a track in the library can be read; a switched-off track is not handed to a video', async () => {
     const m = make([t('a', { mood: 'soft', on: false }), t('b', { mood: 'soft' })]);
     await expect(m.svc.bytes('not-in-library')).rejects.toBeInstanceOf(NotFoundException);
-    expect(await m.svc.forVideo({ mood: 'soft', channels: ['facebook'], seed: 0 })).toEqual({ id: t('b').id, name: 'b' });
-    await m.svc.update(user, t('b').id, { on: false });
-    expect((await m.svc.forVideo({ mood: 'soft', channels: ['facebook'], seed: 0 }))!.id).toBe('lumio-soft-01'); // the team's own are off: Lumio's take the turn
+    const heard = async () => { const got: string[] = []; for (let n = 0; n < 14; n += 1) got.push(chooseTune((await m.svc.view()).tracks, { mood: 'soft', channels: ['facebook'], near: [...got].reverse(), seed: 3 }).id); return got; };
+    expect(await heard()).toContain(t('b').id); expect(await heard()).not.toContain(t('a').id);
+    await m.svc.update(user, t('b').id, { on: false }); expect(await heard()).not.toContain(t('b').id);
   });
   it('rt706: a built-in track can be switched off and on, never deleted, and does not count as one of the team\u2019s 200', async () => {
-    const m = make([t('a')]); const v = await m.svc.view(); expect(v.tracks.length).toBe(41); expect(v.tracks.filter((x) => x.builtin).length).toBe(40);
+    const m = make([t('a')]); const v = await m.svc.view(); expect(v.tracks.length).toBe(57); expect(v.tracks.filter((x) => x.builtin).length).toBe(56);
     await m.svc.update(user, 'lumio-calm-01', { on: false }); expect((await m.svc.view()).tracks.filter((x) => !x.on).map((x) => x.id)).toEqual(['lumio-calm-01']);
-    const ids = new Set<string | undefined>(); for (let i = 0; i < 30; i += 1) ids.add((await m.svc.forVideo({ mood: 'calm', channels: ['tiktok'], seed: 1 + i * 101 }))?.id);
+    const got: string[] = []; for (let i = 0; i < 20; i += 1) got.push(chooseTune((await m.svc.view()).tracks, { mood: 'calm', channels: ['tiktok'], near: [...got].reverse(), seed: 5 }).id); const ids = new Set(got);
     expect(ids.has('lumio-calm-01')).toBe(false); expect(ids.has('lumio-calm-02')).toBe(true);
     await m.svc.update(user, 'lumio-calm-01', { on: true }); expect((await m.svc.view()).tracks.every((x) => x.on)).toBe(true);
     await expect(m.svc.remove(user, 'lumio-calm-01')).rejects.toBeInstanceOf(BadRequestException); expect(m.read().map((x) => x.name)).toEqual(['a']);
@@ -116,15 +97,69 @@ describe('rt655 — the service', () => {
 });
 
 describe('rt706 — the built-in tracks', () => {
-  it('eight a mood, each with its own id and name, and its file is in the web app', () => {
-    const list = builtinTracks([]); expect(new Set(list.map((x) => x.id)).size).toBe(40); expect(new Set(list.map((x) => x.name)).size).toBe(40);
-    for (const mood of MOODS) expect(list.filter((x) => x.mood === mood).length).toBe(8);
+  it('eight a mood and two an occasion, each with its own id and name, and its file is in the web app', () => {
+    const list = builtinTracks([]); expect(new Set(list.map((x) => x.id)).size).toBe(56); expect(new Set(list.map((x) => x.name)).size).toBe(56);
+    for (const mood of MOODS) expect(list.filter((x) => x.mood === mood && !x.occasion).length).toBe(8);
+    for (const o of OCCASIONS) expect(list.filter((x) => x.occasion === o).length).toBe(2);
     for (const x of list) { const f = join(__dirname, '../../../web/public', x.url); expect(existsSync(f)).toBe(true); expect(statSync(f).size).toBeLessThan(600_000); }
   });
-  it('every shop hears all eight of its mood before one returns, whatever the channel', () => {
-    for (const mood of MOODS) for (const shop of [3, 777]) {
-      const got = Array.from({ length: 10 }, (_, turn) => pickTrack(builtinTracks([]), { mood, channels: ['tiktok', 'google'], seed: 1 + shop + turn * 101 })?.id);
-      expect(new Set(got.filter(Boolean)).size).toBe(8); expect(got.filter((x) => !x).length).toBe(2);
+});
+
+describe('rt707 — the music is right for the subject, and the one the shop has gone longest without', () => {
+  const DAY = 86_400_000; const T0 = Date.parse('2027-01-01T15:00:00Z');
+  type P = { id: string; tenantId: string; status: string; designState: string; scheduledAt: Date; updatedAt: number; channels: string[]; designSpec: Record<string, unknown> };
+  function world() {
+    const posts: P[] = [];
+    const db = {
+      platformConfig: { findUnique: async () => null },
+      scheduledPost: {
+        findMany: async ({ where: w }: { where: { tenantId: string; id: { not: string }; scheduledAt: { gte: Date; lte: Date } } }) => posts.filter((p) => p.tenantId === w.tenantId && p.id !== w.id.not && p.status !== 'cancelled' && p.scheduledAt >= w.scheduledAt.gte && p.scheduledAt <= w.scheduledAt.lte),
+        updateMany: async ({ where: w, data }: { where: { id: string; tenantId: string; designState: string; updatedAt?: number }; data: { designSpec: Record<string, unknown> } }) => { const m = posts.filter((p) => p.id === w.id && p.tenantId === w.tenantId && p.designState === w.designState && (w.updatedAt === undefined || p.updatedAt === w.updatedAt)); m.forEach((p) => { p.designSpec = data.designSpec; }); return { count: m.length }; },
+      },
+    };
+    const svc = new MusicLibraryService(db as never, { log: async () => undefined } as never);
+    const add = (tenantId: string, n: number, every: number, spec: Record<string, unknown>) => { const p: P = { id: `${tenantId}-${posts.length}`, tenantId, status: 'draft', designState: 'todo', scheduledAt: new Date(T0 + n * every * DAY), updatedAt: 1, channels: ['facebook', 'tiktok'], designSpec: { kind: 'reel', mood: 'soft', ...spec } }; posts.push(p); return p; };
+    const draw = async (p: P, seed: number) => { const tune = await svc.tuneFor(p, p.tenantId, p.designSpec, seed); await svc.keepTune(p, p.tenantId, tune); return tune; };
+    return { posts, svc, add, draw };
+  }
+  const seedOf = (shop: number, day: number) => 1 + shop + day * 101;
+
+  it('whatever the gap between a shop\u2019s videos, all eight tracks and the made music are heard before one comes back', async () => {
+    for (const every of [1, 2, 3, 5, 7, 9, 10]) for (const mood of MOODS) {
+      const w = world(); const got: string[] = [];
+      for (let n = 0; n < 18; n += 1) got.push((await w.draw(w.add('shop-a', n, every, { mood }), seedOf(38, n * every))).id);
+      for (let i = 0; i + 9 <= got.length; i += 1) expect(new Set(got.slice(i, i + 9)).size).toBe(9);
+      expect(w.posts.map((p) => cleanTune(p.designSpec.tune)!.turn)).toEqual(Array.from({ length: 18 }, (_, n) => n));
     }
+  });
+  it('a post for an occasion takes that occasion\u2019s music, in any trade; no other post ever does', async () => {
+    const feast = new Map(builtinTracks([]).map((x) => [x.id, x.occasion]));
+    for (const occasion of OCCASIONS) { const w = world(); const got: string[] = []; for (let n = 0; n < 4; n += 1) got.push((await w.draw(w.add('s', n, 3, { mood: 'calm', occasion }), seedOf(5, n * 3))).id); for (const id of got) expect(feast.get(id)).toBe(occasion); expect(got[0]).not.toBe(got[1]); expect(got[2]).toBe(got[0]); }
+    const w = world(); for (let n = 0; n < 30; n += 1) expect(feast.get((await w.draw(w.add('s', n, 1, { mood: 'warm' }), seedOf(5, n))).id)).toBeUndefined();
+  });
+  it('a promotion gets the lively half of its mood, a lesson the quiet half; both keep turning', async () => {
+    const pace = new Map(builtinTracks([]).map((x) => [x.id, x.pace]));
+    for (const [pillar, no] of [['promotion', 'quiet'], ['cta', 'quiet'], ['education', 'lively'], ['feedback', 'lively']]) for (const mood of MOODS) {
+      const w = world(); const got: string[] = []; for (let n = 0; n < 12; n += 1) got.push((await w.draw(w.add('s', n, 2, { mood, pillar }), seedOf(9, n * 2))).id);
+      for (const id of got) expect(pace.get(id)).not.toBe(no); expect(new Set(got).size).toBeGreaterThanOrEqual(5); for (let i = 1; i < got.length; i += 1) expect(got[i]).not.toBe(got[i - 1]);
+    }
+  });
+  it('"design again" takes another piece every time; asking the queue again keeps the same one', async () => {
+    const w = world(); const p = w.add('s', 0, 1, {}); const got = [(await w.draw(p, 50)).id];
+    expect((await w.draw(p, 50)).id).toBe(got[0]);
+    for (let k = 1; k < 9; k += 1) got.push((await w.draw(p, 50 + k * 101)).id); expect(new Set(got).size).toBe(9);
+  });
+  it('one shop\u2019s music never depends on, or writes to, another shop\u2019s posts', async () => {
+    const alone = world(); const mixed = world(); const run = async (w: ReturnType<typeof world>, noise: boolean) => { const got: string[] = []; for (let n = 0; n < 10; n += 1) { if (noise) await w.draw(w.add('shop-b', n, 1, {}), seedOf(70, n)); got.push((await w.draw(w.add('shop-a', n, 1, {}), seedOf(3, n))).id); } return got; };
+    expect(await run(mixed, true)).toEqual(await run(alone, false));
+    const b = mixed.posts.find((p) => p.tenantId === 'shop-b')!; const before = JSON.stringify(b.designSpec); await mixed.svc.keepTune(b, 'shop-a', { id: 'x', for: 1, turn: 0 }); expect(JSON.stringify(b.designSpec)).toBe(before);
+  });
+  it('a post redesigned in the meantime is not written over', async () => {
+    const w = world(); const p = w.add('s', 0, 1, {}); const seen = { ...p }; p.updatedAt = 2; p.designSpec = { kind: 'reel', mood: 'soft', reel: 'board' };
+    await w.svc.keepTune(seen, 's', { id: 'x', for: 1, turn: 0 }); expect(p.designSpec).toEqual({ kind: 'reel', mood: 'soft', reel: 'board' });
+  });
+  it('the post window is told the track by name', () => {
+    expect(tuneName({ id: 'lumio-soft-01', name: 'Nắng sớm', for: 1, turn: 0 })).toBe('Nắng sớm'); expect(tuneName({ id: 'made', for: 1, turn: 0 })).toBe('made');
+    expect(tuneName({ id: 'lumio-soft-01', name: 'Nắng sớm', for: 1, turn: 0 }, false)).toBeUndefined(); expect(tuneName(undefined)).toBeUndefined();
   });
 });

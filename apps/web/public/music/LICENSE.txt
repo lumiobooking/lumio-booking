@@ -1,4 +1,4 @@
-The 40 tracks in this folder (lumio-*.mp3) were composed and rendered by Lumio.
+The 56 tracks in this folder (lumio-*.mp3) were composed and rendered by Lumio.
 They are played with instrument samples of the FluidR3 GM soundfont.
 
 FluidR3 GM soundfont: Copyright (c) 2000-2002, 2008 Frank Wen; Copyright (c) 2008 Toby Smithe.

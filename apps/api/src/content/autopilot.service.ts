@@ -741,17 +741,18 @@ export class AutopilotService {
     // rt605: `onlyId` = the one post somebody just asked to be designed again, drawn in their own browser
     const rows: Row[] = await this.db.scheduledPost.findMany({
       where: { tenantId, ...(onlyId ? { id: String(onlyId) } : {}), designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
-      orderBy: { scheduledAt: 'asc' }, take: 6, select: { id: true, designSpec: true, media: true, channels: true },
+      orderBy: { scheduledAt: 'asc' }, take: 6, select: { id: true, designSpec: true, media: true, channels: true, scheduledAt: true, updatedAt: true },
     }).catch(() => []);
     const ids = [...new Set(rows.flatMap((r) => ((r.designSpec as { assetIds?: string[] } | null)?.assetIds ?? [])))];
     const assets: Row[] = ids.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true, mediaType: true, durationSec: true, transcript: true, url: true, framing: true } }).catch(() => []) : [];
     // rt654: the shop's logo rides with its queue, so whichever browser draws the cover can lay the seal
     const logo = rows.some((r) => (r.designSpec as { kind?: string } | null)?.kind === 'photo') ? await this.logoData(tenantId) : null;
-    const tracks = new Map<string, { id: string; name: string } | null>();
-    for (const r of rows) tracks.set(String(r.id), await this.trackFor(r, (r.designSpec ?? {}) as Record<string, unknown>));
+    // rt707: each spec leaves here with its `tune`, so the page can turn its made music and its sounds by it
+    const tracks = new Map<string, { id: string; name: string } | null>(); const tuned = new Map<string, Record<string, unknown>>();
+    for (const r of rows) { const s = { ...((r.designSpec ?? {}) as Record<string, unknown>) }; tracks.set(String(r.id), await this.trackFor(r, s, tenantId)); tuned.set(String(r.id), s); }
     return {
       items: rows.map((r) => {
-        const spec = withCompose((r.designSpec ?? {}) as Record<string, unknown>, String(r.id));
+        const spec = withCompose(tuned.get(String(r.id)) ?? {}, String(r.id));
         const want = ((spec.assetIds as string[] | undefined) ?? []);
         const mine = want.map((id) => assets.find((a) => a.id === id)).filter(Boolean) as Row[];
         return { id: r.id, spec, logo, track: tracks.get(String(r.id)) ?? null, want: this.partsWanted(r, spec, mine), assets: mine.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, durationSec: a.durationSec ?? null, words: wordsOf(a.transcript), focus: focusOf(a.framing) })) };
@@ -816,14 +817,18 @@ export class AutopilotService {
     return buf ? { buf, type } : null;
   }
   /**
-   * rt655: the library track for one video in the queue — by the video's mood and by where the post goes (a track that
-   * may only be used on Facebook and Instagram is never handed to a post that also goes elsewhere). Its id and name
-   * only. None fitting, music switched off for the post, or no library → null: the video keeps its machine-made music.
+   * rt655/rt707: the library track for one video in the queue — right for its subject and the one this shop has gone
+   * longest without (MusicLibraryService.tuneFor). `spec` is given its `tune`, which the drawing page also turns its
+   * made music and its sounds by. null → the machine-made music: chosen for this turn, or music is off for the post.
    */
-  private async trackFor(post: Row, spec: Record<string, unknown>): Promise<{ id: string; name: string } | null> {
+  private async trackFor(post: Row, spec: Record<string, unknown>, tenantId: string): Promise<{ id: string; name: string } | null> {
     if (spec.kind !== 'reel' || spec.music === false || !this.music) return null;
     const seed = Number.isFinite(Number(spec.vary)) ? Number(spec.vary) : [...String(post.id)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
-    return this.music.forVideo({ mood: typeof spec.mood === 'string' ? spec.mood : null, channels: Array.isArray(post.channels) ? post.channels.map(String) : [], seed }).catch(() => null);
+    const tune = await this.music.tuneFor(post, tenantId, spec, seed).catch(() => null);
+    if (!tune) return null;
+    if (spec.tune !== tune) await this.music.keepTune(post, tenantId, tune);
+    spec.tune = tune;
+    return tune.id === 'made' ? null : { id: tune.id, name: tune.name ?? '' };
   }
 
   /** The same, as a data: address a browser can draw without asking anyone. */
@@ -1243,7 +1248,7 @@ export class AutopilotService {
   async stationTodo(limit = 4) {
     const rows: Row[] = await this.db.scheduledPost.findMany({
       where: { designState: 'todo', status: { in: ['draft', 'scheduled'] }, scheduledAt: { gt: new Date(Date.now() + 20 * 60 * 1000) } },
-      orderBy: { scheduledAt: 'asc' }, take: Math.min(10, Math.max(1, limit)), select: { id: true, tenantId: true, designSpec: true, media: true, channels: true },
+      orderBy: { scheduledAt: 'asc' }, take: Math.min(10, Math.max(1, limit)), select: { id: true, tenantId: true, designSpec: true, media: true, channels: true, scheduledAt: true, updatedAt: true },
     }).catch(() => []);
     const out = [];
     for (const r of rows) {
@@ -1256,7 +1261,7 @@ export class AutopilotService {
       if (spec.ba || spec.text) continue;
       // rt654: this shop's own logo, for the seal (by this row's tenant: never another shop's)
       const logo = spec.kind === 'photo' ? await this.logoData(String(r.tenantId)) : null;
-      const track = await this.trackFor(r, spec);
+      const track = await this.trackFor(r, spec, String(r.tenantId));
       if (ordered.length) out.push({ id: r.id, tenantId: r.tenantId, salon: t?.name ?? '', spec, logo, track, want: this.partsWanted(r, spec, ordered as Row[]), assets: ordered.map((a: Row) => ({ id: a.id, mediaType: a.mediaType, words: wordsOf(a.transcript), focus: focusOf(a.framing) })) });
     }
     return { items: out };

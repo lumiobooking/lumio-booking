@@ -13,13 +13,16 @@ import { fixNote, fixPrompt, type FixResult } from '../lib/design-fix';
 
 const small: CSSProperties = { fontSize: 12, color: 'var(--c94a3b8)', lineHeight: 1.5 };
 
-export function DesignFix({ fix, disabled, video }: {
+export function DesignFix({ fix, disabled, video, compact }: {
   /** correct this post's design by the sentence; `draw` is the reason the corrected design could not be drawn at once (null when it was) */
   fix: (prompt: string) => Promise<FixResult & { draw?: string | null }>;
   disabled?: boolean;
   /** the post is a video (the examples change) */
   video?: boolean;
+  /** rt700: in a small window it starts as one line and opens when pressed */
+  compact?: boolean;
 }) {
+  const [open, setOpen] = useState(!compact);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<ReturnType<typeof fixNote> | null>(null);
@@ -33,9 +36,20 @@ export function DesignFix({ fix, disabled, video }: {
     finally { setBusy(false); }
   };
 
+  if (!open) {
+    return (
+      <button type="button" disabled={disabled} onClick={() => setOpen(true)}
+        style={{ minHeight: 44, padding: '0 14px', borderRadius: 10, border: '1px solid #6366f1', background: 'transparent', color: 'var(--cf1f5f9)', fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1, textAlign: 'left' }}>
+        Sửa chỗ sai (giữ nguyên thiết kế)
+      </button>
+    );
+  }
   return (
     <div style={{ display: 'grid', gap: 8, padding: 12, borderRadius: 10, border: '1px solid var(--c334155)', background: 'var(--c1e293b)' }}>
-      <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>Sửa chỗ sai (giữ nguyên thiết kế)</b>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <b style={{ fontSize: 14, color: 'var(--cf1f5f9)' }}>Sửa chỗ sai (giữ nguyên thiết kế)</b>
+        {compact && <button type="button" disabled={busy} onClick={() => setOpen(false)} style={{ minHeight: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--c334155)', background: 'transparent', color: 'var(--c94a3b8)', fontSize: 12, fontFamily: 'inherit', cursor: 'pointer' }}>Thu gọn</button>}
+      </div>
       <label style={{ display: 'grid', gap: 4, ...small }}>
         Ghi chỗ nào sai và muốn sửa thành gì. Máy chỉ sửa đúng phần đó.
         <textarea value={text} maxLength={500} rows={3} disabled={busy || disabled} onChange={(e) => setText(e.target.value)}

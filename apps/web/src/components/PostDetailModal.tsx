@@ -239,7 +239,9 @@ export function PostDetailModal({
 
         {/* Everything known, in the order a person checks it: when, where,
             what state, then the words, then who touched it. */}
-        <div style={{ padding: mobile ? '12px 14px 14px' : '16px 18px 18px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, overflow: 'hidden' }}>
+        <div style={{ padding: mobile ? '12px 14px 14px' : '16px 18px 18px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+          {/* rt700: everything above the actions scrolls inside the window (a long post used to push the buttons out of sight) */}
+          <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingRight: 4 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: .5, textTransform: 'uppercase', color: st.ink, padding: '3px 9px', borderRadius: 20, border: `1px solid ${'var(--c334155)'}` }}>{vi ? st.vi : st.en}</span>
             {post.stage && !live && <span style={{ fontSize: 11, color: 'var(--c94a3b8)' }}>{vi ? STAGE[post.stage]?.vi : STAGE[post.stage]?.en}</span>}
@@ -415,14 +417,11 @@ export function PostDetailModal({
           )}
           {/* rt698: two separate things. First: correct a wrong detail and keep the design. */}
           {onFix && post.canRedesign && !post.designing && (
-            <div style={{ marginBottom: 10, display: 'grid' }}>
-              <DesignFix fix={async (prompt) => { const r = await onFix(prompt); if (r.ok) setSel(0); return r; }} disabled={busy || redo.busy} video={Boolean(post.reelCut)} />
-            </div>
+            <DesignFix compact fix={async (prompt) => { const r = await onFix(prompt); if (r.ok) setSel(0); return r; }} disabled={busy || redo.busy} video={Boolean(post.reelCut)} />
           )}
           {/* rt688: second — design the WHOLE post again, optionally by a hint (words, sample pictures or a clip) learned for this shop */}
           {onHint && onRedesign && post.canRedesign && !post.designing && (
-            <div style={{ marginBottom: 10, display: 'grid', gap: 6 }}>
-              <b style={{ fontSize: 13, color: 'var(--c94a3b8)' }}>{T('Thiết kế lại toàn bộ (đổi sang kiểu khác)', 'Design the whole post again (another look)')}</b>
+            <div style={{ display: 'grid' }}>
               <DesignHint learn={onHint} disabled={busy} redesign={async () => { const why = await onRedesign(); if (!why) setSel(0); return why; }} />
             </div>
           )}
@@ -444,7 +443,9 @@ export function PostDetailModal({
               {rw.note && <div role="status" style={{ fontSize: 12, lineHeight: 1.5, color: rw.bad ? 'var(--ink-bad)' : 'var(--ink-good)' }}>{rw.note}</div>}
             </div>
           )}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto', paddingTop: 4 }}>
+          </div>
+          {/* rt700: the actions are always in reach — what is above them scrolls, they do not */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: '0 0 auto', paddingTop: 10, borderTop: '1px solid var(--c334155)' }}>
             {!live && (
               <button type="button" onClick={onEdit} disabled={busy} style={{ minHeight: 38, padding: '0 16px', borderRadius: 9, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>
                 ✏️ {T('Sửa bài', 'Edit')}

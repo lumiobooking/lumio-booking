@@ -12,6 +12,7 @@ import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Tra
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
+import { occasionAccent } from './design-occasion';
 import { cutFor, isReelFormat, isStory, paintEnd, paintShot, paintStory, paintWords, storyPunch, storyShape, reelPalette, reelPlan, reelRich, rateAt, shotAt, sourcesOf, takeStarts, type ReelFormat, type ReelPlan } from './reel-format';
 
 export interface DesignSpec {
@@ -45,6 +46,8 @@ export interface DesignSpec {
   reel?: string;
   /** rt693: what the reel is made of — its trade's dress (lib/reel-dress): 'craft' | 'dish' | 'calm' | 'steps' | 'print' */
   dress?: string;
+  /** rt699: the shop's turn through its board scenes (set by the API on a board reel) */
+  boardTurn?: number;
   /** rt695: where the work is in each source of a reel (0–1 across, 0–1 down), in the order the cut loads them; null = not known */
   foci?: ([number, number] | null)[];
 }
@@ -463,7 +466,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined, spec.dress);
+    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined, spec.dress, spec.boardTurn);
     // rt622: every take of a clip is ANOTHER MOMENT of it (one clip cut four ways used to be the same seconds
     // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it.
     //
@@ -507,8 +510,8 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     const hold = document.createElement('canvas'); hold.width = W; hold.height = H; const holdCtx = hold.getContext('2d')!;
     if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, plan.total, spec.look, spec.mood);
     const lead = pics()[0];
-    const pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null, spec.sig?.paper);
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined };
+    const pal = reelPalette(occasionAccent(spec.occasion, spec.accent), lead ? averageOfSource(lead) : null, spec.sig?.paper);
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang };
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     // the clips on screen stop with the edit's clock while the page is hidden, and go on with it
     let playing: HTMLVideoElement[] = [];
@@ -637,7 +640,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined, spec.dress);
+    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined, spec.dress, spec.boardTurn);
     // where each take of each clip starts (the hero take on the clip's best stretch, the others spread along it)
     const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
     const starts: number[][] = [];
@@ -673,7 +676,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     encoder.configure(cfg); reelRich(true);
     const total = Math.round(plan.total * FPS); const bodyFrames = Math.round(plan.body * FPS);
     let pal: ReturnType<typeof reelPalette> | null = null; let first: HTMLCanvasElement | null = null; let lastShot = -1;
-    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined };
+    const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang };
     for (let f = 0; f < total; f += 1) {
       if (got.broke) throw got.broke;
       const T = f / FPS;
@@ -681,7 +684,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         const { i } = shotAt(plan, T); const s = plan.shots[i]; const t = T - s.at;
         if (i !== lastShot) { if (lastShot >= 0) snap.drawImage(hold, 0, 0); lastShot = i; }
         if (vids.length) for (const u of cast[i]) await frameOf(vids[u.src].v, u.at + t);
-        if (!pal) { const lead = pics()[0]; pal = reelPalette(spec.accent, lead ? averageOfSource(lead) : null, spec.sig?.paper); }
+        if (!pal) { const lead = pics()[0]; pal = reelPalette(occasionAccent(spec.occasion, spec.accent), lead ? averageOfSource(lead) : null, spec.sig?.paper); }
         { // rt640: the picture pushes in a touch as each line of the story lands
           const pz = isStory(spec.story) ? storyPunch(plan, plan.shots[i].at + t, spec.story) : 1;
           if (pz > 1) { ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(pz, pz); ctx.translate(-W / 2, -H / 2); }
@@ -693,7 +696,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
         paintWords(ctx, W, H, plan, T, words, pal); paintStory(ctx, W, H, plan, T, isStory(spec.story) ? spec.story : null, words, pal);
         if (!first && f === 2) first = copyOf(hold);
       } else {
-        if (!pal) pal = reelPalette(spec.accent, null, spec.sig?.paper);
+        if (!pal) pal = reelPalette(occasionAccent(spec.occasion, spec.accent), null, spec.sig?.paper);
         const t = T - plan.body; paintEnd(ctx, W, H, plan, t, hold, words, pal); // (no melt back to the first frame: a reel paused on its last frame showed a ghost of the end card over the footage)
       }
       const vf = new VideoFrame(canvas, { timestamp: Math.round((f * 1e6) / FPS), duration: Math.round(1e6 / FPS) });

@@ -21,6 +21,7 @@ import { coverRect } from './design-layout';
 import { bodyFont, displayFont, fineFont, handFont, monoFont, softFont } from './design-draw';
 import type { Pic } from './design-compose';
 import { isReelDress, type ReelDress } from './reel-dress';
+import { OCCASION_LOOK, isOccasion, sealWords } from './design-occasion';
 
 type Ctx = CanvasRenderingContext2D;
 type Pal = Record<string, string>;
@@ -58,19 +59,31 @@ function seeded(seed: number): () => number { let a = (Math.floor(seed) * 7919 +
 /**
  * Which scenes a board reel shows, in order, and which source sits in each slot. Only scenes its sources and its
  * words can fill are chosen (a six-picture grid is not made from one clip; a checklist is not made without lines);
- * no scene comes twice; seed 0 is the dress's first scenes in order. Pure.
+ * no scene comes twice; seed 0 is the dress's first scenes in order.
+ *
+ * rt699 — with a `turn` (the shop's count of board reels, from the API) the scenes are not drawn by lot: the dress's
+ * twenty are put in the shop's own order (the part of the seed that is the shop's) and walked four at a time from
+ * the turn. So a shop's next board does not show the scenes of its last one, and all twenty come round before any
+ * returns. Without a turn (an older reel) the seed picks as before. Pure.
  */
-export function boardScenes(dress: unknown, n: number, seed = 0, lines = false, count = 4): { scene: BoardScene; srcs: number[] }[] {
+export function boardScenes(dress: unknown, n: number, seed = 0, lines = false, count = 4, turn?: number): { scene: BoardScene; srcs: number[] }[] {
   const d: ReelDress = isReelDress(dress) ? dress : 'steps'; const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
-  const can = BOARD_SETS[d].filter((s) => BOARD_SCENES[s].need <= srcs && (lines || !BOARD_SCENES[s].lines));
-  const rnd = seeded(seed); const pool = [...can]; const out: { scene: BoardScene; srcs: number[] }[] = [];
+  const fits = (s: BoardScene) => BOARD_SCENES[s].need <= srcs && (lines || !BOARD_SCENES[s].lines);
+  const out: { scene: BoardScene; srcs: number[] }[] = []; const rnd = seeded(seed);
   let next = Math.floor(seed) > 0 ? Math.floor(rnd() * srcs) : 0;
-  while (out.length < count && pool.length) {
-    const scene = Math.floor(seed) > 0 ? pool.splice(Math.floor(rnd() * pool.length), 1)[0] : pool.shift()!;
-    const slots = BOARD_SCENES[scene].slots; const list: number[] = [];
-    for (let j = 0; j < slots; j += 1) list.push((next + j) % srcs);
-    next = (next + Math.min(slots, srcs)) % srcs; out.push({ scene, srcs: list });
+  const lay = (scene: BoardScene) => { const slots = BOARD_SCENES[scene].slots; const list: number[] = []; for (let j = 0; j < slots; j += 1) list.push((next + j) % srcs); next = (next + Math.min(slots, srcs)) % srcs; out.push({ scene, srcs: list }); };
+  if (Number.isInteger(turn) && Number(turn) >= 0) {
+    // the shop's own order of the twenty: the seed is 1 + shop + turn × 101 (API reelSeed), so this part of it is the shop's and does not move with the turn
+    const order = [...BOARD_SETS[d]]; const mix = seeded(((Math.max(1, Math.floor(seed)) - 1) % 101) + 1);
+    for (let i = order.length - 1; i > 0; i -= 1) { const j = Math.floor(mix() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const L = order.length; const start = (Number(turn) * count) % L;
+    for (let i = 0; i < count; i += 1) { const scene = order[(start + i) % L]; if (fits(scene)) lay(scene); }
+    // a scene this post cannot fill is stood in for from half a round away — never from the neighbouring boards' own four
+    for (let i = 0; i < L && out.length < count; i += 1) { const scene = order[(start + Math.floor(L / 2) + i) % L]; if (fits(scene) && !out.some((x) => x.scene === scene)) lay(scene); }
+    return out;
   }
+  const pool = BOARD_SETS[d].filter(fits);
+  while (out.length < count && pool.length) lay(Math.floor(seed) > 0 ? pool.splice(Math.floor(rnd() * pool.length), 1)[0] : pool.shift()!);
   return out;
 }
 
@@ -322,7 +335,7 @@ export function paintBoard(ctx: Ctx, W: number, H: number, shot: BoardShot, t: n
   ctx.restore();
 }
 
-export interface BoardWords { headline: string; sub: string; salon: string; link: string; tag?: string; proof?: string }
+export interface BoardWords { headline: string; sub: string; salon: string; link: string; tag?: string; proof?: string; /** rt699: the occasion the post is for (the sheet's seal names the day) and the shop's language */ occasion?: string; lang?: string }
 
 /**
  * The words of a scene at moment `t`: the shop's name and seal, the link, and this scene's own labels. Every word is
@@ -334,6 +347,11 @@ export function paintBoardWords(ctx: Ctx, W: number, H: number, shot: BoardShot,
   ctx.save(); ctx.scale(W / 1080, H / 1920);
   // who it is (kept on every scene) and where to book
   put(ctx, K.small, w.salon.toUpperCase(), 30, pal.accentDeep, 92, 290, { track: 3, maxW: 620, lines: 1 });
+  // rt699: a post made for an occasion carries the day's own seal (the same words and colours its photo posts wear) in place of the monogram
+  if (isOccasion(w.occasion)) { const look = OCCASION_LOOK[w.occasion]; const [small, bigWord] = sealWords(w.occasion, w.headline, w.lang);
+    ctx.save(); ctx.translate(880, 318); ctx.rotate(rad(-8 * Math.max(0.5, K.tilt))); ctx.fillStyle = look.seal; ctx.beginPath(); ctx.arc(0, 0, 104, 0, 7); ctx.fill(); ctx.strokeStyle = look.sealInk; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 92, 0, 7); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.translate(880, 318); ctx.rotate(rad(-8 * Math.max(0.5, K.tilt))); put(ctx, (px) => softFont(px, true), small, 34, look.sealInk, 0, -12, { align: 'center', maxW: 160, lines: 1 }); put(ctx, displayFont, bigWord, 40, look.sealInk, 0, 34, { align: 'center', maxW: 160, lines: 1 }); ctx.restore();
+  } else
   { ctx.save(); ctx.translate(912, 296); ctx.rotate(rad(-8 * K.tilt)); ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(0, 0, 66, 0, 7); ctx.fill(); ctx.strokeStyle = pal.onAccent; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 57, 0, 7); ctx.stroke(); ctx.fillStyle = pal.onAccent; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = K.head(64); ctx.fillText(Array.from(w.salon.trim())[0]?.toUpperCase() ?? '', 0, 22); ctx.restore(); }
   put(ctx, K.small, w.link, 26, pal.accentDeep, 92, 1436, { track: 1, alpha: 0.85, maxW: 760, lines: 1 });
   const gone = shot.stay ? 0 : boardLeave(t, shot.len); ctx.globalAlpha = 1 - gone; ctx.translate(0, -60 * gone * gone);

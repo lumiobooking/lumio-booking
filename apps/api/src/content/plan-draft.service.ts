@@ -749,7 +749,7 @@ export class PlanDraftService {
     const worn = wornLately(wornRows.map((r) => r.designSpec));
     // (rt694: the post's own last three lead the list, so they are the first left out — with forty looks to a trade,
     // skipping only what the shop CHOSE lately could still bring one of the three back)
-    const shop = { id: tenantId, looks: [...avoid, ...worn.looks], reels: worn.reels };
+    const shop = { id: tenantId, looks: [...avoid, ...worn.looks], reels: worn.reels, boards: worn.boards };
     const spec = designSpecFor(design, 0, {
       shop,
       headline, lang: info.lang,

@@ -90,10 +90,10 @@ const VIEWS: { zoom: [number, number]; focus: [number, number] }[] = [
  * the best picture). Between four and six shots whatever `n` is; a source is
  * looked at again in a different framing rather than held too long. Pure.
  */
-export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false, shape?: 'ba' | 'clips', dress?: unknown): ReelPlan {
+export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false, shape?: 'ba' | 'clips', dress?: unknown, /** rt699: the shop's turn through its board scenes */ boardTurn?: number): ReelPlan {
   const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
   if (shape === 'ba' && srcs >= 2) return baPlan(srcs, Math.floor(seed) > 0 ? pick(seeded(Math.floor(seed)), 3) : 0);
-  if (format === 'board') return boardPlan(srcs, Math.max(0, Math.floor(seed)), story, dress);
+  if (format === 'board') return boardPlan(srcs, Math.max(0, Math.floor(seed)), story, dress, boardTurn);
   // rt638 — NO TWO REELS CUT ALIKE. A format used to be one fixed edit: the same shots, the same lengths, the same place
   // for the words, so two reels in one format differed only in their footage and "design again" came back to a reel
   // already seen. A reel now carries a seed (its post and how many times it was designed again); from it come which
@@ -188,8 +188,8 @@ export function cutFor(format: ReelFormat, sources: number, dress?: unknown): Re
  * post has to show and to say). Each scene holds long enough for its cards to land and be looked at; a scene with
  * more cards holds a little longer. The seed picks the scenes, the paper and the lean. Pure.
  */
-function boardPlan(srcs: number, seed: number, story: boolean, dress: unknown): ReelPlan {
-  const scenes = boardScenes(dress, srcs, seed, story, 4); const rnd = seeded(seed + 3);
+function boardPlan(srcs: number, seed: number, story: boolean, dress: unknown, turn?: number): ReelPlan {
+  const scenes = boardScenes(dress, srcs, seed, story, 4, turn); const rnd = seeded(seed + 3);
   const paper = seed % 4; const lean = seed % 2 ? -1 : 1; const shots: ReelShot[] = []; const takes = new Array(srcs).fill(0) as number[]; let at = 0;
   scenes.forEach((sc, i) => {
     const slots = BOARD_SCENES[sc.scene].slots; let len = Math.min(3, 2.6 + slots * 0.08); if (seed > 0) len *= 0.94 + rnd() * 0.06; len = Math.round(len * 10) / 10; // (never past three seconds: the cards land in turn, so the screen keeps changing inside a scene)
@@ -246,7 +246,7 @@ export function sourcesOf(shot: ReelShot): number[] { if (shot.srcs?.length) ret
 
 // ------------------------------------------------------------------ painting
 
-interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string; /** rt693: what the reel is made of — its trade's dress (reel-dress.ts) */ dress?: string }
+interface Words { headline: string; sub: string; salon: string; link: string; accent: string; /** rt621: the shop's lettering */ voice?: string; /** rt640: the service this reel is about and how long it takes, from the shop's own menu */ tag?: string; /** rt641: the shop's own Google rating line */ proof?: string; /** rt693: what the reel is made of — its trade's dress (reel-dress.ts) */ dress?: string; /** rt699: the occasion the post is for, and the shop's language (a board's seal names the day) */ occasion?: string; lang?: string }
 type Pal = Record<string, string>;
 const up = (t: string) => String(t || '').toLocaleUpperCase('vi');
 const track = (ctx: Ctx, px: number) => { try { (ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`; } catch { /* no tracking */ } };

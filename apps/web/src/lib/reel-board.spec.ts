@@ -92,4 +92,15 @@ describe('rt696 the board reel', () => {
     expect(cutFor('board', 1, undefined)).toBe('explain');
     for (const f of REEL_FORMATS) if (f !== 'board') for (const n of [1, 2, 5]) expect(cutFor(f, n, 'craft')).toBe(f);
   });
+  it('rt699: with the shop\u2019s turn the scenes are walked, not drawn by lot — the same turn gives the same board, the next turn none of the same scenes', () => {
+    for (const d of REEL_DRESSES) { const a = boardScenes(d, 4, 1 + 37 + 0 * 101, true, 4, 0).map((x) => x.scene); const again = boardScenes(d, 4, 1 + 37 + 6 * 101, true, 4, 0).map((x) => x.scene); const b = boardScenes(d, 4, 1 + 37 + 3 * 101, true, 4, 1).map((x) => x.scene);
+      expect(again).toEqual(a); expect(b.filter((x) => a.includes(x))).toEqual([]); for (const x of [...a, ...b]) expect(BOARD_SETS[d]).toContain(x); }
+    const p = reelPlan('board', 4, 1 + 37 + 2 * 101, true, undefined, 'craft', 2); expect(p.shots.map((s) => s.scene)).toEqual(boardScenes('craft', 4, 1 + 37 + 2 * 101, true, 4, 2).map((x) => x.scene));
+  });
+  it('rt699: a post made for an occasion carries the day\u2019s seal on its sheet, in the shop\u2019s language; any other post keeps the shop\u2019s monogram', () => {
+    const shot = { scene: 'hero' as const, srcs: [0], len: 3, paper: 0, lean: 1 };
+    const xmas = fake(); paintBoardWords(xmas.ctx, 1080, 1920, shot, 2, { ...W, occasion: 'christmas', lang: 'en' }, [], pal, 'craft'); expect(xmas.words.map((x) => x.text)).toEqual(expect.arrayContaining(['Merry', 'CHRISTMAS'])); expect(xmas.words.some((x) => x.text === 'L')).toBe(false);
+    const tet = fake(); paintBoardWords(tet.ctx, 1080, 1920, shot, 2, { ...W, occasion: 'tet', lang: 'vi' }, [], pal, 'dish'); expect(tet.words.map((x) => x.text)).toContain('NĂM MỚI');
+    const plain = fake(); paintBoardWords(plain.ctx, 1080, 1920, shot, 2, { ...W, occasion: 'not-a-day' }, [], pal, 'craft'); expect(plain.words.some((x) => x.text === 'L')).toBe(true); expect(plain.words.some((x) => x.text === 'CHRISTMAS')).toBe(false);
+  });
 });

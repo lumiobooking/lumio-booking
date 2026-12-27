@@ -67,7 +67,7 @@ describe('rt621 a shop’s feed keeps changing', () => {
     expect(wornLately([
       { kind: 'photo', chosen: 1, options: [{ recipe: 'a' }, { recipe: 'b' }] }, { kind: 'reel', reel: 'beats' },
       { kind: 'photo', options: [{ recipe: 'c' }] }, null, 'x', { kind: 'photo', options: [{ template: {} }] },
-    ])).toEqual({ looks: ['b', 'c'], reels: ['beats'] });
+    ])).toEqual({ looks: ['b', 'c'], reels: ['beats'], boards: [] }); // (rt699: and the turns of its board reels)
   });
   it('without a shop the old choice is unchanged (older callers)', () => {
     // rt692: the list grew by the designer collection, so the third of three falls on another look; the first stays the trade's own

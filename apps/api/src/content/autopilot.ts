@@ -21,7 +21,7 @@ import { stripFlags } from './no-flags';
 import { recipesFor } from './design-recipes';
 import { inLanguage } from './lang-guard';
 import { reelDressFor, reelFormatFor, reelSeed } from './reel-formats';
-import { shopAccent, shopSig, type ShopSig } from './shop-signature';
+import { shopAccent, shopSig, type ShopSig, nextBoardTurn } from './shop-signature';
 import { TREND_PACK, accentFor, styleFor, cleanFraming, composesFor, layoutFor, leadRank, lookFor, placeFor, type Framing, type IndustryStyle, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-style';
 import { addDaysToKey, wallTimeToUtcTz, weekdayTz, dayKeyTz } from '../common/salon-time';
 
@@ -469,7 +469,7 @@ export function designSpecFor(
   p: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, index: number,
   o: { headline: string; lang: 'vi' | 'en' | 'fr'; accent: string; salon: string; link: string; music?: boolean; voice?: boolean; style?: IndustryStyle; framing?: Framing | null;
     /** rt621: whose post this is, and what that shop wore lately — its own hand, and nothing twice in a row */
-    shop?: { id: string; looks?: readonly string[]; reels?: readonly string[] } | null },
+    shop?: { id: string; looks?: readonly string[]; reels?: readonly string[]; /** rt699: the turns of the shop's recent board reels */ boards?: readonly number[] } | null },
 ): DesignSpec {
   const base: DesignSpec = {
     kind: p.kind === 'video' || p.kind === 'slideshow' ? 'reel' : 'photo',
@@ -498,7 +498,7 @@ export function designSpecFor(
     // rt611: and three of its trade's recipes to be drawn, so the second look can pick the best — the same as a plan post
     ...(base.kind === 'photo' ? recipeOptions(st.key, base.assetIds.length, index, o.shop) : {}),
     // rt618: a reel is EDITED in its trade's format (hook, changing screen, reveal, end card), turned from reel to reel
-    ...(base.kind === 'reel' ? { reel: reelFormatFor(st.key, index, o.shop, base.assetIds.length), vary: reelSeed(o.shop?.id, index), dress: reelDressFor(st.key) } : {}),
+    ...(base.kind === 'reel' ? reelPart(st.key, index, o.shop, base.assetIds.length) : {}),
   };
 }
 
@@ -724,4 +724,10 @@ export function driveImportPlan(f: { video: boolean; size: number; durationSec: 
     return f.hasThumb ? { take: 'jpeg' } : { take: 'reject', reason: 'Google chưa tạo được bản xem của ảnh HEIC này — mở ảnh một lần trên Google Drive rồi bấm Lấy ngay lại.' };
   }
   return { take: 'copy' };
+}
+
+/** rt618/rt699: how a reel is edited — its trade's format in turn, its seed and dress, and for a board the shop's next turn through its scenes. Pure. */
+function reelPart(tradeKey: string, index: number, shop: { id: string; reels?: readonly string[]; boards?: readonly number[] } | null | undefined, sources: number): { reel: string; vary: number; dress: string; boardTurn?: number } {
+  const reel = reelFormatFor(tradeKey, index, shop, sources);
+  return { reel, vary: reelSeed(shop?.id, index), dress: reelDressFor(tradeKey), ...(reel === 'board' ? { boardTurn: nextBoardTurn(shop?.boards) } : {}) };
 }

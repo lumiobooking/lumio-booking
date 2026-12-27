@@ -89,15 +89,25 @@ export function freshReel(list: readonly ReelFormat[], tenantId: string, turn: n
 }
 
 /** What a shop has worn lately, read off its own posts' designs (newest first): the look chosen for each, and each reel's edit. */
-export function wornLately(specs: readonly unknown[]): { looks: string[]; reels: string[] } {
-  const looks: string[] = []; const reels: string[] = [];
+export function wornLately(specs: readonly unknown[]): { looks: string[]; reels: string[]; /** rt699: the turn of each board reel among them (see nextBoardTurn) */ boards: number[] } {
+  const looks: string[] = []; const reels: string[] = []; const boards: number[] = [];
   for (const raw of specs) {
-    const s = raw as { kind?: unknown; reel?: unknown; chosen?: unknown; options?: unknown } | null;
+    const s = raw as { kind?: unknown; reel?: unknown; chosen?: unknown; options?: unknown; boardTurn?: unknown } | null;
     if (!s || typeof s !== 'object') continue;
-    if (s.kind === 'reel') { if (typeof s.reel === 'string') reels.push(s.reel); continue; }
+    if (s.kind === 'reel') { if (typeof s.reel === 'string') reels.push(s.reel); if (s.reel === 'board' && Number.isInteger(s.boardTurn) && Number(s.boardTurn) >= 0) boards.push(Number(s.boardTurn)); continue; }
     const opts = Array.isArray(s.options) ? s.options as { recipe?: unknown }[] : [];
     const key = opts[Number.isInteger(s.chosen) ? Number(s.chosen) : 0]?.recipe;
     if (typeof key === 'string' && !looks.includes(key)) looks.push(key);
   }
-  return { looks, reels };
+  return { looks, reels, boards };
+}
+
+/**
+ * rt699 — A SHOP'S BOARD REELS WALK THROUGH ALL ITS SCENES. Each board reel carries a turn: one more than the highest
+ * turn among the shop's recent board reels (0 for its first, or when none is recent). The drawer lays out the shop's
+ * own order of its trade's twenty scenes four at a time from that turn, so the next board never repeats the last one's
+ * scenes and every scene comes round before any comes back. Pure.
+ */
+export function nextBoardTurn(boards: readonly number[] | null | undefined): number {
+  const seen = (boards ?? []).filter((n) => Number.isInteger(n) && n >= 0); return seen.length ? Math.max(...seen) + 1 : 0;
 }

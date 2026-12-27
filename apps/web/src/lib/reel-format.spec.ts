@@ -18,7 +18,7 @@ describe('rt618 a reel is edited, not just played', () => {
     const p = reelPlan(f, n);
     for (let i = 1; i < p.shots.length; i += 1) {
       const a = p.shots[i - 1]; const b = p.shots[i];
-      expect(a.src === b.src && a.mode === b.mode && a.zoom[0] === b.zoom[0]).toBe(false);
+      expect(a.src === b.src && a.mode === b.mode && a.zoom[0] === b.zoom[0] && a.scene === b.scene).toBe(false); // (rt696: two board shots differ by their scene)
     }
   });
   it('one clip is still cut into at least four different looks', () => {

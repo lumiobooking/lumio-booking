@@ -25,24 +25,27 @@ import { coverRect, ease, popIn } from './design-layout';
 import { bodyFont, displayFont, fineFont, monoFont, softFont } from './design-draw';
 import { dressEnd, dressHook, dressInvite, isReelDress, printWipe } from './reel-dress';
 import { fitBlock, type Pic } from './design-compose';
+import { boardRich, boardScenes, paintBoard, paintBoardEnd, paintBoardWords, BOARD_SCENES, type BoardScene } from './reel-board';
 import { inkOn, paletteOf } from './design-recipe';
 
 type Ctx = CanvasRenderingContext2D;
 
-export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain';
-export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain'];
+export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain' | 'board';
+export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain', 'board'];
 export function isReelFormat(v: unknown): v is ReelFormat { return (REEL_FORMATS as readonly string[]).includes(String(v)); }
 export const REEL_NAMES: Record<ReelFormat, { vi: string; en: string }> = {
   reveal: { vi: 'Mở bằng câu hook, kết bằng thành phẩm', en: 'Hook, then the reveal' },
   beats: { vi: 'Cắt nhanh theo nhịp', en: 'Fast cuts on the beat' },
   editorial: { vi: 'Chậm, sang, kiểu tạp chí', en: 'Slow editorial' },
   explain: { vi: 'Khung giải thích gọn', en: 'Clean explainer' },
+  // rt696: the reel is laid out by hand on a sheet of paper — cards, tape and labels (reel-board.ts)
+  board: { vi: 'Bảng dán ảnh làm tay', en: 'Hand-laid board' },
 };
 
 /** The part of a 9:16 frame TikTok and Reels do not cover: tabs on top, caption below, buttons on the right. */
 export const SAFE = { x0: 0.08, x1: 0.86, y0: 0.13, y1: 0.75 } as const;
 
-export type ShotMode = 'full' | 'card' | 'split' | 'inset' | 'panel';
+export type ShotMode = 'full' | 'card' | 'split' | 'inset' | 'panel' | 'board';
 export interface ReelShot {
   /** which source (clip or photo) fills it, and for a split screen the second one */
   src: number; src2?: number;
@@ -64,6 +67,8 @@ export interface ReelShot {
   take: number;
   /** rt622: this take is the one the reel is about — it gets the clip's best moment */
   hero?: boolean;
+  /** rt696: a board shot — which scene it is, the source in each of its slots, its sheet of paper and which way its cards lean */
+  scene?: BoardScene; srcs?: number[]; paper?: number; lean?: number;
 }
 export interface ReelPlan { format: ReelFormat; shots: ReelShot[]; body: number; end: number; total: number; hookUntil: number; payoffFrom: number;
   /** rt638: which of the format's ways of setting its words this reel uses (0 = the first; only a reel with a seed has another) */
@@ -85,9 +90,10 @@ const VIEWS: { zoom: [number, number]; focus: [number, number] }[] = [
  * the best picture). Between four and six shots whatever `n` is; a source is
  * looked at again in a different framing rather than held too long. Pure.
  */
-export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false, shape?: 'ba' | 'clips'): ReelPlan {
+export function reelPlan(format: ReelFormat, n: number, seed = 0, story = false, shape?: 'ba' | 'clips', dress?: unknown): ReelPlan {
   const srcs = Math.max(1, Math.min(5, Math.floor(n) || 1));
   if (shape === 'ba' && srcs >= 2) return baPlan(srcs, Math.floor(seed) > 0 ? pick(seeded(Math.floor(seed)), 3) : 0);
+  if (format === 'board') return boardPlan(srcs, Math.max(0, Math.floor(seed)), story, dress);
   // rt638 — NO TWO REELS CUT ALIKE. A format used to be one fixed edit: the same shots, the same lengths, the same place
   // for the words, so two reels in one format differed only in their footage and "design again" came back to a reel
   // already seen. A reel now carries a seed (its post and how many times it was designed again); from it come which
@@ -166,6 +172,24 @@ function baPlan(srcs: number, alt: number): ReelPlan {
   return { format: 'reveal', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: 2.2, payoffFrom: Math.round((shots[4].at + 0.5) * 100) / 100, alt };
 }
 
+/**
+ * rt696 — THE BOARD: four scenes on one sheet of paper (reel-board.ts picks them from the trade's twenty by what the
+ * post has to show and to say). Each scene holds long enough for its cards to land and be looked at; a scene with
+ * more cards holds a little longer. The seed picks the scenes, the paper and the lean. Pure.
+ */
+function boardPlan(srcs: number, seed: number, story: boolean, dress: unknown): ReelPlan {
+  const scenes = boardScenes(dress, srcs, seed, story, 4); const rnd = seeded(seed + 3);
+  const paper = seed % 4; const lean = seed % 2 ? -1 : 1; const shots: ReelShot[] = []; const takes = new Array(srcs).fill(0) as number[]; let at = 0;
+  scenes.forEach((sc, i) => {
+    const slots = BOARD_SCENES[sc.scene].slots; let len = Math.min(3, 2.6 + slots * 0.08); if (seed > 0) len *= 0.94 + rnd() * 0.06; len = Math.round(len * 10) / 10; // (never past three seconds: the cards land in turn, so the screen keeps changing inside a scene)
+    const take = takes[sc.srcs[0]]; for (const u of new Set(sc.srcs)) takes[u] += 1;
+    shots.push({ src: sc.srcs[0], at: Math.round(at * 100) / 100, len, mode: 'board', zoom: [1, 1], focus: [0.5, 0.5], tilt: 0, rate: 1, take, ...(i === 0 ? { hero: true } : {}), scene: sc.scene, srcs: sc.srcs, paper, lean });
+    at += len;
+  });
+  const body = Math.round(at * 100) / 100; const last = shots[shots.length - 1];
+  return { format: 'board', shots, body, end: END_CARD, total: Math.round((body + END_CARD) * 100) / 100, hookUntil: shots[0].len, payoffFrom: Math.round((last.at + 0.5) * 100) / 100, alt: paper % 3 };
+}
+
 /** A small repeatable generator: the same seed always gives the same reel (the three drawers must agree). Pure. */
 function seeded(seed: number): () => number {
   let a = (seed * 2654435761) >>> 0;
@@ -207,7 +231,7 @@ export function rateAt(shot: ReelShot, t: number): number {
 }
 
 /** Which sources must be running while a shot shows (a split screen plays two). Pure. */
-export function sourcesOf(shot: ReelShot): number[] { return shot.src2 !== undefined && shot.src2 !== shot.src ? [shot.src, shot.src2] : [shot.src]; }
+export function sourcesOf(shot: ReelShot): number[] { if (shot.srcs?.length) return [...new Set(shot.srcs)]; return shot.src2 !== undefined && shot.src2 !== shot.src ? [shot.src, shot.src2] : [shot.src]; }
 
 // ------------------------------------------------------------------ painting
 
@@ -240,7 +264,7 @@ const isStill = (p: Pic) => !('videoWidth' in (p.el as object));
  * keeps the cheap versions. The renderer turns this on for its run.
  */
 let rich = false;
-export function reelRich(on: boolean) { rich = on; }
+export function reelRich(on: boolean) { rich = on; boardRich(on); }
 /** The grade: a little contrast and colour, a touch of warmth — phone footage under salon light comes out flat and cold. */
 const GRADE = 'contrast(1.08) saturate(1.14) brightness(1.02) sepia(0.06)';
 const backOut = (x: number) => { const q = Math.max(0, Math.min(1, x)) - 1; return 1 + 2.2 * q * q * q + 1.2 * q * q; };
@@ -327,6 +351,8 @@ export function aimAt(zoom: number, focus: [number, number], at: readonly [numbe
 
 export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[]) {
   const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
+  // rt696: a board shot is a sheet of paper with the sources laid on it as cards
+  if (s.mode === 'board' && s.scene) { paintBoard(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1 }, t, srcs, pal, dress, foci); return; }
   // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor
   const move = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * (p * p * (3 - 2 * p));
   // rt695: the shot is framed on the work in its source (and a split's second source on its own)
@@ -488,6 +514,7 @@ function hairline(ctx: Ctx, W: number, H: number, k: number, p: number) {
 
 /** Everything written over the body of the reel at time T: the hook, the shop, the invitation at the pay-off. */
 export function paintWords(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, w: Words, pal: Pal) {
+  if (plan.format === 'board') return; // rt696: a board sets its own words (paintStory), as labels on the sheet
   const k = W / 1080; const { i } = shotAt(plan, T); const shot = plan.shots[i];
   const x0 = W * SAFE.x0; const wide = W * (SAFE.x1 - SAFE.x0);
   const lightBg = false; // rt693: every shot is footage now (the framed page and the flat panel are gone)
@@ -617,6 +644,7 @@ export function storySlots(plan: ReelPlan, n: number): { from: number; len: numb
  * puts on a point being made. 1 = no push. Pure.
  */
 export function storyPunch(plan: ReelPlan, T: number, story: ReelStory): number {
+  if (plan.format === 'board') return 1; // (a sheet of paper is not pushed in on)
   for (const s of storyWindows(plan, story)) { if (!s) continue; const q = T - s.from; if (q >= 0 && q < 0.5) return 1 + 0.045 * (1 - ease(q / 0.5)); }
   return 1;
 }
@@ -669,6 +697,11 @@ function paintBeforeAfter(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: num
  * a ring drawn round it. Each line slides in, holds and leaves before the next. Only the post's own lines are drawn.
  */
 export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, story: ReelStory | null | undefined, w: Words, pal: Pal) {
+  if (plan.format === 'board') { // rt696: the board's words — the shop, the link and this scene's labels, with the story's lines where the scene is built on them
+    const { i, t } = shotAt(plan, T); const s = plan.shots[i];
+    if (s?.scene) paintBoardWords(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1 }, t, w, story && isStory(story) ? story.lines : [], pal, w.dress);
+    return;
+  }
   if (!story || !isStory(story)) return;
   if (story.kind === 'ba') { paintBeforeAfter(ctx, W, H, plan, T, story, w, pal); return; }
   const wins = storyWindows(plan, story); const slots = wins.filter((x): x is { from: number; len: number } => !!x); if (!slots.length) return;
@@ -757,6 +790,8 @@ export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: nu
 /** The end card, `t` seconds in: who it was and how to book, built up over the last frame gone soft. */
 export function paintEnd(ctx: Ctx, W: number, H: number, plan: ReelPlan, t: number, last: CanvasImageSource | null, w: Words, pal: Pal) {
   const k = W / 1080; const calm = plan.format === 'editorial'; const clean = plan.format === 'explain';
+  // rt696: a board reel ends on its own sheet — the last scene stays and a booking ticket lands on it
+  if (plan.format === 'board') { const ls = plan.shots[plan.shots.length - 1]; paintBoardEnd(ctx, W, H, ls?.paper ?? 0, ls?.lean ?? 1, t, last, w, pal, w.dress); return; }
   // rt693: a reel that wears its trade's dress ends on that dress's own card
   if (isReelDress(w.dress)) { dressEnd(ctx, W, H, w.dress, t, last, w, pal, () => backdrop(ctx, last ? { el: last, w: W, h: H } : undefined, W, H, pal.toneDeep, 0.58)); return; }
   ctx.save(); ctx.textBaseline = 'alphabetic';

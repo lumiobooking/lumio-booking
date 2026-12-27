@@ -463,7 +463,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined);
+    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined, spec.dress);
     // rt622: every take of a clip is ANOTHER MOMENT of it (one clip cut four ways used to be the same seconds
     // reframed). The hero take sits on the clip's best-looking stretch; the others are spread along it.
     //
@@ -523,7 +523,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       // a player that is off screen is sent, while it runs, to where the NEXT shot needs it: it gets there as the cut comes
       for (const u of cast[i + 1] ?? []) if (u.el && !on.some((o) => o.el === u.el)) void seek(u.el, Math.max(0, (starts[u.src][u.k] ?? 0) - s.len));
       // sound marks what the edit does, sparingly: the hook landing, the screen becoming something else, the reveal
-      if (i === 0) cue('pop', 'pop'); else if (s.flash) cue('reveal', 'sparkle'); else if (s.mode !== plan.shots[i - 1].mode) cue(`cut${i}`, 'whoosh');
+      if (i === 0) cue('pop', 'pop'); else if (s.flash) cue('reveal', 'sparkle'); else if (s.mode !== plan.shots[i - 1].mode || s.scene !== plan.shots[i - 1].scene) cue(`cut${i}`, 'whoosh');
       await playFor(s.len, (t) => {
         frame += 1;
         if (s.ramp && t < 0.4) for (const u of on) if (u.el) u.el.playbackRate = rateAt(s, t);
@@ -637,7 +637,7 @@ export async function renderFormatReel(format: ReelFormat, clips: Blob[], photos
     else for (const b of photos.slice(0, 5)) { const u = URL.createObjectURL(b); urls.push(u); imgs.push(await loadImg(u)); }
     const n = vids.length || imgs.length;
     if (!n) throw new Error('Không có clip hay ảnh để dựng.');
-    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined);
+    const plan = reelPlan(format, n, spec.vary ?? 0, isStory(spec.story), isStory(spec.story) ? storyShape(spec.story) : undefined, spec.dress);
     // where each take of each clip starts (the hero take on the clip's best stretch, the others spread along it)
     const uses = plan.shots.map((sh) => sourcesOf(sh).map((src) => ({ src, shot: sh })));
     const starts: number[][] = [];

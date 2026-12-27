@@ -8,19 +8,20 @@
  */
 import { freshReel } from './shop-signature';
 
-export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain';
-export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain'];
+export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain' | 'board';
+export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain', 'board'];
 
 export const REELS_BY_TRADE: Record<string, ReelFormat[]> = {
   // rt638: no trade has fewer than three edits (two meant "design again" came straight back to the first); the ones that
   // suit the trade best still come first
-  NAIL: ['reveal', 'editorial', 'beats', 'explain'], LASH: ['reveal', 'editorial', 'beats'], HAIR: ['reveal', 'beats', 'editorial', 'explain'],
-  SPA: ['editorial', 'reveal', 'beats'], MASSAGE: ['editorial', 'reveal', 'explain'],
-  RESTAURANT: ['beats', 'reveal', 'editorial'], FAST_FOOD: ['beats', 'reveal', 'explain'], CAFE: ['beats', 'editorial', 'reveal'],
-  DENTAL: ['explain', 'editorial', 'reveal'], REAL_ESTATE: ['editorial', 'explain', 'reveal'], SERVICE: ['explain', 'reveal', 'editorial'],
+  // rt696: every trade also lays a reel out by hand on paper (the board — web lib/reel-board), second in its turn
+  NAIL: ['reveal', 'board', 'editorial', 'beats', 'explain'], LASH: ['reveal', 'board', 'editorial', 'beats'], HAIR: ['reveal', 'board', 'beats', 'editorial', 'explain'],
+  SPA: ['editorial', 'board', 'reveal', 'beats'], MASSAGE: ['editorial', 'board', 'reveal', 'explain'],
+  RESTAURANT: ['beats', 'board', 'reveal', 'editorial'], FAST_FOOD: ['beats', 'board', 'reveal', 'explain'], CAFE: ['beats', 'board', 'editorial', 'reveal'],
+  DENTAL: ['explain', 'board', 'editorial', 'reveal'], REAL_ESTATE: ['editorial', 'board', 'explain', 'reveal'], SERVICE: ['explain', 'board', 'reveal', 'editorial'],
 };
 
-export const REEL_NAMES_VI: Record<ReelFormat, string> = { reveal: 'Hook rồi lộ thành phẩm', beats: 'Cắt nhanh theo nhịp', editorial: 'Chậm, sang, kiểu tạp chí', explain: 'Giải thích gọn' };
+export const REEL_NAMES_VI: Record<ReelFormat, string> = { reveal: 'Hook rồi lộ thành phẩm', beats: 'Cắt nhanh theo nhịp', editorial: 'Chậm, sang, kiểu tạp chí', explain: 'Giải thích gọn', board: 'Bảng dán ảnh làm tay' };
 
 /**
  * rt619: what to tell the person looking at a reel about how it was cut — so

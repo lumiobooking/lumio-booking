@@ -8,7 +8,7 @@ describe('rt618 which way a trade\'s reel is edited', () => {
   });
   it('turns from reel to reel, so a feed is not one edit repeated (and a redo gives another)', () => {
     for (const t of Object.keys(REELS_BY_TRADE)) expect(reelFormatFor(t, 1)).not.toBe(reelFormatFor(t, 0));
-    expect(reelFormatFor('NAIL', 4)).toBe(reelFormatFor('NAIL', 0)); expect(reelFormatFor('NAIL', -1)).toBe('explain'); // rt638: four edits now
+    expect(reelFormatFor('NAIL', 5)).toBe(reelFormatFor('NAIL', 0)); expect(reelFormatFor('NAIL', -1)).toBe('explain'); // rt696: five edits now (the board joined)
   });
   it('a trade we do not know edits as a service does; every listed format exists', () => {
     expect(reelFormatFor('GARDEN')).toBe('explain'); expect(reelFormatFor(null)).toBe('explain');
@@ -17,7 +17,7 @@ describe('rt618 which way a trade\'s reel is edited', () => {
   it('a reel\'s design says how it is edited; a photo post\'s does not', () => {
     const o = { headline: 'Chrome French', lang: 'en' as const, accent: '#112233', salon: 'Lumio Salon', link: 'x', style: styleFor('NAIL') };
     expect((designSpecFor({ kind: 'video', assetIds: ['a'] }, 0, o) as { reel?: string }).reel).toBe('reveal');
-    expect((designSpecFor({ kind: 'slideshow', assetIds: ['a', 'b'] }, 1, o) as { reel?: string }).reel).toBe('editorial');
+    expect((designSpecFor({ kind: 'slideshow', assetIds: ['a', 'b'] }, 1, o) as { reel?: string }).reel).toBe('board'); // (rt696: the board is every trade's second edit)
     expect((designSpecFor({ kind: 'photo', assetIds: ['a'] }, 0, o) as { reel?: string }).reel).toBeUndefined();
   });
 });

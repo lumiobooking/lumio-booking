@@ -10,6 +10,7 @@ import { laplacianVariance } from './autopilot-media';
 import { drawDesignWords, drawEndCard, drawSubtitle, fontsReady } from './design-draw';
 import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-layout';
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
+import { liftFor, reelCues, sfxFor, type SfxKind } from './reel-sound';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
 import { occasionAccent } from './design-occasion';
@@ -197,7 +198,7 @@ function touches(ctx: CanvasRenderingContext2D, W: number, H: number, spec: Desi
 /** The sound cues of a cut: a whoosh on each cut, a pop as the headline lands, a chime for the glints. */
 function cues(r: Recorder) {
   const fired = new Set<string>();
-  return (key: string, kind: 'whoosh' | 'pop' | 'sparkle') => {
+  return (key: string, kind: SfxKind) => {
     if (!r.audio || fired.has(key)) return;
     fired.add(key);
     try { sfx(r.audio.ctx, r.audio.dest, kind, r.audio.ctx.currentTime + 0.01); } catch { /* sound is a bonus */ }
@@ -328,7 +329,7 @@ export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (
     const r = await startRecorder(1080, 1920, spec.music !== false || speaks.some(Boolean));
     const { ctx, W, H, snapshot } = r;
     const snap = snapshot.getContext('2d')!;
-    if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, total, spec.look, spec.mood);
+    if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, total, spec.look, spec.mood, spec.vary);
     let elapsed = 0; let hasPrev = false;
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     for (let i = 0; i < vids.length; i += 1) {
@@ -352,11 +353,11 @@ export async function designReel(clips: Blob[], spec: DesignSpec, onProgress?: (
       await playFor(segs[i], (t) => {
         const shot = () => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); frameFit(ctx, v, v.videoWidth, v.videoHeight, W, H, 1 + push * (t / segs[i]), i === 0 ? spec.focus : undefined); };
         frame += 1;
-        if (hasPrev && t < FADE) { cut(ctx, W, H, spec.transition, t, snapshot, shot); if (spec.transition !== 'fade') cue(`cut${i}`, 'whoosh'); } else shot();
+        if (hasPrev && t < FADE) { cut(ctx, W, H, spec.transition, t, snapshot, shot); if (spec.transition !== 'fade') cue(`cut${i}`, sfxFor('cut', i, spec)); } else shot();
         if (!first && i === 0) first = copyOf(ctx.canvas);
         touches(ctx, W, H, spec, elapsed + t, frame);
-        if (i === 0 && !lines.length) { openingWords(ctx, W, H, spec, t); if (t >= 0.15) cue('pop', 'pop'); }
-        if (spec.fx?.includes('sparkle') && elapsed + t > 1.1) cue('sparkle', 'sparkle');
+        if (i === 0 && !lines.length) { openingWords(ctx, W, H, spec, t); if (t >= 0.15) cue('pop', sfxFor('open', 0, spec)); }
+        if (spec.fx?.includes('sparkle') && elapsed + t > 1.1) cue('sparkle', sfxFor('reveal', 0, spec));
         const ms = v.currentTime * 1000;
         const line = lines.length ? lineAt(lines, ms) : null;
         if (line) drawSubtitle(ctx, W, H, line, (words[i] ?? []).find((w) => w.s <= ms && ms <= w.e)?.t, spec.accent);
@@ -400,7 +401,7 @@ export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgre
     const r = await startRecorder(1080, 1920, spec.music !== false);
     const { ctx, W, H, snapshot } = r;
     const snap = snapshot.getContext('2d')!;
-    const music = r.audio && spec.music !== false ? startMusic(r.audio.ctx, r.audio.dest, total, spec.look, spec.mood) : null;
+    const music = r.audio && spec.music !== false ? startMusic(r.audio.ctx, r.audio.dest, total, spec.look, spec.mood, spec.vary) : null;
     let elapsed = 0;
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     for (let i = 0; i < imgs.length; i += 1) {
@@ -418,12 +419,12 @@ export async function designSlideshow(photos: Blob[], spec: DesignSpec, onProgre
           ctx.restore();
         };
         frame += 1;
-        if (i > 0 && t < FADE) { cut(ctx, W, H, spec.transition, t, snapshot, shot); if (spec.transition !== 'fade') cue(`cut${i}`, 'whoosh'); } else shot();
+        if (i > 0 && t < FADE) { cut(ctx, W, H, spec.transition, t, snapshot, shot); if (spec.transition !== 'fade') cue(`cut${i}`, sfxFor('cut', i, spec)); } else shot();
         if (!first && i === 0) first = copyOf(ctx.canvas);
         touches(ctx, W, H, spec, elapsed + t, frame);
         // the headline holds 2.6 s even when the trade cuts faster than that (it carries over the first cut)
-        if (i <= 1) { openingWords(ctx, W, H, spec, i === 0 ? t : segs[0] + t, 2.6); if (t >= 0.15) cue('pop', 'pop'); }
-        if (spec.fx?.includes('sparkle') && elapsed + t > 1.1) cue('sparkle', 'sparkle');
+        if (i <= 1) { openingWords(ctx, W, H, spec, i === 0 ? t : segs[0] + t, 2.6); if (t >= 0.15) cue('pop', sfxFor('open', 0, spec)); }
+        if (spec.fx?.includes('sparkle') && elapsed + t > 1.1) cue('sparkle', sfxFor('reveal', 0, spec));
       }, (t) => onProgress?.(Math.min(1, (elapsed + t) / total)));
       snap.drawImage(ctx.canvas, 0, 0);
       elapsed += segs[i];
@@ -508,11 +509,13 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     const r = await startRecorder(1080, 1920, spec.music !== false);
     const { ctx, W, H, snapshot } = r; const snap = snapshot.getContext('2d')!;
     const hold = document.createElement('canvas'); hold.width = W; hold.height = H; const holdCtx = hold.getContext('2d')!;
-    if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, plan.total, spec.look, spec.mood);
+    if (r.audio && spec.music !== false) music = startMusic(r.audio.ctx, r.audio.dest, plan.total, spec.look, spec.mood, spec.vary);
     const lead = pics()[0];
     const pal = reelPalette(occasionAccent(spec.occasion, spec.accent), lead ? averageOfSource(lead) : null, spec.sig?.paper);
     const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
+    // rt705: which sound marks which moment — the trade's own, turned by this video's seed (reel-sound)
+    const marks = reelCues(plan.shots, { dress: spec.dress, seed: spec.vary, board: plan.format === 'board', end: true });
     // the clips on screen stop with the edit's clock while the page is hidden, and go on with it
     let playing: HTMLVideoElement[] = [];
     // (only for a hidden page: when the edit is held for a clip that is not ready, the clips must keep running)
@@ -526,7 +529,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       // a player that is off screen is sent, while it runs, to where the NEXT shot needs it: it gets there as the cut comes
       for (const u of cast[i + 1] ?? []) if (u.el && !on.some((o) => o.el === u.el)) void seek(u.el, Math.max(0, (starts[u.src][u.k] ?? 0) - s.len));
       // sound marks what the edit does, sparingly: the hook landing, the screen becoming something else, the reveal
-      if (i === 0) cue('pop', 'pop'); else if (s.flash) cue('reveal', 'sparkle'); else if (s.mode !== plan.shots[i - 1].mode || s.scene !== plan.shots[i - 1].scene) cue(`cut${i}`, 'whoosh');
+      { const m = marks.find((x) => x.i === i); if (m) cue(`m${i}`, m.kind); }
       await playFor(s.len, (t) => {
         frame += 1;
         if (s.ramp && t < 0.4) for (const u of on) if (u.el) u.el.playbackRate = rateAt(s, t);
@@ -545,6 +548,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
       snap.drawImage(hold, 0, 0);
     }
     playing = [];
+    { const m = marks.find((x) => x.event === 'end'); if (m) cue('end', m.kind); }
     await playFor(plan.end, (t) => { paintEnd(ctx, W, H, plan, t, hold, words, pal); }, (t) => onProgress?.(Math.min(1, (plan.body + t) / plan.total)));
     return await r.stop();
   } finally {
@@ -588,12 +592,18 @@ async function soundTrack(plan: ReelPlan, spec: DesignSpec): Promise<{ track: Au
   const rate = 48000; const cfg: AudioEncoderConfig = { codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: 2, bitrate: 160_000 };
   try { if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
   const off = new OfflineAudioContext(2, Math.ceil(rate * plan.total), rate); const ctx = off as unknown as AudioContext;
-  startMusic(ctx, off.destination, plan.total, spec.look, spec.mood);
-  plan.shots.forEach((sh, i) => {
-    const kind = i === 0 ? 'pop' : sh.flash ? 'sparkle' : sh.mode !== plan.shots[i - 1].mode ? 'whoosh' : null;
-    if (kind) { try { sfx(ctx, off.destination, kind, sh.at + 0.01); } catch { /* sound is a bonus */ } }
-  });
-  return encodeAac(await off.startRendering(), cfg);
+  startMusic(ctx, off.destination, plan.total, spec.look, spec.mood, spec.vary);
+  // rt705: the trade's own sounds, turned by this video's seed; one more as the invitation comes
+  for (const m of reelCues(plan.shots, { dress: spec.dress, seed: spec.vary, board: plan.format === 'board', end: true })) {
+    const at = m.event === 'end' ? plan.body : plan.shots[m.i].at;
+    try { sfx(ctx, off.destination, m.kind, at + 0.01); } catch { /* sound is a bonus */ }
+  }
+  // rt705: lifted to be heard on a phone (nobody speaks in this one; a speaking clip keeps its own balance)
+  const buf = await off.startRendering(); let peak = 0;
+  for (let c = 0; c < buf.numberOfChannels; c += 1) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += 1) { const v = Math.abs(d[i]); if (v > peak) peak = v; } }
+  const up = liftFor(peak);
+  if (up !== 1) for (let c = 0; c < buf.numberOfChannels; c += 1) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += 1) d[i] *= up; }
+  return encodeAac(buf, cfg);
 }
 
 /** A rendered sound buffer → AAC samples for the MP4 (null when this browser's encoder gives up). */
@@ -739,7 +749,7 @@ async function spokenTrack(clips: Blob[], starts: number[], segs: number[], spea
   const rate = 48000; const cfg: AudioEncoderConfig = { codec: 'mp4a.40.2', sampleRate: rate, numberOfChannels: 2, bitrate: 160_000 };
   try { if (!(await AudioEncoder.isConfigSupported(cfg)).supported) return null; } catch { return null; }
   const off = new OfflineAudioContext(2, Math.ceil(rate * total), rate); const ctx = off as unknown as AudioContext;
-  const music = spec.music !== false ? startMusic(ctx, off.destination, total, spec.look, spec.mood) : null;
+  const music = spec.music !== false ? startMusic(ctx, off.destination, total, spec.look, spec.mood, spec.vary) : null;
   let at = 0;
   for (let i = 0; i < clips.length; i += 1) {
     if (speaks[i]) {

@@ -66,16 +66,19 @@ export function trackAllowed(t: Pick<Track, 'metaOnly' | 'on'>, channels: readon
   return channels.length > 0 && channels.every((c) => META.has(String(c).toLowerCase()));
 }
 
+/** With fewer fitting tracks than this, the made music (many tunes, see the web's reel-sound) takes the empty turns. */
+export const TRACK_TURNS = 5;
 /**
- * The track for one video: of those allowed on its channels, the ones in the video's mood (else those marked for any
- * mood); `seed` turns through them so a shop's videos do not all carry one song. None fitting → null, and the video
- * keeps the machine-made music it always had. Pure.
+ * The track for one video: of those allowed on its channels, the ones in the video's mood and those marked for any
+ * mood; `seed` turns through them one by one (its parts are the shop's place and the turn, 101 apart — see reelSeed).
+ * rt705: a library with ONE fitting track used to put that one song under every video. Now each track gets its turn
+ * and, while there are fewer than TRACK_TURNS of them, the other turns are null: the video keeps the machine-made
+ * music, which is different every time. None fitting → null. Pure.
  */
 export function pickTrack(list: readonly Track[], o: { mood?: string | null; channels: readonly string[]; seed?: number }): Track | null {
   const ok = list.filter((t) => trackAllowed(t, o.channels));
-  const mine = ok.filter((t) => t.mood === o.mood);
-  const pool = mine.length ? mine : ok.filter((t) => t.mood === 'any');
+  const pool = [...ok.filter((t) => t.mood === o.mood && t.mood !== 'any'), ...ok.filter((t) => t.mood === 'any')];
   if (!pool.length) return null;
   const n = Math.abs(Math.floor(Number(o.seed) || 0));
-  return pool[n % pool.length];
+  return pool[(Math.floor(n / 101) + (n % 101)) % Math.max(pool.length, TRACK_TURNS)] ?? null;
 }

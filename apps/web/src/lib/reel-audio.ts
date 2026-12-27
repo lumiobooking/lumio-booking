@@ -7,7 +7,7 @@
  * anyway. A clip in which someone speaks keeps its voice; the music dips
  * under it. Subtitles are grouped from the spoken words here too.
  */
-import { musicPlan } from './design-layout';
+import { musicTake, type SfxKind } from './reel-sound';
 
 export interface CaptionWord { t: string; s: number; e: number }
 
@@ -40,18 +40,6 @@ export function speechWindow(words: CaptionWord[], duration: number, cap: number
   const end = Math.min(duration || Infinity, words[words.length - 1].e / 1000 + 0.4, start + cap);
   return end - start >= 1 ? { start, len: end - start } : null;
 }
-
-/**
- * rt368: chord loops in today's voicings — seventh and ninth chords, the
- * vi–IV–I–V and ii–V–I moves current pop, lo-fi and garage lean on. Each chord
- * is [root Hz, intervals in semitones]; one chord a bar.
- */
-const M7 = [0, 4, 7, 11]; const m7 = [0, 3, 7, 10]; const add9 = [0, 4, 7, 14]; const m9 = [0, 3, 7, 10, 14];
-const KEYS: Record<string, [number, number[]][]> = {
-  clean: [[220.0, m9], [174.61, M7], [261.63, add9], [196.0, [0, 4, 7, 10]]], // Am9 Fmaj7 Cadd9 G7
-  dark: [[146.83, m9], [196.0, [0, 4, 7, 10]], [261.63, M7], [220.0, m7]], // Dm9 G7 Cmaj7 Am7
-  bold: [[164.81, m7], [130.81, M7], [196.0, add9], [146.83, m9]], // Em7 Cmaj7 Gadd9 Dm9
-};
 
 export interface Music { gain: GainNode; stop: () => void }
 
@@ -107,10 +95,11 @@ function noiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {
  * pump against, swung hats, a clap, a sub bass; lo-fi genres get vinyl crackle.
  * Fades in and out; returns its gain so a speaking voice can duck it.
  */
-export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, look: string, mood?: string): Music {
+export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, look: string, mood?: string, seed?: number): Music {
   // rt655: a track from Lumio's music library, when the queue handed this video one, plays instead of the made music
   if (libraryTrack) return startTrack(ctx, dest, seconds, libraryTrack);
-  const plan = musicPlan(mood);
+  // rt705: each video takes its own tune — feel, chord loop, key, patterns — turned by its seed (reel-sound)
+  const take = musicTake(mood, look, seed); const plan = take.plan;
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(dest);
@@ -126,7 +115,7 @@ export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, 
   const pump = ctx.createGain(); pump.gain.value = 1;
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = plan.cutoff; lp.Q.value = 0.4;
   pump.connect(lp); lp.connect(master); lp.connect(room);
-  const chords = KEYS[look] ?? KEYS.clean;
+  const chords = take.chords;
   const beat = 60 / plan.bpm; const bar = beat * 4; const six = beat / 4;
   const semis = (root: number, n: number) => root * 2 ** (n / 12);
   const tone = (freq: number, at: number, dur: number, type: OscillatorType, vol: number, out: AudioNode, attack = 0.02, detune = 0) => {
@@ -167,19 +156,22 @@ export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, 
       tone(f, at, bar * 1.02, 'triangle', 0.03, pump, plan.genre === 'ambient' ? 0.9 : 0.25, 6);
     }
     // keys: an electric-piano-like stab pattern (sine + soft overtone), genre-shaped
-    const keyHits = plan.genre === 'garage' ? [0, 3, 6, 10, 14] : plan.genre === 'lofi_house' ? [2, 6, 10, 14] : plan.genre === 'chill_pop' ? [0, 4, 8, 12] : plan.genre === 'dreamy' ? [0, 8] : [0];
+    const keyHits = take.keys;
     for (const k of keyHits) {
       const kt = at + k * six;
       for (const n of iv.slice(0, 3)) { tone(semis(root, n + 12), kt, six * 3, 'sine', plan.arp, pump, 0.005); tone(semis(root, n + 24), kt, six * 1.5, 'sine', plan.arp * 0.25, pump, 0.003); }
     }
-    if (plan.genre === 'ambient' || plan.genre === 'dreamy') {
+    if (take.lead === 1) {
       // a few bell-like notes drifting over the pad
       for (const k of [0, 6, 11]) tone(semis(root, iv[(k + b) % iv.length] + 24), at + k * six * 1.3, bar * 0.6, 'sine', 0.018, room, 0.01);
+    } else if (take.lead === 2) {
+      // rt705: a plucked figure answering the chord in the second half of the bar
+      for (const [n, k] of [8, 10, 12, 14].entries()) tone(semis(root, iv[(n + b) % iv.length] + 12), at + k * six, six * 2.2, 'triangle', 0.022, lp, 0.004);
     }
     if (plan.kick) {
       // sub bass on the root
       tone(root / 2, at, bar * 0.9, 'sine', 0.09, master, 0.02);
-      const kicks = plan.genre === 'garage' ? [0, 10] : plan.genre === 'chill_pop' ? [0, 8] : [0, 4, 8, 12];
+      const kicks = take.kicks;
       for (const k of kicks) kick(at + k * six);
       for (const c of [4, 12]) burst(at + c * six, 0.16, plan.genre === 'garage' ? 0.22 : 0.12, 'bandpass', 1500); // clap / snare
     }
@@ -195,29 +187,43 @@ export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, 
 }
 
 /**
- * rt368: small sound effects in the current editing style, all generated:
- * a filtered-noise whoosh on a cut, a soft pop when the headline lands, a
- * sparkle chime for the rhinestone glints. Quiet — under the music.
+ * rt368: small sound effects in the current editing style, all generated. Quiet — under the music.
+ * rt705: seventeen of them (see reel-sound for which a trade uses when): air and paper, clicks, bells, low thuds.
  */
-export function sfx(ctx: AudioContext, dest: AudioNode, kind: 'whoosh' | 'pop' | 'sparkle', at: number) {
-  if (kind === 'whoosh') {
-    const src = ctx.createBufferSource(); src.buffer = noiseBuffer(ctx, 0.5);
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
-    f.frequency.setValueAtTime(300, at); f.frequency.exponentialRampToValueAtTime(4200, at + 0.32);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.16, at + 0.14); g.gain.exponentialRampToValueAtTime(0.001, at + 0.42);
-    src.connect(f); f.connect(g); g.connect(dest); src.start(at); src.stop(at + 0.45);
-  } else if (kind === 'pop') {
-    const o = ctx.createOscillator(); const g = ctx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(880, at); o.frequency.exponentialRampToValueAtTime(330, at + 0.09);
-    g.gain.setValueAtTime(0.12, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.12);
-    o.connect(g); g.connect(dest); o.start(at); o.stop(at + 0.14);
-  } else {
-    [2093, 2637, 3136, 4186].forEach((f, i) => {
-      const o = ctx.createOscillator(); const g = ctx.createGain(); const t = at + i * 0.045;
-      o.type = 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.045, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.6);
-      o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.65);
-    });
+export function sfx(ctx: AudioContext, dest: AudioNode, kind: SfxKind, at: number) {
+  const sine = (from: number, to: number, dur: number, vol: number, t = at, type: OscillatorType = 'sine', attack = 0) => {
+    const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = type;
+    o.frequency.setValueAtTime(from, t); if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + Math.min(dur, 0.2));
+    if (attack > 0) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); } else g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.03);
+  };
+  const hiss = (type: BiquadFilterType, from: number, to: number, dur: number, vol: number, t = at, q = 1, attack = 0.005) => {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuffer(ctx, dur + 0.05);
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(from, t); if (to !== from) f.frequency.exponentialRampToValueAtTime(to, t + dur * 0.8);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(dest); src.start(t); src.stop(t + dur + 0.04);
+  };
+  switch (kind) {
+    case 'whoosh': hiss('bandpass', 300, 4200, 0.42, 0.16, at, 1.4, 0.14); break;
+    case 'whooshDown': hiss('bandpass', 4200, 320, 0.4, 0.15, at, 1.4, 0.1); break;
+    case 'air': hiss('lowpass', 900, 2400, 0.55, 0.07, at, 0.5, 0.22); break; // a soft breath, for the quiet trades
+    case 'pop': sine(880, 330, 0.12, 0.12); break;
+    case 'bloop': sine(380, 640, 0.14, 0.11); break;
+    case 'sparkle': [2093, 2637, 3136, 4186].forEach((f, i) => sine(f, f, 0.6, 0.045, at + i * 0.045)); break;
+    case 'chime': sine(1318.5, 1318.5, 0.7, 0.05); sine(1760, 1760, 0.8, 0.045, at + 0.09); break;
+    case 'ding': sine(1568, 1568, 0.9, 0.07); sine(3136, 3136, 0.5, 0.02); break;
+    case 'tick': hiss('highpass', 3500, 3500, 0.03, 0.12, at, 0.7, 0.001); sine(1900, 1500, 0.03, 0.05); break;
+    case 'shutter': hiss('bandpass', 2800, 2800, 0.035, 0.14, at, 1.2, 0.001); hiss('bandpass', 2100, 2100, 0.05, 0.11, at + 0.07, 1.2, 0.001); break; // a camera's two clicks
+    case 'paper': hiss('bandpass', 2200, 1000, 0.24, 0.1, at, 0.6, 0.04); break; // a card sliding onto the page
+    case 'tape': hiss('highpass', 2400, 6200, 0.13, 0.09, at, 0.8, 0.01); break; // a short pull of tape
+    case 'stamp': sine(130, 62, 0.14, 0.2); hiss('lowpass', 900, 900, 0.05, 0.1, at, 0.7, 0.001); break; // ink meeting paper
+    case 'thump': sine(95, 45, 0.2, 0.22); break;
+    case 'sizzle': hiss('highpass', 5200, 6800, 0.6, 0.05, at, 0.7, 0.06); break;
+    case 'drop': sine(620, 1250, 0.16, 0.08); sine(1250, 1250, 0.25, 0.02, at + 0.06); break; // one drop of water
+    case 'bowl': sine(528, 528, 1.6, 0.05, at, 'sine', 0.05); sine(531, 531, 1.5, 0.03, at, 'sine', 0.05); sine(1056, 1056, 0.9, 0.015, at, 'sine', 0.05); break; // a singing bowl, struck softly
+    default: break;
   }
 }
 

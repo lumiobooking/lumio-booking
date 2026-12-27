@@ -46,6 +46,21 @@ describe('rt655 — the rules', () => {
   });
 });
 
+describe('rt705 — one track in the library is not the song of every video', () => {
+  const seed = (shop: number, turn: number) => 1 + shop + turn * 101;
+  it('one fitting track plays on one video in five; the others keep the made music', () => {
+    const got = Array.from({ length: 20 }, (_, turn) => pickTrack([t('only')], { mood: 'soft', channels: ['facebook'], seed: seed(38, turn) }));
+    expect(got.filter(Boolean).length).toBe(4); for (let i = 1; i < got.length; i += 1) expect(got[i] && got[i - 1]).toBeFalsy();
+  });
+  it('with many tracks every one is used and none twice running; the mood\u2019s own and the any-mood ones both take turns, another mood\u2019s never', () => {
+    const lib = [t('a', { mood: 'soft' }), t('b', { mood: 'soft' }), t('c'), t('d'), t('e'), t('f'), t('no', { mood: 'upbeat' })];
+    for (const shop of [0, 38, 9000]) {
+      const got = Array.from({ length: 12 }, (_, turn) => pickTrack(lib, { mood: 'soft', channels: ['facebook'], seed: seed(shop, turn) })!.name);
+      expect([...new Set(got)].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']); for (let i = 1; i < got.length; i += 1) expect(got[i]).not.toBe(got[i - 1]);
+    }
+  });
+});
+
 describe('rt655 — the service', () => {
   const make = (tracks: Track[] = []) => {
     let stored = JSON.stringify(tracks);

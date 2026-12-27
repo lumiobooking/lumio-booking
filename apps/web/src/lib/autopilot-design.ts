@@ -10,7 +10,7 @@ import { laplacianVariance } from './autopilot-media';
 import { drawDesignWords, drawEndCard, drawSubtitle, fontsReady } from './design-draw';
 import { coverRect, ease, holdsFor, type Layout, type Mood, type Place, type Transition, type TypeFace } from './design-layout';
 import { captionLines, lineAt, pickFormat, sfx, speechWindow, startMusic, type CaptionWord, type Music } from './reel-audio';
-import { liftFor, reelCues, sfxFor, type SfxKind } from './reel-sound';
+import { liftFor, reelCues, sfxFor, type Sound } from './reel-sound';
 import { grain, sparkles } from './design-fx';
 import { designComposed, isCompose, type Pic } from './design-compose';
 import { occasionAccent } from './design-occasion';
@@ -198,7 +198,7 @@ function touches(ctx: CanvasRenderingContext2D, W: number, H: number, spec: Desi
 /** The sound cues of a cut: a whoosh on each cut, a pop as the headline lands, a chime for the glints. */
 function cues(r: Recorder) {
   const fired = new Set<string>();
-  return (key: string, kind: SfxKind) => {
+  return (key: string, kind: Sound) => {
     if (!r.audio || fired.has(key)) return;
     fired.add(key);
     try { sfx(r.audio.ctx, r.audio.dest, kind, r.audio.ctx.currentTime + 0.01); } catch { /* sound is a bonus */ }
@@ -515,7 +515,7 @@ export async function designFormatReel(format: ReelFormat, clips: Blob[], photos
     const words = { headline: spec.headline, sub: spec.sub, salon: spec.salon, link: spec.link, accent: spec.accent, voice: spec.sig?.voice, tag: typeof spec.tag === 'string' ? spec.tag : undefined, proof: typeof spec.proof === 'string' ? spec.proof : undefined, dress: typeof spec.dress === 'string' ? spec.dress : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: spec.lang, ring: !vids.length && !!spec.foci?.[plan.shots[plan.shots.length - 1]?.src ?? 0] /* rt704: never on a clip — the work moves in a clip, and the point was read from one frame of it */ };
     const cue = cues(r); let frame = 0; let first: HTMLCanvasElement | null = null;
     // rt705: which sound marks which moment — the trade's own, turned by this video's seed (reel-sound)
-    const marks = reelCues(plan.shots, { dress: spec.dress, seed: spec.vary, board: plan.format === 'board', end: true });
+    const marks = reelCues(plan.shots, { dress: spec.dress, seed: spec.vary, board: plan.format === 'board', end: true, occasion: spec.occasion });
     // the clips on screen stop with the edit's clock while the page is hidden, and go on with it
     let playing: HTMLVideoElement[] = [];
     // (only for a hidden page: when the edit is held for a clip that is not ready, the clips must keep running)
@@ -594,7 +594,7 @@ async function soundTrack(plan: ReelPlan, spec: DesignSpec): Promise<{ track: Au
   const off = new OfflineAudioContext(2, Math.ceil(rate * plan.total), rate); const ctx = off as unknown as AudioContext;
   startMusic(ctx, off.destination, plan.total, spec.look, spec.mood, spec.vary);
   // rt705: the trade's own sounds, turned by this video's seed; one more as the invitation comes
-  for (const m of reelCues(plan.shots, { dress: spec.dress, seed: spec.vary, board: plan.format === 'board', end: true })) {
+  for (const m of reelCues(plan.shots, { dress: spec.dress, seed: spec.vary, board: plan.format === 'board', end: true, occasion: spec.occasion })) {
     const at = m.event === 'end' ? plan.body : plan.shots[m.i].at;
     try { sfx(ctx, off.destination, m.kind, at + 0.01); } catch { /* sound is a bonus */ }
   }

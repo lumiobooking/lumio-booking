@@ -22,6 +22,8 @@ export interface Track {
   id: string; name: string; mood: MusicMood; url: string; source: MusicSource;
   /** what the team wrote about the licence: the track's page, the licence's name, the credit it asks for */
   license: string; metaOnly: boolean; on: boolean; addedBy: string; addedAt: string;
+  /** rt706: one of the tracks that ship with the web app (its file is /music/<id>.mp3 there) */
+  builtin?: boolean;
 }
 
 const HTTPS = /^https:\/\/[^\s"'<>]+$/i;
@@ -66,19 +68,75 @@ export function trackAllowed(t: Pick<Track, 'metaOnly' | 'on'>, channels: readon
   return channels.length > 0 && channels.every((c) => META.has(String(c).toLowerCase()));
 }
 
+/** The built-in tracks the team switched off: a list of ids, kept apart from the team's own tracks. */
+export const MUSIC_OFF_KEY = 'music_builtin_off';
+/**
+ * rt706 — FORTY TRACKS THAT ARE LUMIO'S OWN, eight a mood, each with its own instruments, tempo and melody: composed for
+ * Lumio and played with the instrument samples of the FluidR3 soundfont (MIT licence; web/public/music/LICENSE.txt).
+ * No artist, no label and no credit line, so they may go under any shop's video on any channel.
+ */
+const BUILTIN: readonly [string, string, MusicMood][] = [
+  ['lumio-soft-01', 'Nắng sớm', 'soft'],
+  ['lumio-soft-02', 'Cánh hồng', 'soft'],
+  ['lumio-soft-03', 'Tay ngọc', 'soft'],
+  ['lumio-soft-04', 'Hẹn cuối tuần', 'soft'],
+  ['lumio-soft-05', 'Kẹo bông', 'soft'],
+  ['lumio-soft-06', 'Sơn hồng nude', 'soft'],
+  ['lumio-soft-07', 'Bướm trắng', 'soft'],
+  ['lumio-soft-08', 'Dạo phố', 'soft'],
+  ['lumio-calm-01', 'Suối sớm', 'calm'],
+  ['lumio-calm-02', 'Hương sả', 'calm'],
+  ['lumio-calm-03', 'Đá ấm', 'calm'],
+  ['lumio-calm-04', 'Vườn thiền', 'calm'],
+  ['lumio-calm-05', 'Mưa ngoài hiên', 'calm'],
+  ['lumio-calm-06', 'Nến thơm', 'calm'],
+  ['lumio-calm-07', 'Lụa trắng', 'calm'],
+  ['lumio-calm-08', 'Trăng nước', 'calm'],
+  ['lumio-warm-01', 'Bếp nhà', 'warm'],
+  ['lumio-warm-02', 'Phin đầu ngày', 'warm'],
+  ['lumio-warm-03', 'Bossa góc phố', 'warm'],
+  ['lumio-warm-04', 'Lửa than', 'warm'],
+  ['lumio-warm-05', 'Bánh mì nóng', 'warm'],
+  ['lumio-warm-06', 'Chiều hiên quán', 'warm'],
+  ['lumio-warm-07', 'Chợ sớm', 'warm'],
+  ['lumio-warm-08', 'Bữa tối gia đình', 'warm'],
+  ['lumio-upbeat-01', 'Phố đêm', 'upbeat'],
+  ['lumio-upbeat-02', 'Kéo và lược', 'upbeat'],
+  ['lumio-upbeat-03', 'Giòn tan', 'upbeat'],
+  ['lumio-upbeat-04', 'Garage hai bước', 'upbeat'],
+  ['lumio-upbeat-05', 'Disco quầy bar', 'upbeat'],
+  ['lumio-upbeat-06', 'Vỉa hè', 'upbeat'],
+  ['lumio-upbeat-07', 'Nắng hè', 'upbeat'],
+  ['lumio-upbeat-08', 'Kèn đồng', 'upbeat'],
+  ['lumio-elegant-01', 'Pha lê', 'elegant'],
+  ['lumio-elegant-02', 'Jazz tầng mái', 'elegant'],
+  ['lumio-elegant-03', 'Hàng mi cong', 'elegant'],
+  ['lumio-elegant-04', 'Khung cửa lớn', 'elegant'],
+  ['lumio-elegant-05', 'Nhung đen', 'elegant'],
+  ['lumio-elegant-06', 'Điệu vanxơ', 'elegant'],
+  ['lumio-elegant-07', 'Ngọc trai', 'elegant'],
+  ['lumio-elegant-08', 'Đêm phòng triển lãm', 'elegant'],
+];
+export function builtinTracks(off: unknown): Track[] {
+  const no = new Set(Array.isArray(off) ? off.map(String) : []);
+  return BUILTIN.map(([id, name, mood]) => ({ id, name, mood, url: `/music/${id}.mp3`, source: 'own', license: 'Nhạc của Lumio, dùng được mọi kênh', metaOnly: false, on: !no.has(id), addedBy: 'Lumio', addedAt: '', builtin: true }));
+}
+
+/** Turns the machine-made music always keeps among the tracks, so it stays in the rotation too. */
+export const MADE_TURNS = 2;
 /** With fewer fitting tracks than this, the made music (many tunes, see the web's reel-sound) takes the empty turns. */
 export const TRACK_TURNS = 5;
 /**
  * The track for one video: of those allowed on its channels, the ones in the video's mood and those marked for any
  * mood; `seed` turns through them one by one (its parts are the shop's place and the turn, 101 apart — see reelSeed).
  * rt705: a library with ONE fitting track used to put that one song under every video. Now each track gets its turn
- * and, while there are fewer than TRACK_TURNS of them, the other turns are null: the video keeps the machine-made
- * music, which is different every time. None fitting → null. Pure.
+ * and the turns left over are null: the video keeps the machine-made music, which is different every time (always
+ * MADE_TURNS of them, more while there are fewer than TRACK_TURNS turns). None fitting → null. Pure.
  */
 export function pickTrack(list: readonly Track[], o: { mood?: string | null; channels: readonly string[]; seed?: number }): Track | null {
   const ok = list.filter((t) => trackAllowed(t, o.channels));
   const pool = [...ok.filter((t) => t.mood === o.mood && t.mood !== 'any'), ...ok.filter((t) => t.mood === 'any')];
   if (!pool.length) return null;
   const n = Math.abs(Math.floor(Number(o.seed) || 0));
-  return pool[(Math.floor(n / 101) + (n % 101)) % Math.max(pool.length, TRACK_TURNS)] ?? null;
+  return pool[(Math.floor(n / 101) + (n % 101)) % Math.max(pool.length + MADE_TURNS, TRACK_TURNS)] ?? null;
 }

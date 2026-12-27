@@ -15,7 +15,8 @@ import { designRecipe, recipeFits } from './design-recipe';
 import { recipeFrom } from './design-recipes';
 import { designSlide, designWide } from './design-wide';
 import { fixPhoto } from './photo-fix';
-import { setLibraryTrack, type CaptionWord } from './reel-audio';
+import { loadSfx, setLibraryTrack, type CaptionWord } from './reel-audio';
+import { TRACK_KEYS } from './track-keys';
 import { drawLogoSeal } from './design-seal';
 
 export interface PartsWant { sizes?: string[]; slides?: { at: number; asset: string; focus?: [number, number] }[] }
@@ -45,6 +46,8 @@ export async function designParts(
   logo?: string | Blob | null,
   /** rt655: the library track the queue chose for this video (its file); none → the machine-made music as before */
   track?: Blob | null,
+  /** rt706: that track's id — a built-in one has a known key, and the sounds over it are played in it */
+  trackId?: string | null,
 ): Promise<Part[]> {
   // the photos, put right once, for every drawing that follows (clips are left as shot)
   const fixed = spec.kind === 'photo'
@@ -70,7 +73,8 @@ export async function designParts(
   }
   // rt655: a video with a library track has it decoded once and set for this one drawing; a file that will not decode is no track
   const music = spec.kind === 'reel' && track ? await decodeTrack(track).catch(() => null) : null;
-  setLibraryTrack(music);
+  setLibraryTrack(music, trackId ? TRACK_KEYS[trackId] : undefined);
+  if (spec.kind === 'reel') await loadSfx().catch(() => undefined); // rt706: the recorded sounds, once a page; missing → the made ones
   let covers: Awaited<ReturnType<typeof designAllOptions>>;
   try { covers = await designAllOptions(spec, fixed, templatePic, () => designAny(spec, fixed)); }
   finally { setLibraryTrack(null); }

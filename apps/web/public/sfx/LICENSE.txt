@@ -1,0 +1,2 @@
+k*.mp3 (kDrop, kGlass, kGlass2, kPluck, kScratch, kBong, kOpen, kTick, kSwitch, kSelect): "Interface Sounds (1.0)" by Kenney, www.kenney.nl, Creative Commons Zero (CC0) http://creativecommons.org/publicdomain/zero/1.0/
+All other files: rendered by Lumio with the FluidR3 GM soundfont (MIT licence, see ../music/LICENSE.txt).

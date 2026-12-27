@@ -63,6 +63,8 @@ export interface MusicTake {
   plan: MusicPlan; chords: Chord[]; keys: number[]; kicks: number[];
   /** a line over the chords: 0 none, 1 a few bell notes, 2 a plucked figure in the second half of the bar */
   lead: 0 | 1 | 2;
+  /** semitones above C the tune sits in, for the pitched sounds over it */
+  key: number;
   /** which of each was taken, for the tests and for telling two tunes apart */
   id: string;
 }
@@ -74,7 +76,7 @@ export interface MusicTake {
  */
 export function musicTake(mood: string | undefined, look: string | undefined, seed?: number): MusicTake {
   const base = musicPlan(mood); const home = LOOK_LOOP[String(look)] ?? 0;
-  if (!Number.isFinite(seed)) return { plan: base, chords: LOOPS[home], keys: KEY_HITS[base.genre][0], kicks: KICKS[base.genre][0], lead: base.genre === 'ambient' || base.genre === 'dreamy' ? 1 : 0, id: 'old' };
+  if (!Number.isFinite(seed)) return { plan: base, chords: LOOPS[home], keys: KEY_HITS[base.genre][0], kicks: KICKS[base.genre][0], lead: base.genre === 'ambient' || base.genre === 'dreamy' ? 1 : 0, key: 0, id: 'old' };
   const s = Math.abs(Math.floor(seed as number)); const shop = s % 101; const turn = Math.floor(s / 101);
   const feels = FEELS[String(mood)] ?? FEELS.soft; const fi = (turn + shop) % feels.length;
   const plan = { ...base, ...feels[fi] } as MusicPlan;
@@ -85,32 +87,54 @@ export function musicTake(mood: string | undefined, look: string | undefined, se
   const quiet = plan.genre === 'ambient' || plan.genre === 'dreamy'; const lead = (quiet ? 1 : ([0, 2, 1] as const)[(turn + shop) % 3]) as 0 | 1 | 2;
   return {
     plan, chords: LOOPS[li].map(([root, iv]) => [Math.round(root * up * 100) / 100, iv] as Chord),
-    keys: KEY_HITS[plan.genre][pi], kicks: KICKS[plan.genre][di], lead, id: `${fi}.${li}.${ki}.${pi}.${di}.${lead}`,
+    keys: KEY_HITS[plan.genre][pi], kicks: KICKS[plan.genre][di], lead, key: KEY_SHIFTS[ki], id: `${fi}.${li}.${ki}.${pi}.${di}.${lead}`,
   };
 }
 
 /** Every small sound the reels can make. All generated (reel-audio's `sfx`). */
 export const SFX_KINDS = ['whoosh', 'whooshDown', 'air', 'pop', 'bloop', 'sparkle', 'chime', 'ding', 'tick', 'shutter', 'paper', 'tape', 'stamp', 'thump', 'sizzle', 'drop', 'bowl'] as const;
 export type SfxKind = (typeof SFX_KINDS)[number];
+/**
+ * rt706 — RECORDED SOUNDS (public/sfx): real instruments and Kenney's CC0 clicks, beside the made ones. `like` is the
+ * made sound played when the recording did not load; `pitched` ones are written in C and moved to the music's key.
+ */
+const smp = (vol: number, like: SfxKind, pitched = false) => ({ vol, like, pitched });
+export const SAMPLES = {
+  harpUp: smp(0.16, 'sparkle', true), harpDown: smp(0.14, 'chime', true), musicBox: smp(0.14, 'chime', true), celesta: smp(0.14, 'sparkle', true),
+  kalimba: smp(0.17, 'bloop', true), vibes: smp(0.14, 'chime', true), marimba: smp(0.16, 'bloop', true), glock: smp(0.12, 'ding', true),
+  pizz: smp(0.16, 'pop', true), guitarPluck: smp(0.17, 'pop', true), pianoNote: smp(0.2, 'chime', true),
+  snap: smp(0.17, 'tick'), clapHand: smp(0.15, 'pop'), triangle: smp(0.11, 'ding'), bellTree: smp(0.14, 'sparkle'), sleigh: smp(0.15, 'sparkle'),
+  shakerHit: smp(0.15, 'tick'), woodblock: smp(0.15, 'tick'), castanet: smp(0.14, 'tick'), tambourine: smp(0.13, 'tick'), rim: smp(0.15, 'tick'),
+  brushHit: smp(0.16, 'paper'), bongo: smp(0.18, 'pop'), taiko: smp(0.22, 'thump'),
+  kDrop: smp(0.15, 'drop'), kGlass: smp(0.18, 'ding'), kGlass2: smp(0.18, 'ding'), kPluck: smp(0.14, 'pop'), kScratch: smp(0.18, 'paper'),
+  kBong: smp(0.2, 'bowl'), kOpen: smp(0.2, 'bloop'), kTick: smp(0.18, 'tick'), kSwitch: smp(0.14, 'tick'), kSelect: smp(0.17, 'bloop'),
+} as const;
+export type SampleKind = keyof typeof SAMPLES;
+export type Sound = SfxKind | SampleKind;
+export const isSample = (k: unknown): k is SampleKind => typeof k === 'string' && Object.prototype.hasOwnProperty.call(SAMPLES, k);
+/** A key as the shortest move from C: −5 … +6 semitones. Pure. */
+export function tuneShift(key: number): number { const k = ((Math.round(key) % 12) + 12) % 12; return k > 6 ? k - 12 : k; }
 /** What happened on screen. */
 export type SfxEvent = 'open' | 'cut' | 'reveal' | 'end';
 
 /** Which sounds a trade may use for which moment. A spa has no hard whoosh; a café is paper and ink. */
-export const SFX_BY_DRESS: Record<ReelDress, Record<SfxEvent, readonly SfxKind[]>> = {
-  craft: { open: ['pop', 'shutter', 'bloop'], cut: ['whoosh', 'shutter', 'whooshDown', 'tick'], reveal: ['sparkle', 'chime'], end: ['ding', 'chime'] },
-  dish: { open: ['thump', 'pop'], cut: ['whoosh', 'sizzle', 'tick', 'whooshDown'], reveal: ['sizzle', 'ding'], end: ['ding', 'bloop'] },
-  calm: { open: ['drop', 'bowl'], cut: ['air', 'drop'], reveal: ['chime', 'bowl'], end: ['bowl', 'chime'] },
-  steps: { open: ['tick', 'pop'], cut: ['tick', 'whoosh', 'bloop', 'air'], reveal: ['ding', 'chime'], end: ['ding', 'bloop'] },
-  print: { open: ['paper', 'stamp'], cut: ['paper', 'tape', 'tick', 'air'], reveal: ['stamp', 'chime'], end: ['stamp', 'ding'] },
+export const SFX_BY_DRESS: Record<ReelDress, Record<SfxEvent, readonly Sound[]>> = {
+  craft: { open: ['pop', 'snap', 'shutter', 'kPluck', 'bloop', 'glock'], cut: ['whoosh', 'shutter', 'kGlass', 'whooshDown', 'snap', 'tick', 'shakerHit', 'kGlass2', 'castanet'], reveal: ['sparkle', 'bellTree', 'chime', 'harpUp', 'celesta'], end: ['ding', 'musicBox', 'chime', 'vibes'] },
+  dish: { open: ['thump', 'bongo', 'pop', 'taiko', 'clapHand'], cut: ['whoosh', 'castanet', 'sizzle', 'shakerHit', 'tick', 'tambourine', 'whooshDown', 'woodblock'], reveal: ['sizzle', 'triangle', 'ding', 'marimba'], end: ['ding', 'marimba', 'bloop', 'guitarPluck'] },
+  calm: { open: ['drop', 'kalimba', 'bowl', 'harpUp', 'kDrop'], cut: ['air', 'drop', 'pianoNote', 'kDrop', 'guitarPluck'], reveal: ['chime', 'bellTree', 'bowl', 'harpUp', 'vibes'], end: ['bowl', 'vibes', 'chime', 'harpDown', 'kBong'] },
+  steps: { open: ['tick', 'marimba', 'pop', 'kOpen', 'snap'], cut: ['tick', 'whoosh', 'kSwitch', 'bloop', 'kTick', 'air', 'kSelect', 'woodblock'], reveal: ['ding', 'vibes', 'chime', 'glock'], end: ['ding', 'marimba', 'bloop', 'kOpen'] },
+  print: { open: ['paper', 'guitarPluck', 'stamp', 'brushHit', 'pizz'], cut: ['paper', 'kScratch', 'tape', 'brushHit', 'tick', 'air', 'rim', 'shakerHit'], reveal: ['stamp', 'triangle', 'chime', 'pizz', 'musicBox'], end: ['stamp', 'musicBox', 'ding', 'guitarPluck'] },
 };
+/** rt706: at Christmas the reveal rings, in every trade. */
+const CHRISTMAS_REVEAL: readonly Sound[] = ['sleigh', 'bellTree', 'musicBox'];
 /** A board reel is cards being laid on paper: its cuts sound like that, whatever the trade. */
-const BOARD_CUTS: readonly SfxKind[] = ['paper', 'tape', 'shutter', 'tick'];
+const BOARD_CUTS: readonly Sound[] = ['paper', 'tape', 'shutter', 'kScratch', 'tick', 'brushHit'];
 /** …and in a quiet trade the cards are laid down softly: no click, no shutter. */
-const BOARD_CUTS_CALM: readonly SfxKind[] = ['paper', 'air'];
+const BOARD_CUTS_CALM: readonly Sound[] = ['paper', 'air', 'kScratch'];
 const isDress = (d: unknown): d is ReelDress => typeof d === 'string' && d in SFX_BY_DRESS;
 
 export interface SoundShot { mode?: string; scene?: unknown; flash?: boolean; at?: number }
-export interface Cue { i: number; event: SfxEvent; kind: SfxKind }
+export interface Cue { i: number; event: SfxEvent; kind: Sound }
 
 /**
  * The sounds of one reel, one for each moment worth marking — the hook landing, the screen becoming something else
@@ -118,13 +142,13 @@ export interface Cue { i: number; event: SfxEvent; kind: SfxKind }
  * shots.length). The same moments as before; what changed is WHICH sound: from the trade's own, turned by the
  * video's seed, never the one just heard. No seed and no dress → the three old sounds. Pure.
  */
-export function reelCues(shots: readonly SoundShot[], o: { dress?: string; seed?: number; board?: boolean; end?: boolean } = {}): Cue[] {
+export function reelCues(shots: readonly SoundShot[], o: { dress?: string; seed?: number; board?: boolean; end?: boolean; occasion?: string | null } = {}): Cue[] {
   const out: Cue[] = []; const old = !Number.isFinite(o.seed) && !isDress(o.dress);
   const set = SFX_BY_DRESS[isDress(o.dress) ? o.dress : 'craft']; const s = Math.abs(Math.floor(Number(o.seed) || 0)); const step = Math.floor(s / 101) + (s % 101);
-  let last: SfxKind | null = null; let n = 0;
-  const take = (event: SfxEvent): SfxKind => {
+  let last: Sound | null = null; let n = 0;
+  const take = (event: SfxEvent): Sound => {
     if (old) return event === 'open' ? 'pop' : event === 'cut' ? 'whoosh' : event === 'reveal' ? 'sparkle' : 'chime';
-    const pool = event === 'cut' && o.board ? (o.dress === 'calm' ? BOARD_CUTS_CALM : BOARD_CUTS) : set[event];
+    const pool = event === 'cut' && o.board ? (o.dress === 'calm' ? BOARD_CUTS_CALM : BOARD_CUTS) : event === 'reveal' && o.occasion === 'christmas' ? CHRISTMAS_REVEAL : set[event];
     let k = pool[(step + n) % pool.length]; if (k === last && pool.length > 1) k = pool[(step + n + 1) % pool.length];
     n += 1; last = k; return k;
   };
@@ -140,7 +164,7 @@ export function reelCues(shots: readonly SoundShot[], o: { dress?: string; seed?
  * One sound for the older cuts (a plain run of clips, a speaking clip), which mark their moments as they come: the
  * n-th `event` of this video, from the trade's own, turned by the seed. No seed and no dress → the old three. Pure.
  */
-export function sfxFor(event: SfxEvent, n: number, o: { dress?: string; seed?: number } = {}): SfxKind {
+export function sfxFor(event: SfxEvent, n: number, o: { dress?: string; seed?: number } = {}): Sound {
   if (!Number.isFinite(o.seed) && !isDress(o.dress)) return event === 'open' ? 'pop' : event === 'cut' ? 'whoosh' : event === 'reveal' ? 'sparkle' : 'chime';
   const pool = SFX_BY_DRESS[isDress(o.dress) ? o.dress : 'craft'][event]; const s = Math.abs(Math.floor(Number(o.seed) || 0));
   return pool[(Math.floor(s / 101) + (s % 101) + Math.max(0, Math.floor(n))) % pool.length];

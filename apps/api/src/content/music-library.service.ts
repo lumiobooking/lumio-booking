@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { AuthenticatedUser } from '../common/tenant/tenant-context';
-import { MUSIC_KEY, MUSIC_MAX, checkNewTrack, cleanLibrary, pickTrack, type Track } from './music-library';
+import { MUSIC_KEY, MUSIC_MAX, MUSIC_OFF_KEY, builtinTracks, checkNewTrack, cleanLibrary, pickTrack, type Track } from './music-library';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
@@ -33,6 +33,17 @@ export class MusicLibraryService {
     this.cache = { at: Date.now(), list };
     return list;
   }
+  /** rt706: the tracks that ship with the app, with the ones the team switched off marked so. */
+  private offCache: { at: number; off: string[] } | null = null;
+  private async builtins(fresh = false): Promise<Track[]> {
+    if (fresh || !this.offCache || Date.now() - this.offCache.at > 5 * 60_000) {
+      const row: Row = await this.db.platformConfig.findUnique({ where: { key: MUSIC_OFF_KEY } }).catch(() => null);
+      let off: string[] = [];
+      try { const v = row?.value ? JSON.parse(String(row.value)) : []; off = Array.isArray(v) ? v.map(String) : []; } catch { off = []; }
+      this.offCache = { at: Date.now(), off };
+    }
+    return builtinTracks(this.offCache!.off);
+  }
   private async write(list: Track[]) {
     const value = JSON.stringify(list.slice(0, MUSIC_MAX));
     await this.db.platformConfig.upsert({ where: { key: MUSIC_KEY }, create: { key: MUSIC_KEY, value }, update: { value } });
@@ -40,7 +51,7 @@ export class MusicLibraryService {
   }
 
   /** The team's view: every track, with what was written about its licence. */
-  async view() { return { max: MUSIC_MAX, tracks: await this.list(true) }; }
+  async view() { return { max: MUSIC_MAX, tracks: [...await this.list(true), ...await this.builtins(true)] }; }
 
   async add(user: AuthenticatedUser, file: { buffer: Buffer; mimetype?: string; originalname?: string } | undefined, body: Record<string, unknown>) {
     const c = checkNewTrack(body ?? {});
@@ -57,6 +68,15 @@ export class MusicLibraryService {
   }
 
   async update(user: AuthenticatedUser, id: string, body: { on?: unknown }) {
+    const ours = await this.builtins(true); const own = ours.find((x) => x.id === String(id ?? ''));
+    if (own) {
+      if (typeof body?.on === 'boolean') own.on = body.on;
+      const off = ours.filter((x) => !x.on).map((x) => x.id); const value = JSON.stringify(off);
+      await this.db.platformConfig.upsert({ where: { key: MUSIC_OFF_KEY }, create: { key: MUSIC_OFF_KEY, value }, update: { value } });
+      this.offCache = { at: Date.now(), off };
+      await this.audit.log({ tenantId: null, userId: user.userId, action: 'music.track_updated', resourceType: 'music_track', resourceId: own.id, metadata: { on: own.on } }).catch(() => undefined);
+      return { ok: true, track: own };
+    }
     const list = await this.list(true);
     const t = list.find((x) => x.id === String(id ?? ''));
     if (!t) throw new NotFoundException('Không tìm thấy bài nhạc.');
@@ -68,6 +88,7 @@ export class MusicLibraryService {
 
   /** Out of the library, and its file off the host. Videos already made keep their sound: it is inside their own file. */
   async remove(user: AuthenticatedUser, id: string) {
+    if ((await this.builtins()).some((x) => x.id === String(id ?? ''))) throw new BadRequestException('Bài có sẵn của Lumio không xoá được, chỉ tạm tắt được.');
     const list = await this.list(true);
     const t = list.find((x) => x.id === String(id ?? ''));
     if (!t) throw new NotFoundException('Không tìm thấy bài nhạc.');
@@ -83,7 +104,7 @@ export class MusicLibraryService {
 
   /** The track for one video (music-library.pickTrack), as the queue hands it to a designer page: its id and name only. */
   async forVideo(o: { mood?: string | null; channels: readonly string[]; seed?: number }): Promise<{ id: string; name: string } | null> {
-    const t = pickTrack(await this.list().catch(() => []), o);
+    const t = pickTrack([...await this.list().catch(() => []), ...await this.builtins().catch(() => [])], o);
     return t ? { id: t.id, name: t.name } : null;
   }
 

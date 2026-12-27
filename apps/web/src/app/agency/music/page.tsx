@@ -18,7 +18,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../../lib/auth';
 import { apiFetch, apiUploadForm } from '../../../lib/api';
 
-interface Track { id: string; name: string; mood: string; url: string; source: string; license: string; metaOnly: boolean; on: boolean; addedBy: string; addedAt: string }
+interface Track { id: string; name: string; mood: string; url: string; source: string; license: string; metaOnly: boolean; on: boolean; addedBy: string; addedAt: string; builtin?: boolean }
 const MOODS: [string, string][] = [['any', 'Mọi kiểu video'], ['soft', 'Nhẹ nhàng (nail, mi)'], ['calm', 'Thư giãn (spa, massage)'], ['warm', 'Ấm áp (quán ăn, cà phê)'], ['upbeat', 'Sôi động'], ['elegant', 'Sang trọng']];
 const SOURCES: [string, string, string][] = [
   ['meta', 'Meta Sound Collection', 'Chỉ dùng cho video đăng Facebook và Instagram. Máy tự khoá bài này cho hai kênh đó.'],
@@ -28,12 +28,14 @@ const SOURCES: [string, string, string][] = [
   ['own', 'Nhạc Lumio tự làm hoặc đã mua', 'Ghi rõ ai làm hoặc mua ở đâu, số hoá đơn nếu có.'],
   ['other', 'Nguồn khác', 'Đọc kỹ giấy phép trên trang nguồn. Bài ghi "NC" (phi thương mại) không dùng cho tiệm.'],
 ];
+const GROUPS: [string, string][] = [['soft', 'Nail, nha khoa, dịch vụ khác'], ['calm', 'Spa, massage'], ['warm', 'Nhà hàng, café'], ['upbeat', 'Tóc, đồ ăn nhanh'], ['elegant', 'Mi, bất động sản']];
 const label = (list: [string, string, ...string[]][], k: string) => list.find((x) => x[0] === k)?.[1] ?? k;
 
 export default function MusicLibraryPage() {
   const { token, ready } = useAuth();
   const router = useRouter();
   const [tracks, setTracks] = useState<Track[] | null>(null);
+  const own = (tracks ?? []).filter((t) => !t.builtin); const builtin = (tracks ?? []).filter((t) => t.builtin);
   const [max, setMax] = useState(200);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -126,10 +128,32 @@ export default function MusicLibraryPage() {
         <span style={hint}>Người thêm bài chịu trách nhiệm đã đọc giấy phép trên trang nguồn. Không thêm nhạc đang thịnh hành trên mạng, nhạc của ca sĩ, hay nhạc tải từ video của người khác.</span>
       </form>
 
+      {builtin.length > 0 && (
+        <section style={card}>
+          <strong style={{ fontSize: 16 }}>Nhạc có sẵn của Lumio: {builtin.filter((t) => t.on).length} trên {builtin.length} bài đang bật</strong>
+          <span style={hint}>Dùng được cho mọi kênh, không cần ghi nguồn. Mở từng nhóm để nghe thử; bài nào không hợp thì tạm tắt.</span>
+          {GROUPS.map(([k, v]) => {
+            const list = builtin.filter((t) => t.mood === k);
+            return list.length === 0 ? null : (
+              <details key={k} style={{ borderTop: '1px solid var(--c334155)' }}>
+                <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>{v} · {list.length} bài ▾</summary>
+                {list.map((t) => (
+                  <div key={t.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', padding: '6px 0', opacity: t.on ? 1 : 0.6 }}>
+                    <span style={{ fontSize: 14, flex: '1 1 160px' }}>{t.name}{t.on ? '' : ' (đang tắt)'}</span>
+                    <audio controls preload="none" src={t.url} style={{ height: 40, maxWidth: '100%', flex: '1 1 260px' }} />
+                    <button type="button" onClick={() => void toggle(t)} style={ghost}>{t.on ? 'Tạm tắt' : 'Bật lại'}</button>
+                  </div>
+                ))}
+              </details>
+            );
+          })}
+        </section>
+      )}
+
       <section style={card}>
-        <strong style={{ fontSize: 16 }}>Đang có {tracks?.length ?? 0} trên {max} bài</strong>
-        {tracks && tracks.length === 0 && <span style={hint}>Chưa có bài nào. Mọi video đang dùng nhạc máy tự tạo.</span>}
-        {(tracks ?? []).map((t) => (
+        <strong style={{ fontSize: 16 }}>Nhạc đội Lumio đã thêm: {own.length} trên {max} bài</strong>
+        {tracks && own.length === 0 && <span style={hint}>Chưa thêm bài nào. Video đang xoay vòng nhạc có sẵn của Lumio và nhạc máy tự tạo.</span>}
+        {own.map((t) => (
           <div key={t.id} style={{ display: 'grid', gap: 6, paddingTop: 10, borderTop: '1px solid var(--c334155)', opacity: t.on ? 1 : 0.6 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', alignItems: 'baseline' }}>
               <strong style={{ fontSize: 15 }}>{t.name}</strong>

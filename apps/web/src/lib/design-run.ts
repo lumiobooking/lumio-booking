@@ -9,6 +9,7 @@
  * other pictures cut to the cover's shape, the wide cover for Google, then
  * the cover(s).
  */
+import { trackBlob } from './library-track';
 import { apiBlob, apiFetch, apiUploadForm } from './api';
 import { designParts, type PartsWant } from './design-parts';
 import type { DesignSpec } from './autopilot-design';
@@ -27,7 +28,7 @@ export async function drawPostNow(token: string | null, postId: string): Promise
     if (it.spec.kind !== 'photo' && clipFormat()?.ext !== 'mp4') return 'Trình duyệt này không dựng được video. Bài đã xếp hàng cho máy dựng (trang Máy dựng ảnh, video).';
     const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
     const outs = await designParts(it.spec, blobs, it.want, (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000), (it as { logo?: string | null }).logo ?? null,
-            (it as { track?: { id: string } | null }).track?.id ? await apiBlob(`/music/${encodeURIComponent((it as { track?: { id: string } | null }).track?.id ?? '')}/bytes`, token, 120_000).catch(() => null) : null);
+            await trackBlob((it as { track?: { id: string } | null }).track, token), (it as { track?: { id: string } | null }).track?.id ?? null);
     for (const out of outs) {
       const f = new FormData(); f.append('file', out.blob, out.name);
       const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);

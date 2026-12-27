@@ -9,6 +9,7 @@
  * ("Duyệt hết"), or hands it over ("Tự làm hết"). Nothing goes out unapproved.
  */
 
+import { trackBlob } from '../../lib/library-track';
 import { binMatch } from '../../lib/bin-search';
 import { ChangeEvent, DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SalonShell } from '../SalonShell';
@@ -131,7 +132,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
           const blobs = await Promise.all(it.assets.map(async (a) => ({ id: a.id, mediaType: a.mediaType, words: a.words ?? [], focus: (a as { focus?: [number, number] | null }).focus ?? null, blob: await apiBlob(`/autopilot/assets/${a.id}/bytes`, token, 300_000) })));
           const outs = await designParts(it.spec, blobs, it.want,
             (url) => apiBlob(`/content/design-templates/image?url=${encodeURIComponent(url)}`, token, 120_000), (it as { logo?: string | null }).logo ?? null,
-            (it as { track?: { id: string } | null }).track?.id ? await apiBlob(`/music/${encodeURIComponent((it as { track?: { id: string } | null }).track?.id ?? '')}/bytes`, token, 120_000).catch(() => null) : null);
+            await trackBlob((it as { track?: { id: string } | null }).track, token), (it as { track?: { id: string } | null }).track?.id ?? null);
           for (const out of outs) {
             const f = new FormData(); f.append('file', out.blob, out.name);
             const up = await apiUploadForm<{ url: string }>(out.kind === 'image' ? '/uploads/post-image' : '/uploads/post-video', f, token, undefined, undefined, 10 * 60_000);

@@ -9,6 +9,7 @@
  * folder. Lumio staff only.
  */
 
+import { trackBlob } from '../../../lib/library-track';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -56,7 +57,7 @@ export default function RenderStation() {
           // rt596: the album's other pictures and the wide cover for Google come first, the cover(s) last.
           const outs = await designParts(it.spec, blobs, it.want,
             (url) => apiBlob(`/support/design-templates/image?url=${encodeURIComponent(url)}&tenant=${encodeURIComponent(it.tenantId ?? '')}`, token, 120_000), (it as { logo?: string | null }).logo ?? null,
-            (it as { track?: { id: string } | null }).track?.id ? await apiBlob(`/music/${encodeURIComponent((it as { track?: { id: string } | null }).track?.id ?? '')}/bytes`, token, 120_000).catch(() => null) : null);
+            await trackBlob((it as { track?: { id: string } | null }).track, token), (it as { track?: { id: string } | null }).track?.id ?? null);
           for (const out of outs) {
             const form = new FormData();
             form.append('file', out.blob, out.name);

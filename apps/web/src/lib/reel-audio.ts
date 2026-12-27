@@ -7,7 +7,7 @@
  * anyway. A clip in which someone speaks keeps its voice; the music dips
  * under it. Subtitles are grouped from the spoken words here too.
  */
-import { musicTake, type SfxKind } from './reel-sound';
+import { SAMPLES, isSample, musicTake, tuneShift, type Sound } from './reel-sound';
 
 export interface CaptionWord { t: string; s: number; e: number }
 
@@ -49,10 +49,24 @@ export interface Music { gain: GainNode; stop: () => void }
  * video. Every place that starts music then plays the track — same level, same fades and the same ducking under a
  * speaking voice as the made music — without knowing where it came from. Cleared after each video.
  */
-let libraryTrack: AudioBuffer | null = null;
-export function setLibraryTrack(buffer: AudioBuffer | null): void { libraryTrack = buffer; }
-/** Where in a track to begin: past a quiet intro when the track is long enough to spare it. Pure. */
+let libraryTrack: AudioBuffer | null = null; let libraryKey = 0;
+/** The key (semitones above C) of the music now playing: the pitched sounds over it are played in it. */
+let tuneKey = 0;
+export function setLibraryTrack(buffer: AudioBuffer | null, key = 0): void { libraryTrack = buffer; libraryKey = key; }
+
+/** rt706: the recorded sounds (public/sfx), decoded once for the life of the page. One that will not load is simply its made cousin. */
+const recorded = new Map<string, AudioBuffer>(); let loading: Promise<void> | null = null;
+export function loadSfx(): Promise<void> {
+  if (loading) return loading;
+  if (typeof OfflineAudioContext === 'undefined') return Promise.resolve();
+  const ctx = new OfflineAudioContext(1, 1, 48000);
+  const one = async (name: string) => { const r = await fetch(`/sfx/${name}.mp3`, { signal: AbortSignal.timeout(8000) }); if (r.ok) recorded.set(name, await ctx.decodeAudioData(await r.arrayBuffer())); };
+  loading = Promise.all(Object.keys(SAMPLES).map((n) => one(n).catch(() => undefined))).then(() => { if (!recorded.size) loading = null; });
+  return loading;
+}
+/** Where in a track to begin: past a quiet intro when the track is a full song (rt706: a short one, like Lumio's own, starts at its first beat). Pure. */
 export function trackOffset(trackSeconds: number, videoSeconds: number): number {
+  if (trackSeconds < 60) return 0;
   const spare = trackSeconds - videoSeconds;
   return spare > 12 ? Math.min(8, spare / 3) : 0;
 }
@@ -97,9 +111,10 @@ function noiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {
  */
 export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, look: string, mood?: string, seed?: number): Music {
   // rt655: a track from Lumio's music library, when the queue handed this video one, plays instead of the made music
+  if (libraryTrack) tuneKey = libraryKey;
   if (libraryTrack) return startTrack(ctx, dest, seconds, libraryTrack);
   // rt705: each video takes its own tune — feel, chord loop, key, patterns — turned by its seed (reel-sound)
-  const take = musicTake(mood, look, seed); const plan = take.plan;
+  const take = musicTake(mood, look, seed); const plan = take.plan; tuneKey = take.key;
   const master = ctx.createGain();
   master.gain.value = 0;
   master.connect(dest);
@@ -190,7 +205,14 @@ export function startMusic(ctx: AudioContext, dest: AudioNode, seconds: number, 
  * rt368: small sound effects in the current editing style, all generated. Quiet — under the music.
  * rt705: seventeen of them (see reel-sound for which a trade uses when): air and paper, clicks, bells, low thuds.
  */
-export function sfx(ctx: AudioContext, dest: AudioNode, kind: SfxKind, at: number) {
+export function sfx(ctx: AudioContext, dest: AudioNode, sound: Sound, at: number) {
+  // rt706: a recorded sound plays its recording, moved into the key of the music when it has a pitch
+  const rec = isSample(sound) ? recorded.get(sound) : undefined;
+  if (rec && isSample(sound)) {
+    const src = ctx.createBufferSource(); src.buffer = rec; if (SAMPLES[sound].pitched) src.playbackRate.value = 2 ** (tuneShift(tuneKey) / 12);
+    const g = ctx.createGain(); g.gain.value = SAMPLES[sound].vol; src.connect(g); g.connect(dest); src.start(at); return;
+  }
+  const kind = isSample(sound) ? SAMPLES[sound].like : sound;
   const sine = (from: number, to: number, dur: number, vol: number, t = at, type: OscillatorType = 'sine', attack = 0) => {
     const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = type;
     o.frequency.setValueAtTime(from, t); if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + Math.min(dur, 0.2));

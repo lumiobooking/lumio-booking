@@ -1,7 +1,8 @@
-import { KEY_SHIFTS, LOOPS, SFX_BY_DRESS, SFX_KINDS, liftFor, musicTake, reelCues, sfxFor } from './reel-sound';
+import { SAMPLES, isSample, tuneShift, KEY_SHIFTS, LOOPS, SFX_BY_DRESS, SFX_KINDS, liftFor, musicTake, reelCues, sfxFor } from './reel-sound';
 import { musicPlan } from './design-layout';
 import { REEL_DRESSES } from './reel-dress';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
+import { TRACK_KEYS } from './track-keys';
 import { join } from 'path';
 
 /** the seed a shop's n-th video carries (reelSeed on the API: 1 + the shop's number + turn×101) */
@@ -56,19 +57,19 @@ describe('rt705 — the sounds are the trade’s own, and turn', () => {
     }
   });
   it('a quiet trade never gets a hard whoosh or a thud; a café sounds like paper', () => {
-    const calm = new Set(Object.values(SFX_BY_DRESS.calm).flat()); for (const k of ['whoosh', 'whooshDown', 'thump', 'stamp', 'shutter', 'sizzle']) expect(calm.has(k as never)).toBe(false);
+    const calm = new Set(Object.values(SFX_BY_DRESS.calm).flat()); for (const k of ['whoosh', 'whooshDown', 'thump', 'stamp', 'shutter', 'sizzle', 'snap', 'clapHand', 'taiko', 'rim', 'castanet']) expect(calm.has(k as never)).toBe(false);
     expect(SFX_BY_DRESS.print.cut).toEqual(expect.arrayContaining(['paper', 'tape']));
   });
   it('a shop’s videos in a row do not open with the same sound, and every sound of its trade comes up', () => {
     for (const dress of REEL_DRESSES) {
-      const runs = Array.from({ length: 12 }, (_, turn) => reelCues(shots, { dress, seed: seedOf(40, turn), end: true }));
+      const runs = Array.from({ length: 80 }, (_, turn) => reelCues(shots, { dress, seed: seedOf(40, turn), end: true }));
       for (let i = 1; i < runs.length; i += 1) expect(runs[i][0].kind).not.toBe(runs[i - 1][0].kind);
       const heard = new Set(runs.flat().map((x) => x.kind)); for (const k of Object.values(SFX_BY_DRESS[dress]).flat()) expect(heard.has(k)).toBe(true);
     }
   });
   it('a board reel’s cuts sound like cards on paper, in any trade', () => {
     const board = Array.from({ length: 4 }, (_, i) => ({ mode: 'board', scene: i }));
-    for (const dress of REEL_DRESSES) for (let turn = 0; turn < 6; turn += 1) for (const x of reelCues(board, { dress, seed: seedOf(9, turn), board: true })) if (x.event === 'cut') expect(dress === 'calm' ? ['paper', 'air'] : ['paper', 'tape', 'shutter', 'tick']).toContain(x.kind);
+    for (const dress of REEL_DRESSES) for (let turn = 0; turn < 6; turn += 1) for (const x of reelCues(board, { dress, seed: seedOf(9, turn), board: true })) if (x.event === 'cut') expect(dress === 'calm' ? ['paper', 'air', 'kScratch'] : ['paper', 'tape', 'shutter', 'tick', 'kScratch', 'brushHit']).toContain(x.kind);
   });
   it('every sound named is one the trades use and one reel-audio can make; the older cuts take from the same sets', () => {
     const used = new Set(Object.values(SFX_BY_DRESS).flatMap((d) => Object.values(d).flat())); for (const k of SFX_KINDS) expect(used.has(k)).toBe(true);
@@ -84,5 +85,18 @@ describe('rt705 — the sounds are the trade’s own, and turn', () => {
   it('a finished sound is lifted to be heard, never into clipping, and silence is left alone', () => {
     for (const p of [0.08, 0.12, 0.2, 0.5, 1.4]) expect(p * liftFor(p)).toBeLessThanOrEqual(0.8501);
     expect(0.12 * liftFor(0.12)).toBeCloseTo(0.85); expect(liftFor(0.01)).toBe(8); expect(liftFor(0)).toBe(1); expect(liftFor(NaN)).toBe(1);
+  });
+  it('rt706: every recorded sound is used somewhere, has its file, a made cousin to fall back on, and a quiet level', () => {
+    const used = new Set<string>(['sleigh', ...Object.values(SFX_BY_DRESS).flatMap((d) => Object.values(d).flat())]);
+    for (const [k, v] of Object.entries(SAMPLES)) { expect(used.has(k)).toBe(true); expect(existsSync(join(__dirname, '../../public/sfx', `${k}.mp3`))).toBe(true); expect(SFX_KINDS).toContain(v.like); expect(v.vol).toBeLessThanOrEqual(0.22); }
+    for (const k of used) expect(isSample(k) || (SFX_KINDS as readonly string[]).includes(k)).toBe(true); expect(isSample('constructor')).toBe(false);
+  });
+  it('rt706: a pitched sound moves to the music\u2019s key by the shortest way; every built-in track has a key', () => {
+    expect([0, 2, 6, 7, 10, -4].map(tuneShift)).toEqual([0, 2, 6, -5, -2, -4]); expect(Object.keys(TRACK_KEYS).length).toBe(40);
+    for (const id of Object.keys(TRACK_KEYS)) expect(existsSync(join(__dirname, '../../public/music', `${id}.mp3`))).toBe(true);
+  });
+  it('rt706: a Christmas video rings its reveal; any other day it does not', () => {
+    for (let turn = 0; turn < 6; turn += 1) expect(['sleigh', 'bellTree', 'musicBox']).toContain(reelCues(shots, { dress: 'dish', seed: seedOf(1, turn), occasion: 'christmas' }).find((x) => x.event === 'reveal')!.kind);
+    for (let turn = 0; turn < 20; turn += 1) expect(reelCues(shots, { dress: 'craft', seed: seedOf(1, turn) }).some((x) => x.kind === 'sleigh')).toBe(false);
   });
 });

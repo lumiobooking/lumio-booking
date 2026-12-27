@@ -4,8 +4,10 @@
  * its made music; only a track in the library can be read or removed, and removing touches only the library's folder.
  */
 import { NotFoundException, BadRequestException } from '@nestjs/common';
-import { checkNewTrack, cleanLibrary, pickTrack, trackAllowed, MUSIC_KEY, type Track } from './music-library';
+import { builtinTracks, checkNewTrack, cleanLibrary, pickTrack, trackAllowed, MOODS, MUSIC_KEY, MUSIC_OFF_KEY, type Track } from './music-library';
 import { MusicLibraryService } from './music-library.service';
+import { existsSync, statSync } from 'fs';
+import { join } from 'path';
 
 const t = (id: string, o: Partial<Track> = {}): Track => ({ id: `track-${id}-0000`, name: id, mood: 'any', url: `https://cdn/lumio-music/${id}.mp3`, source: 'pixabay', license: 'https://pixabay.com/music/x', metaOnly: false, on: true, addedBy: 'a', addedAt: '', ...o });
 
@@ -55,16 +57,17 @@ describe('rt705 — one track in the library is not the song of every video', ()
   it('with many tracks every one is used and none twice running; the mood\u2019s own and the any-mood ones both take turns, another mood\u2019s never', () => {
     const lib = [t('a', { mood: 'soft' }), t('b', { mood: 'soft' }), t('c'), t('d'), t('e'), t('f'), t('no', { mood: 'upbeat' })];
     for (const shop of [0, 38, 9000]) {
-      const got = Array.from({ length: 12 }, (_, turn) => pickTrack(lib, { mood: 'soft', channels: ['facebook'], seed: seed(shop, turn) })!.name);
-      expect([...new Set(got)].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']); for (let i = 1; i < got.length; i += 1) expect(got[i]).not.toBe(got[i - 1]);
+      const got = Array.from({ length: 12 }, (_, turn) => pickTrack(lib, { mood: 'soft', channels: ['facebook'], seed: seed(shop, turn) })?.name ?? null);
+      expect([...new Set(got.filter(Boolean))].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']); for (let i = 1; i < got.length; i += 1) if (got[i]) expect(got[i]).not.toBe(got[i - 1]);
+      expect(got.slice(0, 8).filter((x) => !x).length).toBe(2); // rt706: the made music keeps two turns
     }
   });
 });
 
 describe('rt655 — the service', () => {
   const make = (tracks: Track[] = []) => {
-    let stored = JSON.stringify(tracks);
-    const db = { platformConfig: { findUnique: jest.fn(async (q: { where: { key: string } }) => (q.where.key === MUSIC_KEY ? { value: stored } : null)), upsert: jest.fn(async (q: { where: { key: string }; update: { value: string } }) => { stored = q.update.value; return null; }) } };
+    let stored = JSON.stringify(tracks); let off = '[]';
+    const db = { platformConfig: { findUnique: jest.fn(async (q: { where: { key: string } }) => (q.where.key === MUSIC_KEY ? { value: stored } : q.where.key === MUSIC_OFF_KEY ? { value: off } : null)), upsert: jest.fn(async (q: { where: { key: string }; update: { value: string } }) => { if (q.where.key === MUSIC_OFF_KEY) off = q.update.value; else stored = q.update.value; return null; }) } };
     const uploads = { uploadAudio: jest.fn(async (folder: string) => ({ url: `https://cdn/${folder}/new.mp3` })), publicBase: jest.fn(async () => 'https://cdn'), deletePaths: jest.fn(async () => ({ deleted: 1, failed: 0 })) };
     const audit = { log: jest.fn(async () => undefined) };
     const svc = new MusicLibraryService(db as never, audit as never, uploads as never);
@@ -100,6 +103,28 @@ describe('rt655 — the service', () => {
     await expect(m.svc.bytes('not-in-library')).rejects.toBeInstanceOf(NotFoundException);
     expect(await m.svc.forVideo({ mood: 'soft', channels: ['facebook'], seed: 0 })).toEqual({ id: t('b').id, name: 'b' });
     await m.svc.update(user, t('b').id, { on: false });
-    expect(await m.svc.forVideo({ mood: 'soft', channels: ['facebook'], seed: 0 })).toBeNull();
+    expect((await m.svc.forVideo({ mood: 'soft', channels: ['facebook'], seed: 0 }))!.id).toBe('lumio-soft-01'); // the team's own are off: Lumio's take the turn
+  });
+  it('rt706: a built-in track can be switched off and on, never deleted, and does not count as one of the team\u2019s 200', async () => {
+    const m = make([t('a')]); const v = await m.svc.view(); expect(v.tracks.length).toBe(41); expect(v.tracks.filter((x) => x.builtin).length).toBe(40);
+    await m.svc.update(user, 'lumio-calm-01', { on: false }); expect((await m.svc.view()).tracks.filter((x) => !x.on).map((x) => x.id)).toEqual(['lumio-calm-01']);
+    const ids = new Set<string | undefined>(); for (let i = 0; i < 30; i += 1) ids.add((await m.svc.forVideo({ mood: 'calm', channels: ['tiktok'], seed: 1 + i * 101 }))?.id);
+    expect(ids.has('lumio-calm-01')).toBe(false); expect(ids.has('lumio-calm-02')).toBe(true);
+    await m.svc.update(user, 'lumio-calm-01', { on: true }); expect((await m.svc.view()).tracks.every((x) => x.on)).toBe(true);
+    await expect(m.svc.remove(user, 'lumio-calm-01')).rejects.toBeInstanceOf(BadRequestException); expect(m.read().map((x) => x.name)).toEqual(['a']);
+  });
+});
+
+describe('rt706 — the built-in tracks', () => {
+  it('eight a mood, each with its own id and name, and its file is in the web app', () => {
+    const list = builtinTracks([]); expect(new Set(list.map((x) => x.id)).size).toBe(40); expect(new Set(list.map((x) => x.name)).size).toBe(40);
+    for (const mood of MOODS) expect(list.filter((x) => x.mood === mood).length).toBe(8);
+    for (const x of list) { const f = join(__dirname, '../../../web/public', x.url); expect(existsSync(f)).toBe(true); expect(statSync(f).size).toBeLessThan(600_000); }
+  });
+  it('every shop hears all eight of its mood before one returns, whatever the channel', () => {
+    for (const mood of MOODS) for (const shop of [3, 777]) {
+      const got = Array.from({ length: 10 }, (_, turn) => pickTrack(builtinTracks([]), { mood, channels: ['tiktok', 'google'], seed: 1 + shop + turn * 101 })?.id);
+      expect(new Set(got.filter(Boolean)).size).toBe(8); expect(got.filter((x) => !x).length).toBe(2);
+    }
   });
 });

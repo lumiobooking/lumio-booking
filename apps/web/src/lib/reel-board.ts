@@ -107,6 +107,8 @@ const out3 = (x: number) => 1 - (1 - cl(x)) ** 3;
 const pr = (t: number, a: number, d: number) => cl((t - a) / d);
 /** when the i-th thing of a scene lands */
 const land = (t: number, i: number) => back(pr(t, 0.15 + i * 0.2, 0.45));
+/** how far into its landing the opening scene starts (s) */
+const OPENS_AT = 0.75;
 /** a scene leaves in its last moments: 0 while it holds, 1 when gone */
 export const boardLeave = (t: number, len: number) => pr(t, len - 0.22, 0.22);
 
@@ -277,7 +279,7 @@ function cardsOf(scene: BoardScene, K: Kit): { b: Box; i: number; o?: CardOpts }
 /** Turn the kit's rich mode on for a render (soft shadows, a grade on every picture). */
 export function boardRich(on: boolean) { rich = on; }
 
-export interface BoardShot { scene: BoardScene; srcs: number[]; len: number; paper: number; lean: number; /** the reel's last scene stays on the sheet: the booking ticket of the end card lands on it */ stay?: boolean }
+export interface BoardShot { scene: BoardScene; srcs: number[]; len: number; paper: number; lean: number; /** the reel's last scene stays on the sheet: the booking ticket of the end card lands on it */ stay?: boolean; /** rt709: the reel opens on this scene: its first things are already on the sheet, so the first frame (the cover every channel shows) is never bare paper */ opens?: boolean }
 
 /**
  * The sheet and the pictures on it at moment `t` of a scene — no words (paintBoardWords sets them, after the grain).
@@ -287,6 +289,7 @@ export function paintBoard(ctx: Ctx, W: number, H: number, shot: BoardShot, t: n
   ctx.save(); ctx.scale(W / 1080, H / 1920);
   paper(ctx, K, papers[((shot.paper % papers.length) + papers.length) % papers.length]);
   const gone = shot.stay ? 0 : boardLeave(t, shot.len); ctx.globalAlpha = 1 - gone; ctx.translate(0, -60 * gone * gone);
+  if (shot.opens) t += OPENS_AT; // eslint-disable-line no-param-reassign
   const seen = new Map<number, number>();
   const shown: Shown[] = shot.srcs.map((src) => { const again = seen.get(src) ?? 0; seen.set(src, again + 1); const f = foci?.[src]; const at: [number, number] = f && Number.isFinite(f[0]) && Number.isFinite(f[1]) ? [cl(f[0]), cl(f[1])] : [0.5, 0.5]; return { p: pics[src], at, again }; });
   const S = (j: number): Shown => shown[j % Math.max(1, shown.length)] ?? { p: undefined, at: [0.5, 0.5], again: 0 };
@@ -357,6 +360,7 @@ export function paintBoardWords(ctx: Ctx, W: number, H: number, shot: BoardShot,
   { ctx.save(); ctx.translate(912, 296); ctx.rotate(rad(-8 * K.tilt)); ctx.fillStyle = pal.accent; ctx.beginPath(); ctx.arc(0, 0, 66, 0, 7); ctx.fill(); ctx.strokeStyle = pal.onAccent; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 57, 0, 7); ctx.stroke(); ctx.fillStyle = pal.onAccent; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = K.head(64); ctx.fillText(Array.from(w.salon.trim())[0]?.toUpperCase() ?? '', 0, 22); ctx.restore(); }
   put(ctx, K.small, w.link, 26, pal.accentDeep, 92, 1436, { track: 1, alpha: 0.85, maxW: 760, lines: 1 });
   const gone = shot.stay ? 0 : boardLeave(t, shot.len); ctx.globalAlpha = 1 - gone; ctx.translate(0, -60 * gone * gone);
+  if (shot.opens) t += OPENS_AT; // eslint-disable-line no-param-reassign
   const e = (i: number) => land(t, i); const st = (text: string, cx: number, cy: number, o: { k?: number; size?: number; deg?: number; maxW?: number }) => sticker(ctx, K, pal, text, cx, cy, { ...o, deg: (o.deg ?? -3) * lean });
   const big = d === 'dish' ? 0.88 : 1; const cards = cardsOf(scene, K);
   const caps = (from = 0) => cards.forEach((c, n) => { if (c.o?.cap && L[n + from]) caption(ctx, K, L[n + from], c.b[0], c.b[1], c.b[2], c.b[3], c.b[4] * lean, e(c.i), c.o.style); });

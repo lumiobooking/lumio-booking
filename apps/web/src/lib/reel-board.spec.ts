@@ -108,3 +108,13 @@ describe('rt696 the board reel', () => {
     const plain = fake(); paintBoardWords(plain.ctx, 1080, 1920, shot, 2, { ...W, occasion: 'not-a-day' }, [], pal, 'craft'); expect(plain.words.some((x) => x.text === 'L')).toBe(true); expect(plain.words.some((x) => x.text === 'CHRISTMAS')).toBe(false);
   });
 });
+
+describe('rt709 — a board reel never opens on bare paper', () => {
+  it('both the pictures and the words of the first scene start already landed', () => {
+    const { readFileSync } = require('fs'); const { join } = require('path');
+    const f = readFileSync(join(__dirname, 'reel-format.ts'), 'utf8'); const b = readFileSync(join(__dirname, 'reel-board.ts'), 'utf8');
+    expect((f.match(/opens: i === 0/g) ?? []).length).toBe(2); expect((b.match(/if \(shot\.opens\) t \+= OPENS_AT/g) ?? []).length).toBe(2);
+    // the first thing of a scene lands by 0.15 + 0.45 s: the opening starts past that
+    expect(Number(/OPENS_AT = ([\d.]+)/.exec(b)![1])).toBeGreaterThanOrEqual(0.6);
+  });
+});

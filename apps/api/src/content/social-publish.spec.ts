@@ -129,7 +129,7 @@ describe('Instagram’s rules are checked while the writer is still looking at t
   });
 
   it('explains what to fix when the Page has no Instagram linked', () => {
-    expect(planPublish(draft(), { ...PAGE, igId: null }).problems[0]).toMatch(/liên kết tài khoản Instagram/);
+    expect(planPublish(draft({ channels: ['instagram'] }), { ...PAGE, igId: null }).problems[0]).toMatch(/liên kết tài khoản Instagram/);
   });
 });
 
@@ -250,6 +250,34 @@ describe('TikTok is a fourth place, with its own rulebook', () => {
     const p = planPublish(draft({ channels: ['facebook', 'tiktok'], media: [img()], tiktok: opts }), PAGE, null, TT);
     expect(p.ready).toBe(false);
     expect(p.plans.find((x) => x.channel === 'facebook')!.ok).toBe(true);
+  });
+});
+
+describe('rt709 — a channel the shop has not connected is left out, and never stops the others', () => {
+  const TT = { connected: true, needsReconnect: false, displayName: 'Lux', username: 'lux', avatarUrl: null, creator: null };
+  const names = (p: ReturnType<typeof planPublish>) => [p.plans.map((x) => x.channel), p.skipped.map((x) => x.channel)];
+  it('Facebook, Instagram and TikTok asked for, TikTok not connected: the two go out, TikTok is named', () => {
+    const p = planPublish(draft({ channels: ['facebook', 'instagram', 'tiktok'], media: [vid()] }), PAGE);
+    expect(p.ready).toBe(true); expect(p.problems).toEqual([]); expect(names(p)).toEqual([['facebook', 'instagram'], ['tiktok']]); expect(p.skipped[0].reason).toBe('chưa kết nối TikTok');
+  });
+  it('any one of the four missing leaves the rest', () => {
+    const all = { channels: ['facebook', 'instagram', 'google', 'tiktok'] as never, media: [vid()], tiktok: { privacy: 'SELF_ONLY' as const, allowComment: false, allowDuet: false, allowStitch: false, disclose: false, yourBrand: false, brandedContent: false, aigc: false, policyAck: [] as string[], confirmed: true, confirmedFor: vid().url } };
+    expect(names(planPublish(draft(all), PAGE, null, TT))).toEqual([['facebook', 'instagram', 'tiktok'], ['google']]);
+    expect(names(planPublish(draft(all), { ...PAGE, igId: null }, GBP, TT))).toEqual([['facebook', 'google', 'tiktok'], ['instagram']]);
+    expect(names(planPublish(draft(all), null, GBP, TT))).toEqual([['google', 'tiktok'], ['facebook', 'instagram']]);
+    expect(names(planPublish(draft(all), null, GBP, TT, { igId: '9', username: 'x' }))).toEqual([['instagram', 'google', 'tiktok'], ['facebook']]);
+    expect(names(planPublish(draft(all), PAGE, GBP, { ...TT, needsReconnect: true }))).toEqual([['facebook', 'instagram', 'google'], ['tiktok']]);
+  });
+  it('nothing connected at all: there is nowhere to post, and it is said', () => {
+    const p = planPublish(draft({ channels: ['facebook', 'tiktok'], media: [vid()] }), null); expect(p.ready).toBe(false); expect(p.skipped).toEqual([]); expect(p.problems.length).toBe(2);
+  });
+  it('what a CONNECTED channel refuses still holds the post', () => {
+    const p = planPublish(draft({ channels: ['facebook', 'tiktok'], media: [img()] }), PAGE, null, TT); expect(p.ready).toBe(false); expect(p.skipped).toEqual([]);
+  });
+  it('a TikTok nobody chose a privacy level for: asked for while somebody is there, left out when the clock sends it', () => {
+    const d = { channels: ['facebook', 'tiktok'] as never, media: [vid()] };
+    expect(planPublish(draft(d), PAGE, null, TT).problems[0]).toMatch(/quyền riêng tư/);
+    const p = planPublish(draft({ ...d, unattended: true }), PAGE, null, TT); expect(p.ready).toBe(true); expect(names(p)).toEqual([['facebook'], ['tiktok']]);
   });
 });
 

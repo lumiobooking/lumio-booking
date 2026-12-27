@@ -739,8 +739,9 @@ export class SocialPublishService {
   }
 
   /** rt682: would TikTok take this post with these choices? The reason when not. Judged on the caption TikTok will receive. */
-  async tiktokCheck(tenantId: string, draft: { message: string; media: MediaItem[] }, opts: TikTokPostOptions | null): Promise<string | null> {
+  async tiktokCheck(tenantId: string, draft: { message: string; media: MediaItem[] }, opts: TikTokPostOptions | null, /** rt709: the post also goes elsewhere — then a TikTok that is not connected is left out, not refused */ others = false): Promise<string | null> {
     const facts = await this.tiktokFacts(tenantId);
+    if (others && (!facts || facts.target.needsReconnect)) return null;
     const target = facts ? { ...facts.target, creator: facts.creator } : null;
     const plan = planPublish({ channels: ['tiktok'], message: draft.message, media: draft.media, tiktok: opts, tiktokText: await this.ttText(tenantId, draft.message, ['tiktok']) }, null, null, target, null);
     return plan.ready ? null : plan.problems.join(' ') || 'TikTok chưa nhận được bài này.';
@@ -974,6 +975,8 @@ export class SocialPublishService {
         reelMusic: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? tuneName((design.spec as { tune?: unknown }).tune, (design.spec as { music?: unknown }).music) : undefined,
         // rt609: the one sentence the second look gave for its pick
         designWhy: typeof (design.spec as { judge?: { why?: unknown } } | null)?.judge?.why === 'string' ? String((design.spec as { judge: { why: string } }).judge.why).slice(0, 140) : undefined,
+        // rt709: the channels this post will not go to because the shop has not connected them (or did not, once posted)
+        skipped: r.status === 'draft' || r.status === 'scheduled' || r.status === 'failed' ? plan.skipped : [],
         canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,
         // Only meaningful while it is still waiting; a posted row's page state
         // says nothing about what already went out.
@@ -1115,7 +1118,7 @@ export class SocialPublishService {
       const conn = await this.pageFor(tenantId);
       const plan = planPublish({ channels, message, media, tiktok: tiktokOpts, tiktokText: await this.ttText(tenantId, message, channels), gbpAck: googleOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       if (!plan.ready) throw new BadRequestException(plan.problems.join(' '));
-      if (channels.includes('google')) {
+      if (plan.plans.some((p) => p.channel === 'google')) {
         const g = await this.googleGate(tenantId, message, media, { ack: googleOpts?.ack ?? null, enforceAi: true });
         if (g) throw new BadRequestException(g);
         // The button, checked while the writer is still looking. This is the
@@ -1252,7 +1255,7 @@ export class SocialPublishService {
       const gOpts = cleanGbpOptions((row as { google?: unknown }).google);
       const plan = planPublish({ channels: this.channelsOf(row), message: row.message, media: this.mediaOf(row), tiktok: this.tiktokOf(row), tiktokText: await this.ttText(tenantId, row.message, this.channelsOf(row)), gbpAck: gOpts?.ack ?? null }, conn?.page ?? null, await this.googleFor(tenantId), await this.tiktokFor(tenantId), await this.igdFor(tenantId));
       blockers = plan.ready ? [] : plan.problems;
-      if (plan.ready && this.channelsOf(row).includes('google')) {
+      if (plan.ready && plan.plans.some((p) => p.channel === 'google')) {
         const g = await this.googleGate(tenantId, row.message, mediaForChannel('google', this.mediaOf(row), row.designSpec), { ack: gOpts?.ack ?? null, enforceAi: true });
         if (g) blockers = [g];
       }
@@ -1632,7 +1635,7 @@ export class SocialPublishService {
         if (full.lastError !== why) await this.posts?.update({ where: { id: full.id }, data: { lastError: why } }).catch(() => undefined);
         continue;
       }
-      const out = await this.deliver(full).catch(() => ({ ok: false, error: 'lỗi không xác định', results: [] }));
+      const out = await this.deliver(full, true).catch(() => ({ ok: false, error: 'lỗi không xác định', results: [] }));
       if (out.ok) sent += 1; else failed += 1;
     }
     if (sent || failed || expired.length) {
@@ -1708,15 +1711,22 @@ export class SocialPublishService {
 
   // ---- delivery -------------------------------------------------------------
 
-  private async deliver(saved: PostRow): Promise<{ ok: boolean; error: string | null; results: PublishResult[] }> {
+  private async deliver(saved: PostRow, /** rt709: sent by the clock, nobody at the screen */ unattended = false): Promise<{ ok: boolean; error: string | null; results: PublishResult[] }> {
     // rt601: and again where it is sent, so a post written before the rule (or by any other path) carries none either
     const row: PostRow = { ...saved, message: stripFlags(saved.message) };
-    const conn = await this.pageFor(row.tenantId);
-    const gbp = await this.googleFor(row.tenantId);
-    const tt = await this.tiktokFor(row.tenantId);
-    const channels = this.channelsOf(row);
+    const asked = this.channelsOf(row);
     const media = this.mediaOf(row);
-    const plan: PublishPlan = planPublish({ channels, message: row.message, media, tiktok: this.tiktokOf(row), tiktokText: await this.ttText(row.tenantId, row.message, channels) }, conn?.page ?? null, gbp, tt, await this.igdFor(row.tenantId));
+    const ttText = await this.ttText(row.tenantId, row.message, asked);
+    const look = async () => {
+      const [conn, gbp, tt, igd] = [await this.pageFor(row.tenantId), await this.googleFor(row.tenantId), await this.tiktokFor(row.tenantId), await this.igdFor(row.tenantId)];
+      return { conn, gbp, plan: planPublish({ channels: asked, message: row.message, media, tiktok: this.tiktokOf(row), tiktokText: ttText, unattended }, conn?.page ?? null, gbp, tt, igd) };
+    };
+    let seen = await look();
+    // rt709: a channel about to be left out is looked up once more — a lookup that failed reads the same as "not connected", and a post is sent only once
+    if (seen.plan.skipped.length) seen = await look();
+    const { conn, gbp } = seen; const plan: PublishPlan = seen.plan;
+    const channels = asked.filter((c) => !plan.skipped.some((x) => x.channel === c));
+    if (plan.ready && plan.skipped.length) this.log.log(`Post ${row.id}: left out ${plan.skipped.map((x) => `${x.channel} (${x.reason})`).join(', ')}`);
     // A Meta channel that planned OK has a Page behind it (the planner refuses
     // otherwise); the second clause only keeps the compiler honest about `conn`.
     // rt500: an Instagram on Instagram Login needs no Page.

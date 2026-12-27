@@ -112,6 +112,8 @@ export interface GoogleLocation {
 }
 
 export interface PostDraft {
+  /** rt709: the scheduler is sending it and nobody is at the screen. */
+  unattended?: boolean;
   /** Where the salon asked for it to go. */
   channels: Channel[];
   message: string;
@@ -141,6 +143,8 @@ export interface PublishPlan {
   ready: boolean;
   /** The blocking problems, deduped, for one line on the screen. */
   problems: string[];
+  /** rt709: channels asked for that the shop has not connected — left out, never a reason to hold the others. */
+  skipped: { channel: Channel; reason: string }[];
 }
 
 import { GBP_SUMMARY_MAX, gbpRefusal, gbpSummary } from './gbp-policy';
@@ -217,12 +221,39 @@ export function shapeOf(media: MediaItem[]): PostShape {
 export interface IgDirectTarget { igId: string; username: string }
 const IGD = 'igd:';
 
+/**
+ * rt709 — A CHANNEL THE SHOP HAS NOT CONNECTED IS LEFT OUT; IT DOES NOT STOP THE POST.
+ *
+ * The CEO pressed "Đăng ngay" on a post for Facebook, Instagram and TikTok and was refused because TikTok was not
+ * connected. A missing connection is a fact about the shop, not a fault in the post: the channels that are connected
+ * go out, and the screen says which one was left out and why. The channel stays on the post, so it is used as soon as
+ * it is connected. What a CONNECTED channel refuses (no video for TikTok, a caption too long…) still holds the post —
+ * somebody can put that right. null = connected.
+ */
+function notConnected(channel: Channel, page: ConnectedPage | null, igPage: ConnectedPage | null, google: GoogleLocation | null, tiktok: TikTokTarget | null): string | null {
+  if (channel === 'facebook') return !page ? 'chưa kết nối Trang Facebook' : !page.enabled ? 'Trang Facebook đang tắt kết nối' : null;
+  if (channel === 'instagram') return !igPage || !igPage.igId ? 'chưa kết nối Instagram' : !igPage.enabled ? 'Trang Facebook đang tắt kết nối' : null;
+  if (channel === 'google') return google ? null : 'chưa kết nối Google Business';
+  if (channel === 'tiktok') return !tiktok ? 'chưa kết nối TikTok' : tiktok.needsReconnect ? 'kết nối TikTok đã hết hạn' : null;
+  return null;
+}
+
 export function planPublish(draft: PostDraft, page: ConnectedPage | null, google: GoogleLocation | null = null, tiktok: TikTokTarget | null = null, igDirect: IgDirectTarget | null = null): PublishPlan {
-  const wanted = Array.from(new Set(draft.channels ?? []));
+  const asked = Array.from(new Set(draft.channels ?? []));
   const text = (draft.message ?? '').trim();
   const media = (draft.media ?? []).filter((m) => m && typeof m.url === 'string');
   const shape = shapeOf(media);
   const plans: ChannelPlan[] = [];
+  // rt500: Instagram rides the Page when the Page carries one; otherwise the direct login, if any.
+  const igFor: ConnectedPage | null = !page?.igId && igDirect
+    ? { pageId: '', igId: `${IGD}${igDirect.igId}`, igUsername: igDirect.username, pageName: null, enabled: true }
+    : page;
+  // rt709: what is not connected is left out — unless nothing asked for is connected: then there is nowhere to post, and that is said
+  const out = asked.map((channel) => ({ channel, reason: notConnected(channel, page, igFor, google, tiktok) })).filter((x): x is { channel: Channel; reason: string } => !!x.reason);
+  // …and at the moment the clock sends it, a TikTok nobody chose a privacy level for is left out too: TikTok lets no machine choose it, and nobody is there to ask
+  if (draft.unattended && asked.includes('tiktok') && !draft.tiktok && !out.some((x) => x.channel === 'tiktok')) out.push({ channel: 'tiktok', reason: 'chưa chọn quyền riêng tư TikTok' });
+  const skipped = out.length < asked.length ? out : [];
+  const wanted = asked.filter((c) => !skipped.some((x) => x.channel === c));
 
   for (const channel of wanted) {
     if (channel === 'tiktok') {
@@ -236,10 +267,7 @@ export function planPublish(draft: PostDraft, page: ConnectedPage | null, google
       plans.push({ channel, ok: refusal === null, targetId: refusal === null ? google!.parent : null, refusal });
       continue;
     }
-    // rt500: Instagram rides the Page when the Page carries one; otherwise the direct login, if any.
-    const igPage: ConnectedPage | null = channel === 'instagram' && !page?.igId && igDirect
-      ? { pageId: '', igId: `${IGD}${igDirect.igId}`, igUsername: igDirect.username, pageName: null, enabled: true }
-      : page;
+    const igPage = channel === 'instagram' ? igFor : page;
     const refusal = channel === 'instagram' && !igPage
       ? 'Tiệm chưa kết nối Instagram. Kết nối qua Trang Facebook, hoặc bấm “Kết nối Instagram (không cần Facebook)” ở Kết nối kênh.'
       : refuse(channel, { text, media, shape }, igPage);
@@ -256,9 +284,11 @@ export function planPublish(draft: PostDraft, page: ConnectedPage | null, google
     shape,
     plans,
     // Not "at least one channel works". A post the salon believes is going to
-    // both places must go to both places or wait until it can.
+    // both places must go to both places or wait until it can — both CONNECTED
+    // places: one the shop never connected is in `skipped`, named on the screen.
     ready: wanted.length > 0 && plans.every((p) => p.ok),
     problems,
+    skipped,
   };
 }
 

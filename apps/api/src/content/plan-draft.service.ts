@@ -167,7 +167,7 @@ export class PlanDraftService {
     // rt642: a reel cut from several clips whose contents the library already knows gets one line PER CLIP (still the same call)
     const subjects = picked.length >= 2 && picked.every((p) => p.mediaType === 'video') ? picked.slice(0, 3).map((p) => String(p.subject || '').trim()) : [];
     const aligned = !!story && ['steps', 'detail', 'pov'].includes(story) && subjects.length >= 2 && subjects.every(Boolean) && new Set(subjects.map((x) => x.toLowerCase())).size >= 2;
-    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, hasMedia: wantAlbum === 'ba' ? 'It will be shown as a set of three pictures built around the shop\'s own before and after photos.' : wantAlbum ? 'It will be shown as a set of pictures made only of words (no photo).' : hasMedia })}${story ? `\n${aligned ? clipAsk(story, subjects) : storyAsk(story)}` : ''}${wantAlbum === 'ba' ? `\n${baAsk()}` : wantAlbum ? `\n${albumAsk()}` : ''}`;
+    const ask = `${draftAsk({ shop: info.name, city: info.city, trade: info.trade, lang: info.lang, topic, brief, month, date: new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }), hasMedia: wantAlbum === 'ba' ? 'It will be shown as a set of three pictures built around the shop\'s own before and after photos.' : wantAlbum ? 'It will be shown as a set of pictures made only of words (no photo).' : hasMedia })}${story ? `\n${aligned ? clipAsk(story, subjects) : storyAsk(story)}` : ''}${wantAlbum === 'ba' ? `\n${baAsk()}` : wantAlbum ? `\n${albumAsk()}` : ''}`;
     // rt614: one language per post, and the shop's. A reply that drifts into another language (the plan itself is written
     // in Vietnamese, and the model sometimes follows it) is asked for once more; a second miss is not used at all.
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -1035,7 +1035,7 @@ export class PlanDraftService {
       if (!video) throw new BadRequestException('TikTok: bài này không có video.');
       tiktok = { ...o, confirmedFor: o.confirmed ? String(video.url) : null };
       if (action === 'send') {
-        const no = await this.publisher.tiktokCheck(tenantId, { message, media: media as never }, tiktok);
+        const no = await this.publisher.tiktokCheck(tenantId, { message, media: media as never }, tiktok, channels.some((c) => c !== 'tiktok'));
         if (no) throw new BadRequestException(`TikTok: ${no}`);
       }
       channels = [...new Set([...channels, 'tiktok' as never])];

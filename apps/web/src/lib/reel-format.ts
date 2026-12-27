@@ -375,7 +375,7 @@ export function aimAt(zoom: number, focus: [number, number], at: readonly [numbe
 export function paintShot(ctx: Ctx, W: number, H: number, plan: ReelPlan, i: number, t: number, srcs: (Pic | undefined)[], pal: Pal, prev?: CanvasImageSource | null, dress?: unknown, foci?: readonly (readonly [number, number] | null | undefined)[]) {
   const s = plan.shots[i]; const k = W / 1080; const p = Math.min(1, t / s.len); const T = s.at + t;
   // rt696: a board shot is a sheet of paper with the sources laid on it as cards
-  if (s.mode === 'board' && s.scene) { paintBoard(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1 }, t, srcs, pal, dress, foci); return; }
+  if (s.mode === 'board' && s.scene) { paintBoard(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, srcs, pal, dress, foci); return; }
   // rt622: the move eases out of the cut and into the next one — a hand on the lens, not a motor
   const move = s.zoom[0] + (s.zoom[1] - s.zoom[0]) * (p * p * (3 - 2 * p));
   // rt695: the shot is framed on the work in its source (and a split's second source on its own)
@@ -722,7 +722,7 @@ function paintBeforeAfter(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: num
 export function paintStory(ctx: Ctx, W: number, H: number, plan: ReelPlan, T: number, story: ReelStory | null | undefined, w: Words, pal: Pal) {
   if (plan.format === 'board') { // rt696: the board's words — the shop, the link and this scene's labels, with the story's lines where the scene is built on them
     const { i, t } = shotAt(plan, T); const s = plan.shots[i];
-    if (s?.scene) paintBoardWords(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1 }, t, w, story && isStory(story) ? story.lines : [], pal, w.dress);
+    if (s?.scene) paintBoardWords(ctx, W, H, { scene: s.scene, srcs: s.srcs ?? [s.src], len: s.len, paper: s.paper ?? 0, lean: s.lean ?? 1, stay: i === plan.shots.length - 1, opens: i === 0 }, t, w, story && isStory(story) ? story.lines : [], pal, w.dress);
     return;
   }
   if (!story || !isStory(story)) return;

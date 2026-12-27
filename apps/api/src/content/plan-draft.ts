@@ -203,7 +203,7 @@ export function pickBeforeAfter(items: BinItem[], taken: ReadonlySet<string>, ag
 }
 
 /** The ask for the caption, from the day's brief. */
-export function draftAsk(o: { shop: string; city: string; trade: string; lang: 'vi' | 'en' | 'fr'; topic: string; brief: string; month: string; hasMedia: string }): string {
+export function draftAsk(o: { shop: string; city: string; trade: string; lang: 'vi' | 'en' | 'fr'; topic: string; brief: string; month: string; hasMedia: string; /** rt709: the day it goes out, e.g. "Thursday, January 7, 2027" */ date?: string }): string {
   return [
     `Business: ${o.shop}${o.city ? ` in ${o.city}` : ''} — ${o.trade}.`,
     "Use this trade's own vocabulary; never words that belong to another trade.",
@@ -211,6 +211,8 @@ export function draftAsk(o: { shop: string; city: string; trade: string; lang: '
     o.brief ? `The agency's brief for it (what the post must show and why):\n${o.brief.slice(0, 1200)}` : '',
     `Posting month: ${o.month}. ${o.hasMedia}`,
     // rt701: a year is only ever the posting year (a New Year post once greeted the wrong one)
+    // rt709: a January 7 post sold Christmas sets, because the photos on hand were Christmas ones
+    o.date ? `It goes out on ${o.date}. Never present a holiday or season that is already over by that day as current or coming: if the pictures show one (Christmas nails in January), speak of the colours, shapes and technique instead and do not name the holiday.` : '',
     `If the caption or the headline names a year, it is the year in the posting month above — never any other year.`,
     `Write the caption in ${o.lang === 'vi' ? 'Vietnamese' : o.lang === 'fr' ? 'Canadian French (Quebec)' : 'English'} — the language of the business's customers, even though the brief above is in Vietnamese. Translate the subject's idea, do not copy Vietnamese words: a hook line, then 2–4 short sentences that give the reader the value the brief asks for, then one line inviting them to book online.`,
     // rt679: the caption arrives laid out, so every channel can keep its shape

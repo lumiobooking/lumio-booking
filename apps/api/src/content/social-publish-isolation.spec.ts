@@ -323,3 +323,22 @@ describe('delete and cancel are different things and stay different', () => {
     expect(where.status.in).not.toContain('posted');
   });
 });
+
+describe('rt709 — a post for a channel the shop has not connected goes to the ones it has', () => {
+  const row = { id: 'p1', tenantId: 'T1', status: 'scheduled', message: 'Fresh set today', channels: ['facebook', 'tiktok', 'google'], media: [{ url: 'https://cdn.x/a.jpg', kind: 'image' }], attempts: 0, results: null, scheduledAt: new Date() };
+  const real = global.fetch;
+  afterEach(() => { global.fetch = real; });
+  it('"Post now" sends Facebook, with this shop\u2019s Page, and marks the post as posted', async () => {
+    const calls: string[] = [];
+    global.fetch = (async (url: unknown) => { calls.push(String(url)); return { ok: true, status: 200, headers: new Map(), text: async () => '{"id":"1_2","post_id":"1_2"}', json: async () => ({ id: '1_2', post_id: '1_2' }) }; }) as never;
+    const q: Query[] = []; const out = await svc(q, { 'scheduledPost.findFirst': row }).publishNow(user('T1'), 'p1');
+    expect(out.ok).toBe(true); expect(out.results.map((r) => r.channel)).toEqual(['facebook']);
+    expect(calls.some((u) => u.includes('PAGE_A'))).toBe(true); expect(calls.some((u) => /tiktok|mybusiness/i.test(u))).toBe(false);
+    const done = q.filter((x) => x.model === 'scheduledPost' && (x.args as { data?: { status?: string } }).data?.status === 'posted'); expect(done.length).toBe(1);
+    for (const x of q.filter((k) => k.model === 'messengerPage' && k.op === 'findFirst')) expect((x.args as { where: { tenantId: string } }).where.tenantId).toBe('T1');
+  });
+  it('with no Page and nothing else connected it is refused, and nothing is sent', async () => {
+    let n = 0; global.fetch = (async () => { n += 1; return { ok: true, json: async () => ({}) }; }) as never;
+    await expect(svc([], { 'scheduledPost.findFirst': row, 'messengerPage.findFirst': null }).publishNow(user('T1'), 'p1')).rejects.toThrow(/chưa kết nối/i); expect(n).toBe(0);
+  });
+});

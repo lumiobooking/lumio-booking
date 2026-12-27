@@ -70,6 +70,8 @@ export interface DetailPost {
   /** rt631: bookings made through this post's own link (null: the post went out before links were marked) */
   bookings?: number | null;
   /** rt619: for a video, how it was cut — and, when the new edit did not run, why and what to do */
+  /** rt709: channels left out because the shop has not connected them */
+  skipped?: { channel: string; reason: string }[];
   reelCut?: { name: string; ok: boolean };
   /** rt707: the music the video carries */
   reelMusic?: string;
@@ -268,11 +270,20 @@ export function PostDetailModal({
           </div>
 
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {post.channels.map((c) => (
-              <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: 'var(--ccbd5e1)', padding: '3px 9px', borderRadius: 20, background: 'var(--c1e293b)' }}>
-                <i style={{ width: 8, height: 8, borderRadius: '50%', background: CH_COLOR[c] ?? '#94a3b8', display: 'inline-block' }} />{CH_NAME[c] ?? c}
+            {post.channels.map((c) => {
+              const off = post.skipped?.find((x) => x.channel === c);
+              return (
+                <span key={c} title={off?.reason} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: off ? 'var(--c94a3b8)' : 'var(--ccbd5e1)', padding: '3px 9px', borderRadius: 20, background: 'var(--c1e293b)', textDecoration: off ? 'line-through' : 'none' }}>
+                  <i style={{ width: 8, height: 8, borderRadius: '50%', background: off ? '#94a3b8' : CH_COLOR[c] ?? '#94a3b8', display: 'inline-block' }} />{CH_NAME[c] ?? c}
+                </span>
+              );
+            })}
+            {(post.skipped?.length ?? 0) > 0 && (
+              <span style={{ fontSize: 12, color: 'var(--ink-warn)', alignSelf: 'center' }}>
+                {T(`Bỏ qua ${post.skipped!.map((x) => `${CH_NAME[x.channel] ?? x.channel} (${x.reason})`).join(', ')}. Các kênh khác vẫn đăng.`,
+                  `Leaves out ${post.skipped!.map((x) => CH_NAME[x.channel] ?? x.channel).join(', ')} (not connected). The other channels still post.`)}
               </span>
-            ))}
+            )}
             {post.channels.includes('google') && post.google && (
               <span style={{ fontSize: 12, color: 'var(--c94a3b8)', alignSelf: 'center' }}>
                 {T('nút', 'button')}: {post.google.button === 'none' ? T('không', 'none') : post.google.button}
@@ -334,7 +345,7 @@ export function PostDetailModal({
                     if (r?.error) {
                       return <span key={c} style={{ color: 'var(--ink-bad)' }}>{name} — {r.error}</span>;
                     }
-                    return <span key={c} style={{ color: 'var(--c64748b)' }}>{name} — {T('chưa có kết quả', 'no result recorded')}</span>;
+                    return <span key={c} style={{ color: 'var(--c64748b)' }}>{name} — {(post.results ?? []).length ? T('bỏ qua, kênh chưa kết nối lúc đăng', 'left out, not connected when it was posted') : T('chưa có kết quả', 'no result recorded')}</span>;
                   })}
                 </span>
               } />

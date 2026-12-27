@@ -64,5 +64,7 @@ describe('rt701 — a reel designed again is never cut the way it just was', () 
   it('the caption writer is told the posting year, and that no other year may be named', () => {
     const ask = draftAsk({ shop: 'Lumio Salon', city: 'Austin', trade: 'nail salon', lang: 'en', topic: 'Happy New Year', brief: '', month: 'January 2027', hasMedia: '' });
     expect(ask).toContain('January 2027'); expect(ask).toMatch(/never any other year/);
+    const dated = draftAsk({ shop: 'Lumio Salon', city: 'Austin', trade: 'nail salon', lang: 'en', topic: 'Weekday Special', brief: '', month: 'January 2027', date: 'Thursday, January 7, 2027', hasMedia: 'It will show: red and green Christmas nails.' });
+    expect(dated).toContain('It goes out on Thursday, January 7, 2027'); expect(dated).toMatch(/already over by that day/); // rt709
   });
 });

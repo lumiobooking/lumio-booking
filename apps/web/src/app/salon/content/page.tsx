@@ -455,6 +455,8 @@ function tiktokGate(
   const out: string[] = [];
   const say = (a: string, b: string) => { out.push(vi ? a : b); };
 
+  // rt709: a TikTok that is not connected is left out of a post that also goes elsewhere — it does not hold the post
+  if ((!tt || tt.needsReconnect) && draft.channels.some((c) => c !== 'tiktok')) return [];
   if (!tt) say('Chưa kết nối TikTok.', 'TikTok is not connected.');
   else if (tt.needsReconnect) say('Kết nối TikTok đã hết hạn — bấm "Kết nối lại TikTok".', 'The TikTok connection has expired — press "Reconnect TikTok".');
 
@@ -5084,7 +5086,7 @@ function Inner() {
                               {tt.username && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>@{tt.username}</span>}
                             </span>
                           ) : (
-                            <span style={{ fontSize: 12, color: 'var(--cfde68a)' }}>{T('chưa kết nối TikTok', 'TikTok not connected')}</span>
+                            <span style={{ fontSize: 12, color: 'var(--cfde68a)' }}>{T('chưa kết nối TikTok — bài bỏ qua TikTok, các kênh khác vẫn đăng', 'TikTok not connected — left out, the other channels still post')}</span>
                           )}
                           {tt && (
                             <button

@@ -88,6 +88,25 @@ export function freshReel(list: readonly ReelFormat[], tenantId: string, turn: n
   return n > 1 && list[k] === last ? list[(k + 1) % n] : list[k];
 }
 
+/**
+ * rt704 — EVERY OTHER REEL IS A BOARD. The four older edits all fill the screen with the footage and set words over
+ * it; from one clip they look alike, and the CEO pressed "design again" many times and saw "the same template". The
+ * board is the edit whose STRUCTURE is different (cards on paper) and it has twenty scenes to turn through. So a
+ * shop's reels alternate: a board, then the next of the trade's full-screen edits, then a board with its next scenes…
+ * Whatever comes is never the edit of the reel before (`last`). `list` holds the trade's edits with 'board' among
+ * them; without 'board' it is walked as before. Pure.
+ */
+export function mixedReel(list: readonly ReelFormat[], tenantId: string, turn: number, recent?: readonly (string | null | undefined)[] | string | null): ReelFormat {
+  const worn = (Array.isArray(recent) ? recent : [recent]).filter((r): r is string => typeof r === 'string'); const last = worn[0];
+  const full = list.filter((f) => f !== 'board'); if (!list.includes('board') || !full.length) return freshReel(list, tenantId, turn, last);
+  const k = shopSeed(tenantId, 'reel') + Math.max(0, Math.floor(turn));
+  // the full-screen edit whose turn it is — stepping past the one this shop wore most recently, so two of them never repeat around a board
+  const before = worn.find((r) => r !== 'board'); let other = full[Math.floor(k / 2) % full.length];
+  if (other === before && full.length > 1) other = full[(Math.floor(k / 2) + 1) % full.length];
+  if (last) return last === 'board' ? other : 'board';
+  return k % 2 === 1 ? 'board' : other;
+}
+
 /** What a shop has worn lately, read off its own posts' designs (newest first): the look chosen for each, and each reel's edit. */
 export function wornLately(specs: readonly unknown[]): { looks: string[]; reels: string[]; /** rt699: the turn of each board reel among them (see nextBoardTurn) */ boards: number[] } {
   const looks: string[] = []; const reels: string[] = []; const boards: number[] = [];

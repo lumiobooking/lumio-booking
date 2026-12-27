@@ -788,7 +788,7 @@ export class PlanDraftService {
     // reel is made to the strictest channel's rule: no web link (and never a phone number) is drawn inside the video.
     // TikTok keeps such videos off its For You page and its checklist makes the staff confirm there is none; the link is
     // in the caption or the bio on every channel anyway.
-    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
+    const turned = spec.kind === 'reel' ? { ...plain, link: '', reel: edit, ...(edit === 'board' ? { boardTurn: nextBoardTurn(worn.boards) + Math.max(0, Math.floor(redo)) /* rt704: a board designed again turns to OTHER scenes — the post's own earlier board is no longer in its spec to be counted */ } : {}), vary: reelSeed(tenantId, turn), dress: reelDressFor(style.key), ...(story ? { story } : {}), ...(tag ? { tag } : {}), ...(proof ? { proof } : {}), ...(redo > 0 ? { redo } : {}) } : spec;
     const dressed = occasion ? { ...turned, occasion } : turned;
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is

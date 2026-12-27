@@ -968,7 +968,7 @@ export class SocialPublishService {
         // rt631: bookings made through this post's own link; null when the post went out before links were marked
         bookings: r.status === 'posted' && wasTagged((r as { commentLog?: unknown }).commentLog, r.id) ? booked.get(postCode(r.id)) ?? 0 : null,
         // rt619: for a video, how it was actually cut (and what to do when the new edit did not run)
-        reelCut: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? reelCutNote((design.spec as { reel?: unknown }).reel, (design.spec as { cut?: unknown }).cut) ?? undefined : undefined,
+        reelCut: (design.spec as { kind?: unknown } | null)?.kind === 'reel' && design.state === 'done' ? reelCutNote((design.spec as { reel?: unknown }).reel, (design.spec as { cut?: unknown }).cut, (design.spec as { redo?: unknown }).redo) ?? undefined : undefined,
         // rt609: the one sentence the second look gave for its pick
         designWhy: typeof (design.spec as { judge?: { why?: unknown } } | null)?.judge?.why === 'string' ? String((design.spec as { judge: { why: string } }).judge.why).slice(0, 140) : undefined,
         canRedesign: (r.status === 'draft' || r.status === 'scheduled') && design.state !== 'todo' && Array.isArray(design.spec?.assetIds) && design.spec.assetIds.length > 0,

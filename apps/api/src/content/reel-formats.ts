@@ -6,7 +6,7 @@
  * reel so a feed is not one edit repeated. The keys must match the web's
  * formats — a web test reads this list.
  */
-import { freshReel } from './shop-signature';
+import { freshReel, mixedReel } from './shop-signature';
 
 export type ReelFormat = 'reveal' | 'beats' | 'editorial' | 'explain' | 'board';
 export const REEL_FORMATS: readonly ReelFormat[] = ['reveal', 'beats', 'editorial', 'explain', 'board'];
@@ -28,9 +28,13 @@ export const REEL_NAMES_VI: Record<ReelFormat, string> = { reveal: 'Hook rồi l
  * "did the new edit run?" has an answer on the screen. `wanted` is the format
  * the design asked for, `cut` what the page that drew it reports. Pure.
  */
-export function reelCutNote(wanted: unknown, cut: unknown): { name: string; ok: boolean } | null {
+export function reelCutNote(wanted: unknown, cut: unknown, redo?: unknown): { name: string; ok: boolean } | null {
   const isF = (v: unknown): v is ReelFormat => (REEL_FORMATS as readonly string[]).includes(String(v));
-  if (isF(cut)) return { name: REEL_NAMES_VI[cut], ok: true };
+  // rt704: how many times it has been designed again is said too — so "did my press do anything?" has an answer on the screen
+  const times = Number.isInteger(redo) && Number(redo) > 0 ? ` · đã thiết kế lại ${Number(redo)} lần` : '';
+  // rt704: a page that drew ANOTHER edit than the one asked for is a page running older code (it does not know the edit asked for)
+  if (isF(cut) && isF(wanted) && cut !== wanted) return { name: `${REEL_NAMES_VI[cut]}${times}. Máy đã chọn kiểu "${REEL_NAMES_VI[wanted]}" nhưng trang này dựng kiểu cũ: tải lại trang (Ctrl+F5) rồi nhấn "Thiết kế lại toàn bộ"`, ok: false };
+  if (isF(cut)) return { name: `${REEL_NAMES_VI[cut]}${times}`, ok: true };
   if (!isF(wanted) || cut === undefined || cut === null) return null; // an older reel, or one drawn before the cut was recorded: nothing is claimed
   if (cut === 'spoken') return { name: 'Dựng theo lời nói, có phụ đề (clip có người nói nên không cắt theo kiểu mới)', ok: true };
   return { name: `Cách dựng cũ. Video này được dựng bằng trang chưa tải bản mới: tải lại trang (Ctrl+F5) rồi nhấn "Thiết kế lại" để dựng kiểu "${REEL_NAMES_VI[wanted]}"`, ok: false };
@@ -69,7 +73,8 @@ export function reelFormatFor(tradeKey: string | null | undefined, index = 0, sh
   // (a post with no file at all is never laid out as a board)
   const list = sources !== undefined && sources < BOARD_MIN ? all.filter((f) => f !== 'board') : all;
   // rt621: each shop starts its trade's edits at its own place and does not repeat the edit of its last reel
-  if (shop?.id) return freshReel(list, shop.id, index, shop.reels?.[0]);
+  // rt704: with the board among them, a shop's reels alternate board / full-screen edit (see mixedReel)
+  if (shop?.id) return list.includes('board') ? mixedReel(list, shop.id, index, shop.reels ?? []) : freshReel(list, shop.id, index, shop.reels?.[0]);
   return list[((Math.floor(index) % list.length) + list.length) % list.length];
 }
 

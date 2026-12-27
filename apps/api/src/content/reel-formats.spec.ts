@@ -37,11 +37,15 @@ describe('rt619 the screen says how a video was actually cut', () => {
 describe('rt638 design again does not come straight back', () => {
   const { REELS_BY_TRADE: T, reelFormatFor: fmt, reelSeed: seed } = require('./reel-formats');
   it('every trade has at least three edits', () => { for (const k of Object.keys(T)) expect(new Set(T[k]).size).toBeGreaterThanOrEqual(3); });
-  it('three presses of "design again" give three different edits, in any trade and shop', () => {
+  it('rt704: presses of "design again" alternate the board with a full-screen edit, never the same twice running', () => {
     for (const k of Object.keys(T)) for (const id of ['shop-a', 'shop-b', 'cee85e3d']) {
       let last: string | undefined; const seen: string[] = [];
-      for (let turn = 10; turn < 13; turn += 1) { const f = fmt(k, turn, { id, reels: last ? [last] : [] }); seen.push(f); last = f; }
-      expect(new Set(seen).size).toBe(3);
+      for (let turn = 10; turn < 18; turn += 1) { const f = fmt(k, turn, { id, reels: last ? [last] : [] }); seen.push(f); last = f; }
+      for (let i = 1; i < seen.length; i += 1) expect(seen[i]).not.toBe(seen[i - 1]);
+      // every second one is the board (the edit whose structure differs); between them the trade's other edits take turns
+      for (let i = 0; i + 1 < seen.length; i += 1) expect([seen[i], seen[i + 1]].filter((f) => f === 'board').length).toBe(1);
+      const full = seen.filter((f) => f !== 'board'); for (let i = 1; i < full.length; i += 1) expect(full[i]).not.toBe(full[i - 1]);
+      expect(new Set(full).size).toBeGreaterThanOrEqual(Math.min(3, new Set(T[k]).size - 1));
     }
   });
   it('the seed differs by shop and by turn, and is never zero', () => {
@@ -62,4 +66,16 @@ describe('rt697 → rt703 a board is laid out from one file or more', () => {
     }
   });
   it('without a count it turns exactly as before', () => { for (const t of Object.keys(T)) for (let i = 0; i < 6; i += 1) expect(fmt(t, i)).toBe(T[t][i % T[t].length]); });
+});
+
+describe('rt704 the screen tells a stale page from a real redesign', () => {
+  it('a page that drew another edit than the one chosen is called out, with what to do', () => {
+    const n = reelCutNote('board', 'reveal', 3)!; expect(n.ok).toBe(false);
+    expect(n.name).toContain('Bảng dán ảnh làm tay'); expect(n.name).toContain('Ctrl+F5'); expect(n.name).toContain('3 lần');
+  });
+  it('says how many times the post has been designed again', () => {
+    expect(reelCutNote('board', 'board', 2)).toEqual({ name: 'Bảng dán ảnh làm tay · đã thiết kế lại 2 lần', ok: true });
+    expect(reelCutNote('reveal', 'reveal')).toEqual({ name: 'Hook rồi lộ thành phẩm', ok: true });
+    expect(reelCutNote('reveal', 'reveal', 0)!.name).toBe('Hook rồi lộ thành phẩm');
+  });
 });

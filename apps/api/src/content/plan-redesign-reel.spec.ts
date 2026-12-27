@@ -41,6 +41,15 @@ describe('rt701 — a reel designed again is never cut the way it just was', () 
     expect(seen.has('board')).toBe(true); expect(turns.every((t) => Number.isInteger(t) && t >= 0)).toBe(true); expect([...seen].sort()).toEqual([...REELS_BY_TRADE.NAIL].sort());
   });
 
+  it('rt704: every second press is the board, and each board turns to other scenes than the board before', async () => {
+    for (const clips of [1, 3]) {
+      const { svc, team, drawn } = make(clips); const seen: string[] = []; const turns: number[] = [];
+      for (let i = 0; i < 8; i += 1) { await svc.redesign(team('tenant-a'), day); const s = drawn(); seen.push(String(s.reel)); if (s.reel === 'board') turns.push(Number(s.boardTurn)); expect(s.redo).toBe(i + 1); }
+      for (let i = 0; i + 1 < seen.length; i += 1) expect([seen[i], seen[i + 1]].filter((f) => f === 'board').length).toBe(1);
+      expect(turns.length).toBe(4); expect(new Set(turns.map((t) => t % 5)).size).toBe(4); // 20 scenes, four a board: five rounds — four boards, four different rounds
+    }
+  });
+
   it('rt702: a plan reel carries no web link inside the video (one file goes to every channel, TikTok included); a picture post keeps its link', async () => {
     const { svc, team, drawn, posts } = make(3); await svc.redesign(team('tenant-a'), day); const s = drawn();
     expect(s.kind).toBe('reel'); expect(s.link).toBe(''); expect(String(s.salon)).toBe('Lumio Salon');

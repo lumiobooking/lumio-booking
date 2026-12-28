@@ -1,3 +1,7 @@
+import { dealsFor, type Deals } from './deals';
+import { loadPromos } from '../promotions/promo-read';
+import { runningOn } from '../promotions/promo-run';
+import { salonYmd } from '../settings/promo-window';
 import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { newShareToken } from '../gift-cards/gift-share';
 import { GIFT_THEME_KEY, cleanGiftTheme } from '../gift-cards/gift-card-theme';
@@ -457,6 +461,7 @@ export class CustomerAccountService {
       };
     };
 
+    const deals = await this.dealsOf(t.id, t.timezone, c.id, now).catch(() => null);
     return {
       ...(needsRenew(s) ? { renew: signSession(signingSecret(), t.id, c.id, Date.now(), s.app) } : {}),
       salon: { name: t.name, slug: t.slug, bookUrl: `${publicWebBase()}/book/${t.slug}`, giftTheme: cleanGiftTheme(giftThemeRow?.value) },
@@ -464,6 +469,7 @@ export class CustomerAccountService {
       upcoming: (upcoming as Row[]).map((a) => ({ ...line(a), manageUrl: this.bookings.buildApptManageUrl(a.id) })),
       past: [...(past as Row[]).map(line), ...(tillRows as Row[]).map(tillLine)]
         .sort((a, b) => new Date(b.when).getTime() - new Date(a.when).getTime()).slice(0, 10),
+      deals,
       points: w.points,
       wallet: {
         giftCards: w.giftCards.map((g: Row) => ({ code: g.code, balanceCents: g.balanceCents, initialCents: g.initialCents, currency: g.currency, expiresAt: g.expiresAt })),
@@ -471,6 +477,24 @@ export class CustomerAccountService {
       },
       referral: w.referral,
     };
+  }
+
+  /** rt725 — this client's progress to the next reward, and what this salon runs today. Counted as bookings.programDiscountPercent counts it. */
+  private async dealsOf(tenantId: string, tz: string | null | undefined, customerId: string, now: Date): Promise<Deals> {
+    const [rows, person, visits, promos] = await Promise.all([
+      this.db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'weekday_discounts', 'group_discount', 'campaign_settings'] } }, select: { key: true, value: true } }) as Promise<Row[]>,
+      this.db.customer.findFirst({ where: { id: customerId, tenantId }, select: { importedVisits: true } }) as Promise<Row>,
+      this.db.appointment.count({ where: { tenantId, customerId, status: { in: ['ARRIVED', 'COMPLETED'] } } }) as Promise<number>,
+      loadPromos(this.prisma, tenantId),
+    ]);
+    const by = new Map<string, Row>(rows.map((r) => [String(r.key), r.value])); const today = salonYmd(now, tz);
+    const b = by.get('campaign_settings')?.birthday; const run = runningOn(promos, today);
+    return dealsFor({
+      today, made: Math.max(0, Number(person?.importedVisits) || 0) + (Number(visits) || 0),
+      visits: by.get('first_visit_discount'), weekday: by.get('weekday_discounts'), group: by.get('group_discount'),
+      promo: run ? { kind: run.kind, gift: run.gift, percent: run.percent, categoryName: run.categoryName, endDate: run.endDate } : null,
+      birthday: b?.enabled === true && b.offer?.enabled === true && b.offer.kind === 'gift' ? String(b.offer.gift ?? '') : null,
+    });
   }
 
   /**

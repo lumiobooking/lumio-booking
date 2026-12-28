@@ -25,12 +25,15 @@ type Me = {
   renew?: string;
   salon: { name: string; slug: string; bookUrl: string; giftTheme?: string };
   me: { firstName: string; lastName: string | null; phone: string | null; email: string | null };
-  upcoming: Appt[]; past: Appt[];
+  upcoming: Appt[]; past: Appt[]; deals?: Deals | null;
   points: { enabled: boolean; points: number; worthCents: number; minRedeem: number; toNext: number; nextRewardCents: number; earnPerDollar: number; history: { points: number; reason: string; at: string }[] };
   wallet: { giftCards: { code: string; balanceCents: number; initialCents: number; currency: string; expiresAt: string | null }[]; offers: { code: string; label: string; until: string | null; bookUrl: string }[] };
   referral: { enabled: boolean; link?: string | null; youGet?: number; friendGets?: number; invited?: number; rewarded?: number };
 };
-type Tab = 'appts' | 'points' | 'wallet' | 'invite';
+type Deal = { kind: 'first' | 'birthday'; gift: string } | { kind: 'event'; gift: string; what: string | null; until: string } | { kind: 'eventCard'; percent: number; until: string } | { kind: 'weekday'; days: number[]; percent: number; online: boolean } | { kind: 'group'; tiers: { minSize: number; percent: number }[] };
+/** rt725: this client's way to the next reward, and what the salon runs today */
+type Deals = { visits: { made: number; tiers: { visit: number; percent: number }[]; next: { visit: number; percent: number; left: number } | null } | null; now: Deal[] };
+type Tab = 'appts' | 'deals' | 'points' | 'wallet' | 'invite';
 
 function tint(hex: string, a: number): string {
   const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
@@ -195,7 +198,7 @@ export default function CustomerAccountPage() {
   }
 
   // ---------- signed in ----------
-  const tabs: [Tab, string][] = [['appts', L('Lịch hẹn', 'Visits')], ['points', L('Điểm', 'Points')], ['wallet', L('Ví', 'Wallet')], ['invite', L('Rủ bạn', 'Invite')]];
+  const tabs: [Tab, string][] = [['appts', L('Lịch hẹn', 'Visits')], ['deals', L('Ưu đãi', 'Offers')], ['points', L('Điểm', 'Points')], ['wallet', L('Ví', 'Wallet')], ['invite', L('Rủ bạn', 'Invite')]];
   return (
     <Page>
       {header}{band}
@@ -203,7 +206,7 @@ export default function CustomerAccountPage() {
         <div style={{ fontSize: 20, fontWeight: 700, color: INK }}>{L('Chào', 'Hi')} {me.me.firstName}</div>
         <button type="button" onClick={signOut} style={link(MUTE)}>{L('Đăng xuất', 'Sign out')}</button>
       </div>
-      <nav role="tablist" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', background: '#fff', border: `1px solid ${LINE}`, borderRadius: 12, padding: 4, gap: 4 }}>
+      <nav role="tablist" style={{ display: 'grid', gridTemplateColumns: `repeat(${tabs.length}, minmax(0,1fr))`, background: '#fff', border: `1px solid ${LINE}`, borderRadius: 12, padding: 4, gap: 4 }}>
         {tabs.map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
             style={{ border: 0, borderRadius: 9, padding: '10px 4px', fontSize: 14, fontWeight: tab === k ? 700 : 500, background: tab === k ? accent : 'transparent', color: tab === k ? '#fff' : MUTE, cursor: 'pointer' }}>{t}</button>
@@ -212,6 +215,12 @@ export default function CustomerAccountPage() {
 
       {tab === 'appts' && (
         <>
+          {me.deals?.visits?.next && me.deals.visits.next.left <= 1 && (
+            <button type="button" onClick={() => setTab('deals')} style={{ ...card, font: 'inherit', padding: '12px 16px', textAlign: 'left', cursor: 'pointer', color: INK, fontSize: 15, lineHeight: 1.45 }}>
+              <b style={{ fontWeight: 600 }}>{me.deals.visits.next.left === 0 ? L(`Lần tới bạn được giảm ${me.deals.visits.next.percent}%`, `Your next visit: ${me.deals.visits.next.percent}% off`) : L(`Còn một lần nữa là được giảm ${me.deals.visits.next.percent}%`, `One more visit, then ${me.deals.visits.next.percent}% off`)}</b>
+              <span style={{ display: 'block', color: MUTE, fontSize: 14 }}>{L('Xem ưu đãi của bạn', 'See your offers')}</span>
+            </button>
+          )}
           {me.past[0] && (
             <a href={me.past[0].rebookUrl} style={{ ...card, padding: '16px 18px', display: 'grid', gap: 4, textDecoration: 'none', background: tint(accent, 0.06), borderColor: tint(accent, 0.35) }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: MUTE }}>{L('Đặt lại như lần trước', 'Book the same again')}</span>
@@ -247,6 +256,8 @@ export default function CustomerAccountPage() {
           )}
         </>
       )}
+
+      {tab === 'deals' && <Offers deals={me.deals ?? null} accent={accent} L={L} vi={vi} bookUrl={bookUrl} />}
 
       {tab === 'points' && (
         <Section title={L('Điểm tích luỹ', 'Points')}>
@@ -303,6 +314,50 @@ export default function CustomerAccountPage() {
         </Section>
       )}
     </Page>
+  );
+}
+
+const DAY_VI = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+const DAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const listOf = (xs: string[], and: string) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${and} ${xs[xs.length - 1]}`);
+
+/** rt725 — "Ưu đãi": the way to the next reward, then what the salon runs today. Only what a booking really applies. */
+function Offers({ deals, accent, L, vi, bookUrl }: { deals: Deals | null; accent: string; L: (v: string, e: string) => string; vi: boolean; bookUrl: string }) {
+  const v = deals?.visits ?? null; const now = deals?.now ?? [];
+  const till = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(vi ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const say = (d: Deal): [string, string] => {
+    if (d.kind === 'first') return [L(`Quà lần đầu: ${d.gift}`, `First visit gift: ${d.gift}`), L('Áp dụng cho lần đến đầu tiên của bạn.', 'With your very first visit.')];
+    if (d.kind === 'event') return [d.gift, `${d.what ? L(`Khi làm ${d.what}. `, `With ${d.what}. `) : ''}${L(`Đến hết ${till(d.until)}.`, `Until ${till(d.until)}.`)}`];
+    if (d.kind === 'eventCard') return [L(`Mua thẻ quà, tặng thêm ${d.percent}%`, `Gift cards: ${d.percent}% extra`), L(`Đến hết ${till(d.until)}.`, `Until ${till(d.until)}.`)];
+    if (d.kind === 'weekday') { const days = listOf(d.days.map((x) => (vi ? DAY_VI : DAY_EN)[x]), vi ? 'và' : 'and'); return [`${days.charAt(0).toUpperCase()}${days.slice(1)}: ${L(`giảm ${d.percent}%`, `${d.percent}% off`)}`, d.online ? L('Khi đặt lịch online.', 'When you book online.') : L('Cho lịch hẹn vào những ngày này.', 'For visits on these days.')]; }
+    if (d.kind === 'group') return [L('Đi cùng bạn bè', 'Come with friends'), d.tiers.map((t) => L(`Từ ${t.minSize} người giảm ${t.percent}%`, `${t.minSize}+ people: ${t.percent}% off`)).join(L('. ', '. ')) + '.'];
+    return [L(`Sinh nhật: ${d.gift}`, `Birthday: ${d.gift}`), L('Tiệm gửi mã vào ngày sinh nhật của bạn.', 'We send it on your birthday.')];
+  };
+  if (!v && !now.length) return <Section title={L('Ưu đãi', 'Offers')}><Empty>{L('Tiệm chưa có chương trình nào lúc này.', 'No offers right now.')}</Empty></Section>;
+  const goal = v?.next?.visit ?? 0;
+  return (
+    <>
+      {v && (
+        <Section title={L('Ưu đãi theo lần đến', 'Visit rewards')}>
+          <div style={{ ...card, padding: '18px 18px', display: 'grid', gap: 12 }}>
+            <div>
+              <div style={{ color: MUTE, fontSize: 14 }}>{v.made === 0 ? L('Bạn chưa đến lần nào', 'No visits yet') : L(`Bạn đã đến ${v.made} lần`, `${v.made} visit${v.made === 1 ? '' : 's'} so far`)}</div>
+              <div style={{ color: INK, fontSize: 20, fontWeight: 600, lineHeight: 1.35 }}>{!v.next ? L('Bạn đã nhận hết ưu đãi theo lần đến', 'You have had every visit reward') : v.next.left === 0 ? L(`Lần tới bạn được giảm ${v.next.percent}%`, `Your next visit: ${v.next.percent}% off`) : L(`Còn ${v.next.left} lần nữa, rồi giảm ${v.next.percent}%`, `${v.next.left} more, then ${v.next.percent}% off`)}</div>
+            </div>
+            {goal > 0 && <div role="img" aria-label={L(`${v.made} trên ${goal} lần`, `${v.made} of ${goal} visits`)} style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(goal, 20)}, 1fr)`, gap: goal > 10 ? 3 : 6 }}>{Array.from({ length: Math.min(goal, 20) }, (_, i) => <span key={i} style={{ height: 8, borderRadius: 4, background: i < v.made ? accent : tint(accent, 0.16) }} />)}</div>}
+            <div style={{ display: 'grid' }}>{v.tiers.map((t) => { const past = t.visit <= v.made; return <div key={t.visit} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '9px 0', borderTop: `1px solid ${LINE}`, fontSize: 15, color: past ? MUTE : INK }}><span>{L(`Lần ${t.visit}`, `Visit ${t.visit}`)}</span><span style={{ fontWeight: past ? 400 : 600 }}>{past ? L('Đã qua', 'Done') : L(`Giảm ${t.percent}%`, `${t.percent}% off`)}</span></div>; })}</div>
+            <a href={bookUrl} style={{ ...primary(accent, false), display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>{L('Đặt lịch', 'Book')}</a>
+            <div style={{ color: MUTE, fontSize: 13, lineHeight: 1.45 }}>{L('Tiệm tự đếm theo số điện thoại hoặc email khi bạn đặt lịch.', 'Counted by the phone or email you book with.')}</div>
+          </div>
+        </Section>
+      )}
+      {now.length > 0 && (
+        <Section title={L('Đang có ở tiệm', 'On now')}>
+          <div style={{ ...card, padding: '2px 16px' }}>{now.map((d, i) => { const [t, b] = say(d); const a = t.charAt(0).toUpperCase() + t.slice(1); return <div key={i} style={{ padding: '12px 0', borderTop: i ? `1px solid ${LINE}` : 0 }}><div style={{ color: INK, fontSize: 15, fontWeight: 600 }}>{a}</div><div style={{ color: MUTE, fontSize: 14 }}>{b}</div></div>; })}</div>
+          <div style={{ color: MUTE, fontSize: 13, padding: '0 4px' }}>{L('Mỗi lần chỉ áp dụng một mức giảm, tiệm lấy mức cao nhất cho bạn.', 'One discount per visit: you get the highest one.')}</div>
+        </Section>
+      )}
+    </>
   );
 }
 

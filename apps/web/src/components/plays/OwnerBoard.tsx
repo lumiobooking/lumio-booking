@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { OwnerPlaysProps, PlaysAnswer } from './OwnerPlays';
-import { BoardCards, RoadSteps, ShopStrip, lineWords } from './board-ui';
+import { AccountPeek, BoardCards, RoadSteps, ShopStrip, lineWords } from './board-ui';
 import type { OwnerPlay, PlayFace } from './play-ui';
 
 const C = { ink: '#1c1917', mute: '#6b645d', go: '#1f6b45', warnBg: '#fdeadd' };
@@ -60,7 +60,7 @@ export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAn
       {v.changed && <div role="status" style={{ ...box, background: C.warnBg, fontWeight: 600 }}>{T('Lumio vừa cập nhật chương trình. Anh/chị vui lòng xem lại và chốt giúp em.', 'We changed the program. Please look again and confirm.')}</div>}
 
       {v.road && <ShopStrip road={v.road} vi={vi} phone={phone} />}
-      <BoardCards plays={shown} vi={vi} phone={phone} start={done ? undefined : tick} end={done ? state : undefined} more={more} dim={(p) => !done && !fixed(p) && !pick.includes(p.key)} />
+      <BoardCards plays={shown} vi={vi} phone={phone} account={v.peek ? <AccountPeek peek={v.peek} lang={v.market === 'VN' ? 'vi' : 'en'} vi={vi} phone={phone} url={v.accountUrl} /> : undefined} start={done ? undefined : tick} end={done ? state : undefined} more={more} dim={(p) => !done && !fixed(p) && !pick.includes(p.key)} />
 
       {!done && v.road && <RoadSteps road={v.road} plays={picked} vi={vi} phone={phone} />}
       <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}><b style={{ color: C.ink, fontWeight: 600 }}>{T('Luật chung: ', 'House rules: ')}</b>{T('mỗi lần chỉ áp dụng một mức giảm, hệ thống lấy mức cao nhất. Mỗi lần chỉ tặng một món quà.', 'one discount per visit, the highest one. One gift per visit.')}</p>

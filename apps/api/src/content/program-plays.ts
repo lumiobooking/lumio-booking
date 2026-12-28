@@ -618,6 +618,7 @@ export interface ClientPlays {
   /** prices read from the menu, not yet checked by a person; `pct` = the share used in the sums */
   estimate: { pct: number | null; /** the split is the shop's own, not an example */ real?: boolean } | null;
   /** rt723: this shop's own plan */ road?: Road | null;
+  /** rt725: the numbers shown in the picture of the client's account, in this shop's levels */ peek?: { visit: number; percent: number; points: string; card: string; friend: string } | null;
 }
 export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string, south = false, own: { road: Road | null; realPct: boolean } = { road: null, realPct: false }): ClientPlays | null {
   const g = playGroup(trade);
@@ -635,6 +636,7 @@ export function clientView(trade: string, currency: string, c: PlaysConfig, auto
     auto: auto.map((a) => ({ type: a.type, short: a.short, when: a.when, does: a.does, on: a.on === true })),
     ask: c.ask, decision: d ? { ...(d.picks ? { picks: d.picks } : {}), rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, by: d.by, at: d.at, note: d.note } : null,
     changed: changedSince(all, d).length > 0, estimate: c.ready ? null : { pct: NUM_HELP[g].pct ? c.nums.pct : null, ...(own.realPct ? { real: true } : {}) },
+    ...(c.board ? { peek: { visit: 5, percent: c.nums.lv.visit, points: playMoney(isVnd(currency) ? 60_000 : 1200, currency), card: playMoney(isVnd(currency) ? 500_000 : 11_500, currency), friend: playMoney(c.nums.lv.back, currency) } } : {}),
     ...(own.road ? { road: { ...own.road, hide: {}, needs: own.road.needs.map((n) => ({ ...n, href: '' })), steps: own.road.steps.map((s) => ({ ...s, lines: s.lines.filter((l) => plays.some((p) => p.key === l.key)) })).filter((s) => s.lines.length || s.note) } } : {}),
   };
 }

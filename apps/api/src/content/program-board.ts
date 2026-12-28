@@ -21,7 +21,8 @@ import { inPromoWindow, type PromoWindow } from '../settings/promo-window';
 import { visitRulesOf } from '../settings/settings.constants';
 import { daysWords } from './program-facts';
 
-export type BoardPart = 1 | 2 | 3 | 4;
+/** 5 = what the system does by itself all year · 6 = the client's own account (rt725) */
+export type BoardPart = 1 | 2 | 3 | 4 | 5 | 6;
 /** ready = always there · switch = one press here · open = done on its own screen · event = made as a dated promotion */
 export type BoardHow = 'ready' | 'switch' | 'open' | 'event';
 export interface BoardMeta {
@@ -32,20 +33,20 @@ export interface BoardMeta {
   span: { from: string; to: string } | null;
 }
 /** What the levels start at; the team lowers them for a shop with a thin margin. `back` is in minor units. */
-export interface BoardLevels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; /** rt723: the weekdays the online discount is for (JS weekday) */ days: number[]; /** days without a visit before the invitation */ away: number; /** a person saved these; until then they follow the shop's own numbers */ own: boolean }
-export const startLevels = (vn: boolean): BoardLevels => ({ quiet: 10, two: 10, visit: 15, tenth: 25, back: vn ? 50_000 : 1000, card: 15, days: [1, 2, 3], away: 45, own: false });
+export interface BoardLevels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; /** rt723: the weekdays the online discount is for (JS weekday) */ days: number[]; /** days without a visit before the invitation */ away: number; /** days after a visit before "time for a refill" */ refill: number; /** a person saved these; until then they follow the shop's own numbers */ own: boolean }
+export const startLevels = (vn: boolean): BoardLevels => ({ quiet: 10, two: 10, visit: 15, tenth: 25, back: vn ? 50_000 : 1000, card: 15, days: [1, 2, 3], away: 45, refill: 18, own: false });
 export function cleanLevels(raw: unknown, vn: boolean): BoardLevels {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>; const s = startLevels(vn);
   const n = (v: unknown, lo: number, hi: number, or: number) => { const x = Math.round(Number(v)); return v !== null && v !== undefined && v !== '' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : or; };
   return { quiet: n(o.quiet, 1, 40, s.quiet), two: n(o.two, 1, 40, s.two), visit: n(o.visit, 1, 40, s.visit), tenth: n(o.tenth, 1, 50, s.tenth), back: n(o.back, 1, vn ? 1_000_000 : 10_000, s.back), card: n(o.card, 1, 50, s.card),
     days: (() => { const d = Array.isArray(o.days) ? [...new Set(o.days.map(Number))].filter((x) => Number.isInteger(x) && x >= 0 && x <= 6) : []; return d.length && d.length < 7 ? d.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) : s.days; })(),
-    away: n(o.away, 30, 120, s.away), own: o.own === true };
+    away: n(o.away, 30, 120, s.away), refill: n(o.refill, 7, 60, s.refill), own: o.own === true };
 }
 
 export const EVENT_KEYS = ['evChrome', 'evHeart', 'evMom', 'evToes', 'evGlow', 'evWomen', 'evVnWomen', 'evXmas'] as const;
-export const BOARD_KEYS = ['ans', 'price', 'quiet', 'rev', 'near', 'off', 'photo', 'two', 'invite', 'gc', 'visits', 'same', 'pts', 'birth', 'back', ...EVENT_KEYS] as const;
+export const BOARD_KEYS = ['ans', 'price', 'quiet', 'rev', 'near', 'off', 'photo', 'two', 'invite', 'gc', 'visits', 'same', 'pts', 'birth', 'back', ...EVENT_KEYS, 'posts', 'asked', 'remind', 'refill', 'long', 'look', 'hold', 'app'] as const;
 /** Lines a person has to start; the rest are there already, or come with their season. */
-const HANDS = new Set<string>(['ans', 'quiet', 'rev', 'near', 'off', 'photo', 'two', 'invite', 'gc', 'visits', 'pts', 'birth', 'back']);
+const HANDS = new Set<string>(['ans', 'quiet', 'rev', 'near', 'off', 'photo', 'two', 'invite', 'gc', 'visits', 'pts', 'birth', 'back', 'posts', 'asked', 'remind', 'refill', 'long', 'app']);
 export const needsHand = (key: string): boolean => HANDS.has(key);
 /** Said yes to, and nobody has started them yet. */
 export const boardWaiting = (picks: string[], run: Record<string, unknown> | null | undefined): string[] => picks.filter((k) => HANDS.has(k) && !run?.[k]);
@@ -139,6 +140,34 @@ export function buildBoard(k: Kit): Play[] {
     worst: `Chỉ phát sinh khi khách quay lại. Khi đó tiệm ${k.left(P - v.back, cost)}.`, loss: k.lossOf(P - v.back, cost, 'Ưu đãi mời về đang lỗ', lower), rules: `Gửi một email cho khách đã ${v.away} ngày chưa quay lại và chưa có lịch hẹn.`, say: `Khách vắng ${v.away} ngày thường đang thử tiệm khác. Một lời mời đúng lúc dễ kéo họ về hơn tìm khách mới.`,
     en: { title: `Away ${v.away} days: ${m(v.back)} to come back`, sub: 'Good for 21 days', worst: `Only when they return. Then ${keeps(P - v.back)}.`, rules: `One email to clients who have not been in for ${v.away} days and have nothing booked.` } });
 
+  // 5 — what runs by itself, all year (rt725)
+  add('posts', 5, 'open', '/salon/content', { title: 'Đăng bài và video đều mỗi tuần', sub: 'Hệ thống soạn, Lumio duyệt rồi mới đăng', head: L('New work every week', 'Mẫu mới mỗi tuần'),
+    worst: 'Không giảm giá. Theo gói dịch vụ tiệm đang dùng.', rules: 'Cần ảnh và video thật của tiệm. Kênh nào chưa kết nối thì bỏ qua.', say: 'Khách xem trang của tiệm trước khi đến. Trang có bài mới đều thì họ biết tiệm đang hoạt động tốt.',
+    en: { title: 'New posts and videos every week', sub: 'Prepared by the system, checked by Lumio, then posted', worst: 'No discount. It is part of the plan you are on.', rules: 'Needs real photos and videos from your salon. A channel that is not connected is skipped.' } });
+  add('remind', 5, vn ? 'open' : 'switch', '/salon/notifications', { title: 'Nhắc trước giờ hẹn', sub: 'Trước một ngày và trước ba giờ', head: L('A reminder before your visit', 'Nhắc trước giờ hẹn'),
+    worst: 'Không giảm giá. Tin nhắn tính vào gói của tiệm.', rules: 'Gửi cho lịch hẹn đã xác nhận, qua email hoặc tin nhắn theo cài đặt của tiệm.', say: 'Khách quên hẹn thì ghế trống. Hệ thống nhắc thay cho quầy.',
+    en: { title: 'A reminder before each visit', sub: 'One day before, and three hours before', worst: 'No discount. Texts count toward your plan.', rules: 'For confirmed bookings, by email or text as you have it set.' } });
+  add('asked', 5, vn ? 'open' : 'switch', '/salon/marketing', { title: 'Hỏi mà chưa đặt, nhắc lại một lần', sub: 'Sau hai ngày, kèm link đặt lịch', head: L('Still thinking about it?', 'Bạn còn phân vân không?'),
+    worst: 'Không giảm giá.', rules: 'Gửi email cho khách đã hỏi qua tin nhắn hoặc điện thoại và có để lại email. Mỗi lần hỏi chỉ nhắc một lần.', say: 'Nhiều khách hỏi giá rồi quên. Nhắc nhẹ sau hai ngày là đủ để họ quay lại đặt.',
+    en: { title: 'Asked but did not book: one follow-up', sub: 'After two days, with a booking link', worst: 'No discount.', rules: 'By email, to people who asked by message or phone and left an email. Once for each time they ask.' } });
+  add('refill', 5, vn ? 'open' : 'switch', '/salon/settings', { title: 'Đến kỳ làm lại, nhắc khách đặt lịch', sub: `Sau ${v.refill} ngày, đặt lại bằng một chạm`, head: L('Time for a refill', 'Đến kỳ làm lại rồi'),
+    worst: 'Không giảm giá.', rules: 'Gửi một email mỗi kỳ cho khách chưa có lịch hẹn mới. Lần đầu bật, khách đã quá kỳ trong ba tháng gần đây cũng được nhắc một lần.', say: 'Khách làm xong thường không hẹn trước. Nhắc đúng lúc móng cần làm lại thì họ đặt ngay.',
+    en: { title: 'Time for a refill: a nudge to book', sub: `After ${v.refill} days, rebooked in one tap`, worst: 'No discount.', rules: 'One email each cycle, to clients with nothing booked. The first time, clients already overdue in the last three months get one too.' } });
+  add('long', 5, vn ? 'open' : 'switch', '/salon/marketing', { title: `Vắng 120 ngày, mời thêm một lần`, sub: `Kèm ${m(v.back)}, dùng trong 21 ngày`, head: L(`Come back and see us. ${m(v.back)} off`, `Mời bạn quay lại, tặng ${m(v.back)}`),
+    worst: `Chỉ phát sinh khi khách quay lại. Khi đó tiệm ${k.left(P - v.back, cost)}.`, loss: k.lossOf(P - v.back, cost, 'Ưu đãi mời khách vắng 120 ngày đang lỗ', lower), rules: 'Gửi một email cho khách đã 120 ngày chưa quay lại và chưa có lịch hẹn.', say: 'Đây là lời mời cuối. Sau đó hệ thống không gửi thêm để khách không thấy phiền.',
+    en: { title: 'Away 120 days: one more invitation', sub: `With ${m(v.back)}, good for 21 days`, worst: `Only when they return. Then ${keeps(P - v.back)}.`, rules: 'One email to clients who have not been in for 120 days and have nothing booked.' } });
+
+  // 6 — the client's own account: what they open between visits (rt725)
+  add('look', 6, 'ready', '/salon/client-app', { title: 'Theo dõi số lần đến và ưu đãi sắp tới', sub: 'Khách biết còn mấy lần nữa được thưởng', head: L('See your next reward', 'Xem ưu đãi sắp tới của bạn'),
+    worst: 'Không tốn chi phí.', rules: 'Khách đăng nhập bằng số điện thoại hoặc email đã đặt lịch, không cần mật khẩu.', say: 'Khách thấy chỉ còn một lần nữa là được thưởng thì có lý do quay lại tiệm mình.',
+    en: { title: 'Visits so far, and the next reward', sub: 'Clients see how close they are', worst: 'No cost.', rules: 'They sign in with the phone or email they booked with. No password.' } });
+  add('hold', 6, 'ready', '/salon/client-app', { title: 'Giữ điểm, gift card và mã giảm giá', sub: 'Số dư luôn đúng với quầy', head: L('Your points and gift cards in one place', 'Điểm và thẻ quà ở cùng một nơi'),
+    worst: 'Không tốn chi phí.', rules: 'Phần nào tiệm chưa bật thì khách không thấy.', say: 'Khách còn điểm, còn tiền trong thẻ thì sẽ quay lại dùng.',
+    en: { title: 'Points, gift cards and codes in one place', sub: 'Always the same balance as at the desk', worst: 'No cost.', rules: 'What you have not switched on is not shown.' } });
+  add('app', 6, 'open', '/salon/client-app', { title: 'Lưu tiệm vào điện thoại bằng mã QR', sub: 'In mã đặt tại quầy, khách quét một lần', head: L('Save our salon on your phone', 'Lưu tiệm vào điện thoại'),
+    worst: 'Chỉ tốn một tờ giấy in.', rules: 'Không cần tải ứng dụng. Khách bấm biểu tượng của tiệm là vào tài khoản và đặt lịch.', say: 'Biểu tượng của tiệm nằm sẵn trên điện thoại khách. Lần sau họ bấm vào là đặt, không cần tìm trên Google.',
+    en: { title: 'Your salon on their phone, by QR code', sub: 'Print it for the desk; they scan once', worst: 'One printed page.', rules: 'No app store. They tap your icon to open their account and book.' } });
+
   // 4 — a gift with the season
   const ten = (what: string) => ({ vi: `Khoảng 10 phút công thợ, tương đương ${k.trial(10)} mỗi khách${what}.`, en: `About 10 minutes of the technician’s time, ${k.trial(10)} per client.` });
   const EV: { key: (typeof EVENT_KEYS)[number]; span: Span; vi: [string, string]; en: [string, string]; gift: [string, string]; card?: number }[] = vn ? [
@@ -209,11 +238,15 @@ export function boardStates(plays: Play[], values: Map<string, V>, v: BoardLevel
     invite: rf?.enabled !== true || ly?.enabled !== true ? 'off' : Number(rf.referrerPoints ?? 100) === pointsFor(v.back, cents) && Number(rf.refereePoints ?? 50) === pointsFor(v.back, cents) ? 'on' : 'other',
     gc: gs?.enabled !== true ? 'off' : Number(gs.bonusPercent) === v.card ? 'on' : 'other',
     birth: camp(cs?.birthday, (o) => o.kind === 'gift' && /art|vẽ/i.test(String(o.gift ?? ''))),
+    posts: ['review', 'auto'].includes(String(values.get('content_autopilot')?.mode ?? 'off')) ? 'on' : 'off',
+    remind: values.get('reminder_settings')?.enabled === true ? 'on' : 'off', asked: cs?.askedNotBooked?.enabled === true ? 'on' : 'off',
+    refill: values.get('rebooking_settings')?.enabled !== true ? 'off' : Number(values.get('rebooking_settings').daysAfter) === v.refill ? 'on' : 'other',
+    long: camp(cs?.reactivation, (o) => o.kind === 'amount' && Number(o.value) === v.back), look: 'on', hold: 'on', app: Object.keys(values.get('client_app')?.installs ?? {}).length ? 'on' : 'off',
     back: camp(cs?.winBack, (o) => o.kind === 'amount' && Number(o.value) === v.back && Number(cs.winBack.daysSince ?? 45) === v.away),
   };
 }
 /** The settings the states above are read from. */
-export const BOARD_SETTINGS = ['first_visit_discount', 'weekday_discounts', 'group_discount', 'loyalty_settings', 'referral_settings', 'gift_card_sale', 'campaign_settings', 'feedback_settings', 'googleReviews', 'design_photos', 'visibility_scans'];
+export const BOARD_SETTINGS = ['first_visit_discount', 'weekday_discounts', 'group_discount', 'loyalty_settings', 'referral_settings', 'gift_card_sale', 'campaign_settings', 'feedback_settings', 'googleReviews', 'design_photos', 'visibility_scans', 'content_autopilot', 'reminder_settings', 'rebooking_settings', 'client_app'];
 
 /**
  * What the visit programme becomes. The first-visit gift and the visit rewards

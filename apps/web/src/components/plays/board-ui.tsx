@@ -4,14 +4,16 @@
  * The owner's link and the team's page draw the same cards; only what stands at
  * each end of a line differs (a tick, a state, a button).
  */
-import { useState, type ReactNode } from 'react';
-import type { PlayFace, Road } from './play-ui';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import type { Peek, PlayFace, Road } from './play-ui';
 
-export const PARTS: { n: 1 | 2 | 3 | 4; bg: string; vi: [string, string]; en: [string, string] }[] = [
+export const PARTS: { n: 1 | 2 | 3 | 4 | 5 | 6; bg: string; vi: [string, string]; en: [string, string] }[] = [
   { n: 1, bg: '#1e4d8c', vi: ['Khách gần tiệm', 'Để khách chọn mình thay vì tiệm bên cạnh'], en: ['People near you', 'So they choose you, not the salon next door'] },
   { n: 2, bg: '#8f2a56', vi: ['Khách mới', 'Để khách yên tâm đến lần đầu'], en: ['New clients', 'So the first visit feels easy'] },
   { n: 3, bg: '#1f4d3a', vi: ['Khách thân thiết', 'Để khách không muốn đổi tiệm'], en: ['Regulars', 'So they have no reason to switch'] },
   { n: 4, bg: '#b4532a', vi: ['Sự kiện theo mùa', 'Thêm một món quà vào lúc tiệm vắng hoặc dịp lễ'], en: ['Seasonal events', 'A small gift in quiet weeks and on holidays'] },
+  { n: 5, bg: '#374151', vi: ['Tự động chăm sóc khách', 'Chạy quanh năm, nhân viên không phải nhớ'], en: ['Automatic care', 'All year, nothing for your staff to remember'] },
+  { n: 6, bg: '#5b3a75', vi: ['Tài khoản của khách', 'Khách mở trên điện thoại, xem ưu đãi và điểm của mình'], en: ['Your client’s own account', 'On their phone: their rewards and points'] },
 ];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = (d: string, vi: boolean) => { const m = Number(d.slice(5, 7)); const n = Number(d.slice(8, 10)); return vi ? `${n}/${m}` : `${MON[m - 1]} ${n}`; };
@@ -50,8 +52,40 @@ export function RoadSteps({ road, plays, vi, phone, flat = false, link }: { road
 }
 
 /** `flat` = inside a themed page. `start` and `end` stand at each side of a line; `more` opens under it. */
-export function BoardCards({ plays, vi, phone, flat = false, start, end, more, dim }: {
+/**
+ * rt725 — what a client sees in their account, drawn small. In the language the
+ * SHOP'S CLIENTS read (`lang`), with this shop's own levels; the page itself is
+ * /c/<salon>, tab "Ưu đãi".
+ */
+export function AccountPeek({ peek, lang, vi, phone, url, flat = false }: { peek: Peek; lang: 'vi' | 'en'; vi: boolean; phone: boolean; url?: string | null; flat?: boolean }) {
+  const L = (a: string, b: string) => (lang === 'vi' ? a : b); const c = '#5b3a75'; const made = Math.max(1, peek.visit - 2);
+  const row: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, padding: '6px 0', borderTop: '1px solid #eeeaf2' };
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: phone ? 'minmax(0, 1fr)' : '216px minmax(0, 1fr)', gap: phone ? 12 : 18, alignItems: 'center', padding: phone ? 14 : 18, borderBottom: `1px solid ${flat ? 'var(--line)' : '#ebe8e1'}` }}>
+      <div lang={lang} aria-hidden style={{ width: 216, justifySelf: 'center', background: '#fff', color: '#2b2433', border: '1px solid #d9d2e0', borderRadius: 20, padding: 12, boxShadow: '0 6px 18px rgba(60,40,80,.10)' }}>
+        <b style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{L('Chào Lan', 'Hi Lan')}</b>
+        <div style={{ background: '#f4eff8', borderRadius: 12, padding: '10px 11px', margin: '8px 0 6px' }}>
+          <span style={{ display: 'block', fontSize: 12, color: '#6b5c78' }}>{L(`Bạn đã đến ${made} lần`, `${made} visits so far`)}</span>
+          <b style={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.35 }}>{L(`Lần ${peek.visit} giảm ${peek.percent}%`, `Visit ${peek.visit}: ${peek.percent}% off`)}</b>
+          <span style={{ display: 'grid', gridTemplateColumns: `repeat(${peek.visit}, 1fr)`, gap: 4, marginTop: 8 }}>{Array.from({ length: peek.visit }, (_, i) => <i key={i} style={{ height: 6, borderRadius: 3, background: i < made ? c : '#ddd2e6' }} />)}</span>
+        </div>
+        <div style={{ ...row, borderTop: 0 }}><span>{L('Điểm', 'Points')}</span><b style={{ fontWeight: 600 }}>{peek.points}</b></div>
+        <div style={row}><span>{L('Thẻ quà', 'Gift card')}</span><b style={{ fontWeight: 600 }}>{peek.card}</b></div>
+        <div style={row}><span>{L('Rủ bạn', 'Invite a friend')}</span><b style={{ fontWeight: 600 }}>{peek.friend}</b></div>
+        <span style={{ display: 'block', background: c, color: '#fff', borderRadius: 9, textAlign: 'center', fontSize: 12, fontWeight: 600, padding: '8px 4px', marginTop: 6 }}>{L('Đặt lại như lần trước', 'Book the same again')}</span>
+      </div>
+      <div style={{ fontSize: 14, lineHeight: 1.55, display: 'grid', gap: 8, minWidth: 0 }}>
+        <span>{vi ? 'Khách đăng nhập bằng số điện thoại hoặc email, không cần mật khẩu, không cần tải ứng dụng.' : 'Clients sign in with their phone or email. No password, no app store.'}</span>
+        <span style={{ color: flat ? 'var(--c94a3b8)' : '#6b645d' }}>{vi ? 'Hình minh họa, số trong hình là ví dụ.' : 'Illustration, with example numbers.'}</span>
+        {url && <a href={url} target="_blank" rel="noreferrer" style={{ color: flat ? 'var(--ink-link)' : c, fontWeight: 600, minHeight: 32, display: 'inline-flex', alignItems: 'center' }}>{vi ? 'Mở trang của tiệm' : 'Open your salon’s page'}</a>}
+      </div>
+    </div>
+  );
+}
+
+export function BoardCards({ plays, vi, phone, flat = false, start, end, more, dim, account }: {
   plays: PlayFace[]; vi: boolean; phone: boolean; flat?: boolean;
+  /** the picture on top of the account card */ account?: ReactNode;
   start?: (p: PlayFace) => ReactNode; end?: (p: PlayFace) => ReactNode; more: (p: PlayFace) => ReactNode; dim?: (p: PlayFace) => boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -67,6 +101,7 @@ export function BoardCards({ plays, vi, phone, flat = false, start, end, more, d
               <span aria-hidden style={{ fontSize: 20, fontWeight: 500, lineHeight: 1, opacity: 0.85 }}>{part.n}</span>
               <div><h3 style={{ margin: 0, fontSize: phone ? 16 : 18, lineHeight: 1.35, fontWeight: 600 }}>{title}</h3><div style={{ fontSize: 14, lineHeight: 1.4, fontWeight: 400, opacity: 0.88 }}>{sub}</div></div>
             </div>
+            {part.n === 6 && account}
             {rows.map((p, i) => {
               const w = lineWords(p, vi); const isOpen = open === p.key; const left = start?.(p); const right = end?.(p);
               return (

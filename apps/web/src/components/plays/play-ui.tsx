@@ -7,7 +7,8 @@ import type { CSSProperties, ReactNode } from 'react';
 
 export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL';
 /** rt722: a line of the nail board. */
-export interface BoardLine { part: 1 | 2 | 3 | 4; how: 'ready' | 'switch' | 'open' | 'event'; href: string | null; en: { title: string; sub: string; worst: string; rules: string }; span: { from: string; to: string } | null }
+export interface BoardLine { part: 1 | 2 | 3 | 4 | 5 | 6; how: 'ready' | 'switch' | 'open' | 'event'; href: string | null; en: { title: string; sub: string; worst: string; rules: string }; span: { from: string; to: string } | null }
+export interface Peek { visit: number; percent: number; points: string; card: string; friend: string }
 export type Two = { vi: string; en: string };
 /** rt723: this shop's own plan, read from its own rows (api content/program-facts). */
 export interface Road {
@@ -27,6 +28,8 @@ export interface OwnerPlaysView {
   decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
   ask: { note: string; by: string; at: string } | null;
   changed: boolean; photo: string | null; estimate?: { pct: number | null; real?: boolean } | null; road?: Road | null;
+  /** rt725: the client's own account — the numbers in its picture, and its real address */
+  peek?: Peek | null; accountUrl?: string | null;
 }
 
 const TRADE: Record<PlayGroup, string> = { NAIL: '#8f2a56', HAIR: '#0f5f5b', LASH: '#5b3a75', SPA: '#6b4423', FOOD: '#9a3412', CAFE: '#3f6212', DENTAL: '#1e4d8c' };

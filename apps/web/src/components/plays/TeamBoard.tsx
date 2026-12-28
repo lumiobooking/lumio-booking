@@ -11,7 +11,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { BoardCards, RoadSteps, ShopStrip, spanWords } from './board-ui';
 import type { PlayFace, Road } from './play-ui';
 
-export interface Levels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; days: number[]; away: number; own: boolean }
+export interface Levels { quiet: number; two: number; visit: number; tenth: number; back: number; card: number; days: number[]; away: number; refill: number; own: boolean }
 /** What was read from the shop, for the person who checks it. */
 export interface ReadInfo { pct: { value: number; from: 'shop' | 'staff' } | null; closed: number[]; silent: number[]; perDay: (number | null)[]; word: 'visit' | 'booking' }
 const DAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']; const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -27,7 +27,7 @@ const link: CSSProperties = { fontSize: 14, fontWeight: 600, color: 'var(--ink-l
 
 /** How much each line gives. Lower it for a shop with a thin margin. */
 export function LevelFields({ lv, vnd, read, onChange }: { lv: Levels; vnd: boolean; read?: ReadInfo | null; onChange: (l: Levels) => void }) {
-  const one = (k: 'quiet' | 'two' | 'visit' | 'tenth' | 'back' | 'card' | 'away', label: string, money = false) => {
+  const one = (k: 'quiet' | 'two' | 'visit' | 'tenth' | 'back' | 'card' | 'away' | 'refill', label: string, money = false) => {
     const show = money && !vnd ? lv[k] / 100 : lv[k];
     return <label key={k} style={{ display: 'grid', gap: 6, fontSize: 14, fontWeight: 600, minWidth: 0 }}>{label}<input style={field} inputMode="numeric" value={show || ''} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, '')) || 0; onChange({ ...lv, [k]: money && !vnd ? n * 100 : n }); }} /></label>;
   };
@@ -35,7 +35,7 @@ export function LevelFields({ lv, vnd, read, onChange }: { lv: Levels; vnd: bool
     <button key={d} type="button" aria-pressed={on} disabled={shut} onClick={() => { const next = on ? lv.days.filter((x) => x !== d) : [...lv.days, d]; if (next.length && next.length < 7) onChange({ ...lv, days: next }); }} style={{ ...plain, minWidth: 58, padding: '4px 8px', border: `2px solid ${on ? 'var(--ink-link)' : 'var(--c334155)'}`, color: on ? 'var(--ink-link)' : 'var(--ce2e8f0)', opacity: shut ? 0.5 : 1, lineHeight: 1.25 }}>{DAY[d]}<span style={{ display: 'block', fontSize: 13, fontWeight: 500 }}>{shut ? 'nghỉ' : n === null || n === undefined ? '—' : String(n).replace('.', ',')}</span></button>); };
   return <div style={{ display: 'grid', gap: 14 }}>
     <div style={{ display: 'grid', gap: 6 }}><span style={{ fontSize: 14, fontWeight: 600 }}>Ngày giảm giá online</span><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{WEEK.map(day)}</div>{read && <span style={{ fontSize: 14, lineHeight: 1.45, color: mute }}>Số dưới mỗi ngày là {read.word === 'visit' ? 'lượt khách' : 'lịch hẹn'} trung bình của tiệm.{read.silent.length ? ` ${read.silent.map((d) => DAY[d]).join(', ')} đang mở cửa nhưng không có khách nào, vui lòng kiểm tra giờ mở cửa.` : ''}</span>}</div>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 14, alignItems: 'end' }}>{[one('quiet', 'Giảm ngày vắng (%)'), one('two', 'Đi hai người (%)'), one('visit', 'Lần 2 và lần 5 (%)'), one('tenth', 'Lần 10 (%)'), one('back', `Rủ bạn, mời về (${vnd ? 'đ' : '$'})`, true), one('card', 'Gift card tặng thêm (%)'), one('away', 'Mời về sau (ngày)')]}</div></div>;
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))', gap: 14, alignItems: 'end' }}>{[one('quiet', 'Giảm ngày vắng (%)'), one('two', 'Đi hai người (%)'), one('visit', 'Lần 2 và lần 5 (%)'), one('tenth', 'Lần 10 (%)'), one('back', `Rủ bạn, mời về (${vnd ? 'đ' : '$'})`, true), one('card', 'Gift card tặng thêm (%)'), one('refill', 'Nhắc làm lại (ngày)'), one('away', 'Mời về sau (ngày)')]}</div></div>;
 }
 
 export function TeamBoardRead({ plays, off, phone, road, controls }: { plays: Line[]; off: string[]; phone: boolean; road?: Road | null; controls: (p: Line) => ReactNode }) {

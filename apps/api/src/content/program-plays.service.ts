@@ -19,6 +19,7 @@ import { GrowthService } from '../growth/growth.service';
 import { addDaysToKey, startOfDayTz } from '../common/salon-time';
 import { salonYmd } from '../settings/promo-window';
 import { bookingReady } from '../support/booking-ready';
+import { publicWebBase } from '../common/public-url.util';
 import {
   CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, playGroup, runDay, seedNums, tradeShown, tradeState,
   type AutoRow, type Play, type Priced, type PlaysConfig, type TradeState,
@@ -26,7 +27,7 @@ import {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
-interface Shop { trade: string; currency: string; name: string; /** Australia: the seasons are the other way round */ south: boolean; /** somebody chose the trade; false = it is only the default */ picked: boolean }
+interface Shop { slug: string; trade: string; currency: string; name: string; /** Australia: the seasons are the other way round */ south: boolean; /** somebody chose the trade; false = it is only the default */ picked: boolean }
 
 /**
  * rt712 — the two kinds of programs for ONE shop: the team prepares and sends,
@@ -50,12 +51,12 @@ export class ProgramPlaysService {
 
   private async shop(tenantId: string): Promise<Shop> {
     const [t, ind] = await Promise.all([
-      this.db.tenant.findUnique({ where: { id: tenantId }, select: { market: true, businessType: true, name: true } }).catch(() => null),
+      this.db.tenant.findUnique({ where: { id: tenantId }, select: { market: true, businessType: true, name: true, slug: true } }).catch(() => null),
       this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'industry' } }, select: { value: true } }).catch(() => null),
     ]);
     const trade = tradeOf(ind?.value, t?.businessType);
     const stored = String((ind?.value as { key?: string } | null)?.key ?? ind?.value ?? '').toUpperCase();
-    return { trade, currency: currencyOf(t?.market), name: String(t?.name ?? ''), south: String(t?.market ?? '').toUpperCase() === 'AU', picked: stored === trade };
+    return { trade, currency: currencyOf(t?.market), name: String(t?.name ?? ''), slug: String(t?.slug ?? ''), south: String(t?.market ?? '').toUpperCase() === 'AU', picked: stored === trade };
   }
   private async read(tenantId: string, s: Shop, db: Row = this.db): Promise<PlaysConfig> {
     const row: Row = await db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_PLAYS_KEY } }, select: { value: true } });
@@ -159,6 +160,8 @@ export class ProgramPlaysService {
     const plays = this.playsOf(s, config, today).filter((p) => !config.off.includes(p.key) || chosenKeys(config.decision).includes(p.key));
     return { config, facts: read.facts, road: buildRoad(plays, read.facts, boardStates(plays, read.running as Map<string, never>, config.nums.lv, today), today) };
   }
+  /** rt725: the salon's public account page, so the owner can open what their clients open. */
+  private withAccount<T extends { board: boolean } | null>(s: Shop, v: T): T { return v?.board && s.slug ? { ...v, accountUrl: `${publicWebBase()}/c/${s.slug}` } : v; }
   private own(x: { facts: ShopFacts | null; road: Road | null }, c: PlaysConfig) { return { road: x.road, realPct: !!x.facts?.pct && x.facts.pct.value === c.nums.pct }; }
 
   /** A picture of the shop's own work for the first card: the service's photo, else the newest checked photo in its stock. */
@@ -220,7 +223,7 @@ export class ProgramPlaysService {
       sent: c.sent, sentAt: c.sentAt, ready: c.ready, nums: c.nums, off: c.off, text: c.text, plays, locked: lockedPlays(s.trade), auto, menu, blockers: blockers(s.trade, s.currency, c),
       decision: c.decision ? { ...c.decision, terms: undefined } : null, ask: c.ask, changed, done: c.done, run: Object.fromEntries(Object.entries(c.run).map(([k, r]) => [k, { ...r, day: runDay(r, today) }])),
       stage: !c.sent ? 'draft' : c.ask ? 'ask' : !chosen.length || changed.length ? 'sent' : running.length ? 'running' : 'setup',
-      preview: clientView(s.trade, s.currency, { ...c, sent: true }, auto, await this.photoOf(tenantId, c), today, s.south, this.own(mine, c)),
+      preview: this.withAccount(s, clientView(s.trade, s.currency, { ...c, sent: true }, auto, await this.photoOf(tenantId, c), today, s.south, this.own(mine, c))),
       updatedAt: c.updatedAt, updatedBy: c.updatedBy,
     };
   }
@@ -378,6 +381,14 @@ export class ProgramPlaysService {
       const field = key === 'birth' ? 'birthday' : 'winBack';
       // email only: a text needs the client's own consent, and that is switched on by hand on its own screen
       await need(this.campaigns).updateSettings(user, { [field]: on ? { enabled: true, email: true, sms: false, ...(key === 'back' ? { daysSince: v.away } : {}), offer: key === 'back' ? { enabled: true, kind: 'amount', value: v.back, expiryDays: 21 } : { enabled: true, kind: 'gift', gift: 'free nail art on 2 nails', expiryDays: 30 } } : { enabled: false } } as never);
+    } else if (key === 'remind') {
+      await need(set).updateReminderSettings(user, on ? { enabled: true, hoursBefore1: 24, hoursBefore2: 3 } : { enabled: false });
+    } else if (key === 'refill') {
+      await need(set).updateRebooking(user, on ? { enabled: true, daysAfter: v.refill, email: true, sms: false } : { enabled: false });
+    } else if (key === 'asked') {
+      await need(this.campaigns).updateSettings(user, { askedNotBooked: on ? { enabled: true, email: true, sms: false, daysSince: 2 } : { enabled: false } } as never);
+    } else if (key === 'long') {
+      await need(this.campaigns).updateSettings(user, { reactivation: on ? { enabled: true, email: true, sms: false, daysSince: 120, offer: { enabled: true, kind: 'amount', value: v.back, expiryDays: 21 } } : { enabled: false } } as never);
     } else throw new NotFoundException('Không tìm thấy chương trình này.');
   }
 
@@ -420,7 +431,7 @@ export class ProgramPlaysService {
     const shown = saved && (await this.shown(tenantId, s, saved)); const c = shown?.config;
     if (!c) return null;
     const [auto, photo, today] = await Promise.all([this.autoOf(tenantId, s.trade), this.photoOf(tenantId, c), salonDay(this.prisma, tenantId, new Date())]);
-    return clientView(s.trade, s.currency, c, auto, photo, today, s.south, this.own({ facts: shown?.facts ?? null, road: shown?.road ?? null }, c));
+    return this.withAccount(s, clientView(s.trade, s.currency, c, auto, photo, today, s.south, this.own({ facts: shown?.facts ?? null, road: shown?.road ?? null }, c)));
   }
 
   async answerFromLink(tenantId: string, body: unknown) {

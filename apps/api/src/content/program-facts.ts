@@ -135,7 +135,7 @@ export function seedLevels(base: BoardLevels, f: ShopFacts, price: number, pct: 
   const card = running.get('gift_card_sale') as { enabled?: boolean; bonusPercent?: number } | undefined;
   v.card = card?.enabled && (card.bonusPercent ?? 0) > 0 ? card.bonusPercent! : cap(base.card);
   const step = vn ? 10_000 : 500; v.back = Math.max(step, Math.min(base.back, Math.floor((price * (92 - pct)) / 100 / step) * step));
-  v.away = f.reach.days;
+  v.away = f.reach.days; if (f.gap !== null) v.refill = Math.min(45, Math.max(10, f.gap));
   return v;
 }
 
@@ -168,10 +168,12 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
 
   // what has to be there first
   const counted = ['off', 'visits', 'back'];
-  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', ...counted]) blocked[k] = 'services';
-  else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth']) blocked[k] = 'take';
+  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'app', ...counted]) blocked[k] = 'services';
+  else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long']) blocked[k] = 'take';
   else if (f.blind) for (const k of counted) blocked[k] = 'mark';
-  else if (!f.completes && f.total > 0) blocked.back = 'finish';
+  // these three count from a visit marked as completed
+  if (f.bookable && !blocked.back && !f.completes && f.total > 0) blocked.back = 'finish';
+  if (f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long']) blocked[k] = 'finish';
   if (!f.google) { blocked.rev = 'google'; blocked.near = 'google'; }
   if (!f.chat && !f.voice) blocked.ans = 'chat';
   if (!f.pay) blocked.gc = 'pay';
@@ -186,7 +188,7 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
   };
 
   // how much each line matters here, and the number that says so
-  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, near: 36, pts: 34, gc: 32, back: 30, birth: 14 };
+  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, near: 36, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, posts: 50, app: 47, asked: 40, long: 26 };
   const say = (k: string, s: number, vi: string, en: string) => { score[k] = s; why[k] = { vi, en }; };
   if (f.new30 !== null) {
     const all = f.new30 + (f.returning30 ?? 0);
@@ -205,6 +207,7 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
     const q = f.quiet.map((d) => f.perDay[d] ?? 0); const busiest = f.perDay.reduce<number>((b, n, i) => ((n ?? -1) > (f.perDay[b] ?? -1) ? i : b), 0); const top = f.perDay[busiest] ?? 0; const low = f.quiet[q.indexOf(Math.min(...q))]; const u = f.word === 'visit' ? ['khách', 'clients'] : ['lịch hẹn', 'bookings'];
     say('quiet', Math.min(...q) < top * 0.5 ? 84 : 66, `${cap1(DAY_VI[low])} trung bình ${num(f.perDay[low] ?? 0)} ${u[0]}, ${DAY_VI[busiest]} là ${num(top)}`, `${DAY_EN[low]} averages ${num(f.perDay[low] ?? 0)} ${u[1]}, ${DAY_EN[busiest]} ${num(top)}`);
   } else if (f.quiet) say('quiet', 10, 'Các ngày trong tuần khá đều nhau, chưa cần giảm giá theo ngày', 'Your days are fairly even: no need for a weekday discount yet');
+  if (f.gap !== null) say('refill', 64, `Khách của tiệm thường quay lại sau ${f.gap} ngày`, `Your clients usually come back after ${f.gap} days`);
   if (f.reach.n >= 10 && f.completes) say('back', 70, `${f.reach.n} khách có email đã đến trong ${f.reach.days} ngày qua. Ai chưa quay lại sẽ nhận lời mời`, `${f.reach.n} clients with an email came in the last ${f.reach.days} days. Those who do not return get the invitation`);
   else if (!f.blind) say('back', 12, f.reach.n ? `Mới có ${f.reach.n} khách để lại email` : 'Chưa có khách nào để lại email', `${f.reach.n || 'No'} clients have left an email so far`);
   say('birth', f.birthdays >= 20 ? 40 : 8, f.birthdays ? `${f.birthdays} khách có ghi ngày sinh và email` : 'Chưa có khách nào ghi ngày sinh và email', `${f.birthdays || 'No'} clients have a birthday and an email on file`);

@@ -2912,6 +2912,13 @@ export class BookingsService {
    * are taken out. Without one: the salon's hours alone (the booking lands
    * PENDING and the desk assigns, exactly like a phone booking).
    */
+  /** rt727: the desk's open times, with what this salon gives for booking ahead, so the receptionist can say it. */
+  async openTimesAtDesk(user: AuthenticatedUser, q: { date: string; staffId?: string; minutes?: number }) {
+    const tenantId = this.tenantId(user);
+    const [r, perks, loyalty] = await Promise.all([this.openTimes(user, q), this.settings.getNearbyPerks(tenantId).catch(() => null), this.settings.getLoyaltySettings(tenantId).catch(() => null)]);
+    return { ...r, aheadPoints: perks?.prebook.enabled && loyalty?.enabled ? perks.prebook.points : 0 };
+  }
+
   async openTimes(user: AuthenticatedUser, q: { date: string; staffId?: string; minutes?: number }) {
     const tenantId = this.tenantId(user);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(q.date || '')) throw new BadRequestException('date must be YYYY-MM-DD');

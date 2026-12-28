@@ -80,6 +80,7 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
   const [times, setTimes] = useState<string[] | null>(null);
   const [timesErr, setTimesErr] = useState<string | null>(null);
   const [at, setAt] = useState<string | null>(null);
+  const [ahead, setAhead] = useState(0); // rt727: points for booking before leaving
 
   const minutes = useMemo(
     () => Math.max(15, serviceIds.reduce((sum, id) => sum + (services.find((s) => s.id === id)?.durationMinutes ?? 0), 0)),
@@ -91,8 +92,8 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
     setTimes(null); setTimesErr(null); setAt(null);
     const q = new URLSearchParams({ date, minutes: String(minutes) });
     if (staffId) q.set('staffId', staffId);
-    apiFetch<{ times: string[] }>(`/bookings/open-times?${q.toString()}`, { token })
-      .then((r) => { if (alive) setTimes(Array.isArray(r?.times) ? r.times : []); })
+    apiFetch<{ times: string[]; aheadPoints?: number }>(`/bookings/open-times?${q.toString()}`, { token })
+      .then((r) => { if (alive) { setTimes(Array.isArray(r?.times) ? r.times : []); setAhead(Number(r?.aheadPoints) || 0); } })
       .catch((e) => { if (alive) { setTimes([]); setTimesErr(e instanceof Error ? e.message : 'error'); } });
     return () => { alive = false; };
   }, [date, staffId, minutes, token]);
@@ -152,6 +153,7 @@ export function RebookSheet({ token, lang, customerId, customerLabel, lines, ser
         </div>
 
         <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {ahead > 0 && <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ink-good)', fontWeight: 600 }}>{L(`Báo khách: đặt sẵn lần tới được thêm ${ahead} điểm, cộng khi khách làm xong lần đó.`, `Tell the client: booking now earns ${ahead} extra points, added after that visit.`)}</div>}
           {/* Who */}
           <div>
             <div style={label}>{L('Khách', 'Customer')}</div>

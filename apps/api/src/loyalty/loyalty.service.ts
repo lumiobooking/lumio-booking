@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { samePersonOf, splitSpend } from '../common/same-person';
+import { bookedAhead, cleanPerks, NEARBY_PERKS_KEY } from '../settings/nearby-perks';
 
 // Accepts either the base client or a transaction client so callers can run
 // earn/redeem inside their own transaction.
@@ -100,6 +101,25 @@ export class LoyaltyService {
     const done = await db.loyaltyTransaction.findMany({ where: { tenantId, refId: appointmentId, refType: { in: ['visit', 'visit-reversal'] } }, select: { points: true } });
     if (done.reduce((a, t) => a + t.points, 0) > 0) return 0;
     return this.credit(db, tenantId, customerId, per, 'Visit', 'visit', appointmentId);
+  }
+
+  /**
+   * rt727: this visit was booked before leaving the last one (or within two
+   * days of it): the points the salon gives for that, once the visit is done.
+   * Once per appointment; taken back with refType 'prebook' if it is reopened.
+   */
+  async creditPrebook(db: Db, tenantId: string, who: string | null | undefined, appointmentId: string): Promise<number> {
+    const row = await db.setting.findUnique({ where: { tenantId_key: { tenantId, key: NEARBY_PERKS_KEY } }, select: { value: true } });
+    const p = cleanPerks(row?.value).prebook;
+    if (!p.enabled || !(await this.settings.getLoyaltySettings(tenantId)).enabled) return 0;
+    const me = await db.appointment.findFirst({ where: { id: appointmentId, tenantId, ...(who ? { customerId: who } : {}) }, select: { createdAt: true, startTime: true, customerId: true } });
+    const customerId = who || me?.customerId;
+    if (!me || !customerId) return 0;
+    const prev = await db.appointment.findFirst({ where: { tenantId, customerId, id: { not: appointmentId }, status: 'COMPLETED', startTime: { lt: me.startTime } }, orderBy: { startTime: 'desc' }, select: { startTime: true, endTime: true } });
+    if (!bookedAhead(me, prev)) return 0;
+    const done = await db.loyaltyTransaction.findMany({ where: { tenantId, refId: appointmentId, refType: { in: ['prebook', 'prebook-reversal'] } }, select: { points: true } });
+    if (done.reduce((a, t) => a + t.points, 0) > 0) return 0;
+    return this.credit(db, tenantId, customerId, p.points, 'Booked ahead', 'prebook', appointmentId);
   }
 
   /**

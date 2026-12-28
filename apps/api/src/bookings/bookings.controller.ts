@@ -168,7 +168,7 @@ export class BookingsController {
     @Query('minutes') minutes?: string,
   ) {
     const m = minutes ? parseInt(minutes, 10) : undefined;
-    return this.bookings.openTimes(user, { date, staffId: staffId || undefined, minutes: m !== undefined && Number.isFinite(m) ? m : undefined });
+    return this.bookings.openTimesAtDesk(user, { date, staffId: staffId || undefined, minutes: m !== undefined && Number.isFinite(m) ? m : undefined });
   }
 
   // No-show policy (bookings/no-show-policy.ts). Declared before ':id'.

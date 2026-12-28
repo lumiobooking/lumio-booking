@@ -11,6 +11,7 @@ import { COMMENT_ONLY_REASON, UNREACHABLE_REASON, commentOnly, pickComment, post
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
 import { onSale, salePrice } from '../common/discount';
 import { discountRules, promoKnowledge, type PromoInputs } from './promo-knowledge';
+import { cleanPerks, NEARBY_PERKS_KEY } from '../settings/nearby-perks';
 import { loadPromos } from '../promotions/promo-read';
 import { promotionLines } from '../promotions/promo-run';
 import { aiPriceText } from '../common/price-label';
@@ -7763,7 +7764,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
   /** The salon's promotions as the chat sees them (promo-knowledge.ts): this salon's settings only, read under its own id. */
   private async chatPromoLines(tenantId: string, services: { categoryId?: string | null; category: { name: string } | null }[]): Promise<string[]> {
     const rows = await this.prisma.setting.findMany({
-      where: { tenantId, key: { in: ['weekday_discounts', 'date_discounts', 'first_visit_discount', 'group_discount'] } },
+      where: { tenantId, key: { in: ['weekday_discounts', 'date_discounts', 'first_visit_discount', 'group_discount', NEARBY_PERKS_KEY] } },
       select: { key: true, value: true },
     });
     const today = dayKeyTz(new Date(), await this.tzOf(tenantId));
@@ -7779,7 +7780,8 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       firstVisit: (by.get('first_visit_discount') ?? null) as PromoInputs['firstVisit'],
       group: (by.get('group_discount') ?? null) as PromoInputs['group'],
     };
-    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online')];
+    const fix = cleanPerks(by.get(NEARBY_PERKS_KEY)).fix; // rt727
+    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online'), ...(fix.enabled ? [`- Free repair: one broken nail is fixed free within ${fix.days} days after a visit here (nail art and stones not included)`] : [])];
   }
 
   /**

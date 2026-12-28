@@ -83,7 +83,7 @@ describe('rt723 the plan of one shop', () => {
     const x = road(shop([0, 0, 0, 0, 0, 0, 0], { booked60: 0 })); expect(x.r.blocked).toMatchObject({ visits: 'take', back: 'take' }); expect(x.r.blocked.off).toBeUndefined();
   });
   it('a gift with nothing on the menu to go with is not offered', () => {
-    const x = road(shop([0, 9, 9, 9, 9, 9, 9], { menu: [{ name: 'Gel manicure', cat: null }] })); expect(Object.keys(x.r.hide).sort()).toEqual(['evToes', 'off']);
+    const x = road(shop([0, 9, 9, 9, 9, 9, 9], { menu: [{ name: 'Gel manicure', cat: null }] })); expect(Object.keys(x.r.hide).sort()).toEqual(['evToes', 'fix', 'off']);
     expect(x.r.steps.flatMap((s) => s.lines.map((l) => l.key))).not.toEqual(expect.arrayContaining(['evToes']));
   });
   it('every line of the plan is in it once', () => {

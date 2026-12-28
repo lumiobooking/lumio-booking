@@ -21,8 +21,10 @@ describe('rt722 the nail program in four parts', () => {
     expect(p.filter((x) => x.board!.part === 5).map((x) => x.key)).toEqual(['same', 'look', 'hold', 'app']);
     expect(p.some((x) => x.key === 'posts')).toBe(false);
     for (const t of ['NAIL', 'HAIR', 'RESTAURANT']) { const c = cleanPlays({ sent: true, ready: true }, t, 'USD'); const v = clientView(t, 'USD', c, autoRows(t, { posts: true } as never), null, DAY); expect(v ? v.auto.some((x) => /đăng bài/.test(x.short)) : false).toBe(false); }
-    expect([1, 2, 3, 4].map((n) => p.filter((x) => x.board!.part === n).length)).toEqual([5, 6, 8, 5]);
-    expect(p.filter((x) => x.board!.part === 2).map((x) => x.title)).toEqual(['Tháo bộ cũ miễn phí khi làm bộ mới', 'Gửi ảnh mẫu, biết phí vẽ trước ngày làm', 'Đi hai người, cả hai giảm 10%', 'Rủ bạn, mỗi người được $10', 'Gift card: trả $100, dùng $115', 'Hỏi mà chưa đặt, nhắc lại một lần']);
+    expect([1, 2, 3, 4].map((n) => p.filter((x) => x.board!.part === n).length)).toEqual([6, 7, 8, 5]);
+    expect(p.filter((x) => x.board!.part === 1).map((x) => x.key)).toEqual(['off', 'quiet', 'two', 'fix', 'pre', 'wait']);
+    expect(p.filter((x) => x.board!.part === 2).map((x) => x.key)).toEqual(['photo', 'price', 'ans', 'rev', 'invite', 'gc', 'asked']);
+    expect(p.filter((x) => ['fix', 'pre', 'wait'].includes(x.key)).map((x) => x.title)).toEqual(['Gãy móng trong 14 ngày, ghé sửa miễn phí', 'Đặt sẵn lần tới, được $5', 'Có khách hủy, báo ngay cho khách đang chờ']);
     expect(p.filter((x) => x.board!.span).map((x) => [x.key, x.board!.span!.from.slice(5), x.board!.span!.to.slice(5)])).toEqual([['evChrome', '01-04', '01-14'], ['evHeart', '02-01', '02-13'], ['evMom', '04-26', '05-08'], ['evToes', '06-01', '06-15'], ['evGlow', '10-18', '10-31']]);
     expect(p.every((x) => x.worst && x.rules && x.say && x.head && x.title.length <= 80 && x.head.length <= 70 && x.rules.length <= 320)).toBe(true);
   });
@@ -64,7 +66,7 @@ describe('rt722 the nail program in four parts', () => {
   });
   it('the owner\'s yes holds the ticked lines and those always there; an old page is asked to reload', () => {
     const p = board(); const say = (o: object) => cleanAnswer(p, { choice: 'yes', name: 'Chị Hoa', ...o }, new Date());
-    expect((say({ picks: ['off', 'nope'] }) as any).yes.picks).toEqual(['price', 'off', 'same', 'look', 'hold']);
+    expect((say({ picks: ['off', 'nope'] }) as any).yes.picks).toEqual(['off', 'price', 'same', 'look', 'hold']);
     expect(() => say({ first: 'try', keep: 'wait' })).toThrow(/tải lại/); expect(() => say({ picks: ['price', 'evHeart'] })).toThrow(/ít nhất một/);
   });
   it('the client never sees what is for the team', () => {
@@ -76,7 +78,7 @@ describe('rt722 the nail program in four parts', () => {
     expect([a.why, a.config?.board, a.config?.off]).toEqual([null, true, []]);
   });
   it('"Hôm nay" waits only for what a person has to start', () => {
-    const y = yesAll(); expect(boardWaiting(y.picks!, {})).toHaveLength(19);
+    const y = yesAll(); expect(boardWaiting(y.picks!, {})).toHaveLength(21);
     const run = Object.fromEntries(boardWaiting(y.picks!, {}).map((k) => [k, { from: DAY, to: null }]));
     expect(programsWaiting({ sent: true, decision: y, run: {} })?.kind).toBe('agreed'); expect(programsWaiting({ sent: true, decision: y, run })).toBeNull();
   });
@@ -137,7 +139,7 @@ describe('rt722 service', () => {
   it('nothing is switched on before the owner said yes, or for a line they left out', async () => {
     await expect(svc.switchLine(team('a'), { key: 'off', on: true })).rejects.toThrow(/chưa chốt/);
     await ready('a'); await expect(svc.switchLine(team('a'), { key: 'gc', on: true })).rejects.toThrow(/chưa chốt/);
-    expect(alerts[0][2]).toMatch(/27\/28 phần\. Chưa chọn: Gift card/);
+    expect(alerts[0][2]).toMatch(/29\/30 phần\. Chưa chọn: Gift card/);
     expect(store.has('a:first_visit_discount')).toBe(false);
   });
   it('one press starts it in this shop\'s settings only, and stopping leaves the rest', async () => {
@@ -148,7 +150,7 @@ describe('rt722 service', () => {
     p = await svc.switchLine(team('a'), { key: 'visits', on: true }); expect([p.board.on.off, p.board.on.visits]).toEqual(['on', 'on']);
     expect(store.get('a:first_visit_discount').percent).toBe(0);
     p = await svc.switchLine(team('a'), { key: 'off', on: false }); expect([p.board.on.off, p.board.on.visits, p.run.off.to !== null]).toEqual(['off', 'on', true]);
-    for (const key of ['quiet', 'two', 'pts', 'invite', 'birth', 'back', 'remind', 'refill', 'asked', 'long', 'thanks']) { p = await svc.switchLine(team('a'), { key, on: true }); expect([key, p.board.on[key]]).toEqual([key, 'on']); }
+    for (const key of ['quiet', 'two', 'pts', 'invite', 'birth', 'back', 'remind', 'refill', 'asked', 'long', 'thanks', 'fix', 'pre', 'wait']) { p = await svc.switchLine(team('a'), { key, on: true }); expect([key, p.board.on[key]]).toEqual([key, 'on']); }
     expect(['birthday', 'winBack', 'askedNotBooked', 'reactivation'].map((k) => store.get('a:campaign_settings')[k].sms)).toEqual([false, false, false, false]); expect(store.get('a:rebooking_settings')).toMatchObject({ enabled: true, daysAfter: 18, sms: false }); expect(store.get('a:referral_settings').referrerPoints).toBe(200);
     expect([...store.keys()].filter((x) => x.startsWith('b:')).sort()).toEqual(['b:client_plays', 'b:industry']);
     expect(audits.filter((x) => x.action === 'client_plays.line_on').every((x) => x.tenantId === 'a')).toBe(true);

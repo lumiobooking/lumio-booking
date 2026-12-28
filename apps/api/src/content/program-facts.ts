@@ -134,7 +134,7 @@ export function seedLevels(base: BoardLevels, f: ShopFacts, price: number, pct: 
   v.visit = cap(base.visit); v.tenth = cap(base.tenth);
   const card = running.get('gift_card_sale') as { enabled?: boolean; bonusPercent?: number } | undefined;
   v.card = card?.enabled && (card.bonusPercent ?? 0) > 0 ? card.bonusPercent! : cap(base.card);
-  const step = vn ? 10_000 : 500; v.back = Math.max(step, Math.min(base.back, Math.floor((price * (92 - pct)) / 100 / step) * step));
+  const step = vn ? 10_000 : 500; v.back = Math.max(step, Math.min(base.back, Math.floor((price * (92 - pct)) / 100 / step) * step)); v.pre = Math.min(base.pre, v.back);
   v.away = f.reach.days; if (f.gap !== null) v.refill = Math.min(45, Math.max(10, f.gap));
   return v;
 }
@@ -164,17 +164,18 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
   const has = (k: string) => plays.some((p) => p.key === k);
   const hide: Record<string, string> = {}; const why: Record<string, Two> = {}; const blocked: Record<string, Need['key']> = {};
   if (!f.pedi && has('evToes')) hide.evToes = 'Menu của tiệm chưa có dịch vụ làm chân';
+  if (!f.sets && has('fix')) hide.fix = 'Menu của tiệm chưa có dịch vụ làm bộ móng';
   if (!f.sets && has('off')) hide.off = 'Menu của tiệm chưa có dịch vụ làm bộ móng';
 
   // what has to be there first
   const counted = ['off', 'visits', 'back'];
-  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'app', ...counted]) blocked[k] = 'services';
-  else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long', 'thanks']) blocked[k] = 'take';
+  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'fix', 'pre', 'wait', 'app', ...counted]) blocked[k] = 'services';
+  else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long', 'thanks', 'fix', 'pre']) blocked[k] = 'take';
   else if (f.blind) for (const k of counted) blocked[k] = 'mark';
   // these three count from a visit marked as completed
   if (f.bookable && !blocked.back && !f.completes && f.total > 0) blocked.back = 'finish';
-  if (f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long', 'thanks']) blocked[k] = 'finish';
-  if (!f.google) { blocked.rev = 'google'; blocked.near = 'google'; }
+  if (f.bookable && !f.completes && f.total > 0) for (const k of ['refill', 'long', 'thanks', 'fix', 'pre']) blocked[k] = 'finish';
+  if (!f.google) { blocked.rev = 'google'; }
   if (!f.chat && !f.voice) blocked.ans = 'chat';
   if (!f.pay) blocked.gc = 'pay';
   const NEED: Record<Need['key'], Omit<Need, 'key'>> = {
@@ -182,13 +183,13 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
     take: { vi: 'Nhận lịch hẹn hoặc ghi khách tại quầy trên Lumio, để hệ thống đếm được lần đến', en: 'Take bookings or check clients in on Lumio, so visits can be counted', href: '/salon/calendar' },
     mark: { vi: 'Quầy bấm “Đã đến” cho từng lịch hẹn, để hệ thống biết khách đến lần thứ mấy', en: 'Mark each client as arrived, so visits can be counted', href: '/salon/calendar' },
     finish: { vi: 'Quầy bấm “Hoàn tất” sau mỗi lần làm, để hệ thống biết khách đã vắng bao lâu', en: 'Mark each visit as completed, so we know how long a client has been away', href: '/salon/calendar' },
-    google: { vi: 'Kết nối trang Google của tiệm để theo dõi đánh giá và so với tiệm gần đó', en: 'Connect your Google profile to follow reviews and compare with salons nearby', href: '/salon/channels' },
+    google: { vi: 'Kết nối trang Google của tiệm để theo dõi và trả lời đánh giá', en: 'Connect your Google profile to follow and answer reviews', href: '/salon/channels' },
     chat: { vi: 'Kết nối Facebook hoặc bật tổng đài tự động để trả lời khách ngoài giờ', en: 'Connect Facebook or switch on the phone assistant, to answer after hours', href: '/salon/channels' },
     pay: { vi: 'Kết nối thanh toán online để bán gift card trên mạng', en: 'Connect online payments to sell gift cards on the web', href: '/salon/payment-terminals' },
   };
 
   // how much each line matters here, and the number that says so
-  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, near: 36, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, thanks: 66, app: 47, asked: 40, long: 26 };
+  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, fix: 68, pre: 63, wait: 38, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, thanks: 66, app: 47, asked: 40, long: 26 };
   const say = (k: string, s: number, vi: string, en: string) => { score[k] = s; why[k] = { vi, en }; };
   if (f.new30 !== null) {
     const all = f.new30 + (f.returning30 ?? 0);

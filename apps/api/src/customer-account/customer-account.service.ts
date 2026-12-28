@@ -1,3 +1,4 @@
+import { cleanPerks, NEARBY_PERKS_KEY, perksAfter } from '../settings/nearby-perks';
 import { dealsFor, type Deals } from './deals';
 import { loadPromos } from '../promotions/promo-read';
 import { runningOn } from '../promotions/promo-run';
@@ -481,18 +482,23 @@ export class CustomerAccountService {
 
   /** rt725 — this client's progress to the next reward, and what this salon runs today. Counted as bookings.programDiscountPercent counts it. */
   private async dealsOf(tenantId: string, tz: string | null | undefined, customerId: string, now: Date): Promise<Deals> {
-    const [rows, person, visits, promos] = await Promise.all([
-      this.db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'weekday_discounts', 'group_discount', 'campaign_settings'] } }, select: { key: true, value: true } }) as Promise<Row[]>,
+    const [rows, person, visits, promos, last, loyalty] = await Promise.all([
+      this.db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'weekday_discounts', 'group_discount', 'campaign_settings', NEARBY_PERKS_KEY] } }, select: { key: true, value: true } }) as Promise<Row[]>,
       this.db.customer.findFirst({ where: { id: customerId, tenantId }, select: { importedVisits: true } }) as Promise<Row>,
       this.db.appointment.count({ where: { tenantId, customerId, status: { in: ['ARRIVED', 'COMPLETED'] } } }) as Promise<number>,
       loadPromos(this.prisma, tenantId),
+      Promise.resolve(this.db.appointment.findFirst?.({ where: { tenantId, customerId, status: 'COMPLETED' }, orderBy: { endTime: 'desc' }, select: { endTime: true } })).catch(() => null) as Promise<Row>,
+      Promise.resolve(this.settings.getLoyaltySettings?.(tenantId)).catch(() => null) as Promise<Row>,
     ]);
+    const perks = cleanPerks(rows.find((r) => r.key === NEARBY_PERKS_KEY)?.value); const still = perksAfter(perks, last?.endTime ? new Date(last.endTime) : null, now);
     const by = new Map<string, Row>(rows.map((r) => [String(r.key), r.value])); const today = salonYmd(now, tz);
     const b = by.get('campaign_settings')?.birthday; const run = runningOn(promos, today);
     return dealsFor({
       today, made: Math.max(0, Number(person?.importedVisits) || 0) + (Number(visits) || 0),
       visits: by.get('first_visit_discount'), weekday: by.get('weekday_discounts'), group: by.get('group_discount'),
       promo: run ? { kind: run.kind, gift: run.gift, percent: run.percent, categoryName: run.categoryName, endDate: run.endDate } : null,
+      fix: perks.fix.enabled ? { days: perks.fix.days, until: still.fixUntil ? salonYmd(still.fixUntil, tz) : null } : null,
+      ahead: perks.prebook.enabled && loyalty?.enabled ? { points: perks.prebook.points, worthCents: perks.prebook.points * Number(loyalty.redeemCentsPerPoint || 0), by: still.bookBy ? salonYmd(still.bookBy, tz) : null } : null,
       birthday: b?.enabled === true && b.offer?.enabled === true && b.offer.kind === 'gift' ? String(b.offer.gift ?? '') : null,
     });
   }

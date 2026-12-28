@@ -30,7 +30,7 @@ type Me = {
   wallet: { giftCards: { code: string; balanceCents: number; initialCents: number; currency: string; expiresAt: string | null }[]; offers: { code: string; label: string; until: string | null; bookUrl: string }[] };
   referral: { enabled: boolean; link?: string | null; youGet?: number; friendGets?: number; invited?: number; rewarded?: number };
 };
-type Deal = { kind: 'first' | 'birthday'; gift: string } | { kind: 'event'; gift: string; what: string | null; until: string } | { kind: 'eventCard'; percent: number; until: string } | { kind: 'weekday'; days: number[]; percent: number; online: boolean } | { kind: 'group'; tiers: { minSize: number; percent: number }[] };
+type Deal = { kind: 'first' | 'birthday'; gift: string } | { kind: 'fix'; days: number; until: string | null } | { kind: 'ahead'; points: number; worthCents: number; by: string | null } | { kind: 'event'; gift: string; what: string | null; until: string } | { kind: 'eventCard'; percent: number; until: string } | { kind: 'weekday'; days: number[]; percent: number; online: boolean } | { kind: 'group'; tiers: { minSize: number; percent: number }[] };
 /** rt725: this client's way to the next reward, and what the salon runs today */
 type Deals = { visits: { made: number; tiers: { visit: number; percent: number }[]; next: { visit: number; percent: number; left: number } | null } | null; now: Deal[] };
 type Tab = 'appts' | 'deals' | 'points' | 'wallet' | 'invite';
@@ -257,7 +257,7 @@ export default function CustomerAccountPage() {
         </>
       )}
 
-      {tab === 'deals' && <Offers deals={me.deals ?? null} accent={accent} L={L} vi={vi} bookUrl={bookUrl} />}
+      {tab === 'deals' && <Offers deals={me.deals ?? null} accent={accent} L={L} vi={vi} bookUrl={bookUrl} money={money} />}
 
       {tab === 'points' && (
         <Section title={L('Điểm tích luỹ', 'Points')}>
@@ -322,11 +322,13 @@ const DAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'
 const listOf = (xs: string[], and: string) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${and} ${xs[xs.length - 1]}`);
 
 /** rt725 — "Ưu đãi": the way to the next reward, then what the salon runs today. Only what a booking really applies. */
-function Offers({ deals, accent, L, vi, bookUrl }: { deals: Deals | null; accent: string; L: (v: string, e: string) => string; vi: boolean; bookUrl: string }) {
+function Offers({ deals, accent, L, vi, bookUrl, money }: { money: (c: number) => string; deals: Deals | null; accent: string; L: (v: string, e: string) => string; vi: boolean; bookUrl: string }) {
   const v = deals?.visits ?? null; const now = deals?.now ?? [];
   const till = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(vi ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   const say = (d: Deal): [string, string] => {
     if (d.kind === 'first') return [L(`Quà lần đầu: ${d.gift}`, `First visit gift: ${d.gift}`), L('Áp dụng cho lần đến đầu tiên của bạn.', 'With your very first visit.')];
+    if (d.kind === 'fix') return [L('Gãy một móng, tiệm sửa miễn phí', 'One broken nail, fixed free'), d.until ? L(`Đến hết ${till(d.until)}. Bạn chỉ cần ghé tiệm.`, `Until ${till(d.until)}. Just stop by.`) : L(`Trong ${d.days} ngày sau mỗi lần làm.`, `Within ${d.days} days of each visit.`)];
+    if (d.kind === 'ahead') { const worth = d.worthCents > 0 ? ` (${money(d.worthCents)})` : ''; return [L(`Đặt sẵn lần tới, thêm ${d.points} điểm${worth}`, `Book ahead: ${d.points} extra points${worth}`), d.by ? L(`Đặt trước hết ${till(d.by)}. Điểm cộng sau khi bạn đến.`, `Book by ${till(d.by)}. Added after that visit.`) : L('Khi đặt trước lúc về, hoặc trong hai ngày sau khi làm.', 'When you book before leaving, or within two days.')]; }
     if (d.kind === 'event') return [d.gift, `${d.what ? L(`Khi làm ${d.what}. `, `With ${d.what}. `) : ''}${L(`Đến hết ${till(d.until)}.`, `Until ${till(d.until)}.`)}`];
     if (d.kind === 'eventCard') return [L(`Mua thẻ quà, tặng thêm ${d.percent}%`, `Gift cards: ${d.percent}% extra`), L(`Đến hết ${till(d.until)}.`, `Until ${till(d.until)}.`)];
     if (d.kind === 'weekday') { const days = listOf(d.days.map((x) => (vi ? DAY_VI : DAY_EN)[x]), vi ? 'và' : 'and'); return [`${days.charAt(0).toUpperCase()}${days.slice(1)}: ${L(`giảm ${d.percent}%`, `${d.percent}% off`)}`, d.online ? L('Khi đặt lịch online.', 'When you book online.') : L('Cho lịch hẹn vào những ngày này.', 'For visits on these days.')]; }

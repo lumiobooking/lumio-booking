@@ -356,6 +356,8 @@ export class PublicSalonController {
       firstVisit: firstVisit.enabled && ((firstVisit.rules?.length ?? 0) > 0 || !!firstVisit.gift) && appliesOn(firstVisit, 'online') ? firstVisit : { enabled: false, percent: 0, message: '', rules: [] },
       // rt711: the running promotion's gift, as the page shows it (a % promotion is already in dateDiscounts)
       promoGift: await this.promoGiftFor(tenant.id, tenant.timezone),
+      // rt727: a broken nail is fixed free for this many days after a visit
+      freeFixDays: await Promise.resolve(this.settings.getNearbyPerks?.(tenant.id)).then((p) => (p?.fix.enabled ? p.fix.days : 0)).catch(() => 0),
       // rt546: the salon sells gift cards online (its shop link shows on the page).
       giftShop: this.giftShop ? Boolean((await this.giftShop.view(tenant.id).catch(() => null))?.open) : false,
       groupDiscount: groupDiscount.enabled && groupDiscount.tiers.length > 0 && appliesOn(groupDiscount, 'online') ? groupDiscount : { enabled: false, message: '', tiers: [] },

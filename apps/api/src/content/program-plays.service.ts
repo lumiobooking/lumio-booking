@@ -390,6 +390,16 @@ export class ProgramPlaysService {
       await need(this.campaigns).updateSettings(user, { askedNotBooked: on ? { enabled: true, email: true, sms: false, daysSince: 2 } : { enabled: false } } as never);
     } else if (key === 'long') {
       await need(this.campaigns).updateSettings(user, { reactivation: on ? { enabled: true, email: true, sms: false, daysSince: 120, offer: { enabled: true, kind: 'amount', value: v.back, expiryDays: 21, ...await this.codeOf(tenantId, 'reactivation', 'HELLO') } } : { enabled: false } } as never);
+    } else if (key === 'fix') {
+      await need(set).updateNearbyPerks(user, { fix: { enabled: on, days: v.fix } });
+    } else if (key === 'wait') {
+      await need(set).updateNearbyPerks(user, { wait: { enabled: on } });
+    } else if (key === 'pre') {
+      if (!on) { await need(set).updateNearbyPerks(user, { prebook: { enabled: false } }); return; }
+      const l = await need(set).getLoyaltySettings(tenantId);
+      if (!l.enabled) throw new BadRequestException('Thưởng đặt sẵn được cộng bằng điểm. Vui lòng bật tích điểm trước.');
+      const n = pointsFor(v.pre, l.redeemCentsPerPoint); if (!n) throw new BadRequestException('Điểm của tiệm chưa có giá trị quy đổi. Vui lòng mở Cài đặt để kiểm tra.');
+      await need(set).updateNearbyPerks(user, { prebook: { enabled: true, points: n } });
     } else if (key === 'thanks') {
       await need(this.campaigns).updateSettings(user, { thanks: on ? { enabled: true, email: true, sms: false, daysSince: 1 } : { enabled: false } } as never);
     } else throw new NotFoundException('Không tìm thấy chương trình này.');

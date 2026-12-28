@@ -164,6 +164,8 @@ export class PaymentsService {
     if (!appt) return;
     // rt465: points for the visit itself (on top of points per dollar), once.
     await this.loyalty.creditVisit(this.prisma, tenantId, appt.customerId, appt.id).catch(() => 0);
+    // rt727: and for having booked it before leaving the visit before.
+    await Promise.resolve(this.loyalty.creditPrebook?.(this.prisma, tenantId, appt.customerId, appt.id)).catch(() => 0);
     // Paid at the till already: the ticket is the money; touching the booking's
     // pay-at-salon rows here would count the visit twice.
     const coveredByTicket = await this.prisma.order.count({ where: { tenantId, status: 'PAID', OR: [{ appointmentId }, { appointmentIds: { has: appointmentId } }] } as never });
@@ -209,6 +211,7 @@ export class PaymentsService {
    */
   async unsettleOnUncomplete(tenantId: string, appointmentId: string, actorUserId: string | null) {
     await this.loyalty.reverseForRef(this.prisma, tenantId, 'visit', appointmentId, 'Visit reopened').catch(() => undefined);
+    await Promise.resolve(this.loyalty.reverseForRef(this.prisma, tenantId, 'prebook', appointmentId, 'Visit reopened')).catch(() => undefined);
     const pays = await this.prisma.payment.findMany({
       // The till's rows (providerReference order:<id>) belong to its ticket, which stays paid.
       where: { tenantId, appointmentId, status: PaymentStatus.PAID, type: PaymentType.PAY_LATER, OR: [{ providerReference: null }, { NOT: { providerReference: { startsWith: 'order:' } } }] },

@@ -21,6 +21,15 @@ class JoinWaitlistDto {
 export class WaitlistController {
   constructor(private readonly waitlist: WaitlistService) {}
 
+  /** rt727: tell the waiting list by itself when a time is cancelled. */
+  @Roles(UserRole.SALON_ADMIN)
+  @Get('waitlist/auto')
+  auto(@CurrentUser() user: AuthenticatedUser) { return this.waitlist.getAuto(user); }
+
+  @Roles(UserRole.SALON_ADMIN)
+  @Patch('waitlist/auto')
+  setAuto(@CurrentUser() user: AuthenticatedUser, @Body() dto: { enabled?: unknown }) { return this.waitlist.setAuto(user, dto?.enabled === true); }
+
   /** Public: customer joins the waitlist for a salon. */
   @Public()
   @Post('public/salons/:slug/waitlist')

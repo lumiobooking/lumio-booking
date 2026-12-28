@@ -216,6 +216,7 @@ const VI: Record<string, string> = {
   '{day}: −{percent}% off {what}': '{day}: giảm {percent}% {what}',
   '{when}: −{percent}% off {what}': '{when}: giảm {percent}% {what}',
   'Visit rewards': 'Ưu đãi khách quen',
+  'One broken nail fixed free within {n} days of your visit': 'Gãy một móng trong {n} ngày sau khi làm, tiệm sửa miễn phí',
   '{gift} with {what}': 'Tặng {gift} khi làm {what}',
   '{gift} with your visit': 'Tặng {gift} khi đến tiệm',
   'Your booking comes with: {gift}. Nothing to enter.': 'Lịch hẹn này được tặng: {gift}. Bạn không cần nhập gì.',

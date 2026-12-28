@@ -131,6 +131,8 @@ interface Salon {
   groupDiscount?: { enabled: boolean; message: string; tiers: { minSize: number; percent: number }[] } & PromoWindow;
   /** rt711: what the salon's running promotion gives with a visit in its days. */
   promoGift?: PromoGift | null;
+  /** rt727: a broken nail is fixed free for this many days after a visit (0 = not offered). */
+  freeFixDays?: number;
   /** rt546: the salon sells gift cards online. */
   giftShop?: boolean;
   rating?: { value: number; count: number } | null;
@@ -1565,7 +1567,7 @@ export default function PublicBookingPage() {
                       </span>
                     </div>
                   )}
-                  <ProgramBanner pg={salon?.promoGift} fv={salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
+                  <ProgramBanner fixDays={salon?.freeFixDays} pg={salon?.promoGift} fv={salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
                   {salon?.giftShop && (
                     <a href={`/gift-shop/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--c7c5c22)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
                       🎁 {bt('Buy a gift card')}
@@ -3853,7 +3855,8 @@ function windowSpan(w: PromoWindow | undefined, today: string): string {
   return '';
 }
 
-function ProgramBanner({ pg, fv, gr, today }: {
+function ProgramBanner({ pg, fv, gr, today, fixDays = 0 }: {
+  fixDays?: number;
   pg?: PromoGift | null;
   fv?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string; oneGift?: boolean } & PromoWindow;
   gr?: { enabled: boolean; message: string; tiers: { minSize: number; percent: number }[] } & PromoWindow;
@@ -3878,6 +3881,7 @@ function ProgramBanner({ pg, fv, gr, today }: {
     const tiers = gr.tiers.map((t) => btf('{size}+ people: {percent}% off', { size: t.minSize, percent: t.percent })).join(' · ');
     lines.push(`👯 ${gr.message || bt('Bring your friends and save!')} — ${tiers}${span(gr)}`);
   }
+  if (fixDays > 0) lines.push(`💅 ${btf('One broken nail fixed free within {n} days of your visit', { n: fixDays })}`);
   if (lines.length === 0) return null;
   return (
     <div style={{ background: '#fdf7ee', border: '1px solid #f0e2cc', borderRadius: 12, padding: '10px 14px', margin: '10px 0 0', display: 'flex', flexDirection: 'column', gap: 4 }}>

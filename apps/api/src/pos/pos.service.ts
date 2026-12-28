@@ -707,6 +707,13 @@ export class PosService {
     // that is taken must stay taken.
     if (dto.walkInId || dto.walkInIds?.length) await this.walkins?.seatWaitingQueue(tenantId).catch(() => []);
 
+    // rt727: paying closed the visit — the points for having booked it before leaving the last one.
+    // After the transaction, for the same reason: a sale that is taken stays taken.
+    if (paid && order) {
+      const o = order as { appointmentId?: string | null; appointmentIds?: string[] | null };
+      for (const id of new Set([...(o.appointmentId ? [o.appointmentId] : []), ...(o.appointmentIds ?? [])])) await Promise.resolve(this.loyalty.creditPrebook?.(this.prisma, tenantId, null, id)).catch(() => 0);
+    }
+
     await this.audit.log({
       tenantId,
       userId: user.userId,
@@ -1217,6 +1224,7 @@ export class PosService {
     const reopen = ids.filter((x) => !covered.has(x));
     if (reopen.length) {
       await tx.appointment.updateMany({ where: { tenantId, id: { in: reopen }, status: AppointmentStatus.COMPLETED }, data: { status: AppointmentStatus.ARRIVED, completedAt: null } });
+      for (const id of reopen) await this.loyalty.reverseForRef(tx, tenantId, 'prebook', id, 'Visit reopened');
     }
   }
 

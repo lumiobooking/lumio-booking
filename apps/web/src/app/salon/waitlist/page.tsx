@@ -65,6 +65,15 @@ function Inner() {
     catch (err) { setError(err instanceof Error ? err.message : 'Failed'); }
   }
 
+  // rt727: tell the list by itself when a time is cancelled (the salon's own switch)
+  const [auto, setAuto] = useState<boolean | null>(null);
+  useEffect(() => { if (token) apiFetch<{ enabled: boolean }>('/waitlist/auto', { token }).then((r) => setAuto(r.enabled)).catch(() => setAuto(null)); }, [token]);
+  async function flip(on: boolean) {
+    setAuto(on);
+    try { setAuto((await apiFetch<{ enabled: boolean }>('/waitlist/auto', { method: 'PATCH', token, body: { enabled: on } })).enabled); }
+    catch (err) { setAuto(!on); setError(err instanceof Error ? err.message : 'Failed'); }
+  }
+
   const pg = usePaged(rows, 20);
   const bulk = useBulkSelect(pg.paged.map((r) => r.id));
 
@@ -73,6 +82,12 @@ function Inner() {
       <h1 style={{ fontSize: 24, margin: '0 0 4px' }}>{t('wl.title')}</h1>
       <p style={{ color: 'var(--c94a3b8)', margin: '0 0 16px', fontSize: 14 }}>{t('wl.subA')}<strong>{t('wl.notifyWord')}</strong>{t('wl.subB')}</p>
 
+      {auto !== null && (
+        <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44, marginBottom: 14, fontSize: 14, lineHeight: 1.5, cursor: 'pointer' }}>
+          <input type="checkbox" checked={auto} onChange={(e) => void flip(e.target.checked)} style={{ width: 18, height: 18, flex: 'none' }} />
+          <span>{lang === 'vi' ? 'Tự báo khi có khách hủy lịch. Mỗi giờ trống báo tối đa ba khách đang chờ.' : 'Tell waiting clients automatically when a booking is cancelled. Up to three hear about each freed time.'}</span>
+        </label>
+      )}
       {error && <div style={ui.banner}>{error}</div>}
       {msg && <div style={{ background: 'var(--c064e3b)', color: 'var(--ca7f3d0)', padding: '10px 14px', borderRadius: 8, fontSize: 14, marginBottom: 14 }}>{msg}</div>}
 

@@ -29,7 +29,7 @@ function world(over: Record<string, any> = {}) {
 describe('rt726 what waits for a client', () => {
   it('their next reward, points and gift card, at this salon only', async () => {
     const { db, asked } = world(); const w = await loadWaiting(db, 'A', 'c1', NOW);
-    expect(w).toEqual({ next: { percent: 15, left: 0, online: false }, points: { points: 120, worthCents: 600, toNext: 0 }, cardCents: 4000, currency: 'USD' });
+    expect(w).toMatchObject({ fixUntil: null, ahead: null, next: { percent: 15, left: 0, online: false }, points: { points: 120, worthCents: 600, toNext: 0 }, cardCents: 4000, currency: 'USD' });
     expect(asked.every((x) => x.tenantId === 'A')).toBe(true);
     expect(waitingLines(w, 'en-US', true)).toEqual(['Your next visit: 15% off', '120 points, worth $6', '$40 left on your gift card']);
     expect(waitingLines(w, 'vi-VN', true)[0]).toBe('Lần tới bạn được giảm 15%');

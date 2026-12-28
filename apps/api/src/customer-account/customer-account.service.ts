@@ -1,6 +1,8 @@
 import { samePersonOf } from '../common/same-person';
 import { joinNeighbors, neighborDeal } from '../customers/neighbors';
 import { cleanPerks, NEARBY_PERKS_KEY, perksAfter } from '../settings/nearby-perks';
+import { cleanOffers, NEW_OFFERS_KEY } from '../settings/new-client-offers';
+import { redoFor, standingById } from '../promotions/new-offer-read';
 import { dealsFor, type Deals } from './deals';
 import { loadPromos } from '../promotions/promo-read';
 import { runningOn } from '../promotions/promo-run';
@@ -490,7 +492,7 @@ export class CustomerAccountService {
   /** rt725 — this client's progress to the next reward, and what this salon runs today. Counted as bookings.programDiscountPercent counts it. */
   private async dealsOf(tenantId: string, tz: string | null | undefined, customerId: string, now: Date): Promise<Deals> {
     const [rows, person, visits, promos, last, loyalty] = await Promise.all([
-      this.db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'weekday_discounts', 'group_discount', 'campaign_settings', NEARBY_PERKS_KEY] } }, select: { key: true, value: true } }) as Promise<Row[]>,
+      this.db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'weekday_discounts', 'group_discount', 'campaign_settings', NEARBY_PERKS_KEY, NEW_OFFERS_KEY] } }, select: { key: true, value: true } }) as Promise<Row[]>,
       this.db.customer.findFirst({ where: { id: customerId, tenantId }, select: { importedVisits: true, neighborAt: true } }) as Promise<Row>,
       this.db.appointment.count({ where: { tenantId, customerId, status: { in: ['ARRIVED', 'COMPLETED'] } } }) as Promise<number>,
       loadPromos(this.prisma, tenantId),
@@ -501,9 +503,11 @@ export class CustomerAccountService {
     // the welcome is given once: who has had it is not promised it again
     const greeted = perks.hood.enabled && person?.neighborAt ? !!(await Promise.resolve(this.db.loyaltyTransaction.findFirst({ where: { tenantId, refType: 'neighbor', customerId: { in: (await samePersonOf(this.db, tenantId, customerId))?.ids ?? [customerId] } }, select: { id: true } })).catch(() => null)) : false;
     const by = new Map<string, Row>(rows.map((r) => [String(r.key), r.value])); const today = salonYmd(now, tz);
+    const offers = cleanOffers(by.get(NEW_OFFERS_KEY)); const mine = by.has(NEW_OFFERS_KEY) ? await standingById(this.db, tenantId, offers, customerId, now, tz ?? null) : null; // rt729
     const b = by.get('campaign_settings')?.birthday; const run = runningOn(promos, today);
     return dealsFor({
       today, made: Math.max(0, Number(person?.importedVisits) || 0) + (Number(visits) || 0),
+      gain: mine?.gain ? { cents: mine.gain.each, left: mine.gain.left, min: mine.gain.min, until: mine.gain.until } : null, redo: redoFor(offers, mine, last?.endTime ? new Date(last.endTime) : null, now, tz ?? null),
       visits: by.get('first_visit_discount'), weekday: by.get('weekday_discounts'), group: by.get('group_discount'),
       promo: run ? { kind: run.kind, gift: run.gift, percent: run.percent, categoryName: run.categoryName, endDate: run.endDate } : null,
       neighbor: neighborDeal(greeted ? { ...perks, hood: { ...perks.hood, welcome: 0 } } : perks, !!person?.neighborAt, loyalty?.enabled === true, Number(loyalty?.redeemCentsPerPoint) || 0),

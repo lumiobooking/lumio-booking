@@ -172,7 +172,7 @@ export function buildPlays(trade: string, currency: string, nums: PlayNums, text
   const worded = (list: Play[]) => list.map((p) => ({ ...p, ...Object.fromEntries(Object.entries(text[p.key] ?? {}).filter(([, v]) => v)) }));
   if (g === 'NAIL' && opts.board) {
     // A line the team reworded is read in those words in English too: the owner says yes to what is written.
-    return worded(buildBoard({ vn, usd: currency.toUpperCase() === 'USD', P, pay, levels: nums.lv, today: opts.today ?? new Date().toISOString().slice(0, 10), south: opts.south === true, m, ab, trial, left, lossOf }))
+    return worded(buildBoard({ vn, usd: currency.toUpperCase() === 'USD', P, pay, min, tidy, levels: nums.lv, today: opts.today ?? new Date().toISOString().slice(0, 10), south: opts.south === true, m, ab, trial, left, lossOf }))
       .map((p) => { const e = text[p.key]; return e && p.board ? { ...p, board: { ...p.board, en: { ...p.board.en, ...(e.title ? { title: e.title } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.rules ? { rules: e.rules } : {}) } } } : p; });
   }
   const add = (p: Omit<Play, 'loss'> & { loss?: string | null }) => out.push({ loss: null, ...p });
@@ -624,7 +624,7 @@ export function clientView(trade: string, currency: string, c: PlaysConfig, auto
   const g = playGroup(trade);
   if (!c.sent || !g) return null;
   const all = buildPlays(trade, currency, c.nums, c.text, { board: c.board, today, south }); const chosen = chosenKeys(c.decision);
-  const plays = all.filter((p) => (!c.off.includes(p.key) && !own.road?.hide[p.key]) || chosen.includes(p.key)).map(({ say: _s, tasks: _t, loss: _l, board, ...p }) => {
+  const plays = all.filter((p) => (!c.off.includes(p.key) && !own.road?.hide[p.key] && !p.board?.thin) || chosen.includes(p.key)).map(({ say: _s, tasks: _t, loss: _l, board, ...p }) => {
     const r = c.run[p.key]; const picked = chosen.includes(p.key);
     return { ...p, ...(board ? { board: { ...board, href: null } } : {}), state: (!picked ? 'pick' : r?.to ? 'ended' : r ? 'running' : 'setup') as ClientPlay['state'], day: picked ? runDay(r, today) : null };
   });

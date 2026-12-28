@@ -39,6 +39,12 @@ export class PosController {
     return this.pos.prepaid(user, ids ?? '');
   }
 
+  /** rt729: what this client is still owed from their first visit, when the visit was not booked with an offer. */
+  @Get('client-offer')
+  clientOffer(@CurrentUser() user: AuthenticatedUser, @Query('customerId') customerId?: string, @Query('appointmentId') appointmentId?: string) {
+    return this.pos.clientOffer(user, customerId ?? '', appointmentId ?? '');
+  }
+
   // ---- Products ----
   @Get('products')
   listProducts(@CurrentUser() user: AuthenticatedUser) {

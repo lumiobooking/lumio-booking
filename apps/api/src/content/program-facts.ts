@@ -129,7 +129,7 @@ export function seedLevels(base: BoardLevels, f: ShopFacts, price: number, pct: 
   const openDays = [1, 2, 3, 4].filter((d) => !f.closed.includes(d) && !f.silent.includes(d)).slice(0, 3);
   v.days = own ? [...new Set(own.map((r) => r.day))].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) : f.quiet?.length ? f.quiet : openDays.length ? openDays : base.days;
   const g = running.get('group_discount') as { enabled?: boolean; tiers?: { minSize: number; percent: number }[] } | undefined;
-  const two = g?.enabled && g.tiers?.length === 2 && g.tiers[0].minSize === 2 && g.tiers[1].minSize === 3 && g.tiers[1].percent === g.tiers[0].percent + 5 ? g.tiers[0].percent : null;
+  const two = g?.enabled && g.tiers?.[0]?.minSize === 2 && (g.tiers.length === 1 || (g.tiers.length === 2 && g.tiers[1].minSize === 3 && g.tiers[1].percent === g.tiers[0].percent + 5)) ? g.tiers[0].percent : null;
   v.two = two ?? Math.max(1, Math.min(base.two, room - 5));
   v.visit = cap(base.visit); v.tenth = cap(base.tenth);
   const card = running.get('gift_card_sale') as { enabled?: boolean; bonusPercent?: number } | undefined;
@@ -165,11 +165,14 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
   const hide: Record<string, string> = {}; const why: Record<string, Two> = {}; const blocked: Record<string, Need['key']> = {};
   if (!f.pedi && has('evToes')) hide.evToes = 'Menu của tiệm chưa có dịch vụ làm chân';
   if (!f.sets && has('fix')) hide.fix = 'Menu của tiệm chưa có dịch vụ làm bộ móng';
-  if (!f.sets && has('off')) hide.off = 'Menu của tiệm chưa có dịch vụ làm bộ móng';
+  if (!f.sets) for (const k of ['off', 'art', 'try1', 'redo']) if (has(k)) hide[k] = 'Menu của tiệm chưa có dịch vụ làm bộ móng';
+  if (!f.pedi && has('duo')) hide.duo = 'Menu của tiệm chưa có dịch vụ làm chân';
+  // rt729: this shop's price and pay split leave nothing on it
+  for (const p of plays) if (p.board?.thin && !hide[p.key]) hide[p.key] = p.board.thin;
 
   // what has to be there first
-  const counted = ['off', 'visits', 'back'];
-  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'hood', 'dbl', 'hqr', 'fix', 'pre', 'wait', 'app', ...counted]) blocked[k] = 'services';
+  const counted = ['off', 'visits', 'back', 'gain', 'soon', 'art', 'duo', 'try1'];
+  if (!f.bookable) for (const k of ['quiet', 'two', 'photo', 'invite', 'pts', 'birth', 'remind', 'asked', 'refill', 'long', 'thanks', 'hood', 'dbl', 'hqr', 'fix', 'pre', 'wait', 'app', 'trio', 'redo', ...counted]) blocked[k] = 'services';
   else if (f.booked60 === 0 && f.total === 0) for (const k of ['visits', 'back', 'pts', 'birth', 'refill', 'long', 'thanks', 'hood', 'dbl', 'fix', 'pre']) blocked[k] = 'take';
   else if (f.blind) for (const k of counted) blocked[k] = 'mark';
   // these three count from a visit marked as completed
@@ -189,13 +192,15 @@ export function buildRoad(plays: Play[], f: ShopFacts, on: Record<string, BoardS
   };
 
   // how much each line matters here, and the number that says so
-  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, hood: 70, dbl: 67, fix: 65, pre: 63, hqr: 45, wait: 38, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, thanks: 66, app: 47, asked: 40, long: 26 };
+  const score: Record<string, number> = { off: 74, visits: 72, rev: 60, ans: 62, quiet: 52, two: 46, invite: 44, photo: 42, hood: 70, dbl: 67, fix: 65, pre: 63, hqr: 45, wait: 38, pts: 34, gc: 32, back: 30, birth: 14, remind: 58, refill: 56, thanks: 66, app: 47, asked: 40, long: 26, gain: 69, soon: 68, try1: 64, trio: 61, redo: 57, duo: 54, art: 53 };
   const say = (k: string, s: number, vi: string, en: string) => { score[k] = s; why[k] = { vi, en }; };
   if (f.new30 !== null) {
     const all = f.new30 + (f.returning30 ?? 0);
     if (all >= 10 && f.new30 / all < 0.25) say('off', 90, `30 ngày qua chỉ có ${f.new30} khách mới trong ${all} lượt khách biết tên`, `Only ${f.new30} of ${all} known visits in the last 30 days were new clients`);
     else say('off', 74, `30 ngày qua có ${f.new30} khách mới`, `${f.new30} new client${f.new30 === 1 ? '' : 's'} in the last 30 days`);
   }
+  // rt729: a shop with hardly anyone in it needs people today, before anything that works on those it has
+  const empty = f.total < ENOUGH_VISITS; if (empty) Object.assign(score, { gain: 98, soon: 97, try1: 96, trio: 94, duo: 82, art: 81 });
   if (f.returned) {
     const { pct, of } = f.returned;
     say('visits', pct < 40 ? 95 : pct < 60 ? 72 : 48, `${pct}% khách mới quay lại trong 45 ngày, tính trên ${of} khách`, `${pct}% of new clients came back within 45 days, out of ${of}`);

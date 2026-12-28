@@ -22,8 +22,10 @@ import { pastStartProblem } from './past-start';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { signingSecret } from '../common/secret.util';
 import { publicWebBase } from '../common/public-url.util';
-import { formatMoney, localeForCountry, salonMoneyCurrency } from '../common/money';
+import { formatMoney, formatMoneyShort, localeForCountry, salonMoneyCurrency } from '../common/money';
 import { joinNeighbors } from '../customers/neighbors';
+import { offerNote, offerTag, readTag, spread, takeOffer, visitOf, withoutToday, offersOn, type NewOffers, type Taken } from '../settings/new-client-offers';
+import { busyToday, loadOffers, notATry, standingOf, triedBefore, triesToday } from '../promotions/new-offer-read';
 import { loadWaiting, waitingHtml, waitingLines, waitingText } from '../customer-account/waiting';
 import { toE164, dialCodeFor } from '../common/phone';
 import { fitsBusinessHours, describeWindows, windowsForDay } from '../settings/business-hours';
@@ -381,7 +383,7 @@ export class BookingsService {
    * verifiable brand-new customer (phone or email given, no arrived/completed visit
    * in THIS salon), on a channel and day the program runs. Best-effort: '' on any doubt.
    */
-  private async firstVisitGift(tenantId: string, dto: CreateBookingDto, visitAt: Date, where: SaleChannel): Promise<{ gift: string; one: boolean }> {
+  private async firstVisitGift(tenantId: string, dto: CreateBookingDto, visitAt: Date, where: SaleChannel, real: object = {}): Promise<{ gift: string; one: boolean }> {
     const none = { gift: '', one: false };
     try {
       const row = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'first_visit_discount' } } });
@@ -403,7 +405,7 @@ export class BookingsService {
       const existing = await this.prisma.customer.findFirst({ where: { tenantId, OR: or }, select: { id: true, importedVisits: true } });
       if (!existing) return yes;
       if ((existing.importedVisits ?? 0) > 0) return none; // rt723: brought over from the salon's old system with past visits — not a new client
-      const visits = await this.prisma.appointment.count({ where: { tenantId, customerId: existing.id, status: { in: [AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED] } } });
+      const visits = await this.prisma.appointment.count({ where: { tenantId, customerId: existing.id, status: { in: [AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED] }, ...real } });
       return visits === 0 ? yes : none;
     } catch {
       return none;
@@ -419,11 +421,50 @@ export class BookingsService {
     } catch { return ''; }
   }
 
+  /** rt729: which offer this visit gets (settings/new-client-offers.ts). This salon's rows only; null = priced as without the card. */
+  private async offerFor(tenantId: string, o: NewOffers, x: { dto: CreateBookingDto; start: Date; online: boolean; guest: boolean; offGift: string; eventGift: string; services: { name: string; categoryId?: string | null }[]; ticket: number; promoted: number }): Promise<(Taken & { note: string | null; isNew: boolean }) | null> {
+    try {
+      const now = new Date(); const tz = (await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }))?.timezone ?? null;
+      const raw = (x.dto.customerPhone || '').trim(); const phone = (await this.normalizedPhone(tenantId, raw)) ?? '';
+      const file = !x.online && x.dto.customerId ? [x.dto.customerId] : [];
+      const catIds = [...new Set(x.services.map((s) => s.categoryId).filter((c): c is string => !!c))];
+      const [who, busy, cats] = await Promise.all([
+        x.guest ? { isNew: false, visits: 0, gain: null } : standingOf(this.prisma, tenantId, o, { ids: file, phones: [phone, raw], email: x.dto.customerEmail }, now, tz),
+        busyToday(this.prisma, tenantId, now, tz),
+        catIds.length ? this.prisma.serviceCategory.findMany({ where: { tenantId, id: { in: catIds } }, select: { id: true, name: true } }) : [],
+      ]);
+      const catName = new Map(cats.map((c) => [c.id, c.name]));
+      const t = takeOffer(o, {
+        isNew: who.isNew, gainLeft: who.gain?.left ?? 0, sameDay: salonYmd(x.start, tz) === salonYmd(now, tz), lead: x.online ? Math.max(0, (x.start.getTime() - now.getTime()) / 60_000) : null,
+        // people really booked together (each on their own line), not a number typed on one booking
+        party: x.dto.groupId ? x.dto.partySize ?? 1 : 1, ticket: x.ticket, ...visitOf(x.services.map((s) => ({ name: s.name, cat: s.categoryId ? catName.get(s.categoryId) : null }))),
+        busy, pctCents: Math.max(0, x.ticket - x.promoted), offGift: x.offGift, eventGift: x.eventGift,
+      }, x.dto.offerPick);
+      if (!who.isNew && !t.take) return x.offGift ? { ...t, isNew: false, note: null } : null; // another first-visit offer is already waiting
+      const currency = salonMoneyCurrency(null, await this.salonCurrencyOf(tenantId));
+      const redo = who.isNew && o.redo.enabled ? `Không ưng, sửa lại miễn phí trong ${o.redo.days} ngày` : null;
+      return { ...t, isNew: who.isNew, note: [offerNote(t, (c) => formatMoneyShort(c, currency)), redo].filter(Boolean).join(' · ') || null };
+    } catch (e) { this.logger.warn(`new-client offer skipped: ${e instanceof Error ? e.message : String(e)}`); return null; }
+  }
+
+  /** rt729: "Thử một móng miễn phí" booked online: a new client, once, today, while there is room. The desk decides for itself. */
+  private async assertFreeTry(tenantId: string, o: NewOffers, dto: CreateBookingDto, start: Date) {
+    const vn = salonMoneyCurrency(null, await this.salonCurrencyOf(tenantId)) === 'VND'; const no = (en: string, vi: string) => { throw new BadRequestException(vn ? vi : en); };
+    const now = new Date(); const tz = (await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }))?.timezone ?? null;
+    if (!o.tryNail.enabled) no('The free nail is not offered right now. Please pick a service.', 'Hiện tiệm chưa nhận thử móng miễn phí. Bạn vui lòng chọn dịch vụ khác.');
+    if ((dto.serviceIds ?? []).some((id) => id && id !== o.tryNail.serviceId)) no('The free nail is booked on its own. You can go on with a full set at the salon.', 'Lượt thử móng được đặt riêng. Bạn có thể làm tiếp cả bộ tại tiệm.');
+    if (salonYmd(start, tz) !== salonYmd(now, tz)) no('The free nail is for today only. Please pick a time today.', 'Lượt thử móng chỉ dành cho hôm nay. Bạn vui lòng chọn giờ trong hôm nay.');
+    const raw = (dto.customerPhone || '').trim(); const phones = [(await this.normalizedPhone(tenantId, raw)) ?? '', raw]; const email = dto.customerEmail;
+    const [who, before, used, busy] = await Promise.all([standingOf(this.prisma, tenantId, o, { phones, email }, now, tz), triedBefore(this.prisma, tenantId, o, { phones, email }), triesToday(this.prisma, tenantId, o, now, tz), busyToday(this.prisma, tenantId, now, tz)]);
+    if (!who.isNew || before) no('The free nail is for new clients, once per person. Please pick a service.', 'Lượt thử móng dành cho khách mới, mỗi người một lần. Bạn vui lòng chọn dịch vụ.');
+    if (busy || used >= o.tryNail.perDay) no('Today’s free nails are all taken. Please pick a service, or try again tomorrow.', 'Hôm nay đã hết lượt thử móng. Bạn vui lòng chọn dịch vụ, hoặc thử lại vào ngày mai.');
+  }
+
   /** Category-independent program promos: first-visit (verified new customer)
    *  and group size (party of 2+). Returns the single BEST % — program promos
    *  never stack with each other or with weekday/date rules (max wins), and a
    *  promo lookup failure must never break booking. */
-  private async programDiscountPercent(tenantId: string, dto: CreateBookingDto, visitAt?: Date, where: SaleChannel = 'online'): Promise<number> {
+  private async programDiscountPercent(tenantId: string, dto: CreateBookingDto, visitAt?: Date, where: SaleChannel = 'online', real: object = {}): Promise<number> {
     let best = 0;
     try {
       // The salon-local day of the visit, for programs with run dates. Looked
@@ -465,7 +506,7 @@ export class BookingsService {
           // rt723: visits made before Lumio count too
           const visits = existing
             ? Math.max(0, existing.importedVisits ?? 0) + await this.prisma.appointment.count({
-                where: { tenantId, customerId: existing.id, status: { in: [AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED] } },
+                where: { tenantId, customerId: existing.id, status: { in: [AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED] }, ...real },
               })
             : 0;
           const visitNumber = visits + 1;
@@ -907,15 +948,19 @@ export class BookingsService {
     // The customer booking herself is "online"; a booking the desk takes for a
     // caller gets only the promotions the salon runs everywhere.
     const saleWhere: SaleChannel = isPublicBooking ? 'online' : 'desk';
-    const programPct = await this.programDiscountPercent(tenantId, dto, start, saleWhere);
+    // rt729: the card "Khách mới". Off = nothing below changes.
+    const offers = await loadOffers(this.prisma, tenantId); const real = notATry(offers);
+    const trying = !!offers.tryNail.serviceId && service.id === offers.tryNail.serviceId;
+    if (trying && isPublicBooking) await this.assertFreeTry(tenantId, offers, dto, start);
+    const programPct = await this.programDiscountPercent(tenantId, dto, start, saleWhere, real);
     // rt546: a brand-new customer's free extra (first-visit "gift"), written on the booking for the desk.
-    const { gift: newClientGift, one: oneGift } = await this.firstVisitGift(tenantId, dto, start, saleWhere);
+    const { gift: firstGift, one: oneGift } = trying ? { gift: '', one: false } : await this.firstVisitGift(tenantId, dto, start, saleWhere, real);
 
     // Primary service: its own discount, then the best promo for its category.
     // Its own sale — a percent or an amount off (common/discount.ts).
     const primaryNet = salePrice(service as Discountable);
     const primaryWd = Math.max(await this.promoDiscountPercent(tenantId, start, service.categoryId, saleWhere), programPct);
-    const primaryFinal = Math.round((primaryNet * (100 - primaryWd)) / 100);
+    let primaryFinal = Math.round((primaryNet * (100 - primaryWd)) / 100);
 
     // Extra services in the SAME visit (multi-service). The first service stays
     // the primary (in serviceId); the rest become priced line items. Each gets
@@ -931,14 +976,29 @@ export class BookingsService {
     }
     const walkInExtra = extraServices.find((x) => (x as { walkInOnly?: boolean }).walkInOnly);
     if (walkInExtra) throw new BadRequestException(walkInOnlyMessage(walkInExtra.name));
-    const extraItems: { id: string; name: string; priceCents: number; durationMinutes: number; kind: 'service' }[] = [];
+    let extraItems: { id: string; name: string; priceCents: number; durationMinutes: number; kind: 'service' }[] = [];
+    const extraNets: number[] = [];
     for (const s of extraServices) {
-      const net = salePrice(s as Discountable);
+      const net = salePrice(s as Discountable); extraNets.push(net);
       const wd = Math.max(await this.promoDiscountPercent(tenantId, start, s.categoryId, saleWhere), programPct);
       extraItems.push({ id: s.id, name: s.name, priceCents: Math.round((net * (100 - wd)) / 100), durationMinutes: s.durationMinutes, kind: 'service' });
     }
     // rt711: the running promotion's gift, when one of the services booked is what it goes with — written for the desk.
-    const promoGift = await this.promotionGift(tenantId, start, [service.categoryId, ...extraServices.map((s) => s.categoryId)]);
+    let promoGift = trying ? '' : await this.promotionGift(tenantId, start, [service.categoryId, ...extraServices.map((s) => s.categoryId)]);
+    let newClientGift = firstGift;
+    // rt729: one offer a visit. An amount off takes the place of the percent, never on top of it.
+    const offer = trying || !offersOn(offers) ? null : await this.offerFor(tenantId, offers, {
+      dto, start, online: isPublicBooking, guest: opts?.groupGuest === true, offGift: firstGift, eventGift: promoGift,
+      services: [service, ...extraServices], ticket: primaryNet + extraNets.reduce((a, b) => a + b, 0) + addonPrice,
+      promoted: primaryFinal + extraItems.reduce((a, x) => a + x.priceCents, 0) + addonPrice,
+    });
+    if (offer) {
+      newClientGift = ''; if (offer.isNew) promoGift = ''; // named in the offer's own note
+      if (offer.dropPct) {
+        const cut = spread(primaryNet, extraNets, offer.take?.cents ?? 0); primaryFinal = cut.primary;
+        extraItems = extraItems.map((x, i) => ({ ...x, priceCents: cut.extras[i] }));
+      }
+    }
     const extraPrice = extraItems.reduce((sum, x) => sum + x.priceCents, 0);
     const extraDuration = extraItems.reduce((sum, x) => sum + x.durationMinutes, 0);
 
@@ -1088,12 +1148,13 @@ export class BookingsService {
           currency: salonMoneyCurrency(service.currency, await this.salonCurrencyOf(tenantId)),
           addons: lineItems as unknown as Prisma.InputJsonValue,
           // Dishes ordered ahead and the address are also written into the notes, which every screen already shows.
-          notes: ([dto.notes, promoGift ? `🎁 Quà khuyến mãi: ${promoGift}` : null, newClientGift ? `🎁 Quà khách mới: ${newClientGift}` : null, promoGift && newClientGift && oneGift ? 'Khách chọn một trong hai món quà' : null, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
+          notes: ([dto.notes, promoGift ? `🎁 Quà khuyến mãi: ${promoGift}` : null, newClientGift ? `🎁 Quà khách mới: ${newClientGift}` : null, offer?.note ?? null, promoGift && newClientGift && oneGift ? 'Khách chọn một trong hai món quà' : null, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
           source: srcOf,
           staffPick: pick,
           device: device ?? null,
           utmSource: (party ? party.utmSource : dto.utmSource?.slice(0, 120)) || null,
           offerCode: dto.offerCode?.trim().toUpperCase().slice(0, 16) || null,
+          ...((trying ? { newOffer: 'try:0' } : offer?.take ? { newOffer: offerTag(offer.take) } : {}) as object),
           utmMedium: (party ? party.utmMedium : dto.utmMedium?.slice(0, 120)) || null,
           utmCampaign: (party ? party.utmCampaign : dto.utmCampaign?.slice(0, 120)) || null,
           utmContent: (party ? party.utmContent : dto.utmContent?.slice(0, 120)) || null,
@@ -1379,11 +1440,11 @@ export class BookingsService {
     const appt = await this.prisma.appointment.findFirst({
       where: { id: appointmentId, tenantId },
       select: {
-        id: true, startTime: true, endTime: true, status: true, assignedStaffId: true,
+        id: true, startTime: true, endTime: true, status: true, assignedStaffId: true, priceCents: true, notes: true, newOffer: true, selfRescheduleCount: true,
         customer: { select: { phone: true } },
       } as never,
     }).catch(() => null) as unknown as {
-      id: string; startTime: Date; endTime: Date; status: AppointmentStatus;
+      priceCents: number; notes: string | null; newOffer?: string | null; id: string; startTime: Date; endTime: Date; status: AppointmentStatus;
       assignedStaffId: string | null; customer: { phone: string | null } | null;
       selfRescheduleCount?: number;
     } | null;
@@ -1429,6 +1490,8 @@ export class BookingsService {
 
     const durationMs = appt.endTime.getTime() - appt.startTime.getTime();
     const newEnd = new Date(newStart.getTime() + durationMs);
+    // rt729: an offer that was only for that day does not move to another one with her
+    const undone = withoutToday(appt.notes, appt.newOffer);
 
     // Opening hours, on the server, for the same reason the public booking path
     // checks them: the model is choosing a time from a conversation, not from a
@@ -1475,6 +1538,7 @@ export class BookingsService {
             remind2SentAt: null,
             customerConfirmedAt: null,
             selfRescheduleCount: moves + 1,
+            ...(undone && dayKeyTz(appt.startTime, tz) !== dayKeyTz(newStart, tz) ? { priceCents: appt.priceCents + undone.cents, notes: undone.notes, newOffer: null } : {}),
           } as never,
         });
         return tx.appointment.findFirst({ where: { id: appt.id, tenantId }, include: BOOKING_INCLUDE });
@@ -4134,7 +4198,9 @@ export class BookingsService {
       removedMinutes += old?.durationMinutes ?? 0;
       const net = salePrice(sv as Discountable);
       const wd = await this.promoDiscountPercent(tenantId, b.startTime, sv.categoryId, channelOfSource(b.source));
-      mainSwap = { id: sv.id, name: sv.name, from: old?.name ?? null, priceCents: Math.round((net * (100 - wd)) / 100), minutes: sv.durationMinutes };
+      // rt729: her amount off stays with the visit when the main service changes; then no percent beside it
+      const held = readTag((b as { newOffer?: string | null }).newOffer)?.cents ?? 0;
+      mainSwap = { id: sv.id, name: sv.name, from: old?.name ?? null, priceCents: held > 0 ? Math.max(0, net - held) : Math.round((net * (100 - wd)) / 100), minutes: sv.durationMinutes };
     }
 
     // 2) Add the new services, priced the same way the booking form prices them.

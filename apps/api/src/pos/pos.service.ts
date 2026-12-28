@@ -1,3 +1,4 @@
+import { offerAtTill } from '../promotions/new-offer-read';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { restoreForRef } from '../supplies/stock-links';
 import { orderTax } from './order-tax';
@@ -62,6 +63,13 @@ export class PosService {
     // Optional for the same reason: asks "how was your visit?" after a paid sale.
     @Optional() private readonly feedback?: FeedbackService,
   ) {}
+
+  /** rt729: this salon's client only (promotions/new-offer-read.ts); null = nothing to give. */
+  async clientOffer(user: AuthenticatedUser, customerId: string, appointmentId: string) {
+    if (!customerId) return { offer: null };
+    const g = await offerAtTill(this.prisma, this.tenantId(user), customerId, appointmentId || null, new Date()).catch(() => null);
+    return { offer: g ? { cents: g.each, left: g.left, min: g.min, until: g.until } : null };
+  }
 
   private tenantId(user: AuthenticatedUser): string {
     const id = resolveTenantScope(user);

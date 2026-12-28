@@ -26,6 +26,8 @@ export interface DealsInput {
   neighbor?: NeighborDeal | null;
   /** rt727: a nail fixed free (`until` for a client just in), points for booking ahead (`by`) */
   fix?: { days: number; until: string | null } | null; ahead?: { points: number; worthCents: number; by: string | null } | null;
+  /** rt729: what is left of "tặng lại", and a first set put right free (`until` only after that first visit) */
+  gain?: { cents: number; left: number; min: number; until: string } | null; redo?: { days: number; until: string | null } | null;
 }
 export type Deal =
   | { kind: 'first'; gift: string }
@@ -35,7 +37,9 @@ export type Deal =
   | { kind: 'group'; tiers: { minSize: number; percent: number }[] }
   | { kind: 'birthday'; gift: string }
   | { kind: 'fix'; days: number; until: string | null }
-  | { kind: 'ahead'; points: number; worthCents: number; by: string | null };
+  | { kind: 'ahead'; points: number; worthCents: number; by: string | null }
+  | { kind: 'gain'; cents: number; left: number; min: number; until: string }
+  | { kind: 'redo'; days: number; until: string | null };
 export interface Deals { visits: { made: number; tiers: { visit: number; percent: number }[]; next: { visit: number; percent: number; left: number } | null } | null; neighbor?: NeighborDeal | null; now: Deal[] }
 
 export function dealsFor(x: DealsInput): Deals {
@@ -48,6 +52,8 @@ export function dealsFor(x: DealsInput): Deals {
     const gift = String(x.visits.gift ?? '').trim();
     if (gift && x.made === 0) now.push({ kind: 'first', gift });
   }
+  if (x.gain) now.push({ kind: 'gain', ...x.gain });
+  if (x.redo) now.push({ kind: 'redo', ...x.redo });
   if (x.ahead) now.push({ kind: 'ahead', ...x.ahead });
   if (x.fix) now.push({ kind: 'fix', ...x.fix });
   if (x.promo?.kind === 'gift' && x.promo.gift) now.push({ kind: 'event', gift: x.promo.gift, what: x.promo.categoryName, until: x.promo.endDate });

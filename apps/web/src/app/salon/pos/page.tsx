@@ -342,6 +342,14 @@ function Register() {
   const [loading, setLoading] = useState(true);
   const [loyalty, setLoyalty] = useState({ enabled: false, redeemCentsPerPoint: 5, minRedeemPoints: 100 });
   const [customerPoints, setCustomerPoints] = useState(0);
+  // rt729: money off a client is still owed from their first visit (a walk-in; a booking has it in its price already)
+  const [owed, setOwed] = useState<{ cents: number; left: number; min: number } | null>(null);
+  useEffect(() => {
+    setOwed(null); if (!token || !customerId || groupId) return; let alive = true;
+    apiFetch<{ offer: { cents: number; left: number; min: number } | null }>(`/pos/client-offer?customerId=${encodeURIComponent(customerId)}${appointmentId ? `&appointmentId=${encodeURIComponent(appointmentId)}` : ''}`, { token })
+      .then((r) => { if (alive) setOwed(r?.offer ?? null); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [token, customerId, appointmentId, groupId]);
   const [redeemInput, setRedeemInput] = useState('');
   // Per-device: route receipts to the reception printer (via the print agent).
   const [printToReception, setPrintToReception] = useState<boolean>(() => {
@@ -959,7 +967,7 @@ function Register() {
     const typedRaw = parseFloat(orderDiscount) || 0;
     const typedDiscount = discountMode === 'PERCENT'
       ? Math.round((subtotal * Math.max(0, Math.min(100, typedRaw))) / 100)
-      : Math.round(Math.max(0, typedRaw) * 100);
+      : Math.max(0, toMinorUnits(orderDiscount, currency)); // the salon's own currency: đồng has no cents
     const promoCents = promo?.appliesDiscount
       ? (promo.kind === 'percent' ? Math.round((subtotal * Math.min(90, promo.value)) / 100) : promo.value)
       : 0;
@@ -2209,6 +2217,14 @@ function Register() {
     </div>
   );
 
+  /** One offer a visit: said only while nothing else has been taken off this bill. */
+  const owedRow = owed && !orderDiscount && !promo && money.itemSavings === 0 && money.subtotal >= owed.min && money.subtotal > 0 ? (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, background: 'var(--c1e293b)', fontSize: 14, lineHeight: 1.4 }}>
+      <span style={{ flex: 1, minWidth: 0 }}>{L(`Khách còn ưu đãi bớt ${fmt(owed.cents)}, ${owed.left} lần`, `This client has ${fmt(owed.cents)} off, ${owed.left} left`)}</span>
+      {canDiscount && <button type="button" onClick={() => { setDiscountMode('AMOUNT'); setOrderDiscount(String(fromMinorUnits(owed.cents, currency))); }} style={smallBtn}>{L('Áp dụng', 'Apply')}</button>}
+    </div>
+  ) : null;
+
   const adjPanel = adj && (
     <div style={{ padding: 10, borderRadius: 12, background: 'var(--c1e293b)', display: 'flex', flexDirection: 'column', gap: 8 }}>
       {adj === 'discount' && (
@@ -2350,6 +2366,7 @@ function Register() {
       </div>
       <div style={{ padding: tightTop ? '8px 16px' : '10px 20px', borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
         {adjButtons}
+        {owedRow}
         {adjPanel}
       </div>
       <div style={{ padding: tightTop ? '8px 16px' : '12px 20px 8px', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
@@ -2373,6 +2390,7 @@ function Register() {
       </div>
       <div style={{ padding: '8px 16px 0', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
         {adjButtons}
+        {owedRow}
         {adjPanel}
         {missingNote}
       </div>
@@ -2402,6 +2420,7 @@ function Register() {
       </div>
       <div style={{ padding: '10px 16px 0', borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
         {adjButtons}
+        {owedRow}
         {adjPanel}
       </div>
       <div style={{ padding: '8px 16px', display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>

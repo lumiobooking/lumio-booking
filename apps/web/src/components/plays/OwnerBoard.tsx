@@ -63,7 +63,7 @@ export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAn
       <BoardCards plays={shown} vi={vi} phone={phone} account={v.peek ? <AccountPeek peek={v.peek} lang={v.market === 'VN' ? 'vi' : 'en'} vi={vi} phone={phone} url={v.accountUrl} /> : undefined} start={done ? undefined : tick} end={done ? state : undefined} more={more} dim={(p) => !done && !fixed(p) && !pick.includes(p.key)} />
 
       {!done && v.road && <RoadSteps road={v.road} plays={picked} vi={vi} phone={phone} />}
-      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}><b style={{ color: C.ink, fontWeight: 600 }}>{T('Luật chung: ', 'House rules: ')}</b>{T('mỗi lần chỉ áp dụng một mức giảm, hệ thống lấy mức cao nhất. Mỗi lần chỉ tặng một món quà.', 'one discount per visit, the highest one. One gift per visit.')}</p>
+      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}><b style={{ color: C.ink, fontWeight: 600 }}>{T('Luật chung: ', 'House rules: ')}</b>{T('mỗi lần đến, khách dùng một ưu đãi: một mức giảm hoặc một món quà.', 'one offer per visit: a discount or a gift.')}</p>
 
       {done ? (!preview && <div><button type="button" onClick={() => setEdit(true)} style={btn(null)}>{T('Đổi lựa chọn', 'Change my choice')}</button></div>) : (
         <div style={{ display: 'grid', gap: 10 }}>

@@ -9,7 +9,7 @@ import type { Peek, PlayFace, Road } from './play-ui';
 
 export const PARTS: { n: 1 | 2 | 3 | 4 | 5; bg: string; vi: [string, string]; en: [string, string] }[] = [
   { n: 1, bg: '#1e4d8c', vi: ['Khách hàng xóm', 'Hạng ưu tiên cho người sống hoặc làm gần tiệm'], en: ['Neighbors', 'A priority tier for people who live or work nearby'] },
-  { n: 2, bg: '#8f2a56', vi: ['Khách mới', 'Để khách yên tâm đến lần đầu'], en: ['New clients', 'So the first visit feels easy'] },
+  { n: 2, bg: '#8f2a56', vi: ['Khách mới', 'Lý do đủ mạnh để đến ngay hôm nay'], en: ['New clients', 'A good reason to come in today'] },
   { n: 3, bg: '#1f4d3a', vi: ['Tự động giữ chân khách', 'Hệ thống tự làm đúng lúc, nhân viên không phải nhớ'], en: ['Keeping clients, automatically', 'Each step on time, nothing for your staff to remember'] },
   { n: 4, bg: '#b4532a', vi: ['Ngày vắng và sự kiện', 'Thêm một món quà vào lúc tiệm vắng hoặc dịp lễ'], en: ['Quiet days and events', 'A small gift in quiet weeks and on holidays'] },
   { n: 5, bg: '#5b3a75', vi: ['Tài khoản của khách', 'Khách mở trên điện thoại, xem ưu đãi và điểm của mình'], en: ['Your client’s own account', 'On their phone: their rewards and points'] },

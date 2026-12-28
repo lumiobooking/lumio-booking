@@ -12,6 +12,8 @@ import { samePersonOf } from '../common/same-person';
 import { DEFAULT_LOYALTY_SETTINGS } from '../settings/settings.constants';
 import { cleanPerks, NEARBY_PERKS_KEY, perksAfter } from '../settings/nearby-perks';
 import { salonYmd } from '../settings/promo-window';
+import { cleanOffers, NEW_OFFERS_KEY } from '../settings/new-client-offers';
+import { redoFor, standingById } from '../promotions/new-offer-read';
 import { cardIsTheirs, pointsView } from './customer-account';
 import { dealsFor } from './deals';
 
@@ -22,13 +24,15 @@ export interface Waiting {
   cardCents: number; currency: string;
   /** rt727: one nail fixed free until; points for booking the next visit by */
   fixUntil?: Date | null; ahead?: { points: number; worthCents: number; by: Date } | null; tz?: string | null;
+  /** rt729: what is left of "tặng lại"; a first set put right free until (salon days) */
+  gain?: { left: number; each: number; min: number; until: string } | null; redoUntil?: string | null;
 }
 
 export async function loadWaiting(prisma: unknown, tenantId: string, customerId: string, now = new Date()): Promise<Waiting | null> {
   const db = prisma as any;
   try {
     const [rows, tenant, me, made, person, cards, last] = await Promise.all([
-      db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'loyalty_settings', 'booking_rules', NEARBY_PERKS_KEY] } }, select: { key: true, value: true } }),
+      db.setting.findMany({ where: { tenantId, key: { in: ['first_visit_discount', 'loyalty_settings', 'booking_rules', NEARBY_PERKS_KEY, NEW_OFFERS_KEY] } }, select: { key: true, value: true } }),
       db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }),
       db.customer.findFirst({ where: { id: customerId, tenantId }, select: { importedVisits: true, neighborAt: true } }),
       db.appointment.count({ where: { tenantId, customerId, status: { in: ['ARRIVED', 'COMPLETED'] } } }),
@@ -44,7 +48,9 @@ export async function loadWaiting(prisma: unknown, tenantId: string, customerId:
     const loyalty = { ...DEFAULT_LOYALTY_SETTINGS, ...(by.get('loyalty_settings') ?? {}) }; const p = pointsView(person?.points ?? 0, loyalty);
     const mine = (cards as any[]).filter((g) => (!g.expiresAt || new Date(g.expiresAt) > now) && (person?.contacts ?? []).some((c) => cardIsTheirs(g.recipientContact, c, c)));
     const perks = cleanPerks(by.get(NEARBY_PERKS_KEY)); const still = perksAfter(perks, last?.endTime ? new Date(last.endTime) : null, now);
+    const offers = cleanOffers(by.get(NEW_OFFERS_KEY)); const who = by.has(NEW_OFFERS_KEY) ? await standingById(db, tenantId, offers, customerId, now, tenant?.timezone ?? null) : null;
     return {
+      gain: who?.gain ?? null, redoUntil: redoFor(offers, who, last?.endTime ? new Date(last.endTime) : null, now, tenant?.timezone ?? null)?.until ?? null,
       fixUntil: perks.fix.only && !me.neighborAt ? null : still.fixUntil, tz: tenant?.timezone ?? null,
       ahead: still.bookBy && loyalty.enabled ? { points: perks.prebook.points, worthCents: perks.prebook.points * loyalty.redeemCentsPerPoint, by: still.bookBy } : null,
       next: next ? { percent: next.percent, left: next.left, online: fv?.appliesTo === 'online' } : null,
@@ -58,7 +64,11 @@ export async function loadWaiting(prisma: unknown, tenantId: string, customerId:
 export function waitingLines(w: Waiting | null, locale: string, reward: boolean): string[] {
   if (!w) return [];
   const vi = locale.startsWith('vi'); const L = (a: string, b: string) => (vi ? a : b); const m = (c: number) => formatMoneyShort(c, w.currency, locale); const out: string[] = [];
-  if (reward && w.next) {
+  const ymd = (d: string) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', month: 'long', day: 'numeric' }).format(new Date(`${d}T12:00:00Z`));
+  if (reward && w.gain) { const g = w.gain; const bill = g.min > 0 ? L(`, cho hóa đơn từ ${m(g.min)}`, ` on a bill of ${m(g.min)} or more`) : ''; out.push(L(`Bớt ${m(g.each)} ${g.left === 1 ? 'cho lần tới' : `mỗi lần, ${g.left} lần tới`}${bill}, đến hết ${ymd(g.until)}`, `${m(g.each)} off ${g.left === 1 ? 'your next visit' : `each of your next ${g.left} visits`}${bill}, until ${ymd(g.until)}`)); }
+  if (w.redoUntil) out.push(L(`Bộ móng chưa ưng? Tiệm sửa lại miễn phí đến hết ${ymd(w.redoUntil)}`, `Not happy with your set? We fix it free until ${ymd(w.redoUntil)}`));
+  // one discount a visit: with an amount off already waiting for the next one, the percent is said only when it comes later
+  if (reward && w.next && !(w.gain && w.next.left === 0)) {
     const on = w.next.online ? L(' khi đặt lịch online', ' when you book online') : '';
     out.push(w.next.left === 0 ? L(`Lần tới bạn được giảm ${w.next.percent}%${on}`, `Your next visit: ${w.next.percent}% off${on}`) : L(`Còn ${w.next.left} lần nữa, rồi giảm ${w.next.percent}%${on}`, `${w.next.left} more visit${w.next.left === 1 ? '' : 's'}, then ${w.next.percent}% off${on}`));
   }

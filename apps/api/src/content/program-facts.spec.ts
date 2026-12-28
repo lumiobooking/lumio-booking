@@ -83,8 +83,14 @@ describe('rt723 the plan of one shop', () => {
     const x = road(shop([0, 0, 0, 0, 0, 0, 0], { booked60: 0 })); expect(x.r.blocked).toMatchObject({ visits: 'take', back: 'take' }); expect(x.r.blocked.off).toBeUndefined();
   });
   it('a gift with nothing on the menu to go with is not offered', () => {
-    const x = road(shop([0, 9, 9, 9, 9, 9, 9], { menu: [{ name: 'Gel manicure', cat: null }] })); expect(Object.keys(x.r.hide).sort()).toEqual(['evToes', 'fix', 'off']);
+    const x = road(shop([0, 9, 9, 9, 9, 9, 9], { menu: [{ name: 'Gel manicure', cat: null }] })); expect(Object.keys(x.r.hide).sort()).toEqual(['art', 'duo', 'evToes', 'fix', 'off', 'redo', 'try1']);
     expect(x.r.steps.flatMap((s) => s.lines.map((l) => l.key))).not.toEqual(expect.arrayContaining(['evToes']));
+  });
+  it('rt729 a shop with hardly anyone in it starts with what brings people today; a price that leaves nothing hides the line', () => {
+    const x = road(shop([0, 0, 1, 0, 0, 1, 1], { booked60: 4 })); expect(step(x, 'first')).toEqual(['gain', 'soon']); expect(step(x, 'second')).toEqual(expect.arrayContaining(['try1']));
+    expect(step(road(shop([0, 9, 3, 4, 9, 12, 14])), 'first')).not.toEqual(expect.arrayContaining(['gain']));
+    const f = readFacts(shop([0, 9, 9, 9, 9, 9, 9])); const c = cleanPlays({ nums: { main: { name: 'x', cents: 3000, min: 60 }, pct: 80 } }, 'NAIL', 'USD'); const p = buildPlays('NAIL', 'USD', c.nums, {}, { board: true, today: T });
+    expect(buildRoad(p, f, boardStates(p, new Map(), startLevels(false), T), T).hide.soon).toMatch(/không còn lợi nhuận/);
   });
   it('every line of the plan is in it once', () => {
     for (const x of [road(shop([0, 9, 3, 4, 9, 12, 14])), road(shop([0, 0, 0, 0, 0, 0, 0], { bookable: false, google: false })), road(shop([0, 5, 5, 6, 6, 9, 9], {}, 'autoNoShow'))]) {

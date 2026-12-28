@@ -1,4 +1,5 @@
 import { cleanPerks, NEARBY_PERKS_KEY, type NearbyPerks } from './nearby-perks';
+import { cleanOffers, NEW_OFFERS_KEY, type NewOffers } from './new-client-offers';
 import { currencyCode, moneyLookOnChange } from '../common/money';
 import { windowProblem } from './booking-window';
 import { cleanRate } from '../pos/order-tax';
@@ -1483,6 +1484,16 @@ export class SettingsService implements OnApplicationBootstrap {
     const next = cleanPerks({ hood: { ...cur.hood, ...patch.hood }, fix: { ...cur.fix, ...patch.fix }, prebook: { ...cur.prebook, ...patch.prebook }, wait: { ...cur.wait, ...patch.wait } });
     await this.writeKey(tenantId, NEARBY_PERKS_KEY, next);
     await this.audit.log({ tenantId, userId: user.userId, action: 'settings.nearby_perks_updated', resourceType: 'tenant', resourceId: tenantId, metadata: JSON.parse(JSON.stringify(next)) });
+    return next;
+  }
+
+  /** rt729: the offers for new clients (settings/new-client-offers.ts). */
+  async getNewOffers(tenantId: string): Promise<NewOffers> { return cleanOffers(await this.readKey<unknown>(tenantId, NEW_OFFERS_KEY, {})); }
+  async updateNewOffers(user: AuthenticatedUser, patch: { [K in keyof NewOffers]?: Partial<NewOffers[K]> }): Promise<NewOffers> {
+    const tenantId = this.tenantId(user); const cur = await this.getNewOffers(tenantId);
+    const next = cleanOffers(Object.fromEntries(Object.entries(cur).map(([k, v]) => [k, { ...v, ...(patch[k as keyof NewOffers] ?? {}) }])));
+    await this.writeKey(tenantId, NEW_OFFERS_KEY, next);
+    await this.audit.log({ tenantId, userId: user.userId, action: 'settings.new_offers_updated', resourceType: 'tenant', resourceId: tenantId, metadata: JSON.parse(JSON.stringify(patch)) });
     return next;
   }
 

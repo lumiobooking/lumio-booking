@@ -31,6 +31,7 @@ import { useHorizontalScroll } from '../../../lib/useHorizontalScroll';
 import { InstallAppButton } from '../../../components/InstallAppButton';
 import { uiLocale } from '../../../lib/datetime';
 import { todayInZone } from '../../../lib/salon-clock';
+import { choiceWords, givenWords, offerCard, pageChoices, totalWith, visitOf, type NewOffers, type PageChoice, type PickKey, type VisitCtx } from '../../../lib/new-offers';
 import { planOpeningBar } from '../../../lib/opening-bar';
 import { bookLangForCountry, setBookLang, setBookIndustry, bt, btf, bookLocale, bookLang } from '../../../lib/i18n-book';
 import { cartCopy, type ArtKind } from '../../../lib/cart-art';
@@ -136,6 +137,8 @@ interface Salon {
   freeFixDays?: number;
   /** rt728: people who live or work nearby join once and come first. */
   neighbor?: NeighborDeal | null;
+  /** rt729: the offers for new clients; who is new is checked when they book. */
+  newOffers?: NewOffers | null;
   /** rt546: the salon sells gift cards online. */
   giftShop?: boolean;
   rating?: { value: number; count: number } | null;
@@ -447,6 +450,7 @@ export default function PublicBookingPage() {
   const [slot, setSlot] = useState<Slot | null>(null);
   const [avail, setAvail] = useState<Availability | null>(null);
   const [nearZip, setNearZip] = useState(''); // rt728
+  const [offerPick, setOfferPick] = useState<PickKey | null>(null); // rt729: null = the best one
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', birthDate: '', partySize: '1' });
   // Home services (industry SERVICE): where to come. Sent as the booking's location.
   const [address, setAddress] = useState('');
@@ -515,6 +519,9 @@ export default function PublicBookingPage() {
   const accent = season?.accent ?? baseAccent;
   // The salon's own button colours (Settings → Branding); empty = the accent.
   const btnVars = buttonVars(salon?.branding, accent);
+  // rt729: the free nail has its own button, it is not one more line of the menu
+  const tryId = salon?.newOffers?.tryNail?.serviceId ?? null; const trying = !!tryId && serviceId === tryId;
+  const listed = useMemo(() => (tryId ? services.filter((s) => s.id !== tryId) : services), [services, tryId]);
   const service = services.find((s) => s.id === serviceId) ?? null;
   const employee = staff.find((s) => s.id === staffId) ?? null;
   // The "choose your tech" step only earns its place when there are at least two
@@ -949,7 +956,7 @@ export default function PublicBookingPage() {
           // back of this validated booking (a guest has no phone of their own,
           // and a separate public booking without one is refused).
           ...(isGroup ? { guests: extraGuests.map((g, gi) => ({ firstName: g.name.trim() || `Guest ${gi + 2}`, serviceIds: g.serviceIds, ...(guestPicked(g).length ? { addonIds: guestPicked(g).map((a) => a.id) } : {}) })) } : {}),
-          smsConsent,
+          smsConsent, offerPick: chosen?.key,
           neighborZip: forFriend ? undefined : nearZip.trim() || undefined,
           referralCode: (forFriend && acct?.referral?.code) || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('ref') : null) || undefined,
           // Campaign attribution: capture UTM from THIS page's URL. For plugin
@@ -1010,7 +1017,7 @@ export default function PublicBookingPage() {
       const myTech = techOf(body?.booking);
       setResult({ paymentStatus: body?.payment?.status ?? null, tech: myTech, manageToken: typeof body?.manageToken === 'string' ? body.manageToken : undefined });
       const when = `${slot.start.toLocaleDateString(bookLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} · ${fmtTime(slot.start)}`;
-      const booked = [...done, `${when} · ${allLines.map((l) => l.name).join(', ')}${isGroup ? ` — ${form.firstName || 'You'}` : ''}${isGroup && myTech ? ` · ${techPhrase(myTech)}` : ''}`];
+      const booked = [...done, `${when} · ${allLines.map((l) => l.name).join(', ')}${isGroup ? ` — ${form.firstName || 'You'}` : ''}${isGroup && myTech ? ` · ${techPhrase(myTech)}` : ''}${(() => { const g = givenWords(body?.booking?.newOffer, fmtShort, bookLang() === 'vi'); return g ? ` · ${g}, ${fmt(body.booking.priceCents)}` : ''; })()}`];
 
       // Group guests were booked by the server in the same request — read back
       // what happened to each one. Only a name was sent (no phone/email), so
@@ -1207,6 +1214,20 @@ export default function PublicBookingPage() {
         }),
       ]
     : null;
+  // rt729: what each person of this visit may choose from. The booker chooses; the group offer goes to everybody whose bill is large enough.
+  const offerCtx = (svcs: Service[], extra: number, now: number): VisitCtx => {
+    const ticket = svcs.reduce((a, s) => a + svcNetCents(s), 0) + extra; const at = slot ? new Date(salon?.timezone ? wallTimeToISO(slot.start, salon.timezone) : slot.start.toISOString()).getTime() : now;
+    const pg = salon?.promoGift; const d = slot ? dayKey(slot.start) : ''; const event = pg && d >= pg.startDate && d <= pg.endDate && (!pg.categoryId || svcs.some((s) => s.categoryId === pg.categoryId)) ? pg.gift : '';
+    return { sameDay: !!slot && d === dayKey(todayInZone(salon?.timezone)), lead: Math.max(0, (at - now) / 60_000), party: partyCount, ticket, pctCents: Math.max(0, ticket - svcs.reduce((a, s) => a + lineFor(s).priceCents, 0) - extra), eventGift: event, ...visitOf(svcs.map((s) => ({ name: s.name, cat: categories.find((c) => c.id === s.categoryId)?.name ?? null }))) };
+  };
+  const addonCents = selectedAddons.reduce((a, x) => a + x.priceCents, 0); const myCtx = offerCtx(cartServices, addonCents, Date.now());
+  const offers: PageChoice[] = step === 4 && slot && !trying && visitCart.length === 0 && unpricedN === 0 ? pageChoices(salon?.newOffers, myCtx) : [];
+  const chosen = offers.find((x) => x.key === offerPick) ?? offers[0] ?? null;
+  // what the friends pay with the group offer, each on their own bill
+  const friendsWith = isGroup && salon?.newOffers?.trio ? extraGuests.reduce((sum, g) => { const c = offerCtx(g.serviceIds.map((id) => services.find((s) => s.id === id)).filter((s): s is Service => !!s), guestPicked(g).reduce((a, x) => a + x.priceCents, 0), Date.now()); const t = pageChoices(salon.newOffers, c).find((x) => x.key === 'trio'); return sum + (t && t.cents > c.pctCents ? totalWith(t, c) : c.ticket - c.pctCents); }, 0) : guestCents;
+  /** "$10", not "$10.00", in a line of words */
+  const fmtShort = (c: number) => fmt(c).replace(/[.,]00(?=\D*$)/, (x) => ((rules.priceDecimals ?? 2) === 2 ? '' : x));
+  const startTry = () => { if (!tryId) return; setServiceId(tryId); setExtraServiceIds([]); setAddonIds([]); setStaffId(''); setSlot(null); setSelectedDate(todayInZone(salon?.timezone)); setStep(3); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const removeFor = (who: number, id: string) => {
     if (who === 0) { removeLine(id); return; }
     setExtraGuests((gs) => gs.map((g, k) => (k === who - 1 ? { ...g, serviceIds: g.serviceIds.filter((x) => x !== id), addonIds: (g.addonIds ?? []).filter((x) => x !== id) } : g)));
@@ -1427,7 +1448,7 @@ export default function PublicBookingPage() {
   if (launcher) {
     return (
       <Shell accent={accent} fullscreen={false} vars={btnVars}>
-        <Launcher salon={salon} accent={accent} onOpen={openFull} rules={rules} services={services} />
+        <Launcher salon={salon} accent={accent} onOpen={openFull} rules={rules} services={listed} />
       </Shell>
     );
   }
@@ -1572,7 +1593,8 @@ export default function PublicBookingPage() {
                       </span>
                     </div>
                   )}
-                  <ProgramBanner near={salon?.neighbor} fixDays={salon?.freeFixDays} pg={salon?.promoGift} fv={salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
+                  {salon?.newOffers && <NewOffersCard o={salon.newOffers} fmt={fmtShort} accent={accent} hidePrices={hidePrices} onTry={salon.newOffers.tryNail && salon.newOffers.tryNail.left > 0 && !isGroup && visitCart.length === 0 ? startTry : undefined} />}
+                  <ProgramBanner near={salon?.neighbor} fixDays={salon?.freeFixDays} pg={salon?.promoGift} fv={salon?.newOffers?.off && salon.firstVisit ? { ...salon.firstVisit, gift: '' } : salon?.firstVisit} gr={salon?.groupDiscount} today={dayKey(todayInZone(salon?.timezone))} />
                   {salon?.giftShop && (
                     <a href={`/gift-shop/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 13, fontWeight: 600, color: 'var(--c7c5c22)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
                       🎁 {bt('Buy a gift card')}
@@ -1583,7 +1605,7 @@ export default function PublicBookingPage() {
                       and step 3 already asks for both. Two pickers for one answer made people
                       wonder what they had missed. What the visitor actually needs at this
                       point is a single fact — "is there room soon?" — so we state it. */}
-                  <SoonestBar rules={rules} services={services} accent={accent} timezone={salon?.timezone} />
+                  <SoonestBar rules={rules} services={listed} accent={accent} timezone={salon?.timezone} />
 
                   {/* Group tabs. They only exist once the booker adds a friend —
                       the solo flow never shows them. Every guest picks their own
@@ -1628,7 +1650,7 @@ export default function PublicBookingPage() {
                   )}
 
                   <ServicePicker
-                    services={services} categories={categories}
+                    services={listed} categories={categories}
                     selectedIds={activeGuest === 0 ? pickedServiceIds : (extraGuests[activeGuest - 1]?.serviceIds ?? [])}
                     onToggle={activeGuest === 0 ? toggleService : (id) => {
                       setExtraGuests((gs) => gs.map((g, k) => k === activeGuest - 1
@@ -1695,7 +1717,8 @@ export default function PublicBookingPage() {
               {step === 4 && slot && (
                 <>
                 <ConfirmStep
-                  promoGift={(() => { const pg = salon?.promoGift; const d = slot ? dayKey(slot.start) : ''; return pg && d >= pg.startDate && d <= pg.endDate && (!pg.categoryId || pickedServiceIds.some((id) => services.find((x) => x.id === id)?.categoryId === pg.categoryId)) ? pg.gift : ''; })()}
+                  offers={offers.length && salon?.newOffers ? { list: offers.map((x) => ({ key: x.key, first: x.first, ...choiceWords(x, salon.newOffers!, fmtShort, bookLang() === 'vi') })), at: chosen!.key, pick: setOfferPick, total: totalWith(chosen!, myCtx) + (isGroup ? friendsWith : 0), first: chosen!.first } : undefined}
+                  promoGift={offers.length ? '' : (() => { const pg = salon?.promoGift; const d = slot ? dayKey(slot.start) : ''; return pg && d >= pg.startDate && d <= pg.endDate && (!pg.categoryId || pickedServiceIds.some((id) => services.find((x) => x.id === id)?.categoryId === pg.categoryId)) ? pg.gift : ''; })()}
                   onRepick={timeError && selectedDate ? () => { setError(null); setTimeError(false); setSlot(null); setSelectedDate(new Date(selectedDate.getTime())); setStep(3); } : undefined}
                   unpriced={party ? party.reduce((n, g) => n + g.lines.filter((x) => x.noPrice).length, 0) : unpricedN} salon={salon} slot={slot} employee={employee} lines={allLines} fmt={fmt} totalCents={grand ? grand.cents : totalCents} party={party}
                   depositCents={depositCents} cardFee={salon?.cardFee} rules={rules} paymentType={paymentType} setPaymentType={setPaymentType}
@@ -3064,7 +3087,9 @@ function TimePicker({ rules, salon, selectedDate, slot, avail, dealOn, staffId, 
 // ---------------------------------------------------------------------------
 // Step 4 · Confirm — appointment card, services, your details, payment.
 // ---------------------------------------------------------------------------
-function ConfirmStep({ promoGift, onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress, nearZip, setNearZip, who }: {
+function ConfirmStep({ offers, promoGift, onRepick, unpriced, salon, slot, employee, lines, fmt, totalCents, depositCents, cardFee, rules, paymentType, setPaymentType, canPayFull, payFull, setPayFull, form, setForm, smsConsent, setSmsConsent, accent, error, infoOk, isMobile, party, address, setAddress, nearZip, setNearZip, who }: {
+  /** rt729: the one offer of this visit, and the bill with it. `first`: only for a first visit, checked by phone. */
+  offers?: { list: { key: PickKey; first: boolean; title: string; sub: string }[]; at: PickKey; pick: (k: PickKey) => void; total: number; first: boolean };
   /** rt711: what this very visit is given by the running promotion ('' = nothing). */
   promoGift?: string;
   /** rt444 — signed in: book as me, or for a friend (credits my invite). */
@@ -3149,7 +3174,8 @@ function ConfirmStep({ promoGift, onRepick, unpriced, salon, slot, employee, lin
         })()}
         <UnpricedNote cents={totalCents} unpriced={unpriced ?? 0} />
         {promoGift && <div style={{ fontSize: 13, color: '#7c5c22', background: '#fdf7ee', border: '1px solid #f0e2cc', borderRadius: 8, padding: '8px 11px', marginTop: 8, lineHeight: 1.5, fontWeight: 600 }}>🎁 {btf('Your booking comes with: {gift}. Nothing to enter.', { gift: promoGift })}</div>}
-        {salon?.firstVisit?.enabled && ((salon.firstVisit.rules?.length ?? 0) > 0 || !!salon.firstVisit.gift) && (
+        {offers && <OfferPick {...offers} accent={accent} fmt={fmt} plain={totalCents} />}
+        {!offers && salon?.firstVisit?.enabled && ((salon.firstVisit.rules?.length ?? 0) > 0 || !!salon.firstVisit.gift) && (
           <div style={{ fontSize: 12, color: '#7c5c22', background: '#fdf7ee', border: '1px solid #f0e2cc', borderRadius: 8, padding: '7px 11px', marginTop: 8, lineHeight: 1.5 }}>
             {(salon.firstVisit.rules?.length ?? 0) > 0
               ? '🎁 Visit reward: we check your visit count automatically (by phone/email) and the matching discount is applied to your booking price.'
@@ -3875,6 +3901,45 @@ function windowSpan(w: PromoWindow | undefined, today: string): string {
   if (upcoming) return ` · ${btf('from {date}', { date: f(w.startDate!) })}`;
   if (w.endDate) return ` · ${btf('until {date}', { date: f(w.endDate) })}`;
   return '';
+}
+
+/** rt729: "Khách mới" — what a first visit gets, and one nail to try. Folded after two lines so the menu stays in view. */
+function NewOffersCard({ o, fmt, accent, onTry, hidePrices }: { o: NewOffers; fmt: (c: number) => string; accent: string; onTry?: () => void; hidePrices: boolean }) {
+  const vi = bookLang() === 'vi'; const [all, setAll] = useState(false); const T = (v: string, e: string) => (vi ? v : e);
+  const lines = offerCard(o, fmt, vi); const shown = all ? lines : lines.slice(0, 2);
+  if (!lines.length && !onTry) return null;
+  return (
+    <section aria-label={T('Khách mới', 'New clients')} style={{ background: '#fff', border: `1px solid ${tint(accent, 0.28)}`, borderRadius: 14, padding: '14px 16px', margin: '0 0 12px', display: 'grid', gap: 10 }}>
+      <div><b style={{ display: 'block', fontSize: 16, fontWeight: 600, color: INK, lineHeight: 1.35 }}>{T('Lần đầu đến tiệm?', 'New here?')}</b><span style={{ fontSize: 14, color: '#475569', lineHeight: 1.45 }}>{T('Mỗi lần đến, bạn chọn một ưu đãi.', 'One offer per visit, your choice.')}</span></div>
+      {onTry && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: tint(accent, 0.07), borderRadius: 12, padding: '12px 14px' }}>
+          <span style={{ flex: '1 1 180px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 15, fontWeight: 600, color: INK, lineHeight: 1.35 }}>{T('Thử một móng miễn phí hôm nay', 'Try one nail free today')}</b><span style={{ fontSize: 14, color: '#475569', lineHeight: 1.45 }}>{T(`Khoảng 10 phút, còn ${o.tryNail!.left} chỗ. Ưng rồi mới làm cả bộ.`, `About 10 minutes, ${o.tryNail!.left} left today. Like it? Then the full set.`)}</span></span>
+          <button type="button" onClick={onTry} style={{ font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 44, padding: '0 18px', borderRadius: 999, border: `1.5px solid ${accent}`, background: '#fff', color: accent, cursor: 'pointer' }}>{T('Chọn giờ', 'Pick a time')}</button>
+        </div>
+      )}
+      {!hidePrices && shown.map((l, i) => <div key={l.title} style={{ borderTop: i ? '1px solid #eef1f6' : 0, paddingTop: i ? 10 : 0 }}><b style={{ display: 'block', fontSize: 15, fontWeight: 600, color: INK, lineHeight: 1.35 }}>{l.title}</b>{l.sub && <span style={{ fontSize: 14, color: '#64748b', lineHeight: 1.45 }}>{l.sub}</span>}</div>)}
+      {!hidePrices && lines.length > 2 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} style={{ justifySelf: 'start', font: 'inherit', fontSize: 14, fontWeight: 600, minHeight: 36, padding: 0, border: 0, background: 'none', color: accent, cursor: 'pointer' }}>{all ? T('Thu gọn', 'Show less') : T(`Xem thêm ${lines.length - 2} ưu đãi`, `${lines.length - 2} more offers`)}</button>}
+    </section>
+  );
+}
+
+/** rt729: one offer a visit, chosen before booking. The price is confirmed by the salon's own check of the phone. */
+function OfferPick({ list, at, pick, total, first, accent, fmt, plain }: { list: { key: PickKey; first: boolean; title: string; sub: string }[]; at: PickKey; pick: (k: PickKey) => void; total: number; first: boolean; accent: string; fmt: (c: number) => string; plain: number }) {
+  const vi = bookLang() === 'vi'; const T = (v: string, e: string) => (vi ? v : e); const news = list.some((x) => x.first);
+  return (
+    <div style={{ borderTop: '1px solid #eef1f6', marginTop: 12, paddingTop: 12, display: 'grid', gap: 8 }}>
+      <b style={{ fontSize: 15, fontWeight: 600, color: INK }}>{list.length > 1 ? (news ? T('Lần đầu đến tiệm? Chọn một ưu đãi', 'First visit? Choose one offer') : T('Chọn một ưu đãi', 'Choose one offer')) : news ? T('Ưu đãi cho lần đầu', 'Your first-visit offer') : T('Ưu đãi của bạn', 'Your offer')}</b>
+      <div role="radiogroup" style={{ display: 'grid', gap: 8 }}>
+        {list.map((x) => { const on = x.key === at; return (
+          <button key={x.key} type="button" role="radio" aria-checked={on} onClick={() => pick(x.key)} style={{ font: 'inherit', textAlign: 'left', display: 'flex', gap: 12, alignItems: 'center', minHeight: 56, padding: '8px 14px', borderRadius: 12, cursor: 'pointer', border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? tint(accent, 0.07) : '#fff', color: INK }}>
+            <span aria-hidden style={{ width: 18, height: 18, borderRadius: 9, flex: 'none', boxSizing: 'border-box', border: on ? `5px solid ${accent}` : '1.5px solid #94a3b8' }} />
+            <span style={{ minWidth: 0 }}><b style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.35 }}>{x.title}</b><span style={{ fontSize: 14, color: '#64748b', lineHeight: 1.4 }}>{x.sub}</span></span>
+          </button>); })}
+      </div>
+      {total !== plain && !HIDE_PRICES && <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, color: INK, fontSize: 15 }}><span>{T('Tổng với ưu đãi này', 'Total with this offer')}</span><span>{fmt(total)}</span></div>}
+      {first && <span style={{ fontSize: 13, color: '#64748b', lineHeight: 1.45 }}>{T('Dành cho lần đầu đến tiệm. Tiệm kiểm tra theo số điện thoại khi bạn đặt.', 'For your first visit here. We check by phone when you book.')}</span>}
+    </div>
+  );
 }
 
 function ProgramBanner({ pg, fv, gr, today, fixDays = 0, near }: {

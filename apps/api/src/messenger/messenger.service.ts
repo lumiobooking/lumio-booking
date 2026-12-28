@@ -12,6 +12,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { onSale, salePrice } from '../common/discount';
 import { discountRules, promoKnowledge, type PromoInputs } from './promo-knowledge';
 import { cleanPerks, NEARBY_PERKS_KEY } from '../settings/nearby-perks';
+import { cleanOffers, NEW_OFFERS_KEY, offerLines } from '../settings/new-client-offers';
 import { loadPromos } from '../promotions/promo-read';
 import { promotionLines } from '../promotions/promo-run';
 import { aiPriceText } from '../common/price-label';
@@ -7764,7 +7765,7 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
   /** The salon's promotions as the chat sees them (promo-knowledge.ts): this salon's settings only, read under its own id. */
   private async chatPromoLines(tenantId: string, services: { categoryId?: string | null; category: { name: string } | null }[]): Promise<string[]> {
     const rows = await this.prisma.setting.findMany({
-      where: { tenantId, key: { in: ['weekday_discounts', 'date_discounts', 'first_visit_discount', 'group_discount', NEARBY_PERKS_KEY] } },
+      where: { tenantId, key: { in: ['weekday_discounts', 'date_discounts', 'first_visit_discount', 'group_discount', NEARBY_PERKS_KEY, NEW_OFFERS_KEY, 'booking_rules'] } },
       select: { key: true, value: true },
     });
     const today = dayKeyTz(new Date(), await this.tzOf(tenantId));
@@ -7781,7 +7782,8 @@ ${aiInstruction || '(no facts loaded yet — capture the lead and let the team a
       group: (by.get('group_discount') ?? null) as PromoInputs['group'],
     };
     const perks = cleanPerks(by.get(NEARBY_PERKS_KEY)); const fix = perks.fix; // rt727, rt728
-    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online'), ...(perks.hood.enabled ? [`- Neighbor program: clients who live or work nearby${perks.hood.zips.length ? ` (postal codes ${perks.hood.zips.join(', ')})` : ''} join free, by ${perks.hood.zips.length ? 'entering their postal code' : 'ticking the box'} when they book online or in their account.${perks.hood.double ? ' They earn double points.' : ''}${perks.wait.enabled ? ' They hear first when a time opens up.' : ''}`] : []), ...(fix.enabled ? [`- Free repair${fix.only ? ' (neighbors only)' : ''}: one broken nail is fixed free within ${fix.days} days after a visit here (nail art and stones not included)`] : [])];
+    const newcomers = by.has(NEW_OFFERS_KEY) ? offerLines(cleanOffers(by.get(NEW_OFFERS_KEY)), (c) => formatMoneyShort(c, (by.get('booking_rules') as { currency?: string } | undefined)?.currency || 'USD')) : []; // rt729
+    return [...run, ...promoKnowledge(inputs, { today, categoryName: (id) => names.get(id) }, 'online'), ...newcomers, ...(perks.hood.enabled ? [`- Neighbor program: clients who live or work nearby${perks.hood.zips.length ? ` (postal codes ${perks.hood.zips.join(', ')})` : ''} join free, by ${perks.hood.zips.length ? 'entering their postal code' : 'ticking the box'} when they book online or in their account.${perks.hood.double ? ' They earn double points.' : ''}${perks.wait.enabled ? ' They hear first when a time opens up.' : ''}`] : []), ...(fix.enabled ? [`- Free repair${fix.only ? ' (neighbors only)' : ''}: one broken nail is fixed free within ${fix.days} days after a visit here (nail art and stones not included)`] : [])];
   }
 
   /**

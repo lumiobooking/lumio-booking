@@ -13,12 +13,13 @@ import { CampaignsService } from '../campaigns/campaigns.service';
 import { GiftCardsService } from '../gift-cards/gift-cards.service';
 import { currentRun, readStore, PROMO_RUNS_KEY } from '../promotions/promo-run';
 import { PromoRunService } from './promo-run.service';
-import { BOARD_SETTINGS, EVENT_AHEAD, boardStates, eventAsk, giftWords, pointsFor, tiersOf, visitPatch, visitTiers, type BoardState } from './program-board';
+import { ART_GIFT, BOARD_SETTINGS, EVENT_AHEAD, boardStates, eventAsk, giftWords, pointsFor, tiersOf, visitPatch, visitTiers, type BoardState } from './program-board';
 import { HOLDS, buildRoad, readFacts, seedLevels, type Need, type Road, type ShopFacts, type VisitRow } from './program-facts';
 import { GrowthService } from '../growth/growth.service';
 import { addDaysToKey, startOfDayTz } from '../common/salon-time';
 import { salonYmd } from '../settings/promo-window';
 import { cleanZips } from '../settings/nearby-perks';
+import { GAIN_DAYS, GAIN_TIMES, readTag } from '../settings/new-client-offers';
 import { parseAddress } from './region-events';
 import { bookingReady } from '../support/booking-ready';
 import { publicWebBase } from '../common/public-url.util';
@@ -332,7 +333,14 @@ export class ProgramPlaysService {
       const wait = Math.round((Date.parse(sp.from) - Date.parse(today)) / 86_400_000) - EVENT_AHEAD;
       return [p.key, mine ? cur!.status : wait > 0 ? 'later' : cur ? 'busy' : 'make'];
     }));
-    return { on, events, ahead: EVENT_AHEAD };
+    return { on, events, ahead: EVENT_AHEAD, used: await this.usedOf(tenantId) };
+  }
+
+  /** rt729: visits given each new-client offer in the last 30 days, so nobody has to guess which one brings people in. Cancelled ones and no-shows do not count. */
+  private async usedOf(tenantId: string): Promise<Record<string, number>> {
+    const rows: Row[] = await Promise.resolve(this.db.appointment?.findMany?.({ where: { tenantId, newOffer: { not: null }, status: { notIn: ['CANCELLED', 'REJECTED', 'NO_SHOW'] }, createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } }, select: { newOffer: true }, take: 5000 })).catch(() => []) ?? [];
+    const out: Record<string, number> = {}; for (const r of rows) { const t = readTag(r.newOffer)?.key; if (t) { const k = t === 'try' ? 'try1' : t; out[k] = (out[k] ?? 0) + 1; } }
+    return out;
   }
 
   /** Start one agreed line, or stop it. The write goes through the feature's own service. */
@@ -345,6 +353,7 @@ export class ProgramPlaysService {
     const state = (await this.statesOf(tenantId, s, c, plays, today))[key];
     if (on && state === 'other') throw new BadRequestException(`Tiệm đang chạy mức khác cho “${play.title}”. Vui lòng bấm Mở để kiểm tra trước.`);
     if (on && play.loss) throw new BadRequestException(play.loss);
+    if (on && play.board.thin) throw new BadRequestException(`${play.board.thin}. Vui lòng kiểm tra giá, phần chia cho thợ và vật tư.`);
     // rt723: a reward counted by visits, where nobody marks a visit, would never come — or go to the wrong person
     if (on) { const need = (await this.forShop(tenantId, s, c, [], today)).road; const k = need?.blocked[key]; if (k && HOLDS.includes(k)) throw new BadRequestException(`Cần chuẩn bị trước: ${need!.needs.find((n: Need) => n.key === k)?.vi ?? ''}.`); }
     if (on ? state !== 'on' : state === 'on') await this.write(user, tenantId, s, c, plays, key, on, today);
@@ -359,14 +368,32 @@ export class ProgramPlaysService {
   private async write(user: AuthenticatedUser, tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], key: string, on: boolean, today: string) {
     const v = c.nums.lv; const vn = s.currency === 'VND'; const set = this.settings;
     const need = <T>(x: T | undefined): T => { if (!x) throw new BadRequestException('Vui lòng bấm Mở để bật ở đúng mục.'); return x; };
-    const fresh = { startDate: null, endDate: null };
+    const fresh = { startDate: null, endDate: null }; const give = plays.find((p) => p.key === key)?.board?.give ?? { cents: 0, min: 0 };
     if (key === 'off' || key === 'visits') {
       const cur = await need(set).getFirstVisitDiscount(tenantId);
       await need(set).updateFirstVisitDiscount(user, visitPatch(cur, today, key === 'off' ? { gift: on ? giftWords(plays.find((p) => p.key === 'off')) : '' } : { tiers: on ? visitTiers(v) : [] }, vn));
+      if (key === 'off') await need(set).updateNewOffers(user, { off: { enabled: on, min: give.min } });
+    } else if (key === 'gain') {
+      // stopped: whoever came in while it ran still gets what they were told
+      const cur = await need(set).getNewOffers(tenantId);
+      await need(set).updateNewOffers(user, { gain: on ? { enabled: true, each: give.cents, min: give.min, times: GAIN_TIMES, days: GAIN_DAYS, from: cur.gain.from ?? today, to: null } : { enabled: false, to: today } });
+    } else if (key === 'trio') {
+      await need(set).updateNewOffers(user, { trio: { enabled: on, each: give.cents, min: give.min } });
+    } else if (key === 'soon') {
+      await need(set).updateNewOffers(user, { soon: { enabled: on, cents: give.cents, hours: 2, min: give.min } });
+    } else if (key === 'duo') {
+      await need(set).updateNewOffers(user, { duo: { enabled: on, cents: give.cents, min: give.min } });
+    } else if (key === 'art') {
+      await need(set).updateNewOffers(user, { art: { enabled: on, gift: vn ? ART_GIFT.vi : ART_GIFT.en, min: give.min } });
+    } else if (key === 'redo') {
+      await need(set).updateNewOffers(user, { redo: { enabled: on, days: v.redo } });
+    } else if (key === 'try1') {
+      const serviceId = await this.tryService(user, tenantId, s, on);
+      await need(set).updateNewOffers(user, { tryNail: { enabled: on, perDay: v.tries, serviceId } });
     } else if (key === 'quiet') {
       await need(set).updateWeekdayDiscounts(user, on ? { enabled: true, rules: v.days.map((day) => ({ day, categoryId: null, percent: v.quiet })), appliesTo: 'online', message: vn ? 'Ngày thoáng, giá nhẹ hơn' : 'Book on a quieter day and save!', ...fresh } : { enabled: false });
     } else if (key === 'two') {
-      await need(set).updateGroupDiscount(user, on ? { enabled: true, tiers: tiersOf(v), message: vn ? 'Đi cùng nhau, cả nhóm được giảm' : 'Bring your friends and save!', appliesTo: 'all', ...fresh } : { enabled: false });
+      await need(set).updateGroupDiscount(user, on ? { enabled: true, tiers: tiersOf(v), message: vn ? 'Đi cùng nhau, cả hai được giảm' : 'Bring your friends and save!', appliesTo: 'all', ...fresh } : { enabled: false });
     } else if (key === 'pts') {
       await need(set).updateLoyalty(user, on ? { enabled: true, earnPointsPerDollar: 1, redeemCentsPerPoint: 5, minRedeemPoints: 100 } : { enabled: false });
     } else if (key === 'invite') {
@@ -418,6 +445,18 @@ export class ProgramPlaysService {
     } else if (key === 'thanks') {
       await need(this.campaigns).updateSettings(user, { thanks: on ? { enabled: true, email: true, sms: false, daysSince: 1 } : { enabled: false } } as never);
     } else throw new NotFoundException('Không tìm thấy chương trình này.');
+  }
+  /** rt729: the free nail is a line of its own on this salon's menu, so it takes a real chair, a real technician and the usual reminders. One per salon; off = taken off the menu, kept for the visits that point at it. */
+  private async tryService(user: AuthenticatedUser, tenantId: string, s: Shop, on: boolean): Promise<string | null> {
+    const id = (await this.settings!.getNewOffers(tenantId)).tryNail.serviceId; const vn = s.currency === 'VND';
+    const have: Row = id ? await this.db.service.findFirst({ where: { id, tenantId }, select: { id: true } }) : null;
+    if (!on) { if (have) await this.db.service.updateMany({ where: { id: have.id, tenantId }, data: { isActive: false } }); }
+    const data = { name: vn ? 'Thử một móng miễn phí' : 'Try one nail free', description: vn ? 'Dành cho khách mới, trong hôm nay. Khoảng 10 phút.' : 'For new clients, today only. About 10 minutes.', durationMinutes: 15, priceCents: 0, isFree: true, isActive: true, archivedAt: null };
+    if (on && have) await this.db.service.updateMany({ where: { id: have.id, tenantId }, data });
+    const made: Row = on && !have ? await this.db.service.create({ data: { ...data, tenantId, currency: s.currency, sortOrder: 9999, turnValue: 0 }, select: { id: true } }) : null;
+    // the chat, the calls and the booking page read the menu again
+    await this.db.auditLog?.create({ data: { tenantId, userId: user.userId, action: on ? (made ? 'service.created' : 'service.updated') : 'service.updated', resourceType: 'service', resourceId: made?.id ?? have?.id ?? null, metadata: { freeNail: on } } }).catch(() => undefined);
+    return made?.id ?? have?.id ?? null;
   }
   /** rt728: the postal codes around the shop: what the team wrote, else what Lumio has on file for the shop. `tick`: people there do not go by codes. */
   private async hoodOf(tenantId: string): Promise<{ zips: string[]; tick: boolean; saved: boolean }> {
@@ -491,7 +530,7 @@ export class ProgramPlaysService {
     const next = await this.change(tenantId, s, (now) => {
       const c = now.sent ? { ...now, nums: seen?.board ? { ...now.nums, lv: { ...seen.nums.lv, own: true } } : now.nums } : auto.on === 'auto' && auto.config ? { ...now, nums: { ...auto.config.nums, lv: { ...auto.config.nums.lv, own: true } }, off: auto.config.off, sent: true, sentAt: new Date().toISOString() } : null;
       if (!c) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
-      const plays = this.playsOf(s, c).filter((p) => !c.off.includes(p.key) && !auto.road?.hide[p.key]);
+      const plays = this.playsOf(s, c).filter((p) => !c.off.includes(p.key) && !auto.road?.hide[p.key] && !p.board?.thin);
       try {
         const a = cleanAnswer(plays, body, new Date()); if (!('yes' in a)) return { ...c, ask: a.ask };
         // a line the shop already runs exactly as agreed is running, not waiting for somebody

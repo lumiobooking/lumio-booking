@@ -7,6 +7,7 @@ import {
   IsEmail,
   IsEnum,
   IsISO8601,
+  IsIn,
   IsInt,
   Max,
   Min,
@@ -233,6 +234,8 @@ export class CreateBookingDto {
   @IsOptional() @IsString() @MaxLength(120) utmTerm?: string;
   /** Promo code from a campaign link (?offer=BDAY30). */
   @IsOptional() @IsString() @MaxLength(16) offerCode?: string;
+  /** rt729: the one offer a client chose for this visit (settings/new-client-offers.ts). Checked again on the server. */
+  @IsOptional() @IsIn(['trio', 'soon', 'duo', 'off', 'art', 'event', 'gain', 'pct']) offerPick?: string;
   // Google click ids can be long opaque tokens.
   @IsOptional() @IsString() @MaxLength(300) gclid?: string;
   @IsOptional() @IsString() @MaxLength(300) gbraid?: string;

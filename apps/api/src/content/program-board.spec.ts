@@ -17,13 +17,13 @@ const yesAll = (p = board()) => { const a = cleanAnswer(p, { choice: 'yes', name
 describe('rt722 the nail program in four parts', () => {
   it('what brings clients back is one card, the client\'s own account another, and our own posting is not on the owner\'s page', () => {
     const p = board();
-    expect(p.filter((x) => x.board!.part === 3).map((x) => x.key)).toEqual(['pts', 'visits', 'thanks', 'rev', 'pre', 'refill', 'back', 'long', 'birth', 'remind']);
-    expect(p.filter((x) => x.board!.part === 5).map((x) => x.key)).toEqual(['same', 'look', 'hold', 'app']);
+    expect(p.filter((x) => x.board!.part === 3).map((x) => x.key)).toEqual(['pts', 'visits', 'invite', 'thanks', 'rev', 'pre', 'ans', 'asked', 'refill', 'back', 'long', 'birth', 'remind']);
+    expect(p.filter((x) => x.board!.part === 5).map((x) => x.key)).toEqual(['price', 'photo', 'same', 'look', 'hold', 'app']);
     expect(p.some((x) => x.key === 'posts')).toBe(false);
     for (const t of ['NAIL', 'HAIR', 'RESTAURANT']) { const c = cleanPlays({ sent: true, ready: true }, t, 'USD'); const v = clientView(t, 'USD', c, autoRows(t, { posts: true } as never), null, DAY); expect(v ? v.auto.some((x) => /đăng bài/.test(x.short)) : false).toBe(false); }
-    expect([1, 2, 3, 4].map((n) => p.filter((x) => x.board!.part === n).length)).toEqual([5, 8, 10, 6]);
+    expect([1, 2, 3, 4].map((n) => p.filter((x) => x.board!.part === n).length)).toEqual([5, 8, 13, 8]);
     expect(p.filter((x) => x.board!.part === 1).map((x) => x.key)).toEqual(['hood', 'dbl', 'fix', 'wait', 'hqr']);
-    expect(p.filter((x) => x.board!.part === 2).map((x) => x.key)).toEqual(['off', 'photo', 'price', 'ans', 'two', 'invite', 'gc', 'asked']);
+    expect(p.filter((x) => x.board!.part === 2).map((x) => x.key)).toEqual(['gain', 'trio', 'soon', 'off', 'art', 'duo', 'try1', 'redo']);
     expect(p.filter((x) => x.board!.part === 1).map((x) => x.title)).toEqual(['Đăng ký hàng xóm, tặng $5', 'Hàng xóm được điểm gấp đôi', 'Hàng xóm gãy móng, ghé sửa miễn phí', 'Có giờ trống, hàng xóm được báo trước', 'Mã QR hàng xóm dán trước tiệm']);
     expect(p.filter((x) => x.board!.span).map((x) => [x.key, x.board!.span!.from.slice(5), x.board!.span!.to.slice(5)])).toEqual([['evChrome', '01-04', '01-14'], ['evHeart', '02-01', '02-13'], ['evMom', '04-26', '05-08'], ['evToes', '06-01', '06-15'], ['evGlow', '10-18', '10-31']]);
     expect(p.every((x) => x.worst && x.rules && x.say && x.head && x.title.length <= 80 && x.head.length <= 70 && x.rules.length <= 320)).toBe(true);
@@ -78,7 +78,7 @@ describe('rt722 the nail program in four parts', () => {
     expect([a.why, a.config?.board, a.config?.off]).toEqual([null, true, []]);
   });
   it('"Hôm nay" waits only for what a person has to start', () => {
-    const y = yesAll(); expect(boardWaiting(y.picks!, {})).toHaveLength(24);
+    const y = yesAll(); expect(boardWaiting(y.picks!, {})).toHaveLength(31);
     const run = Object.fromEntries(boardWaiting(y.picks!, {}).map((k) => [k, { from: DAY, to: null }]));
     expect(programsWaiting({ sent: true, decision: y, run: {} })?.kind).toBe('agreed'); expect(programsWaiting({ sent: true, decision: y, run })).toBeNull();
   });
@@ -139,7 +139,7 @@ describe('rt722 service', () => {
   it('nothing is switched on before the owner said yes, or for a line they left out', async () => {
     await expect(svc.switchLine(team('a'), { key: 'off', on: true })).rejects.toThrow(/chưa chốt/);
     await ready('a'); await expect(svc.switchLine(team('a'), { key: 'gc', on: true })).rejects.toThrow(/chưa chốt/);
-    expect(alerts[0][2]).toMatch(/32\/33 phần\. Chưa chọn: Gift card/);
+    expect(alerts[0][2]).toMatch(/39\/40 phần\. Chưa chọn: Gift card/);
     expect(store.has('a:first_visit_discount')).toBe(false);
   });
   it('one press starts it in this shop\'s settings only, and stopping leaves the rest', async () => {
@@ -154,6 +154,26 @@ describe('rt722 service', () => {
     expect(['birthday', 'winBack', 'askedNotBooked', 'reactivation'].map((k) => store.get('a:campaign_settings')[k].sms)).toEqual([false, false, false, false]); expect(store.get('a:rebooking_settings')).toMatchObject({ enabled: true, daysAfter: 18, sms: false }); expect(store.get('a:referral_settings').referrerPoints).toBe(200);
     expect([...store.keys()].filter((x) => x.startsWith('b:')).sort()).toEqual(['b:client_plays', 'b:industry']);
     expect(audits.filter((x) => x.action === 'client_plays.line_on').every((x) => x.tenantId === 'a')).toBe(true);
+  });
+  it('rt729 the eight reasons to come in: the price the CEO approved, this shop\'s own numbers, and none that loses money', () => {
+    const at = (cents: number, pct: number, side = 0) => { const c = cleanPlays({ nums: { main: { name: 'x', cents, min: 60 }, ...(side ? { side: { name: 'Pedicure', cents: side, min: 45 } } : {}), pct } }, 'NAIL', 'USD'); return buildPlays('NAIL', 'USD', c.nums, {}, { board: true, today: DAY }).filter((p) => p.board!.part === 2); };
+    const p = at(7500, 60, 4500); expect(p.map((x) => x.title)).toEqual(['Bộ đầu $75, tặng lại $30', 'Đi ba người, bớt $30', 'Đến trong hai giờ, bớt $10', 'Tháo bộ cũ miễn phí', 'Vẽ hai móng miễn phí', 'Làm cả tay và chân, bớt $15', 'Thử một móng miễn phí', 'Không ưng, sửa lại miễn phí']);
+    expect(p.map((x) => /tiệm còn (\$[\d.]+)/.exec(x.worst)![1].replace(/\.$/, ''))).toEqual(['$13', '$13', '$13', '$8', '$15.50', '$21', '$8', '$8']); expect(p.some((x) => x.board!.thin)).toBe(false);
+    expect(at(5000, 60).filter((x) => !x.board!.thin).map((x) => x.title)).toEqual(expect.arrayContaining(['Bộ đầu $50, tặng lại $15', 'Đến trong hai giờ, bớt $5'])); expect(at(5000, 60).find((x) => x.key === 'off')!.board!.thin).toMatch(/không còn lợi nhuận/);
+    expect(at(3000, 80).filter((x) => ['gain', 'trio', 'soon', 'off', 'art'].includes(x.key)).every((x) => x.board!.thin)).toBe(true);
+    const v = clientView('NAIL', 'USD', cfg('USD', { nums: { main: { name: 'x', cents: 3000, min: 60 }, pct: 80 } }), autoRows('NAIL', {}), null, DAY)!; expect(v.plays.some((x) => ['gain', 'soon'].includes(x.key))).toBe(false);
+  });
+  it('rt729 each switch writes this shop\'s offers only; stopping keeps what was promised', async () => {
+    const menu: any[] = []; const was = prisma.service; prisma.service = { ...was, findFirst: async ({ where }: any) => menu.find((x) => x.id === where.id && x.tenantId === where.tenantId) ?? null, create: async ({ data }: any) => { menu.push({ id: `m${menu.length}`, ...data }); return menu.at(-1); }, updateMany: async ({ where, data }: any) => { menu.filter((x) => x.id === where.id && x.tenantId === where.tenantId).forEach((x) => Object.assign(x, data)); } };
+    try {
+      await ready('a'); await ready('b'); let p: any;
+      for (const key of ['gain', 'trio', 'soon', 'off', 'art', 'duo', 'try1', 'redo']) { p = await svc.switchLine(team('a'), { key, on: true }); expect([key, p.board.on[key]]).toEqual([key, 'on']); }
+      const set = () => store.get('a:new_client_offers'); expect(set()).toMatchObject({ gain: { enabled: true, each: 1000, times: 3, to: null }, soon: { cents: 1000, hours: 2 }, off: { enabled: true }, tryNail: { serviceId: 'm0', perDay: 3 } }); expect(store.has('b:new_client_offers')).toBe(false);
+      expect(menu).toHaveLength(1); expect(menu[0]).toMatchObject({ tenantId: 'a', name: 'Try one nail free', priceCents: 0, isFree: true, isActive: true });
+      const from = set().gain.from; p = await svc.switchLine(team('a'), { key: 'gain', on: false }); expect([p.board.on.gain, set().gain.each, set().gain.from, !!set().gain.to]).toEqual(['off', 1000, from, true]);
+      await svc.switchLine(team('a'), { key: 'try1', on: false }); expect([menu[0].isActive, set().tryNail.serviceId]).toEqual([false, 'm0']); await svc.switchLine(team('a'), { key: 'try1', on: true }); expect([menu.length, menu[0].isActive]).toEqual([1, true]);
+      await expect(svc.switchLine({ userId: 'o', role: UserRole.SALON_ADMIN, tenantId: 'a' } as any, { key: 'soon', on: true })).rejects.toBeInstanceOf(ForbiddenException);
+    } finally { prisma.service = was; }
   });
   it('an offer the shop already runs is never written over', async () => {
     store.set('a:weekday_discounts', { enabled: true, rules: [{ day: 2, categoryId: null, percent: 20 }] }); await ready('a');

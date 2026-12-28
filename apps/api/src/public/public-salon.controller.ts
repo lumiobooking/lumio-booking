@@ -28,6 +28,8 @@ import { INDUSTRY_KEY, resolveIndustry } from '../common/industry';
 import { seoTrade } from './seo-trade';
 import { appliesOn, dateRulesFor, programFor } from '../settings/promo-channel';
 import { partyGuests } from './party-guests';
+import { publicOffers } from '../settings/new-client-offers';
+import { busyToday, loadOffers, triesToday } from '../promotions/new-offer-read';
 import { PictureCache, decodeRaster, pictureVersion, publicPicture } from './public-images';
 import { pageContact, type ListingAddress } from './listing-contact';
 import { AiAnswersService } from '../content/ai-answers.service';
@@ -290,6 +292,13 @@ export class PublicSalonController {
     return r ? { gift: r.gift, categoryId: r.categoryId, categoryName: r.categoryName, startDate: r.startDate, endDate: r.endDate } : null;
   }
 
+  /** rt729: this salon's offers in the shape the page needs. Nothing about any client: who is new is checked when they book. */
+  private async newOffersOf(tenantId: string, tz: string, gift: string) {
+    const o = await loadOffers(this.prisma, tenantId); if (!publicOffers(o, { busy: false, tryUsed: 0, gift })) return null;
+    const now = new Date(); const [busy, tryUsed] = await Promise.all([busyToday(this.prisma, tenantId, now, tz), o.tryNail.enabled ? triesToday(this.prisma, tenantId, o, now, tz).catch(() => 0) : 0]);
+    return publicOffers(o, { busy, tryUsed, gift });
+  }
+
   private async buildSalon(tenant: { id: string; name: string; slug: string; businessType: string; timezone: string; branding: unknown; contactPhone: string | null }) {
     // Read the settings rows in parallel (avoids sequential DB round-trips).
     const [booking, weekdayDiscounts, dateDiscounts, deposit, firstVisit, groupDiscount, pos, areaRows, extra, ratingAgg, analytics, industryRow, partyDep, social] = await Promise.all([
@@ -366,6 +375,8 @@ export class PublicSalonController {
       promoGift: await this.promoGiftFor(tenant.id, tenant.timezone),
       // rt727: a broken nail is fixed free for this many days after a visit
       freeFixDays: await Promise.resolve(this.settings.getNearbyPerks?.(tenant.id)).then((p) => (p?.fix.enabled && !p.fix.only ? p.fix.days : 0)).catch(() => 0),
+      // rt729: the offers for new clients, and how many free nails are left today
+      newOffers: await this.newOffersOf(tenant.id, tenant.timezone, firstVisit.enabled && appliesOn(firstVisit, 'online') ? String(firstVisit.gift ?? '') : '').catch(() => null),
       // rt728: the neighbours' programme: what it gives and the postal codes around the salon
       neighbor: await this.neighborOf(tenant.id).catch(() => null),
       // rt546: the salon sells gift cards online (its shop link shows on the page).

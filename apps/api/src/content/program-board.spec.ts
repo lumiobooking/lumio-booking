@@ -6,6 +6,8 @@ import { ProgramPlaysService } from './program-plays.service';
 import { programsWaiting } from '../growth/today-board.service';
 import { visitRulesOf } from '../settings/settings.constants';
 import { SettingsService } from '../settings/settings.service';
+import { cleanOffers, publicOffers } from '../settings/new-client-offers';
+import { cleanPerks } from '../settings/nearby-perks';
 import { promoKnowledge } from '../messenger/promo-knowledge';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -136,6 +138,16 @@ describe('rt722 service', () => {
   const ready = async (t: string) => { const p: any = await svc.getForUser(team(t)); await svc.save(team(t), { nums: p.nums }); await svc.send(team(t), true); await svc.answerFromLink(t, { choice: 'yes', name: 'Chị Hoa', picks: p.plays.map((x: any) => x.key).filter((x: string) => x !== 'gc') }); };
   beforeEach(() => { store.clear(); audits.length = alerts.length = made.length = 0; for (const t of ['a', 'b']) store.set(`${t}:industry`, { key: 'NAIL' }); });
 
+  it('rt731: off for every salon until the owner said yes AND the team switched it on; the yes alone opens nothing', async () => {
+    const booking = (t: string) => publicOffers(cleanOffers(store.get(`${t}:new_client_offers`)), { busy: false, tryUsed: 0, gift: '' });
+    const near = (t: string) => cleanPerks(store.get(`${t}:nearby_perks`));
+    expect(booking('a')).toBeNull(); expect([near('a').hood.enabled, near('a').fix.enabled, near('a').prebook.enabled, near('a').wait.enabled]).toEqual([false, false, false, false]);
+    await ready('a'); expect(booking('a')).toBeNull(); expect(near('a').hood.enabled).toBe(false); // agreed, not yet switched on
+    await svc.switchLine(team('a'), { key: 'soon', on: true });
+    const o = booking('a')!; expect([!!o.soon, o.gain, o.trio, o.duo, o.off, o.art, o.tryNail, o.redoDays]).toEqual([true, null, null, null, null, null, null, 0]); // that one and no other
+    expect(booking('b')).toBeNull(); expect(near('a').hood.enabled).toBe(false); // and not the salon next door
+    await svc.switchLine(team('a'), { key: 'soon', on: false }); expect(booking('a')).toBeNull();
+  });
   it('nothing is switched on before the owner said yes, or for a line they left out', async () => {
     await expect(svc.switchLine(team('a'), { key: 'off', on: true })).rejects.toThrow(/chưa chốt/);
     await ready('a'); await expect(svc.switchLine(team('a'), { key: 'gc', on: true })).rejects.toThrow(/chưa chốt/);

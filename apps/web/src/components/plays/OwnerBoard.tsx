@@ -2,14 +2,16 @@
 
 /**
  * rt722 — THE NAIL SALON'S PROGRAM ON THE OWNER'S LINK: one page, four cards,
- * laid out as the picture the CEO approved. Everything is ticked; the owner
- * unticks what they do not want yet and says yes once. A tap on a line shows
- * what it costs the salon and when it applies.
+ * laid out as the picture the CEO approved. Nothing is ticked for them (rt731,
+ * CEO: "không mặc định … chỉ mở khi họ xác nhận"): the owner ticks what they
+ * want and says yes once; the team then switches each one on by hand. A tap on
+ * a line shows what it costs the salon and when it applies.
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { OwnerPlaysProps, PlaysAnswer } from './OwnerPlays';
 import { AccountPeek, BoardCards, RoadSteps, ShopStrip, lineWords } from './board-ui';
 import type { OwnerPlay, PlayFace } from './play-ui';
+import { startPicks } from '../../lib/program-board-picks';
 
 const C = { ink: '#1c1917', mute: '#6b645d', go: '#1f6b45', warnBg: '#fdeadd' };
 const box: CSSProperties = { background: '#fff', borderRadius: 14, padding: 16, minWidth: 0, fontSize: 15, lineHeight: 1.5 };
@@ -22,7 +24,7 @@ export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAn
   const T = (a: string, b: string) => (vi ? a : b);
   const d = v.decision; const settled = !!d?.picks && !v.changed;
   const fixed = (p: PlayFace) => p.board?.how === 'ready';
-  const start = useMemo(() => v.plays.filter((p) => !d?.picks || d.picks.includes(p.key)).map((p) => p.key), [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const start = useMemo(() => startPicks(v.plays, d?.picks), [v]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pick, setPick] = useState(start);
   const [edit, setEdit] = useState(false); const [ask, setAsk] = useState(false); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   useEffect(() => { setPick(start); setEdit(false); setAsk(false); setNote(''); }, [start]);
@@ -48,21 +50,21 @@ export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAn
     ? <span role="img" aria-label={T('Có sẵn', 'Ready')} style={{ width: 18, flex: 'none', color: C.go, fontSize: 15, textAlign: 'center' }}>✓</span>
     : <label style={{ flex: 'none', display: 'grid', placeItems: 'center', minWidth: 44, minHeight: 48, margin: '0 -13px', cursor: 'pointer' }}><input type="checkbox" aria-label={lineWords(p, vi).title} checked={pick.includes(p.key)} onChange={(e) => setPick(e.target.checked ? [...pick, p.key] : pick.filter((k) => k !== p.key))} style={tickBox(pick.includes(p.key))} /></label>);
   const more = (p: PlayFace) => { const w = lineWords(p, vi); const why = v.road?.why[p.key]; return <>{why && <div><b style={{ display: 'block', fontWeight: 600 }}>{T('Số liệu của tiệm', 'Your numbers')}</b>{vi ? why.vi : why.en}.</div>}<div><b style={{ display: 'block', fontWeight: 600 }}>{T('Chi phí cho tiệm', 'What it costs you')}</b>{w.worst}</div><div><b style={{ display: 'block', fontWeight: 600 }}>{T('Điều kiện áp dụng', 'Conditions')}</b>{w.rules}</div></>; };
-  const count = v.plays.filter((p) => pick.includes(p.key) || fixed(p)).length; const some = v.plays.some((p) => !fixed(p) && !p.board?.span && pick.includes(p.key));
+  const count = v.plays.filter((p) => pick.includes(p.key) && !fixed(p)).length; const some = v.plays.some((p) => !fixed(p) && !p.board?.span && pick.includes(p.key));
 
   return (
     <div style={{ display: 'grid', gap: phone ? 12 : 16, color: C.ink, minWidth: 0, maxWidth: 1060, width: '100%', margin: '0 auto', textWrap: 'pretty' } as CSSProperties}>
       <header>
         <h2 style={{ margin: 0, fontSize: phone ? 22 : 26, lineHeight: 1.3, fontWeight: 600 }}>{done ? T('Chương trình đã chốt', 'Your program is agreed') : T('Chương trình kéo khách cho tiệm nail', 'Bringing clients to your nail salon')}</h2>
-        <p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, color: C.mute }}>{done && d ? T(`${d.by} đã chốt ngày ${new Date(d.at).toLocaleDateString('vi-VN')}. Lumio bật từng phần và báo số liệu thực tế hằng tháng.`, `Agreed by ${d.by}, ${new Date(d.at).toLocaleDateString('en-US')}. We switch it on part by part and report the real numbers every month.`) : T('Khách gần tiệm thấy mình, đến lần đầu, rồi quay lại. Bấm vào từng dòng để xem chi phí.', 'People nearby find you, come once, then come back. Tap a line to see what it costs.')}</p>
+        <p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, color: C.mute }}>{done && d ? T(`${d.by} đã chốt ngày ${new Date(d.at).toLocaleDateString('vi-VN')}. Lumio bật từng phần và báo số liệu thực tế hằng tháng.`, `Agreed by ${d.by}, ${new Date(d.at).toLocaleDateString('en-US')}. We switch it on part by part and report the real numbers every month.`) : T('Khách gần tiệm thấy mình, đến lần đầu, rồi quay lại. Bấm vào từng dòng để xem chi phí, rồi chọn phần anh/chị muốn chạy.', 'People nearby find you, come once, then come back. Tap a line to see what it costs, then tick what you want to run.')}</p>
       </header>
       {v.ask && !preview && <div role="status" style={{ ...box, background: C.warnBg }}>{T('Lumio đã nhận được góp ý của anh/chị: ', 'We got your note: ')}“{v.ask.note}”</div>}
       {v.changed && <div role="status" style={{ ...box, background: C.warnBg, fontWeight: 600 }}>{T('Lumio vừa cập nhật chương trình. Anh/chị vui lòng xem lại và chốt giúp em.', 'We changed the program. Please look again and confirm.')}</div>}
 
       {v.road && <ShopStrip road={v.road} vi={vi} phone={phone} />}
-      <BoardCards plays={shown} vi={vi} phone={phone} account={v.peek ? <AccountPeek peek={v.peek} lang={v.market === 'VN' ? 'vi' : 'en'} vi={vi} phone={phone} url={v.accountUrl} /> : undefined} start={done ? undefined : tick} end={done ? state : undefined} more={more} dim={(p) => !done && !fixed(p) && !pick.includes(p.key)} />
+      <BoardCards plays={shown} vi={vi} phone={phone} account={v.peek ? <AccountPeek peek={v.peek} lang={v.market === 'VN' ? 'vi' : 'en'} vi={vi} phone={phone} url={v.accountUrl} /> : undefined} start={done ? undefined : tick} end={done ? state : undefined} more={more} />
 
-      {!done && v.road && <RoadSteps road={v.road} plays={picked} vi={vi} phone={phone} />}
+      {!done && v.road && <RoadSteps road={v.road} plays={some ? picked : v.plays} vi={vi} phone={phone} />}
       <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}><b style={{ color: C.ink, fontWeight: 600 }}>{T('Luật chung: ', 'House rules: ')}</b>{T('mỗi lần đến, khách dùng một ưu đãi: một mức giảm hoặc một món quà.', 'one offer per visit: a discount or a gift.')}</p>
 
       {done ? (!preview && <div><button type="button" onClick={() => setEdit(true)} style={btn(null)}>{T('Đổi lựa chọn', 'Change my choice')}</button></div>) : (
@@ -71,7 +73,7 @@ export function OwnerBoard({ view: v, vi, phone, preview = false, withName, onAn
           {!ask ? (
             <>
               <div style={{ display: 'flex', flexDirection: phone ? 'column' : 'row', gap: 10 }}>
-              <button type="button" disabled={busy || preview || !some} onClick={() => send({ choice: 'yes', picks: v.plays.filter((p) => fixed(p) || pick.includes(p.key)).map((p) => p.key) })} style={{ ...btn(C.go), minHeight: 50, fontSize: 16, minWidth: phone ? 0 : 260, opacity: busy || preview || !some ? 0.6 : 1 }}>{busy ? T('Đang gửi…', 'Sending…') : count === v.plays.length ? T('Chốt triển khai', 'Yes, go ahead') : T(`Chốt triển khai ${count} phần đã chọn`, `Yes, go ahead with these ${count}`)}</button>
+              <button type="button" disabled={busy || preview || !some} onClick={() => send({ choice: 'yes', picks: v.plays.filter((p) => fixed(p) || pick.includes(p.key)).map((p) => p.key) })} style={{ ...btn(C.go), minHeight: 50, fontSize: 16, minWidth: phone ? 0 : 260, opacity: busy || preview || !some ? 0.6 : 1 }}>{busy ? T('Đang gửi…', 'Sending…') : !some ? T('Chọn phần muốn chạy', 'Tick what you want to run') : T(`Chốt triển khai ${count} phần đã chọn`, `Yes, go ahead with these ${count}`)}</button>
               <button type="button" disabled={busy || preview} onClick={() => setAsk(true)} style={{ ...btn(null), opacity: preview ? 0.6 : 1 }}>{T('Tôi muốn điều chỉnh', 'I want to change something')}</button>
               </div>
               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: C.mute }}>{preview ? T('Đây là bản xem trước. Khách sẽ bấm trên link của họ.', 'Preview only. The client presses this on their own link.') : T('Chương trình chỉ bắt đầu sau khi anh/chị chốt, và vẫn có thể thay đổi về sau. Kết quả ở mỗi nơi có thể khác nhau, Lumio báo số liệu thực tế hằng tháng.', 'Nothing starts before you say yes, and you can change it later. Results differ; we report the real numbers every month.')}</p>

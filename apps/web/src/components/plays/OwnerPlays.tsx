@@ -39,7 +39,8 @@ function OwnerPages({ view: v, vi, phone, preview = false, withName, onAnswer }:
   const start = useMemo(() => ({
     first: (d?.first && v.plays.some((p) => p.key === d.first) ? d.first : lead(1)?.key) ?? '',
     keep: (d?.keep && v.plays.some((p) => p.key === d.keep) ? d.keep : lead(2)?.key) ?? '',
-    rush: d ? d.rush.length > 0 : v.plays.some((p) => p.kind === 'rush'), card: d ? d.card : !!cardPlay, auto: d ? d.auto : true,
+    // rt731: nothing extra is ticked for the owner
+    rush: !!d && d.rush.length > 0, card: !!d?.card, auto: !!d?.auto,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [v]);
   const [pick, setPick] = useState(start);
@@ -154,7 +155,7 @@ function OwnerPages({ view: v, vi, phone, preview = false, withName, onAnswer }:
         <div style={{ ...box, padding: 18, ...grid(2), gap: phone ? 12 : 26 }}>{[1, 2].map((i) => <PlayFacts key={i} p={cardPlay} labels={facts} only={[i]} />)}</div>
       </>
     ) }] : []),
-    { key: 'yes', tab: T('Chốt', 'Say yes'), title: T('Anh/chị chốt chương trình', 'Say yes to the programs'), sub: T('Bỏ chọn phần chưa muốn làm, rồi bấm chốt.', 'Untick what you do not want yet, then confirm.'), body: () => (
+    { key: 'yes', tab: T('Chốt', 'Say yes'), title: T('Anh/chị chốt chương trình', 'Say yes to the programs'), sub: T('Chọn thêm phần anh/chị muốn chạy, rồi bấm chốt.', 'Tick anything else you want to run, then confirm.'), body: () => (
       <>
         <div style={{ ...box, padding: '6px 18px', overflow: 'hidden' }}>
           <div style={{ marginTop: -8 }}>

@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { autoRows, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, menuTrade, playGroup, tradeState, type PlaysConfig } from './program-plays';
+import { autoRows, autoConfig, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, menuTrade, playGroup, tradeState, type PlaysConfig } from './program-plays';
 import { ProgramPlaysService } from './program-plays.service';
 import { programsWaiting } from '../growth/today-board.service';
 import { linkFor } from '../support/team-notices';
@@ -280,6 +280,55 @@ describe('rt712 service', () => {
     const n = ((await svc.getForUser(team('a'))) as any).nums;
     await svc.save(team('a'), { nums: n }); await svc.send(team('a'), true);
     await expect(svc.save(team('a'), { nums: { ...n, gift: 5000 } })).rejects.toThrow(/lỗ/);
+  });
+
+  describe('rt714 in the place of the old table', () => {
+    const old = (t: string) => store.set(`${t}:client_programs`, { enabled: true, rows: [{ name: 'Old' }] });
+    it('a client who reads the old table gets the new page by itself, marked as menu prices', async () => {
+      old('a'); const v: any = await svc.viewForLink('a');
+      expect([v.plays[0].key, v.estimate, v.decision]).toEqual(['now', { pct: 60 }, null]);
+      expect(v.plays.find((p: any) => p.key === 'try').sub).toContain('$70');
+      expect(((await svc.getForUser(team('a'))) as any).link).toBe('auto');
+      expect(store.has('a:client_plays')).toBe(false);
+    });
+    it('a table the team never switched on, or took off, shows nothing', async () => {
+      expect(await svc.viewForLink('a')).toBeNull();
+      old('a'); await svc.send(team('a'), false);
+      expect([await svc.viewForLink('a'), store.get('a:client_programs').enabled]).toEqual([null, false]);
+    });
+    it('no price in the menu, or a trade nobody can vouch for: the old table stays and the team reads why', async () => {
+      old('b'); expect(await svc.viewForLink('b')).toBeNull();
+      const p: any = await svc.getForUser(team('b')); expect([p.link, p.linkWhy]).toEqual(['old', 'Menu chưa có giá “Bộ móng hay bán nhất”.']);
+      const empty = cleanPlays(null, 'NAIL', 'USD');
+      expect(autoConfig('NAIL', 'USD', empty, [{ name: 'Gel X full set', cents: 7000, min: 75 }], false).why).toMatch(/xác nhận ngành/);
+    });
+    it('a removal, a fill, a kid\'s line or a misread price is never taken for the service itself', () => {
+      const m = (name: string, cents: number, min = 60) => ({ name, cents, min });
+      const nail = guessFrom('NAIL', [m('Gel X removal', 1500), m('Acrylic fill', 4500), m('Kids manicure', 1500), m('Gel manicure', 4500), m('Acrylic full set', 6500), m('Manicure', 2500), m('Mani & Pedi combo', 6500)]);
+      expect([nail.main?.name, nail.side?.name]).toEqual(['Acrylic full set', 'Manicure']);
+      expect(guessFrom('NAIL', [m('Gel X removal', 1500), m('Acrylic', 500)]).main).toBeNull();
+      expect(guessFrom('NAIL', [{ ...m('Kids Ombre', 5000), cat: 'Full Set' }, { ...m('Ombre', 6500), cat: 'Full Set' }]).main).toEqual(m('Ombre', 6500));
+      const lash = guessFrom('LASH', [m('Classic fill', 6500), m('Lash removal', 3000), m('Classic full set', 13000)]);
+      expect([lash.main?.name, lash.side?.name]).toEqual(['Classic full set', 'Classic fill']);
+      expect(guessFrom('SPA', [m('Massage 30', 5000, 30), m('Massage 60', 8500, 60)]).main?.name).toBe('Massage 60');
+      expect(guessFrom('CAFE', [m('Trà sữa', 45_000)], 'VND').main?.name).toBe('Trà sữa');
+    });
+    it('one price missing hides only the offers that need it', () => {
+      for (const [t, name, gone] of [['NAIL', 'Gel X full set', ['duo']], ['HAIR', 'Root touch up color', ['duo', 'fix']]] as const) {
+        const a = autoConfig(t, 'USD', cleanPlays(null, t, 'USD'), [{ name, cents: 9900, min: 90 }], true);
+        const v = clientView(t, 'USD', a.config!, [], null, '2026-12-28')!;
+        for (const k of gone) expect([t, k, v.plays.some((p) => p.key === k)]).toEqual([t, k, false]);
+        expect(JSON.stringify(v.plays)).not.toMatch(/\$0\b/);
+        expect(v.plays.some((p) => p.type === 1 && p.kind === 'main') && v.plays.some((p) => p.type === 2)).toBe(true);
+      }
+    });
+    it('the yes keeps the prices on the screen, closes the old table and leaves the other shop alone', async () => {
+      old('a'); old('b'); await svc.answerFromLink('a', { ...yes, rush: true });
+      const c = store.get('a:client_plays');
+      expect([c.sent, c.nums.main.cents, c.decision.rush, store.get('a:client_programs').enabled]).toEqual([true, 7000, ['now', 'duo', 'fix'], false]);
+      expect([store.has('b:client_plays'), store.get('b:client_programs').enabled]).toEqual([false, true]);
+      await expect(svc.answerFromLink('b', yes)).rejects.toThrow(/không còn/);
+    });
   });
 
   it('a save cannot forge the owner\'s yes', async () => {

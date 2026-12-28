@@ -155,6 +155,9 @@ export function OwnerPlays({ view: v, vi, phone, preview = false, withName, onAn
       <header>
         <h2 style={{ margin: 0, fontSize: phone ? 26 : 32, lineHeight: 1.2, fontWeight: 700 }}>{done ? T('Các chương trình đã chốt', 'Your programs are agreed') : T(`Chương trình kéo khách cho ${v.shopKind.vi} của anh/chị`, `How we bring clients to your ${v.shopKind.en}`)}</h2>
         {!done && <p style={{ margin: '6px 0 0', fontSize: 16, lineHeight: 1.55, color: C.mute }}>{rush.length ? T('Tuần đầu tập trung lấp giờ vắng. Sau đó kéo khách mới và giữ họ quay lại.', 'The first week fills the quiet hours. Then we bring new clients and keep them.') : v.advice}</p>}
+        {!done && v.estimate && <p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, color: C.mute }}>{v.estimate.pct
+          ? T(`Giá lấy từ menu của ${v.tradeWord}, phần chia cho thợ tính ví dụ ${v.estimate.pct}%. Lumio xác nhận lại với anh/chị trước khi bắt đầu.`, `Prices come from your menu; the technician share is an example, ${v.estimate.pct}%. We confirm both with you before anything starts.`)
+          : T(`Các con số tính theo menu của ${v.tradeWord}. Lumio xác nhận lại với anh/chị trước khi bắt đầu.`, 'The numbers come from your menu. We confirm them with you before anything starts.')}</p>}
       </header>
 
       {v.ask && !preview && <div role="status" style={{ ...box, background: C.warnBg, fontSize: 16, lineHeight: 1.5 }}>{T('Lumio đã nhận được góp ý của anh/chị: ', 'We got your note: ')}“{v.ask.note}”</div>}

@@ -15,7 +15,7 @@ export interface OwnerPlaysView {
   group: PlayGroup; tradeWord: string; shopKind: { vi: string; en: string }; advice: string; market: 'VN' | 'EN'; plays: OwnerPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
   decision: { rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
   ask: { note: string; by: string; at: string } | null;
-  changed: boolean; photo: string | null;
+  changed: boolean; photo: string | null; estimate?: { pct: number | null } | null;
 }
 
 const TRADE: Record<PlayGroup, string> = { NAIL: '#8f2a56', HAIR: '#0f5f5b', LASH: '#5b3a75', SPA: '#6b4423', FOOD: '#9a3412', CAFE: '#3f6212', DENTAL: '#1e4d8c' };

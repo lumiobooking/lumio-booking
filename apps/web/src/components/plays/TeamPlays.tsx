@@ -28,6 +28,8 @@ export interface TeamPlaysData {
   auto: { key: string; type: 1 | 2; when: string; does: string; href: string; on: boolean | null }[]; menu: Priced[]; blockers: string[];
   decision: { rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null; ask: { note: string; by: string; at: string } | null;
   changed: string[]; done: Record<string, Record<string, { at: string; by: string }>>; run: Record<string, { from: string; to: string | null; day: number | null }>;
+  /** what the client's link shows now; `auto` = this page in the old table's place, with menu prices nobody checked yet */
+  link?: 'sent' | 'auto' | 'old' | 'none'; linkWhy?: string | null;
   stage: 'draft' | 'sent' | 'ask' | 'setup' | 'running'; preview: OwnerPlaysView | null;
 }
 type Tab = 'read' | 'client' | 'do';
@@ -283,12 +285,15 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade
     <div style={{ display: 'grid', gap: 18, maxWidth: 1040, minWidth: 0, color: 'var(--ce2e8f0)' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <h1 style={{ margin: 0, fontSize: 26, lineHeight: 1.2, marginRight: 'auto' }}>Chương trình cho khách</h1>
-        {d.sent && shareLink}
+        {(d.sent || d.link === 'auto') && shareLink}
+        {d.link === 'auto' && <button type="button" disabled={!!busy} style={plain} onClick={() => void onSend(false)}>Ẩn khỏi link</button>}
         {d.sent
           ? <button type="button" disabled={!!busy} style={plain} onClick={() => void onSend(false)}>Ẩn khỏi link</button>
-          : <button type="button" disabled={!!busy || dirty || !d.ready || d.blockers.length > 0} style={{ ...solid, opacity: dirty || !d.ready || d.blockers.length ? 0.5 : 1 }} onClick={() => void onSend(true)}>Gửi cho khách xem</button>}
+          : <button type="button" disabled={!!busy || dirty || !d.ready || d.blockers.length > 0} style={{ ...solid, opacity: dirty || !d.ready || d.blockers.length ? 0.5 : 1 }} onClick={() => void onSend(true)}>{d.link === 'auto' ? 'Xác nhận giá' : 'Gửi cho khách xem'}</button>}
       </div>
       <TradeBox t={d.tradeInfo} salon={d.salon} busy={busy} onTrade={onTrade} />
+      {d.link === 'auto' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Khách đang xem chương trình này trên link.</b> Giá do hệ thống lấy từ menu. Vui lòng kiểm tra giá, bấm Lưu, rồi bấm “Xác nhận giá”.</div>}
+      {d.link === 'old' && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>Link của khách vẫn là bảng cũ.</b> {d.linkWhy} Bổ sung xong, chương trình mới sẽ tự hiện trên link.</div>}
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: `repeat(${phone ? 2 : 4}, minmax(0, 1fr))`, gap: 8 }}>
         {STEPS.map((s, i) => {
           const past = i < at || d.stage === 'running'; const now = i === at && d.stage !== 'running';

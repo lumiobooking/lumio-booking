@@ -8,7 +8,7 @@ import { CLIENT_PROGRAMS_KEY, tradeOf } from './client-programs';
 import { currencyOf } from './ads-proposal';
 import { writeIndustry } from '../common/industry';
 import {
-  CLIENT_PLAYS_KEY, NUM_HELP, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, playGroup, runDay, tradeState,
+  CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, playGroup, runDay, tradeShown, tradeState,
   type AutoRow, type Priced, type PlaysConfig, type TradeState,
 } from './program-plays';
 
@@ -68,8 +68,8 @@ export class ProgramPlaysService {
       const dishes: Row[] = await this.db.menuItem.findMany({ where: { tenantId, isActive: true, priceCents: { gt: 0 } }, select: { name: true, category: true, priceCents: true }, orderBy: { sortOrder: 'asc' }, take: 400 }).catch(() => []);
       if (dishes.length) return dishes.map((r) => ({ name: String(r.name).slice(0, 80), cents: Number(r.priceCents) || 0, min: 60 }));
     }
-    const rows: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true, archivedAt: null, priceCents: { gt: 0 } }, select: { name: true, priceCents: true, durationMinutes: true }, orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }], take: 300 }).catch(() => []);
-    return rows.map((r) => ({ name: String(r.name).slice(0, 80), cents: Number(r.priceCents) || 0, min: Number(r.durationMinutes) || 60 }));
+    const rows: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true, archivedAt: null, priceCents: { gt: 0 } }, select: { name: true, priceCents: true, durationMinutes: true, category: { select: { name: true } } }, orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }], take: 300 }).catch(() => []);
+    return rows.map((r) => ({ name: String(r.name).slice(0, 80), cents: Number(r.priceCents) || 0, min: Number(r.durationMinutes) || 60, ...(r.category?.name ? { cat: String(r.category.name).slice(0, 60) } : {}) }));
   }
 
   /** What is really switched on at this shop, read from each feature's own setting. */
@@ -104,6 +104,24 @@ export class ProgramPlaysService {
     return tradeState(s.trade, s.picked, beauty ? (await this.menu(tenantId, false)).map((m) => m.name) : [], c.tradeOk);
   }
 
+  private async oldTable(tenantId: string): Promise<Row> {
+    const r: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_PROGRAMS_KEY } }, select: { value: true } }).catch(() => null);
+    return r?.value?.enabled === true ? r.value : null;
+  }
+  private async closeOld(tenantId: string) {
+    const old = await this.oldTable(tenantId);
+    if (old) await this.db.setting.updateMany({ where: { tenantId, key: CLIENT_PROGRAMS_KEY }, data: { value: { ...old, enabled: false } } });
+  }
+  /** What the client's link shows of these programs now: sent by the team, standing in for the old table (rt714), or not at all. */
+  private async shown(tenantId: string, s: Shop, saved: PlaysConfig): Promise<{ on: 'sent' | 'auto' | 'old' | 'none'; config: PlaysConfig | null; why: string | null }> {
+    if (saved.sent) return { on: 'sent', config: saved, why: null };
+    if (!(await this.oldTable(tenantId))) return { on: 'none', config: null, why: null };
+    const g = playGroup(s.trade); const menu = g ? await this.menu(tenantId, g === 'FOOD' || g === 'CAFE') : [];
+    const names = menu.map((m) => m.name);
+    const a = autoConfig(s.trade, s.currency, saved, menu, tradeShown(await this.tradeFor(tenantId, s, saved), names));
+    return a.config ? { on: 'auto', config: a.config, why: null } : { on: 'old', config: null, why: a.why };
+  }
+
   // ------------------------------------------------------------ the team
 
   async getForUser(user: AuthenticatedUser) { const id = this.team(user); return this.page(id, await this.shop(id)); }
@@ -113,12 +131,14 @@ export class ProgramPlaysService {
     if (!group) return { salon: s.name, trade: s.trade, group: null, tradeInfo: await this.tradeFor(tenantId, s, await this.read(tenantId, s)) };
     const [saved, menu, auto, today] = await Promise.all([this.read(tenantId, s), this.menu(tenantId, group === 'FOOD' || group === 'CAFE'), this.autoOf(tenantId, s.trade), salonDay(this.prisma, tenantId, new Date())]);
     // Before the first save the shop's own menu fills the price in; the team confirms it by saving.
-    const guess = guessFrom(group, menu);
+    const guess = guessFrom(group, menu, s.currency);
     const c: PlaysConfig = saved.ready ? saved : { ...saved, nums: { ...saved.nums, main: saved.nums.main ?? guess.main, side: saved.nums.side ?? guess.side } };
     const plays = buildPlays(s.trade, s.currency, c.nums, c.text);
     const help = NUM_HELP[group]; const chosen = chosenKeys(c.decision); const changed = changedSince(plays, c.decision);
     const running = chosen.filter((k) => c.run[k] && !c.run[k].to);
+    const link = await this.shown(tenantId, s, saved);
     return {
+      link: link.on, linkWhy: link.why,
       salon: s.name, trade: s.trade, tradeInfo: await this.tradeFor(tenantId, s, c), group, currency: s.currency, help: { main: help.main, side: help.side, pct: help.pct, gift: help.gift },
       sent: c.sent, sentAt: c.sentAt, ready: c.ready, nums: c.nums, off: c.off, text: c.text, plays, locked: lockedPlays(s.trade), auto, menu, blockers: blockers(s.trade, s.currency, c),
       decision: c.decision ? { ...c.decision, terms: undefined } : null, ask: c.ask, changed, done: c.done, run: Object.fromEntries(Object.entries(c.run).map(([k, r]) => [k, { ...r, day: runDay(r, today) }])),
@@ -168,10 +188,7 @@ export class ProgramPlaysService {
       if (stop.length) throw new BadRequestException(stop[0]);
       return { ...c, sent: true, sentAt: new Date().toISOString() };
     });
-    if (on) {
-      const old: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_PROGRAMS_KEY } }, select: { value: true } }).catch(() => null);
-      if (old?.value?.enabled === true) await this.db.setting.updateMany({ where: { tenantId, key: CLIENT_PROGRAMS_KEY }, data: { value: { ...old.value, enabled: false } } });
-    }
+    await this.closeOld(tenantId); // sent: this page took its place · hidden: nothing is left standing in
     await this.audit(tenantId, user.userId, on ? 'client_plays.sent' : 'client_plays.hidden', {});
     return this.page(tenantId, s);
   }
@@ -219,8 +236,9 @@ export class ProgramPlaysService {
   async viewForLink(tenantId: string) {
     const s = await this.shop(tenantId);
     if (!playGroup(s.trade)) return null;
-    const c = await this.read(tenantId, s).catch(() => null);
-    if (!c?.sent) return null;
+    const saved = await this.read(tenantId, s).catch(() => null);
+    const c = saved && (await this.shown(tenantId, s, saved)).config;
+    if (!c) return null;
     const [auto, photo, today] = await Promise.all([this.autoOf(tenantId, s.trade), this.photoOf(tenantId, c), salonDay(this.prisma, tenantId, new Date())]);
     return clientView(s.trade, s.currency, c, auto, photo, today);
   }
@@ -228,11 +246,15 @@ export class ProgramPlaysService {
   async answerFromLink(tenantId: string, body: unknown) {
     const s = await this.shop(tenantId);
     if (!playGroup(s.trade)) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
-    const next = await this.change(tenantId, s, (c) => {
-      if (!c.sent) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
+    // Standing in for the old table: the yes is to the prices on the screen, so those are what is kept.
+    const auto = await this.shown(tenantId, s, await this.read(tenantId, s));
+    const next = await this.change(tenantId, s, (now) => {
+      const c = now.sent ? now : auto.on === 'auto' && auto.config ? { ...now, nums: auto.config.nums, off: auto.config.off, sent: true, sentAt: new Date().toISOString() } : null;
+      if (!c) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
       const plays = buildPlays(s.trade, s.currency, c.nums, c.text).filter((p) => !c.off.includes(p.key));
       try { const a = cleanAnswer(plays, body, new Date()); return 'yes' in a ? { ...c, decision: a.yes, ask: null } : { ...c, ask: a.ask }; } catch (e) { throw new BadRequestException(e instanceof Error ? e.message : 'Không hợp lệ'); }
     });
+    if (auto.on === 'auto') await this.closeOld(tenantId);
     if (next.ask) {
       await this.audit(tenantId, null, 'client_plays.asked', { by: next.ask.by, note: next.ask.note.slice(0, 200) });
       void this.chat?.alertTeam(tenantId, 'programs', `Muốn điều chỉnh chương trình: ${next.ask.note}`, next.ask.by).catch(() => undefined);

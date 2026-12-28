@@ -28,7 +28,7 @@ const GROUP: Record<string, PlayGroup> = { NAIL: 'NAIL', HAIR: 'HAIR', LASH: 'LA
 /** The set a trade uses; null = no set for it yet (real estate, other services keep the old table). */
 export const playGroup = (trade: string): PlayGroup | null => GROUP[String(trade ?? '').toUpperCase()] ?? null;
 
-export interface Priced { name: string; cents: number; min: number }
+export interface Priced { name: string; cents: number; min: number; /** the menu heading it sits under */ cat?: string }
 export interface PlayNums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; /** the most the owner agrees to spend on ads a day in the first 7 days; 0 = none */ ads: number }
 export type Editable = 'title' | 'head' | 'sub' | 'rules';
 export const EDITABLE: { key: Editable; max: number }[] = [{ key: 'title', max: 80 }, { key: 'head', max: 70 }, { key: 'sub', max: 180 }, { key: 'rules', max: 320 }];
@@ -91,12 +91,29 @@ export function startNums(g: PlayGroup, currency: string): PlayNums {
   return { main: null, side: null, pct: s.pct, gift, cardPay, cardKeep, ads: isVnd(currency) ? 200_000 : 2000 };
 }
 
-/** The menu item that looks like the one this trade sells most: a guess the team confirms. */
-export function guessFrom(g: PlayGroup, services: Priced[]): { main: Priced | null; side: Priced | null } {
-  const h = NUM_HELP[g]; const priced = services.filter((s) => s.cents > 0);
-  const pick = (re: RegExp | null, not?: Priced | null) => (re ? priced.find((s) => re.test(s.name) && s !== not) ?? null : null);
-  const side = pick(h.findSide);
-  return { main: pick(h.find, side), side };
+/** Lines that carry the right word but are not the service itself. */
+const NOT_IT = /remov|take ?off|soak|repair|\bfix\b|add[- ]?on|upgrade|\bkids?\b|child|under 1\d|\beach\b|per nail|polish change|combo.*pedi|pedi.*mani|mani.*pedi|tháo|sửa|thêm|trẻ em|bé|đổi màu/i;
+/** A price outside this is a misread line, not what the trade sells: [main low, main high, side low, side high] in US cents and in đồng. */
+const RANGE: Record<PlayGroup, { us: [number, number, number, number]; vn: [number, number, number, number] }> = {
+  NAIL: { us: [3500, 20_000, 1200, 6000], vn: [150_000, 2_000_000, 40_000, 400_000] },
+  HAIR: { us: [4500, 30_000, 2000, 12_000], vn: [200_000, 3_000_000, 40_000, 500_000] },
+  LASH: { us: [6000, 40_000, 3500, 20_000], vn: [150_000, 2_000_000, 80_000, 1_000_000] },
+  SPA: { us: [4500, 25_000, 0, 0], vn: [150_000, 2_000_000, 0, 0] },
+  FOOD: { us: [800, 6000, 300, 2500], vn: [30_000, 500_000, 15_000, 200_000] },
+  CAFE: { us: [250, 1500, 0, 0], vn: [15_000, 150_000, 0, 0] },
+  DENTAL: { us: [2000, 50_000, 0, 0], vn: [50_000, 2_000_000, 0, 0] },
+};
+/** The menu item that looks like the one this trade sells most: a guess, so it takes only a line that is plainly that service at a believable price. */
+export function guessFrom(g: PlayGroup, services: Priced[], currency = 'USD'): { main: Priced | null; side: Priced | null } {
+  const h = NUM_HELP[g]; const [lo, hi, sideLo, sideHi] = isVnd(currency) ? RANGE[g].vn : RANGE[g].us;
+  const like = (re: RegExp, a: number, b: number) => services.filter((s) => s.cents >= a && s.cents <= b && re.test(s.name) && !NOT_IT.test(s.name));
+  // The second service is the simple one: the cheapest line that fits.
+  const side = h.findSide ? like(h.findSide, sideLo, sideHi).sort((a, b) => a.cents - b.cents)[0] ?? null : null;
+  const mains = like(h.find, lo, hi).filter((s) => !h.findSide?.test(s.name) && !(g !== 'LASH' && /\bfill|refill|dặm/i.test(s.name)) && (g !== 'SPA' || (s.min >= 45 && s.min <= 90)));
+  // "Ombre", "Dip Pink & White" sit under a "Full Set" heading without saying it themselves.
+  const underSet = g === 'NAIL' && !mains.length ? services.find((s) => /full ?set/i.test(s.cat ?? '') && s.cents >= lo && s.cents <= hi && !NOT_IT.test(`${s.cat} ${s.name}`) && !/\bfill/i.test(s.name)) : null;
+  const plain = (s: Priced | null | undefined) => (s ? { name: s.name, cents: s.cents, min: s.min } : null);
+  return { main: plain((g === 'NAIL' ? mains.find((s) => /full ?set/i.test(s.name)) : null) ?? mains[0] ?? underSet), side: plain(side) };
 }
 
 // ------------------------------------------------------------------ money in words
@@ -444,6 +461,32 @@ export function blockers(trade: string, currency: string, c: PlaysConfig): strin
   return out;
 }
 
+/**
+ * rt714 — a shop whose client already reads the OLD table gets this page in its
+ * place without anybody pressing a button: prices from its own menu, and only
+ * the plays those prices can carry. Null, with the reason for the team, when the
+ * menu cannot carry it — then the old table stays.
+ */
+export function autoConfig(trade: string, currency: string, saved: PlaysConfig, menu: Priced[], tradeSure: boolean): { config: PlaysConfig | null; why: string | null } {
+  const no = (why: string) => ({ config: null, why });
+  const g = playGroup(trade); if (!g) return no('Ngành này chưa có bộ chương trình.');
+  if (!tradeSure) return no('Cần xác nhận ngành của tiệm.');
+  const h = NUM_HELP[g]; const guess = guessFrom(g, menu, currency);
+  const nums = saved.ready ? saved.nums : { ...saved.nums, main: saved.nums.main ?? guess.main, side: saved.nums.side ?? guess.side };
+  if (g !== 'DENTAL' && !nums.main) return no(`Menu chưa có giá “${h.main}”.`);
+  const off = new Set(saved.off);
+  if (h.side && !nums.side) {
+    // A play whose words move with the second price cannot be shown without it.
+    const as = (cents: number, min: number) => buildPlays(trade, currency, { ...nums, side: { name: 'x', cents, min } }, saved.text);
+    const b = new Map(as(8000, 50).map((p) => [p.key, termsOf(p)]));
+    for (const p of as(4000, 40)) if (b.get(p.key) !== termsOf(p)) off.add(p.key);
+  }
+  for (const p of buildPlays(trade, currency, nums, saved.text)) if (p.loss) off.add(p.key);
+  const config: PlaysConfig = { ...saved, nums, off: [...off], sent: true };
+  const stop = blockers(trade, currency, { ...config, nums: { ...nums, side: nums.side ?? { name: '', cents: 0, min: 60 } } });
+  return stop.length ? no(stop[0]) : { config, why: null };
+}
+
 /** The words an owner says yes to. Changing a sentence of the sets above asks every shop that agreed to agree again: do it on purpose. */
 export const termsOf = (p: Play): string => [p.title, p.head, p.big, p.sub, p.worst, p.rules].join(' | ').replace(/\s+/g, ' ').slice(0, 1500);
 /** The chosen plays, in order. */
@@ -517,6 +560,8 @@ export interface TradeState { key: string; options: { key: string; vi: string }[
  * one is NAIL (or a plain service) only by default, and a menu can disagree with
  * what was chosen: in both cases a person confirms first.
  */
+/** Sure enough to show without a person: chosen or confirmed, or the menu itself says so, or a type picked when the shop was opened (food, clinic). */
+export const tradeShown = (t: TradeState, names: string[]): boolean => t.sure || (!t.menuSays && (!['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'].includes(t.key) || playGroup(menuTrade(names) ?? '') === playGroup(t.key)));
 export function tradeState(trade: string, picked: boolean, names: string[], tradeOk: string | null): TradeState {
   const family = [['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE'], ['RESTAURANT', 'FAST_FOOD', 'CAFE'], ['DENTAL', 'SERVICE']].find((f) => f.includes(trade)) ?? [trade];
   const VI: Record<string, string> = { NAIL: 'Nail', HAIR: 'Tóc', LASH: 'Mi, chân mày', SPA: 'Spa', MASSAGE: 'Massage', RESTAURANT: 'Nhà hàng', FAST_FOOD: 'Quán ăn', CAFE: 'Cà phê, trà sữa', DENTAL: 'Nha khoa, phòng khám', SERVICE: 'Dịch vụ khác', REAL_ESTATE: 'Bất động sản' };
@@ -534,6 +579,8 @@ export interface ClientPlays {
   ask: PlayAsk | null;
   /** agreed plays whose words changed: ask again */
   changed: boolean; photo: string | null;
+  /** prices read from the menu, not yet checked by a person; `pct` = the share used in the sums */
+  estimate: { pct: number | null } | null;
 }
 export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string): ClientPlays | null {
   const g = playGroup(trade);
@@ -550,6 +597,6 @@ export function clientView(trade: string, currency: string, c: PlaysConfig, auto
     tradeWord: g === 'DENTAL' ? 'phòng khám' : g === 'FOOD' || g === 'CAFE' ? 'quán' : 'tiệm', shopKind: SHOP_KIND[trade] ?? { vi: 'tiệm', en: 'shop' }, advice: ADVICE[g], market: isVnd(currency) ? 'VN' : 'EN', plays, photo,
     auto: auto.map((a) => ({ type: a.type, short: a.short, when: a.when, does: a.does, on: a.on === true })),
     ask: c.ask, decision: d ? { rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, by: d.by, at: d.at, note: d.note } : null,
-    changed: changedSince(all, d).length > 0,
+    changed: changedSince(all, d).length > 0, estimate: c.ready ? null : { pct: NUM_HELP[g].pct ? c.nums.pct : null },
   };
 }

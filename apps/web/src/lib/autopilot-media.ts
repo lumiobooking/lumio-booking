@@ -5,6 +5,7 @@
  * already holds the file; the server only reads the result.
  */
 import { dhashFromGray } from './media-hash';
+import { isHeic, openableOr } from './heic';
 
 /** Reels on Facebook and Instagram take up to 90 seconds (same as the API's gate). */
 export const VIDEO_MAX_SEC = 90;
@@ -31,10 +32,7 @@ export function igCropBox(w: number, h: number): { sx: number; sy: number; sw: n
   return { sx: 0, sy: 0, sw: w, sh: h };
 }
 
-/** iPhone photos (HEIC) that this browser cannot open, by name or type. */
-export function isHeic(f: { name: string; type: string }): boolean {
-  return /\.(heic|heif)$/i.test(f.name) || /image\/hei[cf]/i.test(f.type);
-}
+export { isHeic };
 
 /**
  * Sharpness: the variance of the Laplacian over a grayscale image (row-major,
@@ -104,14 +102,15 @@ function canvasJpeg(src: CanvasImageSource, sw: number, sh: number, side: number
 export interface PreparedPhoto { kind: 'photo'; file: Blob; width: number; height: number; sharpness: number | null; phash: string | null; cropped: boolean }
 export interface PreparedVideo { kind: 'video'; file: File; poster: Blob | null; width: number; height: number; durationSec: number; sharpness: number | null; phash: string | null }
 
-/** A photo: resized to PHOTO_MAX_SIDE as JPEG, measured. */
-export async function preparePhoto(file: File): Promise<PreparedPhoto> {
+/** A photo: resized to PHOTO_MAX_SIDE as JPEG, measured. rt730: an iPhone HEIC too, in any browser (also when it was dragged in). */
+export async function preparePhoto(picked: File): Promise<PreparedPhoto> {
+  const file = await openableOr(picked);
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {
       const i = new Image(); i.onload = () => res(i);
       i.onerror = () => rej(new Error(isHeic(file)
-        ? 'Ảnh HEIC của iPhone — trình duyệt này không mở được. Trên iPhone: Cài đặt › Camera › Định dạng › "Tương thích nhất", hoặc tải lên từ iPhone (Safari).'
+        ? 'Không mở được ảnh HEIC này, có thể file bị lỗi. Anh/chị vui lòng gửi lại ảnh gốc từ iPhone.'
         : 'Không đọc được ảnh.'));
       i.src = url;
     });

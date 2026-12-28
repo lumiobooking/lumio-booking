@@ -35,3 +35,20 @@ export function planCoverage(trade: SeoTrade | string): PlanGate {
     en: 'This trade has no route of its own yet, so the plan is NOT written automatically and no ideas go to the client. The team writes the plan by hand from the business\'s real products, customers and strengths.',
   };
 }
+
+/** One line of a menu → a beauty trade, by its category and name together. Lash first: "full set" and "fill" are also nail words. */
+const LINE: [string, RegExp][] = [
+  ['LASH', /lash|\bbrow|eyebrow|nối mi|dặm mi|chân mày/i],
+  ['NAIL', /nail|manicure|\bmani\b|pedi|foot care|gel[- ]?x|\bgel\b|acrylic|\bdip\b|shellac|polish|móng|sơn gel/i],
+  ['MASSAGE', /massage|mát ?xa|bấm huyệt|shiatsu|reflexology/i],
+  ['HAIR', /hair|\bcut\b|colou?r|blow ?(dry|out)|perm\b|balayage|highlight|root|barber|tóc|uốn|nhuộm/i],
+  ['SPA', /facial|\bspa\b|headspa|skin|peel|scrub|chăm sóc da|gội đầu/i],
+];
+/** rt730: the trade at least half of a salon's own menu belongs to; null when no trade has half of it. */
+export function tradeFromMenu(menu: { name: string; cat?: string | null }[]): SeoTrade | null {
+  if (menu.length < 5) return null;
+  const n = new Map<string, number>();
+  for (const x of menu) { const hit = LINE.find(([, re]) => re.test(`${x.cat ?? ''} ${x.name}`)); if (hit) n.set(hit[0], (n.get(hit[0]) ?? 0) + 1); }
+  const top = [...n].sort((a, b) => b[1] - a[1])[0];
+  return top && top[1] * 2 >= menu.length ? (top[0] as SeoTrade) : null;
+}

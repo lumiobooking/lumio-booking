@@ -266,7 +266,7 @@ export function BinFolders({ token, L, onAdd, reloadKey, busy }: {
 
   return (
     <>
-      <input ref={input} type="file" multiple accept="image/*,video/*" hidden onChange={(e: ChangeEvent<HTMLInputElement>) => { send(e.target.files, target.current.name, target.current.before); e.target.value = ''; }} />
+      <input ref={input} type="file" multiple accept="image/*,video/*" data-heic="self" hidden onChange={(e: ChangeEvent<HTMLInputElement>) => { send(e.target.files, target.current.name, target.current.before); e.target.value = ''; }} />
 
       {/* rt671 — THREE ANSWERS FIRST: what the shop sent, how this round stands, and the nearest deadline. */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, minWidth: 0 }}>

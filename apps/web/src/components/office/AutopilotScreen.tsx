@@ -381,7 +381,7 @@ function Inner({ binOnly = false }: { binOnly?: boolean }) {
           <div style={{ fontSize: 15, fontWeight: 600 }}>{L('Bấm để chọn, hoặc kéo thả nhiều ảnh/video vào đây', 'Tap to choose, or drop many photos/clips here')}</div>
           <div style={{ fontSize: 13, color: 'var(--c94a3b8)', marginTop: 4 }}>{L(`Tối đa 40 file mỗi lần · video tối đa ${VIDEO_MAX_SEC} giây · ảnh dọc tự cắt về khung 4:5 cho Instagram`, `Up to 40 files at a time · clips up to ${VIDEO_MAX_SEC}s · tall photos are cropped to 4:5 for Instagram`)}</div>
         </div>
-        <input ref={input} type="file" multiple accept="image/*,video/*" onChange={onPick} style={{ display: 'none' }} />
+        <input ref={input} type="file" multiple accept="image/*,video/*" data-heic="self" onChange={onPick} style={{ display: 'none' }} />
         <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 10, fontSize: 14, color: 'var(--ce2e8f0)' }}>
           <input type="checkbox" checked={faceOk} onChange={(e) => setFaceOk(e.target.checked)} style={{ marginTop: 3 }} />
           <span>{L('Khách trong các ảnh/video lần này đã đồng ý cho đăng mặt', 'The customers in this batch agreed to have their faces posted')}

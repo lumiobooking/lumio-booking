@@ -1,4 +1,5 @@
 import { planFit, type FitAction } from './social-fit';
+import { isHeic, openableOr } from './heic';
 
 // Client-side image shrinker. Everything a salon uploads — service photos, logos,
 // staff avatars, tip QR images — runs through here so a heavy original never reaches
@@ -17,7 +18,8 @@ export interface CompressOpts {
   square?: boolean;
 }
 
-function loadImage(file: File): Promise<HTMLImageElement> {
+async function loadImage(picked: File): Promise<HTMLImageElement> {
+  const file = await openableOr(picked);
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('read failed'));
@@ -136,11 +138,12 @@ export async function compressImageToFit(file: File, opts: CompressOpts = {}): P
  * is slow" comes from. 2048px on the long edge keeps every platform's full
  * resolution and is usually a tenth of the size.
  *
- * Anything that is not a still image (a clip, a format this browser cannot
- * decode such as HEIC on some desktops) goes back untouched — the server
- * accepts it, it just takes longer. Never fail the send over the shrink.
+ * Anything that is not a still image (a clip) goes back untouched — the server
+ * accepts it, it just takes longer. An iPhone HEIC becomes a JPEG (lib/heic).
+ * Never fail the send over the shrink.
  */
-export async function shrinkForUpload(file: File, maxSide = 2048): Promise<File> {
+export async function shrinkForUpload(picked: File, maxSide = 2048): Promise<File> {
+  const file = isHeic(picked) ? await openableOr(picked) : picked;
   if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
   if (file.size < 400_000) return file; // already small: re-encoding only loses quality
   try {

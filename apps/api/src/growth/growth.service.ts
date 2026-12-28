@@ -1,4 +1,4 @@
-import { planCoverage, type PlanGate } from './trade-coverage';
+import { planCoverage, tradeFromMenu, type PlanGate } from './trade-coverage';
 import { BRIEF_KEY, BRIEF_MISSING_VI, briefReady, cleanBrief, needsBrief, tradeWithBrief, type BusinessBrief } from './business-brief';
 import type { SeoTrade } from '../public/seo-trade';
 import { shapeForTrade } from './trade-shape';
@@ -255,7 +255,7 @@ export class GrowthService {
         const ind: Row = await this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: INDUSTRY_KEY } } }).catch(() => null);
         // rt536: the business brief refines the trade (a premium, project-sold garden is its own route).
         const brief = await this.briefOf(tenantId);
-        const trade = tradeWithBrief(String(refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '')), brief) as SeoTrade;
+        const trade = tradeWithBrief(await this.tradeOfShop(tenantId, tr, ind?.value ?? null), brief) as SeoTrade;
         // rt470: the agency playbook read against these numbers.
         const extra = await this.playbookExtras(tenantId, t.tz, keys);
         // rt528: booking on Lumio, or measured by contacts — decided per business.
@@ -968,6 +968,17 @@ export class GrowthService {
    * is ever touched, and a day the team cleared stays cleared once marked.
    */
   /**
+   * rt730: what this salon does. Its choice and its name first; a beauty salon whose name says neither ("Saigon Spa &
+   * Tattoo": 45 of 67 lines are nails) is read from its own menu. Still unclear = 'BEAUTY', and the plan waits for a person.
+   */
+  private async tradeOfShop(tenantId: string, tr: Row | null, industry: unknown): Promise<string> {
+    const trade = String(refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: industry, tenantName: tr?.name }), tr?.name ?? ''));
+    if (trade !== 'BEAUTY') return trade;
+    const menu: Row[] = await Promise.resolve(this.db.service.findMany({ where: { tenantId, isActive: true }, select: { name: true, category: { select: { name: true } } }, take: 400 })).catch(() => []) ?? [];
+    return tradeFromMenu(menu.map((x) => ({ name: String(x.name ?? ''), cat: x.category?.name ?? null }))) ?? trade;
+  }
+
+  /**
    * rt505 — the month's route for one salon: the plan the system writes,
    * the market it writes for and the language its posts go out in.
    */
@@ -986,7 +997,7 @@ export class GrowthService {
     const region: Region = regionOf(tr?.market, t.tz);
     const lang: PostLang = captionLanguage(cleanSettings(ap?.value ?? {}).language, { market: tr?.market, region: tr?.region, name: tr?.name });
     const bf = await this.briefOf(tenantId);
-    const trade = tradeWithBrief(String(refineTrade(seoTrade({ businessType: tr?.businessType, storedIndustry: ind?.value ?? null, tenantName: tr?.name }), tr?.name ?? '')), bf);
+    const trade = tradeWithBrief(await this.tradeOfShop(tenantId, tr, ind?.value ?? null), bf);
     const daysIn = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
     const mp = await this.monthPackage(tenantId, daysIn);
     // rt577: ONE route input — the plan sheet, the report's month, the 3-month table and the note under the plan all

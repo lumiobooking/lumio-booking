@@ -25,6 +25,7 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PhotoPicker, PhotoWaiting, SaveToLibrary, usePhotoSuggest } from './photos/PhotoPicker';
 import { PastedPhotos } from './photos/PastedPhotos';
+import { openableOr } from '../lib/heic';
 import { dragHasFiles, imageFiles, MAX_PASTED, splitSendable } from '../lib/pasted-photos';
 import { TurnBadge } from './TurnBadge';
 import { TurnStrip } from './TurnStrip';
@@ -1089,9 +1090,12 @@ export function InboxView() {
   // rt244: photos pasted (Ctrl/Cmd+V) or dropped onto the reply box wait for one tap.
   const [pasted, setPasted] = useState<File[]>([]);
   const [dropHot, setDropHot] = useState(false);
-  useEffect(() => { setPasted([]); setDropHot(false); }, [detail?.id]);
-  function queuePhotos(files: File[]) {
-    if (!files.length) return;
+  const detailIdRef = useRef<string | undefined>(undefined);
+  useEffect(() => { detailIdRef.current = detail?.id; setPasted([]); setDropHot(false); }, [detail?.id]);
+  async function queuePhotos(picked: File[]) {
+    if (!picked.length) return;
+    const at = detail?.id; const files = await Promise.all(picked.map(openableOr)); // rt730: an iPhone HEIC becomes a JPEG
+    if (detailIdRef.current !== at) return; // another conversation was opened meanwhile
     const { ok, bad } = splitSendable(files);
     if (bad.length) setErr(vi ? 'Chỉ gửi được ảnh JPG, PNG hoặc WebP — đã bỏ ảnh khác loại.' : 'Only JPG, PNG or WebP photos can be sent — other files were left out.');
     if (ok.length) setPasted((cur) => [...cur, ...ok].slice(0, MAX_PASTED));
@@ -1107,12 +1111,12 @@ export function InboxView() {
     if (!files.length) return;
     // A copied picture alone: keep it out of the text box. Text + picture (from a web page): both.
     if (!e.clipboardData.getData('text/plain').trim()) e.preventDefault();
-    queuePhotos(files);
+    void queuePhotos(files);
   };
   const dropZone = {
     onDragOver: (e: React.DragEvent<HTMLDivElement>) => { if (!dragHasFiles(e.dataTransfer?.types)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!dropHot) setDropHot(true); },
     onDragLeave: (e: React.DragEvent<HTMLDivElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropHot(false); },
-    onDrop: (e: React.DragEvent<HTMLDivElement>) => { if (!dragHasFiles(e.dataTransfer?.types)) return; e.preventDefault(); setDropHot(false); queuePhotos(imageFiles(e.dataTransfer)); },
+    onDrop: (e: React.DragEvent<HTMLDivElement>) => { if (!dragHasFiles(e.dataTransfer?.types)) return; e.preventDefault(); setDropHot(false); void queuePhotos(imageFiles(e.dataTransfer)); },
   };
 
   const sources = sourcesFrom(rows);

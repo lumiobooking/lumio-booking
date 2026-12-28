@@ -16,6 +16,7 @@ import { NavProgress } from '../components/NavProgress';
 import { NativeBridge } from '../components/NativeBridge';
 import { ChatHeartbeat } from '../components/ChatHeartbeat';
 import { NoAutofill } from '../components/NoAutofill';
+import { HeicInputs } from '../components/HeicInputs';
 
 /**
  * THE TYPEFACE.
@@ -128,6 +129,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <AuthProvider><LangProvider>{children}<PwaRegister /><NativeBridge /><ChatHeartbeat /><ThemeSync /><NoAutofill /></LangProvider></AuthProvider>
         <NavProgress />
         <FeedbackToasts />
+        <HeicInputs />
       </body>
     </html>
   );

@@ -4,6 +4,8 @@
  * them for a last look before they go (a stray paste must never reach a customer).
  * Pure: no DOM beyond the shapes below.
  */
+import { isHeic } from './heic';
+
 export const MAX_PASTED = 5;
 export const SENDABLE = /^image\/(jpeg|png|webp)$/;
 
@@ -15,7 +17,7 @@ export function imageFiles(t: TransferLike, max = MAX_PASTED): File[] {
   const out: File[] = [];
   const seen = new Set<string>();
   const add = (f: File | null | undefined) => {
-    if (!f || !/^image\//.test(f.type) || out.length >= max) return;
+    if (!f || !(/^image\//.test(f.type) || isHeic(f)) || out.length >= max) return;
     const key = `${f.name}|${f.size}|${f.type}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -26,7 +28,7 @@ export function imageFiles(t: TransferLike, max = MAX_PASTED): File[] {
   return out;
 }
 
-/** Split into what can be sent and what cannot (GIF, HEIC…). */
+/** Split into what can be sent and what cannot (GIF…; a HEIC has been made a JPEG before this). */
 export function splitSendable(files: File[]): { ok: File[]; bad: File[] } {
   return { ok: files.filter((f) => SENDABLE.test(f.type)), bad: files.filter((f) => !SENDABLE.test(f.type)) };
 }

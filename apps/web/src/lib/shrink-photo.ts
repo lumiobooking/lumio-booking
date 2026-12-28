@@ -1,5 +1,8 @@
+import { openableOr } from './heic';
+
 /** A phone photo made small enough to send or keep: longest side `max` px, JPEG. Falls back to the file as it is when the browser cannot draw it. */
-export async function shrinkPhoto(file: File, max = 1600): Promise<string> {
+export async function shrinkPhoto(picked: File, max = 1600): Promise<string> {
+  const file = await openableOr(picked);
   const asDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('read')); r.readAsDataURL(b); });
   try {
     const bmp = await createImageBitmap(file);

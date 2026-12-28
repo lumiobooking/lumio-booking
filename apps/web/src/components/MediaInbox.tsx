@@ -185,7 +185,7 @@ export function MediaInbox({ L, read, send }: MediaInboxProps) {
   return (
     <div style={{ padding: 16, maxWidth: 860, margin: '0 auto', display: 'grid', gap: 16 }}>
       <PageTitle title={L('Tiệm cần gửi gì cho Lumio', 'What to send to Lumio')} sub={L('Lấy điện thoại chụp, quay như bình thường là được. Không cần dàn dựng, không cần biết kỹ thuật.', 'Just use your phone as usual. No setup and no camera skills needed.')} />
-      <input ref={input} type="file" multiple accept="image/*,video/*" hidden
+      <input ref={input} type="file" multiple accept="image/*,video/*" data-heic="self" hidden
         onChange={(e: ChangeEvent<HTMLInputElement>) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void sendAll(fs, target.current.name, target.current.before); }} />
 
       {!view.open ? (

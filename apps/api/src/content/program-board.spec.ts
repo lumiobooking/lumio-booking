@@ -1,0 +1,182 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { autoConfig, autoRows, blockers, buildPlays, changedSince, cleanAnswer, cleanPlays, clientView, type PlaysConfig } from './program-plays';
+import { boardStates, boardWaiting, eventAsk, mothersDay, startLevels, visitPatch, visitTiers } from './program-board';
+import { ProgramPlaysService } from './program-plays.service';
+import { programsWaiting } from '../growth/today-board.service';
+import { visitRulesOf } from '../settings/settings.constants';
+import { SettingsService } from '../settings/settings.service';
+import { promoKnowledge } from '../messenger/promo-knowledge';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const DAY = '2026-12-28';
+const cfg = (cur = 'USD', o: object = {}): PlaysConfig => cleanPlays({ ready: true, sent: true, nums: { main: { name: 'Gel X full set', cents: cur === 'VND' ? 400_000 : 7000, min: 75 } }, ...o }, 'NAIL', cur);
+const board = (cur = 'USD', o: object = {}, south = false, today = DAY) => { const c = cfg(cur, o); return buildPlays('NAIL', cur, c.nums, c.text, { board: true, today, south }); };
+const yesAll = (p = board()) => { const a = cleanAnswer(p, { choice: 'yes', name: 'Chị Hoa', picks: p.map((x) => x.key) }, new Date('2026-12-28T03:00:00Z')); if (!('yes' in a)) throw new Error('yes'); return a.yes; };
+
+describe('rt722 the nail program in four parts', () => {
+  it('twenty lines, five to a part, as approved', () => {
+    const p = board();
+    expect([1, 2, 3, 4].map((n) => p.filter((x) => x.board!.part === n).length)).toEqual([5, 5, 5, 5]);
+    expect(p.filter((x) => x.board!.part === 2).map((x) => x.title)).toEqual(['Tháo bộ cũ miễn phí khi làm bộ mới', 'Gửi ảnh mẫu, biết phí vẽ trước ngày làm', 'Đi hai người, cả hai giảm 10%', 'Rủ bạn, mỗi người được $10', 'Gift card: trả $100, dùng $115']);
+    expect(p.filter((x) => x.board!.span).map((x) => [x.key, x.board!.span!.from.slice(5), x.board!.span!.to.slice(5)])).toEqual([['evChrome', '01-04', '01-14'], ['evHeart', '02-01', '02-13'], ['evMom', '04-26', '05-08'], ['evToes', '06-01', '06-15'], ['evGlow', '10-18', '10-31']]);
+    expect(p.every((x) => x.worst && x.rules && x.say && x.head && x.title.length <= 80 && x.head.length <= 70 && x.rules.length <= 320)).toBe(true);
+  });
+  it('the cost is this shop\'s own price and split; a line that loses money cannot go out, a lower level can', () => {
+    const p = board(); expect(p.find((x) => x.key === 'visits')!.worst).toContain('thu $52.50, trả thợ $42, còn $10.50');
+    expect(p.every((x) => !x.loss)).toBe(true);
+    const thin = cfg('USD', { nums: { main: { name: 'x', cents: 7000, min: 60 }, pct: 80 } });
+    expect(blockers('NAIL', 'USD', thin).join()).toMatch(/lần 10 đang lỗ/);
+    const low = cfg('USD', { nums: { ...thin.nums, lv: { quiet: 5, two: 5, visit: 10, tenth: 15, back: 500, card: 5 } } });
+    expect(blockers('NAIL', 'USD', low).filter((x) => !/Ngày của Mẹ/.test(x))).toEqual([]);
+  });
+  it('the holidays follow the year and the country', () => {
+    expect([2026, 2027, 2028].map(mothersDay)).toEqual(['2026-05-10', '2027-05-09', '2028-05-14']);
+    expect(board('USD', {}, true).find((x) => x.key === 'evToes')!.board!.span).toEqual({ from: '2027-12-01', to: '2027-12-15' });
+    const june = board('USD', {}, false, '2027-06-10').filter((x) => x.board!.span).map((x) => [x.key, x.board!.span!.from]);
+    expect(june[0]).toEqual(['evToes', '2027-06-01']); expect(june.at(-1)).toEqual(['evMom', `2028-05-01`]);
+    expect(board('VND').filter((x) => x.board!.span).map((x) => x.key)).toEqual(['evWomen', 'evMom', 'evToes', 'evVnWomen', 'evXmas']);
+  });
+  it('an event over does not ask the owner to say yes again', () => {
+    const c = cfg(); const y = yesAll(); const later = buildPlays('NAIL', 'USD', c.nums, {}, { board: true, today: '2027-08-01' });
+    expect(changedSince(later, y)).toEqual([]);
+    expect(changedSince(buildPlays('NAIL', 'USD', { ...c.nums, lv: { ...c.nums.lv, tenth: 20 } }, {}, { board: true, today: DAY }), y)).toEqual(['visits']);
+  });
+  it('one language at a time: clients read English in the US, and the owner\'s English page has no Vietnamese', () => {
+    const vi = /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+    for (const x of board()) { expect([x.key, vi.test(x.head)]).toEqual([x.key, false]); expect([x.key, vi.test(Object.values(x.board!.en).join(' '))]).toEqual([x.key, false]); }
+    for (const x of board('VND')) { expect([x.key, vi.test(x.head)]).toEqual([x.key, true]); expect([x.key, /\$/.test(JSON.stringify(x))]).toEqual([x.key, false]); }
+  });
+  it('polite words, no promise of results, no gift for a review', () => {
+    for (const cur of ['USD', 'VND']) { expect(blockers('NAIL', cur, cfg(cur))).toEqual([]); expect(JSON.stringify(board(cur))).not.toMatch(/khỏi|giùm|tệ nhất|khách lạ|\bmáy\b(?! ai)/i); }
+    expect(blockers('NAIL', 'USD', cfg('USD', { text: { rev: { sub: 'Viết đánh giá được tặng quà' } } })).join()).toMatch(/Google cấm/);
+  });
+  it('only a nail shop has it; one that agreed to the older set keeps that set until it is moved', () => {
+    expect(cleanPlays({}, 'NAIL', 'USD').board).toBe(true);
+    for (const t of ['HAIR', 'LASH', 'SPA', 'RESTAURANT', 'DENTAL']) expect([t, cleanPlays({ board: true }, t, 'USD').board]).toEqual([t, false]);
+    const old = { group: 'NAIL', sent: true, decision: { at: 'x', by: 'Hoa', first: 'try', keep: 'wait', terms: {} } };
+    expect(cleanPlays(old, 'NAIL', 'USD').board).toBe(false); expect(cleanPlays({ ...old, board: true }, 'NAIL', 'USD').board).toBe(true);
+    expect(buildPlays('HAIR', 'USD', cleanPlays({}, 'HAIR', 'USD').nums, {}, { board: true }).some((p) => p.kind === 'item')).toBe(false);
+  });
+  it('the owner\'s yes holds the ticked lines and those always there; an old page is asked to reload', () => {
+    const p = board(); const say = (o: object) => cleanAnswer(p, { choice: 'yes', name: 'Chị Hoa', ...o }, new Date());
+    expect((say({ picks: ['off', 'nope'] }) as any).yes.picks).toEqual(['price', 'off', 'same']);
+    expect(() => say({ first: 'try', keep: 'wait' })).toThrow(/tải lại/); expect(() => say({ picks: ['price', 'evHeart'] })).toThrow(/ít nhất một/);
+  });
+  it('the client never sees what is for the team', () => {
+    const v = clientView('NAIL', 'USD', cfg(), autoRows('NAIL', {}), null, DAY)!;
+    expect(v.board).toBe(true); expect(JSON.stringify(v)).not.toMatch(/"say"|"tasks"|"loss"|\/salon\//);
+  });
+  it('in the old table\'s place it needs one price only', () => {
+    const a = autoConfig('NAIL', 'USD', cleanPlays(null, 'NAIL', 'USD'), [{ name: 'Gel X full set', cents: 7000, min: 75 }], true);
+    expect([a.why, a.config?.board, a.config?.off]).toEqual([null, true, []]);
+  });
+  it('"Hôm nay" waits only for what a person has to start', () => {
+    const y = yesAll(); expect(boardWaiting(y.picks!, {})).toHaveLength(13);
+    const run = Object.fromEntries(boardWaiting(y.picks!, {}).map((k) => [k, { from: DAY, to: null }]));
+    expect(programsWaiting({ sent: true, decision: y, run: {} })?.kind).toBe('agreed'); expect(programsWaiting({ sent: true, decision: y, run })).toBeNull();
+  });
+});
+
+describe('rt722 what is really on', () => {
+  const st = (o: object) => boardStates(board(), new Map(Object.entries(o)), startLevels(false), DAY);
+  it('reads the shop\'s own settings: as agreed, its own version, or off', () => {
+    expect(st({})).toMatchObject({ off: 'off', visits: 'off', quiet: 'off', two: 'off', pts: 'off', invite: 'off', gc: 'off', birth: 'off', back: 'off', photo: 'on', price: 'on' });
+    expect(st({ group_discount: { enabled: true, tiers: [{ minSize: 2, percent: 10 }, { minSize: 3, percent: 15 }] } }).two).toBe('on');
+    expect(st({ group_discount: { enabled: true, tiers: [{ minSize: 4, percent: 20 }] } }).two).toBe('other');
+    expect(st({ group_discount: { enabled: true, endDate: '2026-12-01', tiers: [{ minSize: 4, percent: 20 }] } }).two).toBe('off');
+    expect(st({ first_visit_discount: { enabled: true, gift: 'Free paraffin', rules: [{ visit: 1, percent: 10 }] } })).toMatchObject({ off: 'other', visits: 'off' });
+  });
+  it('the gift and the rewards share one setting and never wake an old offer', () => {
+    const asleep = { enabled: false, percent: 10, gift: 'Old gift', rules: [{ visit: 1, percent: 30 }], endDate: '2025-01-01' };
+    expect(visitPatch(asleep, DAY, { gift: 'Free removal' }, false)).toMatchObject({ enabled: true, gift: 'Free removal', rules: [], endDate: null, oneGift: true });
+    const awake = { enabled: true, gift: 'Free removal', rules: [{ visit: 1, percent: 10 }] };
+    expect(visitPatch(awake, DAY, { tiers: visitTiers(startLevels(false)) }, false)).toMatchObject({ gift: 'Free removal', rules: [{ visit: 1, percent: 10 }, { visit: 2, percent: 15 }, { visit: 5, percent: 15 }, { visit: 10, percent: 25 }] });
+    expect(visitPatch({ enabled: true, gift: 'Free removal', rules: [] }, DAY, { gift: '' }, false).enabled).toBe(false);
+  });
+  it('a gift only is a gift only: no hidden 10% for a new client, and the chat says what it is', () => {
+    expect(visitRulesOf({ percent: 10, rules: [], gift: 'Free removal' })).toEqual([]);
+    expect(visitRulesOf({ percent: 10 })).toEqual([{ visit: 1, percent: 10 }]);
+    const lines = promoKnowledge({ firstVisit: { enabled: true, percent: 10, rules: [], gift: 'Free removal of your old set', oneGift: true } }, { today: DAY, categoryName: () => null });
+    expect(lines).toHaveLength(1); expect(lines[0]).toMatch(/First visit gift: "Free removal of your old set".*One gift per visit/); expect(lines[0]).not.toMatch(/%/);
+  });
+  it('an event is asked for in its own days, never in the past', () => {
+    const p = board('USD', {}, false, '2027-01-06').find((x) => x.key === 'evChrome')!;
+    expect(eventAsk(p, '2027-01-06')!.body).toEqual({ kind: 'gift', gift: 'Free chrome finish', percent: 0, startDate: '2027-01-06', endDate: '2027-01-14' });
+    expect(eventAsk(board().find((x) => x.key === 'evMom')!, DAY)!.body).toMatchObject({ kind: 'card', percent: 20 });
+    expect(eventAsk(board().find((x) => x.key === 'off')!, DAY)).toBeNull();
+  });
+});
+
+describe('rt722 service', () => {
+  const store = new Map<string, any>(); const audits: any[] = []; const alerts: any[] = []; const made: any[] = []; const k = (w: any) => `${w.tenantId_key.tenantId}:${w.tenantId_key.key}`;
+  const prisma: any = {
+    tenant: { findUnique: async ({ where }: any) => ({ name: where.id, timezone: 'America/Chicago', market: 'US', businessType: 'SALON' }) },
+    setting: {
+      findUnique: async ({ where }: any) => (store.has(k(where)) ? { value: store.get(k(where)) } : null),
+      findMany: async ({ where }: any) => [...store].filter(([key]) => where.key.in.some((x: string) => key === `${where.tenantId}:${x}`)).map(([key, value]) => ({ key: key.split(':')[1], value })),
+      upsert: async ({ where, create }: any) => { store.set(k(where), create.value); }, updateMany: async () => undefined,
+    },
+    service: { findMany: async () => [{ name: 'Gel X full set', priceCents: 7000, durationMinutes: 75 }], findFirst: async () => null }, menuItem: { findMany: async () => [], findFirst: async () => null }, autopilotAsset: { findFirst: async () => null },
+    serviceCategory: { findMany: async ({ where }: any) => (where.tenantId === 'a' ? [{ id: 'c1', name: 'Bộ Gel' }] : []) },
+    auditLog: { create: async ({ data }: any) => { audits.push(data); } }, $executeRaw: async () => 1, $transaction: async (fn: any) => fn(prisma),
+  };
+  const settings = new SettingsService(prisma, { log: async (x: any) => { audits.push(x); } } as any); (settings as any).get = async () => ({});
+  const sale: any = { paymentReady: false, amounts: [5000] };
+  const promos: any = { create: async (u: any, b: any) => { if (b.categoryId) throw new BadRequestException('Tên nhóm không phải tiếng Anh'); made.push([u.tenantId, b]); } };
+  const svc = new ProgramPlaysService(prisma, { alertTeam: async (...a: any[]) => { alerts.push(a); } } as any, settings, { updateSettings: async (u: any, d: any) => { store.set(`${u.tenantId}:referral_settings`, d); } } as any,
+    { updateSettings: async (u: any, d: any) => { store.set(`${u.tenantId}:campaign_settings`, { ...(store.get(`${u.tenantId}:campaign_settings`) ?? {}), ...d }); } } as any, { getSale: async () => sale, setSale: async (u: any, d: any) => { store.set(`${u.tenantId}:gift_card_sale`, d); } } as any, promos);
+  const team = (tenantId: string): any => ({ userId: 'u1', email: 'team@lumio', role: UserRole.SALON_ADMIN, tenantId, supportSession: { level: 'full' } });
+  const ready = async (t: string) => { const p: any = await svc.getForUser(team(t)); await svc.save(team(t), { nums: p.nums }); await svc.send(team(t), true); await svc.answerFromLink(t, { choice: 'yes', name: 'Chị Hoa', picks: p.plays.map((x: any) => x.key).filter((x: string) => x !== 'gc') }); };
+  beforeEach(() => { store.clear(); audits.length = alerts.length = made.length = 0; for (const t of ['a', 'b']) store.set(`${t}:industry`, { key: 'NAIL' }); });
+
+  it('nothing is switched on before the owner said yes, or for a line they left out', async () => {
+    await expect(svc.switchLine(team('a'), { key: 'off', on: true })).rejects.toThrow(/chưa chốt/);
+    await ready('a'); await expect(svc.switchLine(team('a'), { key: 'gc', on: true })).rejects.toThrow(/chưa chốt/);
+    expect(alerts[0][2]).toMatch(/19\/20 phần\. Chưa chọn: Gift card/);
+    expect(store.has('a:first_visit_discount')).toBe(false);
+  });
+  it('one press starts it in this shop\'s settings only, and stopping leaves the rest', async () => {
+    await ready('a'); await ready('b');
+    let p: any = await svc.switchLine(team('a'), { key: 'off', on: true });
+    expect([p.board.on.off, p.board.on.visits, !!p.run.off]).toEqual(['on', 'off', true]);
+    expect(store.get('a:first_visit_discount')).toMatchObject({ enabled: true, percent: 0, rules: [], gift: 'Free removal of your old set', oneGift: true });
+    p = await svc.switchLine(team('a'), { key: 'visits', on: true }); expect([p.board.on.off, p.board.on.visits]).toEqual(['on', 'on']);
+    expect(store.get('a:first_visit_discount').percent).toBe(0);
+    p = await svc.switchLine(team('a'), { key: 'off', on: false }); expect([p.board.on.off, p.board.on.visits, p.run.off.to !== null]).toEqual(['off', 'on', true]);
+    for (const key of ['quiet', 'two', 'pts', 'invite', 'birth', 'back']) { p = await svc.switchLine(team('a'), { key, on: true }); expect([key, p.board.on[key]]).toEqual([key, 'on']); }
+    expect(store.get('a:campaign_settings').birthday.sms).toBe(false); expect(store.get('a:referral_settings').referrerPoints).toBe(200);
+    expect([...store.keys()].filter((x) => x.startsWith('b:')).sort()).toEqual(['b:client_plays', 'b:industry']);
+    expect(audits.filter((x) => x.action === 'client_plays.line_on').every((x) => x.tenantId === 'a')).toBe(true);
+  });
+  it('an offer the shop already runs is never written over', async () => {
+    store.set('a:weekday_discounts', { enabled: true, rules: [{ day: 2, categoryId: null, percent: 20 }] }); await ready('a');
+    await expect(svc.switchLine(team('a'), { key: 'quiet', on: true })).rejects.toThrow(/mức khác/);
+    expect(store.get('a:weekday_discounts').rules).toEqual([{ day: 2, categoryId: null, percent: 20 }]);
+  });
+  it('friends need points first; gift cards need payments; the owner and staff cannot press it', async () => {
+    await ready('a'); await expect(svc.switchLine(team('a'), { key: 'invite', on: true })).rejects.toThrow(/tích điểm trước/);
+    const all: any = await svc.getForUser(team('a')); await svc.answerFromLink('a', { choice: 'yes', name: 'Chị Hoa', picks: all.plays.map((x: any) => x.key) });
+    await expect(svc.switchLine(team('a'), { key: 'gc', on: true })).rejects.toThrow(/thanh toán online/);
+    for (const role of [UserRole.SALON_ADMIN, UserRole.STAFF]) await expect(svc.switchLine({ userId: 'o', role, tenantId: 'a' } as any, { key: 'off', on: true })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(svc.makeEvent({ userId: 'o', role: UserRole.SALON_ADMIN, tenantId: 'a' } as any, { key: 'evHeart' })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(svc.runPlay(team('a'), { play: 'off', on: true })).rejects.toThrow(/nút bật riêng/);
+    await svc.runPlay(team('a'), { play: 'ans', on: true }); expect(((await svc.getForUser(team('a'))) as any).run.ans.to).toBeNull();
+  });
+  it('what already runs as agreed counts as running at the yes', async () => {
+    store.set('a:group_discount', { enabled: true, tiers: [{ minSize: 2, percent: 10 }, { minSize: 3, percent: 15 }] }); await ready('a');
+    expect(Object.keys(store.get('a:client_plays').run)).toEqual(['two']);
+  });
+  it('an event becomes a promotion of that shop; a category the clients cannot read is left out', async () => {
+    await ready('a'); await svc.makeEvent(team('a'), { key: 'evHeart' });
+    expect(made).toEqual([['a', expect.objectContaining({ kind: 'gift', gift: '2 free heart nails', categoryId: null })]]);
+    await expect(svc.makeEvent(team('b'), { key: 'evHeart' })).rejects.toThrow(/chưa chốt/);
+  });
+  it('a shop on the older set: the yes stays, the owner is asked again after the move', async () => {
+    store.set('a:client_plays', { group: 'NAIL', board: false, ready: true, sent: true, nums: { main: { name: 'x', cents: 7000, min: 75 }, side: { name: 'y', cents: 2500, min: 30 } } });
+    await svc.answerFromLink('a', { choice: 'yes', name: 'Chị Hoa', first: 'try', keep: 'wait' });
+    let p: any = await svc.getForUser(team('a')); expect([p.board, p.older, p.stage]).toEqual([null, true, 'setup']);
+    p = await svc.moveToBoard(team('a')); expect([!!p.board, p.older, p.stage, p.decision.first]).toEqual([true, false, 'sent', 'try']);
+    expect(await svc.viewForLink('a')).toMatchObject({ board: true, changed: true });
+  });
+});

@@ -2163,7 +2163,7 @@ export class SocialPublishService {
     return metaErrorText(r.json?.error, r.status ? `${network} ${r.status}` : `${network}: ${r.netError ?? 'lỗi mạng'}`);
   }
 
-  /** rt717: set by AutopilotService — a designed post's pictures laid out for Facebook, from that salon's own originals (four squares, rt719). */
+  /** rt717: set by AutopilotService — a designed post's pictures laid out for Facebook, from that salon's own originals. */
   layoutForFacebook?: (post: { tenantId: string; media: unknown; designSpec?: unknown }) => Promise<(Buffer | string)[] | null>;
   /**
    * What Facebook is sent for an album: its pictures laid out for the grid (a
@@ -2173,7 +2173,7 @@ export class SocialPublishService {
    * stop a post.
    */
   private async forFacebookGrid(row: { tenantId: string; media: unknown; designSpec?: unknown }, media: MediaItem[]): Promise<(Buffer | string)[] | null> {
-    if (media.length < 3 || media.length > 4 || media.some((m) => m.kind !== 'image')) return null;
+    if (media.length < 1 || media.length > 6 || media.some((m) => m.kind !== 'image')) return null;
     try { return (await this.layoutForFacebook?.({ tenantId: row.tenantId, media, designSpec: row.designSpec })) ?? null; }
     catch (e) { this.log.warn(`facebook grid: could not lay the post out, sending it as it is (${e instanceof Error ? e.message : String(e)})`); return null; }
   }
@@ -2192,7 +2192,7 @@ export class SocialPublishService {
     if (!laid) return { pictures: media.map((m) => m.url), whole: media.length === 1 };
     const pictures: string[] = [];
     for (const p of laid) pictures.push(typeof p === 'string' ? p : `data:image/jpeg;base64,${(await this.smaller(p).catch(() => p)).toString('base64')}`);
-    return { pictures, whole: laid.length === 4 && laid.every((p) => typeof p !== 'string') };
+    return { pictures, whole: laid.every((p) => typeof p !== 'string') };
   }
   private async smaller(b: Buffer): Promise<Buffer> {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -2233,6 +2233,15 @@ export class SocialPublishService {
       }
 
       if (media.length === 1) {
+        // rt721: a picture brought to the feed's shape goes as a file. Refused → the post's own picture below; no answer
+        // in time → it may be live already, so it is never sent twice.
+        if (laid?.length === 1 && typeof laid[0] !== 'string') {
+          const body = new FormData(); body.set('caption', message); body.set('access_token', token); body.set('source', new Blob([new Uint8Array(laid[0])], { type: 'image/jpeg' }), 'photo-1.jpg');
+          const f = await this.post(`${GRAPH}/${pageId}/photos`, body, 60_000);
+          if (f.ok) return done(f.json?.post_id ?? f.json?.id ?? null);
+          if (f.timedOut || !f.status) return fail(this.graphError(f, 'Facebook'), f.timedOut);
+          this.log.warn(`facebook: the reshaped picture was refused, sending the post's own (${this.graphError(f, 'Facebook')})`);
+        }
         // /photos rather than /feed with a link: posting the URL as a link gives
         // a small grey preview card, not the salon's photograph.
         const r = await this.post(`${GRAPH}/${pageId}/photos`, new URLSearchParams({

@@ -159,6 +159,39 @@ export function carryOn(strip: Uint8ClampedArray, n: number, deep: number, pad: 
   return out;
 }
 
+/**
+ * rt721: per scanned row of an RGBA picture, the most strokes of one even ink standing close together, each with a
+ * sharp edge either side. Lettering has many, row after row; a nail, a dish or a room has none or a few. Pure.
+ */
+export function inkRows(px: Uint8ClampedArray, w: number, h: number): number[] {
+  const L = new Float32Array(w * h); for (let i = 0; i < w * h; i += 1) L[i] = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+  const rows: number[] = []; const win = Math.round(w * 0.3);
+  for (let y = 0; y < h; y += 2) {
+    const o = y * w; const runs: [number, number][][] = [[], []]; let last: { x: number; s: number } | null = null;
+    for (let x = 3; x < w; x += 1) {
+      const d = L[o + x] - L[o + x - 2]; const size = Math.abs(d);
+      if (size < 55 || size < Math.abs(L[o + x - 1] - L[o + x - 3]) || (x + 1 < w && Math.abs(L[o + x + 1] - L[o + x - 1]) > size)) continue;
+      const s = d > 0 ? 1 : -1;
+      if (last && last.s !== s && x - last.x >= 2 && x - last.x <= w * 0.09) {
+        const a = last.x + 1; let lo = 255; let hi = 0; let sum = 0; let k = 0;
+        for (let q = a; q <= Math.max(a, x - 3); q += 1) { const v = L[o + q]; lo = Math.min(lo, v); hi = Math.max(hi, v); sum += v; k += 1; }
+        if (hi - lo < 34) runs[last.s > 0 ? 0 : 1].push([a, sum / k]);
+      }
+      last = { x, s };
+    }
+    let best = 0;
+    for (const r of runs) for (let i = 0; i < r.length; i += 1) { let c = 0; for (let j = i; j < r.length && r[j][0] - r[i][0] < win; j += 1) if (Math.abs(r[j][1] - r[i][1]) < 22) c += 1; best = Math.max(best, c); }
+    rows.push(best);
+  }
+  return rows;
+}
+/** Do those rows make a line of words? Five strokes or more, over a dozen pixels of height (one row may miss). Pure. */
+export function readsAsWords(rows: readonly number[]): boolean {
+  let run = 0; let miss = 0;
+  for (const v of rows) { if (v >= 5) { run += 1; miss = 0; if (run >= 6) return true; } else { miss += 1; if (miss > 1) run = 0; } }
+  return false;
+}
+
 /** A stored picture's bytes, or null: https only, an image, at most 15 MB. */
 export async function fetchPicture(url: string): Promise<Buffer | null> {
   if (!/^https:\/\//i.test(url)) return null;
@@ -207,6 +240,26 @@ export async function toTile(lib: CanvasLib, picture: Buffer | any, t: Tile, o: 
   };
   lay(A, first, 0, 0, upright ? (i, d) => [i, first - 1 - d] : (i, d) => [first - 1 - d, i]);
   lay(B, last, upright ? 0 : first + w, upright ? first + h : 0, upright ? (i, d) => [i, d] : (i, d) => [d, i]);
+  return c.toBuffer('image/jpeg', 92) as Buffer;
+}
+
+/** rt721: is there lettering on this picture? A picture with words may not be cut; a plain photo may. */
+export async function hasWords(lib: CanvasLib, picture: Buffer): Promise<boolean> {
+  const img = await lib.loadImage(picture); const w = 720; const h = Math.max(1, Math.min(2400, Math.round((img.height * w) / img.width)));
+  const c = lib.createCanvas(w, h); const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+  return readsAsWords(inkRows(x.getImageData(0, 0, w, h).data, w, h));
+}
+/** rt721: a picture a little taller than 4:5 brought to 4:5, whole, its background carried on at the sides. Null: it is not taller, or so tall that it would stand small in the middle. */
+export async function shorten(lib: CanvasLib, picture: Buffer): Promise<Buffer | null> {
+  const img = await lib.loadImage(picture); const more = img.height / img.width / 1.25;
+  return more > 1.012 && more <= MAX_STRETCH ? toTile(lib, img, { w: 4, h: 5 }, { balanced: true }) : null;
+}
+/** rt721: a plain photo as a square, cut around its middle; `zoom` over 1 comes in closer. One so long that a square would lose a good part of it goes on whole. */
+export async function cutSquare(lib: CanvasLib, photo: Buffer, zoom = 1): Promise<Buffer> {
+  const img = await lib.loadImage(photo); const long = Math.max(img.width, img.height) / Math.min(img.width, img.height);
+  if (long > MAX_STRETCH && zoom <= 1) return (await toTile(lib, img, SQUARE, { balanced: true })) ?? photo;
+  const side = Math.min(img.width, img.height) / zoom; const c = lib.createCanvas(1080, 1080);
+  c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 1080, 1080);
   return c.toBuffer('image/jpeg', 92) as Buffer;
 }
 

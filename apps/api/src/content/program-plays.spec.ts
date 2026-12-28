@@ -7,7 +7,7 @@ import { linkFor } from '../support/team-notices';
 
 const TRADES = ['NAIL', 'HAIR', 'LASH', 'SPA', 'MASSAGE', 'RESTAURANT', 'FAST_FOOD', 'CAFE', 'DENTAL'];
 const main = (cents: number, min = 60) => ({ name: 'Main', cents, min });
-const cfg = (trade: string, cur: string, nums: object = {}): PlaysConfig => cleanPlays({ ready: true, nums: { main: cur === 'VND' ? main(400_000) : main(8000), side: cur === 'VND' ? main(trade === 'NAIL' ? 120_000 : 300_000) : main(trade === 'NAIL' ? 2500 : 7500), ...nums } }, trade, cur);
+const cfg = (trade: string, cur: string, nums: object = {}): PlaysConfig => cleanPlays({ board: false, ready: true, nums: { main: cur === 'VND' ? main(400_000) : main(8000), side: cur === 'VND' ? main(trade === 'NAIL' ? 120_000 : 300_000) : main(trade === 'NAIL' ? 2500 : 7500), ...nums } }, trade, cur);
 const plays = (trade: string, cur = 'USD', nums: object = {}) => buildPlays(trade, cur, cfg(trade, cur, nums).nums);
 
 describe('rt712 the two kinds of programs', () => {
@@ -38,7 +38,7 @@ describe('rt712 the two kinds of programs', () => {
   });
 
   it('no price chosen, nothing goes out; a clinic needs none', () => {
-    expect(blockers('NAIL', 'USD', cleanPlays({}, 'NAIL', 'USD'))[0]).toMatch(/Chọn giá/);
+    expect(blockers('NAIL', 'USD', cleanPlays({ board: false }, 'NAIL', 'USD'))[0]).toMatch(/Chọn giá/);
     expect(blockers('DENTAL', 'USD', cleanPlays({}, 'DENTAL', 'USD'))).toEqual([]);
   });
 
@@ -173,6 +173,8 @@ describe('rt712 one link, one trade', () => {
   });
 });
 
+/** rt722: a nail shop still on the set it agreed to before the board. The board has its own spec. */
+const OLDER = () => ({ group: 'NAIL', board: false });
 describe('rt712 service', () => {
   const store = new Map<string, any>(); const audits: any[] = []; const alerts: any[] = [];
   const k = (w: any) => `${w.tenantId_key.tenantId}:${w.tenantId_key.key}`;
@@ -194,7 +196,7 @@ describe('rt712 service', () => {
   const team = (tenantId: string): any => ({ userId: 'u1', email: 'team@lumio', role: UserRole.SALON_ADMIN, tenantId, supportSession: { level: 'full' } });
   const owner = (tenantId: string): any => ({ userId: 'o1', role: UserRole.SALON_ADMIN, tenantId });
   const yes = { choice: 'yes', name: 'Chị Hoa', first: 'try', keep: 'wait', card: false, auto: true };
-  beforeEach(() => { store.clear(); audits.length = 0; alerts.length = 0; for (const t of ['a', 'b']) store.set(`${t}:industry`, { key: 'NAIL' }); });
+  beforeEach(() => { store.clear(); audits.length = 0; alerts.length = 0; for (const t of ['a', 'b']) store.set(`${t}:industry`, { key: 'NAIL' }); store.set('a:client_plays', OLDER()); });
   const ready = async (t: string) => { await svc.save(team(t), { nums: { ...((await svc.getForUser(team(t))) as any).nums, main: { name: 'Set', cents: 7000, min: 75 }, side: { name: 'Side', cents: 2500, min: 45 } } }); await svc.send(team(t), true); };
 
   it('only the Lumio team reads or writes it', async () => {
@@ -289,7 +291,7 @@ describe('rt712 service', () => {
       expect([v.plays[0].key, v.estimate, v.decision]).toEqual(['now', { pct: 60 }, null]);
       expect(v.plays.find((p: any) => p.key === 'try').sub).toContain('$70');
       expect(((await svc.getForUser(team('a'))) as any).link).toBe('auto');
-      expect(store.has('a:client_plays')).toBe(false);
+      expect(store.get('a:client_plays')).toEqual(OLDER());
     });
     it('a table the team never switched on, or took off, shows nothing', async () => {
       expect(await svc.viewForLink('a')).toBeNull();
@@ -299,7 +301,7 @@ describe('rt712 service', () => {
     it('no price in the menu, or a trade nobody can vouch for: the old table stays and the team reads why', async () => {
       old('b'); expect(await svc.viewForLink('b')).toBeNull();
       const p: any = await svc.getForUser(team('b')); expect([p.link, p.linkWhy]).toEqual(['old', 'Menu chưa có giá “Bộ móng hay bán nhất”.']);
-      const empty = cleanPlays(null, 'NAIL', 'USD');
+      const empty = cleanPlays({ board: false }, 'NAIL', 'USD');
       expect(autoConfig('NAIL', 'USD', empty, [{ name: 'Gel X full set', cents: 7000, min: 75 }], false).why).toMatch(/xác nhận ngành/);
     });
     it('a removal, a fill, a kid\'s line or a misread price is never taken for the service itself', () => {
@@ -315,7 +317,7 @@ describe('rt712 service', () => {
     });
     it('one price missing hides only the offers that need it', () => {
       for (const [t, name, gone] of [['NAIL', 'Gel X full set', ['duo']], ['HAIR', 'Root touch up color', ['duo', 'fix']]] as const) {
-        const a = autoConfig(t, 'USD', cleanPlays(null, t, 'USD'), [{ name, cents: 9900, min: 90 }], true);
+        const a = autoConfig(t, 'USD', cleanPlays({ board: false }, t, 'USD'), [{ name, cents: 9900, min: 90 }], true);
         const v = clientView(t, 'USD', a.config!, [], null, '2026-12-28')!;
         for (const k of gone) expect([t, k, v.plays.some((p) => p.key === k)]).toEqual([t, k, false]);
         expect(JSON.stringify(v.plays)).not.toMatch(/\$0\b/);

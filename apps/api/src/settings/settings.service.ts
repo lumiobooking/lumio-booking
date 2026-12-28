@@ -85,6 +85,7 @@ import {
   DEFAULT_DEPOSIT_SETTINGS,
   FIRST_VISIT_DISCOUNT_KEY,
   DEFAULT_FIRST_VISIT_DISCOUNT,
+  visitRulesOf,
   FirstVisitDiscount,
   GROUP_DISCOUNT_KEY,
   DEFAULT_GROUP_DISCOUNT,
@@ -1433,16 +1434,14 @@ export class SettingsService implements OnApplicationBootstrap {
 
   async getFirstVisitDiscount(tenantId: string): Promise<FirstVisitDiscount> {
     const v = await this.readKey<FirstVisitDiscount>(tenantId, FIRST_VISIT_DISCOUNT_KEY, DEFAULT_FIRST_VISIT_DISCOUNT);
-    // Normalize: settings saved before visit-tiers existed become a visit-1 rule.
-    const rules = Array.isArray(v.rules) && v.rules.length
-      ? v.rules
-      : (v.percent > 0 ? [{ visit: 1, percent: v.percent }] : []);
-    return { ...v, rules };
+    // Normalize: settings saved before visit-tiers existed become a visit-1 rule. `percent` is what visit 1 gets, and nothing else.
+    const rules = visitRulesOf(v);
+    return { ...v, rules, percent: rules.find((r) => r.visit === 1)?.percent ?? 0 };
   }
 
   async updateFirstVisitDiscount(
     user: AuthenticatedUser,
-    dto: { enabled?: boolean; percent?: number; message?: string; rules?: Array<{ visit?: number; percent?: number }>; startDate?: string | null; endDate?: string | null; appliesTo?: string; gift?: string },
+    dto: { enabled?: boolean; percent?: number; message?: string; rules?: Array<{ visit?: number; percent?: number }>; startDate?: string | null; endDate?: string | null; appliesTo?: string; gift?: string; oneGift?: boolean },
   ) {
     const tenantId = this.tenantId(user);
     const cur = await this.getFirstVisitDiscount(tenantId);
@@ -1462,12 +1461,14 @@ export class SettingsService implements OnApplicationBootstrap {
       enabled: typeof dto.enabled === 'boolean' ? dto.enabled : cur.enabled,
       // Legacy field mirrors the visit-1 tier so older readers keep working.
       percent: rules.find((r) => r.visit === 1)?.percent
-        ?? (typeof dto.percent === 'number' ? Math.min(90, Math.max(1, Math.round(dto.percent))) : cur.percent),
+        // rt722: the tiers were sent without a visit 1 → a new client gets no %, and nothing may say so
+        ?? (Array.isArray(dto.rules) ? 0 : typeof dto.percent === 'number' ? Math.min(90, Math.max(1, Math.round(dto.percent))) : cur.percent),
       message: typeof dto.message === 'string' ? dto.message.slice(0, 160) : cur.message,
       rules,
       ...cleanPromoWindow(dto, cur),
       appliesTo: cleanChannel(dto.appliesTo, channelOf(cur)),
       gift: typeof dto.gift === 'string' ? dto.gift.replace(/\s+/g, ' ').trim().slice(0, 120) : (cur.gift ?? ''),
+      oneGift: typeof dto.oneGift === 'boolean' ? dto.oneGift : cur.oneGift === true,
     };
     await this.writeKey(tenantId, FIRST_VISIT_DISCOUNT_KEY, next);
     await this.audit.log({ tenantId, userId: user.userId, action: 'settings.first_visit_discount_updated', resourceType: 'tenant', resourceId: tenantId });

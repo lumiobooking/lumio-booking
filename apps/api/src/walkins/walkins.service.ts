@@ -29,7 +29,7 @@ import { AuditService } from '../audit/audit.service';
 import { hasCapability } from '../auth/capabilities';
 import { tzPartsOf } from '../common/salon-time';
 import { inPromoWindow, salonYmd, type PromoWindow } from '../settings/promo-window';
-import { DATE_DISCOUNTS_KEY, FIRST_VISIT_DISCOUNT_KEY, WEEKDAY_DISCOUNTS_KEY } from '../settings/settings.constants';
+import { DATE_DISCOUNTS_KEY, FIRST_VISIT_DISCOUNT_KEY, WEEKDAY_DISCOUNTS_KEY, visitRulesOf } from '../settings/settings.constants';
 import { appliesOn, channelOfSource, dateRulesFor, programFor, type SaleChannel } from '../settings/promo-channel';
 import { promoPct, type PromoSettings, type SalonDay } from '../display/checkin-pricing';
 
@@ -1364,9 +1364,9 @@ export class WalkinsService {
     dayKey: string,
     who: { customerId?: string | null; excludeWalkInId?: string | null; excludeAppointmentId?: string | null },
   ): Promise<number> {
-    const fv = saved as ({ enabled?: boolean; percent?: number; rules?: { visit?: number; percent?: number }[] } & PromoWindow) | undefined;
+    const fv = saved as ({ enabled?: boolean; percent?: number; rules?: { visit?: number; percent?: number }[]; gift?: string } & PromoWindow) | undefined;
     if (!who.customerId || !fv?.enabled || !appliesOn(fv, where) || !inPromoWindow(fv, dayKey)) return 0;
-    const rules = Array.isArray(fv.rules) && fv.rules.length ? fv.rules : ((fv.percent ?? 0) > 0 ? [{ visit: 1, percent: fv.percent }] : []);
+    const rules = visitRulesOf(fv);
     if (!rules.length) return 0;
     const [appts, walks] = await Promise.all([
       this.prisma.appointment.count({
@@ -1383,7 +1383,10 @@ export class WalkinsService {
         } as never,
       }),
     ]);
-    const hit = rules.find((r) => (r?.visit ?? 0) === appts + walks + 1);
+    // rt723: visits made before the salon was on Lumio count too
+    let before = 0;
+    try { before = Math.max(0, (await this.prisma.customer.findFirst({ where: { tenantId, id: who.customerId }, select: { importedVisits: true } }))?.importedVisits ?? 0); } catch { before = 0; }
+    const hit = rules.find((r) => (r?.visit ?? 0) === before + appts + walks + 1);
     return hit && (hit.percent ?? 0) > 0 ? Math.min(90, Math.round(hit.percent!)) : 0;
   }
 

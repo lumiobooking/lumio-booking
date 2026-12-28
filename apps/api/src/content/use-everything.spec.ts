@@ -5,7 +5,7 @@
  * shops and many posts and holds them to it — a look that no shop could ever be given, or a shop that is shown the
  * same thing twice running, fails here.
  */
-import { RECIPES_BY_TRADE, recipesFor } from './design-recipes';
+import { HIDES, RECIPES_BY_TRADE, recipesFor } from './design-recipes';
 import { DRESS_BY_TRADE, REELS_BY_TRADE, reelDressFor, reelFormatFor, reelSeed } from './reel-formats';
 import { nextBoardTurn, wornLately } from './shop-signature';
 import { designSpecFor } from './autopilot';
@@ -18,7 +18,7 @@ const SHOPS = 40;
 describe('rt699 — everything in the library is used, and nothing comes round twice running', () => {
   it('photo posts: every look of every trade is worn by some shop; a shop never gets a look its last post had; each shop wears most of its trade\u2019s looks', () => {
     for (const t of Object.keys(RECIPES_BY_TRADE)) {
-      const all = (RECIPES_BY_TRADE as Record<string, { key: string }[]>)[t].map((r) => r.key); const used = new Set<string>();
+      const all = (RECIPES_BY_TRADE as Record<string, { key: string }[]>)[t].map((r) => r.key).filter((k) => !HIDES.has(k) /* rt721: its card hides the photo */); const used = new Set<string>();
       for (let s = 0; s < SHOPS; s += 1) { const worn: string[] = []; const mine = new Set<string>(); let prev: string[] = [];
         for (let i = 0; i < 30; i += 1) {
           const r = recipesFor(t, i % 3 === 0 ? 3 : 1, i, { id: `shop-${t}-${s}`, looks: worn }).map((x) => x.key);

@@ -14,7 +14,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { checkRecipe } from './recipe-check';
-import { SQUARE, samePicture, toTile } from './fb-tiles';
+import { SQUARE, samePicture, toTile, cutSquare, hasWords, shorten } from './fb-tiles';
 
 export interface DrawWords { headline: string; sub: string; salon: string; link: string; accent: string; focus?: [number, number]; occasion?: string; lang?: string; /** rt621: the shop's own lettering and paper */ sig?: { voice?: string; paper?: string } }
 /** A look: a built-in recipe's key, or (rt613) a recipe that travels with the post as data. */
@@ -25,8 +25,10 @@ export const ALBUM_H: Record<AlbumSheet, number> = { feed: 1350, square: 1080 };
 export interface Drawer {
   /** can this look be drawn here, with this many photos? */
   has(recipe: Look, photos: number): boolean;
-  /** the finished JPEG: the feed sheet (1080×1350), the wide one (1200×900) or the square one (1080×1080, a Facebook tile) */
-  draw(recipe: Look, shape: 'feed' | 'wide' | 'square', photos: Buffer[], words: DrawWords): Promise<Buffer>;
+  /** rt720: does this look fill the tall page of a three-photo post? Absent → no. */
+  fillsLead?(recipe: Look): boolean;
+  /** the finished JPEG: the feed sheet (1080×1350), the wide one (1200×900) the square one (1080×1080, a Facebook tile) or the tall lead of a three-photo post (1080×2160) */
+  draw(recipe: Look, shape: 'feed' | 'wide' | 'square' | 'lead', photos: Buffer[], words: DrawWords): Promise<Buffer>;
   /** rt613: one album picture cut to the cover's shape (1080×1350), no words on it */
   slide(photo: Buffer, focus?: [number, number], brand?: string, shape?: 'feed' | 'square'): Promise<Buffer>;
   /** rt651: an album made of words (no photo): every sheet, in order, as JPEGs of 1080×1350. Absent where the drawing code for it is not built. */
@@ -39,6 +41,12 @@ export interface Drawer {
   fix?(photo: Buffer): Promise<Buffer>;
   /** rt719: a finished cover made square by carrying its background on — for artwork that cannot be laid out again. */
   square?(picture: Buffer): Promise<Buffer>;
+  /** rt721: is there lettering on this finished picture? */
+  hasWords?(picture: Buffer): Promise<boolean>;
+  /** rt721: a picture a little taller than the feed shows, brought to 4:5 whole; null when it needs nothing or cannot be helped */
+  shorten?(picture: Buffer): Promise<Buffer | null>;
+  /** rt721: a plain photo as a square around its middle; `zoom` comes in closer */
+  cut?(photo: Buffer, zoom?: number): Promise<Buffer>;
   /** rt717: does the post's stored picture still show this original? Only then is it cut again for a Facebook tile. */
   recut?(photo: Buffer, stored: Buffer, focus?: [number, number]): Promise<boolean>;
 }
@@ -106,6 +114,7 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
     const sealLib: any = fs.existsSync(path.join(lib, 'design-seal.js')) ? require(path.join(lib, 'design-seal.js')) : null;
     return {
       has: (look, photos) => { const r = find(look); return !!r && recipe.recipeFits(r, photos); },
+      fillsLead: (look) => { const r = find(look); return !!r && !!recipe.fillsLead?.(r); },
       slide: async (photo, focus, brand, shape) => {
         if (!wide?.drawSlide) throw new Error('slides are not built');
         const sheet = shape === 'square' ? recipe.SQUARE_SHEET : recipe.SHEET;
@@ -114,6 +123,9 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
         return out.toBuffer('image/jpeg', 92) as Buffer;
       },
       square: async (picture) => (await toTile(canvas, picture, SQUARE, { balanced: true })) ?? picture,
+      hasWords: (picture) => hasWords(canvas, picture),
+      shorten: (picture) => shorten(canvas, picture),
+      cut: (photo, zoom) => cutSquare(canvas, photo, zoom),
       recut: async (photo, stored, focus) => {
         if (!wide?.drawSlide) return false;
         const p = await picOf(photo);
@@ -175,7 +187,7 @@ export function loadDrawer(log: (m: string) => void = () => undefined, dirs: { l
         if (!r || !recipe.recipeFits(r, photos.length)) throw new Error(`recipe ${typeof key === 'string' ? key : String(key.key)}`);
         const pics: { el: unknown; w: number; h: number }[] = [];
         for (const b of photos.slice(0, r.photos[1])) pics.push(await picOf(b));
-        const sheet = shape === 'wide' ? recipe.WIDE_SHEET : shape === 'square' ? recipe.SQUARE_SHEET : recipe.SHEET;
+        const sheet = shape === 'wide' ? recipe.WIDE_SHEET : shape === 'square' ? recipe.SQUARE_SHEET : shape === 'lead' ? recipe.LEAD_SHEET : recipe.SHEET;
         const out = canvas.createCanvas(sheet.w, sheet.h);
         recipe.drawRecipe(out.getContext('2d'), sheet.w, sheet.h, r, pics, words, shape);
         return out.toBuffer('image/jpeg', 92) as Buffer;

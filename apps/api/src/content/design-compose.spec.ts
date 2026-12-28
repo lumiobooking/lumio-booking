@@ -40,9 +40,9 @@ describe('rt592 compositions by trade', () => {
   });
   it('the autopilot\'s photo spec carries a composition; a reel does not', () => {
     const o = { headline: 'Phở bò', lang: 'vi' as const, accent: '', salon: 'Phở Anh Vũ', link: 'x', style: styleFor('RESTAURANT'), framing: null };
-    const photo = designSpecFor({ kind: 'photo', assetIds: ['a', 'b', 'c', 'd', 'e'] }, 0, o);
+    const photo = designSpecFor({ kind: 'photo', assetIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, 0, o);
     expect(photo.compose).toBe('ticket');
-    expect(photo.assetIds).toHaveLength(4);
+    expect(photo.assetIds).toHaveLength(6); // rt720: a post shows up to six
     expect(designSpecFor({ kind: 'video', assetIds: ['a'] }, 0, o).compose).toBeUndefined();
     // an older caller with no trade style still gets the plain spec
     expect(designSpecFor({ kind: 'photo', assetIds: ['a'] }, 0, { ...o, style: undefined }).compose).toBeUndefined();

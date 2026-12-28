@@ -14,19 +14,26 @@ import { apiFetch } from '../../lib/api';
 import { useIsMobile } from '../../lib/responsive';
 import { PlanLinkButton } from '../PlanLinkButton';
 import { OwnerPlays } from './OwnerPlays';
-import { HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, type OwnerPlaysView, type PlayFace, type PlayGroup } from './play-ui';
+import { LevelFields, TeamBoardDo, TeamBoardRead, type BoardInfo, type Levels, type ReadInfo } from './TeamBoard';
+import { HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, type OwnerPlaysView, type PlayFace, type PlayGroup, type Road } from './play-ui';
 
 interface Priced { name: string; cents: number; min: number }
-interface Nums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; ads: number }
+interface Nums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; ads: number; lv: Levels }
 interface Play extends PlayFace { say: string; tasks: { key: string; text: string; href: string | null }[]; loss: string | null }
 type Texts = Record<string, Partial<Record<'title' | 'head' | 'sub' | 'rules', string>>>;
 interface TradeInfo { key: string; options: { key: string; vi: string }[]; sure: boolean; menuSays: string | null }
 export interface TeamPlaysData {
   tradeInfo: TradeInfo;
+  /** rt722, nail: the one program in four parts, and what is really on */
+  board?: BoardInfo | null;
+  /** rt723: this shop's own plan, and what was read to make it */
+  road?: Road | null; read?: ReadInfo | null;
+  /** a nail shop still on the set it agreed to before */
+  older?: boolean;
   salon: string; trade: string; group: PlayGroup | null; currency: string; help: { main: string; side: string | null; pct: boolean; gift: boolean };
   sent: boolean; sentAt: string | null; ready: boolean; nums: Nums; off: string[]; text: Texts; plays: Play[]; locked: { title: string; needs: string }[];
   auto: { key: string; type: 1 | 2; when: string; does: string; href: string; on: boolean | null }[]; menu: Priced[]; blockers: string[];
-  decision: { rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null; ask: { note: string; by: string; at: string } | null;
+  decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null; ask: { note: string; by: string; at: string } | null;
   changed: string[]; done: Record<string, Record<string, { at: string; by: string }>>; run: Record<string, { from: string; to: string | null; day: number | null }>;
   /** what the client's link shows now; `auto` = this page in the old table's place, with menu prices nobody checked yet */
   link?: 'sent' | 'auto' | 'old' | 'none'; linkWhy?: string | null;
@@ -131,13 +138,15 @@ export function TeamPlays() {
   useEffect(() => { void call('', 'GET'); }, [call]);
   if (!d) return <div style={{ padding: 20, ...mute }}>{err || 'Đang mở…'}</div>;
   return <TeamPlaysView d={d} err={err} busy={busy} shareLink={<PlanLinkButton token={token} vi salonName={d.salon} label="Lấy link gửi khách" />}
-    onSave={(b) => call('', 'PATCH', b, 'save')} onSend={(on) => call('/send', 'POST', { on }, 'send')} onTrade={(trade) => call('/trade', 'POST', { trade }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)} />;
+    onSave={(b) => call('', 'PATCH', b, 'save')} onSend={(on) => call('/send', 'POST', { on }, 'send')} onTrade={(trade) => call('/trade', 'POST', { trade }, 'trade')} onTick={(play, task, done) => call('/tick', 'POST', { play, task, done }, `${play}:${task}`)} onRun={(play, on) => call('/run', 'POST', { play, on }, `run:${play}`)}
+    onLine={(key, on) => call('/line', 'POST', { key, on }, `line:${key}`)} onEvent={async (key) => { const ok = await call('/event', 'POST', { key }, `event:${key}`); if (ok) window.location.assign('/salon/content?tab=queue&promo=1'); return ok; }} onBoard={() => call('/board', 'POST', {}, 'board')} />;
 }
 
-export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade, onTick, onRun, startTab }: {
+export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade, onTick, onRun, onLine, onEvent, onBoard, startTab }: {
   d: TeamPlaysData; err: string; busy: string; shareLink?: ReactNode; startTab?: Tab;
   onSave: (b: { nums: Nums; off: string[]; text: Texts }) => Promise<boolean>; onSend: (on: boolean) => Promise<boolean>; onTrade: (k: string) => Promise<boolean>;
   onTick: (play: string, task: string, done: boolean) => Promise<boolean>; onRun: (play: string, on: boolean) => Promise<boolean>;
+  onLine?: (key: string, on: boolean) => Promise<boolean>; onEvent?: (key: string) => Promise<boolean>; onBoard?: () => Promise<boolean>;
 }) {
   const phone = useIsMobile(820);
   const agreed = !!d.decision && d.stage !== 'draft';
@@ -235,12 +244,16 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade
     </div>
   );
 
-  const chosen = agreed ? [...d.decision!.rush, d.decision!.first, d.decision!.keep, d.decision!.card ? 'card' : null].filter((k): k is string => !!k) : [];
+  const chosen = agreed ? d.decision!.picks ?? [...d.decision!.rush, d.decision!.first, d.decision!.keep, d.decision!.card ? 'card' : null].filter((k): k is string => !!k) : [];
   const offAuto = d.auto.filter((a) => a.on === false && (a.key !== 'giftshop' || !!d.decision?.card));
-  const setup = !agreed ? (
+  const boardDo = !!d.board && agreed && !!d.decision!.picks;
+  const setup = boardDo ? (
+    <TeamBoardDo plays={d.plays} road={d.road} info={d.board!} picks={d.decision!.picks!} run={d.run} stale={d.changed} by={d.decision!.by} at={d.decision!.at} busy={busy} phone={phone}
+      onLine={(k, on) => void onLine?.(k, on)} onDone={(k, on) => void onRun(k, on)} onEvent={(k) => void onEvent?.(k)} />
+  ) : !agreed || d.board ? (
     <div style={{ ...card, display: 'grid', gap: 8 }}>
       <h2 style={h2}>{d.ask ? 'Khách muốn điều chỉnh trước khi chốt' : d.sent ? 'Đang chờ khách chốt' : 'Chưa gửi cho khách'}</h2>
-      <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, ...mute }}>{d.sent ? 'Khi khách bấm “Chốt triển khai” trên link, danh sách việc cần làm sẽ hiện ở đây.' : 'Kiểm tra giá, bấm Lưu, sau đó bấm “Gửi cho khách xem”.'}</p>
+      <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, ...mute }}>{d.sent ? 'Khi khách bấm “Chốt triển khai” trên link, danh sách cần bật sẽ hiện ở đây.' : 'Kiểm tra giá, bấm Lưu, sau đó bấm “Gửi cho khách xem”.'}</p>
     </div>
   ) : (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -300,6 +313,12 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade
           return <li key={s} aria-current={now ? 'step' : undefined} style={{ borderTop: `4px solid ${past ? 'var(--ink-good)' : now ? 'var(--ink-link)' : 'var(--c334155)'}`, paddingTop: 8, fontSize: 15, lineHeight: 1.35, fontWeight: now ? 700 : 500, color: past || now ? undefined : 'var(--c94a3b8)' }}>{i + 1}. {s}</li>;
         })}
       </ol>
+      {d.older && (
+        <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5, display: 'grid', gap: 10, justifyItems: 'start' }}>
+          <div><b>Tiệm này đã chốt bộ chương trình trước.</b> Chuyển sang chương trình mới thì khách cần xem và chốt lại.</div>
+          <button type="button" disabled={!!busy} style={plain} onClick={() => void onBoard?.()}>{busy === 'board' ? 'Đang chuyển…' : 'Chuyển sang chương trình mới'}</button>
+        </div>
+      )}
       {d.ask && <div role="status" style={{ ...card, borderColor: 'var(--ink-warn)', fontSize: 16, lineHeight: 1.5 }}><b>{d.ask.by} muốn điều chỉnh:</b> “{d.ask.note}”<br /><span style={mute}>Sau khi chỉnh sửa, bấm Lưu để khách thấy bản mới trên link.</span></div>}
       {err && <div role="alert" style={{ color: 'var(--ink-bad)', fontSize: 16, fontWeight: 600 }}>{err}</div>}
       <div role="tablist" style={{ display: 'flex', gap: phone ? 14 : 28, borderBottom: '1px solid var(--line)', overflowX: 'auto' }}>
@@ -314,15 +333,17 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade
               <div><h2 style={h2}>Giá của tiệm</h2><p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.5, ...mute }}>Hệ thống lấy giá từ menu. Vui lòng kiểm tra và bấm Lưu, các con số bên dưới được tính theo giá này.</p></div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 14, alignItems: 'start' }}>
                 <PriceOf label={d.help.main} value={nums.main} menu={d.menu} vnd={vnd} onChange={(main) => num({ main })} />
-                {d.help.side && <PriceOf label={d.help.side} value={nums.side} menu={d.menu} vnd={vnd} onChange={(side) => num({ side })} />}
-                {d.help.pct && <label style={lab}>Phần chia cho thợ (%)<input style={field} inputMode="numeric" value={nums.pct} onChange={(e) => num({ pct: Math.min(90, Number(e.target.value.replace(/\D/g, '')) || 0) })} /></label>}
-                {d.help.gift && <Money label="Ưu đãi lần hẹn thứ hai" value={nums.gift} vnd={vnd} onChange={(gift) => num({ gift })} />}
-<Money label="Quảng cáo mỗi ngày" value={nums.ads} vnd={vnd} onChange={(ads) => num({ ads })} />
-                {g !== 'DENTAL' && <Money label="Giá trị gift card" value={nums.cardPay} vnd={vnd} onChange={(cardPay) => num({ cardPay })} />}
-                {g !== 'DENTAL' && <Money label="Người mua được giữ" value={nums.cardKeep} vnd={vnd} onChange={(cardKeep) => num({ cardKeep })} />}
+                {d.help.side && !d.board && <PriceOf label={d.help.side} value={nums.side} menu={d.menu} vnd={vnd} onChange={(side) => num({ side })} />}
+                {d.help.pct && <label style={lab}>Phần chia cho thợ (%)<input style={field} inputMode="numeric" value={nums.pct} onChange={(e) => num({ pct: Math.min(90, Number(e.target.value.replace(/\D/g, '')) || 0) })} />{d.read?.pct && d.read.pct.value === nums.pct && <span style={{ fontSize: 13, fontWeight: 500, ...mute }}>{d.read.pct.from === 'shop' ? 'Lấy từ cài đặt của tiệm' : 'Lấy từ phần chia của thợ trong tiệm'}</span>}</label>}
+                {d.help.gift && !d.board && <Money label="Ưu đãi lần hẹn thứ hai" value={nums.gift} vnd={vnd} onChange={(gift) => num({ gift })} />}
+                {!d.board && <Money label="Quảng cáo mỗi ngày" value={nums.ads} vnd={vnd} onChange={(ads) => num({ ads })} />}
+                {g !== 'DENTAL' && !d.board && <Money label="Giá trị gift card" value={nums.cardPay} vnd={vnd} onChange={(cardPay) => num({ cardPay })} />}
+                {g !== 'DENTAL' && !d.board && <Money label="Người mua được giữ" value={nums.cardKeep} vnd={vnd} onChange={(cardKeep) => num({ cardKeep })} />}
               </div>
+              {d.board && <Fold title="Mức ưu đãi"><LevelFields lv={nums.lv} vnd={vnd} read={d.read} onChange={(lv) => num({ lv })} /></Fold>}
               {!dirty && d.blockers.length > 0 && <div role="alert" style={{ color: 'var(--ink-bad)', fontSize: 15, fontWeight: 600 }}>{d.blockers[0]}</div>}
           </section>
+          {d.board ? <TeamBoardRead plays={d.plays} off={off} phone={phone} road={d.road} controls={(p) => controls(p as Play)} /> : <>
           {rush.length > 0 && (
             <section style={{ display: 'grid', gap: 12 }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}><Tag bg={playColor(rush[0], g)}>7 ngày đầu</Tag><h2 style={h2}>Cần khách ngay</h2><span style={{ fontSize: 15, ...mute }}>Tiệm đang vắng, chạy cả ba cùng lúc</span></div>
@@ -332,6 +353,7 @@ export function TeamPlaysView({ d, err, busy, shareLink, onSave, onSend, onTrade
           {kind(1, 'Kéo khách mới', 'Khách chưa từng đến')}
           {kind(2, 'Giữ khách', 'Khách vừa đến lần đầu')}
           {d.plays.filter((p) => p.kind === 'card').map((p) => <section key="card" style={{ display: 'grid', gap: 12 }}><h2 style={h2}>Gift card</h2>{playCard(p)}</section>)}
+          </>}
           <Fold title={`Chăm sóc khách tự động: đang bật ${d.auto.filter((a) => a.on).length}, đang tắt ${d.auto.filter((a) => a.on === false).length}`}><section style={{ ...card, display: 'grid', gap: 4 }}>
             {([1, 2] as const).map((t) => <div key={t} style={{ marginBottom: 8 }}><b style={{ display: 'block', fontSize: 15, padding: '6px 0' }}>{t === 1 ? 'Thu hút khách mới' : 'Giữ chân khách'}</b>{d.auto.filter((a) => a.type === t).map(autoRow)}</div>)}
           </section></Fold>

@@ -476,7 +476,7 @@ export function designSpecFor(
     // rt614: the last door — whatever reached here, the words drawn on the picture are in the post's language
     headline: inLanguage(stripFlags(o.headline), o.lang, fallbackHeadline('other', o.lang, o.style?.key), o.salon), sub: o.lang === 'vi' ? 'Đặt lịch online' : o.lang === 'fr' ? 'Réservez en ligne' : 'Book online', look: LOOKS[index % LOOKS.length],
     accent: /^#[0-9a-f]{6}$/i.test(o.accent) ? o.accent : '#5B3FD9',
-    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : p.kind === 'video' ? 3 : 4), music: o.music !== false, ...(o.voice === true ? { voice: true } : {}),
+    salon: o.salon, link: o.link, assetIds: p.assetIds.slice(0, p.kind === 'slideshow' ? 5 : p.kind === 'video' ? 3 : 6), music: o.music !== false, ...(o.voice === true ? { voice: true } : {}),
     // rt600: the language of the shop's customers (its market), so every word the designer adds itself is in it too
     lang: o.lang,
   };

@@ -102,7 +102,7 @@ export const isFresh = (a: Pick<BinItem, 'createdAt'>, now: Date = new Date()) =
 
 export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' | 'detail' | 'format'> & { day?: string }, taken: Set<string>, defs?: readonly FolderDef[],
   /** rt648: `again` = addresses of files that already went out in a post long enough ago to be used once more (see REUSE_AFTER_DAYS) */
-  o: { now?: Date; again?: ReadonlySet<string>; /** rt649: what the shop's posts of the last weeks showed, in the library's own words */ recent?: readonly string[] } = {}): BinItem[] {
+  o: { now?: Date; again?: ReadonlySet<string>; /** rt649: what the shop's posts of the last weeks showed, in the library's own words */ recent?: readonly string[]; /** rt720: how many photos the post is to show (picture-count.ts); not given → as before */ photos?: number } = {}): BinItem[] {
   const now = o.now ?? new Date();
   // rt648 — OLD AND NEW. A file never posted always comes before one that was (a stand-in folder's unused picture
   // before the day's own folder's posted one: the feed must not show the same nails twice while anything else is
@@ -169,16 +169,17 @@ export function pickBin(items: BinItem[], e: Pick<PlanEntry, 'pillar' | 'topic' 
   // together. Not from a thin library though: with fewer than PHOTO_SPARE unused photos to hand, the day keeps to one
   // and the rest are saved for the days after it.
   const unused = photos.filter((a) => !again(a)).length;
-  const set = many > 1 ? many : unused >= PHOTO_SPARE ? 3 : 1;
+  const set = o.photos ?? (many > 1 ? many : unused >= PHOTO_SPARE ? 3 : 1);
   if (set === 1 || !photos.length) return photos.slice(0, 1);
   // an album stays on one subject: the lead, then the others from its folder or of its kind
   const lead = photos[0]; const dir = hintOf(lead.flags).label;
   const same = photos.slice(1).filter((a) => (dir && hintOf(a.flags).label === dir) || a.category === lead.category);
   const own = [lead, ...same].slice(0, set);
-  const album = own.length >= 3 ? own : [...own, ...photos.slice(1).filter((a) => !same.includes(a))].slice(0, 3);
+  const album = own.length >= Math.min(3, set) ? own : [...own, ...photos.slice(1).filter((a) => !same.includes(a))].slice(0, Math.min(3, set));
   // rt633: never an album of TWO — Facebook shows two pictures as two narrow tiles and cuts each far harder than the
   // three- and four-picture grids (rt627); with only two to hand the post is one picture, and the other is kept for later
-  return album.length === 2 ? album.slice(0, 1) : album;
+  // rt720: two are fine when two were asked for (they go to Facebook as two squares)
+  return album.length === 2 && set !== 2 ? album.slice(0, 1) : album;
 }
 
 /** rt653: a "before" and an "after" are paired only when the shop sent them within this long of each other. */

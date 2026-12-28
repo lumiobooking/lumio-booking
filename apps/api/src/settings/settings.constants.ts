@@ -81,6 +81,18 @@ export interface FirstVisitDiscount {
   appliesTo?: PromoAudience;
   /** rt546: a free extra for a brand-new customer instead of (or with) a % — e.g. "2 nail-art accents". Written on the booking for the desk. */
   gift?: string;
+  /** rt722: a visit gets ONE gift. When a dated promotion gives one too, the client chooses. */
+  oneGift?: boolean;
+}
+
+/**
+ * The visit rules that really apply. Settings saved before the tiers existed
+ * hold only a `percent`: that is a rule for visit 1 — unless the salon gives a
+ * GIFT and took every % line away, then there is no % at all (rt722).
+ */
+export function visitRulesOf(f: { percent?: number; rules?: { visit?: number; percent?: number }[] | null; gift?: string } | null | undefined): VisitDiscountRule[] {
+  if (Array.isArray(f?.rules) && f!.rules.length) return f!.rules as VisitDiscountRule[];
+  return (f?.percent ?? 0) > 0 && !String(f?.gift ?? '').trim() ? [{ visit: 1, percent: f!.percent as number }] : [];
 }
 
 export const DEFAULT_FIRST_VISIT_DISCOUNT: FirstVisitDiscount = {

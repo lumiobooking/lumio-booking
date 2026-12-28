@@ -36,6 +36,12 @@ export const WIDE_SHEET = { w: 1200, h: 900 } as const;
  */
 export const SQUARE_SHEET = { w: 1080, h: 1080 } as const;
 
+/**
+ * rt720: the tall cover of a three-photo Facebook post (1:2). One form of that grid shows all of it, the other its
+ * middle 1080×1620: everything set on the page stands inside that middle, and only grounds and photos run past it.
+ */
+export const LEAD_SHEET = { w: 1080, h: 2160, inner: 1620 } as const;
+
 /** A colour: a hex, or a name the renderer fills in from the post (`accent`) or its photo (`tone`). */
 export type Tone = 'accent' | 'accentDeep' | 'accentSoft' | 'onAccent' | 'tone' | 'toneDeep' | 'paper' | 'ink' | 'cream' | 'white' | 'black' | `#${string}`;
 export type Face = 'display' | 'soft' | 'softItalic' | 'fine' | 'fineItalic' | 'body' | 'bodyBold' | 'mono' | 'hand';
@@ -417,13 +423,33 @@ export function sheetLayers(layers: readonly Layer[], h: number): Layer[] {
   });
 }
 
+/** rt720: does this look fill a tall page — a wide photo running off its top or foot? One set on plain ground would stand lost in it, and that post shows four squares instead. Pure. */
+export function fillsLead(r: Recipe): boolean {
+  return r.layers.some((l) => l.k === 'photo' && !l.polaroid && !l.border && !l.rot && (!l.shape || l.shape === 'rect') && l.w >= SHEET.w * 0.5 && (l.y <= 1 || l.y + l.h >= SHEET.h - 1) && l.h >= SHEET.h * 0.5);
+}
+
+/** rt720: a look for LEAD_SHEET — laid out on the middle, with what touched the page's top or bottom edge carried on to the new one. Pure. */
+export function leadLayers(layers: readonly Layer[]): Layer[] {
+  const off = (LEAD_SHEET.h - LEAD_SHEET.inner) / 2; const end = LEAD_SHEET.inner - 1;
+  return sheetLayers(layers, LEAD_SHEET.inner).map((l): Layer => {
+    if (l.k === 'fill' || l.k === 'grain') return l;
+    if (l.k === 'scrim') return l.side === 'left' ? l : { ...l, size: l.size + off };
+    if (l.k === 'holes') { const top = l.y <= 40; const bottom = l.y + l.h >= end - 40; const h = l.h + (top ? off : 0) + (bottom ? off : 0); return { ...l, y: top ? l.y : l.y + off, h, n: Math.round((l.n * h) / l.h) }; }
+    if ((l.k === 'photo' && !l.polaroid && !l.border && (!l.shape || l.shape === 'rect') && !l.rot) || (l.k === 'rect' && !l.stroke && !l.rot && !l.r) || l.k === 'checker' || l.k === 'plaid' || l.k === 'sheet') {
+      const top = l.y <= 1; const bottom = l.y + l.h >= end;
+      return { ...l, y: top ? l.y : l.y + off, h: l.h + (top ? off : 0) + (bottom ? off : 0) };
+    }
+    return { ...l, y: l.y + off };
+  });
+}
+
 /**
  * Draw one recipe onto a W×H canvas: the feed sheet (4:5), or with `shape`
  * 'wide' the wide one (4:3). For an occasion the season's colour stands in for
  * the shop's and the seal goes where the recipe says.
  */
-export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' | 'square' = 'feed') {
-  const wide = shape === 'wide'; const layers = wide ? recipe.wide : shape === 'square' ? sheetLayers(recipe.layers, SQUARE_SHEET.h) : recipe.layers;
+export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics: Pic[], words: ComposeWords, shape: 'feed' | 'wide' | 'square' | 'lead' = 'feed') {
+  const wide = shape === 'wide'; const layers = wide ? recipe.wide : shape === 'square' ? sheetLayers(recipe.layers, SQUARE_SHEET.h) : shape === 'lead' ? leadLayers(recipe.layers) : recipe.layers;
   const s = W / (wide ? WIDE_SHEET.w : SHEET.w); const pal = paletteOf(occasionAccent(words.occasion, words.accent), pics[0] ? averageOf(pics[0]) : null, words.sig?.paper);
   ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   for (const l of layers) {
@@ -478,7 +504,7 @@ export function drawRecipe(ctx: Ctx, W: number, H: number, recipe: Recipe, pics:
     ctx.globalAlpha = 1;
   }
   ctx.restore();
-  drawOccasion(ctx, W, H, words.occasion, { compose: 'recipe', shape: wide ? 'wide' : 'feed', headline: words.headline, lang: words.lang, spot: wide ? recipe.sealWide : recipe.seal });
+  drawOccasion(ctx, W, H, words.occasion, { compose: 'recipe', shape: wide ? 'wide' : 'feed', headline: words.headline, lang: words.lang, spot: wide ? recipe.sealWide : shape === 'lead' ? [recipe.seal[0], 0.125 + recipe.seal[1] * 0.75] : recipe.seal });
 }
 
 /** The cover drawn from a recipe: 1080×1350 JPEG. */

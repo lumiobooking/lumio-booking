@@ -10,21 +10,26 @@
  * After the yes the same page tells them what is being set up and what runs.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { OwnerBoard } from './OwnerBoard';
 import { GiftPair, HeadCard, PlayFacts, Poster, Tag, daysOf, playColor, rushColor, type OwnerPlay, type OwnerPlaysView } from './play-ui';
 
 const C = { ink: '#1c1917', mute: '#57534e', line: '#d6d3d1', page: '#f9f7f3', go: '#1f6b45', goBg: '#eaf4ee', warn: '#8a3d12', warnBg: '#fdeadd' };
 const box: CSSProperties = { background: '#fff', borderRadius: 14, padding: 16, minWidth: 0 };
 const btn = (solid: string | null): CSSProperties => ({ font: 'inherit', fontSize: 16, fontWeight: 700, minHeight: 48, borderRadius: 12, padding: '0 18px', cursor: 'pointer', border: `1.5px solid ${solid ?? '#a8a29e'}`, background: solid ?? '#fff', color: solid ? '#fff' : C.ink });
 
-export type PlaysAnswer = { choice: 'yes'; rush: boolean; first: string; keep: string; card: boolean; auto: boolean } | { choice: 'ask'; note: string };
+export type PlaysAnswer = { choice: 'yes'; picks: string[] } | { choice: 'yes'; rush: boolean; first: string; keep: string; card: boolean; auto: boolean } | { choice: 'ask'; note: string };
 
-export function OwnerPlays({ view: v, vi, phone, preview = false, withName, onAnswer }: {
+export interface OwnerPlaysProps {
   view: OwnerPlaysView; vi: boolean; phone: boolean;
   /** the team looking at it: nothing can be sent */
   preview?: boolean;
   withName?: (run: (name: string) => void) => void;
   onAnswer?: (a: PlaysAnswer, name: string) => Promise<void>;
-}) {
+}
+/** The nail salon's page is the one board; every other trade keeps the four pages. */
+export function OwnerPlays(p: OwnerPlaysProps) { return p.view.board ? <OwnerBoard {...p} /> : <OwnerPages {...p} />; }
+
+function OwnerPages({ view: v, vi, phone, preview = false, withName, onAnswer }: OwnerPlaysProps) {
   const T = (a: string, b: string) => (vi ? a : b);
   const lang = v.market === 'VN' ? 'vi' : 'en';
   const d = v.decision;

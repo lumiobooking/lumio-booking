@@ -12,13 +12,14 @@
  *
  * Pure: no database, no clock (tested in promo-knowledge.spec.ts).
  */
+import { visitRulesOf } from '../settings/settings.constants';
 import { dateRulesFor, programFor, type SaleChannel } from '../settings/promo-channel';
 
 type Id = string | null;
 export interface PromoInputs {
   weekday?: { enabled?: boolean; rules?: { day: number; categoryId: Id; percent: number }[] | null; startDate?: string | null; endDate?: string | null; appliesTo?: unknown } | null;
   dates?: { enabled?: boolean; rules?: { startDate: string; endDate: string | null; categoryId: Id; percent: number; label?: string; appliesTo?: unknown }[] | null } | null;
-  firstVisit?: { enabled?: boolean; percent?: number; rules?: { visit?: number; percent?: number }[] | null; startDate?: string | null; endDate?: string | null; appliesTo?: unknown } | null;
+  firstVisit?: { enabled?: boolean; percent?: number; gift?: string; oneGift?: boolean; rules?: { visit?: number; percent?: number }[] | null; startDate?: string | null; endDate?: string | null; appliesTo?: unknown } | null;
   group?: { enabled?: boolean; tiers?: { minSize?: number; percent?: number }[] | null; startDate?: string | null; endDate?: string | null; appliesTo?: unknown } | null;
 }
 
@@ -94,8 +95,10 @@ export function promoKnowledge(
 
   const f = programFor(p.firstVisit ?? null, where);
   if (f?.enabled && !outOfReach(f, today, horizon)) {
-    const rules = Array.isArray(f.rules) && f.rules.length ? f.rules : ((f.percent ?? 0) > 0 ? [{ visit: 1, percent: f.percent }] : []);
+    const rules = visitRulesOf(f);
     const win = windowText(f, today);
+    const gift = String(f.gift ?? '').replace(/["\n\r]/g, ' ').trim().slice(0, 120);
+    if (gift) lines.push(`- First visit gift: "${gift}", for a customer who has never been here (checked automatically from the phone number; it is a gift, not a price cut)${f.oneGift ? '. One gift per visit' : ''}${win}`);
     for (const r of rules) {
       const n = Math.round(Number(r?.visit) || 0);
       if (n < 1 || !(Number(r?.percent) > 0)) continue;

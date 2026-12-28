@@ -17,9 +17,15 @@
  *  - no result is promised, no gift for a Google review, no gift at a clinic;
  *  - what the owner agreed to is kept word for word: change it and it must be asked again.
  *
+ * rt722 — a NAIL shop has ONE program in four parts instead (program-board.ts). The
+ * set below stays only for a nail shop that already said yes to it, until the team
+ * moves it over: what an owner agreed to never changes under them.
+ *
  * Kept per tenant in settings (key `client_plays`). Pure — no database here.
  */
 import { isVnd } from '../growth/money';
+import { BOARD_KEYS, buildBoard, cleanLevels, needsHand, startLevels, type BoardLevels, type BoardMeta } from './program-board';
+import type { Road } from './program-facts';
 
 export const CLIENT_PLAYS_KEY = 'client_plays';
 
@@ -29,13 +35,15 @@ const GROUP: Record<string, PlayGroup> = { NAIL: 'NAIL', HAIR: 'HAIR', LASH: 'LA
 export const playGroup = (trade: string): PlayGroup | null => GROUP[String(trade ?? '').toUpperCase()] ?? null;
 
 export interface Priced { name: string; cents: number; min: number; /** the menu heading it sits under */ cat?: string }
-export interface PlayNums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; /** the most the owner agrees to spend on ads a day in the first 7 days; 0 = none (rt715: the start value, a paid ad is put to the owner on its own) */ ads: number }
+export interface PlayNums { main: Priced | null; side: Priced | null; pct: number; gift: number; cardPay: number; cardKeep: number; /** the most the owner agrees to spend on ads a day in the first 7 days; 0 = none (rt715: the start value, a paid ad is put to the owner on its own) */ ads: number; /** nail: how much each line of the board gives */ lv: BoardLevels }
 export type Editable = 'title' | 'head' | 'sub' | 'rules';
 export const EDITABLE: { key: Editable; max: number }[] = [{ key: 'title', max: 80 }, { key: 'head', max: 70 }, { key: 'sub', max: 180 }, { key: 'rules', max: 320 }];
 
 export interface PlayTask { key: string; text: string; href: string | null }
 export interface Play {
-  key: string; type: 1 | 2; kind: 'rush' | 'main' | 'card' | 'extra';
+  key: string; type: 1 | 2; kind: 'rush' | 'main' | 'card' | 'extra' | 'item';
+  /** a line of the nail board: its part, how it is started, its days */
+  board?: BoardMeta;
   /** rush only: how soon it can bring somebody in */
   when?: string;
   /** gift card only: for the friend · for the buyer */
@@ -49,12 +57,21 @@ export interface Play {
 }
 /** Days one run lasts before it is counted. */
 export const daysOf = (kind: Play['kind']) => (kind === 'rush' ? 7 : 14);
-export interface PlayDecision { /** the 7-day plays agreed to */ rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; note: string; by: string; at: string; terms: Record<string, string> }
+/** What the shop's own rows say, put in where nobody has saved a number yet (rt723). */
+export function seedNums(c: PlaysConfig, currency: string, seed: { main: Priced | null; side: Priced | null; pct: number | null; lv: ((price: number, pct: number) => BoardLevels) | null }): PlaysConfig {
+  const main = c.nums.main ?? (c.ready ? null : seed.main); const side = c.nums.side ?? (c.ready ? null : seed.side);
+  const pct = !c.ready && seed.pct !== null ? seed.pct : c.nums.pct;
+  const lv = c.board && !c.nums.lv.own && seed.lv && main ? cleanLevels(seed.lv(main.cents, pct), isVnd(currency)) : c.nums.lv;
+  return { ...c, nums: { ...c.nums, main, side, pct, lv } };
+}
+export interface PlayDecision { /** the nail board: every line said yes to */ picks?: string[]; /** the 7-day plays agreed to */ rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; note: string; by: string; at: string; terms: Record<string, string> }
 /** "Muốn đổi": kept beside the yes, so a program already running stays agreed while the team answers. */
 export interface PlayAsk { note: string; by: string; at: string }
 export interface PlaysConfig {
   /** the set this was prepared for: a shop that changes trade starts again, nothing of the old trade is shown */
   group: PlayGroup | null;
+  /** nail: the one program in four parts; false = this shop agreed to the older set and still runs it */
+  board: boolean;
   /** the trade a team member confirmed by hand */
   tradeOk: string | null;
   sent: boolean; sentAt: string | null; ready: boolean;
@@ -88,7 +105,7 @@ const START: Record<PlayGroup, { pct: number; us: [number, number, number]; vn: 
 };
 export function startNums(g: PlayGroup, currency: string): PlayNums {
   const s = START[g]; const [gift, cardPay, cardKeep] = isVnd(currency) ? s.vn : s.us;
-  return { main: null, side: null, pct: s.pct, gift, cardPay, cardKeep, ads: 0 };
+  return { main: null, side: null, pct: s.pct, gift, cardPay, cardKeep, ads: 0, lv: startLevels(isVnd(currency)) };
 }
 
 /** Lines that carry the right word but are not the service itself. */
@@ -138,7 +155,9 @@ const BEST = T('best', 'Nhắc tiệm xếp khách mới cho thợ có tay ngh�
 const REBOOK = (t: string) => T('desk', `Hướng dẫn quầy đặt sẵn lịch hẹn kế tiếp trước khi khách về, ghi “${t}” vào lịch hẹn`, '/salon/calendar');
 const REMIND = (d: number) => T('remind', `Bật Nhắc quay lại ở ngày thứ ${d}, chỉ chọn email`, '/salon/settings');
 
-export function buildPlays(trade: string, currency: string, nums: PlayNums, text: PlaysConfig['text'] = {}): Play[] {
+/** `board`: the nail program in four parts; `today` puts its events in order; `south`: Australia's seasons. */
+export interface PlayOpts { board?: boolean; today?: string; south?: boolean }
+export function buildPlays(trade: string, currency: string, nums: PlayNums, text: PlaysConfig['text'] = {}, opts: PlayOpts = {}): Play[] {
   const g = playGroup(trade); if (!g) return [];
   const vn = isVnd(currency); const L = (e: string, v: string) => (vn ? v : e);
   const m = (n: number) => playMoney(n, currency); const ab = (n: number) => about(n, currency);
@@ -150,6 +169,12 @@ export function buildPlays(trade: string, currency: string, nums: PlayNums, text
   const lossOf = (take: number, cost: number, what: string, fix = 'Vui lòng giảm giá trị quà tặng.') => (take > 0 && take <= cost ? `${what}: thu ${m(take)} nhưng trả thợ ${m(cost)}. ${fix}` : null);
   const dep = m(vn ? 50_000 : 1000);
   const out: Play[] = [];
+  const worded = (list: Play[]) => list.map((p) => ({ ...p, ...Object.fromEntries(Object.entries(text[p.key] ?? {}).filter(([, v]) => v)) }));
+  if (g === 'NAIL' && opts.board) {
+    // A line the team reworded is read in those words in English too: the owner says yes to what is written.
+    return worded(buildBoard({ vn, P, pay, levels: nums.lv, today: opts.today ?? new Date().toISOString().slice(0, 10), south: opts.south === true, m, ab, trial, left, lossOf }))
+      .map((p) => { const e = text[p.key]; return e && p.board ? { ...p, board: { ...p.board, en: { ...p.board.en, ...(e.title ? { title: e.title } : {}), ...(e.sub ? { sub: e.sub } : {}), ...(e.rules ? { rules: e.rules } : {}) } } } : p; });
+  }
   const add = (p: Omit<Play, 'loss'> & { loss?: string | null }) => out.push({ loss: null, ...p });
   rushPlays();
 
@@ -364,7 +389,7 @@ export function buildPlays(trade: string, currency: string, nums: PlayNums, text
     }
   }
 
-  return out.map((p) => ({ ...p, ...Object.fromEntries(Object.entries(text[p.key] ?? {}).filter(([, v]) => v)) }));
+  return worded(out);
 }
 
 /** Offers the approved mockup shows that the software cannot run yet: the team sees them, the client never does. */
@@ -410,7 +435,7 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const int = (v: unknown, lo: number, hi: number, or: number) => { const n = Math.round(Number(v)); return v !== null && v !== '' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or; };
 const priced = (v: unknown): Priced | null => { const o = obj(v); const cents = int(o.cents, 0, 2_000_000_000, 0); return cents > 0 ? { name: str(o.name, 80), cents, min: int(o.min, 0, 600, 60) || 60 } : null; };
-const KEYS = new Set(['now', 'duo', 'fix', 'try', 'wait', 'mid', 'fill', 'long', 'paid', 'week', 'plan', 'card', 'group', 'pick', 'prepay', 'bday', 'family']);
+const KEYS = new Set(['now', 'duo', 'fix', 'try', 'wait', 'mid', 'fill', 'long', 'paid', 'week', 'plan', 'card', 'group', 'pick', 'prepay', 'bday', 'family', ...BOARD_KEYS]);
 const RUSH = ['now', 'duo', 'fix'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -429,14 +454,15 @@ export function cleanPlays(stored: unknown, trade: string, currency: string): Pl
   for (const [k, v] of Object.entries(obj(o.done))) if (KEYS.has(k)) done[k] = Object.fromEntries(Object.entries(obj(v)).slice(0, 12).map(([t, d]) => [t.slice(0, 20), { at: str(obj(d).at, 40), by: str(obj(d).by, 80) }]));
   const run: PlaysConfig['run'] = {};
   for (const [k, v] of Object.entries(obj(o.run))) { const from = str(obj(v).from, 10); const to = str(obj(v).to, 10); if (KEYS.has(k) && DAY.test(from)) run[k] = { from, to: DAY.test(to) ? to : null }; }
-  const d = obj(o.decision); const q = obj(o.ask);
+  const d = obj(o.decision); const q = obj(o.ask); const vnd = isVnd(currency);
+  const picks = Array.isArray(d.picks) ? [...new Set(d.picks.map(String))].filter((k) => (BOARD_KEYS as readonly string[]).includes(k)) : null;
   return {
-    group: g, tradeOk: str(o.tradeOk, 20) || null, sent: o.sent === true, sentAt: str(o.sentAt, 40) || null, ready: o.ready === true,
-    nums: { main: priced(n.main), side: priced(n.side), pct: int(n.pct, 0, 90, base.pct), gift: int(n.gift, 0, cap, base.gift), cardPay: int(n.cardPay, 0, cap, base.cardPay), cardKeep: int(n.cardKeep, 0, cap, base.cardKeep), ads: int(n.ads, 0, isVnd(currency) ? 5_000_000 : 50_000, base.ads) },
+    group: g, board: g === 'NAIL' && o.board !== false && (o.board === true || !!picks || !str(d.at, 40)), tradeOk: str(o.tradeOk, 20) || null, sent: o.sent === true, sentAt: str(o.sentAt, 40) || null, ready: o.ready === true,
+    nums: { main: priced(n.main), side: priced(n.side), pct: int(n.pct, 0, 90, base.pct), gift: int(n.gift, 0, cap, base.gift), cardPay: int(n.cardPay, 0, cap, base.cardPay), cardKeep: int(n.cardKeep, 0, cap, base.cardKeep), ads: int(n.ads, 0, isVnd(currency) ? 5_000_000 : 50_000, base.ads), lv: cleanLevels(n.lv, vnd) },
     off: Array.isArray(o.off) ? [...new Set(o.off.map(String))].filter((k) => KEYS.has(k)) : [],
     text, done, run,
     ask: str(q.note, 500) ? { note: str(q.note, 500), by: str(q.by, 80), at: str(q.at, 40) } : null,
-    decision: str(d.at, 40) ? { rush: Array.isArray(d.rush) ? RUSH.filter((k) => (d.rush as unknown[]).includes(k)) : [], first: str(d.first, 20) || null, keep: str(d.keep, 20) || null, card: d.card === true, auto: d.auto === true, note: str(d.note, 500), by: str(d.by, 80), at: str(d.at, 40), terms: Object.fromEntries(Object.entries(obj(d.terms)).filter(([k]) => KEYS.has(k)).map(([k, v]) => [k, str(v, 1500)])) } : null,
+    decision: str(d.at, 40) ? { ...(picks ? { picks } : {}), rush: Array.isArray(d.rush) ? RUSH.filter((k) => (d.rush as unknown[]).includes(k)) : [], first: str(d.first, 20) || null, keep: str(d.keep, 20) || null, card: d.card === true, auto: d.auto === true, note: str(d.note, 500), by: str(d.by, 80), at: str(d.at, 40), terms: Object.fromEntries(Object.entries(obj(d.terms)).filter(([k]) => KEYS.has(k)).map(([k, v]) => [k, str(v, 1500)])) } : null,
     updatedAt: str(o.updatedAt, 40) || null, updatedBy: str(o.updatedBy, 120) || null,
   };
 }
@@ -444,19 +470,19 @@ export function cleanPlays(stored: unknown, trade: string, currency: string): Pl
 /** Why it cannot go to the client yet; [] = it can. */
 export function blockers(trade: string, currency: string, c: PlaysConfig): string[] {
   const g = playGroup(trade); if (!g) return ['Ngành này chưa có bộ chương trình.'];
-  const h = NUM_HELP[g]; const out: string[] = [];
+  const h = c.board ? { ...NUM_HELP[g], side: null } : NUM_HELP[g]; const out: string[] = [];
   if (g !== 'DENTAL') {
     if (!c.nums.main) out.push(`Chọn giá “${h.main}”.`);
     if (h.side && !c.nums.side) out.push(`Chọn giá “${h.side}”.`);
   }
-  const plays = buildPlays(trade, currency, c.nums, c.text).filter((p) => !c.off.includes(p.key));
+  const plays = buildPlays(trade, currency, c.nums, c.text, { board: c.board }).filter((p) => !c.off.includes(p.key));
   if (!out.length) for (const p of plays) if (p.loss) out.push(p.loss);
   for (const p of plays) {
     const all = `${p.title} ${p.head} ${p.sub} ${p.rules}`;
     if (PROMISE.test(all)) out.push(`“${p.title}” có lời hứa hẹn kết quả. Vui lòng chỉnh lại nội dung.`);
     if (REVIEW_GIFT.test(all)) out.push(`“${p.title}” tặng quà để đổi lấy đánh giá, Google cấm việc này.`);
   }
-  if (!plays.some((p) => p.type === 1 && (p.kind === 'main' || p.kind === 'extra'))) out.push('Vui lòng giữ ít nhất một chương trình thu hút khách mới.');
+  if (!plays.some((p) => p.type === 1 && (p.kind === 'main' || p.kind === 'extra' || (p.kind === 'item' && needsHand(p.key))))) out.push('Vui lòng giữ ít nhất một chương trình thu hút khách mới.');
   if (!plays.some((p) => p.type === 2)) out.push('Vui lòng giữ ít nhất một chương trình giữ chân khách.');
   return out;
 }
@@ -475,13 +501,13 @@ export function autoConfig(trade: string, currency: string, saved: PlaysConfig, 
   const nums = saved.ready ? saved.nums : { ...saved.nums, main: saved.nums.main ?? guess.main, side: saved.nums.side ?? guess.side };
   if (g !== 'DENTAL' && !nums.main) return no(`Menu chưa có giá “${h.main}”.`);
   const off = new Set(saved.off);
-  if (h.side && !nums.side) {
+  if (h.side && !nums.side && !saved.board) {
     // A play whose words move with the second price cannot be shown without it.
     const as = (cents: number, min: number) => buildPlays(trade, currency, { ...nums, side: { name: 'x', cents, min } }, saved.text);
     const b = new Map(as(8000, 50).map((p) => [p.key, termsOf(p)]));
     for (const p of as(4000, 40)) if (b.get(p.key) !== termsOf(p)) off.add(p.key);
   }
-  for (const p of buildPlays(trade, currency, nums, saved.text)) if (p.loss) off.add(p.key);
+  for (const p of buildPlays(trade, currency, nums, saved.text, { board: saved.board })) if (p.loss) off.add(p.key);
   const config: PlaysConfig = { ...saved, nums, off: [...off], sent: true };
   const stop = blockers(trade, currency, { ...config, nums: { ...nums, side: nums.side ?? { name: '', cents: 0, min: 60 } } });
   return stop.length ? no(stop[0]) : { config, why: null };
@@ -491,6 +517,7 @@ export function autoConfig(trade: string, currency: string, saved: PlaysConfig, 
 export const termsOf = (p: Play): string => [p.title, p.head, p.big, p.sub, p.worst, p.rules].join(' | ').replace(/\s+/g, ' ').slice(0, 1500);
 /** The chosen plays, in order. */
 export function chosenKeys(d: PlayDecision | null): string[] {
+  if (d?.picks) return d.picks;
   return d ? [...(d.rush ?? []), d.first, d.keep, d.card ? 'card' : null].filter((k): k is string => !!k) : [];
 }
 /** Agreed plays whose words changed since: they need a new yes. */
@@ -507,6 +534,14 @@ export function cleanAnswer(plays: Play[], raw: unknown, now: Date): { yes: Play
     return { ask: { note, by, at: now.toISOString() } };
   }
   if (o.choice !== 'yes') throw new Error('Em chưa nhận được lựa chọn của anh/chị.');
+  if (plays.some((p) => p.kind === 'item')) {
+    // the nail board: the lines ticked, and those that are always there
+    if (!Array.isArray(o.picks)) throw new Error('Trang này vừa được cập nhật. Anh/chị vui lòng tải lại trang rồi chốt giúp em.');
+    const want = new Set(o.picks.map(String));
+    const picks = plays.filter((p) => want.has(p.key) || p.board?.how === 'ready').map((p) => p.key);
+    if (!picks.some(needsHand)) throw new Error('Anh/chị vui lòng chọn ít nhất một chương trình.');
+    return { yes: { picks, rush: [], first: null, keep: null, card: false, auto: true, note, by, at: now.toISOString(), terms: Object.fromEntries(picks.map((k) => [k, termsOf(plays.find((p) => p.key === k)!)])) } };
+  }
   const pick = (v: unknown, type: 1 | 2) => plays.find((p) => p.key === v && p.type === type && (p.kind === 'main' || p.kind === 'extra'))?.key ?? null;
   const first = pick(o.first, 1); const keep = pick(o.keep, 2); const card = o.card === true && plays.some((p) => p.key === 'card');
   if (!first) throw new Error('Anh/chị vui lòng chọn một chương trình thu hút khách mới.');
@@ -575,28 +610,31 @@ export function tradeState(trade: string, picked: boolean, names: string[], trad
 export type ClientPlay = Omit<Play, 'say' | 'tasks' | 'loss'> & { state: 'pick' | 'setup' | 'running' | 'ended'; day: number | null };
 export interface ClientPlays {
   group: PlayGroup; tradeWord: string; /** "tiệm tóc", and why these two were picked for that trade */ shopKind: { vi: string; en: string }; advice: string; market: 'VN' | 'EN'; plays: ClientPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
-  decision: { rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
+  /** nail: the page is the one program in four parts */ board: boolean;
+  decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
   ask: PlayAsk | null;
   /** agreed plays whose words changed: ask again */
   changed: boolean; photo: string | null;
   /** prices read from the menu, not yet checked by a person; `pct` = the share used in the sums */
-  estimate: { pct: number | null } | null;
+  estimate: { pct: number | null; /** the split is the shop's own, not an example */ real?: boolean } | null;
+  /** rt723: this shop's own plan */ road?: Road | null;
 }
-export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string): ClientPlays | null {
+export function clientView(trade: string, currency: string, c: PlaysConfig, auto: AutoRow[], photo: string | null, today: string, south = false, own: { road: Road | null; realPct: boolean } = { road: null, realPct: false }): ClientPlays | null {
   const g = playGroup(trade);
   if (!c.sent || !g) return null;
-  const all = buildPlays(trade, currency, c.nums, c.text); const chosen = chosenKeys(c.decision);
-  const plays = all.filter((p) => !c.off.includes(p.key) || chosen.includes(p.key)).map(({ say: _s, tasks: _t, loss: _l, ...p }) => {
+  const all = buildPlays(trade, currency, c.nums, c.text, { board: c.board, today, south }); const chosen = chosenKeys(c.decision);
+  const plays = all.filter((p) => (!c.off.includes(p.key) && !own.road?.hide[p.key]) || chosen.includes(p.key)).map(({ say: _s, tasks: _t, loss: _l, board, ...p }) => {
     const r = c.run[p.key]; const picked = chosen.includes(p.key);
-    return { ...p, state: (!picked ? 'pick' : r?.to ? 'ended' : r ? 'running' : 'setup') as ClientPlay['state'], day: picked ? runDay(r, today) : null };
+    return { ...p, ...(board ? { board: { ...board, href: null } } : {}), state: (!picked ? 'pick' : r?.to ? 'ended' : r ? 'running' : 'setup') as ClientPlay['state'], day: picked ? runDay(r, today) : null };
   });
   if (!plays.length) return null;
   const d = c.decision;
   return {
-    group: g,
+    group: g, board: c.board,
     tradeWord: g === 'DENTAL' ? 'phòng khám' : g === 'FOOD' || g === 'CAFE' ? 'quán' : 'tiệm', shopKind: SHOP_KIND[trade] ?? { vi: 'tiệm', en: 'shop' }, advice: ADVICE[g], market: isVnd(currency) ? 'VN' : 'EN', plays, photo,
     auto: auto.map((a) => ({ type: a.type, short: a.short, when: a.when, does: a.does, on: a.on === true })),
-    ask: c.ask, decision: d ? { rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, by: d.by, at: d.at, note: d.note } : null,
-    changed: changedSince(all, d).length > 0, estimate: c.ready ? null : { pct: NUM_HELP[g].pct ? c.nums.pct : null },
+    ask: c.ask, decision: d ? { ...(d.picks ? { picks: d.picks } : {}), rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, by: d.by, at: d.at, note: d.note } : null,
+    changed: changedSince(all, d).length > 0, estimate: c.ready ? null : { pct: NUM_HELP[g].pct ? c.nums.pct : null, ...(own.realPct ? { real: true } : {}) },
+    ...(own.road ? { road: { ...own.road, hide: {}, needs: own.road.needs.map((n) => ({ ...n, href: '' })), steps: own.road.steps.map((s) => ({ ...s, lines: s.lines.filter((l) => plays.some((p) => p.key === l.key)) })).filter((s) => s.lines.length || s.note) } } : {}),
   };
 }

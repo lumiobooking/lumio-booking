@@ -6,16 +6,27 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 export type PlayGroup = 'NAIL' | 'HAIR' | 'LASH' | 'SPA' | 'FOOD' | 'CAFE' | 'DENTAL';
+/** rt722: a line of the nail board. */
+export interface BoardLine { part: 1 | 2 | 3 | 4; how: 'ready' | 'switch' | 'open' | 'event'; href: string | null; en: { title: string; sub: string; worst: string; rules: string }; span: { from: string; to: string } | null }
+export type Two = { vi: string; en: string };
+/** rt723: this shop's own plan, read from its own rows (api content/program-facts). */
+export interface Road {
+  facts: { label: Two; value: Two }[]; needs: ({ key: string; href: string } & Two)[];
+  steps: { key: 'first' | 'second' | 'third' | 'later'; name: Two; note?: Two; lines: { key: string; why: Two | null; need: string | null }[] }[];
+  hide: Record<string, string>; why: Record<string, Two>; blocked: Record<string, string>; thin: boolean;
+}
 export interface PlayFace {
-  key: string; type: 1 | 2; kind: 'rush' | 'main' | 'card' | 'extra'; when?: string; pair?: [string, string];
+  board?: BoardLine;
+  key: string; type: 1 | 2; kind: 'rush' | 'main' | 'card' | 'extra' | 'item'; when?: string; pair?: [string, string];
   title: string; head: string; sub: string; big: string; cta: string; why: string; worst: string; rules: string;
 }
 export interface OwnerPlay extends PlayFace { state: 'pick' | 'setup' | 'running' | 'ended'; day: number | null }
 export interface OwnerPlaysView {
   group: PlayGroup; tradeWord: string; shopKind: { vi: string; en: string }; advice: string; market: 'VN' | 'EN'; plays: OwnerPlay[]; auto: { type: 1 | 2; short: string; when: string; does: string; on: boolean }[];
-  decision: { rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
+  /** nail: one program in four parts */ board?: boolean;
+  decision: { picks?: string[]; rush: string[]; first: string | null; keep: string | null; card: boolean; auto: boolean; by: string; at: string; note: string } | null;
   ask: { note: string; by: string; at: string } | null;
-  changed: boolean; photo: string | null; estimate?: { pct: number | null } | null;
+  changed: boolean; photo: string | null; estimate?: { pct: number | null; real?: boolean } | null; road?: Road | null;
 }
 
 const TRADE: Record<PlayGroup, string> = { NAIL: '#8f2a56', HAIR: '#0f5f5b', LASH: '#5b3a75', SPA: '#6b4423', FOOD: '#9a3412', CAFE: '#3f6212', DENTAL: '#1e4d8c' };

@@ -26,6 +26,7 @@ import { folderHint, hintFlags, hintOf, isHintFlag, isBeforeDir, movedFlags } fr
 import { stripFlags } from './no-flags';
 import { LANG_NAME, inLanguage, wrongLanguage, nameNote } from './lang-guard';
 import { fetchPicture } from './fb-tiles';
+import { countOf } from './picture-count';
 import { SERVER_WAIT_MS, loadDrawer, serverLooks, type Drawer, type Look } from './design-server';
 import { cleanAlbum, cleanBeforeAfter } from './text-album';
 import { MusicLibraryService } from './music-library.service';
@@ -1001,7 +1002,7 @@ export class AutopilotService {
     const looks = serverLooks(spec, photos.length, drawer.has);
     if (!looks) return false;
     const bufs: Buffer[] = [];
-    for (const a of photos.slice(0, 4)) {
+    for (const a of photos.slice(0, 6)) {
       const b = await this.bytesOf({ id: String(a.id), tenantId });
       const parts: Buffer[] = []; let size = 0;
       for await (const c of b.stream) { size += (c as Buffer).length; if (size > 30_000_000) throw new Error('photo too large'); parts.push(c as Buffer); }
@@ -1033,20 +1034,57 @@ export class AutopilotService {
   }
 
   /**
-   * rt719 — ONE POST'S PICTURES FOR FACEBOOK: FOUR SQUARES, as it is sent.
-   *
-   * Facebook shows three photos in a grid of two different forms, depending on where the post is looked at, and each
-   * cuts another part of the picture; four square ones are four equal squares. So the look the post carries is set
-   * again on a square page, followed by its own photos cut square around their subject: the cover's photo without
-   * words, then the other two. The same three photos of the shop make the four. An album of words is four squares
-   * already; a before/after gives each of its photos a square. A picture someone put on the post by hand is sent as it
-   * is (its address, not a file). Null: this post cannot be laid out here. Only this salon's own files are read;
-   * nothing is stored and no AI is asked.
+   * rt721 — every post of two to six pictures, whoever made them. The machine's own is set again from its look
+   * (layAlbum); any other (pictures the staff put up, a designer's artwork, a cover swapped by hand) goes through
+   * handAlbum, so words are never cut there either. Null: the post's own pictures go as they are.
    */
   async facebookAlbum(post: { tenantId: string; media: unknown; designSpec?: unknown }): Promise<(Buffer | string)[] | null> {
+    const laid = await this.layAlbum(post).catch(() => null);
+    return laid ?? this.handAlbum(post);
+  }
+
+  /**
+   * rt721 — PICTURES PUT ON A POST BY HAND. Plain photos have nothing to lose in a grid and open whole, so they go as
+   * they are. As soon as one carries words, all go as squares, which the grids of 2, 4, 5 and 6 show uncut: one with
+   * words keeps every pixel and its background is carried on, a plain photo is cut around its middle. Three have no
+   * safe grid, so a closer view of one of them, where it has no words, makes the fourth; with words all over the three
+   * nothing can be done here and the person approving is told. One alone, a little taller than the feed shows (4:5),
+   * is carried on at its sides. Reads only this post's own pictures; stores nothing.
+   */
+  private async handAlbum(post: { media: unknown; designSpec?: unknown }): Promise<Buffer[] | null> {
+    const drawer = this.getDrawer(); const media = (Array.isArray(post.media) ? post.media : []) as { url: string; kind: string }[];
+    if (!drawer?.hasWords || !drawer.cut || !drawer.square || media.length < 1 || media.length > 6 || media.some((m) => m?.kind !== 'image')) return null;
+    if (media.length === 1) {
+      if (!drawer.shorten || (post.designSpec as { cover?: unknown } | null)?.cover === media[0].url) return null; // the machine's own is 4:5 already
+      const b = await fetchPicture(media[0].url); const made = b && await drawer.shorten(b);
+      return made && await drawer.hasWords(b) ? [made] : null;
+    }
+    const got: { b: Buffer; words: boolean }[] = [];
+    for (const m of media) { const b = await fetchPicture(m.url); if (!b) return null; got.push({ b, words: await drawer.hasWords(b) }); }
+    if (got.every((g) => !g.words)) return null;
+    let close: Buffer | null = null;
+    if (got.length === 3) for (const g of [...got.filter((x) => !x.words), ...got.filter((x) => x.words).reverse()]) { const c = await drawer.cut(g.b, 1.5); if (!(await drawer.hasWords(c))) { close = c; break; } }
+    if (got.length === 3 && !close) return null;
+    const out: Buffer[] = []; for (const g of got) out.push(g.words ? await drawer.square(g.b) : await drawer.cut(g.b));
+    if (close) out.push(close);
+    return out;
+  }
+
+  /**
+   * rt719/rt720 — ONE POST'S PICTURES FOR FACEBOOK, as it is sent, in a form its grid does not cut.
+   *
+   * How many it shows was chosen by its subject (picture-count.ts, kept on the post as `fb`; a post made before that
+   * has none and three photos make four). The look the post carries is set again on a square page — or, for three, on
+   * a tall one whose words stand where both of Facebook's three-photo grids show them — followed by its own photos
+   * cut square around their subject; from four on, the cover's own photo without words is one of them. An album of
+   * words is four squares; a before/after gives each of its photos a square. A picture someone put on the post by hand
+   * is sent as it is (its address, not a file). Null: nothing to lay out (one picture, or not the machine's post).
+   * Only this salon's own files are read; nothing is stored and no AI is asked.
+   */
+  private async layAlbum(post: { tenantId: string; media: unknown; designSpec?: unknown }): Promise<(Buffer | string)[] | null> {
     const drawer = this.getDrawer(); const spec = (post.designSpec ?? {}) as Record<string, unknown>; const tenantId = String(post.tenantId);
     const media = (Array.isArray(post.media) ? post.media : []) as { url: string; kind: string }[];
-    if (!drawer || spec.kind !== 'photo' || media.length < 3 || media.length > 4 || media.some((m) => m?.kind !== 'image')) return null;
+    if (!drawer || spec.kind !== 'photo' || media.length < 2 || media.length > 6 || media.some((m) => m?.kind !== 'image')) return null;
     const accent = /^#[0-9a-f]{6}$/i.test(String(spec.accent)) ? String(spec.accent) : '#5B3FD9';
     const signed = { salon: String(spec.salon ?? ''), accent, sig: spec.sig as { voice?: string; paper?: string } | undefined };
     const albumWords = { ...signed, industry: typeof spec.industry === 'string' ? spec.industry : undefined };
@@ -1059,7 +1097,6 @@ export class AutopilotService {
       const sheets = await drawer.textAlbum(album as unknown as Record<string, unknown>, albumWords, 'square');
       return sheets.length === 4 ? sheets : null;
     }
-    if (media.length !== 3) return null;
     const assets: Row[] = want.length ? await this.db.autopilotAsset.findMany({ where: { tenantId, id: { in: want } }, select: { id: true, mediaType: true, url: true, framing: true } }).catch(() => []) : [];
     const photos = want.map((id) => assets.find((a) => String(a.id) === id)).filter((a): a is Row => !!a && a.mediaType !== 'video');
     const read = async (a: Row): Promise<Buffer> => {
@@ -1070,11 +1107,12 @@ export class AutopilotService {
     const putRight = async (b: Buffer) => (drawer.fix ? drawer.fix(b).catch(() => b) : b);
     const ba = cleanBeforeAfter(spec.ba);
     if (ba) {
-      if (!drawer.beforeAfter || !mine || photos.length < 2) return null;
+      if (!drawer.beforeAfter || !mine || media.length !== 3 || photos.length < 2) return null;
       const sheets = await drawer.beforeAfter(ba as unknown as Record<string, unknown>, albumWords, await read(photos[0]), await read(photos[1]), 'square');
       if (sheets.length !== 4) return null;
       sheets[2] = await seal(sheets[2]); return sheets;
     }
+    if (photos.length !== media.length || !drawer.recut) return null;
     // which of the drawn looks the post carries now; none of them → its cover was put there by a person
     const rendered = Array.isArray(spec.rendered) ? (spec.rendered as unknown[]) : [];
     const at = rendered.length > 1 ? rendered.indexOf(media[0].url) : mine || rendered[0] === media[0].url ? 0 : -1;
@@ -1084,27 +1122,31 @@ export class AutopilotService {
     if (at < 0 || !photos.length || (!look && !drawer.square) || (look && !drawer.has(look, photos.length))) return null;
     // a browser draws from the photo put right, the API from the photo as shot (rt612): each picture is cut from whichever
     // the post shows now, so what goes to Facebook has the colours that were approved
-    const shot: Buffer[] = []; const bufs: Buffer[] = []; for (const a of photos.slice(0, 4)) { const b = await read(a); shot.push(b); bufs.push(await putRight(b)); }
+    const shot: Buffer[] = []; const bufs: Buffer[] = []; for (const a of photos) { const b = await read(a); shot.push(b); bufs.push(await putRight(b)); }
     const words = { ...signed, headline: String(spec.headline ?? ''), sub: String(spec.sub ?? ''), link: String(spec.link ?? ''), focus: Array.isArray(spec.focus) ? spec.focus as [number, number] : undefined, occasion: typeof spec.occasion === 'string' ? spec.occasion : undefined, lang: typeof spec.lang === 'string' ? spec.lang : undefined };
-    if (photos.length !== media.length || !drawer.recut) return null;
+    // three needs a cover that fills a tall page; any other goes as four squares, from the same three photos
+    const chosen = countOf(spec, media.length) ?? media.length; let n = chosen === 3 && !(look && drawer.fillsLead?.(look)) ? 4 : chosen;
     const focusOf = (a: Row) => { const f = cleanFraming(a.framing); return f ? [Math.round(f.fx * 100) / 100, Math.round(f.fy * 100) / 100] as [number, number] : undefined; };
     const rest: (Buffer | string)[] = []; let asShot = false;
-    for (const i of [1, 2]) {
-      const focus = focusOf(photos[i]); let mine2: Buffer | null = null;
+    for (let i = 1; i < photos.length; i += 1) {
+      const focus = focusOf(photos[i]); let mine2: Buffer | null = null; let put: Buffer | null = null;
       // only when the post still shows THIS photo: someone may have swapped it
       try {
-        const stored = await fetchPicture(media[i].url);
+        const stored = await fetchPicture(media[i].url); put = stored;
         const from = !stored ? null : await drawer.recut(bufs[i], stored, focus) ? bufs[i] : bufs[i] !== shot[i] && await drawer.recut(shot[i], stored, focus) ? shot[i] : null;
         if (from && from !== bufs[i]) asShot = true;
-        if (from) mine2 = await drawer.slide(from, focus, signed.salon, 'square');
+        if (from) mine2 = await drawer.slide(from, focus, n === 3 ? '' : signed.salon, 'square'); // one form of the three-photo grid trims a square's sides: no name there to be cut
       } catch { /* the stored picture goes */ }
+      // rt721: a picture someone put in its place, with words on it: made square whole, and three then go as four
+      if (!mine2 && put && drawer.square && await drawer.hasWords?.(put).catch(() => false)) { mine2 = await drawer.square(put); if (n === 3) n = 4; }
       rest.push(mine2 ?? media[i].url);
     }
     const from = asShot ? shot : bufs;
+    if (n === 3 && look) return [await drawer.draw(look, 'lead', from, words), ...rest];
     let lead: Buffer;
     if (look) lead = await seal(await drawer.draw(look, 'square', from, words));
     else { const stored = await fetchPicture(media[0].url); if (!stored) return null; lead = await drawer.square!(stored); }
-    return [lead, await drawer.slide(from[0], focusOf(photos[0]), signed.salon, 'square'), ...rest];
+    return [lead, ...(n > photos.length ? [await drawer.slide(from[0], focusOf(photos[0]), signed.salon, 'square')] : []), ...rest];
   }
 
   /** The model call, as a field so a test can stand in for it. */

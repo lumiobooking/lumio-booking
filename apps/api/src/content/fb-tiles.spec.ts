@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { ALL_RECIPES } from '../../../web/src/lib/design-recipes';
-import { SHEET, SQUARE_SHEET, sheetLayers } from '../../../web/src/lib/design-recipe';
+import { SHEET, SQUARE_SHEET, leadLayers, sheetLayers } from '../../../web/src/lib/design-recipe';
 import { AutopilotService } from './autopilot.service';
 import { loadDrawer } from './design-server';
 import { SQUARE, carryOn, clearDepth, edgeCost, fitTile, shareOf, toTile } from './fb-tiles';
@@ -105,21 +105,49 @@ describe('rt719 what is sent to Facebook', () => {
     for (const s of sent.slice(0, 4)) { expect(s.url).toMatch(/\/PAGE_A\/photos$/); expect(s.body.get('published')).toBe('false'); expect(await size(s.body)).toEqual([1080, 1080]); }
     expect(sent[4].url).toMatch(/\/PAGE_A\/feed$/); expect(String(sent[4].body.get('attached_media[3]'))).toContain('F4'); for (const w of seen) expect(w.tenantId).toBe('T1');
   });
+  drawn('rt720: each number goes up in the form its grid does not cut', async () => {
+    const lead = ALL_RECIPES.find((r) => drawer!.fillsLead!(r.key))!; const flatLook = ALL_RECIPES.find((r) => !drawer!.fillsLead!(r.key))!;
+    const go = async (n: number, look: string) => { const s = await setup(); const spec = s.row.designSpec as any; spec.fb = n; spec.options[1] = { recipe: look }; if (n === 2) { s.row.media.pop(); spec.assetIds.pop(); } await s.send(); const files = s.sent.slice(0, -1); return Promise.all(files.map((f) => size(f.body))); };
+    expect(await go(3, lead.key)).toEqual([[1080, 2160], [1080, 1080], [1080, 1080]]);
+    expect(await go(3, flatLook.key)).toEqual(Array(4).fill([1080, 1080])); expect(await go(4, lead.key)).toEqual(Array(4).fill([1080, 1080])); expect(await go(2, lead.key)).toEqual(Array(2).fill([1080, 1080]));
+  });
+  it('rt720: the words of a tall cover stand inside the part both three-photo grids show', () => {
+    for (const r of ALL_RECIPES) leadLayers(r.layers).forEach((l: any, i) => { const o = r.layers[i] as any; if (l.k === 'text' && o.y >= 0 && o.y + o.h <= SHEET.h && Math.abs(o.rot ?? 0) !== 90) { expect(l.y).toBeGreaterThanOrEqual(270 - 1); expect(l.y + l.h).toBeLessThanOrEqual(1890 + 1); } });
+  });
   drawn('a cover made from a designer\'s template is squared as it is, not replaced by another look', async () => {
     const { send, sent } = await setup({ cover: 'https://cdn.x/T1/c0.jpg', template: true }); await send(); expect(sent.slice(0, 4).every(isFile)).toBe(true); expect(await size(sent[0].body)).toEqual([1350, 1350]);
   });
-  drawn('a photo someone swapped in by hand is sent as it is; a post whose cover a person chose is left alone', async () => {
+  drawn('a photo someone swapped in by hand is sent as it is; a post whose cover a person chose keeps that cover', async () => {
     const a = await setup({ swap: true }); await a.send(); expect(a.sent.slice(0, 3).every(isFile)).toBe(true); expect(a.sent[3].body.get('url')).toBe('https://cdn.x/T1/s2.jpg');
-    const b = await setup({ cover: 'https://cdn.x/T1/mine.jpg' }); await b.send(); expect(b.sent.slice(0, 3).map((s) => s.body.get('url'))).toEqual(b.row.media.map((m) => m.url)); expect(b.sent).toHaveLength(4);
+    const b = await setup({ cover: 'https://cdn.x/T1/mine.jpg' }); await b.send(); expect(b.sent).toHaveLength(5); for (const f of b.sent.slice(0, 4)) { const [w, h] = await size(f.body); expect(w).toBe(h); } // rt721: signed pictures carry words, so they go as four uncut squares
   });
-  drawn('another salon\'s originals are never read: its post naming this salon\'s photos goes out as stored', async () => {
-    const x = await setup({ tenant: 'T2' }); await x.send(); expect(x.sent.slice(0, 3).map((s) => s.body.get('url'))).toEqual(x.row.media.map((m) => m.url)); for (const w of x.seen) expect(w.tenantId).toBe('T2');
+  drawn('another salon\'s originals are never read: its post naming this salon\'s photos goes out from its own stored pictures', async () => {
+    const x = await setup({ tenant: 'T2' }); const drew = jest.spyOn(drawer!, 'draw'); await x.send(); expect(drew).not.toHaveBeenCalled(); drew.mockRestore(); expect(x.sent).toHaveLength(5); for (const w of x.seen) expect(w.tenantId).toBe('T2');
   });
-  drawn('the person approving sees the same four pictures; another salon cannot open them; a hand-made three says it will be trimmed', async () => {
+  drawn('the person approving sees the same four pictures; another salon cannot open them; three plain photos put up by hand say they will be trimmed', async () => {
     const { social } = await setup(); const v = await social.facebookView(user('T1'), 'p1'); expect(v.whole).toBe(true); expect(v.pictures).toHaveLength(4);
     for (const p of v.pictures) { const im = await lib.loadImage(Buffer.from(p.split(',')[1], 'base64')); expect(im.width).toBe(im.height); }
     await expect(social.facebookView(user('T2'), 'p1')).rejects.toThrow(/Không tìm thấy/);
-    const h = await setup({ cover: 'https://cdn.x/T1/mine.jpg' }); expect(await h.social.facebookView(user('T1'), 'p1')).toMatchObject({ whole: false, pictures: h.row.media.map((m) => m.url) });
+    const h = await setup(); h.row.designSpec = null as any; h.row.media = [0, 1, 2].map((i) => ({ url: `https://cdn.x/T1/o${i}.jpg`, kind: 'image' })); expect(await h.social.facebookView(user('T1'), 'p1')).toMatchObject({ whole: false, pictures: h.row.media.map((m) => m.url) });
+  });
+  drawn('rt721: words are told from a plain photo', async () => {
+    const pic = async (r: any) => drawer!.draw(r.key, 'feed', Array.from({ length: Math.max(1, r.photos[0]) }, (_, i) => photo(i * 60)), { headline: 'Winter Sparkle Set', sub: 'Book your nails', salon: 'Shop', link: 'x.com', accent: '#5B5BE0', lang: 'en' } as any);
+    for (const r of ALL_RECIPES.filter((_, i) => i % 6 === 0)) expect(await drawer!.hasWords!(await pic(r))).toBe(true);
+    for (const h of [10, 90, 200, 300]) expect(await drawer!.hasWords!(photo(h))).toBe(false);
+  });
+  drawn('rt721: pictures the staff put up: with words on one, every number goes as uncut squares; none, they go as they are', async () => {
+    const art = await drawer!.draw(ALL_RECIPES[0].key, 'feed', [photo(40)], { headline: 'Winter Sparkle Set', sub: 'Book your nails', salon: 'Shop', link: 'x.com', accent: '#5B5BE0', lang: 'en' } as any);
+    const go = async (kinds: string) => { const s = await setup(); (s.row as any).designSpec = null; const had = global.fetch; global.fetch = (async (u: any, i: any) => (String(u) === 'https://cdn.x/T1/art.jpg' ? new Response(new Uint8Array(art), { status: 200, headers: { 'content-type': 'image/jpeg' } }) : had(u, i))) as never;
+      s.row.media = [...kinds].map((k, i) => ({ url: k === 'w' ? 'https://cdn.x/T1/art.jpg' : `https://cdn.x/T1/o${i % 3}.jpg`, kind: 'image' })); await s.send(); return s.sent; };
+    for (const [kinds, n] of [['wp', 2], ['wpp', 4], ['wwpp', 4], ['wpppp', 5], ['wppppp', 6]] as const) { const sent = await go(kinds); expect(sent).toHaveLength(n + 1); for (const f of sent.slice(0, n)) { const [w, h] = await size(f.body); expect(w).toBe(h); } }
+    expect((await go('ppp')).slice(0, 3).map((f) => f.body.get('url'))).toHaveLength(3); expect((await go('pp'))[0].body.get('url')).toBe('https://cdn.x/T1/o0.jpg');
+  });
+  drawn('rt721: one picture taller than the feed shows is brought to 4:5 whole; no answer in time is never sent twice', async () => {
+    const im = await lib.loadImage(await drawer!.draw(ALL_RECIPES[0].key, 'feed', [photo(40)], { headline: 'Winter Sparkle Set', sub: 'Book your nails', salon: 'Shop', link: 'x.com', accent: '#5B5BE0', lang: 'en' } as any)); const c = lib.createCanvas(1080, 1620); const g = c.getContext('2d'); g.fillStyle = '#ddd8d0'; g.fillRect(0, 0, 1080, 1620); g.drawImage(im, 0, 135); const tall = c.toBuffer('image/jpeg', 92);
+    const s = await setup(); (s.row as any).designSpec = null; s.row.media = [{ url: 'https://cdn.x/T1/tall.jpg', kind: 'image' }]; const had = global.fetch; let slow = false; let tries = 0;
+    global.fetch = (async (u: any, i: any) => { if (String(u) === 'https://cdn.x/T1/tall.jpg') return new Response(new Uint8Array(tall), { status: 200, headers: { 'content-type': 'image/jpeg' } }); if (slow) { tries += 1; throw Object.assign(new Error('late'), { name: 'TimeoutError' }); } return had(u, i); }) as never;
+    expect((await s.send()).error).toBeNull(); expect(s.sent).toHaveLength(1); const [w, h] = await size(s.sent[0].body); expect(w / h).toBeCloseTo(0.8, 2);
+    slow = true; const late = await s.send(); expect(late.unsure).toBe(true); expect(tries).toBe(1);
   });
   drawn('a before/after album gives each of its two photos a square of its own', async () => {
     const ba = { kicker: 'Problem', question: 'My nails keep breaking', lead: 'See it', steps: [{ head: 'Look', line: 'We check.' }, { head: 'Fix', line: 'We rebuild.' }], before: 'Before', after: 'After', credit: '', how: 'How', cta: 'Book', turn: 0 };

@@ -753,6 +753,7 @@ function Inner() {
     const known: TabId[] = ['today', 'week', 'trends', 'calendar', 'audience', 'ads', 'start', 'map', 'queue', 'templates'];
     if (want && (known as string[]).includes(want)) setTab(want as TabId);
     if (want === 'queue' && q.get('view') === 'list') setPlanView('list');
+    if (want === 'queue' && q.get('promo') === '1') setPromoOpen(true); // rt722: an event of the nail program opens its promotion here
     // rt504: a link to one plan day (from Việc của team or the work board) opens its panel.
     const fd = q.get('day');
     if (want === 'week' && fd && /^\d{4}-\d{2}-\d{2}$/.test(fd)) setPlanFocusDay(fd);

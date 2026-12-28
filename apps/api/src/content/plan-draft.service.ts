@@ -35,6 +35,8 @@ import {
  wantedFolders, weekOf, weekStateOf, REQUESTS_PER_DAY, STAFF_ASK, adhocEntry, cleanDayRequest, withStaffAsk, type DayRequest } from './plan-draft';
 
 import { slidesToOriginals, sizedUrl } from './post-sizes';
+import { countFor, countOf, photosFor, pickCount } from './picture-count';
+import { fullEnough, HIDDEN_MOST, lookFill, subjectHidden } from './look-fill';
 import { cleanTune } from './music-library';
 import { occasionOf } from './design-occasion';
 import { albumAsk, baAsk, cleanAlbum, cleanBeforeAfter, isAlbumSlot, splitAlbum, splitBeforeAfter, type BeforeAfterAlbum, type TextAlbum } from './text-album';
@@ -170,6 +172,17 @@ export class PlanDraftService {
     }
     return { taken, again: new Set([...old].filter((u) => !taken.has(u))), reusedDays, recent };
   }
+  /** rt720: how many pictures the posts either side of a day show, nearest first — this salon's photo posts only. */
+  private async countsNear(tenantId: string, day: string): Promise<number[]> {
+    const mid = new Date(`${day}T12:00:00Z`).getTime(); const week = 7 * 86_400_000;
+    const rows: Row[] = await Promise.resolve().then(() => this.db.scheduledPost.findMany({
+      where: { tenantId, status: { in: ['draft', 'scheduled', 'posted', 'publishing'] }, scheduledAt: { gte: new Date(mid - week), lte: new Date(mid + week) } },
+      select: { media: true, designSpec: true, scheduledAt: true }, take: 40,
+    })).catch(() => []);
+    return (rows ?? []).filter((r) => Array.isArray(r.media) && r.media.length && r.media.every((m: Row) => m?.kind === 'image'))
+      .map((r) => ({ far: Math.abs(new Date(r.scheduledAt).getTime() - mid), n: countOf(r.designSpec, r.media.length) }))
+      .filter((x): x is { far: number; n: NonNullable<typeof x.n> } => x.n !== null).sort((a, b) => a.far - b.far).slice(0, 2).map((x) => x.n);
+  }
   /** Addresses that may not be picked: in a post to come, or shown within the last REUSE_AFTER_DAYS. */
   private async taken(tenantId: string, except?: string | null): Promise<Set<string>> { return (await this.shown(tenantId, except)).taken; }
 
@@ -251,12 +264,15 @@ export class PlanDraftService {
     const defs = foldersFor(styleFor(info.industry).key);
     const bin = await this.bin(tenantId);
     const shown = await this.shown(tenantId);
-    let picked = pickBin(bin, e, shown.taken, defs, { again: shown.again, recent: shown.recent });
+    // rt720: how many pictures this post shows — by its subject, by what the library can spare, and not the same as its neighbours
+    const count = pickCount({ slot: promo ? 'offer' : slotOfEntry(e), album: /album|carousel/i.test(e.format), near: await this.countsNear(tenantId, day), have: bin.filter((a) => a.mediaType !== 'video' && !shown.taken.has(a.url) && !shown.again.has(a.url)).length });
+    const photos = photosFor(count);
+    let picked = pickBin(bin, e, shown.taken, defs, { again: shown.again, recent: shown.recent, photos });
     // rt648: a post made from a file that already went out is the last resort, and never two in one week — when
     // another such post sits within REUSE_GAP_DAYS, this day is drafted without it and the shop is asked instead.
     let reused = picked.some((a) => shown.again.has(a.url));
     if (reused && shown.reusedDays.some((d) => Math.abs(daysBetween(d, day)) <= REUSE_GAP_DAYS)) {
-      picked = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent });
+      picked = pickBin(bin, e, new Set([...shown.taken, ...shown.again]), defs, { recent: shown.recent, photos });
       reused = false;
     }
     // rt681: the staff chose the files themselves — library items by id, or files just sent from their device. Theirs
@@ -323,8 +339,10 @@ export class PlanDraftService {
         const lead = picked.find((a) => a.id === design.assetIds[0]) as (BinItem & { framing?: unknown }) | undefined;
         const photoCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType !== 'video').length || design.assetIds.length;
         const clipCount = picked.filter((a) => design.assetIds.includes(a.id) && (a as { mediaType?: string }).mediaType === 'video').length;
-        const full = await this.specOf(tenantId, info, day, e, design, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, reused ? 1 : 0, written.story, [], clipCount ? Math.min(4, clipCount) : Math.min(5, design.assetIds.length));
-        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: (promo ? { ...full, headline: promo.headline, sub: promo.sub, promo } : full) as never, assetIds: design.assetIds } });
+        // photos the staff chose themselves are all shown; the machine's own come to the number picked above
+        const fb = design.kind === 'video' || design.kind === 'slideshow' || manual ? null : countFor(count, photoCount);
+        const full = await this.specOf(tenantId, info, day, e, { ...design, pictures: fb ?? undefined }, inLanguage(written.headline, info.lang, fallbackHeadline(lead?.category ?? 'result', info.lang, info.industry), info.name), lead?.framing, photoCount, reused ? 1 : 0, written.story, [], clipCount ? Math.min(4, clipCount) : Math.min(5, design.assetIds.length));
+        await this.db.scheduledPost.updateMany({ where: { id: r.id, tenantId }, data: { designState: 'todo', designSpec: { ...full, ...(fb ? { fb } : {}), ...(promo ? { headline: promo.headline, sub: promo.sub, promo } : {}) } as never, assetIds: design.assetIds } });
       } catch (err) { this.log.warn(`design spec ${r.id}: ${(err as Error).message}`); }
     }
     if (baAlbum && pair) {
@@ -758,7 +776,7 @@ export class PlanDraftService {
    */
   private async specOf(
     tenantId: string, info: Awaited<ReturnType<PlanDraftService['info']>>, day: string, e: PlanSheet[string],
-    design: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[] }, headline: string, framing: unknown, photoCount: number,
+    design: { kind: 'video' | 'photo' | 'carousel' | 'slideshow'; assetIds: string[]; /** rt721: how many pictures the post shows, when that was chosen */ pictures?: number }, headline: string, framing: unknown, photoCount: number,
     /** rt617: how many times this post has been designed AGAIN — each time it is offered the next looks, not the same three */
     redo = 0,
     /** rt639: the lines shown on screen during a reel (its steps, tips, question…) */
@@ -823,11 +841,13 @@ export class PlanDraftService {
     // rt607: a trade with recipes (layouts that are data — nail first) is offered three of those instead, walking
     // through the library day by day. Each keeps a composition beside it: that is what the wide Google cover is
     // drawn in when a recipe cannot be, and what an older open page draws. rt608: an occasion post wears them too.
-    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop) : [];
+    // rt721: only looks that hold up in a post of this many pictures: none that would stand small in a tile, for three only those that fill a tall cover
+    const pictures = design.pictures ?? (photoCount === 3 ? 4 : photoCount);
+    const recs = spec.kind === 'photo' && !tpls.length ? recipesFor(style.key, photoCount, turn, shop, pictures) : [];
     if (recs.length) {
       const fall = comps[0] ?? 'poster';
       // rt613: on one day in three the last of the three is a look the monthly refresh added (when this trade has any)
-      const opts = withLearned(recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), await this.learnedLooks(), style.key, photoCount, turn);
+      const opts = withLearned(recs.map((r) => ({ compose: fall, recipe: r.key, name: r.name })), (await this.learnedLooks()).filter((l) => subjectHidden(l.recipe.layers) <= HIDDEN_MOST).filter((l) => pictures < 2 || (pictures !== 3 && lookFill(l.recipe.layers) >= fullEnough(l.recipe.photos[0]))), style.key, photoCount, turn);
       return { ...dressed, compose: fall, options: opts, rendered: [], ...(redo > 0 ? { redo } : {}) };
     }
     return tpls.length ? { ...dressed, template: tpls[0], options: tpls.map((t) => ({ template: t })), rendered: [] }
@@ -908,7 +928,7 @@ export class PlanDraftService {
     const info = await this.info(tenantId);
     // rt614: a redesign also puts right a headline that was drawn in the wrong language
     const headline = inLanguage(String(old.headline ?? ''), info.lang, fallbackHeadline(String(assets[0].category ?? 'result'), info.lang, info.industry), info.name);
-    const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)) }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length, redo,
+    const full = await this.specOf(tenantId, info, day, e, { kind, assetIds: assets.map((a) => String(a.id)), pictures: countOf(p.designSpec, assets.length) ?? undefined }, headline, assets[0].framing, assets.filter((a) => a.mediaType !== 'video').length || assets.length, redo,
       old.kind === 'reel' ? cleanStory(old.story) ?? await this.scenesFor(tenantId, info, e) : null,
       (Array.isArray((p.designSpec as Row)?.options) ? ((p.designSpec as Row).options as Row[]) : []).map((o) => String(o?.recipe ?? '')).filter(Boolean),
       // rt701: as the drawer will count them (clips when there are any, else photos), and the edit the reel wore until now (what was really drawn, when that is known)
@@ -919,7 +939,7 @@ export class PlanDraftService {
     const kept = promoOf(p.designSpec);
     // rt615: the album's other pictures go back to their originals so they are cut again (and signed with the shop's name)
     const album = kind === 'carousel' ? slidesToOriginals(p.media, assets.map((a) => (a.mediaType === 'video' ? null : String(a.url ?? '')))) : null;
-    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: { ...full, ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
+    const done = await this.db.scheduledPost.updateMany({ where: { id: p.id, tenantId, status: { in: ['draft', 'scheduled'] } }, data: { designState: 'todo', designSpec: { ...full, ...(Number.isInteger((p.designSpec as Row)?.fb) ? { fb: (p.designSpec as Row).fb } : {}), ...(tune ? { tune } : {}), ...(kept ? { headline: kept.headline, sub: kept.sub, promo: kept } : {}) } as never, ...(album ? { media: album as never } : {}) } });
     if (!done?.count) throw new BadRequestException('Bài vừa đổi trạng thái, thử lại.');
     await this.audit?.log({ tenantId, userId: user.userId ?? null, action: 'content.plan_redesign', resourceType: 'scheduled_post', resourceId: p.id, metadata: { day, kind } }).catch(() => undefined);
   }

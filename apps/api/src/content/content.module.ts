@@ -1,3 +1,6 @@
+import { ReferralModule } from '../referral/referral.module';
+import { CampaignsModule } from '../campaigns/campaigns.module';
+import { GiftCardsModule } from '../gift-cards/gift-cards.module';
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -63,7 +66,7 @@ import { PlanDraftScheduler } from './plan-draft.scheduler';
 @Module({
   // GoogleReviewsModule: the calendar posts to the Business Profile through
   // the same grant the reviews screen holds.
-  imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule],
+  imports: [SettingsModule, NotificationsModule, UploadsModule, GoogleReviewsModule, TikTokModule, IgDirectModule, PushModule, MessengerModule, GrowthModule, ReferralModule, CampaignsModule, GiftCardsModule],
   controllers: [PromoRunController, PromoRunPublicController, PlanDraftController, MediaInboxController, PublicMediaController, MusicLibraryController, MusicBytesController, DesignTemplatesController, DesignTemplatesStationController, PhotoDropController, PhotoDropPublicController, ContentController, ContentAdminController, PublicReviewController, PinterestController, AutopilotController, AutopilotQaController, AiAnswersController, SiteArticlesController, SiteArticlesPluginController, SeoReportController, SeoReportPublicController, ClientEvalController, ClientEvalLinkController],
   providers: [PlanPinGuard, 
     ContentService, ContentAdminService, ContentChatService, SocialPublishService, ContentScheduler, TrendFeedService, TrendPicksService, AdsProposalService, ProgramPlaysService, ClientProgramsService, PinterestConnectService, PostReviewService,

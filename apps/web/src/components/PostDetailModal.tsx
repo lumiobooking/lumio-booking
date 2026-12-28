@@ -261,7 +261,7 @@ export function PostDetailModal({
                 {fb.busy ? T('Đang mở…', 'Opening…') : fb.pictures ? T('Quay lại từng hình', 'Back to single pictures') : T('Xem trên Facebook', 'See it on Facebook')}
               </button>
               {fb.pictures && <span style={{ fontSize: 12, color: 'var(--c94a3b8)' }}>{T('Bấm vào một hình để xem khi khách mở lớn.', 'Tap a picture to see it opened large.')}</span>}
-              {fb.pictures && fb.whole === false && <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--ink-warn)', textAlign: 'center', maxWidth: 340 }}>{T('Bài này Facebook sẽ cắt bớt hình khi xem trên trang. Muốn hiện đủ: dùng 1 hình, hoặc 4 hình vuông.', 'Facebook will trim these pictures on the page. To show them whole, use 1 picture or 4 square ones.')}</span>}
+              {fb.pictures && fb.whole === false && <span style={{ fontSize: 12, lineHeight: 1.5, color: 'var(--ink-warn)', textAlign: 'center', maxWidth: 340 }}>{T('Facebook sẽ cắt bớt mép hình khi xem trên trang; bấm vào hình thì khách vẫn thấy đủ. Nếu hình có chữ sát mép, hãy dùng 1, 2, 4 hoặc 5 hình.', 'Facebook will trim these pictures on the page. To show them whole, use 1 picture, or 2, 4 or 5 square ones.')}</span>}
               {fb.note && <span role="alert" style={{ fontSize: 12, color: 'var(--ink-bad)' }}>{fb.note}</span>}
             </div>
           )}

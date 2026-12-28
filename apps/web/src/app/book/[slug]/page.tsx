@@ -127,7 +127,7 @@ interface Salon {
   social?: SocialLink[];
   weekdayDiscounts?: WeekdayDiscounts; dateDiscounts?: DateDiscounts; deposit?: DepositPolicy; cardFee?: { enabled: boolean; percent: number }; tax?: { servicePercent: number };
   partyDeposit?: { enabled: boolean; fromParty: number; perPersonCents: number };
-  firstVisit?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string } & PromoWindow;
+  firstVisit?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string; oneGift?: boolean } & PromoWindow;
   groupDiscount?: { enabled: boolean; message: string; tiers: { minSize: number; percent: number }[] } & PromoWindow;
   /** rt711: what the salon's running promotion gives with a visit in its days. */
   promoGift?: PromoGift | null;
@@ -3855,7 +3855,7 @@ function windowSpan(w: PromoWindow | undefined, today: string): string {
 
 function ProgramBanner({ pg, fv, gr, today }: {
   pg?: PromoGift | null;
-  fv?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string } & PromoWindow;
+  fv?: { enabled: boolean; percent: number; message: string; rules?: { visit: number; percent: number }[]; gift?: string; oneGift?: boolean } & PromoWindow;
   gr?: { enabled: boolean; message: string; tiers: { minSize: number; percent: number }[] } & PromoWindow;
   /** Salon-local YYYY-MM-DD: a program past its last day is not advertised. */
   today: string;
@@ -3865,14 +3865,14 @@ function ProgramBanner({ pg, fv, gr, today }: {
   // rt711: the running promotion's gift
   if (pg && !windowEnded(pg, today)) lines.push(`🎁 ${pg.categoryName ? btf('{gift} with {what}', { gift: pg.gift, what: pg.categoryName }) : btf('{gift} with your visit', { gift: pg.gift })}${span(pg)}`);
   const ord = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
-  const fvRules = fv?.enabled && !windowEnded(fv, today) ? (fv.rules?.length ? fv.rules : (fv.percent > 0 ? [{ visit: 1, percent: fv.percent }] : [])) : [];
+  const fvRules = fv?.enabled && !windowEnded(fv, today) ? (fv.rules?.length ? fv.rules : (fv.percent > 0 && !fv.gift ? [{ visit: 1, percent: fv.percent }] : [])) : [];
   if (fvRules.length) {
     const tiers = fvRules.map((r) => btf('{n} visit: {percent}% off', { n: ord(r.visit), percent: r.percent })).join(' · ');
     lines.push(`🎁 ${fv!.message || bt('Visit rewards')} — ${tiers} ${bt('(applied automatically)')}${span(fv)}`);
   }
   // rt546: a free extra for a brand-new customer.
   if (fv?.enabled && fv.gift && !windowEnded(fv, today)) {
-    lines.push(`🎁 ${btf('New here? Your first visit comes with: {gift}', { gift: fv.gift })}${fvRules.length ? '' : span(fv)}`);
+    lines.push(`🎁 ${btf('New here? Your first visit comes with: {gift}', { gift: fv.gift })}${fvRules.length ? '' : span(fv)}${fv.oneGift && pg && !windowEnded(pg, today) ? ` · ${bt('one gift per visit, your choice')}` : ''}`);
   }
   if (gr?.enabled && gr.tiers.length > 0 && !windowEnded(gr, today)) {
     const tiers = gr.tiers.map((t) => btf('{size}+ people: {percent}% off', { size: t.minSize, percent: t.percent })).join(' · ');

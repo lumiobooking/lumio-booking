@@ -608,6 +608,19 @@ export class ContentController {
   @Post('programs/run')
   runProgramPlay(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().runPlay(user, body ?? {}); }
 
+  // rt722: the nail board — start or stop a line, make an event, move a shop over from the older set
+  @Caps('marketing')
+  @Post('programs/line')
+  switchProgramLine(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().switchLine(user, body ?? {}); }
+
+  @Caps('marketing')
+  @Post('programs/event')
+  makeProgramEvent(@CurrentUser() user: AuthenticatedUser, @Body() body: Record<string, unknown>) { return this.playsOr().makeEvent(user, body ?? {}); }
+
+  @Caps('marketing')
+  @Post('programs/board')
+  useProgramBoard(@CurrentUser() user: AuthenticatedUser) { return this.playsOr().moveToBoard(user); }
+
   @Get('trend-picks')
   trendPicks(@CurrentUser() user: AuthenticatedUser) {
     return this.picks?.listFor(user) ?? { items: [] };

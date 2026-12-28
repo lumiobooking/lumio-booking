@@ -60,7 +60,7 @@ import {
 } from '../notifications/email-template';
 import { changeLine } from '../notifications/email-template';
 import { SettingsService } from '../settings/settings.service';
-import { ReminderSettings, ReviewSettings, RebookingSettings, DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_NOTIFICATION_TEMPLATES, LEGACY_NOTIFICATION_DEFAULTS, LEGACY_TEMPLATE_DEFAULTS, VN_NOTIFICATION_TEXTS, VN_TEMPLATE_TEXTS } from '../settings/settings.constants';
+import { visitRulesOf, ReminderSettings, ReviewSettings, RebookingSettings, DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_NOTIFICATION_TEMPLATES, LEGACY_NOTIFICATION_DEFAULTS, LEGACY_TEMPLATE_DEFAULTS, VN_NOTIFICATION_TEXTS, VN_TEMPLATE_TEXTS } from '../settings/settings.constants';
 import { customerBookingSms, ownerBookingSms } from '../notifications/booking-sms';
 import { PaymentsService } from '../payments/payments.service';
 import { ReferralService } from '../referral/referral.service';
@@ -379,30 +379,32 @@ export class BookingsService {
    * verifiable brand-new customer (phone or email given, no arrived/completed visit
    * in THIS salon), on a channel and day the program runs. Best-effort: '' on any doubt.
    */
-  private async firstVisitGift(tenantId: string, dto: CreateBookingDto, visitAt: Date, where: SaleChannel): Promise<string> {
+  private async firstVisitGift(tenantId: string, dto: CreateBookingDto, visitAt: Date, where: SaleChannel): Promise<{ gift: string; one: boolean }> {
+    const none = { gift: '', one: false };
     try {
       const row = await this.prisma.setting.findUnique({ where: { tenantId_key: { tenantId, key: 'first_visit_discount' } } });
-      const fv = row?.value as ({ enabled?: boolean; gift?: string } & PromoWindow) | undefined;
-      const gift = String(fv?.gift ?? '').trim();
-      if (!fv?.enabled || !gift || !appliesOn(fv, where)) return '';
+      const fv = row?.value as ({ enabled?: boolean; gift?: string; oneGift?: boolean } & PromoWindow) | undefined;
+      const gift = String(fv?.gift ?? '').trim(); const yes = { gift, one: fv?.oneGift === true };
+      if (!fv?.enabled || !gift || !appliesOn(fv, where)) return none;
       if (hasPromoWindow(fv)) {
         const tz = (await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }))?.timezone ?? null;
-        if (!inPromoWindow(fv, salonYmd(visitAt, tz))) return '';
+        if (!inPromoWindow(fv, salonYmd(visitAt, tz))) return none;
       }
       const rawPhone = (dto.customerPhone || '').trim();
       const phone = (await this.normalizedPhone(tenantId, rawPhone)) ?? '';
       const email = (dto.customerEmail || '').trim().toLowerCase();
-      if (!phone && !email) return '';
+      if (!phone && !email) return none;
       const or: Prisma.CustomerWhereInput[] = [];
       if (phone) or.push({ phone });
       if (rawPhone && rawPhone !== phone) or.push({ phone: rawPhone });
       if (email) or.push({ email });
-      const existing = await this.prisma.customer.findFirst({ where: { tenantId, OR: or }, select: { id: true } });
-      if (!existing) return gift;
+      const existing = await this.prisma.customer.findFirst({ where: { tenantId, OR: or }, select: { id: true, importedVisits: true } });
+      if (!existing) return yes;
+      if ((existing.importedVisits ?? 0) > 0) return none; // rt723: brought over from the salon's old system with past visits — not a new client
       const visits = await this.prisma.appointment.count({ where: { tenantId, customerId: existing.id, status: { in: [AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED] } } });
-      return visits === 0 ? gift : '';
+      return visits === 0 ? yes : none;
     } catch {
-      return '';
+      return none;
     }
   }
 
@@ -445,23 +447,22 @@ export class BookingsService {
       // visitNumber = completed/arrived visits so far + 1 (the visit being booked);
       // a tier fires only on its EXACT visit number (visit 1 = brand-new customer,
       // visit 5 = returning-customer thank-you, etc.).
-      const fv = fvRow?.value as ({ enabled?: boolean; percent?: number; rules?: Array<{ visit?: number; percent?: number }> } & PromoWindow) | undefined;
+      const fv = fvRow?.value as ({ enabled?: boolean; percent?: number; rules?: Array<{ visit?: number; percent?: number }>; gift?: string } & PromoWindow) | undefined;
       const rawPhone = (dto.customerPhone || '').trim();
       const phone = (await this.normalizedPhone(tenantId, rawPhone)) ?? '';
       const email = (dto.customerEmail || '').trim().toLowerCase();
       if (fv?.enabled && (phone || email) && appliesOn(fv, where) && (await running(fv))) {
-        const rules = Array.isArray(fv.rules) && fv.rules.length
-          ? fv.rules
-          : ((fv.percent ?? 0) > 0 ? [{ visit: 1, percent: fv.percent! }] : []);
+        const rules = visitRulesOf(fv);
         if (rules.length) {
           const or: Prisma.CustomerWhereInput[] = [];
           // Both shapes: rows written before normalisation still hold the raw text.
           if (phone) or.push({ phone });
           if (rawPhone && rawPhone !== phone) or.push({ phone: rawPhone });
           if (email) or.push({ email });
-          const existing = await this.prisma.customer.findFirst({ where: { tenantId, OR: or }, select: { id: true } });
+          const existing = await this.prisma.customer.findFirst({ where: { tenantId, OR: or }, select: { id: true, importedVisits: true } });
+          // rt723: visits made before Lumio count too
           const visits = existing
-            ? await this.prisma.appointment.count({
+            ? Math.max(0, existing.importedVisits ?? 0) + await this.prisma.appointment.count({
                 where: { tenantId, customerId: existing.id, status: { in: [AppointmentStatus.ARRIVED, AppointmentStatus.COMPLETED] } },
               })
             : 0;
@@ -906,7 +907,7 @@ export class BookingsService {
     const saleWhere: SaleChannel = isPublicBooking ? 'online' : 'desk';
     const programPct = await this.programDiscountPercent(tenantId, dto, start, saleWhere);
     // rt546: a brand-new customer's free extra (first-visit "gift"), written on the booking for the desk.
-    const newClientGift = await this.firstVisitGift(tenantId, dto, start, saleWhere);
+    const { gift: newClientGift, one: oneGift } = await this.firstVisitGift(tenantId, dto, start, saleWhere);
 
     // Primary service: its own discount, then the best promo for its category.
     // Its own sale — a percent or an amount off (common/discount.ts).
@@ -1085,7 +1086,7 @@ export class BookingsService {
           currency: salonMoneyCurrency(service.currency, await this.salonCurrencyOf(tenantId)),
           addons: lineItems as unknown as Prisma.InputJsonValue,
           // Dishes ordered ahead and the address are also written into the notes, which every screen already shows.
-          notes: ([dto.notes, promoGift ? `🎁 Quà khuyến mãi: ${promoGift}` : null, newClientGift ? `🎁 Quà khách mới: ${newClientGift}` : null, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
+          notes: ([dto.notes, promoGift ? `🎁 Quà khuyến mãi: ${promoGift}` : null, newClientGift ? `🎁 Quà khách mới: ${newClientGift}` : null, promoGift && newClientGift && oneGift ? 'Khách chọn một trong hai món quà' : null, location ? `Address: ${location}` : null, preOrder.length ? `Pre-order: ${preOrderText(preOrder)}` : null].filter(Boolean).join(' · ').slice(0, 2000)) || null,
           source: srcOf,
           staffPick: pick,
           device: device ?? null,

@@ -7,14 +7,26 @@ import { ContentChatService } from './content-chat.service';
 import { CLIENT_PROGRAMS_KEY, tradeOf } from './client-programs';
 import { currencyOf } from './ads-proposal';
 import { writeIndustry } from '../common/industry';
+import { SettingsService } from '../settings/settings.service';
+import { ReferralService } from '../referral/referral.service';
+import { CampaignsService } from '../campaigns/campaigns.service';
+import { GiftCardsService } from '../gift-cards/gift-cards.service';
+import { currentRun, readStore, PROMO_RUNS_KEY } from '../promotions/promo-run';
+import { PromoRunService } from './promo-run.service';
+import { BOARD_SETTINGS, EVENT_AHEAD, boardStates, eventAsk, giftWords, pointsFor, tiersOf, visitPatch, visitTiers, type BoardState } from './program-board';
+import { HOLDS, buildRoad, readFacts, seedLevels, type Need, type Road, type ShopFacts, type VisitRow } from './program-facts';
+import { GrowthService } from '../growth/growth.service';
+import { addDaysToKey, startOfDayTz } from '../common/salon-time';
+import { salonYmd } from '../settings/promo-window';
+import { bookingReady } from '../support/booking-ready';
 import {
-  CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, playGroup, runDay, tradeShown, tradeState,
-  type AutoRow, type Priced, type PlaysConfig, type TradeState,
+  CLIENT_PLAYS_KEY, NUM_HELP, autoConfig, autoRows, blockers, buildPlays, changedSince, chosenKeys, cleanAnswer, cleanPlays, clientView, guessFrom, lockedPlays, playGroup, runDay, seedNums, tradeShown, tradeState,
+  type AutoRow, type Play, type Priced, type PlaysConfig, type TradeState,
 } from './program-plays';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = any;
-interface Shop { trade: string; currency: string; name: string; /** somebody chose the trade; false = it is only the default */ picked: boolean }
+interface Shop { trade: string; currency: string; name: string; /** Australia: the seasons are the other way round */ south: boolean; /** somebody chose the trade; false = it is only the default */ picked: boolean }
 
 /**
  * rt712 — the two kinds of programs for ONE shop: the team prepares and sends,
@@ -23,11 +35,17 @@ interface Shop { trade: string; currency: string; name: string; /** somebody cho
  * Team side: the tenant comes from the login, and only Lumio (Super Admin or a
  * support session) reads or writes — the page holds what to say to the owner.
  * Link side: the tenant comes from the verified link token only.
- * Nothing here switches a program on: every switch stays on its own screen.
+ * rt722 — a nail shop's program is one board in four parts. Once the owner said yes,
+ * the team starts a line right here: the switch goes through that feature's own
+ * service, so its rules and its audit stay the same.
  */
 @Injectable()
 export class ProgramPlaysService {
-  constructor(private readonly prisma: PrismaService, @Optional() private readonly chat?: ContentChatService) {}
+  constructor(
+    private readonly prisma: PrismaService, @Optional() private readonly chat?: ContentChatService,
+    @Optional() private readonly settings?: SettingsService, @Optional() private readonly referral?: ReferralService, @Optional() private readonly campaigns?: CampaignsService,
+    @Optional() private readonly giftCards?: GiftCardsService, @Optional() private readonly promos?: PromoRunService, @Optional() private readonly growth?: GrowthService,
+  ) {}
   private get db(): Row { return this.prisma as Row; }
 
   private async shop(tenantId: string): Promise<Shop> {
@@ -37,7 +55,7 @@ export class ProgramPlaysService {
     ]);
     const trade = tradeOf(ind?.value, t?.businessType);
     const stored = String((ind?.value as { key?: string } | null)?.key ?? ind?.value ?? '').toUpperCase();
-    return { trade, currency: currencyOf(t?.market), name: String(t?.name ?? ''), picked: stored === trade };
+    return { trade, currency: currencyOf(t?.market), name: String(t?.name ?? ''), south: String(t?.market ?? '').toUpperCase() === 'AU', picked: stored === trade };
   }
   private async read(tenantId: string, s: Shop, db: Row = this.db): Promise<PlaysConfig> {
     const row: Row = await db.setting.findUnique({ where: { tenantId_key: { tenantId, key: CLIENT_PLAYS_KEY } }, select: { value: true } });
@@ -68,7 +86,11 @@ export class ProgramPlaysService {
       const dishes: Row[] = await this.db.menuItem.findMany({ where: { tenantId, isActive: true, priceCents: { gt: 0 } }, select: { name: true, category: true, priceCents: true }, orderBy: { sortOrder: 'asc' }, take: 400 }).catch(() => []);
       if (dishes.length) return dishes.map((r) => ({ name: String(r.name).slice(0, 80), cents: Number(r.priceCents) || 0, min: 60 }));
     }
-    const rows: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true, archivedAt: null, priceCents: { gt: 0 } }, select: { name: true, priceCents: true, durationMinutes: true, category: { select: { name: true } } }, orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }], take: 300 }).catch(() => []);
+    const rows: Row[] = await this.db.service.findMany({ where: { tenantId, isActive: true, archivedAt: null, priceCents: { gt: 0 } }, select: { id: true, name: true, priceCents: true, durationMinutes: true, category: { select: { name: true } } }, orderBy: [{ isFeatured: 'desc' }, { sortOrder: 'asc' }], take: 300 }).catch(() => []);
+    // rt723: what this shop really books most comes first, so "hay bán nhất" is its own best seller and not the first line of the menu
+    const sold: Row[] = await Promise.resolve(this.db.appointment?.groupBy?.({ by: ['serviceId'], where: { tenantId, status: { notIn: ['CANCELLED', 'REJECTED', 'NO_SHOW'] }, startTime: { gte: new Date(Date.now() - 120 * 86_400_000) } }, _count: { _all: true } })).catch(() => []) ?? [];
+    const n = new Map<string, number>(sold.map((x) => [String(x.serviceId), Number(x._count?._all) || 0]));
+    if (n.size) rows.sort((a, b) => (n.get(String(b.id)) ?? 0) - (n.get(String(a.id)) ?? 0));
     return rows.map((r) => ({ name: String(r.name).slice(0, 80), cents: Number(r.priceCents) || 0, min: Number(r.durationMinutes) || 60, ...(r.category?.name ? { cat: String(r.category.name).slice(0, 60) } : {}) }));
   }
 
@@ -85,6 +107,59 @@ export class ProgramPlaysService {
       referral: on('referral_settings'), reviews: v.get('googleReviews')?.enabled === true && v.get('googleReviews')?.connected === true,
     });
   }
+
+  /**
+   * rt723 — what THIS shop's own rows say: visits by weekday, new clients, who came back, reviews, what is connected,
+   * how it pays. One tenant's rows only; a table that cannot be read leaves its number out instead of guessing it.
+   */
+  private async factsOf(tenantId: string, s: Shop, today: string): Promise<{ facts: ShopFacts; running: Map<string, unknown> } | null> {
+    if (playGroup(s.trade) !== 'NAIL' || !this.growth) return null;
+    const z = async <T>(f: () => Promise<T> | undefined, d: T): Promise<T> => { try { return (await f()) ?? d; } catch { return d; } };
+    const t: Row = await z(() => this.db.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true, commissionPct: true } }), null as Row); const tz = t?.timezone || 'UTC';
+    const from = addDaysToKey(today, -55); const far = startOfDayTz(addDaysToKey(today, -200), tz); const soon = new Date(Date.now() + 86_400_000);
+    const person = { select: { createdAt: true, importedVisits: true, email: true } };
+    const [days, appts, walks, sets, services, staff, techs, booked60, rating, chat, voice, pay, birthdays] = await Promise.all([
+      z(() => this.growth!.countRange(tenantId, tz, from, today), new Map() as Awaited<ReturnType<GrowthService['countRange']>>),
+      z(() => this.db.appointment.findMany({ where: { tenantId, status: { in: ['ARRIVED', 'COMPLETED'] }, startTime: { gte: far, lte: soon } }, select: { customerId: true, startTime: true, status: true, customer: person }, orderBy: { startTime: 'desc' }, take: 8000 }) as Promise<Row[]>, [] as Row[]),
+      z(() => this.db.walkIn.findMany({ where: { tenantId, status: 'DONE', customerId: { not: null }, appointmentId: null, createdAt: { gte: far } }, select: { customerId: true, createdAt: true, customer: person }, orderBy: { createdAt: 'desc' }, take: 8000 }) as Promise<Row[]>, [] as Row[]),
+      z(() => this.db.setting.findMany({ where: { tenantId, key: { in: [...BOARD_SETTINGS, 'booking_rules'] } }, select: { key: true, value: true } }) as Promise<Row[]>, [] as Row[]),
+      z(() => this.db.service.findMany({ where: { tenantId, isActive: true, archivedAt: null }, select: { name: true, walkInOnly: true, durationMinutes: true, category: { select: { name: true } } }, take: 400 }) as Promise<Row[]>, [] as Row[]),
+      z(() => this.db.staffMember.count({ where: { tenantId, isActive: true, takesAppointments: true } }) as Promise<number>, 0),
+      z(() => this.db.staffMember.findMany({ where: { tenantId, isActive: true, payType: 'COMMISSION', commissionPercent: { gt: 0 } }, select: { commissionPercent: true }, take: 100 }) as Promise<Row[]>, [] as Row[]),
+      z(() => this.db.appointment.count({ where: { tenantId, createdAt: { gte: new Date(Date.now() - 60 * 86_400_000) } } }) as Promise<number>, 0),
+      z(() => this.db.googleReview.aggregate({ where: { tenantId }, _count: { _all: true }, _avg: { starRating: true } }) as Promise<Row>, null as Row),
+      z(() => this.db.messengerConnection.findUnique({ where: { tenantId }, select: { enabled: true } }) as Promise<Row>, null as Row),
+      z(() => this.db.voiceLine.count({ where: { tenantId } }) as Promise<number>, 0),
+      z(() => this.settings?.hasOnlineProvider(tenantId), false),
+      z(() => this.db.customer.count({ where: { tenantId, birthDate: { not: null }, email: { not: null } } }) as Promise<number>, 0),
+    ]);
+    const running = new Map<string, unknown>(sets.map((r) => [String(r.key), r.value]));
+    const hours = (running.get('booking_rules') as Row)?.businessHours;
+    const pays = techs.map((x) => Number(x.commissionPercent)).filter((n) => n >= 20 && n <= 90).sort((a, b) => a - b);
+    const shopPct = Number(t?.commissionPct); const own = Number.isFinite(shopPct) && shopPct >= 20 && shopPct <= 90;
+    const visit = (c: Row, at: Date, completed: boolean): VisitRow => ({ customerId: c?.customerId ?? null, day: salonYmd(new Date(at), tz), completed, email: !!c?.customer?.email, since: c?.customer?.createdAt ? salonYmd(new Date(c.customer.createdAt), tz) : null, imported: Number(c?.customer?.importedVisits) > 0 });
+    const online = services.filter((x) => !x.walkInOnly); const total = Number(rating?._count?._all) || 0;
+    const facts = readFacts({
+      today, days: [...days].map(([day, m]) => ({ day, visits: m.visits, newClients: m.newClients, returning: m.returning, showed: m.showed, autoNoShow: m.autoNoShow, unclosed: m.unclosed, reviews: m.reviews })),
+      visits: [...appts.map((a) => visit(a, a.startTime, a.status === 'COMPLETED')), ...walks.map((w) => visit(w, w.createdAt, false))],
+      open: Array.isArray(hours) && hours.length === 7 ? hours.map((h: Row) => h?.closed !== true) : null,
+      menu: services.map((x) => ({ name: String(x.name ?? ''), cat: x.category?.name ?? null })),
+      bookable: bookingReady({ services: online.length, zeroMinutes: online.filter((x) => !(Number(x.durationMinutes) > 0)).length, staff }, false).state === 'ready', booked60,
+      reviews: total > 0 ? { total, avg: Number(rating._avg?.starRating) || 0 } : null,
+      google: (running.get('googleReviews') as Row)?.connected === true, chat: chat?.enabled === true, voice: voice > 0, pay, birthdays,
+      pct: own ? { value: Math.round(shopPct), from: 'shop' } : pays.length ? { value: pays[Math.floor(pays.length / 2)], from: 'staff' } : null,
+    });
+    return { facts, running };
+  }
+  /** The saved program with this shop's own numbers where nobody has saved one, and its plan. */
+  private async forShop(tenantId: string, s: Shop, c: PlaysConfig, menu: Priced[], today: string): Promise<{ config: PlaysConfig; facts: ShopFacts | null; road: Road | null }> {
+    const g = playGroup(s.trade)!; const guess = guessFrom(g, menu, s.currency); const read = c.board ? await this.factsOf(tenantId, s, today) : null;
+    const config = seedNums(c, s.currency, { ...guess, pct: read?.facts.pct?.value ?? null, lv: read ? (price, pct) => seedLevels(c.nums.lv, read.facts, price, pct, s.currency === 'VND', read.running) : null });
+    if (!read) return { config, facts: null, road: null };
+    const plays = this.playsOf(s, config, today).filter((p) => !config.off.includes(p.key) || chosenKeys(config.decision).includes(p.key));
+    return { config, facts: read.facts, road: buildRoad(plays, read.facts, boardStates(plays, read.running as Map<string, never>, config.nums.lv, today), today) };
+  }
+  private own(x: { facts: ShopFacts | null; road: Road | null }, c: PlaysConfig) { return { road: x.road, realPct: !!x.facts?.pct && x.facts.pct.value === c.nums.pct }; }
 
   /** A picture of the shop's own work for the first card: the service's photo, else the newest checked photo in its stock. */
   private async photoOf(tenantId: string, c: PlaysConfig): Promise<string | null> {
@@ -113,13 +188,15 @@ export class ProgramPlaysService {
     if (old) await this.db.setting.updateMany({ where: { tenantId, key: CLIENT_PROGRAMS_KEY }, data: { value: { ...old, enabled: false } } });
   }
   /** What the client's link shows of these programs now: sent by the team, standing in for the old table (rt714), or not at all. */
-  private async shown(tenantId: string, s: Shop, saved: PlaysConfig): Promise<{ on: 'sent' | 'auto' | 'old' | 'none'; config: PlaysConfig | null; why: string | null }> {
-    if (saved.sent) return { on: 'sent', config: saved, why: null };
+  private async shown(tenantId: string, s: Shop, saved: PlaysConfig, read?: { config: PlaysConfig; road: Road | null; facts: ShopFacts | null }): Promise<{ on: 'sent' | 'auto' | 'old' | 'none'; config: PlaysConfig | null; why: string | null; road?: Road | null; facts?: ShopFacts | null }> {
+    const today = await salonDay(this.prisma, tenantId, new Date());
+    if (saved.sent) { const mine = read ?? await this.forShop(tenantId, s, saved, [], today); return { on: 'sent', config: mine.config, why: null, road: mine.road, facts: mine.facts }; }
     if (!(await this.oldTable(tenantId))) return { on: 'none', config: null, why: null };
     const g = playGroup(s.trade); const menu = g ? await this.menu(tenantId, g === 'FOOD' || g === 'CAFE') : [];
     const names = menu.map((m) => m.name);
-    const a = autoConfig(s.trade, s.currency, saved, menu, tradeShown(await this.tradeFor(tenantId, s, saved), names));
-    return a.config ? { on: 'auto', config: a.config, why: null } : { on: 'old', config: null, why: a.why };
+    const mine = read ?? (g ? await this.forShop(tenantId, s, saved, menu, today) : { config: saved, road: null, facts: null });
+    const a = autoConfig(s.trade, s.currency, mine.config, menu, tradeShown(await this.tradeFor(tenantId, s, saved), names));
+    return a.config ? { on: 'auto', config: a.config, why: null, road: mine.road, facts: mine.facts } : { on: 'old', config: null, why: a.why };
   }
 
   // ------------------------------------------------------------ the team
@@ -130,20 +207,20 @@ export class ProgramPlaysService {
     const group = playGroup(s.trade);
     if (!group) return { salon: s.name, trade: s.trade, group: null, tradeInfo: await this.tradeFor(tenantId, s, await this.read(tenantId, s)) };
     const [saved, menu, auto, today] = await Promise.all([this.read(tenantId, s), this.menu(tenantId, group === 'FOOD' || group === 'CAFE'), this.autoOf(tenantId, s.trade), salonDay(this.prisma, tenantId, new Date())]);
-    // Before the first save the shop's own menu fills the price in; the team confirms it by saving.
-    const guess = guessFrom(group, menu, s.currency);
-    const c: PlaysConfig = saved.ready ? saved : { ...saved, nums: { ...saved.nums, main: saved.nums.main ?? guess.main, side: saved.nums.side ?? guess.side } };
-    const plays = buildPlays(s.trade, s.currency, c.nums, c.text);
+    // Before the first save the shop's own menu, bookings and pay split fill the numbers in; the team confirms them by saving.
+    const mine = await this.forShop(tenantId, s, saved, menu, today); const c = mine.config;
+    const plays = this.playsOf(s, c, today);
     const help = NUM_HELP[group]; const chosen = chosenKeys(c.decision); const changed = changedSince(plays, c.decision);
     const running = chosen.filter((k) => c.run[k] && !c.run[k].to);
-    const link = await this.shown(tenantId, s, saved);
+    const link = await this.shown(tenantId, s, saved, mine);
     return {
+      board: c.board ? await this.boardOf(tenantId, s, c, plays, today) : null, older: group === 'NAIL' && !c.board, road: mine.road, read: mine.facts ? { pct: mine.facts.pct, closed: mine.facts.closed, silent: mine.facts.silent, perDay: mine.facts.perDay, word: mine.facts.word } : null,
       link: link.on, linkWhy: link.why,
       salon: s.name, trade: s.trade, tradeInfo: await this.tradeFor(tenantId, s, c), group, currency: s.currency, help: { main: help.main, side: help.side, pct: help.pct, gift: help.gift },
       sent: c.sent, sentAt: c.sentAt, ready: c.ready, nums: c.nums, off: c.off, text: c.text, plays, locked: lockedPlays(s.trade), auto, menu, blockers: blockers(s.trade, s.currency, c),
       decision: c.decision ? { ...c.decision, terms: undefined } : null, ask: c.ask, changed, done: c.done, run: Object.fromEntries(Object.entries(c.run).map(([k, r]) => [k, { ...r, day: runDay(r, today) }])),
       stage: !c.sent ? 'draft' : c.ask ? 'ask' : !chosen.length || changed.length ? 'sent' : running.length ? 'running' : 'setup',
-      preview: clientView(s.trade, s.currency, { ...c, sent: true }, auto, await this.photoOf(tenantId, c), today),
+      preview: clientView(s.trade, s.currency, { ...c, sent: true }, auto, await this.photoOf(tenantId, c), today, s.south, this.own(mine, c)),
       updatedAt: c.updatedAt, updatedBy: c.updatedBy,
     };
   }
@@ -153,7 +230,7 @@ export class ProgramPlaysService {
     const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
     // Only what the team may write. The owner's answer, the ticks and the run have their own doors.
     const next = await this.change(tenantId, s, (c) => {
-      const after = { ...c, nums: { ...c.nums, ...((b.nums ?? {}) as object) }, off: (b.off ?? c.off) as string[], text: (b.text ?? c.text) as PlaysConfig['text'], ready: true, ask: null, updatedAt: new Date().toISOString(), updatedBy: user.email ?? user.userId };
+      const after = { ...c, nums: { ...c.nums, ...((b.nums ?? {}) as object), lv: { ...((b.nums as Row)?.lv ?? c.nums.lv), own: !!(b.nums as Row)?.lv || c.nums.lv.own } }, off: (b.off ?? c.off) as string[], text: (b.text ?? c.text) as PlaysConfig['text'], ready: true, ask: null, updatedAt: new Date().toISOString(), updatedBy: user.email ?? user.userId };
       const stop = c.sent ? blockers(s.trade, s.currency, cleanPlays(after, s.trade, s.currency)) : [];
       if (stop.length) throw new BadRequestException(`Khách đang xem link nên hệ thống chưa thể lưu. ${stop[0]}`);
       return after;
@@ -195,7 +272,7 @@ export class ProgramPlaysService {
 
   private agreed(s: Shop, c: PlaysConfig, key: string) {
     if (!chosenKeys(c.decision).includes(key)) throw new BadRequestException('Khách chưa chốt chương trình này.');
-    const plays = buildPlays(s.trade, s.currency, c.nums, c.text);
+    const plays = this.playsOf(s, c);
     const play = plays.find((p) => p.key === key);
     if (!play || changedSince(plays, c.decision).includes(key)) throw new BadRequestException('Nội dung đã thay đổi sau khi khách chốt. Vui lòng nhờ khách xem và chốt lại.');
     return play;
@@ -222,10 +299,113 @@ export class ProgramPlaysService {
     await this.change(tenantId, s, (c) => {
       if (!on) { const r = c.run[key]; if (!r) throw new BadRequestException('Chương trình này chưa chạy.'); return { ...c, run: { ...c.run, [key]: { ...r, to: today } } }; }
       const play = this.agreed(s, c, key);
+      if (play.board && play.board.how !== 'open') throw new BadRequestException('Chương trình này có nút bật riêng.');
       if (play.tasks.some((t) => !c.done[key]?.[t.key])) throw new BadRequestException('Còn việc chưa xong. Vui lòng hoàn tất trước khi bắt đầu.');
       return { ...c, run: { ...c.run, [key]: { from: today, to: null } } };
     });
     await this.audit(tenantId, user.userId, on ? 'client_plays.started' : 'client_plays.stopped', { play: key, day: today });
+    return this.page(tenantId, s);
+  }
+
+  // ------------------------------------------------------------ rt722: the nail board
+
+  private playsOf(s: Shop, c: PlaysConfig, today?: string): Play[] { return buildPlays(s.trade, s.currency, c.nums, c.text, { board: c.board, south: s.south, ...(today ? { today } : {}) }); }
+  private async statesOf(tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], today: string): Promise<Record<string, BoardState>> {
+    const rows: Row[] = await this.db.setting.findMany({ where: { tenantId, key: { in: BOARD_SETTINGS } }, select: { key: true, value: true } }).catch(() => []);
+    return boardStates(plays, new Map(rows.map((r) => [r.key, r.value])), c.nums.lv, today);
+  }
+  /** Each line's real state, and where each event stands. */
+  private async boardOf(tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], today: string) {
+    const [on, promo] = await Promise.all([
+      this.statesOf(tenantId, s, c, plays, today),
+      this.db.setting.findUnique({ where: { tenantId_key: { tenantId, key: PROMO_RUNS_KEY } }, select: { value: true } }).catch(() => null) as Promise<Row>,
+    ]);
+    const cur = currentRun(readStore(promo?.value), today);
+    const events = Object.fromEntries(plays.filter((p) => p.board?.span).map((p) => {
+      const sp = p.board!.span!; const mine = !!cur && cur.kind === eventAsk(p, today)?.body.kind && cur.startDate <= sp.to && cur.endDate >= sp.from && (cur.kind === 'card' || cur.gift.toLowerCase() === p.head.toLowerCase());
+      const wait = Math.round((Date.parse(sp.from) - Date.parse(today)) / 86_400_000) - EVENT_AHEAD;
+      return [p.key, mine ? cur!.status : wait > 0 ? 'later' : cur ? 'busy' : 'make'];
+    }));
+    return { on, events, ahead: EVENT_AHEAD };
+  }
+
+  /** Start one agreed line, or stop it. The write goes through the feature's own service. */
+  async switchLine(user: AuthenticatedUser, body: { key?: unknown; on?: unknown }) {
+    const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s);
+    const key = String(body?.key ?? ''); const on = body?.on === true; const today = await salonDay(this.prisma, tenantId, new Date());
+    const c = await this.read(tenantId, s); if (!c.board) throw new BadRequestException('Tiệm này đang dùng bộ chương trình trước.');
+    const plays = this.playsOf(s, c, today); const play = on ? this.agreed(s, c, key) : plays.find((p) => p.key === key);
+    if (play?.board?.how !== 'switch') throw new BadRequestException('Chương trình này cần mở đúng mục để bật.');
+    const state = (await this.statesOf(tenantId, s, c, plays, today))[key];
+    if (on && state === 'other') throw new BadRequestException(`Tiệm đang chạy mức khác cho “${play.title}”. Vui lòng bấm Mở để kiểm tra trước.`);
+    if (on && play.loss) throw new BadRequestException(play.loss);
+    // rt723: a reward counted by visits, where nobody marks a visit, would never come — or go to the wrong person
+    if (on) { const need = (await this.forShop(tenantId, s, c, [], today)).road; const k = need?.blocked[key]; if (k && HOLDS.includes(k)) throw new BadRequestException(`Cần chuẩn bị trước: ${need!.needs.find((n: Need) => n.key === k)?.vi ?? ''}.`); }
+    if (on ? state !== 'on' : state === 'on') await this.write(user, tenantId, s, c, plays, key, on, today);
+    await this.change(tenantId, s, (now) => {
+      const run = { ...now.run }; const r = run[key];
+      if (on) { if (!r || r.to) run[key] = { from: today, to: null }; } else if (r) run[key] = { ...r, to: today };
+      return { ...now, run };
+    });
+    await this.audit(tenantId, user.userId, on ? 'client_plays.line_on' : 'client_plays.line_off', { key });
+    return this.page(tenantId, s);
+  }
+  private async write(user: AuthenticatedUser, tenantId: string, s: Shop, c: PlaysConfig, plays: Play[], key: string, on: boolean, today: string) {
+    const v = c.nums.lv; const vn = s.currency === 'VND'; const set = this.settings;
+    const need = <T>(x: T | undefined): T => { if (!x) throw new BadRequestException('Vui lòng bấm Mở để bật ở đúng mục.'); return x; };
+    const fresh = { startDate: null, endDate: null };
+    if (key === 'off' || key === 'visits') {
+      const cur = await need(set).getFirstVisitDiscount(tenantId);
+      await need(set).updateFirstVisitDiscount(user, visitPatch(cur, today, key === 'off' ? { gift: on ? giftWords(plays.find((p) => p.key === 'off')) : '' } : { tiers: on ? visitTiers(v) : [] }, vn));
+    } else if (key === 'quiet') {
+      await need(set).updateWeekdayDiscounts(user, on ? { enabled: true, rules: v.days.map((day) => ({ day, categoryId: null, percent: v.quiet })), appliesTo: 'online', message: vn ? 'Ngày thoáng, giá nhẹ hơn' : 'Book on a quieter day and save!', ...fresh } : { enabled: false });
+    } else if (key === 'two') {
+      await need(set).updateGroupDiscount(user, on ? { enabled: true, tiers: tiersOf(v), message: vn ? 'Đi cùng nhau, cả nhóm được giảm' : 'Bring your friends and save!', appliesTo: 'all', ...fresh } : { enabled: false });
+    } else if (key === 'pts') {
+      await need(set).updateLoyalty(user, on ? { enabled: true, earnPointsPerDollar: 1, redeemCentsPerPoint: 5, minRedeemPoints: 100 } : { enabled: false });
+    } else if (key === 'invite') {
+      if (on) {
+        const l = await need(set).getLoyaltySettings(tenantId);
+        if (!l.enabled) throw new BadRequestException('Thưởng rủ bạn được cộng bằng điểm. Vui lòng bật tích điểm trước.');
+        const n = pointsFor(v.back, l.redeemCentsPerPoint); if (!n) throw new BadRequestException('Điểm của tiệm chưa có giá trị quy đổi. Vui lòng mở Cài đặt để kiểm tra.');
+        await need(this.referral).updateSettings(user, { enabled: true, referrerPoints: n, refereePoints: n });
+      } else await need(this.referral).updateSettings(user, { enabled: false });
+    } else if (key === 'gc') {
+      const sale = await need(this.giftCards).getSale(user);
+      if (on && !sale.paymentReady) throw new BadRequestException('Tiệm chưa kết nối thanh toán online nên chưa bán được gift card trên mạng.');
+      await need(this.giftCards).setSale(user, on ? { enabled: true, bonusPercent: v.card, amounts: [...new Set([...sale.amounts, 10_000])] } : { enabled: false });
+    } else if (key === 'birth' || key === 'back') {
+      const field = key === 'birth' ? 'birthday' : 'winBack';
+      // email only: a text needs the client's own consent, and that is switched on by hand on its own screen
+      await need(this.campaigns).updateSettings(user, { [field]: on ? { enabled: true, email: true, sms: false, ...(key === 'back' ? { daysSince: v.away } : {}), offer: key === 'back' ? { enabled: true, kind: 'amount', value: v.back, expiryDays: 21 } : { enabled: true, kind: 'gift', gift: 'free nail art on 2 nails', expiryDays: 30 } } : { enabled: false } } as never);
+    } else throw new NotFoundException('Không tìm thấy chương trình này.');
+  }
+
+  /** An event of the board becomes a dated promotion: the posts are made there, and the owner sees them before anything runs. */
+  async makeEvent(user: AuthenticatedUser, body: { key?: unknown }) {
+    const tenantId = this.team(user); const s = await this.shop(tenantId); this.needGroup(s);
+    const key = String(body?.key ?? ''); const today = await salonDay(this.prisma, tenantId, new Date()); const c = await this.read(tenantId, s);
+    this.agreed(s, c, key); const plays = this.playsOf(s, c, today); const play = plays.find((p) => p.key === key)!; const ask = eventAsk(play, today);
+    if (!ask || !this.promos) throw new BadRequestException('Chương trình này không phải sự kiện.');
+    const where = (await this.boardOf(tenantId, s, c, plays, today)).events[key];
+    if (where === 'busy') throw new BadRequestException('Tiệm đang có một khuyến mãi khác. Vui lòng hoàn tất hoặc dừng khuyến mãi đó trước.');
+    if (where === 'make' || where === 'later') {
+      const cats: Row[] = ask.body.kind === 'gift' ? await this.db.serviceCategory.findMany({ where: { tenantId }, select: { id: true, name: true } }).catch(() => []) : [];
+      const cat = cats.find((x) => ask.goes.test(String(x.name)));
+      try { await this.promos.create(user, { ...ask.body, categoryId: cat?.id ?? null }); }
+      // a category named in another language than the shop's posts cannot be printed: the gift then goes with any service
+      catch (e) { if (!cat || !(e instanceof BadRequestException)) throw e; await this.promos.create(user, { ...ask.body, categoryId: null }); }
+      await this.audit(tenantId, user.userId, 'client_plays.event_made', { key, from: ask.body.startDate, to: ask.body.endDate });
+    }
+    return this.page(tenantId, s);
+  }
+
+  /** A nail shop that agreed to the older set moves to the board. The old yes stays on file until the owner answers again. */
+  async moveToBoard(user: AuthenticatedUser) {
+    const tenantId = this.team(user); const s = await this.shop(tenantId);
+    if (playGroup(s.trade) !== 'NAIL') throw new BadRequestException('Chương trình này chỉ dành cho tiệm nail.');
+    await this.change(tenantId, s, (c) => ({ ...c, board: true }));
+    await this.audit(tenantId, user.userId, 'client_plays.board_on', {});
     return this.page(tenantId, s);
   }
 
@@ -237,10 +417,10 @@ export class ProgramPlaysService {
     const s = await this.shop(tenantId);
     if (!playGroup(s.trade)) return null;
     const saved = await this.read(tenantId, s).catch(() => null);
-    const c = saved && (await this.shown(tenantId, s, saved)).config;
+    const shown = saved && (await this.shown(tenantId, s, saved)); const c = shown?.config;
     if (!c) return null;
     const [auto, photo, today] = await Promise.all([this.autoOf(tenantId, s.trade), this.photoOf(tenantId, c), salonDay(this.prisma, tenantId, new Date())]);
-    return clientView(s.trade, s.currency, c, auto, photo, today);
+    return clientView(s.trade, s.currency, c, auto, photo, today, s.south, this.own({ facts: shown?.facts ?? null, road: shown?.road ?? null }, c));
   }
 
   async answerFromLink(tenantId: string, body: unknown) {
@@ -248,20 +428,27 @@ export class ProgramPlaysService {
     if (!playGroup(s.trade)) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
     // Standing in for the old table: the yes is to the prices on the screen, so those are what is kept.
     const auto = await this.shown(tenantId, s, await this.read(tenantId, s));
+    const seen = auto.config; const here = seen?.board ? await (async () => { const today = await salonDay(this.prisma, tenantId, new Date()); return { today, on: await this.statesOf(tenantId, s, seen, this.playsOf(s, seen, today), today) }; })() : null;
     const next = await this.change(tenantId, s, (now) => {
-      const c = now.sent ? now : auto.on === 'auto' && auto.config ? { ...now, nums: auto.config.nums, off: auto.config.off, sent: true, sentAt: new Date().toISOString() } : null;
+      const c = now.sent ? { ...now, nums: seen?.board ? { ...now.nums, lv: { ...seen.nums.lv, own: true } } : now.nums } : auto.on === 'auto' && auto.config ? { ...now, nums: { ...auto.config.nums, lv: { ...auto.config.nums.lv, own: true } }, off: auto.config.off, sent: true, sentAt: new Date().toISOString() } : null;
       if (!c) throw new NotFoundException('Chương trình này không còn hiệu lực. Anh/chị vui lòng nhắn đội Lumio.');
-      const plays = buildPlays(s.trade, s.currency, c.nums, c.text).filter((p) => !c.off.includes(p.key));
-      try { const a = cleanAnswer(plays, body, new Date()); return 'yes' in a ? { ...c, decision: a.yes, ask: null } : { ...c, ask: a.ask }; } catch (e) { throw new BadRequestException(e instanceof Error ? e.message : 'Không hợp lệ'); }
+      const plays = this.playsOf(s, c).filter((p) => !c.off.includes(p.key) && !auto.road?.hide[p.key]);
+      try {
+        const a = cleanAnswer(plays, body, new Date()); if (!('yes' in a)) return { ...c, ask: a.ask };
+        // a line the shop already runs exactly as agreed is running, not waiting for somebody
+        const run = { ...c.run }; for (const k of a.yes.picks ?? []) if (here && plays.find((p) => p.key === k)?.board?.how === 'switch' && here.on[k] === 'on' && !(run[k] && !run[k].to)) run[k] = { from: here.today, to: null };
+        return { ...c, decision: a.yes, ask: null, run };
+      } catch (e) { throw new BadRequestException(e instanceof Error ? e.message : 'Không hợp lệ'); }
     });
     if (auto.on === 'auto') await this.closeOld(tenantId);
     if (next.ask) {
       await this.audit(tenantId, null, 'client_plays.asked', { by: next.ask.by, note: next.ask.note.slice(0, 200) });
       void this.chat?.alertTeam(tenantId, 'programs', `Muốn điều chỉnh chương trình: ${next.ask.note}`, next.ask.by).catch(() => undefined);
     } else {
-      const d = next.decision!; const plays = buildPlays(s.trade, s.currency, next.nums, next.text);
-      const names = chosenKeys(d).map((k) => plays.find((p) => p.key === k)?.title).filter(Boolean).join(' · ');
-      await this.audit(tenantId, null, 'client_plays.agreed', { by: d.by, rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, note: d.note.slice(0, 200) });
+      const d = next.decision!; const plays = this.playsOf(s, next).filter((p) => !next.off.includes(p.key));
+      const left = d.picks ? plays.filter((p) => !d.picks!.includes(p.key)).map((p) => p.title) : [];
+      const names = d.picks ? `${d.picks.length}/${plays.length} phần${left.length ? `. Chưa chọn: ${left.slice(0, 4).join(' · ')}${left.length > 4 ? '…' : ''}` : ''}` : chosenKeys(d).map((k) => plays.find((p) => p.key === k)?.title).filter(Boolean).join(' · ');
+      await this.audit(tenantId, null, 'client_plays.agreed', { by: d.by, ...(d.picks ? { picks: d.picks } : {}), rush: d.rush, first: d.first, keep: d.keep, card: d.card, auto: d.auto, note: d.note.slice(0, 200) });
       void this.chat?.alertTeam(tenantId, 'programs', `Đã chốt chương trình: ${names}`, d.by).catch(() => undefined);
     }
     return { plays: await this.viewForLink(tenantId) };

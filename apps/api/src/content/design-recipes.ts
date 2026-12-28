@@ -106,14 +106,28 @@ export const RECIPES_BY_TRADE: Record<string, RecipeRef[]> = {
 };
 
 /**
+ * rt721: looks whose photo (or big headline) covers less than 45% of the page (35% for one built of two). Alone at 4:5 they are calm pages with
+ * room to breathe; as one small tile among several the picture is lost in the middle. So they are offered only to a
+ * post of ONE picture. The list is measured, not chosen: a test compares it with the drawings (look-fill.ts).
+ */
+export const AIRY = new Set('arch-deep craft-shade-dabs craft-appointment craft-sticky-notes craft-film-ring craft-notebook craft-typed-letter craft-paper-cut craft-specimen craft-calendar pro-gallery-mat pro-poster-rule pro-pill-column pro-block-overlap pro-moon pro-triple-arch pro-quiet-column pro-pebbles pro-two-ink-arch pro-menu-card pro-postcard pro-shelf pro-morning-paper pro-cup-rings pro-top-bar pro-side-panel pro-two-circles pro-fine-grid pro-accent-frame'.split(' '));
+/** rt721: looks with a photo that fills the tall cover of a three-picture post (web lib `fillsLead`). */
+export const TALL = new Set('mag-cover zigzag-band side-rail note-card corner-block ticket outline-type thin-frame soft-split calm-band paper-slip sticker-type craft-torn-edge craft-brush-swipe craft-pinned-note craft-paper-ticket pro-caption-rail pro-horizon pro-inset-frame pro-heat-split pro-round-badge pro-bottom-card'.split(' '));
+/** rt721: looks whose card stands over the middle of the photo, so the nails or the dish cannot be seen: offered to no post (measured too: `subjectHidden`). */
+export const HIDES = new Set(['craft-pinned-note']);
+/** Does this look hold up in a post of this many pictures? Pure. */
+export function suitsCount(key: string, pictures: number): boolean { return !HIDES.has(key) && (pictures === 3 ? TALL.has(key) : pictures < 2 || !AIRY.has(key)); }
+
+/**
  * Three looks for a photo post of this trade. The three are taken a third of the list apart, so they differ
  * in manner (not three scrapbook pages), and the start moves with `index`, so
  * a salon's feed walks through the whole library before a look returns.
- * A look that needs more photos than the post has is left out. Pure.
+ * A look that needs more photos than the post has is left out, and so is one that would look small or be cut in a
+ * post of this many `pictures` (rt721; when none is given, three photos go to Facebook as four squares). Pure.
  */
-export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0, shop?: { id: string; looks?: readonly string[] } | null): RecipeRef[] {
+export function recipesFor(tradeKey: string | null | undefined, photos: number, index = 0, shop?: { id: string; looks?: readonly string[] } | null, pictures: number = photos === 3 ? 4 : photos): RecipeRef[] {
   // rt610: a trade we have no wardrobe for wears the clean one, as it wears the service compositions
-  const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN_ALL).filter((r) => photos >= r.min);
+  const ok = (RECIPES_BY_TRADE[String(tradeKey ?? '').toUpperCase()] ?? CLEAN_ALL).filter((r) => photos >= r.min && suitsCount(r.key, pictures));
   if (ok.length < 3) return [];
   // rt621: a shop wears its own cut of the trade's looks, in its own order, and not what it wore last
   if (shop?.id) return freshLooks(shopWardrobe(shop.id, ok), index, shop.looks ?? []);

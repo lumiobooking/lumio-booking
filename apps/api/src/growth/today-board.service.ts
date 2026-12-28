@@ -1,3 +1,4 @@
+import { boardWaiting } from '../content/program-board';
 import { Injectable, NotFoundException, Optional, BadRequestException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,6 +28,7 @@ export function programsWaiting(v: Row): TodayFacts['programs'] {
   if (v?.sent !== true) return null;
   if (v.ask?.note && v.ask.at) return { kind: 'ask', by: String(v.ask.by ?? 'Tiệm'), at: String(v.ask.at), note: String(v.ask.note) };
   const d = v.decision; if (!d?.at) return null;
+  if (Array.isArray(d.picks)) return boardWaiting(d.picks.map(String), v.run).length ? { kind: 'agreed', by: String(d.by ?? 'Tiệm'), at: String(d.at), note: '' } : null; // rt722: the nail board
   // rt713: the first 7 days run alone; the offer for new clients starts after them, so it is not late yet
   const rush: string[] = Array.isArray(d.rush) ? d.rush : [];
   const inWeek = rush.some((k) => { const r = v.run?.[k]; return r?.from && !r.to && Date.now() - Date.parse(`${r.from}T00:00:00Z`) < 8 * 86_400_000; });
